@@ -142,6 +142,23 @@ func (w Writer) Write(rw http.ResponseWriter, r *http.Request, caller access.Cal
 	return !Answered(rw, r, err)
 }
 
+// errTried undoes a change that was only tried.
+var errTried = errors.New("changes: tried, not kept")
+
+// Try runs work as Write does, but keeps nothing it wrote, so a caller sees what a change would do before it is made (UC-071 D6, redix-api #114):
+// true once work ran through; otherwise it has answered as Write does.
+func (w Writer) Try(rw http.ResponseWriter, r *http.Request, caller access.Caller, work func(Change) error) bool {
+	c := Change{Ctx: r.Context(), ProjectID: web.ID(r, "projectId"), Actor: caller.UserID, Now: moment.Of(w.Clock.Now()), Access: caller.Access}
+	err := w.Database.InTx(r.Context(), func(q *store.Queries) error {
+		c.Q = q
+		if err := work(c); err != nil {
+			return err
+		}
+		return errTried
+	})
+	return errors.Is(err, errTried) || !Answered(rw, r, err)
+}
+
 // Done runs work as Write does and answers 200 with no body once it is done.
 func (w Writer) Done(rw http.ResponseWriter, r *http.Request, caller access.Caller, work func(Change) error) {
 	if w.Write(rw, r, caller, work) {

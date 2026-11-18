@@ -23,13 +23,33 @@ const (
 	latestVersion = 1
 )
 
-// file is a project's file (ProjectFile, redix-api #130, #132): its report, what each account really held (D11), every list its cells choose from,
-// and its categories with their items and tables, each table with its columns and rows. What is worked out is not in it.
+// file is a project's file (ProjectFile, redix-api #130, #132): what it is and the project's name, its report, what each account really held (D11),
+// every list its cells choose from, and its categories with their items and tables, each table with its columns and rows; a settings file adds
+// the default columns (redix-api #114, D7). What is worked out is not in it.
 type file struct {
-	Report     fileReport     `json:"report"`
-	Accounts   []fileAccount  `json:"accounts"`
-	Lists      []fileList     `json:"lists"`
-	Categories []fileCategory `json:"categories"`
+	Format         string              `json:"format"`
+	Version        int                 `json:"version"`
+	Project        string              `json:"project"`
+	Report         fileReport          `json:"report"`
+	Accounts       []fileAccount       `json:"accounts"`
+	Lists          []fileList          `json:"lists"`
+	Categories     []fileCategory      `json:"categories"`
+	DefaultColumns []fileDefaultColumn `json:"defaultColumns,omitempty"`
+}
+
+// isSettings says whether the file is a project's settings alone (D5): no row, no account and no report, so it loads into a project that holds
+// entries, adding what it lacks.
+func (f file) isSettings() bool {
+	for _, category := range f.Categories {
+		for _, item := range category.Items {
+			for _, table := range item.Tables {
+				if len(table.Rows) > 0 {
+					return false
+				}
+			}
+		}
+	}
+	return len(f.Accounts) == 0 && f.Report.Number == 0
 }
 
 // fileReport is the report a project file was written from (D9): its number, 0 for none, and its date and time in Saudi Arabia.
@@ -55,13 +75,37 @@ type fileAccount struct {
 	ActualBalance json.RawMessage `json:"actualBalance"`
 }
 
-// fileList is a list of the file: its key, which a list column names, and its options, each with the id a row keeps and its label.
+// fileList is a list of the file: its key, which a list column names, its name, and its options, each with the id a row keeps, its label and the
+// sign it gives a row's amount: "+", "-" or "".
 type fileList struct {
-	Key     string `json:"key"`
-	Options []struct {
-		ID    string `json:"id"`
-		Label string `json:"label"`
-	} `json:"options"`
+	Key     string       `json:"key"`
+	Name    string       `json:"name"`
+	Options []fileOption `json:"options"`
+}
+
+type fileOption struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Sign  string `json:"sign"`
+}
+
+// The signs an option says, as the file writes them.
+var optionSigns = map[structure.Sign]string{structure.Unsigned: "", structure.Plus: "+", structure.Minus: "-"}
+
+// signOf is the sign an option's text says; none for any other.
+func signOf(text string) structure.Sign {
+	for sign, written := range optionSigns {
+		if written == strings.TrimSpace(text) {
+			return sign
+		}
+	}
+	return structure.Unsigned
+}
+
+// fileDefaultColumn is a default column of a settings file (redix-api #114): the item type it starts every new item of, and the column.
+type fileDefaultColumn struct {
+	ItemType structure.ItemType `json:"itemType"`
+	fileColumn
 }
 
 type fileCategory struct {
@@ -82,20 +126,40 @@ type fileTable struct {
 	Kind           structure.ItemType `json:"kind"`
 	Columns        []fileColumn       `json:"columns"`
 	Rows           []fileRow          `json:"rows"`
-	ContractAmount json.RawMessage    `json:"contractAmount"`
+	ContractAmount json.RawMessage    `json:"contractAmount,omitempty"`
 }
 
 type fileColumn struct {
 	Key  string             `json:"key"`
 	Name string             `json:"name"`
 	Type structure.DataType `json:"type"`
-	List string             `json:"list"`
+	List string             `json:"list,omitempty"`
 }
 
 // fileRow is a row of a table: a value under each column's key, in the order the file wrote them.
 type fileRow struct {
 	keys   []string
 	values map[string]json.RawMessage
+}
+
+// MarshalJSON writes the row's values in their order.
+func (r fileRow) MarshalJSON() ([]byte, error) {
+	var written bytes.Buffer
+	written.WriteByte('{')
+	for i, key := range r.keys {
+		if i > 0 {
+			written.WriteByte(',')
+		}
+		name, err := json.Marshal(key)
+		if err != nil {
+			return nil, err
+		}
+		written.Write(name)
+		written.WriteByte(':')
+		written.Write(r.values[key])
+	}
+	written.WriteByte('}')
+	return written.Bytes(), nil
 }
 
 // UnmarshalJSON reads the row's values in the order they were written.

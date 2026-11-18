@@ -1,16 +1,17 @@
 [Documentation](../README.md) › UC-071
 
-# UC-071: Load a project file
+# UC-071: Load and export a project file
 
-**What it is for:** bringing a project that lived in Excel into REDIX in one step (FR-53, BR-43): its manager picks the project's JSON file, and REDIX adds the tables it names, records and approves every row through the same rules as Add entry, enters the actual balances and issues the file's report. One refused row, and nothing is saved.
-**Who uses it:** the manager who created the project, who holds `ManageProject` (D1), into an approved project that holds no entry yet (D4).
-**Issue:** redix-api #132 "Load a project's JSON file into REDIX: its structure, entries, actual balances and last report"; the file's shape is redix-api #130's.
+**What it is for:** bringing a project that lived in Excel into REDIX in one step (FR-53, BR-43): its manager picks the project's JSON file, and REDIX adds the tables it names, records and approves every row through the same rules as Add entry, enters the actual balances and issues the file's report. One refused row, and nothing is saved. The same file comes out of REDIX: the whole project, or its settings alone, which load into another project adding only what it lacks (redix-api #130, #115, #114).
+**Who uses it:** whoever holds `ManageProjectFiles` («ملفات المشروع», redix-api #130 D2; the upgrade gave it to every `ManageProject` holder, D8): a whole file into an approved project that holds no entry yet (D4), a settings file into any (#130 D5).
+**Issue:** redix-api #132 "Load a project's JSON file into REDIX: its structure, entries, actual balances and last report"; the file, its export and the settings are redix-api #130's, with #115 and #114.
 
-## Endpoint
+## Endpoints
 
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
-| `POST /projects/{projectId}/project-file` with the file as a form's `file`, as every file the app sends, so its upload waits as long as a file may (UC-070) | `ManageProject` (D1) | `200` `{ entries, tables, report }`: how many entries were recorded and approved, in how many tables, and the report issued, 0 for none; `400` `notAProjectFile` or `newerVersion`, nothing read (AC-53.9); `409` `projectHasEntries` (AC-53.3); `400` `rowsRefused` with every refusal under `rows`, nothing saved (AC-53.5); `403` without `ManageProject` (AC-53.2); `409` `projectFinished` |
+| `POST /projects/{projectId}/project-file` with the file as a form's `file`, as every file the app sends, so its upload waits as long as a file may (UC-070); with `?preview=true` it does everything and keeps nothing (#130 D6) | `ManageProjectFiles` | `200` `{ entries, tables, report, adds, skips }`: how many entries were recorded and approved, in how many tables, the report issued, 0 for none, how many of each part it added (`categories`, `items`, `tables`, `columns`, `defaultColumns`, `paymentMethods`, `suppliers`, `entries`) and each part it found there already and left as it is, by `part` and `name`; `400` `notAProjectFile` or `newerVersion`, nothing read (AC-53.9); `409` `projectHasEntries` for a file with rows, balances or a report (AC-53.3); `400` `rowsRefused` with every refusal under `rows`, nothing saved (AC-53.5); `403` without the permission (AC-53.2); `409` `projectFinished` |
+| `GET /projects/{projectId}/project-file/json?part=project` or `part=settings` | `ManageProjectFiles` | The project's file, as `«name».project.json` or `«name».settings.json`; `400` `invalidPart` for another part |
 
 A refusal under `rows` says where it is, by the file's names: `category`, `item`, `table`, and `row`, the row's place in its table counted from 1, as the sheet's «#» counts it, 0 for the part itself; then `owner`, whose rule refused it, which says whose words the app shows (D14): `entry` for Add entry's codes (`expenses.*`), `structure` for a category, an item or a subgroup (`categories.*`), `contract`, `partner`, `supplier`, `paymentMethod`, `reconciliation`, or `file` for the load's own, `accountNotInProject`, `attachmentNotInFile`, `unknownChoice` and `reportAlreadyIssued` (`projects.loadFile.*`); then `code`, and the `columnKey`, `value` and `column` a code names. `GET /projects` says of each project `holdsEntries`, from the same query the route refuses with, so the app grays its button (D15).
 
@@ -30,7 +31,11 @@ One write, `changes.Writer.Write`, holds everything in one transaction; a refusa
 | The actual balances | `accounts.Enter`: one reconciliation, a difference staying visible (D8) | — |
 | The report | `reports.Issue` with the file's number and time; none for a file with none (D9) | A number the project issued already is `reportAlreadyIssued`, found before anything is saved |
 
-Structure is added, never renamed or removed (D5). A table the caller is not offered is listed once, as `unknownTable`; its rows are not read.
+Structure is added, never renamed or removed (D5). A table the caller is not offered is listed once, as `unknownTable`; its rows are not read. A column a person added (its key starting `custom.`) that the item lacks, by key and by name, is added through `structure.AddColumn` under the file's key, so the file's rows find it; a default column the same way through `structure.AddDefaultColumn` (#130 R16). What the project holds already is left as it is and listed under `skips` (#114 R6).
+
+## The export
+
+`projectfile.Write` writes the project now (#130 R2) from `entries.BooksOf` of every item: the item report the workbook is drawn from, with every table and every column its entries ask, the amount among them (D3), so the file loads back (R10). A partner's table only for whoever sees that partner (BR-31). A row is an approved entry under its columns' keys: an amount without its sign, which its list's choice carries; a list's choice as its option's id; never a file (R13). The whole project carries no report and each account with what its latest check counted (D4). The settings hold every subgroup's table with its columns, no row, account, contract or partner, every supplier and payment method in their lists, and `defaultColumns` (D7).
 
 ## The file
 
@@ -42,7 +47,8 @@ REDIX's own model, as the generated workbook lays it out (redix-api #130), with 
   accounts: [ { name, actualBalance } ],
   lists: [ { key, name, options: [ { id: "<key>-<n>", label, sign: "+" | "-" | "" } ] } ],
   categories: [ { name, items: [ { name, type, tables: [
-      { name, kind, columns: [ { key, name, type, list? } ], rows: [ { <column key>: value } ], contractAmount?, details? } ] } ] } ] }
+      { name, kind, columns: [ { key, name, type, list? } ], rows: [ { <column key>: value } ], contractAmount?, details? } ] } ] } ],
+  defaultColumns?: [ { itemType, key, name, type, list? } ] }
 ```
 
 | Part | How it is read |
@@ -79,3 +85,9 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | AC-53.8, D6: an account of the actual balances the project lacks is `accountNotInProject`, and nothing is saved | `projectfile.Routes.load` | `ProjectFileTests.AC_53_8_D6_AnAccountOfTheActualBalancesTheProjectLacksIsRefusedAndNothingIsSaved` |
 | AC-53.9: the route refuses a file that is not a project file, or is newer, and nothing changes | `projectfile.read`, `projectfile.Routes.load` | `ProjectFileTests.AC_53_9_TheRouteRefusesAFileThatIsNotAProjectFileOrIsNewerAndNothingChanges` |
 | AC-29.3: a file whose report the project already issued is `reportAlreadyIssued`, listed before anything is saved; one whose number it has not issued loads beside the reports before it | `projectfile.Routes.load` | `ProjectFileTests.AC_29_3_AFileWhoseReportTheProjectAlreadyIssuedIsRefusedBeforeAnythingIsSaved`, `AC_29_3_AFileWhoseReportNumberTheProjectHasNotIssuedLoadsBesideTheReportsBeforeIt` |
+| redix-api #130 R1, R2, R10, R12, R13: the whole project is a file of every table and approved entry, with no report and no file in a row, and loaded into an empty project with the same accounts it gives the same summary and the same rows | `projectfile.Write`, `entries.BooksOf` | `TestR10_AProjectsFileLoadsBackIntoAnEmptyProjectWithTheSameSummary` |
+| redix-api #115 R3, R5, D7: the settings are the structure, the default columns, the methods and the suppliers, and no row, account, contract or partner | `projectfile.Write` | `TestR5_TheSettingsHoldTheStructureAndNoBooks` |
+| redix-api #114 R4, R6, R15, R16: a settings file loads into a project holding entries, adding only what it lacks, a person's column under the file's key and the default columns among them; loaded again it adds nothing; a whole file still needs a project with no entry | `projectfile.Routes.load`, `structure.AddColumn`, `structure.AddDefaultColumn` | `TestR6_ASettingsFileAddsOnlyWhatAProjectWithEntriesLacks` |
+| redix-api #114 R7, R14, D6: the preview answers what the load would add and saves nothing | `changes.Writer.Try` | `TestR14_APreviewSavesNothing` |
+| redix-api #130 R9, D2: exporting and loading need `ManageProjectFiles`; a part that is neither is `invalidPart` | `projectfile.Map` | `TestR9_AProjectsFileNeedsManageProjectFiles` |
+| redix-api #130 R11: a file's capital holds only the partners its exporter sees (BR-31) | `entries.BooksOf` | `TestR11_AFilesCapitalHoldsOnlyThePartnersItsExporterSees` |

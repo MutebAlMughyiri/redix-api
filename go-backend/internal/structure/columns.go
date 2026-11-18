@@ -104,19 +104,55 @@ func (s Routes) addToItem(w http.ResponseWriter, r *http.Request, caller access.
 		if err != nil {
 			return err
 		}
-		if ItemType(item.Type).IsRevenue() {
-			return refused(revenueTakesNoColumns)
-		}
-		columns, err := c.Q.ColumnsOfItem(c.Ctx, item.ID)
-		if err != nil {
-			return err
-		}
-		added := request.newColumn(int64(len(columns)))
-		if hasTwoSignedLists(append(asColumns(visible(columns), ofItemColumn), added)) {
-			return refused(signedListExists)
-		}
-		return c.saveItemColumn(store.ItemColumn{}, added.onItem(uuid.Must(uuid.NewV7()), item.ID, false))
+		return addColumn(c, item, request, "")
 	})
+}
+
+// NewColumn is a column added by a project file (UC-071, redix-api #114): the file's key, which its rows name it by, its name, its type and a
+// list's choices; it is not required, and it prints in the reports.
+type NewColumn struct {
+	Key      string
+	Name     string
+	DataType DataType
+	Choices  []Choice
+}
+
+func (n NewColumn) request() columnRequest {
+	choices := []choiceRequest{}
+	for _, one := range n.Choices {
+		choices = append(choices, choiceRequest{Name: one.Name, Sign: one.Sign})
+	}
+	return columnRequest{Name: n.Name, DataType: n.DataType, ShowInReports: true, Choices: choices}
+}
+
+// AddColumn adds column at the end of item's columns, under the key it brings (redix-api #114, R16): the one way a column joins an item, by
+// hand or by a project file's load. The owner's refusal - invalidName, invalidDataType, invalidOptions, revenueTakesNoColumns,
+// signedListExists - is a changes.Refusal.
+func AddColumn(c changes.Change, item store.Item, column NewColumn) error {
+	typed := column.request()
+	if reason := typed.refusalOfNew(); reason != "" {
+		return refused(reason)
+	}
+	return addColumn(change{c}, item, typed, column.Key)
+}
+
+// addColumn adds typed at the end of item's columns, under key, or a key of its own for "" (FR-41, BR-20).
+func addColumn(c change, item store.Item, typed columnRequest, key string) error {
+	if ItemType(item.Type).IsRevenue() {
+		return refused(revenueTakesNoColumns)
+	}
+	columns, err := c.Q.ColumnsOfItem(c.Ctx, item.ID)
+	if err != nil {
+		return err
+	}
+	added := typed.newColumn(int64(len(columns)))
+	if key != "" {
+		added.Key = key
+	}
+	if hasTwoSignedLists(append(asColumns(visible(columns), ofItemColumn), added)) {
+		return refused(signedListExists)
+	}
+	return c.saveItemColumn(store.ItemColumn{}, added.onItem(uuid.Must(uuid.NewV7()), item.ID, false))
 }
 
 // reorderOfItem puts an item's columns in the order given, a core one too (BR-20): invalidOrder (400) for a list that is not exactly its columns.
@@ -276,15 +312,8 @@ func (s Routes) addToTemplate(w http.ResponseWriter, r *http.Request, caller acc
 		return
 	}
 	s.done(w, r, caller, func(c change) error {
-		template, err := c.template(itemType)
+		added, err := addDefaultColumn(c, itemType, request.columnRequest, "")
 		if err != nil {
-			return err
-		}
-		added := request.newColumn(int64(len(template)))
-		if hasTwoSignedLists(append(asColumns(template, ofDefaultColumn), added)) {
-			return refused(signedListExists)
-		}
-		if err := c.saveDefaultColumn(store.DefaultColumn{}, added.inTemplate(uuid.Must(uuid.NewV7()), c.ProjectID, int64(itemType))); err != nil {
 			return err
 		}
 		if !request.ApplyToAllItems {
@@ -306,6 +335,36 @@ func (s Routes) addToTemplate(w http.ResponseWriter, r *http.Request, caller acc
 		}
 		return nil
 	})
+}
+
+// AddDefaultColumn adds column at the end of the project's default columns of itemType, under the key it brings, so items of that type made
+// after start with it (redix-api #114, R16): the one way a default column is added, by hand or by a project file's load.
+func AddDefaultColumn(c changes.Change, itemType ItemType, column NewColumn) error {
+	typed := column.request()
+	if reason := typed.refusalOfNew(); reason != "" {
+		return refused(reason)
+	}
+	if itemType.IsRevenue() {
+		return refused(revenueTakesNoColumns)
+	}
+	_, err := addDefaultColumn(change{c}, itemType, typed, column.Key)
+	return err
+}
+
+// addDefaultColumn adds typed at the end of the default columns of itemType, under key, or a key of its own for "" (AC-41.3).
+func addDefaultColumn(c change, itemType ItemType, typed columnRequest, key string) (column, error) {
+	template, err := c.template(itemType)
+	if err != nil {
+		return column{}, err
+	}
+	added := typed.newColumn(int64(len(template)))
+	if key != "" {
+		added.Key = key
+	}
+	if hasTwoSignedLists(append(asColumns(template, ofDefaultColumn), added)) {
+		return column{}, refused(signedListExists)
+	}
+	return added, c.saveDefaultColumn(store.DefaultColumn{}, added.inTemplate(uuid.Must(uuid.NewV7()), c.ProjectID, int64(itemType)))
 }
 
 // reorderTemplateColumnsRequest is the body POST /projects/{projectId}/default-columns/{itemType}/reorder (UC-013) reads.

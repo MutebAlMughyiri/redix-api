@@ -115,6 +115,18 @@ func printedOf(columns []store.ItemColumn, kind int64) []store.ItemColumn {
 	return printed
 }
 
+// askedOf is the columns of the item a table of entries of kind asks, printed in the reports or not, its amount among them, in their order: what
+// a project file holds of a table, so it loads back (redix-api #130, R10). A contract's payments name no contract: the table is the contract.
+func askedOf(columns []store.ItemColumn, kind int64) []store.ItemColumn {
+	var asked []store.ItemColumn
+	for _, column := range columns {
+		if !column.IsHidden && asksOf(kind).asks(column.Key) && column.Key != "contract" {
+			asked = append(asked, column)
+		}
+	}
+	return asked
+}
+
 // amountNameOf is the name of the amount column of the item's tables of kind, their header; "" when it has none (ReportColumns.AmountNameOf).
 func amountNameOf(columns []store.ItemColumn, kind int64) string {
 	for _, column := range columns {
@@ -164,6 +176,12 @@ func (g registers) valuesOf(columns []store.ItemColumn, entry store.Entry, known
 		switch column.Key {
 		case "description":
 			value = entry.Description
+		case "total", "amount":
+			amount := entry.Amount
+			if amount < 0 {
+				amount = -amount
+			}
+			value = amount.String()
 		case "date":
 			value = entry.EntryDate.Format("2006-01-02")
 		case "supplier", "contract":
@@ -193,8 +211,20 @@ func (g registers) valuesOf(columns []store.ItemColumn, entry store.Entry, known
 }
 
 // ItemReportOf is the report of the item, from what is approved, in date order, what was approved since the latest periodic report marked new
-// (BR-26); of a capital item's partners only those shows keeps have their table, its total staying the whole capital (BR-31).
+// (BR-26); of a capital item's partners only those shows keeps have their table, its total staying the whole capital (BR-31). It holds the
+// tables with an entry, in the columns the reports print.
 func ItemReportOf(c changes.Change, item store.Item, shows func(uuid.UUID) bool) (ItemReport, error) {
+	return reportOf(c, item, shows, false)
+}
+
+// BooksOf is the item's report as a project file holds it (redix-api #130, D3): every table, with an entry or not, in every column its entries
+// ask, the amount among them, so the file loads back (R10); the partners still only those shows keeps (BR-31).
+func BooksOf(c changes.Change, item store.Item, shows func(uuid.UUID) bool) (ItemReport, error) {
+	return reportOf(c, item, shows, true)
+}
+
+// reportOf is the item's report: ItemReportOf's, or with whole, BooksOf's.
+func reportOf(c changes.Change, item store.Item, shows func(uuid.UUID) bool, whole bool) (ItemReport, error) {
 	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
 	all, err := q.EntriesOf(ctx, projectID)
 	if err != nil {
@@ -261,7 +291,13 @@ func ItemReportOf(c changes.Change, item store.Item, shows func(uuid.UUID) bool)
 			report.Total = report.Total.Plus(signedFor(entry))
 		}
 	}
-	groupColumns, paymentColumns, capitalColumns := printedOf(columns, groupKind), printedOf(columns, contractorPayment), printedOf(columns, capitalIn)
+	columnsOf := printedOf
+	if whole {
+		columnsOf = askedOf
+	}
+	groupColumns, paymentColumns, capitalColumns := columnsOf(columns, groupKind), columnsOf(columns, contractorPayment), columnsOf(columns, capitalIn)
+	itemType := structure.ItemType(item.Type)
+	holdsGroups := whole && itemType != structure.ContractorPayments && itemType != structure.Capital
 	for _, subgroup := range subgroups {
 		table := TableReport{ID: subgroup.ID, Name: subgroup.Name, Rows: []ReportRow{}, SortOrder: subgroup.SortOrder, Columns: g.viewsOf(groupColumns),
 			AmountName: amountNameOf(columns, groupKind)}
@@ -275,7 +311,7 @@ func ItemReportOf(c changes.Change, item store.Item, shows func(uuid.UUID) bool)
 				table.Total = table.Total.Plus(fixed.Counted(entry.Amount))
 			}
 		}
-		if len(table.Rows) > 0 {
+		if len(table.Rows) > 0 || holdsGroups {
 			report.Subgroups = append(report.Subgroups, table)
 		}
 	}
@@ -299,7 +335,7 @@ func ItemReportOf(c changes.Change, item store.Item, shows func(uuid.UUID) bool)
 				view.PaymentsTotal = view.PaymentsTotal.Plus(fixed.Counted(entry.Amount))
 			}
 		}
-		if len(view.Payments) > 0 || row.Value > 0 {
+		if len(view.Payments) > 0 || row.Value > 0 || whole {
 			report.Contracts = append(report.Contracts, view)
 		}
 	}
@@ -319,7 +355,7 @@ func ItemReportOf(c changes.Change, item store.Item, shows func(uuid.UUID) bool)
 				table.Total = table.Total.Plus(amount)
 			}
 		}
-		if len(table.Rows) > 0 {
+		if len(table.Rows) > 0 || whole {
 			report.Subgroups = append(report.Subgroups, table)
 		}
 	}

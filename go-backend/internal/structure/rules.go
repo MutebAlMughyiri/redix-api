@@ -224,7 +224,10 @@ func (c column) inTemplate(id, projectID uuid.UUID, itemType int64) store.Defaul
 }
 
 // isCustom says whether a person added the column, rather than the template starting with it.
-func (c column) isCustom() bool { return strings.HasPrefix(c.Key, customKeyPrefix) }
+func (c column) isCustom() bool { return IsCustom(c.Key) }
+
+// IsCustom says whether the column keyed key is one a person added, rather than one the template starts every item with.
+func IsCustom(key string) bool { return strings.HasPrefix(key, customKeyPrefix) }
 
 // signed says whether the column is a list whose choices give the amount a sign: a table has at most one (redix-api #129).
 func (c column) signed() bool {
