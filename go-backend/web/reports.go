@@ -414,7 +414,7 @@ func (s site) periodicFile(w http.ResponseWriter, r *http.Request) {
 	case !found:
 		http.NotFound(w, r)
 	default:
-		web.SendFile(w, fileTypes[isPdf], reports.PeriodicFileName(number, isPdf), file)
+		web.SendFile(w, reports.ContentTypeOf(isPdf), reports.PeriodicFileName(number, isPdf), file)
 	}
 }
 
@@ -427,20 +427,16 @@ func (s site) reportFile(w http.ResponseWriter, r *http.Request) {
 	}
 	c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access}
 	id, _ := uuid.Parse(r.PathValue("id"))
-	var report entries.ItemReport
-	var err error
-	if r.PathValue("kind") == "contract" {
-		report, err = entries.ContractReportOf(c, id)
-	} else {
-		report, err = entries.ItemReportIn(c, id)
+	reportOf, known := reportsOfKind[r.PathValue("kind")]
+	if !known {
+		http.NotFound(w, r)
+		return
 	}
-	isPdf := r.PathValue("format") == "pdf"
+	report, err := reportOf(c, id)
 	var file []byte
-	switch {
-	case err == nil && isPdf:
-		file, err = reports.ReportPdfOf(s.Typst, report)
-	case err == nil:
-		file, err = reports.ReportWorkbookOf(r, c, s.Links, report)
+	var contentType, extension string
+	if err == nil {
+		file, contentType, extension, err = reports.ReportFileOf(r, c, s.Typst, s.Links, report, r.PathValue("format") == "pdf")
 	}
 	if refused := (changes.Refusal{}); errors.As(err, &refused) && refused.Status == http.StatusNotFound {
 		http.NotFound(w, r)
@@ -450,11 +446,12 @@ func (s site) reportFile(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 		return
 	}
-	web.SendFile(w, fileTypes[isPdf], r.PathValue("kind")+"."+r.PathValue("format"), file)
+	web.SendFile(w, contentType, r.PathValue("kind")+extension, file)
 }
 
-// fileTypes are a report file's media types: a PDF's, and a workbook's.
-var fileTypes = map[bool]string{true: "application/pdf", false: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+// reportsOfKind is the report a file is asked of, by its kind in the path: an item's or a contract's; any other kind is not found (findings row
+// 388).
+var reportsOfKind = map[string]func(c changes.Change, id uuid.UUID) (entries.ItemReport, error){"item": entries.ItemReportIn, "contract": entries.ContractReportOf}
 
 // filing is the page a report file is asked from, for whoever may take report files; false once it has answered 404 outside a project or for a
 // format there is none of, or 403.

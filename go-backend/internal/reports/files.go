@@ -23,8 +23,8 @@ import (
 )
 
 // The report files besides the periodic report's (FR-33, UC-057, UC-058, ReportFilesEndpoints): an item's report, one contract's and the contracts
-// report, each as a workbook, for whoever holds GenerateReports; a file's رأس المال holds only the partners its reader may see (redix-api #131 D1, D2,
-// BR-31). Their PDFs are still on .NET.
+// report, each as a PDF or a workbook, for whoever holds GenerateReports; a file's رأس المال holds only the partners its reader may see (redix-api
+// #131 D1, D2, BR-31).
 
 const (
 	excelType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -196,13 +196,27 @@ func (s Routes) contractFile(isPdf bool) access.Handler {
 // sendReport sends report as name.pdf, or as name.xlsx whose «المرفق» cells open their files by links on the address r came to (the owner, 16 Nov
 // 2026).
 func (s Routes) sendReport(w http.ResponseWriter, r *http.Request, c changes.Change, report entries.ItemReport, name string, isPdf bool) {
+	file, contentType, extension, err := ReportFileOf(r, c, s.typst, s.links, report, isPdf)
+	s.sendFile(w, r, file, contentType, name+extension, err)
+}
+
+// ContentTypeOf is a report file's media type, a PDF's or a workbook's, which the web's periodic report file sends too (findings row 388).
+func ContentTypeOf(isPdf bool) string {
 	if isPdf {
-		file, err := ReportPdfOf(s.typst, report)
-		s.sendFile(w, r, file, pdfType, name+".pdf", err)
-		return
+		return pdfType
 	}
-	file, err := ReportWorkbookOf(r, c, s.links, report)
-	s.sendFile(w, r, file, excelType, name+".xlsx", err)
+	return excelType
+}
+
+// ReportFileOf is report as a PDF, or as a workbook whose «المرفق» cells open their files by links on the address r came to, with its media type
+// and its extension: the rule both doors call, the app's routes and the web's (redix-api #171, findings row 388). The error is the file's.
+func ReportFileOf(r *http.Request, c changes.Change, typst statement.Typst, links attachments.Links, report entries.ItemReport, isPdf bool) ([]byte, string, string, error) {
+	if isPdf {
+		file, err := ReportPdfOf(typst, report)
+		return file, pdfType, ".pdf", err
+	}
+	file, err := ReportWorkbookOf(r, c, links, report)
+	return file, excelType, ".xlsx", err
 }
 
 // ReportWorkbookOf is an item's or a contract's report as a workbook of c's project, each receipt linked on the address r came to, as sendReport

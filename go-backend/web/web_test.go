@@ -3028,7 +3028,8 @@ func TestWeb_R171_UC054_EachReportsPdfAsTheAppsRouteHandsIt(t *testing.T) {
 		}
 		has(t, answered.Header().Get("Content-Disposition"), name)
 	}
-	for _, path := range []string{"/report-file/periodic/9/pdf", "/report-file/item/" + uuid.NewString() + "/pdf", "/report-file/contract/" + uuid.NewString() + "/pdf"} {
+	for _, path := range []string{"/report-file/periodic/9/pdf", "/report-file/item/" + uuid.NewString() + "/pdf", "/report-file/contract/" + uuid.NewString() + "/pdf",
+		"/report-file/table/" + w.item + "/pdf"} {
 		if code := w.browser.Send("GET", path, nil).Code; code != http.StatusNotFound {
 			t.Errorf("%s: %d", path, code)
 		}
