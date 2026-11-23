@@ -155,7 +155,6 @@ var ranAtOnce = []string{
 // form kept); TestR5_AHistoryIsFilteredByKindAndPersonAndSearched proves by.
 var askedForMine = []string{
 	"AccountHistoryTests.H10_WhatIDidListsOnlyTheAskingPersonsOwnLines",
-	"PartnerHistoryTests.UC_101_OnePartnersLinesAndWhatICanBeKeptAlone",
 }
 
 // signedByDotNet are the tests that open a link .NET's Data Protection signed, read from a cell of its workbook, which Go's key cannot open by
