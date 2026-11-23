@@ -20,6 +20,7 @@ templ entriesList(p page, query url.Values, rows []entries.Row, more bool, take 
 		<h2 id="entries.title">{ p.words.Of("entries.title") }</h2>
 		<span id="entries.actions" class="head-actions">
 			@searchToggle(p, "entries.searchToggle", "/tab/entries")
+			@columnChooser(p, "entries")
 			<button
 				id="entries.new"
 				class="primary small"
@@ -77,10 +78,43 @@ templ entriesList(p page, query url.Values, rows []entries.Row, more bool, take 
 // entry shows it, with what the caller may do to it - Approve one that waits, gray without the permission; Send a draft; Remove, asked first;
 // Change, gray until Add entry is built - and what shown says (redix-api #166); ✕ and Esc hide it.
 templ entryPanel(p page, row entries.Row, shown said) {
-	<div class="details-head">
-		<h3 id="entry.title">{ p.words.Of("entries.numberOf", strconv.FormatInt(row.Number, 10)) }</h3>
-		<button id="entry.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "entry", p.words.Of("entries.numberOf", strconv.FormatInt(row.Number, 10))) {
+		if row.Status.Name() == "pendingApproval" {
+			<button
+				id="entry.approve"
+				class="primary small"
+				type="button"
+				disabled?={ !p.mayApprove() }
+				title={ p.words.Of("permissions.approveEntries") }
+				hx-post={ "/entry/" + row.ID.String() + "/approve" }
+				hx-target="[id='web.details']"
+			>{ p.words.Of("approvals.approve") }</button>
+			<button
+				id="entry.reject"
+				class="quiet-button"
+				type="button"
+				disabled?={ !p.mayApprove() }
+				title={ p.words.Of("permissions.approveEntries") }
+				hx-get={ "/details/entry/" + row.ID.String() + "?asking=reject" }
+				hx-target="[id='web.details']"
+			>{ p.words.Of("approvals.reject") }</button>
+		}
+		if row.Status.Name() == "draft" && p.mayChange(row) {
+			<button id="entry.send" class="primary small" type="button" hx-post={ "/entry/" + row.ID.String() + "/send" } hx-target="[id='web.details']">{ p.words.Of("entries.send") }</button>
+		}
+		if p.mayChange(row) {
+			<button id="entry.change" class="quiet-button" type="button" hx-get={ "/tab/changeEntry?entry=" + row.ID.String() } hx-target="[id='web.content']">
+				if row.Status.Name() == "rejected" {
+					{ p.words.Of("entries.fix") }
+				} else {
+					{ p.words.Of("entries.edit") }
+				}
+			</button>
+		}
+		if p.mayRemove(row) {
+			<button id="entry.remove" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of("entries.remove") }</button>
+		}
+	}
 	<dl class="facts">
 		<dt id="entry.status.label">{ p.words.Of("entries.status") }</dt>
 		<dd id="entry.status"><span id="entry.status.chip" class={ "state", row.Status.Name() }>{ p.words.Of("entries." + row.Status.Name()) }</span></dd>
@@ -90,6 +124,8 @@ templ entryPanel(p page, row entries.Row, shown said) {
 		}
 		<dt id="entry.date.label">{ p.words.Of("expenses.date") }</dt>
 		<dd id="entry.date">{ dateText(row.EntryDate.Time) }</dd>
+		<dt id="entry.time.label">{ p.words.Of("entries.time") }</dt>
+		<dd id="entry.time">{ timeText(row.RecordedAt, p.location()) }</dd>
 		<dt id="entry.item.label">{ p.words.Of("contracts.item") }</dt>
 		<dd id="entry.item">{ entryTitle(row) }</dd>
 		if row.SupplierName != "" {
@@ -140,44 +176,6 @@ templ entryPanel(p page, row entries.Row, shown said) {
 			<button id="entry.removeConfirm" class="primary small danger" type="button" hx-post={ "/entry/" + row.ID.String() + "/remove" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
 			<button id="entry.removeCancel" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() } hx-target="[id='web.details']">{ p.words.Of("common.cancel") }</button>
 		</div>
-	} else {
-		<div class="details-actions">
-			if row.Status.Name() == "pendingApproval" {
-				<button
-					id="entry.approve"
-					class="primary small"
-					type="button"
-					disabled?={ !p.mayApprove() }
-					title={ p.words.Of("permissions.approveEntries") }
-					hx-post={ "/entry/" + row.ID.String() + "/approve" }
-					hx-target="[id='web.details']"
-				>{ p.words.Of("approvals.approve") }</button>
-				<button
-					id="entry.reject"
-					class="quiet-button"
-					type="button"
-					disabled?={ !p.mayApprove() }
-					title={ p.words.Of("permissions.approveEntries") }
-					hx-get={ "/details/entry/" + row.ID.String() + "?asking=reject" }
-					hx-target="[id='web.details']"
-				>{ p.words.Of("approvals.reject") }</button>
-			}
-			if row.Status.Name() == "draft" && p.mayChange(row) {
-				<button id="entry.send" class="primary small" type="button" hx-post={ "/entry/" + row.ID.String() + "/send" } hx-target="[id='web.details']">{ p.words.Of("entries.send") }</button>
-			}
-			if p.mayChange(row) {
-				<button id="entry.change" class="quiet-button" type="button" hx-get={ "/tab/changeEntry?entry=" + row.ID.String() } hx-target="[id='web.content']">
-					if row.Status.Name() == "rejected" {
-						{ p.words.Of("entries.fix") }
-					} else {
-						{ p.words.Of("entries.edit") }
-					}
-				</button>
-			}
-			if p.mayRemove(row) {
-				<button id="entry.remove" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of("entries.remove") }</button>
-			}
-		</div>
 	}
 }
 
@@ -185,10 +183,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 // was refused (findings row 369), its row leaving the list too, sent in a template as
 // rowBeside's is.
 templ entryGone(p page, entryID uuid.UUID, shown said) {
-	<div class="details-head">
-		<h3 id="entry.title">{ p.words.Of(shown.notice) }</h3>
-		<button id="entry.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "entry", p.words.Of(shown.notice))
 	if shown.refusal != "" {
 		<p id="entry.refusal" class="details-say refusal" role="alert">{ p.words.Of(shown.refusal) }</p>
 	}

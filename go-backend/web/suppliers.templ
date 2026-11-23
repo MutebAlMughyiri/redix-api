@@ -64,10 +64,16 @@ templ suppliersList(p page, shown suppliersShown) {
 // supplierPanel is a supplier in the details panel: its VAT number, mobile and default item, what the register says about it, why its change
 // was refused, and - for whoever keeps the settings - Edit, and Disable or Enable, as the app's row menu offers them.
 templ supplierPanel(p page, supplier suppliers.View, refusal string) {
-	<div class="details-head">
-		<h3 id="supplier.title">{ supplier.Name }</h3>
-		<button id="supplier.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "supplier", supplier.Name) {
+		if p.mayKeepSuppliers() {
+			<button id="suppliers.edit" class="quiet-button" type="button" hx-get={ "/details/supplier/" + supplier.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("suppliers.edit") }</button>
+			if supplier.IsActive {
+				<button id="suppliers.disable" class="quiet-button" type="button" hx-post={ "/supplier/" + supplier.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("suppliers.disable") }</button>
+			} else {
+				<button id="suppliers.enable" class="quiet-button" type="button" hx-post={ "/supplier/" + supplier.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("suppliers.enable") }</button>
+			}
+		}
+	}
 	<dl class="facts">
 		if supplier.VatNumber != "" {
 			<dt id="supplier.vatNumber.label">{ p.words.Of("suppliers.vatNumber") }</dt>
@@ -88,31 +94,12 @@ templ supplierPanel(p page, supplier suppliers.View, refusal string) {
 	if refusal != "" {
 		<p id="supplier.refusal" class="refusal details-say" role="alert">{ p.words.Of(refusal) }</p>
 	}
-	if p.mayKeepSuppliers() {
-		<div id="supplier.actions" class="details-actions">
-			<button id="suppliers.edit" class="quiet-button" type="button" hx-get={ "/details/supplier/" + supplier.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("suppliers.edit") }</button>
-			if supplier.IsActive {
-				<button id="suppliers.disable" class="quiet-button" type="button" hx-post={ "/supplier/" + supplier.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("suppliers.disable") }</button>
-			} else {
-				<button id="suppliers.enable" class="quiet-button" type="button" hx-post={ "/supplier/" + supplier.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("suppliers.enable") }</button>
-			}
-		</div>
-	}
 }
 
 // supplierForm is New supplier or Edit in the details panel, as the app's supplier dialog asks it: the name, the VAT number - naming the
 // supplier that already holds it -, the mobile, and the purchase item its expenses usually go to, or none; and why it could not be kept.
 templ supplierForm(p page, editing suppliers.View, typed supplierTyped, items []structure.CategoryView, refusal, holder string) {
-	<div class="details-head">
-		<h3 id="supplier.title">
-			if editing.ID == uuid.Nil {
-				{ p.words.Of("suppliers.new") }
-			} else {
-				{ p.words.Of("suppliers.edit") }
-			}
-		</h3>
-		<button id="supplier.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "supplier", formTitle(p, editing.ID == uuid.Nil, "suppliers.new", "suppliers.edit"))
 	<form
 		id="supplier.form"
 		class="details-form"

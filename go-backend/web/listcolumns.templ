@@ -1,0 +1,15 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package web
+
+// columnChooser is «الأعمدة» beside a list's search (the owner, 24 Nov 2026): a menu ticking each column the list shows, which keeps the choice
+// and draws the list again once it closes, so a tick never redraws the page under the open menu.
+templ columnChooser(p page, list string) {
+	<button id={ list + ".columns" } class="quiet-button" type="button" popovertarget={ list + ".columns.list" } style={ templ.SafeCSS(anchored("anchor-name", list+".columns")) }>{ p.words.Of("web.columns") }</button>
+	<form id={ list + ".columns.list" } class="filter-list column-list" popover hx-post={ "/columns/" + list } hx-trigger="toggle[newState=='closed']" hx-target="[id='web.content']" style={ templ.SafeCSS(anchored("position-anchor", list+".columns")) }>
+		for _, column := range listColumns[list] {
+			<label id={ list + ".column." + column.key } class="filter-choice"><input id={ list + ".column." + column.key + ".input" } type="checkbox" name="shown" value={ column.key } checked?={ p.view.shows(list, column.key) }/>{ p.words.Of(column.word) }</label>
+		}
+	</form>
+}

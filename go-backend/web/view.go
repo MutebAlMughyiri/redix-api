@@ -26,6 +26,8 @@ type view struct {
 	// Records are the record each tab opened for one keeps, as its page's query: whose Permissions, which item's Columns or Tables, which entry
 	// Change opened.
 	Records map[string]string
+	// Hidden are the columns the person hid, by list (listColumns).
+	Hidden url.Values
 }
 
 // recordTabs are the tabs a page opens for one record, by the query keys that can name it, which show that record again when their title is
@@ -43,6 +45,8 @@ const (
 	tabsCookie = "redix_tabs"
 	// projectCookie keeps the project a person chose to work in, as the app keeps the project it opened (redix-api #165).
 	projectCookie = "redix_project"
+	// columnsCookie keeps the columns a person hid in each list with «الأعمدة» (the owner, 24 Nov 2026).
+	columnsCookie = "redix_columns"
 	// narrowest and widest are the side menu's width limits, detailsNarrowest and detailsWidest the details panel's; the content keeps the rest
 	// (#161 R10, findings row 304).
 	narrowest, widest               = 180, 480
@@ -55,7 +59,8 @@ func viewOf(r *http.Request) view {
 	look := preference(r, lookCookie, url.Values{"top": {"1"}, "status": {"1"}, "side": {"1"}})
 	tabs := preference(r, tabsCookie, url.Values{"tab": {"home"}, "active": {"home"}})
 	v := view{Top: look.Get("top") == "1", Status: look.Get("status") != "0", Side: look.Get("side") == "1",
-		Width: sized(look.Get("width"), 248, narrowest, widest), DetailsWidth: sized(look.Get("details"), 320, detailsNarrowest, detailsWidest)}
+		Width: sized(look.Get("width"), 248, narrowest, widest), DetailsWidth: sized(look.Get("details"), 320, detailsNarrowest, detailsWidest),
+		Hidden: preference(r, columnsCookie, url.Values{})}
 	if chosen, err := r.Cookie(projectCookie); err == nil {
 		v.Project, _ = uuid.Parse(chosen.Value)
 	}

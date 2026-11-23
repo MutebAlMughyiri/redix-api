@@ -87,10 +87,12 @@ templ tablesBeside(p page, shown tablesShown) {
 // tablePanel is a table in the details panel: its kind and how many approved entries it holds, why its change was refused; a subgroup a person
 // named offers Rename, and Delete asked first as the app's swipe asks it, to whoever may shape the structure.
 templ tablePanel(p page, shown tablesShown, table entries.ItemTableView, refusal string) {
-	<div class="details-head">
-		<h3 id="table.title">{ table.Name }</h3>
-		<button id="table.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "table", table.Name) {
+		if p.mayShape() && isNamedSubgroup(table) {
+			<button id="tables.rename" class="quiet-button" type="button" hx-get={ "/details/tables/" + shown.item.ID.String() + "/" + table.ID.String() + "?asking=rename" } hx-target="[id='web.details']">{ p.words.Of("categories.rename") }</button>
+			<button id="tables.delete" class="quiet-button" type="button" hx-get={ "/details/tables/" + shown.item.ID.String() + "/" + table.ID.String() + "?asking=delete" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
+		}
+	}
 	<dl id="table.facts" class="facts">
 		<dt id="table.kind.label">{ p.words.Of("categories.itemType") }</dt>
 		<dd id="table.kind">{ shown.tableLine(p, table) }</dd>
@@ -106,24 +108,12 @@ templ tablePanel(p page, shown tablesShown, table entries.ItemTableView, refusal
 				<button id="table.deleteCancel" class="quiet-button" type="button" hx-get={ "/details/tables/" + shown.item.ID.String() + "/" + table.ID.String() } hx-target="[id='web.details']">{ p.words.Of("common.cancel") }</button>
 			</span>
 		</form>
-	} else if p.mayShape() && isNamedSubgroup(table) {
-		<div id="table.actions" class="details-actions">
-			<button id="tables.rename" class="quiet-button" type="button" hx-get={ "/details/tables/" + shown.item.ID.String() + "/" + table.ID.String() + "?asking=rename" } hx-target="[id='web.details']">{ p.words.Of("categories.rename") }</button>
-			<button id="tables.delete" class="quiet-button" type="button" hx-get={ "/details/tables/" + shown.item.ID.String() + "/" + table.ID.String() + "?asking=delete" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
-		</div>
 	}
 }
 
 // subgroupForm is New subgroup or a subgroup's Rename in the details panel, as the app's dialog asks it: the name; why it could not be kept.
 templ subgroupForm(p page, shown tablesShown, table entries.ItemTableView, name, refusal string) {
-	<div class="details-head">
-		if table.ID == uuid.Nil {
-			<h3 id="table.title">{ p.words.Of("subgroups.new") }</h3>
-		} else {
-			<h3 id="table.title">{ p.words.Of("categories.rename") }</h3>
-		}
-		<button id="table.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "table", formTitle(p, table.ID == uuid.Nil, "subgroups.new", "categories.rename"))
 	<form id="table.form" class="details-form" hx-post={ subgroupFormPath(shown, table) } hx-target="[id='web.details']">
 		<div class="field">
 			<label id="table.name.label" for="table.name">{ p.words.Of("categories.subgroupName") }</label>

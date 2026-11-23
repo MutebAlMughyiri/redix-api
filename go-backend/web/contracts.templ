@@ -89,10 +89,26 @@ templ contractsList(p page, shown contractsShown) {
 // its notes and documents, each handed over (#175 D3), why its change was refused; for whoever keeps the settings, Edit, and Disable
 // or Enable, as the app's card menu offers them; and its report and files, gray until Reports (redix-api #171) opens them.
 templ contractPanel(p page, contract contracts.View, refusal string) {
-	<div class="details-head">
-		<h3 id="contract.title">{ contract.SupplierName }</h3>
-		<button id="contract.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "contract", contract.SupplierName) {
+		if p.mayKeepContracts() {
+			<button id="contracts.edit" class="quiet-button" type="button" hx-get={ "/details/contract/" + contract.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("contracts.edit") }</button>
+			if contract.IsActive {
+				<button id="contracts.disable" class="quiet-button" type="button" hx-post={ "/contract/" + contract.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("contracts.disable") }</button>
+			} else {
+				<button id="contracts.enable" class="quiet-button" type="button" hx-post={ "/contract/" + contract.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("contracts.enable") }</button>
+			}
+		}
+		<button
+			id="contract.report"
+			class="quiet-button"
+			type="button"
+			disabled?={ !p.may(access.SeeReports) || !p.caller.Access.Sees(p.project.ID, contract.ID) }
+			title={ p.words.Of("permissions.seeReports") }
+			hx-get={ "/tab/itemReport?contract=" + contract.ID.String() }
+			hx-target="[id='web.content']"
+		>{ p.words.Of("reports.title") }</button>
+		@reportFiles(p, "contracts.file", "/report-file/contract/"+contract.ID.String())
+	}
 	<dl class="facts">
 		<dt id="contract.item.label">{ p.words.Of("contracts.item") }</dt>
 		<dd id="contract.item">{ contract.ItemName }</dd>
@@ -126,42 +142,13 @@ templ contractPanel(p page, contract contracts.View, refusal string) {
 	if refusal != "" {
 		<p id="contract.refusal" class="refusal details-say" role="alert">{ p.words.Of(refusal) }</p>
 	}
-	<div id="contract.actions" class="details-actions">
-		if p.mayKeepContracts() {
-			<button id="contracts.edit" class="quiet-button" type="button" hx-get={ "/details/contract/" + contract.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("contracts.edit") }</button>
-			if contract.IsActive {
-				<button id="contracts.disable" class="quiet-button" type="button" hx-post={ "/contract/" + contract.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("contracts.disable") }</button>
-			} else {
-				<button id="contracts.enable" class="quiet-button" type="button" hx-post={ "/contract/" + contract.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("contracts.enable") }</button>
-			}
-		}
-		<button
-			id="contract.report"
-			class="quiet-button"
-			type="button"
-			disabled?={ !p.may(access.SeeReports) || !p.caller.Access.Sees(p.project.ID, contract.ID) }
-			title={ p.words.Of("permissions.seeReports") }
-			hx-get={ "/tab/itemReport?contract=" + contract.ID.String() }
-			hx-target="[id='web.content']"
-		>{ p.words.Of("reports.title") }</button>
-		@reportFiles(p, "contracts.file", "/report-file/contract/"+contract.ID.String())
-	</div>
 }
 
 // contractForm is New contract or Edit in the details panel, as the app's contract dialog asks it: the contractor among the suppliers its search
 // finds and the item among those taking contractor payments - for a contract a payment names, only said -, whether it is of open value, its
 // value, unit price, quantity and notes; and why it could not be kept. On Edit, an empty contractor or item keeps the contract's own.
 templ contractForm(p page, editing contracts.View, typed contractTyped, contractors []suppliers.View, items []structure.CategoryView, refusal string) {
-	<div class="details-head">
-		<h3 id="contract.title">
-			if editing.ID == uuid.Nil {
-				{ p.words.Of("contracts.new") }
-			} else {
-				{ p.words.Of("contracts.edit") }
-			}
-		</h3>
-		<button id="contract.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "contract", formTitle(p, editing.ID == uuid.Nil, "contracts.new", "contracts.edit"))
 	<form
 		id="contract.form"
 		class="details-form"

@@ -124,10 +124,27 @@ templ reconciliationCard(p page, latest accounts.Reconciliation, location *time.
 // accountPanel is an account in the details panel: its type, custodian, balance and line, and what whoever manages the project's settings may
 // do to it - Disable or Enable, and Delete, asked first and gray with its reason while the account is in use - and what shown says.
 templ accountPanel(p page, shown accountsShown, account accounts.View, said said) {
-	<div class="details-head">
-		<h3 id="account.title">{ account.Name }</h3>
-		<button id="account.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "account", account.Name) {
+		if p.mayKeepAccounts() {
+			<button id="accounts.edit" class="quiet-button" type="button" hx-get={ "/details/account/" + account.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("accounts.edit") }</button>
+			if account.IsActive {
+				<button id="accounts.disable" class="quiet-button" type="button" hx-post={ "/account/" + account.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("accounts.disable") }</button>
+			} else {
+				<button id="accounts.enable" class="quiet-button" type="button" hx-post={ "/account/" + account.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("accounts.enable") }</button>
+			}
+			<button
+				id="accounts.delete"
+				class="quiet-button"
+				type="button"
+				disabled?={ account.IsUsed }
+				if account.IsUsed {
+					title={ p.words.Of("accounts.accountInUse") }
+				}
+				hx-get={ "/details/account/" + account.ID.String() + "?asking=delete" }
+				hx-target="[id='web.details']"
+			>{ p.words.Of("accounts.delete") }</button>
+		}
+	}
 	<dl class="facts">
 		<dt id="account.type.label">{ p.words.Of("accounts.type") }</dt>
 		<dd id="account.type">{ p.words.Of(groupOf(account).word) }</dd>
@@ -152,25 +169,6 @@ templ accountPanel(p page, shown accountsShown, account accounts.View, said said
 			<button id="account.deleteCancel" class="quiet-button" type="button" hx-get={ "/details/account/" + account.ID.String() } hx-target="[id='web.details']">{ p.words.Of("common.cancel") }</button>
 		</div>
 	} else if p.mayKeepAccounts() {
-		<div class="details-actions">
-			<button id="accounts.edit" class="quiet-button" type="button" hx-get={ "/details/account/" + account.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("accounts.edit") }</button>
-			if account.IsActive {
-				<button id="accounts.disable" class="quiet-button" type="button" hx-post={ "/account/" + account.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("accounts.disable") }</button>
-			} else {
-				<button id="accounts.enable" class="quiet-button" type="button" hx-post={ "/account/" + account.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("accounts.enable") }</button>
-			}
-			<button
-				id="accounts.delete"
-				class="quiet-button"
-				type="button"
-				disabled?={ account.IsUsed }
-				if account.IsUsed {
-					title={ p.words.Of("accounts.accountInUse") }
-				}
-				hx-get={ "/details/account/" + account.ID.String() + "?asking=delete" }
-				hx-target="[id='web.details']"
-			>{ p.words.Of("accounts.delete") }</button>
-		</div>
 		if account.IsUsed {
 			<p id="accounts.deleteReason" class="hint details-say">{ p.words.Of("accounts.accountInUse") }</p>
 		}
@@ -179,10 +177,7 @@ templ accountPanel(p page, shown accountsShown, account accounts.View, said said
 
 // accountGone is the details panel once its account was deleted, saying so, its row leaving the list too.
 templ accountGone(p page, accountID uuid.UUID, said said) {
-	<div class="details-head">
-		<h3 id="account.title">{ p.words.Of(said.notice) }</h3>
-		<button id="account.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "account", p.words.Of(said.notice))
 	if said.refusal != "" {
 		<p id="account.refusal" class="details-say refusal" role="alert">{ p.words.Of(said.refusal) }</p>
 	}
@@ -199,16 +194,7 @@ templ listBeside(p page, shown accountsShown) {
 // accountForm is New account or Edit in the details panel, as the app's account dialog asks it: the name; the type, for a new one only; who
 // holds it, among the project's members - a cash custody needs one -; and why it could not be kept.
 templ accountForm(p page, editing accounts.View, typed accountTyped, members []store.MembersRow, refusal string) {
-	<div class="details-head">
-		<h3 id="account.title">
-			if editing.ID == uuid.Nil {
-				{ p.words.Of("accounts.new") }
-			} else {
-				{ p.words.Of("accounts.edit") }
-			}
-		</h3>
-		<button id="account.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "account", formTitle(p, editing.ID == uuid.Nil, "accounts.new", "accounts.edit"))
 	<form
 		id="account.form"
 		class="details-form"
@@ -252,10 +238,7 @@ templ accountForm(p page, editing accounts.View, typed accountTyped, members []s
 // transferForm is Transfer in the details panel, as the app's transfer dialog asks it: from which active account - its balance now under it -,
 // to which, the amount, the date and notes, and why it could not be made.
 templ transferForm(p page, shown accountsShown, typed transferTyped, refusal string) {
-	<div class="details-head">
-		<h3 id="transfer.title">{ p.words.Of("transfers.title") }</h3>
-		<button id="transfer.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "transfer", p.words.Of("transfers.title"))
 	<form id="transfer.form" class="details-form" hx-post="/transfer" hx-target="[id='web.details']">
 		<div class="field">
 			<label id="transfer.from.label" for="transfer.from">{ p.words.Of("transfers.from") }</label>

@@ -91,11 +91,11 @@ templ entryRows(p page, rows []entries.Row) {
 			<thead>
 				<tr>
 					<th id="entries.head.number">{ p.words.Of("entries.number") }</th>
-					<th id="entries.head.date">{ p.words.Of("expenses.date") }</th>
-					<th id="entries.head.item">{ p.words.Of("contracts.item") }</th>
-					<th id="entries.head.supplier">{ p.words.Of("expenses.supplier") }</th>
-					<th id="entries.head.status">{ p.words.Of("entries.status") }</th>
-					<th id="entries.head.amount" class="amount">{ p.words.Of("expenses.amount") }</th>
+					for _, column := range listColumns["entries"] {
+						if p.view.shows("entries", column.key) {
+							<th id={ "entries.head." + column.key } class={ templ.KV("amount", column.key == "amount") }>{ p.words.Of(column.word) }</th>
+						}
+					}
 				</tr>
 			</thead>
 			<tbody>
@@ -118,11 +118,24 @@ templ entryRow(p page, row entries.Row, outOfBand bool) {
 		{ swapOutOfBand(outOfBand)... }
 	>
 		<td id={ "entries.number." + row.ID.String() }>{ strconv.FormatInt(row.Number, 10) }</td>
-		<td id={ "entries.date." + row.ID.String() }>{ dateText(row.EntryDate.Time) }</td>
-		<td id={ "entries.item." + row.ID.String() }>{ entryTitle(row) }</td>
-		<td id={ "entries.supplier." + row.ID.String() }>{ row.SupplierName }</td>
-		<td id={ "entries.status." + row.ID.String() }><span id={ "entries.status." + row.ID.String() + ".chip" } class={ "state", row.Status.Name() }>{ p.words.Of("entries." + row.Status.Name()) }</span></td>
-		<td id={ "entries.amount." + row.ID.String() } class="amount">{ statement.Money(row.Amount) }</td>
+		if p.view.shows("entries", "date") {
+			<td id={ "entries.date." + row.ID.String() }>{ dateText(row.EntryDate.Time) }</td>
+		}
+		if p.view.shows("entries", "time") {
+			<td id={ "entries.time." + row.ID.String() }>{ timeText(row.RecordedAt, p.location()) }</td>
+		}
+		if p.view.shows("entries", "item") {
+			<td id={ "entries.item." + row.ID.String() }>{ entryTitle(row) }</td>
+		}
+		if p.view.shows("entries", "supplier") {
+			<td id={ "entries.supplier." + row.ID.String() }>{ row.SupplierName }</td>
+		}
+		if p.view.shows("entries", "status") {
+			<td id={ "entries.status." + row.ID.String() }><span id={ "entries.status." + row.ID.String() + ".chip" } class={ "state", row.Status.Name() }>{ p.words.Of("entries." + row.Status.Name()) }</span></td>
+		}
+		if p.view.shows("entries", "amount") {
+			<td id={ "entries.amount." + row.ID.String() } class="amount">{ statement.Money(row.Amount) }</td>
+		}
 	</tr>
 }
 

@@ -65,10 +65,16 @@ templ usersList(p page, shown usersShown) {
 // userPanel is a person in the details panel: their username, role name, mobile and email, how many permissions they hold, why their change was
 // refused; Edit, Permissions, Reset password, and Disable - asked first - or Enable, as the app's row menu offers them.
 templ userPanel(p page, person users.View, said said) {
-	<div class="details-head">
-		<h3 id="user.title">{ person.DisplayName }</h3>
-		<button id="user.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "user", person.DisplayName) {
+		<button id="users.edit" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("users.edit") }</button>
+		<button id="users.permissions" class="quiet-button" type="button" hx-get={ "/tab/userPermissions?user=" + person.ID.String() } hx-target="[id='web.content']">{ p.words.Of("permissions.title") }</button>
+		<button id="users.resetPassword" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() + "?asking=reset" } hx-target="[id='web.details']">{ p.words.Of("users.resetPassword") }</button>
+		if heldHere(person).IsInactive {
+			<button id="users.enable" class="quiet-button" type="button" hx-post={ "/user/" + person.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("users.enable") }</button>
+		} else {
+			<button id="users.disable" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() + "?asking=disable" } hx-target="[id='web.details']">{ p.words.Of("users.disable") }</button>
+		}
+	}
 	<dl class="facts">
 		<dt id="user.username.label">{ p.words.Of("users.username") }</dt>
 		<dd id="user.username">{ person.Username }</dd>
@@ -95,27 +101,13 @@ templ userPanel(p page, person users.View, said said) {
 			<button id="user.disableConfirm" class="primary small danger" type="button" hx-post={ "/user/" + person.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("users.disable") }</button>
 			<button id="user.disableCancel" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() } hx-target="[id='web.details']">{ p.words.Of("common.cancel") }</button>
 		</div>
-	} else {
-		<div id="user.actions" class="details-actions">
-			<button id="users.edit" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("users.edit") }</button>
-			<button id="users.permissions" class="quiet-button" type="button" hx-get={ "/tab/userPermissions?user=" + person.ID.String() } hx-target="[id='web.content']">{ p.words.Of("permissions.title") }</button>
-			<button id="users.resetPassword" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() + "?asking=reset" } hx-target="[id='web.details']">{ p.words.Of("users.resetPassword") }</button>
-			if heldHere(person).IsInactive {
-				<button id="users.enable" class="quiet-button" type="button" hx-post={ "/user/" + person.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("users.enable") }</button>
-			} else {
-				<button id="users.disable" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() + "?asking=disable" } hx-target="[id='web.details']">{ p.words.Of("users.disable") }</button>
-			}
-		</div>
 	}
 }
 
 // userForm is Edit in the details panel, as the app's dialog asks it: the name, mobile and email every project of theirs shares, and the role
 // name they have here; and why it could not be kept.
 templ userForm(p page, person users.View, typed userTyped, refusal string) {
-	<div class="details-head">
-		<h3 id="user.title">{ p.words.Of("users.edit") }</h3>
-		<button id="user.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "user", p.words.Of("users.edit"))
 	<form id="user.form" class="details-form" hx-post={ "/user/" + person.ID.String() + "/edit" } hx-target="[id='web.details']">
 		<div class="field">
 			<label id="users.editName.label" for="users.editName">{ p.words.Of("users.name") }</label>
@@ -145,10 +137,7 @@ templ userForm(p page, person users.View, typed userTyped, refusal string) {
 // resetForm is Reset password in the details panel, as the app's dialog asks it: what it does, the temporary password and its rules; and why it
 // could not be kept.
 templ resetForm(p page, person users.View, refusal string) {
-	<div class="details-head">
-		<h3 id="user.title">{ p.words.Of("users.resetPassword") }</h3>
-		<button id="user.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "user", p.words.Of("users.resetPassword"))
 	<form id="user.resetForm" class="details-form" hx-post={ "/user/" + person.ID.String() + "/reset" } hx-target="[id='web.details']">
 		<p id="users.resetName" class="hint">{ person.DisplayName }</p>
 		<p id="users.resetExplain" class="hint">{ p.words.Of("users.resetExplain") }</p>
@@ -169,10 +158,7 @@ templ resetForm(p page, person users.View, refusal string) {
 // existingForm is Add an existing user in the details panel, as the app's dialog asks it: the username of someone already in REDIX; and why
 // they could not be added.
 templ existingForm(p page, username, refusal string) {
-	<div class="details-head">
-		<h3 id="user.title">{ p.words.Of("users.addExisting") }</h3>
-		<button id="user.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "user", p.words.Of("users.addExisting"))
 	<form id="user.existingForm" class="details-form" hx-post="/user" hx-target="[id='web.details']">
 		<div class="field">
 			<label id="users.existingUsername.label" for="users.existingUsername">{ p.words.Of("users.username") }</label>

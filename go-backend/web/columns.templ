@@ -92,10 +92,14 @@ templ columnsBeside(p page, shown columnsShown) {
 // columnPanel is a column in the details panel: what its row says, a list's choices, why its change was refused; Edit, and Delete for one not
 // core, as the app's row and its swipe offer them to whoever may shape the structure.
 templ columnPanel(p page, shown columnsShown, column structure.ColumnView, refusal string) {
-	<div class="details-head">
-		<h3 id="column.title">{ column.Name }</h3>
-		<button id="column.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "column", column.Name) {
+		if p.mayShape() {
+			<button id="columns.edit" class="quiet-button" type="button" hx-get={ "/details/columns/" + shown.item.ID.String() + "/" + shown.scope() + "/" + column.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("columns.edit") }</button>
+			if !column.IsCore {
+				<button id="columns.delete" class="quiet-button" type="button" hx-get={ "/details/columns/" + shown.item.ID.String() + "/" + shown.scope() + "/" + column.ID.String() + "?asking=delete" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
+			}
+		}
+	}
 	<dl id="column.facts" class="facts">
 		<dt id="column.type.label">{ p.words.Of("columns.type") }</dt>
 		<dd id="column.type">{ columnLine(p, column) }</dd>
@@ -110,24 +114,13 @@ templ columnPanel(p page, shown columnsShown, column structure.ColumnView, refus
 	if refusal != "" {
 		<p id="column.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
 	}
-	if p.mayShape() {
-		<div id="column.actions" class="details-actions">
-			<button id="columns.edit" class="quiet-button" type="button" hx-get={ "/details/columns/" + shown.item.ID.String() + "/" + shown.scope() + "/" + column.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("columns.edit") }</button>
-			if !column.IsCore {
-				<button id="columns.delete" class="quiet-button" type="button" hx-get={ "/details/columns/" + shown.item.ID.String() + "/" + shown.scope() + "/" + column.ID.String() + "?asking=delete" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
-			}
-		</div>
-	}
 }
 
 // columnForm is New column or Edit column in the details panel, as the app's dialogs ask them: the name; a new column's type and, for a list,
 // its choices; required and in reports, fixed on a core column; a list a person added, its choices and new ones. A template's change ends with
 // the app's question, the template only or every item of its type; why it could not be kept.
 templ columnForm(p page, shown columnsShown, column structure.ColumnView, choices, refusal string) {
-	<div class="details-head">
-		<h3 id="column.title">{ p.words.Of(columnFormTitle(column)) }</h3>
-		<button id="column.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "column", p.words.Of(columnFormTitle(column)))
 	<form id="column.form" class="details-form column-form" hx-post={ columnFormPath(shown, column) } hx-target="[id='web.details']">
 		<div class="field">
 			<label id="columns.columnName.label" for="columns.columnName">{ p.words.Of("columns.name") }</label>
@@ -191,10 +184,7 @@ templ applyQuestion(p page) {
 // deleteQuestion is a column's Delete in the details panel, asked first as the app's swipe asks it; a template's column then asks the app's
 // question, deleted from the template only or from every item of the type. Cancel keeps it.
 templ deleteQuestion(p page, shown columnsShown, column structure.ColumnView) {
-	<div class="details-head">
-		<h3 id="column.title">{ column.Name }</h3>
-		<button id="column.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "column", column.Name)
 	<form id="column.deleteForm" class="details-form" hx-post={ shown.path() + "/" + column.ID.String() + "/delete" } hx-target="[id='web.details']">
 		<p id="column.deleteQuestion" class="section-title">{ p.words.Of("swipe.question") }</p>
 		if shown.template {

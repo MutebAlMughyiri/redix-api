@@ -74,22 +74,31 @@ templ partnersList(p page, shown partnersShown) {
 // partnerPanel is a partner in the details panel: their balance and share on one line, as the app's row shows them, and what may be done to them.
 // Their movements are not listed here: Expenses and Revenue show them in the capital item's tables (the owner, 23 Nov 2026, findings row 330).
 templ partnerPanel(p page, shown partnersShown, line partners.CapitalLine, said said) {
-	<div class="details-head">
-		<h3 id="partner.title">{ line.Name }</h3>
-		<button id="partner.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "partner", line.Name) {
+		if partner, found := shown.partnerOf(line.ID); found && p.mayKeepPartners() {
+			<button id="partners.edit" class="quiet-button" type="button" hx-get={ "/details/partner/" + partner.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("partners.edit") }</button>
+			<button
+				id="partners.delete"
+				class="quiet-button"
+				type="button"
+				disabled?={ !partner.MayDelete }
+				hx-get={ "/details/partner/" + partner.ID.String() + "?asking=delete" }
+				hx-target="[id='web.details']"
+			>{ p.words.Of("partners.delete") }</button>
+		}
+	}
 	<p id="partner.figures" class="details-say"><b id="partner.balance" class="money">{ statement.Money(line.Balance.Number()) }</b> · <span id="partner.share">{ shareOf(line.SharePercent) }</span></p>
 	if said.refusal != "" {
 		<p id="partner.refusal" class="refusal details-say" role="alert">{ p.words.Of(said.refusal) }</p>
 	}
 	if partner, found := shown.partnerOf(line.ID); found && p.mayKeepPartners() {
-		@partnerActions(p, partner, said.asking == "delete")
+		@partnerSays(p, partner, said.asking == "delete")
 	}
 }
 
-// partnerActions are what whoever manages the settings may do to a partner in the panel: Edit, and Delete - asked first, saying their movements
-// stay and which of the caller's drafts go with them; gray with its reason while the partner holds capital or waits, others' drafts named.
-templ partnerActions(p page, partner partners.View, asking bool) {
+// partnerSays is what the partner panel says under the partner for whoever keeps the settings: Delete's question once asked, or why the
+// partner may not be deleted and whose drafts hold them; the partner's actions are its head's ⋮ (the owner, 24 Nov 2026).
+templ partnerSays(p page, partner partners.View, asking bool) {
 	if asking && partner.MayDelete {
 		<div id="partner.ask" class="details-say ask">
 			<span id="partner.askQuestion">{ p.words.Of("partners.deleteQuestion") + " " + p.words.Of("partners.deleteKeepsMovements") }</span>
@@ -100,17 +109,6 @@ templ partnerActions(p page, partner partners.View, asking bool) {
 			<button id="partner.deleteCancel" class="quiet-button" type="button" hx-get={ "/details/partner/" + partner.ID.String() } hx-target="[id='web.details']">{ p.words.Of("common.cancel") }</button>
 		</div>
 	} else {
-		<div id="partner.actions" class="details-actions">
-			<button id="partners.edit" class="quiet-button" type="button" hx-get={ "/details/partner/" + partner.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("partners.edit") }</button>
-			<button
-				id="partners.delete"
-				class="quiet-button"
-				type="button"
-				disabled?={ !partner.MayDelete }
-				hx-get={ "/details/partner/" + partner.ID.String() + "?asking=delete" }
-				hx-target="[id='web.details']"
-			>{ p.words.Of("partners.delete") }</button>
-		</div>
 		if !partner.MayDelete {
 			<p id="partners.deleteReason" class="hint details-say">{ p.words.Of("partners.partnerNotDeletable") }</p>
 		}
@@ -123,16 +121,7 @@ templ partnerActions(p page, partner partners.View, asking bool) {
 // partnerForm is New partner or Edit in the details panel, as the app's partner dialog asks it: the name, and their own login among the
 // project's members - none for a partner without one -, with its hint; and why it could not be kept.
 templ partnerForm(p page, editing partners.View, name string, login uuid.UUID, members []store.MembersRow, refusal string) {
-	<div class="details-head">
-		<h3 id="partner.title">
-			if editing.ID == uuid.Nil {
-				{ p.words.Of("partners.new") }
-			} else {
-				{ p.words.Of("partners.edit") }
-			}
-		</h3>
-		<button id="partner.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "partner", formTitle(p, editing.ID == uuid.Nil, "partners.new", "partners.edit"))
 	<form
 		id="partner.form"
 		class="details-form"
@@ -168,10 +157,7 @@ templ partnerForm(p page, editing partners.View, name string, login uuid.UUID, m
 
 // partnerGone is the details panel once its partner was deleted, saying so.
 templ partnerGone(p page) {
-	<div class="details-head">
-		<h3 id="partner.title">{ p.words.Of("partners.deleted") }</h3>
-		<button id="partner.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "partner", p.words.Of("partners.deleted"))
 }
 
 // partnersBeside is Partners again, carried out of band beside the panel, once a partner was added, changed or deleted.

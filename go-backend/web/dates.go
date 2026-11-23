@@ -22,6 +22,11 @@ func momentText(at moment.Moment, location *time.Location) string {
 	return at.In(location).Format("02.01.2006 15:04")
 }
 
+// timeText is the time a moment falls at in location, the project's time zone, as the web writes it: 14:05 (the owner, 24 Nov 2026).
+func timeText(at moment.Moment, location *time.Location) string {
+	return at.In(location).Format("15:04")
+}
+
 // typedDateText is a date as a date field sent it, 2026-11-23, as the web writes a day; what is no date stays as it was typed.
 func typedDateText(typed string) string {
 	day, err := time.Parse(time.DateOnly, typed)

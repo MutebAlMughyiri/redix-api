@@ -1,0 +1,45 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package web
+
+import (
+	"net/http"
+	"slices"
+)
+
+// listColumn is a column a person may show or hide in a list: its key in the list's cells and the word of its head.
+type listColumn struct{ key, word string }
+
+// listColumns are each list's columns a person chooses among with «الأعمدة» (the owner, 24 Nov 2026), its first column, which names the row,
+// always shown.
+var listColumns = map[string][]listColumn{
+	"entries": {{"date", "expenses.date"}, {"time", "entries.time"}, {"item", "contracts.item"}, {"supplier", "expenses.supplier"},
+		{"status", "entries.status"}, {"amount", "expenses.amount"}},
+}
+
+// shows says whether the list's column key is shown: every column but those the person hid.
+func (v view) shows(list, key string) bool { return !slices.Contains(v.Hidden[list], key) }
+
+// chooseColumns keeps the columns the «الأعمدة» menu of the list the path names left shown, hiding the others, in their cookie, and draws the
+// tab in front again with them; 404 for a list with no choice of columns.
+func (s site) chooseColumns(w http.ResponseWriter, r *http.Request) {
+	list := r.PathValue("list")
+	columns, known := listColumns[list]
+	if !known || r.ParseForm() != nil {
+		http.NotFound(w, r)
+		return
+	}
+	hidden := viewOf(r).Hidden
+	hidden.Del(list)
+	for _, column := range columns {
+		if !slices.Contains(r.PostForm["shown"], column.key) {
+			hidden.Add(list, column.key)
+		}
+	}
+	setPreference(w, columnsCookie, hidden.Encode())
+	s.turn(w, r, func(v view) view {
+		v.Hidden = hidden
+		return v
+	})
+}

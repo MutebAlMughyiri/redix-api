@@ -773,6 +773,52 @@ func TestWeb_R380_ALanguagesWordsAreReadOnceAndKept(t *testing.T) {
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `المصروفات`)
 }
 
+// The owner, 24 Nov 2026 (findings row 385): a record's actions stand in its panel head's ⋮ menu, none under its details; a menu with no action
+// is drawn empty, so the stylesheet hides its ⋮, and choosing an action closes the menu.
+func TestWeb_R24Nov_ARecordsActionsStandInItsPanelHeadsMenu(t *testing.T) {
+	w := newWorking(t)
+	sent := w.sent(30)
+	w.home()
+	panel := w.browser.Send("GET", "/details/entry/"+sent, nil).Body.String()
+	has(t, panel, `<button id="entry.actions" class="x panel-actions" type="button" popovertarget="entry.actionsMenu" aria-label="الإجراءات"`)
+	has(t, panel, `class="menu-pop panel-menu" popover hx-on:click="if (event.target.closest('button')) this.hidePopover()"`)
+	menu := panel[strings.Index(panel, `id="entry.actionsMenu"`):strings.Index(panel, `id="entry.close"`)]
+	has(t, menu, `id="entry.approve"`)
+	lacks(t, panel, `details-actions"`)
+	member, _ := w.Person("User B")
+	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	browser := w.Browser()
+	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.Send("POST", "/project/"+w.id, nil)
+	has(t, browser.Send("GET", "/details/account/"+w.account, nil).Body.String(), `></div><button id="account.close"`)
+}
+
+// The owner, 24 Nov 2026: Entries shows when each entry was recorded, in the project's time, and its panel too; «الأعمدة» hides and shows the
+// list's columns, kept for the next visit, the number always shown; a list with no choice of columns is not found.
+func TestWeb_R24Nov_EntriesShowTheirTimeAndTheColumnsChosen(t *testing.T) {
+	w := newWorking(t)
+	sent := w.sent(30)
+	w.home()
+	recorded := w.Clock.Now().In(zones.Location("Asia/Riyadh")).Format("15:04")
+	list := w.browser.Send("GET", "/tab/entries", nil).Body.String()
+	has(t, list, `<th id="entries.head.time" class="">الوقت</th>`)
+	has(t, list, `<td id="entries.time.`+sent+`">`+recorded+`</td>`)
+	has(t, list, `<button id="entries.columns" class="quiet-button" type="button" popovertarget="entries.columns.list"`)
+	has(t, list, `<input id="entries.column.supplier.input" type="checkbox" name="shown" value="supplier" checked>`)
+	has(t, w.browser.Send("GET", "/details/entry/"+sent, nil).Body.String(), `<dd id="entry.time">`+recorded+`</dd>`)
+	chosen := w.browser.Send("POST", "/columns/entries", url.Values{"shown": {"date", "item", "status", "amount"}}).Body.String()
+	lacks(t, chosen, `id="entries.head.time"`)
+	lacks(t, chosen, `id="entries.head.supplier"`)
+	lacks(t, chosen, `id="entries.supplier.`+sent+`"`)
+	has(t, chosen, `<td id="entries.number.`+sent+`">`)
+	again := w.browser.Send("GET", "/tab/entries", nil).Body.String()
+	lacks(t, again, `id="entries.head.time"`)
+	has(t, again, `<input id="entries.column.time.input" type="checkbox" name="shown" value="time">`)
+	if answered := w.browser.Send("POST", "/columns/nothing", url.Values{"shown": {"date"}}); answered.Code != http.StatusNotFound {
+		t.Errorf("a list with no columns to choose: %d", answered.Code)
+	}
+}
+
 // sent records an entry of amount into the item's table and sends it for approval; it is the entry's id.
 func (w working) sent(amount int) string {
 	w.t.Helper()

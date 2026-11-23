@@ -111,6 +111,7 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("GET /tab/{name}", s.openTab)
 	mux.HandleFunc("DELETE /tab/{name}", s.closeTab)
 	mux.HandleFunc("POST /view", s.keepView)
+	mux.HandleFunc("POST /columns/{list}", s.chooseColumns)
 	mux.HandleFunc("GET /details/entry/{id}", s.entryDetails)
 	mux.HandleFunc("POST /entry/{id}/{action}", s.entryAction)
 	mux.HandleFunc("POST /entry", s.recordEntry)

@@ -297,6 +297,9 @@ type Row struct {
 	// Changeable says whether the caller may change or delete the entry as refusalOfChange decides it (BR-42), for the web's panel to ask
 	// rather than decide again (redix-api #166); the app's answer does not carry it.
 	Changeable bool `json:"-"`
+	// RecordedAt is when the entry was recorded, the time the web's lists and panel show beside its date (the owner, 24 Nov 2026), until an
+	// entry's date holds its own time; the app's answer does not carry it.
+	RecordedAt moment.Moment `json:"-"`
 	// Removable says whether the caller may take the entry away as refusalOfRemove decides it (findings row 376); the app's answer does not
 	// carry it.
 	Removable bool `json:"-"`
@@ -314,7 +317,7 @@ type File struct {
 
 func (f facts) row(entry store.Entry, userID uuid.UUID) Row {
 	supplier := f.supplierOf(entry)
-	return Row{ID: entry.ID, Number: entry.Number, Kind: kindOf(entry.Kind), Status: statusOf(entry.Status), EntryDate: entry.EntryDate, Amount: entry.Amount,
+	return Row{ID: entry.ID, Number: entry.Number, Kind: kindOf(entry.Kind), Status: statusOf(entry.Status), EntryDate: entry.EntryDate, RecordedAt: entry.CreatedAt, Amount: entry.Amount,
 		ItemName: f.itemNameOf(entry), SupplierName: supplier.Name, InvoiceNumber: f.invoices[entry.ID],
 		AuthorName: f.authors[entry.CreatedByUserID], IsMine: entry.CreatedByUserID == userID, PartnerName: f.partners[f.capital[entry.ID]],
 		Description: entry.Description, AccountName: f.accounts[entry.AccountID], PaymentMethodName: f.paymentMethods[f.expenses[entry.ID].PaymentMethodID],

@@ -57,10 +57,17 @@ templ methodsBeside(p page, shown methodsShown) {
 // methodPanel is a payment method in the details panel: the accounts it pays from, that it is disabled, why its change was refused; Rename,
 // Disable or Enable, and Delete asked first as the app's swipe asks it, to whoever manages the settings.
 templ methodPanel(p page, shown methodsShown, method settings.PaymentMethod, said said) {
-	<div class="details-head">
-		<h3 id="paymentMethod.title">{ method.Name }</h3>
-		<button id="paymentMethod.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "paymentMethod", method.Name) {
+		if p.mayKeepMethods() {
+			<button id="paymentMethods.rename" class="quiet-button" type="button" hx-get={ "/details/payment-method/" + method.ID.String() + "?asking=rename" } hx-target="[id='web.details']">{ p.words.Of("paymentMethods.rename") }</button>
+			if method.IsActive {
+				<button id="paymentMethods.disable" class="quiet-button" type="button" hx-post={ "/payment-method/" + method.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("paymentMethods.disable") }</button>
+			} else {
+				<button id="paymentMethods.enable" class="quiet-button" type="button" hx-post={ "/payment-method/" + method.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("paymentMethods.enable") }</button>
+			}
+			<button id="paymentMethods.delete" class="quiet-button" type="button" hx-get={ "/details/payment-method/" + method.ID.String() + "?asking=delete" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
+		}
+	}
 	<p id="paymentMethod.paysFrom" class="hint">{ shown.paysFromLine(p, method) }</p>
 	if !method.IsActive {
 		<p id="paymentMethod.disabled" class="hint">{ p.words.Of("paymentMethods.disabled") }</p>
@@ -76,30 +83,13 @@ templ methodPanel(p page, shown methodsShown, method settings.PaymentMethod, sai
 				<button id="paymentMethod.deleteCancel" class="quiet-button" type="button" hx-get={ "/details/payment-method/" + method.ID.String() } hx-target="[id='web.details']">{ p.words.Of("common.cancel") }</button>
 			</span>
 		</form>
-	} else if p.mayKeepMethods() {
-		<div id="paymentMethod.actions" class="details-actions">
-			<button id="paymentMethods.rename" class="quiet-button" type="button" hx-get={ "/details/payment-method/" + method.ID.String() + "?asking=rename" } hx-target="[id='web.details']">{ p.words.Of("paymentMethods.rename") }</button>
-			if method.IsActive {
-				<button id="paymentMethods.disable" class="quiet-button" type="button" hx-post={ "/payment-method/" + method.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("paymentMethods.disable") }</button>
-			} else {
-				<button id="paymentMethods.enable" class="quiet-button" type="button" hx-post={ "/payment-method/" + method.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("paymentMethods.enable") }</button>
-			}
-			<button id="paymentMethods.delete" class="quiet-button" type="button" hx-get={ "/details/payment-method/" + method.ID.String() + "?asking=delete" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
-		</div>
 	}
 }
 
 // methodForm is New payment method or Rename in the details panel, as the app's dialog asks it: the name, then the active accounts it pays from,
 // each ticked as the method pays from it, every one for a new method; why it could not be kept.
 templ methodForm(p page, shown methodsShown, method settings.PaymentMethod, name, refusal string) {
-	<div class="details-head">
-		if method.ID == uuid.Nil {
-			<h3 id="paymentMethod.title">{ p.words.Of("paymentMethods.new") }</h3>
-		} else {
-			<h3 id="paymentMethod.title">{ p.words.Of("paymentMethods.rename") }</h3>
-		}
-		<button id="paymentMethod.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "paymentMethod", formTitle(p, method.ID == uuid.Nil, "paymentMethods.new", "paymentMethods.rename"))
 	<form id="paymentMethod.form" class="details-form" hx-post={ methodFormPath(method) } hx-target="[id='web.details']">
 		<div class="field">
 			<label id="paymentMethod.name.label" for="paymentMethod.name">{ p.words.Of("paymentMethods.name") }</label>
