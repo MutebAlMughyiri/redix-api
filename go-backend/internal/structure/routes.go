@@ -548,6 +548,17 @@ func NextTablePlace(ctx context.Context, q *store.Queries, itemID uuid.UUID) (in
 	return last + 1, errors.Join(err, contractsErr, partnersErr)
 }
 
+// CapitalItemOf is projectID's capital item, رأس المال, the one every partner's money goes into; uuid.Nil when it has none (findings row 361).
+func CapitalItemOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (uuid.UUID, error) {
+	items, err := q.ItemsOf(ctx, projectID)
+	for _, item := range items {
+		if item.Type == int64(Capital) {
+			return item.ID, err
+		}
+	}
+	return uuid.Nil, err
+}
+
 // Offers says whether entering kind in projectID offers the item itemID (ProjectStructure.OfferedItemAsync, AC-05.3, AC-38.1): an item of the
 // project, active in an active category, of a type kind is offered.
 func Offers(ctx context.Context, q *store.Queries, projectID, itemID uuid.UUID, kind ItemType) (bool, error) {

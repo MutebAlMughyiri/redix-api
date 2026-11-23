@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -170,7 +171,7 @@ func (g registers) valuesOf(columns []store.ItemColumn, entry store.Entry, known
 		case "description":
 			value = entry.Description
 		case "date":
-			value = entry.EntryDate.Format("2006-01-02")
+			value = entry.EntryDate.Format(time.DateOnly)
 		case "supplier", "contract":
 			value = known.supplierOf(entry).Name
 		case "account":

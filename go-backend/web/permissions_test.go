@@ -74,7 +74,7 @@ func TestWeb_FR03_EveryControlAPermissionGatesIsUsableWithItAndNotWithout(t *tes
 	w.home()
 	for _, gate := range w.gates(draft, sent, approved) {
 		table, scope, in := "project_permissions", "project_id = ? AND ", []any{w.id}
-		if gate.permission == access.ApproveProjects {
+		if !gate.permission.InAProject() {
 			table, scope, in = "system_permissions", "", nil
 		}
 		w.Exec(`DELETE FROM `+table+` WHERE `+scope+`user_id = ? AND permission = ?`, append(in, w.manager, gate.permission)...)

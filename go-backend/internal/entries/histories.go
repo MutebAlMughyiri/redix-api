@@ -329,13 +329,9 @@ func PartnerHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	if err != nil {
 		return nil, err
 	}
-	seesAll, chosen := caller.Access.Holds(c.ProjectID, access.SeeAllCapital), caller.Access.ChosenIn(c.ProjectID)
-	if !caller.Access.Holds(c.ProjectID, access.SeeChosenCapital) {
-		chosen = nil
-	}
 	var shown []uuid.UUID
 	for _, partner := range partners {
-		if seesAll || slices.Contains(chosen, partner.ID) {
+		if caller.Access.SeesCapitalOf(c.ProjectID, partner.ID) {
 			shown = append(shown, partner.ID)
 		}
 	}

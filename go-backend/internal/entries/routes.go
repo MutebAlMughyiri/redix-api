@@ -153,13 +153,7 @@ func itemOf(c changes.Change, entry store.Entry, known facts) (uuid.UUID, error)
 	if entry.Kind != ledger.CapitalIn && entry.Kind != ledger.CapitalOut {
 		return itemID, nil
 	}
-	items, err := c.Q.ItemsOf(c.Ctx, entry.ProjectID)
-	for _, item := range items {
-		if item.Type == int64(structure.Capital) {
-			itemID = item.ID
-		}
-	}
-	return itemID, err
+	return structure.CapitalItemOf(c.Ctx, c.Q, entry.ProjectID)
 }
 
 // missingOfEntry is the required columns the entry gives no value, among those of its item its kind is asked (EntriesEndpoints.MissingOfAsync): an
@@ -495,14 +489,10 @@ func (s Routes) seenBy(c changes.Change, caller access.Caller) ([]store.Entry, f
 // seenAmong is those of entries caller may see, in their order (EntriesEndpoints.SeenByAsync): a draft only for who entered it (BR-42), and a
 // partner's money only for whoever sees that partner (BR-31).
 func (f facts) seenAmong(caller access.Caller, projectID uuid.UUID, entries []store.Entry) []store.Entry {
-	seesAll, chosen := caller.Access.Holds(projectID, access.SeeAllCapital), caller.Access.ChosenIn(projectID)
-	if !caller.Access.Holds(projectID, access.SeeChosenCapital) {
-		chosen = nil
-	}
 	var seen []store.Entry
 	for _, entry := range entries {
 		partner, isCapital := f.capital[entry.ID]
-		if (entry.Status != ledger.Draft || entry.CreatedByUserID == caller.UserID) && (seesAll || !isCapital || slices.Contains(chosen, partner)) &&
+		if (entry.Status != ledger.Draft || entry.CreatedByUserID == caller.UserID) && (!isCapital || caller.Access.SeesCapitalOf(projectID, partner)) &&
 			f.tableSeen(caller.Access, projectID, entry.ID) {
 			seen = append(seen, entry)
 		}

@@ -24,7 +24,7 @@ import (
 )
 
 // The numbered periodic report that replaces the manual statement (UC-053, FR-29, PeriodicReportsEndpoints): issued once from what is approved,
-// and kept as issued, every figure, so nothing approved later changes it (BR-26). Its PDF (UC-054) and workbook (UC-055) are still on .NET.
+// and kept as issued, every figure, so nothing approved later changes it (BR-26).
 
 type reportAccount struct {
 	Name    string               `json:"name"`

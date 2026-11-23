@@ -75,8 +75,8 @@ func vatSection(sheet *statement.Worksheet, first int, rows []entries.VatRow, ra
 // vatWorkbook is the كشف الضريبة from the query's from to its to as the accountant's workbook, at the rate of the config value vatRatePercent
 // (D18, D19); a period ending before it starts answers invalidPeriod.
 func (s Routes) vatWorkbook(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	from, fromErr := time.Parse("2006-01-02", r.URL.Query().Get("from"))
-	to, toErr := time.Parse("2006-01-02", r.URL.Query().Get("to"))
+	from, fromErr := time.Parse(time.DateOnly, r.URL.Query().Get("from"))
+	to, toErr := time.Parse(time.DateOnly, r.URL.Query().Get("to"))
 	switch {
 	case fromErr != nil || toErr != nil:
 		problem.Status(w, r, http.StatusBadRequest)
@@ -99,5 +99,5 @@ func (s Routes) vatWorkbook(w http.ResponseWriter, r *http.Request, _ access.Cal
 		return
 	}
 	file, err := vatWorkbookOf(quarters, rate)
-	s.sendFile(w, r, file, excelType, fmt.Sprintf("vat-%s-%s.xlsx", from.Format("2006-01-02"), to.Format("2006-01-02")), err)
+	s.sendFile(w, r, file, excelType, fmt.Sprintf("vat-%s-%s.xlsx", from.Format(time.DateOnly), to.Format(time.DateOnly)), err)
 }

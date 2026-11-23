@@ -440,7 +440,6 @@ func Offered(c changes.Change, held access.Access) ([]OfferedCategory, error) {
 	return views, nil
 }
 
-// ItemTableView is part of what GET /projects/{projectId}/items/{itemId}/tables (UC-012) answers.
 // ItemTableView is one of an item's tables as the app's Tables lists it, and the web's: its kind, name and how many approved entries it holds.
 type ItemTableView struct {
 	ID    uuid.UUID `json:"id"`
@@ -510,12 +509,8 @@ func ItemTablesOf(c changes.Change, itemID uuid.UUID, held access.Access) ([]Ite
 			views = append(views, ItemTableView{ID: contract.ID, Kind: named{contractTable, tableKinds}, Name: contract.SupplierName, place: contract.SortOrder})
 		}
 	}
-	seesAll, chosen := held.Holds(c.ProjectID, access.SeeAllCapital), held.ChosenIn(c.ProjectID)
-	if !held.Holds(c.ProjectID, access.SeeChosenCapital) {
-		chosen = nil
-	}
 	for _, partner := range partners {
-		if !partner.IsDeleted && (seesAll || slices.Contains(chosen, partner.ID)) {
+		if !partner.IsDeleted && held.SeesCapitalOf(c.ProjectID, partner.ID) {
 			views = append(views, ItemTableView{ID: partner.ID, Kind: named{partnerTable, tableKinds}, Name: partner.Name, place: partner.SortOrder})
 		}
 	}

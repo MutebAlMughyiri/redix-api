@@ -58,7 +58,7 @@ func (m *Moment) UnmarshalJSON(data []byte) error {
 }
 
 // dateLayout is how a date is kept and written.
-const dateLayout = "2006-01-02"
+const dateLayout = time.DateOnly
 
 // Date is a calendar day with no time, such as an entry's date.
 type Date struct{ time.Time }

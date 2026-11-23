@@ -51,7 +51,7 @@ func gatedRoutes(t *testing.T, api *testapi.API, project string) []gatedRoute {
 				continue
 			}
 			permission := access.Permission(found[1])
-			inProject := strings.HasPrefix(path, "/projects/{projectId}") && permission != access.ApproveProjects
+			inProject := strings.HasPrefix(path, "/projects/{projectId}") && permission.InAProject()
 			address := path
 			if inProject {
 				address = strings.Replace(address, "{projectId}", project, 1)
@@ -87,7 +87,7 @@ func TestFR03_EveryRouteRefusesWhoeverLacksItsPermissionAndOpensOnceItIsHeld(t *
 			if permission.Number() < 19 {
 				api.Exec(`INSERT OR IGNORE INTO system_permissions (id, user_id, permission) VALUES (?, ?, ?)`, uuid.NewString(), everywhere, permission)
 			}
-			if permission != access.ApproveProjects {
+			if permission.InAProject() {
 				api.Exec(`INSERT OR IGNORE INTO project_permissions (id, project_id, user_id, permission) VALUES (?, ?, ?, ?)`, uuid.NewString(), project, member,
 					permission)
 			}

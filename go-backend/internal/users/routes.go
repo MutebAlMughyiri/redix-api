@@ -328,7 +328,7 @@ func Create(c changes.Change, typed NewPerson) (uuid.UUID, error) {
 	if utf8.RuneCountInString(roleName) > roleNameMaxLength {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidRoleName")
 	}
-	if slices.Contains(typed.Permissions, access.ApproveProjects) ||
+	if slices.ContainsFunc(typed.Permissions, func(permission access.Permission) bool { return !permission.InAProject() }) ||
 		(slices.Contains(typed.Permissions, access.SeeAllCapital) && slices.Contains(typed.Permissions, access.SeeChosenCapital)) {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
@@ -447,7 +447,7 @@ func Give(c changes.Change, userID uuid.UUID, permission string) error {
 		return err
 	}
 	given, ok := access.Named(permission)
-	if !ok || given == access.ApproveProjects {
+	if !ok || !given.InAProject() {
 		return changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
 	return changeOf(c).give(c.ProjectID, userID, given)
@@ -466,7 +466,7 @@ func Take(c changes.Change, userID uuid.UUID, permission string) error {
 		return err
 	}
 	taking, ok := access.Named(permission)
-	if !ok || taking == access.ApproveProjects {
+	if !ok || !taking.InAProject() {
 		return changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
 	return changeOf(c).take(c.ProjectID, userID, taking)

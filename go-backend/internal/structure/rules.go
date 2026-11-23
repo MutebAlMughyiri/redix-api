@@ -482,7 +482,7 @@ func Accepts(row store.ItemColumn, value string) bool {
 		typed, ok := fixed.TypedIn(value)
 		return ok && typed.Number >= 0 && typed.Number.IsAcceptableMoney()
 	case Date:
-		_, err := time.Parse("2006-01-02", value)
+		_, err := time.Parse(time.DateOnly, value)
 		return err == nil && len(value) == 10
 	case List:
 		return one.choiceOf(value).ID != uuid.Nil

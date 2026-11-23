@@ -595,7 +595,7 @@ func requestOf(row fileRow, at place, columns []store.ItemColumn, options map[st
 		case key == "description":
 			request.Description = value
 		case key == "date":
-			if day, err := time.Parse("2006-01-02", value); err == nil {
+			if day, err := time.Parse(time.DateOnly, value); err == nil {
 				request.Date = moment.Date{Time: day}
 			}
 		case key == "total" || key == "amount":

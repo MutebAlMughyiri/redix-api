@@ -13,7 +13,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
@@ -131,7 +130,7 @@ func cellOf(column entries.ReportColumn, value string) any {
 	if value == "" {
 		return nil
 	}
-	if day, err := time.Parse("2006-01-02", value); err == nil && column.DataType == structure.Date {
+	if day, err := time.Parse(time.DateOnly, value); err == nil && column.DataType == structure.Date {
 		return day
 	}
 	if typed, ok := fixed.TypedIn(value); ok && (column.DataType == structure.Number || column.DataType == structure.Amount) {
@@ -172,18 +171,13 @@ func contractsWorkbookOf(projectName string, list []contracts.View) ([]byte, err
 // (BR-31).
 func (s Routes) itemFile(isPdf bool) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-		s.sendItemFile(w, r, caller, isPdf)
+		c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
+		report, err := entries.ItemReportIn(c, web.ID(r, "itemId"))
+		if changes.Answered(w, r, err) {
+			return
+		}
+		s.sendReport(w, r, c, report, "item", isPdf)
 	}
-}
-
-func (s Routes) sendItemFile(w http.ResponseWriter, r *http.Request, caller access.Caller, isPdf bool) {
-	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
-	item, err := changes.Found(c.Q.ItemOf(c.Ctx, store.ItemOfParams{ID: web.ID(r, "itemId"), ProjectID: c.ProjectID}))
-	if changes.Answered(w, r, err) {
-		return
-	}
-	report, err := entries.ItemReportOf(c, item, func(partnerID uuid.UUID) bool { return caller.Access.SeesCapitalOf(c.ProjectID, partnerID) })
-	s.sendReport(w, r, c, report, "item", isPdf, err)
 }
 
 // contractFile is one contract's report as a PDF or a workbook, from the item report's own writers (the owner, 12 Nov 2026); 404 for a contract of
@@ -195,20 +189,16 @@ func (s Routes) contractFile(isPdf bool) access.Handler {
 		if changes.Answered(w, r, err) {
 			return
 		}
-		s.sendReport(w, r, c, report, "contract", isPdf, nil)
+		s.sendReport(w, r, c, report, "contract", isPdf)
 	}
 }
 
 // sendReport sends report as name.pdf, or as name.xlsx whose «المرفق» cells open their files by links on the address r came to (the owner, 16 Nov
 // 2026).
-func (s Routes) sendReport(w http.ResponseWriter, r *http.Request, c changes.Change, report entries.ItemReport, name string, isPdf bool, err error) {
-	if err == nil && isPdf {
+func (s Routes) sendReport(w http.ResponseWriter, r *http.Request, c changes.Change, report entries.ItemReport, name string, isPdf bool) {
+	if isPdf {
 		file, err := ReportPdfOf(s.typst, report)
 		s.sendFile(w, r, file, pdfType, name+".pdf", err)
-		return
-	}
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
 		return
 	}
 	file, err := ReportWorkbookOf(r, c, s.links, report)

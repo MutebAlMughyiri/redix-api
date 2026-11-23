@@ -57,6 +57,10 @@ var All = []Permission{ApproveProjects, ManageUsers, ReadProject, SeeAllCapital,
 // Number is the permission's place in All, as History keeps it.
 func (p Permission) Number() int { return slices.Index(All, p) }
 
+// InAProject says whether p is ticked in a project: every permission but approving projects, which someone holds everywhere or not at all
+// (BR-29, findings row 362).
+func (p Permission) InAProject() bool { return p != ApproveProjects }
+
 // Named is the permission name names, whatever its case, as Enum.TryParse read it with ignoreCase.
 func Named(name string) (Permission, bool) {
 	for _, permission := range All {
@@ -142,9 +146,6 @@ func (a Access) In(projectID uuid.UUID) []Permission {
 
 // Everywhere is what the person holds across the system, which the session tells the app; empty, never nil, when nothing.
 func (a Access) Everywhere() []Permission { return append([]Permission{}, a.everywhere...) }
-
-// ChosenIn is the partners of projectID chosen for the person (#106); empty when none are.
-func (a Access) ChosenIn(projectID uuid.UUID) []uuid.UUID { return a.chosen[projectID] }
 
 // Book reads each person's access at most once and keeps it until the next committed write, so a change counts on the person's next request
 // (AccessCache, AccessChanges, #120 D1). Kept, it answers in about 67 ns; read again, in about 77 µs (measured 16 Nov 2026).

@@ -352,7 +352,7 @@ func permissionsNamed(names []string, fits func(access.Permission) bool, unfit s
 	for _, name := range names {
 		permission, known := access.Named(name)
 		switch {
-		case !known || permission == access.ApproveProjects || permission == access.ReadProject:
+		case !known || !permission.InAProject() || permission == access.ReadProject:
 			return nil, "invalidPermission"
 		case !fits(permission):
 			return nil, unfit

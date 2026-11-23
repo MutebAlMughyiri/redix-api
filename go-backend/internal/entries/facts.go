@@ -251,7 +251,7 @@ func (f facts) accountWaitingOf(entry store.Entry) fixed.Total {
 	if entry.Status == ledger.Draft && ledger.Signed(entry.Kind, fixed.Counted(entry.Amount)).Number() < 0 {
 		return waiting.Plus(fixed.Counted(entry.Amount))
 	}
-	return waiting.Plus(fixed.Total{})
+	return waiting
 }
 
 // accountShortByOf is how much more what waits to leave the entry's account takes than it holds, for an entry taking money out not yet decided;
@@ -441,8 +441,8 @@ type search struct {
 // number.
 func searchOf(query url.Values) search {
 	s := search{text: strings.TrimSpace(query.Get("text")), mine: strings.EqualFold(query.Get("mine"), "true"), kinds: query["kinds"], statuses: query["statuses"]}
-	s.from, _ = time.Parse("2006-01-02", query.Get("from"))
-	s.to, _ = time.Parse("2006-01-02", query.Get("to"))
+	s.from, _ = time.Parse(time.DateOnly, query.Get("from"))
+	s.to, _ = time.Parse(time.DateOnly, query.Get("to"))
 	s.number, _ = strconv.ParseInt(query.Get("number"), 10, 64)
 	s.narrowsNothing = s.text == "" && !s.mine && len(s.kinds) == 0 && len(s.statuses) == 0 && s.from.IsZero() && s.to.IsZero() && s.number == 0
 	return s

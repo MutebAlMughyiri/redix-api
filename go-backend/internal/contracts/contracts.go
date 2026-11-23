@@ -275,9 +275,10 @@ func keep(c changes.Change, action history.Action, before, after store.Contract,
 	if err := c.Q.SaveContract(c.Ctx, store.SaveContractParams(after)); err != nil {
 		return err
 	}
-	was, is := history.Changed(fields(before), fields(after))
-	if action == history.Create {
-		was, is = nil, fields(after)
+	var was map[string]any
+	is := fields(after)
+	if action != history.Create {
+		was, is = history.Changed(fields(before), fields(after))
 	}
 	if err := c.Record(action, "Contracts", after.ID, was, is); err != nil {
 		return err
@@ -353,10 +354,6 @@ type amendContractRequest struct {
 func (s Routes) amend(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request amendContractRequest
 	if !web.Read(w, r, &request) {
-		return
-	}
-	if refused := request.refusal(); refused != "" {
-		problem.Refuse(w, r, http.StatusBadRequest, refused)
 		return
 	}
 	s.writer.Done(w, r, caller, func(c changes.Change) error {

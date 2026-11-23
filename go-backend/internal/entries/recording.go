@@ -511,11 +511,9 @@ func removeRows(c changes.Change, entryID uuid.UUID, files []store.EntryFilesOfR
 		return err
 	}
 	for _, row := range expenses {
-		if row.EntryID == entryID {
-			if err := c.Remove("ExpenseDetails", entryID, map[string]any{"ItemId": row.ItemID, "SubgroupId": row.SubgroupID, "PaymentMethodId": row.PaymentMethodID},
-				func() error { return c.Q.RemoveExpenseDetails(c.Ctx, entryID) }); err != nil {
-				return err
-			}
+		if err := c.Remove("ExpenseDetails", entryID, map[string]any{"ItemId": row.ItemID, "SubgroupId": row.SubgroupID, "PaymentMethodId": row.PaymentMethodID},
+			func() error { return c.Q.RemoveExpenseDetails(c.Ctx, entryID) }); err != nil {
+			return err
 		}
 	}
 	purchases, err := c.Q.PurchaseDetailsOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
@@ -523,10 +521,8 @@ func removeRows(c changes.Change, entryID uuid.UUID, files []store.EntryFilesOfR
 		return err
 	}
 	for _, row := range purchases {
-		if row.EntryID == entryID {
-			if err := c.Remove("PurchaseDetails", entryID, map[string]any{"SupplierId": row.SupplierID}, func() error { return c.Q.RemovePurchaseDetails(c.Ctx, entryID) }); err != nil {
-				return err
-			}
+		if err := c.Remove("PurchaseDetails", entryID, map[string]any{"SupplierId": row.SupplierID}, func() error { return c.Q.RemovePurchaseDetails(c.Ctx, entryID) }); err != nil {
+			return err
 		}
 	}
 	payments, err := c.Q.PaymentDetailsOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
@@ -534,11 +530,9 @@ func removeRows(c changes.Change, entryID uuid.UUID, files []store.EntryFilesOfR
 		return err
 	}
 	for _, row := range payments {
-		if row.EntryID == entryID {
-			if err := c.Remove("ContractorPaymentDetails", entryID, map[string]any{"ContractId": row.ContractID, "IsOutsideContract": row.IsOutsideContract},
-				func() error { return c.Q.RemovePaymentDetails(c.Ctx, entryID) }); err != nil {
-				return err
-			}
+		if err := c.Remove("ContractorPaymentDetails", entryID, map[string]any{"ContractId": row.ContractID, "IsOutsideContract": row.IsOutsideContract},
+			func() error { return c.Q.RemovePaymentDetails(c.Ctx, entryID) }); err != nil {
+			return err
 		}
 	}
 	invoices, err := c.Q.InvoicesOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
@@ -546,10 +540,8 @@ func removeRows(c changes.Change, entryID uuid.UUID, files []store.EntryFilesOfR
 		return err
 	}
 	for _, row := range invoices {
-		if row.EntryID == entryID {
-			if err := c.Remove("Invoices", entryID, map[string]any{"Number": row.Number}, func() error { return c.Q.RemoveInvoice(c.Ctx, entryID) }); err != nil {
-				return err
-			}
+		if err := c.Remove("Invoices", entryID, map[string]any{"Number": row.Number}, func() error { return c.Q.RemoveInvoice(c.Ctx, entryID) }); err != nil {
+			return err
 		}
 	}
 	for _, file := range files {
@@ -565,11 +557,9 @@ func removeRows(c changes.Change, entryID uuid.UUID, files []store.EntryFilesOfR
 		return err
 	}
 	for _, row := range revenues {
-		if row.EntryID == entryID {
-			if err := c.Remove("RevenueDetails", entryID, map[string]any{"ItemId": row.ItemID, "SubgroupId": row.SubgroupID},
-				func() error { return c.Q.RemoveRevenueDetails(c.Ctx, entryID) }); err != nil {
-				return err
-			}
+		if err := c.Remove("RevenueDetails", entryID, map[string]any{"ItemId": row.ItemID, "SubgroupId": row.SubgroupID},
+			func() error { return c.Q.RemoveRevenueDetails(c.Ctx, entryID) }); err != nil {
+			return err
 		}
 	}
 	capital, err := c.Q.CapitalDetailsOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
@@ -577,10 +567,8 @@ func removeRows(c changes.Change, entryID uuid.UUID, files []store.EntryFilesOfR
 		return err
 	}
 	for _, row := range capital {
-		if row.EntryID == entryID {
-			if err := c.Remove("CapitalMovementDetails", entryID, map[string]any{"PartnerId": row.PartnerID}, func() error { return c.Q.RemoveCapitalDetails(c.Ctx, entryID) }); err != nil {
-				return err
-			}
+		if err := c.Remove("CapitalMovementDetails", entryID, map[string]any{"PartnerId": row.PartnerID}, func() error { return c.Q.RemoveCapitalDetails(c.Ctx, entryID) }); err != nil {
+			return err
 		}
 	}
 	return nil

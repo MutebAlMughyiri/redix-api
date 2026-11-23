@@ -318,7 +318,7 @@ func isTheLastManager(ctx context.Context, q *store.Queries, projectID, userID u
 func TickStarter(ctx context.Context, q *store.Queries, projectID, managerID uuid.UUID, now moment.Moment) error {
 	c := change{ctx: ctx, q: q, actor: managerID, now: now}
 	for _, permission := range access.All {
-		if permission == access.ApproveProjects || permission == access.SeeChosenCapital || permission == access.RemoveApprovedEntries {
+		if !permission.InAProject() || permission == access.SeeChosenCapital || permission == access.RemoveApprovedEntries {
 			continue
 		}
 		if err := c.addPermission(projectID, managerID, permission); err != nil {

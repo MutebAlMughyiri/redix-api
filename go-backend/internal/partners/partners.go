@@ -201,15 +201,9 @@ func Create(c changes.Change, name string, login uuid.UUID) (uuid.UUID, error) {
 // Add adds the partner named name, with login as their own login unless it is uuid.Nil, as the last table of the change's project's capital item
 // (PartnersEndpoints.AddAsync): itemNotOffered, unknownUser, userTaken (400). The one way a partner is added, by hand or by a project file's load.
 func Add(c changes.Change, name string, login uuid.UUID) (uuid.UUID, error) {
-	items, err := c.Q.ItemsOf(c.Ctx, c.ProjectID)
+	capitalItem, err := structure.CapitalItemOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
 		return uuid.Nil, err
-	}
-	capitalItem := uuid.Nil
-	for _, item := range items {
-		if item.Type == int64(structure.Capital) {
-			capitalItem = item.ID
-		}
 	}
 	offered, err := structure.Offers(c.Ctx, c.Q, c.ProjectID, capitalItem, structure.Capital)
 	if err != nil || !offered {
