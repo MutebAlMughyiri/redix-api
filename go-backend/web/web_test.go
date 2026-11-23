@@ -803,7 +803,7 @@ func TestWeb_R165_WithNoDefaultProjectTheHomeListsTheProjectsAndChoosingOneOpens
 		t.Errorf("choosing a project answers the whole shell: %v", chosen.Header())
 	}
 	has(t, chosen.Body.String(), `<h2 id="home.title">مشروع A</h2>`)
-	has(t, chosen.Body.String(), `<span id="web.sideProject" class="side-project">مشروع A</span>`)
+	lacks(t, chosen.Body.String(), `id="web.sideProject"`)
 	if w.browser.Cookie("redix_project") != w.id {
 		t.Errorf("the project is kept: %q", w.browser.Cookie("redix_project"))
 	}
@@ -829,7 +829,8 @@ func TestWeb_R165_UC049_TheSummaryIsTheApps(t *testing.T) {
 	if testapi.Field(summary, "surplus") != -100.0 {
 		t.Fatalf("the app's surplus: %v", testapi.Field(summary, "surplus"))
 	}
-	has(t, home, `<span id="summary.surplus" class="surplus">(100.00) <small id="summary.surplus.currency"><span id="summary.surplus.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></small></span>`)
+	has(t, home, `<span id="summary.surplus" class="surplus">(100.00) <span id="summary.surplus.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></span>`)
+	has(t, home, `.percent" class="percent">100%</bdi></span>`)
 	has(t, home, `<b id="summary.expenses">100.00</b>`)
 	has(t, home, `<strong id="summary.pendingCount">بانتظار اعتمادك: 1</strong>`)
 	entries := w.browser.Send("GET", "/tab/entries", nil).Body.String()
@@ -841,7 +842,7 @@ func TestWeb_R165_UC049_TheSummaryIsTheApps(t *testing.T) {
 func TestWeb_R165_AnEmptyProjectShowsNoWaiting(t *testing.T) {
 	home := newWorking(t).home()
 	lacks(t, home, `id="summary.pending"`)
-	has(t, home, `<span id="summary.surplus" class="surplus">0.00 <small id="summary.surplus.currency"><span id="summary.surplus.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></small></span>`)
+	has(t, home, `<span id="summary.surplus" class="surplus">0.00 <span id="summary.surplus.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></span>`)
 }
 
 func TestWeb_R165_MyCustodyShowsWhatIHold(t *testing.T) {
@@ -912,7 +913,7 @@ func TestWeb_R306_MyAccountInTheStatusBarHoldsMyHistorySharedSettingsAndSignOut(
 	}
 	lacks(t, page, `id="appVersion.line"`)
 	has(t, page[strings.Index(page, `id="web.settingsMenu"`):], `id="sharedSettings.version"`)
-	has(t, page, `<button id="web.account" class="account" type="button" popovertarget="web.accountMenu" aria-haspopup="menu"><span id="web.account.name">User A</span>`)
+	has(t, page, `<button id="web.account" class="account" type="button" popovertarget="web.accountMenu" aria-haspopup="menu"><span id="web.account.name">حسابي</span>`)
 	has(t, page, `<span id="web.account.arrow" class="arrow" aria-hidden="true">»</span>`)
 	has(t, page, `<b id="web.accountMenu.name">User A</b>`)
 	has(t, page, `<div id="web.accountMenu" class="menu-pop account-menu" popover>`)
@@ -4246,7 +4247,7 @@ func TestWeb_R175_UC006_MoreInfoChangesAsTheAppsDialogs(t *testing.T) {
 	has(t, w.browser.Send("POST", "/project-info/rename", url.Values{"value": {" "}}).Body.String(), `<p id="projectInfo.formRefusal" class="refusal" role="alert">اكتب اسماً من 1 إلى 100 حرف.</p>`)
 	renamed := w.browser.Send("POST", "/project-info/rename", url.Values{"value": {"مشروع B"}}).Body.String()
 	has(t, renamed, `<h3 id="projectInfo.name" class="section-title">مشروع B</h3>`)
-	has(t, renamed, `<span id="web.sideProject" class="side-project" hx-swap-oob="true">مشروع B</span>`)
+	lacks(t, renamed, `id="web.sideProject"`)
 	has(t, renamed, `id="web.project"`)
 	has(t, w.browser.Send("GET", "/details/project-info/timeZone", nil).Body.String(), `id="projectInfo.timeZoneOption.Asia/Riyadh.input"`)
 	has(t, w.browser.Send("POST", "/project-info/timeZone", url.Values{"value": {"Mars/Olympus"}}).Body.String(), "هذه المنطقة الزمنية غير متاحة")
@@ -4373,7 +4374,7 @@ func TestWeb_R175_UC036_AnEntrysNotificationOpensItBesideEntries(t *testing.T) {
 	opened := browser.Send("GET", "/notification/"+notice+"/open", nil).Body.String()
 	has(t, opened, `<div id="web.tab.entries" class="tab" role="tab" aria-selected="true">`)
 	has(t, opened, `<h3 id="entry.title">`)
-	has(t, opened, `<span id="web.sideProject" class="side-project">مشروع A</span>`)
+	lacks(t, opened, `id="web.sideProject"`)
 }
 
 func TestWeb_R175_NotificationsAnswerAFailingDatabase(t *testing.T) {

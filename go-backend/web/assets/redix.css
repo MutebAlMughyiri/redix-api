@@ -193,7 +193,7 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
 .choice:hover:not(:disabled) { background: var(--select); } .choice[aria-current="true"] { font-weight: 600; } .choice:disabled { color: var(--faint); cursor: not-allowed; }
 .choice .state { margin-inline-start: auto; } .choice small { color: var(--quiet); }
 .parked { color: var(--faint); cursor: not-allowed; }
-.side-project { overflow: hidden; text-overflow: ellipsis; }
+
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .cards .choice { flex-direction: column; align-items: flex-start; padding: 12px; border: 1px solid var(--chrome-line); background: var(--chrome); }
 .cards .choice .state { margin-inline-start: 0; }
@@ -278,6 +278,7 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .date-choice { display: grid; gap: 4px; padding: 6px 8px; font-size: 12px; color: var(--quiet); }
 .filter-list .list-foot { display: flex; justify-content: space-between; border-block-start: 1px solid var(--chrome-line); margin-block-start: 4px; padding: 6px 8px 2px; }
 .clear-all { margin-inline-start: auto; }
+.shares .percent { margin-inline-start: 6px; color: var(--quiet); font-size: 12px; }
 .link-button { font: inherit; font-size: 12.5px; color: var(--accent); background: transparent; border: 0; padding: 0; cursor: pointer; } .link-button:hover { text-decoration: underline; }
 .quiet-button.more { align-self: center; margin-block-start: 10px; font-size: 12.5px; }
 .minus { color: var(--refusal); } .chip.warn { color: var(--refusal); border-color: var(--refusal); } .strong { font-weight: 700; }

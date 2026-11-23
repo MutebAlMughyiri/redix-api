@@ -109,11 +109,11 @@ templ logo() {
 	@templ.Raw(logoSVG)
 }
 
-// side is the side menu, like a project explorer, folded by a keyboard character beside the project's name or Alt+1 (#161 R7).
+// side is the side menu, like a project explorer, folded by a keyboard character or Alt+1 (#161 R7); the project's name is the top bar's, not
+// shown twice (the owner, 24 Nov 2026).
 templ side(p page) {
 	<aside id="web.sideMenu" class="side" aria-label={ p.words.Of("web.sideMenu") }>
 		<div class="side-head">
-			<span id="web.sideProject" class="side-project">{ p.project.Name }</span>
 			<label id="web.fold" class="fold" for="web.view.sideMenu" data-tip={ p.shortcut("web.collapse", "Alt+1") }>{ p.foldArrow() }</label>
 		</div>
 		@tree(p)
@@ -237,7 +237,7 @@ templ statusBar(p page) {
 			<span id="appVersion.line" class="version">{ p.words.Of("app.version") + " " + Version }<bdi>{ build }</bdi></span>
 		} else {
 			<button id="web.account" class="account" type="button" popovertarget="web.accountMenu" aria-haspopup="menu">
-				<span id="web.account.name">{ p.person }</span>
+				<span id="web.account.name">{ p.words.Of("web.myAccount") }</span>
 				<span id="web.account.arrow" class="arrow" aria-hidden="true">{ arrow }</span>
 			</button>
 			<div id="web.accountMenu" class="menu-pop account-menu" popover>

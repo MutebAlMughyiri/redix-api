@@ -42,7 +42,7 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 					</div>
 				}
 				<span id="summary.surplus.label" class="label">{ p.words.Of("summary.surplus") }</span>
-				<span id="summary.surplus" class="surplus">{ money(summary.Surplus) } <small id="summary.surplus.currency">@riyal(p, "summary.surplus.riyal")</small></span>
+				<span id="summary.surplus" class="surplus">{ money(summary.Surplus) } @riyal(p, "summary.surplus.riyal")</span>
 				<span id="summary.completion" class="label">{ p.words.Of("summary.completion") }: { string(summary.CompletionPercent) }%</span>
 				<progress id="summary.completionBar" class="bar" max="100" value={ string(summary.CompletionPercent) }></progress>
 				if summary.WasReconciled {
@@ -74,8 +74,8 @@ templ summarySide(p page, side string, total fixed.Total, categories []reports.C
 		<ul id={ "summary." + side + ".shares" } class="shares">
 			for _, category := range categories {
 				<li id={ "summary.category." + category.ID.String() }>
-					<span id={ "summary.category." + category.ID.String() + ".name" }>{ category.Name }</span>
-					<span id={ "summary.category." + category.ID.String() + ".figure" } class="figure">{ money(category.Total) } · { strconv.Itoa(share(category.Total, total)) }%</span>
+					<span id={ "summary.category." + category.ID.String() + ".name" }>{ category.Name } <bdi id={ "summary.category." + category.ID.String() + ".percent" } class="percent">{ strconv.Itoa(share(category.Total, total)) }%</bdi></span>
+					<span id={ "summary.category." + category.ID.String() + ".figure" } class="figure">{ money(category.Total) }</span>
 					<progress id={ "summary.category." + category.ID.String() + ".share" } class="bar" max="100" value={ strconv.Itoa(share(category.Total, total)) }></progress>
 				</li>
 			}
