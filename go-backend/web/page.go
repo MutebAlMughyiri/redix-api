@@ -404,6 +404,17 @@ const listKeys = selectRow + `const row = event.target.closest('tr[hx-get]'); if
 	`event.preventDefault(); next.focus(); if (document.getElementById('web.details').hasChildNodes()) { next.click() } else { select(next) }`
 
 // listSelects marks the row a click shows as the selected one.
+// postedIDs is the ids a reorder posts in their new order, comma separated, leaving out what is no id (findings row 386).
+func postedIDs(r *http.Request) []uuid.UUID {
+	var ids []uuid.UUID
+	for _, id := range strings.Split(r.PostFormValue("ids"), ",") {
+		if parsed, err := uuid.Parse(id); err == nil {
+			ids = append(ids, parsed)
+		}
+	}
+	return ids
+}
+
 // searchHolds says whether a list's search keeps a row: nothing typed keeps every row, and otherwise one of its fields holds text, whatever the
 // letters' case - as the app's ListSearch keeps it. Every list the web searches in the page asks it.
 func searchHolds(text string, fields ...string) bool {
@@ -422,6 +433,10 @@ func searchGroup[T any](text, name string, members []T, textOf func(T) string) (
 }
 
 const listSelects = selectRow + `const row = event.target.closest('tr[hx-get]'); if (row) select(row)`
+
+// sayNoConnection is what a sign-in form shows when its request never reached the server: its refusal line says the form's no-connection word
+// (findings row 386).
+const sayNoConnection = `const message = this.querySelector('.refusal'); message.textContent = this.dataset.noConnection; message.hidden = false`
 
 // foldGroup folds a category's row open onto its items, or shut, on a side's item reports (the owner's redesign, 23 Nov 2026); foldKeys does it
 // for Enter and Space.

@@ -53,7 +53,7 @@ templ addEntry(p page, form entryForm) {
 						<optgroup label={ category.Name }>
 							for _, item := range category.Items {
 								for _, table := range item.Tables {
-									<option id={ "addEntry.table.option." + tableValue(item, table) } value={ tableValue(item, table) } selected?={ item.ID == form.item.ID && table.ID == form.table.ID }>{ tableLabel(item, table) }</option>
+									<option id={ "addEntry.table.option." + tableValue(item.ID, table.ID) } value={ tableValue(item.ID, table.ID) } selected?={ item.ID == form.item.ID && table.ID == form.table.ID }>{ tableLabel(item, table) }</option>
 								}
 							}
 						</optgroup>

@@ -101,10 +101,8 @@ func (f entryForm) fileWord() string {
 	return "attachments.invoicePhoto"
 }
 
-// tableValue is how a table is named in the form: its item's id and its own.
-func tableValue(item entries.OfferedItem, table entries.OfferedTable) string {
-	return item.ID.String() + ":" + table.ID.String()
-}
+// tableValue is how a table is named in the form: its item's id and its own (findings row 386).
+func tableValue(itemID, tableID uuid.UUID) string { return itemID.String() + ":" + tableID.String() }
 
 // tableLabel is a table as the app's picker names it (EntryTable.label): the item's own table its item's name, any other its name with its
 // item's in brackets, as الجلاي (دفعات العظم).
@@ -135,7 +133,7 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	for _, category := range form.tables {
 		for _, item := range category.Items {
 			for _, table := range item.Tables {
-				if form.table.ID == uuid.Nil || tableValue(item, table) == typed.Get("table") {
+				if form.table.ID == uuid.Nil || tableValue(item.ID, table.ID) == typed.Get("table") {
 					form.item, form.table = item, table
 				}
 			}
@@ -324,7 +322,7 @@ func (s site) changeEntryTab(r *http.Request, p page) (templ.Component, error) {
 
 // valuesOf is an entry's request as the form's fields hold it.
 func valuesOf(saved entries.Request) url.Values {
-	values := url.Values{"table": {saved.ItemID.String() + ":" + saved.TableID.String()}, "description": {saved.Description},
+	values := url.Values{"table": {tableValue(saved.ItemID, saved.TableID)}, "description": {saved.Description},
 		"date": {saved.Date.Format(time.DateOnly)}, "amount": {saved.Amount.Plain()}, "method": {saved.PaymentMethodID.String()}, "account": {saved.AccountID.String()},
 		"supplier": {saved.SupplierID.String()}, "outside": {strconv.FormatBool(saved.IsOutsideContract)}}
 	for _, key := range saved.ColumnValues.Keys {

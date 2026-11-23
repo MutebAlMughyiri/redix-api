@@ -226,12 +226,6 @@ var permissionTicks = []access.Permission{access.ReadProject, access.ManageUsers
 	access.DeleteEntries, access.RemoveApprovedEntries, access.AttachFiles, access.ApproveEntries, access.MoveMoney, access.SeeReports,
 	access.GenerateReports, access.SeeProjectHistory, access.ManageProjectFiles}
 
-// permissionName is permission's name as the app's words and keys spell it: RecordEntries is recordEntries.
-func permissionName(permission access.Permission) string {
-	name := string(permission)
-	return strings.ToLower(name[:1]) + name[1:]
-}
-
 // permissionGroup is the word of the group a permission's tick opens, as the app's Permission.groupWordKey: the capital pair, the reports pair.
 func permissionGroup(permission access.Permission) string {
 	switch permission {

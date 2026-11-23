@@ -9,6 +9,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -251,10 +252,10 @@ templ permissionTickList(p page, prefix string, shown []access.Permission, holds
 		if opensGroup(shown, permission) {
 			<p id={ prefix + "." + permissionGroup(permission) } class="section-title">{ p.words.Of(permissionGroup(permission)) }</p>
 		}
-		<label id={ prefix + "." + permissionName(permission) } class="tick">
-			<input id={ prefix + "." + permissionName(permission) + ".input" } type="checkbox" checked?={ holds(permission) } { tick(permission)... }/>
-			<span id={ prefix + "." + permissionName(permission) + ".title" }>{ p.words.Of("permissions." + permissionName(permission)) }</span>
-			<small id={ prefix + "." + permissionName(permission) + ".hint" } class="hint">{ p.words.Of("permissions." + permissionName(permission) + "Hint") }</small>
+		<label id={ prefix + "." + web.Camel(string(permission)) } class="tick">
+			<input id={ prefix + "." + web.Camel(string(permission)) + ".input" } type="checkbox" checked?={ holds(permission) } { tick(permission)... }/>
+			<span id={ prefix + "." + web.Camel(string(permission)) + ".title" }>{ p.words.Of("permissions." + web.Camel(string(permission))) }</span>
+			<small id={ prefix + "." + web.Camel(string(permission)) + ".hint" } class="hint">{ p.words.Of("permissions." + web.Camel(string(permission)) + "Hint") }</small>
 		</label>
 		if permission == access.SeeChosenCapital {
 			<div id={ prefix + ".partners" } class="chosen-partners">

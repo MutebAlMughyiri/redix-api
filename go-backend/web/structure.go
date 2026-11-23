@@ -63,9 +63,11 @@ func (p page) mayShape() bool { return !p.finished() && p.may(access.ManageStruc
 
 // itemTypeWord is the word of an item type, as the app's ItemType.wordKey names it: purchases is categories.typePurchases.
 func itemTypeWord(itemType structure.ItemType) string {
-	name := itemType.Name()
-	return "categories.type" + strings.ToUpper(name[:1]) + name[1:]
+	return wordOf("categories.type", itemType.Name())
 }
+
+// wordOf is the word key prefix names name by, its first letter capitalised: "columns.type" and "text", columns.typeText (findings row 386).
+func wordOf(prefix, name string) string { return prefix + strings.ToUpper(name[:1]) + name[1:] }
 
 // categoryLine is what a category's row says under its name, as the app's card does: how many items it holds, or that it is disabled.
 func categoryLine(p page, category structure.CategoryView) string {
@@ -335,12 +337,7 @@ func (s site) reorderStructure(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 		return
 	}
-	var ids []uuid.UUID
-	for _, id := range strings.Split(r.PostFormValue("ids"), ",") {
-		if parsed, err := uuid.Parse(id); err == nil {
-			ids = append(ids, parsed)
-		}
-	}
+	ids := postedIDs(r)
 	refusal := "categories.projectFinished"
 	if !p.finished() {
 		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {

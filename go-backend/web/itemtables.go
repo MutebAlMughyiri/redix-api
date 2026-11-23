@@ -221,12 +221,7 @@ func (s site) reorderTables(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 		return
 	}
-	var ids []uuid.UUID
-	for _, id := range strings.Split(r.PostFormValue("ids"), ",") {
-		if parsed, err := uuid.Parse(id); err == nil {
-			ids = append(ids, parsed)
-		}
-	}
+	ids := postedIDs(r)
 	refusal := "categories.projectFinished"
 	if !p.finished() {
 		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {

@@ -18,6 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -25,7 +26,7 @@ import (
 func permissionWords(p page, permissions []access.Permission) string {
 	names := make([]string, 0, len(permissions))
 	for _, permission := range permissions {
-		names = append(names, p.words.Of("permissions."+permissionName(permission)))
+		names = append(names, p.words.Of("permissions."+web.Camel(string(permission))))
 	}
 	return strings.Join(names, "، ")
 }
@@ -62,7 +63,7 @@ type myPermissionsShown struct {
 // shows is the permissions My permissions lists: those whose name or hint holds the search, as the app's ListSearch keeps them.
 func (s myPermissionsShown) shows(p page) []access.Permission {
 	return slices.DeleteFunc(slices.Clone(permissionTicks), func(permission access.Permission) bool {
-		name := permissionName(permission)
+		name := web.Camel(string(permission))
 		return !searchHolds(s.text, p.words.Of("permissions."+name), p.words.Of("permissions."+name+"Hint"))
 	})
 }

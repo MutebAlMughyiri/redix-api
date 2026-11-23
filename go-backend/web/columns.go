@@ -74,10 +74,7 @@ func columnLine(p page, column structure.ColumnView) string {
 }
 
 // dataTypeWord is the word of a column's data type, as the app's ColumnDataType.wordKey names it: text is columns.typeText.
-func dataTypeWord(dataType structure.DataType) string {
-	name := dataType.Name()
-	return "columns.type" + strings.ToUpper(name[:1]) + name[1:]
-}
+func dataTypeWord(dataType structure.DataType) string { return wordOf("columns.type", dataType.Name()) }
 
 // choicesLine is a list's choices as the app's Edit column says them, each with its sign when it gives one.
 func choicesLine(p page, column structure.ColumnView) string {
@@ -85,7 +82,7 @@ func choicesLine(p page, column structure.ColumnView) string {
 	for _, choice := range column.Choices {
 		name := choice.Name
 		if choice.Sign != structure.Unsigned {
-			name += " (" + p.words.Of("columns.sign"+strings.ToUpper(choice.Sign.Name()[:1])+choice.Sign.Name()[1:]) + ")"
+			name += " (" + p.words.Of(wordOf("columns.sign", choice.Sign.Name())) + ")"
 		}
 		names = append(names, name)
 	}
@@ -337,12 +334,7 @@ func (s site) reorderColumns(w http.ResponseWriter, r *http.Request) {
 		draw(w, r, http.StatusOK, orderQuestion(p, shown, r.PostFormValue("ids")))
 		return
 	}
-	var ids []uuid.UUID
-	for _, id := range strings.Split(r.PostFormValue("ids"), ",") {
-		if parsed, err := uuid.Parse(id); err == nil {
-			ids = append(ids, parsed)
-		}
-	}
+	ids := postedIDs(r)
 	refusal := "columns.projectFinished"
 	if !p.finished() {
 		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {

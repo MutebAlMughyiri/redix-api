@@ -272,7 +272,7 @@ templ signInForm(p page, message string, username string) {
 			hx-target="closest .signin"
 			hx-swap="outerHTML"
 			data-no-connection={ p.words.Of("signIn.noConnection") }
-			hx-on::send-error="const message = this.querySelector('.refusal'); message.textContent = this.dataset.noConnection; message.hidden = false"
+			hx-on::send-error={ templ.JSUnsafeFuncCall(sayNoConnection) }
 		>
 			<h1 id="signIn.title">{ p.words.Of("app.title") }</h1>
 			<p id="signIn.hint" class="hint">{ p.words.Of("signIn.hint") }</p>
@@ -305,7 +305,7 @@ templ forgotPasswordForm(p page, message string, login string, sent bool) {
 	<div class="signin">
 		<div
 			data-no-connection={ p.words.Of("auth.noConnection") }
-			hx-on::send-error="const message = this.querySelector('.refusal'); message.textContent = this.dataset.noConnection; message.hidden = false"
+			hx-on::send-error={ templ.JSUnsafeFuncCall(sayNoConnection) }
 		>
 			<h1 id="forgotPassword.title">{ p.words.Of("auth.forgotPassword") }</h1>
 			<p id="forgotPassword.message" class="refusal" role="alert" hidden?={ message == "" }>{ p.words.Of(message) }</p>
@@ -355,7 +355,7 @@ templ changePasswordForm(p page, message string, username string) {
 			hx-target="closest .signin"
 			hx-swap="outerHTML"
 			data-no-connection={ p.words.Of("changePassword.noConnection") }
-			hx-on::send-error="const message = this.querySelector('.refusal'); message.textContent = this.dataset.noConnection; message.hidden = false"
+			hx-on::send-error={ templ.JSUnsafeFuncCall(sayNoConnection) }
 		>
 			<h1 id="changePassword.title">{ p.words.Of("changePassword.title") }</h1>
 			<p id="changePassword.hint" class="hint">{ p.words.Of("changePassword.hint") }</p>
