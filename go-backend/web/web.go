@@ -7,8 +7,10 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"runtime/debug"
+	"sync"
 
 	"github.com/a-h/templ"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/legal"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/limits"
@@ -60,11 +63,38 @@ type Parts struct {
 type site struct {
 	Parts
 	assets assets
+	words  *wordBook
+}
+
+// wordBook is each language's words as the database holds them, read at the first page that asks and kept: words change only by a migration,
+// which restarts the server (findings row 380). A failed read keeps nothing.
+type wordBook struct {
+	lock       sync.Mutex
+	byLanguage map[string]words
+}
+
+// of is language's words, read from read the first time.
+func (b *wordBook) of(ctx context.Context, read *store.Queries, language string) (words, error) {
+	b.lock.Lock()
+	defer b.lock.Unlock()
+	if found, kept := b.byLanguage[language]; kept {
+		return found, nil
+	}
+	rows, err := read.WordsIn(ctx, language)
+	if err != nil {
+		return nil, err
+	}
+	found := make(words, len(rows))
+	for _, row := range rows {
+		found[row.Key] = row.Value
+	}
+	b.byLanguage[language] = found
+	return found, nil
 }
 
 // Routes is every page of the web, behind Go's own cross-origin check, which refuses a form another site posts (#161 R17).
 func Routes(parts Parts) http.Handler {
-	s := site{Parts: parts, assets: loadAssets()}
+	s := site{Parts: parts, assets: loadAssets(), words: &wordBook{byLanguage: map[string]words{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /assets/{file}", s.assets.serve)

@@ -345,6 +345,9 @@ func TestWeb_R17_TheSessionsCookiesAreHiddenFromScriptAndOtherSites(t *testing.T
 func TestWeb_EveryPageAnswersAFailingDatabaseWith500(t *testing.T) {
 	api := testapi.New(t)
 	id, _ := api.Person("User A")
+	if answered, _ := api.Browser().SendFailing(1, "POST", "/forgot-password", url.Values{"login": {"nobody"}}); answered.Code != http.StatusInternalServerError {
+		t.Errorf("asking for a code with the words' first read failing answers %d", answered.Code)
+	}
 	for n := int64(1); ; n++ {
 		answered, failed := api.Browser().SendFailing(n, "POST", "/sign-in", url.Values{"username": {id.String()}, "password": {password}})
 		if !failed {
@@ -353,9 +356,6 @@ func TestWeb_EveryPageAnswersAFailingDatabaseWith500(t *testing.T) {
 		if answered.Code != http.StatusInternalServerError {
 			t.Errorf("signing in with the database failing at its call %d answers %d", n, answered.Code)
 		}
-	}
-	if answered, _ := api.Browser().SendFailing(1, "POST", "/forgot-password", url.Values{"login": {"nobody"}}); answered.Code != http.StatusInternalServerError {
-		t.Errorf("asking for a code with the database failing before the answer answers %d", answered.Code)
 	}
 	browser, _ := signedIn(t, api, "User B")
 	for _, step := range []struct {
@@ -758,6 +758,15 @@ func TestWeb_R372_ApprovalsTickCellsAndTheReportsGroupsHaveClassesOfTheirOwn(t *
 	w.home()
 	has(t, w.browser.Send("GET", "/tab/approvals", nil).Body.String(), `<th id="approvals.head.tick" class="tick-cell"></th>`)
 	has(t, w.browser.Send("GET", "/tab/expenses", nil).Body.String(), `class="fold-group"`)
+}
+
+// Findings row 380: a language's words are read at the first page that asks and kept, as only a migration changes them, so a page never reads
+// a thousand rows again; a failed read keeps nothing (TestWeb_EveryPageAnswersAFailingDatabaseWith500).
+func TestWeb_R380_ALanguagesWordsAreReadOnceAndKept(t *testing.T) {
+	w := newWorking(t)
+	has(t, w.home(), `المصروفات`)
+	w.Exec(`DELETE FROM translations`)
+	has(t, w.browser.Send("GET", "/", nil).Body.String(), `المصروفات`)
 }
 
 // sent records an entry of amount into the item's table and sends it for approval; it is the entry's id.

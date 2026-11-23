@@ -86,13 +86,9 @@ func languageOf(r *http.Request) string {
 // page is the shell for r before anyone is known: its language and words, its view, and the host it answers on.
 func (s site) page(r *http.Request) (page, error) {
 	language := languageOf(r)
-	rows, err := s.Database.Queries().WordsIn(r.Context(), language)
+	found, err := s.words.of(r.Context(), s.Database.Queries(), language)
 	if err != nil {
 		return page{}, err
-	}
-	found := make(words, len(rows))
-	for _, row := range rows {
-		found[row.Key] = row.Value
 	}
 	host, _, err := net.SplitHostPort(r.Host)
 	if err != nil {
