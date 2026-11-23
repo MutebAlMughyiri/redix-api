@@ -468,31 +468,16 @@ func ItemTablesOf(c changes.Change, itemID uuid.UUID, held access.Access) ([]Ite
 	if err != nil {
 		return nil, err
 	}
-	all, err := c.Q.EntriesOf(c.Ctx, c.ProjectID)
-	known, factsErr := factsOf(c, all)
+	counted, err := c.Q.ApprovedEntriesByTable(c.Ctx, store.ApprovedEntriesByTableParams{ProjectID: c.ProjectID, Approved: ledger.Approved})
 	subgroups, subgroupsErr := c.Q.SubgroupsOfItem(c.Ctx, item.ID)
 	contractRows, contractsErr := c.Q.ContractsOf(c.Ctx, c.ProjectID)
 	partners, partnersErr := c.Q.PartnersInItem(c.Ctx, item.ID)
-	if err := errors.Join(err, factsErr, subgroupsErr, contractsErr, partnersErr); err != nil {
+	if err := errors.Join(err, subgroupsErr, contractsErr, partnersErr); err != nil {
 		return nil, err
 	}
 	counts := map[uuid.UUID]int{}
-	for _, entry := range all {
-		if entry.Status != ledger.Approved {
-			continue
-		}
-		if row, has := known.expenses[entry.ID]; has && row.ItemID == item.ID && entry.Kind == ledger.Purchase {
-			counts[row.SubgroupID]++
-		}
-		if row, has := known.revenues[entry.ID]; has && row.ItemID == item.ID {
-			counts[row.SubgroupID]++
-		}
-		if row, has := known.payments[entry.ID]; has {
-			counts[row.ContractID]++
-		}
-		if partner, has := known.capital[entry.ID]; has {
-			counts[partner]++
-		}
+	for _, row := range counted {
+		counts[row.TableID] += int(row.Entries)
 	}
 	var views []ItemTableView
 	if item.Type != int64(structure.Capital) {

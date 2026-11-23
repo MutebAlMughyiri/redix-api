@@ -932,6 +932,51 @@ func (q *Queries) AllUnits(ctx context.Context) ([]Unit, error) {
 	return items, nil
 }
 
+const approvedEntriesByTable = `-- name: ApprovedEntriesByTable :many
+SELECT entry_tables.table_id AS table_id, COUNT(*) AS entries FROM entry_tables JOIN entries ON entries.id = entry_tables.entry_id
+WHERE entries.project_id = ?1 AND entries.status = ?2
+GROUP BY entry_tables.table_id
+UNION ALL
+SELECT capital_movement_details.partner_id, COUNT(*) FROM capital_movement_details JOIN entries ON entries.id = capital_movement_details.entry_id
+WHERE entries.project_id = ?1 AND entries.status = ?2
+GROUP BY capital_movement_details.partner_id
+`
+
+type ApprovedEntriesByTableParams struct {
+	ProjectID uuid.UUID
+	Approved  int64
+}
+
+type ApprovedEntriesByTableRow struct {
+	TableID uuid.UUID
+	Entries int64
+}
+
+// How many approved entries each table of a project holds - a group's purchases and revenue and a contract's payments, as entry_tables says
+// which table an entry is in, and a partner's capital movements -, counted in the database rather than by reading every entry (findings row 350).
+func (q *Queries) ApprovedEntriesByTable(ctx context.Context, arg ApprovedEntriesByTableParams) ([]ApprovedEntriesByTableRow, error) {
+	rows, err := q.query(ctx, q.approvedEntriesByTableStmt, approvedEntriesByTable, arg.ProjectID, arg.Approved)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ApprovedEntriesByTableRow
+	for rows.Next() {
+		var i ApprovedEntriesByTableRow
+		if err := rows.Scan(&i.TableID, &i.Entries); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const approvedRevenueByItemType = `-- name: ApprovedRevenueByItemType :many
 SELECT items.type, CAST(SUM(entries.amount) AS INTEGER) AS total
 FROM revenue_details JOIN entries ON entries.id = revenue_details.entry_id JOIN items ON items.id = revenue_details.item_id

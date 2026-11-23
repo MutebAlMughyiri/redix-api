@@ -13,6 +13,17 @@ SELECT EXISTS (SELECT 1 FROM entries WHERE id = ?);
 SELECT * FROM entries WHERE project_id = sqlc.arg(project_id) AND status <> 4 AND (created_at, number) < (sqlc.arg(created_at), CAST(sqlc.arg(number) AS INTEGER))
 ORDER BY created_at DESC, number DESC LIMIT sqlc.arg(take);
 
+-- name: ApprovedEntriesByTable :many
+-- How many approved entries each table of a project holds - a group's purchases and revenue and a contract's payments, as entry_tables says
+-- which table an entry is in, and a partner's capital movements -, counted in the database rather than by reading every entry (findings row 350).
+SELECT entry_tables.table_id AS table_id, COUNT(*) AS entries FROM entry_tables JOIN entries ON entries.id = entry_tables.entry_id
+WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(approved)
+GROUP BY entry_tables.table_id
+UNION ALL
+SELECT capital_movement_details.partner_id, COUNT(*) FROM capital_movement_details JOIN entries ON entries.id = capital_movement_details.entry_id
+WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(approved)
+GROUP BY capital_movement_details.partner_id;
+
 -- name: EntriesOf :many
 -- A project's entries but those removed (redix-api #119), newest first.
 SELECT * FROM entries WHERE project_id = ? AND status <> 4 ORDER BY created_at DESC, number DESC;

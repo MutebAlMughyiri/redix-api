@@ -141,6 +141,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.allUnitsStmt, err = db.PrepareContext(ctx, allUnits); err != nil {
 		return nil, fmt.Errorf("error preparing query AllUnits: %w", err)
 	}
+	if q.approvedEntriesByTableStmt, err = db.PrepareContext(ctx, approvedEntriesByTable); err != nil {
+		return nil, fmt.Errorf("error preparing query ApprovedEntriesByTable: %w", err)
+	}
 	if q.approvedRevenueByItemTypeStmt, err = db.PrepareContext(ctx, approvedRevenueByItemType); err != nil {
 		return nil, fmt.Errorf("error preparing query ApprovedRevenueByItemType: %w", err)
 	}
@@ -981,6 +984,11 @@ func (q *Queries) Close() error {
 	if q.allUnitsStmt != nil {
 		if cerr := q.allUnitsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing allUnitsStmt: %w", cerr)
+		}
+	}
+	if q.approvedEntriesByTableStmt != nil {
+		if cerr := q.approvedEntriesByTableStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing approvedEntriesByTableStmt: %w", cerr)
 		}
 	}
 	if q.approvedRevenueByItemTypeStmt != nil {
@@ -2131,6 +2139,7 @@ type Queries struct {
 	addUserStmt                         *sql.Stmt
 	allProjectsStmt                     *sql.Stmt
 	allUnitsStmt                        *sql.Stmt
+	approvedEntriesByTableStmt          *sql.Stmt
 	approvedRevenueByItemTypeStmt       *sql.Stmt
 	approvedTotalsByKindStmt            *sql.Stmt
 	arabicWordStmt                      *sql.Stmt
@@ -2390,6 +2399,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		addUserStmt:                         q.addUserStmt,
 		allProjectsStmt:                     q.allProjectsStmt,
 		allUnitsStmt:                        q.allUnitsStmt,
+		approvedEntriesByTableStmt:          q.approvedEntriesByTableStmt,
 		approvedRevenueByItemTypeStmt:       q.approvedRevenueByItemTypeStmt,
 		approvedTotalsByKindStmt:            q.approvedTotalsByKindStmt,
 		arabicWordStmt:                      q.arabicWordStmt,

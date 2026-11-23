@@ -472,20 +472,6 @@ func Reject(c changes.Change, caller access.Caller, entryID uuid.UUID, reason st
 	return tell(c, entry, entry.CreatedByUserID, notifications.EntryRejected)
 }
 
-// seenBy is the project's entries caller may see, newest first, never a removed one, with their facts.
-func (s Routes) seenBy(c changes.Change, caller access.Caller) ([]store.Entry, facts, error) {
-	c.Access = caller.Access
-	all, err := c.Q.EntriesOf(c.Ctx, c.ProjectID)
-	if err != nil {
-		return nil, facts{}, err
-	}
-	known, err := factsOf(c, all)
-	if err != nil {
-		return nil, facts{}, err
-	}
-	return known.seenAmong(caller, c.ProjectID, all), known, nil
-}
-
 // seenAmong is those of entries caller may see, in their order (EntriesEndpoints.SeenByAsync): a draft only for who entered it (BR-42), and a
 // partner's money only for whoever sees that partner (BR-31).
 func (f facts) seenAmong(caller access.Caller, projectID uuid.UUID, entries []store.Entry) []store.Entry {
@@ -536,31 +522,11 @@ func rowsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 			return views, err
 		}
 		after.CreatedAt, after.Number, after.Take = batch[len(batch)-1].CreatedAt, batch[len(batch)-1].Number, entryBatch
-		if err := known.readEntries(c, batch); err != nil {
-			return nil, err
-		}
-		seen := known.seenAmong(caller, c.ProjectID, batch)
-		rejections, err := c.Q.RejectionsOf(c.Ctx, entriesNamed(seen))
+		rows, err := known.rowsAmong(c, caller, batch, keep)
 		if err != nil {
 			return nil, err
 		}
-		lastReason := map[uuid.UUID]string{}
-		for _, row := range rejections {
-			lastReason[row.EntryID] = row.Reason
-		}
-		for _, entry := range seen {
-			if !keep(entry, known) {
-				continue
-			}
-			view := known.row(entry, caller.UserID)
-			_, refused := refusalOfChange(entry, caller)
-			view.Changeable = refused == ""
-			for _, file := range known.files[entry.ID] {
-				view.Files = append(view.Files, File{Role: named{file.Role, roles}.Name(), Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
-			}
-			if entry.Status == ledger.Rejected {
-				view.RejectionReason = lastReason[entry.ID]
-			}
+		for _, view := range rows {
 			if !show(view) {
 				continue
 			}
@@ -570,6 +536,40 @@ func rowsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 			}
 		}
 	}
+}
+
+// rowsAmong is each of entries caller may see and keep keeps, as the lists show it: what it is, whether caller may change it, its files and,
+// rejected, the last reason; known reads the entries' own facts first.
+func (known facts) rowsAmong(c changes.Change, caller access.Caller, entries []store.Entry, keep func(store.Entry, facts) bool) ([]Row, error) {
+	if err := known.readEntries(c, entries); err != nil {
+		return nil, err
+	}
+	seen := known.seenAmong(caller, c.ProjectID, entries)
+	rejections, err := c.Q.RejectionsOf(c.Ctx, entriesNamed(seen))
+	if err != nil {
+		return nil, err
+	}
+	lastReason := map[uuid.UUID]string{}
+	for _, row := range rejections {
+		lastReason[row.EntryID] = row.Reason
+	}
+	var rows []Row
+	for _, entry := range seen {
+		if !keep(entry, known) {
+			continue
+		}
+		view := known.row(entry, caller.UserID)
+		_, refused := refusalOfChange(entry, caller)
+		view.Changeable = refused == ""
+		for _, file := range known.files[entry.ID] {
+			view.Files = append(view.Files, File{Role: named{file.Role, roles}.Name(), Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
+		}
+		if entry.Status == ledger.Rejected {
+			view.RejectionReason = lastReason[entry.ID]
+		}
+		rows = append(rows, view)
+	}
+	return rows, nil
 }
 
 // mine is where the caller's own entries stand, newest first (UC-030).
@@ -595,11 +595,23 @@ func (s Routes) row(w http.ResponseWriter, r *http.Request, caller access.Caller
 // RowOf is the entry entryID of projectID as the lists show it, when caller sees it (BR-31, BR-42): the row the app reads and the web's details
 // panel shows (findings row 201, redix-api #166); false for one they do not see, or none. The error is the database's.
 func RowOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, entryID uuid.UUID) (Row, bool, error) {
-	views, err := rowsOf(ctx, read, projectID, caller, func(entry store.Entry, _ facts) bool { return entry.ID == entryID }, everyRow, 1)
-	if err != nil || len(views) != 1 {
+	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access}
+	entry, err := changes.Found(read.EntryOf(ctx, store.EntryOfParams{ID: entryID, ProjectID: projectID}))
+	if errors.Is(err, changes.NotFound) || entry.Status == ledger.Removed {
+		return Row{}, false, nil
+	}
+	if err != nil {
 		return Row{}, false, err
 	}
-	return views[0], true, nil
+	known, err := sharedFactsOf(c)
+	if err != nil {
+		return Row{}, false, err
+	}
+	rows, err := known.rowsAmong(c, caller, []store.Entry{entry}, func(store.Entry, facts) bool { return true })
+	if err != nil || len(rows) == 0 {
+		return Row{}, false, err
+	}
+	return rows[0], true, nil
 }
 
 // list is the entries of the project the caller may see, newest first (the owner, 8 Nov 2026), those a search keeps when anything narrows them
@@ -627,13 +639,12 @@ func (s Routes) answer(w http.ResponseWriter, r *http.Request, views any, err er
 
 // read is one entry of the project with what its kind has (EntriesEndpoints.Read): 404 for one the caller may not see (BR-31), or none.
 func (s Routes) read(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}
-	seen, _, err := s.seenBy(c, caller)
+	_, found, err := RowOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, web.ID(r, "entryId"))
 	if err != nil {
 		problem.Status(w, r, http.StatusInternalServerError)
 		return
 	}
-	if !slices.ContainsFunc(seen, func(entry store.Entry) bool { return entry.ID == web.ID(r, "entryId") }) {
+	if !found {
 		problem.Status(w, r, http.StatusNotFound)
 		return
 	}

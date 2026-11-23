@@ -45,3 +45,29 @@ func TestRow345_AnEditSendingBackAFileTheEntryHoldsKeepsItOnce(t *testing.T) {
 		t.Errorf("the entry holds %d files, want the shared one alone", held)
 	}
 }
+
+// Findings row 350: an item's tables each count the approved entries they hold, counted in the database; a draft or one waiting is not counted.
+func TestRow350_EachTableCountsItsApprovedEntries(t *testing.T) {
+	a := approved(t, started)
+	var ids []string
+	for _, amount := range []int{100, 200, 300} {
+		id := uuid.Must(uuid.NewV7()).String()
+		body, _ := json.Marshal(map[string]any{"id": id, "itemId": a.item, "tableId": a.table, "date": "2026-11-16", "amount": amount, "accountId": a.account,
+			"paymentMethodId": a.method, "description": "", "columnValues": map[string]string{}, "submit": amount != 300})
+		if code, answer := a.Ask("POST", a.path+"/entries", string(body), a.token); code != 201 {
+			t.Fatalf("recording %d: %d %v", amount, code, answer)
+		}
+		ids = append(ids, id)
+	}
+	if code, answer := a.Ask("POST", a.path+"/entries/approve", `{"entryIds":["`+ids[0]+`","`+ids[1]+`"]}`, a.token); code != 200 {
+		t.Fatalf("approving: %d %v", code, answer)
+	}
+	_, tables := a.Ask("GET", a.path+"/items/"+a.item+"/tables", ``, a.token)
+	counted := map[any]any{}
+	for _, table := range tables.([]any) {
+		counted[table.(map[string]any)["id"]] = table.(map[string]any)["count"]
+	}
+	if counted[a.table] != 2.0 {
+		t.Errorf("the table counts %v, want the two approved: %v", counted[a.table], counted)
+	}
+}
