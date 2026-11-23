@@ -64,7 +64,7 @@ func (s documentsShown) documentOf(documentID uuid.UUID) (documents.View, bool) 
 
 // fileLine is what a document's row says under its name, as the app's: its file's name and the day it was kept.
 func (s documentsShown) fileLine(document documents.View) string {
-	return parts(document.FileName, document.UploadedAt.In(s.location).Format(time.DateOnly))
+	return parts(document.FileName, dayText(document.UploadedAt, s.location))
 }
 
 // isPicture says whether a file of contentType is a picture, which the app shows to zoom into and a panel shows as it is.

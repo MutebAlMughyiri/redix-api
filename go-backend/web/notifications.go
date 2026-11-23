@@ -46,7 +46,7 @@ func (s noticesShown) unread() int {
 
 // lineOf is what a notification's row says under its words, as the app's row does: its project and its day, in the project's time.
 func (s noticesShown) lineOf(notice notifications.View) string {
-	return notice.ProjectName + " · " + notice.At.In(s.locations[notice.ProjectID]).Format("2006-01-02")
+	return notice.ProjectName + " · " + dayText(notice.At, s.locations[notice.ProjectID])
 }
 
 // noticeTabs are the tabs a notification opens, as the app's _screens choose its screen: an entry sent for approval opens Approvals, a request

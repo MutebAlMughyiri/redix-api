@@ -143,7 +143,7 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request) {
 
 // startLine is the line under the project's name, as the app's says it: its start date, and that it reads only once finished.
 func startLine(p page) string {
-	line := p.words.Of("projects.startDate") + " " + p.project.StartDate.Format("2006-01-02")
+	line := p.words.Of("projects.startDate") + " " + dateText(p.project.StartDate.Time)
 	if p.finished() {
 		line += " · " + p.words.Of("projects.readOnly")
 	}

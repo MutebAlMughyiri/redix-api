@@ -39,7 +39,7 @@ func (s usersShown) lastSeen(p page, person users.View) string {
 	if person.LastSeenAt.Equal(moment.Never.Time) {
 		return p.words.Of("users.neverSignedIn")
 	}
-	return p.words.Of("users.lastSeen", person.LastSeenAt.In(s.location).Format("2006-01-02 15:04"))
+	return p.words.Of("users.lastSeen", momentText(person.LastSeenAt, s.location))
 }
 
 // heldHere is what person holds in the project Users lists: the one line of theirs users.ListOf answers.

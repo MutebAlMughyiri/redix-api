@@ -17,7 +17,7 @@ import (
 
 // registeredLine is what a registered project's card says under its name, as the app's: its start date and its units.
 func registeredLine(project projects.RegisteredView) string {
-	return parts(append([]string{project.StartDate.Format("2006-01-02")}, project.Units...)...)
+	return parts(append([]string{dateText(project.StartDate.Time)}, project.Units...)...)
 }
 
 // managerLine is who registered it, as the app's card says: their name, username and mobile.

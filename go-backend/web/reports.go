@@ -226,7 +226,7 @@ func (shown itemReportShown) kept(rows []entries.ReportRow) []entries.ReportRow 
 // lastDate is the day of the latest of rows, which are never none: a report keeps only the tables that hold some, and the search only the tables
 // it finds something in (entries.ItemReportIn, itemReportShown.rowsOf).
 func lastDate(rows []entries.ReportRow) string {
-	return slices.MaxFunc(rows, func(a, b entries.ReportRow) int { return a.Date.Compare(b.Date.Time) }).Date.Format(time.DateOnly)
+	return dateText(slices.MaxFunc(rows, func(a, b entries.ReportRow) int { return a.Date.Compare(b.Date.Time) }).Date.Time)
 }
 
 // reportValue is a row's value in column, the at-th of its table, an amount column's written as money, as the app's report writes it.
@@ -247,7 +247,7 @@ func (shown itemReportShown) rowsOf(name string, rows []entries.ReportRow) ([]en
 
 // reportRowText is what the search finds in a report's row: its values, its date and its amount, as the app's _textOf.
 func reportRowText(row entries.ReportRow) string {
-	return strings.Join(append(slices.Clone(row.Values), row.Date.Format(time.DateOnly), row.Amount.Plain(), statement.Money(row.Amount)), " ")
+	return strings.Join(append(slices.Clone(row.Values), dateText(row.Date.Time), row.Amount.Plain(), statement.Money(row.Amount)), " ")
 }
 
 // itemReportTab is an item's report in its tab, or a contract's for ?contract=, through the rules the app's routes answer (entries.ItemReportIn,

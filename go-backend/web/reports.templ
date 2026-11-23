@@ -5,7 +5,6 @@ package web
 
 import (
 	"strconv"
-	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
@@ -63,7 +62,7 @@ templ reportsPage(p page, shown reportsShown) {
 								hx-target="[id='web.content']"
 							>
 								<td id={ "reports.periodic." + strconv.FormatInt(report.Number, 10) + ".title" }>{ p.words.Of("reports.reportNumber") + " " + strconv.FormatInt(report.Number, 10) }</td>
-								<td id={ "reports.periodic." + strconv.FormatInt(report.Number, 10) + ".issuedAt" }>{ report.IssuedAt.In(shown.location).Format(time.DateOnly) }</td>
+								<td id={ "reports.periodic." + strconv.FormatInt(report.Number, 10) + ".issuedAt" }>{ dayText(report.IssuedAt, shown.location) }</td>
 							</tr>
 						}
 					</tbody>
@@ -339,7 +338,7 @@ templ periodicReportPage(p page, shown periodicReportShown) {
 			<p id="periodicReport.notFound" class="empty">{ p.words.Of("reports.refused") }</p>
 		default:
 			<div class="view-head">
-				<h2 id="periodicReport.title">{ p.words.Of("reports.reportNumber") + " " + strconv.FormatInt(shown.report.Number, 10) + " · " + shown.report.IssuedAt.In(shown.location).Format(time.DateOnly) }</h2>
+				<h2 id="periodicReport.title">{ p.words.Of("reports.reportNumber") + " " + strconv.FormatInt(shown.report.Number, 10) + " · " + dayText(shown.report.IssuedAt, shown.location) }</h2>
 				<span id="periodicReport.actions" class="head-actions">
 					@reportFiles(p, "periodicReport.file", "/report-file/periodic/"+strconv.FormatInt(shown.report.Number, 10))
 				</span>

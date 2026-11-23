@@ -5,7 +5,6 @@ package web
 
 import (
 	"strconv"
-	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
@@ -119,7 +118,7 @@ templ entryRow(p page, row entries.Row, outOfBand bool) {
 		{ swapOutOfBand(outOfBand)... }
 	>
 		<td id={ "entries.number." + row.ID.String() }>{ strconv.FormatInt(row.Number, 10) }</td>
-		<td id={ "entries.date." + row.ID.String() }>{ row.EntryDate.Format(time.DateOnly) }</td>
+		<td id={ "entries.date." + row.ID.String() }>{ dateText(row.EntryDate.Time) }</td>
 		<td id={ "entries.item." + row.ID.String() }>{ entryTitle(row) }</td>
 		<td id={ "entries.supplier." + row.ID.String() }>{ row.SupplierName }</td>
 		<td id={ "entries.status." + row.ID.String() }><span id={ "entries.status." + row.ID.String() + ".chip" } class={ "state", row.Status.Name() }>{ p.words.Of("entries." + row.Status.Name()) }</span></td>

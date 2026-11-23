@@ -45,7 +45,7 @@ func askedFor(p page, gives, takes []access.Permission) []string {
 
 // askedIn is a request as the app's PermissionRequestsScreen.askedIn says it, a line each: what it asks, why, and when, in the project's time.
 func askedIn(p page, request users.RequestView, location *time.Location) string {
-	return strings.Join(append(askedFor(p, request.Gives, request.Takes), request.Reason, request.AskedAt.In(location).Format("2006-01-02 15:04")), "\n")
+	return strings.Join(append(askedFor(p, request.Gives, request.Takes), request.Reason, momentText(request.AskedAt, location)), "\n")
 }
 
 // myPermissionsShown is My permissions as the app's screen shows it (redix-api #112): the search typed, the caller's latest request, asked while

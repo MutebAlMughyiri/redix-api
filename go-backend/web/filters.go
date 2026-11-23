@@ -60,11 +60,11 @@ func anchored(property, id string) string {
 func periodSummary(p page, from, to string) string {
 	switch {
 	case from != "" && to != "":
-		return p.words.Of("history.fromTo", from, to)
+		return p.words.Of("history.fromTo", typedDateText(from), typedDateText(to))
 	case from != "":
-		return p.words.Of("filters.since", from)
+		return p.words.Of("filters.since", typedDateText(from))
 	case to != "":
-		return p.words.Of("filters.until", to)
+		return p.words.Of("filters.until", typedDateText(to))
 	}
 	return ""
 }

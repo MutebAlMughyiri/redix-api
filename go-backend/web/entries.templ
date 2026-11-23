@@ -6,7 +6,6 @@ package web
 import (
 	"net/url"
 	"strconv"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -85,7 +84,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 			<dd id="entry.reason" class="refused">{ row.RejectionReason }</dd>
 		}
 		<dt id="entry.date.label">{ p.words.Of("expenses.date") }</dt>
-		<dd id="entry.date">{ row.EntryDate.Format(time.DateOnly) }</dd>
+		<dd id="entry.date">{ dateText(row.EntryDate.Time) }</dd>
 		<dt id="entry.item.label">{ p.words.Of("contracts.item") }</dt>
 		<dd id="entry.item">{ entryTitle(row) }</dd>
 		if row.SupplierName != "" {

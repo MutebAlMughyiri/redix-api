@@ -19,6 +19,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
 // accountGroup is a type of account as Accounts groups them: its name, the word of one account of it, and the word of its group.
@@ -39,6 +40,7 @@ func groupOf(account accounts.View) accountGroup {
 type accountsShown struct {
 	accounts []accounts.View
 	latest   accounts.Reconciliation
+	location *time.Location
 }
 
 // in is the accounts of group, in the order the API lists them.
@@ -73,7 +75,8 @@ func (s site) accountsOf(ctx context.Context, p page) (accountsShown, error) {
 	read := s.Database.Queries()
 	listed, err := accounts.ListOf(ctx, read, p.project.ID, p.caller, false)
 	latest, latestErr := accounts.LatestOf(ctx, read, p.project.ID, nil)
-	return accountsShown{accounts: listed, latest: latest}, errors.Join(err, latestErr)
+	zone, zoneErr := zones.Of(ctx, read, p.project.ID)
+	return accountsShown{accounts: listed, latest: latest, location: zones.Location(zone)}, errors.Join(err, latestErr, zoneErr)
 }
 
 // accountsTab is Accounts in its tab (UC-015, redix-api #168): the last count's figures, then the accounts, banks first, each opening in the

@@ -197,7 +197,7 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 		return
 	}
-	answer.when = answer.preview.ArchivedAt.In(zones.Location(zone)).Format("2006-01-02 15:04")
+	answer.when = momentText(answer.preview.ArchivedAt, zones.Location(zone))
 	if !preview && answer.refusal == "" {
 		answer.notice = p.words.Of("projects.retrieveDone", answer.when, strconv.FormatInt(answer.preview.After["entries"], 10))
 		draw(w, r, http.StatusOK, retrieveView(p, answer))

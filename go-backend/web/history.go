@@ -96,7 +96,7 @@ func (h history) when(p page, by string, approved bool, at moment.Moment) string
 	if approved {
 		by = p.words.Of("history.approvedBy", by)
 	}
-	return parts(by, at.In(h.location).Format("2006-01-02 15:04"))
+	return parts(by, momentText(at, h.location))
 }
 
 // parts is the non-empty of values, each apart from the next by a middle dot, as the app's partsLine joins them.
@@ -260,7 +260,7 @@ func projectLineText(p page, line entries.ProjectLine, location *time.Location) 
 	}
 	about, nameWas, fromTo, amount := line.About, "", "", ""
 	if at, err := time.Parse(time.RFC3339Nano, about); err == nil && line.Action.Name() == "retrieved" {
-		about = at.In(location).Format("2006-01-02 15:04")
+		about = momentText(moment.Moment{Time: at}, location)
 	}
 	if line.NameWas != "" {
 		nameWas = p.words.Of("history.nameWas", line.NameWas)

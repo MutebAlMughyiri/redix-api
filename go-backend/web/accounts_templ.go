@@ -180,7 +180,7 @@ func accountsList(p page, shown accountsShown) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = reconciliationCard(p, shown.latest).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = reconciliationCard(p, shown.latest, shown.location).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -521,7 +521,7 @@ func accountBeside(p page, shown accountsShown, account accounts.View) templ.Com
 
 // reconciliationCard is the last count of the accounts' actual balances as the app's card shows it: the surplus the books make, the actual
 // total, their difference - explained while there is one - and when it was counted; or that nothing was counted yet.
-func reconciliationCard(p page, latest accounts.Reconciliation) templ.Component {
+func reconciliationCard(p page, latest accounts.Reconciliation, location *time.Location) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -713,9 +713,9 @@ func reconciliationCard(p page, latest accounts.Reconciliation) templ.Component 
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var39 string
-			templ_7745c5c3_Var39, templ_7745c5c3_Err = templ.JoinStringErrs(p.words.Of("reconciliations.lastUpdated") + ": " + latest.At.Format(time.DateOnly))
+			templ_7745c5c3_Var39, templ_7745c5c3_Err = templ.JoinStringErrs(p.words.Of("reconciliations.lastUpdated") + ": " + dayText(latest.At, location))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `accounts.templ`, Line: 119, Col: 135}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `accounts.templ`, Line: 119, Col: 132}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var39))
 			if templ_7745c5c3_Err != nil {

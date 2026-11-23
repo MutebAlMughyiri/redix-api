@@ -49,7 +49,7 @@ templ accountsList(p page, shown accountsShown) {
 			<button id="accounts.history" class="quiet-button" type="button" hx-get="/tab/accountHistory" hx-target="[id='web.content']">{ p.words.Of("accounts.history") }</button>
 		</span>
 	</div>
-	@reconciliationCard(p, shown.latest)
+	@reconciliationCard(p, shown.latest, shown.location)
 	if len(shown.accounts) == 0 {
 		<p id="accounts.empty" class="empty">{ p.words.Of("accounts.empty") }</p>
 	} else {
@@ -98,7 +98,7 @@ templ accountBeside(p page, shown accountsShown, account accounts.View) {
 
 // reconciliationCard is the last count of the accounts' actual balances as the app's card shows it: the surplus the books make, the actual
 // total, their difference - explained while there is one - and when it was counted; or that nothing was counted yet.
-templ reconciliationCard(p page, latest accounts.Reconciliation) {
+templ reconciliationCard(p page, latest accounts.Reconciliation, location *time.Location) {
 	<section id="reconciliation.card" class="card reconciliation">
 		<dl class="facts">
 			<dt id="reconciliation.surplus.label">{ p.words.Of("reconciliations.surplus") }</dt>
@@ -116,7 +116,7 @@ templ reconciliationCard(p page, latest accounts.Reconciliation) {
 			if latest.Difference.Number() != 0 {
 				<p id="reconciliation.differenceExplain" class="hint">{ p.words.Of("reconciliations.differenceExplain") }</p>
 			}
-			<p id="reconciliation.lastUpdated" class="hint">{ p.words.Of("reconciliations.lastUpdated") + ": " + latest.At.Format(time.DateOnly) }</p>
+			<p id="reconciliation.lastUpdated" class="hint">{ p.words.Of("reconciliations.lastUpdated") + ": " + dayText(latest.At, location) }</p>
 		}
 	</section>
 }

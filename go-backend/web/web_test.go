@@ -690,7 +690,7 @@ func TestWeb_R182_UsersSaysWhenEachPersonLastSignedInOrThatTheyHaveNotYet(t *tes
 	w.home()
 	page := w.browser.Send("GET", "/tab/users", nil).Body.String()
 	has(t, page, `<small id="users.lastSeen.`+member.String()+`" class="hint">لم يدخل بعد</small>`)
-	has(t, page, `<small id="users.lastSeen.`+w.manager.String()+`" class="hint">آخر دخول `+w.Clock.Now().In(zones.Location("Asia/Riyadh")).Format("2006-01-02 15:04")+`</small>`)
+	has(t, page, `<small id="users.lastSeen.`+w.manager.String()+`" class="hint">آخر دخول `+w.Clock.Now().In(zones.Location("Asia/Riyadh")).Format("02.01.2006 15:04")+`</small>`)
 }
 
 // redix-api #183: each filter of Entries is one button opening its choices as one list, saying what is chosen and standing out while it narrows
@@ -711,12 +711,12 @@ func TestWeb_R183_EachFilterIsOneButtonOpeningItsChoicesAndSayingWhatIsChosen(t 
 	two := w.browser.Send("GET", "/tab/entries?search=on&kinds=purchase&kinds=contractorPayment&from=2026-11-01", nil).Body.String()
 	has(t, two, `<button id="entries.kindChoice" class="filter-button on"`)
 	has(t, two, `<span id="entries.kindChoice.chosen" class="chosen">مشتريات · دفعات مقاولين</span>`)
-	has(t, two, `<span id="entries.period.chosen" class="chosen">من 2026-11-01</span>`)
+	has(t, two, `<span id="entries.period.chosen" class="chosen">من 01.11.2026</span>`)
 	has(t, two, `id="entries.clear"`)
 	three := w.browser.Send("GET", "/tab/entries?search=on&statuses=draft&statuses=approved&statuses=rejected&from=2026-11-01&to=2026-11-30", nil).Body.String()
 	has(t, three, `<span id="entries.statusChoice.chosen" class="chosen">3 مختارة</span>`)
-	has(t, three, `<span id="entries.period.chosen" class="chosen">من 2026-11-01 إلى 2026-11-30</span>`)
-	has(t, w.browser.Send("GET", "/tab/entries?search=on&to=2026-11-30", nil).Body.String(), `<span id="entries.period.chosen" class="chosen">إلى 2026-11-30</span>`)
+	has(t, three, `<span id="entries.period.chosen" class="chosen">من 01.11.2026 إلى 30.11.2026</span>`)
+	has(t, w.browser.Send("GET", "/tab/entries?search=on&to=30.11.2026", nil).Body.String(), `<span id="entries.period.chosen" class="chosen">إلى 30.11.2026</span>`)
 	approvals := w.browser.Send("GET", "/tab/approvals?search=on&filter=purchases", nil).Body.String()
 	has(t, approvals, `<input id="approvals.purchases.input" type="radio" name="filter" value="purchases" checked data-applies>`)
 	has(t, approvals, `<button id="approvals.filterChoice" class="filter-button on"`)
@@ -1726,7 +1726,7 @@ func TestWeb_R167_TheApprovalHistoryTellsEachDecisionNarrowedAsTheAppsIs(t *test
 	history := w.browser.Send("GET", "/tab/approvalHistory?search=on", nil).Body.String()
 	has(t, history, `class="decision rejected">رفض: التسليح · 40.00، والسبب: الفاتورة غير واضحة</td>`)
 	has(t, history, `class="decision approved">اعتماد: التسليح · 90.00</td>`)
-	has(t, history, `class="who">اعتمده User A · 2026-11-16 13:00</td>`)
+	has(t, history, `class="who">اعتمده User A · 16.11.2026 13:00</td>`)
 	has(t, history, `id="approvalHistory.person.`+w.manager.String()+`"`)
 	searched := w.browser.Send("GET", "/tab/approvalHistory?text=الفاتورة", nil).Body.String()
 	lacks(t, searched, "اعتماد: التسليح · 90.00")
@@ -2191,7 +2191,7 @@ func TestWeb_R168_TheAccountHistoryTellsEachLineAsTheAppsDoes(t *testing.T) {
 	has(t, history, `class="decision accountDisabled">تعطيل حساب احتياطي</td>`)
 	has(t, history, `class="decision accountCreated">إضافة الحساب حساب احتياطي</td>`)
 	has(t, history, `class="decision entryIn">إيرادات 500.00 إلى حساب المؤسسة</td>`)
-	has(t, history, `class="who">اعتمده User A · 2026-11-16 13:00</td>`)
+	has(t, history, `class="who">اعتمده User A · 16.11.2026 13:00</td>`)
 	has(t, history, `id="accountHistory.account.`+spare+`"`)
 	one := w.browser.Send("GET", "/tab/accountHistory?account="+spare, nil).Body.String()
 	has(t, one, "تعطيل حساب احتياطي")
@@ -2431,7 +2431,7 @@ func TestWeb_R169_ThePartnerHistoryTellsEachLineAsTheAppsDoes(t *testing.T) {
 		`class="decision partnerAccount">حساب الشريك الشريك الأول: User A</td>`,
 		`class="decision capitalIn">رأس مال 600.00 من الشريك الأول إلى حساب المؤسسة</td>`,
 		`class="decision partnerDeleted">حذف الشريك شريك ب</td>`,
-		`class="who">اعتمده User A · 2026-11-16 13:00</td>`,
+		`class="who">اعتمده User A · 16.11.2026 13:00</td>`,
 	} {
 		has(t, history, line)
 	}
@@ -4181,7 +4181,7 @@ func TestWeb_R175_UC006_MoreInfoShowsTheProjectAsTheAppsScreen(t *testing.T) {
 	info := w.browser.Send("GET", "/tab/projectInfo", nil).Body.String()
 	has(t, info, `<h2 id="projectInfo.title">معلومات المشروع</h2>`)
 	has(t, info, `<h3 id="projectInfo.name" class="section-title">مشروع A</h3>`)
-	has(t, info, `<small id="projectInfo.details" class="hint">تاريخ البدء 2026-11-01</small>`)
+	has(t, info, `<small id="projectInfo.details" class="hint">تاريخ البدء 01.11.2026</small>`)
 	has(t, info, `id="projectInfo.timeZone"`)
 	has(t, info, `>A1</span>`)
 	has(t, info, `id="projectInfo.rename"`)
@@ -4237,7 +4237,7 @@ func TestWeb_R175_UC006_ClosingTheProjectLeavesItReadOnly(t *testing.T) {
 	w := newWorking(t)
 	w.home()
 	closed := w.browser.Send("POST", "/project-info/close", nil).Body.String()
-	has(t, closed, `<small id="projectInfo.details" class="hint">تاريخ البدء 2026-11-01 · للقراءة فقط</small>`)
+	has(t, closed, `<small id="projectInfo.details" class="hint">تاريخ البدء 01.11.2026 · للقراءة فقط</small>`)
 	lacks(t, closed, `id="projectInfo.close"`)
 	has(t, w.browser.Send("GET", "/details/project-info/rename", nil).Body.String(), `id="projectInfo.field"`)
 	has(t, w.browser.Send("POST", "/project-info/rename", url.Values{"value": {"مشروع C"}}).Body.String(), "هذا المشروع منتهٍ، فلا يمكن تغييره.")
@@ -4433,7 +4433,7 @@ func TestWeb_R175_UC006_RegisteredProjectsAreApprovedOrRejectedAsTheAppsScreen(t
 	has(t, browser.Send("GET", "/", nil).Body.String(), `<button id="sharedSettings.registered" class="choice" type="button" hx-get="/tab/registered"`)
 	list := browser.Send("GET", "/tab/registered", nil).Body.String()
 	has(t, list, `<strong id="registered.name.`+first+`">مشروع C</strong>`)
-	has(t, list, `<small id="registered.details.`+first+`" class="hint">2026-11-01 · B1 · B2</small>`)
+	has(t, list, `<small id="registered.details.`+first+`" class="hint">01.11.2026 · B1 · B2</small>`)
 	has(t, list, `<small id="registered.manager.`+first+`" class="hint">User A · `+w.manager.String()+`</small>`)
 	has(t, list, `<p id="registered.description.`+first+`" class="lines">فلل</p>`)
 	has(t, browser.Send("GET", "/details/registered/"+first+"/reject", nil).Body.String(), `<p id="registered.about" class="hint">مشروع C</p>`)
@@ -4735,7 +4735,7 @@ func TestWeb_R175_UC073_ArchiveHandsTheFileOverAndRetrievePreviewsThenRetrievesI
 	}
 	has(t, w.browser.SendFile("/retrieve/preview", "other.json", otherArchive, nil).Body.String(), "هذا أرشيف مشروع مشروع آخر، لا هذا المشروع؛ لم يُسترجع شيء")
 	preview := w.browser.SendFile("/retrieve/preview", "archive.json", archive, nil).Body.String()
-	has(t, preview, `<p id="retrieve.question" class="section-title">استرجاع مشروع A من أرشيف 2026-11-16 13:00؟</p>`)
+	has(t, preview, `<p id="retrieve.question" class="section-title">استرجاع مشروع A من أرشيف 16.11.2026 13:00؟</p>`)
 	has(t, preview, `<p id="retrieve.takenBy" class="hint">أخذه User A.</p>`)
 	has(t, preview, `<li id="retrieve.part.entries">القيود: الآن 1 · بعد الاسترجاع 0</li>`)
 	has(t, preview, `<button id="retrieve.confirm" class="primary small" type="button" hx-post="/retrieve/archive"`)
@@ -4743,7 +4743,7 @@ func TestWeb_R175_UC073_ArchiveHandsTheFileOverAndRetrievePreviewsThenRetrievesI
 		t.Errorf("entries after the preview: %d", kept)
 	}
 	done := w.browser.SendFile("/retrieve/archive", "archive.json", archive, nil).Body.String()
-	has(t, done, `<p id="retrieve.done" class="notice" role="status">استُرجع المشروع من أرشيف 2026-11-16 13:00: 0 قيد`)
+	has(t, done, `<p id="retrieve.done" class="notice" role="status">استُرجع المشروع من أرشيف 16.11.2026 13:00: 0 قيد`)
 	if kept := w.Count("SELECT count(*) FROM entries WHERE project_id = ?", w.id); kept != 0 {
 		t.Errorf("entries after the retrieve: %d", kept)
 	}

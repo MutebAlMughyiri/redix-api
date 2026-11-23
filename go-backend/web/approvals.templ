@@ -5,7 +5,6 @@ package web
 
 import (
 	"strconv"
-	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
@@ -64,7 +63,7 @@ templ approvalsList(p page, shown approvals) {
 								>
 									<td id={ "approvals.tick." + entry.ID.String() } class="tick"><input id={ "approvals.select." + entry.ID.String() } type="checkbox" name="entry" value={ entry.ID.String() } aria-label={ p.words.Of("approvals.approveSelected") }/></td>
 									<td id={ "approvals.number." + entry.ID.String() }>{ strconv.FormatInt(entry.Number, 10) }</td>
-									<td id={ "approvals.date." + entry.ID.String() }>{ entry.EntryDate.Format(time.DateOnly) }</td>
+									<td id={ "approvals.date." + entry.ID.String() }>{ dateText(entry.EntryDate.Time) }</td>
 									<td id={ "approvals.entry." + entry.ID.String() }>
 										<span id={ "approvals.item." + entry.ID.String() }>{ entry.ItemName }</span>
 										if entry.SupplierName != "" {
