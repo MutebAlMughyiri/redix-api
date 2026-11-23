@@ -20,7 +20,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
 // historyRow is one line of a history as the web shows it, as the app's HistoryLine says it: what was done, who did it and when, and its kind,
@@ -48,8 +47,7 @@ type history struct {
 func (s site) historyOf(ctx context.Context, p page, name, next string, query url.Values) (history, error) {
 	read := s.Database.Queries()
 	members, err := read.Members(ctx, p.project.ID)
-	zone, zoneErr := zones.Of(ctx, read, p.project.ID)
-	return history{name: name, query: query, members: members, next: next, location: zones.Location(zone)}, errors.Join(err, zoneErr)
+	return history{name: name, query: query, members: members, next: next, location: p.location()}, err
 }
 
 // more is where the page after this one is asked when this one is full - the same filters, after its last line -; "" when it is the last.
@@ -280,18 +278,14 @@ func projectLineText(p page, line entries.ProjectLine, location *time.Location) 
 // login, whoever wrote it, in the project's time when one is chosen, Riyadh's otherwise. The error is the database's.
 func (s site) myHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
 	read := s.Database.Queries()
-	zone, err := "", error(nil)
-	if p.inProject() {
-		zone, err = zones.Of(ctx, read, p.project.ID)
-	}
-	shown := history{name: "myHistory", query: query, next: "/my-history", location: zones.Location(zone)}
+	shown := history{name: "myHistory", query: query, next: "/my-history", location: p.location()}
 	lines, linesErr := entries.MyHistoryOf(ctx, read, p.caller, query)
 	shown.full = len(lines) == entries.PageSize
 	for _, line := range lines {
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: line.Kind.Name(), what: parts(p.words.Of("history.login."+line.Kind.Name()), line.About),
 			who: shown.when(p, line.By, false, line.At)})
 	}
-	return shown, errors.Join(err, linesErr)
+	return shown, linesErr
 }
 
 // projectHistoryTab is «سجل المشروع» in its tab (UC-069, redix-api #172), for whoever may see the project's history.

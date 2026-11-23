@@ -284,9 +284,8 @@ func refusedColumn(refused changes.Refusal) string {
 }
 
 // today is the day it is in the project's time zone, Add entry's first date (BR-12).
-func (s site) today(ctx context.Context, p page) (string, error) {
-	zone, err := zones.Of(ctx, s.Database.Queries(), p.project.ID)
-	return zones.Today(zone, s.Clock.Now()).Format(time.DateOnly), err
+func (s site) today(p page) string {
+	return zones.Today(p.project.TimeZone, s.Clock.Now()).Format(time.DateOnly)
 }
 
 // addEntryTab is Add entry in its own tab, drawn again with what was typed whenever the table, the payment method or the supplier search
@@ -294,11 +293,7 @@ func (s site) today(ctx context.Context, p page) (string, error) {
 func (s site) addEntryTab(r *http.Request, p page) (templ.Component, error) {
 	typed := r.URL.Query()
 	if typed.Get("date") == "" {
-		today, err := s.today(r.Context(), p)
-		if err != nil {
-			return nil, err
-		}
-		typed.Set("date", today)
+		typed.Set("date", s.today(p))
 	}
 	form, err := s.entryFormOf(r.Context(), p, typed)
 	return addEntry(p, form), err

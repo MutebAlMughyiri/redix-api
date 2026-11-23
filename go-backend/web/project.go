@@ -5,11 +5,13 @@ package web
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
 // mayOpen says whether a person opens project: approved, and they are not inactive in it, as the app's project list lets them (Project.mayOpen).
@@ -44,6 +46,10 @@ func (p page) inProject() bool { return p.project.ID != uuid.Nil }
 func (p page) may(permission access.Permission) bool {
 	return p.caller.Access.Holds(p.project.ID, permission)
 }
+
+// location is the time zone of the project p's caller works in, as the project list answered it - Riyadh's with none chosen -, in which the web
+// writes every moment (findings row 379).
+func (p page) location() *time.Location { return zones.Location(p.project.TimeZone) }
 
 // finished says whether the project p's caller works in is finished, so it only reads (AC-04.1).
 func (p page) finished() bool { return p.project.Status == "finished" }

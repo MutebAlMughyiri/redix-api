@@ -66,6 +66,9 @@ type Waiting struct {
 	RevenueAmount  fixed.Total `json:"revenueAmount"`
 }
 
+// Count is how many entries wait, expenses and revenue together (findings row 377).
+func (w Waiting) Count() int64 { return w.ExpensesCount + w.RevenueCount }
+
 // WaitingOf is what waits in the project now, but the entries of the tables in unseen (#106 R6); the one owner of "what waits" for the summary
 // and the periodic report.
 func WaitingOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (Waiting, error) {

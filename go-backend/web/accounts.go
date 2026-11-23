@@ -19,7 +19,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
 // accountGroup is a type of account as Accounts groups them: its name, the word of one account of it, and the word of its group.
@@ -75,8 +74,7 @@ func (s site) accountsOf(ctx context.Context, p page) (accountsShown, error) {
 	read := s.Database.Queries()
 	listed, err := accounts.ListOf(ctx, read, p.project.ID, p.caller, false)
 	latest, latestErr := accounts.LatestOf(ctx, read, p.project.ID, nil)
-	zone, zoneErr := zones.Of(ctx, read, p.project.ID)
-	return accountsShown{accounts: listed, latest: latest, location: zones.Location(zone)}, errors.Join(err, latestErr, zoneErr)
+	return accountsShown{accounts: listed, latest: latest, location: p.location()}, errors.Join(err, latestErr)
 }
 
 // accountsTab is Accounts in its tab (UC-015, redix-api #168): the last count's figures, then the accounts, banks first, each opening in the
@@ -327,18 +325,17 @@ type transferTyped struct {
 
 // transferTypedOf is the form query holds, from the first active account when it names none, dated today in the project's zone when it has no
 // date.
-func (s site) transferTypedOf(r *http.Request, p page, shown accountsShown, query url.Values) (transferTyped, error) {
+func (s site) transferTypedOf(p page, shown accountsShown, query url.Values) transferTyped {
 	from, _ := uuid.Parse(query.Get("from"))
 	to, _ := uuid.Parse(query.Get("to"))
 	typed := transferTyped{from: from, to: to, amount: query.Get("amount"), date: query.Get("date"), notes: query.Get("notes")}
 	if _, found := shown.accountOf(typed.from); !found && len(shown.active()) > 0 {
 		typed.from = shown.active()[0].ID
 	}
-	var err error
 	if typed.date == "" {
-		typed.date, err = s.today(r.Context(), p)
+		typed.date = s.today(p)
 	}
-	return typed, err
+	return typed
 }
 
 // transferForm answers the details panel with Transfer as query holds it and why it could not be made; 404 for whoever may not transfer.
@@ -352,12 +349,7 @@ func (s site) transferFormOf(w http.ResponseWriter, r *http.Request, p page, que
 		http.NotFound(w, r)
 		return
 	}
-	typed, err := s.transferTypedOf(r, p, shown, query)
-	if err != nil {
-		failed(w)
-		return
-	}
-	draw(w, r, http.StatusOK, transferForm(p, shown, typed, refusal))
+	draw(w, r, http.StatusOK, transferForm(p, shown, s.transferTypedOf(p, shown, query), refusal))
 }
 
 // transferDetails is Transfer in the details panel, drawn again with what was typed when the account it moves from changes (FR-23).

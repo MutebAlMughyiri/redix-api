@@ -19,7 +19,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/documents"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
 // documentsShown is Documents as the app's screen shows them (UC-064): the project's documents, those in no group first, then each group in
@@ -83,8 +82,7 @@ func shownInPage(contentType string) bool {
 func (s site) documentsOf(ctx context.Context, p page, text string) (documentsShown, error) {
 	read := s.Database.Queries()
 	all, err := documents.ListOf(ctx, read, p.project.ID)
-	zone, zoneErr := zones.Of(ctx, read, p.project.ID)
-	return documentsShown{all: all, text: strings.TrimSpace(text), location: zones.Location(zone)}, errors.Join(err, zoneErr)
+	return documentsShown{all: all, text: strings.TrimSpace(text), location: p.location()}, err
 }
 
 // documentsTab is Documents in its tab (UC-064, redix-api #175 D3), for everyone who reads the project.

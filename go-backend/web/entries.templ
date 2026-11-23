@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
@@ -121,7 +120,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 	if shown.refusal != "" {
 		<p id="entry.refusal" class="refusal details-say" role="alert">{ p.words.Of(shown.refusal) }</p>
 	}
-	if shown.asking == "reject" && row.Status.Name() == "pendingApproval" && !p.finished() && p.may(access.ApproveEntries) {
+	if shown.asking == "reject" && row.Status.Name() == "pendingApproval" && p.mayApprove() {
 		@rejectForm(p, row)
 	} else if shown.asking == "remove" && p.mayRemove(row) {
 		<div id="entry.ask" class="details-say ask">
@@ -142,7 +141,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 					id="entry.approve"
 					class="primary small"
 					type="button"
-					disabled?={ p.finished() || !p.may(access.ApproveEntries) }
+					disabled?={ !p.mayApprove() }
 					title={ p.words.Of("permissions.approveEntries") }
 					hx-post={ "/entry/" + row.ID.String() + "/approve" }
 					hx-target="[id='web.details']"
@@ -151,7 +150,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 					id="entry.reject"
 					class="quiet-button"
 					type="button"
-					disabled?={ p.finished() || !p.may(access.ApproveEntries) }
+					disabled?={ !p.mayApprove() }
 					title={ p.words.Of("permissions.approveEntries") }
 					hx-get={ "/details/entry/" + row.ID.String() + "?asking=reject" }
 					hx-target="[id='web.details']"

@@ -16,7 +16,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
 // mayLoadFile says whether p's caller may load a project file: ManageProjectFiles, in a project not finished that holds no entry yet, as the
@@ -130,18 +129,12 @@ func (s site) archiveFile(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	read := s.Database.Queries()
-	zone, err := zones.Of(r.Context(), read, p.project.ID)
-	if err != nil {
-		failed(w)
-		return
-	}
 	content, projectName, err := archive.Take(r.Context(), changes.Writer{Database: s.Database, Clock: s.Clock}, p.project.ID, p.caller)
 	if err != nil {
 		failed(w)
 		return
 	}
-	at := s.Clock.Now().In(zones.Location(zone)).Format("2006-01-02 15.04")
+	at := s.Clock.Now().In(p.location()).Format("2006-01-02 15.04")
 	web.SendFile(w, "application/json", p.words.Of("projects.archiveFileName", projectName, at)+".json", content)
 }
 
@@ -192,12 +185,7 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request) {
 		}
 		answer.over, _ = refused.Detail.(string)
 	}
-	zone, err := zones.Of(r.Context(), s.Database.Queries(), p.project.ID)
-	if err != nil {
-		failed(w)
-		return
-	}
-	answer.when = momentText(answer.preview.ArchivedAt, zones.Location(zone))
+	answer.when = momentText(answer.preview.ArchivedAt, p.location())
 	if !preview && answer.refusal == "" {
 		answer.notice = p.words.Of("projects.retrieveDone", answer.when, strconv.FormatInt(answer.preview.After["entries"], 10))
 		draw(w, r, http.StatusOK, retrieveView(p, answer))

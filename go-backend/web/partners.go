@@ -6,8 +6,8 @@ package web
 import (
 	"context"
 	"errors"
+	"math/big"
 	"net/http"
-	"strconv"
 
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
@@ -93,10 +93,12 @@ func (s site) partnerDetails(w http.ResponseWriter, r *http.Request) {
 	draw(w, r, http.StatusOK, partnerPanel(p, shown, line, said{asking: r.URL.Query().Get("asking")}))
 }
 
-// shareOf is a partner's share as the app's row writes it (formatShare): ten decimals, and the percent sign.
+// shareOf is a partner's share as the app's row writes it (formatShare): ten decimals, and the percent sign, written from the exact figure the
+// API answers, never through a float (findings row 393).
 func shareOf(percent fixed.Written) string {
-	share, _ := strconv.ParseFloat(string(percent), 64)
-	return strconv.FormatFloat(share, 'f', 10, 64) + "%"
+	share := new(big.Rat)
+	share.SetString(string(percent))
+	return share.FloatString(10) + "%"
 }
 
 // partnerOf is the partner partnerID as the list knows them - their login, whether they may be deleted, whose drafts hold them -, and whether

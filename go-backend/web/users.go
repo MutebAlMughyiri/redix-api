@@ -22,7 +22,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
 // usersShown is Users as the app's screen shows it (UC-008): everyone in the project, the inactive last, by name, each with what they hold here,
@@ -75,8 +74,7 @@ func permissionCount(p page, person users.View) string {
 func (s site) usersOf(ctx context.Context, p page, text string) (usersShown, error) {
 	read := s.Database.Queries()
 	all, err := users.ListOf(ctx, read, p.project.ID)
-	zone, zoneErr := zones.Of(ctx, read, p.project.ID)
-	return usersShown{all: all, text: strings.TrimSpace(text), location: zones.Location(zone)}, errors.Join(err, zoneErr)
+	return usersShown{all: all, text: strings.TrimSpace(text), location: p.location()}, err
 }
 
 // usersTab is Users in its tab (UC-008, redix-api #173), for whoever manages the project's users.

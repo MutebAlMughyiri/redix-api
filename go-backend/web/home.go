@@ -42,7 +42,7 @@ func (p page) mayEnterExpenses() bool { return !p.finished() && p.may(access.Rec
 // waitsForMe says whether the summary shows what waits for p's caller's approval: something waits, and they may approve it, as the app's
 // summary card shows it.
 func (p page) waitsForMe(summary reports.Summary) bool {
-	return summary.Waiting.ExpensesCount+summary.Waiting.RevenueCount > 0 && p.may(access.ApproveEntries)
+	return summary.Waiting.Count() > 0 && p.may(access.ApproveEntries)
 }
 
 // money is an amount as the app and the report files write it (BR-13): 1,234.56, a negative in brackets.

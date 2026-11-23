@@ -32,7 +32,7 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 			<section id="summary.card" class="card summary">
 				if p.waitsForMe(summary) {
 					<div id="summary.pending" class="pending">
-						<strong id="summary.pendingCount">{ p.words.Of("summary.pending", strconv.FormatInt(summary.Waiting.ExpensesCount+summary.Waiting.RevenueCount, 10)) }</strong>
+						<strong id="summary.pendingCount">{ p.words.Of("summary.pending", strconv.FormatInt(summary.Waiting.Count(), 10)) }</strong>
 						if summary.Waiting.ExpensesCount > 0 {
 							<small id="summary.pendingExpenses">{ p.words.Of("reports.pendingExpenses") } ({ strconv.FormatInt(summary.Waiting.ExpensesCount, 10) }): { money(summary.Waiting.ExpensesAmount) }</small>
 						}

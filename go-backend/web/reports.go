@@ -24,7 +24,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
 // reportsShown is Reports as the app's screen shows it (UC-053): the periodic reports issued, newest first, the number the next one takes and what
@@ -40,7 +39,7 @@ type reportsShown struct {
 
 // waitingCount is how many entries wait for approval, which Issue's question says the report shows apart.
 func (s reportsShown) waitingCount() string {
-	return strconv.FormatInt(s.next.Waiting.ExpensesCount+s.next.Waiting.RevenueCount, 10)
+	return strconv.FormatInt(s.next.Waiting.Count(), 10)
 }
 
 // mayIssue says whether p's caller may issue the next report: GenerateReports, seeing every table, in a project not finished, as the app's
@@ -58,9 +57,8 @@ func (s site) reportsOf(ctx context.Context, p page, said said) (reportsShown, e
 	}
 	issued, err := reports.Issued(ctx, read, p.project.ID)
 	next, nextErr := reports.NextOf(ctx, read, p.project.ID)
-	zone, zoneErr := zones.Of(ctx, read, p.project.ID)
-	shown.issued, shown.next, shown.location = issued, next, zones.Location(zone)
-	return shown, errors.Join(err, nextErr, zoneErr)
+	shown.issued, shown.next, shown.location = issued, next, p.location()
+	return shown, errors.Join(err, nextErr)
 }
 
 // reportsTab is Reports in its tab (UC-053, redix-api #171): the periodic reports, Issue asked first, and the item reports of each side.
@@ -381,9 +379,8 @@ func (s site) periodicReportTab(r *http.Request, p page) (templ.Component, error
 	read := s.Database.Queries()
 	number, _ := strconv.ParseInt(r.URL.Query().Get("number"), 10, 64)
 	report, found, err := reports.PeriodicReportOf(r.Context(), read, p.project.ID, number, p.caller.Access)
-	zone, zoneErr := zones.Of(r.Context(), read, p.project.ID)
-	shown.report, shown.found, shown.location = report, found, zones.Location(zone)
-	return periodicReportPage(p, shown), errors.Join(err, zoneErr)
+	shown.report, shown.found, shown.location = report, found, p.location()
+	return periodicReportPage(p, shown), err
 }
 
 // mayTakeReportFiles says whether p's caller may take a report's PDF: GenerateReports, a finished project's too, as the app's file buttons and the

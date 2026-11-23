@@ -49,6 +49,9 @@ func approvalKindFilter(p page, shown history) filter {
 	return kinds
 }
 
+// mayApprove says whether p's caller may approve or reject an entry now: ApproveEntries, in a project not finished (AC-04.1, findings row 377).
+func (p page) mayApprove() bool { return !p.finished() && p.may(access.ApproveEntries) }
+
 // approvals is what Approvals shows: what waits that the caller sees, the filter and the search chosen, and why each entry that could not be
 // approved was not.
 type approvals struct {
@@ -122,7 +125,7 @@ func (s site) approveSelected(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.ApproveEntries) || p.finished() {
+	if !p.mayApprove() {
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 		return
 	}

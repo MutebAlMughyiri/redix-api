@@ -19,7 +19,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
 // permissionWords is permissions named as the app names them in a request, apart by its comma.
@@ -85,12 +84,11 @@ func (s site) myPermissionsOf(ctx context.Context, p page, text string, saying s
 	requests, err := users.MyRequestOf(ctx, read, p.project.ID, p.caller.UserID)
 	choices, partnersErr := partners.ListOf(ctx, read, p.project.ID, p.caller)
 	tables, tablesErr := entries.SightTablesOf(ctx, read, p.project.ID, p.caller.Access)
-	zone, zoneErr := zones.Of(ctx, read, p.project.ID)
-	shown := myPermissionsShown{text: strings.TrimSpace(text), partners: choices, tables: tables, location: zones.Location(zone), said: saying}
+	shown := myPermissionsShown{text: strings.TrimSpace(text), partners: choices, tables: tables, location: p.location(), said: saying}
 	if len(requests) > 0 {
 		shown.request, shown.asked = requests[0], true
 	}
-	return shown, errors.Join(err, partnersErr, tablesErr, zoneErr)
+	return shown, errors.Join(err, partnersErr, tablesErr)
 }
 
 // myPermissionsTab is My permissions in its tab (redix-api #112, #173), for everyone in the project; what Ask for permissions said once it was
@@ -236,8 +234,7 @@ func (s requestsShown) requestOf(requestID uuid.UUID) (users.RequestView, bool) 
 func (s site) requestsOf(ctx context.Context, p page, saying said) (requestsShown, error) {
 	read := s.Database.Queries()
 	waiting, err := users.WaitingRequestsOf(ctx, read, p.project.ID)
-	zone, zoneErr := zones.Of(ctx, read, p.project.ID)
-	return requestsShown{waiting: waiting, location: zones.Location(zone), said: saying}, errors.Join(err, zoneErr)
+	return requestsShown{waiting: waiting, location: p.location(), said: saying}, err
 }
 
 // requestsTab is Permission requests in its tab (redix-api #112, #173), for whoever manages the project's users.
