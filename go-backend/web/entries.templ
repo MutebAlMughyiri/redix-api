@@ -35,15 +35,21 @@ templ entriesList(p page, query url.Values, rows []entries.Row, more bool, take 
 		<form id="entries.filters" class="filters" hx-get="/tab/entries" hx-target="[id='web.content']" hx-trigger={ filtersTrigger }>
 			<input id="entries.searchOn" type="hidden" name="search" value="on"/>
 			<input id="entries.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("entries.searchHint") } aria-label={ p.words.Of("entries.searchHint") } value={ query.Get("text") }/>
-			@filterButton(p, kindFilter(p, query))
-			@filterButton(p, statusFilter(p, query))
-			@filterHead(p, "entries.period", "entries.period", periodSummary(p, query.Get("from"), query.Get("to")))
-			<div id="entries.period.list" class="filter-list" popover style={ templ.SafeCSS(anchored("position-anchor", "entries.period")) }>
-				<label id="entries.from.label" class="date-choice">{ p.words.Of("filters.from") }<input id="entries.from" type="date" name="from" value={ query.Get("from") }/></label>
-				<label id="entries.to.label" class="date-choice">{ p.words.Of("filters.to") }<input id="entries.to" type="date" name="to" value={ query.Get("to") }/></label>
-			</div>
-			<label id="entries.mine" class="filter-button toggle-filter"><input id="entries.mine.input" type="checkbox" name="mine" value="true" checked?={ query.Get("mine") == "true" } data-applies/>{ p.words.Of("entries.mine") }</label>
-			<input id="entries.number" class="number" type="number" name="number" min="1" placeholder={ p.words.Of("entries.number") } aria-label={ p.words.Of("entries.number") } value={ query.Get("number") } data-applies/>
+			@filterPanel(p, "entries.filter", active(kindFilter(p, query).on(p), statusFilter(p, query).on(p), periodSummary(p, query.Get("from"), query.Get("to")) != "", query.Get("mine") == "true", query.Get("number") != "")) {
+				@filterGroup(p, kindFilter(p, query))
+				@filterGroup(p, statusFilter(p, query))
+				<details id="entries.period" class="filter-group">
+					@filterSummary(p, "entries.period", "entries.period", periodSummary(p, query.Get("from"), query.Get("to")))
+					<div id="entries.period.list" class="filter-choices">
+						<label id="entries.from.label" class="date-choice">{ p.words.Of("filters.from") }<input id="entries.from" type="date" name="from" value={ query.Get("from") }/></label>
+						<label id="entries.to.label" class="date-choice">{ p.words.Of("filters.to") }<input id="entries.to" type="date" name="to" value={ query.Get("to") }/></label>
+					</div>
+				</details>
+				<div class="filter-foot">
+					<label id="entries.mine" class="filter-button toggle-filter"><input id="entries.mine.input" type="checkbox" name="mine" value="true" checked?={ query.Get("mine") == "true" }/>{ p.words.Of("entries.mine") }</label>
+					<input id="entries.number" class="number" type="number" name="number" min="1" placeholder={ p.words.Of("entries.number") } aria-label={ p.words.Of("entries.number") } value={ query.Get("number") }/>
+				</div>
+			}
 			if narrows(query) {
 				<a id="entries.clear" class="clear-all" href="#" hx-get="/tab/entries?search=on" hx-target="[id='web.content']">{ p.words.Of("entries.clearFilters") }</a>
 			}

@@ -3,31 +3,49 @@
 
 package web
 
-// filterHead is a filter's button (redix-api #183 R1, R2): its word, what is chosen beside it, standing out while it narrows the list, and the
-// arrow; it opens the list id names, kept beside it by a CSS anchor.
-templ filterHead(p page, id, label, summary string) {
-	<button id={ id } class={ "filter-button", templ.KV("on", summary != "") } type="button" popovertarget={ id + ".list" } style={ templ.SafeCSS(anchored("anchor-name", id)) }>
-		<span id={ id + ".label" }>{ p.words.Of(label) }</span>
-		if summary != "" {
-			<span id={ id + ".chosen" } class="chosen">{ summary }</span>
+import "strconv"
+
+// filterPanel is a list's filters behind one «تصفية» button (the owner, 24 Nov 2026): the button says how many filters narrow the list and stands
+// out while any does; its panel, kept beside it by a CSS anchor, holds them one under the other, each opening its choices, then what the page
+// adds - Mine, the entry number. Everything chosen in it applies when it closes (filtersTrigger).
+templ filterPanel(p page, id string, active int) {
+	<button id={ id } class={ "filter-button", templ.KV("on", active > 0) } type="button" popovertarget={ id + ".list" } style={ templ.SafeCSS(anchored("anchor-name", id)) }>
+		<span id={ id + ".label" }>{ p.words.Of("common.filter") }</span>
+		if active > 0 {
+			<span id={ id + ".count" } class="count">{ strconv.Itoa(active) }</span>
 		}
 		<span id={ id + ".arrow" } class="arrow" aria-hidden="true">»</span>
 	</button>
+	<div id={ id + ".list" } class="filter-list filter-panel" popover style={ templ.SafeCSS(anchored("position-anchor", id)) }>
+		{ children... }
+	</div>
 }
 
-// filterButton is one filter as the approved design draws it (redix-api #183): its button, and its choices as one list beside it; a list of
-// several choices offers All and None at its foot.
-templ filterButton(p page, f filter) {
-	@filterHead(p, f.id, f.label, f.summary(p))
-	<div id={ f.id + ".list" } class="filter-list" popover style={ templ.SafeCSS(anchored("position-anchor", f.id)) }>
-		for _, choice := range f.choices {
-			<label id={ choice.id } class="filter-choice"><input id={ choice.id + ".input" } type={ f.inputType() } name={ choice.name } value={ choice.value } checked?={ choice.chosen } data-applies?={ !f.several }/>{ choice.word }</label>
+// filterGroup is one filter in the panel: its word and what is chosen beside it, opening its choices as one list; a list of several choices
+// offers All and None at its foot.
+templ filterGroup(p page, f filter) {
+	<details id={ f.id } class="filter-group">
+		@filterSummary(p, f.id, f.label, f.summary(p))
+		<div id={ f.id + ".list" } class="filter-choices">
+			for _, choice := range f.choices {
+				<label id={ choice.id } class="filter-choice"><input id={ choice.id + ".input" } type={ f.inputType() } name={ choice.name } value={ choice.value } checked?={ choice.chosen }/>{ choice.word }</label>
+			}
+			if f.several {
+				<div class="list-foot">
+					<button id={ f.id + ".all" } class="link-button" type="button" hx-on:click="for (const tick of this.closest('.filter-choices').querySelectorAll('input')) tick.checked = true">{ p.words.Of("history.all") }</button>
+					<button id={ f.id + ".none" } class="link-button" type="button" hx-on:click="for (const tick of this.closest('.filter-choices').querySelectorAll('input')) tick.checked = false">{ p.words.Of("filters.none") }</button>
+				</div>
+			}
+		</div>
+	</details>
+}
+
+// filterSummary is a filter's head in the panel: its word, and what is chosen, standing out while it narrows the list.
+templ filterSummary(p page, id, label, summary string) {
+	<summary id={ id + ".label" } class={ templ.KV("on", summary != "") }>
+		{ p.words.Of(label) }
+		if summary != "" {
+			<span id={ id + ".chosen" } class="chosen">{ summary }</span>
 		}
-		if f.several {
-			<div class="list-foot">
-				<button id={ f.id + ".all" } class="link-button" type="button" hx-on:click="for (const tick of this.closest('.filter-list').querySelectorAll('input')) tick.checked = true">{ p.words.Of("history.all") }</button>
-				<button id={ f.id + ".none" } class="link-button" type="button" hx-on:click="for (const tick of this.closest('.filter-list').querySelectorAll('input')) tick.checked = false">{ p.words.Of("filters.none") }</button>
-			</div>
-		}
-	</div>
+	</summary>
 }

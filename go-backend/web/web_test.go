@@ -702,34 +702,38 @@ func TestWeb_R182_UsersSaysWhenEachPersonLastSignedInOrThatTheyHaveNotYet(t *tes
 	has(t, page, `<small id="users.lastSeen.`+w.manager.String()+`" class="hint">آخر دخول `+w.Clock.Now().In(zones.Location("Asia/Riyadh")).Format("02.01.2006 15:04")+`</small>`)
 }
 
-// redix-api #183: each filter of Entries is one button opening its choices as one list, saying what is chosen and standing out while it narrows
-// the list - two choices by their words, more by how many -; the period says its days; a list of several choices applies when it closes, a one-
-// choice list at once; Mine is a button pressed on or off; Clear shows only while something narrows the list.
-func TestWeb_R183_EachFilterIsOneButtonOpeningItsChoicesAndSayingWhatIsChosen(t *testing.T) {
+// redix-api #183, the owner, 24 Nov 2026: a list's filters sit behind one «تصفية» button, which says how many narrow the list and stands out
+// while any does; its panel holds them one under the other, each opening its choices and saying what is chosen - two by their words, more by
+// how many -, then Mine and the entry number; everything applies when the panel closes; Clear shows only while something narrows the list.
+func TestWeb_R183_TheFiltersSitBehindOneButtonEachOpeningItsChoices(t *testing.T) {
 	w := newWorking(t)
 	w.home()
 	none := w.browser.Send("GET", "/tab/entries?search=on", nil).Body.String()
-	has(t, none, `<button id="entries.kindChoice" class="filter-button" type="button" popovertarget="entries.kindChoice.list" style="anchor-name: --entries-kindChoice;">`)
-	has(t, none, `<div id="entries.kindChoice.list" class="filter-list" popover style="position-anchor: --entries-kindChoice;">`)
+	has(t, none, `<button id="entries.filter" class="filter-button" type="button" popovertarget="entries.filter.list" style="anchor-name: --entries-filter;">`)
+	has(t, none, `<div id="entries.filter.list" class="filter-list filter-panel" popover style="position-anchor: --entries-filter;">`)
+	has(t, none, `<details id="entries.kindChoice" class="filter-group">`)
 	has(t, none, `<input id="entries.kind.purchase.input" type="checkbox" name="kinds" value="purchase">`)
 	has(t, none, `id="entries.kindChoice.all"`)
-	has(t, none, `<input id="entries.mine.input" type="checkbox" name="mine" value="true" data-applies>`)
+	has(t, none, `<input id="entries.mine.input" type="checkbox" name="mine" value="true">`)
+	lacks(t, none, `id="entries.filter.count"`)
 	lacks(t, none, `id="entries.kindChoice.chosen"`)
 	lacks(t, none, `id="entries.clear"`)
-	has(t, none, `hx-trigger="change from:[data-applies], toggle[newState==&#39;closed&#39;] from:.filter-list`)
+	has(t, none, `hx-trigger="toggle[newState==&#39;closed&#39;] from:.filter-panel`)
 	two := w.browser.Send("GET", "/tab/entries?search=on&kinds=purchase&kinds=contractorPayment&from=2026-11-01", nil).Body.String()
-	has(t, two, `<button id="entries.kindChoice" class="filter-button on"`)
+	has(t, two, `<button id="entries.filter" class="filter-button on"`)
+	has(t, two, `<span id="entries.filter.count" class="count">2</span>`)
 	has(t, two, `<span id="entries.kindChoice.chosen" class="chosen">مشتريات · دفعات مقاولين</span>`)
 	has(t, two, `<span id="entries.period.chosen" class="chosen">من 01.11.2026</span>`)
 	has(t, two, `id="entries.clear"`)
-	three := w.browser.Send("GET", "/tab/entries?search=on&statuses=draft&statuses=approved&statuses=rejected&from=2026-11-01&to=2026-11-30", nil).Body.String()
+	three := w.browser.Send("GET", "/tab/entries?search=on&statuses=draft&statuses=approved&statuses=rejected&from=2026-11-01&to=2026-11-30&mine=true", nil).Body.String()
 	has(t, three, `<span id="entries.statusChoice.chosen" class="chosen">3 مختارة</span>`)
 	has(t, three, `<span id="entries.period.chosen" class="chosen">من 01.11.2026 إلى 30.11.2026</span>`)
+	has(t, three, `<span id="entries.filter.count" class="count">3</span>`)
 	has(t, w.browser.Send("GET", "/tab/entries?search=on&to=2026-11-30", nil).Body.String(), `<span id="entries.period.chosen" class="chosen">إلى 30.11.2026</span>`)
 	has(t, w.browser.Send("GET", "/tab/entries?search=on&from=soon", nil).Body.String(), `<span id="entries.period.chosen" class="chosen">من soon</span>`)
 	approvals := w.browser.Send("GET", "/tab/approvals?search=on&filter=purchases", nil).Body.String()
-	has(t, approvals, `<input id="approvals.purchases.input" type="radio" name="filter" value="purchases" checked data-applies>`)
-	has(t, approvals, `<button id="approvals.filterChoice" class="filter-button on"`)
+	has(t, approvals, `<input id="approvals.purchases.input" type="radio" name="filter" value="purchases" checked>`)
+	has(t, approvals, `<button id="approvals.filter" class="filter-button on"`)
 	lacks(t, w.browser.Send("GET", "/tab/approvals?search=on", nil).Body.String(), `id="approvals.filterChoice.chosen"`)
 }
 
@@ -830,7 +834,7 @@ func TestWeb_R165_UC049_TheSummaryIsTheApps(t *testing.T) {
 		t.Fatalf("the app's surplus: %v", testapi.Field(summary, "surplus"))
 	}
 	has(t, home, `<span id="summary.surplus" class="surplus">(100.00) <span id="summary.surplus.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></span>`)
-	has(t, home, `.percent" class="percent">100%</bdi></span>`)
+	has(t, home, `.percent" class="percent" dir="ltr">100%</bdi></span>`)
 	has(t, home, `<b id="summary.expenses">100.00</b>`)
 	has(t, home, `<strong id="summary.pendingCount">بانتظار اعتمادك: 1</strong>`)
 	entries := w.browser.Send("GET", "/tab/entries", nil).Body.String()
@@ -3153,7 +3157,7 @@ func TestWeb_R172_UC069_TheProjectHistoryTellsEachLineAsTheAppsDoes(t *testing.T
 	suppliers := w.browser.Send("GET", "/tab/projectHistory?area=suppliers", nil).Body.String()
 	has(t, suppliers, `مؤسسة أ`)
 	lacks(t, suppliers, `الاسم كان التسليح`)
-	has(t, suppliers, `<input id="projectHistory.kind.suppliers.input" type="radio" name="area" value="suppliers" checked data-applies>`)
+	has(t, suppliers, `<input id="projectHistory.kind.suppliers.input" type="radio" name="area" value="suppliers" checked>`)
 	has(t, suppliers, `<span id="projectHistory.kindChoice.chosen" class="chosen">`)
 	has(t, w.browser.Send("GET", "/tab/projectHistory?text=لا+شيء", nil).Body.String(), `<p id="projectHistory.empty" class="empty">لا شيء بعد.</p>`)
 	for _, path := range []string{"/tab/projectHistory", "/project-history?before=999999"} {

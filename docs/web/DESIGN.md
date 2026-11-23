@@ -63,7 +63,7 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | Dates | A day reads 23.11.2026 and a moment 23.11.2026 14:05, in the project's time zone, as the app writes them (NFR-04): `dateText`, `dayText` and `momentText` in `web/dates.go` are the only places a date is written for a person to read; a date field's value stays 2026-11-23 (findings row 338) |
 | Arrows | One arrow, the side menu's »: its size and color everywhere, turned to point down or up for More and My account, kept left to right so the page's direction never mirrors it (findings row 314) |
 | Search | Every page with a search or filters - 17 of them - opens with them folded; its «بحث», with the web's arrow, among the head's buttons, opens them (`?search=on`), the field taking the cursor, and `/` clicks it from anywhere but a field being typed in; each redraw carries `search=on`, so typing never folds it; closing clears the filters; a page opened with a filter shows its search (`web.searchOpen`, `web.searchToggle`, the owner, 23 Nov 2026, #180). Ids: `<page>.searchToggle` with `.arrow`, `<page>.searchOn` |
-| Filters | Every filter is one button (`filterButton`, `web/filters.templ`) saying what it filters and what is chosen - one or two choices by their words, more by how many - and standing out while it narrows the list; it opens its choices as one list beside it. A list of several choices, with All and None at its foot, and the period apply when they close; a one-choice list, Mine and the entry number at once (`filtersTrigger`). «مسح التصفية» shows at the row's end while anything narrows it (redix-api #183, approved 23 Nov 2026) |
+| Filters | A list's filters sit behind one «تصفية» button (`filterPanel`, `web/filters.templ`), which says how many narrow the list and stands out while any does; its panel holds them one under the other (`filterGroup`), each opening its choices and saying what is chosen - one or two by their words, more by how many -, a list of several with All and None at its foot, then what the page adds, as Entries' «قيودي» and entry number. Everything chosen applies when the panel closes (`filtersTrigger`); «مسح التصفية» shows beside it while anything narrows the list (redix-api #183, approved 23 Nov 2026, one button since the owner's 24 Nov) |
 | A tab's head | Its title at the start; its buttons (`head-actions`) at the far end, left in Arabic, right in English (findings row 309) |
 | Sign-in | In the content area; on success the other parts arrive with a little motion, once |
 | Language | In Settings, and at the sign-in form's foot |
@@ -84,7 +84,8 @@ Every element a test clicks or reads has an id, so automation finds it as the ap
 | A caption beside its value | the value's id + `.label` | `entry.amount.label` |
 | A group's title | the group's id + `.label` | `payment.methodChoice.label` |
 | A filter's choice and its tick | the choice's id, and + `.input` | `entries.status.approved.input` |
-| A filter's button, its list, what is chosen | the filter's id; + `.list`; + `.chosen` | `entries.kindChoice.chosen` |
+| The «تصفية» button, its panel, how many narrow | the page's name + `.filter`; + `.list`; + `.count` | `entries.filter.count` |
+| A filter in the panel, what is chosen | the filter's id; + `.chosen` | `entries.kindChoice.chosen` |
 | An option | its list's id + `.option.` + its value, `.option.none` for the empty one | `accounts.custodian.option.none` |
 | A table's head cell | the table's name + `.head.` + its column | `entries.head.amount` |
 | A row's cell | the list's name + its column + `.` + the row's id | `entries.amount.<entry id>` |

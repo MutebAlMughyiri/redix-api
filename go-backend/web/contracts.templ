@@ -41,7 +41,9 @@ templ contractsList(p page, shown contractsShown) {
 		>
 			<input id="contracts.searchOn" type="hidden" name="search" value="on"/>
 			<input id="contracts.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("contracts.title")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("contracts.title")) } value={ shown.text }/>
-			@filterButton(p, shown.stateFilter(p))
+			@filterPanel(p, "contracts.filter", active(shown.stateFilter(p).on(p))) {
+				@filterGroup(p, shown.stateFilter(p))
+			}
 		</form>
 	}
 	if len(shown.shown()) == 0 {

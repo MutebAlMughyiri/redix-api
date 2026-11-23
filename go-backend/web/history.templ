@@ -7,7 +7,7 @@ import "strconv"
 
 // historyPerson is a history's choice of the person whose lines it keeps, every one's when none is chosen, as the app's history screens offer it.
 templ historyPerson(p page, shown history) {
-	@filterButton(p, shown.personFilter(p))
+	@filterGroup(p, shown.personFilter(p))
 }
 
 // historyList is a history's lines, newest first, with Show more while a page was full; or that there is nothing yet.
@@ -48,7 +48,7 @@ templ historyMoreButton(p page, shown history, outOfBand bool) {
 
 // historyKind is a history's choice of the kind of line it keeps, every kind when none is chosen, as the app's history screens offer it.
 templ historyKind(p page, shown history, kinds []string) {
-	@filterButton(p, shown.kindFilter(p, kinds))
+	@filterGroup(p, shown.kindFilter(p, kinds))
 }
 
 // projectHistoryPage is «سجل المشروع» as the app's screen shows it: a search, the kind and the person to narrow by, then each line, newest first.
@@ -63,8 +63,10 @@ templ projectHistoryPage(p page, shown history) {
 		<form id="projectHistory.filters" class="filters" hx-get="/tab/projectHistory" hx-target="[id='web.content']" hx-trigger={ filtersTrigger }>
 			<input id="projectHistory.searchOn" type="hidden" name="search" value="on"/>
 			<input id="projectHistory.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("history.projectTitle")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("history.projectTitle")) } value={ shown.query.Get("text") }/>
-			@historyKind(p, shown, projectAreas)
-			@historyPerson(p, shown)
+			@filterPanel(p, "projectHistory.filter", active(shown.kindFilter(p, projectAreas).on(p), shown.personFilter(p).on(p))) {
+				@historyKind(p, shown, projectAreas)
+				@historyPerson(p, shown)
+			}
 		</form>
 	}
 	@historyList(p, shown)
@@ -83,7 +85,9 @@ templ myHistoryPage(p page, shown history) {
 		<form id="myHistory.filters" class="filters" hx-get="/tab/myHistory" hx-target="[id='web.content']" hx-trigger={ filtersTrigger }>
 			<input id="myHistory.searchOn" type="hidden" name="search" value="on"/>
 			<input id="myHistory.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("history.myTitle")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("history.myTitle")) } value={ shown.query.Get("text") }/>
-			@historyKind(p, shown, loginAreas)
+			@filterPanel(p, "myHistory.filter", active(shown.kindFilter(p, loginAreas).on(p))) {
+				@historyKind(p, shown, loginAreas)
+			}
 		</form>
 	}
 	@historyList(p, shown)

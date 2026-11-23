@@ -368,8 +368,10 @@ templ accountHistoryPage(p page, shown history, listed accountsShown) {
 		>
 			<input id="accountHistory.searchOn" type="hidden" name="search" value="on"/>
 			<input id="accountHistory.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("accounts.history")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("accounts.history")) } value={ shown.query.Get("text") }/>
-			@filterButton(p, listed.accountFilter(p, shown))
-			@historyPerson(p, shown)
+			@filterPanel(p, "accountHistory.filter", active(listed.accountFilter(p, shown).on(p), shown.personFilter(p).on(p))) {
+				@filterGroup(p, listed.accountFilter(p, shown))
+				@historyPerson(p, shown)
+			}
 		</form>
 	}
 	@historyList(p, shown)

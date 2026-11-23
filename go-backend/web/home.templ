@@ -74,7 +74,7 @@ templ summarySide(p page, side string, total fixed.Total, categories []reports.C
 		<ul id={ "summary." + side + ".shares" } class="shares">
 			for _, category := range categories {
 				<li id={ "summary.category." + category.ID.String() }>
-					<span id={ "summary.category." + category.ID.String() + ".name" }>{ category.Name } <bdi id={ "summary.category." + category.ID.String() + ".percent" } class="percent">{ strconv.Itoa(share(category.Total, total)) }%</bdi></span>
+					<span id={ "summary.category." + category.ID.String() + ".name" }>{ category.Name } <bdi id={ "summary.category." + category.ID.String() + ".percent" } class="percent" dir="ltr">{ strconv.Itoa(share(category.Total, total)) }%</bdi></span>
 					<span id={ "summary.category." + category.ID.String() + ".figure" } class="figure">{ money(category.Total) }</span>
 					<progress id={ "summary.category." + category.ID.String() + ".share" } class="bar" max="100" value={ strconv.Itoa(share(category.Total, total)) }></progress>
 				</li>

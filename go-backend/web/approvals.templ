@@ -32,7 +32,9 @@ templ approvalsList(p page, shown approvals) {
 			>
 				<input id="approvals.searchOn" type="hidden" name="search" value="on"/>
 				<input id="approvals.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("approvals.title")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("approvals.title")) } value={ shown.text }/>
-				@filterButton(p, shown.kindFilter(p))
+				@filterPanel(p, "approvals.filter", active(shown.kindFilter(p).on(p))) {
+					@filterGroup(p, shown.kindFilter(p))
+				}
 			</form>
 		}
 		if len(shown.shown()) == 0 {
@@ -107,8 +109,10 @@ templ approvalHistoryPage(p page, history history) {
 		>
 			<input id="approvalHistory.searchOn" type="hidden" name="search" value="on"/>
 			<input id="approvalHistory.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("approvals.history")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("approvals.history")) } value={ history.query.Get("text") }/>
-			@filterButton(p, approvalKindFilter(p, history))
-			@historyPerson(p, history)
+			@filterPanel(p, "approvalHistory.filter", active(approvalKindFilter(p, history).on(p), history.personFilter(p).on(p))) {
+				@filterGroup(p, approvalKindFilter(p, history))
+				@historyPerson(p, history)
+			}
 		</form>
 	}
 	@historyList(p, history)

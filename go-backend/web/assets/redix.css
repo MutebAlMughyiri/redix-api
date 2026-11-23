@@ -273,6 +273,15 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
   display: none; gap: 2px; background: var(--content); color: var(--text); border: 1px solid var(--chrome-line); border-radius: 6px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .14); font-size: 13px; }
 .filter-list:popover-open { display: grid; }
+.filter-panel { min-width: 260px; max-height: 70vh; overflow: auto; gap: 4px; }
+.filter-group { border-radius: 5px; } .filter-group[open] { background: var(--chrome); }
+.filter-group summary { display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: 5px; cursor: pointer; list-style: none; font-weight: 600; }
+.filter-group summary::-webkit-details-marker { display: none; } .filter-group summary::after { content: "\00BB"; margin-inline-start: auto; color: var(--quiet); transform: rotate(90deg); }
+.filter-group[open] summary::after { transform: rotate(-90deg); } .filter-group summary:hover { background: var(--select); }
+.filter-group summary .chosen { font-weight: 400; color: var(--accent); font-size: 12px; } .filter-group summary .chosen::before { content: ": "; }
+.filter-choices { display: grid; gap: 2px; padding: 0 8px 8px; }
+.filter-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-block-start: 1px solid var(--chrome-line); margin-block-start: 4px; padding: 8px 8px 2px; }
+.filter-button .count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding-inline: 4px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 11px; }
 .filter-choice { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
 .filter-choice:hover { background: var(--select); } .filter-choice input { accent-color: var(--accent); margin: 0; }
 .date-choice { display: grid; gap: 4px; padding: 6px 8px; font-size: 12px; color: var(--quiet); }

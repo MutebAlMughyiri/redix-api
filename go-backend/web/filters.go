@@ -8,14 +8,26 @@ import (
 	"strings"
 )
 
-// filtersTrigger is when a filter bar draws its list again (redix-api #183 R6): a one-choice filter, Mine and the entry number at once; a
-// filter of several choices and the period once their list closes, so a tick never draws the page again under the open list; the search as
-// it is typed.
-const filtersTrigger = "change from:[data-applies], toggle[newState=='closed'] from:.filter-list, input changed delay:400ms from:[name='text'], submit"
+// filtersTrigger is when a filter bar draws its list again: once the «تصفية» panel closes, whatever was chosen in it, so a tick never draws the
+// page again under the open panel (redix-api #183 R6, the owner, 24 Nov 2026); the search as it is typed; Enter.
+const filtersTrigger = "toggle[newState=='closed'] from:.filter-panel, input changed delay:400ms from:[name='text'], submit"
 
-// filter is one filter of a list's filter bar as the owner approved it (redix-api #183): a button saying what it filters and what is chosen,
-// standing out while it narrows the list, that opens its choices as one list. A one-choice filter's first choice is everything, which narrows
-// nothing. Every choice keeps the element id it always had (R7).
+// on says whether f narrows the list.
+func (f filter) on(p page) bool { return f.summary(p) != "" }
+
+// active is how many of on narrow a list, which its «تصفية» button says.
+func active(on ...bool) int {
+	count := 0
+	for _, one := range on {
+		if one {
+			count++
+		}
+	}
+	return count
+}
+
+// filter is one filter of a list's «تصفية» panel (redix-api #183, the owner, 24 Nov 2026): its word and what is chosen, opening its choices as
+// one list. A one-choice filter's first choice is everything, which narrows nothing. Every choice keeps the element id it always had (R7).
 type filter struct {
 	id, label string
 	choices   []filterChoice

@@ -200,8 +200,10 @@ templ partnerHistoryPage(p page, shown history, listed partnersShown) {
 		>
 			<input id="partnerHistory.searchOn" type="hidden" name="search" value="on"/>
 			<input id="partnerHistory.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("partners.history")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("partners.history")) } value={ shown.query.Get("text") }/>
-			@filterButton(p, listed.partnerFilter(p, shown))
-			@historyPerson(p, shown)
+			@filterPanel(p, "partnerHistory.filter", active(listed.partnerFilter(p, shown).on(p), shown.personFilter(p).on(p))) {
+				@filterGroup(p, listed.partnerFilter(p, shown))
+				@historyPerson(p, shown)
+			}
 		</form>
 	}
 	@historyList(p, shown)
