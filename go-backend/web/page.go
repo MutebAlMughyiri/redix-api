@@ -113,13 +113,22 @@ func (s site) open(r *http.Request, p page, caller access.Caller) (page, error) 
 	if p.recordTitles, err = s.recordTitlesOf(r.Context(), p); err != nil {
 		return p, err
 	}
-	if tab, opened := contents[p.view.Active]; opened && p.offers(p.view.Active) {
+	tab, opened := contents[p.view.Active]
+	switch {
+	case !opened:
+	case !p.inProject() && !slices.Contains(projectFree, p.view.Active):
+		p.content = projectList(p)
+	case p.offers(p.view.Active):
 		front := p.view.recordOf(r)
 		p.searching, p.searchOpened = searchOpen(front.URL.Query()), front.URL.Query().Get("opened") == "1"
 		p.content, err = tab(s, front, p)
 	}
 	return p, err
 }
+
+// projectFree are the tabs that show while no project is chosen: the person's own. Every other one shows the project list until one is
+// chosen, as the phone opens no project's screen before (findings row 374).
+var projectFree = []string{"myHistory", "notifications", "registered", "registerProject", "changePassword"}
 
 // identify is p for caller: their name, their projects and the one they work in; or the change-password form while a temporary password is left
 // to change (AC-02.1, #161 R13). Every action starts from it and reads only what it answers itself (findings row 300). The error is the

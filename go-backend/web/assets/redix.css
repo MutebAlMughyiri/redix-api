@@ -41,8 +41,6 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: .02em; font-size: 14px; }
 .brand svg { width: 22px; height: 22px; border-radius: 5px; display: block; }
 .top .end { margin-inline-start: auto; display: flex; align-items: center; gap: 14px; }
-.who { color: var(--quiet); }
-.signout { font: inherit; color: var(--refusal); background: transparent; border: 1px solid var(--chrome-line); border-radius: 5px; padding: 4px 10px; cursor: pointer; }
 
 /* The side menu, like a project explorer. An item whose feature is not built stands gray. */
 .side { grid-area: side; overflow: hidden; background: var(--chrome); border-inline-end: 1px solid var(--chrome-line); display: flex; flex-direction: column; min-width: 0; }
@@ -110,8 +108,6 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
 /* A page's «بحث»: the web's arrow down while its search is folded, up while it shows (#180). */
 .search-toggle { position: relative; gap: 6px; } .search-toggle .arrow { transform: rotate(90deg); } .search-toggle[aria-expanded="true"] .arrow { transform: rotate(-90deg); }
 .search-toggle[aria-expanded="true"] { background: var(--select); color: var(--text); }
-.setting { max-width: 520px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; border-block: 1px solid var(--chrome-line); }
-.setting h3 { margin: 0; font-size: 14px; font-weight: 500; }
 
 /* The sign-in, change-password and forgot-password forms, inside the content area, each in one box. */
 .signin { height: 100%; display: grid; place-items: center; }
@@ -135,7 +131,7 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
 .language a { color: var(--quiet); text-decoration: none; padding-block: 2px; border-block-end: 2px solid transparent; }
 .language a[aria-current="true"] { color: var(--text); border-block-end-color: var(--accent); }
 .form-language { display: flex; justify-content: center; padding-block-start: 12px; border-block-start: 1px solid var(--chrome-line); }
-.primary:focus-visible, .secondary:focus-visible, .form-links a:focus-visible, .tab-title:focus-visible, .tab .close:focus-visible, .tree a:focus-visible, .signout:focus-visible, .view-button:focus-visible, .language a:focus-visible {
+.primary:focus-visible, .secondary:focus-visible, .form-links a:focus-visible, .tab-title:focus-visible, .tab .close:focus-visible, .tree a:focus-visible, .view-button:focus-visible, .language a:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* The status bar: the host at its start, My account at its end (findings rows 306, 315). */
@@ -172,7 +168,7 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
   .shell.in, .shell.in:has([id="web.view.sideMenu"]:not(:checked)) { grid-template-columns: 0 minmax(0, 1fr); }
   .shell.in:has([id="web.view.sideMenu"]:checked) .side { position: absolute; z-index: 4; inset-block: calc(var(--top) + 1px) calc(var(--status) + 1px); inset-inline-start: 0;
     width: min(260px, 85vw); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
-  .shell .sash, .brand span, .who, .status .host { display: none; }
+  .shell .sash, .brand span, .status .host { display: none; }
   .content { padding-inline: 14px; }
 }
 
@@ -227,7 +223,6 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .shares { list-style: none; margin: 0; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
 .shares li { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; } .shares .figure { font-variant-numeric: tabular-nums; } .shares .bar { grid-column: 1 / -1; height: 4px; }
 .custody { display: flex; align-items: baseline; gap: 10px; padding: 10px 14px; } .custody b { margin-inline-start: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
-.latest-head { margin: 0; font-size: 14px; font-weight: 600; } .more { align-self: center; font-size: 12.5px; }
 .grid-wrap { overflow: auto; border: 1px solid var(--chrome-line); border-radius: 6px; }
 .grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .grid th { text-align: start; font-weight: 500; color: var(--quiet); padding: 6px 10px; border-block-end: 1px solid var(--chrome-line); background: var(--chrome); position: sticky; top: 0; }
@@ -284,7 +279,8 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .filter-list .list-foot { display: flex; justify-content: space-between; border-block-start: 1px solid var(--chrome-line); margin-block-start: 4px; padding: 6px 8px 2px; }
 .clear-all { margin-inline-start: auto; }
 .link-button { font: inherit; font-size: 12.5px; color: var(--accent); background: transparent; border: 0; padding: 0; cursor: pointer; } .link-button:hover { text-decoration: underline; }
-.more { align-self: center; margin-block-start: 10px; }
+.quiet-button.more { align-self: center; margin-block-start: 10px; font-size: 12.5px; }
+.minus { color: var(--refusal); } .chip.warn { color: var(--refusal); border-color: var(--refusal); } .strong { font-weight: 700; }
 
 /* The details panel beside a list, like Google Drive's (the base design, redix-api #166): hidden while empty; a row's click fills it. */
 .main { grid-template-columns: minmax(0, 1fr) 0; } .tabs-row { grid-column: 1 / -1; } .content { grid-column: 1; }
@@ -323,7 +319,7 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 
 /* Approvals (redix-api #167): Approve selected shows while something is ticked (D1); a row's lines; a shortfall or a failure in the refusal's red. */
 .approvals:not(:has(input[name="entry"]:checked)) [id="approvals.approveSelected"] { display: none; }
-.grid td small { display: block; font-size: 12px; } .grid td small.short { color: var(--refusal); } .grid .tick { width: 28px; } .grid .tick input { accent-color: var(--accent); }
+.grid td small { display: block; font-size: 12px; } .grid td small.short { color: var(--refusal); } .grid .tick-cell { width: 28px; } .grid .tick-cell input { accent-color: var(--accent); }
 .reason { flex-direction: column; align-items: stretch; } .reason textarea { font: inherit; font-size: 13px; min-height: 56px; padding: 6px 8px; border: 1px solid var(--outline); border-radius: 5px; background: var(--input); color: var(--text); resize: vertical; }
 .grid.lines td.decision.rejected { color: var(--refusal); } .grid.lines td.who { color: var(--quiet); font-size: 12px; white-space: nowrap; }
 .register-tab form { display: flex; flex-direction: column; gap: 14px; max-width: 520px; } .menu-link { display: block; padding: 8px 10px; color: var(--accent); text-decoration: none; font-size: 13px; } .menu-link:hover { background: var(--select); }
@@ -348,7 +344,7 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 /* Notifications (redix-api #175): the top bar's count, gone while nothing is unread - a chip's own display would keep it - and an unread row bold. */
 .chip[hidden] { display: none; } .grid tr.unread td > span { font-weight: 700; }
 /* Settings (redix-api #175): a section a row of buttons and links that wrap; the segments as a choice of links. */
-.settings { display: grid; gap: 12px; } .setting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .setting h3, .setting .hint { flex-basis: 100%; margin: 0; } .segmented a { padding: 4px 12px; color: var(--text); text-decoration: none; font-size: 12.5px; } .segmented a[aria-current=true] { background: var(--accent); color: var(--on-accent); }
+.segmented a { padding: 4px 12px; color: var(--text); text-decoration: none; font-size: 12.5px; } .segmented a[aria-current=true] { background: var(--accent); color: var(--on-accent); }
 
 /* A side's item reports and an item's report, as the owner approved their redesign (23 Nov 2026): the total line, a grid whose categories fold
    open onto their items, the share of each, the way back, and a table or contract opening alone. */
@@ -364,9 +360,9 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .grid tfoot td { font-weight: 600; border-block-end: 0; border-block-start: 2px solid var(--chrome-line); }
 .fold-head { cursor: pointer; } .fold-head:hover td { background: var(--chrome); } .fold-head td { font-weight: 600; }
 .fold-head td:first-child { display: flex; align-items: center; gap: 6px; } .fold-head .count { font-weight: 400; font-size: 12px; }
-.fold-head .arrow { font-size: 13px; } [dir="rtl"] .fold-head .arrow { transform: rotate(180deg); } .fold[data-open] .fold-head .arrow { transform: rotate(90deg); }
+.fold-head .arrow { font-size: 13px; } [dir="rtl"] .fold-head .arrow { transform: rotate(180deg); } .fold-group[data-open] .fold-head .arrow { transform: rotate(90deg); }
 .fold-head:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
-.fold:not([data-open]) .fold-item { display: none; } .fold-item td:first-child { padding-inline-start: 34px; }
+.fold-group:not([data-open]) .fold-item { display: none; } .fold-item td:first-child { padding-inline-start: 34px; }
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-block-start: 16px; font-size: 12px; color: var(--quiet); }
 .crumbs a { color: var(--accent); text-decoration: none; padding: 2px 4px; border-radius: 4px; } .crumbs a:hover { background: var(--select); }
 .crumbs .sep { color: var(--faint); } .crumbs + .view-head { padding-block-start: 6px; }

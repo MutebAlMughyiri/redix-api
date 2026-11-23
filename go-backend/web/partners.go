@@ -202,11 +202,7 @@ func (s site) keepPartner(w http.ResponseWriter, r *http.Request) {
 			partnerID, err = partners.Create(c, name, login)
 			return err
 		})
-		var refused changes.Refusal
-		switch {
-		case errors.As(err, &refused):
-			refusal = "partners." + refused.Code
-		case err != nil:
+		if refusal, err = refusalOf("partners", err); err != nil {
 			failed(w)
 			return
 		}

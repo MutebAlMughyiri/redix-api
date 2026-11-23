@@ -102,7 +102,7 @@ templ itemReportsPage(p page, shown itemReports) {
 			</thead>
 			for _, category := range shown.categories {
 				if items, shows := shown.itemsOf(category); shows {
-					<tbody id={ "itemReports.category." + category.ID.String() } class="fold" data-open?={ shown.text != "" }>
+					<tbody id={ "itemReports.category." + category.ID.String() } class="fold-group" data-open?={ shown.text != "" }>
 						<tr id={ "itemReports.category." + category.ID.String() + ".body" } class="fold-head" tabindex="0" aria-expanded={ strconv.FormatBool(shown.text != "") } hx-on:click={ templ.JSUnsafeFuncCall(foldGroup) } hx-on:keydown={ templ.JSUnsafeFuncCall(foldKeys) }>
 							<td id={ "itemReports.category." + category.ID.String() + ".title" }>
 								<span id={ "itemReports.category." + category.ID.String() + ".arrow" } class="arrow" aria-hidden="true">{ arrow }</span>

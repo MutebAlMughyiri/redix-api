@@ -152,13 +152,15 @@ func (s site) accountAction(w http.ResponseWriter, r *http.Request) {
 	} else {
 		err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error { return act(c, accountID) })
 		var refused changes.Refusal
-		switch {
-		case errors.As(err, &refused):
-			shown.refusal = "accounts." + refused.Code
-		case err != nil:
+		if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
+			http.NotFound(w, r)
+			return
+		}
+		if shown.refusal, err = refusalOf("accounts", err); err != nil {
 			failed(w)
 			return
-		case r.PathValue("action") == "delete":
+		}
+		if shown.refusal == "" && r.PathValue("action") == "delete" {
 			shown.notice = "accounts.deleted"
 		}
 	}
@@ -509,14 +511,12 @@ func (s site) keepCount(w http.ResponseWriter, r *http.Request) {
 		balances = append(balances, accounts.Actual{AccountID: balance.AccountID, ActualBalance: typed})
 	}
 	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error { return accounts.Enter(c, balances) })
-	var refused changes.Refusal
-	if errors.As(err, &refused) {
-		shown.refusal = "reconciliations." + refused.Code
-		draw(w, r, http.StatusOK, countPage(p, shown))
+	if shown.refusal, err = refusalOf("reconciliations", err); err != nil {
+		failed(w)
 		return
 	}
-	if err != nil {
-		failed(w)
+	if shown.refusal != "" {
+		draw(w, r, http.StatusOK, countPage(p, shown))
 		return
 	}
 	s.turn(w, r, func(v view) view { return v.closing("reconcile").opening("accounts") })

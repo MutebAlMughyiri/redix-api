@@ -176,13 +176,17 @@ templ entryPanel(p page, row entries.Row, shown said) {
 	}
 }
 
-// entryGone is the details panel once its entry has left the list - removed - saying so, its row leaving the list too, sent in a template as
+// entryGone is the details panel once its entry has left the list - removed, or gone before an action reached it - saying so or why the action
+// was refused (findings row 369), its row leaving the list too, sent in a template as
 // rowBeside's is.
 templ entryGone(p page, entryID uuid.UUID, shown said) {
 	<div class="details-head">
 		<h3 id="entry.title">{ p.words.Of(shown.notice) }</h3>
 		<button id="entry.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
 	</div>
+	if shown.refusal != "" {
+		<p id="entry.refusal" class="details-say refusal" role="alert">{ p.words.Of(shown.refusal) }</p>
+	}
 	<template><tr id={ p.rowID(entryID) } hx-swap-oob="delete"></tr></template>
 }
 

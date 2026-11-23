@@ -200,13 +200,12 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 			return err
 		})
 		var refused changes.Refusal
-		switch {
-		case errors.As(err, &refused):
-			refusal = "suppliers." + refused.Code
+		if errors.As(err, &refused) {
 			if existing, holds := refused.Detail.(suppliers.View); holds {
 				holder = existing.Name
 			}
-		case err != nil:
+		}
+		if refusal, err = refusalOf("suppliers", err); err != nil {
 			failed(w)
 			return
 		}

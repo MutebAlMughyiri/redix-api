@@ -43,7 +43,7 @@ templ approvalsList(p page, shown approvals) {
 					<table id="approvals.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 						<thead>
 							<tr>
-								<th id="approvals.head.tick" class="tick"></th>
+								<th id="approvals.head.tick" class="tick-cell"></th>
 								<th id="approvals.head.number">{ p.words.Of("entries.number") }</th>
 								<th id="approvals.head.date">{ p.words.Of("expenses.date") }</th>
 								<th id="approvals.head.item">{ p.words.Of("contracts.item") }</th>
@@ -61,7 +61,7 @@ templ approvalsList(p page, shown approvals) {
 									hx-target="[id='web.details']"
 									hx-trigger="click[target.tagName!='INPUT']"
 								>
-									<td id={ "approvals.tick." + entry.ID.String() } class="tick"><input id={ "approvals.select." + entry.ID.String() } type="checkbox" name="entry" value={ entry.ID.String() } aria-label={ p.words.Of("approvals.approveSelected") }/></td>
+									<td id={ "approvals.tick." + entry.ID.String() } class="tick-cell"><input id={ "approvals.select." + entry.ID.String() } type="checkbox" name="entry" value={ entry.ID.String() } aria-label={ p.words.Of("approvals.approveSelected") }/></td>
 									<td id={ "approvals.number." + entry.ID.String() }>{ strconv.FormatInt(entry.Number, 10) }</td>
 									<td id={ "approvals.date." + entry.ID.String() }>{ dateText(entry.EntryDate.Time) }</td>
 									<td id={ "approvals.entry." + entry.ID.String() }>

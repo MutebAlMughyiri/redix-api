@@ -34,9 +34,6 @@ var (
 // entriesTab is the project's entries as the app lists them (UC-028, redix-api #166): searched and filtered by the query, as the app's list asks
 // the API, a page at a time; the project list while the caller chooses a project. The error is the database's.
 func (s site) entriesTab(r *http.Request, p page) (templ.Component, error) {
-	if !p.inProject() {
-		return projectList(p), nil
-	}
 	query := r.URL.Query()
 	take, _ := strconv.Atoi(query.Get("take"))
 	take = max(take, entriesShown)

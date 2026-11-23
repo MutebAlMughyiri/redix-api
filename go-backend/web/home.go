@@ -17,12 +17,9 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
-// homeTab is the home of p's project (UC-049, redix-api #165): its summary and the custody p's caller holds; the project list while they choose
-// a project. Every figure comes from the owner the app's routes call. The error is the database's.
+// homeTab is the home of p's project (UC-049, redix-api #165): its summary and the custody p's caller holds; open draws the project list while
+// they choose a project. Every figure comes from the owner the app's routes call. The error is the database's.
 func (s site) homeTab(r *http.Request, p page) (templ.Component, error) {
-	if !p.inProject() {
-		return projectList(p), nil
-	}
 	read, projectID := s.Database.Queries(), p.project.ID
 	summary, err := reports.SummaryOf(r.Context(), read, projectID, p.caller.Access.Unseen(projectID))
 	listed, accountsErr := accounts.ListOf(r.Context(), read, projectID, p.caller, false)

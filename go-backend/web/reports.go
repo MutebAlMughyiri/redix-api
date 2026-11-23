@@ -93,11 +93,7 @@ func (s site) issueReport(w http.ResponseWriter, r *http.Request) {
 			_, err := reports.IssueNext(c)
 			return err
 		})
-		var refused changes.Refusal
-		switch {
-		case errors.As(err, &refused):
-			shown = said{refusal: "reports." + refused.Code}
-		case err != nil:
+		if shown.refusal, err = refusalOf("reports", err); err != nil {
 			failed(w)
 			return
 		}

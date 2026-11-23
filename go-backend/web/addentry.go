@@ -413,15 +413,14 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 	})
 	var refused changes.Refusal
 	if errors.As(err, &refused) {
-		form.said.refusal, form.refused = "expenses."+refused.Code, refusedColumn(refused)
-		if refused.Code == "" {
-			form.said.refusal = "expenses.refused"
-		}
-		draw(w, r, http.StatusOK, addEntry(p, form))
+		form.refused = refusedColumn(refused)
+	}
+	if form.said.refusal, err = refusalOf("expenses", err); err != nil {
+		failed(w)
 		return
 	}
-	if err != nil {
-		failed(w)
+	if form.said.refusal != "" {
+		draw(w, r, http.StatusOK, addEntry(p, form))
 		return
 	}
 	row, _, err := entries.RowOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, entryID)
@@ -512,13 +511,15 @@ func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	var refused changes.Refusal
-	if errors.As(err, &refused) {
-		holder, _ := refused.Detail.(suppliers.View)
-		draw(w, r, http.StatusOK, quickAddSupplier(p, "/tab/"+tab, typed.Get("quickAddName"), typed.Get("quickAddVatNumber"), "suppliers."+refused.Code, holder))
-		return
-	}
+	errors.As(err, &refused)
+	holder, _ := refused.Detail.(suppliers.View)
+	refusal, err := refusalOf("suppliers", err)
 	if err != nil {
 		failed(w)
+		return
+	}
+	if refusal != "" {
+		draw(w, r, http.StatusOK, quickAddSupplier(p, "/tab/"+tab, typed.Get("quickAddName"), typed.Get("quickAddVatNumber"), refusal, holder))
 		return
 	}
 	for _, key := range []string{"quickAdd", "quickAddName", "quickAddVatNumber"} {

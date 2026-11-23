@@ -325,11 +325,7 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request) {
 			contractID = added
 			return err
 		})
-		var refused changes.Refusal
-		switch {
-		case errors.As(err, &refused):
-			refusal = "contracts." + refused.Code
-		case err != nil:
+		if refusal, err = refusalOf("contracts", err); err != nil {
 			failed(w)
 			return
 		}

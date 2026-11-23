@@ -378,6 +378,15 @@ func TestWeb_EveryPageAnswersAFailingDatabaseWith500(t *testing.T) {
 	}
 }
 
+// Findings row 374: while no project is chosen, every project's tab shows the project list, and only the person's own tabs show themselves.
+func TestWeb_R374_WithNoProjectChosenEveryProjectsTabShowsTheProjectList(t *testing.T) {
+	browser, _ := signedIn(t, testapi.New(t), "User A")
+	for _, tab := range []string{"accounts", "partners", "suppliers", "contracts", "documents", "projectInfo", "myPermissions", "accountHistory", "partnerHistory"} {
+		has(t, browser.Send("GET", "/tab/"+tab, nil).Body.String(), `id="projects.title"`)
+	}
+	lacks(t, browser.Send("GET", "/tab/myHistory", nil).Body.String(), `id="projects.title"`)
+}
+
 func TestWeb_R5_ClosingATabNotOpenChangesNothing(t *testing.T) {
 	browser, _ := signedIn(t, testapi.New(t), "User A")
 	has(t, browser.Send("DELETE", "/tab/notifications", nil).Body.String(), `id="projects.title"`)
@@ -722,6 +731,33 @@ func TestWeb_R183_EachFilterIsOneButtonOpeningItsChoicesAndSayingWhatIsChosen(t 
 	has(t, approvals, `<input id="approvals.purchases.input" type="radio" name="filter" value="purchases" checked data-applies>`)
 	has(t, approvals, `<button id="approvals.filterChoice" class="filter-button on"`)
 	lacks(t, w.browser.Send("GET", "/tab/approvals?search=on", nil).Body.String(), `id="approvals.filterChoice.chosen"`)
+}
+
+// Findings rows 369, 370: an action on an entry gone meanwhile says why in the panel, and one on an account the project does not hold is not
+// found, never a blank panel or a bare word key.
+func TestWeb_R369_AnActionOnSomethingGoneSaysWhyOrIsNotFound(t *testing.T) {
+	w := newWorking(t)
+	draft := w.drafted(100)
+	w.home()
+	if code, answer := w.Ask("DELETE", w.path+"/entries/"+draft, ``, w.token); code >= 300 {
+		t.Fatalf("removing the draft: %d %v", code, answer)
+	}
+	gone := w.browser.Send("POST", "/entry/"+draft+"/send", nil).Body.String()
+	has(t, gone, `<p id="entry.refusal" class="details-say refusal" role="alert">`)
+	lacks(t, gone, `role="alert">entries.</p>`)
+	if answered := w.browser.Send("POST", "/account/"+uuid.NewString()+"/disable", nil); answered.Code != http.StatusNotFound {
+		t.Errorf("an account the project does not hold: %d", answered.Code)
+	}
+}
+
+// Findings row 372: a part takes a class of its own, so a rule for another part never styles it - Approvals' tick cells, the reports' folding
+// groups.
+func TestWeb_R372_ApprovalsTickCellsAndTheReportsGroupsHaveClassesOfTheirOwn(t *testing.T) {
+	w := newWorking(t)
+	w.sent(30)
+	w.home()
+	has(t, w.browser.Send("GET", "/tab/approvals", nil).Body.String(), `<th id="approvals.head.tick" class="tick-cell"></th>`)
+	has(t, w.browser.Send("GET", "/tab/expenses", nil).Body.String(), `class="fold-group"`)
 }
 
 // sent records an entry of amount into the item's table and sends it for approval; it is the entry's id.
@@ -2824,10 +2860,10 @@ func TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport(t *test
 	has(t, expenses, `<b id="itemReports.total" class="big">1,500.00</b>`)
 	has(t, expenses, `>الحديد</span>`)
 	has(t, expenses, `.share.percent">100%</span>`)
-	has(t, expenses, `class="fold">`)
+	has(t, expenses, `class="fold-group">`)
 	has(t, expenses, `hx-get="/tab/itemReport?item=`+w.item+`"`)
 	lacks(t, w.browser.Send("GET", "/tab/expenses?text=لا+شيء", nil).Body.String(), `>الحديد</span>`)
-	has(t, w.browser.Send("GET", "/tab/expenses?text=التسليح", nil).Body.String(), `class="fold" data-open`)
+	has(t, w.browser.Send("GET", "/tab/expenses?text=التسليح", nil).Body.String(), `class="fold-group" data-open`)
 	has(t, w.browser.Send("GET", "/tab/revenue", nil).Body.String(), `>البيع</td>`)
 	report := w.browser.Send("GET", "/tab/itemReport?item="+w.item, nil).Body.String()
 	for _, part := range []string{`<h2 id="itemReport.title">التسليح</h2>`, `<b id="itemReport.total" class="big">1,500.00</b>`, `القيود: 2`, `>عام</td>`,
@@ -4980,6 +5016,7 @@ func TestWeb_R180_EveryPagesSearchIsFoldedUntilAskedFor(t *testing.T) {
 	if rows := strings.Count(w.browser.Send("GET", "/tab/entries?search=on&number=1", nil).Body.String(), `<tr id="entries.row.`); rows != 1 {
 		t.Errorf("an open search filters: %d rows", rows)
 	}
+	lacks(t, w.browser.Send("GET", "/tab/entries?take=60", nil).Body.String(), `class="filters"`)
 	cleared := w.browser.Send("GET", "/tab/entries", nil).Body.String()
 	if rows := strings.Count(cleared, `<tr id="entries.row.`); rows != 2 {
 		t.Errorf("closing the search clears its filters: %d rows", rows)
