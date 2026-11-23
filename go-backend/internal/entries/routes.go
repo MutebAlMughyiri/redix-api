@@ -244,11 +244,24 @@ func Remove(c changes.Change, caller access.Caller, entryID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
+	if err := refusalOfRemove(entry, caller); err != nil {
+		return err
+	}
+	if entry.Status == ledger.Approved {
+		return setStatus(c, entry, ledger.Removed, history.Delete)
+	}
+	return Delete(c, entry)
+}
+
+// refusalOfRemove is why caller may not take entry away, nil when they may: an approved one needs RemoveApprovedEntries (redix-api #119), any
+// other DeleteEntries and the entry's own rule allowing a change (BR-42). Remove refuses by it, and a row says by it whether it is removable,
+// for the web's panel to ask rather than decide again (findings row 376).
+func refusalOfRemove(entry store.Entry, caller access.Caller) error {
 	if entry.Status == ledger.Approved {
 		if !caller.Access.Holds(entry.ProjectID, access.RemoveApprovedEntries) {
 			return forbidden
 		}
-		return setStatus(c, entry, ledger.Removed, history.Delete)
+		return nil
 	}
 	if !caller.Access.Holds(entry.ProjectID, access.DeleteEntries) {
 		return forbidden
@@ -256,7 +269,7 @@ func Remove(c changes.Change, caller access.Caller, entryID uuid.UUID) error {
 	if status, code := refusalOfChange(entry, caller); code != "" {
 		return changes.Refuse(status, code)
 	}
-	return Delete(c, entry)
+	return nil
 }
 
 // Delete removes an entry never approved, with all it holds - its rows, its files, its decisions and what anyone was told of it - History keeping
@@ -560,7 +573,7 @@ func (known facts) rowsAmong(c changes.Change, caller access.Caller, entries []s
 		}
 		view := known.row(entry, caller.UserID)
 		_, refused := refusalOfChange(entry, caller)
-		view.Changeable = refused == ""
+		view.Changeable, view.Removable = refused == "", refusalOfRemove(entry, caller) == nil
 		for _, file := range known.files[entry.ID] {
 			view.Files = append(view.Files, File{Role: named{file.Role, roles}.Name(), Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
 		}

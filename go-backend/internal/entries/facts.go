@@ -297,6 +297,9 @@ type Row struct {
 	// Changeable says whether the caller may change or delete the entry as refusalOfChange decides it (BR-42), for the web's panel to ask
 	// rather than decide again (redix-api #166); the app's answer does not carry it.
 	Changeable bool `json:"-"`
+	// Removable says whether the caller may take the entry away as refusalOfRemove decides it (findings row 376); the app's answer does not
+	// carry it.
+	Removable bool `json:"-"`
 	// Files are the entry's files, each by its role, its name and its attachment, for the web's panel to hand them over (redix-api #175 D3); the
 	// app's answer does not carry them.
 	Files []File `json:"-"`

@@ -212,11 +212,5 @@ func (p page) rowID(entryID uuid.UUID) string {
 // mayChange says whether p's caller may change row, as the entry's own rule decides it (entries.Row.Changeable); never in a finished project.
 func (p page) mayChange(row entries.Row) bool { return !p.finished() && row.Changeable }
 
-// mayRemove says whether p's caller may take row away, as entries.Remove decides it: an approved one with RemoveApprovedEntries, any other with
-// DeleteEntries when the entry's own rule allows changing it; never in a finished project.
-func (p page) mayRemove(row entries.Row) bool {
-	if row.Status.Name() == "approved" {
-		return !p.finished() && p.may(access.RemoveApprovedEntries)
-	}
-	return !p.finished() && p.may(access.DeleteEntries) && row.Changeable
-}
+// mayRemove says whether p's caller may take row away, as entries.Remove decides it, the row says (findings row 376); never in a finished project.
+func (p page) mayRemove(row entries.Row) bool { return !p.finished() && row.Removable }
