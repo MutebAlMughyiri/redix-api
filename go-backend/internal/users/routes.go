@@ -4,6 +4,7 @@
 package users
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -271,14 +272,18 @@ func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Vi
 	if err := errors.Join(err, heldErr); err != nil {
 		return nil, err
 	}
+	sightings, err := read.LastSeenInProject(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	lastSeen := map[uuid.UUID]moment.Moment{}
+	for _, sighting := range sightings {
+		lastSeen[sighting.UserID] = sighting.LastSeenAt
+	}
 	var views []View
 	for _, person := range people {
 		mine := slices.DeleteFunc(slices.Clone(held), func(row store.UserProject) bool { return row.UserID != person.ID })
-		seen, err := lastSeenOf(ctx, read, person.ID)
-		if err != nil {
-			return nil, err
-		}
-		views = append(views, viewOf(person, mine, seen))
+		views = append(views, viewOf(person, mine, cmp.Or(lastSeen[person.ID], moment.Never)))
 	}
 	return views, nil
 }

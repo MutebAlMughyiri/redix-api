@@ -26,6 +26,12 @@ ORDER BY user_projects.is_inactive, users.display_name COLLATE names;
 -- When a person was last seen, on any device: their latest sign-in or renewal (redix-api #182).
 SELECT last_seen_at FROM devices WHERE user_id = sqlc.arg(user_id) ORDER BY last_seen_at DESC LIMIT 1;
 
+-- name: LastSeenInProject :many
+-- When each person in a project was last seen, on any device: their latest device's last sight (redix-api #182); none for whoever never signed in.
+SELECT devices.user_id, devices.last_seen_at FROM devices JOIN user_projects ON user_projects.user_id = devices.user_id
+WHERE user_projects.project_id = sqlc.arg(project_id)
+    AND devices.last_seen_at = (SELECT MAX(latest.last_seen_at) FROM devices AS latest WHERE latest.user_id = devices.user_id);
+
 -- name: Members :many
 -- Everyone active in a project, by name (D7).
 SELECT users.id, users.display_name FROM users

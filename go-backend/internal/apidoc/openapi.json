@@ -7315,7 +7315,7 @@
         ]
       },
       "post": {
-        "description": "record records an entry as a draft, or sent for approval (EntryRecording.Record, UC-022): the same id from whoever recorded it answers that entry, so a retried upload lands once (AC-16.3, UC-029); from anyone else entryExists (409), and an empty one invalidEntryId (400).\n\nAccess: needs the ReadProject permission.",
+        "description": "record records an entry as a draft, or sent for approval (EntryRecording.Record, UC-022): the same id from whoever recorded it answers that entry, so a retried upload lands once (AC-16.3, UC-029), asked inside the change so two at once cannot both record it; from anyone else entryExists (409), and an empty one invalidEntryId (400).\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -7387,7 +7387,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "record records an entry as a draft, or sent for approval (EntryRecording.Record, UC-022): the same id from whoever recorded it answers that entry, so a retried upload lands once (AC-16.3, UC-029); from anyone else entryExists (409), and an empty one invalidEntryId (400).",
+        "summary": "record records an entry as a draft, or sent for approval (EntryRecording.Record, UC-022): the same id from whoever recorded it answers that entry, so a retried upload lands once (AC-16.3, UC-029), asked inside the change so two at once cannot both record it; from anyone else entryExists (409), and an empty one invalidEntryId (400).",
         "tags": [
           "entries"
         ]
@@ -7777,7 +7777,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/description": {
       "put": {
-        "description": "describe changes an entry's description, allowed even once it is approved (AC-50.2, BR-11): notYourEntry (403), invalidDescription (400). Its line is written whether or not anything changed, as .NET's AddHistory wrote it.\n\nAccess: needs the RecordEntries permission.",
+        "description": "describe changes an entry's description, allowed even once it is approved (AC-50.2, BR-11): notYourEntry (403), invalidDescription (400). The entry is read again inside the change, so an approval made meanwhile is kept. Its line is written whether or not anything changed, as .NET's AddHistory wrote it.\n\nAccess: needs the RecordEntries permission.",
         "parameters": [
           {
             "in": "path",

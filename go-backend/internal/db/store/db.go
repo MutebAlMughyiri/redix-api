@@ -375,6 +375,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.lastCodeStmt, err = db.PrepareContext(ctx, lastCode); err != nil {
 		return nil, fmt.Errorf("error preparing query LastCode: %w", err)
 	}
+	if q.lastSeenInProjectStmt, err = db.PrepareContext(ctx, lastSeenInProject); err != nil {
+		return nil, fmt.Errorf("error preparing query LastSeenInProject: %w", err)
+	}
 	if q.lastSeenOfStmt, err = db.PrepareContext(ctx, lastSeenOf); err != nil {
 		return nil, fmt.Errorf("error preparing query LastSeenOf: %w", err)
 	}
@@ -1370,6 +1373,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing lastCodeStmt: %w", cerr)
 		}
 	}
+	if q.lastSeenInProjectStmt != nil {
+		if cerr := q.lastSeenInProjectStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing lastSeenInProjectStmt: %w", cerr)
+		}
+	}
 	if q.lastSeenOfStmt != nil {
 		if cerr := q.lastSeenOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing lastSeenOfStmt: %w", cerr)
@@ -2201,6 +2209,7 @@ type Queries struct {
 	itemsOfCategoryStmt                 *sql.Stmt
 	keptPartnerIDsStmt                  *sql.Stmt
 	lastCodeStmt                        *sql.Stmt
+	lastSeenInProjectStmt               *sql.Stmt
 	lastSeenOfStmt                      *sql.Stmt
 	latestPeriodicReportStmt            *sql.Stmt
 	latestPermissionRequestOfStmt       *sql.Stmt
@@ -2459,6 +2468,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		itemsOfCategoryStmt:                 q.itemsOfCategoryStmt,
 		keptPartnerIDsStmt:                  q.keptPartnerIDsStmt,
 		lastCodeStmt:                        q.lastCodeStmt,
+		lastSeenInProjectStmt:               q.lastSeenInProjectStmt,
 		lastSeenOfStmt:                      q.lastSeenOfStmt,
 		latestPeriodicReportStmt:            q.latestPeriodicReportStmt,
 		latestPermissionRequestOfStmt:       q.latestPermissionRequestOfStmt,

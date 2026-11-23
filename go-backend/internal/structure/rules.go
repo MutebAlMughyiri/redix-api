@@ -479,8 +479,8 @@ func Accepts(row store.ItemColumn, value string) bool {
 	one := ofItemColumn(row)
 	switch one.DataType {
 	case Number, Amount:
-		parsed, err := fixed.Parse(strings.ReplaceAll(value, ",", ""))
-		return err == nil && !strings.ContainsAny(value, "eE") && parsed >= 0 && parsed.IsAcceptableMoney()
+		typed, ok := fixed.TypedIn(value)
+		return ok && typed.Number >= 0 && typed.Number.IsAcceptableMoney()
 	case Date:
 		_, err := time.Parse("2006-01-02", value)
 		return err == nil && len(value) == 10

@@ -89,22 +89,42 @@ func (s Sessions) SignIn(ctx context.Context, username, password string) (Opened
 	if err != nil {
 		return Opened{}, "", err
 	}
-	refusal, left := attempt(user, password, now)
-	if refusal != "" {
-		return Opened{}, refusal, s.database.InTx(ctx, func(q *store.Queries) error {
-			return saveAttempt(ctx, q, user, left, refusedAction(user, left), now)
-		})
-	}
-	opened := Opened{User: left, Device: store.Device{ID: uuid.Must(uuid.NewV7()), UserID: user.ID}}
-	opened.RefreshToken = renew(&opened.Device, now)
-	return opened, "", s.database.InTx(ctx, func(q *store.Queries) error {
-		err := q.AddDevice(ctx, store.AddDeviceParams{ID: opened.Device.ID, UserID: user.ID, RefreshTokenHash: opened.Device.RefreshTokenHash,
+	checked := credentials.Check(user.PasswordHash, password)
+	var opened Opened
+	refusal := ""
+	err = s.database.InTx(ctx, func(q *store.Queries) error {
+		current, err := q.UserWithID(ctx, user.ID)
+		if err != nil {
+			return err
+		}
+		var left store.User
+		refusal, left = attempt(current, again(checked, user, current, password), password, now)
+		if refusal != "" {
+			return saveAttempt(ctx, q, current, left, refusedAction(current, left), now)
+		}
+		opened = Opened{User: left, Device: store.Device{ID: uuid.Must(uuid.NewV7()), UserID: user.ID}}
+		opened.RefreshToken = renew(&opened.Device, now)
+		err = q.AddDevice(ctx, store.AddDeviceParams{ID: opened.Device.ID, UserID: user.ID, RefreshTokenHash: opened.Device.RefreshTokenHash,
 			RefreshExpiresAt: opened.Device.RefreshExpiresAt, LastSeenAt: now})
 		if err != nil {
 			return err
 		}
-		return saveAttempt(ctx, q, user, left, history.SignIn, now)
+		return saveAttempt(ctx, q, current, left, history.SignIn, now)
 	})
+	if refusal != "" {
+		return Opened{}, refusal, err
+	}
+	return opened, "", err
+}
+
+// again is the check of password against current's hash: checked, made against before's outside the change since hashing is slow, unless the
+// password changed in between (findings row 339). The attempt itself is worked out inside the change, from the user as it reads them, so wrong
+// passwords typed at once each count and none writes back a hash replaced meanwhile.
+func again(checked credentials.Verdict, before, current store.User, password string) credentials.Verdict {
+	if current.PasswordHash != before.PasswordHash {
+		return credentials.Check(current.PasswordHash, password)
+	}
+	return checked
 }
 
 // signIn opens a session on a new device (FR-01, AC-01.1) and records it in History. A wrong username and a wrong password both answer
@@ -168,28 +188,38 @@ func (s Sessions) ReplacePassword(ctx context.Context, session credentials.Sessi
 	if err != nil {
 		return Opened{}, "", err
 	}
-	refusal, left := attempt(user, currentPassword, now)
-	if refusal != "" {
-		return Opened{}, refusal, s.database.InTx(ctx, func(q *store.Queries) error {
-			return saveAttempt(ctx, q, user, left, refusedAction(user, left), now)
-		})
-	}
-	if !mayReplace(newPassword, currentPassword, user.Username) {
+	checked := credentials.Check(user.PasswordHash, currentPassword)
+	if refusal, _ := attempt(user, checked, currentPassword, now); refusal == "" && !mayReplace(newPassword, currentPassword, user.Username) {
 		return Opened{}, weakPassword, nil
 	}
-	left.PasswordHash = credentials.Hash(newPassword)
-	left.MustChangePassword = false
-	opened := Opened{User: left, Device: device}
-	opened.RefreshToken = renew(&opened.Device, now)
-	return opened, "", s.database.InTx(ctx, func(q *store.Queries) error {
+	replaced := credentials.Hash(newPassword)
+	var opened Opened
+	refusal := ""
+	err = s.database.InTx(ctx, func(q *store.Queries) error {
+		current, err := q.UserWithID(ctx, user.ID)
+		if err != nil {
+			return err
+		}
+		var left store.User
+		refusal, left = attempt(current, again(checked, user, current, currentPassword), currentPassword, now)
+		if refusal != "" {
+			return saveAttempt(ctx, q, current, left, refusedAction(current, left), now)
+		}
+		left.PasswordHash, left.MustChangePassword = replaced, false
+		opened = Opened{User: left, Device: device}
+		opened.RefreshToken = renew(&opened.Device, now)
 		if err := q.RevokeOtherDevices(ctx, store.RevokeOtherDevicesParams{UserID: user.ID, KeptDeviceID: device.ID}); err != nil {
 			return err
 		}
 		if err := renewDevice(ctx, q, opened.Device); err != nil {
 			return err
 		}
-		return saveAttempt(ctx, q, user, left, history.ChangePassword, now)
+		return saveAttempt(ctx, q, current, left, history.ChangePassword, now)
 	})
+	if refusal != "" {
+		return Opened{}, refusal, err
+	}
+	return opened, "", err
 }
 
 // changePassword replaces the signed-in user's password (UC-003, AC-02.1), records it, and signs out the user's other devices; this one stays signed

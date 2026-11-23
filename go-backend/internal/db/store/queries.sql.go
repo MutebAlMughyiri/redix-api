@@ -3396,6 +3396,41 @@ func (q *Queries) LastCode(ctx context.Context, arg LastCodeParams) ([]EmailCode
 	return items, nil
 }
 
+const lastSeenInProject = `-- name: LastSeenInProject :many
+SELECT devices.user_id, devices.last_seen_at FROM devices JOIN user_projects ON user_projects.user_id = devices.user_id
+WHERE user_projects.project_id = ?1
+    AND devices.last_seen_at = (SELECT MAX(latest.last_seen_at) FROM devices AS latest WHERE latest.user_id = devices.user_id)
+`
+
+type LastSeenInProjectRow struct {
+	UserID     uuid.UUID
+	LastSeenAt moment.Moment
+}
+
+// When each person in a project was last seen, on any device: their latest device's last sight (redix-api #182); none for whoever never signed in.
+func (q *Queries) LastSeenInProject(ctx context.Context, projectID uuid.UUID) ([]LastSeenInProjectRow, error) {
+	rows, err := q.query(ctx, q.lastSeenInProjectStmt, lastSeenInProject, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LastSeenInProjectRow
+	for rows.Next() {
+		var i LastSeenInProjectRow
+		if err := rows.Scan(&i.UserID, &i.LastSeenAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lastSeenOf = `-- name: LastSeenOf :one
 SELECT last_seen_at FROM devices WHERE user_id = ?1 ORDER BY last_seen_at DESC LIMIT 1
 `
@@ -4472,10 +4507,11 @@ func (q *Queries) ProjectWithID(ctx context.Context, id uuid.UUID) (Project, err
 }
 
 const projectsHoldingEntries = `-- name: ProjectsHoldingEntries :many
-SELECT DISTINCT project_id FROM entries
+SELECT projects.id FROM projects WHERE EXISTS (SELECT 1 FROM entries WHERE entries.project_id = projects.id)
 `
 
-// The projects that hold an entry, whatever it is and wherever it stands.
+// The projects that hold an entry, whatever it is and wherever it stands: one look into the entries' project index for each project, never a
+// walk over every entry (findings row 352).
 func (q *Queries) ProjectsHoldingEntries(ctx context.Context) ([]uuid.UUID, error) {
 	rows, err := q.query(ctx, q.projectsHoldingEntriesStmt, projectsHoldingEntries)
 	if err != nil {
@@ -4484,11 +4520,11 @@ func (q *Queries) ProjectsHoldingEntries(ctx context.Context) ([]uuid.UUID, erro
 	defer rows.Close()
 	var items []uuid.UUID
 	for rows.Next() {
-		var project_id uuid.UUID
-		if err := rows.Scan(&project_id); err != nil {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, project_id)
+		items = append(items, id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

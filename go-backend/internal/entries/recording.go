@@ -17,7 +17,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
@@ -30,41 +29,42 @@ func refusedOver(status int, code, column string) error {
 }
 
 // record records an entry as a draft, or sent for approval (EntryRecording.Record, UC-022): the same id from whoever recorded it answers that
-// entry, so a retried upload lands once (AC-16.3, UC-029); from anyone else entryExists (409), and an empty one invalidEntryId (400).
+// entry, so a retried upload lands once (AC-16.3, UC-029), asked inside the change so two at once cannot both record it; from anyone else
+// entryExists (409), and an empty one invalidEntryId (400).
 func (s Routes) record(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var typed Request
 	if !web.Read(w, r, &typed) {
 		return
 	}
-	read, projectID := s.database.Queries(), web.ID(r, "projectId")
-	earlier, err := read.EntryOf(r.Context(), store.EntryOfParams{ID: typed.ID, ProjectID: projectID})
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	if err == nil && earlier.CreatedByUserID == caller.UserID {
-		web.JSON(w, r, http.StatusOK, statusView{ID: earlier.ID, Number: earlier.Number, Status: statusOf(earlier.Status)})
-		return
-	}
-	if typed.ID == uuid.Nil {
-		problem.Refuse(w, r, http.StatusBadRequest, "invalidEntryId")
-		return
-	}
-	if exists, err := read.EntryExists(r.Context(), typed.ID); err != nil || exists {
-		if err != nil {
-			problem.Status(w, r, http.StatusInternalServerError)
-		} else {
-			problem.Refuse(w, r, http.StatusConflict, "entryExists")
-		}
-		return
-	}
 	var answer any
+	var retried statusView
 	if s.writer.Write(w, r, caller, func(c changes.Change) error {
+		earlier, err := c.Q.EntryOf(c.Ctx, store.EntryOfParams{ID: typed.ID, ProjectID: c.ProjectID})
+		switch {
+		case err == nil && earlier.CreatedByUserID == caller.UserID:
+			retried = statusView{ID: earlier.ID, Number: earlier.Number, Status: statusOf(earlier.Status)}
+			return nil
+		case err != nil && !errors.Is(err, sql.ErrNoRows):
+			return err
+		case typed.ID == uuid.Nil:
+			return changes.Refuse(http.StatusBadRequest, "invalidEntryId")
+		}
+		exists, err := c.Q.EntryExists(c.Ctx, typed.ID)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return changes.Refuse(http.StatusConflict, "entryExists")
+		}
 		recorded, err := kept(c, typed, store.Entry{})
 		answer = recorded
 		return err
 	}) {
-		w.Header().Set("Location", "/projects/"+projectID.String()+"/entries/"+typed.ID.String())
+		if retried.ID != uuid.Nil {
+			web.JSON(w, r, http.StatusOK, retried)
+			return
+		}
+		w.Header().Set("Location", "/projects/"+web.ID(r, "projectId").String()+"/entries/"+typed.ID.String())
 		web.JSON(w, r, http.StatusCreated, answer)
 	}
 }
@@ -462,7 +462,8 @@ func tell(c changes.Change, entry store.Entry, userID uuid.UUID, kind notificati
 }
 
 // replace puts edited in place of existing, keeping who entered it and when, and its status unless it is sent now (EntryChanges.ReplaceAsync);
-// of its files only the oldest is replaced, the one the edit form shows and sends back, a file shared onto it later staying (redix-app #115, R5).
+// of its files only the oldest is replaced, the one the edit form shows and sends back, a file shared onto it later staying (redix-app #115, R5),
+// and one sent back that it already holds is not added twice (findings row 345).
 func replace(c changes.Change, existing, edited store.Entry, typed Request, t table) (store.Entry, error) {
 	files, err := filesOf(c, existing.ID)
 	if err != nil {
@@ -470,6 +471,9 @@ func replace(c changes.Change, existing, edited store.Entry, typed Request, t ta
 	}
 	if err := removeRows(c, existing.ID, files[:min(1, len(files))]); err != nil {
 		return existing, err
+	}
+	if slices.ContainsFunc(files[min(1, len(files)):], func(file store.EntryFilesOfRow) bool { return file.AttachmentID == typed.AttachmentID }) {
+		typed.AttachmentID = uuid.Nil
 	}
 	sending := edited.Status == ledger.PendingApproval && existing.Status != ledger.PendingApproval
 	after := existing

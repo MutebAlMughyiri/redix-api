@@ -36,14 +36,14 @@ const (
 	idleTimeout = 12 * time.Hour
 )
 
-// attempt is what typing password does to user (User.SignIn): "" when it signs in, or the refusal, and the user as the attempt leaves it. A locked
-// account refuses even the right password; the fifth wrong password in a row locks it for 15 minutes and still answers invalidCredentials; a right
-// password kept with a weaker hash is hashed again.
-func attempt(user store.User, password string, now moment.Moment) (string, store.User) {
+// attempt is what typing password, whose check against user's hash gave verdict, does to user (User.SignIn): "" when it signs in, or the
+// refusal, and the user as the attempt leaves it. A locked account refuses even the right password; the fifth wrong password in a row locks it
+// for 15 minutes and still answers invalidCredentials; a right password kept with a weaker hash is hashed again.
+func attempt(user store.User, verdict credentials.Verdict, password string, now moment.Moment) (string, store.User) {
 	if user.LockedUntil.After(now.Time) {
 		return accountLocked, user
 	}
-	switch credentials.Check(user.PasswordHash, password) {
+	switch verdict {
 	case credentials.Wrong:
 		user.FailedSignIns++
 		if user.FailedSignIns == wrongPasswordsBeforeLock {

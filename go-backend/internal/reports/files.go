@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -16,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
@@ -134,8 +134,8 @@ func cellOf(column entries.ReportColumn, value string) any {
 	if day, err := time.Parse("2006-01-02", value); err == nil && column.DataType == structure.Date {
 		return day
 	}
-	if number, err := strconv.ParseFloat(value, 64); err == nil && (column.DataType == structure.Number || column.DataType == structure.Amount) {
-		return number
+	if typed, ok := fixed.TypedIn(value); ok && (column.DataType == structure.Number || column.DataType == structure.Amount) {
+		return typed.Number.Float()
 	}
 	return value
 }

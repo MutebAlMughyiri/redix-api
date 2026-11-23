@@ -16,8 +16,9 @@ SELECT * FROM units WHERE project_id = sqlc.arg(project_id) ORDER BY sort_order;
 SELECT * FROM units ORDER BY project_id, sort_order;
 
 -- name: ProjectsHoldingEntries :many
--- The projects that hold an entry, whatever it is and wherever it stands.
-SELECT DISTINCT project_id FROM entries;
+-- The projects that hold an entry, whatever it is and wherever it stands: one look into the entries' project index for each project, never a
+-- walk over every entry (findings row 352).
+SELECT projects.id FROM projects WHERE EXISTS (SELECT 1 FROM entries WHERE entries.project_id = projects.id);
 
 -- name: ProjectsOfUserWithRows :many
 -- The projects a person holds a permission row in, approved or not.
