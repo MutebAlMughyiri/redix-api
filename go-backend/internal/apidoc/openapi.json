@@ -7298,6 +7298,26 @@
             },
             "description": "OK."
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: notYourEntry."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: entryApproved, entryWaitingForDecision."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -7483,6 +7503,26 @@
             },
             "description": "OK."
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: notYourEntry."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: entryApproved, entryWaitingForDecision."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -7651,6 +7691,16 @@
             },
             "description": "OK."
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: notYourEntry."
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -7660,6 +7710,16 @@
               }
             },
             "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: entryApproved, entryWaitingForDecision."
           },
           "default": {
             "content": {
@@ -8132,6 +8192,16 @@
             },
             "description": "OK."
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: notYourEntry."
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -8141,6 +8211,16 @@
               }
             },
             "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: entryApproved, entryWaitingForDecision."
           },
           "default": {
             "content": {
