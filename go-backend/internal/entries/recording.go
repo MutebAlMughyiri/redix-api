@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -318,13 +319,16 @@ func refusalOfPayment(c changes.Change, typed Request, t table, held access.Acce
 			return "unknownPaymentMethod", nil
 		}
 	}
-	accounts, err := c.Q.AccountsOf(c.Ctx, c.ProjectID)
+	listed, err := c.Q.AccountsOf(c.Ctx, c.ProjectID)
 	if err != nil {
 		return "", err
 	}
-	chargesAny := t.isRevenue() || held.Holds(c.ProjectID, access.ChargeAnyAccount)
-	if !slices.ContainsFunc(accounts, func(account store.AccountsOfRow) bool {
-		return account.ID == typed.AccountID && account.IsActive && (chargesAny || (account.CustodianID == c.Actor && account.CustodianID != uuid.Nil))
+	chargesAny, offering := held.Holds(c.ProjectID, access.ChargeAnyAccount), accounts.ForExpense
+	if t.isRevenue() {
+		offering = accounts.ForRevenue
+	}
+	if !slices.ContainsFunc(listed, func(account store.AccountsOfRow) bool {
+		return account.ID == typed.AccountID && accounts.Offered(account.IsActive, account.CustodianID, c.Actor, chargesAny, offering)
 	}) {
 		return "accountNotOffered", nil
 	}

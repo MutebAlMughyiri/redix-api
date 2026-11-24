@@ -4993,6 +4993,31 @@ func typedFields(typed url.Values) map[string]string {
 	return fields
 }
 
+// Findings row 357 (24 Nov 2026): the accounts an entry may name have one owner (accounts.Offered), the picker's and recording's: a revenue
+// entry is offered the active accounts recording takes, never a disabled one, with no check of the form's own beside it.
+func TestWeb_R357_ARevenueEntryOffersTheActiveAccountsRecordingTakes(t *testing.T) {
+	w := newWorking(t)
+	var item, table string
+	if err := w.Database.Read.QueryRow(`SELECT items.id, subgroups.id FROM items JOIN categories ON categories.id = items.category_id
+		JOIN subgroups ON subgroups.item_id = items.id WHERE categories.project_id = ? AND items.type = 3`, w.id).Scan(&item, &table); err != nil {
+		t.Fatal(err)
+	}
+	if code, answer := w.Ask("POST", w.path+"/accounts", `{"name":"حساب مغلق","type":"bank"}`, w.token); code >= 300 {
+		t.Fatalf("the account: %d %v", code, answer)
+	}
+	var closed string
+	if err := w.Database.Read.QueryRow("SELECT id FROM accounts WHERE project_id = ? AND name = 'حساب مغلق'", w.id).Scan(&closed); err != nil {
+		t.Fatal(err)
+	}
+	if code, answer := w.Ask("POST", w.path+"/accounts/"+closed+"/disable", ``, w.token); code >= 300 {
+		t.Fatalf("disabling: %d %v", code, answer)
+	}
+	w.home()
+	form := w.browser.Send("GET", "/tab/addEntry?table="+url.QueryEscape(item+":"+table), nil).Body.String()
+	has(t, form, `id="payment.account.`+w.account+`"`)
+	lacks(t, form, `id="payment.account.`+closed+`"`)
+}
+
 func TestWeb_R175_D3_AddEntryKeepsTheFileItTakesAsTheAppsInvoiceSection(t *testing.T) {
 	w := newWorking(t)
 	w.home()

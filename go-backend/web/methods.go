@@ -60,7 +60,7 @@ func (p page) mayKeepMethods() bool { return !p.finished() && p.may(access.Manag
 func (s site) methodsOf(ctx context.Context, p page) (methodsShown, error) {
 	read := s.Database.Queries()
 	methods, err := settings.MethodsOf(ctx, read, p.project.ID, false)
-	listed, accountsErr := accounts.ListOf(ctx, read, p.project.ID, p.caller, false)
+	listed, accountsErr := accounts.ListOf(ctx, read, p.project.ID, p.caller, accounts.EveryAccount)
 	return methodsShown{all: methods, accounts: listed}, errors.Join(err, accountsErr)
 }
 

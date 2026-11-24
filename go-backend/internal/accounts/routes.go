@@ -62,8 +62,8 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	const project = "/projects/{projectId:guid}"
 	keeps := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageSettings, handler) }
-	router.Handle("GET", project+"/accounts", gate.Needs(access.ReadProject, s.list(false)))
-	router.Handle("GET", project+"/accounts/offered", gate.Needs(access.ReadProject, s.list(true)))
+	router.Handle("GET", project+"/accounts", gate.Needs(access.ReadProject, s.list(EveryAccount)))
+	router.Handle("GET", project+"/accounts/offered", gate.Needs(access.ReadProject, s.list(ForExpense)))
 	router.Handle("POST", project+"/accounts", keeps(s.add))
 	router.Handle("PUT", project+"/accounts/{accountId:guid}", keeps(s.edit))
 	router.Handle("POST", project+"/accounts/{accountId:guid}/disable", keeps(s.activate(false)))
@@ -87,11 +87,30 @@ type View struct {
 	IsUsed        bool        `json:"isUsed"`
 }
 
-// list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those the caller's entry may be paid
-// from - the active ones, all of them with ChargeAnyAccount, otherwise only those they hold (BRS open question 4).
-func (s Routes) list(offeredOnly bool) access.Handler {
+// Offering is which of a project's accounts a list holds: every one, or those an expense or a revenue entry may name (Offered).
+type Offering int
+
+const (
+	// EveryAccount is every account, active or not.
+	EveryAccount Offering = iota
+	// ForExpense is those an expense may be paid from.
+	ForExpense
+	// ForRevenue is those revenue may come into.
+	ForRevenue
+)
+
+// Offered says whether an entry actor records may name the account, active or not and held by custodian (BRS open question 4): an active one
+// they hold, any active one while they may charge any account, and any active one for revenue, which any account may receive. The one owner of
+// the rule the picker offers by and an entry is recorded by (findings row 357).
+func Offered(isActive bool, custodian, actor uuid.UUID, chargesAny bool, offering Offering) bool {
+	return isActive && (offering == ForRevenue || chargesAny || (custodian == actor && custodian != uuid.Nil))
+}
+
+// list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those an expense may be paid from
+// (Offered).
+func (s Routes) list(offering Offering) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-		views, err := ListOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, offeredOnly)
+		views, err := ListOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, offering)
 		if err != nil {
 			problem.Status(w, r, http.StatusInternalServerError)
 			return
@@ -102,7 +121,7 @@ func (s Routes) list(offeredOnly bool) access.Handler {
 
 // ListOf is projectID's accounts as list answers them, for caller: the rule both doors call, the app's routes and the web's home, which shows
 // the ones caller holds (redix-api #165, #80 D7). The error is the database's.
-func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, offeredOnly bool) ([]View, error) {
+func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, offering Offering) ([]View, error) {
 	accounts, err := read.AccountsOf(ctx, projectID)
 	balances, balancesErr := Balances(ctx, read, projectID, caller.Access.Unseen(projectID))
 	used, usedErr := read.AccountsUsed(ctx, projectID)
@@ -113,7 +132,7 @@ func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 	var views []View
 	for _, account := range accounts {
 		mine := account.CustodianID == caller.UserID && account.CustodianID != uuid.Nil
-		if offeredOnly && !(account.IsActive && (chargesAny || mine)) {
+		if offering != EveryAccount && !Offered(account.IsActive, account.CustodianID, caller.UserID, chargesAny, offering) {
 			continue
 		}
 		view := View{ID: account.ID, Type: AccountType(account.Type), Name: account.Name, Balance: balances[account.ID],

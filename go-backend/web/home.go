@@ -22,7 +22,7 @@ import (
 func (s site) homeTab(r *http.Request, p page) (templ.Component, error) {
 	read, projectID := s.Database.Queries(), p.project.ID
 	summary, err := reports.SummaryOf(r.Context(), read, projectID, p.caller.Access.Unseen(projectID))
-	listed, accountsErr := accounts.ListOf(r.Context(), read, projectID, p.caller, false)
+	listed, accountsErr := accounts.ListOf(r.Context(), read, projectID, p.caller, accounts.EveryAccount)
 	if err := errors.Join(err, accountsErr); err != nil {
 		return nil, err
 	}

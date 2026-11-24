@@ -43,6 +43,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
+| Findings row 357: the accounts an entry may name have one owner, the picker's and recording's: an active one the person holds, any active one with `ChargeAnyAccount`, any active one for revenue; `GET /accounts/offered` lists an expense's, the web's Add entry a revenue's too | `accounts.Offered`, `accounts.ListOf`, `entries.refusalOfPayment` | `web.TestWeb_R357_ARevenueEntryOffersTheActiveAccountsRecordingTakes` |
 | An edit is `PUT` on the account's own route, and a `POST` to it answers `405` and changes nothing (redix-api #98) | the router | `TestR98_AnEditIsPutAndAPostToItIsRefused` |
 | A delete is `DELETE` on the account's own route; the old `POST …/delete` is gone (redix-api #98) | the router | `TestR98_ADeleteIsDeleteAndTheOldDeleteRouteIsGone` |
 | A bank account is added, holding nothing until an entry or a transfer moves money into it | `accounts.Routes.add` | `AccountsTests.FinanceAddsABankAccountWithItsOpeningBalance` |

@@ -4737,7 +4737,7 @@
     },
     "/projects/{projectId}/accounts": {
       "get": {
-        "description": "list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those the caller's entry may be paid from - the active ones, all of them with ChargeAnyAccount, otherwise only those they hold (BRS open question 4).\n\nAccess: needs the ReadProject permission.",
+        "description": "list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those an expense may be paid from (Offered).\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -4774,7 +4774,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those the caller's entry may be paid from - the active ones, all of them with ChargeAnyAccount, otherwise only those they hold (BRS open question 4).",
+        "summary": "list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those an expense may be paid from (Offered).",
         "tags": [
           "accounts"
         ]
@@ -4918,7 +4918,7 @@
     },
     "/projects/{projectId}/accounts/offered": {
       "get": {
-        "description": "list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those the caller's entry may be paid from - the active ones, all of them with ChargeAnyAccount, otherwise only those they hold (BRS open question 4).\n\nAccess: needs the ReadProject permission.",
+        "description": "list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those an expense may be paid from (Offered).\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -4955,7 +4955,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those the caller's entry may be paid from - the active ones, all of them with ChargeAnyAccount, otherwise only those they hold (BRS open question 4).",
+        "summary": "list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those an expense may be paid from (Offered).",
         "tags": [
           "accounts"
         ]

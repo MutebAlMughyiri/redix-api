@@ -151,7 +151,11 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 			form.columns = append(form.columns, structure.ColumnOf(row))
 		}
 	}
-	held, err := accounts.ListOf(ctx, read, p.project.ID, p.caller, !form.item.IsRevenue)
+	offering := accounts.ForExpense
+	if form.item.IsRevenue {
+		offering = accounts.ForRevenue
+	}
+	held, err := accounts.ListOf(ctx, read, p.project.ID, p.caller, offering)
 	if err != nil {
 		return form, err
 	}
@@ -170,7 +174,7 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 		paysFrom = func(account accounts.View) bool { return slices.Contains(chosen.AccountIDs, account.ID) }
 	}
 	for _, account := range held {
-		if account.IsActive && paysFrom(account) {
+		if paysFrom(account) {
 			form.accounts = append(form.accounts, account)
 		}
 	}
