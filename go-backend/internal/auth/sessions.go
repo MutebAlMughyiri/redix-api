@@ -33,11 +33,13 @@ type Sessions struct {
 	tokens   credentials.Tokens
 	book     *access.Book
 	clock    clock.Clock
+	// idle is the session timeout: how long a refresh token lasts unused (REDIX_Sessions__IdleTimeout, NFR-09).
+	idle time.Duration
 }
 
-// NewSessions is the sessions of database, whose access tokens tokens signs and whose holdings book keeps.
-func NewSessions(database db.DB, tokens credentials.Tokens, book *access.Book, clock clock.Clock) Sessions {
-	return Sessions{database: database, tokens: tokens, book: book, clock: clock}
+// NewSessions is the sessions of database, whose access tokens tokens signs and whose holdings book keeps, each lasting idle unused (NFR-09).
+func NewSessions(database db.DB, tokens credentials.Tokens, book *access.Book, clock clock.Clock, idle time.Duration) Sessions {
+	return Sessions{database: database, tokens: tokens, book: book, clock: clock, idle: idle}
 }
 
 // Opened is a session a sign-in, a renewal or a password change opened: the user as it left them, their device, and the device's new refresh token.
@@ -103,7 +105,7 @@ func (s Sessions) SignIn(ctx context.Context, username, password string) (Opened
 			return saveAttempt(ctx, q, current, left, refusedAction(current, left), now)
 		}
 		opened = Opened{User: left, Device: store.Device{ID: uuid.Must(uuid.NewV7()), UserID: user.ID}}
-		opened.RefreshToken = renew(&opened.Device, now)
+		opened.RefreshToken = renew(&opened.Device, now, s.idle)
 		err = q.AddDevice(ctx, store.AddDeviceParams{ID: opened.Device.ID, UserID: user.ID, RefreshTokenHash: opened.Device.RefreshTokenHash,
 			RefreshExpiresAt: opened.Device.RefreshExpiresAt, LastSeenAt: now})
 		if err != nil {
@@ -160,7 +162,7 @@ func (s Sessions) Renew(ctx context.Context, refreshToken string) (Opened, strin
 		return Opened{}, "", err
 	}
 	opened := Opened{User: user, Device: device}
-	opened.RefreshToken = renew(&opened.Device, now)
+	opened.RefreshToken = renew(&opened.Device, now, s.idle)
 	return opened, "", s.database.InTx(ctx, func(q *store.Queries) error { return renewDevice(ctx, q, opened.Device) })
 }
 
@@ -207,7 +209,7 @@ func (s Sessions) ReplacePassword(ctx context.Context, session credentials.Sessi
 		}
 		left.PasswordHash, left.MustChangePassword = replaced, false
 		opened = Opened{User: left, Device: device}
-		opened.RefreshToken = renew(&opened.Device, now)
+		opened.RefreshToken = renew(&opened.Device, now, s.idle)
 		if err := q.RevokeOtherDevices(ctx, store.RevokeOtherDevicesParams{UserID: user.ID, KeptDeviceID: device.ID}); err != nil {
 			return err
 		}
@@ -275,7 +277,7 @@ func (s Sessions) setBiometrics(w http.ResponseWriter, r *http.Request, caller a
 	}
 	device.UsesBiometrics = request.On
 	opened := Opened{User: user, Device: device}
-	opened.RefreshToken = renew(&opened.Device, now)
+	opened.RefreshToken = renew(&opened.Device, now, s.idle)
 	action := history.TurnOffBiometrics
 	if request.On {
 		action = history.TurnOnBiometrics

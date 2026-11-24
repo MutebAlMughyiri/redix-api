@@ -38,6 +38,7 @@ Environment variables, named as the .NET API read them, `REDIX_` first; an envir
 | `REDIX_Admin__Username`, `REDIX_Admin__Password` | The first user, made on an empty database | |
 | `REDIX_Email__Smtp`, `REDIX_Email__From` | The mail server every email is handed to, as host:port, and the address it comes from; Prod hands it to Postfix on the same machine (#127, #145). With none, each email is written to `REDIX_Email__Folder` | Prod: `127.0.0.1:25` |
 | `REDIX_Registration__PermitsPerHour`, `REDIX_EmailCodes__PermitsPerHour` | The two limits | 5 |
+| `REDIX_Sessions__IdleTimeout` | The session timeout: how long a session lasts unused before its person signs in again, on the web and on a phone without biometrics (NFR-09), as a Go duration (`12h`, `30m`); each instance's `/etc/redix/<instance>.env` names it | `12h` |
 | `REDIX_Typst__Path` | The typst binary that makes the report PDFs; the tests read it too | `typst` on the path |
 
 ## Working on it

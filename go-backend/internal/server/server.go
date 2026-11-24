@@ -8,6 +8,7 @@ package server
 import (
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
@@ -50,6 +51,8 @@ type Parts struct {
 	EmailCodesPerHour int
 	// RegistrationsPerHour is how often one address may register a project an hour (REDIX_Registration__PermitsPerHour).
 	RegistrationsPerHour int
+	// SessionIdle is how long a session lasts unused (REDIX_Sessions__IdleTimeout, NFR-09).
+	SessionIdle time.Duration
 	// Documented serves the OpenAPI document and Swagger UI, as Dev and QA do (redix-api #142 R4).
 	Documented bool
 	WebFolder  string
@@ -74,7 +77,7 @@ func Routes(parts Parts) Doors {
 	tokens := credentials.NewTokens(parts.SigningKey, now)
 	book := access.NewBook(database)
 	gate := access.NewGate(tokens, database, book, parts.Log)
-	sessions := auth.NewSessions(database, tokens, book, now)
+	sessions := auth.NewSessions(database, tokens, book, now, parts.SessionIdle)
 	codes, emailCodes := auth.NewCodes(database, now, parts.Sender, parts.Log), limits.PerHour(parts.EmailCodesPerHour, now)
 	registrations := limits.PerHour(parts.RegistrationsPerHour, now)
 

@@ -12,7 +12,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 )
 
-// The session's cookies: the access token, 15 minutes, and the device's refresh token, 12 hours unused (#161 S2).
+// The session's cookies: the access token, 15 minutes, and the device's refresh token, the session timeout unused (#161 S2, NFR-09).
 const (
 	accessCookie  = "redix_access"
 	refreshCookie = "redix_refresh"

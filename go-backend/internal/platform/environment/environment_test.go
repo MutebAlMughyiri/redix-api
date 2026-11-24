@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func lookupIn(values map[string]string) func(string) (string, bool) {
@@ -34,7 +35,8 @@ func TestR11_WhatIsNotSetTakesDotNetsDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Environment != "Production" || got.Urls != "http://0.0.0.0:5012" || got.RegistrationsPerHour != 5 || got.EmailCodesPerHour != 5 {
+	if got.Environment != "Production" || got.Urls != "http://0.0.0.0:5012" || got.RegistrationsPerHour != 5 || got.EmailCodesPerHour != 5 ||
+		got.SessionIdle != 12*time.Hour {
 		t.Errorf("%+v", got)
 	}
 	if !strings.Contains(got.AttachmentsFolder, "Redix") || !strings.HasSuffix(got.AttachmentsFolder, "Attachments") {
@@ -122,6 +124,18 @@ func TestR11_DevAndQaNameNoDomain(t *testing.T) {
 		}
 		if settings.Domain != "" {
 			t.Errorf("%s read the domain %q", name, settings.Domain)
+		}
+	}
+}
+
+func TestNFR09_TheSessionTimeoutIsTheConfigFilesAndRefusesWhatIsNoDuration(t *testing.T) {
+	got, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__IdleTimeout": "30m"}))
+	if err != nil || got.SessionIdle != 30*time.Minute {
+		t.Errorf("30m: %v %v", got.SessionIdle, err)
+	}
+	for _, wrong := range []string{"12", "0h", "-1h", "soon"} {
+		if _, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__IdleTimeout": wrong})); err == nil {
+			t.Errorf("%q was taken", wrong)
 		}
 	}
 }

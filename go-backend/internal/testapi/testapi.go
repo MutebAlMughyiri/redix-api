@@ -31,6 +31,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/incidents"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/server"
 	"github.com/google/uuid"
@@ -70,7 +71,7 @@ func Limited(t *testing.T, perHour int) *API {
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	doors := server.Routes(server.Parts{Database: database, Clock: fake, SigningKey: signingKey, Sender: emails, EmailCodesPerHour: perHour,
 		AttachmentsFolder: folder, TypstPath: typstPath(),
-		RegistrationsPerHour: perHour, Documented: true, Log: quiet})
+		RegistrationsPerHour: perHour, SessionIdle: environment.SessionIdle, Documented: true, Log: quiet})
 	failures, err := incidents.Open(filepath.Join(t.TempDir(), "incidents.db"))
 	if err != nil {
 		t.Fatal(err)

@@ -14,7 +14,11 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 )
+
+// SessionIdle is how long a session lasts unused when Sessions__IdleTimeout names nothing: 12 hours (NFR-09).
+const SessionIdle = 12 * time.Hour
 
 // Settings is every setting the API reads.
 type Settings struct {
@@ -44,6 +48,9 @@ type Settings struct {
 	AdminUsername, AdminPassword string
 	// RegistrationsPerHour and EmailCodesPerHour limit asking, per hour (Registration__PermitsPerHour, EmailCodes__PermitsPerHour).
 	RegistrationsPerHour, EmailCodesPerHour int
+	// SessionIdle is how long a session lasts unused before its person signs in again, on the web and on a phone without biometrics: a Go
+	// duration such as 12h or 30m (Sessions__IdleTimeout, NFR-09); SessionIdle unless set.
+	SessionIdle time.Duration
 	// AttachmentsFolder keeps uploaded files; the backup must include it (Attachments__Folder, NFR-10, R32).
 	AttachmentsFolder string
 	// TypstPath is the typst binary that makes the report PDFs (Typst__Path, #140 D2); typst on the path by default.
@@ -104,6 +111,10 @@ func Read(lookup func(string) (string, bool)) (Settings, error) {
 	if err != nil {
 		return Settings{}, fmt.Errorf("REDIX_EmailCodes__PermitsPerHour: %w", err)
 	}
+	idle, err := time.ParseDuration(get("Sessions__IdleTimeout", SessionIdle.String()))
+	if err != nil || idle <= 0 {
+		return Settings{}, fmt.Errorf("REDIX_Sessions__IdleTimeout: a duration above zero, such as 12h or 30m: %q", get("Sessions__IdleTimeout", ""))
+	}
 	databasePath := get("Database__Path", filepath.Join(data, databaseFile))
 	return Settings{
 		Environment:          environment,
@@ -120,6 +131,7 @@ func Read(lookup func(string) (string, bool)) (Settings, error) {
 		AdminPassword:        get("Admin__Password", ""),
 		RegistrationsPerHour: registrations,
 		EmailCodesPerHour:    emailCodes,
+		SessionIdle:          idle,
 		AttachmentsFolder:    get("Attachments__Folder", filepath.Join(data, "Attachments")),
 		TypstPath:            get("Typst__Path", "typst"),
 		EmailSmtp:            get("Email__Smtp", ""),

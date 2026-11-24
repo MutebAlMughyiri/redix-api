@@ -32,8 +32,6 @@ const (
 	wrongPasswordsBeforeLock = 5
 	// lockDuration is how long a locked account stays locked (AC-01.2).
 	lockDuration = 15 * time.Minute
-	// idleTimeout is how long a refresh token lasts unused on a phone without biometrics (NFR-09).
-	idleTimeout = 12 * time.Hour
 )
 
 // attempt is what typing password, whose check against user's hash gave verdict, does to user (User.SignIn): "" when it signs in, or the
@@ -72,13 +70,14 @@ func mayReplace(newPassword, currentPassword, username string) bool {
 	return users.KeepsPolicy(newPassword, username) && newPassword != currentPassword
 }
 
-// renew gives device a new refresh token, which it returns, keeping only its hash, valid for 12 hours from now (Device.RenewRefreshToken).
-func renew(device *store.Device, now moment.Moment) string {
+// renew gives device a new refresh token, which it returns, keeping only its hash, valid for idle from now: the session timeout, the config
+// file's REDIX_Sessions__IdleTimeout (Device.RenewRefreshToken, NFR-09).
+func renew(device *store.Device, now moment.Moment, idle time.Duration) string {
 	random := make([]byte, 32)
 	_, _ = rand.Read(random)
 	token := base64.RawURLEncoding.EncodeToString(random)
 	device.RefreshTokenHash = hashOf(token)
-	device.RefreshExpiresAt = moment.Of(now.Add(idleTimeout))
+	device.RefreshExpiresAt = moment.Of(now.Add(idle))
 	device.LastSeenAt = now
 	return token
 }
@@ -89,8 +88,8 @@ func hashOf(refreshToken string) string {
 	return strings.ToUpper(hex.EncodeToString(sum[:]))
 }
 
-// canRefresh says whether device's refresh token still renews a session: not revoked, and unused for under 12 hours unless the phone uses
-// biometrics (Device.CanRefresh).
+// canRefresh says whether device's refresh token still renews a session: not revoked, and unused for under the session timeout unless the
+// phone uses biometrics (Device.CanRefresh).
 func canRefresh(device store.Device, now moment.Moment) bool {
 	return !device.IsRevoked && (device.UsesBiometrics || device.RefreshExpiresAt.After(now.Time))
 }

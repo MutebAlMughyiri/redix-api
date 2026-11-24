@@ -44,6 +44,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historytest"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/server"
@@ -199,7 +200,7 @@ func TestReplayDotNetsAnswers(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = discovery.Close() }()
-	routes := server.Routes(server.Parts{Database: discovery, Clock: clock.System{}, SigningKey: []byte("k"), Log: quiet}).API
+	routes := server.Routes(server.Parts{Database: discovery, Clock: clock.System{}, SigningKey: []byte("k"), SessionIdle: environment.SessionIdle, Log: quiet}).API
 	var byHand, waiting, underReview int
 	var replayed []string
 	for _, name := range order {
@@ -336,7 +337,7 @@ func replay(t *testing.T, steps []step, hosts []host, swept map[int]bool) {
 		}
 		limits := limitsOf(hosts, s)
 		handlers[s.Host] = problem.Traced(server.Routes(server.Parts{Database: database, Clock: fake, SigningKey: []byte("replay-key-for-go-backend-only-32"),
-			Sender: emails, EmailCodesPerHour: limits.emailCodes, RegistrationsPerHour: limits.registrations, AttachmentsFolder: files, TypstPath: typstPath(), Log: quiet}).API)
+			Sender: emails, EmailCodesPerHour: limits.emailCodes, RegistrationsPerHour: limits.registrations, SessionIdle: environment.SessionIdle, AttachmentsFolder: files, TypstPath: typstPath(), Log: quiet}).API)
 		return handlers[s.Host]
 	}
 	names := mapping{}
