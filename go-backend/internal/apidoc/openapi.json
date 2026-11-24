@@ -2395,6 +2395,9 @@
       },
       "reports.CategoryTotal": {
         "properties": {
+          "entryCount": {
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -2423,12 +2426,18 @@
       },
       "reports.ItemTotal": {
         "properties": {
+          "entryCount": {
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
           },
           "name": {
             "type": "string"
+          },
+          "tableCount": {
+            "type": "integer"
           },
           "total": {
             "description": "A sum kept to four decimals.",

@@ -107,7 +107,7 @@ templ itemReportsPage(p page, shown itemReports) {
 							<td id={ "itemReports.category." + category.ID.String() + ".title" }>
 								<span id={ "itemReports.category." + category.ID.String() + ".arrow" } class="arrow" aria-hidden="true">{ arrow }</span>
 								<span id={ "itemReports.category." + category.ID.String() + ".name" }>{ category.Name }</span>
-								<span id={ "itemReports.category." + category.ID.String() + ".count" } class="hint count">{ p.words.Of("reports.itemsCount", strconv.Itoa(len(items))) }</span>
+								<span id={ "itemReports.category." + category.ID.String() + ".count" } class="hint count">{ parts(p.words.Of("reports.itemsCount", strconv.Itoa(len(items))), p.words.Of("reports.entriesCount", strconv.Itoa(category.EntryCount))) }</span>
 							</td>
 							<td id={ "itemReports.category." + category.ID.String() + ".figure" } class="num">{ money(category.Total) }</td>
 							<td id={ "itemReports.category." + category.ID.String() + ".shareCell" } class="share">
@@ -117,7 +117,7 @@ templ itemReportsPage(p page, shown itemReports) {
 						</tr>
 						for _, item := range items {
 							<tr id={ "itemReports.item." + item.ID.String() } class="fold-item" tabindex="0" aria-selected="false" hx-get={ "/tab/itemReport?item=" + item.ID.String() } hx-target="[id='web.content']">
-								<td id={ "itemReports.item." + item.ID.String() + ".name" }>{ item.Name }</td>
+								<td id={ "itemReports.item." + item.ID.String() + ".name" }>{ item.Name } <span id={ "itemReports.item." + item.ID.String() + ".count" } class="hint count">{ parts(p.words.Of("reports.tablesCount", strconv.Itoa(item.TableCount)), p.words.Of("reports.entriesCount", strconv.Itoa(item.EntryCount))) }</span></td>
 								<td id={ "itemReports.item." + item.ID.String() + ".total" } class="num">{ money(item.Total) }</td>
 								<td id={ "itemReports.item." + item.ID.String() + ".shareCell" } class="share">
 									@shareCell("itemReports.item."+item.ID.String()+".share", share(item.Total, shown.total))

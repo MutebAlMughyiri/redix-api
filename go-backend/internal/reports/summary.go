@@ -93,11 +93,11 @@ func WaitingOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unsee
 
 // ItemTotals is what each item of the project came to (ItemTotals, BR-02, BR-05), but the entries of the tables in unseen (#106 R6); an item with
 // nothing is not among them, and comes to nothing.
-func ItemTotals(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (map[uuid.UUID]fixed.Total, error) {
+func ItemTotals(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (map[uuid.UUID]ItemTotal, error) {
 	rows, err := q.ItemTotalsOf(ctx, store.ItemTotalsOfParams{ProjectID: projectID, Unseen: unseen})
-	totals := map[uuid.UUID]fixed.Total{}
+	totals := map[uuid.UUID]ItemTotal{}
 	for _, row := range rows {
-		totals[row.ItemID] = fixed.Counted(fixed.Number(row.Total))
+		totals[row.ItemID] = ItemTotal{Total: fixed.Counted(fixed.Number(row.Total)), EntryCount: int(row.Entries), TableCount: int(row.Tables)}
 	}
 	return totals, err
 }
@@ -108,6 +108,11 @@ type ItemTotal struct {
 	Name  string             `json:"name"`
 	Total fixed.Total        `json:"total"`
 	Type  structure.ItemType `json:"type"`
+	// EntryCount and TableCount are how many approved entries the item holds and how many of its tables hold one, as its own report counts them,
+	// beside its name on the side's page (the owner, 24 Nov 2026, findings row 328); left out while 0, so a periodic report kept before them is
+	// answered as it was issued (BR-26).
+	EntryCount int `json:"entryCount,omitzero"`
+	TableCount int `json:"tableCount,omitzero"`
 }
 
 // CategoryTotal is what a category came to, with its items'.
@@ -116,6 +121,8 @@ type CategoryTotal struct {
 	Name  string      `json:"name"`
 	Total fixed.Total `json:"total"`
 	Items []ItemTotal `json:"items"`
+	// EntryCount is how many approved entries its items hold (findings row 328), left out while 0 as an item's is.
+	EntryCount int `json:"entryCount,omitzero"`
 }
 
 // categoriesOf is each category's total with its items', the expenses' side and the revenue's, the capital among the revenue (redix-api #109): the
@@ -133,8 +140,10 @@ func categoriesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, un
 			line := CategoryTotal{ID: category.ID, Name: category.Name}
 			for _, item := range items {
 				if item.CategoryID == category.ID && structure.ItemType(item.Type).IsRevenue() == isRevenue {
-					line.Items = append(line.Items, ItemTotal{ID: item.ID, Name: item.Name, Total: totals[item.ID], Type: structure.ItemType(item.Type)})
-					line.Total = line.Total.Plus(totals[item.ID])
+					counted := totals[item.ID]
+					line.Items = append(line.Items, ItemTotal{ID: item.ID, Name: item.Name, Total: counted.Total, Type: structure.ItemType(item.Type),
+						EntryCount: counted.EntryCount, TableCount: counted.TableCount})
+					line.Total, line.EntryCount = line.Total.Plus(counted.Total), line.EntryCount+counted.EntryCount
 				}
 			}
 			if len(line.Items) > 0 {

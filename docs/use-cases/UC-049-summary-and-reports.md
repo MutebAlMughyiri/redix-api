@@ -8,7 +8,7 @@
 
 | Route | What it does |
 | --- | --- |
-| `GET /projects/{id}/summary` | Revenue, expenses, the surplus, the reconciliation difference, what waits as two figures (`WaitingFigures`), each category and item's total, the capital with the partners' lines the caller may see (BR-31), the completion |
+| `GET /projects/{id}/summary` | Revenue, expenses, the surplus, the reconciliation difference, what waits as two figures (`WaitingFigures`), each category and item's total with how many approved entries it holds (`entryCount`) and, for an item, how many of its tables hold one (`tableCount`, findings row 328), the capital with the partners' lines the caller may see (BR-31), the completion |
 | `GET /projects/{id}/reports/items/{itemId}` | An item's purchases by subgroup, then each contract with its payments |
 | `GET /projects/{id}/reports/contracts/{contractId}` | One contract's table, as the Contracts screen opens it: its item's report holding that contract alone (the owner, 12 Nov 2026); another project's contract is not found |
 | `GET /projects/{id}/contracts` | Each contract's value, paid, remaining and overrun (UC-020), which is the contracts report |
@@ -21,6 +21,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
+| Findings row 328 (the owner, 24 Nov 2026): each item counts its approved entries and the tables - a purchase's or a revenue's subgroup, a partner's - that hold one, a category its items' entries, as an item's own report counts them, the tables unticked for the caller left out; the side's page shows them beside each name, the web's and the app's | `reports.ItemTotals`, `ItemTotalsOf` | `web.TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport` |
 | AC-34.1: an approval shows at once in the surplus, the pending and the categories | `reports.SummaryOf`, `ItemTotals` | `SummaryTests.AC_34_1_AnApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories` |
 | The summary carries the reconciliation difference once there is one | `reports.SummaryOf` | `SummaryTests.TheSummaryCarriesTheReconciliationDifferenceOnceThereIsOne` |
 | UC-063: completion is expenses as a percentage of revenue; everyone sees it and the cost, and nobody types it | `reports.SummaryOf` | `SummaryTests.UC_063_CompletionIsExpensesAsAPercentageOfRevenue`, `UC_063_EveryoneSeesTheCompletionAndTheCostAndNobodyTypesIt` |

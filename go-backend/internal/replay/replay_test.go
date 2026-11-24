@@ -490,6 +490,8 @@ var addedSinceDotNet = map[string]string{
 	"lastSeenAt":             "when a person was last seen, on the app's Users screen and the web's Users page (redix-api #182)",
 	"enteredAt":              "the moment an entry was entered, «وقت الإدخال» (findings row 416)",
 	"changeRefusal":          "why the caller may not change an entry now, which the app worked out before (findings row 398)",
+	"entryCount":             "how many approved entries an item or a category holds, beside its name on the side's page (findings row 328)",
+	"tableCount":             "how many of an item's tables hold an approved entry, beside its name on the side's page (findings row 328)",
 }
 
 // invoiceQrWord is why each of the invoice QR's words is retired: they went with it (findings row 303).

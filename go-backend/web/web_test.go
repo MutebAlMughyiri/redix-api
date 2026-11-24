@@ -2925,6 +2925,8 @@ func TestWeb_R171_UC053_ThePeriodicReportsAreForWhoeverSeesEveryTable(t *testing
 	has(t, browser.Send("GET", "/tab/reports", nil).Body.String(), `<p id="reports.periodicNotForYou" class="empty">التقرير الدوري لمن يرى كل الجداول</p>`)
 }
 
+// Findings row 328 (the owner, 24 Nov 2026): the side's page names beside each item how many of its tables hold an approved entry and how many
+// it holds, and beside each category its items and entries, as an item's own page counts them; the summary sends the counts to the app too.
 func TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport(t *testing.T) {
 	w := newWorking(t)
 	w.funded(5000)
@@ -2941,12 +2943,26 @@ func TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport(t *test
 	expenses := w.browser.Send("GET", "/tab/expenses", nil).Body.String()
 	has(t, expenses, `<b id="itemReports.total" class="big">1,500.00 <span id="itemReports.total.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></b>`)
 	has(t, expenses, `>الحديد</span>`)
+	has(t, expenses, `<span id="itemReports.item.`+w.item+`.count" class="hint count">الجداول: 1 · القيود: 2</span>`)
+	has(t, expenses, `class="hint count">البنود: 1 · القيود: 2</span>`)
+	_, summary := w.Ask("GET", w.path+"/summary", ``, w.token)
+	counted := map[string]any{}
+	for _, category := range testapi.Field(summary, "categories").([]any) {
+		for _, item := range category.(map[string]any)["items"].([]any) {
+			if item.(map[string]any)["id"] == w.item {
+				counted = item.(map[string]any)
+			}
+		}
+	}
+	if counted["entryCount"] != 2.0 || counted["tableCount"] != 1.0 {
+		t.Errorf("findings row 328: the summary's item counts %v entries in %v tables, want 2 in 1", counted["entryCount"], counted["tableCount"])
+	}
 	has(t, expenses, `.share.percent">100%</span>`)
 	has(t, expenses, `class="fold-group">`)
 	has(t, expenses, `hx-get="/tab/itemReport?item=`+w.item+`"`)
 	lacks(t, w.browser.Send("GET", "/tab/expenses?text=لا+شيء", nil).Body.String(), `>الحديد</span>`)
 	has(t, w.browser.Send("GET", "/tab/expenses?text=التسليح", nil).Body.String(), `class="fold-group" data-open`)
-	has(t, w.browser.Send("GET", "/tab/revenue", nil).Body.String(), `>البيع</td>`)
+	has(t, w.browser.Send("GET", "/tab/revenue", nil).Body.String(), `>البيع <span id="itemReports.item.`)
 	report := w.browser.Send("GET", "/tab/itemReport?item="+w.item, nil).Body.String()
 	for _, part := range []string{`<h2 id="itemReport.title">التسليح</h2>`, `<b id="itemReport.total" class="big">1,500.00 <span id="itemReport.total.riyal" class="riyal" role="img" aria-label="ر.س">` + "\u20C1" + `</span></b>`, `القيود: 2`, `>عام</td>`,
 		`hx-get="/tab/itemReport?item=` + w.item + `&amp;table=` + w.table + `"`, `<a id="itemReport.path.side" href="#" hx-get="/tab/expenses"`,

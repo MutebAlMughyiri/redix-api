@@ -3210,12 +3210,13 @@ func (q *Queries) ItemOf(ctx context.Context, arg ItemOfParams) (Item, error) {
 }
 
 const itemTotalsOf = `-- name: ItemTotalsOf :many
-SELECT moved.item_id, CAST(SUM(moved.amount) AS INTEGER) AS total FROM (
-    SELECT expense_details.item_id, entries.amount FROM expense_details JOIN entries ON entries.id = expense_details.entry_id
+SELECT moved.item_id, CAST(SUM(moved.amount) AS INTEGER) AS total, COUNT(*) AS entries, COUNT(DISTINCT moved.table_id) AS tables FROM (
+    SELECT expense_details.item_id, entries.amount, CASE WHEN entries.kind = 0 THEN expense_details.subgroup_id END AS table_id
+    FROM expense_details JOIN entries ON entries.id = expense_details.entry_id
     WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_id FROM entry_tables WHERE table_id IN (SELECT value FROM json_each(?2)))
-    UNION ALL SELECT revenue_details.item_id, entries.amount FROM revenue_details JOIN entries ON entries.id = revenue_details.entry_id
+    UNION ALL SELECT revenue_details.item_id, entries.amount, revenue_details.subgroup_id FROM revenue_details JOIN entries ON entries.id = revenue_details.entry_id
     WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_id FROM entry_tables WHERE table_id IN (SELECT value FROM json_each(?2)))
-    UNION ALL SELECT items.id, CASE WHEN entries.kind = 3 THEN -entries.amount ELSE entries.amount END
+    UNION ALL SELECT items.id, CASE WHEN entries.kind = 3 THEN -entries.amount ELSE entries.amount END, capital_movement_details.partner_id
     FROM capital_movement_details JOIN entries ON entries.id = capital_movement_details.entry_id
         JOIN categories ON categories.project_id = entries.project_id JOIN items ON items.category_id = categories.id AND items.type = 6
     WHERE entries.project_id = ?1 AND entries.status = 2
@@ -3228,12 +3229,16 @@ type ItemTotalsOfParams struct {
 }
 
 type ItemTotalsOfRow struct {
-	ItemID uuid.UUID
-	Total  int64
+	ItemID  uuid.UUID
+	Total   int64
+	Entries int64
+	Tables  int64
 }
 
 // What each item of the project came to (ItemTotals, BR-02, BR-05): an expense item's approved expenses, a revenue item's approved revenue, the
-// capital item what the partners put in less what they took out. The entries of the tables in unseen, a JSON list, are left out (#106).
+// capital item what the partners put in less what they took out. The entries of the tables in unseen, a JSON list, are left out (#106). With
+// how many approved entries each holds, and how many of its tables hold one - a purchase's or a revenue's subgroup, a partner's -, as its own
+// report counts them (findings row 328).
 func (q *Queries) ItemTotalsOf(ctx context.Context, arg ItemTotalsOfParams) ([]ItemTotalsOfRow, error) {
 	rows, err := q.query(ctx, q.itemTotalsOfStmt, itemTotalsOf, arg.ProjectID, arg.Unseen)
 	if err != nil {
@@ -3243,7 +3248,12 @@ func (q *Queries) ItemTotalsOf(ctx context.Context, arg ItemTotalsOfParams) ([]I
 	var items []ItemTotalsOfRow
 	for rows.Next() {
 		var i ItemTotalsOfRow
-		if err := rows.Scan(&i.ItemID, &i.Total); err != nil {
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Total,
+			&i.Entries,
+			&i.Tables,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
