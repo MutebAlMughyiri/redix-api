@@ -34,7 +34,7 @@ templ partnersList(p page, shown partnersShown) {
 	<section id="partners.total.card" class="card">
 		<dl class="facts">
 			<dt id="partners.total.label">{ p.words.Of("capital.total") }</dt>
-			<dd id="partners.total" class="money">{ statement.Money(shown.total.Number()) }</dd>
+			<dd id="partners.total" class="money">{ statement.Money(shown.total.Number()) } @riyal(p, "partners.total.riyal")</dd>
 		</dl>
 	</section>
 	if len(shown.lines) == 0 {
@@ -87,7 +87,7 @@ templ partnerPanel(p page, shown partnersShown, line partners.CapitalLine, said 
 			>{ p.words.Of("partners.delete") }</button>
 		}
 	}
-	<p id="partner.figures" class="details-say"><b id="partner.balance" class="money">{ statement.Money(line.Balance.Number()) }</b> · <span id="partner.share">{ shareOf(line.SharePercent) }</span></p>
+	<p id="partner.figures" class="details-say"><b id="partner.balance" class="money">{ statement.Money(line.Balance.Number()) } @riyal(p, "partner.balance.riyal")</b> · <span id="partner.share">{ shareOf(line.SharePercent) }</span></p>
 	if said.refusal != "" {
 		<p id="partner.refusal" class="refusal details-say" role="alert">{ p.words.Of(said.refusal) }</p>
 	}

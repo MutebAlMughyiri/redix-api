@@ -215,7 +215,9 @@ templ projectChoice(p page, project projects.View, idPrefix string) {
 }
 
 // riyal is the Saudi Riyal sign, U+20C1 (Unicode 17.0), where the app writes ر.س: the character a keyboard types, drawn by the device's own font,
-// with the app's word for a screen reader (the owner, 23 Nov 2026, findings row 318). Every amount the web shows in riyals asks it; id names this
+// with the app's word for a screen reader (the owner, 23 Nov 2026, findings row 318). Every headline figure asks it - the home's surplus, a
+// custody's balance, a report's total, the partners' capital and a partner's balance -, an amount in a list or a table staying a bare number
+// (the owner, 24 Nov 2026, findings row 392); id names this
 // one.
 templ riyal(p page, id string) {
 	<span id={ id } class="riyal" role="img" aria-label={ p.words.Of("accounts.riyal") }>{ "\u20C1" }</span>

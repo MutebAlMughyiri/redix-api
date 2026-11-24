@@ -16,6 +16,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
+| Findings row 398 (the owner, 24 Nov 2026): every entry row carries `changeRefusal`, the code a change of it by the caller would be refused with now - `projectFinished`, `entryApproved`, `notYourEntry`, `entryWaitingForDecision`, `unknownTable` - empty while they may: the app greys Edit and writes that code's words under it, the web offers Change only while it is empty | `entries.changeRefusal`, `entries.Row.ChangeRefusal` | `entries.TestR398_ARowSaysWhyItsCallerMayNotChangeIt` |
 | An author changes their draft, and it holds the new values | `entries.Routes.change`, `entries.replace` | `EntryChangesTests.AnAuthorChangesTheirDraftAndItHoldsTheNewValues` |
 | A change keeps who entered it and when | `entries.replace` | `EntryChangesTests.AChangeKeepsWhoEnteredItAndWhen` |
 | Every change is in the History table, before and after | `history.Write` | `EntryChangesTests.EveryChangeIsInTheHistoryWithTheValuesBeforeAndAfter` |
@@ -47,7 +48,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 
 ## On the web: Change and Fix (redix-api #166)
 
-An entry the person may change shows Change in the details panel, Fix for a rejected one (`entries.Row.Changeable`, from `refusalOfChange`). It opens Add entry's form in a tab of its own, filled with the entry as it stands (`entries.Typed`: its table, fields, columns, payment and supplier; a credit note's amount without its minus), drawn again as it changes as Add entry is. Saving goes through `entries.Change`: the checks the app's route makes, then every check a new entry passes. The app's route `PUT /projects/{id}/entries/{entryId}` calls `entries.Change` too, the one rule both doors run (findings row 292). Its pages are in `go-backend/web` (`addentry.go`, `addentry.templ`).
+An entry the person may change shows Change in the details panel, Fix for a rejected one (`entries.Row.ChangeRefusal` empty, from `changeRefusal`: projectFinished, then `refusalOfChange`, then unknownTable for a kind the person may not record; the app shows the same code's words under its gray Edit, findings row 398). It opens Add entry's form in a tab of its own, filled with the entry as it stands (`entries.Typed`: its table, fields, columns, payment and supplier; a credit note's amount without its minus), drawn again as it changes as Add entry is. Saving goes through `entries.Change`: the checks the app's route makes, then every check a new entry passes. The app's route `PUT /projects/{id}/entries/{entryId}` calls `entries.Change` too, the one rule both doors run (findings row 292). Its pages are in `go-backend/web` (`addentry.go`, `addentry.templ`).
 
 | Page | Purpose | Answers |
 | --- | --- | --- |

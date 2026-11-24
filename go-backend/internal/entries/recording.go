@@ -123,6 +123,31 @@ func refusalOfChange(entry store.Entry, caller access.Caller) (int, string) {
 	return 0, ""
 }
 
+// changeRefusal is the code a change of entry by caller would be refused with now, empty while they may change it: projectFinished in a
+// finished project (AC-04.1), the refusals of refusalOfChange, then unknownTable while they may not record its kind, whose tables are not
+// offered to them (offered). The reason the app and the web show under a gray Edit (the owner, 24 Nov 2026, findings row 398).
+func changeRefusal(entry store.Entry, caller access.Caller, finished bool) string {
+	if finished {
+		return "projectFinished"
+	}
+	if _, refused := refusalOfChange(entry, caller); refused != "" {
+		return refused
+	}
+	if !caller.Access.Holds(entry.ProjectID, recordedWith(entry.Kind)) {
+		return "unknownTable"
+	}
+	return ""
+}
+
+// recordedWith is the permission an entry of kind is recorded with, which offers its tables (offered): RecordEntries for a purchase or a
+// contractor payment, MoveMoney for revenue and a partner's capital.
+func recordedWith(kind int64) access.Permission {
+	if kind == ledger.Purchase || kind == ledger.ContractorPayment {
+		return access.RecordEntries
+	}
+	return access.MoveMoney
+}
+
 // mayHandle says whether caller may act on entry at all (EntryChanges.MayHandle): they entered it, or it was sent and they manage any entry; a draft
 // is its author's alone until it is sent (BR-42).
 func mayHandle(entry store.Entry, caller access.Caller) bool {

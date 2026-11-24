@@ -1424,6 +1424,9 @@
           "authorName": {
             "type": "string"
           },
+          "changeRefusal": {
+            "type": "string"
+          },
           "description": {
             "type": "string"
           },
@@ -1472,6 +1475,7 @@
           "accountShortBy",
           "amount",
           "authorName",
+          "changeRefusal",
           "description",
           "enteredAt",
           "entryDate",

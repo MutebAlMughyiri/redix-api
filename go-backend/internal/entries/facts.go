@@ -285,9 +285,10 @@ type Row struct {
 	AccountName       string       `json:"accountName"`
 	PaymentMethodName string       `json:"paymentMethodName"`
 	AccountShortBy    fixed.Total  `json:"accountShortBy"`
-	// Changeable says whether the caller may change or delete the entry as refusalOfChange decides it (BR-42), for the web's panel to ask
-	// rather than decide again (redix-api #166); the app's answer does not carry it.
-	Changeable bool `json:"-"`
+	// ChangeRefusal is the code a change of the entry by the caller would be refused with now (changeRefusal), empty while they may change it:
+	// whether Edit is offered and the reason under it when gray, the app's and the web's, decided here once (the owner, 24 Nov 2026, findings
+	// row 398).
+	ChangeRefusal string `json:"changeRefusal"`
 	// EnteredAt is the moment the entry was entered, «وقت الإدخال» in the lists and an entry's details, the app's and the web's (the owner,
 	// 24 Nov 2026, findings row 416).
 	EnteredAt moment.Moment `json:"enteredAt"`

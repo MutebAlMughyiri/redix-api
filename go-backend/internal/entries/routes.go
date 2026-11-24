@@ -558,6 +558,10 @@ func (known facts) rowsAmong(c changes.Change, caller access.Caller, entries []s
 	if err := known.readEntries(c, entries); err != nil {
 		return nil, err
 	}
+	finished, err := c.Q.ProjectIsFinished(c.Ctx, c.ProjectID)
+	if err != nil {
+		return nil, err
+	}
 	seen := known.seenAmong(caller, c.ProjectID, entries)
 	rejections, err := c.Q.RejectionsOf(c.Ctx, entriesNamed(seen))
 	if err != nil {
@@ -573,8 +577,7 @@ func (known facts) rowsAmong(c changes.Change, caller access.Caller, entries []s
 			continue
 		}
 		view := known.row(entry, caller.UserID)
-		_, refused := refusalOfChange(entry, caller)
-		view.Changeable, view.Removable = refused == "", refusalOfRemove(entry, caller) == nil
+		view.ChangeRefusal, view.Removable = changeRefusal(entry, caller, finished), refusalOfRemove(entry, caller) == nil
 		for _, file := range known.files[entry.ID] {
 			view.Files = append(view.Files, File{Role: named{file.Role, roles}.Name(), Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
 		}

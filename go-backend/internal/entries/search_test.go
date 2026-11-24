@@ -123,3 +123,45 @@ func TestR337_TheCountIsWhatTheSearchKeepsOfWhatTheCallerSees(t *testing.T) {
 		}
 	}
 }
+
+// Findings row 398 (the owner, 24 Nov 2026): each row says why its caller may not change it now, the code a change would be refused with, and
+// nothing while they may - one's own entry waiting for a decision waits, someone else's is not theirs, an approved one is approved, a kind the
+// caller may not record is not offered, and a finished project refuses every change; whoever manages any entry changes a waiting one.
+func TestR398_ARowSaysWhyItsCallerMayNotChangeIt(t *testing.T) {
+	a := approved(t, started)
+	_, recorder := a.member("B", "ReadProject", "RecordEntries", "ChargeAnyAccount")
+	byRecorder := a
+	byRecorder.token = recorder
+	own := byRecorder.sent(a.item, a.table, 100)
+	others := a.sent(a.item, a.table, 200)
+	refusals := func(token string) map[string]any {
+		refused := map[string]any{}
+		for _, row := range a.lines(a.path+"/entries", token) {
+			refused[row["id"].(string)] = row["changeRefusal"]
+		}
+		return refused
+	}
+	if got := refusals(recorder); got[own] != "entryWaitingForDecision" || got[others] != "notYourEntry" {
+		t.Errorf("the recorder's: %v", got)
+	}
+	if got := refusals(a.token); got[own] != "" || got[others] != "" {
+		t.Errorf("the manager's, who manages any entry: %v", got)
+	}
+	_, handler := a.member("C", "ReadProject", "ManageAnyEntry")
+	if got := refusals(handler); got[own] != "unknownTable" {
+		t.Errorf("whoever manages any entry but records none: %v", got)
+	}
+	if code, answer := a.Ask("POST", a.path+"/entries/approve", `{"entryIds":["`+others+`"]}`, a.token); code != 200 {
+		t.Fatalf("approving: %d %v", code, answer)
+	}
+	if got := refusals(a.token); got[others] != "entryApproved" {
+		t.Errorf("an approved one: %v", got)
+	}
+	a.Ask("POST", a.path+"/entries/approve", `{"entryIds":["`+own+`"]}`, a.token)
+	if code, answer := a.Ask("POST", a.path+"/close", ``, a.token); code != 200 {
+		t.Fatalf("closing: %d %v", code, answer)
+	}
+	if got := refusals(a.token); got[own] != "projectFinished" {
+		t.Errorf("in a finished project: %v", got)
+	}
+}

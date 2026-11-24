@@ -228,8 +228,8 @@ func (p page) rowID(entryID uuid.UUID) string {
 	return "entries.row." + entryID.String()
 }
 
-// mayChange says whether p's caller may change row, as the entry's own rule decides it (entries.Row.Changeable); never in a finished project.
-func (p page) mayChange(row entries.Row) bool { return !p.finished() && row.Changeable }
+// mayChange says whether p's caller may change row, as the entry's own rule decides it (entries.Row.ChangeRefusal, findings row 398).
+func (p page) mayChange(row entries.Row) bool { return row.ChangeRefusal == "" }
 
 // mayRemove says whether p's caller may take row away, as entries.Remove decides it, the row says (findings row 376); never in a finished project.
 func (p page) mayRemove(row entries.Row) bool { return !p.finished() && row.Removable }

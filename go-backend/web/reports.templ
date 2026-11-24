@@ -81,7 +81,7 @@ templ itemReportsPage(p page, shown itemReports) {
 		</span>
 	</div>
 	<p id="itemReports.sum" class="sum">
-		<b id="itemReports.total" class="big">{ money(shown.total) }</b>
+		<b id="itemReports.total" class="big">{ money(shown.total) } @riyal(p, "itemReports.total.riyal")</b>
 		<span id="itemReports.count" class="hint">{ p.words.Of("reports.itemsCount", strconv.Itoa(shown.itemCount())) }</span>
 	</p>
 	if p.searching {
@@ -158,7 +158,7 @@ templ itemReportPage(p page, shown itemReportShown) {
 		@reportPath(p, shown, subgroupName(p, table))
 		@reportHead(p, shown, subgroupName(p, table))
 		<p id="itemReport.sum" class="sum">
-			<b id="itemReport.total" class="big">{ money(table.Total) }</b>
+			<b id="itemReport.total" class="big">{ money(table.Total) } @riyal(p, "itemReport.total.riyal")</b>
 			<span id="itemReport.count" class="hint">{ p.words.Of("reports.entriesCount", strconv.Itoa(len(shown.kept(table.Rows)))) }</span>
 		</p>
 		@reportSearch(p, shown)
@@ -167,7 +167,7 @@ templ itemReportPage(p page, shown itemReportShown) {
 		@reportPath(p, shown, contract.ContractorName)
 		@reportHead(p, shown, contract.ContractorName)
 		<p id="itemReport.sum" class="sum">
-			<b id="itemReport.total" class="big">{ money(contract.PaymentsTotal) }</b>
+			<b id="itemReport.total" class="big">{ money(contract.PaymentsTotal) } @riyal(p, "itemReport.total.riyal")</b>
 			<span id={ "itemReport.contract." + contract.ID.String() } class="hint">{ contractReportLine(p, contract) }</span>
 		</p>
 		if contract.IsOverrun {
@@ -179,7 +179,7 @@ templ itemReportPage(p page, shown itemReportShown) {
 		@reportPath(p, shown, "")
 		@reportHead(p, shown, shown.report.ItemName)
 		<p id="itemReport.sum" class="sum">
-			<b id="itemReport.total" class="big">{ money(shown.report.Total) }</b>
+			<b id="itemReport.total" class="big">{ money(shown.report.Total) } @riyal(p, "itemReport.total.riyal")</b>
 			<span id="itemReport.count" class="hint">{ parts(p.words.Of("reports.entriesCount", strconv.Itoa(shown.entryCount())), p.words.Of("reports.tablesCount", strconv.Itoa(len(shown.report.Subgroups)))) }</span>
 		</p>
 		@reportSearch(p, shown)

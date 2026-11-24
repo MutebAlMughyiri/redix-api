@@ -2410,7 +2410,7 @@ func TestWeb_R169_UC040_PartnersListsTheCapitalAndEachPartnersShare(t *testing.T
 	w.capitalIn(second, 250, "")
 	w.home()
 	list := w.browser.Send("GET", "/tab/partners", nil).Body.String()
-	has(t, list, `<dd id="partners.total" class="money">1,000.00</dd>`)
+	has(t, list, `<dd id="partners.total" class="money">1,000.00 <span id="partners.total.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></dd>`)
 	has(t, list, `<span id="partners.name.`+first+`">شريك أ</span>`)
 	has(t, list, `<small id="partners.details.`+first+`" class="hint">User A</small>`)
 	has(t, list, `<small id="partners.details.`+second+`" class="hint">بدون حساب دخول</small>`)
@@ -2421,7 +2421,7 @@ func TestWeb_R169_UC040_PartnersListsTheCapitalAndEachPartnersShare(t *testing.T
 	}
 	panel := w.browser.Send("GET", "/details/partner/"+first, nil).Body.String()
 	has(t, panel, `<h3 id="partner.title">شريك أ</h3>`)
-	has(t, panel, `class="money">750.00</b>`)
+	has(t, panel, `class="money">750.00 <span id="partner.balance.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></b>`)
 	lacks(t, panel, "دفعة أولى")
 	lacks(t, panel, `id="partner.movements`)
 	has(t, w.browser.Send("GET", "/tab/partners", nil).Body.String(), `hx-get="/details/partner/`+second+`"`)
@@ -2939,7 +2939,7 @@ func TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport(t *test
 	w.paid(contract, builder, 1200, true)
 	w.home()
 	expenses := w.browser.Send("GET", "/tab/expenses", nil).Body.String()
-	has(t, expenses, `<b id="itemReports.total" class="big">1,500.00</b>`)
+	has(t, expenses, `<b id="itemReports.total" class="big">1,500.00 <span id="itemReports.total.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></b>`)
 	has(t, expenses, `>الحديد</span>`)
 	has(t, expenses, `.share.percent">100%</span>`)
 	has(t, expenses, `class="fold-group">`)
@@ -2948,7 +2948,7 @@ func TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport(t *test
 	has(t, w.browser.Send("GET", "/tab/expenses?text=التسليح", nil).Body.String(), `class="fold-group" data-open`)
 	has(t, w.browser.Send("GET", "/tab/revenue", nil).Body.String(), `>البيع</td>`)
 	report := w.browser.Send("GET", "/tab/itemReport?item="+w.item, nil).Body.String()
-	for _, part := range []string{`<h2 id="itemReport.title">التسليح</h2>`, `<b id="itemReport.total" class="big">1,500.00</b>`, `القيود: 2`, `>عام</td>`,
+	for _, part := range []string{`<h2 id="itemReport.title">التسليح</h2>`, `<b id="itemReport.total" class="big">1,500.00 <span id="itemReport.total.riyal" class="riyal" role="img" aria-label="ر.س">` + "\u20C1" + `</span></b>`, `القيود: 2`, `>عام</td>`,
 		`hx-get="/tab/itemReport?item=` + w.item + `&amp;table=` + w.table + `"`, `<a id="itemReport.path.side" href="#" hx-get="/tab/expenses"`,
 		`<td id="itemReport.contractor.` + contract + `">مقاول أ</td>`, `class="num refusal">(200.00)</td>`, `hx-get="/tab/itemReport?contract=` + contract + `"`} {
 		has(t, report, part)
