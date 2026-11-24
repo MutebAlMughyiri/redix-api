@@ -17,11 +17,11 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
-// columnsShown is an item's Columns as the app's screen shows them (UC-013): the item and its category, whether the screen shows the default
+// columnsShown is an item's Columns as the app's screen shows them (UC-013): the item and its category's name, whether the screen shows the default
 // template of its type or this item's own columns, and those columns in order.
 type columnsShown struct {
 	item     structure.ItemView
-	category structure.CategoryView
+	category string
 	template bool
 	columns  []structure.ColumnView
 }
@@ -55,7 +55,7 @@ func (s columnsShown) itemDetails(p page) string {
 	if s.item.Type.IsRevenue() {
 		revenue = p.words.Of("columns.revenueTakesNoColumns")
 	}
-	return parts(s.category.Name, p.words.Of(itemTypeWord(s.item.Type)), revenue)
+	return parts(s.category, p.words.Of(itemTypeWord(s.item.Type)), revenue)
 }
 
 // columnLine is what a column's row says under its name, as the app's row does: custom, its type, required or optional, in reports.
@@ -129,13 +129,9 @@ func columnFormPath(shown columnsShown, column structure.ColumnView) string {
 // columnsOf is itemID's Columns, the template of its type when template, read through the rules the app's routes answer
 // (structure.ColumnsOfItem, structure.ColumnsOfTemplate); found false for an item the project does not hold. The error is the database's.
 func (s site) columnsOf(ctx context.Context, p page, itemID uuid.UUID, template bool) (columnsShown, bool, error) {
-	all, err := s.structureOf(ctx, p, "")
-	if err != nil {
+	item, category, found, err := structure.ItemIn(ctx, s.Database.Queries(), p.project.ID, itemID)
+	if err != nil || !found {
 		return columnsShown{}, false, err
-	}
-	item, category, found := all.itemOf(itemID)
-	if !found {
-		return columnsShown{}, false, nil
 	}
 	shown := columnsShown{item: item, category: category, template: template}
 	read := s.Database.Queries()

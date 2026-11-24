@@ -74,13 +74,9 @@ func isNamedSubgroup(table entries.ItemTableView) bool { return table.Kind.Name(
 // tablesOf is itemID's Tables with the search text, read through entries.ItemTablesOf, the rule the app's route answers; found false for an item
 // the project does not hold. The error is the database's.
 func (s site) tablesOf(ctx context.Context, p page, itemID uuid.UUID, text string) (tablesShown, bool, error) {
-	all, err := s.structureOf(ctx, p, "")
-	if err != nil {
+	item, _, found, err := structure.ItemIn(ctx, s.Database.Queries(), p.project.ID, itemID)
+	if err != nil || !found {
 		return tablesShown{}, false, err
-	}
-	item, _, found := all.itemOf(itemID)
-	if !found {
-		return tablesShown{}, false, nil
 	}
 	c := changes.Change{Ctx: ctx, Q: s.Database.Queries(), ProjectID: p.project.ID}
 	tables, err := entries.ItemTablesOf(c, itemID, p.caller.Access)

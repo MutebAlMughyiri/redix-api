@@ -106,6 +106,24 @@ type SubgroupView struct {
 	Name string    `json:"name"`
 }
 
+// ItemIn is itemID as the app shows it, with its category's name, read alone rather than with the whole structure (findings row 382); found false
+// for an item projectID does not hold (BR-33). The error is the database's.
+func ItemIn(ctx context.Context, read *store.Queries, projectID, itemID uuid.UUID) (view ItemView, category string, found bool, err error) {
+	item, err := read.ItemOf(ctx, store.ItemOfParams{ID: itemID, ProjectID: projectID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return ItemView{}, "", false, nil
+	}
+	if err != nil {
+		return ItemView{}, "", false, err
+	}
+	of, err := read.CategoryOf(ctx, store.CategoryOfParams{ID: item.CategoryID, ProjectID: projectID})
+	subgroups, subgroupsErr := read.SubgroupsOfItem(ctx, item.ID)
+	if err := errors.Join(err, subgroupsErr); err != nil {
+		return ItemView{}, "", false, err
+	}
+	return itemViewOf(item, subgroups), of.Name, true, nil
+}
+
 func itemViewOf(item store.Item, subgroups []store.Subgroup) ItemView {
 	var views []SubgroupView
 	for _, subgroup := range subgroups {
