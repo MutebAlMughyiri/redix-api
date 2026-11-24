@@ -980,7 +980,7 @@ func (q *Queries) ApprovedEntriesByTable(ctx context.Context, arg ApprovedEntrie
 const approvedRevenueByItemType = `-- name: ApprovedRevenueByItemType :many
 SELECT items.type, CAST(SUM(entries.amount) AS INTEGER) AS total
 FROM revenue_details JOIN entries ON entries.id = revenue_details.entry_id JOIN items ON items.id = revenue_details.item_id
-WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_id FROM entry_tables WHERE table_id IN (SELECT value FROM json_each(?2)))
+WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
 GROUP BY items.type
 `
 
@@ -1019,7 +1019,7 @@ func (q *Queries) ApprovedRevenueByItemType(ctx context.Context, arg ApprovedRev
 
 const approvedTotalsByKind = `-- name: ApprovedTotalsByKind :many
 SELECT entries.kind, CAST(SUM(entries.amount) AS INTEGER) AS total FROM entries
-WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_id FROM entry_tables WHERE table_id IN (SELECT value FROM json_each(?2))) GROUP BY entries.kind
+WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value) GROUP BY entries.kind
 `
 
 type ApprovedTotalsByKindParams struct {
@@ -3213,9 +3213,9 @@ const itemTotalsOf = `-- name: ItemTotalsOf :many
 SELECT moved.item_id, CAST(SUM(moved.amount) AS INTEGER) AS total, COUNT(*) AS entries, COUNT(DISTINCT moved.table_id) AS tables FROM (
     SELECT expense_details.item_id, entries.amount, CASE WHEN entries.kind = 0 THEN expense_details.subgroup_id END AS table_id
     FROM expense_details JOIN entries ON entries.id = expense_details.entry_id
-    WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_id FROM entry_tables WHERE table_id IN (SELECT value FROM json_each(?2)))
+    WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
     UNION ALL SELECT revenue_details.item_id, entries.amount, revenue_details.subgroup_id FROM revenue_details JOIN entries ON entries.id = revenue_details.entry_id
-    WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_id FROM entry_tables WHERE table_id IN (SELECT value FROM json_each(?2)))
+    WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
     UNION ALL SELECT items.id, CASE WHEN entries.kind = 3 THEN -entries.amount ELSE entries.amount END, capital_movement_details.partner_id
     FROM capital_movement_details JOIN entries ON entries.id = capital_movement_details.entry_id
         JOIN categories ON categories.project_id = entries.project_id JOIN items ON items.category_id = categories.id AND items.type = 6
@@ -6444,7 +6444,7 @@ const waitingByKind = `-- name: WaitingByKind :many
 
 SELECT kind, count(*) AS entries, CAST(SUM(amount) AS INTEGER) AS total FROM entries
 WHERE project_id = ?1 AND status = 1
-    AND id NOT IN (SELECT entry_id FROM entry_tables WHERE table_id IN (SELECT value FROM json_each(?2)))
+    AND id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
 GROUP BY kind
 `
 

@@ -417,24 +417,9 @@ type AccountBalance struct {
 // what the surplus says is missing (UC-041, BR-08). typed are the balances of a check just entered, as they were typed, which .NET's answer
 // carried; nil for one read back.
 func LatestOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, typed map[uuid.UUID]fixed.Total) (Reconciliation, error) {
-	latest, err := q.LatestReconciliation(ctx, projectID)
+	view, actual, err := latestActual(ctx, q, projectID, typed)
 	if err != nil {
-		return Reconciliation{}, err
-	}
-	view, actual := Reconciliation{}, map[uuid.UUID]fixed.Total{}
-	for _, check := range latest {
-		view.At = check.At
-		balances, err := q.BalancesOf(ctx, check.ID)
-		if err != nil {
-			return view, err
-		}
-		for _, row := range balances {
-			actual[row.AccountID] = fixed.Counted(row.ActualBalance)
-			if as, given := typed[row.AccountID]; given {
-				actual[row.AccountID] = as
-			}
-			view.ActualTotal = view.ActualTotal.Plus(actual[row.AccountID])
-		}
+		return view, err
 	}
 	figures, err := FiguresOf(ctx, q, projectID, access.Everything)
 	if err != nil {
@@ -538,9 +523,35 @@ func (s Routes) enter(w http.ResponseWriter, r *http.Request, caller access.Call
 // Reconciled is when the project's latest check was made, the zero moment for none yet, and what it differs from the surplus (UC-041, BR-08): what
 // the summary and the periodic report show of it.
 func Reconciled(ctx context.Context, q *store.Queries, projectID uuid.UUID) (moment.Moment, fixed.Total, error) {
-	view, err := LatestOf(ctx, q, projectID, nil)
+	view, _, err := latestActual(ctx, q, projectID, nil)
 	if err != nil {
 		return moment.Moment{}, fixed.Total{}, err
 	}
-	return view.At, view.Difference, nil
+	figures, err := FiguresOf(ctx, q, projectID, access.Everything)
+	return view.At, view.ActualTotal.Minus(figures.Surplus()), err
+}
+
+// latestActual is the project's latest check, its moment and actual total in a Reconciliation, and each account's actual balance, typed's
+// standing in for those just entered: what LatestOf and Reconciled share, Reconciled reading no account's books (findings row 354).
+func latestActual(ctx context.Context, q *store.Queries, projectID uuid.UUID, typed map[uuid.UUID]fixed.Total) (Reconciliation, map[uuid.UUID]fixed.Total, error) {
+	latest, err := q.LatestReconciliation(ctx, projectID)
+	if err != nil {
+		return Reconciliation{}, nil, err
+	}
+	view, actual := Reconciliation{}, map[uuid.UUID]fixed.Total{}
+	for _, check := range latest {
+		view.At = check.At
+		balances, err := q.BalancesOf(ctx, check.ID)
+		if err != nil {
+			return view, actual, err
+		}
+		for _, row := range balances {
+			actual[row.AccountID] = fixed.Counted(row.ActualBalance)
+			if as, given := typed[row.AccountID]; given {
+				actual[row.AccountID] = as
+			}
+			view.ActualTotal = view.ActualTotal.Plus(actual[row.AccountID])
+		}
+	}
+	return view, actual, nil
 }

@@ -55,12 +55,12 @@ UNION SELECT transfers.to_account_id FROM transfers WHERE transfers.project_id =
 -- name: ApprovedTotalsByKind :many
 -- What the approved entries came to by kind, but those of the tables in unseen (#106).
 SELECT entries.kind, CAST(SUM(entries.amount) AS INTEGER) AS total FROM entries
-WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = 2 AND entries.id NOT IN (SELECT entry_id FROM entry_tables WHERE table_id IN (SELECT value FROM json_each(sqlc.arg(unseen)))) GROUP BY entries.kind;
+WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(sqlc.arg(unseen)) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value) GROUP BY entries.kind;
 
 -- name: ApprovedRevenueByItemType :many
 SELECT items.type, CAST(SUM(entries.amount) AS INTEGER) AS total
 FROM revenue_details JOIN entries ON entries.id = revenue_details.entry_id JOIN items ON items.id = revenue_details.item_id
-WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = 2 AND entries.id NOT IN (SELECT entry_id FROM entry_tables WHERE table_id IN (SELECT value FROM json_each(sqlc.arg(unseen))))
+WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(sqlc.arg(unseen)) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
 GROUP BY items.type;
 
 -- name: AddTransfer :exec
