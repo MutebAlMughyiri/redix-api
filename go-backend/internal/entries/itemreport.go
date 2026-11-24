@@ -202,38 +202,53 @@ func (g registers) valuesOf(columns []store.ItemColumn, entry store.Entry, known
 // (BR-26); of a capital item's partners only those shows keeps have their table, its total staying the whole capital (BR-31). Only the tables
 // c.Access sees are in it, and only their entries count (#106 R6).
 func ItemReportOf(c changes.Change, item store.Item, shows func(uuid.UUID) bool) (ItemReport, error) {
-	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
-	all, err := q.EntriesOf(ctx, projectID)
+	reports, err := ItemReportsOf(c)
 	if err != nil {
 		return ItemReport{}, err
 	}
+	return reports.Of(item, shows)
+}
+
+// ItemReports is what every item report of a project reads alike - the entries the reader sees with their facts, oldest first, what was approved
+// since the latest periodic report, the contracts, the registers' names and the contracts' money - read once for as many items as a periodic
+// report issues, rather than once each (findings row 347).
+type ItemReports struct {
+	c                   changes.Change
+	known               facts
+	approvedOldestFirst []store.Entry
+	newSince            moment.Moment
+	contractRows        []store.ContractsOfRow
+	g                   registers
+	money               map[uuid.UUID]contracts.Money
+}
+
+// ItemReportsOf reads what the item reports of c's project share, the tables c.Access sees alone counting (#106 R6). The error is the database's.
+func ItemReportsOf(c changes.Change) (ItemReports, error) {
+	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
+	all, err := q.EntriesOf(ctx, projectID)
+	if err != nil {
+		return ItemReports{}, err
+	}
 	known, err := factsOf(c, all)
 	if err != nil {
-		return ItemReport{}, err
+		return ItemReports{}, err
 	}
 	all = slices.DeleteFunc(all, func(entry store.Entry) bool { return !known.tableSeen(c.Access, projectID, entry.ID) })
 	latest, err := q.LatestPeriodicReport(ctx, projectID)
 	if err != nil {
-		return ItemReport{}, err
+		return ItemReports{}, err
 	}
 	newSince := notApproved
 	for _, report := range latest {
 		newSince = report.IssuedAt
 	}
-	category, err := q.CategoryOf(ctx, store.CategoryOfParams{ID: item.CategoryID, ProjectID: projectID})
-	if err != nil {
-		return ItemReport{}, err
-	}
-	columns, err := q.ColumnsOfItem(ctx, item.ID)
-	subgroups, subgroupsErr := q.SubgroupsOfItem(ctx, item.ID)
-	contractRows, contractsErr := q.ContractsOf(ctx, projectID)
-	partners, partnersErr := q.PartnersInItem(ctx, item.ID)
+	contractRows, err := q.ContractsOf(ctx, projectID)
 	names, namesErr := q.RegisterNames(ctx, projectID)
 	inside, insideErr := q.ArabicWord(ctx, "contractorPayments.inside")
 	outside, outsideErr := q.ArabicWord(ctx, "contractorPayments.outside")
 	money, moneyErr := contracts.MoneyOf(ctx, q, projectID, uuid.Nil)
-	if err := errors.Join(err, subgroupsErr, contractsErr, partnersErr, namesErr, insideErr, outsideErr, moneyErr); err != nil {
-		return ItemReport{}, err
+	if err := errors.Join(err, namesErr, insideErr, outsideErr, moneyErr); err != nil {
+		return ItemReports{}, err
 	}
 	g := registers{names: map[string][]string{}, places: [2]string{inside, outside}}
 	for _, row := range names {
@@ -246,6 +261,23 @@ func ItemReportOf(c changes.Change, item store.Item, shows func(uuid.UUID) bool)
 		}
 		return int(a.Number - b.Number)
 	})
+	return ItemReports{c: c, known: known, approvedOldestFirst: approvedOldestFirst, newSince: newSince, contractRows: contractRows, g: g, money: money}, nil
+}
+
+// Of is the report of the item from what r read, as ItemReportOf says it.
+func (r ItemReports) Of(item store.Item, shows func(uuid.UUID) bool) (ItemReport, error) {
+	c, known, g, money, contractRows, approvedOldestFirst, newSince := r.c, r.known, r.g, r.money, r.contractRows, r.approvedOldestFirst, r.newSince
+	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
+	category, err := q.CategoryOf(ctx, store.CategoryOfParams{ID: item.CategoryID, ProjectID: projectID})
+	if err != nil {
+		return ItemReport{}, err
+	}
+	columns, err := q.ColumnsOfItem(ctx, item.ID)
+	subgroups, subgroupsErr := q.SubgroupsOfItem(ctx, item.ID)
+	partners, partnersErr := q.PartnersInItem(ctx, item.ID)
+	if err := errors.Join(err, subgroupsErr, partnersErr); err != nil {
+		return ItemReport{}, err
+	}
 	groupKind := ledger.Purchase
 	if structure.ItemType(item.Type).IsRevenue() {
 		groupKind = ledger.Revenue

@@ -112,6 +112,10 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 	for _, line := range lines {
 		report.Partners = append(report.Partners, reportPartner{Name: line.Name, ID: line.ID, Balance: line.Balance, SharePercent: line.SharePercent})
 	}
+	itemReports, err := entries.ItemReportsOf(c)
+	if err != nil {
+		return Snapshot{}, err
+	}
 	for _, category := range append(expenses, revenue...) {
 		for _, total := range category.Items {
 			if total.Total.Number() == 0 {
@@ -121,7 +125,7 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 			if err != nil {
 				return Snapshot{}, err
 			}
-			itemReport, err := entries.ItemReportOf(c, item, func(uuid.UUID) bool { return true })
+			itemReport, err := itemReports.Of(item, func(uuid.UUID) bool { return true })
 			if err != nil {
 				return Snapshot{}, err
 			}
