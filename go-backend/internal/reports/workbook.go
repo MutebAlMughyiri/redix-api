@@ -268,12 +268,9 @@ func heading(sheet *statement.Worksheet, row int, label string) *statement.Cell 
 }
 
 // forFilesOf is the report as the files of caller give it (redix-api #131 D1, BR-31): رأس المال's tables and the partners' lines only of the
-// partners they see, as the capital screen shows them, its total still the whole capital. Whoever sees all capital gets every partner.
+// partners they see, as the capital screen shows them; whoever sees every partner gets every one (#184).
 func forFilesOf(report Snapshot, caller access.Caller, projectID uuid.UUID) Snapshot {
-	if caller.Access.Holds(projectID, access.SeeAllCapital) {
-		return report
-	}
-	sees := func(partnerID uuid.UUID) bool { return caller.Access.SeesCapitalOf(projectID, partnerID) }
+	sees := func(partnerID uuid.UUID) bool { return caller.Access.Sees(projectID, partnerID) }
 	var partners []reportPartner
 	for _, partner := range report.Partners {
 		if sees(partner.ID) {

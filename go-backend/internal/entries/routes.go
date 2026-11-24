@@ -485,14 +485,12 @@ func Reject(c changes.Change, caller access.Caller, entryID uuid.UUID, reason st
 	return tell(c, entry, entry.CreatedByUserID, notifications.EntryRejected)
 }
 
-// seenAmong is those of entries caller may see, in their order (EntriesEndpoints.SeenByAsync): a draft only for who entered it (BR-42), and a
-// partner's money only for whoever sees that partner (BR-31).
+// seenAmong is those of entries caller may see, in their order (EntriesEndpoints.SeenByAsync): a draft only for who entered it (BR-42), and
+// any other only in a table they see, a partner's money in its partner's (BR-31, #184).
 func (f facts) seenAmong(caller access.Caller, projectID uuid.UUID, entries []store.Entry) []store.Entry {
 	var seen []store.Entry
 	for _, entry := range entries {
-		partner, isCapital := f.capital[entry.ID]
-		if (entry.Status != ledger.Draft || entry.CreatedByUserID == caller.UserID) && (!isCapital || caller.Access.SeesCapitalOf(projectID, partner)) &&
-			f.tableSeen(caller.Access, projectID, entry.ID) {
+		if (entry.Status != ledger.Draft || entry.CreatedByUserID == caller.UserID) && f.tableSeen(caller.Access, projectID, entry.ID) {
 			seen = append(seen, entry)
 		}
 	}

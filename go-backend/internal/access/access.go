@@ -49,22 +49,27 @@ const (
 )
 
 // All is every permission in the order .NET's enum gave them, then those added since: History keeps one as its place here (its number), so a
-// new one goes last (SeeProjectHistory, UC-069; ManageProjectFiles, redix-api #130). A list of them is ordered so.
+// new one goes last (SeeProjectHistory, UC-069; ManageProjectFiles, redix-api #130), and a retired one keeps its place, so a line given or taken
+// before still names it. A list of them is ordered so.
 var All = []Permission{ApproveProjects, ManageUsers, ReadProject, SeeAllCapital, SeeChosenCapital, ManageProject, ManageStructure, ManageSettings, AddSupplier,
 	ChargeAnyAccount, RecordEntries, ManageAnyEntry, DeleteEntries, RemoveApprovedEntries, AttachFiles, ApproveEntries, MoveMoney, SeeReports, GenerateReports,
 	SeeProjectHistory, ManageProjectFiles}
+
+// retired are the permissions History may still name but nobody holds and no route takes: SeeAllCapital and SeeChosenCapital, a partner being
+// a table each person sees when it is ticked for them (the owner, 24 Nov 2026, redix-api #184 D1).
+var retired = []Permission{SeeAllCapital, SeeChosenCapital}
 
 // Number is the permission's place in All, as History keeps it.
 func (p Permission) Number() int { return slices.Index(All, p) }
 
 // InAProject says whether p is ticked in a project: every permission but approving projects, which someone holds everywhere or not at all
-// (BR-29, findings row 362).
-func (p Permission) InAProject() bool { return p != ApproveProjects }
+// (BR-29, findings row 362), and a retired one (#184).
+func (p Permission) InAProject() bool { return p != ApproveProjects && !slices.Contains(retired, p) }
 
-// Named is the permission name names, whatever its case, as Enum.TryParse read it with ignoreCase.
+// Named is the permission name names, whatever its case, as Enum.TryParse read it with ignoreCase; none for a retired one (#184).
 func Named(name string) (Permission, bool) {
 	for _, permission := range All {
-		if strings.EqualFold(string(permission), name) {
+		if strings.EqualFold(string(permission), name) && !slices.Contains(retired, permission) {
 			return permission, true
 		}
 	}
@@ -88,16 +93,16 @@ func (p *Permission) UnmarshalJSON(data []byte) error {
 // MarshalJSON writes the permission as the API's enums are written, camelCase: "approveProjects".
 func (p Permission) MarshalJSON() ([]byte, error) { return encode.JSON(web.Camel(string(p))) }
 
-// Access is what one person holds: everywhere, in each project, the partners chosen for them (UserAccess), and the tables unticked for them
-// (#106). Nothing in it changes once read.
+// Access is what one person holds: everywhere, in each project (UserAccess), and the tables they do not see (#106, #184). Nothing in it changes
+// once read.
 type Access struct {
 	everywhere []Permission
 	byProject  map[uuid.UUID][]Permission
-	chosen     map[uuid.UUID][]uuid.UUID
 	unseen     map[uuid.UUID][]uuid.UUID
 }
 
-// Sees says whether the person sees tableID, an item's group or a contract, in projectID: every table but those unticked for them (#106 D1, R8).
+// Sees says whether the person sees tableID in projectID - an item's group, a contract or a partner, whose capital it holds (#184 D1): every
+// table but those unticked for them (#106 D1, R8), none in a project whose users they manage and never their own partner (unseen_tables, D2, D3).
 func (a Access) Sees(projectID, tableID uuid.UUID) bool {
 	return !slices.Contains(a.unseen[projectID], tableID)
 }
@@ -132,12 +137,6 @@ func (a Access) Holds(projectID uuid.UUID, permission Permission) bool {
 func (a Access) LoadsProjectFiles(projectID uuid.UUID) bool {
 	return a.SeesEveryTable(projectID) && a.Holds(projectID, ManageProjectFiles) && a.Holds(projectID, ApproveEntries) && a.Holds(projectID, MoveMoney) &&
 		a.Holds(projectID, GenerateReports)
-}
-
-// SeesCapitalOf says whether the person may see the partner's capital in projectID (PartnerSight, BR-31): every partner's with SeeAllCapital, only the
-// partners chosen for them with SeeChosenCapital.
-func (a Access) SeesCapitalOf(projectID, partnerID uuid.UUID) bool {
-	return a.Holds(projectID, SeeAllCapital) || (a.Holds(projectID, SeeChosenCapital) && slices.Contains(a.chosen[projectID], partnerID))
 }
 
 // In is what the person holds in projectID: what they hold everywhere first, then the project's own, each once (UserAccess.In); empty, never
@@ -209,15 +208,11 @@ func (b *Book) readOf(ctx context.Context, userID uuid.UUID) (Access, error) {
 	if err != nil {
 		return Access{}, err
 	}
-	chosen, err := b.read.ChosenPartners(ctx, userID)
-	if err != nil {
-		return Access{}, err
-	}
 	unseen, err := b.read.UnseenTables(ctx, userID)
 	if err != nil {
 		return Access{}, err
 	}
-	access := Access{byProject: map[uuid.UUID][]Permission{}, chosen: map[uuid.UUID][]uuid.UUID{}, unseen: map[uuid.UUID][]uuid.UUID{}}
+	access := Access{byProject: map[uuid.UUID][]Permission{}, unseen: map[uuid.UUID][]uuid.UUID{}}
 	for _, row := range unseen {
 		access.unseen[row.ProjectID] = append(access.unseen[row.ProjectID], row.TableID)
 	}
@@ -226,9 +221,6 @@ func (b *Book) readOf(ctx context.Context, userID uuid.UUID) (Access, error) {
 	}
 	for _, row := range inProjects {
 		access.byProject[row.ProjectID] = append(access.byProject[row.ProjectID], Permission(row.Permission))
-	}
-	for _, row := range chosen {
-		access.chosen[row.ProjectID] = append(access.chosen[row.ProjectID], row.PartnerID)
 	}
 	return access, nil
 }

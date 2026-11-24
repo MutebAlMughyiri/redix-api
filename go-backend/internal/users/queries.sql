@@ -83,15 +83,6 @@ UPDATE project_role_names SET role_name = sqlc.arg(role_name) WHERE id = sqlc.ar
 -- name: RemoveRoleName :exec
 DELETE FROM project_role_names WHERE id = sqlc.arg(id);
 
--- name: ChosenOf :many
-SELECT * FROM chosen_partners WHERE project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id) ORDER BY id;
-
--- name: AddChosen :exec
-INSERT INTO chosen_partners (id, project_id, user_id, partner_id) VALUES (?, ?, ?, ?);
-
--- name: RemoveChosen :exec
-DELETE FROM chosen_partners WHERE id = sqlc.arg(id);
-
 -- name: KeptPartnerIDs :many
 -- Which of a project's partners, not deleted, these are.
 SELECT id FROM partners WHERE project_id = sqlc.arg(project_id) AND is_deleted = 0 AND id IN (sqlc.slice(ids));
@@ -143,14 +134,23 @@ SELECT * FROM unseen_groups WHERE project_id = ? AND user_id = ? AND subgroup_id
 -- name: UnseenContractOf :many
 SELECT * FROM unseen_contracts WHERE project_id = ? AND user_id = ? AND contract_id = ?;
 
+-- name: UnseenPartnerOf :many
+SELECT * FROM unseen_partners WHERE project_id = ? AND user_id = ? AND partner_id = ?;
+
 -- name: AddUnseenGroup :exec
 INSERT INTO unseen_groups (id, project_id, user_id, subgroup_id) VALUES (?, ?, ?, ?);
 
 -- name: AddUnseenContract :exec
 INSERT INTO unseen_contracts (id, project_id, user_id, contract_id) VALUES (?, ?, ?, ?);
 
+-- name: AddUnseenPartner :exec
+INSERT INTO unseen_partners (id, project_id, user_id, partner_id) VALUES (?, ?, ?, ?);
+
 -- name: RemoveUnseenGroup :exec
 DELETE FROM unseen_groups WHERE id = ?;
 
 -- name: RemoveUnseenContract :exec
 DELETE FROM unseen_contracts WHERE id = ?;
+
+-- name: RemoveUnseenPartner :exec
+DELETE FROM unseen_partners WHERE id = ?;

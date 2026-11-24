@@ -81,14 +81,15 @@ func TestR2_OneRequestIsOneLineOfTheRecordItActedOn(t *testing.T) {
 	}
 }
 
-// UC-069 R3 (R8): a line shows only to whoever may see its record: someone else's draft never, a partner only with its capital in sight
-// (BR-31), a permission only with ManageUsers.
+// UC-069 R3 (R8): a line shows only to whoever may see its record: someone else's draft never, a partner only while its table is ticked for
+// them (BR-31, #184), a permission only with ManageUsers.
 func TestR3_ALineShowsOnlyToWhoeverMaySeeItsRecord(t *testing.T) {
 	a := approved(t, started)
 	a.dated("2026-11-16")
 	saraID, sara := a.member("سارة", "ReadProject", "SeeProjectHistory")
 	a.Ask("POST", a.path+"/users/"+saraID.String()+"/permissions/approveEntries", ``, a.token)
-	a.Ask("POST", a.path+"/partners", `{"name":"زيد"}`, a.token)
+	zaid := a.partnerNamed("زيد", "")
+	a.Ask("POST", a.path+"/users/"+saraID.String()+"/tables", `{"seen":false,"tableIds":["`+zaid+`"]}`, a.token)
 	hidden := []string{"created partner زيد", "given permission approveEntries", "drafted entry 1"}
 	manager, others := a.said(a.path+"/history", a.token), a.said(a.path+"/history", sara)
 	for _, line := range hidden {

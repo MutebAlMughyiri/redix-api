@@ -113,6 +113,7 @@ var things = map[string]thing{
 	"ChosenPartners":     {name: "partnerSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: partnerSight},
 	"UnseenGroups":       {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: tableSight},
 	"UnseenContracts":    {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: tableSight},
+	"UnseenPartners":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: tableSight},
 	"PermissionRequests": {name: "permissionRequest", area: "people", saidAs: map[string]string{"Create": "sent"}, seen: sight.managingUsers,
 		describe: person},
 }
@@ -338,9 +339,9 @@ func (s sight) entry(record values) bool {
 	return record.id("CreatedByUserId") == s.caller.UserID
 }
 
-// partner: a partner's lines, and its login's, which name the partner as their own record, for whoever sees its capital (BR-31).
+// partner: a partner's lines, and its login's, which name the partner as their own record, for whoever sees its table (BR-31, #184).
 func (s sight) partner(record values) bool {
-	return s.caller.Access.SeesCapitalOf(s.projectID, record.id("Id"))
+	return s.caller.Access.Sees(s.projectID, record.id("Id"))
 }
 
 func (s sight) managingUsers(values) bool {

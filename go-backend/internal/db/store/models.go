@@ -48,13 +48,6 @@ type Category struct {
 	IsActive  bool
 }
 
-type ChosenPartner struct {
-	ID        uuid.UUID
-	ProjectID uuid.UUID
-	UserID    uuid.UUID
-	PartnerID uuid.UUID
-}
-
 type Contract struct {
 	ID          uuid.UUID
 	ProjectID   uuid.UUID
@@ -351,6 +344,13 @@ type UnseenGroup struct {
 	SubgroupID uuid.UUID
 }
 
+type UnseenPartner struct {
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	UserID    uuid.UUID
+	PartnerID uuid.UUID
+}
+
 type User struct {
 	ID                 uuid.UUID
 	Username           string
@@ -370,7 +370,6 @@ type UserProject struct {
 	ProjectName  string
 	Permissions  string
 	RoleName     string
-	PartnerIds   string
 	IsInactive   bool
 	UnseenTables string
 }

@@ -45,9 +45,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.addCapitalDetailsStmt, err = db.PrepareContext(ctx, addCapitalDetails); err != nil {
 		return nil, fmt.Errorf("error preparing query AddCapitalDetails: %w", err)
 	}
-	if q.addChosenStmt, err = db.PrepareContext(ctx, addChosen); err != nil {
-		return nil, fmt.Errorf("error preparing query AddChosen: %w", err)
-	}
 	if q.addCodeStmt, err = db.PrepareContext(ctx, addCode); err != nil {
 		return nil, fmt.Errorf("error preparing query AddCode: %w", err)
 	}
@@ -132,6 +129,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.addUnseenGroupStmt, err = db.PrepareContext(ctx, addUnseenGroup); err != nil {
 		return nil, fmt.Errorf("error preparing query AddUnseenGroup: %w", err)
 	}
+	if q.addUnseenPartnerStmt, err = db.PrepareContext(ctx, addUnseenPartner); err != nil {
+		return nil, fmt.Errorf("error preparing query AddUnseenPartner: %w", err)
+	}
 	if q.addUserStmt, err = db.PrepareContext(ctx, addUser); err != nil {
 		return nil, fmt.Errorf("error preparing query AddUser: %w", err)
 	}
@@ -185,12 +185,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.categoryOfStmt, err = db.PrepareContext(ctx, categoryOf); err != nil {
 		return nil, fmt.Errorf("error preparing query CategoryOf: %w", err)
-	}
-	if q.chosenOfStmt, err = db.PrepareContext(ctx, chosenOf); err != nil {
-		return nil, fmt.Errorf("error preparing query ChosenOf: %w", err)
-	}
-	if q.chosenPartnersStmt, err = db.PrepareContext(ctx, chosenPartners); err != nil {
-		return nil, fmt.Errorf("error preparing query ChosenPartners: %w", err)
 	}
 	if q.chosenTimeZonesStmt, err = db.PrepareContext(ctx, chosenTimeZones); err != nil {
 		return nil, fmt.Errorf("error preparing query ChosenTimeZones: %w", err)
@@ -513,9 +507,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.removeCapitalDetailsStmt, err = db.PrepareContext(ctx, removeCapitalDetails); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveCapitalDetails: %w", err)
 	}
-	if q.removeChosenStmt, err = db.PrepareContext(ctx, removeChosen); err != nil {
-		return nil, fmt.Errorf("error preparing query RemoveChosen: %w", err)
-	}
 	if q.removeCustodianStmt, err = db.PrepareContext(ctx, removeCustodian); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveCustodian: %w", err)
 	}
@@ -596,6 +587,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.removeUnseenGroupStmt, err = db.PrepareContext(ctx, removeUnseenGroup); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveUnseenGroup: %w", err)
+	}
+	if q.removeUnseenPartnerStmt, err = db.PrepareContext(ctx, removeUnseenPartner); err != nil {
+		return nil, fmt.Errorf("error preparing query RemoveUnseenPartner: %w", err)
 	}
 	if q.renewDeviceStmt, err = db.PrepareContext(ctx, renewDevice); err != nil {
 		return nil, fmt.Errorf("error preparing query RenewDevice: %w", err)
@@ -735,6 +729,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.unseenGroupOfStmt, err = db.PrepareContext(ctx, unseenGroupOf); err != nil {
 		return nil, fmt.Errorf("error preparing query UnseenGroupOf: %w", err)
 	}
+	if q.unseenPartnerOfStmt, err = db.PrepareContext(ctx, unseenPartnerOf); err != nil {
+		return nil, fmt.Errorf("error preparing query UnseenPartnerOf: %w", err)
+	}
 	if q.unseenTablesStmt, err = db.PrepareContext(ctx, unseenTables); err != nil {
 		return nil, fmt.Errorf("error preparing query UnseenTables: %w", err)
 	}
@@ -815,11 +812,6 @@ func (q *Queries) Close() error {
 	if q.addCapitalDetailsStmt != nil {
 		if cerr := q.addCapitalDetailsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing addCapitalDetailsStmt: %w", cerr)
-		}
-	}
-	if q.addChosenStmt != nil {
-		if cerr := q.addChosenStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing addChosenStmt: %w", cerr)
 		}
 	}
 	if q.addCodeStmt != nil {
@@ -962,6 +954,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing addUnseenGroupStmt: %w", cerr)
 		}
 	}
+	if q.addUnseenPartnerStmt != nil {
+		if cerr := q.addUnseenPartnerStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing addUnseenPartnerStmt: %w", cerr)
+		}
+	}
 	if q.addUserStmt != nil {
 		if cerr := q.addUserStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing addUserStmt: %w", cerr)
@@ -1050,16 +1047,6 @@ func (q *Queries) Close() error {
 	if q.categoryOfStmt != nil {
 		if cerr := q.categoryOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing categoryOfStmt: %w", cerr)
-		}
-	}
-	if q.chosenOfStmt != nil {
-		if cerr := q.chosenOfStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing chosenOfStmt: %w", cerr)
-		}
-	}
-	if q.chosenPartnersStmt != nil {
-		if cerr := q.chosenPartnersStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing chosenPartnersStmt: %w", cerr)
 		}
 	}
 	if q.chosenTimeZonesStmt != nil {
@@ -1597,11 +1584,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing removeCapitalDetailsStmt: %w", cerr)
 		}
 	}
-	if q.removeChosenStmt != nil {
-		if cerr := q.removeChosenStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing removeChosenStmt: %w", cerr)
-		}
-	}
 	if q.removeCustodianStmt != nil {
 		if cerr := q.removeCustodianStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing removeCustodianStmt: %w", cerr)
@@ -1735,6 +1717,11 @@ func (q *Queries) Close() error {
 	if q.removeUnseenGroupStmt != nil {
 		if cerr := q.removeUnseenGroupStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing removeUnseenGroupStmt: %w", cerr)
+		}
+	}
+	if q.removeUnseenPartnerStmt != nil {
+		if cerr := q.removeUnseenPartnerStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing removeUnseenPartnerStmt: %w", cerr)
 		}
 	}
 	if q.renewDeviceStmt != nil {
@@ -1967,6 +1954,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing unseenGroupOfStmt: %w", cerr)
 		}
 	}
+	if q.unseenPartnerOfStmt != nil {
+		if cerr := q.unseenPartnerOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing unseenPartnerOfStmt: %w", cerr)
+		}
+	}
 	if q.unseenTablesStmt != nil {
 		if cerr := q.unseenTablesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing unseenTablesStmt: %w", cerr)
@@ -2083,7 +2075,6 @@ type Queries struct {
 	activeSupplierExistsStmt            *sql.Stmt
 	addAttachmentStmt                   *sql.Stmt
 	addCapitalDetailsStmt               *sql.Stmt
-	addChosenStmt                       *sql.Stmt
 	addCodeStmt                         *sql.Stmt
 	addContractDocumentStmt             *sql.Stmt
 	addDecisionStmt                     *sql.Stmt
@@ -2112,6 +2103,7 @@ type Queries struct {
 	addUnitStmt                         *sql.Stmt
 	addUnseenContractStmt               *sql.Stmt
 	addUnseenGroupStmt                  *sql.Stmt
+	addUnseenPartnerStmt                *sql.Stmt
 	addUserStmt                         *sql.Stmt
 	allProjectsStmt                     *sql.Stmt
 	allUnitsStmt                        *sql.Stmt
@@ -2130,8 +2122,6 @@ type Queries struct {
 	capitalMovementsStmt                *sql.Stmt
 	categoriesOfStmt                    *sql.Stmt
 	categoryOfStmt                      *sql.Stmt
-	chosenOfStmt                        *sql.Stmt
-	chosenPartnersStmt                  *sql.Stmt
 	chosenTimeZonesStmt                 *sql.Stmt
 	columnsOfStmt                       *sql.Stmt
 	columnsOfItemStmt                   *sql.Stmt
@@ -2239,7 +2229,6 @@ type Queries struct {
 	removeAccountStmt                   *sql.Stmt
 	removeAccountFromPaymentMethodsStmt *sql.Stmt
 	removeCapitalDetailsStmt            *sql.Stmt
-	removeChosenStmt                    *sql.Stmt
 	removeCustodianStmt                 *sql.Stmt
 	removeDecisionsStmt                 *sql.Stmt
 	removeDefaultColumnStmt             *sql.Stmt
@@ -2267,6 +2256,7 @@ type Queries struct {
 	removeUnitStmt                      *sql.Stmt
 	removeUnseenContractStmt            *sql.Stmt
 	removeUnseenGroupStmt               *sql.Stmt
+	removeUnseenPartnerStmt             *sql.Stmt
 	renewDeviceStmt                     *sql.Stmt
 	revenueDetailsOfStmt                *sql.Stmt
 	revokeDeviceStmt                    *sql.Stmt
@@ -2313,6 +2303,7 @@ type Queries struct {
 	unitsOfStmt                         *sql.Stmt
 	unseenContractOfStmt                *sql.Stmt
 	unseenGroupOfStmt                   *sql.Stmt
+	unseenPartnerOfStmt                 *sql.Stmt
 	unseenTablesStmt                    *sql.Stmt
 	userNamedStmt                       *sql.Stmt
 	userNamesStmt                       *sql.Stmt
@@ -2340,7 +2331,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		activeSupplierExistsStmt:            q.activeSupplierExistsStmt,
 		addAttachmentStmt:                   q.addAttachmentStmt,
 		addCapitalDetailsStmt:               q.addCapitalDetailsStmt,
-		addChosenStmt:                       q.addChosenStmt,
 		addCodeStmt:                         q.addCodeStmt,
 		addContractDocumentStmt:             q.addContractDocumentStmt,
 		addDecisionStmt:                     q.addDecisionStmt,
@@ -2369,6 +2359,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		addUnitStmt:                         q.addUnitStmt,
 		addUnseenContractStmt:               q.addUnseenContractStmt,
 		addUnseenGroupStmt:                  q.addUnseenGroupStmt,
+		addUnseenPartnerStmt:                q.addUnseenPartnerStmt,
 		addUserStmt:                         q.addUserStmt,
 		allProjectsStmt:                     q.allProjectsStmt,
 		allUnitsStmt:                        q.allUnitsStmt,
@@ -2387,8 +2378,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		capitalMovementsStmt:                q.capitalMovementsStmt,
 		categoriesOfStmt:                    q.categoriesOfStmt,
 		categoryOfStmt:                      q.categoryOfStmt,
-		chosenOfStmt:                        q.chosenOfStmt,
-		chosenPartnersStmt:                  q.chosenPartnersStmt,
 		chosenTimeZonesStmt:                 q.chosenTimeZonesStmt,
 		columnsOfStmt:                       q.columnsOfStmt,
 		columnsOfItemStmt:                   q.columnsOfItemStmt,
@@ -2496,7 +2485,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		removeAccountStmt:                   q.removeAccountStmt,
 		removeAccountFromPaymentMethodsStmt: q.removeAccountFromPaymentMethodsStmt,
 		removeCapitalDetailsStmt:            q.removeCapitalDetailsStmt,
-		removeChosenStmt:                    q.removeChosenStmt,
 		removeCustodianStmt:                 q.removeCustodianStmt,
 		removeDecisionsStmt:                 q.removeDecisionsStmt,
 		removeDefaultColumnStmt:             q.removeDefaultColumnStmt,
@@ -2524,6 +2512,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		removeUnitStmt:                      q.removeUnitStmt,
 		removeUnseenContractStmt:            q.removeUnseenContractStmt,
 		removeUnseenGroupStmt:               q.removeUnseenGroupStmt,
+		removeUnseenPartnerStmt:             q.removeUnseenPartnerStmt,
 		renewDeviceStmt:                     q.renewDeviceStmt,
 		revenueDetailsOfStmt:                q.revenueDetailsOfStmt,
 		revokeDeviceStmt:                    q.revokeDeviceStmt,
@@ -2570,6 +2559,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		unitsOfStmt:                         q.unitsOfStmt,
 		unseenContractOfStmt:                q.unseenContractOfStmt,
 		unseenGroupOfStmt:                   q.unseenGroupOfStmt,
+		unseenPartnerOfStmt:                 q.unseenPartnerOfStmt,
 		unseenTablesStmt:                    q.unseenTablesStmt,
 		userNamedStmt:                       q.userNamedStmt,
 		userNamesStmt:                       q.userNamesStmt,

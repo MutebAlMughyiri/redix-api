@@ -41,7 +41,7 @@ templ myPermissionsPage(p page, shown myPermissionsShown) {
 			</div>
 		}
 		<fieldset id="myPermissions.permissions" class="permission-ticks">
-			@permissionTickList(p, "myPermissions", shown.shows(p), p.may, readOnlyTick, shown.partners, everyPartner, readOnlyChoice)
+			@permissionTickList(p, "myPermissions", shown.shows(p), p.may, readOnlyTick)
 		</fieldset>
 		@tableTicks(p, p.words.Of("permissions.mineTables"), mineTablesHint(p), shown.tables, p.sees, readOnlyTables)
 	</div>
@@ -55,8 +55,8 @@ templ askPage(p page) {
 	</div>
 	<form id="permissionRequest.form" class="entry-form" hx-on:change={ templ.JSUnsafeFuncCall(askedChanged) }>
 		<p id="permissionRequest.hint" class="hint">{ p.words.Of("permissionRequests.hint") }</p>
-		<fieldset id="permissionRequest.permissions" class="permission-ticks" hx-on:change={ templ.JSUnsafeFuncCall(capitalPair) }>
-			@permissionTickList(p, "permissionRequest", permissionTicks, p.may, formTick("permissionRequest"), nil, everyPartner, readOnlyChoice)
+		<fieldset id="permissionRequest.permissions" class="permission-ticks">
+			@permissionTickList(p, "permissionRequest", permissionTicks, p.may, formTick)
 		</fieldset>
 		<span id="permissionRequest.actions" class="details-actions">
 			<button id="permissionRequest.send" class="primary small" type="button" disabled hx-get="/details/permission-request" hx-include="[id='permissionRequest.form']" hx-target="[id='web.details']">{ p.words.Of("permissionRequests.send") }</button>

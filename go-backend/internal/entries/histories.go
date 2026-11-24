@@ -331,7 +331,7 @@ func PartnerHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	}
 	var shown []uuid.UUID
 	for _, partner := range partners {
-		if caller.Access.SeesCapitalOf(c.ProjectID, partner.ID) {
+		if caller.Access.Sees(c.ProjectID, partner.ID) {
 			shown = append(shown, partner.ID)
 		}
 	}

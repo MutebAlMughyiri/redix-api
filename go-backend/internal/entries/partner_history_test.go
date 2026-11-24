@@ -193,24 +193,27 @@ func TestUC101_OnePartnersLinesAreKeptAlone(t *testing.T) {
 }
 
 // BR-31: someone shown chosen partners sees only their lines, someone shown none sees none, and asking for a partner not shown is refused.
-func TestUC101_BR31_SomeoneWithChosenPartnersSeesOnlyTheirLinesAndSomeoneWithNeitherSeesNone(t *testing.T) {
+// UC-101, BR-31, #184: someone a partner's table is unticked for reads none of that partner's lines, and is refused it by name; someone it is
+// ticked for reads them.
+func TestUC101_BR31_SomeoneReadsTheLinesOfThePartnersTickedForThemAndNoneOfTheOthers(t *testing.T) {
 	a := approved(t, started)
-	chosen, chosenToken := a.member("B", "ReadProject")
+	narrowed, narrowedToken := a.member("B", "ReadProject")
 	_, otherToken := a.member("C", "ReadProject")
-	first, second := a.partnerNamed("خالد", ""), a.partnerNamed("سعد", "")
+	a.partnerNamed("خالد", "")
+	second := a.partnerNamed("سعد", "")
 	a.moved(second, 500, false)
-	if code, answer := a.Ask("POST", a.path+"/users/"+chosen.String()+"/partners/"+first, ``, a.token); code != 200 {
-		t.Fatalf("choosing خالد: %d %v", code, answer)
+	if code, answer := a.Ask("POST", a.path+"/users/"+narrowed.String()+"/tables", `{"seen":false,"tableIds":["`+second+`"]}`, a.token); code != 200 {
+		t.Fatalf("unticking سعد: %d %v", code, answer)
 	}
-	for _, line := range a.partnerLines("", chosenToken) {
+	for _, line := range a.partnerLines("", narrowedToken) {
 		if !strings.HasSuffix(line, " خالد") {
-			t.Errorf("someone shown خالد reads %q", line)
+			t.Errorf("someone who sees خالد alone reads %q", line)
 		}
 	}
-	if lines := a.partnerLines("", otherToken); len(lines) != 0 {
-		t.Errorf("someone shown no partner reads %v", lines)
+	if lines := a.partnerLines("", otherToken); len(lines) == 0 {
+		t.Error("someone who sees every partner reads none")
 	}
-	if code, answer := a.Ask("GET", a.path+"/partners/history?partner="+second, ``, chosenToken); code != 400 || testapi.Field(answer, "code") != "unknownPartner" {
-		t.Errorf("asking for a partner not shown: %d %v", code, answer)
+	if code, answer := a.Ask("GET", a.path+"/partners/history?partner="+second, ``, narrowedToken); code != 400 || testapi.Field(answer, "code") != "unknownPartner" {
+		t.Errorf("asking for a partner not seen: %d %v", code, answer)
 	}
 }

@@ -16,7 +16,7 @@ There are no roles. A route names a permission, and a database row says who hold
 | `system_permissions` | What a user holds everywhere: the admin's `ApproveProjects`, made with the admin at the first start |
 | `ProjectPermissions` | What a user holds in one project, one row per permission ticked |
 
-Holding `ReadProject` is being in the project. Whoever registers a project holds every permission of a project in it, of the two capital ticks `SeeAllCapital`. `ApproveProjects` is never held in a project: the API refuses it and the database's check refuses it too.
+Holding `ReadProject` is being in the project. Whoever registers a project holds every permission of a project in it. `ApproveProjects` is never held in a project: the API refuses it and the database's check refuses it too.
 
 ## The permissions
 
@@ -25,8 +25,7 @@ Holding `ReadProject` is being in the project. Whoever registers a project holds
 | `ApproveProjects` | The system | Seeing the registered projects, and approving or rejecting them |
 | `ReadProject` | A project | Opening the project and reading everything in it |
 | `ManageUsers` | A project | Adding people to the project and ticking their permissions |
-| `SeeAllCapital` | A project | Seeing every partner's capital |
-| `SeeChosenCapital` | A project | Seeing only the partners chosen for one, in `ChosenPartners` (redix-api #106); it and `SeeAllCapital` exclude each other |
+| `SeeAllCapital`, `SeeChosenCapital` | - | **Retired 24 Nov 2026 (redix-api #184 D1):** a partner is a table ticked for each person, as any table; the names keep their places, so a History line that gave or took one still reads, and no route takes them |
 | `ManageProject` | A project | Its name, units and documents, and closing it |
 | `ManageStructure` | A project | Categories, items, subgroups and columns |
 | `ManageSettings` | A project | Payment methods, accounts, partners, suppliers and contracts |
@@ -51,11 +50,11 @@ A new permission is code: a route has to name it, and a migration adds it. The d
 | --- | --- | --- |
 | `GET /projects` | Any session | The projects they hold `ReadProject` in, and those they registered that wait, each with `permissions`; those they are inactive in with `isInactive` true and no permissions (redix-api #126) |
 | `GET /projects/{projectId}/users` | `ManageUsers` | `200` this project's people, each with what they hold in it |
-| `POST /projects/{projectId}/users` | `ManageUsers` | `201` a new login holding `ReadProject`, the `permissions` ticked and, with `SeeChosenCapital`, the `partnerIds` chosen; `400` `invalidPermission` (also both capital ticks) or `unknownPartner` |
+| `POST /projects/{projectId}/users` | `ManageUsers` | `201` a new login holding `ReadProject`, the `permissions` ticked, and every table but the `unseenTableIds`, a partner's among them (#184); `400` `invalidPermission` or `unknownTable`, and `badRequest` for a retired capital permission |
 | `POST /projects/{projectId}/users/existing` | `ManageUsers` | `200` adds `{ username }` holding `ReadProject`; `404` `unknownUser` |
-| `POST /projects/{projectId}/users/{userId}/permissions/{permission}` | `ManageUsers` | `200`; giving one capital tick takes the other, and `SeeAllCapital` forgets the chosen partners; `400` `invalidPermission`; `404` someone not in the project |
-| `DELETE /projects/{projectId}/users/{userId}/permissions/{permission}` | `ManageUsers` | `200`; `ReadProject` takes every one of theirs; taking `SeeChosenCapital` forgets the chosen partners; `409` `lastManager` |
-| `POST /projects/{projectId}/users/{userId}/partners/{partnerId}`, and `DELETE` on the same path | `ManageUsers` | `200` chooses a partner whose capital they see, giving `SeeChosenCapital`, or takes it (redix-api #106); `404` a person or a partner not of the project |
+| `POST /projects/{projectId}/users/{userId}/permissions/{permission}` | `ManageUsers` | `200`; `400` `invalidPermission`, a retired capital permission too; `404` someone not in the project |
+| `DELETE /projects/{projectId}/users/{userId}/permissions/{permission}` | `ManageUsers` | `200`; `ReadProject` takes every one of theirs; `409` `lastManager` |
+| `POST /projects/{projectId}/users/{userId}/partners/{partnerId}`, and `DELETE` | - | **Retired 24 Nov 2026 (#184):** a partner is ticked as any table, through `POST /projects/{projectId}/users/{userId}/tables` |
 | `PUT /projects/{projectId}/users/{userId}/role-name` | `ManageUsers` | `200` names `{ roleName }`, a label only that decides nothing; `400` `invalidRoleName` |
 | `POST /projects/{projectId}/users/{userId}/disable` and `/enable` | `ManageUsers` | `200` makes the person inactive in this project or active again (redix-api #126, UC-007); `409` `lastManager` on disable; `404` someone not in the project |
 | `PUT /users/{userId}`; `POST` to its `/reset-password` | See below | `200`; `403` `otherProject` |
@@ -83,7 +82,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | A project someone is inactive in gives him nothing, so every route of it refuses him (redix-api #126) | `access.Book.Of` | `InactiveMembersTests.R5_EveryRouteOfAProjectHeIsInactiveInRefusesHimAsForAProjectHeIsNotIn` |
 | A permission held everywhere reaches every project, and a project that is not there is not found (BR-29) | `access.Access.In` | `TestBR29_ASystemPermissionCountsEverywhere`, `TestBR29_APermissionHeldEverywhereReachesEveryProjectAndAnUnknownOneIsNotFound` |
 | The database refuses an unknown permission, and the admin's in a project (BR-32) | The `CHECK` on `project_permissions.permission`, migration 00009 | `TestBR32_TheDatabaseRefusesAPermissionTheCodeDoesNotKnowAndTheAdminsInAProject` |
-| redix-api #106: the two capital ticks exclude each other, choosing a partner gives `SeeChosenCapital`, taking it forgets the partners, and whoever registers a project sees all | `users.Routes.give`, `Choose`, `CapitalSight` | `PartnersTests.UC_106_SeeAllAndChosenCapitalExcludeEachOtherAndARegistrantSeesAll`, `UC_106_ChoosingAPartnerGivesChosenCapitalAndTakesSeeAllAndTakingChosenCapitalForgetsThePartners`, `UC_106_APersonIsCreatedWithChosenPartnersButNotWithBothCapitalTicksNorAnotherProjectsPartner`, `UC_106_ChoosingAPartnerOfAnotherProjectOrForSomeoneOutsideIsNotFound`, `ProjectUsersTests.WhoeverRegistersAProjectHoldsEveryPermissionOfAProjectInItSeeingAllCapitalRatherThanChosenPartners` |
+| #184 D1-D3 (the owner, 24 Nov 2026, redix-api #184): a partner is a table ticked for each person, as any table; whoever manages the users sees every table and a partner always their own, whatever is ticked, both standing gray on their Permissions with why; a person's capital sight before became partner ticks, nobody gaining or losing any | `access.Access.Sees`, the view `unseen_tables`, migration 00029 | `TestR184_APartnerIsATableTickedForEachPersonButManagersAndThePartnerThemselvesAlwaysSeeIt`, `TestR184_TheMigrationTurnsCapitalSightIntoPartnerTicksAndNobodyGainsOrLosesSight`, `TestWeb_R184_ThePermissionsOfAManagerOrAPartnerShowTheTablesTheyAlwaysSeeGray` |
 | Every route of a project names a permission, as the API document says | the gates `access.Gate.Needs` and `Changes` | `TestFR03_EveryRouteOfAProjectNeedsAPermission` |
 | Every route refuses whoever lacks its permission and opens once it is held, swept from the API document, a project's routes in the project and the rest everywhere; its own package, `go test ./internal/access`, in seconds | the gates | `TestFR03_EveryRouteRefusesWhoeverLacksItsPermissionAndOpensOnceItIsHeld` |
 | A permission is read by its name, in any case, and nothing else: an unknown name or a number is none | `access.Permission.UnmarshalJSON` | `TestFR03_APermissionIsReadByItsNameAndNothingElse` |

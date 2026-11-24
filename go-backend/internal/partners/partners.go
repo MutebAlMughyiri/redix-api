@@ -125,7 +125,7 @@ func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 	may := deletable(partners, movements, caller, projectID)
 	var views []View
 	for _, partner := range partners {
-		if partner.IsDeleted || !caller.Access.SeesCapitalOf(projectID, partner.ID) {
+		if partner.IsDeleted || !caller.Access.Sees(projectID, partner.ID) {
 			continue
 		}
 		one := View{ID: partner.ID, Name: partner.Name, MayDelete: may[partner.ID]}
@@ -369,8 +369,9 @@ type CapitalLine struct {
 	SharePercent fixed.Written `json:"sharePercent"`
 }
 
-// Capital is the project's whole capital and each partner's balance and share (BR-05, BR-28), for the partners shows keeps, the largest balance
-// first (CapitalEndpoints.ViewOfAsync): the one owner of the capital screen and the periodic report's partners.
+// Capital is the capital of the partners shows keeps and each one's balance and share (BR-05, BR-28), the largest balance first
+// (CapitalEndpoints.ViewOfAsync): the one owner of the capital screen and the periodic report's partners. A partner a person does not see leaves
+// their total, as any table leaves their sums, and each line keeps its share of the whole capital (the owner, 24 Nov 2026, #184 D5).
 func Capital(ctx context.Context, q *store.Queries, projectID uuid.UUID, shows func(uuid.UUID) bool) (fixed.Total, []CapitalLine, error) {
 	partners, err := q.PartnersOf(ctx, projectID)
 	movements, movementsErr := q.CapitalMovements(ctx, projectID)
@@ -378,14 +379,16 @@ func Capital(ctx context.Context, q *store.Queries, projectID uuid.UUID, shows f
 		return fixed.Total{}, nil, err
 	}
 	held := balances(movements)
-	total := fixed.Total{}
+	whole := fixed.Total{}
 	for _, balance := range held {
-		total = total.Plus(balance)
+		whole = whole.Plus(balance)
 	}
+	total := fixed.Total{}
 	var lines []CapitalLine
 	for _, partner := range partners {
 		if !partner.IsDeleted && shows(partner.ID) {
-			lines = append(lines, CapitalLine{ID: partner.ID, Name: partner.Name, Balance: held[partner.ID], SharePercent: fixed.Percent(held[partner.ID].Number(), total.Number(), 10, true)})
+			total = total.Plus(held[partner.ID])
+			lines = append(lines, CapitalLine{ID: partner.ID, Name: partner.Name, Balance: held[partner.ID], SharePercent: fixed.Percent(held[partner.ID].Number(), whole.Number(), 10, true)})
 		}
 	}
 	slices.SortStableFunc(lines, func(a, b CapitalLine) int {
@@ -406,7 +409,7 @@ type capitalView struct {
 // capital is the capital screen: everyone who reads the project sees the total, each line whoever sees that partner (BR-31).
 func (s Routes) capital(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	projectID := web.ID(r, "projectId")
-	total, lines, err := Capital(r.Context(), s.database.Queries(), projectID, func(partnerID uuid.UUID) bool { return caller.Access.SeesCapitalOf(projectID, partnerID) })
+	total, lines, err := Capital(r.Context(), s.database.Queries(), projectID, func(partnerID uuid.UUID) bool { return caller.Access.Sees(projectID, partnerID) })
 	if err != nil {
 		problem.Status(w, r, http.StatusInternalServerError)
 		return
@@ -442,7 +445,7 @@ func (s Routes) movements(w http.ResponseWriter, r *http.Request, caller access.
 // error is the database's.
 func MovementsOf(ctx context.Context, read *store.Queries, projectID, partnerID uuid.UUID, caller access.Caller) ([]Movement, error) {
 	partners, err := read.PartnersOf(ctx, projectID)
-	if err == nil && (!caller.Access.SeesCapitalOf(projectID, partnerID) || !slices.ContainsFunc(partners, func(partner store.Partner) bool { return partner.ID == partnerID })) {
+	if err == nil && (!caller.Access.Sees(projectID, partnerID) || !slices.ContainsFunc(partners, func(partner store.Partner) bool { return partner.ID == partnerID })) {
 		err = changes.NotFound
 	}
 	if err != nil {

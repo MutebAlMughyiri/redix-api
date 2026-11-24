@@ -3345,13 +3345,6 @@
           "mobile": {
             "type": "string"
           },
-          "partnerIds": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "type": "array"
-          },
           "permissions": {
             "items": {
               "type": "string"
@@ -3389,13 +3382,6 @@
           "isInactive": {
             "type": "boolean"
           },
-          "partnerIds": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "type": "array"
-          },
           "permissions": {
             "items": {
               "type": "string"
@@ -3419,7 +3405,6 @@
         },
         "required": [
           "isInactive",
-          "partnerIds",
           "permissions",
           "projectId",
           "roleName",
@@ -12773,7 +12758,7 @@
         ]
       },
       "post": {
-        "description": "create adds a new person to the project with a temporary password, ReadProject and the permissions ticked, the partners chosen and a role name (FR-02): invalidRoleName, invalidPermission, unknownPartner, the details' and the email's refusals, or usernameTaken (409); 201 with them.\n\nAccess: needs the ManageUsers permission.",
+        "description": "create adds a new person to the project with a temporary password, ReadProject and the permissions ticked, the tables unticked and a role name (FR-02): invalidRoleName, invalidPermission, unknownTable, the details' and the email's refusals, or usernameTaken (409); 201 with them.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12814,7 +12799,7 @@
                 }
               }
             },
-            "description": "Refused: emailInvalid, invalidMobile, invalidName, invalidPermission, invalidRoleName, invalidUsername, unknownPartner, unknownTable, weakPassword."
+            "description": "Refused: emailInvalid, invalidMobile, invalidName, invalidPermission, invalidRoleName, invalidUsername, unknownTable, weakPassword."
           },
           "409": {
             "content": {
@@ -12837,7 +12822,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "create adds a new person to the project with a temporary password, ReadProject and the permissions ticked, the partners chosen and a role name (FR-02): invalidRoleName, invalidPermission, unknownPartner, the details' and the email's refusals, or usernameTaken (409); 201 with them.",
+        "summary": "create adds a new person to the project with a temporary password, ReadProject and the permissions ticked, the tables unticked and a role name (FR-02): invalidRoleName, invalidPermission, unknownTable, the details' and the email's refusals, or usernameTaken (409); 201 with them.",
         "tags": [
           "users"
         ]
@@ -13032,144 +13017,6 @@
           }
         },
         "summary": "enable makes someone active in the project again (#126).",
-        "tags": [
-          "users"
-        ]
-      }
-    },
-    "/projects/{projectId}/users/{userId}/partners/{partnerId}": {
-      "delete": {
-        "description": "unchoose stops showing a partner's capital to someone in the project.\n\nAccess: needs the ManageUsers permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "userId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "partnerId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/users.View"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "unchoose stops showing a partner's capital to someone in the project.",
-        "tags": [
-          "users"
-        ]
-      },
-      "post": {
-        "description": "choose shows a partner's capital to someone in the project, ticking SeeChosenCapital: 404 when they are not in it or the partner is not one of the project's (#106).\n\nAccess: needs the ManageUsers permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "userId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "partnerId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/users.View"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "choose shows a partner's capital to someone in the project, ticking SeeChosenCapital: 404 when they are not in it or the partner is not one of the project's (#106).",
         "tags": [
           "users"
         ]
@@ -13424,7 +13271,7 @@
     },
     "/projects/{projectId}/users/{userId}/tables": {
       "post": {
-        "description": "seeTables ticks the tables tableIds for someone in the project when seen, or unticks them, so they no longer see their entries nor count them (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table that is neither a group nor a contract of the project, or for someone not in it, and then nothing changes.\n\nAccess: needs the ManageUsers permission.",
+        "description": "seeTables ticks the tables tableIds for someone in the project when seen, or unticks them, so they no longer see their entries nor count them (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table that is no group, contract or partner of the project (#184), or for someone not in it, and then nothing changes.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -13487,7 +13334,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "seeTables ticks the tables tableIds for someone in the project when seen, or unticks them, so they no longer see their entries nor count them (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table that is neither a group nor a contract of the project, or for someone not in it, and then nothing changes.",
+        "summary": "seeTables ticks the tables tableIds for someone in the project when seen, or unticks them, so they no longer see their entries nor count them (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table that is no group, contract or partner of the project (#184), or for someone not in it, and then nothing changes.",
         "tags": [
           "users"
         ]

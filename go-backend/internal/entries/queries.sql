@@ -14,15 +14,12 @@ SELECT * FROM entries WHERE project_id = sqlc.arg(project_id) AND status <> 4 AN
 ORDER BY created_at DESC, number DESC LIMIT sqlc.arg(take);
 
 -- name: ApprovedEntriesByTable :many
--- How many approved entries each table of a project holds - a group's purchases and revenue and a contract's payments, as entry_tables says
--- which table an entry is in, and a partner's capital movements -, counted in the database rather than by reading every entry (findings row 350).
+-- How many approved entries each table of a project holds - a group's purchases and revenue, a contract's payments and a partner's capital
+-- movements, as entry_tables says which table an entry is in (#184) -, counted in the database rather than by reading every entry (findings
+-- row 350).
 SELECT entry_tables.table_id AS table_id, COUNT(*) AS entries FROM entry_tables JOIN entries ON entries.id = entry_tables.entry_id
 WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(approved)
-GROUP BY entry_tables.table_id
-UNION ALL
-SELECT capital_movement_details.partner_id, COUNT(*) FROM capital_movement_details JOIN entries ON entries.id = capital_movement_details.entry_id
-WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(approved)
-GROUP BY capital_movement_details.partner_id;
+GROUP BY entry_tables.table_id;
 
 -- name: EntriesOf :many
 -- A project's entries but those removed (redix-api #119), newest first.
@@ -238,13 +235,10 @@ SELECT entry_tables.entry_id, entry_tables.table_id FROM json_each(sqlc.arg(entr
 CROSS JOIN entry_tables ON entry_tables.entry_id = named.value;
 
 -- name: TableOfEntry :many
--- An entry's table, none for a capital movement (#106).
+-- An entry's table: a group's, a contract's or a capital movement's partner's (#106, #184).
 SELECT table_id FROM entry_tables WHERE entry_id = sqlc.arg(entry_id);
 
 -- name: EntryHiddenFrom :one
 -- Whether the entry's table is unticked for the person, so they are not told of it (#106 R11).
 SELECT EXISTS (SELECT 1 FROM entry_tables WHERE entry_tables.entry_id = sqlc.arg(entry_id) AND entry_tables.table_id IN (
-    SELECT unseen_groups.subgroup_id FROM unseen_groups WHERE unseen_groups.user_id = sqlc.arg(user_id) AND unseen_groups.project_id = sqlc.arg(project_id)
-    UNION ALL
-    SELECT unseen_contracts.contract_id FROM unseen_contracts
-    WHERE unseen_contracts.user_id = sqlc.arg(user_id) AND unseen_contracts.project_id = sqlc.arg(project_id))) AS hidden;
+    SELECT table_id FROM unseen_tables WHERE unseen_tables.user_id = sqlc.arg(user_id) AND unseen_tables.project_id = sqlc.arg(project_id))) AS hidden;

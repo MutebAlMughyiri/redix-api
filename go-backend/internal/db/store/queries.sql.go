@@ -229,27 +229,6 @@ func (q *Queries) AddCapitalDetails(ctx context.Context, arg AddCapitalDetailsPa
 	return err
 }
 
-const addChosen = `-- name: AddChosen :exec
-INSERT INTO chosen_partners (id, project_id, user_id, partner_id) VALUES (?, ?, ?, ?)
-`
-
-type AddChosenParams struct {
-	ID        uuid.UUID
-	ProjectID uuid.UUID
-	UserID    uuid.UUID
-	PartnerID uuid.UUID
-}
-
-func (q *Queries) AddChosen(ctx context.Context, arg AddChosenParams) error {
-	_, err := q.exec(ctx, q.addChosenStmt, addChosen,
-		arg.ID,
-		arg.ProjectID,
-		arg.UserID,
-		arg.PartnerID,
-	)
-	return err
-}
-
 const addCode = `-- name: AddCode :exec
 INSERT INTO email_codes (id, user_id, purpose, email, code_hash, expires_at, tries, used_at) VALUES (?, ?, ?, ?, ?, ?, 0, '1900-01-01T00:00:00.0000000Z')
 `
@@ -828,6 +807,27 @@ func (q *Queries) AddUnseenGroup(ctx context.Context, arg AddUnseenGroupParams) 
 	return err
 }
 
+const addUnseenPartner = `-- name: AddUnseenPartner :exec
+INSERT INTO unseen_partners (id, project_id, user_id, partner_id) VALUES (?, ?, ?, ?)
+`
+
+type AddUnseenPartnerParams struct {
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	UserID    uuid.UUID
+	PartnerID uuid.UUID
+}
+
+func (q *Queries) AddUnseenPartner(ctx context.Context, arg AddUnseenPartnerParams) error {
+	_, err := q.exec(ctx, q.addUnseenPartnerStmt, addUnseenPartner,
+		arg.ID,
+		arg.ProjectID,
+		arg.UserID,
+		arg.PartnerID,
+	)
+	return err
+}
+
 const addUser = `-- name: AddUser :exec
 INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -936,10 +936,6 @@ const approvedEntriesByTable = `-- name: ApprovedEntriesByTable :many
 SELECT entry_tables.table_id AS table_id, COUNT(*) AS entries FROM entry_tables JOIN entries ON entries.id = entry_tables.entry_id
 WHERE entries.project_id = ?1 AND entries.status = ?2
 GROUP BY entry_tables.table_id
-UNION ALL
-SELECT capital_movement_details.partner_id, COUNT(*) FROM capital_movement_details JOIN entries ON entries.id = capital_movement_details.entry_id
-WHERE entries.project_id = ?1 AND entries.status = ?2
-GROUP BY capital_movement_details.partner_id
 `
 
 type ApprovedEntriesByTableParams struct {
@@ -952,8 +948,9 @@ type ApprovedEntriesByTableRow struct {
 	Entries int64
 }
 
-// How many approved entries each table of a project holds - a group's purchases and revenue and a contract's payments, as entry_tables says
-// which table an entry is in, and a partner's capital movements -, counted in the database rather than by reading every entry (findings row 350).
+// How many approved entries each table of a project holds - a group's purchases and revenue, a contract's payments and a partner's capital
+// movements, as entry_tables says which table an entry is in (#184) -, counted in the database rather than by reading every entry (findings
+// row 350).
 func (q *Queries) ApprovedEntriesByTable(ctx context.Context, arg ApprovedEntriesByTableParams) ([]ApprovedEntriesByTableRow, error) {
 	rows, err := q.query(ctx, q.approvedEntriesByTableStmt, approvedEntriesByTable, arg.ProjectID, arg.Approved)
 	if err != nil {
@@ -1393,76 +1390,6 @@ func (q *Queries) CategoryOf(ctx context.Context, arg CategoryOfParams) (Categor
 		&i.IsActive,
 	)
 	return i, err
-}
-
-const chosenOf = `-- name: ChosenOf :many
-SELECT id, project_id, user_id, partner_id FROM chosen_partners WHERE project_id = ?1 AND user_id = ?2 ORDER BY id
-`
-
-type ChosenOfParams struct {
-	ProjectID uuid.UUID
-	UserID    uuid.UUID
-}
-
-func (q *Queries) ChosenOf(ctx context.Context, arg ChosenOfParams) ([]ChosenPartner, error) {
-	rows, err := q.query(ctx, q.chosenOfStmt, chosenOf, arg.ProjectID, arg.UserID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ChosenPartner
-	for rows.Next() {
-		var i ChosenPartner
-		if err := rows.Scan(
-			&i.ID,
-			&i.ProjectID,
-			&i.UserID,
-			&i.PartnerID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const chosenPartners = `-- name: ChosenPartners :many
-SELECT project_id, partner_id FROM chosen_partners WHERE user_id = ?1
-`
-
-type ChosenPartnersRow struct {
-	ProjectID uuid.UUID
-	PartnerID uuid.UUID
-}
-
-// The partners chosen for a person, in each project (#106).
-func (q *Queries) ChosenPartners(ctx context.Context, userID uuid.UUID) ([]ChosenPartnersRow, error) {
-	rows, err := q.query(ctx, q.chosenPartnersStmt, chosenPartners, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ChosenPartnersRow
-	for rows.Next() {
-		var i ChosenPartnersRow
-		if err := rows.Scan(&i.ProjectID, &i.PartnerID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const chosenTimeZones = `-- name: ChosenTimeZones :many
@@ -2540,10 +2467,7 @@ func (q *Queries) EntryFilesOf(ctx context.Context, entries interface{}) ([]Entr
 
 const entryHiddenFrom = `-- name: EntryHiddenFrom :one
 SELECT EXISTS (SELECT 1 FROM entry_tables WHERE entry_tables.entry_id = ?1 AND entry_tables.table_id IN (
-    SELECT unseen_groups.subgroup_id FROM unseen_groups WHERE unseen_groups.user_id = ?2 AND unseen_groups.project_id = ?3
-    UNION ALL
-    SELECT unseen_contracts.contract_id FROM unseen_contracts
-    WHERE unseen_contracts.user_id = ?2 AND unseen_contracts.project_id = ?3)) AS hidden
+    SELECT table_id FROM unseen_tables WHERE unseen_tables.user_id = ?2 AND unseen_tables.project_id = ?3)) AS hidden
 `
 
 type EntryHiddenFromParams struct {
@@ -3203,7 +3127,7 @@ SELECT moved.item_id, CAST(SUM(moved.amount) AS INTEGER) AS total, COUNT(*) AS e
     UNION ALL SELECT items.id, CASE WHEN entries.kind = 3 THEN -entries.amount ELSE entries.amount END, capital_movement_details.partner_id
     FROM capital_movement_details JOIN entries ON entries.id = capital_movement_details.entry_id
         JOIN categories ON categories.project_id = entries.project_id JOIN items ON items.category_id = categories.id AND items.type = 6
-    WHERE entries.project_id = ?1 AND entries.status = 2
+    WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
 ) AS moved GROUP BY moved.item_id
 `
 
@@ -3220,7 +3144,8 @@ type ItemTotalsOfRow struct {
 }
 
 // What each item of the project came to (ItemTotals, BR-02, BR-05): an expense item's approved expenses, a revenue item's approved revenue, the
-// capital item what the partners put in less what they took out. The entries of the tables in unseen, a JSON list, are left out (#106). With
+// capital item what the partners put in less what they took out. The entries of the tables in unseen, a JSON list, are left out (#106), an
+// unseen partner's movements too (#184 D5). With
 // how many approved entries each holds, and how many of its tables hold one - a purchase's or a revenue's subgroup, a partner's -, as its own
 // report counts them (findings row 328).
 func (q *Queries) ItemTotalsOf(ctx context.Context, arg ItemTotalsOfParams) ([]ItemTotalsOfRow, error) {
@@ -4405,7 +4330,7 @@ func (q *Queries) ProjectIsFinished(ctx context.Context, projectID uuid.UUID) (b
 }
 
 const projectOfUser = `-- name: ProjectOfUser :many
-SELECT user_id, project_id, project_name, permissions, role_name, partner_ids, is_inactive, unseen_tables FROM user_projects WHERE project_id = ?1 AND user_id = ?2
+SELECT user_id, project_id, project_name, permissions, role_name, is_inactive, unseen_tables FROM user_projects WHERE project_id = ?1 AND user_id = ?2
 `
 
 type ProjectOfUserParams struct {
@@ -4428,7 +4353,6 @@ func (q *Queries) ProjectOfUser(ctx context.Context, arg ProjectOfUserParams) ([
 			&i.ProjectName,
 			&i.Permissions,
 			&i.RoleName,
-			&i.PartnerIds,
 			&i.IsInactive,
 			&i.UnseenTables,
 		); err != nil {
@@ -4553,7 +4477,7 @@ func (q *Queries) ProjectsHoldingEntries(ctx context.Context) ([]uuid.UUID, erro
 
 const projectsOfUser = `-- name: ProjectsOfUser :many
 
-SELECT user_id, project_id, project_name, permissions, role_name, partner_ids, is_inactive, unseen_tables FROM user_projects WHERE user_id = ?1 ORDER BY project_name COLLATE names
+SELECT user_id, project_id, project_name, permissions, role_name, is_inactive, unseen_tables FROM user_projects WHERE user_id = ?1 ORDER BY project_name COLLATE names
 `
 
 // Copyright 2026 Tech Details. All rights reserved.
@@ -4574,7 +4498,6 @@ func (q *Queries) ProjectsOfUser(ctx context.Context, userID uuid.UUID) ([]UserP
 			&i.ProjectName,
 			&i.Permissions,
 			&i.RoleName,
-			&i.PartnerIds,
 			&i.IsInactive,
 			&i.UnseenTables,
 		); err != nil {
@@ -4771,15 +4694,6 @@ DELETE FROM capital_movement_details WHERE entry_id = ?
 
 func (q *Queries) RemoveCapitalDetails(ctx context.Context, entryID uuid.UUID) error {
 	_, err := q.exec(ctx, q.removeCapitalDetailsStmt, removeCapitalDetails, entryID)
-	return err
-}
-
-const removeChosen = `-- name: RemoveChosen :exec
-DELETE FROM chosen_partners WHERE id = ?1
-`
-
-func (q *Queries) RemoveChosen(ctx context.Context, id uuid.UUID) error {
-	_, err := q.exec(ctx, q.removeChosenStmt, removeChosen, id)
 	return err
 }
 
@@ -5034,6 +4948,15 @@ DELETE FROM unseen_groups WHERE id = ?
 
 func (q *Queries) RemoveUnseenGroup(ctx context.Context, id uuid.UUID) error {
 	_, err := q.exec(ctx, q.removeUnseenGroupStmt, removeUnseenGroup, id)
+	return err
+}
+
+const removeUnseenPartner = `-- name: RemoveUnseenPartner :exec
+DELETE FROM unseen_partners WHERE id = ?
+`
+
+func (q *Queries) RemoveUnseenPartner(ctx context.Context, id uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeUnseenPartnerStmt, removeUnseenPartner, id)
 	return err
 }
 
@@ -6000,7 +5923,7 @@ const tableOfEntry = `-- name: TableOfEntry :many
 SELECT table_id FROM entry_tables WHERE entry_id = ?1
 `
 
-// An entry's table, none for a capital movement (#106).
+// An entry's table: a group's, a contract's or a capital movement's partner's (#106, #184).
 func (q *Queries) TableOfEntry(ctx context.Context, entryID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.query(ctx, q.tableOfEntryStmt, tableOfEntry, entryID)
 	if err != nil {
@@ -6169,10 +6092,46 @@ func (q *Queries) UnseenGroupOf(ctx context.Context, arg UnseenGroupOfParams) ([
 	return items, nil
 }
 
+const unseenPartnerOf = `-- name: UnseenPartnerOf :many
+SELECT id, project_id, user_id, partner_id FROM unseen_partners WHERE project_id = ? AND user_id = ? AND partner_id = ?
+`
+
+type UnseenPartnerOfParams struct {
+	ProjectID uuid.UUID
+	UserID    uuid.UUID
+	PartnerID uuid.UUID
+}
+
+func (q *Queries) UnseenPartnerOf(ctx context.Context, arg UnseenPartnerOfParams) ([]UnseenPartner, error) {
+	rows, err := q.query(ctx, q.unseenPartnerOfStmt, unseenPartnerOf, arg.ProjectID, arg.UserID, arg.PartnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UnseenPartner
+	for rows.Next() {
+		var i UnseenPartner
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.UserID,
+			&i.PartnerID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const unseenTables = `-- name: UnseenTables :many
-SELECT unseen_groups.project_id, unseen_groups.subgroup_id AS table_id FROM unseen_groups WHERE unseen_groups.user_id = ?1
-UNION ALL
-SELECT unseen_contracts.project_id, unseen_contracts.contract_id AS table_id FROM unseen_contracts WHERE unseen_contracts.user_id = ?1
+SELECT project_id, table_id FROM unseen_tables WHERE user_id = ?1
 `
 
 type UnseenTablesRow struct {
@@ -6180,7 +6139,8 @@ type UnseenTablesRow struct {
 	TableID   uuid.UUID
 }
 
-// The tables unticked for a person, in each project: the groups and the contracts they do not see (#106).
+// The tables a person does not see, in each project: the groups, the contracts and the partners unticked for them, as unseen_tables rules it
+// (#106, #184 D2, D3).
 func (q *Queries) UnseenTables(ctx context.Context, userID uuid.UUID) ([]UnseenTablesRow, error) {
 	rows, err := q.query(ctx, q.unseenTablesStmt, unseenTables, userID)
 	if err != nil {
@@ -6357,7 +6317,7 @@ func (q *Queries) UsersInProject(ctx context.Context, projectID uuid.UUID) ([]Us
 }
 
 const usersOfProject = `-- name: UsersOfProject :many
-SELECT user_id, project_id, project_name, permissions, role_name, partner_ids, is_inactive, unseen_tables FROM user_projects WHERE project_id = ?1
+SELECT user_id, project_id, project_name, permissions, role_name, is_inactive, unseen_tables FROM user_projects WHERE project_id = ?1
 `
 
 // Every user in a project, each with this project only.
@@ -6376,7 +6336,6 @@ func (q *Queries) UsersOfProject(ctx context.Context, projectID uuid.UUID) ([]Us
 			&i.ProjectName,
 			&i.Permissions,
 			&i.RoleName,
-			&i.PartnerIds,
 			&i.IsInactive,
 			&i.UnseenTables,
 		); err != nil {

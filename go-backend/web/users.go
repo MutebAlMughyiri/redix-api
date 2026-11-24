@@ -221,17 +221,14 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request) {
 
 // permissionTicks are a project's permissions in the order the app's ticks list them (Permission.inAProject): ReadProject first, every person
 // holding it; never ApproveProjects, which is no project's.
-var permissionTicks = []access.Permission{access.ReadProject, access.ManageUsers, access.SeeAllCapital, access.SeeChosenCapital, access.ManageProject,
+var permissionTicks = []access.Permission{access.ReadProject, access.ManageUsers, access.ManageProject,
 	access.ManageStructure, access.ManageSettings, access.AddSupplier, access.ChargeAnyAccount, access.RecordEntries, access.ManageAnyEntry,
 	access.DeleteEntries, access.RemoveApprovedEntries, access.AttachFiles, access.ApproveEntries, access.MoveMoney, access.SeeReports,
 	access.GenerateReports, access.SeeProjectHistory, access.ManageProjectFiles}
 
-// permissionGroup is the word of the group a permission's tick opens, as the app's Permission.groupWordKey: the capital pair, the reports pair.
+// permissionGroup is the word of the group a permission's tick opens, as the app's Permission.groupWordKey: the reports pair.
 func permissionGroup(permission access.Permission) string {
-	switch permission {
-	case access.SeeAllCapital, access.SeeChosenCapital:
-		return "permissions.capitalGroup"
-	case access.SeeReports, access.GenerateReports:
+	if permission == access.SeeReports || permission == access.GenerateReports {
 		return "permissions.reportsGroup"
 	}
 	return ""
@@ -243,24 +240,12 @@ func opensGroup(shown []access.Permission, permission access.Permission) bool {
 	return permissionGroup(permission) != "" && (at == 0 || permissionGroup(shown[at-1]) != permissionGroup(permission))
 }
 
-// excludes is the id of the tick a capital tick takes away when ticked, as the app keeps one of the pair at most; "" for any other.
-func excludes(prefix string, permission access.Permission) string {
-	switch permission {
-	case access.SeeAllCapital:
-		return prefix + ".seeChosenCapital"
-	case access.SeeChosenCapital:
-		return prefix + ".seeAllCapital"
-	}
-	return ""
-}
-
-// newUserShown is New user as the app's screen asks it (UC-008): the person typed, the permissions, partners and tables ticked, the project's
-// partners and tables to tick, and why it could not be kept.
+// newUserShown is New user as the app's screen asks it (UC-008): the person typed, the permissions and tables ticked - partners among them
+// (#184) -, the project's tables to tick, and why it could not be kept.
 type newUserShown struct {
-	typed    users.NewPerson
-	partners []partners.View
-	tables   []entries.OfferedCategory
-	refusal  string
+	typed   users.NewPerson
+	tables  []entries.OfferedCategory
+	refusal string
 }
 
 // holds says whether New user's form has permission ticked: ReadProject always.
@@ -268,23 +253,16 @@ func (s newUserShown) holds(permission access.Permission) bool {
 	return permission == access.ReadProject || slices.Contains(s.typed.Permissions, permission)
 }
 
-// chose says whether New user's form has partnerID chosen.
-func (s newUserShown) chose(partnerID uuid.UUID) bool {
-	return slices.Contains(s.typed.PartnerIDs, partnerID)
-}
-
 // sees says whether New user's form leaves tableID ticked, seen.
 func (s newUserShown) sees(tableID uuid.UUID) bool {
 	return !slices.Contains(s.typed.UnseenTableIDs, tableID)
 }
 
-// newUserOf is New user with typed and refusal, the partners and tables to tick read through the rules the app's routes answer (partners.ListOf,
-// entries.SightTablesOf). The error is the database's.
+// newUserOf is New user with typed and refusal, the tables to tick read through the rule the app's route answers (entries.SightTablesOf). The
+// error is the database's.
 func (s site) newUserOf(ctx context.Context, p page, typed users.NewPerson, refusal string) (newUserShown, error) {
-	read := s.Database.Queries()
-	listed, err := partners.ListOf(ctx, read, p.project.ID, p.caller)
-	tables, tablesErr := entries.SightTablesOf(ctx, read, p.project.ID, p.caller.Access)
-	return newUserShown{typed: typed, partners: listed, tables: tables, refusal: refusal}, errors.Join(err, tablesErr)
+	tables, err := entries.SightTablesOf(ctx, s.Database.Queries(), p.project.ID, p.caller.Access)
+	return newUserShown{typed: typed, tables: tables, refusal: refusal}, err
 }
 
 // newUserTab is New user in its tab (UC-008, redix-api #173), opened from Users.
@@ -294,7 +272,7 @@ func (s site) newUserTab(r *http.Request, p page) (templ.Component, error) {
 }
 
 // createUser adds the person New user typed through users.Create, the rule the app's route runs: ReadProject and the permissions ticked, the
-// partners chosen, the tables left unticked unseen, with a temporary password they change at their first sign-in. Kept, the form starts again
+// tables left unticked unseen, partners among them (#184), with a temporary password they change at their first sign-in. Kept, the form starts again
 // and the person shows in the details panel; refused, the form says why in the app's words. 403 without ManageUsers.
 func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
@@ -320,11 +298,6 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 	for _, name := range form["permission"] {
 		if permission, known := access.Named(name); known {
 			typed.Permissions = append(typed.Permissions, permission)
-		}
-	}
-	for _, id := range form["partner"] {
-		if partnerID, err := uuid.Parse(id); err == nil {
-			typed.PartnerIDs = append(typed.PartnerIDs, partnerID)
 		}
 	}
 	for _, category := range shown.tables {
@@ -368,9 +341,6 @@ const tickGroups = `const box = event.target, group = box.closest('.tick-item');
 	`if (box === item) tables.forEach(table => { table.checked = item.checked }); ` +
 	`const seen = tables.filter(table => table.checked).length; item.checked = seen === tables.length; item.indeterminate = seen > 0 && seen < tables.length`
 
-// capitalPair keeps one of the capital ticks at most, as the app's New user does: ticking one takes the other away.
-const capitalPair = `const box = event.target; if (box.checked && box.dataset.excludes) document.getElementById(box.dataset.excludes).checked = false`
-
 // refusalOf is why a change was refused, in the words of the screen whose words start with screen: its code, refused for one without; "" when
 // it was kept. The error is the database's.
 func refusalOf(screen string, err error) (string, error) {
@@ -384,21 +354,10 @@ func refusalOf(screen string, err error) (string, error) {
 	return "", err
 }
 
-// formTick is what a permission's tick does on a form whose ticks' ids start with prefix, New user's and Ask for permissions': it is sent with
-// the form, Read project always and fixed, ticking one of the capital pair taking the other away.
-func formTick(prefix string) func(access.Permission) templ.Attributes {
-	return func(permission access.Permission) templ.Attributes {
-		attributes := templ.Attributes{"name": "permission", "value": string(permission), "disabled": permission == access.ReadProject}
-		if excluded := excludes(prefix, permission); excluded != "" {
-			attributes["data-excludes"] = excluded + ".input"
-		}
-		return attributes
-	}
-}
-
-// newUserChoice is what a partner's tick does on New user: it is sent with the form.
-func newUserChoice(partnerID uuid.UUID) templ.Attributes {
-	return templ.Attributes{"name": "partner", "value": partnerID.String()}
+// formTick is what a permission's tick does on a form, New user's and Ask for permissions': it is sent with the form, Read project always and
+// fixed.
+func formTick(permission access.Permission) templ.Attributes {
+	return templ.Attributes{"name": "permission", "value": string(permission), "disabled": permission == access.ReadProject}
 }
 
 // newUserTableTick is what a table's tick does on New user: it is sent with the form while ticked; an item's ticks its tables (tickGroups).
@@ -429,24 +388,19 @@ func tableIDsOf(item entries.OfferedItem) []uuid.UUID {
 	return ids
 }
 
-// userPermissionsShown is a person's Permissions as the app's screen shows them (UC-008): the person, found while in the project, the project's
-// partners and tables to tick, and why a tick could not be kept.
+// userPermissionsShown is a person's Permissions as the app's screen shows them (UC-008): the person, found while in the project, the partner
+// they sign in as, uuid.Nil for none, the project's tables to tick, partners among them (#184), and why a tick could not be kept.
 type userPermissionsShown struct {
-	person   users.View
-	found    bool
-	partners []partners.View
-	tables   []entries.OfferedCategory
-	refusal  string
+	person     users.View
+	found      bool
+	ownPartner uuid.UUID
+	tables     []entries.OfferedCategory
+	refusal    string
 }
 
 // holds says whether the person holds permission here.
 func (s userPermissionsShown) holds(permission access.Permission) bool {
 	return slices.Contains(heldHere(s.person).Permissions, permission)
-}
-
-// chose says whether the person sees partnerID's capital.
-func (s userPermissionsShown) chose(partnerID uuid.UUID) bool {
-	return slices.Contains(heldHere(s.person).PartnerIDs, partnerID)
 }
 
 // sees says whether the person sees tableID's entries.
@@ -459,13 +413,30 @@ func (s userPermissionsShown) tick(permission access.Permission) templ.Attribute
 	return s.keptAt("/permission/" + string(permission))
 }
 
-// choose is what a partner's tick does on Permissions: kept at once.
-func (s userPermissionsShown) choose(partnerID uuid.UUID) templ.Attributes {
-	return s.keptAt("/partner/" + partnerID.String())
+// alwaysSees says whether the person sees tableID whatever is ticked: every table where they manage the users, and the partner they sign in
+// as (#184 D2, D3), whose ticks stand gray.
+func (s userPermissionsShown) alwaysSees(tableID uuid.UUID) bool {
+	return s.holds(access.ManageUsers) || (tableID == s.ownPartner && tableID != uuid.Nil)
 }
 
-// tickTables is what an item's or a table's tick does on Permissions: its tables kept at once, all an item's in one request, as the app sends them.
+// tablesHint is what the tables' heading says under it: what ticking does, and why a gray tick cannot change (#184 D2, D3).
+func (s userPermissionsShown) tablesHint(p page) string {
+	hint := p.words.Of("users.tablesHint")
+	if s.holds(access.ManageUsers) {
+		hint = parts(hint, p.words.Of("permissions.managerSeesEveryTable"))
+	}
+	if s.ownPartner != uuid.Nil {
+		hint = parts(hint, p.words.Of("permissions.partnerSeesOwnTable"))
+	}
+	return hint
+}
+
+// tickTables is what an item's or a table's tick does on Permissions: its tables kept at once, all an item's in one request, as the app sends
+// them; gray when the person always sees every one of them.
 func (s userPermissionsShown) tickTables(tableIDs []uuid.UUID, _ bool) templ.Attributes {
+	if !slices.ContainsFunc(tableIDs, func(id uuid.UUID) bool { return !s.alwaysSees(id) }) {
+		return templ.Attributes{"disabled": true}
+	}
 	query := url.Values{}
 	for _, id := range tableIDs {
 		query.Add("table", id.String())
@@ -478,15 +449,21 @@ func (s userPermissionsShown) keptAt(path string) templ.Attributes {
 	return templ.Attributes{"name": "held", "value": "on", "hx-post": "/user/" + s.person.ID.String() + path, "hx-target": "[id='web.content']"}
 }
 
-// userPermissionsOf is userID's Permissions with refusal, the person, partners and tables read through the rules the app's routes answer
-// (users.ListOf, partners.ListOf, entries.SightTablesOf). The error is the database's.
+// userPermissionsOf is userID's Permissions with refusal, the person, the partner they sign in as and the tables read through the rules the
+// app's routes answer (users.ListOf, partners.ListOf, entries.SightTablesOf). The error is the database's.
 func (s site) userPermissionsOf(ctx context.Context, p page, userID uuid.UUID, refusal string) (userPermissionsShown, error) {
 	read := s.Database.Queries()
 	listed, err := s.usersOf(ctx, p, "")
-	choices, partnersErr := partners.ListOf(ctx, read, p.project.ID, p.caller)
+	known, partnersErr := partners.ListOf(ctx, read, p.project.ID, p.caller)
 	tables, tablesErr := entries.SightTablesOf(ctx, read, p.project.ID, p.caller.Access)
 	person, found := listed.personOf(userID)
-	return userPermissionsShown{person: person, found: found, partners: choices, tables: tables, refusal: refusal}, errors.Join(err, partnersErr, tablesErr)
+	shown := userPermissionsShown{person: person, found: found, tables: tables, refusal: refusal}
+	for _, partner := range known {
+		if partner.UserID == userID.String() {
+			shown.ownPartner = partner.ID
+		}
+	}
+	return shown, errors.Join(err, partnersErr, tablesErr)
 }
 
 // userPermissionsTab is a person's Permissions in its tab (UC-008, redix-api #173), opened from their panel in Users.
@@ -504,21 +481,6 @@ func (s site) keepPermission(w http.ResponseWriter, r *http.Request) {
 			return users.Give(c, userID, r.PathValue("permission"))
 		}
 		return users.Take(c, userID, r.PathValue("permission"))
-	})
-}
-
-// keepChosenPartner shows the partner in the path to the person while its tick is held, or stops showing them, through users.Choose and
-// users.Unchoose.
-func (s site) keepChosenPartner(w http.ResponseWriter, r *http.Request) {
-	s.keepTick(w, r, func(c changes.Change, userID uuid.UUID, held bool) error {
-		partnerID, err := uuid.Parse(r.PathValue("partner"))
-		if err != nil {
-			return changes.NotFound
-		}
-		if held {
-			return users.Choose(c, userID, partnerID)
-		}
-		return users.Unchoose(c, userID, partnerID)
 	})
 }
 

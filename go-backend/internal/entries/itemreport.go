@@ -407,7 +407,7 @@ func ItemReportIn(c changes.Change, itemID uuid.UUID) (ItemReport, error) {
 	if err != nil {
 		return ItemReport{}, err
 	}
-	return ItemReportOf(c, item, func(partnerID uuid.UUID) bool { return c.Access.SeesCapitalOf(c.ProjectID, partnerID) })
+	return ItemReportOf(c, item, func(partnerID uuid.UUID) bool { return c.Access.Sees(c.ProjectID, partnerID) })
 }
 
 // contractReportRoute is the report of one contract, as the Contracts screen opens it (the owner, 12 Nov 2026): its item's report holding that

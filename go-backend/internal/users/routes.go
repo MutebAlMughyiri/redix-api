@@ -49,9 +49,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", "/projects/{projectId:guid}/users/existing", manage(u.addExisting))
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", manage(u.give))
 	router.Handle("DELETE", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", manage(u.take))
-	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/partners/{partnerId:guid}", manage(u.choose))
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/tables", manage(u.seeTables))
-	router.Handle("DELETE", "/projects/{projectId:guid}/users/{userId:guid}/partners/{partnerId:guid}", manage(u.unchoose))
 	router.Handle("PUT", "/projects/{projectId:guid}/users/{userId:guid}/role-name", manage(u.setRoleName))
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/disable", manage(u.disable))
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/enable", manage(u.enable))
@@ -62,9 +60,8 @@ type ProjectView struct {
 	ProjectID   uuid.UUID           `json:"projectId"`
 	Permissions []access.Permission `json:"permissions"`
 	RoleName    string              `json:"roleName"`
-	PartnerIDs  []uuid.UUID         `json:"partnerIds"`
 	IsInactive  bool                `json:"isInactive"`
-	// UnseenTables are the tables unticked for the person: the groups and contracts they do not see (#106).
+	// UnseenTables are the tables the person does not see: the groups, contracts and partners unticked for them (#106, #184).
 	UnseenTables []uuid.UUID `json:"unseenTables"`
 }
 
@@ -92,10 +89,8 @@ func viewOf(user store.User, rows []store.UserProject, lastSeenAt moment.Moment)
 	var projects []ProjectView
 	for _, row := range rows {
 		var names []string
-		var partners []uuid.UUID
 		var unseen []uuid.UUID
 		stored.Read([]byte(row.Permissions), &names)
-		stored.Read([]byte(row.PartnerIds), &partners)
 		stored.Read([]byte(row.UnseenTables), &unseen)
 		var permissions []access.Permission
 		for _, name := range names {
@@ -104,7 +99,7 @@ func viewOf(user store.User, rows []store.UserProject, lastSeenAt moment.Moment)
 			}
 		}
 		slices.SortFunc(permissions, func(a, b access.Permission) int { return a.Number() - b.Number() })
-		projects = append(projects, ProjectView{ProjectID: row.ProjectID, Permissions: permissions, RoleName: row.RoleName, PartnerIDs: partners,
+		projects = append(projects, ProjectView{ProjectID: row.ProjectID, Permissions: permissions, RoleName: row.RoleName,
 			IsInactive: row.IsInactive, UnseenTables: unseen})
 	}
 	return View{ID: user.ID, Username: user.Username, DisplayName: user.DisplayName, Mobile: user.Mobile, Email: user.Email, MustChangePassword: user.MustChangePassword,
@@ -299,12 +294,11 @@ type NewPerson struct {
 	TemporaryPassword string              `json:"temporaryPassword"`
 	Permissions       []access.Permission `json:"permissions,omitzero"`
 	RoleName          string              `json:"roleName,omitzero"`
-	PartnerIDs        []uuid.UUID         `json:"partnerIds,omitzero"`
 	UnseenTableIDs    []uuid.UUID         `json:"unseenTableIds,omitzero"`
 }
 
-// create adds a new person to the project with a temporary password, ReadProject and the permissions ticked, the partners chosen and a role name
-// (FR-02): invalidRoleName, invalidPermission, unknownPartner, the details' and the email's refusals, or usernameTaken (409); 201 with them.
+// create adds a new person to the project with a temporary password, ReadProject and the permissions ticked, the tables unticked and a role name
+// (FR-02): invalidRoleName, invalidPermission, unknownTable, the details' and the email's refusals, or usernameTaken (409); 201 with them.
 func (u Routes) create(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request NewPerson
 	if !web.Read(w, r, &request) {
@@ -321,36 +315,20 @@ func (u Routes) create(w http.ResponseWriter, r *http.Request, caller access.Cal
 	u.answerInProject(w, r, http.StatusCreated, web.ID(r, "projectId"), created)
 }
 
-// Create adds the new person typed to the change's project with a temporary password, ReadProject and the permissions ticked, the partners chosen,
-// the tables unticked and a role name (FR-02), as create does: the rule both doors call, the app's route and the web's New user (redix-api
-// #173). Refused with invalidRoleName, invalidPermission, unknownPartner, unknownTable, the details' and the email's refusals, or usernameTaken
-// (409); it is the new person's id.
+// Create adds the new person typed to the change's project with a temporary password, ReadProject and the permissions ticked, the tables -
+// groups, contracts and partners (#184) - unticked and a role name (FR-02), as create does: the rule both doors call, the app's route and the
+// web's New user (redix-api #173). Refused with invalidRoleName, invalidPermission, unknownTable, the details' and the email's refusals, or
+// usernameTaken (409); it is the new person's id.
 func Create(c changes.Change, typed NewPerson, shortest int) (uuid.UUID, error) {
 	roleName := strings.TrimSpace(typed.RoleName)
 	if utf8.RuneCountInString(roleName) > roleNameMaxLength {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidRoleName")
 	}
-	if slices.ContainsFunc(typed.Permissions, func(permission access.Permission) bool { return !permission.InAProject() }) ||
-		(slices.Contains(typed.Permissions, access.SeeAllCapital) && slices.Contains(typed.Permissions, access.SeeChosenCapital)) {
+	if slices.ContainsFunc(typed.Permissions, func(permission access.Permission) bool { return !permission.InAProject() }) {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
-	var partners []uuid.UUID
-	if slices.Contains(typed.Permissions, access.SeeChosenCapital) {
-		for _, id := range typed.PartnerIDs {
-			if !slices.Contains(partners, id) {
-				partners = append(partners, id)
-			}
-		}
-	}
-	kept, err := c.Q.KeptPartnerIDs(c.Ctx, store.KeptPartnerIDsParams{ProjectID: c.ProjectID, Ids: partners})
-	if err != nil {
-		return uuid.Nil, err
-	}
-	if len(kept) != len(partners) {
-		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "unknownPartner")
-	}
 	for _, tableID := range typed.UnseenTableIDs {
-		known, err := isTable(c.Ctx, c.Q, c.ProjectID, tableID)
+		known, err := isTable(c, c.ProjectID, tableID)
 		if err != nil {
 			return uuid.Nil, err
 		}
@@ -382,11 +360,6 @@ func Create(c changes.Change, typed NewPerson, shortest int) (uuid.UUID, error) 
 			if err := made.addPermission(c.ProjectID, user.ID, permission); err != nil {
 				return uuid.Nil, err
 			}
-		}
-	}
-	for _, partnerID := range partners {
-		if err := made.choose(c.ProjectID, user.ID, partnerID); err != nil {
-			return uuid.Nil, err
 		}
 	}
 	for _, tableID := range typed.UnseenTableIDs {
@@ -482,7 +455,7 @@ type seeTablesRequest struct {
 
 // seeTables ticks the tables tableIds for someone in the project when seen, or unticks them, so they no longer see their entries nor count them
 // (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table that
-// is neither a group nor a contract of the project, or for someone not in it, and then nothing changes.
+// is no group, contract or partner of the project (#184), or for someone not in it, and then nothing changes.
 func (u Routes) seeTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request seeTablesRequest
 	if !web.Read(w, r, &request) {
@@ -494,14 +467,14 @@ func (u Routes) seeTables(w http.ResponseWriter, r *http.Request, caller access.
 }
 
 // SeeTables ticks tableIDs for userID in the change's project when seen, or unticks them, as seeTables does: the rule both doors call, the app's
-// route and the web's Users (redix-api #173). NotFound when they are not in it, or for a table that is neither a group nor a contract of the
-// project, and then nothing changes.
+// route and the web's Users (redix-api #173). NotFound when they are not in it, or for a table that is no group, contract or partner of the
+// project (#184), and then nothing changes.
 func SeeTables(c changes.Change, userID uuid.UUID, seen bool, tableIDs []uuid.UUID) error {
 	if err := inProject(c, userID); err != nil {
 		return err
 	}
 	for _, tableID := range tableIDs {
-		known, err := isTable(c.Ctx, c.Q, c.ProjectID, tableID)
+		known, err := isTable(c, c.ProjectID, tableID)
 		if err != nil {
 			return err
 		}
@@ -519,49 +492,6 @@ func SeeTables(c changes.Change, userID uuid.UUID, seen bool, tableIDs []uuid.UU
 		}
 	}
 	return nil
-}
-
-// choose shows a partner's capital to someone in the project, ticking SeeChosenCapital: 404 when they are not in it or the partner is not one of
-// the project's (#106).
-func (u Routes) choose(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	u.member(w, r, caller, func(c changes.Change, userID uuid.UUID) error { return Choose(c, userID, web.ID(r, "partnerId")) })
-}
-
-// Choose shows partnerID's capital to userID in the change's project, ticking SeeChosenCapital, as choose does: the rule both doors call, the
-// app's route and the web's Users (redix-api #173). NotFound when they are not in it or the partner is not one of the project's (#106).
-func Choose(c changes.Change, userID, partnerID uuid.UUID) error {
-	if err := inProject(c, userID); err != nil {
-		return err
-	}
-	kept, err := c.Q.KeptPartnerIDs(c.Ctx, store.KeptPartnerIDsParams{ProjectID: c.ProjectID, Ids: []uuid.UUID{partnerID}})
-	if err != nil {
-		return err
-	}
-	if len(kept) == 0 {
-		return changes.NotFound
-	}
-	if err := changeOf(c).give(c.ProjectID, userID, access.SeeChosenCapital); err != nil {
-		return err
-	}
-	chosen, err := c.Q.ChosenOf(c.Ctx, store.ChosenOfParams{ProjectID: c.ProjectID, UserID: userID})
-	if err != nil || slices.ContainsFunc(chosen, func(row store.ChosenPartner) bool { return row.PartnerID == partnerID }) {
-		return err
-	}
-	return changeOf(c).choose(c.ProjectID, userID, partnerID)
-}
-
-// unchoose stops showing a partner's capital to someone in the project.
-func (u Routes) unchoose(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	u.member(w, r, caller, func(c changes.Change, userID uuid.UUID) error { return Unchoose(c, userID, web.ID(r, "partnerId")) })
-}
-
-// Unchoose stops showing partnerID's capital to userID in the change's project, as unchoose does: the rule both doors call (redix-api #173).
-// NotFound when they are not in it.
-func Unchoose(c changes.Change, userID, partnerID uuid.UUID) error {
-	if err := inProject(c, userID); err != nil {
-		return err
-	}
-	return changeOf(c).clearChosen(c.ProjectID, userID, partnerID)
 }
 
 // roleNameRequest is the body PUT /projects/{projectId}/users/{userId}/role-name (UC-008) reads.

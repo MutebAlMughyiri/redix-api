@@ -54,7 +54,7 @@ Tests are in `SubmitEntryTests`.
 | AC-54.8: the entries that existed before are numbered once by their date, then by when they were made; each project's counter is its last | migration `EntryNumbers` | `MigrationStepsTests.R128_D6_EntryNumbers_EveryEntryIsNumberedInItsProjectByItsDateThenWhenItWasMadeAndEveryFigureStays` |
 | An entry reads back whole | `ViewOfAsync` | `ReadingADraftAnswersWhatItsKindHasAndEmptyForTheRest`, `ReadingACreditNoteAnswersWhatItIsLinkedTo` |
 | A rejected revenue or partner entry is sent again and waits once more; it has no columns to check | `entries.Routes.missingOf` | `RevenueTests.ARejectedRevenueEntryIsSentAgainAndWaitsOnceMore` |
-| BR-31: one partner's money read by its id answers 404 to anyone but that partner and whoever holds `seeAllCapital`; the list and the single read share one filter | `entries.Routes.seenBy`, `Read` | `RevenueTests.BR_31_OnePartnersMoneyReadByItsIdIsLeftToThatPartnerAndWhoeverSeesAllCapital` |
+| BR-31: one partner's money read by its id answers 404 to anyone the partner's table is not ticked for (#184); the list and the single read share one filter | `entries.Routes.seenBy`, `Read` | `RevenueTests.BR_31_OnePartnersMoneyReadByItsIdIsLeftToThatPartnerAndWhoeverSeesAllCapital` |
 
 ## On the web: the entries and the details panel (redix-api #166)
 

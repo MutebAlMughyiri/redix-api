@@ -50,7 +50,7 @@ func (s partnersShown) lineOf(partnerID uuid.UUID) (partners.CapitalLine, bool) 
 // reads the project sees, each line whoever sees that partner (BR-31). The error is the database's.
 func (s site) partnersOf(ctx context.Context, p page) (partnersShown, error) {
 	read := s.Database.Queries()
-	total, lines, err := partners.Capital(ctx, read, p.project.ID, func(partnerID uuid.UUID) bool { return p.caller.Access.SeesCapitalOf(p.project.ID, partnerID) })
+	total, lines, err := partners.Capital(ctx, read, p.project.ID, func(partnerID uuid.UUID) bool { return p.caller.Access.Sees(p.project.ID, partnerID) })
 	listed, listErr := partners.ListOf(ctx, read, p.project.ID, p.caller)
 	return partnersShown{total: total, lines: lines, partners: listed}, errors.Join(err, listErr)
 }

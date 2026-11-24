@@ -249,19 +249,22 @@ func (s Routes) periodicReport(w http.ResponseWriter, r *http.Request, caller ac
 	s.answer(w, r, report, err)
 }
 
-// PeriodicReportOf is projectID's report numbered number as it was issued, as periodicReport answers it to whoever holds held: every partner for
-// whoever sees all capital, otherwise the total and only the lines of the partners they see, and no item's report (BR-31). The rule both doors
-// call, the app's route and the web's report (redix-api #171); found is false for a number not issued, and the error is the database's.
+// PeriodicReportOf is projectID's report numbered number as it was issued, as periodicReport answers it to whoever holds held: whole for whoever
+// sees every partner, otherwise only the lines of the partners they see, and no item's report (BR-31, #184). The rule both doors call, the app's
+// route and the web's report (redix-api #171); found is false for a number not issued, and the error is the database's.
 func PeriodicReportOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, number int64, held access.Access) (Snapshot, bool, error) {
 	report, found, err := issuedOf(ctx, read, projectID, number)
-	if err != nil || !found || held.Holds(projectID, access.SeeAllCapital) {
+	if err != nil || !found {
 		return report, found, err
 	}
 	var seen []reportPartner
 	for _, partner := range report.Partners {
-		if held.SeesCapitalOf(projectID, partner.ID) {
+		if held.Sees(projectID, partner.ID) {
 			seen = append(seen, partner)
 		}
+	}
+	if len(seen) == len(report.Partners) {
+		return report, true, nil
 	}
 	report.Partners, report.Items = seen, nil
 	return report, true, nil

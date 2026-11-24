@@ -8,7 +8,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
@@ -181,7 +180,7 @@ templ usersBeside(p page, shown usersShown) {
 }
 
 // newUserPage is New user as the app's screen asks it (UC-008): the name with its hint, the username, role name, mobile, email and temporary
-// password with its rules; the permissions to tick, ReadProject always, a chosen-capital tick opening the partners to choose; and the tables to
+// password with its rules; the permissions to tick, ReadProject always; and the tables to
 // tick, every one seen until unticked. Why it could not be kept stands at its top.
 templ newUserPage(p page, shown newUserShown) {
 	<div class="view-head">
@@ -218,8 +217,8 @@ templ newUserPage(p page, shown newUserShown) {
 			<small id="newUser.password.hint" class="hint">{ parts(p.words.Of("users.temporaryPasswordHint"), p.words.Of("common.passwordRules")) }</small>
 		</div>
 		<h3 id="newUser.permissionsHeading" class="section-title">{ p.words.Of("permissions.title") }</h3>
-		<fieldset id="newUser.permissions" class="permission-ticks" hx-on:change={ templ.JSUnsafeFuncCall(capitalPair) }>
-			@permissionTickList(p, "newUser", permissionTicks, shown.holds, formTick("newUser"), shown.partners, shown.chose, newUserChoice)
+		<fieldset id="newUser.permissions" class="permission-ticks">
+			@permissionTickList(p, "newUser", permissionTicks, shown.holds, formTick)
 		</fieldset>
 		<div id="newUser.tables" hx-on:change={ templ.JSUnsafeFuncCall(tickGroups) }>
 			@tableTicks(p, p.words.Of("users.tables"), p.words.Of("users.tablesHint"), shown.tables, shown.sees, newUserTableTick)
@@ -230,10 +229,10 @@ templ newUserPage(p page, shown newUserShown) {
 	</form>
 }
 
-// permissionTickList are a project's permissions to tick as the app's PermissionTicks lists them, for New user and a person's Permissions alike:
-// in the app's order, the capital and reports groups headed, the partners to choose under Specific partners' capital, shown while it is ticked.
-// shown are those it lists; tick and choose are what a permission's and a partner's tick does on the screen drawing them.
-templ permissionTickList(p page, prefix string, shown []access.Permission, holds func(access.Permission) bool, tick func(access.Permission) templ.Attributes, choices []partners.View, chosen func(uuid.UUID) bool, choose func(uuid.UUID) templ.Attributes) {
+// permissionTickList are a project's permissions to tick as the app's PermissionTicks lists them, for New user, a person's Permissions, My
+// permissions and Ask for permissions alike: in the app's order, the reports group headed. shown are those it lists; tick is what a
+// permission's tick does on the screen drawing it. A partner is ticked among the tables (#184).
+templ permissionTickList(p page, prefix string, shown []access.Permission, holds func(access.Permission) bool, tick func(access.Permission) templ.Attributes) {
 	for _, permission := range shown {
 		if opensGroup(shown, permission) {
 			<p id={ prefix + "." + permissionGroup(permission) } class="section-title">{ p.words.Of(permissionGroup(permission)) }</p>
@@ -243,16 +242,6 @@ templ permissionTickList(p page, prefix string, shown []access.Permission, holds
 			<span id={ prefix + "." + web.Camel(string(permission)) + ".title" }>{ p.words.Of("permissions." + web.Camel(string(permission))) }</span>
 			<small id={ prefix + "." + web.Camel(string(permission)) + ".hint" } class="hint">{ p.words.Of("permissions." + web.Camel(string(permission)) + "Hint") }</small>
 		</label>
-		if permission == access.SeeChosenCapital {
-			<div id={ prefix + ".partners" } class="chosen-partners">
-				for _, partner := range choices {
-					<label id={ "permissions.partner." + partner.ID.String() } class="tick">
-						<input id={ "permissions.partner." + partner.ID.String() + ".input" } type="checkbox" checked?={ chosen(partner.ID) } { choose(partner.ID)... }/>
-						<span id={ "permissions.partner." + partner.ID.String() + ".title" }>{ partner.Name }</span>
-					</label>
-				}
-			</div>
-		}
 	}
 }
 
@@ -310,9 +299,9 @@ templ userPermissionsPage(p page, shown userPermissionsShown) {
 				<p id="userPermissions.message" class="refusal" role="alert">{ p.words.Of(shown.refusal) }</p>
 			}
 			<fieldset id="userPermissions.permissions" class="permission-ticks">
-				@permissionTickList(p, "userPermissions", permissionTicks, shown.holds, shown.tick, shown.partners, shown.chose, shown.choose)
+				@permissionTickList(p, "userPermissions", permissionTicks, shown.holds, shown.tick)
 			</fieldset>
-			@tableTicks(p, p.words.Of("users.tables"), p.words.Of("users.tablesHint"), shown.tables, shown.sees, shown.tickTables)
+			@tableTicks(p, p.words.Of("users.tables"), shown.tablesHint(p), shown.tables, shown.sees, shown.tickTables)
 		</div>
 	}
 }

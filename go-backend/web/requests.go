@@ -17,7 +17,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
@@ -49,12 +48,11 @@ func askedIn(p page, request users.RequestView, location *time.Location) string 
 }
 
 // myPermissionsShown is My permissions as the app's screen shows it (redix-api #112): the search typed, the caller's latest request, asked while
-// there is one, the partners and tables they see, the project's time, and what the last change said.
+// there is one, the tables they see - partners among them (#184) -, the project's time, and what the last change said.
 type myPermissionsShown struct {
 	text     string
 	request  users.RequestView
 	asked    bool
-	partners []partners.View
 	tables   []entries.OfferedCategory
 	location *time.Location
 	said     said
@@ -79,17 +77,16 @@ func (s myPermissionsShown) requestText(p page) string {
 }
 
 // myPermissionsOf is My permissions for p's caller with text and said, read through the rules the app's routes answer (users.MyRequestOf,
-// partners.ListOf, entries.SightTablesOf). The error is the database's.
+// entries.SightTablesOf). The error is the database's.
 func (s site) myPermissionsOf(ctx context.Context, p page, text string, saying said) (myPermissionsShown, error) {
 	read := s.Database.Queries()
 	requests, err := users.MyRequestOf(ctx, read, p.project.ID, p.caller.UserID)
-	choices, partnersErr := partners.ListOf(ctx, read, p.project.ID, p.caller)
 	tables, tablesErr := entries.SightTablesOf(ctx, read, p.project.ID, p.caller.Access)
-	shown := myPermissionsShown{text: strings.TrimSpace(text), partners: choices, tables: tables, location: p.location(), said: saying}
+	shown := myPermissionsShown{text: strings.TrimSpace(text), tables: tables, location: p.location(), said: saying}
 	if len(requests) > 0 {
 		shown.request, shown.asked = requests[0], true
 	}
-	return shown, errors.Join(err, partnersErr, tablesErr)
+	return shown, errors.Join(err, tablesErr)
 }
 
 // myPermissionsTab is My permissions in its tab (redix-api #112, #173), for everyone in the project; what Ask for permissions said once it was
@@ -330,15 +327,10 @@ func mineTablesHint(p page) string {
 	return p.words.Of("reports.periodicNotForYou")
 }
 
-// readOnlyTick, readOnlyChoice and readOnlyTables are what a tick does on My permissions: nothing, it only shows.
+// readOnlyTick and readOnlyTables are what a tick does on My permissions: nothing, it only shows.
 func readOnlyTick(access.Permission) templ.Attributes { return templ.Attributes{"disabled": true} }
 
-func readOnlyChoice(uuid.UUID) templ.Attributes { return templ.Attributes{"disabled": true} }
-
 func readOnlyTables([]uuid.UUID, bool) templ.Attributes { return templ.Attributes{"disabled": true} }
-
-// everyPartner chooses every partner listed: My permissions lists the partners whose capital the caller sees.
-func everyPartner(uuid.UUID) bool { return true }
 
 // askedChanged grays Ask for permissions' Send until a tick differs from what the caller holds, as the app's button waits for something asked.
 // A constant of our own, holding no person's data.

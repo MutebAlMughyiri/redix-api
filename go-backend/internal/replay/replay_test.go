@@ -165,12 +165,29 @@ var signedByDotNet = []string{
 }
 
 // removedSinceDotNet are the routes taken away since .NET with the feature they served: a step that asks one is not compared, and the rest of
-// its test is (findings row 303: the invoice QR's match).
-var removedSinceDotNet = []string{"GET /projects/{id}/entries/attachable"}
+// its test is (findings row 303: the invoice QR's match; #184: choosing a partner for someone, a partner now a table ticked as any).
+var removedSinceDotNet = []string{"GET /projects/{id}/entries/attachable", "POST /projects/{id}/users/{id}/partners/{id}",
+	"DELETE /projects/{id}/users/{id}/partners/{id}"}
 
 // removedWithTheirFeature are the tests of a feature taken away since .NET, which nothing replays: the invoice QR's match (findings row 303),
-// and the checks the owner dropped - a VAT number two suppliers share, a count leaving an account out (redix-api #107 D1).
+// the checks the owner dropped - a VAT number two suppliers share, a count leaving an account out (redix-api #107 D1) -, and the capital
+// permissions with their chosen partners, a partner now a table ticked for each person (#184 D1; its Go tests prove the ticks).
 var removedWithTheirFeature = []string{"EntryFileTests.AC_49_2_D6_TheQrCodesMatchAloneIsAnsweredForThePinOverTheList",
+	"CategoriesTests.BR_31_UC_109_RasAlMalsTablesShowEveryPartnerToWhoeverSeesAllCapitalTheChosenOnesToWhoeverTheyAreChosenForAndNoneToAnyoneElse",
+	"MoneyMovementTests.BR_31_SomeoneSeesTheTotalAndTheLineOfThePartnerChosenForThemAndNoOneElses",
+	"MoneyMovementTests.BR_31_UC_109_RasAlMalsReportIsATablePerPartnerEveryOneForWhoeverSeesAllCapitalTheirOwnForAPartnerNoneForAnyoneElseAndTheWholeCapitalForAll",
+	"PartnerDeleteTests.UC_100_ADeletedPartnerCannotBeChosenForSomeone",
+	"PartnersTests.Row190_ManyUnchoosesOfOnePartnerAtTheSameMomentAllAnswerAsDoneAndLeaveItUnchosen",
+	"PartnersTests.UC_106_APersonIsCreatedWithChosenPartnersButNotWithBothCapitalTicksNorAnotherProjectsPartner",
+	"PartnersTests.UC_106_ChoosingAPartnerGivesChosenCapitalAndTakesSeeAllAndTakingChosenCapitalForgetsThePartners",
+	"PartnersTests.UC_106_ChoosingAPartnerOfAnotherProjectOrForSomeoneOutsideIsNotFound",
+	"PartnersTests.UC_106_SeeAllAndChosenCapitalExcludeEachOtherAndARegistrantSeesAll",
+	"PartnersTests.UC_106_WithoutSeeAllCapitalSomeoneSeesOnlyThePartnersChosenForThemAndTheirOwnLoginGivesNoSight",
+	"ReportFilesTests.BR_31_EveryoneReadsTheReportAndSeesOnlyTheirOwnPartnerLineButNoOneElseExports",
+	"ReportFilesTests.R131_D1_AFilesCapitalHoldsOnlyThePartnersItsReaderSeesAndTheWholeCapitalStill",
+	"RevenueTests.BR_31_InTheEntriesListSomeoneSeesTheMoneyOfThePartnerChosenForThemAndNoOneElses",
+	"RevenueTests.BR_31_OnePartnersMoneyReadByItsIdIsLeftToWhoeverItIsChosenForAndWhoeverSeesAllCapital",
+	"PartnersTests.SomeoneWhoIsNoPartnerSeesNoPartners", "AccountHistoryTests.H9_APartnersMoneyShowsOnlyToWhoeverSeesAllCapital",
 	"SuppliersTests.ADisabledSupplierStillHoldsItsVatNumber", "SuppliersTests.APendingSupplierAlreadyHoldsItsVatNumber",
 	"SuppliersTests.AVatNumberAlreadyInTheRegisterIsRefusedToFieldNamingItsSupplier", "SuppliersTests.AVatNumberAnotherSupplierHoldsIsRefusedNamingThatSupplier",
 	"SuppliersTests.AnEditToANumberAnotherSupplierHoldsIsRefused", "MoneyMovementTests.AReconciliationNeedsEveryActiveAccountAndNoOtherProjects"}
@@ -499,6 +516,9 @@ var addedSinceDotNet = map[string]string{
 	"tableCount":             "how many of an item's tables hold an approved entry, beside its name on the side's page (findings row 328)",
 }
 
+// capitalWord is why each word of the capital ticks is retired: they went with them, a partner now a table ticked as any (#184 D1).
+const capitalWord = "a word of the capital ticks, gone with them (#184 D1)"
+
 // droppedCheckWord is why each word of a check the owner dropped is retired: it went with its check (redix-api #107 D1).
 const droppedCheckWord = "a word of a check the owner dropped, gone with it (redix-api #107 D1)"
 
@@ -508,23 +528,27 @@ const invoiceQrWord = "a word of the invoice QR, removed with it (findings row 3
 // retiredSinceDotNet are the names .NET answered that Go no longer does, each retired by a feature built after it, so an answer recorded with one
 // still matches; each names why it went.
 var retiredSinceDotNet = map[string]string{
-	"history.mine":                   "«ما قمت به», which the person chip's «أنا» replaced in every history (UC-069 D6)",
-	"projects.exportSettings":        "«تصدير إعدادات المشروع», the grayed button «أرشفة المشروع» replaced (UC-073 D10)",
-	"supplierVatNumber":              "an entry row's supplier VAT number, which only the share screen's QR comparison read (findings row 303)",
-	"invoiceNumber":                  "an entry's invoice number, from a record nothing wrote since the invoice QR went (findings row 365)",
-	"invoice":                        "an entry's invoice record, which nothing wrote since the invoice QR went (findings row 365)",
-	"expenses.qrRead":                invoiceQrWord,
-	"expenses.qrUnreadable":          invoiceQrWord,
-	"expenses.qrSupplierMissing":     invoiceQrWord,
-	"expenses.qrAddSupplier":         invoiceQrWord,
-	"share.matches":                  invoiceQrWord,
-	"share.amountDiffers":            invoiceQrWord,
-	"share.supplierDiffers":          invoiceQrWord,
-	"suppliers.vatNumberTaken":       droppedCheckWord,
-	"suppliers.holder":               droppedCheckWord,
-	"suppliers.useExisting":          droppedCheckWord,
-	"documents.documentAlreadyKept":  droppedCheckWord,
-	"reconciliations.accountMissing": droppedCheckWord,
+	"history.mine":                     "«ما قمت به», which the person chip's «أنا» replaced in every history (UC-069 D6)",
+	"projects.exportSettings":          "«تصدير إعدادات المشروع», the grayed button «أرشفة المشروع» replaced (UC-073 D10)",
+	"supplierVatNumber":                "an entry row's supplier VAT number, which only the share screen's QR comparison read (findings row 303)",
+	"invoiceNumber":                    "an entry's invoice number, from a record nothing wrote since the invoice QR went (findings row 365)",
+	"invoice":                          "an entry's invoice record, which nothing wrote since the invoice QR went (findings row 365)",
+	"expenses.qrRead":                  invoiceQrWord,
+	"expenses.qrUnreadable":            invoiceQrWord,
+	"expenses.qrSupplierMissing":       invoiceQrWord,
+	"expenses.qrAddSupplier":           invoiceQrWord,
+	"share.matches":                    invoiceQrWord,
+	"share.amountDiffers":              invoiceQrWord,
+	"share.supplierDiffers":            invoiceQrWord,
+	"suppliers.vatNumberTaken":         droppedCheckWord,
+	"suppliers.holder":                 droppedCheckWord,
+	"suppliers.useExisting":            droppedCheckWord,
+	"documents.documentAlreadyKept":    droppedCheckWord,
+	"reconciliations.accountMissing":   droppedCheckWord,
+	"partnerIds":                       "a person's chosen partners, a partner now a table ticked as any (#184 D1)",
+	"permissions.seeAllCapitalHint":    capitalWord,
+	"permissions.seeChosenCapitalHint": capitalWord,
+	"permissions.capitalGroup":         capitalWord,
 }
 
 // withBody holds each route already sent once with a body that is not JSON, before the request it was recorded with: a route .NET answered
@@ -618,6 +642,9 @@ func seed(t *testing.T, database db.DB, names mapping, s step) {
 			t.Fatal(err)
 		}
 		for _, number := range given.Permissions {
+			if _, held := access.Named(string(access.All[number])); !held {
+				continue
+			}
 			for _, permission := range append([]access.Permission{access.All[number]}, upgradedWith[access.All[number]]...) {
 				write(`INSERT INTO project_permissions (id, project_id, user_id, permission) SELECT ?, ?, ?, ? WHERE NOT EXISTS
 					(SELECT 1 FROM project_permissions WHERE project_id = ? AND user_id = ? AND permission = ?)`,
@@ -664,12 +691,48 @@ func seed(t *testing.T, database db.DB, names mapping, s step) {
 	}
 }
 
+// retiredFromRequests are what .NET's requests sent that Go no longer reads, each retired by a feature built after it: a new person's chosen
+// partners and the capital permissions, a partner now a table ticked as any (#184 D1). A request is sent without them, so the rest of it is
+// still compared.
+var retiredFromRequests = struct {
+	fields      []string
+	permissions []string
+}{fields: []string{"partnerIds"}, permissions: []string{"seeallcapital", "seechosencapital"}}
+
+// withoutRetired is the JSON body text without what retiredFromRequests names, its numbers as they were written; any other body as it is.
+func withoutRetired(text string) string {
+	var object map[string]any
+	decoder := json.NewDecoder(strings.NewReader(text))
+	decoder.UseNumber()
+	if decoder.Decode(&object) != nil {
+		return text
+	}
+	retired := false
+	for _, field := range retiredFromRequests.fields {
+		_, sent := object[field]
+		retired = retired || sent
+		delete(object, field)
+	}
+	if permissions, listed := object["permissions"].([]any); listed {
+		kept := slices.DeleteFunc(slices.Clone(permissions), func(permission any) bool {
+			return slices.Contains(retiredFromRequests.permissions, strings.ToLower(fmt.Sprint(permission)))
+		})
+		retired = retired || len(kept) != len(permissions)
+		object["permissions"] = kept
+	}
+	if !retired {
+		return text
+	}
+	kept, _ := json.Marshal(object)
+	return string(kept)
+}
+
 // send asks the Go API what s asked the .NET API, with .NET's values replaced by Go's.
 func send(handler http.Handler, names mapping, s step) *httptest.ResponseRecorder {
 	var body []byte
 	var text string
 	if json.Unmarshal(s.Body, &text) == nil {
-		body = []byte(names.into(text))
+		body = []byte(names.into(withoutRetired(text)))
 	} else {
 		var file struct {
 			Base64 string `json:"base64"`
@@ -811,6 +874,10 @@ var sets = map[string]bool{"permissions": true}
 // still matches: whoever starts a project holds SeeProjectHistory (UC-069 D1, D7) and ManageProjectFiles (UC-073 D2).
 var addedSinceDotNetTo = map[string][]string{"permissions": {"seeProjectHistory", "manageProjectFiles"}}
 
+// retiredSinceDotNetFrom are the names .NET's sets held that Go's never do, each retired by a feature built after it, so a set recorded with
+// one still matches: the capital permissions, a partner now a table ticked as any (#184 D1).
+var retiredSinceDotNetFrom = map[string][]string{"permissions": {"seeAllCapital", "seeChosenCapital"}}
+
 func sorted(items []any) []any {
 	kept := slices.Clone(items)
 	slices.SortFunc(kept, func(a, b any) int { return strings.Compare(fmt.Sprint(a), fmt.Sprint(b)) })
@@ -861,6 +928,7 @@ func same(names mapping, path, key string, net, got any) []string {
 		got, ok := got.([]any)
 		if ok && sets[key] {
 			got = slices.DeleteFunc(slices.Clone(got), func(item any) bool { return slices.Contains(addedSinceDotNetTo[key], fmt.Sprint(item)) })
+			net = slices.DeleteFunc(slices.Clone(net), func(item any) bool { return slices.Contains(retiredSinceDotNetFrom[key], fmt.Sprint(item)) })
 		}
 		if !ok || len(got) != len(net) {
 			return []string{fmt.Sprintf("%s: %d items in .NET's answer, %v in Go's", path, len(net), got)}

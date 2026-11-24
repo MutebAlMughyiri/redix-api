@@ -51,7 +51,7 @@ One SQLite file holds both sides (N9). A table whose rows belong to one project,
 | Side | Tables |
 | --- | --- |
 | Core (16, with the 13 lookup tables) | config_values, devices, email_codes, history, inactive_members, notification_entries, notifications, project_permissions, project_role_names, project_structure_sources, projects, system_permissions, translation_keys, translations, user_default_projects, users |
-| A project's (32) | account_custodians, accounts, attachments, capital_movement_details, categories, chosen_partners, contract_attachments, contractor_payment_details, contracts, default_columns, documents, entries, entry_attachments, entry_decisions, expense_details, item_columns, items, partner_users, partners, payment_method_accounts, payment_methods, periodic_reports, project_time_zones, purchase_details, reconciliation_balances, reconciliations, revenue_details, subgroups, supplier_default_items, suppliers, transfers, units |
+| A project's (32) | account_custodians, accounts, attachments, capital_movement_details, categories, contract_attachments, contractor_payment_details, contracts, default_columns, documents, entries, entry_attachments, entry_decisions, expense_details, item_columns, items, partner_users, partners, payment_method_accounts, payment_methods, periodic_reports, project_time_zones, purchase_details, reconciliation_balances, reconciliations, revenue_details, subgroups, supplier_default_items, suppliers, transfers, units |
 
 The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole until release 2, and the notifications stay core, since the bell spans projects (D6).
 
@@ -228,8 +228,8 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | ApproveProjects | Sees the registered projects, and approves or rejects them (BR-29, BR-34). |
 | ManageUsers | Adds people to one project and ticks their permissions in it (FR-02, BR-29). |
 | ReadProject | Sees one project and everything in it (BR-31). |
-| SeeAllCapital | Sees every partner in one project and their capital (BR-31). Holding it takes `see_chosen_capital` (redix-api #106). |
-| SeeChosenCapital | Sees only the partners of one project chosen for them, and their capital (BR-31, redix-api #106). Holding it takes `see_all_capital`. |
+| SeeAllCapital | Retired 24 Nov 2026 (redix-api #184 D1): kept in the enum only for the History lines that name it; no row holds it. |
+| SeeChosenCapital | Retired 24 Nov 2026 (redix-api #184 D1), as SeeAllCapital. |
 | ManageProject | Renames one project, adds, renames and deletes its units, and closes it (FR-04, BR-38). |
 | ManageStructure | Shapes one project's expense structure: its categories, items, subgroups and columns (FR-05, FR-38, FR-39, FR-41). |
 | ManageSettings | Keeps one project's payment methods, accounts, partners, suppliers and contracts (FR-40, FR-22, UC-016, FR-06, FR-07). |
@@ -961,9 +961,9 @@ erDiagram
     partners ||--o| partner_users : "partner_id"
     projects ||--o{ partner_users : "project_id"
     users ||--o{ partner_users : "user_id"
-    partners ||--o{ chosen_partners : "partner_id"
-    projects ||--o{ chosen_partners : "project_id"
-    users ||--o{ chosen_partners : "user_id"
+    partners ||--o{ unseen_partners : "partner_id"
+    projects ||--o{ unseen_partners : "project_id"
+    users ||--o{ unseen_partners : "user_id"
 ```
 
 ### accounts
@@ -1108,22 +1108,24 @@ Unique: `project_id, user_id, contract_id`.
 
 Other indexes: `contract_id`; `user_id`.
 
-The view `entry_tables` names each entry's table, the one owner every sum reads: a contractor's payment is its contract's, any other expense or revenue its group's; a capital movement has none (redix-api #106 G1).
+The view `entry_tables` names each entry's table, the one owner every sum reads: a contractor's payment is its contract's, any other expense or revenue its group's, a capital movement its partner's (#184, #76 row 359).
 
-### chosen_partners
+### unseen_partners
 
-Which partners each person sees in each project, beside seeing them all (BR-31, redix-api #106).
+The partners each person does not see in each project, as `unseen_groups` keeps the groups: a partner is a table ticked for each person, the capital permissions and `chosen_partners` retired (redix-api #184, migration 00029, which turned who saw which partner into these rows).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | project_id | TEXT (UUID) | not null | FK | `projects.id` |
 | user_id | TEXT (UUID) | not null | FK | `users.id` |
-| partner_id | TEXT (UUID) | not null | FK | `partners.id` |
+| partner_id | TEXT (UUID) | not null | FK | `partners.id`, deleted with it |
 
 Unique: `project_id, user_id, partner_id`.
 
 Other indexes: `partner_id`; `user_id`.
+
+The view `unseen_tables` is the one answer to which tables a person does not see: the groups, contracts and partners unticked for them, none in a project whose users they manage, and never the partner they sign in as (#184 D2, D3).
 
 ## Reports, history and notifications
 

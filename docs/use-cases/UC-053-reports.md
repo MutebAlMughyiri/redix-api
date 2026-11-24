@@ -4,7 +4,7 @@
 
 **Purpose:** issue the numbered periodic report that replaces the manual statement, and give it and the other reports as files: the periodic report as a PDF laid out as report 23 and as a workbook with live totals; the VAT statement as the accountant's workbook; an item's report and the contracts report as a PDF and a workbook.
 
-**Who uses it:** whoever holds `SeeReports` («يرى التقارير») reads a report, seeing only their own partner line (BR-31). Whoever holds `GenerateReports` («يُصدر التقارير») issues the next one and takes every report's Excel and PDF; a file's رأس المال holds only the partners its reader may see (`PartnerSight`), its اجمالي الكل still the whole capital, as the summary's line is (BR-31). `MoveMoney` no longer issues, and the files no longer need `SeeAllCapital` (redix-api #131).
+**Who uses it:** whoever holds `SeeReports` («يرى التقارير») reads a report, seeing the lines of the partners whose tables are ticked for them (BR-31, #184). Whoever holds `GenerateReports` («يُصدر التقارير») issues the next one and takes every report's Excel and PDF; a file's رأس المال holds only the partners its reader may see (`PartnerSight`), its اجمالي الكل still the whole capital, as the summary's line is (BR-31). `MoveMoney` no longer issues, and the files no longer need `SeeAllCapital` (redix-api #131).
 
 | Route | Needs | What it does |
 | --- | --- | --- |

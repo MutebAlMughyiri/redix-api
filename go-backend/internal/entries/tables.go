@@ -502,7 +502,7 @@ func ItemTablesOf(c changes.Change, itemID uuid.UUID, held access.Access) ([]Ite
 		}
 	}
 	for _, partner := range partners {
-		if !partner.IsDeleted && held.SeesCapitalOf(c.ProjectID, partner.ID) {
+		if !partner.IsDeleted {
 			views = append(views, ItemTableView{ID: partner.ID, Kind: named{partnerTable, tableKinds}, Name: partner.Name, place: partner.SortOrder})
 		}
 	}
@@ -533,7 +533,8 @@ func SightTablesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, h
 	items, itemsErr := q.ItemsOf(ctx, projectID)
 	subgroups, subgroupsErr := q.SubgroupsOf(ctx, projectID)
 	projectContracts, contractsErr := q.ContractsOf(ctx, projectID)
-	if err := errors.Join(err, itemsErr, subgroupsErr, contractsErr); err != nil {
+	projectPartners, partnersErr := q.PartnersOf(ctx, projectID)
+	if err := errors.Join(err, itemsErr, subgroupsErr, contractsErr, partnersErr); err != nil {
 		return nil, err
 	}
 	listed := func(id uuid.UUID) bool {
@@ -543,10 +544,15 @@ func SightTablesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, h
 	for _, category := range categories {
 		view := OfferedCategory{ID: category.ID, Name: category.Name}
 		for _, item := range items {
-			if item.CategoryID != category.ID || item.Type == int64(structure.Capital) {
+			if item.CategoryID != category.ID {
 				continue
 			}
 			var placed []ItemTableView
+			for _, partner := range projectPartners {
+				if item.Type == int64(structure.Capital) && !partner.IsDeleted {
+					placed = append(placed, ItemTableView{ID: partner.ID, Kind: named{partnerTable, tableKinds}, Name: partner.Name, place: partner.SortOrder})
+				}
+			}
 			for _, subgroup := range subgroups {
 				if subgroup.ItemID == item.ID {
 					kind, name := subgroupTable, subgroup.Name

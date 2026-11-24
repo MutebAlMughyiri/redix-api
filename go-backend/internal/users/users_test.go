@@ -63,19 +63,21 @@ func field(answer any, name string) any { return testapi.Field(answer, name) }
 
 func (a api) users() string { return "/projects/" + project.String() + "/users" }
 
-func TestFR02_AManagerAddsSomeoneWithReadProjectTheTicksAPartnerAndARoleName(t *testing.T) {
+// FR-02, #184 D1: a new person holds ReadProject, the permissions ticked and a role name, and sees every table but those left unticked, a
+// partner's among them.
+func TestFR02_AManagerAddsSomeoneWithReadProjectTheTicksAPartnerUntickedAndARoleName(t *testing.T) {
 	a := newAPI(t)
 	code, answer := a.ask("POST", a.users(), `{"displayName":" B ","username":" b ","mobile":"","email":"b@example.com","temporaryPassword":"Temporary-1",
-		"permissions":["recordEntries","seeChosenCapital"],"partnerIds":["`+partner.String()+`"],"roleName":" مشرف ميداني "}`, a.as(a.manager))
+		"permissions":["recordEntries"],"unseenTableIds":["`+partner.String()+`"],"roleName":" مشرف ميداني "}`, a.as(a.manager))
 	if code != 201 || field(answer, "username") != "b" || field(answer, "displayName") != "B" || field(answer, "mustChangePassword") != true {
 		t.Fatalf("%d %v", code, answer)
 	}
 	projects := field(answer, "projects").([]any)
 	held := projects[0].(map[string]any)
-	if got := held["permissions"].([]any); len(got) != 3 || got[0] != "readProject" || got[1] != "seeChosenCapital" || got[2] != "recordEntries" {
+	if got := held["permissions"].([]any); len(got) != 2 || got[0] != "readProject" || got[1] != "recordEntries" {
 		t.Errorf("permissions in .NET's order: %v", got)
 	}
-	if held["roleName"] != "مشرف ميداني" || len(held["partnerIds"].([]any)) != 1 || held["isInactive"] != false {
+	if unseen := texts(held["unseenTables"]); held["roleName"] != "مشرف ميداني" || len(unseen) != 1 || unseen[0] != partner.String() || held["isInactive"] != false {
 		t.Errorf("%v", held)
 	}
 }
@@ -92,17 +94,17 @@ func TestFR02_ANewPersonIsRefusedForEachReason(t *testing.T) {
 	}
 	token := a.as(a.manager)
 	for change, want := range map[string]string{
-		`{"username":""}`:                                      "invalidUsername",
-		`{"temporaryPassword":"short"}`:                        "weakPassword",
-		`{"displayName":""}`:                                   "invalidName",
-		`{"mobile":"٠٥٠"}`:                                     "invalidMobile",
-		`{"email":""}`:                                         "emailInvalid",
-		`{"username":"MANAGER"}`:                               "usernameTaken",
-		`{"email":"manager@example.com"}`:                      "emailTaken",
-		`{"permissions":["approveProjects"]}`:                  "invalidPermission",
-		`{"permissions":["seeAllCapital","seeChosenCapital"]}`: "invalidPermission",
-		`{"roleName":"` + strings.Repeat("م", 51) + `"}`:       "invalidRoleName",
-		`{"permissions":["seeChosenCapital"],"partnerIds":["` + uuid.NewString() + `"]}`: "unknownPartner",
+		`{"username":""}`:                                 "invalidUsername",
+		`{"temporaryPassword":"short"}`:                   "weakPassword",
+		`{"displayName":""}`:                              "invalidName",
+		`{"mobile":"٠٥٠"}`:                                "invalidMobile",
+		`{"email":""}`:                                    "emailInvalid",
+		`{"username":"MANAGER"}`:                          "usernameTaken",
+		`{"email":"manager@example.com"}`:                 "emailTaken",
+		`{"permissions":["approveProjects"]}`:             "invalidPermission",
+		`{"permissions":["seeAllCapital"]}`:               "badRequest",
+		`{"roleName":"` + strings.Repeat("م", 51) + `"}`:  "invalidRoleName",
+		`{"unseenTableIds":["` + uuid.NewString() + `"]}`: "unknownTable",
 	} {
 		if code, answer := a.ask("POST", a.users(), base(change), token); code < 400 || field(answer, "code") != want {
 			t.Errorf("%s: %d %v, want %s", change, code, answer, want)
@@ -141,21 +143,43 @@ func TestD7_MembersComeInArabicDictionaryOrderTheInactiveLeftOut(t *testing.T) {
 	}
 }
 
-func TestBR31_SeeingAllCapitalTakesSeeingChosenPartnersAwayAndItsPartners(t *testing.T) {
+// #184 D1-D3 (the owner, 24 Nov 2026): a partner is ticked and unticked as any table, and the capital permissions are gone; whoever manages the
+// users sees every table, and a partner always sees their own, whatever is ticked.
+func TestR184_APartnerIsATableTickedForEachPersonButManagersAndThePartnerThemselvesAlwaysSeeIt(t *testing.T) {
 	a := newAPI(t)
 	person := a.person("b", "B", project, access.ReadProject)
 	path := a.users() + "/" + person.String()
 	token := a.as(a.manager)
-	if code, answer := a.ask("POST", path+"/partners/"+partner.String(), ``, token); code != 200 {
-		t.Fatalf("choose: %d %v", code, answer)
+	unseen := func() []string {
+		t.Helper()
+		_, answer := a.ask("GET", a.users(), ``, token)
+		for _, listed := range answer.([]any) {
+			if field(listed, "id") == person.String() {
+				return texts(field(listed, "projects").([]any)[0].(map[string]any)["unseenTables"])
+			}
+		}
+		t.Fatal("the person is not listed")
+		return nil
 	}
-	code, answer := a.ask("POST", path+"/permissions/SeeAllCapital", ``, token)
-	held := field(answer, "projects").([]any)[0].(map[string]any)
-	if code != 200 || len(held["partnerIds"].([]any)) != 0 || strings.Contains(strings.Join(texts(held["permissions"]), " "), "seeChosenCapital") {
-		t.Errorf("%d %v", code, held)
+	if code, answer := a.ask("POST", path+"/tables", `{"seen":false,"tableIds":["`+partner.String()+`"]}`, token); code != 200 {
+		t.Fatalf("unticking the partner: %d %v", code, answer)
 	}
-	if code, _ := a.ask("POST", path+"/partners/"+uuid.NewString(), ``, token); code != 404 {
-		t.Errorf("a partner not the project's: %d", code)
+	if got := unseen(); len(got) != 1 || got[0] != partner.String() {
+		t.Errorf("the partner unticked: %v", got)
+	}
+	for _, retired := range []string{path + "/permissions/SeeAllCapital", path + "/partners/" + partner.String()} {
+		if code, _ := a.ask("POST", retired, ``, token); code < 400 {
+			t.Errorf("%s: %d, want it refused", retired, code)
+		}
+	}
+	a.exec(`INSERT INTO partner_users (partner_id, project_id, user_id) VALUES (?, ?, ?)`, partner, project, person)
+	if got := unseen(); len(got) != 0 {
+		t.Errorf("a partner unticked for themselves: %v", got)
+	}
+	a.exec(`DELETE FROM partner_users WHERE user_id = ?`, person)
+	a.exec(`INSERT INTO project_permissions (id, project_id, user_id, permission) VALUES (?, ?, ?, 'ManageUsers')`, uuid.NewString(), project, person)
+	if got := unseen(); len(got) != 0 {
+		t.Errorf("a table unticked for someone managing the users: %v", got)
 	}
 }
 

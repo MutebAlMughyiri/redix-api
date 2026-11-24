@@ -3426,10 +3426,10 @@ func TestWeb_R173_UC008_NewUserAsksWhatTheAppsScreenAsks(t *testing.T) {
 	has(t, form, `id="newUser.name.hint"`)
 	has(t, form, `id="newUser.password.hint"`)
 	has(t, form, `<input id="newUser.readProject.input" type="checkbox" checked disabled name="permission" value="ReadProject">`)
-	has(t, form, `data-excludes="newUser.seeChosenCapital.input"`)
-	has(t, form, `<p id="newUser.permissions.capitalGroup" class="section-title">`)
+	lacks(t, form, `seeChosenCapital`)
+	lacks(t, form, `seeAllCapital`)
 	has(t, form, `<p id="newUser.permissions.reportsGroup" class="section-title">`)
-	has(t, form, `<input id="permissions.partner.`+partner+`.input" type="checkbox" name="partner" value="`+partner+`">`)
+	has(t, form, `<input id="tables.table.`+partner+`.input" type="checkbox" checked data-table name="seen" value="`+partner+`">`)
 	has(t, form, `<input id="tables.table.`+w.table+`.input" type="checkbox" checked data-table name="seen" value="`+w.table+`">`)
 	has(t, form, `<input id="tables.item.`+w.item+`.input" type="checkbox" checked data-item>`)
 	lacks(t, form, `value="ApproveProjects"`)
@@ -3441,13 +3441,12 @@ func TestWeb_R173_UC008_NewUserAddsThePersonWithWhatIsTicked(t *testing.T) {
 	w.home()
 	typed := func(username string, permissions ...string) url.Values {
 		return url.Values{"name": {"User E"}, "username": {username}, "mobile": {""}, "email": {username + "@example.com"}, "password": {"Temporary-77"},
-			"roleName": {"محاسب"}, "permission": permissions, "partner": {partner}}
+			"roleName": {"محاسب"}, "permission": permissions, "seen": {}}
 	}
-	refused := w.browser.Send("POST", "/users/new", typed("user.e", "SeeAllCapital", "SeeChosenCapital")).Body.String()
+	refused := w.browser.Send("POST", "/users/new", typed("user.e", "ApproveProjects")).Body.String()
 	has(t, refused, `<p id="newUser.message" class="refusal" role="alert">لا تُمنح هذه الصلاحية داخل مشروع.</p>`)
 	has(t, refused, `<input id="newUser.username" name="username" required autocomplete="off" value="user.e">`)
 	has(t, refused, `<input id="newUser.password" name="password" type="password" autocomplete="new-password" required>`)
-	has(t, refused, `<input id="newUser.seeAllCapital.input" type="checkbox" checked data-excludes="newUser.seeChosenCapital.input" name="permission" value="SeeAllCapital">`)
 	added := w.browser.Send("POST", "/users/new", typed("user.e", "RecordEntries", "SeeChosenCapital")).Body.String()
 	has(t, added, `<h3 id="user.title">User E</h3>`)
 	has(t, added, `<dd id="user.roleName">محاسب</dd>`)
@@ -3457,18 +3456,18 @@ func TestWeb_R173_UC008_NewUserAddsThePersonWithWhatIsTicked(t *testing.T) {
 	if err := read.QueryRow("SELECT id FROM users WHERE username = 'user.e'").Scan(&person); err != nil {
 		t.Fatal(err)
 	}
-	var permissions, chosen, unseen int
+	var permissions, unseenPartner, unseen int
 	for query, into := range map[string]*int{
-		"SELECT count(*) FROM project_permissions WHERE user_id = ? AND permission IN ('ReadProject', 'RecordEntries', 'SeeChosenCapital')": &permissions,
-		"SELECT count(*) FROM chosen_partners WHERE user_id = ? AND partner_id = '" + partner + "'":                                         &chosen,
-		"SELECT count(*) FROM unseen_groups WHERE user_id = ? AND subgroup_id = '" + w.table + "'":                                          &unseen,
+		"SELECT count(*) FROM project_permissions WHERE user_id = ?":                                &permissions,
+		"SELECT count(*) FROM unseen_partners WHERE user_id = ? AND partner_id = '" + partner + "'": &unseenPartner,
+		"SELECT count(*) FROM unseen_groups WHERE user_id = ? AND subgroup_id = '" + w.table + "'":  &unseen,
 	} {
 		if err := read.QueryRow(query, person).Scan(into); err != nil {
 			t.Fatal(query, err)
 		}
 	}
-	if permissions != 3 || chosen != 1 || unseen != 1 {
-		t.Errorf("the new person holds %d of the three permissions, %d chosen partner, %d unseen table", permissions, chosen, unseen)
+	if permissions != 2 || unseenPartner != 1 || unseen != 1 {
+		t.Errorf("the new person holds %d permissions, want 2, a retired one dropped; %d unseen partner, %d unseen table", permissions, unseenPartner, unseen)
 	}
 	seen := typed("user.f", "RecordEntries")
 	seen.Set("seen", w.table)
@@ -3525,7 +3524,7 @@ func TestWeb_R173_UC008_PermissionsShowWhatThePersonHoldsAsTheAppsScreen(t *test
 	has(t, page, tick("userPermissions.recordEntries", true))
 	has(t, page, tick("userPermissions.manageUsers", false))
 	has(t, page, `hx-post="/user/`+builder.String()+`/permission/RecordEntries"`)
-	has(t, page, `hx-post="/user/`+builder.String()+`/partner/`+partner+`"`)
+	has(t, page, `hx-post="/user/`+builder.String()+`/tables?table=`+partner+`"`)
 	has(t, page, `hx-post="/user/`+builder.String()+`/tables?table=`+w.table+`"`)
 	has(t, page, tick("tables.table."+w.table, true))
 	lacks(t, page, `value="ApproveProjects"`)
@@ -3547,12 +3546,8 @@ func TestWeb_R173_UC008_EachTickIsKeptAtOnceAsTheAppsScreenKeepsIt(t *testing.T)
 	given := w.browser.Send("POST", person+"/permission/RecordEntries", held).Body.String()
 	has(t, given, tick("userPermissions.recordEntries", true))
 	has(t, given, `<p id="user.permissionsLine" class="hint details-foot">الصلاحيات: 2</p>`)
-	w.browser.Send("POST", person+"/permission/SeeAllCapital", held)
-	chosen := w.browser.Send("POST", person+"/permission/SeeChosenCapital", held).Body.String()
-	has(t, chosen, tick("userPermissions.seeChosenCapital", true))
-	has(t, chosen, tick("userPermissions.seeAllCapital", false))
-	has(t, w.browser.Send("POST", person+"/partner/"+partner, held).Body.String(), `<input id="permissions.partner.`+partner+`.input" type="checkbox" checked `)
-	has(t, w.browser.Send("POST", person+"/partner/"+partner, nil).Body.String(), `<input id="permissions.partner.`+partner+`.input" type="checkbox" hx-post=`)
+	has(t, w.browser.Send("POST", person+"/tables?table="+partner, nil).Body.String(), tick("tables.table."+partner, false))
+	has(t, w.browser.Send("POST", person+"/tables?table="+partner, held).Body.String(), tick("tables.table."+partner, true))
 	between := w.browser.Send("POST", person+"/tables?table="+w.table, nil).Body.String()
 	has(t, between, tick("tables.table."+w.table, false))
 	has(t, between, tick("tables.table."+floor, true))
@@ -3567,7 +3562,7 @@ func TestWeb_R173_UC008_EachTickIsKeptAtOnceAsTheAppsScreenKeepsIt(t *testing.T)
 	out := w.browser.Send("POST", person+"/permission/ReadProject", nil).Body.String()
 	lacks(t, out, `id="userPermissions.name"`)
 	has(t, out, `<aside id="web.details" class="details" aria-live="polite" hx-swap-oob="true"></aside>`)
-	for _, path := range []string{"/user/" + uuid.NewString() + "/permission/RecordEntries", "/user/x/permission/RecordEntries", person + "/partner/x",
+	for _, path := range []string{"/user/" + uuid.NewString() + "/permission/RecordEntries", "/user/x/permission/RecordEntries", person + "/permission/SeeAllCapital",
 		"/user/" + w.manager.String() + "/tables?table=x"} {
 		if code := w.browser.Send("POST", path, held).Code; code != http.StatusNotFound {
 			t.Errorf("%s: %d", path, code)
@@ -3629,12 +3624,10 @@ func TestWeb_R173_R112_MyPermissionsShowsWhatTheCallerHoldsAsTheAppsScreen(t *te
 	lacks(t, found, `id="myPermissions.manageUsers.input"`)
 	w.home()
 	partner := w.partner("الشريك A", "")
-	w.browser.Send("POST", "/user/"+builder.String()+"/partner/"+partner, url.Values{"held": {"on"}})
 	w.browser.Send("POST", "/user/"+builder.String()+"/tables?table="+w.table, nil)
 	seeing := w.memberBrowser(builder).Send("GET", "/tab/myPermissions", nil).Body.String()
 	has(t, seeing, `<p id="tables.heading.hint" class="hint">التقرير الدوري لمن يرى كل الجداول</p>`)
-	has(t, seeing, `<input id="myPermissions.seeChosenCapital.input" type="checkbox" checked disabled>`)
-	has(t, seeing, `<input id="permissions.partner.`+partner+`.input" type="checkbox" checked disabled>`)
+	has(t, seeing, `<input id="tables.table.`+partner+`.input" type="checkbox" checked disabled>`)
 }
 
 func TestWeb_R173_R112_AskingNeedsAProjectAndAnswersAFailingDatabase(t *testing.T) {
@@ -3671,7 +3664,7 @@ func TestWeb_R173_R112_AskForPermissionsAndWithdrawAsTheAppsScreens(t *testing.T
 	has(t, asking, `id="permissionRequest.send" class="primary small" type="button" disabled`)
 	has(t, asking, `<input id="permissionRequest.readProject.input" type="checkbox" checked disabled name="permission" value="ReadProject">`)
 	has(t, asking, `<input id="permissionRequest.recordEntries.input" type="checkbox" checked name="permission" value="RecordEntries">`)
-	has(t, asking, `data-excludes="permissionRequest.seeChosenCapital.input"`)
+	lacks(t, asking, `seeChosenCapital`)
 	wanted := url.Values{"permission": {"ManageUsers", "SeeReports"}}
 	dialog := browser.Send("GET", "/details/permission-request?"+wanted.Encode(), nil).Body.String()
 	has(t, dialog, `id="permissionRequest.reason"`)
@@ -5218,4 +5211,22 @@ func TestWeb_R175_UC010_ConfirmingAnEmailAnswersAFailingDatabaseWith500(t *testi
 			t.Errorf("confirming with the database failing at its call %d answers %d", n, answered.Code)
 		}
 	}
+}
+
+// #184 D2, D3 (the owner, 24 Nov 2026): on a person's Permissions, every table stands gray for someone who manages the users, and a partner's
+// own table for that partner, the hint saying why: they see them whatever is ticked.
+func TestWeb_R184_ThePermissionsOfAManagerOrAPartnerShowTheTablesTheyAlwaysSeeGray(t *testing.T) {
+	w := newWorking(t)
+	builder := w.member("User B", "")
+	own := w.partner("الشريك B", builder.String())
+	other := w.partner("الشريك C", "")
+	w.home()
+	page := w.browser.Send("GET", "/tab/userPermissions?user="+builder.String(), nil).Body.String()
+	has(t, page, `<input id="tables.table.`+own+`.input" type="checkbox" checked disabled>`)
+	has(t, page, `hx-post="/user/`+builder.String()+`/tables?table=`+other+`"`)
+	has(t, page, "يرى الشريك جدوله دائماً.")
+	w.Ask("POST", w.path+"/users/"+builder.String()+"/permissions/ManageUsers", ``, w.token)
+	managing := w.browser.Send("GET", "/tab/userPermissions?user="+builder.String(), nil).Body.String()
+	has(t, managing, `<input id="tables.table.`+other+`.input" type="checkbox" checked disabled>`)
+	has(t, managing, "من يدير المستخدمين يرى كل الجداول.")
 }
