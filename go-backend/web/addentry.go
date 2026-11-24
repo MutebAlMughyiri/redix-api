@@ -388,7 +388,7 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 		return
 	}
 	if form.said.refusal = form.whatIsWrong(); p.finished() {
-		form.said.refusal = "projects.projectFinished"
+		form.said.refusal = "expenses.projectFinished"
 	}
 	if form.said.refusal == "" {
 		form.file, form.said.refusal, err = s.keepEntryFile(r, p, form.file)
@@ -405,7 +405,7 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 	if entryID == uuid.Nil {
 		entryID = uuid.Must(uuid.NewV7())
 	}
-	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+	err = s.change(r, p, func(c changes.Change) error {
 		return keep(c, form.request(entryID, send))
 	})
 	var refused changes.Refusal
@@ -503,7 +503,7 @@ func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request) {
 		tab = "changeEntry"
 	}
 	var added store.Supplier
-	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
+	err := s.change(r, p, func(c changes.Change) (err error) {
 		added, err = suppliers.Add(c, suppliers.Request{Name: typed.Get("quickAddName"), VatNumber: typed.Get("quickAddVatNumber")})
 		return err
 	})
@@ -552,7 +552,7 @@ func (s site) keepEntryFile(r *http.Request, p page, carried store.Attachment) (
 	if err != nil || len(content) == 0 || !p.may(access.AttachFiles) {
 		return carried, "", nil
 	}
-	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
+	err = s.change(r, p, func(c changes.Change) (err error) {
 		carried, _, err = attachments.Keep(c, s.AttachmentsFolder, content, fileName, false)
 		return err
 	})

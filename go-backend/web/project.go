@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
@@ -48,6 +49,17 @@ func (p page) location() *time.Location { return zones.Location(p.project.TimeZo
 
 // finished says whether the project p's caller works in is finished, so it only reads (AC-04.1).
 func (p page) finished() bool { return p.project.Status == "finished" }
+
+// change runs act as one change to p's project, as a route the API gates with Changes runs it: refused projectFinished in a finished project
+// (AC-04.1), as access.Gate.Changes refuses the app's, each page saying it in its own words as the app does; otherwise Writer.Run's. The one
+// place the web refuses a finished project, every change of a gated area through it (findings row 375). The error is the refusal, or the
+// database's.
+func (s site) change(r *http.Request, p page, act func(changes.Change) error) error {
+	if p.finished() {
+		return changes.Refuse(http.StatusConflict, "projectFinished")
+	}
+	return changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, act)
+}
 
 // statusWord is the word of a project's status, as the app's project list chips it.
 func statusWord(status string) string {

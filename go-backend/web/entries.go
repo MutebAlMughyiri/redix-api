@@ -147,7 +147,7 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	shown := said{notice: map[string]string{"send": "expenses.sent", "remove": "swipe.removed"}[action]}
-	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+	err := s.change(r, p, func(c changes.Change) error {
 		switch action {
 		case "approve":
 			_, notApproved, err := entries.ApproveEach(c, p.caller, []uuid.UUID{entryID})

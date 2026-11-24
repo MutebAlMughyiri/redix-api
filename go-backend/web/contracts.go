@@ -313,11 +313,11 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request) {
 		terms, _ = typed.terms()
 	}
 	if p.finished() {
-		refusal = "projects.projectFinished"
+		refusal = "contracts.projectFinished"
 	}
 	if refusal == "" {
 		contractID := contract.ID
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+		err = s.change(r, p, func(c changes.Change) error {
 			if known {
 				return act(c, contractID, typed, terms)
 			}
@@ -369,7 +369,7 @@ func (s site) keepContractDocuments(r *http.Request, p page, carried []store.Att
 	if err != nil || !p.may(access.AttachFiles) {
 		return carried, "", nil
 	}
-	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+	err = s.change(r, p, func(c changes.Change) error {
 		for _, file := range files {
 			if len(file.Content) == 0 {
 				continue

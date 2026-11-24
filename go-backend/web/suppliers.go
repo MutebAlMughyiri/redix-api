@@ -188,10 +188,10 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 	}
 	refusal, holder := "", ""
 	if p.finished() {
-		refusal = "projects.projectFinished"
+		refusal = "suppliers.projectFinished"
 	} else {
 		supplierID := supplier.ID
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+		err = s.change(r, p, func(c changes.Change) error {
 			if known {
 				return act(c, supplierID, typed)
 			}

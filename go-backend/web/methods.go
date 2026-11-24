@@ -149,7 +149,7 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request) {
 	}
 	refusal := "paymentMethods.projectFinished"
 	if !p.finished() {
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
+		err = s.change(r, p, func(c changes.Change) (err error) {
 			switch action {
 			case "add":
 				methodID, err = settings.CreatePaymentMethod(c, r.PostFormValue("name"), settings.PaysFromAccounts(tickedAccounts(r)))

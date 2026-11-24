@@ -93,7 +93,7 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
 		answer.refusal = "documents.fileRequired"
 	case answer.refusal == "":
 		var done projectfile.Loaded
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
+		err = s.change(r, p, func(c changes.Change) (err error) {
 			done, err = projectfile.Load(c, content)
 			return err
 		})

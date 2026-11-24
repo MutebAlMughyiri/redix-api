@@ -190,10 +190,10 @@ func (s site) keepPartner(w http.ResponseWriter, r *http.Request) {
 	deleting := r.PathValue("action") == "delete"
 	refusal := ""
 	if p.finished() {
-		refusal = "projects.projectFinished"
+		refusal = "partners.projectFinished"
 	} else {
 		partnerID := editing.ID
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+		err = s.change(r, p, func(c changes.Change) error {
 			switch {
 			case deleting:
 				return partners.Delete(c, p.caller, editing.ID)

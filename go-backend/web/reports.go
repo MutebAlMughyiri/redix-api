@@ -85,9 +85,9 @@ func (s site) issueReport(w http.ResponseWriter, r *http.Request) {
 	}
 	shown := said{notice: "reports.issued"}
 	if p.finished() {
-		shown = said{refusal: "projects.projectFinished"}
+		shown = said{refusal: "reports.projectFinished"}
 	} else {
-		err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+		err := s.change(r, p, func(c changes.Change) error {
 			_, err := reports.IssueNext(c)
 			return err
 		})

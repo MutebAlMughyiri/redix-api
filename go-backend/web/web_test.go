@@ -1512,7 +1512,7 @@ func TestWeb_R166_UC022_AddEntrySaysWhyNotAndKeepsWhatWasTyped(t *testing.T) {
 		t.Fatalf("closing: %d %v", code, answer)
 	}
 	finished := w.browser.Send("POST", "/entry", w.typedEntry("50", true)).Body.String()
-	has(t, finished, "هذا المشروع منتهٍ، فلا يمكن تغييره.")
+	has(t, finished, "هذا المشروع منتهٍ، ولا يمكن تغيير شيء فيه.")
 	has(t, w.browser.Send("GET", "/tab/entries", nil).Body.String(), `id="entries.new" class="primary small" type="button" disabled`)
 	if w.entriesKept(1) != 0 {
 		t.Errorf("a finished project records nothing: %d", w.entriesKept(1))
@@ -2059,7 +2059,7 @@ func TestWeb_R168_AnAccountsActionsAreGatedAsTheAppsRoutesAre(t *testing.T) {
 	if code, answer := w.Ask("POST", w.path+"/close", ``, w.token); code >= 300 {
 		t.Fatalf("closing: %d %v", code, answer)
 	}
-	has(t, w.browser.Send("POST", "/account/"+w.account+"/disable", nil).Body.String(), "هذا المشروع منتهٍ، فلا يمكن تغييره.")
+	has(t, w.browser.Send("POST", "/account/"+w.account+"/disable", nil).Body.String(), "هذا المشروع منتهٍ، فلا يتغير فيه شيء.")
 }
 
 func TestWeb_R168_UC015_NewAccountAndEditAsTheAppsDialog(t *testing.T) {
@@ -2137,7 +2137,7 @@ func TestWeb_R168_TheAccountFormRefusesAndFailsAsTheAppsRoutes(t *testing.T) {
 	if code, answer := w.Ask("POST", w.path+"/close", ``, w.token); code >= 300 {
 		t.Fatalf("closing: %d %v", code, answer)
 	}
-	has(t, w.browser.Send("POST", "/account/"+w.account+"/edit", url.Values{"name": {"بعد الإغلاق"}}).Body.String(), "هذا المشروع منتهٍ، فلا يمكن تغييره.")
+	has(t, w.browser.Send("POST", "/account/"+w.account+"/edit", url.Values{"name": {"بعد الإغلاق"}}).Body.String(), "هذا المشروع منتهٍ، فلا يتغير فيه شيء.")
 	if got := w.Count("SELECT count(*) FROM accounts WHERE name = 'بعد الإغلاق'"); got != 0 {
 		t.Errorf("a finished project keeps nothing: %d", got)
 	}
@@ -2531,7 +2531,7 @@ func TestWeb_R169_APartnersChangesAreGatedAsTheAppsRoutesAre(t *testing.T) {
 	if code, answer := w.Ask("POST", w.path+"/close", ``, w.token); code >= 300 {
 		t.Fatalf("closing: %d %v", code, answer)
 	}
-	has(t, w.browser.Send("POST", "/partner/"+partner+"/edit", url.Values{"name": {"بعد الإغلاق"}}).Body.String(), "هذا المشروع منتهٍ، فلا يمكن تغييره.")
+	has(t, w.browser.Send("POST", "/partner/"+partner+"/edit", url.Values{"name": {"بعد الإغلاق"}}).Body.String(), "هذا المشروع منتهٍ، فلا يتغير فيه شيء.")
 }
 
 func TestWeb_R169_ThePartnerHistoryTellsEachLineAsTheAppsDoes(t *testing.T) {
@@ -2688,7 +2688,7 @@ func TestWeb_R170_ASuppliersChangesAreGatedAsTheAppsRoutesAre(t *testing.T) {
 	if code, answer := w.Ask("POST", w.path+"/close", ``, w.token); code >= 300 {
 		t.Fatalf("closing: %d %v", code, answer)
 	}
-	has(t, w.browser.Send("POST", "/supplier/"+supplier+"/edit", url.Values{"name": {"بعد الإغلاق"}}).Body.String(), "هذا المشروع منتهٍ، فلا يمكن تغييره.")
+	has(t, w.browser.Send("POST", "/supplier/"+supplier+"/edit", url.Values{"name": {"بعد الإغلاق"}}).Body.String(), "هذا المشروع منتهٍ، فلا يتغير فيه شيء.")
 	lacks(t, w.browser.Send("GET", "/details/supplier/"+supplier, nil).Body.String(), `id="suppliers.edit"`)
 }
 
@@ -2848,7 +2848,7 @@ func TestWeb_R170_AContractsChangesAreGatedAsTheAppsRoutesAre(t *testing.T) {
 	if code, answer := w.Ask("POST", w.path+"/close", ``, w.token); code >= 300 {
 		t.Fatalf("closing: %d %v", code, answer)
 	}
-	has(t, w.browser.Send("POST", "/contract/"+contract+"/edit", url.Values{"value": {"2000"}}).Body.String(), "هذا المشروع منتهٍ، فلا يمكن تغييره.")
+	has(t, w.browser.Send("POST", "/contract/"+contract+"/edit", url.Values{"value": {"2000"}}).Body.String(), "هذا المشروع منتهٍ، فلا يتغير فيه شيء.")
 	lacks(t, w.browser.Send("GET", "/details/contract/"+contract, nil).Body.String(), `id="contracts.edit"`)
 }
 
@@ -2902,7 +2902,7 @@ func TestWeb_R171_UC053_ReportsListsThePeriodicReportsAndIssuesTheNextAskedFirst
 	if code, answer := w.Ask("POST", w.path+"/close", ``, w.token); code >= 300 {
 		t.Fatalf("closing: %d %v", code, answer)
 	}
-	has(t, w.browser.Send("POST", "/reports/issue", nil).Body.String(), "هذا المشروع منتهٍ، فلا يمكن تغييره.")
+	has(t, w.browser.Send("POST", "/reports/issue", nil).Body.String(), "هذا المشروع منتهٍ، فلا يتغير فيه شيء.")
 }
 
 func TestWeb_R171_UC053_ThePeriodicReportsAreForWhoeverSeesEveryTable(t *testing.T) {

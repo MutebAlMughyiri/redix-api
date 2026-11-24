@@ -143,7 +143,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		refusal = "documents.fileRequired"
 	case !p.finished():
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
+		err = s.change(r, p, func(c changes.Change) (err error) {
 			documentID, err = documents.Add(c, s.AttachmentsFolder, content, fileName, r.PostFormValue("name"), r.PostFormValue("group"))
 			return err
 		})
@@ -194,7 +194,7 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	refusal := "documents.projectFinished"
 	if !p.finished() {
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+		err = s.change(r, p, func(c changes.Change) error {
 			return documents.Remove(c, documentID)
 		})
 		if refusal, err = refusalOf("documents", err); err != nil {

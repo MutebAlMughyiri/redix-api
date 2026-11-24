@@ -165,7 +165,7 @@ func (s site) keepTable(w http.ResponseWriter, r *http.Request) {
 	}
 	refusal := "categories.projectFinished"
 	if !p.finished() {
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
+		err = s.change(r, p, func(c changes.Change) (err error) {
 			switch action {
 			case "add":
 				tableID, err = structure.CreateSubgroup(c, itemID, r.PostFormValue("name"))
@@ -220,7 +220,7 @@ func (s site) reorderTables(w http.ResponseWriter, r *http.Request) {
 	ids := postedIDs(r)
 	refusal := "categories.projectFinished"
 	if !p.finished() {
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+		err = s.change(r, p, func(c changes.Change) error {
 			return structure.ReorderTables(c, itemID, ids)
 		})
 		if refusal, err = refusalOf("categories", err); err != nil {

@@ -248,7 +248,7 @@ func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
 	}
 	applyToAll, refusal := r.PostFormValue("applyToAll") == "true", "columns.projectFinished"
 	if !p.finished() {
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+		err = s.change(r, p, func(c changes.Change) error {
 			switch {
 			case adding && template:
 				return structure.AddToTemplate(c, shown.item.Type, typedColumn(r), applyToAll)
@@ -333,7 +333,7 @@ func (s site) reorderColumns(w http.ResponseWriter, r *http.Request) {
 	ids := postedIDs(r)
 	refusal := "columns.projectFinished"
 	if !p.finished() {
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+		err = s.change(r, p, func(c changes.Change) error {
 			if template {
 				return structure.ReorderTemplate(c, shown.item.Type, ids, r.PostFormValue("applyToAll") == "true")
 			}

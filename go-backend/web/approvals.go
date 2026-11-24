@@ -135,7 +135,7 @@ func (s site) approveSelected(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var notApproved []entries.ApprovalFailure
-	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+	err := s.change(r, p, func(c changes.Change) error {
 		var err error
 		_, notApproved, err = entries.ApproveEach(c, p.caller, ticked)
 		return err

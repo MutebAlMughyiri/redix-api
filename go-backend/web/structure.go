@@ -268,7 +268,7 @@ func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
 	if p.finished() {
 		refusal = "categories.projectFinished"
 	} else {
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
+		err = s.change(r, p, func(c changes.Change) (err error) {
 			switch {
 			case adding:
 				var added store.Category
@@ -340,7 +340,7 @@ func (s site) reorderStructure(w http.ResponseWriter, r *http.Request) {
 	ids := postedIDs(r)
 	refusal := "categories.projectFinished"
 	if !p.finished() {
-		err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+		err = s.change(r, p, func(c changes.Change) error {
 			if ofItems {
 				return structure.ReorderItems(c, categoryID, ids)
 			}

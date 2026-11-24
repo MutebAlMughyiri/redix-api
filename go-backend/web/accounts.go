@@ -146,9 +146,9 @@ func (s site) accountAction(w http.ResponseWriter, r *http.Request) {
 	accountID, _ := uuid.Parse(r.PathValue("id"))
 	shown := said{}
 	if p.finished() {
-		shown.refusal = "projects.projectFinished"
+		shown.refusal = "accounts.projectFinished"
 	} else {
-		err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error { return act(c, accountID) })
+		err := s.change(r, p, func(c changes.Change) error { return act(c, accountID) })
 		var refused changes.Refusal
 		if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
 			http.NotFound(w, r)
@@ -271,11 +271,11 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if p.finished() {
-		s.accountFormOf(w, r, p, editing, typed, "projects.projectFinished")
+		s.accountFormOf(w, r, p, editing, typed, "accounts.projectFinished")
 		return
 	}
 	accountID := editing.ID
-	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+	err = s.change(r, p, func(c changes.Change) error {
 		if editing.ID != uuid.Nil {
 			return accounts.Edit(c, editing.ID, typed.name, typed.custodian)
 		}
@@ -382,7 +382,7 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request) {
 	amount, _ := fixed.TypedIn(r.PostFormValue("amount"))
 	date, _ := time.Parse(time.DateOnly, r.PostFormValue("date"))
 	request := accounts.TransferRequest{FromAccountID: from, ToAccountID: to, Amount: amount.Number, Date: moment.Date{Time: date}, Notes: r.PostFormValue("notes")}
-	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error { return accounts.Transfer(c, request) })
+	err := s.change(r, p, func(c changes.Change) error { return accounts.Transfer(c, request) })
 	var refused changes.Refusal
 	if errors.As(err, &refused) {
 		s.transferFormOf(w, r, p, r.PostForm, "transfers."+refused.Code)
@@ -502,7 +502,7 @@ func (s site) keepCount(w http.ResponseWriter, r *http.Request) {
 		}
 		balances = append(balances, accounts.Actual{AccountID: balance.AccountID, ActualBalance: typed})
 	}
-	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error { return accounts.Enter(c, balances) })
+	err = s.change(r, p, func(c changes.Change) error { return accounts.Enter(c, balances) })
 	if shown.refusal, err = refusalOf("reconciliations", err); err != nil {
 		failed(w)
 		return
