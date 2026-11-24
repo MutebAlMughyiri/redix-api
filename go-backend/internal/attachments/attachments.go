@@ -19,6 +19,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
@@ -28,10 +29,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// The limits of a file (Attachment, NFR-06).
+// The limits of a file's name and kind (Attachment, NFR-06); its size is the config's (config.FileLimits, #97 D2).
 const (
-	imageLimitBytes   = 1_000_000
-	anyFileLimitBytes = 25_000_000
 	fileNameMaxLength = 255
 	pdfType           = "application/pdf"
 )
@@ -207,16 +206,21 @@ func FormFiles(r *http.Request) ([]Upload, error) {
 
 // Keep keeps content, sent as fileName, for the project, its file written under folder and its row added with its line; the same file from the same
 // person answers the one already kept, and false (AttachmentsEndpoints.KeepAsync): the one way a file is kept, an entry's and a document's alike.
-// An entry's must be a picture under 1 MB or a PDF - invalidFileType, imageTooLarge - and with anyFile any file of at most 25 MB, fileTooLarge.
+// An entry's must be a picture under the config's pictureLimitBytes or a PDF - invalidFileType, imageTooLarge - and with anyFile any file of at
+// most its fileLimitBytes, fileTooLarge (#97 D2).
 // Its file is removed again should the change it is part of not be kept, a later refusal of it included (findings row 341).
 func Keep(c changes.Change, folder string, content []byte, fileName string, anyFile bool) (store.Attachment, bool, error) {
+	limits, err := config.FileLimitsOf(c.Ctx, c.Q)
+	if err != nil {
+		return store.Attachment{}, false, err
+	}
 	contentType, extension := kindOf(content)
 	switch {
-	case anyFile && len(content) > anyFileLimitBytes:
+	case anyFile && int64(len(content)) > limits.Any:
 		return store.Attachment{}, false, changes.Refuse(http.StatusBadRequest, "fileTooLarge")
 	case !anyFile && contentType == "":
 		return store.Attachment{}, false, changes.Refuse(http.StatusBadRequest, "invalidFileType")
-	case !anyFile && contentType != pdfType && len(content) >= imageLimitBytes:
+	case !anyFile && contentType != pdfType && int64(len(content)) >= limits.Picture:
 		return store.Attachment{}, false, changes.Refuse(http.StatusBadRequest, "imageTooLarge")
 	}
 	name := filepath.Base(strings.ReplaceAll(strings.TrimSpace(fileName), "\\", "/"))

@@ -21,8 +21,10 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/legal"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/limits"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // Version is the web's version, SemVer, raised by hand with each release as pubspec raises the app's (#161 S12).
@@ -57,6 +59,8 @@ type Parts struct {
 	ByLink        http.HandlerFunc
 	// AttachmentsFolder keeps the files people send, the attachment store the app's routes keep them in (NFR-10).
 	AttachmentsFolder string
+	// SignIn is how signing in holds, as the app's routes hold it: its shortest password the web's new users and registrations keep (#97 D1).
+	SignIn environment.SignIn
 }
 
 // site draws the pages.
@@ -80,13 +84,9 @@ func (b *wordBook) of(ctx context.Context, read *store.Queries, language string)
 	if found, kept := b.byLanguage[language]; kept {
 		return found, nil
 	}
-	rows, err := read.WordsIn(ctx, language)
+	found, err := translations.Words(ctx, read, language)
 	if err != nil {
 		return nil, err
-	}
-	found := make(words, len(rows))
-	for _, row := range rows {
-		found[row.Key] = row.Value
 	}
 	b.byLanguage[language] = found
 	return found, nil

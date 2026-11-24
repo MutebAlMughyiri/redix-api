@@ -31,12 +31,14 @@ import (
 type Routes struct {
 	database db.DB
 	writer   changes.Writer
+	// shortest is the shortest password the config file allows (REDIX_Passwords__MinimumLength, #97 D1).
+	shortest int
 }
 
 // Map routes PUT /users/{userId} and POST /users/{userId}/reset-password for a working session; GET /projects/{projectId}/members for whoever reads
 // the project; and the project's users routes for whoever manages its users.
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
-	u := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, shortest int) {
+	u := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, shortest: shortest}
 	u.mapRequests(router, gate)
 	router.Handle("PUT", "/users/{userId:guid}", gate.Working(u.edit))
 	router.Handle("POST", "/users/{userId:guid}/reset-password", gate.Working(u.resetPassword))
@@ -167,16 +169,16 @@ func (u Routes) resetPassword(w http.ResponseWriter, r *http.Request, caller acc
 		return
 	}
 	u.changeUser(w, r, caller, func(c changes.Change, userID uuid.UUID) error {
-		return ResetTemporary(c, caller, userID, request.TemporaryPassword)
+		return ResetTemporary(c, caller, userID, request.TemporaryPassword, u.shortest)
 	})
 }
 
 // ResetTemporary gives the person userID the temporary password, which they must change at their next sign-in, signing out every device of
 // theirs, as resetPassword does (UC-007): the rule both doors call, the app's route and the web's Users (redix-api #173). Refused as
 // changeOfUser says, then weakPassword (400) for one that does not keep the policy.
-func ResetTemporary(c changes.Change, caller access.Caller, userID uuid.UUID, password string) error {
+func ResetTemporary(c changes.Change, caller access.Caller, userID uuid.UUID, password string, shortest int) error {
 	return changeOfUser(c, caller, userID, history.ResetPassword, func(user store.User) (int, string, error) {
-		if !KeepsPolicy(password, user.Username) {
+		if !KeepsPolicy(password, user.Username, shortest) {
 			return http.StatusBadRequest, "weakPassword", nil
 		}
 		return 0, "", nil
@@ -310,7 +312,7 @@ func (u Routes) create(w http.ResponseWriter, r *http.Request, caller access.Cal
 	}
 	var created uuid.UUID
 	if !u.writer.Write(w, r, caller, func(c changes.Change) (err error) {
-		created, err = Create(c, request)
+		created, err = Create(c, request, u.shortest)
 		return err
 	}) {
 		return
@@ -323,7 +325,7 @@ func (u Routes) create(w http.ResponseWriter, r *http.Request, caller access.Cal
 // the tables unticked and a role name (FR-02), as create does: the rule both doors call, the app's route and the web's New user (redix-api
 // #173). Refused with invalidRoleName, invalidPermission, unknownPartner, unknownTable, the details' and the email's refusals, or usernameTaken
 // (409); it is the new person's id.
-func Create(c changes.Change, typed NewPerson) (uuid.UUID, error) {
+func Create(c changes.Change, typed NewPerson, shortest int) (uuid.UUID, error) {
 	roleName := strings.TrimSpace(typed.RoleName)
 	if utf8.RuneCountInString(roleName) > roleNameMaxLength {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidRoleName")
@@ -356,7 +358,7 @@ func Create(c changes.Change, typed NewPerson) (uuid.UUID, error) {
 			return uuid.Nil, changes.Refuse(http.StatusBadRequest, "unknownTable")
 		}
 	}
-	user, status, refusal, err := New(c.Ctx, c.Q, typed.DisplayName, typed.Username, typed.Mobile, typed.TemporaryPassword, true, c.Now)
+	user, status, refusal, err := New(c.Ctx, c.Q, typed.DisplayName, typed.Username, typed.Mobile, typed.TemporaryPassword, true, c.Now, shortest)
 	if err != nil {
 		return uuid.Nil, err
 	}

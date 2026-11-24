@@ -35,13 +35,15 @@ type Routes struct {
 	database db.DB
 	book     *access.Book
 	clock    clock.Clock
+	// shortest is the shortest password the config file allows, which a registering manager's keeps (REDIX_Passwords__MinimumLength, #97 D1).
+	shortest int
 }
 
 // Map routes the projects: listing and starting them for a working session; registering one with no session, perAddress times an hour; their
 // name, description, units and closing for whoever manages the project; the default project; and for the admin, the projects waiting and the
 // decision on each.
-func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Book, clock clock.Clock, perAddress *limits.Window) {
-	p := Routes{database: database, book: book, clock: clock}
+func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Book, clock clock.Clock, perAddress *limits.Window, shortest int) {
+	p := Routes{database: database, book: book, clock: clock, shortest: shortest}
 	router.Handle("GET", "/projects", gate.Working(p.list))
 	router.Handle("POST", "/projects", gate.Working(p.create))
 	router.Handle("POST", "/projects/register", perAddress.PerAddress(p.register))
@@ -317,7 +319,7 @@ func (p Routes) register(w http.ResponseWriter, r *http.Request) {
 	if !web.Read(w, r, &request) {
 		return
 	}
-	registered, status, refusal, err := Register(r.Context(), p.database, p.clock.Now(), request)
+	registered, status, refusal, err := Register(r.Context(), p.database, p.clock.Now(), request, p.shortest)
 	if err != nil {
 		problem.Status(w, r, http.StatusInternalServerError)
 		return
@@ -336,13 +338,13 @@ type Registered struct{ ProjectID, ManagerID uuid.UUID }
 // Register keeps registration at now: the project waiting for the admin, with the one registering it as its manager on a login of their own
 // (UC-066): the rule both doors call, the app's registration and the web's (redix-api #164, #80 D7). It refuses as register describes, with the
 // status the refusal answers; the error is the database's.
-func Register(ctx context.Context, database db.DB, now time.Time, registration Registration) (Registered, int, string, error) {
+func Register(ctx context.Context, database db.DB, now time.Time, registration Registration, shortest int) (Registered, int, string, error) {
 	project, units, partners, refused := started(registration.Start)
 	if refused != "" {
 		return Registered{}, http.StatusBadRequest, refused, nil
 	}
 	at := moment.Of(now)
-	manager, status, refusal, err := users.New(ctx, database.Queries(), registration.DisplayName, registration.Username, registration.Mobile, registration.Password, false, at)
+	manager, status, refusal, err := users.New(ctx, database.Queries(), registration.DisplayName, registration.Username, registration.Mobile, registration.Password, false, at, shortest)
 	if err != nil || refusal != "" {
 		return Registered{}, status, refusal, err
 	}

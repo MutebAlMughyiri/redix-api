@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -33,13 +34,13 @@ type Sessions struct {
 	tokens   credentials.Tokens
 	book     *access.Book
 	clock    clock.Clock
-	// idle is the session timeout: how long a refresh token lasts unused (REDIX_Sessions__IdleTimeout, NFR-09).
-	idle time.Duration
+	// policy is how signing in holds on this instance: the session timeout, the lock, the shortest password (NFR-09, AC-01.2, #97 D1).
+	policy environment.SignIn
 }
 
-// NewSessions is the sessions of database, whose access tokens tokens signs and whose holdings book keeps, each lasting idle unused (NFR-09).
-func NewSessions(database db.DB, tokens credentials.Tokens, book *access.Book, clock clock.Clock, idle time.Duration) Sessions {
-	return Sessions{database: database, tokens: tokens, book: book, clock: clock, idle: idle}
+// NewSessions is the sessions of database, whose access tokens tokens signs and whose holdings book keeps, held as signIn says (NFR-09).
+func NewSessions(database db.DB, tokens credentials.Tokens, book *access.Book, clock clock.Clock, signIn environment.SignIn) Sessions {
+	return Sessions{database: database, tokens: tokens, book: book, clock: clock, policy: signIn}
 }
 
 // Opened is a session a sign-in, a renewal or a password change opened: the user as it left them, their device, and the device's new refresh token.
@@ -100,12 +101,12 @@ func (s Sessions) SignIn(ctx context.Context, username, password string) (Opened
 			return err
 		}
 		var left store.User
-		refusal, left = attempt(current, again(checked, user, current, password), password, now)
+		refusal, left = attempt(s.policy, current, again(checked, user, current, password), password, now)
 		if refusal != "" {
 			return saveAttempt(ctx, q, current, left, refusedAction(current, left), now)
 		}
 		opened = Opened{User: left, Device: store.Device{ID: uuid.Must(uuid.NewV7()), UserID: user.ID}}
-		opened.RefreshToken = renew(&opened.Device, now, s.idle)
+		opened.RefreshToken = renew(&opened.Device, now, s.policy.SessionIdle)
 		err = q.AddDevice(ctx, store.AddDeviceParams{ID: opened.Device.ID, UserID: user.ID, RefreshTokenHash: opened.Device.RefreshTokenHash,
 			RefreshExpiresAt: opened.Device.RefreshExpiresAt, LastSeenAt: now})
 		if err != nil {
@@ -162,7 +163,7 @@ func (s Sessions) Renew(ctx context.Context, refreshToken string) (Opened, strin
 		return Opened{}, "", err
 	}
 	opened := Opened{User: user, Device: device}
-	opened.RefreshToken = renew(&opened.Device, now, s.idle)
+	opened.RefreshToken = renew(&opened.Device, now, s.policy.SessionIdle)
 	return opened, "", s.database.InTx(ctx, func(q *store.Queries) error { return renewDevice(ctx, q, opened.Device) })
 }
 
@@ -191,7 +192,7 @@ func (s Sessions) ReplacePassword(ctx context.Context, session credentials.Sessi
 		return Opened{}, "", err
 	}
 	checked := credentials.Check(user.PasswordHash, currentPassword)
-	if refusal, _ := attempt(user, checked, currentPassword, now); refusal == "" && !mayReplace(newPassword, currentPassword, user.Username) {
+	if refusal, _ := attempt(s.policy, user, checked, currentPassword, now); refusal == "" && !mayReplace(newPassword, currentPassword, user.Username, s.policy.PasswordMinimumLength) {
 		return Opened{}, weakPassword, nil
 	}
 	replaced := credentials.Hash(newPassword)
@@ -203,13 +204,13 @@ func (s Sessions) ReplacePassword(ctx context.Context, session credentials.Sessi
 			return err
 		}
 		var left store.User
-		refusal, left = attempt(current, again(checked, user, current, currentPassword), currentPassword, now)
+		refusal, left = attempt(s.policy, current, again(checked, user, current, currentPassword), currentPassword, now)
 		if refusal != "" {
 			return saveAttempt(ctx, q, current, left, refusedAction(current, left), now)
 		}
 		left.PasswordHash, left.MustChangePassword = replaced, false
 		opened = Opened{User: left, Device: device}
-		opened.RefreshToken = renew(&opened.Device, now, s.idle)
+		opened.RefreshToken = renew(&opened.Device, now, s.policy.SessionIdle)
 		if err := q.RevokeOtherDevices(ctx, store.RevokeOtherDevicesParams{UserID: user.ID, KeptDeviceID: device.ID}); err != nil {
 			return err
 		}
@@ -277,7 +278,7 @@ func (s Sessions) setBiometrics(w http.ResponseWriter, r *http.Request, caller a
 	}
 	device.UsesBiometrics = request.On
 	opened := Opened{User: user, Device: device}
-	opened.RefreshToken = renew(&opened.Device, now, s.idle)
+	opened.RefreshToken = renew(&opened.Device, now, s.policy.SessionIdle)
 	action := history.TurnOffBiometrics
 	if request.On {
 		action = history.TurnOnBiometrics

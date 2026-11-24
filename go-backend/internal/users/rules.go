@@ -22,21 +22,20 @@ import (
 )
 
 const (
-	usernameMaxLength     = 50
-	nameMaxLength         = 100
-	mobileMaxLength       = 20
-	emailMaxLength        = 254
-	minimumPasswordLength = 8
+	usernameMaxLength = 50
+	nameMaxLength     = 100
+	mobileMaxLength   = 20
+	emailMaxLength    = 254
 )
 
 var acceptableMobile = regexp.MustCompile(`^(\+?[0-9]+)?$`)
 
-// KeepsPolicy says whether password keeps the password policy (PasswordPolicy.Holds): at least eight characters, a letter and a digit, and not the
-// username whatever its case.
-func KeepsPolicy(password, username string) bool {
+// KeepsPolicy says whether password keeps the password policy (PasswordPolicy.Holds): at least shortest characters, the config file's
+// REDIX_Passwords__MinimumLength (#97 D1), a letter and a digit, and not the username whatever its case.
+func KeepsPolicy(password, username string, shortest int) bool {
 	hasLetter := strings.IndexFunc(password, unicode.IsLetter) >= 0
 	hasDigit := strings.IndexFunc(password, unicode.IsDigit) >= 0
-	return utf8.RuneCountInString(password) >= minimumPasswordLength && hasLetter && hasDigit && !strings.EqualFold(password, strings.TrimSpace(username))
+	return utf8.RuneCountInString(password) >= shortest && hasLetter && hasDigit && !strings.EqualFold(password, strings.TrimSpace(username))
 }
 
 // RefusalOfDetails is the refusal of a name and a mobile, both already trimmed (User.RefusalOfDetails): invalidName for an empty or too long
@@ -57,12 +56,13 @@ func IsAcceptableMobile(mobile string) bool {
 	return len(mobile) <= mobileMaxLength && acceptableMobile.MatchString(mobile)
 }
 
-// refusalOfNew is the refusal of a new user's details, all already trimmed but the password (User.RefusalOfNew).
-func refusalOfNew(displayName, username, mobile, password string) string {
+// refusalOfNew is the refusal of a new user's details, all already trimmed but the password, which keeps the policy at shortest
+// (User.RefusalOfNew).
+func refusalOfNew(displayName, username, mobile, password string, shortest int) string {
 	if length := utf8.RuneCountInString(username); length == 0 || length > usernameMaxLength {
 		return "invalidUsername"
 	}
-	if !KeepsPolicy(password, username) {
+	if !KeepsPolicy(password, username, shortest) {
 		return "weakPassword"
 	}
 	return RefusalOfDetails(displayName, mobile)
@@ -126,11 +126,11 @@ func fields(user store.User) map[string]any {
 	}
 }
 
-// New is a new user as typed - name, username and mobile trimmed, the password hashed - or its refusal: invalidUsername, weakPassword,
-// invalidName or invalidMobile (400), or usernameTaken (409) (User.AddNewAsync). Nothing is kept until Add.
-func New(ctx context.Context, read *store.Queries, displayName, username, mobile, password string, mustChange bool, now moment.Moment) (store.User, int, string, error) {
+// New is a new user as typed - name, username and mobile trimmed, the password hashed - or its refusal: invalidUsername, weakPassword below
+// shortest characters, invalidName or invalidMobile (400), or usernameTaken (409) (User.AddNewAsync). Nothing is kept until Add.
+func New(ctx context.Context, read *store.Queries, displayName, username, mobile, password string, mustChange bool, now moment.Moment, shortest int) (store.User, int, string, error) {
 	name, login, phone := strings.TrimSpace(displayName), strings.TrimSpace(username), strings.TrimSpace(mobile)
-	if refusal := refusalOfNew(name, login, phone, password); refusal != "" {
+	if refusal := refusalOfNew(name, login, phone, password, shortest); refusal != "" {
 		return store.User{}, http.StatusBadRequest, refusal, nil
 	}
 	taken, err := read.UsernameTaken(ctx, login)

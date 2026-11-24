@@ -8,7 +8,6 @@ package server
 import (
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
@@ -27,6 +26,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/limits"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
@@ -51,8 +51,8 @@ type Parts struct {
 	EmailCodesPerHour int
 	// RegistrationsPerHour is how often one address may register a project an hour (REDIX_Registration__PermitsPerHour).
 	RegistrationsPerHour int
-	// SessionIdle is how long a session lasts unused (REDIX_Sessions__IdleTimeout, NFR-09).
-	SessionIdle time.Duration
+	// SignIn is how signing in holds: the session timeout, the lock and the shortest password, each instance's config file's (NFR-09, #97 D1).
+	SignIn environment.SignIn
 	// Documented serves the OpenAPI document and Swagger UI, as Dev and QA do (redix-api #142 R4).
 	Documented bool
 	WebFolder  string
@@ -77,8 +77,8 @@ func Routes(parts Parts) Doors {
 	tokens := credentials.NewTokens(parts.SigningKey, now)
 	book := access.NewBook(database)
 	gate := access.NewGate(tokens, database, book, parts.Log)
-	sessions := auth.NewSessions(database, tokens, book, now, parts.SessionIdle)
-	codes, emailCodes := auth.NewCodes(database, now, parts.Sender, parts.Log), limits.PerHour(parts.EmailCodesPerHour, now)
+	sessions := auth.NewSessions(database, tokens, book, now, parts.SignIn)
+	codes, emailCodes := auth.NewCodes(database, now, parts.Sender, parts.Log, parts.SignIn.PasswordMinimumLength), limits.PerHour(parts.EmailCodesPerHour, now)
 	registrations := limits.PerHour(parts.RegistrationsPerHour, now)
 
 	router := web.NewRouter(parts.WebFolder)
@@ -100,8 +100,8 @@ func Routes(parts Parts) Doors {
 	config.Map(router, database)
 	auth.MapSessions(router, gate, sessions)
 	auth.MapCodes(router, gate, codes, emailCodes)
-	users.Map(router, gate, database, now)
-	projects.Map(router, gate, database, book, now, registrations)
+	users.Map(router, gate, database, now, parts.SignIn.PasswordMinimumLength)
+	projects.Map(router, gate, database, book, now, registrations, parts.SignIn.PasswordMinimumLength)
 	structure.Map(router, gate, database, now)
 	settings.Map(router, gate, database, now)
 	suppliers.Map(router, gate, database, now)
@@ -116,7 +116,7 @@ func Routes(parts Parts) Doors {
 	projectfile.Map(router, gate, database, now)
 	archive.Map(router, gate, database, now)
 	sync.Map(router, gate)
-	return Doors{API: router, Pages: site.Routes(site.Parts{Database: database, Sessions: sessions, Codes: codes, EmailCodes: emailCodes, Registrations: registrations, Gate: gate, Book: book,
+	return Doors{API: router, Pages: site.Routes(site.Parts{SignIn: parts.SignIn, Database: database, Sessions: sessions, Codes: codes, EmailCodes: emailCodes, Registrations: registrations, Gate: gate, Book: book,
 		Clock: now, Typst: statement.Typst{Path: parts.TypstPath}, Links: links, ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links),
 		AttachmentsFolder: parts.AttachmentsFolder})}
 }

@@ -5,12 +5,14 @@
 package translations
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
@@ -36,21 +38,37 @@ func Map(router *web.Router, database db.DB) {
 	})
 }
 
+// Words is every word of language by its key, a size a word names - {pictureMegabytes}, {fileMegabytes} - filled with the config's file limits,
+// so a message always says the limit that holds (the owner, 24 Nov 2026, redix-api #97 D2): the one reader of the words, the app's bundle and
+// the web's pages alike. Empty for a language with none; the error is the database's or the config's.
+func Words(ctx context.Context, q *store.Queries, language string) (map[string]string, error) {
+	rows, err := q.WordsIn(ctx, language)
+	if err != nil {
+		return nil, err
+	}
+	limits, err := config.FileLimitsOf(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	sizes := strings.NewReplacer("{pictureMegabytes}", config.Megabytes(limits.Picture), "{fileMegabytes}", config.Megabytes(limits.Any))
+	byKey := make(map[string]string, len(rows))
+	for _, row := range rows {
+		byKey[row.Key] = sizes.Replace(row.Value)
+	}
+	return byKey, nil
+}
+
 // bundle answers every word of a language as one JSON object keyed by word key, with an ETag; 304 while the bundle is unchanged, 404 for a
 // language with no words (TranslationsEndpoint.GetBundle).
 func bundle(w http.ResponseWriter, r *http.Request, words *store.Queries) {
-	rows, err := words.WordsIn(r.Context(), r.PathValue("language"))
+	byKey, err := Words(r.Context(), words, r.PathValue("language"))
 	if err != nil {
 		problem.Status(w, r, http.StatusInternalServerError)
 		return
 	}
-	if len(rows) == 0 {
+	if len(byKey) == 0 {
 		problem.Status(w, r, http.StatusNotFound)
 		return
-	}
-	byKey := make(map[string]string, len(rows))
-	for _, row := range rows {
-		byKey[row.Key] = row.Value
 	}
 	body, _ := encode.JSON(byKey)
 	sum := sha256.Sum256(body)

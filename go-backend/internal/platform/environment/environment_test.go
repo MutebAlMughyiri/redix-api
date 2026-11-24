@@ -36,7 +36,7 @@ func TestR11_WhatIsNotSetTakesDotNetsDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Environment != "Production" || got.Urls != "http://0.0.0.0:5012" || got.RegistrationsPerHour != 5 || got.EmailCodesPerHour != 5 ||
-		got.SessionIdle != 12*time.Hour {
+		got.SignIn != (SignIn{SessionIdle: 12 * time.Hour, WrongPasswordsBeforeLock: 5, LockDuration: 15 * time.Minute, PasswordMinimumLength: 8}) {
 		t.Errorf("%+v", got)
 	}
 	if !strings.Contains(got.AttachmentsFolder, "Redix") || !strings.HasSuffix(got.AttachmentsFolder, "Attachments") {
@@ -130,12 +130,28 @@ func TestR11_DevAndQaNameNoDomain(t *testing.T) {
 
 func TestNFR09_TheSessionTimeoutIsTheConfigFilesAndRefusesWhatIsNoDuration(t *testing.T) {
 	got, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__IdleTimeout": "30m"}))
-	if err != nil || got.SessionIdle != 30*time.Minute {
-		t.Errorf("30m: %v %v", got.SessionIdle, err)
+	if err != nil || got.SignIn.SessionIdle != 30*time.Minute {
+		t.Errorf("30m: %v %v", got.SignIn.SessionIdle, err)
 	}
 	for _, wrong := range []string{"12", "0h", "-1h", "soon"} {
 		if _, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__IdleTimeout": wrong})); err == nil {
 			t.Errorf("%q was taken", wrong)
+		}
+	}
+}
+
+// #97 D1 (the owner, 24 Nov 2026): the wrong passwords that lock an account, how long it stays locked and the shortest password are each
+// instance's config file's, as the session timeout is, and a value that is no number above zero stops the API from starting.
+func TestR97_TheSignInPolicyIsTheConfigFilesAndRefusesWhatIsNoValue(t *testing.T) {
+	got, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_SignIn__WrongPasswordsBeforeLock": "3", "REDIX_SignIn__LockDuration": "1h",
+		"REDIX_Passwords__MinimumLength": "12"}))
+	if err != nil || got.SignIn.WrongPasswordsBeforeLock != 3 || got.SignIn.LockDuration != time.Hour || got.SignIn.PasswordMinimumLength != 12 {
+		t.Errorf("%+v %v", got.SignIn, err)
+	}
+	for variable, wrong := range map[string]string{"REDIX_SignIn__WrongPasswordsBeforeLock": "0", "REDIX_SignIn__LockDuration": "15",
+		"REDIX_Passwords__MinimumLength": "eight"} {
+		if _, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, variable: wrong})); err == nil {
+			t.Errorf("%s=%s was taken", variable, wrong)
 		}
 	}
 }

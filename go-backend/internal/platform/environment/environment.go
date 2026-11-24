@@ -17,8 +17,18 @@ import (
 	"time"
 )
 
-// SessionIdle is how long a session lasts unused when Sessions__IdleTimeout names nothing: 12 hours (NFR-09).
-const SessionIdle = 12 * time.Hour
+// SignIn is how signing in holds on an instance (NFR-09, AC-01.2), each value its config file's: how long a session lasts unused, on the web and
+// on a phone without biometrics (Sessions__IdleTimeout, a Go duration); the wrong passwords in a row that lock an account
+// (SignIn__WrongPasswordsBeforeLock) and how long it stays locked (SignIn__LockDuration); and the shortest password (Passwords__MinimumLength).
+type SignIn struct {
+	SessionIdle              time.Duration
+	WrongPasswordsBeforeLock int
+	LockDuration             time.Duration
+	PasswordMinimumLength    int
+}
+
+// SignInDefaults is the sign-in of an instance whose config file names none of it: 12 hours, 5 wrong passwords, 15 minutes, 8 characters.
+var SignInDefaults = SignIn{SessionIdle: 12 * time.Hour, WrongPasswordsBeforeLock: 5, LockDuration: 15 * time.Minute, PasswordMinimumLength: 8}
 
 // Settings is every setting the API reads.
 type Settings struct {
@@ -48,9 +58,8 @@ type Settings struct {
 	AdminUsername, AdminPassword string
 	// RegistrationsPerHour and EmailCodesPerHour limit asking, per hour (Registration__PermitsPerHour, EmailCodes__PermitsPerHour).
 	RegistrationsPerHour, EmailCodesPerHour int
-	// SessionIdle is how long a session lasts unused before its person signs in again, on the web and on a phone without biometrics: a Go
-	// duration such as 12h or 30m (Sessions__IdleTimeout, NFR-09); SessionIdle unless set.
-	SessionIdle time.Duration
+	// SignIn is how signing in holds, SignInDefaults for what the config file does not name (NFR-09, AC-01.2).
+	SignIn SignIn
 	// AttachmentsFolder keeps uploaded files; the backup must include it (Attachments__Folder, NFR-10, R32).
 	AttachmentsFolder string
 	// TypstPath is the typst binary that makes the report PDFs (Typst__Path, #140 D2); typst on the path by default.
@@ -111,9 +120,9 @@ func Read(lookup func(string) (string, bool)) (Settings, error) {
 	if err != nil {
 		return Settings{}, fmt.Errorf("REDIX_EmailCodes__PermitsPerHour: %w", err)
 	}
-	idle, err := time.ParseDuration(get("Sessions__IdleTimeout", SessionIdle.String()))
-	if err != nil || idle <= 0 {
-		return Settings{}, fmt.Errorf("REDIX_Sessions__IdleTimeout: a duration above zero, such as 12h or 30m: %q", get("Sessions__IdleTimeout", ""))
+	signIn, err := signInOf(get)
+	if err != nil {
+		return Settings{}, err
 	}
 	databasePath := get("Database__Path", filepath.Join(data, databaseFile))
 	return Settings{
@@ -131,7 +140,7 @@ func Read(lookup func(string) (string, bool)) (Settings, error) {
 		AdminPassword:        get("Admin__Password", ""),
 		RegistrationsPerHour: registrations,
 		EmailCodesPerHour:    emailCodes,
-		SessionIdle:          idle,
+		SignIn:               signIn,
 		AttachmentsFolder:    get("Attachments__Folder", filepath.Join(data, "Attachments")),
 		TypstPath:            get("Typst__Path", "typst"),
 		EmailSmtp:            get("Email__Smtp", ""),
@@ -139,6 +148,26 @@ func Read(lookup func(string) (string, bool)) (Settings, error) {
 		EmailFolder:          get("Email__Folder", filepath.Join(data, "Emails")),
 		WebFolder:            get("Web__Folder", ""),
 	}, nil
+}
+
+// signInOf is the sign-in the settings get names, each value above zero: a duration such as 12h or 30m, or a whole number.
+func signInOf(get func(key, fallback string) string) (SignIn, error) {
+	defaults := SignInDefaults
+	idle, idleErr := time.ParseDuration(get("Sessions__IdleTimeout", defaults.SessionIdle.String()))
+	wrong, wrongErr := strconv.Atoi(get("SignIn__WrongPasswordsBeforeLock", strconv.Itoa(defaults.WrongPasswordsBeforeLock)))
+	lock, lockErr := time.ParseDuration(get("SignIn__LockDuration", defaults.LockDuration.String()))
+	shortest, shortestErr := strconv.Atoi(get("Passwords__MinimumLength", strconv.Itoa(defaults.PasswordMinimumLength)))
+	switch {
+	case idleErr != nil || idle <= 0:
+		return SignIn{}, fmt.Errorf("REDIX_Sessions__IdleTimeout: a duration above zero, such as 12h or 30m: %q", get("Sessions__IdleTimeout", ""))
+	case wrongErr != nil || wrong <= 0:
+		return SignIn{}, fmt.Errorf("REDIX_SignIn__WrongPasswordsBeforeLock: a whole number above zero: %q", get("SignIn__WrongPasswordsBeforeLock", ""))
+	case lockErr != nil || lock <= 0:
+		return SignIn{}, fmt.Errorf("REDIX_SignIn__LockDuration: a duration above zero, such as 15m: %q", get("SignIn__LockDuration", ""))
+	case shortestErr != nil || shortest <= 0:
+		return SignIn{}, fmt.Errorf("REDIX_Passwords__MinimumLength: a whole number above zero: %q", get("Passwords__MinimumLength", ""))
+	}
+	return SignIn{SessionIdle: idle, WrongPasswordsBeforeLock: wrong, LockDuration: lock, PasswordMinimumLength: shortest}, nil
 }
 
 // FromProcess is the settings in this process's environment variables.

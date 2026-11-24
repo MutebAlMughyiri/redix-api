@@ -13,6 +13,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/google/uuid"
 )
 
@@ -257,5 +258,20 @@ func TestIssue182_EachPersonSaysWhenTheyWereLastSeenOrNeverBeforeTheirFirstSignI
 	}
 	if _, changed := a.ask("PUT", "/projects/"+project.String()+"/users/"+person.String()+"/role-name", `{"roleName":"مراقب"}`, a.as(a.manager)); field(changed, "lastSeenAt") != latest {
 		t.Errorf("the answer to a change: %v", changed)
+	}
+}
+
+// #97 D1 (the owner, 24 Nov 2026): a password is at least as long as the config file's shortest, whatever it names.
+func TestR97_APasswordKeepsTheShortestLengthTheConfigFileNames(t *testing.T) {
+	for _, typed := range []struct {
+		password string
+		shortest int
+		keeps    bool
+	}{
+		{"abcd1234", 8, true}, {"abcd1234", 12, false}, {"abcd12345678", 12, true}, {"abc123", 6, true}, {"abc12", 6, false},
+	} {
+		if got := users.KeepsPolicy(typed.password, "someone", typed.shortest); got != typed.keeps {
+			t.Errorf("%s at %d: %v", typed.password, typed.shortest, got)
+		}
 	}
 }

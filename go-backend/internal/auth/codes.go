@@ -53,12 +53,14 @@ type Codes struct {
 	sender   email.Sender
 	perLogin *limits.Window
 	log      *slog.Logger
+	// shortest is the shortest password the config file allows (REDIX_Passwords__MinimumLength, #97 D1).
+	shortest int
 }
 
 // NewCodes is the codes of database, emailed through sender and their failures logged to log; one login asks for a reset code at most five
-// times an hour, whichever door it asks at (redix-api #161).
-func NewCodes(database db.DB, clock clock.Clock, sender email.Sender, log *slog.Logger) Codes {
-	return Codes{database: database, clock: clock, sender: sender, perLogin: limits.PerHour(asksPerLoginAnHour, clock), log: log}
+// times an hour, whichever door it asks at (redix-api #161); a new password keeps shortest characters at least (#97 D1).
+func NewCodes(database db.DB, clock clock.Clock, sender email.Sender, log *slog.Logger, shortest int) Codes {
+	return Codes{database: database, clock: clock, sender: sender, perLogin: limits.PerHour(asksPerLoginAnHour, clock), log: log, shortest: shortest}
 }
 
 // MapCodes routes POST /auth/forgot-password, limited per address and per login, and /auth/reset-with-code, both open with no session; and
@@ -162,7 +164,7 @@ func (c Codes) ResetWithCode(ctx context.Context, login, typed, newPassword stri
 	if !ok {
 		return codeWrong, nil
 	}
-	if !users.KeepsPolicy(newPassword, user.Username) {
+	if !users.KeepsPolicy(newPassword, user.Username, c.shortest) {
 		return weakPassword, nil
 	}
 	return "", c.database.InTx(ctx, func(q *store.Queries) error {

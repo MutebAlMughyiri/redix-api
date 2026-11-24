@@ -4,14 +4,15 @@
 package web
 
 import (
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/a-h/templ"
-	"github.com/google/uuid"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
@@ -114,7 +115,7 @@ func (s site) register(w http.ResponseWriter, r *http.Request) {
 	startDate, _ := time.Parse(time.DateOnly, typed.startDate)
 	_, _, refusal, err := projects.Register(r.Context(), s.Database, s.Clock.Now(), projects.Registration{
 		Start:       projects.Start{Name: typed.name, StartDate: moment.Date{Time: startDate}, Units: typed.units, Description: typed.description, Partners: typed.partners},
-		DisplayName: typed.displayName, Username: typed.username, Mobile: typed.mobile, Password: r.PostFormValue("password")})
+		DisplayName: typed.displayName, Username: typed.username, Mobile: typed.mobile, Password: r.PostFormValue("password")}, s.SignIn.PasswordMinimumLength)
 	if err != nil {
 		failed(w)
 		return

@@ -185,7 +185,7 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request) {
 				err = users.NameRole(c, userID, typed.roleName)
 			}
 		case "reset":
-			err = users.ResetTemporary(c, p.caller, userID, r.PostFormValue("password"))
+			err = users.ResetTemporary(c, p.caller, userID, r.PostFormValue("password"), s.SignIn.PasswordMinimumLength)
 		case "disable":
 			err = users.Disable(c, userID)
 		case "enable":
@@ -338,7 +338,7 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 	}
 	var created uuid.UUID
 	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
-		created, err = users.Create(c, typed)
+		created, err = users.Create(c, typed, s.SignIn.PasswordMinimumLength)
 		return err
 	})
 	refusal, err := refusalOf("users", err)

@@ -71,7 +71,7 @@ func Limited(t *testing.T, perHour int) *API {
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	doors := server.Routes(server.Parts{Database: database, Clock: fake, SigningKey: signingKey, Sender: emails, EmailCodesPerHour: perHour,
 		AttachmentsFolder: folder, TypstPath: typstPath(),
-		RegistrationsPerHour: perHour, SessionIdle: environment.SessionIdle, Documented: true, Log: quiet})
+		RegistrationsPerHour: perHour, SignIn: environment.SignInDefaults, Documented: true, Log: quiet})
 	failures, err := incidents.Open(filepath.Join(t.TempDir(), "incidents.db"))
 	if err != nil {
 		t.Fatal(err)

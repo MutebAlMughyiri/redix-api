@@ -14,6 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
@@ -27,25 +28,20 @@ const (
 	codeWrong          = "codeWrong"
 )
 
-const (
-	// wrongPasswordsBeforeLock is how many wrong passwords in a row lock the account (AC-01.2).
-	wrongPasswordsBeforeLock = 5
-	// lockDuration is how long a locked account stays locked (AC-01.2).
-	lockDuration = 15 * time.Minute
-)
+const ()
 
 // attempt is what typing password, whose check against user's hash gave verdict, does to user (User.SignIn): "" when it signs in, or the
 // refusal, and the user as the attempt leaves it. A locked account refuses even the right password; the fifth wrong password in a row locks it
 // for 15 minutes and still answers invalidCredentials; a right password kept with a weaker hash is hashed again.
-func attempt(user store.User, verdict credentials.Verdict, password string, now moment.Moment) (string, store.User) {
+func attempt(signIn environment.SignIn, user store.User, verdict credentials.Verdict, password string, now moment.Moment) (string, store.User) {
 	if user.LockedUntil.After(now.Time) {
 		return accountLocked, user
 	}
 	switch verdict {
 	case credentials.Wrong:
 		user.FailedSignIns++
-		if user.FailedSignIns == wrongPasswordsBeforeLock {
-			user.LockedUntil = moment.Of(now.Add(lockDuration))
+		if user.FailedSignIns >= int64(signIn.WrongPasswordsBeforeLock) {
+			user.LockedUntil = moment.Of(now.Add(signIn.LockDuration))
 			user.FailedSignIns = 0
 		}
 		return invalidCredentials, user
@@ -66,8 +62,8 @@ func refusedAction(before, after store.User) history.Action {
 }
 
 // mayReplace says whether newPassword may replace currentPassword: it keeps the policy and is not the current password (PasswordPolicy.MayReplace).
-func mayReplace(newPassword, currentPassword, username string) bool {
-	return users.KeepsPolicy(newPassword, username) && newPassword != currentPassword
+func mayReplace(newPassword, currentPassword, username string, shortest int) bool {
+	return users.KeepsPolicy(newPassword, username, shortest) && newPassword != currentPassword
 }
 
 // renew gives device a new refresh token, which it returns, keeping only its hash, valid for idle from now: the session timeout, the config
