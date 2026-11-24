@@ -97,11 +97,6 @@ func (h history) when(p page, by string, approved bool, at moment.Moment) string
 	return parts(by, momentText(at, h.location))
 }
 
-// parts is the non-empty of values, each apart from the next by a middle dot, as the app's partsLine joins them.
-func parts(values ...string) string {
-	return strings.Join(slices.DeleteFunc(values, func(value string) bool { return value == "" }), " · ")
-}
-
 // historyMore answers the next page of the history its tab names, added after the last line, with Show more again while there is more; 404
 // for a history the caller may not read.
 func (s site) historyMore(w http.ResponseWriter, r *http.Request, name string, of func(context.Context, page, url.Values) (history, error)) {

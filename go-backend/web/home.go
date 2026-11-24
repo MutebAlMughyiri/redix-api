@@ -12,9 +12,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
 // homeTab is the home of p's project (UC-049, redix-api #165): its summary and the custody p's caller holds; open draws the project list while
@@ -45,21 +43,10 @@ func (p page) waitsForMe(summary reports.Summary) bool {
 	return summary.Waiting.Count() > 0 && p.may(access.ApproveEntries)
 }
 
-// money is an amount as the app and the report files write it (BR-13): 1,234.56, a negative in brackets.
-func money(total fixed.Total) string { return statement.Money(total.Number()) }
-
 // entryTitle is what an entry is about on a list: its partner for capital, its item otherwise, as the app titles its cards.
 func entryTitle(row entries.Row) string {
 	if row.PartnerName != "" {
 		return row.PartnerName
 	}
 	return row.ItemName
-}
-
-// share is part's share of whole as a whole percent, for a category's bar.
-func share(part, whole fixed.Total) int {
-	if whole.Number() == 0 {
-		return 0
-	}
-	return int(part.Number() * 100 / whole.Number())
 }

@@ -37,3 +37,10 @@ func searchAddress(path string, open bool) string {
 	}
 	return path + "?search=on&opened=1"
 }
+
+// searchHolds says whether a list's search keeps a row: nothing typed keeps every row, and otherwise one of its fields holds text, whatever the
+// letters' case - as the app's ListSearch keeps it. Every list the web searches in the page asks it.
+func searchHolds(text string, fields ...string) bool {
+	text = strings.ToLower(text)
+	return text == "" || slices.ContainsFunc(fields, func(field string) bool { return strings.Contains(strings.ToLower(field), text) })
+}

@@ -223,3 +223,59 @@ templ rowBeside(p page, row entries.Row) {
 templ entriesCountLine(p page, counted entries.Count) {
 	{ p.words.Of("entries.countOf", strconv.Itoa(counted.Shown), strconv.Itoa(counted.Seen)) }
 }
+
+// entryRows are entries as the app's lists show them: number, date, the item or the partner, the supplier, the status and the amount; a click or
+// Enter shows one in the details panel, and the list's keys move along them (redix-api #166).
+templ entryRows(p page, rows []entries.Row) {
+	<div class="grid-wrap">
+		<table id="entries.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
+			<thead>
+				<tr>
+					<th id="entries.head.number">{ p.words.Of("entries.number") }</th>
+					for _, column := range listColumns["entries"] {
+						if p.view.shows("entries", column.key) {
+							<th id={ "entries.head." + column.key } class={ templ.KV("amount", column.key == "amount") }>{ p.words.Of(column.word) }</th>
+						}
+					}
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range rows {
+					@entryRow(p, row, false)
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+// entryRow is an entry on a list; an action's answer carries it out of band in rowBeside, so the list shows what the action did.
+templ entryRow(p page, row entries.Row, outOfBand bool) {
+	<tr
+		id={ "entries.row." + row.ID.String() }
+		tabindex="0"
+		aria-selected="false"
+		hx-get={ "/details/entry/" + row.ID.String() }
+		hx-target="[id='web.details']"
+		{ swapOutOfBand(outOfBand)... }
+	>
+		<td id={ "entries.number." + row.ID.String() }>{ strconv.FormatInt(row.Number, 10) }</td>
+		if p.view.shows("entries", "date") {
+			<td id={ "entries.date." + row.ID.String() }>{ dateText(row.EntryDate.Time) }</td>
+		}
+		if p.view.shows("entries", "enteredAt") {
+			<td id={ "entries.enteredAt." + row.ID.String() }>{ momentText(row.EnteredAt, p.location()) }</td>
+		}
+		if p.view.shows("entries", "item") {
+			<td id={ "entries.item." + row.ID.String() }>{ entryTitle(row) }</td>
+		}
+		if p.view.shows("entries", "supplier") {
+			<td id={ "entries.supplier." + row.ID.String() }>{ row.SupplierName }</td>
+		}
+		if p.view.shows("entries", "status") {
+			<td id={ "entries.status." + row.ID.String() }><span id={ "entries.status." + row.ID.String() + ".chip" } class={ "state", row.Status.Name() }>{ p.words.Of("entries." + row.Status.Name()) }</span></td>
+		}
+		if p.view.shows("entries", "amount") {
+			<td id={ "entries.amount." + row.ID.String() } class="amount">{ statement.Money(row.Amount) }</td>
+		}
+	</tr>
+}

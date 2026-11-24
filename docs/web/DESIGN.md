@@ -20,12 +20,15 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/assets/redix.css` | The one stylesheet: the colour tokens, light and dark, and every part's look |
 | `web/assets/htmx.min.js` | htmx 2.0.11, the one script |
 | `web/page.go` | One drawing of the shell; the side menu's items, which of them a built feature opens, and which hand a file over |
+| `web/web.go` | The web's routes, every page and action one line, and the site every handler hangs on |
+| `web/format.go` | How a figure or a line is written for a person to read - an amount, a share, parts joined by a middle dot - beside `web/dates.go`'s days and times (findings row 390) |
+| `web/search.go`, `web/search.templ` | A tab's search: folded until asked for, the keys that are no filter, and `searchHolds`, whether a list's search keeps a row |
 | `web/session.go` | The session's cookies, and the sign-in, change-password and sign-out pages |
 | `web/reset.go` | Forgot password: the form, asking for a code, and the reset |
 | `web/project.go` | The project the person works in: chosen from the top bar, else the default, kept in a cookie |
 | `web/home.go`, `web/home.templ` | The home: the summary, my custody, the newest entries; the project list while choosing |
 | `web/register.go`, `web/register.templ` | Register new project from the sign-in: the form, its lists, sending it |
-| `web/entries.go`, `web/entries.templ` | The Entries tab: its filters, its pages, an entry in the details panel and its actions |
+| `web/entries.go`, `web/entries.templ` | The Entries tab: its filters, its pages, its rows - the home's newest entries drawn by the same (findings row 390) -, an entry in the details panel and its actions |
 | `web/notifications.go`, `web/notifications.templ` | Notifications: the top bar's count, the list and search, a notification opened in front of what it is about |
 | `web/projectinfo.go`, `web/projectinfo.templ` | More info: the project's facts, units and description, and the forms that change them in the details panel |
 | `web/methods.go`, `web/methods.templ` | Payment methods: the list, a method in the details panel, New payment method and Rename with the account ticks, Disable, Enable, Delete asked first |

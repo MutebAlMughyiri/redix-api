@@ -298,7 +298,7 @@ func registerProject(p page, message string, typed registering) templ.Component 
 				return templ_7745c5c3_Err
 			}
 			for _, project := range p.projects {
-				if mayOpen(project) {
+				if project.MayOpen() {
 					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<option id=\"")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err

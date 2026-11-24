@@ -411,13 +411,6 @@ func postedIDs(r *http.Request) []uuid.UUID {
 	return ids
 }
 
-// searchHolds says whether a list's search keeps a row: nothing typed keeps every row, and otherwise one of its fields holds text, whatever the
-// letters' case - as the app's ListSearch keeps it. Every list the web searches in the page asks it.
-func searchHolds(text string, fields ...string) bool {
-	text = strings.ToLower(text)
-	return text == "" || slices.ContainsFunc(fields, func(field string) bool { return strings.Contains(strings.ToLower(field), text) })
-}
-
 // searchGroup is what a list's search keeps of a group's members, and whether the group shows, as the app's ListSearch.groupOf: every member
 // when the group's own name holds the text, otherwise the members that hold it, a group keeping none hidden; nothing typed keeps everything.
 func searchGroup[T any](text, name string, members []T, textOf func(T) string) ([]T, bool) {

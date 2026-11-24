@@ -87,6 +87,12 @@ type View struct {
 	UnseenTables []uuid.UUID `json:"unseenTables"`
 }
 
+// MayOpen says whether the person this view is for may open the project: the admin let it in (BR-34) and they are not inactive in it (redix-api
+// #126 D2), as the app's Project.mayOpen says; the web asks it here rather than deciding it again (findings row 378).
+func (v View) MayOpen() bool {
+	return (v.Status == "active" || v.Status == "finished") && !v.IsInactive
+}
+
 // sight is what the person asking holds and is, which every view of a project reads.
 type sight struct {
 	access    access.Access

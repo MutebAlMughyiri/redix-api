@@ -14,11 +14,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
-// mayOpen says whether a person opens project: approved, and they are not inactive in it, as the app's project list lets them (Project.mayOpen).
-func mayOpen(project projects.View) bool {
-	return (project.Status == "active" || project.Status == "finished") && !project.IsInactive
-}
-
 // projectOf is the project p's caller works in: the one they chose here, else their default project, else none while they choose one, as the
 // app lands on its project list (AC-37.1, redix-api #165).
 func (p page) projectOf() projects.View {
@@ -32,7 +27,7 @@ func (p page) projectOf() projects.View {
 // openable is the project of p's list with id, when p's caller may open it.
 func (p page) openable(id uuid.UUID) (projects.View, bool) {
 	for _, project := range p.projects {
-		if project.ID == id && mayOpen(project) {
+		if project.ID == id && project.MayOpen() {
 			return project, true
 		}
 	}

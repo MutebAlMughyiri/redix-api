@@ -49,7 +49,7 @@ templ registerProject(p page, message string, typed registering) {
 					<select id="newProject.structureSource" name="structureSource">
 						<option id="newProject.structureSource.option.none" value="">{ p.words.Of("projects.defaultTemplate") }</option>
 						for _, project := range p.projects {
-							if mayOpen(project) {
+							if project.MayOpen() {
 								<option id={ "newProject.structureSource.option." + project.ID.String() } value={ project.ID.String() }>{ project.Name }</option>
 							}
 						}
