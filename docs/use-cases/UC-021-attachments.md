@@ -33,6 +33,7 @@ A contract's documents join here (UC-020 step 3): adding or amending a contract 
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
+| Findings row 341: a file kept by a change that is then refused - a later file of the same form too large, the rest of the change refused - is removed again with it, leaving nothing on disk; the file is still written inside the change, which holds every other change for as long as the disk takes, until it is written before the change | `attachments.Keep`, `changes.Change.Undone`, `changes.Writer.Run` | `attachments.TestR341_AFileKeptByAChangeNotKeptLeavesNothingOnDisk` |
 | An image or a PDF is kept with its name, type, size and hash (FR-09) | `attachments.Keep` | `AttachmentsTests.APictureOrAPdfIsKeptWithItsNameTypeSizeAndHash` |
 | A file that is not an image or a PDF is refused | `attachments.Keep` | `AFileThatIsNotAPictureOrAPdfIsRefused`, `WhatAFileIsComesFromItsBytesNotFromWhatTheSenderSays` |
 | A picture is under 1 MB (NFR-06) | `attachments.Keep` | `APictureOf1MbOrMoreIsRefusedAndOneJustBelowIsKept`; `APdfOf1MbOrMoreIsKept` |

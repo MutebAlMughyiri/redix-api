@@ -32,6 +32,16 @@ type Change struct {
 	Now       moment.Moment
 	// Access is what the actor holds, for an owner whose change depends on it.
 	Access access.Access
+	// undone is what Writer.Run undoes when the change is not kept (Undone).
+	undone *[]func()
+}
+
+// Undone has Writer.Run call undo should the change not be kept, so what it wrote outside the database goes with it: the file a refused change
+// put on disk (findings row 341). A change made outside Writer.Run has nothing undone.
+func (c Change) Undone(undo func()) {
+	if c.undone != nil {
+		*c.undone = append(*c.undone, undo)
+	}
 }
 
 // Save writes a row by write and records it: created when isNew, otherwise only what changed between before and after - the C# names of the
@@ -138,13 +148,21 @@ func (w Writer) Write(rw http.ResponseWriter, r *http.Request, caller access.Cal
 }
 
 // Run runs work as one change to projectID by caller, as Write does, and is its failure - a Refusal, or the database's - for a door that answers
-// it its own way, as the web's pages do (redix-api #166). Nothing work wrote is kept when it fails.
+// it its own way, as the web's pages do (redix-api #166). Nothing work wrote is kept when it fails, what it wrote outside the database undone
+// too (Undone).
 func (w Writer) Run(ctx context.Context, projectID uuid.UUID, caller access.Caller, work func(Change) error) error {
-	c := Change{Ctx: ctx, ProjectID: projectID, Actor: caller.UserID, Now: moment.Of(w.Clock.Now()), Access: caller.Access}
-	return w.Database.InTx(ctx, func(q *store.Queries) error {
+	var undone []func()
+	c := Change{Ctx: ctx, ProjectID: projectID, Actor: caller.UserID, Now: moment.Of(w.Clock.Now()), Access: caller.Access, undone: &undone}
+	err := w.Database.InTx(ctx, func(q *store.Queries) error {
 		c.Q = q
 		return work(c)
 	})
+	if err != nil {
+		for _, undo := range undone {
+			undo()
+		}
+	}
+	return err
 }
 
 // Done runs work as Write does and answers 200 with no body once it is done.

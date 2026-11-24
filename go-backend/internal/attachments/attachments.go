@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -207,6 +208,7 @@ func FormFiles(r *http.Request) ([]Upload, error) {
 // Keep keeps content, sent as fileName, for the project, its file written under folder and its row added with its line; the same file from the same
 // person answers the one already kept, and false (AttachmentsEndpoints.KeepAsync): the one way a file is kept, an entry's and a document's alike.
 // An entry's must be a picture under 1 MB or a PDF - invalidFileType, imageTooLarge - and with anyFile any file of at most 25 MB, fileTooLarge.
+// Its file is removed again should the change it is part of not be kept, a later refusal of it included (findings row 341).
 func Keep(c changes.Change, folder string, content []byte, fileName string, anyFile bool) (store.Attachment, bool, error) {
 	contentType, extension := kindOf(content)
 	switch {
@@ -242,6 +244,11 @@ func Keep(c changes.Change, folder string, content []byte, fileName string, anyF
 	if err := os.WriteFile(path, content, 0o640); err != nil {
 		return kept, false, err
 	}
+	c.Undone(func() {
+		if err := os.Remove(path); err != nil {
+			slog.Warn("the file of a change not kept stays on disk", "path", path, "error", err)
+		}
+	})
 	if err := c.Q.AddAttachment(c.Ctx, store.AddAttachmentParams(kept)); err != nil {
 		return kept, false, err
 	}
