@@ -7,6 +7,8 @@ package suppliers
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -137,6 +139,26 @@ func (s Routes) search(w http.ResponseWriter, r *http.Request, caller access.Cal
 	web.JSON(w, r, http.StatusOK, views)
 }
 
+// offered says whether a supplier, active or not, of status, added by addedBy, may be named in a purchase by actor (BR-19): one approved, one they
+// added themselves, or any while they keep the settings, who approve them. The one owner of the rule Search offers by and a purchase is
+// recorded by (findings row 356).
+func offered(isActive bool, status int64, addedBy, actor uuid.UUID, keepsSettings bool) bool {
+	return isActive && (status == approved || addedBy == actor || keepsSettings)
+}
+
+// MayName says whether actor, holding held, may name the supplier supplierID in a purchase of projectID, as Search offers it (BR-19); one the
+// project does not hold may not be named. The error is the database's.
+func MayName(ctx context.Context, read *store.Queries, projectID, supplierID, actor uuid.UUID, held access.Access) (bool, error) {
+	supplier, err := read.SupplierOf(ctx, store.SupplierOfParams{ID: supplierID, ProjectID: projectID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return offered(supplier.IsActive, supplier.Status, supplier.CreatedByUserID, actor, held.Holds(projectID, access.ManageSettings)), nil
+}
+
 // Search is the suppliers caller may name in projectID's purchase whose name or VAT number holds text, as search answers them: the rule both
 // doors call, the app's route and the web's Add entry (redix-api #166). The error is the database's.
 func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, text string) ([]View, error) {
@@ -144,15 +166,15 @@ func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 	if err != nil {
 		return nil, err
 	}
-	seesPending := caller.Access.Holds(projectID, access.ManageSettings)
+	keepsSettings := caller.Access.Holds(projectID, access.ManageSettings)
 	typed := strings.TrimSpace(text)
 	normalized := strings.ToLower(spelling.Normalize(typed))
 	narrowsNothing := utf8.RuneCountInString(normalized) < searchMinLength
 	var found []store.SuppliersOfRow
 	for _, row := range rows {
-		offered := row.IsActive && (row.Status == approved || row.CreatedByUserID == caller.UserID || seesPending)
+		mayName := offered(row.IsActive, row.Status, row.CreatedByUserID, caller.UserID, keepsSettings)
 		holds := narrowsNothing || strings.Contains(strings.ToLower(row.NormalizedName), normalized) || strings.Contains(row.VatNumber, typed)
-		if offered && holds {
+		if mayName && holds {
 			found = append(found, row)
 		}
 	}

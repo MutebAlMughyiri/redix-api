@@ -28,6 +28,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
+| Findings row 356: the suppliers a person may name have one owner, the search's and recording's (BR-19): active, and approved, or added by them, or any while they keep the settings | `suppliers.MayName`, `suppliers.Search`, `entries.purchaseForm.refusal` | the suppliers' and entries' tests of BR-19 |
 | Three letters of the name find the supplier (AC-43.1) | `suppliers.Routes.search` | `ThreeLettersOfTheNameFindTheSupplier` |
 | A search treats أ إ آ with ا, ة with ه, ى with ي, ؤ with و, ئ with ي alike and ignores tashkeel, both ways; an answer shows the name as it was typed | `spelling.Normalize`, `suppliers.Routes.search` | `ASearchTreatsArabicSpellingVariantsAlikeAndIgnoresTashkeel`, `ArabicSpellingKeepsOneFormOfEachLetterAndNoTashkeel`, `AnAnswerShowsTheNameAsItWasTyped` |
 | A rename moves what a search finds; tashkeel counts for nothing toward the three letters | `suppliers.save`, `suppliers.Routes.search` | `ARenamedSupplierIsFoundByItsNewNameAndNoLongerByItsOldOne`, `TashkeelCountsForNothingTowardTheThreeLettersASearchNeeds` |

@@ -5,7 +5,6 @@ package entries
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"net/http"
 	"slices"
@@ -20,6 +19,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 	"github.com/google/uuid"
 )
 
@@ -126,18 +126,15 @@ func (f purchaseForm) amount(r Request, sign structure.Sign) fixed.Total {
 	return amountOf(f.total(r), sign)
 }
 
-// refusal is unknownSupplier for a supplier named that the caller may not use (BR-19); naming none is no refusal (redix-api #129).
+// refusal is unknownSupplier for a supplier named that the caller may not use, as the suppliers' own rule says (suppliers.MayName, BR-19,
+// findings row 356); naming none is no refusal (redix-api #129).
 func (purchaseForm) refusal(c changes.Change, r Request, held access.Access) (string, error) {
 	if r.SupplierID == uuid.Nil {
 		return "", nil
 	}
-	supplier, err := c.Q.SupplierOf(c.Ctx, store.SupplierOfParams{ID: r.SupplierID, ProjectID: c.ProjectID})
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	mayName, err := suppliers.MayName(c.Ctx, c.Q, c.ProjectID, r.SupplierID, c.Actor, held)
+	if err != nil || mayName {
 		return "", err
-	}
-	offered := err == nil && supplier.IsActive && (supplier.Status == 0 || supplier.CreatedByUserID == c.Actor || held.Holds(c.ProjectID, access.ManageSettings))
-	if offered {
-		return "", nil
 	}
 	return "unknownSupplier", nil
 }
