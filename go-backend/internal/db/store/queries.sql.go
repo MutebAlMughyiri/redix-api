@@ -3794,8 +3794,13 @@ FROM notifications JOIN projects ON projects.id = notifications.project_id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
 WHERE notifications.user_id = ?1
     AND EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = ?1 AND project_permissions.project_id = notifications.project_id)
-ORDER BY notifications.at DESC, notifications.id DESC LIMIT 100
+ORDER BY notifications.at DESC, notifications.id DESC LIMIT ?2
 `
+
+type NotificationsOfParams struct {
+	UserID uuid.UUID
+	Take   int64
+}
 
 type NotificationsOfRow struct {
 	ID          uuid.UUID
@@ -3807,9 +3812,9 @@ type NotificationsOfRow struct {
 	IsRead      bool
 }
 
-// What a person was told, newest first, only about the projects they still hold anything in, at most 100 (NotificationsEndpoints.List).
-func (q *Queries) NotificationsOf(ctx context.Context, userID uuid.UUID) ([]NotificationsOfRow, error) {
-	rows, err := q.query(ctx, q.notificationsOfStmt, notificationsOf, userID)
+// What a person was told, newest first, only about the projects they still hold anything in, at most take (NotificationsEndpoints.List).
+func (q *Queries) NotificationsOf(ctx context.Context, arg NotificationsOfParams) ([]NotificationsOfRow, error) {
+	rows, err := q.query(ctx, q.notificationsOfStmt, notificationsOf, arg.UserID, arg.Take)
 	if err != nil {
 		return nil, err
 	}

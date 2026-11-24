@@ -132,10 +132,13 @@ func Map(router *web.Router, gate *access.Gate, database db.DB) {
 	}))
 }
 
-// ListOf is what userID was told, the latest 100, newest first, about projects they still have, as GET /notifications answers it: the rule both
-// doors call, the app's route and the web's Notifications (redix-api #175). The error is the database's.
+// listed is how many notifications a person is shown, the latest (NotificationsEndpoints.List, #97 row 17).
+const listed = 100
+
+// ListOf is what userID was told, the latest listed, newest first, about projects they still have, as GET /notifications answers it: the rule
+// both doors call, the app's route and the web's Notifications (redix-api #175). The error is the database's.
 func ListOf(ctx context.Context, read *store.Queries, userID uuid.UUID) ([]View, error) {
-	rows, err := read.NotificationsOf(ctx, userID)
+	rows, err := read.NotificationsOf(ctx, store.NotificationsOfParams{UserID: userID, Take: listed})
 	if err != nil {
 		return nil, err
 	}
