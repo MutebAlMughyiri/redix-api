@@ -209,7 +209,7 @@ func (s site) sendRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("HX-Retarget", "[id='web.content']")
-	s.turnSaying(w, r, func(v view) view { return v.closing("permissionRequest").opening("myPermissions") }, saying)
+	s.turnFrom(w, r, p, func(v view) view { return v.closing("permissionRequest").opening("myPermissions") }, saying)
 }
 
 // requestsShown is Permission requests as the app's screen lists them (redix-api #112): every request waiting, the project's time, what the last

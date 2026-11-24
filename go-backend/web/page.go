@@ -106,6 +106,13 @@ func (s site) open(r *http.Request, p page, caller access.Caller) (page, error) 
 	if err != nil || !p.in {
 		return p, err
 	}
+	return s.front(r, p)
+}
+
+// front is p, already identified, with the tab in front drawn as its content: open's second half, which an action that identified the person
+// itself asks rather than identifying them again (findings row 381). The error is the database's.
+func (s site) front(r *http.Request, p page) (page, error) {
+	var err error
 	if p.recordTitles, err = s.recordTitlesOf(r.Context(), p); err != nil {
 		return p, err
 	}

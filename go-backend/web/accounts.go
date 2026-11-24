@@ -511,7 +511,7 @@ func (s site) keepCount(w http.ResponseWriter, r *http.Request) {
 		draw(w, r, http.StatusOK, countPage(p, shown))
 		return
 	}
-	s.turn(w, r, func(v view) view { return v.closing("reconcile").opening("accounts") })
+	s.turnFrom(w, r, p, func(v view) view { return v.closing("reconcile").opening("accounts") }, said{})
 }
 
 // accountHistoryTab is the account history in its tab (redix-app #89, redix-api #168): accounts added, changed, disabled, enabled or deleted, a

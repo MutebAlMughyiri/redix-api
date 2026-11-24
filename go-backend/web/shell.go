@@ -53,6 +53,20 @@ func (s site) turn(w http.ResponseWriter, r *http.Request, change func(view) vie
 	s.turnSaying(w, r, change, said{})
 }
 
+// turnFrom is turnSaying for an action that identified p itself (working), which its change did not touch: the person, their projects and the
+// one they work in are not read again (findings row 381).
+func (s site) turnFrom(w http.ResponseWriter, r *http.Request, p page, change func(view) view, saying said) {
+	p.view = change(p.view)
+	p.view.keepTabs(w)
+	p.said = saying
+	p, err := s.front(r, p)
+	if err != nil {
+		failed(w)
+		return
+	}
+	draw(w, r, http.StatusOK, p.content, tabs(p, true), itemLinks(p), detailsPanel(true))
+}
+
 // turnSaying is turn, the tab it brings to the front told what the change that brought it there said, as a screen the app pops back to shows its
 // message.
 func (s site) turnSaying(w http.ResponseWriter, r *http.Request, change func(view) view, saying said) {
