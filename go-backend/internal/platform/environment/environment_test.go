@@ -36,7 +36,7 @@ func TestR11_WhatIsNotSetTakesDotNetsDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Environment != "Production" || got.Urls != "http://0.0.0.0:5012" || got.RegistrationsPerHour != 5 || got.EmailCodesPerHour != 5 ||
-		got.SignIn != (SignIn{SessionIdle: 12 * time.Hour, WrongPasswordsBeforeLock: 5, LockDuration: 15 * time.Minute, PasswordMinimumLength: 8}) {
+		got.SignIn != (SignIn{SessionIdle: 12 * time.Hour, WebSessionIdle: 10 * time.Minute, WrongPasswordsBeforeLock: 5, LockDuration: 15 * time.Minute, PasswordMinimumLength: 8}) {
 		t.Errorf("%+v", got)
 	}
 	if !strings.Contains(got.AttachmentsFolder, "Redix") || !strings.HasSuffix(got.AttachmentsFolder, "Attachments") {
@@ -153,5 +153,16 @@ func TestR97_TheSignInPolicyIsTheConfigFilesAndRefusesWhatIsNoValue(t *testing.T
 		if _, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, variable: wrong})); err == nil {
 			t.Errorf("%s=%s was taken", variable, wrong)
 		}
+	}
+}
+
+// NFR-09 (the owner, 25 Nov 2026): the web's session timeout is its own setting, 10 minutes to start with, and the web's sign-in takes it.
+func TestR16_TheWebsSessionTimeoutIsItsOwnSettingAndTheWebTakesIt(t *testing.T) {
+	got, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__WebIdleTimeout": "20m"}))
+	if err != nil || got.SignIn.WebSessionIdle != 20*time.Minute || got.SignIn.ForTheWeb().SessionIdle != 20*time.Minute || got.SignIn.SessionIdle != 12*time.Hour {
+		t.Errorf("%+v %v", got.SignIn, err)
+	}
+	if _, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__WebIdleTimeout": "ten"})); err == nil {
+		t.Error("a web timeout that is no duration was taken")
 	}
 }

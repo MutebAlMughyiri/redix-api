@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Lifetime is how long an access token is valid; the device's refresh token renews it (redix-api #126, R6).
+// Lifetime is how long an access token is valid at most; the device's refresh token renews it (redix-api #126, R6).
 const Lifetime = 15 * time.Minute
 
 // issuer is the issuer and audience of every REDIX token.
@@ -30,12 +30,21 @@ type Session struct {
 // Tokens issues the access tokens an app sends with each request, and checks them, with the key in REDIX_Jwt__SigningKey; tokens .NET issued
 // with the same key are accepted, so a signed-in phone stays signed in (R5).
 type Tokens struct {
-	key   []byte
-	clock clock.Clock
+	key      []byte
+	clock    clock.Clock
+	lifetime time.Duration
 }
 
-// NewTokens signs and checks with key, on clock's time.
-func NewTokens(key []byte, clock clock.Clock) Tokens { return Tokens{key: key, clock: clock} }
+// NewTokens signs and checks with key, on clock's time, each token issued lasting Lifetime.
+func NewTokens(key []byte, clock clock.Clock) Tokens {
+	return Tokens{key: key, clock: clock, lifetime: Lifetime}
+}
+
+// Lasting is t issuing tokens that last lifetime, checked as t checks every token.
+func (t Tokens) Lasting(lifetime time.Duration) Tokens {
+	t.lifetime = lifetime
+	return t
+}
 
 // claims is what a token carries, under the names .NET gave them.
 type claims struct {
@@ -48,7 +57,7 @@ type claims struct {
 // Create is a signed access token for session, and the moment it expires.
 func (t Tokens) Create(session Session) (string, time.Time) {
 	now := t.clock.Now()
-	expiresAt := now.Add(Lifetime)
+	expiresAt := now.Add(t.lifetime)
 	token, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"aud":                issuer,
 		"iss":                issuer,

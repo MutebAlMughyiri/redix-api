@@ -116,7 +116,7 @@ func Routes(parts Parts) Doors {
 	projectfile.Map(router, gate, database, now)
 	archive.Map(router, gate, database, now)
 	sync.Map(router, gate)
-	return Doors{API: router, Pages: site.Routes(site.Parts{SignIn: parts.SignIn, Database: database, Sessions: sessions, Codes: codes, EmailCodes: emailCodes, Registrations: registrations, Gate: gate, Book: book,
+	return Doors{API: router, Pages: site.Routes(site.Parts{SignIn: parts.SignIn, Database: database, Sessions: auth.NewSessions(database, tokens, book, now, parts.SignIn.ForTheWeb()), Codes: codes, EmailCodes: emailCodes, Registrations: registrations, Gate: gate, Book: book,
 		Clock: now, Typst: statement.Typst{Path: parts.TypstPath}, Links: links, ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links),
 		AttachmentsFolder: parts.AttachmentsFolder})}
 }

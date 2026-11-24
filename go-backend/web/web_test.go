@@ -302,17 +302,25 @@ func TestWeb_R16_AnExpiredAccessTokenIsRenewedInsideTheRequest(t *testing.T) {
 	api := testapi.New(t)
 	browser, _ := signedIn(t, api, "User A")
 	before := browser.Cookie("redix_access")
-	api.Clock.Advance(20 * time.Minute)
+	api.Clock.Advance(6 * time.Minute)
 	has(t, browser.Send("GET", "/", nil).Body.String(), `class="shell in"`)
 	if browser.Cookie("redix_access") == before || browser.Cookie("redix_access") == "" {
 		t.Error("the access token is renewed and kept")
 	}
 }
 
-func TestWeb_R16_TwelveHoursUnusedEndTheSession(t *testing.T) {
+// NFR-09 (the owner, 25 Nov 2026): on the web a session ends after 10 minutes unused, the phone's 12 hours not its own; while in use it never
+// does, each request renewing it.
+func TestWeb_R16_TenMinutesUnusedEndTheSessionAndUseKeepsItOpen(t *testing.T) {
 	api := testapi.New(t)
 	browser, _ := signedIn(t, api, "User A")
-	api.Clock.Advance(13 * time.Hour)
+	for range 8 {
+		api.Clock.Advance(4 * time.Minute)
+		if page := browser.Send("GET", "/", nil).Body.String(); strings.Contains(page, "انتهت الجلسة") {
+			t.Fatal("a session in use ended")
+		}
+	}
+	api.Clock.Advance(11 * time.Minute)
 	page := browser.Send("GET", "/", nil).Body.String()
 	has(t, page, "انتهت الجلسة. سجّل الدخول مرة أخرى.")
 	if browser.Cookie("redix_refresh") != "" {

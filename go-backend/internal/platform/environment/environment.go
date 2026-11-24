@@ -17,18 +17,28 @@ import (
 	"time"
 )
 
-// SignIn is how signing in holds on an instance (NFR-09, AC-01.2), each value its config file's: how long a session lasts unused, on the web and
-// on a phone without biometrics (Sessions__IdleTimeout, a Go duration); the wrong passwords in a row that lock an account
-// (SignIn__WrongPasswordsBeforeLock) and how long it stays locked (SignIn__LockDuration); and the shortest password (Passwords__MinimumLength).
+// SignIn is how signing in holds on an instance (NFR-09, AC-01.2), each value its config file's: how long a session lasts unused on a phone
+// without biometrics (Sessions__IdleTimeout) and on the web (Sessions__WebIdleTimeout), each a Go duration; the wrong passwords in a row that
+// lock an account (SignIn__WrongPasswordsBeforeLock) and how long it stays locked (SignIn__LockDuration); and the shortest password
+// (Passwords__MinimumLength).
 type SignIn struct {
 	SessionIdle              time.Duration
+	WebSessionIdle           time.Duration
 	WrongPasswordsBeforeLock int
 	LockDuration             time.Duration
 	PasswordMinimumLength    int
 }
 
-// SignInDefaults is the sign-in of an instance whose config file names none of it: 12 hours, 5 wrong passwords, 15 minutes, 8 characters.
-var SignInDefaults = SignIn{SessionIdle: 12 * time.Hour, WrongPasswordsBeforeLock: 5, LockDuration: 15 * time.Minute, PasswordMinimumLength: 8}
+// SignInDefaults is the sign-in of an instance whose config file names none of it: 12 hours unused on a phone, 10 minutes on the web (the
+// owner, 25 Nov 2026), 5 wrong passwords, 15 minutes locked, 8 characters.
+var SignInDefaults = SignIn{SessionIdle: 12 * time.Hour, WebSessionIdle: 10 * time.Minute, WrongPasswordsBeforeLock: 5, LockDuration: 15 * time.Minute,
+	PasswordMinimumLength: 8}
+
+// ForTheWeb is the sign-in the web's pages hold: s, its session timeout the web's own.
+func (s SignIn) ForTheWeb() SignIn {
+	s.SessionIdle = s.WebSessionIdle
+	return s
+}
 
 // Settings is every setting the API reads.
 type Settings struct {
@@ -154,12 +164,15 @@ func Read(lookup func(string) (string, bool)) (Settings, error) {
 func signInOf(get func(key, fallback string) string) (SignIn, error) {
 	defaults := SignInDefaults
 	idle, idleErr := time.ParseDuration(get("Sessions__IdleTimeout", defaults.SessionIdle.String()))
+	webIdle, webIdleErr := time.ParseDuration(get("Sessions__WebIdleTimeout", defaults.WebSessionIdle.String()))
 	wrong, wrongErr := strconv.Atoi(get("SignIn__WrongPasswordsBeforeLock", strconv.Itoa(defaults.WrongPasswordsBeforeLock)))
 	lock, lockErr := time.ParseDuration(get("SignIn__LockDuration", defaults.LockDuration.String()))
 	shortest, shortestErr := strconv.Atoi(get("Passwords__MinimumLength", strconv.Itoa(defaults.PasswordMinimumLength)))
 	switch {
 	case idleErr != nil || idle <= 0:
 		return SignIn{}, fmt.Errorf("REDIX_Sessions__IdleTimeout: a duration above zero, such as 12h or 30m: %q", get("Sessions__IdleTimeout", ""))
+	case webIdleErr != nil || webIdle <= 0:
+		return SignIn{}, fmt.Errorf("REDIX_Sessions__WebIdleTimeout: a duration above zero, such as 10m: %q", get("Sessions__WebIdleTimeout", ""))
 	case wrongErr != nil || wrong <= 0:
 		return SignIn{}, fmt.Errorf("REDIX_SignIn__WrongPasswordsBeforeLock: a whole number above zero: %q", get("SignIn__WrongPasswordsBeforeLock", ""))
 	case lockErr != nil || lock <= 0:
@@ -167,7 +180,7 @@ func signInOf(get func(key, fallback string) string) (SignIn, error) {
 	case shortestErr != nil || shortest <= 0:
 		return SignIn{}, fmt.Errorf("REDIX_Passwords__MinimumLength: a whole number above zero: %q", get("Passwords__MinimumLength", ""))
 	}
-	return SignIn{SessionIdle: idle, WrongPasswordsBeforeLock: wrong, LockDuration: lock, PasswordMinimumLength: shortest}, nil
+	return SignIn{SessionIdle: idle, WebSessionIdle: webIdle, WrongPasswordsBeforeLock: wrong, LockDuration: lock, PasswordMinimumLength: shortest}, nil
 }
 
 // FromProcess is the settings in this process's environment variables.
