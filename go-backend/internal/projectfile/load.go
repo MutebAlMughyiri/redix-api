@@ -25,6 +25,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
@@ -41,7 +42,7 @@ type Routes struct {
 }
 
 // Map routes the load of a project file, for whoever holds ManageProjectFiles, «ملفات المشروع», which every ManageProject holder was given (D1;
-// redix-api #130 D2).
+// redix-api #130 D2), and what loading does (access.Access.LoadsProjectFiles, findings row 342).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	router.Handle("POST", "/projects/{projectId:guid}/project-file", gate.Changes(access.ManageProjectFiles, s.load))
@@ -106,9 +107,13 @@ func (p place) refusal(row int, by Owner, code string) Refusal {
 // changes. Then its missing categories, items, tables, contracts, partners, suppliers and payment methods are added (D5, D6, D13), every row is
 // recorded through Add entry's own checks and approved in the caller's name (D7, AC-53.4), counting from the file's report time (D12), what each
 // account really held becomes one reconciliation (D8, AC-53.8), and the file's report is issued with its number and time (D9, AC-53.7); a number
-// the project already issued is reportAlreadyIssued. Any refusal, a row's or a part's, answers rowsRefused with every one of them under rows, and
+// the project already issued is reportAlreadyIssued. Whoever may not do all that by hand is refused 403 first (findings row 342). Any refusal, a row's or a part's, answers rowsRefused with every one of them under rows, and
 // nothing is saved (D3, D14, AC-53.5).
 func (s Routes) load(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	if !caller.Access.LoadsProjectFiles(web.ID(r, "projectId")) {
+		problem.Status(w, r, http.StatusForbidden)
+		return
+	}
 	content, _, sent := attachments.Sent(w, r)
 	if !sent {
 		return

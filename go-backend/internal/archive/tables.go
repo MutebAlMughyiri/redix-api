@@ -68,7 +68,6 @@ var tables = []table{
 	{name: "revenue_details", scope: ofEntry, retrieved: true},
 	{name: "contractor_payment_details", scope: ofEntry, retrieved: true},
 	{name: "capital_movement_details", scope: ofEntry, retrieved: true},
-	{name: "invoices", scope: ofEntry, retrieved: true},
 	{name: "entry_attachments", scope: ofEntry, retrieved: true},
 	{name: "entry_decisions", scope: ofEntry, retrieved: true},
 	{name: "transfers", scope: ofProject, retrieved: true},

@@ -126,6 +126,14 @@ func (a Access) Holds(projectID uuid.UUID, permission Permission) bool {
 	return slices.Contains(a.everywhere, permission) || slices.Contains(a.byProject[projectID], permission)
 }
 
+// LoadsProjectFiles says whether the person may load a project file into projectID: «ملفات المشروع», and what the file does in their name -
+// approves its rows, records each account's real balance and issues its periodic report - over every table, so nobody does through a file what
+// they could not do by hand (the owner, 24 Nov 2026, findings row 342).
+func (a Access) LoadsProjectFiles(projectID uuid.UUID) bool {
+	return a.SeesEveryTable(projectID) && a.Holds(projectID, ManageProjectFiles) && a.Holds(projectID, ApproveEntries) && a.Holds(projectID, MoveMoney) &&
+		a.Holds(projectID, GenerateReports)
+}
+
 // SeesCapitalOf says whether the person may see the partner's capital in projectID (PartnerSight, BR-31): every partner's with SeeAllCapital, only the
 // partners chosen for them with SeeChosenCapital.
 func (a Access) SeesCapitalOf(projectID, partnerID uuid.UUID) bool {

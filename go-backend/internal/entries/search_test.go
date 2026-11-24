@@ -101,3 +101,25 @@ func TestApp104_WhereEntriesStandWhoseTheyAreAndTheirPeriodAreReadFromTheQuery(t
 		}
 	}
 }
+
+// Findings row 337 (the owner, 24 Nov 2026): the count under the filters is the entries the search keeps of those the caller sees, and those
+// they see, the same search the list reads.
+func TestR337_TheCountIsWhatTheSearchKeepsOfWhatTheCallerSees(t *testing.T) {
+	a := approved(t, started)
+	saleItem, saleTable := a.sale()
+	a.sent(saleItem, saleTable, 100)
+	a.sent(a.item, a.table, 300)
+	_, reader := a.member("B", "ReadProject")
+	for query, want := range map[string]string{
+		"":                         `{"seen":2,"shown":2}`,
+		"?kinds=revenue":           `{"seen":2,"shown":1}`,
+		"?statuses=approved":       `{"seen":2,"shown":0}`,
+		"?mine=true":               `{"seen":2,"shown":0}`,
+		"?kinds=purchase&text=300": `{"seen":2,"shown":1}`,
+	} {
+		code, answer := a.Ask("GET", a.path+"/entries/count"+query, "", reader)
+		if got, _ := json.Marshal(answer); code != 200 || string(got) != want {
+			t.Errorf("%q counts %d %s, want %s", query, code, got, want)
+		}
+	}
+}

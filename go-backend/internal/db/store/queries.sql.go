@@ -3143,34 +3143,6 @@ func (q *Queries) InactiveProjectsOf(ctx context.Context, userID uuid.UUID) ([]u
 	return items, nil
 }
 
-const invoicesOf = `-- name: InvoicesOf :many
-SELECT invoices.entry_id, invoices.number FROM json_each(?1) AS named CROSS JOIN invoices ON invoices.entry_id = named.value
-`
-
-// The invoices of the entries named, a JSON list of the project's own ids (#87).
-func (q *Queries) InvoicesOf(ctx context.Context, entries interface{}) ([]Invoice, error) {
-	rows, err := q.query(ctx, q.invoicesOfStmt, invoicesOf, entries)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Invoice
-	for rows.Next() {
-		var i Invoice
-		if err := rows.Scan(&i.EntryID, &i.Number); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const isAdmin = `-- name: IsAdmin :one
 SELECT EXISTS (SELECT 1 FROM system_permissions WHERE user_id = ?1) AS is_admin
 `
@@ -4904,15 +4876,6 @@ DELETE FROM inactive_members WHERE id = ?1
 
 func (q *Queries) RemoveInactive(ctx context.Context, id uuid.UUID) error {
 	_, err := q.exec(ctx, q.removeInactiveStmt, removeInactive, id)
-	return err
-}
-
-const removeInvoice = `-- name: RemoveInvoice :exec
-DELETE FROM invoices WHERE entry_id = ?
-`
-
-func (q *Queries) RemoveInvoice(ctx context.Context, entryID uuid.UUID) error {
-	_, err := q.exec(ctx, q.removeInvoiceStmt, removeInvoice, entryID)
 	return err
 }
 

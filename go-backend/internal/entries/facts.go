@@ -30,7 +30,6 @@ type facts struct {
 	payments       map[uuid.UUID]store.ContractorPaymentDetail
 	revenues       map[uuid.UUID]store.RevenueDetail
 	capital        map[uuid.UUID]uuid.UUID
-	invoices       map[uuid.UUID]string
 	files          map[uuid.UUID][]store.EntryFilesOfRow
 	partners       map[uuid.UUID]string
 	items          map[uuid.UUID]string
@@ -84,7 +83,7 @@ func sharedFactsOf(c changes.Change) (facts, error) {
 func namesOf(c changes.Change) (facts, error) {
 	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
 	f := facts{expenses: map[uuid.UUID]store.ExpenseDetail{}, purchases: map[uuid.UUID]store.PurchaseDetail{}, payments: map[uuid.UUID]store.ContractorPaymentDetail{},
-		revenues: map[uuid.UUID]store.RevenueDetail{}, capital: map[uuid.UUID]uuid.UUID{}, invoices: map[uuid.UUID]string{}, files: map[uuid.UUID][]store.EntryFilesOfRow{},
+		revenues: map[uuid.UUID]store.RevenueDetail{}, capital: map[uuid.UUID]uuid.UUID{}, files: map[uuid.UUID][]store.EntryFilesOfRow{},
 		partners: map[uuid.UUID]string{}, items: map[uuid.UUID]string{}, accounts: map[uuid.UUID]string{}, paymentMethods: map[uuid.UUID]string{},
 		suppliers: map[uuid.UUID]store.Supplier{}, contractors: map[uuid.UUID]uuid.UUID{}, authors: map[uuid.UUID]string{}, waitingOut: map[uuid.UUID]fixed.Total{},
 		tables: map[uuid.UUID]uuid.UUID{}}
@@ -140,7 +139,7 @@ func namesOf(c changes.Change) (facts, error) {
 	return f, nil
 }
 
-// readEntries adds to f the own facts of entries - their tables, details, invoices and files - named in one JSON list (#87). An entry read again
+// readEntries adds to f the own facts of entries - their tables, details and files - named in one JSON list (#87). An entry read again
 // is read whole again.
 func (f facts) readEntries(c changes.Change, entries []store.Entry) error {
 	q, ctx := c.Q, c.Ctx
@@ -189,13 +188,6 @@ func (f facts) readEntries(c changes.Change, entries []store.Entry) error {
 	}
 	for _, row := range capital {
 		f.capital[row.EntryID] = row.PartnerID
-	}
-	invoices, err := q.InvoicesOf(ctx, named)
-	if err != nil {
-		return err
-	}
-	for _, row := range invoices {
-		f.invoices[row.EntryID] = row.Number
 	}
 	files, err := q.EntryFilesOf(ctx, named)
 	if err != nil {
@@ -286,7 +278,6 @@ type Row struct {
 	Amount            fixed.Number `json:"amount"`
 	ItemName          string       `json:"itemName"`
 	SupplierName      string       `json:"supplierName"`
-	InvoiceNumber     string       `json:"invoiceNumber"`
 	AuthorName        string       `json:"authorName"`
 	IsMine            bool         `json:"isMine"`
 	PartnerName       string       `json:"partnerName"`
@@ -297,9 +288,9 @@ type Row struct {
 	// Changeable says whether the caller may change or delete the entry as refusalOfChange decides it (BR-42), for the web's panel to ask
 	// rather than decide again (redix-api #166); the app's answer does not carry it.
 	Changeable bool `json:"-"`
-	// RecordedAt is when the entry was recorded, the time the web's lists and panel show beside its date (the owner, 24 Nov 2026), until an
-	// entry's date holds its own time; the app's answer does not carry it.
-	RecordedAt moment.Moment `json:"-"`
+	// EnteredAt is the moment the entry was entered, «وقت الإدخال» in the lists and an entry's details, the app's and the web's (the owner,
+	// 24 Nov 2026, findings row 416).
+	EnteredAt moment.Moment `json:"enteredAt"`
 	// Removable says whether the caller may take the entry away as refusalOfRemove decides it (findings row 376); the app's answer does not
 	// carry it.
 	Removable bool `json:"-"`
@@ -317,8 +308,8 @@ type File struct {
 
 func (f facts) row(entry store.Entry, userID uuid.UUID) Row {
 	supplier := f.supplierOf(entry)
-	return Row{ID: entry.ID, Number: entry.Number, Kind: kindOf(entry.Kind), Status: statusOf(entry.Status), EntryDate: entry.EntryDate, RecordedAt: entry.CreatedAt, Amount: entry.Amount,
-		ItemName: f.itemNameOf(entry), SupplierName: supplier.Name, InvoiceNumber: f.invoices[entry.ID],
+	return Row{ID: entry.ID, Number: entry.Number, Kind: kindOf(entry.Kind), Status: statusOf(entry.Status), EntryDate: entry.EntryDate, EnteredAt: entry.CreatedAt, Amount: entry.Amount,
+		ItemName: f.itemNameOf(entry), SupplierName: supplier.Name,
 		AuthorName: f.authors[entry.CreatedByUserID], IsMine: entry.CreatedByUserID == userID, PartnerName: f.partners[f.capital[entry.ID]],
 		Description: entry.Description, AccountName: f.accounts[entry.AccountID], PaymentMethodName: f.paymentMethods[f.expenses[entry.ID].PaymentMethodID],
 		AccountShortBy: f.accountShortByOf(entry)}
@@ -333,7 +324,6 @@ type Pending struct {
 	Amount         fixed.Number `json:"amount"`
 	ItemName       string       `json:"itemName"`
 	SupplierName   string       `json:"supplierName"`
-	InvoiceNumber  string       `json:"invoiceNumber"`
 	AccountName    string       `json:"accountName"`
 	Description    string       `json:"description"`
 	AttachmentID   string       `json:"attachmentId"`
@@ -349,7 +339,7 @@ type Pending struct {
 func (f facts) pending(entry store.Entry) Pending {
 	file := f.firstFile(entry)
 	view := Pending{ID: entry.ID, Number: entry.Number, Kind: kindOf(entry.Kind), EntryDate: entry.EntryDate, Amount: entry.Amount, ItemName: f.itemNameOf(entry),
-		SupplierName: f.supplierOf(entry).Name, InvoiceNumber: f.invoices[entry.ID], AccountName: f.accounts[entry.AccountID], Description: entry.Description,
+		SupplierName: f.supplierOf(entry).Name, AccountName: f.accounts[entry.AccountID], Description: entry.Description,
 		ContentType: file.ContentType, FileName: file.FileName, AuthorName: f.authors[entry.CreatedByUserID], PartnerName: f.partners[f.capital[entry.ID]],
 		AccountBalance: f.balances[entry.AccountID], AccountWaiting: f.accountWaitingOf(entry), AccountShortBy: f.accountShortByOf(entry)}
 	if file.AttachmentID != uuid.Nil {
@@ -391,10 +381,6 @@ type entryView struct {
 		ContractID        uuid.UUID `json:"contractId"`
 		IsOutsideContract bool      `json:"isOutsideContract"`
 	} `json:"contractorPayment"`
-	Invoice struct {
-		EntryID uuid.UUID `json:"entryId"`
-		Number  string    `json:"number"`
-	} `json:"invoice"`
 	Attachments []fileView `json:"attachments"`
 }
 
@@ -421,9 +407,6 @@ func (f facts) view(entry store.Entry) entryView {
 	}
 	if row, has := f.payments[entry.ID]; has {
 		view.ContractorPayment.EntryID, view.ContractorPayment.ContractID, view.ContractorPayment.IsOutsideContract = row.EntryID, row.ContractID, row.IsOutsideContract
-	}
-	if number, has := f.invoices[entry.ID]; has {
-		view.Invoice.EntryID, view.Invoice.Number = entry.ID, number
 	}
 	for _, file := range f.files[entry.ID] {
 		view.Attachments = append(view.Attachments, fileView{AttachmentID: file.AttachmentID, Role: named{file.Role, roles}, FileName: file.FileName,
@@ -461,7 +444,7 @@ func (s search) keeps(row Row) bool {
 	return (!s.mine || row.IsMine) && (s.number == 0 || row.Number == s.number) && (len(s.kinds) == 0 || slices.Contains(s.kinds, row.Kind.Name())) &&
 		(len(s.statuses) == 0 || slices.Contains(s.statuses, row.Status.Name())) && !row.EntryDate.Before(s.from) &&
 		(s.to.IsZero() || !row.EntryDate.After(s.to)) &&
-		spelling.Holds(s.text, row.Amount, row.ItemName, row.PartnerName, row.SupplierName, row.AuthorName, row.InvoiceNumber)
+		spelling.Holds(s.text, row.Amount, row.ItemName, row.PartnerName, row.SupplierName, row.AuthorName)
 }
 
 // tableSeen says whether held sees entryID's table in projectID: always for an entry with none, a capital movement, whose partner the capital ticks

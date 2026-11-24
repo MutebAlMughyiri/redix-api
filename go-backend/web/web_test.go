@@ -793,27 +793,49 @@ func TestWeb_R24Nov_ARecordsActionsStandInItsPanelHeadsMenu(t *testing.T) {
 	has(t, browser.Send("GET", "/details/account/"+w.account, nil).Body.String(), `></div><button id="account.close"`)
 }
 
-// The owner, 24 Nov 2026: Entries shows when each entry was recorded, in the project's time, and its panel too; «الأعمدة» hides and shows the
+// Findings row 337 (the owner, 24 Nov 2026): the filters end with «عدد القيود: 12 من 48», asked on its own once the list is drawn, for the same
+// search the list shows; outside a project it is not found.
+func TestWeb_R337_TheFiltersEndWithTheirCountAskedOnItsOwn(t *testing.T) {
+	w := newWorking(t)
+	w.sent(30)
+	w.sent(40)
+	w.home()
+	list := w.browser.Send("GET", "/tab/entries?search=on&statuses=approved", nil).Body.String()
+	has(t, list, `<p id="entries.count" class="hint filter-count" hx-get="/entries-count?search=on&amp;statuses=approved" hx-trigger="load" hx-target="this"></p>`)
+	if counted := w.browser.Send("GET", "/entries-count?statuses=pendingApproval", nil); counted.Code != http.StatusOK || counted.Body.String() != "عدد القيود: 2 من 2" {
+		t.Errorf("the count: %d %q", counted.Code, counted.Body.String())
+	}
+	has(t, w.browser.Send("GET", "/entries-count?statuses=approved", nil).Body.String(), "عدد القيود: 0 من 2")
+	stranger := w.Browser()
+	someone, _ := w.Person("User C")
+	stranger.Send("POST", "/sign-in", url.Values{"username": {someone.String()}, "password": {password}})
+	if code := stranger.Send("GET", "/entries-count", nil).Code; code != http.StatusNotFound {
+		t.Errorf("outside a project: %d", code)
+	}
+}
+
+// The owner, 24 Nov 2026 (findings row 416): Entries shows when each entry was entered, its day and time in the project's zone, and its
+// panel too; «الأعمدة» hides and shows the
 // list's columns, kept for the next visit, the number always shown; a list with no choice of columns is not found.
-func TestWeb_R24Nov_EntriesShowTheirTimeAndTheColumnsChosen(t *testing.T) {
+func TestWeb_R416_EntriesShowWhenTheyWereEnteredAndTheColumnsChosen(t *testing.T) {
 	w := newWorking(t)
 	sent := w.sent(30)
 	w.home()
-	recorded := w.Clock.Now().In(zones.Location("Asia/Riyadh")).Format("15:04")
+	entered := w.Clock.Now().In(zones.Location("Asia/Riyadh")).Format("02.01.2006 15:04")
 	list := w.browser.Send("GET", "/tab/entries", nil).Body.String()
-	has(t, list, `<th id="entries.head.time" class="">الوقت</th>`)
-	has(t, list, `<td id="entries.time.`+sent+`">`+recorded+`</td>`)
+	has(t, list, `<th id="entries.head.enteredAt" class="">وقت الإدخال</th>`)
+	has(t, list, `<td id="entries.enteredAt.`+sent+`">`+entered+`</td>`)
 	has(t, list, `<button id="entries.columns" class="quiet-button" type="button" popovertarget="entries.columns.list"`)
 	has(t, list, `<input id="entries.column.supplier.input" type="checkbox" name="shown" value="supplier" checked>`)
-	has(t, w.browser.Send("GET", "/details/entry/"+sent, nil).Body.String(), `<dd id="entry.time">`+recorded+`</dd>`)
+	has(t, w.browser.Send("GET", "/details/entry/"+sent, nil).Body.String(), `<dd id="entry.enteredAt">`+entered+`</dd>`)
 	chosen := w.browser.Send("POST", "/columns/entries", url.Values{"shown": {"date", "item", "status", "amount"}}).Body.String()
-	lacks(t, chosen, `id="entries.head.time"`)
+	lacks(t, chosen, `id="entries.head.enteredAt"`)
 	lacks(t, chosen, `id="entries.head.supplier"`)
 	lacks(t, chosen, `id="entries.supplier.`+sent+`"`)
 	has(t, chosen, `<td id="entries.number.`+sent+`">`)
 	again := w.browser.Send("GET", "/tab/entries", nil).Body.String()
-	lacks(t, again, `id="entries.head.time"`)
-	has(t, again, `<input id="entries.column.time.input" type="checkbox" name="shown" value="time">`)
+	lacks(t, again, `id="entries.head.enteredAt"`)
+	has(t, again, `<input id="entries.column.enteredAt.input" type="checkbox" name="shown" value="enteredAt">`)
 	if answered := w.browser.Send("POST", "/columns/nothing", url.Values{"shown": {"date"}}); answered.Code != http.StatusNotFound {
 		t.Errorf("a list with no columns to choose: %d", answered.Code)
 	}
@@ -4761,6 +4783,22 @@ func TestWeb_R175_UC064_DocumentsNeedASessionAndAnswerAFailingDatabase(t *testin
 func projectFile(balance string) []byte {
 	return fmt.Appendf(nil, `{"format":"redix.project","version":1,"project":"مشروع A","report":{"number":0},
 		"accounts":[{"name":"حساب المؤسسة","actualBalance":%s}],"lists":[],"categories":[]}`, balance)
+}
+
+// Findings row 342 (the owner, 24 Nov 2026): «ملفات المشروع» alone leaves Load file gray, saying loading needs every table and the permissions
+// of what it does, and its load refused 403.
+func TestWeb_R342_LoadFileIsGrayForWhoeverMayNotDoWhatLoadingDoes(t *testing.T) {
+	w := newWorking(t)
+	loader := w.member("User B", "")
+	w.Exec(`INSERT INTO project_permissions (id, project_id, user_id, permission) VALUES (?, ?, ?, 'ManageProjectFiles')`, uuid.NewString(), w.id, loader)
+	browser := w.memberBrowser(loader)
+	browser.Send("GET", "/", nil)
+	tab := browser.Send("GET", "/tab/loadFile", nil).Body.String()
+	has(t, tab, `<button id="loadFile.load" class="primary small" type="submit" disabled>`)
+	has(t, tab, `<p id="loadFile.gray" class="hint">تحميل ملف المشروع يعتمد قيوده ويسجل الأرصدة الفعلية ويصدر تقريره، فيحتاج رؤية كل الجداول`)
+	if code := browser.SendFile("/load-file", "project.json", projectFile(`10.5`), nil).Code; code != http.StatusForbidden {
+		t.Errorf("loading with ManageProjectFiles alone: %d", code)
+	}
 }
 
 func TestWeb_R175_UC071_LoadFileLoadsAProjectFileAndListsEveryRefusedRowAsTheApp(t *testing.T) {

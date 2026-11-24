@@ -50,6 +50,7 @@ templ entriesList(p page, query url.Values, rows []entries.Row, more bool, take 
 					<label id="entries.mine" class="filter-button toggle-filter"><input id="entries.mine.input" type="checkbox" name="mine" value="true" checked?={ query.Get("mine") == "true" }/>{ p.words.Of("entries.mine") }</label>
 					<input id="entries.number" class="number" type="number" name="number" min="1" placeholder={ p.words.Of("entries.number") } aria-label={ p.words.Of("entries.number") } value={ query.Get("number") }/>
 				</div>
+				<p id="entries.count" class="hint filter-count" hx-get={ "/entries-count?" + query.Encode() } hx-trigger="load" hx-target="this"></p>
 			}
 			if narrows(query) {
 				<a id="entries.clear" class="clear-all" href="#" hx-get="/tab/entries?search=on" hx-target="[id='web.content']">{ p.words.Of("entries.clearFilters") }</a>
@@ -124,17 +125,13 @@ templ entryPanel(p page, row entries.Row, shown said) {
 		}
 		<dt id="entry.date.label">{ p.words.Of("expenses.date") }</dt>
 		<dd id="entry.date">{ dateText(row.EntryDate.Time) }</dd>
-		<dt id="entry.time.label">{ p.words.Of("entries.time") }</dt>
-		<dd id="entry.time">{ timeText(row.RecordedAt, p.location()) }</dd>
+		<dt id="entry.enteredAt.label">{ p.words.Of("entries.enteredAt") }</dt>
+		<dd id="entry.enteredAt">{ momentText(row.EnteredAt, p.location()) }</dd>
 		<dt id="entry.item.label">{ p.words.Of("contracts.item") }</dt>
 		<dd id="entry.item">{ entryTitle(row) }</dd>
 		if row.SupplierName != "" {
 			<dt id="entry.supplier.label">{ p.words.Of("expenses.supplier") }</dt>
 			<dd id="entry.supplier">{ row.SupplierName }</dd>
-		}
-		if row.InvoiceNumber != "" {
-			<dt id="entry.invoice.label">{ p.words.Of("entries.fileInvoice") }</dt>
-			<dd id="entry.invoice">{ row.InvoiceNumber }</dd>
 		}
 		for at, file := range row.Files {
 			<dt id={ "entry.file." + strconv.Itoa(at) + ".label" }>{ p.words.Of(fileWord(file.Role)) }</dt>
@@ -220,4 +217,9 @@ templ rowBeside(p page, row entries.Row) {
 			<tr id={ p.rowID(row.ID) } hx-swap-oob="delete"></tr>
 		}
 	</template>
+}
+
+// entriesCountLine is the count under Entries' filters: «عدد القيود: 12 من 48» (findings row 337).
+templ entriesCountLine(p page, counted entries.Count) {
+	{ p.words.Of("entries.countOf", strconv.Itoa(counted.Shown), strconv.Itoa(counted.Seen)) }
 }

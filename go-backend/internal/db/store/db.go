@@ -348,9 +348,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.inactiveProjectsOfStmt, err = db.PrepareContext(ctx, inactiveProjectsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query InactiveProjectsOf: %w", err)
 	}
-	if q.invoicesOfStmt, err = db.PrepareContext(ctx, invoicesOf); err != nil {
-		return nil, fmt.Errorf("error preparing query InvoicesOf: %w", err)
-	}
 	if q.isAdminStmt, err = db.PrepareContext(ctx, isAdmin); err != nil {
 		return nil, fmt.Errorf("error preparing query IsAdmin: %w", err)
 	}
@@ -551,9 +548,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.removeInactiveStmt, err = db.PrepareContext(ctx, removeInactive); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveInactive: %w", err)
-	}
-	if q.removeInvoiceStmt, err = db.PrepareContext(ctx, removeInvoice); err != nil {
-		return nil, fmt.Errorf("error preparing query RemoveInvoice: %w", err)
 	}
 	if q.removeItemColumnStmt, err = db.PrepareContext(ctx, removeItemColumn); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveItemColumn: %w", err)
@@ -1331,11 +1325,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing inactiveProjectsOfStmt: %w", cerr)
 		}
 	}
-	if q.invoicesOfStmt != nil {
-		if cerr := q.invoicesOfStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing invoicesOfStmt: %w", cerr)
-		}
-	}
 	if q.isAdminStmt != nil {
 		if cerr := q.isAdminStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing isAdminStmt: %w", cerr)
@@ -1669,11 +1658,6 @@ func (q *Queries) Close() error {
 	if q.removeInactiveStmt != nil {
 		if cerr := q.removeInactiveStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing removeInactiveStmt: %w", cerr)
-		}
-	}
-	if q.removeInvoiceStmt != nil {
-		if cerr := q.removeInvoiceStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing removeInvoiceStmt: %w", cerr)
 		}
 	}
 	if q.removeItemColumnStmt != nil {
@@ -2208,7 +2192,6 @@ type Queries struct {
 	holdersOfStmt                       *sql.Stmt
 	inactiveOfStmt                      *sql.Stmt
 	inactiveProjectsOfStmt              *sql.Stmt
-	invoicesOfStmt                      *sql.Stmt
 	isAdminStmt                         *sql.Stmt
 	isMemberStmt                        *sql.Stmt
 	itemHasEntriesStmt                  *sql.Stmt
@@ -2276,7 +2259,6 @@ type Queries struct {
 	removeEntryFileStmt                 *sql.Stmt
 	removeExpenseDetailsStmt            *sql.Stmt
 	removeInactiveStmt                  *sql.Stmt
-	removeInvoiceStmt                   *sql.Stmt
 	removeItemColumnStmt                *sql.Stmt
 	removeNotificationStmt              *sql.Stmt
 	removeNotificationEntryStmt         *sql.Stmt
@@ -2468,7 +2450,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		holdersOfStmt:                       q.holdersOfStmt,
 		inactiveOfStmt:                      q.inactiveOfStmt,
 		inactiveProjectsOfStmt:              q.inactiveProjectsOfStmt,
-		invoicesOfStmt:                      q.invoicesOfStmt,
 		isAdminStmt:                         q.isAdminStmt,
 		isMemberStmt:                        q.isMemberStmt,
 		itemHasEntriesStmt:                  q.itemHasEntriesStmt,
@@ -2536,7 +2517,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		removeEntryFileStmt:                 q.removeEntryFileStmt,
 		removeExpenseDetailsStmt:            q.removeExpenseDetailsStmt,
 		removeInactiveStmt:                  q.removeInactiveStmt,
-		removeInvoiceStmt:                   q.removeInvoiceStmt,
 		removeItemColumnStmt:                q.removeItemColumnStmt,
 		removeNotificationStmt:              q.removeNotificationStmt,
 		removeNotificationEntryStmt:         q.removeNotificationEntryStmt,

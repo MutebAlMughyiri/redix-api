@@ -488,6 +488,7 @@ var addedSinceDotNet = map[string]string{
 	"standingWordKey":        "the word of how a contract stands, which the app worked out before (findings row 297)",
 	"remainingAfterApproval": "what remains of a contract once its waiting payments are approved, which the app worked out before (findings row 297)",
 	"lastSeenAt":             "when a person was last seen, on the app's Users screen and the web's Users page (redix-api #182)",
+	"enteredAt":              "the moment an entry was entered, «وقت الإدخال» (findings row 416)",
 }
 
 // invoiceQrWord is why each of the invoice QR's words is retired: they went with it (findings row 303).
@@ -499,6 +500,8 @@ var retiredSinceDotNet = map[string]string{
 	"history.mine":               "«ما قمت به», which the person chip's «أنا» replaced in every history (UC-069 D6)",
 	"projects.exportSettings":    "«تصدير إعدادات المشروع», the grayed button «أرشفة المشروع» replaced (UC-073 D10)",
 	"supplierVatNumber":          "an entry row's supplier VAT number, which only the share screen's QR comparison read (findings row 303)",
+	"invoiceNumber":              "an entry's invoice number, from a record nothing wrote since the invoice QR went (findings row 365)",
+	"invoice":                    "an entry's invoice record, which nothing wrote since the invoice QR went (findings row 365)",
 	"expenses.qrRead":            invoiceQrWord,
 	"expenses.qrUnreadable":      invoiceQrWord,
 	"expenses.qrSupplierMissing": invoiceQrWord,

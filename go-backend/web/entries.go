@@ -44,6 +44,25 @@ func (s site) entriesTab(r *http.Request, p page) (templ.Component, error) {
 	return entriesList(p, query, rows[:min(len(rows), take)], len(rows) > take, take), nil
 }
 
+// entriesCount is the line under Entries' filters, «عدد القيود: 12 من 48»: the entries the search keeps of those the person sees, asked on its
+// own once the list is drawn, so the list never waits for the count (the owner, 24 Nov 2026, findings row 337); 404 outside a project.
+func (s site) entriesCount(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.working(w, r)
+	if !ok {
+		return
+	}
+	if !p.inProject() {
+		http.NotFound(w, r)
+		return
+	}
+	counted, err := entries.Counted(r.Context(), s.Database.Queries(), p.project.ID, p.caller, r.URL.Query())
+	if err != nil {
+		failed(w)
+		return
+	}
+	draw(w, r, http.StatusOK, entriesCountLine(p, counted))
+}
+
 // kindFilter is Entries' kind filter as the approved design draws it (redix-api #183): the kinds, each chosen when query holds it.
 func kindFilter(p page, query url.Values) filter {
 	kinds := filter{id: "entries.kindChoice", label: "entries.kind", several: true}

@@ -14,7 +14,7 @@ type listColumn struct{ key, word string }
 // listColumns are each list's columns a person chooses among with «الأعمدة» (the owner, 24 Nov 2026), its first column, which names the row,
 // always shown.
 var listColumns = map[string][]listColumn{
-	"entries": {{"date", "expenses.date"}, {"time", "entries.time"}, {"item", "contracts.item"}, {"supplier", "expenses.supplier"},
+	"entries": {{"date", "expenses.date"}, {"enteredAt", "entries.enteredAt"}, {"item", "contracts.item"}, {"supplier", "expenses.supplier"},
 		{"status", "entries.status"}, {"amount", "expenses.amount"}},
 }
 

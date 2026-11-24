@@ -862,6 +862,21 @@
         ],
         "type": "object"
       },
+      "entries.Count": {
+        "properties": {
+          "seen": {
+            "type": "integer"
+          },
+          "shown": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seen",
+          "shown"
+        ],
+        "type": "object"
+      },
       "entries.ItemReport": {
         "properties": {
           "categoryName": {
@@ -1144,9 +1159,6 @@
             "format": "uuid",
             "type": "string"
           },
-          "invoiceNumber": {
-            "type": "string"
-          },
           "itemName": {
             "type": "string"
           },
@@ -1176,7 +1188,6 @@
           "entryDate",
           "fileName",
           "id",
-          "invoiceNumber",
           "itemName",
           "kind",
           "number",
@@ -1416,15 +1427,16 @@
           "description": {
             "type": "string"
           },
+          "enteredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
           "entryDate": {
             "format": "date",
             "type": "string"
           },
           "id": {
             "format": "uuid",
-            "type": "string"
-          },
-          "invoiceNumber": {
             "type": "string"
           },
           "isMine": {
@@ -1461,9 +1473,9 @@
           "amount",
           "authorName",
           "description",
+          "enteredAt",
           "entryDate",
           "id",
-          "invoiceNumber",
           "isMine",
           "itemName",
           "kind",
@@ -1702,22 +1714,6 @@
             ],
             "type": "object"
           },
-          "invoice": {
-            "properties": {
-              "entryId": {
-                "format": "uuid",
-                "type": "string"
-              },
-              "number": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "entryId",
-              "number"
-            ],
-            "type": "object"
-          },
           "purchase": {
             "properties": {
               "entryId": {
@@ -1745,7 +1741,6 @@
           "contractorPayment",
           "entry",
           "expense",
-          "invoice",
           "purchase",
           "tableId"
         ],
@@ -7475,6 +7470,103 @@
         ]
       }
     },
+    "/projects/{projectId}/entries/count": {
+      "get": {
+        "description": "count is how many of the entries the caller sees the list's search keeps, and how many they see: the line under the filters, which the app and the web each ask for on its own once the list is drawn (the owner, 24 Nov 2026, findings row 337).\n\nAccess: needs the ReadProject permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "text",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "number",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/entries.Count"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: notYourEntry."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: entryApproved, entryWaitingForDecision."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "count is how many of the entries the caller sees the list's search keeps, and how many they see: the line under the filters, which the app and the web each ask for on its own once the list is drawn (the owner, 24 Nov 2026, findings row 337).",
+        "tags": [
+          "entries"
+        ]
+      }
+    },
     "/projects/{projectId}/entries/mine": {
       "get": {
         "description": "mine is where the caller's own entries stand, newest first (UC-030).\n\nAccess: needs the ReadProject permission.",
@@ -10967,7 +11059,7 @@
     },
     "/projects/{projectId}/project-file": {
       "post": {
-        "description": "load loads a project file into an approved project that holds no entry yet (FR-53, D4). A file that is not a project file answers notAProjectFile, a newer one newerVersion (AC-53.9), and a project holding an entry projectHasEntries (409, AC-53.3), each before anything changes. Then its missing categories, items, tables, contracts, partners, suppliers and payment methods are added (D5, D6, D13), every row is recorded through Add entry's own checks and approved in the caller's name (D7, AC-53.4), counting from the file's report time (D12), what each account really held becomes one reconciliation (D8, AC-53.8), and the file's report is issued with its number and time (D9, AC-53.7); a number the project already issued is reportAlreadyIssued. Any refusal, a row's or a part's, answers rowsRefused with every one of them under rows, and nothing is saved (D3, D14, AC-53.5).\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "load loads a project file into an approved project that holds no entry yet (FR-53, D4). A file that is not a project file answers notAProjectFile, a newer one newerVersion (AC-53.9), and a project holding an entry projectHasEntries (409, AC-53.3), each before anything changes. Then its missing categories, items, tables, contracts, partners, suppliers and payment methods are added (D5, D6, D13), every row is recorded through Add entry's own checks and approved in the caller's name (D7, AC-53.4), counting from the file's report time (D12), what each account really held becomes one reconciliation (D8, AC-53.8), and the file's report is issued with its number and time (D9, AC-53.7); a number the project already issued is reportAlreadyIssued. Whoever may not do all that by hand is refused 403 first (findings row 342). Any refusal, a row's or a part's, answers rowsRefused with every one of them under rows, and nothing is saved (D3, D14, AC-53.5).\n\nAccess: needs the ManageProjectFiles permission.",
         "parameters": [
           {
             "in": "path",
@@ -11015,6 +11107,16 @@
               }
             },
             "description": "Refused: newerVersion, notAProjectFile, rowsRefused."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
           },
           "404": {
             "content": {

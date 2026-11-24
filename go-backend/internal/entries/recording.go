@@ -535,15 +535,6 @@ func removeRows(c changes.Change, entryID uuid.UUID, files []store.EntryFilesOfR
 			return err
 		}
 	}
-	invoices, err := c.Q.InvoicesOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
-	if err != nil {
-		return err
-	}
-	for _, row := range invoices {
-		if err := c.Remove("Invoices", entryID, map[string]any{"Number": row.Number}, func() error { return c.Q.RemoveInvoice(c.Ctx, entryID) }); err != nil {
-			return err
-		}
-	}
 	for _, file := range files {
 		if err := c.Remove("EntryAttachments", entryID, map[string]any{"AttachmentId": file.AttachmentID, "Role": file.Role},
 			func() error {

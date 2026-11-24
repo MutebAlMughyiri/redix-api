@@ -67,10 +67,6 @@ SELECT revenue_details.* FROM json_each(sqlc.arg(entries)) AS named CROSS JOIN r
 SELECT capital_movement_details.* FROM json_each(sqlc.arg(entries)) AS named
 CROSS JOIN capital_movement_details ON capital_movement_details.entry_id = named.value;
 
--- name: InvoicesOf :many
--- The invoices of the entries named, a JSON list of the project's own ids (#87).
-SELECT invoices.* FROM json_each(sqlc.arg(entries)) AS named CROSS JOIN invoices ON invoices.entry_id = named.value;
-
 -- name: EntryFilesOf :many
 -- The files of the entries named, a JSON list of the project's own ids, the oldest first, each with its name and type (#87).
 SELECT entry_attachments.entry_id, entry_attachments.attachment_id, entry_attachments.role, attachments.file_name, attachments.content_type,
@@ -118,9 +114,6 @@ DELETE FROM revenue_details WHERE entry_id = ?;
 
 -- name: RemoveCapitalDetails :exec
 DELETE FROM capital_movement_details WHERE entry_id = ?;
-
--- name: RemoveInvoice :exec
-DELETE FROM invoices WHERE entry_id = ?;
 
 -- name: RemoveEntryFile :exec
 DELETE FROM entry_attachments WHERE entry_id = sqlc.arg(entry_id) AND attachment_id = sqlc.arg(attachment_id);

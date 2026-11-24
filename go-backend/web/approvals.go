@@ -67,8 +67,7 @@ func (a approvals) keeps(entry entries.Pending, filter approvalFilter) bool {
 	if filter.kind != "" && entry.Kind.Name() != filter.kind {
 		return false
 	}
-	return searchHolds(a.text, strconv.FormatInt(entry.Number, 10), entry.ItemName, entry.SupplierName, entry.AuthorName, entry.InvoiceNumber,
-		entry.Description, statement.Money(entry.Amount))
+	return searchHolds(a.text, strconv.FormatInt(entry.Number, 10), entry.ItemName, entry.SupplierName, entry.AuthorName, entry.Description, statement.Money(entry.Amount))
 }
 
 // shown is what the filter and the search keep, oldest first.

@@ -121,8 +121,8 @@ templ entryRow(p page, row entries.Row, outOfBand bool) {
 		if p.view.shows("entries", "date") {
 			<td id={ "entries.date." + row.ID.String() }>{ dateText(row.EntryDate.Time) }</td>
 		}
-		if p.view.shows("entries", "time") {
-			<td id={ "entries.time." + row.ID.String() }>{ timeText(row.RecordedAt, p.location()) }</td>
+		if p.view.shows("entries", "enteredAt") {
+			<td id={ "entries.enteredAt." + row.ID.String() }>{ momentText(row.EnteredAt, p.location()) }</td>
 		}
 		if p.view.shows("entries", "item") {
 			<td id={ "entries.item." + row.ID.String() }>{ entryTitle(row) }</td>

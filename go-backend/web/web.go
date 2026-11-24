@@ -118,6 +118,7 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("POST /entry/supplier", s.quickAddSupplier)
 	mux.HandleFunc("POST /entry/{id}", s.changeEntry)
 	mux.HandleFunc("GET /entry-figures", s.entryFigures)
+	mux.HandleFunc("GET /entries-count", s.entriesCount)
 	mux.HandleFunc("POST /approvals/approve", s.approveSelected)
 	mux.HandleFunc("GET /approval-history", s.approvalHistoryMore)
 	mux.HandleFunc("GET /details/account/{id}", s.accountDetails)

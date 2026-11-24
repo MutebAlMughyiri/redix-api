@@ -55,3 +55,39 @@ func TestAnActualBalanceThatIsNotAnAmountIsRefusedNamingItsAccountAndNothingIsSa
 		t.Errorf("%d reconciliations kept, want the file's one", kept)
 	}
 }
+
+// Findings row 342 (the owner, 24 Nov 2026): loading a project file approves its rows, records the real balances and issues its report in the
+// loader's name, so «ملفات المشروع» alone is refused 403, as is a loader narrowed to some tables, and nothing is saved; with every table and the
+// permissions of what loading does, the file loads.
+func TestR342_LoadingNeedsEveryTableAndThePermissionsOfWhatItDoes(t *testing.T) {
+	a := testapi.New(t)
+	id, _ := approvedProject(a)
+	path := "/projects/" + id + "/project-file"
+	loaderID, loader := a.Person("C")
+	grant := func(permissions ...string) {
+		for _, permission := range permissions {
+			a.Exec(`INSERT INTO project_permissions (id, project_id, user_id, permission) VALUES (?, ?, ?, ?)`, uuid.NewString(), id, loaderID, permission)
+		}
+	}
+	grant("ReadProject", "ManageProjectFiles")
+	if code, _ := a.AskWithFile(path, "project.json", fileWithBalance(`10.5`), loader, nil); code != 403 {
+		t.Errorf("with ManageProjectFiles alone: %d, want 403", code)
+	}
+	grant("ApproveEntries", "MoveMoney", "GenerateReports")
+	var table string
+	if err := a.Database.Read.QueryRow(`SELECT subgroups.id FROM subgroups JOIN items ON items.id = subgroups.item_id JOIN categories ON categories.id = items.category_id
+		WHERE categories.project_id = ? LIMIT 1`, id).Scan(&table); err != nil {
+		t.Fatal(err)
+	}
+	a.Exec(`INSERT INTO unseen_groups (id, project_id, user_id, subgroup_id) VALUES (?, ?, ?, ?)`, uuid.NewString(), id, loaderID, table)
+	if code, _ := a.AskWithFile(path, "project.json", fileWithBalance(`10.5`), loader, nil); code != 403 {
+		t.Errorf("narrowed to some tables: %d, want 403", code)
+	}
+	if kept := a.Count(`SELECT count(*) FROM reconciliations WHERE project_id = ?`, id); kept != 0 {
+		t.Errorf("%d reconciliations kept after a refusal", kept)
+	}
+	a.Exec(`DELETE FROM unseen_groups WHERE user_id = ?`, loaderID)
+	if code, answer := a.AskWithFile(path, "project.json", fileWithBalance(`10.5`), loader, nil); code != 200 {
+		t.Errorf("with every table and what loading does: %d %v", code, answer)
+	}
+}

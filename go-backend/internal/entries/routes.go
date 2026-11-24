@@ -63,6 +63,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", project+"/entries/{entryId:guid}", reads(s.read))
 	router.Handle("GET", project+"/entries/{entryId:guid}/row", reads(s.row))
 	router.Handle("GET", project+"/entries/mine", reads(s.mine))
+	router.Handle("GET", project+"/entries/count", reads(s.count))
 	router.Handle("GET", project+"/entries", reads(s.list))
 	router.Handle("POST", project+"/entries/{entryId:guid}/submit", gate.Changes(access.RecordEntries, s.submit))
 	router.Handle("PUT", project+"/entries/{entryId:guid}/description", gate.Changes(access.RecordEntries, s.describe))
@@ -642,6 +643,40 @@ func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Calle
 		return
 	}
 	web.JSON(w, r, http.StatusOK, kept)
+}
+
+// count is how many of the entries the caller sees the list's search keeps, and how many they see: the line under the filters, which the app and
+// the web each ask for on its own once the list is drawn (the owner, 24 Nov 2026, findings row 337).
+func (s Routes) count(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	counted, err := Counted(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
+	if err != nil {
+		problem.Status(w, r, http.StatusInternalServerError)
+		return
+	}
+	web.JSON(w, r, http.StatusOK, counted)
+}
+
+// Count is how many entries a search keeps of those a person sees, and how many they see: «عدد القيود: 12 من 48» (findings row 337).
+type Count struct {
+	Shown int `json:"shown"`
+	Seen  int `json:"seen"`
+}
+
+// Counted is how many of projectID's entries caller sees query's search keeps - kinds, statuses, text, mine, from, to, number, as Listed reads
+// them - and how many they see, in one read of every entry they see (findings row 337). The error is the database's.
+func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) (Count, error) {
+	seen, err := rowsOf(ctx, read, projectID, caller, func(store.Entry, facts) bool { return true }, everyRow, 0)
+	if err != nil {
+		return Count{}, err
+	}
+	keeps := searchOf(query).keeps
+	counted := Count{Seen: len(seen)}
+	for _, row := range seen {
+		if keeps(row) {
+			counted.Shown++
+		}
+	}
+	return counted, nil
 }
 
 func (s Routes) answer(w http.ResponseWriter, r *http.Request, views any, err error) {

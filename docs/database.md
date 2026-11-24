@@ -51,7 +51,7 @@ One SQLite file holds both sides (N9). A table whose rows belong to one project,
 | Side | Tables |
 | --- | --- |
 | Core (16, with the 13 lookup tables) | config_values, devices, email_codes, history, inactive_members, notification_entries, notifications, project_permissions, project_role_names, project_structure_sources, projects, system_permissions, translation_keys, translations, user_default_projects, users |
-| A project's (33) | account_custodians, accounts, attachments, capital_movement_details, categories, chosen_partners, contract_attachments, contractor_payment_details, contracts, default_columns, documents, entries, entry_attachments, entry_decisions, expense_details, invoices, item_columns, items, partner_users, partners, payment_method_accounts, payment_methods, periodic_reports, project_time_zones, purchase_details, reconciliation_balances, reconciliations, revenue_details, subgroups, supplier_default_items, suppliers, transfers, units |
+| A project's (32) | account_custodians, accounts, attachments, capital_movement_details, categories, chosen_partners, contract_attachments, contractor_payment_details, contracts, default_columns, documents, entries, entry_attachments, entry_decisions, expense_details, item_columns, items, partner_users, partners, payment_method_accounts, payment_methods, periodic_reports, project_time_zones, purchase_details, reconciliation_balances, reconciliations, revenue_details, subgroups, supplier_default_items, suppliers, transfers, units |
 
 The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole until release 2, and the notifications stay core, since the bell spans projects (D6).
 
@@ -810,7 +810,6 @@ erDiagram
     subgroups ||--o{ revenue_details : "subgroup_id"
     entries ||--o| capital_movement_details : "entry_id"
     partners ||--o{ capital_movement_details : "partner_id"
-    entries ||--o| invoices : "entry_id"
     entries ||--o{ entry_decisions : "entry_id"
     users ||--o{ entry_decisions : "user_id"
     attachments ||--o{ entry_attachments : "attachment_id"
@@ -909,19 +908,6 @@ What only a capital movement has: the partner (FR-25). Whether money went in or 
 Unique: the key only.
 
 Other indexes: `partner_id`.
-
-### invoices
-
-The bill numbers of expenses entered before REDIX stopped asking for one (redix-api #96, D2).
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| entry_id | TEXT (UUID) | not null | PK FK | `entries.id` |
-| number | TEXT (at most 50) | not null |  |  |
-
-Unique: the key only.
-
-Other indexes: `number`.
 
 ### entry_decisions
 

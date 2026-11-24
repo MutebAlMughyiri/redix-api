@@ -176,11 +176,6 @@ type InactiveMember struct {
 	UserID    uuid.UUID
 }
 
-type Invoice struct {
-	EntryID uuid.UUID
-	Number  string
-}
-
 type Item struct {
 	ID                    uuid.UUID
 	CategoryID            uuid.UUID

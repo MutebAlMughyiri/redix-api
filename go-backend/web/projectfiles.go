@@ -18,9 +18,9 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
 )
 
-// mayLoadFile says whether p's caller may load a project file: ManageProjectFiles, in a project not finished that holds no entry yet, as the
-// app's Project.mayLoadFile (AC-53.3).
-func (p page) mayLoadFile() bool { return p.mayRetrieve() && !p.project.HoldsEntries }
+// mayLoadFile says whether p's caller may load a project file: what loading does (access.Access.LoadsProjectFiles, findings row 342), in a project
+// not finished that holds no entry yet, as the app's Project.mayLoadFile (AC-53.3).
+func (p page) mayLoadFile() bool { return p.loadFileGray() == "" }
 
 // mayRetrieve says whether p's caller may retrieve an archive: ManageProjectFiles, in a project not finished, as the app's Project.mayRetrieve
 // (UC-073 R17).
@@ -33,6 +33,8 @@ func (p page) loadFileGray() string {
 		return "projects.loadFile.projectFinished"
 	case p.project.HoldsEntries:
 		return "projects.loadFile.projectHasEntries"
+	case !p.caller.Access.LoadsProjectFiles(p.project.ID):
+		return "projects.loadFile.needsWhatLoadingDoes"
 	}
 	return ""
 }
@@ -80,7 +82,7 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.ManageProjectFiles) {
+	if !p.caller.Access.LoadsProjectFiles(p.project.ID) {
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 		return
 	}
