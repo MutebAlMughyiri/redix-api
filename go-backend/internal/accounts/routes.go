@@ -460,16 +460,17 @@ type Actual struct {
 }
 
 // Enter keeps what each account really holds as one check of the change's project (FR-24, ReconciliationsEndpoints.EnterAsync): unknownAccount
-// for an account not in the project, invalidAmount for more than two decimals, accountMissing for an active account left out (400). The one way a
-// check is kept, by hand or by a project file's load.
+// for an account not in the project, invalidAmount for more than two decimals, nothingCounted when no account is (400). It may leave accounts
+// out, each shown unchecked (the owner, 24 Nov 2026, redix-api #107 D1). The one way a check is kept, by hand or by a project file's load.
 func Enter(c changes.Change, balances []Actual) error {
 	accounts, err := c.Q.AccountsOf(c.Ctx, c.ProjectID)
 	if err != nil {
 		return err
 	}
-	given := map[uuid.UUID]bool{}
+	if len(balances) == 0 {
+		return changes.Refuse(http.StatusBadRequest, "nothingCounted")
+	}
 	for _, row := range balances {
-		given[row.AccountID] = true
 		if !slices.ContainsFunc(accounts, func(account store.AccountsOfRow) bool { return account.ID == row.AccountID }) {
 			return changes.Refuse(http.StatusBadRequest, "unknownAccount")
 		}
@@ -477,11 +478,6 @@ func Enter(c changes.Change, balances []Actual) error {
 	for _, row := range balances {
 		if !row.ActualBalance.IsAcceptableMoney() {
 			return changes.Refuse(http.StatusBadRequest, "invalidAmount")
-		}
-	}
-	for _, account := range accounts {
-		if account.IsActive && !given[account.ID] {
-			return changes.Refuse(http.StatusBadRequest, "accountMissing")
 		}
 	}
 	check := store.AddReconciliationParams{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, At: c.Now, UserID: c.Actor}

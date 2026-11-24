@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/a-h/templ"
@@ -494,9 +495,13 @@ func (s site) keepCount(w http.ResponseWriter, r *http.Request) {
 	}
 	var balances []accounts.Actual
 	for _, balance := range shown.latest.Balances {
-		typed, isNumber := fixed.TypedIn(shown.typed[balance.AccountID])
+		text := strings.TrimSpace(shown.typed[balance.AccountID])
+		if text == "" {
+			continue
+		}
+		typed, isNumber := fixed.TypedIn(text)
 		if !isNumber {
-			shown.refusal = "reconciliations.accountMissing"
+			shown.refusal = "reconciliations.invalidAmount"
 			draw(w, r, http.StatusOK, countPage(p, shown))
 			return
 		}

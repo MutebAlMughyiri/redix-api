@@ -194,10 +194,10 @@ type Request struct {
 	DefaultItemID uuid.UUID `json:"defaultItemId,omitzero"`
 }
 
-// refusalOf is why typed cannot be the supplier supplierID of the change's project, uuid.Nil for a new one; nil when it can (Supplier.RefusalOf):
-// invalidName, invalidVatNumber for anything but at most twenty digits (BR-16), invalidMobile, unknownItem for a default item outside the project
-// (400); vatNumberTaken (409) for a number another of its suppliers holds, with that supplier as existing.
-func refusalOf(c changes.Change, supplierID uuid.UUID, typed Request) error {
+// refusalOf is why typed cannot be a supplier of the change's project; nil when it can (Supplier.RefusalOf): invalidName, invalidVatNumber for
+// anything but at most twenty digits (BR-16), invalidMobile, unknownItem for a default item outside the project (400). Two suppliers may share a
+// VAT number (the owner, 24 Nov 2026, redix-api #107 D1).
+func refusalOf(c changes.Change, typed Request) error {
 	_, named := naming.Named(typed.Name)
 	vatNumber := strings.TrimSpace(typed.VatNumber)
 	switch {
@@ -210,18 +210,6 @@ func refusalOf(c changes.Change, supplierID uuid.UUID, typed Request) error {
 	case typed.DefaultItemID != uuid.Nil:
 		if _, err := c.Q.ItemOf(c.Ctx, store.ItemOfParams{ID: typed.DefaultItemID, ProjectID: c.ProjectID}); err != nil {
 			return changes.Unknown(err, "unknownItem")
-		}
-	}
-	if vatNumber == "" {
-		return nil
-	}
-	rows, err := c.Q.SuppliersOf(c.Ctx, store.SuppliersOfParams{ProjectID: c.ProjectID})
-	if err != nil {
-		return err
-	}
-	for _, row := range rows {
-		if row.VatNumber == vatNumber && row.ID != supplierID {
-			return changes.RefuseOver(http.StatusConflict, "vatNumberTaken", "existing", viewOf(row, false))
 		}
 	}
 	return nil
@@ -274,7 +262,7 @@ func defaultTo(c changes.Change, supplierID, itemID uuid.UUID) error {
 // Add adds a supplier to the change's project, approved for whoever keeps the settings and otherwise waiting for approval (FR-44,
 // SuppliersEndpoints.AddAsync), refused as refusalOf says: the one way a supplier is added, by hand or by a project file's load.
 func Add(c changes.Change, request Request) (store.Supplier, error) {
-	if err := refusalOf(c, uuid.Nil, request); err != nil {
+	if err := refusalOf(c, request); err != nil {
 		return store.Supplier{}, err
 	}
 	supplier := store.Supplier{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Status: pendingApproval, IsActive: true, CreatedByUserID: c.Actor}
@@ -329,7 +317,7 @@ func Edit(c changes.Change, supplierID uuid.UUID, request Request) error {
 	if err != nil {
 		return err
 	}
-	if err := refusalOf(c, before.ID, request); err != nil {
+	if err := refusalOf(c, request); err != nil {
 		return err
 	}
 	if err := save(c, before, typedInto(before, request)); err != nil {

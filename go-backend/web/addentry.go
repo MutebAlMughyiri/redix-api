@@ -5,7 +5,6 @@ package web
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -475,15 +474,9 @@ func (f entryForm) quickAddVatNumber() string {
 	return ""
 }
 
-// picked is what Use the existing one sends to draw the form again with supplier chosen and Quick add closed.
-func picked(supplier suppliers.View) string {
-	values, _ := json.Marshal(map[string]string{"supplier": supplier.ID.String(), "supplierText": supplier.Name, "quickAdd": ""})
-	return string(values)
-}
-
 // quickAddSupplier adds the supplier Quick add names through suppliers.Add, the rule the app's picker runs - waiting for approval unless the
 // caller keeps the settings -, and picks it: Add entry, or Change, drawn again with what was typed and the supplier chosen. Refused, Quick add
-// says why in the app's words, naming the supplier a VAT number belongs to and offering it when it is active (UC-019). 403 without AddSupplier
+// says why in the app's words (UC-019). 403 without AddSupplier
 // or in a finished project, as the app hides the button there (AC-04.1).
 func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
@@ -507,16 +500,13 @@ func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request) {
 		added, err = suppliers.Add(c, suppliers.Request{Name: typed.Get("quickAddName"), VatNumber: typed.Get("quickAddVatNumber")})
 		return err
 	})
-	var refused changes.Refusal
-	errors.As(err, &refused)
-	holder, _ := refused.Detail.(suppliers.View)
 	refusal, err := refusalOf("suppliers", err)
 	if err != nil {
 		failed(w)
 		return
 	}
 	if refusal != "" {
-		draw(w, r, http.StatusOK, quickAddSupplier(p, "/tab/"+tab, typed.Get("quickAddName"), typed.Get("quickAddVatNumber"), refusal, holder))
+		draw(w, r, http.StatusOK, quickAddSupplier(p, "/tab/"+tab, typed.Get("quickAddName"), typed.Get("quickAddVatNumber"), refusal))
 		return
 	}
 	for _, key := range []string{"quickAdd", "quickAddName", "quickAddVatNumber"} {

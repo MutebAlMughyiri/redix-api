@@ -88,7 +88,7 @@ func fields(document store.Document) map[string]any {
 }
 
 // add keeps a file of any kind as a document of the project under its name and group: invalidName for a name empty or past 200 letters,
-// invalidGroup past 100, fileTooLarge past 25 MB (400); documentAlreadyKept (409) for a file already a document.
+// invalidGroup past 100, fileTooLarge past 25 MB (400). One file may be kept as two documents (the owner, 24 Nov 2026, redix-api #107 D1).
 func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	content, fileName, ok := attachments.Sent(w, r)
 	if !ok {
@@ -105,8 +105,8 @@ func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller
 }
 
 // Add keeps content, sent as fileName, as a document of c's project under name and group, each trimmed, its file through the attachment store
-// under folder; the document's id. invalidName for a name empty or past 200 letters, invalidGroup past 100, fileTooLarge past 25 MB (400);
-// documentAlreadyKept (409) for a file already a document (UC-064).
+// under folder; the document's id. invalidName for a name empty or past 200 letters, invalidGroup past 100, fileTooLarge past 25 MB (400)
+// (UC-064); a file already a document may be kept again under another name (redix-api #107 D1).
 func Add(c changes.Change, folder string, content []byte, fileName, name, group string) (uuid.UUID, error) {
 	name, group = strings.TrimSpace(name), strings.TrimSpace(group)
 	if name == "" || utf8.RuneCountInString(name) > nameMaxLength {
@@ -118,13 +118,6 @@ func Add(c changes.Change, folder string, content []byte, fileName, name, group 
 	attachment, _, err := attachments.Keep(c, folder, content, fileName, true)
 	if err != nil {
 		return uuid.Nil, err
-	}
-	kept, err := c.Q.DocumentKept(c.Ctx, store.DocumentKeptParams{ProjectID: c.ProjectID, AttachmentID: attachment.ID})
-	if err != nil {
-		return uuid.Nil, err
-	}
-	if kept {
-		return uuid.Nil, changes.Refuse(http.StatusConflict, "documentAlreadyKept")
 	}
 	document := store.Document{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, AttachmentID: attachment.ID, Name: name, GroupName: group, UploadedByUserID: c.Actor,
 		UploadedAt: c.Now}

@@ -168,8 +168,12 @@ var signedByDotNet = []string{
 // its test is (findings row 303: the invoice QR's match).
 var removedSinceDotNet = []string{"GET /projects/{id}/entries/attachable"}
 
-// removedWithTheirFeature are the tests of a feature taken away since .NET, which nothing replays (findings row 303).
-var removedWithTheirFeature = []string{"EntryFileTests.AC_49_2_D6_TheQrCodesMatchAloneIsAnsweredForThePinOverTheList"}
+// removedWithTheirFeature are the tests of a feature taken away since .NET, which nothing replays: the invoice QR's match (findings row 303),
+// and the checks the owner dropped - a VAT number two suppliers share, a count leaving an account out (redix-api #107 D1).
+var removedWithTheirFeature = []string{"EntryFileTests.AC_49_2_D6_TheQrCodesMatchAloneIsAnsweredForThePinOverTheList",
+	"SuppliersTests.ADisabledSupplierStillHoldsItsVatNumber", "SuppliersTests.APendingSupplierAlreadyHoldsItsVatNumber",
+	"SuppliersTests.AVatNumberAlreadyInTheRegisterIsRefusedToFieldNamingItsSupplier", "SuppliersTests.AVatNumberAnotherSupplierHoldsIsRefusedNamingThatSupplier",
+	"SuppliersTests.AnEditToANumberAnotherSupplierHoldsIsRefused", "MoneyMovementTests.AReconciliationNeedsEveryActiveAccountAndNoOtherProjects"}
 
 // isRemoved says whether s asked for a route taken away since .NET (removedSinceDotNet).
 func isRemoved(s step) bool {
@@ -495,24 +499,32 @@ var addedSinceDotNet = map[string]string{
 	"tableCount":             "how many of an item's tables hold an approved entry, beside its name on the side's page (findings row 328)",
 }
 
+// droppedCheckWord is why each word of a check the owner dropped is retired: it went with its check (redix-api #107 D1).
+const droppedCheckWord = "a word of a check the owner dropped, gone with it (redix-api #107 D1)"
+
 // invoiceQrWord is why each of the invoice QR's words is retired: they went with it (findings row 303).
 const invoiceQrWord = "a word of the invoice QR, removed with it (findings row 303)"
 
 // retiredSinceDotNet are the names .NET answered that Go no longer does, each retired by a feature built after it, so an answer recorded with one
 // still matches; each names why it went.
 var retiredSinceDotNet = map[string]string{
-	"history.mine":               "«ما قمت به», which the person chip's «أنا» replaced in every history (UC-069 D6)",
-	"projects.exportSettings":    "«تصدير إعدادات المشروع», the grayed button «أرشفة المشروع» replaced (UC-073 D10)",
-	"supplierVatNumber":          "an entry row's supplier VAT number, which only the share screen's QR comparison read (findings row 303)",
-	"invoiceNumber":              "an entry's invoice number, from a record nothing wrote since the invoice QR went (findings row 365)",
-	"invoice":                    "an entry's invoice record, which nothing wrote since the invoice QR went (findings row 365)",
-	"expenses.qrRead":            invoiceQrWord,
-	"expenses.qrUnreadable":      invoiceQrWord,
-	"expenses.qrSupplierMissing": invoiceQrWord,
-	"expenses.qrAddSupplier":     invoiceQrWord,
-	"share.matches":              invoiceQrWord,
-	"share.amountDiffers":        invoiceQrWord,
-	"share.supplierDiffers":      invoiceQrWord,
+	"history.mine":                   "«ما قمت به», which the person chip's «أنا» replaced in every history (UC-069 D6)",
+	"projects.exportSettings":        "«تصدير إعدادات المشروع», the grayed button «أرشفة المشروع» replaced (UC-073 D10)",
+	"supplierVatNumber":              "an entry row's supplier VAT number, which only the share screen's QR comparison read (findings row 303)",
+	"invoiceNumber":                  "an entry's invoice number, from a record nothing wrote since the invoice QR went (findings row 365)",
+	"invoice":                        "an entry's invoice record, which nothing wrote since the invoice QR went (findings row 365)",
+	"expenses.qrRead":                invoiceQrWord,
+	"expenses.qrUnreadable":          invoiceQrWord,
+	"expenses.qrSupplierMissing":     invoiceQrWord,
+	"expenses.qrAddSupplier":         invoiceQrWord,
+	"share.matches":                  invoiceQrWord,
+	"share.amountDiffers":            invoiceQrWord,
+	"share.supplierDiffers":          invoiceQrWord,
+	"suppliers.vatNumberTaken":       droppedCheckWord,
+	"suppliers.holder":               droppedCheckWord,
+	"suppliers.useExisting":          droppedCheckWord,
+	"documents.documentAlreadyKept":  droppedCheckWord,
+	"reconciliations.accountMissing": droppedCheckWord,
 }
 
 // withBody holds each route already sent once with a body that is not JSON, before the request it was recorded with: a route .NET answered

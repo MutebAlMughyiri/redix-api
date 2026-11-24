@@ -264,9 +264,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.deviceWithRefreshTokenStmt, err = db.PrepareContext(ctx, deviceWithRefreshToken); err != nil {
 		return nil, fmt.Errorf("error preparing query DeviceWithRefreshToken: %w", err)
 	}
-	if q.documentKeptStmt, err = db.PrepareContext(ctx, documentKept); err != nil {
-		return nil, fmt.Errorf("error preparing query DocumentKept: %w", err)
-	}
 	if q.documentOfStmt, err = db.PrepareContext(ctx, documentOf); err != nil {
 		return nil, fmt.Errorf("error preparing query DocumentOf: %w", err)
 	}
@@ -1183,11 +1180,6 @@ func (q *Queries) Close() error {
 	if q.deviceWithRefreshTokenStmt != nil {
 		if cerr := q.deviceWithRefreshTokenStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing deviceWithRefreshTokenStmt: %w", cerr)
-		}
-	}
-	if q.documentKeptStmt != nil {
-		if cerr := q.documentKeptStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing documentKeptStmt: %w", cerr)
 		}
 	}
 	if q.documentOfStmt != nil {
@@ -2164,7 +2156,6 @@ type Queries struct {
 	deviceIsOpenStmt                    *sql.Stmt
 	deviceWithIDStmt                    *sql.Stmt
 	deviceWithRefreshTokenStmt          *sql.Stmt
-	documentKeptStmt                    *sql.Stmt
 	documentOfStmt                      *sql.Stmt
 	documentsOfStmt                     *sql.Stmt
 	documentsOfContractStmt             *sql.Stmt
@@ -2422,7 +2413,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		deviceIsOpenStmt:                    q.deviceIsOpenStmt,
 		deviceWithIDStmt:                    q.deviceWithIDStmt,
 		deviceWithRefreshTokenStmt:          q.deviceWithRefreshTokenStmt,
-		documentKeptStmt:                    q.documentKeptStmt,
 		documentOfStmt:                      q.documentOfStmt,
 		documentsOfStmt:                     q.documentsOfStmt,
 		documentsOfContractStmt:             q.documentsOfContractStmt,

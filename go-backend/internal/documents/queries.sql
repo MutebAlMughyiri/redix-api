@@ -10,9 +10,6 @@ WHERE documents.project_id = ? ORDER BY documents.group_name COLLATE names, docu
 -- name: DocumentOf :one
 SELECT * FROM documents WHERE id = sqlc.arg(id) AND project_id = sqlc.arg(project_id);
 
--- name: DocumentKept :one
-SELECT EXISTS (SELECT 1 FROM documents WHERE project_id = sqlc.arg(project_id) AND attachment_id = sqlc.arg(attachment_id));
-
 -- name: AddDocument :exec
 INSERT INTO documents (id, project_id, attachment_id, name, group_name, uploaded_by_user_id, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?);
 

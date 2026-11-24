@@ -5,7 +5,6 @@ package web
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -91,7 +90,7 @@ func (s site) supplierDetailsPanel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Query().Get("asking") == "edit" && p.mayKeepSuppliers() {
-		s.supplierFormOf(w, r, p, supplier, supplierTypedOf(supplier), "", "")
+		s.supplierFormOf(w, r, p, supplier, supplierTypedOf(supplier), "")
 		return
 	}
 	draw(w, r, http.StatusOK, supplierPanel(p, supplier, ""))
@@ -116,13 +115,13 @@ func (typed supplierTyped) request() suppliers.Request {
 
 // supplierFormOf answers the details panel with New supplier's form - or Edit's, for editing - as typed, the purchase items it may default to,
 // why it could not be kept and, for a VAT number another supplier holds, that supplier's name.
-func (s site) supplierFormOf(w http.ResponseWriter, r *http.Request, p page, editing suppliers.View, typed supplierTyped, refusal, holder string) {
+func (s site) supplierFormOf(w http.ResponseWriter, r *http.Request, p page, editing suppliers.View, typed supplierTyped, refusal string) {
 	items, err := structure.OfferedOf(r.Context(), s.Database.Queries(), p.project.ID, structure.Purchases)
 	if err != nil {
 		failed(w)
 		return
 	}
-	draw(w, r, http.StatusOK, supplierForm(p, editing, typed, items, refusal, holder))
+	draw(w, r, http.StatusOK, supplierForm(p, editing, typed, items, refusal))
 }
 
 // newSupplierForm is New supplier in the details panel, for whoever keeps the settings (UC-017, redix-api #170).
@@ -135,7 +134,7 @@ func (s site) newSupplierForm(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.supplierFormOf(w, r, p, suppliers.View{}, supplierTyped{}, "", "")
+	s.supplierFormOf(w, r, p, suppliers.View{}, supplierTyped{}, "")
 }
 
 // supplierChanges are what the details panel does to a supplier the path names, each the rule the app's route runs.
@@ -186,7 +185,7 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	refusal, holder := "", ""
+	refusal := ""
 	if p.finished() {
 		refusal = "suppliers.projectFinished"
 	} else {
@@ -199,12 +198,6 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 			supplierID = added.ID
 			return err
 		})
-		var refused changes.Refusal
-		if errors.As(err, &refused) {
-			if existing, holds := refused.Detail.(suppliers.View); holds {
-				holder = existing.Name
-			}
-		}
 		if refusal, err = refusalOf("suppliers", err); err != nil {
 			failed(w)
 			return
@@ -212,7 +205,7 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 		supplier.ID = supplierID
 	}
 	if refusal != "" && (action == "" || action == "edit") {
-		s.supplierFormOf(w, r, p, supplier, typed, refusal, holder)
+		s.supplierFormOf(w, r, p, supplier, typed, refusal)
 		return
 	}
 	if shown, err = s.suppliersOf(r.Context(), p, nil); err != nil {

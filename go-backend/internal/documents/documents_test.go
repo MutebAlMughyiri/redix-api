@@ -99,8 +99,9 @@ func TestUC064_ADocumentIsAnyFileNamedByItsExtensionWhileAnInvoiceStaysAPictureO
 	}
 }
 
-// UC-064: a document needs a name of 200 letters at most, a group of 100 at most and a file of 25 MB at most, and one file is kept once.
-func TestUC064_ADocumentNeedsANameAGroupOf100LettersAtMostAFileOf25MbAtMostAndIsKeptOnce(t *testing.T) {
+// UC-064: a document needs a name of 200 letters at most, a group of 100 at most and a file of 25 MB at most; one file may be kept as two
+// documents (the owner, 24 Nov 2026, redix-api #107 D1).
+func TestUC064_ADocumentNeedsANameAGroupOf100LettersAtMostAFileOf25MbAtMostAndOneFileMayBeTwoDocuments(t *testing.T) {
 	k := newKept(t)
 	for _, refused := range []struct {
 		name, group string
@@ -120,8 +121,11 @@ func TestUC064_ADocumentNeedsANameAGroupOf100LettersAtMostAFileOf25MbAtMostAndIs
 	if code, _ := k.add(k.token, "مستند", "", file, "a.docx"); code != 200 {
 		t.Fatalf("a document: %d", code)
 	}
-	if code, refused := k.add(k.token, "مستند آخر", "", file, "a.docx"); code != 409 || refused != "documentAlreadyKept" {
+	if code, refused := k.add(k.token, "مستند آخر", "", file, "a.docx"); code != 200 {
 		t.Errorf("the same file again: %d %v", code, refused)
+	}
+	if listed := k.listed(k.token); len(listed) != 2 {
+		t.Errorf("two documents of one file: %v", listed)
 	}
 }
 

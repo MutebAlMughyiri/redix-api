@@ -601,7 +601,7 @@ func newWorking(t *testing.T) working {
 // UC-019: Quick add in Add entry starts from what the search held - digits the VAT number, anything else the name -, adds the supplier and picks
 // it, keeping what was typed; a VAT number another supplier holds names it and offers it instead; whoever does not keep the settings is told the
 // supplier waits for approval, and whoever cannot add suppliers is refused.
-func TestWeb_UC019_QuickAddAddsTheSupplierAndPicksItAndAHeldVatNumberOffersItsSupplier(t *testing.T) {
+func TestWeb_UC019_QuickAddAddsTheSupplierAndPicksItAndAVatNumberMayBeShared(t *testing.T) {
 	w := newWorking(t)
 	w.home()
 	byName := w.browser.Send("GET", "/tab/addEntry?quickAdd=1&supplierText=+مورد+ب+", nil).Body.String()
@@ -624,12 +624,9 @@ func TestWeb_UC019_QuickAddAddsTheSupplierAndPicksItAndAHeldVatNumberOffersItsSu
 	has(t, added.Body.String(), `value="150"`)
 	lacks(t, added.Body.String(), `id="addEntry.quickAdd"`)
 	typed.Set("quickAddName", "مورد ج")
-	held := w.browser.Send("POST", "/entry/supplier", typed).Body.String()
-	has(t, held, `id="addEntry.quickAddRefusal" class="refusal" role="alert">`)
-	has(t, held, `id="addEntry.quickAddHolder" class="hint">`)
-	has(t, held, `مورد ب</small>`)
-	has(t, held, `id="addEntry.quickAddUseExisting"`)
-	has(t, held, supplier)
+	shared := w.browser.Send("POST", "/entry/supplier", typed).Body.String()
+	has(t, shared, `selected>مورد ج</option>`)
+	lacks(t, shared, `id="addEntry.quickAddRefusal"`)
 	member := w.member("عضو", "")
 	w.Exec(`INSERT INTO project_permissions (id, project_id, user_id, permission) VALUES (?, ?, ?, 'AddSupplier'), (?, ?, ?, 'RecordEntries')`, uuid.NewString(), w.id,
 		member, uuid.NewString(), w.id, member)
@@ -2252,7 +2249,8 @@ func TestWeb_R168_FR24_TheCountKeepsTheActualBalancesAndAccountsShowsThem(t *tes
 	page := w.browser.Send("GET", "/tab/reconcile", nil).Body.String()
 	has(t, page, `id="reconcile.balance.`+w.account+`" name="balance.`+w.account+`"`)
 	has(t, page, `<small id="reconcile.books.`+w.account+`" class="hint">في الدفاتر: 0.00</small>`)
-	has(t, w.browser.Send("POST", "/count", url.Values{"balance." + w.account: {""}}).Body.String(), "اكتب رصيد كل حساب.")
+	has(t, w.browser.Send("POST", "/count", url.Values{"balance." + w.account: {""}}).Body.String(), "اكتب رصيد حساب واحد على الأقل.")
+	has(t, w.browser.Send("POST", "/count", url.Values{"balance." + w.account: {"كثير"}}).Body.String(), "اكتب كل رصيد رقماً بخانتين عشريتين كحد أقصى.")
 	figures := w.browser.Send("GET", "/count-figures?balance."+w.account+"=120", nil).Body.String()
 	has(t, figures, `<p id="reconcile.total">مجموع الأرصدة الفعلية: 120.00</p>`)
 	has(t, figures, `<p id="reconcile.difference" class="refused">فرق المطابقة: 120.00</p>`)
@@ -2629,9 +2627,8 @@ func TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog(t *testin
 	added := w.browser.Send("POST", "/supplier", url.Values{"name": {"مؤسسة أ"}, "vatNumber": {"300222"}}).Body.String()
 	has(t, added, `<h3 id="supplier.title">مؤسسة أ</h3>`)
 	has(t, added, `<div id="web.content" hx-swap-oob="innerHTML">`)
-	taken := w.browser.Send("POST", "/supplier", url.Values{"name": {"مؤسسة ب"}, "vatNumber": {"300222"}}).Body.String()
-	has(t, taken, "هذا الرقم الضريبي لمورد آخر.")
-	has(t, taken, `<small id="suppliers.holder" class="hint">المورد الموجود: مؤسسة أ</small>`)
+	shared := w.browser.Send("POST", "/supplier", url.Values{"name": {"مؤسسة ب"}, "vatNumber": {"300222"}}).Body.String()
+	has(t, shared, `<h3 id="supplier.title">مؤسسة ب</h3>`)
 	var first string
 	if err := w.Database.Read.QueryRow("SELECT id FROM suppliers WHERE name = ?", "مؤسسة أ").Scan(&first); err != nil {
 		t.Fatal(err)
@@ -4685,7 +4682,7 @@ func TestWeb_R175_UC064_DocumentsAreListedKeptDownloadedAndRemovedAsTheAppsScree
 	has(t, saved, `<img id="document.picture" class="details-picture" src="/attachment/`)
 	has(t, saved, `id="web.content" hx-swap-oob="innerHTML"`)
 	w.browser.SendFile("/document/new/add", "contract.pdf", pdf, map[string]string{"name": "عقد المقاول"})
-	has(t, w.browser.SendFile("/document/new/add", "again.pdf", pdf, map[string]string{"name": "نسخة"}).Body.String(), "هذا الملف محفوظ كمستند من قبل.")
+	has(t, w.browser.SendFile("/document/new/add", "again.pdf", pdf, map[string]string{"name": "نسخة"}).Body.String(), "تم حفظ المستند.")
 	var planID, planFile, contractID string
 	if err := w.Database.Read.QueryRow("SELECT id, attachment_id FROM documents WHERE project_id = ? AND name = 'مخطط الدور'", w.id).Scan(&planID, &planFile); err != nil {
 		t.Fatal(err)
@@ -4742,7 +4739,7 @@ func TestWeb_R175_UC064_DocumentsAreListedKeptDownloadedAndRemovedAsTheAppsScree
 	removed := w.browser.Send("POST", "/document/"+contractID+"/remove", nil).Body.String()
 	lacks(t, removed, `id="documents.document.`+contractID+`"`)
 	has(t, removed, `id="documents.document.`+planID+`"`)
-	if kept := w.Count("SELECT count(*) FROM documents WHERE project_id = ?", w.id); kept != 1 {
+	if kept := w.Count("SELECT count(*) FROM documents WHERE project_id = ?", w.id); kept != 2 {
 		t.Errorf("documents kept after the removal: %d", kept)
 	}
 	if code, answer := w.Ask("POST", w.path+"/close", ``, w.token); code >= 300 {

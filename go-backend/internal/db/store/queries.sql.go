@@ -2213,22 +2213,6 @@ func (q *Queries) DeviceWithRefreshToken(ctx context.Context, refreshTokenHash s
 	return i, err
 }
 
-const documentKept = `-- name: DocumentKept :one
-SELECT EXISTS (SELECT 1 FROM documents WHERE project_id = ?1 AND attachment_id = ?2)
-`
-
-type DocumentKeptParams struct {
-	ProjectID    uuid.UUID
-	AttachmentID uuid.UUID
-}
-
-func (q *Queries) DocumentKept(ctx context.Context, arg DocumentKeptParams) (bool, error) {
-	row := q.queryRow(ctx, q.documentKeptStmt, documentKept, arg.ProjectID, arg.AttachmentID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const documentOf = `-- name: DocumentOf :one
 SELECT id, project_id, attachment_id, name, group_name, uploaded_by_user_id, uploaded_at FROM documents WHERE id = ?1 AND project_id = ?2
 `

@@ -7090,7 +7090,7 @@
         ]
       },
       "post": {
-        "description": "add keeps a file of any kind as a document of the project under its name and group: invalidName for a name empty or past 200 letters, invalidGroup past 100, fileTooLarge past 25 MB (400); documentAlreadyKept (409) for a file already a document.\n\nAccess: needs the ManageProject permission.",
+        "description": "add keeps a file of any kind as a document of the project under its name and group: invalidName for a name empty or past 200 letters, invalidGroup past 100, fileTooLarge past 25 MB (400). One file may be kept as two documents (the owner, 24 Nov 2026, redix-api #107 D1).\n\nAccess: needs the ManageProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -7145,16 +7145,6 @@
             },
             "description": "Refused: fileTooLarge, imageTooLarge, invalidFileType, invalidGroup, invalidName."
           },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: documentAlreadyKept."
-          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -7166,7 +7156,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "add keeps a file of any kind as a document of the project under its name and group: invalidName for a name empty or past 200 letters, invalidGroup past 100, fileTooLarge past 25 MB (400); documentAlreadyKept (409) for a file already a document.",
+        "summary": "add keeps a file of any kind as a document of the project under its name and group: invalidName for a name empty or past 200 letters, invalidGroup past 100, fileTooLarge past 25 MB (400).",
         "tags": [
           "documents"
         ]
@@ -11215,7 +11205,7 @@
                 }
               }
             },
-            "description": "Refused: accountMissing, invalidAmount, unknownAccount."
+            "description": "Refused: invalidAmount, nothingCounted, unknownAccount."
           },
           "default": {
             "content": {
@@ -11994,16 +11984,6 @@
             },
             "description": "Refused: invalidMobile, invalidName, invalidVatNumber, unknownItem."
           },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: vatNumberTaken."
-          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -12129,16 +12109,6 @@
               }
             },
             "description": "Refused, with problem details."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: vatNumberTaken."
           },
           "default": {
             "content": {

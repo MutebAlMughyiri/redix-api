@@ -98,7 +98,7 @@ templ supplierPanel(p page, supplier suppliers.View, refusal string) {
 
 // supplierForm is New supplier or Edit in the details panel, as the app's supplier dialog asks it: the name, the VAT number - naming the
 // supplier that already holds it -, the mobile, and the purchase item its expenses usually go to, or none; and why it could not be kept.
-templ supplierForm(p page, editing suppliers.View, typed supplierTyped, items []structure.CategoryView, refusal, holder string) {
+templ supplierForm(p page, editing suppliers.View, typed supplierTyped, items []structure.CategoryView, refusal string) {
 	@panelHead(p, "supplier", formTitle(p, editing.ID == uuid.Nil, "suppliers.new", "suppliers.edit"))
 	<form
 		id="supplier.form"
@@ -117,9 +117,6 @@ templ supplierForm(p page, editing suppliers.View, typed supplierTyped, items []
 		<div class="field">
 			<label id="suppliers.vatNumber.label" for="suppliers.vatNumber">{ p.words.Of("suppliers.vatNumber") }</label>
 			<input id="suppliers.vatNumber" name="vatNumber" inputmode="numeric" value={ typed.vatNumber }/>
-			if holder != "" {
-				<small id="suppliers.holder" class="hint">{ p.words.Of("suppliers.holder") + " " + holder }</small>
-			}
 		</div>
 		<div class="field">
 			<label id="suppliers.mobile.label" for="suppliers.mobile">{ p.words.Of("suppliers.mobile") }</label>
