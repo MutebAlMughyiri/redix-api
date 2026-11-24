@@ -122,7 +122,7 @@ type said struct {
 	notice, refusal, asking string
 }
 
-// entryAction runs an action on the entry the path names - approve, send or remove - through the rule the app's route runs, behind the same gate,
+// entryAction runs an action on the entry the path names - approve, reject, send or remove - through the rule the app's route runs, behind the same gate,
 // in one change, and answers the panel again saying what it did or why it could not, the entry's row in the list beside it; a removed entry
 // leaves the list (redix-api #166). 404 for an action there is none of, or with no project; 403 without the permission the action needs; in a
 // finished project the panel says it cannot change (AC-04.1).

@@ -253,8 +253,12 @@ func (p page) offers(name string) bool {
 }
 
 // pageTabs are the tabs a page opens that the side menu does not list: Add entry, from Entries' button, and an entry's Change, from the
-// details panel (redix-api #166); the approval history, from Approvals (redix-api #167); Register new project, from the project menu (redix-api #164); the count of the actual balances and the account history, from Accounts (redix-api #168); the partner history, from Partners (redix-api #169); an item's or a contract's report, from a side's item reports, and a periodic report, from Reports (redix-api #171); My history, from the top bar (redix-api #172); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (redix-api #173); an item's Columns and Tables, from its panel (redix-api #174); Notifications, from the top bar, and Change password and Registered projects, from Settings' list in My account (redix-api #175, findings
-// row 321); My history, from My account in the status bar (findings row 306).
+// details panel (redix-api #166); the approval history, from Approvals (#167); Register new project, from the project menu (#164); the count
+// of the actual balances and the account history, from Accounts (#168); the partner history, from Partners (#169); an item's or a contract's
+// report, from a side's item reports, and a periodic report, from Reports (#171); My history, from My account in the status bar (#172,
+// findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); an item's Columns
+// and Tables, from its panel (#174); Notifications, from the top bar, and Change password and Registered projects, from Settings' list in My
+// account (#175, findings row 321).
 var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"partnerHistory", "partners.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"itemColumns", "columns.title"}, {"itemTables", "categories.tables"}, {"notifications", "notifications.title"}, {"changePassword", "myAccount.changePassword"}, {"registered", "registered.title"}}
 
 // contents are what each built feature's tab shows, by its item's name; an item with none stands gray until its feature is built (#161 R15).
@@ -299,7 +303,6 @@ var contents = map[string]tab{
 	"changePassword":    func(_ site, _ *http.Request, p page) (templ.Component, error) { return changePasswordTab(p), nil },
 }
 
-// openTabs are the open tabs' items, in the order they were opened.
 // tabTitle is what an open tab is called: the name of the record a record tab shows, when it names one, otherwise its page's word.
 func (p page) tabTitle(item menuItem) string {
 	if title := p.recordTitles[item.name]; title != "" {
@@ -340,6 +343,7 @@ func ignoreMissing(err error) error {
 	return err
 }
 
+// openTabs are the open tabs' items, in the order they were opened.
 func (p page) openTabs() []menuItem {
 	var open []menuItem
 	for _, name := range p.view.Tabs {
