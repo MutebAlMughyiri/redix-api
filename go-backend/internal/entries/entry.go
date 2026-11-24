@@ -85,6 +85,9 @@ type Request struct {
 	Submit            bool        `json:"submit,omitzero"`
 	SupplierID        uuid.UUID   `json:"supplierId,omitzero"`
 	IsOutsideContract bool        `json:"isOutsideContract,omitzero"`
+	// EnteredAt is when an entry the phone kept with no connection was typed, by the server's clock as the phone knew it; zero for one sent as
+	// it was typed, entered when it arrives (findings row 417).
+	EnteredAt moment.Moment `json:"enteredAt,omitzero"`
 }
 
 // kept is the column values that hold something, trimmed, in the order typed (EntryRequest.ColumnValuesKept).
@@ -114,3 +117,13 @@ func isAcceptableDate(date, projectStart moment.Date, zone string, now time.Time
 }
 
 func tooLong(text string, limit int) bool { return utf8.RuneCountInString(text) > limit }
+
+// enteredAt is when typed was entered, «وقت الإدخال»: the moment the phone kept it with no connection, or now, when it arrived - now too for a
+// kept moment later than now, from a phone whose clock ran ahead, so no entry is entered at a time still to come (findings row 417). The
+// history's line says when it arrived either way.
+func (typed Request) enteredAt(now moment.Moment) moment.Moment {
+	if typed.EnteredAt.IsZero() || typed.EnteredAt.After(now.Time) {
+		return now
+	}
+	return typed.EnteredAt
+}
