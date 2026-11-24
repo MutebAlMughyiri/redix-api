@@ -23,29 +23,25 @@ var capitalTicks = []access.Permission{access.SeeAllCapital, access.SeeChosenCap
 // roleNameMaxLength is the longest free-text role name (ProjectRoleName.MaxLength).
 const roleNameMaxLength = 50
 
-// change is one write to who is in a project: the queries of its transaction, and who makes it and when, which every line it adds to History names.
-type change struct {
-	ctx   context.Context
-	q     *store.Queries
-	actor uuid.UUID
-	now   moment.Moment
-}
+// change is one write to who is in a project, the change both doors run (changes.Change: its transaction's queries, and who makes it and when,
+// which every line it adds to History names), with the membership's own writes as its methods (findings row 364).
+type change struct{ changes.Change }
 
 func (c change) record(action history.Action, line history.Change) error {
-	return history.Write(c.ctx, c.q, c.now, c.actor, action, line)
+	return history.Write(c.Ctx, c.Q, c.Now, c.Actor, action, line)
 }
 
 // addPermission ticks permission for userID in projectID.
 func (c change) addPermission(projectID, userID uuid.UUID, permission access.Permission) error {
 	row := store.ProjectPermission{ID: uuid.Must(uuid.NewV7()), ProjectID: projectID, UserID: userID, Permission: string(permission)}
-	if err := c.q.AddPermission(c.ctx, store.AddPermissionParams{ID: row.ID, ProjectID: projectID, UserID: userID, Permission: row.Permission}); err != nil {
+	if err := c.Q.AddPermission(c.Ctx, store.AddPermissionParams{ID: row.ID, ProjectID: projectID, UserID: userID, Permission: row.Permission}); err != nil {
 		return err
 	}
 	return c.record(history.AssignProject, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: projectID, After: permissionFields(row)})
 }
 
 func (c change) removePermission(row store.ProjectPermission) error {
-	if err := c.q.RemovePermission(c.ctx, row.ID); err != nil {
+	if err := c.Q.RemovePermission(c.Ctx, row.ID); err != nil {
 		return err
 	}
 	return c.record(history.RemoveProject, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: row.ProjectID, Before: permissionFields(row)})
@@ -59,7 +55,7 @@ func permissionFields(row store.ProjectPermission) map[string]any {
 // give ticks given unless held already; ticking one way of seeing capital takes the other away, and seeing all of it forgets the partners chosen
 // before (ProjectUsersEndpoints.GiveAsync).
 func (c change) give(projectID, userID uuid.UUID, given access.Permission) error {
-	held, err := c.q.PermissionsOf(c.ctx, store.PermissionsOfParams{ProjectID: projectID, UserID: userID})
+	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: projectID, UserID: userID})
 	if err != nil {
 		return err
 	}
@@ -88,7 +84,7 @@ func (c change) give(projectID, userID uuid.UUID, given access.Permission) error
 // inactive. lastManager (409) when it would leave the project with no active manager of its users (BR-29, ProjectUsersEndpoints.TakeAsync). One
 // they do not hold changes nothing.
 func (c change) take(projectID, userID uuid.UUID, taking access.Permission) error {
-	held, err := c.q.PermissionsOf(c.ctx, store.PermissionsOfParams{ProjectID: projectID, UserID: userID})
+	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: projectID, UserID: userID})
 	if err != nil {
 		return err
 	}
@@ -96,7 +92,7 @@ func (c change) take(projectID, userID uuid.UUID, taking access.Permission) erro
 		return taking != access.ReadProject && row.Permission != string(taking)
 	})
 	if slices.ContainsFunc(taken, func(row store.ProjectPermission) bool { return row.Permission == string(access.ManageUsers) }) {
-		if last, err := isTheLastManager(c.ctx, c.q, projectID, userID); err != nil || last {
+		if last, err := isTheLastManager(c.Ctx, c.Q, projectID, userID); err != nil || last {
 			return cmp.Or(err, changes.Refuse(http.StatusConflict, "lastManager"))
 		}
 	}
@@ -122,27 +118,27 @@ func (c change) take(projectID, userID uuid.UUID, taking access.Permission) erro
 // unsee unticks tableID, a group or a contract of projectID, for userID: they no longer see its entries nor count them (#106); one already
 // unticked stays so.
 func (c change) unsee(projectID, userID, tableID uuid.UUID) error {
-	groups, err := c.q.GroupInProject(c.ctx, store.GroupInProjectParams{TableID: tableID, ProjectID: projectID})
+	groups, err := c.Q.GroupInProject(c.Ctx, store.GroupInProjectParams{TableID: tableID, ProjectID: projectID})
 	if err != nil {
 		return err
 	}
 	id := uuid.Must(uuid.NewV7())
 	fields := map[string]any{"ProjectId": projectID, "UserId": userID, "TableId": tableID}
 	if len(groups) > 0 {
-		held, err := c.q.UnseenGroupOf(c.ctx, store.UnseenGroupOfParams{ProjectID: projectID, UserID: userID, SubgroupID: tableID})
+		held, err := c.Q.UnseenGroupOf(c.Ctx, store.UnseenGroupOfParams{ProjectID: projectID, UserID: userID, SubgroupID: tableID})
 		if err != nil || len(held) > 0 {
 			return err
 		}
-		if err := c.q.AddUnseenGroup(c.ctx, store.AddUnseenGroupParams{ID: id, ProjectID: projectID, UserID: userID, SubgroupID: tableID}); err != nil {
+		if err := c.Q.AddUnseenGroup(c.Ctx, store.AddUnseenGroupParams{ID: id, ProjectID: projectID, UserID: userID, SubgroupID: tableID}); err != nil {
 			return err
 		}
 		return c.record(history.RemoveProject, history.Change{Table: "UnseenGroups", RecordID: id, ProjectID: projectID, After: fields})
 	}
-	held, err := c.q.UnseenContractOf(c.ctx, store.UnseenContractOfParams{ProjectID: projectID, UserID: userID, ContractID: tableID})
+	held, err := c.Q.UnseenContractOf(c.Ctx, store.UnseenContractOfParams{ProjectID: projectID, UserID: userID, ContractID: tableID})
 	if err != nil || len(held) > 0 {
 		return err
 	}
-	if err := c.q.AddUnseenContract(c.ctx, store.AddUnseenContractParams{ID: id, ProjectID: projectID, UserID: userID, ContractID: tableID}); err != nil {
+	if err := c.Q.AddUnseenContract(c.Ctx, store.AddUnseenContractParams{ID: id, ProjectID: projectID, UserID: userID, ContractID: tableID}); err != nil {
 		return err
 	}
 	return c.record(history.RemoveProject, history.Change{Table: "UnseenContracts", RecordID: id, ProjectID: projectID, After: fields})
@@ -151,24 +147,24 @@ func (c change) unsee(projectID, userID, tableID uuid.UUID) error {
 // see ticks tableID for userID again in projectID, as every table is until unticked (#106 D1).
 func (c change) see(projectID, userID, tableID uuid.UUID) error {
 	fields := map[string]any{"ProjectId": projectID, "UserId": userID, "TableId": tableID}
-	groups, err := c.q.UnseenGroupOf(c.ctx, store.UnseenGroupOfParams{ProjectID: projectID, UserID: userID, SubgroupID: tableID})
+	groups, err := c.Q.UnseenGroupOf(c.Ctx, store.UnseenGroupOfParams{ProjectID: projectID, UserID: userID, SubgroupID: tableID})
 	if err != nil {
 		return err
 	}
 	for _, row := range groups {
-		if err := c.q.RemoveUnseenGroup(c.ctx, row.ID); err != nil {
+		if err := c.Q.RemoveUnseenGroup(c.Ctx, row.ID); err != nil {
 			return err
 		}
 		if err := c.record(history.AssignProject, history.Change{Table: "UnseenGroups", RecordID: row.ID, ProjectID: projectID, Before: fields}); err != nil {
 			return err
 		}
 	}
-	contracts, err := c.q.UnseenContractOf(c.ctx, store.UnseenContractOfParams{ProjectID: projectID, UserID: userID, ContractID: tableID})
+	contracts, err := c.Q.UnseenContractOf(c.Ctx, store.UnseenContractOfParams{ProjectID: projectID, UserID: userID, ContractID: tableID})
 	if err != nil {
 		return err
 	}
 	for _, row := range contracts {
-		if err := c.q.RemoveUnseenContract(c.ctx, row.ID); err != nil {
+		if err := c.Q.RemoveUnseenContract(c.Ctx, row.ID); err != nil {
 			return err
 		}
 		if err := c.record(history.AssignProject, history.Change{Table: "UnseenContracts", RecordID: row.ID, ProjectID: projectID, Before: fields}); err != nil {
@@ -191,7 +187,7 @@ func isTable(ctx context.Context, q *store.Queries, projectID, tableID uuid.UUID
 // choose shows partnerID's capital to userID (CapitalSight.Choose).
 func (c change) choose(projectID, userID, partnerID uuid.UUID) error {
 	row := store.ChosenPartner{ID: uuid.Must(uuid.NewV7()), ProjectID: projectID, UserID: userID, PartnerID: partnerID}
-	if err := c.q.AddChosen(c.ctx, store.AddChosenParams{ID: row.ID, ProjectID: projectID, UserID: userID, PartnerID: partnerID}); err != nil {
+	if err := c.Q.AddChosen(c.Ctx, store.AddChosenParams{ID: row.ID, ProjectID: projectID, UserID: userID, PartnerID: partnerID}); err != nil {
 		return err
 	}
 	return c.record(history.AssignProject, history.Change{Table: "ChosenPartners", RecordID: row.ID, ProjectID: projectID, After: chosenFields(row)})
@@ -199,7 +195,7 @@ func (c change) choose(projectID, userID, partnerID uuid.UUID) error {
 
 // clearChosen forgets the partners chosen for userID in projectID, or only partnerID when it is not uuid.Nil (CapitalSight.ClearAsync).
 func (c change) clearChosen(projectID, userID, partnerID uuid.UUID) error {
-	chosen, err := c.q.ChosenOf(c.ctx, store.ChosenOfParams{ProjectID: projectID, UserID: userID})
+	chosen, err := c.Q.ChosenOf(c.Ctx, store.ChosenOfParams{ProjectID: projectID, UserID: userID})
 	if err != nil {
 		return err
 	}
@@ -207,7 +203,7 @@ func (c change) clearChosen(projectID, userID, partnerID uuid.UUID) error {
 		if partnerID != uuid.Nil && row.PartnerID != partnerID {
 			continue
 		}
-		if err := c.q.RemoveChosen(c.ctx, row.ID); err != nil {
+		if err := c.Q.RemoveChosen(c.Ctx, row.ID); err != nil {
 			return err
 		}
 		if err := c.record(history.RemoveProject, history.Change{Table: "ChosenPartners", RecordID: row.ID, ProjectID: projectID, Before: chosenFields(row)}); err != nil {
@@ -223,7 +219,7 @@ func chosenFields(row store.ChosenPartner) map[string]any {
 
 // nameRole gives userID the free-text role name roleName in projectID, "" taking it away (ProjectRoleName.NameAsync).
 func (c change) nameRole(projectID, userID uuid.UUID, roleName string) error {
-	named, err := c.q.RoleNameOf(c.ctx, store.RoleNameOfParams{ProjectID: projectID, UserID: userID})
+	named, err := c.Q.RoleNameOf(c.Ctx, store.RoleNameOfParams{ProjectID: projectID, UserID: userID})
 	if err != nil {
 		return err
 	}
@@ -232,7 +228,7 @@ func (c change) nameRole(projectID, userID uuid.UUID, roleName string) error {
 			return nil
 		}
 		row := store.ProjectRoleName{ID: uuid.Must(uuid.NewV7()), ProjectID: projectID, UserID: userID, RoleName: roleName}
-		if err := c.q.AddRoleName(c.ctx, store.AddRoleNameParams{ID: row.ID, ProjectID: projectID, UserID: userID, RoleName: roleName}); err != nil {
+		if err := c.Q.AddRoleName(c.Ctx, store.AddRoleNameParams{ID: row.ID, ProjectID: projectID, UserID: userID, RoleName: roleName}); err != nil {
 			return err
 		}
 		return c.record(history.Create, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: projectID, After: roleFields(row)})
@@ -242,12 +238,12 @@ func (c change) nameRole(projectID, userID uuid.UUID, roleName string) error {
 	case row.RoleName == roleName:
 		return nil
 	case roleName == "":
-		if err := c.q.RemoveRoleName(c.ctx, row.ID); err != nil {
+		if err := c.Q.RemoveRoleName(c.Ctx, row.ID); err != nil {
 			return err
 		}
 		return c.record(history.Delete, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: projectID, Before: roleFields(row)})
 	default:
-		if err := c.q.SetRoleName(c.ctx, store.SetRoleNameParams{ID: row.ID, RoleName: roleName}); err != nil {
+		if err := c.Q.SetRoleName(c.Ctx, store.SetRoleNameParams{ID: row.ID, RoleName: roleName}); err != nil {
 			return err
 		}
 		return c.record(history.Update, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: projectID,
@@ -261,12 +257,12 @@ func roleFields(row store.ProjectRoleName) map[string]any {
 
 // disable makes userID inactive in projectID, unless they are already (#126).
 func (c change) disable(projectID, userID uuid.UUID) error {
-	inactive, err := c.q.InactiveOf(c.ctx, store.InactiveOfParams{ProjectID: projectID, UserID: userID})
+	inactive, err := c.Q.InactiveOf(c.Ctx, store.InactiveOfParams{ProjectID: projectID, UserID: userID})
 	if err != nil || len(inactive) > 0 {
 		return err
 	}
 	row := store.InactiveMember{ID: uuid.Must(uuid.NewV7()), ProjectID: projectID, UserID: userID}
-	if err := c.q.AddInactive(c.ctx, store.AddInactiveParams{ID: row.ID, ProjectID: projectID, UserID: userID}); err != nil {
+	if err := c.Q.AddInactive(c.Ctx, store.AddInactiveParams{ID: row.ID, ProjectID: projectID, UserID: userID}); err != nil {
 		return err
 	}
 	return c.record(history.Disable, history.Change{Table: "InactiveMembers", RecordID: row.ID, ProjectID: projectID, After: inactiveFields(row)})
@@ -274,12 +270,12 @@ func (c change) disable(projectID, userID uuid.UUID) error {
 
 // endInactive makes userID active in projectID again, recording action (InactiveMember.EndAsync).
 func (c change) endInactive(projectID, userID uuid.UUID, action history.Action) error {
-	inactive, err := c.q.InactiveOf(c.ctx, store.InactiveOfParams{ProjectID: projectID, UserID: userID})
+	inactive, err := c.Q.InactiveOf(c.Ctx, store.InactiveOfParams{ProjectID: projectID, UserID: userID})
 	if err != nil {
 		return err
 	}
 	for _, row := range inactive {
-		if err := c.q.RemoveInactive(c.ctx, row.ID); err != nil {
+		if err := c.Q.RemoveInactive(c.Ctx, row.ID); err != nil {
 			return err
 		}
 		if err := c.record(action, history.Change{Table: "InactiveMembers", RecordID: row.ID, ProjectID: projectID, Before: inactiveFields(row)}); err != nil {
@@ -316,7 +312,7 @@ func isTheLastManager(ctx context.Context, q *store.Queries, projectID, userID u
 // among them (UC-069 D7), each recorded as theirs (ProjectsEndpoints.AddWithManager, ProjectPermission.OfWhoeverStarts). They count once the
 // admin approves the project (BR-34).
 func TickStarter(ctx context.Context, q *store.Queries, projectID, managerID uuid.UUID, now moment.Moment) error {
-	c := change{ctx: ctx, q: q, actor: managerID, now: now}
+	c := change{changes.Change{Ctx: ctx, Q: q, Actor: managerID, Now: now}}
 	for _, permission := range access.All {
 		if !permission.InAProject() || permission == access.SeeChosenCapital || permission == access.RemoveApprovedEntries {
 			continue

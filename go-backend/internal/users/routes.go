@@ -641,11 +641,6 @@ func inProject(c changes.Change, userID uuid.UUID) error {
 	return err
 }
 
-// changeOf is the users' own change from c, the change both doors run.
-func changeOf(c changes.Change) change {
-	return change{ctx: c.Ctx, q: c.Q, actor: c.Actor, now: c.Now}
-}
-
 // answerInProject answers userID with what they hold in projectID (ViewInProjectAsync).
 func (u Routes) answerInProject(w http.ResponseWriter, r *http.Request, status int, projectID, userID uuid.UUID) {
 	u.answer(w, r, status, userID, func(q *store.Queries) ([]store.UserProject, error) {
@@ -664,3 +659,6 @@ func (u Routes) answer(w http.ResponseWriter, r *http.Request, status int, userI
 	}
 	web.JSON(w, r, status, viewOf(user, rows, seen))
 }
+
+// changeOf is the users' own change from c, the change both doors run.
+func changeOf(c changes.Change) change { return change{c} }

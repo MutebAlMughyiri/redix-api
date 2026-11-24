@@ -214,10 +214,10 @@ func Withdraw(c changes.Change) error {
 
 // withdrawWaiting removes userID's waiting request in projectID, if any.
 func (c change) withdrawWaiting(projectID, userID uuid.UUID) error {
-	rows, err := c.q.WaitingPermissionRequestOf(c.ctx, store.WaitingPermissionRequestOfParams{ProjectID: projectID, UserID: userID})
+	rows, err := c.Q.WaitingPermissionRequestOf(c.Ctx, store.WaitingPermissionRequestOfParams{ProjectID: projectID, UserID: userID})
 	for _, row := range rows {
 		if err == nil {
-			err = c.q.RemovePermissionRequest(c.ctx, row.ID)
+			err = c.Q.RemovePermissionRequest(c.Ctx, row.ID)
 		}
 		if err == nil {
 			err = c.record(history.Delete, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: projectID, Before: requestFields(row)})
