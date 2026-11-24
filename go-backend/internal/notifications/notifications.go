@@ -41,11 +41,50 @@ func TellManagers(ctx context.Context, q *store.Queries, projectID uuid.UUID, ki
 		return err
 	}
 	for _, userID := range managers {
-		if err := q.AddNotification(ctx, store.AddNotificationParams{ID: uuid.Must(uuid.NewV7()), UserID: userID, ProjectID: projectID, Kind: int64(kind), At: at}); err != nil {
+		if err := Tell(ctx, q, userID, projectID, kind, at); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// Tell tells userID kind about projectID at at: the one write of a notification, whichever package tells it (findings row 363).
+func Tell(ctx context.Context, q *store.Queries, userID, projectID uuid.UUID, kind Kind, at moment.Moment) error {
+	_, err := told(ctx, q, userID, projectID, kind, at)
+	return err
+}
+
+// TellOfEntry tells userID kind about entryID of projectID at at, which tapping it opens (NotificationsEndpoints.About). Who may be told of an entry
+// is its own rule's to say (#106 R11).
+func TellOfEntry(ctx context.Context, q *store.Queries, userID, projectID, entryID uuid.UUID, kind Kind, at moment.Moment) error {
+	id, err := told(ctx, q, userID, projectID, kind, at)
+	if err != nil {
+		return err
+	}
+	return q.AddNotificationEntry(ctx, store.AddNotificationEntryParams{NotificationID: id, EntryID: entryID})
+}
+
+// ForgetEntry removes every notification that told anyone of entryID, which goes (findings row 363).
+func ForgetEntry(ctx context.Context, q *store.Queries, entryID uuid.UUID) error {
+	about, err := q.NotificationsAbout(ctx, entryID)
+	if err != nil {
+		return err
+	}
+	for _, id := range about {
+		if err := q.RemoveNotificationEntry(ctx, id); err != nil {
+			return err
+		}
+		if err := q.RemoveNotification(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// told adds the notification Tell and TellOfEntry make; its id.
+func told(ctx context.Context, q *store.Queries, userID, projectID uuid.UUID, kind Kind, at moment.Moment) (uuid.UUID, error) {
+	id := uuid.Must(uuid.NewV7())
+	return id, q.AddNotification(ctx, store.AddNotificationParams{ID: id, UserID: userID, ProjectID: projectID, Kind: int64(kind), At: at})
 }
 
 var kinds = web.Enum{"entrySubmitted", "entryApproved", "entryRejected", "projectApproved", "projectRejected", "permissionRequested",

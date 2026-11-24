@@ -318,6 +318,22 @@ func offered(c changes.Change, held access.Access) ([]table, error) {
 	return slices.DeleteFunc(tables, func(t table) bool { return !held.Sees(c.ProjectID, t.id) }), nil
 }
 
+// isGeneral says whether subgroup is its item's general table, the one group without a name, which its table names after the item (AC-46.8):
+// the one place that says so (findings row 360).
+func isGeneral(subgroup store.Subgroup) bool { return subgroup.Name == "" }
+
+// asked is those of columns, the item itemID's, that an entry of form f is asked: not hidden (BR-21) and its form's own - the one rule Record's
+// tables and Submit's missing columns read (findings row 360).
+func asked(columns []store.ItemColumn, itemID uuid.UUID, f form) []store.ItemColumn {
+	var kept []store.ItemColumn
+	for _, column := range columns {
+		if column.ItemID == itemID && !column.IsHidden && f.asks(column.Key) {
+			kept = append(kept, column)
+		}
+	}
+	return kept
+}
+
 func tablesOf(category store.Category, item store.Item, subgroups []store.Subgroup, columns []store.ItemColumn, offeredContracts []store.OfferedContractsRow,
 	partners []store.Partner, records, moves bool) []table {
 	itemType := structure.ItemType(item.Type)
@@ -326,22 +342,16 @@ func tablesOf(category store.Category, item store.Item, subgroups []store.Subgro
 	for _, subgroup := range subgroups {
 		if subgroup.ItemID == item.ID {
 			own = append(own, subgroup)
-			if subgroup.Name == "" {
+			if isGeneral(subgroup) {
 				general = subgroup.ID
 			}
 		}
 	}
 	shaped := func(id uuid.UUID, name string, kind, place int64, f form) table {
-		t := table{category: category, item: item, id: id, name: name, kind: kind, place: place, form: f}
-		for _, column := range columns {
-			if column.ItemID == item.ID && !column.IsHidden && f.asks(column.Key) {
-				t.columns = append(t.columns, column)
-			}
-		}
-		return t
+		return table{category: category, item: item, id: id, name: name, kind: kind, place: place, form: f, columns: asked(columns, item.ID, f)}
 	}
 	group := func(subgroup store.Subgroup, f form) table {
-		if subgroup.Name == "" {
+		if isGeneral(subgroup) {
 			return shaped(subgroup.ID, item.Name, generalTable, subgroup.SortOrder, f)
 		}
 		return shaped(subgroup.ID, subgroup.Name, subgroupTable, subgroup.SortOrder, f)
@@ -480,7 +490,7 @@ func ItemTablesOf(c changes.Change, itemID uuid.UUID, held access.Access) ([]Ite
 	if item.Type != int64(structure.Capital) {
 		for _, subgroup := range subgroups {
 			kind, name := subgroupTable, subgroup.Name
-			if subgroup.Name == "" {
+			if isGeneral(subgroup) {
 				kind, name = generalTable, item.Name
 			}
 			views = append(views, ItemTableView{ID: subgroup.ID, Kind: named{kind, tableKinds}, Name: name, place: subgroup.SortOrder})
@@ -540,7 +550,7 @@ func SightTablesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, h
 			for _, subgroup := range subgroups {
 				if subgroup.ItemID == item.ID {
 					kind, name := subgroupTable, subgroup.Name
-					if subgroup.Name == "" {
+					if isGeneral(subgroup) {
 						kind, name = generalTable, item.Name
 					}
 					placed = append(placed, ItemTableView{ID: subgroup.ID, Kind: named{kind, tableKinds}, Name: name, place: subgroup.SortOrder})

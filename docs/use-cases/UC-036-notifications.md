@@ -19,6 +19,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
+| Findings row 363: a notification is written and forgotten by its own package alone - `Tell`, `TellOfEntry`, `ForgetEntry` - whichever package tells it; who may be told of an entry stays the entry's rule (#106 R11) | `notifications.Tell`, `notifications.TellOfEntry`, `notifications.ForgetEntry` | the entries', users' and projects' notification tests |
 | AC-20.1: sending an entry tells whoever decides, and not who sent it | `entries.tell` | `NotificationsTests.AC_20_1_SendingAnEntryTellsWhoeverDecidesAndNotWhoSentIt` |
 | A draft tells nobody; sending it later does | `EntryRecording`, `entries.Routes.submit` | `NotificationsTests.SavingADraftTellsNobody`, `SendingADraftLaterTellsWhoeverDecides` |
 | AC-20.1: a decision tells the entry's author | `entries.tell` | `NotificationsTests.AC_20_1_ApprovingTellsItsAuthor`, `AC_20_1_RejectingTellsItsAuthor` |

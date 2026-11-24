@@ -216,15 +216,37 @@ func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, 
 // (EntryRecording.RecordAsync): whoever decides entries is told unless tellDeciders is false, as a project file's load records them (redix-api
 // #132 D7). Each refusal names its column under columnKey. The one way an entry is recorded, by hand or by a project file's load.
 func Record(c changes.Change, typed Request, tellDeciders bool) (store.Entry, error) {
-	t, err := tableOf(c, typed)
+	recorder, err := RecorderOf(c)
 	if err != nil {
 		return store.Entry{}, err
 	}
-	entry, _, err := entryOf(c, typed, t, uuid.Nil)
+	return recorder.Record(typed, tellDeciders)
+}
+
+// Recorder records entries in c's project into the tables offered when it was made, read once for every entry it records - a project file's
+// rows - rather than once each (findings row 348). The tables do not change while it records: a contract's money is read when an entry asks it.
+type Recorder struct {
+	c      changes.Change
+	tables []table
+}
+
+// RecorderOf is a Recorder of c's change, the tables its actor is offered read now. The error is the database's.
+func RecorderOf(c changes.Change) (Recorder, error) {
+	tables, err := offered(c, c.Access)
+	return Recorder{c: c, tables: tables}, err
+}
+
+// Record records typed as Record does, among the tables r read.
+func (r Recorder) Record(typed Request, tellDeciders bool) (store.Entry, error) {
+	t, err := tableAmong(r.tables, typed)
 	if err != nil {
 		return store.Entry{}, err
 	}
-	return entry, add(c, entry, typed, t, tellDeciders)
+	entry, _, err := entryOf(r.c, typed, t, uuid.Nil)
+	if err != nil {
+		return store.Entry{}, err
+	}
+	return entry, add(r.c, entry, typed, t, tellDeciders)
 }
 
 // AskedColumns is the columns the table tableID of the item asks an entry, when the actor is offered it (EntryTable.OfferedAsync): unknownTable
@@ -243,6 +265,11 @@ func tableOf(c changes.Change, typed Request) (table, error) {
 	if err != nil {
 		return table{}, err
 	}
+	return tableAmong(tables, typed)
+}
+
+// tableAmong is the table of tables typed goes into: unknownTable (400) for one tables do not hold.
+func tableAmong(tables []table, typed Request) (table, error) {
 	at := slices.IndexFunc(tables, func(t table) bool { return t.item.ID == typed.ItemID && t.id == typed.TableID })
 	if at < 0 {
 		return table{}, changes.Refuse(http.StatusBadRequest, "unknownTable")
@@ -483,11 +510,7 @@ func tell(c changes.Change, entry store.Entry, userID uuid.UUID, kind notificati
 	if err != nil || hidden {
 		return err
 	}
-	id := uuid.Must(uuid.NewV7())
-	if err := c.Q.AddNotification(c.Ctx, store.AddNotificationParams{ID: id, UserID: userID, ProjectID: entry.ProjectID, Kind: int64(kind), At: c.Now}); err != nil {
-		return err
-	}
-	return c.Q.AddNotificationEntry(c.Ctx, store.AddNotificationEntryParams{NotificationID: id, EntryID: entry.ID})
+	return notifications.TellOfEntry(c.Ctx, c.Q, userID, entry.ProjectID, entry.ID, kind, c.Now)
 }
 
 // replace puts edited in place of existing, keeping who entered it and when, and its status unless it is sent now (EntryChanges.ReplaceAsync);

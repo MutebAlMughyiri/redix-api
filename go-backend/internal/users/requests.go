@@ -342,7 +342,7 @@ func decide(c changes.Change, requestID uuid.UUID, status requestStatus, reason 
 	if status == rejected {
 		kind = notifications.PermissionRequestRejected
 	}
-	return c.Q.AddNotification(c.Ctx, store.AddNotificationParams{ID: uuid.Must(uuid.NewV7()), UserID: row.UserID, ProjectID: c.ProjectID, Kind: int64(kind), At: c.Now})
+	return notifications.Tell(c.Ctx, c.Q, row.UserID, c.ProjectID, kind, c.Now)
 }
 
 // permissionsNamed is the project permissions names names, each once, when every one is one of them, but ReadProject, and fits; otherwise the

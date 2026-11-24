@@ -549,8 +549,12 @@ func record(c changes.Change, places []place, projectFile file, known registers,
 	}
 	slices.SortStableFunc(rows, func(a, b asked) int { return a.request.Date.Compare(b.request.Date.Time) })
 	var recorded []kept
+	recorder, err := entries.RecorderOf(c)
+	if err != nil {
+		return nil, err
+	}
 	for _, row := range rows {
-		entry, err := entries.Record(c, row.request, false)
+		entry, err := recorder.Record(row.request, false)
 		var refusedEntry changes.Refusal
 		switch {
 		case errors.As(err, &refusedEntry):

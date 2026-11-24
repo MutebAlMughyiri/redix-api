@@ -165,3 +165,30 @@ func TestR398_ARowSaysWhyItsCallerMayNotChangeIt(t *testing.T) {
 		t.Errorf("in a finished project: %v", got)
 	}
 }
+
+// Findings row 348: approving an entry approves the supplier it names while that supplier waits (AC-44.1), found from the entry's own rows rather
+// than every waiting entry's facts.
+func TestAC44_1_R348_ApprovingAPurchaseApprovesTheWaitingSupplierItNames(t *testing.T) {
+	a := approved(t, started)
+	_, field := a.member("B", "ReadProject", "RecordEntries", "ChargeAnyAccount", "AddSupplier")
+	if code, answer := a.Ask("POST", a.path+"/suppliers", `{"name":"مورد ميداني"}`, field); code >= 300 {
+		t.Fatalf("the supplier: %d %v", code, answer)
+	}
+	var supplier string
+	var status int
+	if err := a.Database.Read.QueryRow(`SELECT id, status FROM suppliers WHERE name = 'مورد ميداني'`).Scan(&supplier, &status); err != nil || status != 1 {
+		t.Fatalf("the field's supplier: %v, status %d, want waiting", err, status)
+	}
+	body, _ := json.Marshal(map[string]any{"id": uuid.Must(uuid.NewV7()), "itemId": a.item, "tableId": a.table, "date": a.Clock.Now().Format("2006-01-02"),
+		"amount": 120, "accountId": a.account, "paymentMethodId": a.method, "supplierId": supplier, "description": "", "columnValues": map[string]string{}, "submit": true})
+	code, answer := a.Ask("POST", a.path+"/entries", string(body), field)
+	if code != 201 {
+		t.Fatalf("the purchase: %d %v", code, answer)
+	}
+	if code, answer := a.Ask("POST", a.path+"/entries/approve", `{"entryIds":["`+testapi.Field(answer, "id").(string)+`"]}`, a.token); code != 200 {
+		t.Fatalf("approving: %d %v", code, answer)
+	}
+	if err := a.Database.Read.QueryRow(`SELECT status FROM suppliers WHERE id = ?`, supplier).Scan(&status); err != nil || status != 0 {
+		t.Errorf("the supplier once its purchase is approved: %v, status %d, want approved", err, status)
+	}
+}

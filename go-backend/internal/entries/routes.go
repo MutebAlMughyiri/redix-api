@@ -172,18 +172,11 @@ func missingOfEntry(c changes.Change, entry store.Entry) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	asks := asksOf(entry.Kind)
-	var asked []store.ItemColumn
-	for _, column := range columns {
-		if !column.IsHidden && asks.asks(column.Key) {
-			asked = append(asked, column)
-		}
-	}
 	values := web.Ordered{}
 	if err := values.UnmarshalJSON([]byte(entry.ColumnValues)); err != nil {
 		return nil, err
 	}
-	return missingOf(entry.Description, values.Values, asked), nil
+	return missingOf(entry.Description, values.Values, asked(columns, itemID, asksOf(entry.Kind))), nil
 }
 
 // describeEntryRequest is the body PUT /projects/{projectId}/entries/{entryId}/description reads (UC-033).
@@ -286,17 +279,8 @@ func Delete(c changes.Change, entry store.Entry) error {
 	if err := c.Q.RemoveDecisions(c.Ctx, entry.ID); err != nil {
 		return err
 	}
-	told, err := c.Q.NotificationsAbout(c.Ctx, entry.ID)
-	if err != nil {
+	if err := notifications.ForgetEntry(c.Ctx, c.Q, entry.ID); err != nil {
 		return err
-	}
-	for _, id := range told {
-		if err := c.Q.RemoveNotificationEntry(c.Ctx, id); err != nil {
-			return err
-		}
-		if err := c.Q.RemoveNotification(c.Ctx, id); err != nil {
-			return err
-		}
 	}
 	if err := c.Q.RemoveEntry(c.Ctx, entry.ID); err != nil {
 		return err
@@ -423,16 +407,12 @@ func Approve(c changes.Change, entry store.Entry, approvedAt moment.Moment) erro
 
 // approveItsSupplier approves the supplier of the entry - its purchase's, or its contract's contractor - when it waits (AC-44.1).
 func approveItsSupplier(c changes.Change, entry store.Entry) error {
-	facts, err := factsOf(c, []store.Entry{entry})
-	if err != nil {
+	supplierID, err := supplierIDOf(c, entry)
+	if err != nil || supplierID == uuid.Nil {
 		return err
 	}
-	supplier := facts.supplierOf(entry)
-	if supplier.ID == uuid.Nil || supplier.Status != 1 {
-		return nil
-	}
-	after, err := c.Q.SupplierOf(c.Ctx, store.SupplierOfParams{ID: supplier.ID, ProjectID: c.ProjectID})
-	if err != nil {
+	after, err := c.Q.SupplierOf(c.Ctx, store.SupplierOfParams{ID: supplierID, ProjectID: c.ProjectID})
+	if err != nil || after.Status != 1 {
 		return err
 	}
 	before := after
@@ -441,6 +421,25 @@ func approveItsSupplier(c changes.Change, entry store.Entry) error {
 		return err
 	}
 	return c.Record(history.Update, "Suppliers", after.ID, map[string]any{"Status": before.Status}, map[string]any{"Status": after.Status})
+}
+
+// supplierIDOf is the supplier entry names - a purchase's, or a contractor payment's contractor - read from the entry's own rows rather than
+// every pending entry's facts, so approving many grows with them alone (findings row 348); uuid.Nil for an entry that names none.
+func supplierIDOf(c changes.Change, entry store.Entry) (uuid.UUID, error) {
+	named := entriesNamed([]store.Entry{entry})
+	purchases, err := c.Q.PurchaseDetailsOf(c.Ctx, named)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if len(purchases) > 0 {
+		return purchases[0].SupplierID, nil
+	}
+	payments, err := c.Q.PaymentDetailsOf(c.Ctx, named)
+	if err != nil || len(payments) == 0 {
+		return uuid.Nil, err
+	}
+	contract, err := c.Q.ContractOf(c.Ctx, store.ContractOfParams{ID: payments[0].ContractID, ProjectID: c.ProjectID})
+	return contract.SupplierID, err
 }
 
 // rejectEntryRequest is the body POST /projects/{projectId}/entries/{entryId}/reject reads (UC-032).
