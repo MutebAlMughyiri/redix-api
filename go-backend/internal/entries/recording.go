@@ -306,12 +306,11 @@ func refusal(c changes.Change, typed Request, t table, held access.Access, editi
 		code = refusalOfTyped(typed, t)
 	}
 	if code == "" {
-		project, err := c.Q.ProjectWithID(c.Ctx, c.ProjectID)
-		zone, zoneErr := zones.Of(c.Ctx, c.Q, c.ProjectID)
-		if err := errors.Join(err, zoneErr); err != nil {
+		dated, err := zones.MayDate(c.Ctx, c.Q, c.ProjectID, typed.Date.Time, c.Now.Time)
+		if err != nil {
 			return err
 		}
-		if !isAcceptableDate(typed.Date, project.StartDate, zone, c.Now.Time) {
+		if !dated {
 			code = "invalidDate"
 		}
 	}

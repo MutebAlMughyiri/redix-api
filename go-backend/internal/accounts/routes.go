@@ -23,6 +23,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/google/uuid"
 )
 
@@ -368,7 +369,8 @@ func Transfer(c changes.Change, request TransferRequest) error {
 		return err
 	}
 	balances, err := Balances(c.Ctx, c.Q, c.ProjectID, access.Everything)
-	if err != nil {
+	dated, datedErr := zones.MayDate(c.Ctx, c.Q, c.ProjectID, request.Date.Time, c.Now.Time)
+	if err := errors.Join(err, datedErr); err != nil {
 		return err
 	}
 	notes := strings.TrimSpace(request.Notes)
@@ -379,6 +381,8 @@ func Transfer(c changes.Change, request TransferRequest) error {
 		return changes.Refuse(http.StatusBadRequest, "accountDisabled")
 	case request.Amount <= 0 || !request.Amount.IsAcceptableMoney():
 		return changes.Refuse(http.StatusBadRequest, "invalidAmount")
+	case !dated:
+		return changes.Refuse(http.StatusBadRequest, "invalidDate")
 	case utf8.RuneCountInString(notes) > notesMaxLength:
 		return changes.Refuse(http.StatusBadRequest, "invalidNotes")
 	case request.Amount > balances[from.ID].Number():

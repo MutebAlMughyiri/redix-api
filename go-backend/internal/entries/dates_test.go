@@ -79,3 +79,27 @@ func TestBR12_AnEntrysTodayIsItsProjectsTodayInItsZone(t *testing.T) {
 		t.Errorf("tomorrow in Shanghai: %d %v", code, refused)
 	}
 }
+
+// BR-12, redix-api #107 R3: a transfer is dated within its project's period and never after its today, as an entry is - the app alone checked it,
+// so a call that skipped the app stored any date.
+func TestBR12_ATransferIsDatedWithinItsProjectAsAnEntryIs(t *testing.T) {
+	a := approved(t, time.Date(2026, 11, 16, 17, 0, 0, 0, time.UTC))
+	a.Ask("POST", a.path+"/accounts", `{"name":"حساب ثان","type":"bank"}`, a.token)
+	var spare string
+	if err := a.Database.Read.QueryRow("SELECT id FROM accounts WHERE name = 'حساب ثان'").Scan(&spare); err != nil {
+		t.Fatal(err)
+	}
+	transferred := func(date string) (int, any) {
+		code, answer := a.Ask("POST", a.path+"/transfers", `{"fromAccountId":"`+a.account+`","toAccountId":"`+spare+`","amount":100,"date":"`+date+`","notes":""}`,
+			a.token)
+		return code, testapi.Field(answer, "code")
+	}
+	for _, date := range []string{"2026-10-31", "2026-11-17", "0001-01-01"} {
+		if code, refused := transferred(date); code != 400 || refused != "invalidDate" {
+			t.Errorf("%s: %d %v", date, code, refused)
+		}
+	}
+	if code, refused := transferred("2026-11-16"); refused == "invalidDate" {
+		t.Errorf("today: %d %v", code, refused)
+	}
+}

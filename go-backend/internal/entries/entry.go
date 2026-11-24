@@ -8,7 +8,6 @@ package entries
 
 import (
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -16,7 +15,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/google/uuid"
 )
 
@@ -109,11 +107,6 @@ func fields(entry store.Entry) map[string]any {
 	return map[string]any{"ProjectId": entry.ProjectID, "Number": entry.Number, "Kind": entry.Kind, "Status": entry.Status, "EntryDate": entry.EntryDate,
 		"Amount": entry.Amount, "AccountId": entry.AccountID, "Description": entry.Description, "ColumnValues": entry.ColumnValues,
 		"CreatedByUserId": entry.CreatedByUserID, "CreatedAt": entry.CreatedAt, "ApprovedAt": entry.ApprovedAt}
-}
-
-// isAcceptableDate says whether date is inside the project's period and not after its today in the project's zone (BR-12, redix-app #107).
-func isAcceptableDate(date, projectStart moment.Date, zone string, now time.Time) bool {
-	return !date.Before(projectStart.Time) && !date.After(zones.Today(zone, now))
 }
 
 func tooLong(text string, limit int) bool { return utf8.RuneCountInString(text) > limit }

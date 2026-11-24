@@ -81,6 +81,20 @@ func Today(name string, now time.Time) time.Time {
 	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 }
 
+// MayDate says whether date is a day projectID's money may be dated: from the project's first day to today in its time zone at now (BR-12,
+// redix-app #107), an entry's and a transfer's alike (redix-api #107 R3). The error is the database's.
+func MayDate(ctx context.Context, q *store.Queries, projectID uuid.UUID, date, now time.Time) (bool, error) {
+	project, err := q.ProjectWithID(ctx, projectID)
+	if err != nil {
+		return false, err
+	}
+	zone, err := Of(ctx, q, projectID)
+	if err != nil {
+		return false, err
+	}
+	return !date.Before(project.StartDate.Time) && !date.After(Today(zone, now)), nil
+}
+
 // Of is the zone the project is in: the one its manager chose, Riyadh for one that chose none.
 func Of(ctx context.Context, q *store.Queries, projectID uuid.UUID) (string, error) {
 	name, err := q.ProjectTimeZone(ctx, projectID)

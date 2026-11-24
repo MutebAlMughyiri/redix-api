@@ -12497,7 +12497,7 @@
                 }
               }
             },
-            "description": "Refused: accountDisabled, insufficientBalance, invalidAmount, invalidNotes, sameAccount, unknownAccount."
+            "description": "Refused: accountDisabled, insufficientBalance, invalidAmount, invalidDate, invalidNotes, sameAccount, unknownAccount."
           },
           "default": {
             "content": {

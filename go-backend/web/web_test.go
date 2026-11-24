@@ -2180,6 +2180,11 @@ func TestWeb_R168_FR23_TransferMovesMoneyBetweenTwoActiveAccounts(t *testing.T) 
 	typed := url.Values{"from": {w.account}, "to": {spare}, "amount": {"600"}, "date": {"2026-11-15"}, "notes": {""}}
 	has(t, w.browser.Send("POST", "/transfer", typed).Body.String(), "المبلغ أكبر من رصيد الحساب الآن.")
 	typed.Set("amount", "200")
+	for _, date := range []string{"", "2099-01-01"} {
+		typed.Set("date", date)
+		has(t, w.browser.Send("POST", "/transfer", typed).Body.String(), "يجب أن يقع التاريخ ضمن فترة المشروع وألا يكون في المستقبل.")
+	}
+	typed.Set("date", "2026-11-15")
 	moved := w.browser.Send("POST", "/transfer", typed).Body.String()
 	has(t, moved, `<div id="web.content" hx-swap-oob="innerHTML">`)
 	has(t, moved, `<td id="accounts.balance.`+spare+`" class="amount">200.00</td>`)

@@ -26,6 +26,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
+| BR-12, redix-api #107 R3: a transfer is dated within its project's period and never after its today in its zone, as an entry is (`invalidDate`); the app alone checked it, and the web stored the zero date of a date it could not read | `accounts.Transfer`, `zones.MayDate` | `TestBR12_ATransferIsDatedWithinItsProjectAsAnEntryIs`, `TestWeb_R168_FR23_TransferMovesMoneyBetweenTwoActiveAccounts` |
 | AC-24.1: the difference is the actual balances less the surplus | `accounts.LatestOf`, `accounts.Figures.Surplus` | `MoneyMovementTests.AC_24_1_TheDifferenceIsTheActualBalancesLessTheSurplus` |
 | A reconciliation needs every active account, and none of another project | `accounts.Enter` | `MoneyMovementTests.AReconciliationNeedsEveryActiveAccountAndNoOtherProjects` |
 | What each account really held is a row of `reconciliation_balances`, named in the plural (findings row 215) | The table `reconciliation_balances`, `db/migrations/00001_schema.sql` | `MoneyMovementTests.R215_EachAccountsActualBalanceIsARowOfReconciliationBalances`, `R215_NoTableIsNamedReconciliationBalanceInTheSingular`, `MigrationStepsTests.R215_ReconciliationBalancesPlural_EveryBalanceStaysInTheTableNamedInThePlural` |
