@@ -34,9 +34,12 @@ func (s noticesShown) shown(p page) []notifications.View {
 }
 
 // unread is how many the person has not opened yet, as the app's bell counts them.
-func (s noticesShown) unread() int {
+func (s noticesShown) unread() int { return unreadOf(s.all) }
+
+// unreadOf is how many of all the person has not opened yet.
+func unreadOf(all []notifications.View) int {
 	count := 0
-	for _, notice := range s.all {
+	for _, notice := range all {
 		if !notice.IsRead {
 			count++
 		}
@@ -82,18 +85,19 @@ func (s site) notificationsTab(r *http.Request, p page) (templ.Component, error)
 	return noticesList(p, shown), err
 }
 
-// notificationsButton is the top bar's Notifications with how many are unread, which the shell asks once it is drawn (D2).
+// notificationsButton is the top bar's Notifications with how many are unread, which the shell asks once it is drawn (D2): the list alone, no
+// project's time zone, which only the list's days need (findings row 384).
 func (s site) notificationsButton(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return
 	}
-	shown, err := s.noticesOf(r.Context(), p, "")
+	all, err := notifications.ListOf(r.Context(), s.Database.Queries(), p.caller.UserID)
 	if err != nil {
 		failed(w)
 		return
 	}
-	draw(w, r, http.StatusOK, noticesCount(p, shown.unread()))
+	draw(w, r, http.StatusOK, noticesCount(p, unreadOf(all)))
 }
 
 // openNotification marks the notification the path names as opened, through notifications.MarkRead, and opens what it is about, as the app's
