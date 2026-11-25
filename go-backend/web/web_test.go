@@ -2005,6 +2005,18 @@ func TestWeb_R168_UC015_AccountsListsTheAccountsByTypeWithTheLastCount(t *testin
 	}
 }
 
+// redix-api #107 D4, R5, R8: Accounts' forms check what HTML can before sending, their numbers the API's own: a name's length, a transfer's day
+// within the project, its notes' length.
+func TestWeb_R107_AccountsHoldTheBrowserToTheAPIsLimits(t *testing.T) {
+	w := newWorking(t)
+	w.home()
+	has(t, w.browser.Send("GET", "/details/account/new", nil).Body.String(), `name="name" required maxlength="100"`)
+	w.Ask("POST", w.path+"/accounts", `{"name":"حساب احتياطي","type":"bank"}`, w.token)
+	transfer := w.browser.Send("GET", "/details/transfer", nil).Body.String()
+	has(t, transfer, `type="date" required min="2026-11-01" max="`)
+	has(t, transfer, `name="notes" maxlength="1000">`)
+}
+
 func TestWeb_R168_BR15_DisableEnableAndDeleteAsTheAppsRoutes(t *testing.T) {
 	w := newWorking(t)
 	w.Ask("POST", w.path+"/accounts", `{"name":"حساب احتياطي","type":"bank"}`, w.token)

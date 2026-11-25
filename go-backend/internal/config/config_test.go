@@ -29,10 +29,11 @@ func TestUC070_TheAppReadsHowLongToWaitBeforeAnyoneSignsIn(t *testing.T) {
 	}
 }
 
-// redix-api #107 R8: a limit an entry's check holds to, the API's own constant, is answered beside the configuration values, so the app checks the
-// same number before it sends.
-func TestR8_TheAppReadsTheLongestDescriptionAnEntryKeeps(t *testing.T) {
-	if got := values(t, testapi.New(t))["entryDescriptionMaxLength"]; got != "2000" {
+// redix-api #107 R8: each limit a check holds to, the API's own constant, is answered beside the configuration values, so the app checks the same
+// number before it sends.
+func TestR8_TheAppReadsTheFixedLimitsTheChecksHoldTo(t *testing.T) {
+	got := values(t, testapi.New(t))
+	if got["entryDescriptionMaxLength"] != "2000" || got["nameMaxLength"] != "100" || got["transferNotesMaxLength"] != "1000" {
 		t.Errorf("read %v", got)
 	}
 }

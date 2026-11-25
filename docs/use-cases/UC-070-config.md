@@ -23,6 +23,8 @@ Beside the rows, `GET /config` answers the fixed limits the API's checks hold to
 | Key | Is | Means |
 | --- | --- | --- |
 | `entryDescriptionMaxLength` | `2000`, `entries.DescriptionMaxLength` | The longest description an entry keeps, counted in characters once trimmed (`invalidDescription`) |
+| `nameMaxLength` | `100`, `naming.MaxLength` | The longest name anything of a project may have: an account, a unit, an item, a partner (`invalidName`) |
+| `transferNotesMaxLength` | `1000`, `accounts.NotesMaxLength` | The longest notes a transfer keeps (`invalidNotes`) |
 
 The owner, 7 November 2026: "add time out 10 second for all request. add config table in db to set the time out. later we will use this config table to add any configurable value"; files wait longer, since a 25 MB document or a report built on the server cannot answer in 10 seconds on a phone's network.
 
@@ -39,7 +41,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | --- | --- | --- |
 | The app reads the values before anyone signs in | `config.Map` | `TestUC070_TheAppReadsHowLongToWaitBeforeAnyoneSignsIn` (.NET's answer held no `requestSizeMegabytes`, so its replay is ported by hand) |
 | A value changed in the database is read at the next request | `config.Map` | `TestUC070_AValueChangedInTheDatabaseIsReadAtTheNextRequest` |
-| The app reads each fixed limit a check holds to, the API's own constant (#107 R8) | `config.Map`, `server.Routes` | `TestR8_TheAppReadsTheLongestDescriptionAnEntryKeeps` |
+| The app reads each fixed limit a check holds to, the API's own constant (#107 R8) | `config.Map`, `server.Routes` | `TestR8_TheAppReadsTheFixedLimitsTheChecksHoldTo` |
 | The largest request the server reads is `requestSizeMegabytes`, 30 to start with, read as it starts (the owner, 23 Nov 2026: "make this value 30 MB is configurable in db config table") | `config.RequestSize` | `TestR17_TheLargestRequestIsTheConfigValueInMegabytes` |
 | The largest picture and file are `pictureLimitBytes` and `fileLimitBytes`, a changed value holding at the next file, and every word naming one says it (#97 D2) | `config.FileLimitsOf`, `attachments.Keep`, `translations.Words` | `TestR97_TheFileLimitsAreTheConfigsAndTheWordsSayThem` |
 | A body past it is refused before any route reads it, on the API and the web alike | `http.MaxBytesHandler` in `serve` | `TestR17_ABodyOverTheConfiguredSizeIsRefused` |

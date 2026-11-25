@@ -322,6 +322,7 @@ func (p page) mayTransfer(shown accountsShown) bool {
 type transferTyped struct {
 	from, to            uuid.UUID
 	amount, date, notes string
+	days                datable
 }
 
 // transferTypedOf is the form query holds, from the first active account when it names none, dated today in the project's zone when it has no
@@ -329,7 +330,7 @@ type transferTyped struct {
 func (s site) transferTypedOf(p page, shown accountsShown, query url.Values) transferTyped {
 	from, _ := uuid.Parse(query.Get("from"))
 	to, _ := uuid.Parse(query.Get("to"))
-	typed := transferTyped{from: from, to: to, amount: query.Get("amount"), date: query.Get("date"), notes: query.Get("notes")}
+	typed := transferTyped{from: from, to: to, amount: query.Get("amount"), date: query.Get("date"), notes: query.Get("notes"), days: s.datableOf(p)}
 	if _, found := shown.accountOf(typed.from); !found && len(shown.active()) > 0 {
 		typed.from = shown.active()[0].ID
 	}

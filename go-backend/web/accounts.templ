@@ -4,12 +4,14 @@
 package web
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
@@ -207,7 +209,7 @@ templ accountForm(p page, editing accounts.View, typed accountTyped, members []s
 	>
 		<div class="field">
 			<label id="accounts.accountName.label" for="accounts.accountName">{ p.words.Of("accounts.name") }</label>
-			<input id="accounts.accountName" name="name" required value={ typed.name } autofocus/>
+			<input id="accounts.accountName" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name } autofocus/>
 		</div>
 		if editing.ID == uuid.Nil {
 			<fieldset id="accounts.typeChoice" class="picks">
@@ -267,11 +269,11 @@ templ transferForm(p page, shown accountsShown, typed transferTyped, refusal str
 		</div>
 		<div class="field">
 			<label id="transfer.date.label" for="transfer.date">{ p.words.Of("transfers.date") }</label>
-			<input id="transfer.date" name="date" type="date" required value={ typed.date }/>
+			<input id="transfer.date" name="date" type="date" required min={ typed.days.first } max={ typed.days.last } value={ typed.date }/>
 		</div>
 		<div class="field">
 			<label id="transfer.notes.label" for="transfer.notes">{ p.words.Of("transfers.notes") }</label>
-			<textarea id="transfer.notes" name="notes" maxlength="1000">{ typed.notes }</textarea>
+			<textarea id="transfer.notes" name="notes" maxlength={ strconv.Itoa(accounts.NotesMaxLength) }>{ typed.notes }</textarea>
 		</div>
 		if refusal != "" {
 			<p id="transfer.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>

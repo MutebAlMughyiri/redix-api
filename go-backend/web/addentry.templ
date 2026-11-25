@@ -65,7 +65,7 @@ templ addEntry(p page, form entryForm) {
 			</div>
 			<div class="field">
 				<label id="addEntry.date.label" for="addEntry.date">{ p.words.Of("expenses.date") }</label>
-				<input id="addEntry.date" name="date" type="date" min={ form.firstDay } max={ form.lastDay } value={ form.typed.Get("date") }/>
+				<input id="addEntry.date" name="date" type="date" min={ form.days.first } max={ form.days.last } value={ form.typed.Get("date") }/>
 			</div>
 			<div class="field">
 				<label id="addEntry.amount.label" for="addEntry.amount">{ p.words.Of("expenses.amount") }</label>

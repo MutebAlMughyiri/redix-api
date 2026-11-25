@@ -10,8 +10,9 @@ import (
 	"unicode/utf8"
 )
 
-// maxLength is the longest name (Project.NameMaxLength).
-const maxLength = 100
+// MaxLength is the longest name (Project.NameMaxLength): the API's check, and the number the web's name fields hold the browser to and the app
+// reads (redix-api #107 R8).
+const MaxLength = 100
 
 // Invalid is the code a name Named refuses answers with, 400.
 const Invalid = "invalidName"
@@ -20,5 +21,5 @@ const Invalid = "invalidName"
 func Named(typed string) (string, bool) {
 	name := strings.TrimSpace(typed)
 	length := utf8.RuneCountInString(name)
-	return name, length > 0 && length <= maxLength
+	return name, length > 0 && length <= MaxLength
 }

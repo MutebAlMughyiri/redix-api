@@ -48,8 +48,9 @@ func (t *AccountType) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-// notesMaxLength is the longest notes a transfer keeps (Transfer.NotesMaxLength).
-const notesMaxLength = 1000
+// NotesMaxLength is the longest notes a transfer keeps (Transfer.NotesMaxLength): the API's check, and the number the web's field holds the
+// browser to and the app reads (redix-api #107 R8).
+const NotesMaxLength = 1000
 
 // Routes keeps a project's accounts.
 type Routes struct {
@@ -383,7 +384,7 @@ func Transfer(c changes.Change, request TransferRequest) error {
 		return changes.Refuse(http.StatusBadRequest, "invalidAmount")
 	case !dated:
 		return changes.Refuse(http.StatusBadRequest, "invalidDate")
-	case utf8.RuneCountInString(notes) > notesMaxLength:
+	case utf8.RuneCountInString(notes) > NotesMaxLength:
 		return changes.Refuse(http.StatusBadRequest, "invalidNotes")
 	case request.Amount > balances[from.ID].Number():
 		return changes.Refuse(http.StatusBadRequest, "insufficientBalance")

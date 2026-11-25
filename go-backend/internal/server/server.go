@@ -22,6 +22,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/email"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/legal"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
@@ -97,7 +98,8 @@ func Routes(parts Parts) Doors {
 	if parts.Documented {
 		apidoc.Map(router)
 	}
-	config.Map(router, database, map[string]int{"entryDescriptionMaxLength": entries.DescriptionMaxLength})
+	config.Map(router, database, map[string]int{"entryDescriptionMaxLength": entries.DescriptionMaxLength, "nameMaxLength": naming.MaxLength,
+		"transferNotesMaxLength": accounts.NotesMaxLength})
 	auth.MapSessions(router, gate, sessions)
 	auth.MapCodes(router, gate, codes, emailCodes)
 	users.Map(router, gate, database, now, parts.SignIn.PasswordMinimumLength)
