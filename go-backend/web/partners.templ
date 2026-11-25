@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
@@ -134,7 +135,7 @@ templ partnerForm(p page, editing partners.View, name string, login uuid.UUID, m
 	>
 		<div class="field">
 			<label id="partners.partnerName.label" for="partners.partnerName">{ p.words.Of("partners.name") }</label>
-			<input id="partners.partnerName" name="name" required value={ name } autofocus/>
+			<input id="partners.partnerName" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ name } autofocus/>
 		</div>
 		<div class="field">
 			<label id="partners.login.label" for="partners.login">{ p.words.Of("partners.login") }</label>

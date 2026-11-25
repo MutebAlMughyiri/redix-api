@@ -3902,7 +3902,7 @@ func TestWeb_R174_UC012_CategoriesAndItemsChangeAsTheAppsDialogs(t *testing.T) {
 	if err := w.Database.Read.QueryRow("SELECT id FROM categories WHERE name = 'الخرسانة'").Scan(&category); err != nil {
 		t.Fatal(err)
 	}
-	has(t, w.browser.Send("GET", "/details/structure/category/"+category+"?asking=rename", nil).Body.String(), `<input id="category.name" name="name" required value="الخرسانة" autofocus>`)
+	has(t, w.browser.Send("GET", "/details/structure/category/"+category+"?asking=rename", nil).Body.String(), `<input id="category.name" name="name" required maxlength="100" value="الخرسانة" autofocus>`)
 	has(t, w.browser.Send("POST", "/structure/category/"+category+"/rename", url.Values{"name": {"الخرسانة المسلحة"}}).Body.String(), `<h3 id="category.title">الخرسانة المسلحة</h3>`)
 	disabled := w.browser.Send("POST", "/structure/category/"+category+"/disable", nil).Body.String()
 	has(t, disabled, `<dd id="category.items">معطّل</dd>`)
@@ -4060,7 +4060,7 @@ func TestWeb_R174_UC013_NewEditAndDeleteAColumnAsTheAppsDialogs(t *testing.T) {
 	if err := w.Database.Read.QueryRow("SELECT id FROM item_columns WHERE item_id = ? AND name = 'الملاحظة'", w.item).Scan(&note); err != nil {
 		t.Fatal(err)
 	}
-	has(t, w.browser.Send("GET", "/details/columns/"+w.item+"/item/"+note+"?asking=edit", nil).Body.String(), `<input id="columns.columnName" name="name" required value="الملاحظة" autofocus>`)
+	has(t, w.browser.Send("GET", "/details/columns/"+w.item+"/item/"+note+"?asking=edit", nil).Body.String(), `<input id="columns.columnName" name="name" required maxlength="100" value="الملاحظة" autofocus>`)
 	has(t, w.browser.Send("POST", page+"/"+note+"/edit", url.Values{"name": {"ملاحظة"}}).Body.String(), `<dd id="column.type">مخصص · نص · اختياري</dd>`)
 	w.browser.Send("POST", page+"/new/add", url.Values{"name": {"الدرجة"}, "dataType": {"list"}, "choices": {"أولى\r\nثانية"}, "reports": {"on"}})
 	var grade string
@@ -4217,7 +4217,7 @@ func TestWeb_R174_UC012_NewSubgroupRenameAndDeleteAsTheAppsDialogs(t *testing.T)
 		t.Fatal(err)
 	}
 	has(t, added, `id="tables.rename"`)
-	has(t, w.browser.Send("GET", "/details/tables/"+w.item+"/"+floor+"?asking=rename", nil).Body.String(), `<input id="table.name" name="name" required value="الدور الأول" autofocus>`)
+	has(t, w.browser.Send("GET", "/details/tables/"+w.item+"/"+floor+"?asking=rename", nil).Body.String(), `<input id="table.name" name="name" required maxlength="100" value="الدور الأول" autofocus>`)
 	has(t, w.browser.Send("POST", page+"/"+floor+"/rename", url.Values{"name": {"الدور الثاني"}}).Body.String(), `<h3 id="table.title">الدور الثاني</h3>`)
 	has(t, w.browser.Send("POST", page+"/"+w.table+"/rename", url.Values{"name": {"العام"}}).Body.String(), "المجموعة العامة للبند لا يُعدَّل اسمها ولا تُحذف.")
 	order := w.idsIn("SELECT id FROM subgroups WHERE item_id = ? ORDER BY sort_order", w.item)
@@ -4326,7 +4326,7 @@ func TestWeb_R174_UC014_PaymentMethodsChangeAsTheAppsDialog(t *testing.T) {
 	if err := w.Database.Read.QueryRow("SELECT id FROM payment_methods WHERE project_id = ? AND name = 'تحويل'", w.id).Scan(&transfer); err != nil {
 		t.Fatal(err)
 	}
-	has(t, w.browser.Send("GET", "/details/payment-method/"+transfer+"?asking=rename", nil).Body.String(), `<input id="paymentMethod.name" name="name" required value="تحويل" autofocus>`)
+	has(t, w.browser.Send("GET", "/details/payment-method/"+transfer+"?asking=rename", nil).Body.String(), `<input id="paymentMethod.name" name="name" required maxlength="100" value="تحويل" autofocus>`)
 	has(t, w.browser.Send("POST", "/payment-method/"+transfer+"/rename", url.Values{"name": {"تحويل بنكي"}, "account": {w.account}}).Body.String(), `<h3 id="paymentMethod.title">تحويل بنكي</h3>`)
 	disabled := w.browser.Send("POST", "/payment-method/"+transfer+"/disable", nil).Body.String()
 	has(t, disabled, `<p id="paymentMethod.disabled" class="hint">معطّلة</p>`)

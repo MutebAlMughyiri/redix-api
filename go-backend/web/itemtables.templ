@@ -1,9 +1,12 @@
 package web
 
 import (
+	"strconv"
+
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 )
 
 // tablesList is an item's Tables as the app's screen shows them (UC-012): New subgroup, gray unless the item takes purchases and the structure
@@ -117,7 +120,7 @@ templ subgroupForm(p page, shown tablesShown, table entries.ItemTableView, name,
 	<form id="table.form" class="details-form" hx-post={ subgroupFormPath(shown, table) } hx-target="[id='web.details']">
 		<div class="field">
 			<label id="table.name.label" for="table.name">{ p.words.Of("categories.subgroupName") }</label>
-			<input id="table.name" name="name" required value={ name } autofocus/>
+			<input id="table.name" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ name } autofocus/>
 		</div>
 		if refusal != "" {
 			<p id="table.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>

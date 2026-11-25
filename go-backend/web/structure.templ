@@ -1,6 +1,11 @@
 package web
 
-import "github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+)
 
 // categoriesList is Categories and items as the app's screen shows them (UC-012): New category, gray in a finished project; the hint that
 // dragging sets the order of the periodic report; a search; then each category, how many items it holds or that it is disabled, its items under
@@ -170,7 +175,7 @@ templ categoryForm(p page, category structure.CategoryView, name, refusal string
 	<form id="category.form" class="details-form" hx-post={ categoryFormPath(category) } hx-target="[id='web.details']">
 		<div class="field">
 			<label id="category.name.label" for="category.name">{ p.words.Of("categories.categoryName") }</label>
-			<input id="category.name" name="name" required value={ name } autofocus/>
+			<input id="category.name" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ name } autofocus/>
 		</div>
 		if refusal != "" {
 			<p id="category.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
@@ -189,7 +194,7 @@ templ itemForm(p page, category structure.CategoryView, item structure.ItemView,
 		if asking != "type" {
 			<div class="field">
 				<label id="item.name.label" for="item.name">{ p.words.Of("categories.itemName") }</label>
-				<input id="item.name" name="name" required value={ item.Name } autofocus/>
+				<input id="item.name" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ item.Name } autofocus/>
 			</div>
 		}
 		if asking != "rename" {

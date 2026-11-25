@@ -91,7 +91,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7). The words are th
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `invalidName` (400) | the naming rule | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:113`, `naming/naming.go:17`, `users/rules.go:46` | no | partial `required` | - |
+| `invalidName` (400) | the naming rule | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:113`, `naming/naming.go:17`, `users/rules.go:46` | partners/partners.dart, `isNamed` | partners.templ (`required`, `maxlength` from `naming.MaxLength`) | - |
 | `itemNotOffered` (400) | no active capital item | «اختر بنداً يقبل دفعات المقاولين.» (`contracts.itemNotOffered`)<br>«بند رأس المال في هذا المشروع معطّل أو غير موجود، فلا يُضاف شريك.» (`partners.itemNotOffered`) | `contracts/contracts.go:243`, `partners/partners.go:210` | picker | picker | #109 |
 | `unknownUser` (400) | a login not in the project | «هذا الشخص ليس في هذا المشروع.» (`partners.unknownUser`)<br>«لا يوجد مستخدم بهذا الاسم.» (`users.unknownUser`) | `partners/partners.go:169`, `users/routes.go:429` | picker / no | picker / no | - |
 | `userTaken` (400) | a login already another partner's | «حساب الدخول هذا لشريك آخر في هذا المشروع.» (`partners.userTaken`) | `partners/partners.go:173` | picker / no | picker / no | - |
@@ -168,7 +168,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7). The words are th
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `invalidName` (400) | the naming rule | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:113`, `naming/naming.go:17`, `users/rules.go:46` | no | partial `required` | UC-012 |
+| `invalidName` (400) | the naming rule | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:113`, `naming/naming.go:17`, `users/rules.go:46` | structure/categories.dart, item_tables.dart, columns.dart, `isNamed` | structure.templ, itemtables.templ, columns.templ (`required`, `maxlength` from `naming.MaxLength`) | UC-012 |
 | `invalidOrder` (400) | a list that is not exactly the rows | «تغيّرت القائمة. حاول مرة أخرى.» (`categories.invalidOrder`)<br>«تغيّرت القائمة. حاول مرة أخرى.» (`columns.invalidOrder`) | `structure/rules.go:168` | - | - | AC-39.1, AC-46.8, BR-20, AC-41.3 |
 | `capitalItemExists` (409) | a second capital item | «لهذا المشروع بند رأس المال بالفعل.» (`categories.capitalItemExists`) | `structure/rules.go:174` | - | - | BR-31, #109 |
 | `itemHasEntries` (409) | an item entries name (except widening to Both) | «هذا البند عليه قيود، فلا يتغير نوعه.» (`categories.itemHasEntries`) | `structure/rules.go:171` | - | - | FR-38 |
@@ -178,7 +178,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7). The words are th
 | `generalSubgroup` (409) | the General group | «المجموعة العامة للبند لا يُعدَّل اسمها ولا تُحذف.» (`categories.generalSubgroup`)<br>«عام» (`reports.generalSubgroup`) | `structure/rules.go:169` | - | - | UC-012 |
 | `subgroupInUse` (409) | a subgroup an entry uses | «هذه المجموعة الفرعية عليها قيود، فلا تُحذف.» (`categories.subgroupInUse`) | `structure/rules.go:170` | - | - | FR-05 |
 | `invalidDataType` (400) | a File column | «اختر أحد الأنواع المعروضة.» (`columns.invalidDataType`) | `structure/rules.go:175` | picker | picker | AC-41.1 |
-| `invalidOptions` (400) | a list with no valid choice, or choices added where not allowed | «أدخل خياراً واحداً على الأقل، لا يزيد كل خيار على 100 حرف.» (`columns.invalidOptions`) | `structure/rules.go:176` | no | no | AC-41.1, BR-21 |
+| `invalidOptions` (400) | a list with no valid choice, or choices added where not allowed | «أدخل خياراً واحداً على الأقل، لا يزيد كل خيار على 100 حرف.» (`columns.invalidOptions`) | `structure/rules.go:176` | structure/columns.dart, `_areChoices`, a list's choices as the API's `choicesOf` and `acceptable` take them | no (HTML cannot ask a choice a line, nor a length a line) | AC-41.1, BR-21 |
 | `coreColumn` (409) | changing more than a core column's name, or deleting one | «العمود الأساسي لا يُحذف، ولا يتغير منه إلا اسمه.» (`columns.coreColumn`) | `structure/rules.go:177` | - | - | BR-20 |
 | `revenueTakesNoColumns` (400) | a column on revenue | «لا يُضاف عمود إلى بند إيرادات: يطلب ما يعطيه قالبه.» (`columns.revenueTakesNoColumns`) | `structure/rules.go:179` | - | - | AC-41.1 |
 | `signedListExists` (400) | a second list whose choices carry a sign | «لهذا الجدول قائمة تعطي خياراتها المبلغ إشارة، والجدول يأخذ قائمة واحدة.» (`columns.signedListExists`) | `structure/rules.go:178` | - | - | #129 |
@@ -187,8 +187,8 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7). The words are th
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `invalidName` (400) | the naming rule | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:113`, `naming/naming.go:17`, `users/rules.go:46` | no | partial `required` | - |
-| `paysFromNothing` (400) | an empty account list while the project has accounts | «اختر حسابًا واحدًا على الأقل تدفع منه هذه الطريقة» (`paymentMethods.paysFromNothing`) | `settings/routes.go:181` | no | no | redix-app #109 R10 |
+| `invalidName` (400) | the naming rule | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:113`, `naming/naming.go:17`, `users/rules.go:46` | settings/payment_methods.dart, `isNamed` | methods.templ (`required`, `maxlength` from `naming.MaxLength`) | - |
+| `paysFromNothing` (400) | an empty account list while the project has accounts | «اختر حسابًا واحدًا على الأقل تدفع منه هذه الطريقة» (`paymentMethods.paysFromNothing`) | `settings/routes.go:181` | settings/payment_methods.dart, `_refusalOf`, no account ticked while the project holds some | no (HTML cannot ask a tick of a list) | redix-app #109 R10 |
 | `unknownAccount` (400) | an account the project does not hold | «هذا الحساب ليس في هذا المشروع.» (`history.unknownAccount`)<br>«هذا الحساب ليس من حسابات المشروع» (`paymentMethods.unknownAccount`)<br>«لم يعد أحد الحسابات في المشروع.» (`reconciliations.unknownAccount`) | `accounts/routes.go:368`, `accounts/routes.go:475`, `entries/histories.go:212` and 1 more | picker / transfer_dialog.dart:70 | picker / accounts.templ:256 | redix-app #109 |
 | `paymentMethodUsed` (409) | a method an expense used | «دُفع بهذه الطريقة مصروف، فلا تُحذف. عطّلها بدلاً من ذلك.» (`paymentMethods.paymentMethodUsed`) | `settings/routes.go:319` | - | - | AC-40.1 |
 

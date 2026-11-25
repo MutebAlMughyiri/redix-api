@@ -2,9 +2,11 @@ package web
 
 import (
 	"slices"
+	"strconv"
 
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
 )
 
@@ -93,7 +95,7 @@ templ methodForm(p page, shown methodsShown, method settings.PaymentMethod, name
 	<form id="paymentMethod.form" class="details-form" hx-post={ methodFormPath(method) } hx-target="[id='web.details']">
 		<div class="field">
 			<label id="paymentMethod.name.label" for="paymentMethod.name">{ p.words.Of("paymentMethods.name") }</label>
-			<input id="paymentMethod.name" name="name" required value={ name } autofocus/>
+			<input id="paymentMethod.name" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ name } autofocus/>
 		</div>
 		<p id="paymentMethods.paysFromHeading" class="section-title">{ p.words.Of("paymentMethods.paysFrom") }</p>
 		for _, account := range shown.activeAccounts() {

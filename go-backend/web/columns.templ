@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
@@ -124,7 +125,7 @@ templ columnForm(p page, shown columnsShown, column structure.ColumnView, choice
 	<form id="column.form" class="details-form column-form" hx-post={ columnFormPath(shown, column) } hx-target="[id='web.details']">
 		<div class="field">
 			<label id="columns.columnName.label" for="columns.columnName">{ p.words.Of("columns.name") }</label>
-			<input id="columns.columnName" name="name" required value={ column.Name } autofocus/>
+			<input id="columns.columnName" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ column.Name } autofocus/>
 		</div>
 		if column.ID == uuid.Nil {
 			<div class="field">
