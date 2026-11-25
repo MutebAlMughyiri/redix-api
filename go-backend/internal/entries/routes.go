@@ -201,7 +201,7 @@ func (s Routes) describe(w http.ResponseWriter, r *http.Request, caller access.C
 		return
 	}
 	description := strings.TrimSpace(typed.Description)
-	if tooLong(description, descriptionMaxLength) {
+	if tooLong(description, DescriptionMaxLength) {
 		problem.Refuse(w, r, http.StatusBadRequest, "invalidDescription")
 		return
 	}

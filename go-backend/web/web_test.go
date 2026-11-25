@@ -1505,7 +1505,7 @@ func TestWeb_R166_UC022_AddEntrySaysWhyNotAndKeepsWhatWasTyped(t *testing.T) {
 	for amount, word := range map[string]string{"abc": "أدخل مبلغاً أكبر من صفر", "": "أدخل مبلغاً أكبر من صفر"} {
 		refused := w.browser.Send("POST", "/entry", w.typedEntry(amount, true)).Body.String()
 		has(t, refused, word)
-		has(t, refused, `<input id="addEntry.description" name="description" value="دفعة">`)
+		has(t, refused, `<input id="addEntry.description" name="description" maxlength="2000" value="دفعة">`)
 	}
 	early := w.typedEntry("50", true)
 	early.Set("date", "2026-10-01")
@@ -5237,4 +5237,20 @@ func TestWeb_R184_ThePermissionsOfAManagerOrAPartnerShowTheTablesTheyAlwaysSeeGr
 	managing := w.browser.Send("GET", "/tab/userPermissions?user="+builder.String(), nil).Body.String()
 	has(t, managing, `<input id="tables.table.`+other+`.input" type="checkbox" checked disabled>`)
 	has(t, managing, "من يدير المستخدمين يرى كل الجداول.")
+}
+
+// redix-api #107 D4, R5 (the owner's rule of 23 Nov 2026): Add entry holds the browser to the API's own limits before anything is sent - a
+// description of 2,000 letters at most, a date from the project's start to its today, a required column filled - and Save as draft skips the
+// checks, as the API refuses a required column only on sending.
+func TestWeb_R107_AddEntryHoldsTheBrowserToTheAPIsLimits(t *testing.T) {
+	w := newWorking(t)
+	if code, answer := w.Ask("POST", w.path+"/items/"+w.item+"/columns", `{"name":"المقاس","dataType":"text","isRequired":true,"showInReports":true,"choices":[]}`, w.token); code >= 300 {
+		t.Fatalf("the required column: %d %v", code, answer)
+	}
+	w.home()
+	form := w.browser.Send("GET", "/tab/addEntry?table="+w.item+":"+w.table, nil).Body.String()
+	has(t, form, `maxlength="2000"`)
+	has(t, form, `type="date" min="2026-11-01" max="`)
+	has(t, form, `" required value="">`)
+	has(t, form, `value="draft" formnovalidate>`)
 }

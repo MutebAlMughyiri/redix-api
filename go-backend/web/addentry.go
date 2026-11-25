@@ -51,6 +51,9 @@ type entryForm struct {
 	said      said
 	refused   string
 	file      store.Attachment
+	// firstDay and lastDay are the first and the last day an entry may be dated, the project's start and its today (BR-12), which the date
+	// field holds the browser to (redix-api #107).
+	firstDay, lastDay string
 }
 
 // title is the form's title: Add entry, or the change of the entry it edits - Fix for a rejected one - as the app's screen is titled.
@@ -117,7 +120,7 @@ func tableLabel(item entries.OfferedItem, table entries.OfferedTable) string {
 func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryForm, error) {
 	read := s.Database.Queries()
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: p.project.ID, Actor: p.caller.UserID, Access: p.caller.Access}
-	form := entryForm{typed: typed}
+	form := entryForm{typed: typed, firstDay: p.project.StartDate.Format(time.DateOnly), lastDay: s.today(p)}
 	if attachmentID, _ := uuid.Parse(typed.Get("attachment")); attachmentID != uuid.Nil {
 		file, err := changes.Found(read.AttachmentOf(ctx, store.AttachmentOfParams{ID: attachmentID, ProjectID: p.project.ID}))
 		if err != nil && !errors.Is(err, changes.NotFound) {

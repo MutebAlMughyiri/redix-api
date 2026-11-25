@@ -62,8 +62,9 @@ func fileRole(kind int64) int64 {
 	}
 }
 
-// descriptionMaxLength is the longest description an entry keeps (Entry.DescriptionMaxLength).
-const descriptionMaxLength = 2000
+// DescriptionMaxLength is the longest description an entry keeps (Entry.DescriptionMaxLength): the API's check, and the number the web's field
+// holds the browser to (redix-api #107 R8).
+const DescriptionMaxLength = 2000
 
 // notApproved is the approved moment of an entry not approved yet (Entry.NotApproved).
 var notApproved = moment.Never

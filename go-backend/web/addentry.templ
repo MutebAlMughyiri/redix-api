@@ -61,11 +61,11 @@ templ addEntry(p page, form entryForm) {
 			</div>
 			<div class="field wide">
 				<label id="addEntry.description.label" for="addEntry.description">{ p.words.Of("expenses.description") }</label>
-				<input id="addEntry.description" name="description" value={ form.typed.Get("description") }/>
+				<input id="addEntry.description" name="description" maxlength={ strconv.Itoa(entries.DescriptionMaxLength) } value={ form.typed.Get("description") }/>
 			</div>
 			<div class="field">
 				<label id="addEntry.date.label" for="addEntry.date">{ p.words.Of("expenses.date") }</label>
-				<input id="addEntry.date" name="date" type="date" value={ form.typed.Get("date") }/>
+				<input id="addEntry.date" name="date" type="date" min={ form.firstDay } max={ form.lastDay } value={ form.typed.Get("date") }/>
 			</div>
 			<div class="field">
 				<label id="addEntry.amount.label" for="addEntry.amount">{ p.words.Of("expenses.amount") }</label>
@@ -130,7 +130,7 @@ templ addEntry(p page, form entryForm) {
 				<p id="addEntry.message" class="refusal wide" role="alert">{ p.words.Of(form.said.refusal) }</p>
 			}
 			<div class="form-actions wide">
-				<button id="addEntry.draft" class="quiet-button" type="submit" name="submit" value="draft">{ p.words.Of("expenses.saveDraft") }</button>
+				<button id="addEntry.draft" class="quiet-button" type="submit" name="submit" value="draft" formnovalidate>{ p.words.Of("expenses.saveDraft") }</button>
 				<button id="addEntry.send" class="primary small" type="submit" name="submit" value="send">{ p.words.Of("expenses.send") }</button>
 			</div>
 		</form>
@@ -145,18 +145,18 @@ templ columnField(form entryForm, column structure.ColumnView) {
 		<label id={ "addEntry.column." + column.Key + ".label" } for={ "addEntry.column." + column.Key } class={ templ.KV("required", column.IsRequired) }>{ column.Name }</label>
 		switch  {
 			case column.DataType == structure.List && len(column.Choices) > 0:
-				<select id={ "addEntry.column." + column.Key } name={ "column." + column.Key } aria-invalid?={ form.refused == column.Key }>
+				<select id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } aria-invalid?={ form.refused == column.Key }>
 					<option id={ "addEntry.column." + column.Key + ".option.none" } value=""></option>
 					for _, choice := range column.Choices {
 						<option id={ "addEntry.columnOption." + column.Key + "." + choice.ID.String() } value={ choice.ID.String() } selected?={ choice.ID.String() == form.typed.Get("column." + column.Key) }>{ choice.Name }</option>
 					}
 				</select>
 			case column.DataType == structure.Date:
-				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } type="date" value={ form.typed.Get("column." + column.Key) } aria-invalid?={ form.refused == column.Key }/>
+				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } type="date" value={ form.typed.Get("column." + column.Key) } aria-invalid?={ form.refused == column.Key }/>
 			case column.DataType == structure.Number || column.DataType == structure.Amount:
-				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } inputmode="decimal" value={ form.typed.Get("column." + column.Key) } aria-invalid?={ form.refused == column.Key }/>
+				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } inputmode="decimal" value={ form.typed.Get("column." + column.Key) } aria-invalid?={ form.refused == column.Key }/>
 			default:
-				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } value={ form.typed.Get("column." + column.Key) } aria-invalid?={ form.refused == column.Key }/>
+				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } value={ form.typed.Get("column." + column.Key) } aria-invalid?={ form.refused == column.Key }/>
 		}
 	</div>
 }

@@ -381,7 +381,7 @@ func refusalOfPayment(c changes.Change, typed Request, t table, held access.Acce
 
 func refusalOfTyped(typed Request, t table) string {
 	description := typed.description()
-	if tooLong(description, descriptionMaxLength) {
+	if tooLong(description, DescriptionMaxLength) {
 		return "invalidDescription"
 	}
 	total := t.form.total(typed)
