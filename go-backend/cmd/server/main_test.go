@@ -54,6 +54,22 @@ func freeAddress(t *testing.T) string {
 	return listener.Addr().String()
 }
 
+// startWait is how long a test waits for a server it started to answer: its database made and migrated first, which a busy machine can take
+// seconds over (the full suite, 25 Nov 2026, twice over 5 seconds while the app's tests ran beside it).
+const startWait = 30 * time.Second
+
+// firstAnswer is the body url first answers with, asked again every 50 milliseconds until startWait passes; "" when it never answers.
+func firstAnswer(url string) string {
+	for deadline := time.Now().Add(startWait); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if response, err := http.Get(url); err == nil {
+			body, _ := io.ReadAll(response.Body)
+			_ = response.Body.Close()
+			return string(body)
+		}
+	}
+	return ""
+}
+
 // The server listens where its settings say, answers /health once its database is up to date, and stops cleanly when its context ends, as
 // systemd's stop ends it (redix-api #141 D2).
 func TestTheServerStartsAnswersAndStopsWhenAsked(t *testing.T) {
@@ -62,17 +78,7 @@ func TestTheServerStartsAnswersAndStopsWhenAsked(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	stopped := make(chan error, 1)
 	go func() { stopped <- run(ctx, quiet, nil) }()
-	var answer string
-	for range 100 {
-		if response, err := http.Get("http://" + address + "/health"); err == nil {
-			body, _ := io.ReadAll(response.Body)
-			_ = response.Body.Close()
-			answer = string(body)
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	if answer != "Healthy" {
+	if answer := firstAnswer("http://" + address + "/health"); answer != "Healthy" {
 		t.Fatalf("/health answered %q", answer)
 	}
 	stop()
@@ -89,17 +95,7 @@ func TestTheServerAnswersTheWebsPagesOnTheirOwnPort(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	stopped := make(chan error, 1)
 	go func() { stopped <- run(ctx, quiet, nil) }()
-	var page string
-	for range 100 {
-		if response, err := http.Get("http://" + web + "/"); err == nil {
-			body, _ := io.ReadAll(response.Body)
-			_ = response.Body.Close()
-			page = string(body)
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	if !strings.Contains(page, `id="web.shell"`) {
+	if page := firstAnswer("http://" + web + "/"); !strings.Contains(page, `id="web.shell"`) {
 		t.Fatalf("the web's port answered %q", page)
 	}
 	if response, err := http.Get("http://" + api + "/health"); err != nil || response.StatusCode != http.StatusOK {
