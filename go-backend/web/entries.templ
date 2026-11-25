@@ -198,7 +198,7 @@ templ rejectForm(p page, row entries.Row) {
 				<label id={ "reasonSheet.quickReason." + strconv.Itoa(at) } class="pick"><input id={ "reasonSheet.quickReason." + strconv.Itoa(at) + ".input" } type="radio" name="quick" value={ p.words.Of(reason) }/>{ p.words.Of(reason) }</label>
 			}
 		</fieldset>
-		<textarea id="reasonSheet.reason" name="reason" maxlength="500" aria-label={ p.words.Of("approvals.reason") } placeholder={ p.words.Of("approvals.reason") }></textarea>
+		<textarea id="reasonSheet.reason" name="reason" maxlength={ strconv.Itoa(entries.ApprovalReasonMaxLength) } aria-label={ p.words.Of("approvals.reason") } placeholder={ p.words.Of("approvals.reason") }></textarea>
 		<small id="reasonSheet.about" class="hint">{ p.words.Of("approvals.reasonHint") }</small>
 		<span id="reasonSheet.actions" class="details-actions">
 			<button id="reasonSheet.send" class="primary small danger" type="submit">{ p.words.Of("approvals.rejectSend") }</button>

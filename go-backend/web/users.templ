@@ -115,7 +115,7 @@ templ userForm(p page, person users.View, typed userTyped, refusal string) {
 		</div>
 		<div class="field">
 			<label id="users.editMobile.label" for="users.editMobile">{ p.words.Of("users.mobile") }</label>
-			<input id="users.editMobile" name="mobile" type="tel" maxlength={ strconv.Itoa(users.MobileMaxLength) } pattern="[+]?[0-9]*" value={ typed.mobile }/>
+			<input id="users.editMobile" name="mobile" type="tel" { mobileField()... } value={ typed.mobile }/>
 		</div>
 		<div class="field">
 			<label id="users.editEmail.label" for="users.editEmail">{ p.words.Of("users.email") }</label>
@@ -206,7 +206,7 @@ templ newUserPage(p page, shown newUserShown) {
 		</div>
 		<div class="field">
 			<label id="newUser.mobile.label" for="newUser.mobile">{ p.words.Of("users.mobile") }</label>
-			<input id="newUser.mobile" name="mobile" type="tel" maxlength={ strconv.Itoa(users.MobileMaxLength) } pattern="[+]?[0-9]*" value={ shown.typed.Mobile }/>
+			<input id="newUser.mobile" name="mobile" type="tel" { mobileField()... } value={ shown.typed.Mobile }/>
 		</div>
 		<div class="field">
 			<label id="newUser.email.label" for="newUser.email">{ p.words.Of("users.email") }</label>

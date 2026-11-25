@@ -30,8 +30,9 @@ import (
 	"github.com/google/uuid"
 )
 
-// approvalReasonMaxLength is the longest reason for a rejection (ApprovalsEndpoints.ReasonMaxLength).
-const approvalReasonMaxLength = 500
+// ApprovalReasonMaxLength is the longest reason for a rejection (ApprovalsEndpoints.ReasonMaxLength): the API's check, and the number the web's
+// field holds the browser to and the app reads (redix-api #107 R8).
+const ApprovalReasonMaxLength = 500
 
 // Routes keeps the ledger.
 type Routes struct {
@@ -467,7 +468,7 @@ func Reject(c changes.Change, caller access.Caller, entryID uuid.UUID, reason st
 		return err
 	}
 	reason = strings.TrimSpace(reason)
-	if reason == "" || tooLong(reason, approvalReasonMaxLength) {
+	if reason == "" || tooLong(reason, ApprovalReasonMaxLength) {
 		return changes.Refuse(http.StatusBadRequest, "reasonRequired")
 	}
 	if entry.Status != ledger.PendingApproval {

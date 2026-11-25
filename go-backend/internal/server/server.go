@@ -127,16 +127,19 @@ func Routes(parts Parts) Doors {
 // instance's config file, sets.
 func fixedLimits(signIn environment.SignIn) map[string]int {
 	return map[string]int{
-		"entryDescriptionMaxLength": entries.DescriptionMaxLength,
-		"nameMaxLength":             naming.MaxLength,
-		"transferNotesMaxLength":    accounts.NotesMaxLength,
-		"personNameMaxLength":       users.NameMaxLength,
-		"usernameMaxLength":         users.UsernameMaxLength,
-		"mobileMaxLength":           users.MobileMaxLength,
-		"emailMaxLength":            users.EmailMaxLength,
-		"roleNameMaxLength":         users.RoleNameMaxLength,
-		"permissionReasonMaxLength": users.ReasonMaxLength,
-		"passwordMinimumLength":     signIn.PasswordMinimumLength,
-		"codeDigits":                auth.CodeDigits,
+		"entryDescriptionMaxLength":   entries.DescriptionMaxLength,
+		"nameMaxLength":               naming.MaxLength,
+		"transferNotesMaxLength":      accounts.NotesMaxLength,
+		"personNameMaxLength":         users.NameMaxLength,
+		"usernameMaxLength":           users.UsernameMaxLength,
+		"mobileMaxLength":             users.MobileMaxLength,
+		"emailMaxLength":              users.EmailMaxLength,
+		"roleNameMaxLength":           users.RoleNameMaxLength,
+		"permissionReasonMaxLength":   users.ReasonMaxLength,
+		"passwordMinimumLength":       signIn.PasswordMinimumLength,
+		"codeDigits":                  auth.CodeDigits,
+		"projectDescriptionMaxLength": projects.DescriptionMaxLength,
+		"projectReasonMaxLength":      projects.ReasonMaxLength,
+		"approvalReasonMaxLength":     entries.ApprovalReasonMaxLength,
 	}
 }

@@ -1078,6 +1078,20 @@ func TestWeb_R164_TheSignInsRegisterLinkOpensItsFormAndCancelGoesBack(t *testing
 	has(t, browser.Send("GET", "/sign-in", nil).Body.String(), `id="signIn.username"`)
 }
 
+// redix-api #107 D4, R5, R8: registration checks what HTML can before sending, its numbers the API's own: the project's name, description, units
+// and partners, its manager's name, username, mobile and password.
+func TestWeb_R107_RegistrationHoldsTheBrowserToTheAPIsLimits(t *testing.T) {
+	form := testapi.New(t).Browser().Send("GET", "/register", nil).Body.String()
+	has(t, form, `name="name" autofocus required maxlength="100"`)
+	has(t, form, `name="description" maxlength="2000"`)
+	has(t, form, `name="unitName" maxlength="100"`)
+	has(t, form, `name="partnerName" maxlength="100"`)
+	has(t, form, `name="displayName" required maxlength="100"`)
+	has(t, form, `name="username" autocomplete="username" required maxlength="50"`)
+	has(t, form, `type="tel" autocomplete="tel" maxlength="20" pattern="[+]?[0-9]*"`)
+	has(t, form, `autocomplete="new-password" required minlength="8"`)
+}
+
 func TestWeb_R164_UC066_ARegistrationWaitsForTheAdminAndTheSignInSaysSo(t *testing.T) {
 	api := testapi.New(t)
 	answered := api.Browser().Send("POST", "/register", registration("manager.d"))
@@ -4375,6 +4389,7 @@ func TestWeb_R175_UC006_MoreInfoShowsTheProjectAsTheAppsScreen(t *testing.T) {
 	has(t, info, `>A1</span>`)
 	has(t, info, `id="projectInfo.rename"`)
 	has(t, info, `<textarea id="projectInfo.description" name="value" rows="4" maxlength="2000"></textarea>`)
+	has(t, w.browser.Send("GET", "/details/project-info/rename", nil).Body.String(), `name="value" required maxlength="100"`)
 	builder := w.member("User B", "")
 	reader := w.memberBrowser(builder).Send("GET", "/tab/projectInfo", nil).Body.String()
 	lacks(t, reader, `id="projectInfo.rename"`)
@@ -4384,7 +4399,7 @@ func TestWeb_R175_UC006_MoreInfoShowsTheProjectAsTheAppsScreen(t *testing.T) {
 func TestWeb_R175_UC006_MoreInfoChangesAsTheAppsDialogs(t *testing.T) {
 	w := newWorking(t)
 	w.home()
-	has(t, w.browser.Send("GET", "/details/project-info/rename", nil).Body.String(), `<input id="projectInfo.field" name="value" required value="مشروع A" autofocus>`)
+	has(t, w.browser.Send("GET", "/details/project-info/rename", nil).Body.String(), `<input id="projectInfo.field" name="value" required maxlength="100" value="مشروع A" autofocus>`)
 	has(t, w.browser.Send("POST", "/project-info/rename", url.Values{"value": {" "}}).Body.String(), `<p id="projectInfo.formRefusal" class="refusal" role="alert">اكتب اسماً من 1 إلى 100 حرف.</p>`)
 	renamed := w.browser.Send("POST", "/project-info/rename", url.Values{"value": {"مشروع B"}}).Body.String()
 	has(t, renamed, `<h3 id="projectInfo.name" class="section-title">مشروع B</h3>`)
@@ -4625,7 +4640,9 @@ func TestWeb_R175_UC006_RegisteredProjectsAreApprovedOrRejectedAsTheAppsScreen(t
 	has(t, list, `<small id="registered.details.`+first+`" class="hint">01.11.2026 · B1 · B2</small>`)
 	has(t, list, `<small id="registered.manager.`+first+`" class="hint">User A · `+w.manager.String()+`</small>`)
 	has(t, list, `<p id="registered.description.`+first+`" class="lines">فلل</p>`)
-	has(t, browser.Send("GET", "/details/registered/"+first+"/reject", nil).Body.String(), `<p id="registered.about" class="hint">مشروع C</p>`)
+	rejecting := browser.Send("GET", "/details/registered/"+first+"/reject", nil).Body.String()
+	has(t, rejecting, `<p id="registered.about" class="hint">مشروع C</p>`)
+	has(t, rejecting, `name="reason" rows="3" required maxlength="500"`)
 	has(t, browser.Send("POST", "/registered/"+first+"/reject", url.Values{"reason": {" "}}).Body.String(), "اكتب السبب، في 500 حرف على الأكثر.")
 	rejected := browser.Send("POST", "/registered/"+first+"/reject", url.Values{"reason": {"لا وثائق"}}).Body.String()
 	var told string

@@ -26,9 +26,11 @@ const (
 // statusNames are the statuses as the API writes them.
 var statusNames = map[int64]string{active: "active", finished: "finished", pendingApproval: "pendingApproval", rejected: "rejected"}
 
+// The longest description a project keeps and the longest reason its rejection gives (Project.DescriptionMaxLength, ReasonMaxLength): the API's
+// checks, and the numbers the web's fields hold the browser to and the app reads (redix-api #107 R8).
 const (
-	descriptionMaxLength = 2000
-	reasonMaxLength      = 500
+	DescriptionMaxLength = 2000
+	ReasonMaxLength      = 500
 )
 
 // The refusals a change to a project answers with (ProjectChangeOutcome).
@@ -51,7 +53,7 @@ func newProject(name, description string, units []string) (string, string, []str
 	switch {
 	case !ok:
 		refusal = invalidName
-	case utf8.RuneCountInString(trimmed) > descriptionMaxLength:
+	case utf8.RuneCountInString(trimmed) > DescriptionMaxLength:
 		refusal = invalidDescription
 	}
 	var names []string

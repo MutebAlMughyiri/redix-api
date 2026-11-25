@@ -1,6 +1,10 @@
 package web
 
-import "github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
+)
 
 // registeredList is Registered projects as the app's screen lists them (UC-006): each project waiting for the admin, its name, start date and
 // units, who registered it and their username and mobile, its description, with Approve and Reject; why a decision was refused.
@@ -51,7 +55,7 @@ templ rejectProjectForm(p page, project projects.RegisteredView, reason, refusal
 		<p id="registered.about" class="hint">{ project.Name }</p>
 		<div class="field">
 			<label id="registered.reason.label" for="registered.reason">{ p.words.Of("registered.reason") }</label>
-			<textarea id="registered.reason" name="reason" rows="3" required autofocus>{ reason }</textarea>
+			<textarea id="registered.reason" name="reason" rows="3" required maxlength={ strconv.Itoa(projects.ReasonMaxLength) } autofocus>{ reason }</textarea>
 		</div>
 		if refusal != "" {
 			<p id="registered.rejectRefusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>

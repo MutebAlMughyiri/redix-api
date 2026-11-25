@@ -1,8 +1,10 @@
 package web
 
 import (
+	"strconv"
 	"time"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
@@ -60,7 +62,7 @@ templ projectInfoPage(p page, said said) {
 		<h3 id="projectInfo.descriptionHeading" class="section-title">{ p.words.Of("projectInfo.description") }</h3>
 		if p.mayManageProject() {
 			<form id="projectInfo.descriptionForm" hx-post="/project-info/describe" hx-target="[id='web.content']">
-				<textarea id="projectInfo.description" name="value" rows="4" maxlength="2000">{ p.project.Description }</textarea>
+				<textarea id="projectInfo.description" name="value" rows="4" maxlength={ strconv.Itoa(projects.DescriptionMaxLength) }>{ p.project.Description }</textarea>
 				<small id="projectInfo.description.hint" class="hint">{ p.words.Of("projectInfo.descriptionHint") }</small>
 				<span id="projectInfo.descriptionActions" class="details-actions">
 					<button id="projectInfo.saveDescription" class="primary small" type="submit">{ p.words.Of("projectInfo.save") }</button>
@@ -103,7 +105,7 @@ templ projectInfoForm(p page, asking string, unit projects.Unit, typed, refusal 
 			case "rename", "unit":
 				<div class="field">
 					<label id="projectInfo.field.label" for="projectInfo.field">{ p.words.Of(projectInfoLabel(asking)) }</label>
-					<input id="projectInfo.field" name="value" required value={ typedOr(typed, asking, unit, p) } autofocus/>
+					<input id="projectInfo.field" name="value" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ typedOr(typed, asking, unit, p) } autofocus/>
 				</div>
 			case "timeZone":
 				<div id="projectInfo.timeZones" class="type-choice">

@@ -454,7 +454,7 @@ func RejectProject(c changes.Change, reason string) error {
 		return err
 	}
 	kept := strings.TrimSpace(reason)
-	if length := len([]rune(kept)); length == 0 || length > reasonMaxLength {
+	if length := len([]rune(kept)); length == 0 || length > ReasonMaxLength {
 		return changes.Refuse(http.StatusBadRequest, invalidReason)
 	}
 	after := before
@@ -585,7 +585,7 @@ func (p Routes) describe(w http.ResponseWriter, r *http.Request, caller access.C
 func DescribeProject(c changes.Change, description string) error {
 	return changeProject(c, history.Update, func(project projectChangeContext) error {
 		kept := strings.TrimSpace(description)
-		if len([]rune(kept)) > descriptionMaxLength {
+		if len([]rune(kept)) > DescriptionMaxLength {
 			return changes.Refuse(http.StatusBadRequest, invalidDescription)
 		}
 		project.project.Description = kept
