@@ -536,6 +536,15 @@ func TestWeb_AC02_8_OneLoginAsksFiveTimesAnHourTheAppsAsksCountedWithTheWebs(t *
 	has(t, sixth.Body.String(), `id="forgotPassword.code"`)
 }
 
+// redix-api #107 D4, R5, R8: the sign-in forms check what HTML can before sending, their numbers the API's own: a code's CodeDigits digits, so a
+// code that cannot be right spends no try, and a new password at the instance's shortest, with a letter and a digit.
+func TestWeb_R107_SignInFormsHoldTheBrowserToTheAPIsRules(t *testing.T) {
+	api := testapi.New(t)
+	code := api.Browser().Send("POST", "/forgot-password", url.Values{"login": {"someone"}}).Body.String()
+	has(t, code, `autocomplete="one-time-code" autofocus required maxlength="6" pattern="[0-9]{6}"`)
+	has(t, code, `id="forgotPassword.new" name="new" type="password" autocomplete="new-password" required minlength="8" pattern="(?=.*\p{L})(?=.*\p{Nd}).*"`)
+}
+
 func TestWeb_AC02_6_AResetIsRefusedWithTheAppsWords(t *testing.T) {
 	api := testapi.New(t)
 	withEmail(t, api, "User A", "a@example.com")
@@ -4569,7 +4578,7 @@ func TestWeb_R175_UC010_MyEmailIsConfirmedWithTheEmailedCodeAsTheAppsDialogs(t *
 	w := newWorking(t)
 	w.home()
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `<small id="sharedSettings.myEmail.subtitle" class="hint"></small>`)
-	has(t, w.browser.Send("GET", "/details/my-email", nil).Body.String(), `<input id="myEmail.email" name="email" type="email" required value="" autofocus>`)
+	has(t, w.browser.Send("GET", "/details/my-email", nil).Body.String(), `<input id="myEmail.email" name="email" type="email" required maxlength="254" value="" autofocus>`)
 	has(t, w.browser.Send("POST", "/my-email", url.Values{"email": {"not-an-email"}}).Body.String(), `<p id="myEmail.refusal" class="refusal" role="alert">`)
 	sent := w.browser.Send("POST", "/my-email", url.Values{"email": {"a.new@example.com"}}).Body.String()
 	has(t, sent, `<p id="myEmail.sentTo" class="hint">أدخل الرمز المرسل إلى a.new@example.com.</p>`)

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"math/big"
 	"net/http"
 	"strings"
@@ -285,13 +286,18 @@ func (c Codes) accountOf(ctx context.Context, login string) (store.User, bool, e
 	return user, err == nil, err
 }
 
-// make replaces the user's earlier codes for purpose with a new six-digit one for address, keeping only its hash, and returns it (EmailCode.MakeAsync).
+// CodeDigits is how many digits a code an email carries has: the number make draws, and the length the web's code fields hold the browser to and
+// the app reads, so a code that cannot be right spends none of the tries check counts (redix-api #107 R8).
+const CodeDigits = 6
+
+// make replaces the user's earlier codes for purpose with a new one of CodeDigits digits for address, keeping only its hash, and returns it
+// (EmailCode.MakeAsync).
 func (c Codes) make(ctx context.Context, userID uuid.UUID, purpose int64, address string) (string, error) {
-	number, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	number, err := rand.Int(rand.Reader, big.NewInt(int64(math.Pow10(CodeDigits))))
 	if err != nil {
 		return "", err
 	}
-	code := fmt.Sprintf("%06d", number.Int64())
+	code := fmt.Sprintf("%0*d", CodeDigits, number.Int64())
 	expiresAt := moment.Of(c.clock.Now().Add(codeLifetime))
 	err = c.database.InTx(ctx, func(q *store.Queries) error {
 		if err := q.DeleteCodes(ctx, store.DeleteCodesParams{UserID: userID, Purpose: purpose}); err != nil {

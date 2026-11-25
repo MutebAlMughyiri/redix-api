@@ -125,11 +125,12 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7). The words are th
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `invalidCredentials` (401; 400) | a wrong username or password | «كلمة المرور الحالية غير صحيحة.» (`changePassword.invalidCredentials`)<br>«اسم المستخدم أو كلمة المرور غير صحيحة.» (`signIn.invalidCredentials`) | `auth/rules.go:23` | no | partial `required` | FR-01, AC-01.1 |
+| `invalidCredentials` (401; 400) | a wrong username or password | «كلمة المرور الحالية غير صحيحة.» (`changePassword.invalidCredentials`)<br>«اسم المستخدم أو كلمة المرور غير صحيحة.» (`signIn.invalidCredentials`) | `auth/rules.go:23` | auth/session.dart, `Session.signIn` (an empty username or password) | shell.templ:286 (`required`) | FR-01, AC-01.1 |
 | `accountLocked` (401; 400) | the 15-minute lock after 5 wrong passwords | «محاولات خاطئة كثيرة. حاول مرة أخرى لاحقاً.» (`changePassword.accountLocked`)<br>«محاولات خاطئة كثيرة. حاول مرة أخرى لاحقاً.» (`signIn.accountLocked`) | `auth/rules.go:24` | - | - | AC-01.2 |
 | `sessionExpired` (401) | an unknown, revoked or expired refresh token | «انتهت الجلسة. سجّل الدخول مرة أخرى.» (`signIn.sessionExpired`) | `auth/rules.go:26` | - | - | #126 R6, NFR-09 |
-| `weakPassword` (400) | the policy, or the current password again | «استخدم 8 أحرف على الأقل فيها حرف ورقم، وليست اسم المستخدم.» (`auth.weakPassword`)<br>«استخدم 8 أحرف على الأقل فيها حرف ورقم، ليست اسم المستخدم، ومختلفة عن كلمة المرور الحالية.» (`changePassword.weakPassword`)<br>«استخدم 8 أحرف على الأقل فيها حرف ورقم، وليست اسم المستخدم.» (`register.weakPassword`) | `auth/rules.go:25`, `users/routes.go:180`, `users/rules.go:66` | no | partial `required` | UC-003, AC-02.1, AC-02.8 |
-| `codeWrong` (400) | a wrong, used, expired or worn-out code | «الرمز غير صحيح أو انتهت صلاحيته.» (`auth.codeWrong`) | `auth/rules.go:27` | no | partial `required` | AC-02.8, AC-10.4 |
+| `weakPassword` (400) | the policy, or the current password again | «استخدم 8 أحرف على الأقل فيها حرف ورقم، وليست اسم المستخدم.» (`auth.weakPassword`)<br>«استخدم 8 أحرف على الأقل فيها حرف ورقم، ليست اسم المستخدم، ومختلفة عن كلمة المرور الحالية.» (`changePassword.weakPassword`)<br>«استخدم 8 أحرف على الأقل فيها حرف ورقم، وليست اسم المستخدم.» (`register.weakPassword`) | `auth/rules.go:25`, `users/routes.go:180`, `users/rules.go:66` | auth/session.dart, `Session.changePassword` (the policy, or the current one again); auth/password_reset.dart, `resetWithCode` | shell.templ:332, :369 (`required`, `page.newPassword`); that it is the username or the current one, the API's alone | UC-003, AC-02.1, AC-02.8 |
+| `codeWrong` (400) | a wrong, used, expired or worn-out code | «الرمز غير صحيح أو انتهت صلاحيته.» (`auth.codeWrong`) | `auth/rules.go:27` | auth/email_code.dart, `refusalOfCode` (not `codeDigits` digits once in Western digits), before `resetWithCode` and `Session.confirmEmail` | shell.templ:328, myemail.templ:34 (`required`, `codeField`: `maxlength` and `pattern` from `auth.CodeDigits`); a code in Arabic digits waits for #107 step 5 | AC-02.8, AC-10.4 |
+| `emailInvalid` (400) | a new email that cannot be an address, on My email | as in Users (`users.emailInvalid`) | `auth/codes.go:228` | auth/session.dart, `Session.askEmailCode`, through `refusalOfEmail` | myemail.templ:15 (`type=email`, `required`, `maxlength` from `users.EmailMaxLength`) | #127, UC-010 |
 
 ## Projects and registration
 
@@ -237,4 +238,4 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7). The words are th
 | `accountMissing` | 24 Nov 2026, #107 D1 | a count may leave accounts out |
 | `unknownPartner` on Users | 24 Nov 2026, #184 D1 | partners are ticked among the tables, so none is chosen; a table not the project's is `unknownTable` |
 
-134 checks listed.
+135 checks listed.

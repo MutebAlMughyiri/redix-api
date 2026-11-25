@@ -28,6 +28,7 @@ Beside the rows, `GET /config` answers the fixed limits the API's checks hold to
 | `personNameMaxLength`, `usernameMaxLength`, `mobileMaxLength`, `emailMaxLength` | `100`, `50`, `20`, `254`, `users.NameMaxLength` and the like | The longest name, username, mobile and email a person keeps (`invalidName`, `invalidUsername`, `invalidMobile`, `emailInvalid`) |
 | `roleNameMaxLength` | `50`, `users.RoleNameMaxLength` | The longest role name a person has in a project (`invalidRoleName`) |
 | `permissionReasonMaxLength` | `500`, `users.ReasonMaxLength` | The longest reason a permission request or its refusal gives (`invalidReason`) |
+| `codeDigits` | `6`, `auth.CodeDigits` | How many digits a code an email carries has, so a code that cannot be right spends none of the tries the API counts (`codeWrong`) |
 | `passwordMinimumLength` | the instance's `REDIX_Passwords__MinimumLength`, 8 to start with | The shortest password (`weakPassword`), from the config file rather than a constant, fixed until the instance starts again (#97 D1) |
 
 The owner, 7 November 2026: "add time out 10 second for all request. add config table in db to set the time out. later we will use this config table to add any configurable value"; files wait longer, since a 25 MB document or a report built on the server cannot answer in 10 seconds on a phone's network.

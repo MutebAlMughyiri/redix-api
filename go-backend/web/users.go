@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
@@ -358,6 +359,13 @@ func refusalOf(screen string, err error) (string, error) {
 // instance's shortest, a letter and a digit. That it is not the username only the API checks.
 func (p page) newPassword() templ.Attributes {
 	return templ.Attributes{"minlength": strconv.Itoa(p.passwordMinimum), "pattern": `(?=.*\p{L})(?=.*\p{Nd}).*`}
+}
+
+// codeField is what a code's field holds the browser to, Forgot password's and My email's (AC-02.8, AC-10.4, redix-api #107 R5): the API's
+// CodeDigits digits, so a code that cannot be right spends none of the tries the API counts.
+func codeField() templ.Attributes {
+	digits := strconv.Itoa(auth.CodeDigits)
+	return templ.Attributes{"maxlength": digits, "pattern": "[0-9]{" + digits + "}"}
 }
 
 // formTick is what a permission's tick does on a form, New user's and Ask for permissions': it is sent with the form, Read project always and

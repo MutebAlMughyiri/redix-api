@@ -137,5 +137,6 @@ func fixedLimits(signIn environment.SignIn) map[string]int {
 		"roleNameMaxLength":         users.RoleNameMaxLength,
 		"permissionReasonMaxLength": users.ReasonMaxLength,
 		"passwordMinimumLength":     signIn.PasswordMinimumLength,
+		"codeDigits":                auth.CodeDigits,
 	}
 }
