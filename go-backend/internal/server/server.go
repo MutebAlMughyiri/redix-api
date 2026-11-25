@@ -97,7 +97,7 @@ func Routes(parts Parts) Doors {
 	if parts.Documented {
 		apidoc.Map(router)
 	}
-	config.Map(router, database)
+	config.Map(router, database, map[string]int{"entryDescriptionMaxLength": entries.DescriptionMaxLength})
 	auth.MapSessions(router, gate, sessions)
 	auth.MapCodes(router, gate, codes, emailCodes)
 	users.Map(router, gate, database, now, parts.SignIn.PasswordMinimumLength)

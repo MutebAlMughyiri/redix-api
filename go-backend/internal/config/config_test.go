@@ -29,6 +29,14 @@ func TestUC070_TheAppReadsHowLongToWaitBeforeAnyoneSignsIn(t *testing.T) {
 	}
 }
 
+// redix-api #107 R8: a limit an entry's check holds to, the API's own constant, is answered beside the configuration values, so the app checks the
+// same number before it sends.
+func TestR8_TheAppReadsTheLongestDescriptionAnEntryKeeps(t *testing.T) {
+	if got := values(t, testapi.New(t))["entryDescriptionMaxLength"]; got != "2000" {
+		t.Errorf("read %v", got)
+	}
+}
+
 func TestUC070_AValueChangedInTheDatabaseIsReadAtTheNextRequest(t *testing.T) {
 	api := testapi.New(t)
 	api.Exec("UPDATE config_values SET value = '15' WHERE key = 'requestTimeoutSeconds'")

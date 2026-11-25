@@ -18,19 +18,23 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
-// Map routes GET /config, open to everyone.
-func Map(router *web.Router, database db.DB) {
+// Map routes GET /config, open to everyone. Beside the configuration values it answers fixed, the limits the API's checks hold to that are no
+// configuration value, each by its key, so the app checks a field against the API's own number before it sends (redix-api #107 R8).
+func Map(router *web.Router, database db.DB, fixed map[string]int) {
 	values := database.Queries()
-	// Every configuration value by its key, for anyone, so none is a secret (UC-070).
+	// Every configuration value by its key, for anyone, so none is a secret (UC-070), and every fixed limit.
 	router.Handle("GET", "/config", func(w http.ResponseWriter, r *http.Request) {
 		rows, err := values.Values(r.Context())
 		if err != nil {
 			problem.Status(w, r, http.StatusInternalServerError)
 			return
 		}
-		byKey := make(map[string]string, len(rows))
+		byKey := make(map[string]string, len(rows)+len(fixed))
 		for _, row := range rows {
 			byKey[row.Key] = row.Value
+		}
+		for key, limit := range fixed {
+			byKey[key] = strconv.Itoa(limit)
 		}
 		web.JSON(w, r, http.StatusOK, byKey)
 	})

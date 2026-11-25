@@ -18,6 +18,12 @@
 | `requestSizeMegabytes` | `30` | The largest request the API and the web read, in megabytes: a larger one is refused (400) before any route reads it, so no upload holds more of the server's memory; the largest file a person may send, 25 MB (`fileTooLarge`), fits with its form (redix-api #145 R17). The server reads it as it starts, so a change holds from the instance's next start |
 | `pictureLimitBytes`, `fileLimitBytes` | `1000000`, `25000000` | The largest picture an entry keeps (under it, `imageTooLarge`) and the largest other file, a document's (at most it, `fileTooLarge`), in bytes, read as each file is kept; every word naming one - «يجب أن يكون الملف أقل من 25 ميجابايت.» - says the limit that holds, `translations.Words` filling `{pictureMegabytes}` and `{fileMegabytes}`, and the app shrinks a picture to it (the owner, 24 Nov 2026, redix-api #97 D2). `fileLimitBytes` stays under `requestSizeMegabytes`, or a larger file is refused before its route reads it |
 
+Beside the rows, `GET /config` answers the fixed limits the API's checks hold to, which are no configuration value and change only with a release, each by its key, so the app checks a field against the API's own number before it sends anything (redix-api #107 R8):
+
+| Key | Is | Means |
+| --- | --- | --- |
+| `entryDescriptionMaxLength` | `2000`, `entries.DescriptionMaxLength` | The longest description an entry keeps, counted in characters once trimmed (`invalidDescription`) |
+
 The owner, 7 November 2026: "add time out 10 second for all request. add config table in db to set the time out. later we will use this config table to add any configurable value"; files wait longer, since a 25 MB document or a report built on the server cannot answer in 10 seconds on a phone's network.
 
 ```sql
@@ -33,6 +39,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | --- | --- | --- |
 | The app reads the values before anyone signs in | `config.Map` | `TestUC070_TheAppReadsHowLongToWaitBeforeAnyoneSignsIn` (.NET's answer held no `requestSizeMegabytes`, so its replay is ported by hand) |
 | A value changed in the database is read at the next request | `config.Map` | `TestUC070_AValueChangedInTheDatabaseIsReadAtTheNextRequest` |
+| The app reads each fixed limit a check holds to, the API's own constant (#107 R8) | `config.Map`, `server.Routes` | `TestR8_TheAppReadsTheLongestDescriptionAnEntryKeeps` |
 | The largest request the server reads is `requestSizeMegabytes`, 30 to start with, read as it starts (the owner, 23 Nov 2026: "make this value 30 MB is configurable in db config table") | `config.RequestSize` | `TestR17_TheLargestRequestIsTheConfigValueInMegabytes` |
 | The largest picture and file are `pictureLimitBytes` and `fileLimitBytes`, a changed value holding at the next file, and every word naming one says it (#97 D2) | `config.FileLimitsOf`, `attachments.Keep`, `translations.Words` | `TestR97_TheFileLimitsAreTheConfigsAndTheWordsSayThem` |
 | A body past it is refused before any route reads it, on the API and the web alike | `http.MaxBytesHandler` in `serve` | `TestR17_ABodyOverTheConfiguredSizeIsRefused` |
