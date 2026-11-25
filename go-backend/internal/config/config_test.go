@@ -33,8 +33,13 @@ func TestUC070_TheAppReadsHowLongToWaitBeforeAnyoneSignsIn(t *testing.T) {
 // number before it sends.
 func TestR8_TheAppReadsTheFixedLimitsTheChecksHoldTo(t *testing.T) {
 	got := values(t, testapi.New(t))
-	if got["entryDescriptionMaxLength"] != "2000" || got["nameMaxLength"] != "100" || got["transferNotesMaxLength"] != "1000" {
-		t.Errorf("read %v", got)
+	want := map[string]string{"entryDescriptionMaxLength": "2000", "nameMaxLength": "100", "transferNotesMaxLength": "1000", "personNameMaxLength": "100",
+		"usernameMaxLength": "50", "mobileMaxLength": "20", "emailMaxLength": "254", "roleNameMaxLength": "50", "permissionReasonMaxLength": "500",
+		"passwordMinimumLength": "8"}
+	for key, limit := range want {
+		if got[key] != limit {
+			t.Errorf("%s: read %v, want %s", key, got[key], limit)
+		}
 	}
 }
 

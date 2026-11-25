@@ -21,11 +21,13 @@ import (
 	"github.com/google/uuid"
 )
 
+// The longest username, person's name, mobile and email the API keeps (User.UsernameMaxLength and the like): its checks, and the numbers the web's
+// fields hold the browser to and the app reads (redix-api #107 R8).
 const (
-	usernameMaxLength = 50
-	nameMaxLength     = 100
-	mobileMaxLength   = 20
-	emailMaxLength    = 254
+	UsernameMaxLength = 50
+	NameMaxLength     = 100
+	MobileMaxLength   = 20
+	EmailMaxLength    = 254
 )
 
 var acceptableMobile = regexp.MustCompile(`^(\+?[0-9]+)?$`)
@@ -41,7 +43,7 @@ func KeepsPolicy(password, username string, shortest int) bool {
 // RefusalOfDetails is the refusal of a name and a mobile, both already trimmed (User.RefusalOfDetails): invalidName for an empty or too long
 // name, invalidMobile for anything but ASCII digits after one leading plus at most, in 20 characters; "" when both may be kept.
 func RefusalOfDetails(displayName, mobile string) string {
-	if length := utf8.RuneCountInString(displayName); length == 0 || length > nameMaxLength {
+	if length := utf8.RuneCountInString(displayName); length == 0 || length > NameMaxLength {
 		return "invalidName"
 	}
 	if !IsAcceptableMobile(mobile) {
@@ -53,13 +55,13 @@ func RefusalOfDetails(displayName, mobile string) string {
 // IsAcceptableMobile says whether mobile, already trimmed, may be kept for a user or a supplier (User.IsAcceptableMobile): empty, or ASCII digits
 // after one leading plus at most, in 20 characters.
 func IsAcceptableMobile(mobile string) bool {
-	return len(mobile) <= mobileMaxLength && acceptableMobile.MatchString(mobile)
+	return len(mobile) <= MobileMaxLength && acceptableMobile.MatchString(mobile)
 }
 
 // refusalOfNew is the refusal of a new user's details, all already trimmed but the password, which keeps the policy at shortest
 // (User.RefusalOfNew).
 func refusalOfNew(displayName, username, mobile, password string, shortest int) string {
-	if length := utf8.RuneCountInString(username); length == 0 || length > usernameMaxLength {
+	if length := utf8.RuneCountInString(username); length == 0 || length > UsernameMaxLength {
 		return "invalidUsername"
 	}
 	if !KeepsPolicy(password, username, shortest) {
@@ -72,7 +74,7 @@ func refusalOfNew(displayName, username, mobile, password string, shortest int) 
 // included, so every user keeps one - and 409 emailTaken when another account holds it; 0 and "" when it may be theirs.
 func RefusalOfEmail(ctx context.Context, read *store.Queries, email string, userID uuid.UUID) (int, string, error) {
 	parsed, err := mail.ParseAddress(email)
-	if len(email) > emailMaxLength || err != nil || parsed.Address != email {
+	if len(email) > EmailMaxLength || err != nil || parsed.Address != email {
 		return http.StatusBadRequest, "emailInvalid", nil
 	}
 	taken, err := read.EmailTaken(ctx, store.EmailTakenParams{Email: email, UserID: userID})

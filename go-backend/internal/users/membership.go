@@ -17,8 +17,9 @@ import (
 	"github.com/google/uuid"
 )
 
-// roleNameMaxLength is the longest free-text role name (ProjectRoleName.MaxLength).
-const roleNameMaxLength = 50
+// RoleNameMaxLength is the longest free-text role name (ProjectRoleName.MaxLength): the API's check, and the number the web's field holds the
+// browser to and the app reads (redix-api #107 R8).
+const RoleNameMaxLength = 50
 
 // change is one write to who is in a project, the change both doors run (changes.Change: its transaction's queries, and who makes it and when,
 // which every line it adds to History names), with the membership's own writes as its methods (findings row 364).

@@ -43,8 +43,9 @@ var requestStatuses = web.Enum{"waiting", "approved", "rejected"}
 // MarshalJSON writes the request's status by its name.
 func (s requestStatus) MarshalJSON() ([]byte, error) { return requestStatuses.Write(int64(s)) }
 
-// reasonMaxLength is the longest reason a request or a rejection gives.
-const reasonMaxLength = 500
+// ReasonMaxLength is the longest reason a request or a rejection gives: the API's check, and the number the web's fields hold the browser to
+// and the app reads (redix-api #107 R8).
+const ReasonMaxLength = 500
 
 // RequestView is a request as the app and the web show it: who asked, what they ask given and taken, why, when, and where it stands.
 type RequestView struct {
@@ -363,13 +364,13 @@ func permissionsNamed(names []string, fits func(access.Permission) bool, unfit s
 	return permissions, ""
 }
 
-// reasonOf is a request's or a rejection's reason, trimmed: reasonRequired when empty, invalidReason past reasonMaxLength.
+// reasonOf is a request's or a rejection's reason, trimmed: reasonRequired when empty, invalidReason past ReasonMaxLength.
 func reasonOf(sent string) (string, string) {
 	reason := strings.TrimSpace(sent)
 	switch {
 	case reason == "":
 		return "", "reasonRequired"
-	case utf8.RuneCountInString(reason) > reasonMaxLength:
+	case utf8.RuneCountInString(reason) > ReasonMaxLength:
 		return "", "invalidReason"
 	}
 	return reason, ""

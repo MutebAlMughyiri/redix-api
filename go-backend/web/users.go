@@ -354,6 +354,12 @@ func refusalOf(screen string, err error) (string, error) {
 	return "", err
 }
 
+// newPassword is what a new password's field holds the browser to, the API's users.KeepsPolicy (UC-007, redix-api #107 R5): at least the
+// instance's shortest, a letter and a digit. That it is not the username only the API checks.
+func (p page) newPassword() templ.Attributes {
+	return templ.Attributes{"minlength": strconv.Itoa(p.passwordMinimum), "pattern": `(?=.*\p{L})(?=.*\p{Nd}).*`}
+}
+
 // formTick is what a permission's tick does on a form, New user's and Ask for permissions': it is sent with the form, Read project always and
 // fixed.
 func formTick(permission access.Permission) templ.Attributes {

@@ -3384,7 +3384,7 @@ func TestWeb_R173_UC007_EditResetDisableEnableAndAddExistingAsTheAppsDialogs(t *
 	added := w.browser.Send("POST", "/user", url.Values{"username": {newcomer.String()}}).Body.String()
 	has(t, added, `<h3 id="user.title">User D</h3>`)
 	has(t, added, `<div id="web.content" hx-swap-oob="innerHTML">`)
-	has(t, w.browser.Send("GET", "/details/user/"+builder.String()+"?asking=edit", nil).Body.String(), `<input id="users.editName" name="name" required value="User B" autofocus>`)
+	has(t, w.browser.Send("GET", "/details/user/"+builder.String()+"?asking=edit", nil).Body.String(), `<input id="users.editName" name="name" required maxlength="100" value="User B" autofocus>`)
 	has(t, w.browser.Send("POST", "/user/"+builder.String()+"/edit", url.Values{"name": {"User B"}, "mobile": {"abc"}}).Body.String(),
 		`<p id="user.refusal" class="refusal" role="alert">اكتب رقم الجوال`)
 	edited := w.browser.Send("POST", "/user/"+builder.String()+"/edit", url.Values{"name": {"المهندس ب"}, "mobile": {""}, "email": {"b@example.com"}, "roleName": {"مشرف"}}).Body.String()
@@ -3465,12 +3465,12 @@ func TestWeb_R173_UC008_NewUserAddsThePersonWithWhatIsTicked(t *testing.T) {
 	}
 	refused := w.browser.Send("POST", "/users/new", typed("user.e", "ApproveProjects")).Body.String()
 	has(t, refused, `<p id="newUser.message" class="refusal" role="alert">لا تُمنح هذه الصلاحية داخل مشروع.</p>`)
-	has(t, refused, `<input id="newUser.username" name="username" required autocomplete="off" value="user.e">`)
-	has(t, refused, `<input id="newUser.password" name="password" type="password" autocomplete="new-password" required>`)
+	has(t, refused, `<input id="newUser.username" name="username" required maxlength="50" autocomplete="off" value="user.e">`)
+	has(t, refused, `<input id="newUser.password" name="password" type="password" autocomplete="new-password" required minlength="8" pattern="(?=.*\p{L})(?=.*\p{Nd}).*">`)
 	added := w.browser.Send("POST", "/users/new", typed("user.e", "RecordEntries", "SeeChosenCapital")).Body.String()
 	has(t, added, `<h3 id="user.title">User E</h3>`)
 	has(t, added, `<dd id="user.roleName">محاسب</dd>`)
-	has(t, added, `<input id="newUser.name" name="name" required value="" autofocus>`)
+	has(t, added, `<input id="newUser.name" name="name" required maxlength="100" value="" autofocus>`)
 	read := w.Database.Read
 	var person string
 	if err := read.QueryRow("SELECT id FROM users WHERE username = 'user.e'").Scan(&person); err != nil {
@@ -3714,6 +3714,35 @@ func TestWeb_R173_R112_AskForPermissionsAndWithdrawAsTheAppsScreens(t *testing.T
 	closed := w.memberBrowser(builder)
 	has(t, closed.Send("GET", "/tab/myPermissions", nil).Body.String(), `hx-target="[id='web.content']" disabled>`)
 	has(t, closed.Send("POST", "/permission-request", wanted).Body.String(), "المشروع منتهٍ فلا يتغير")
+}
+
+// redix-api #107 D4, R5, R8: Users' forms check what HTML can before sending, their numbers the API's own: a person's name, username, mobile,
+// email and role name, a new password's policy at the instance's shortest, and a request's reason.
+func TestWeb_R107_UsersHoldTheBrowserToTheAPIsLimits(t *testing.T) {
+	w := newWorking(t)
+	builder := w.member("User B", "")
+	if code, answer := w.Ask("POST", w.path+"/permission-requests", `{"gives":["ManageUsers"],"reason":"أتابع المستخدمين"}`, w.Token(builder, false)); code != http.StatusCreated {
+		t.Fatalf("asking: %d %v", code, answer)
+	}
+	var asked string
+	if err := w.Database.Read.QueryRow("SELECT id FROM permission_requests WHERE user_id = ?", builder).Scan(&asked); err != nil {
+		t.Fatal(err)
+	}
+	w.home()
+	newUser := w.browser.Send("GET", "/tab/newUser", nil).Body.String()
+	has(t, newUser, `name="name" required maxlength="100"`)
+	has(t, newUser, `name="username" required maxlength="50"`)
+	has(t, newUser, `name="roleName" maxlength="50"`)
+	has(t, newUser, `type="tel" maxlength="20" pattern="[+]?[0-9]*"`)
+	has(t, newUser, `type="email" required maxlength="254"`)
+	has(t, newUser, `required minlength="8" pattern="(?=.*\p{L})(?=.*\p{Nd}).*"`)
+	edit := w.browser.Send("GET", "/details/user/"+builder.String()+"?asking=edit", nil).Body.String()
+	has(t, edit, `type="email" required maxlength="254"`)
+	has(t, edit, `name="roleName" maxlength="50"`)
+	has(t, w.browser.Send("GET", "/details/user/"+builder.String()+"?asking=reset", nil).Body.String(), `required minlength="8"`)
+	has(t, w.browser.Send("GET", "/details/user/existing", nil).Body.String(), `name="username" required maxlength="50"`)
+	has(t, w.memberBrowser(builder).Send("GET", "/details/permission-request?permission=ManageUsers", nil).Body.String(), `required maxlength="500"`)
+	has(t, w.browser.Send("GET", "/details/permission-request/"+asked+"/reject", nil).Body.String(), `required maxlength="500"`)
 }
 
 func TestWeb_R173_R112_PermissionRequestsApproveAndRejectAsTheAppsScreen(t *testing.T) {

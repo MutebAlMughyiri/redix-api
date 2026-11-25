@@ -1,6 +1,7 @@
 package web
 
 import (
+	"strconv"
 	"strings"
 	"time"
 
@@ -74,7 +75,7 @@ templ askForm(p page, asked []string, reason, refusal string) {
 	<form id="permissionRequest.reasonForm" class="details-form" hx-post="/permission-request" hx-include="[id='permissionRequest.form']" hx-target="[id='web.details']">
 		<div class="field">
 			<label id="permissionRequest.reason.label" for="permissionRequest.reason">{ p.words.Of("permissionRequests.reason") }</label>
-			<textarea id="permissionRequest.reason" name="reason" rows="3" required autofocus>{ reason }</textarea>
+			<textarea id="permissionRequest.reason" name="reason" rows="3" required maxlength={ strconv.Itoa(users.ReasonMaxLength) } autofocus>{ reason }</textarea>
 		</div>
 		<p id="permissionRequest.asked" class="hint lines">{ strings.Join(asked, "\n") }</p>
 		if refusal != "" {
@@ -127,7 +128,7 @@ templ requestRejectForm(p page, request users.RequestView, location *time.Locati
 		<p id="permissionRequests.about" class="hint lines">{ askedIn(p, request, location) }</p>
 		<div class="field">
 			<label id="permissionRequests.rejectReason.label" for="permissionRequests.rejectReason">{ p.words.Of("permissionRequests.rejectReason") }</label>
-			<textarea id="permissionRequests.rejectReason" name="reason" rows="3" required autofocus></textarea>
+			<textarea id="permissionRequests.rejectReason" name="reason" rows="3" required maxlength={ strconv.Itoa(users.ReasonMaxLength) } autofocus></textarea>
 		</div>
 		if refusal != "" {
 			<p id="permissionRequests.rejectRefusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>

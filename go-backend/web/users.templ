@@ -4,6 +4,7 @@
 package web
 
 import (
+	"strconv"
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -110,19 +111,19 @@ templ userForm(p page, person users.View, typed userTyped, refusal string) {
 	<form id="user.form" class="details-form" hx-post={ "/user/" + person.ID.String() + "/edit" } hx-target="[id='web.details']">
 		<div class="field">
 			<label id="users.editName.label" for="users.editName">{ p.words.Of("users.name") }</label>
-			<input id="users.editName" name="name" required value={ typed.name } autofocus/>
+			<input id="users.editName" name="name" required maxlength={ strconv.Itoa(users.NameMaxLength) } value={ typed.name } autofocus/>
 		</div>
 		<div class="field">
 			<label id="users.editMobile.label" for="users.editMobile">{ p.words.Of("users.mobile") }</label>
-			<input id="users.editMobile" name="mobile" type="tel" value={ typed.mobile }/>
+			<input id="users.editMobile" name="mobile" type="tel" maxlength={ strconv.Itoa(users.MobileMaxLength) } pattern="[+]?[0-9]*" value={ typed.mobile }/>
 		</div>
 		<div class="field">
 			<label id="users.editEmail.label" for="users.editEmail">{ p.words.Of("users.email") }</label>
-			<input id="users.editEmail" name="email" type="email" value={ typed.email }/>
+			<input id="users.editEmail" name="email" type="email" required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ typed.email }/>
 		</div>
 		<div class="field">
 			<label id="users.editRoleName.label" for="users.editRoleName">{ p.words.Of("users.roleName") }</label>
-			<input id="users.editRoleName" name="roleName" value={ typed.roleName }/>
+			<input id="users.editRoleName" name="roleName" maxlength={ strconv.Itoa(users.RoleNameMaxLength) } value={ typed.roleName }/>
 		</div>
 		if refusal != "" {
 			<p id="user.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
@@ -142,7 +143,7 @@ templ resetForm(p page, person users.View, refusal string) {
 		<p id="users.resetExplain" class="hint">{ p.words.Of("users.resetExplain") }</p>
 		<div class="field">
 			<label id="users.resetPasswordField.label" for="users.resetPasswordField">{ p.words.Of("users.temporaryPassword") }</label>
-			<input id="users.resetPasswordField" name="password" type="password" autocomplete="new-password" required autofocus/>
+			<input id="users.resetPasswordField" name="password" type="password" autocomplete="new-password" required { p.newPassword()... } autofocus/>
 			<small id="users.resetPasswordField.hint" class="hint">{ p.words.Of("common.passwordRules") }</small>
 		</div>
 		if refusal != "" {
@@ -161,7 +162,7 @@ templ existingForm(p page, username, refusal string) {
 	<form id="user.existingForm" class="details-form" hx-post="/user" hx-target="[id='web.details']">
 		<div class="field">
 			<label id="users.existingUsername.label" for="users.existingUsername">{ p.words.Of("users.username") }</label>
-			<input id="users.existingUsername" name="username" required value={ username } autofocus/>
+			<input id="users.existingUsername" name="username" required maxlength={ strconv.Itoa(users.UsernameMaxLength) } value={ username } autofocus/>
 		</div>
 		if refusal != "" {
 			<p id="user.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
@@ -192,28 +193,28 @@ templ newUserPage(p page, shown newUserShown) {
 		}
 		<div class="field">
 			<label id="newUser.name.label" for="newUser.name">{ p.words.Of("users.name") }</label>
-			<input id="newUser.name" name="name" required value={ shown.typed.DisplayName } autofocus/>
+			<input id="newUser.name" name="name" required maxlength={ strconv.Itoa(users.NameMaxLength) } value={ shown.typed.DisplayName } autofocus/>
 			<small id="newUser.name.hint" class="hint">{ p.words.Of("users.nameHint") }</small>
 		</div>
 		<div class="field">
 			<label id="newUser.username.label" for="newUser.username">{ p.words.Of("users.username") }</label>
-			<input id="newUser.username" name="username" required autocomplete="off" value={ shown.typed.Username }/>
+			<input id="newUser.username" name="username" required maxlength={ strconv.Itoa(users.UsernameMaxLength) } autocomplete="off" value={ shown.typed.Username }/>
 		</div>
 		<div class="field">
 			<label id="newUser.roleName.label" for="newUser.roleName">{ p.words.Of("users.roleName") }</label>
-			<input id="newUser.roleName" name="roleName" value={ shown.typed.RoleName }/>
+			<input id="newUser.roleName" name="roleName" maxlength={ strconv.Itoa(users.RoleNameMaxLength) } value={ shown.typed.RoleName }/>
 		</div>
 		<div class="field">
 			<label id="newUser.mobile.label" for="newUser.mobile">{ p.words.Of("users.mobile") }</label>
-			<input id="newUser.mobile" name="mobile" type="tel" value={ shown.typed.Mobile }/>
+			<input id="newUser.mobile" name="mobile" type="tel" maxlength={ strconv.Itoa(users.MobileMaxLength) } pattern="[+]?[0-9]*" value={ shown.typed.Mobile }/>
 		</div>
 		<div class="field">
 			<label id="newUser.email.label" for="newUser.email">{ p.words.Of("users.email") }</label>
-			<input id="newUser.email" name="email" type="email" value={ shown.typed.Email }/>
+			<input id="newUser.email" name="email" type="email" required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ shown.typed.Email }/>
 		</div>
 		<div class="field">
 			<label id="newUser.password.label" for="newUser.password">{ p.words.Of("users.temporaryPassword") }</label>
-			<input id="newUser.password" name="password" type="password" autocomplete="new-password" required/>
+			<input id="newUser.password" name="password" type="password" autocomplete="new-password" required { p.newPassword()... }/>
 			<small id="newUser.password.hint" class="hint">{ parts(p.words.Of("users.temporaryPasswordHint"), p.words.Of("common.passwordRules")) }</small>
 		</div>
 		<h3 id="newUser.permissionsHeading" class="section-title">{ p.words.Of("permissions.title") }</h3>

@@ -46,6 +46,8 @@ type page struct {
 	defaultProject uuid.UUID
 	// in shows the side menu and the tabs: someone is signed in with no temporary password left to change (AC-02.1).
 	in bool
+	// passwordMinimum is the shortest password the instance's config file sets (#97 D1), which a new password's field holds the browser to.
+	passwordMinimum int
 	// arriving plays the parts' motion once, in the answer to signing in (#161 R6).
 	arriving bool
 	// notice is the word key the sign-in form says above its fields, once, in the answer that brought it: after a reset, auth.passwordReset.
@@ -94,7 +96,8 @@ func (s site) page(r *http.Request) (page, error) {
 	if err != nil {
 		host = r.Host
 	}
-	p := page{words: found, language: language, theme: themeOf(r), host: host, view: viewOf(r), assets: s.assets, details: templ.NopComponent}
+	p := page{words: found, language: language, theme: themeOf(r), host: host, view: viewOf(r), assets: s.assets, details: templ.NopComponent,
+		passwordMinimum: s.SignIn.PasswordMinimumLength}
 	p.content = emptyContent(p)
 	return p, nil
 }

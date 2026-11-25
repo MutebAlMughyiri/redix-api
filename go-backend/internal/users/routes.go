@@ -321,7 +321,7 @@ func (u Routes) create(w http.ResponseWriter, r *http.Request, caller access.Cal
 // usernameTaken (409); it is the new person's id.
 func Create(c changes.Change, typed NewPerson, shortest int) (uuid.UUID, error) {
 	roleName := strings.TrimSpace(typed.RoleName)
-	if utf8.RuneCountInString(roleName) > roleNameMaxLength {
+	if utf8.RuneCountInString(roleName) > RoleNameMaxLength {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidRoleName")
 	}
 	if slices.ContainsFunc(typed.Permissions, func(permission access.Permission) bool { return !permission.InAProject() }) {
@@ -515,7 +515,7 @@ func NameRole(c changes.Change, userID uuid.UUID, roleName string) error {
 		return err
 	}
 	roleName = strings.TrimSpace(roleName)
-	if utf8.RuneCountInString(roleName) > roleNameMaxLength {
+	if utf8.RuneCountInString(roleName) > RoleNameMaxLength {
 		return changes.Refuse(http.StatusBadRequest, "invalidRoleName")
 	}
 	return changeOf(c).nameRole(c.ProjectID, userID, roleName)

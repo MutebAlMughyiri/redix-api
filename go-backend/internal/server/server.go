@@ -98,8 +98,7 @@ func Routes(parts Parts) Doors {
 	if parts.Documented {
 		apidoc.Map(router)
 	}
-	config.Map(router, database, map[string]int{"entryDescriptionMaxLength": entries.DescriptionMaxLength, "nameMaxLength": naming.MaxLength,
-		"transferNotesMaxLength": accounts.NotesMaxLength})
+	config.Map(router, database, fixedLimits(parts.SignIn))
 	auth.MapSessions(router, gate, sessions)
 	auth.MapCodes(router, gate, codes, emailCodes)
 	users.Map(router, gate, database, now, parts.SignIn.PasswordMinimumLength)
@@ -121,4 +120,22 @@ func Routes(parts Parts) Doors {
 	return Doors{API: router, Pages: site.Routes(site.Parts{SignIn: parts.SignIn, Database: database, Sessions: auth.NewSessions(database, tokens, book, now, parts.SignIn.ForTheWeb()), Codes: codes, EmailCodes: emailCodes, Registrations: registrations, Gate: gate, Book: book,
 		Clock: now, Typst: statement.Typst{Path: parts.TypstPath}, Links: links, ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links),
 		AttachmentsFolder: parts.AttachmentsFolder})}
+}
+
+// fixedLimits is every limit a check holds to that is no configuration value, by the key GET /config answers it under, so the app checks a
+// field against the API's own number before it sends (redix-api #107 R8): the API's constants, and the shortest password signIn, the
+// instance's config file, sets.
+func fixedLimits(signIn environment.SignIn) map[string]int {
+	return map[string]int{
+		"entryDescriptionMaxLength": entries.DescriptionMaxLength,
+		"nameMaxLength":             naming.MaxLength,
+		"transferNotesMaxLength":    accounts.NotesMaxLength,
+		"personNameMaxLength":       users.NameMaxLength,
+		"usernameMaxLength":         users.UsernameMaxLength,
+		"mobileMaxLength":           users.MobileMaxLength,
+		"emailMaxLength":            users.EmailMaxLength,
+		"roleNameMaxLength":         users.RoleNameMaxLength,
+		"permissionReasonMaxLength": users.ReasonMaxLength,
+		"passwordMinimumLength":     signIn.PasswordMinimumLength,
+	}
 }
