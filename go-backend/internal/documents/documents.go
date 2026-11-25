@@ -24,10 +24,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// The limits of a document (Document.NameMaxLength, GroupMaxLength).
+// The limits of a document (Document.NameMaxLength, GroupMaxLength): the API's checks, and the numbers the web's fields hold the browser to and
+// the app reads (redix-api #107 R8).
 const (
-	nameMaxLength  = 200
-	groupMaxLength = 100
+	NameMaxLength  = 200
+	GroupMaxLength = 100
 )
 
 // Routes keeps a project's documents.
@@ -109,10 +110,10 @@ func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller
 // (UC-064); a file already a document may be kept again under another name (redix-api #107 D1).
 func Add(c changes.Change, folder string, content []byte, fileName, name, group string) (uuid.UUID, error) {
 	name, group = strings.TrimSpace(name), strings.TrimSpace(group)
-	if name == "" || utf8.RuneCountInString(name) > nameMaxLength {
+	if name == "" || utf8.RuneCountInString(name) > NameMaxLength {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidName")
 	}
-	if utf8.RuneCountInString(group) > groupMaxLength {
+	if utf8.RuneCountInString(group) > GroupMaxLength {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidGroup")
 	}
 	attachment, _, err := attachments.Keep(c, folder, content, fileName, true)

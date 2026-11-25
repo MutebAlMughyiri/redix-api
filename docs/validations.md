@@ -201,7 +201,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7). The words are th
 | `invalidValue` (400) | a value of zero or less (unless open), or more than 2 decimals | «أدخل قيمة عقد أكبر من صفر، بخانتين عشريتين على الأكثر.» (`contracts.invalidValue`) | `contracts/contracts.go:214` | partial | partial | - |
 | `invalidUnitPrice` (400) | a unit price below zero, or more than 2 decimals | «أدخل سعر الوحدة بالأرقام، بخانتين عشريتين على الأكثر.» (`contracts.invalidUnitPrice`) | `contracts/contracts.go:216` | partial | partial | - |
 | `invalidQuantity` (400) | a quantity below zero, or more than 2 decimals | «أدخل الكمية بالأرقام، بخانتين عشريتين على الأكثر.» (`contracts.invalidQuantity`) | `contracts/contracts.go:218` | partial | partial | - |
-| `invalidNotes` (400) | notes over 1,000 characters | «الملاحظات 1000 حرف على الأكثر.» (`contracts.invalidNotes`)<br>«الملاحظات 1000 حرف على الأكثر.» (`transfers.invalidNotes`) | `accounts/routes.go:387`, `contracts/contracts.go:220` | no | maxlength 1000 | - |
+| `invalidNotes` (400) | notes over 1,000 characters | «الملاحظات 1000 حرف على الأكثر.» (`contracts.invalidNotes`)<br>«الملاحظات 1000 حرف على الأكثر.» (`transfers.invalidNotes`) | `accounts/routes.go:387`, `contracts/contracts.go:220` | contracts/contracts.dart, `_refusalOf` (`contractNotesMaxLength`) | contracts.templ (`maxlength` from `contracts.NotesMaxLength`; it had none, the 1000 here before was the transfer's) | UC-020 |
 | `unknownAttachment` (400) | a document not the project's | «هذا المستند ليس في هذا المشروع.» (`contracts.unknownAttachment`)<br>«هذا الملف ليس في هذا المشروع.» (`expenses.unknownAttachment`)<br>«لم يُعثر على الملف. شاركه مجدداً.» (`share.unknownAttachment`) | `contracts/contracts.go:253`, `entries/files.go:54`, `entries/recording.go:375` | - | - | - |
 | `contractHasPayments` (409) | changing the contractor or the item once payments exist | «لهذا العقد دفعات، فلا يتغير مقاوله ولا بنده.» (`contracts.contractHasPayments`) | `contracts/contracts.go:392` | - | - | - |
 
@@ -209,9 +209,9 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7). The words are th
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `invalidName` (400) | the naming rule | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:113`, `naming/naming.go:17`, `users/rules.go:46` | no | partial `required` | - |
-| `invalidVatNumber` (400) | anything but up to 20 digits | «الرقم الضريبي رقم من 20 خانة على الأكثر.» (`suppliers.invalidVatNumber`) | `suppliers/suppliers.go:207` | no | no | BR-16 |
-| `invalidMobile` (400) | the mobile rule | «اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`register.invalidMobile`)<br>«اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`suppliers.invalidMobile`)<br>«اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`users.invalidMobile`) | `suppliers/suppliers.go:209`, `users/rules.go:49` | no | no | - |
+| `invalidName` (400) | the naming rule | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:113`, `naming/naming.go:17`, `users/rules.go:46` | suppliers/suppliers.dart, `_refusalOf`, `isNamed` | suppliers.templ (`required`, `maxlength` from `naming.MaxLength`) | - |
+| `invalidVatNumber` (400) | anything but up to 20 digits | «الرقم الضريبي رقم من 20 خانة على الأكثر.» (`suppliers.invalidVatNumber`) | `suppliers/suppliers.go:207` | suppliers/suppliers.dart, `_refusalOf` (`vatNumberMaxLength`) | suppliers.templ (`maxlength` from `suppliers.VatNumberMaxLength`, `pattern` of digits) | BR-16 |
+| `invalidMobile` (400) | the mobile rule | «اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`register.invalidMobile`)<br>«اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`suppliers.invalidMobile`)<br>«اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`users.invalidMobile`) | `suppliers/suppliers.go:209`, `users/rules.go:49` | suppliers/suppliers.dart, `isAcceptableMobile` | suppliers.templ (`mobileField`) | - |
 | `unknownItem` (400) | a default item outside the project | «هذا البند ليس في هذا المشروع.» (`suppliers.unknownItem`) | `suppliers/suppliers.go:212` | - | - | - |
 | `generalCashSupplier` (409) | disabling the general cash supplier | «يبقى المورد النقدي العام في القائمة لأن المصروفات التي بلا مورد تحتاجه. ويمكنك تغيير اسمه.» (`suppliers.generalCashSupplier`) | `suppliers/suppliers.go:346` | - | - | BR-15 |
 
@@ -219,9 +219,9 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7). The words are th
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `invalidName` (400) | an empty name or one over 200 characters | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:113`, `naming/naming.go:17`, `users/rules.go:46` | no | partial `required` | UC-064 |
-| `invalidGroup` (400) | a group over 100 characters | «اكتب التصنيف في 100 حرف على الأكثر.» (`documents.invalidGroup`) | `documents/documents.go:116` | no | no | UC-064 |
-| `fileTooLarge` (400) | a file over 25 MB | «يجب أن يكون الملف أقل من 25 ميجابايت.» (`attachments.fileTooLarge`)<br>«يجب أن يكون المستند أصغر من 25 ميغابايت.» (`documents.fileTooLarge`) | `attachments/attachments.go:216` | no | no | NFR-06 |
+| `invalidName` (400) | an empty name or one over 200 characters | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:113`, `naming/naming.go:17`, `users/rules.go:46` | documents/documents.dart, `Documents.add` (`documentNameMaxLength`) | documents.templ (`required`, which it had not, and `maxlength` from `documents.NameMaxLength`) | UC-064 |
+| `invalidGroup` (400) | a group over 100 characters | «اكتب التصنيف في 100 حرف على الأكثر.» (`documents.invalidGroup`) | `documents/documents.go:116` | documents/documents.dart, `Documents.add` (`documentGroupMaxLength`) | documents.templ (`maxlength` from `documents.GroupMaxLength`) | UC-064 |
+| `fileTooLarge` (400) | a file over 25 MB | «يجب أن يكون الملف أقل من 25 ميجابايت.» (`attachments.fileTooLarge`)<br>«يجب أن يكون المستند أصغر من 25 ميغابايت.» (`documents.fileTooLarge`) | `attachments/attachments.go:216` | documents/documents.dart, `Documents.add`, `AppConfig.isTooLargeAFile` (`fileLimitBytes`) | no (HTML cannot ask a file's size; the file's field is `required`) | NFR-06 |
 
 ## Reports
 

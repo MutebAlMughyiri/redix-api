@@ -101,11 +101,11 @@ templ documentForm(p page, shown documentsShown, name, group, refusal string) {
 	<form id="documentForm.form" class="details-form" hx-post="/document/new/add" hx-encoding="multipart/form-data" hx-target="[id='web.details']">
 		<div class="field">
 			<label id="documentForm.name.label" for="documentForm.name">{ p.words.Of("documents.name") }</label>
-			<input id="documentForm.name" name="name" value={ name } autofocus/>
+			<input id="documentForm.name" name="name" required maxlength={ strconv.Itoa(documents.NameMaxLength) } value={ name } autofocus/>
 		</div>
 		<div class="field">
 			<label id="documentForm.group.label" for="documentForm.group">{ p.words.Of("documents.group") }</label>
-			<input id="documentForm.group" name="group" list="documentForm.groups" value={ group } placeholder={ p.words.Of("documents.groupHint") }/>
+			<input id="documentForm.group" name="group" list="documentForm.groups" maxlength={ strconv.Itoa(documents.GroupMaxLength) } value={ group } placeholder={ p.words.Of("documents.groupHint") }/>
 			<datalist id="documentForm.groups">
 				for at, kept := range shown.groups() {
 					<option id={ "documentForm.groupOption." + strconv.Itoa(at) } value={ kept }></option>
@@ -114,7 +114,7 @@ templ documentForm(p page, shown documentsShown, name, group, refusal string) {
 		</div>
 		<div class="field">
 			<label id="documentForm.file.label" for="documentForm.file">{ p.words.Of("documents.file") }</label>
-			<input id="documentForm.file" name="file" type="file"/>
+			<input id="documentForm.file" name="file" type="file" required/>
 			<small id="documentForm.fileHint" class="hint">{ p.words.Of("documents.fileHint") }</small>
 		</div>
 		if refusal != "" {

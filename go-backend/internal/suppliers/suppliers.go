@@ -37,8 +37,10 @@ var statuses = web.Enum{"approved", "pendingApproval"}
 
 const (
 	// generalCashName is the supplier every register starts with, for paying cash to no one in particular (Supplier.GeneralCashSupplierName).
-	generalCashName    = "مورد نقدي عام"
-	vatNumberMaxLength = 20
+	generalCashName = "مورد نقدي عام"
+	// VatNumberMaxLength is the most digits a VAT number has (BR-16): the API's check, and the number the web's field holds the browser to and
+	// the app reads (redix-api #107 R8).
+	VatNumberMaxLength = 20
 	searchMinLength    = 3
 	searchLimit        = 20
 )
@@ -203,7 +205,7 @@ func refusalOf(c changes.Change, typed Request) error {
 	switch {
 	case !named:
 		return changes.Refuse(http.StatusBadRequest, naming.Invalid)
-	case len(vatNumber) > vatNumberMaxLength || strings.IndexFunc(vatNumber, func(c rune) bool { return c < '0' || c > '9' }) >= 0:
+	case len(vatNumber) > VatNumberMaxLength || strings.IndexFunc(vatNumber, func(c rune) bool { return c < '0' || c > '9' }) >= 0:
 		return changes.Refuse(http.StatusBadRequest, "invalidVatNumber")
 	case !users.IsAcceptableMobile(strings.TrimSpace(typed.Mobile)):
 		return changes.Refuse(http.StatusBadRequest, "invalidMobile")

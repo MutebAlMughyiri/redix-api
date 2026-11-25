@@ -4,6 +4,8 @@
 package web
 
 import (
+	"strconv"
+
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -222,7 +224,7 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, contract
 		</div>
 		<div class="field">
 			<label id="contracts.notes.label" for="contracts.notes">{ p.words.Of("contracts.notes") }</label>
-			<textarea id="contracts.notes" name="notes" rows="3">{ typed.notes }</textarea>
+			<textarea id="contracts.notes" name="notes" rows="3" maxlength={ strconv.Itoa(contracts.NotesMaxLength) }>{ typed.notes }</textarea>
 		</div>
 		if p.may(access.AttachFiles) || len(editing.Documents) > 0 {
 			<div class="field">

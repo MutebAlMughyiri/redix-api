@@ -4,8 +4,11 @@
 package web
 
 import (
+	"strconv"
+
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 )
@@ -112,15 +115,15 @@ templ supplierForm(p page, editing suppliers.View, typed supplierTyped, items []
 	>
 		<div class="field">
 			<label id="suppliers.supplierName.label" for="suppliers.supplierName">{ p.words.Of("suppliers.name") }</label>
-			<input id="suppliers.supplierName" name="name" required value={ typed.name } autofocus/>
+			<input id="suppliers.supplierName" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name } autofocus/>
 		</div>
 		<div class="field">
 			<label id="suppliers.vatNumber.label" for="suppliers.vatNumber">{ p.words.Of("suppliers.vatNumber") }</label>
-			<input id="suppliers.vatNumber" name="vatNumber" inputmode="numeric" value={ typed.vatNumber }/>
+			<input id="suppliers.vatNumber" name="vatNumber" inputmode="numeric" maxlength={ strconv.Itoa(suppliers.VatNumberMaxLength) } pattern="[0-9]*" value={ typed.vatNumber }/>
 		</div>
 		<div class="field">
 			<label id="suppliers.mobile.label" for="suppliers.mobile">{ p.words.Of("suppliers.mobile") }</label>
-			<input id="suppliers.mobile" name="mobile" type="tel" value={ typed.mobile }/>
+			<input id="suppliers.mobile" name="mobile" type="tel" { mobileField()... } value={ typed.mobile }/>
 		</div>
 		<div class="field">
 			<label id="suppliers.defaultItem.label" for="suppliers.defaultItem">{ p.words.Of("suppliers.defaultItem") }</label>

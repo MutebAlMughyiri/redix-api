@@ -141,5 +141,9 @@ func fixedLimits(signIn environment.SignIn) map[string]int {
 		"projectDescriptionMaxLength": projects.DescriptionMaxLength,
 		"projectReasonMaxLength":      projects.ReasonMaxLength,
 		"approvalReasonMaxLength":     entries.ApprovalReasonMaxLength,
+		"contractNotesMaxLength":      contracts.NotesMaxLength,
+		"vatNumberMaxLength":          suppliers.VatNumberMaxLength,
+		"documentNameMaxLength":       documents.NameMaxLength,
+		"documentGroupMaxLength":      documents.GroupMaxLength,
 	}
 }

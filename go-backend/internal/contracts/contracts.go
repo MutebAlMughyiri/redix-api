@@ -27,8 +27,9 @@ import (
 	"github.com/google/uuid"
 )
 
-// notesMaxLength is the longest notes a contract keeps (Contract.NotesMaxLength).
-const notesMaxLength = 1000
+// NotesMaxLength is the longest notes a contract keeps (Contract.NotesMaxLength): the API's check, and the number the web's field holds the
+// browser to and the app reads (redix-api #107 R8).
+const NotesMaxLength = 1000
 
 // Money is what the ledger holds inside a contract (ContractMoney, BR-04): what was paid, which counts only once approved (BR-10), and what waits
 // for approval beside it.
@@ -216,7 +217,7 @@ func (t Terms) refusal() string {
 		return "invalidUnitPrice"
 	case t.Quantity < 0 || !t.Quantity.IsAcceptableMoney():
 		return "invalidQuantity"
-	case utf8.RuneCountInString(strings.TrimSpace(t.Notes)) > notesMaxLength:
+	case utf8.RuneCountInString(strings.TrimSpace(t.Notes)) > NotesMaxLength:
 		return "invalidNotes"
 	}
 	return ""
