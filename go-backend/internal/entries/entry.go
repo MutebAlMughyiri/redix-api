@@ -75,7 +75,7 @@ type Request struct {
 	ItemID            uuid.UUID   `json:"itemId,omitzero"`
 	TableID           uuid.UUID   `json:"tableId,omitzero"`
 	Date              moment.Date `json:"date,omitzero"`
-	Amount            fixed.Typed `json:"amount,omitzero"`
+	Amount            fixed.Typed `json:"amount,omitzero" refuse:"invalidAmount"`
 	AccountID         uuid.UUID   `json:"accountId,omitzero"`
 	PaymentMethodID   uuid.UUID   `json:"paymentMethodId,omitzero"`
 	Description       string      `json:"description,omitzero"`

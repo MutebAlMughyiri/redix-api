@@ -274,7 +274,7 @@ func (f entryForm) whatIsWrong() string {
 		}
 	}
 	if !f.item.IsRevenue && f.method != uuid.Nil && len(f.accounts) == 0 {
-		return "expenses.noAccountForMethod"
+		return "expenses.accountNotOffered"
 	}
 	return ""
 }

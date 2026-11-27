@@ -199,10 +199,10 @@ func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 
 // Terms is what can change on a contract, which is what the app sends to amend it (ContractTerms).
 type Terms struct {
-	Value         fixed.Number `json:"value"`
+	Value         fixed.Number `json:"value" refuse:"invalidValue"`
 	IsOpenValue   bool         `json:"isOpenValue"`
-	UnitPrice     fixed.Number `json:"unitPrice,omitzero"`
-	Quantity      fixed.Number `json:"quantity,omitzero"`
+	UnitPrice     fixed.Number `json:"unitPrice,omitzero" refuse:"invalidUnitPrice"`
+	Quantity      fixed.Number `json:"quantity,omitzero" refuse:"invalidQuantity"`
 	Notes         string       `json:"notes,omitzero"`
 	AttachmentIDs []uuid.UUID  `json:"attachmentIds,omitzero"`
 }

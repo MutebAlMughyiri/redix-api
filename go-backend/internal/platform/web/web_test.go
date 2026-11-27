@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 )
 
@@ -117,6 +118,30 @@ func TestR4_TheLanguageIsArabicUnlessEnglishIsAskedFirst(t *testing.T) {
 		request.Header.Set("Accept-Language", header)
 		if got := Language(request); got != want {
 			t.Errorf("%q: %s, want %s", header, got, want)
+		}
+	}
+}
+
+// redix-api #107 D6: a field its type cannot read answers the word its refuse tag names, an embedded struct's fields counting as the request's
+// own; one with no tag, or a body that is no JSON, answers a bare 400.
+func TestR4_AFieldThatCannotBeReadAnswersItsRefuseTagsWord(t *testing.T) {
+	type terms struct {
+		Value fixed.Number `json:"value" refuse:"invalidValue"`
+	}
+	type request struct {
+		terms
+		Amount fixed.Number `json:"amount" refuse:"invalidAmount"`
+		Count  int          `json:"count"`
+	}
+	for body, want := range map[string]string{`{"value":1,"amount":"abc","count":1}`: "invalidAmount", `{"value":"x","amount":1,"count":1}`: "invalidValue",
+		`{"value":1,"amount":1,"count":"x"}`: ""} {
+		var read request
+		sent := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+		sent.Header.Set("Content-Type", "application/json")
+		answered := httptest.NewRecorder()
+		if Read(answered, sent, &read) || answered.Code != 400 || (want != "" && !strings.Contains(answered.Body.String(), `"code":"`+want+`"`)) ||
+			(want == "" && strings.Contains(answered.Body.String(), `"code":"invalid`)) {
+			t.Errorf("%s: %d %s, want %q", body, answered.Code, answered.Body, want)
 		}
 	}
 }

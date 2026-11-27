@@ -173,7 +173,8 @@ func JSON(w http.ResponseWriter, r *http.Request, status int, value any) {
 // Read decodes the request's JSON body into request, a struct whose every field is required unless tagged omitzero, as .NET bound a request record
 // with RespectRequiredConstructorParameters and RespectNullableAnnotations, its init properties with defaults being the optional ones: no body at all
 // answers 400 before its type is looked at, as ASP.NET Core answered a missing body; a body that is not JSON answers 415; a missing or null required
-// field and a value of the wrong type answer 400; names match whatever their case, and fields the struct does not have are ignored.
+// field and a value of the wrong type answer 400, a field tagged refuse with its word - a figure that is no number, an amount's invalidAmount
+// (redix-api #107 D6); names match whatever their case, and fields the struct does not have are ignored.
 func Read(w http.ResponseWriter, r *http.Request, request any) bool {
 	body, err := io.ReadAll(r.Body)
 	if err != nil || len(body) == 0 {
@@ -185,11 +186,40 @@ func Read(w http.ResponseWriter, r *http.Request, request any) bool {
 		return false
 	}
 	var sent map[string]json.RawMessage
-	if json.Unmarshal(body, &sent) != nil || !hasEvery(sent, request) || json.Unmarshal(body, request) != nil {
+	if json.Unmarshal(body, &sent) != nil || !hasEvery(sent, request) {
 		problem.Status(w, r, http.StatusBadRequest)
 		return false
 	}
+	if json.Unmarshal(body, request) != nil {
+		if code := unreadable(sent, reflect.TypeOf(request).Elem()); code != "" {
+			problem.Refuse(w, r, http.StatusBadRequest, code)
+		} else {
+			problem.Status(w, r, http.StatusBadRequest)
+		}
+		return false
+	}
 	return true
+}
+
+// unreadable is the word of the first field of fields tagged refuse whose value in sent its type cannot read, as `refuse:"invalidAmount"`
+// names it, an embedded struct's fields counting as fields' own; "" when no such field is at fault (redix-api #107 D6).
+func unreadable(sent map[string]json.RawMessage, fields reflect.Type) string {
+	for field := range fields.Fields() {
+		if field.Anonymous && field.Type.Kind() == reflect.Struct {
+			if code := unreadable(sent, field.Type); code != "" {
+				return code
+			}
+			continue
+		}
+		code := field.Tag.Get("refuse")
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		for key, value := range sent {
+			if code != "" && strings.EqualFold(key, name) && json.Unmarshal(value, reflect.New(field.Type).Interface()) != nil {
+				return code
+			}
+		}
+	}
+	return ""
 }
 
 // hasEvery says whether sent names every required field of request, none of them null; an embedded struct's fields count as request's own, as

@@ -80,6 +80,32 @@ func TestBR12_AnEntrysTodayIsItsProjectsTodayInItsZone(t *testing.T) {
 	}
 }
 
+// redix-api #107 D6: a figure that is no number answers its field's word, never a bare 400: an entry's amount, a transfer's, a count's balance,
+// a contract's value, unit price and quantity.
+func TestD6_AFigureThatIsNoNumberAnswersItsFieldsWord(t *testing.T) {
+	a := approved(t, time.Date(2026, 11, 16, 17, 0, 0, 0, time.UTC))
+	a.Ask("POST", a.path+"/accounts", `{"name":"حساب ثان","type":"bank"}`, a.token)
+	var spare string
+	if err := a.Database.Read.QueryRow("SELECT id FROM accounts WHERE name = 'حساب ثان'").Scan(&spare); err != nil {
+		t.Fatal(err)
+	}
+	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"مؤسسة الإتقان"}`, a.token)
+	contract := `{"supplierId":"` + testapi.Field(supplier, "id").(string) + `","itemId":"` + a.item + `","isOpenValue":false,`
+	for _, refused := range []struct{ path, body, want string }{
+		{"/entries", `{"id":"` + uuid.NewString() + `","itemId":"` + a.item + `","tableId":"` + a.table + `","date":"2026-11-16","amount":"كثير","accountId":"` + a.account +
+			`","paymentMethodId":"` + a.method + `","description":"","columnValues":{},"submit":false}`, "invalidAmount"},
+		{"/transfers", `{"fromAccountId":"` + a.account + `","toAccountId":"` + spare + `","amount":"abc","date":"2026-11-16","notes":""}`, "invalidAmount"},
+		{"/reconciliations", `{"balances":[{"accountId":"` + a.account + `","actualBalance":"x"}]}`, "invalidAmount"},
+		{"/contracts", contract + `"value":"x"}`, "invalidValue"},
+		{"/contracts", contract + `"value":1000,"unitPrice":"x"}`, "invalidUnitPrice"},
+		{"/contracts", contract + `"value":1000,"quantity":"x"}`, "invalidQuantity"},
+	} {
+		if code, answer := a.Ask("POST", a.path+refused.path, refused.body, a.token); code != 400 || testapi.Field(answer, "code") != refused.want {
+			t.Errorf("%s: %d %v, want %s", refused.path, code, answer, refused.want)
+		}
+	}
+}
+
 // BR-12, redix-api #107 R3: a transfer is dated within its project's period and never after its today, as an entry is - the app alone checked it,
 // so a call that skipped the app stored any date.
 func TestBR12_ATransferIsDatedWithinItsProjectAsAnEntryIs(t *testing.T) {

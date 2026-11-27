@@ -345,7 +345,7 @@ func Delete(c changes.Change, accountID uuid.UUID) error {
 type TransferRequest struct {
 	FromAccountID uuid.UUID    `json:"fromAccountId"`
 	ToAccountID   uuid.UUID    `json:"toAccountId"`
-	Amount        fixed.Number `json:"amount"`
+	Amount        fixed.Number `json:"amount" refuse:"invalidAmount"`
 	Date          moment.Date  `json:"date"`
 	Notes         string       `json:"notes"`
 }
@@ -496,7 +496,7 @@ func Enter(c changes.Change, balances []Actual) error {
 
 // reconciliationRequest is the body POST /projects/{projectId}/reconciliations reads (UC-040).
 type reconciliationRequest struct {
-	Balances []Actual `json:"balances"`
+	Balances []Actual `json:"balances" refuse:"invalidAmount"`
 }
 
 // enter keeps a check as Enter does, and answers the accounts against the books, each balance as it was typed.
