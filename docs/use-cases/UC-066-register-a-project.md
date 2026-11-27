@@ -14,7 +14,7 @@
 | `POST /projects` | Any session | `201` the project, with the caller as manager; `400` `invalidName` |
 | `GET /projects/registered` | `ApproveProjects` | `200` what is waiting, by start date, with the manager's details |
 | `POST /projects/{projectId}/approve` | `ApproveProjects` | `200`, and the project's structure is copied (UC-012); `404`; `409` `notPending` |
-| `POST /projects/{projectId}/reject` with `{ reason }` | `ApproveProjects` | `200`; `400` `invalidReason`; `404`; `409` `notPending` |
+| `POST /projects/{projectId}/reject` with `{ reason }` | `ApproveProjects` | `200`; `400` `reasonRequired` for no reason, `invalidReason` for one over 500 characters (#107 R4); `404`; `409` `notPending` |
 
 Both `POST /projects/register` and `POST /projects` take `partners`, the names of its partners in order, left out for none: each becomes a table of its رأس المال once it is approved (redix-api #109). A blank or overlong name answers `invalidName`, and nothing is kept.
 

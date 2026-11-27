@@ -192,6 +192,11 @@ var removedWithTheirFeature = []string{"EntryFileTests.AC_49_2_D6_TheQrCodesMatc
 	"SuppliersTests.AVatNumberAlreadyInTheRegisterIsRefusedToFieldNamingItsSupplier", "SuppliersTests.AVatNumberAnotherSupplierHoldsIsRefusedNamingThatSupplier",
 	"SuppliersTests.AnEditToANumberAnotherSupplierHoldsIsRefused", "MoneyMovementTests.AReconciliationNeedsEveryActiveAccountAndNoOtherProjects"}
 
+// rewordedSinceDotNet are the tests whose refusal now answers one word for one check where .NET answered one for two (redix-api #107 R4): a
+// registered project's rejection with no reason answers reasonRequired, as an entry's and a permission request's do, where .NET answered
+// invalidReason. Nothing replays them; their Go tests prove the words.
+var rewordedSinceDotNet = []string{"RegistrationTests.ARejectionNeedsAReasonOfAtMost500Characters"}
+
 // isRemoved says whether s asked for a route taken away since .NET (removedSinceDotNet).
 func isRemoved(s step) bool {
 	return slices.Contains(removedSinceDotNet, s.Method+" "+pathPattern.ReplaceAllString(s.Path, "{id}"))
@@ -232,7 +237,7 @@ func TestReplayDotNetsAnswers(t *testing.T) {
 			// rows 263, 264).
 			underReview++
 		case !replayable(name, steps), slices.Contains(readTheDatabase, name), slices.Contains(ranAtOnce, name), slices.Contains(signedByDotNet, name),
-			slices.Contains(askedForMine, name), slices.Contains(removedWithTheirFeature, name):
+			slices.Contains(askedForMine, name), slices.Contains(removedWithTheirFeature, name), slices.Contains(rewordedSinceDotNet, name):
 			byHand++
 			continue
 		case slices.ContainsFunc(steps, func(s step) bool {

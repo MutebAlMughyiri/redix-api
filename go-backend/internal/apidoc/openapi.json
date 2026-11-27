@@ -5416,7 +5416,7 @@
                 }
               }
             },
-            "description": "Refused: fileTooLarge, imageTooLarge, invalidFileType."
+            "description": "Refused: fileRequired, fileTooLarge, imageTooLarge, invalidFileType."
           },
           "default": {
             "content": {
@@ -5494,7 +5494,7 @@
                 }
               }
             },
-            "description": "Refused: fileTooLarge, imageTooLarge, invalidFileType."
+            "description": "Refused: fileRequired, fileTooLarge, imageTooLarge, invalidFileType."
           },
           "default": {
             "content": {
@@ -7128,7 +7128,7 @@
                 }
               }
             },
-            "description": "Refused: fileTooLarge, imageTooLarge, invalidFileType, invalidGroup, invalidName."
+            "description": "Refused: fileRequired, fileTooLarge, imageTooLarge, invalidFileType, invalidGroup, invalidName."
           },
           "default": {
             "content": {
@@ -8149,7 +8149,7 @@
                 }
               }
             },
-            "description": "Refused: reasonRequired."
+            "description": "Refused: invalidReason, reasonRequired."
           },
           "404": {
             "content": {
@@ -11098,7 +11098,7 @@
                 }
               }
             },
-            "description": "Refused: newerVersion, notAProjectFile, rowsRefused."
+            "description": "Refused: fileRequired, newerVersion, notAProjectFile, rowsRefused."
           },
           "403": {
             "content": {
@@ -11253,7 +11253,7 @@
     },
     "/projects/{projectId}/reject": {
       "post": {
-        "description": "reject refuses a registered project, saying why, which its manager sees (AC-52.2): 404 for no such project, notPending (409) for one decided already, invalidReason (400) for a reason empty or over 500 characters.\n\nAccess: needs the ApproveProjects permission.",
+        "description": "reject refuses a registered project, saying why, which its manager sees (AC-52.2): 404 for no such project, notPending (409) for one decided already, reasonRequired (400) for no reason, invalidReason (400) for one over 500 characters (redix-api #107 R4).\n\nAccess: needs the ApproveProjects permission.",
         "parameters": [
           {
             "in": "path",
@@ -11287,7 +11287,7 @@
                 }
               }
             },
-            "description": "Refused: invalidReason."
+            "description": "Refused: invalidReason, reasonRequired."
           },
           "404": {
             "content": {
@@ -11320,7 +11320,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "reject refuses a registered project, saying why, which its manager sees (AC-52.2): 404 for no such project, notPending (409) for one decided already, invalidReason (400) for a reason empty or over 500 characters.",
+        "summary": "reject refuses a registered project, saying why, which its manager sees (AC-52.2): 404 for no such project, notPending (409) for one decided already, reasonRequired (400) for no reason, invalidReason (400) for one over 500 characters (redix-api #107 R4).",
         "tags": [
           "projects"
         ]
@@ -11810,7 +11810,7 @@
                 }
               }
             },
-            "description": "Refused: newerArchive, notAnArchive."
+            "description": "Refused: fileRequired, newerArchive, notAnArchive."
           },
           "409": {
             "content": {

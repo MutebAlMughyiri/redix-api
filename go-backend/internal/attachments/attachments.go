@@ -10,6 +10,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -155,10 +156,15 @@ func (s Routes) upload(anyFile bool) access.Handler {
 	}
 }
 
-// Sent is the file a form sent as "file", and its name; false once it has answered 400 for none.
+// Sent is the file a form sent as "file", and its name; false once it has answered 400: fileRequired for a form that sent none, as the web's
+// file forms say it (redix-api #107 R4), and a plain 400 for one that could not be read.
 func Sent(w http.ResponseWriter, r *http.Request) ([]byte, string, bool) {
 	content, name, err := FormFile(r)
-	if err != nil {
+	switch {
+	case errors.Is(err, http.ErrMissingFile):
+		problem.Refuse(w, r, http.StatusBadRequest, "fileRequired")
+		return nil, "", false
+	case err != nil:
 		problem.Status(w, r, http.StatusBadRequest)
 		return nil, "", false
 	}

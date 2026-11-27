@@ -4665,7 +4665,7 @@ func TestWeb_R175_UC006_RegisteredProjectsAreApprovedOrRejectedAsTheAppsScreen(t
 	rejecting := browser.Send("GET", "/details/registered/"+first+"/reject", nil).Body.String()
 	has(t, rejecting, `<p id="registered.about" class="hint">مشروع C</p>`)
 	has(t, rejecting, `name="reason" rows="3" required maxlength="500"`)
-	has(t, browser.Send("POST", "/registered/"+first+"/reject", url.Values{"reason": {" "}}).Body.String(), "اكتب السبب، في 500 حرف على الأكثر.")
+	has(t, browser.Send("POST", "/registered/"+first+"/reject", url.Values{"reason": {" "}}).Body.String(), "اذكر سبب الرفض.")
 	rejected := browser.Send("POST", "/registered/"+first+"/reject", url.Values{"reason": {"لا وثائق"}}).Body.String()
 	var told string
 	if err := w.Database.Read.QueryRow("SELECT id FROM notifications WHERE user_id = ? AND kind = 4", w.manager).Scan(&told); err != nil {

@@ -41,6 +41,7 @@ const (
 	unitNameTaken      = "unitNameTaken"
 	pendingEntries     = "pendingEntries"
 	notPending         = "notPending"
+	reasonRequired     = "reasonRequired"
 	invalidReason      = "invalidReason"
 )
 

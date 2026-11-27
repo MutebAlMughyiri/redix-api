@@ -30,7 +30,7 @@ Beside the rows, `GET /config` answers the fixed limits the API's checks hold to
 | `permissionReasonMaxLength` | `500`, `users.ReasonMaxLength` | The longest reason a permission request or its refusal gives (`invalidReason`) |
 | `codeDigits` | `6`, `auth.CodeDigits` | How many digits a code an email carries has, so a code that cannot be right spends none of the tries the API counts (`codeWrong`) |
 | `projectDescriptionMaxLength`, `projectReasonMaxLength` | `2000`, `500`, `projects.DescriptionMaxLength`, `ReasonMaxLength` | The longest description a project keeps, and the longest reason its rejection gives (`invalidDescription`, `invalidReason`) |
-| `approvalReasonMaxLength` | `500`, `entries.ApprovalReasonMaxLength` | The longest reason an entry's rejection gives (`reasonRequired`) |
+| `approvalReasonMaxLength` | `500`, `entries.ApprovalReasonMaxLength` | The longest reason an entry's rejection gives (`invalidReason`) |
 | `contractNotesMaxLength` | `1000`, `contracts.NotesMaxLength` | The longest notes a contract keeps (`invalidNotes`) |
 | `vatNumberMaxLength` | `20`, `suppliers.VatNumberMaxLength` | The most digits a supplier's VAT number has (`invalidVatNumber`, BR-16) |
 | `documentNameMaxLength`, `documentGroupMaxLength` | `200`, `100`, `documents.NameMaxLength`, `GroupMaxLength` | The longest name and group a document keeps (`invalidName`, `invalidGroup`) |

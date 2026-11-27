@@ -460,16 +460,19 @@ func (s Routes) reject(w http.ResponseWriter, r *http.Request, caller access.Cal
 }
 
 // Reject rejects the entry entryID of c's project as caller, saying why, as reject answers it (AC-19.1): the rule both doors call, the app's
-// route and the web's details panel (redix-api #167). changes.NotFound for an entry caller does not see; reasonRequired (400) for no reason or
-// one too long; entryNotPending (409) for one already decided.
+// route and the web's details panel (redix-api #167). changes.NotFound for an entry caller does not see; reasonRequired (400) for no reason,
+// invalidReason (400) for one too long, one word for each (redix-api #107 R4); entryNotPending (409) for one already decided.
 func Reject(c changes.Change, caller access.Caller, entryID uuid.UUID, reason string) error {
 	entry, err := seenEntry(c, caller, entryID)
 	if err != nil {
 		return err
 	}
 	reason = strings.TrimSpace(reason)
-	if reason == "" || tooLong(reason, ApprovalReasonMaxLength) {
+	if reason == "" {
 		return changes.Refuse(http.StatusBadRequest, "reasonRequired")
+	}
+	if tooLong(reason, ApprovalReasonMaxLength) {
+		return changes.Refuse(http.StatusBadRequest, "invalidReason")
 	}
 	if entry.Status != ledger.PendingApproval {
 		return changes.Refuse(http.StatusConflict, "entryNotPending")

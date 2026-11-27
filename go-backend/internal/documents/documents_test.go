@@ -129,6 +129,16 @@ func TestUC064_ADocumentNeedsANameAGroupOf100LettersAtMostAFileOf25MbAtMostAndOn
 	}
 }
 
+// UC-064, redix-api #107 R4: a form that sends no file is refused fileRequired, the word the web's file forms say, never a bare 400.
+func TestR4_ADocumentFormWithNoFileIsRefusedFileRequired(t *testing.T) {
+	k := newKept(t)
+	body := strings.Join([]string{"--x", `Content-Disposition: form-data; name="name"`, "", "مستند", "--x--", ""}, "\r\n")
+	answered := k.Send("POST", k.path+"/documents", body, "Content-Type", "multipart/form-data; boundary=x", "Authorization", "Bearer "+k.token)
+	if answered.Code != 400 || !strings.Contains(answered.Body.String(), `"code":"fileRequired"`) {
+		t.Errorf("no file: %d %s", answered.Code, answered.Body)
+	}
+}
+
 // UC-064: a removed document leaves the list and its file stays; the old blueprints route is gone.
 func TestUC064_ARemovedDocumentLeavesTheListButItsFileStays(t *testing.T) {
 	k := newKept(t)

@@ -279,9 +279,9 @@ func TestAC52_2_TheAdminRejectsAProjectSayingWhy(t *testing.T) {
 	starter, token := a.person("starter", false)
 	_, admin := a.person("admin", true)
 	project := a.started(token, false)
-	for _, reason := range []string{`"  "`, `"` + strings.Repeat("س", 501) + `"`} {
-		if code, answer := a.Ask("POST", "/projects/"+project+"/reject", `{"reason":`+reason+`}`, admin); code != 400 || testapi.Field(answer, "code") != "invalidReason" {
-			t.Errorf("reason %.20s: %d %v", reason, code, answer)
+	for reason, want := range map[string]string{`"  "`: "reasonRequired", `"` + strings.Repeat("س", 501) + `"`: "invalidReason"} {
+		if code, answer := a.Ask("POST", "/projects/"+project+"/reject", `{"reason":`+reason+`}`, admin); code != 400 || testapi.Field(answer, "code") != want {
+			t.Errorf("redix-api #107 R4, reason %.20s: %d %v, want %s", reason, code, answer, want)
 		}
 	}
 	if code, _ := a.Ask("POST", "/projects/"+project+"/reject", `{}`, admin); code != 400 {

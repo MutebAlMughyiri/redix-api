@@ -24,6 +24,18 @@ func decided(t *testing.T) project {
 	return a
 }
 
+// AC-19.1, redix-api #107 R4: a rejection with no reason is refused reasonRequired, one past 500 characters invalidReason, one word for each
+// check, as a registered project's and a permission request's are.
+func TestR4_ARejectionsReasonAnswersOneWordForEachCheck(t *testing.T) {
+	a := approved(t, started)
+	waiting := a.sent(a.item, a.table, 300)
+	for reason, want := range map[string]string{"  ": "reasonRequired", strings.Repeat("س", 501): "invalidReason"} {
+		if code, answer := a.Ask("POST", a.path+"/entries/"+waiting+"/reject", `{"reason":"`+reason+`"}`, a.token); code != 400 || answer.(map[string]any)["code"] != want {
+			t.Errorf("reason %.20q: %d %v, want %s", reason, code, answer, want)
+		}
+	}
+}
+
 // kinds is each line's kind of the approval history at query, newest first.
 func (a project) kinds(query string) []string {
 	a.t.Helper()

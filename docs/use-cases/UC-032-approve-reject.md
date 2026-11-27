@@ -9,7 +9,7 @@
 | Route | What it does |
 | --- | --- |
 | `POST /projects/{id}/entries/approve` | Approves the entries named, answering what was approved and what was not, with why |
-| `POST /projects/{id}/entries/{entryId}/reject` | Rejects one, saying why, and returns it to who entered it |
+| `POST /projects/{id}/entries/{entryId}/reject` | Rejects one, saying why, and returns it to who entered it; `400` `reasonRequired` for no reason, `invalidReason` for one over 500 characters (#107 R4) |
 
 `entry_decisions` holds every step: sent, approved, rejected, with who, when and why.
 

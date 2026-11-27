@@ -437,7 +437,7 @@ type rejectProjectRequest struct {
 }
 
 // reject refuses a registered project, saying why, which its manager sees (AC-52.2): 404 for no such project, notPending (409) for one decided
-// already, invalidReason (400) for a reason empty or over 500 characters.
+// already, reasonRequired (400) for no reason, invalidReason (400) for one over 500 characters (redix-api #107 R4).
 func (p Routes) reject(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request rejectProjectRequest
 	if web.Read(w, r, &request) {
@@ -447,14 +447,17 @@ func (p Routes) reject(w http.ResponseWriter, r *http.Request, caller access.Cal
 
 // RejectProject rejects the change's project while it waits for the admin, with reason, as reject does: the rule both doors call, the app's
 // route and the web's Registered projects (redix-api #175). Its manager is told. NotFound for no such project; notPending (409) for one decided
-// already; invalidReason (400) for none or one past 500 letters.
+// already; reasonRequired (400) for none, invalidReason (400) for one past 500 letters (redix-api #107 R4).
 func RejectProject(c changes.Change, reason string) error {
 	before, err := waitingIn(c)
 	if err != nil {
 		return err
 	}
 	kept := strings.TrimSpace(reason)
-	if length := len([]rune(kept)); length == 0 || length > ReasonMaxLength {
+	if kept == "" {
+		return changes.Refuse(http.StatusBadRequest, reasonRequired)
+	}
+	if len([]rune(kept)) > ReasonMaxLength {
 		return changes.Refuse(http.StatusBadRequest, invalidReason)
 	}
 	after := before
