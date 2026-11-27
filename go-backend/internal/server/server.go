@@ -145,5 +145,6 @@ func fixedLimits(signIn environment.SignIn) map[string]int {
 		"vatNumberMaxLength":          suppliers.VatNumberMaxLength,
 		"documentNameMaxLength":       documents.NameMaxLength,
 		"documentGroupMaxLength":      documents.GroupMaxLength,
+		"columnValueMaxLength":        structure.ValueMaxLength,
 	}
 }

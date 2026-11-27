@@ -470,8 +470,9 @@ func (c column) choiceOf(value string) choice {
 	return choice{}
 }
 
-// valueMaxLength is the longest value an entry may give a column (Column.ValueMaxLength).
-const valueMaxLength = 1000
+// ValueMaxLength is the longest value an entry may give a column (Column.ValueMaxLength): the API's check, and the number the web's field holds
+// the browser to and the app reads (redix-api #107 R8).
+const ValueMaxLength = 1000
 
 // Accepts says whether an entry may give the column value (Column.Accepts): a number or an amount not negative with at most two decimals; a date
 // as yyyy-MM-dd; the id of one of a list's choices; or a text of at most 1,000 characters.
@@ -487,7 +488,7 @@ func Accepts(row store.ItemColumn, value string) bool {
 	case List:
 		return one.choiceOf(value).ID != uuid.Nil
 	default:
-		return utf8.RuneCountInString(value) <= valueMaxLength
+		return utf8.RuneCountInString(value) <= ValueMaxLength
 	}
 }
 

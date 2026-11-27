@@ -1591,7 +1591,7 @@ func TestWeb_R166_UC033_ChangeFillsTheFormAndSavesThroughTheAppsRule(t *testing.
 	form := w.browser.Send("GET", "/tab/changeEntry?entry="+draft, nil).Body.String()
 	has(t, form, `<h2 id="addEntry.title">تعديل</h2>`)
 	has(t, form, `value="`+w.item+":"+w.table+`" selected>التسليح</option>`)
-	has(t, form, `<input id="addEntry.amount" name="amount" inputmode="decimal" value="30">`)
+	has(t, form, `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="-?[0-9,]+([.][0-9]{1,2}0*)?" value="30">`)
 	has(t, form, `hx-post="/entry/`+draft+`"`)
 	changed := w.browser.Send("POST", "/entry/"+draft, w.typedEntry("45", true)).Body.String()
 	has(t, changed, "أُرسل للاعتماد.")
@@ -1608,11 +1608,11 @@ func TestWeb_R301_ChangeEntryOpensAgainOnItsEntryAsItStands(t *testing.T) {
 	w.home()
 	typed := w.typedEntry("99", false)
 	typed.Set("entry", draft)
-	has(t, w.browser.Send("GET", "/tab/changeEntry?"+typed.Encode(), nil).Body.String(), `<input id="addEntry.amount" name="amount" inputmode="decimal" value="99">`)
+	has(t, w.browser.Send("GET", "/tab/changeEntry?"+typed.Encode(), nil).Body.String(), `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="-?[0-9,]+([.][0-9]{1,2}0*)?" value="99">`)
 	w.browser.Send("GET", "/tab/home", nil)
 	again := w.browser.Send("GET", "/tab/changeEntry", nil).Body.String()
 	has(t, again, `<h2 id="addEntry.title">تعديل</h2>`)
-	has(t, again, `<input id="addEntry.amount" name="amount" inputmode="decimal" value="30">`)
+	has(t, again, `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="-?[0-9,]+([.][0-9]{1,2}0*)?" value="30">`)
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `id="web.tab.changeEntry"`)
 }
 
@@ -1701,7 +1701,7 @@ func TestWeb_R166_UC033_FixFillsARejectedEntryWithItsColumns(t *testing.T) {
 	w.home()
 	form := w.browser.Send("GET", "/tab/changeEntry?entry="+id, nil).Body.String()
 	has(t, form, `<h2 id="addEntry.title">تعديل وإعادة إرسال</h2>`)
-	has(t, form, `<input id="addEntry.column.quantity" name="column.quantity" inputmode="decimal" value="3">`)
+	has(t, form, `<input id="addEntry.column.quantity" name="column.quantity" inputmode="decimal" pattern="[0-9,]+([.][0-9]{1,2}0*)?" value="3">`)
 }
 
 func TestWeb_R166_BR07_AContractPaymentShowsTheContractsFiguresAsTheAmountChanges(t *testing.T) {
@@ -2038,6 +2038,16 @@ func TestWeb_R107_AccountsHoldTheBrowserToTheAPIsLimits(t *testing.T) {
 	transfer := w.browser.Send("GET", "/details/transfer", nil).Body.String()
 	has(t, transfer, `type="date" required min="2026-11-01" max="`)
 	has(t, transfer, `name="notes" maxlength="1000">`)
+}
+
+// redix-api #107 D4, R5: every amount field asks moneyField, a number with at most two decimals, a minus only where the API takes one: a count's
+// balance, never a transfer.
+func TestWeb_R107_AmountsHoldTheBrowserToAtMostTwoDecimalsAndTheirSign(t *testing.T) {
+	w := newWorking(t)
+	w.Ask("POST", w.path+"/accounts", `{"name":"حساب احتياطي","type":"bank"}`, w.token)
+	w.home()
+	has(t, w.browser.Send("GET", "/details/transfer", nil).Body.String(), `name="amount" inputmode="decimal" pattern="[0-9,]+([.][0-9]{1,2}0*)?" required`)
+	has(t, w.browser.Send("GET", "/tab/reconcile", nil).Body.String(), `inputmode="decimal" pattern="-?[0-9,]+([.][0-9]{1,2}0*)?"`)
 }
 
 func TestWeb_R168_BR15_DisableEnableAndDeleteAsTheAppsRoutes(t *testing.T) {
@@ -2843,7 +2853,7 @@ func TestWeb_R170_UC020_NewContractEditDisableAndEnableAsTheAppsDialog(t *testin
 		t.Fatal(err)
 	}
 	edit := w.browser.Send("GET", "/details/contract/"+contract+"?asking=edit", nil).Body.String()
-	has(t, edit, `<input id="contracts.value" name="value" inputmode="decimal" value="5000">`)
+	has(t, edit, `<input id="contracts.value" name="value" inputmode="decimal" pattern="[0-9,]+([.][0-9]{1,2}0*)?" value="5000">`)
 	has(t, edit, `<option id="contracts.contractor.option.none" value="">مقاول أ</option>`)
 	opened := w.browser.Send("POST", "/contract/"+contract+"/edit", url.Values{"openValue": {"true"}, "value": {""}, "notes": {"مفتوح الآن"}}).Body.String()
 	has(t, opened, `<dd id="contract.value" class="money">مفتوح</dd>`)
@@ -5326,6 +5336,6 @@ func TestWeb_R107_AddEntryHoldsTheBrowserToTheAPIsLimits(t *testing.T) {
 	form := w.browser.Send("GET", "/tab/addEntry?table="+w.item+":"+w.table, nil).Body.String()
 	has(t, form, `maxlength="2000"`)
 	has(t, form, `type="date" min="2026-11-01" max="`)
-	has(t, form, `" required value="">`)
+	has(t, form, `" required maxlength="1000" value="">`)
 	has(t, form, `value="draft" formnovalidate>`)
 }

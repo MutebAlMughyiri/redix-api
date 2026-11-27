@@ -212,15 +212,15 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, contract
 		<label id="contracts.openValue" class="pick"><input id="contracts.openValue.input" type="checkbox" name="openValue" value="true" checked?={ typed.openValue }/>{ p.words.Of("contracts.openValue") }</label>
 		<div class="field">
 			<label id="contracts.value.label" for="contracts.value">{ p.words.Of("contracts.contractValue") }</label>
-			<input id="contracts.value" name="value" inputmode="decimal" value={ typed.value }/>
+			<input id="contracts.value" name="value" { moneyField(false)... } value={ typed.value }/>
 		</div>
 		<div class="field">
 			<label id="contracts.unitPrice.label" for="contracts.unitPrice">{ p.words.Of("contracts.unitPrice") }</label>
-			<input id="contracts.unitPrice" name="unitPrice" inputmode="decimal" value={ typed.unitPrice }/>
+			<input id="contracts.unitPrice" name="unitPrice" { moneyField(false)... } value={ typed.unitPrice }/>
 		</div>
 		<div class="field">
 			<label id="contracts.quantity.label" for="contracts.quantity">{ p.words.Of("contracts.quantity") }</label>
-			<input id="contracts.quantity" name="quantity" inputmode="decimal" value={ typed.quantity }/>
+			<input id="contracts.quantity" name="quantity" { moneyField(false)... } value={ typed.quantity }/>
 		</div>
 		<div class="field">
 			<label id="contracts.notes.label" for="contracts.notes">{ p.words.Of("contracts.notes") }</label>

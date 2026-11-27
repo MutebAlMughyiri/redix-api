@@ -37,7 +37,7 @@ func TestR8_TheAppReadsTheFixedLimitsTheChecksHoldTo(t *testing.T) {
 		"usernameMaxLength": "50", "mobileMaxLength": "20", "emailMaxLength": "254", "roleNameMaxLength": "50", "permissionReasonMaxLength": "500",
 		"passwordMinimumLength": "8", "codeDigits": "6", "projectDescriptionMaxLength": "2000", "projectReasonMaxLength": "500",
 		"approvalReasonMaxLength": "500", "contractNotesMaxLength": "1000", "vatNumberMaxLength": "20", "documentNameMaxLength": "200",
-		"documentGroupMaxLength": "100"}
+		"documentGroupMaxLength": "100", "columnValueMaxLength": "1000"}
 	for key, limit := range want {
 		if got[key] != limit {
 			t.Errorf("%s: read %v, want %s", key, got[key], limit)

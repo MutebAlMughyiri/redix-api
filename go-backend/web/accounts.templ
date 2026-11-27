@@ -265,7 +265,7 @@ templ transferForm(p page, shown accountsShown, typed transferTyped, refusal str
 		</div>
 		<div class="field">
 			<label id="transfer.amount.label" for="transfer.amount">{ p.words.Of("transfers.amount") }</label>
-			<input id="transfer.amount" name="amount" inputmode="decimal" required value={ typed.amount }/>
+			<input id="transfer.amount" name="amount" { moneyField(false)... } required value={ typed.amount }/>
 		</div>
 		<div class="field">
 			<label id="transfer.date.label" for="transfer.date">{ p.words.Of("transfers.date") }</label>
@@ -300,7 +300,7 @@ templ countPage(p page, shown count) {
 				<input
 					id={ "reconcile.balance." + balance.AccountID.String() }
 					name={ "balance." + balance.AccountID.String() }
-					inputmode="decimal"
+					{ moneyField(true)... }
 					value={ shown.typed[balance.AccountID] }
 					hx-get="/count-figures"
 					hx-include="closest form"
