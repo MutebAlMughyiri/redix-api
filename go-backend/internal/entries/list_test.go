@@ -8,6 +8,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
+	"github.com/google/uuid"
 )
 
 // manyEntries writes 1,200 approved purchases into the project, over three batches of the list, most of them sharing their moment with others
@@ -60,6 +63,31 @@ func TestR87_6_TheEntriesListReadInBatchesKeepsItsOrderAndItsTake(t *testing.T) 
 	for _, take := range []int{1, 499, 500, 501, 1000, 5000} {
 		if got := listed("?take=" + strconv.Itoa(take)); !slices.Equal(got, want[:min(take, len(want))]) {
 			t.Errorf("take %d: %d listed, not the newest %d", take, len(got), min(take, len(want)))
+		}
+	}
+}
+
+// Findings row 383: before begins the page after the entry it names, wherever it falls among the batches, so Show more reads the next page alone;
+// an id the project holds no entry by, or no id at all, answers unknownEntry.
+func TestR383_APageBeginsAfterTheEntryItsBeforeNames(t *testing.T) {
+	a := approved(t, started)
+	a.manyEntries()
+	var want []string
+	for _, line := range a.lines(a.path+"/entries", a.token) {
+		want = append(want, line["id"].(string))
+	}
+	for _, at := range []int{0, 499, 500, 1100, len(want) - 1} {
+		var got []string
+		for _, line := range a.lines(a.path+"/entries?take=100&before="+want[at], a.token) {
+			got = append(got, line["id"].(string))
+		}
+		if !slices.Equal(got, want[at+1:min(at+101, len(want))]) {
+			t.Errorf("after the entry at %d: %d listed, not the next %d", at, len(got), min(100, len(want)-at-1))
+		}
+	}
+	for _, before := range []string{uuid.NewString(), "x"} {
+		if code, answer := a.Ask("GET", a.path+"/entries?before="+before, ``, a.token); code != 400 || testapi.Field(answer, "code") != "unknownEntry" {
+			t.Errorf("before %s: %d %v", before, code, answer)
 		}
 	}
 }

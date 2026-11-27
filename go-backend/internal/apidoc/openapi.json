@@ -7210,7 +7210,7 @@
     },
     "/projects/{projectId}/entries": {
       "get": {
-        "description": "list is the entries of the project the caller may see, newest first (the owner, 8 Nov 2026), those a search keeps when anything narrows them (redix-app #104), the newest take of them when take is above 0 (redix-app #105), and with attachable only those a shared file can go on (redix-app #115 D6).\n\nAccess: needs the ReadProject permission.",
+        "description": "list is the entries of the project the caller may see, newest first (the owner, 8 Nov 2026), those a search keeps when anything narrows them (redix-app #104), the newest take of them when take is above 0 (redix-app #105), after the entry before names when it names one (findings row 383), and with attachable only those a shared file can go on (redix-app #115 D6); unknownEntry (400) for a before the project does not hold.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -7269,21 +7269,33 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/entries.Row"
-                  },
-                  "type": "array"
-                }
+                "schema": {}
               }
             },
             "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: unknownEntry."
           },
           "403": {
             "content": {
@@ -7316,7 +7328,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is the entries of the project the caller may see, newest first (the owner, 8 Nov 2026), those a search keeps when anything narrows them (redix-app #104), the newest take of them when take is above 0 (redix-app #105), and with attachable only those a shared file can go on (redix-app #115 D6).",
+        "summary": "list is the entries of the project the caller may see, newest first (the owner, 8 Nov 2026), those a search keeps when anything narrows them (redix-app #104), the newest take of them when take is above 0 (redix-app #105), after the entry before names when it names one (findings row 383), and with attachable only those a shared file can go on (redix-app #115 D6); unknownEntry (400) for a before the project does not hold.",
         "tags": [
           "entries"
         ]

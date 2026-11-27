@@ -15,7 +15,7 @@ import (
 
 // entriesList is the Entries tab (UC-028, redix-api #166): the app's filters as one row - search, mine, kinds, statuses, the period and a number -
 // each change asking the list again; the entries a page at a time with Show more. Add entry stands gray until it is built.
-templ entriesList(p page, query url.Values, rows []entries.Row, more bool, take int) {
+templ entriesList(p page, query url.Values, rows []entries.Row, more bool) {
 	<div class="view-head">
 		<h2 id="entries.title">{ p.words.Of("entries.title") }</h2>
 		<span id="entries.actions" class="head-actions">
@@ -62,16 +62,25 @@ templ entriesList(p page, query url.Values, rows []entries.Row, more bool, take 
 	} else {
 		@entryRows(p, rows)
 	}
+	@entriesMoreButton(p, rows, more, false)
+}
+
+// entriesMoreButton is Show more under the list while a page was full, adding the page after the last row shown under the rows, with the same
+// filters (findings row 383); carried out of band beside that page, it is gone once there is no more.
+templ entriesMoreButton(p page, rows []entries.Row, more, outOfBand bool) {
 	if more {
 		<button
 			id="entries.more"
 			class="quiet-button more"
 			type="button"
-			hx-get="/tab/entries"
+			hx-get={ "/entries-more?before=" + rows[len(rows)-1].ID.String() }
 			hx-include="[id='entries.filters']"
-			hx-vals={ takeMore(take) }
-			hx-target="[id='web.content']"
+			hx-target="[id='entries.rows']"
+			hx-swap="beforeend"
+			{ swapOutOfBand(outOfBand)... }
 		>{ p.words.Of("entries.showMore") }</button>
+	} else if outOfBand {
+		<button id="entries.more" hx-swap-oob="delete"></button>
 	}
 }
 
@@ -207,6 +216,13 @@ templ rejectForm(p page, row entries.Row) {
 	</form>
 }
 
+// entriesPage is a page of the list's rows, which Show more adds under those shown.
+templ entriesPage(p page, rows []entries.Row) {
+	for _, row := range rows {
+		@entryRow(p, row, false)
+	}
+}
+
 // rowBeside is an entry's row carried beside the panel, out of band, in a template: a row outside a table is dropped by the browser's parser,
 // and htmx swaps what a template holds.
 templ rowBeside(p page, row entries.Row) {
@@ -239,10 +255,8 @@ templ entryRows(p page, rows []entries.Row) {
 					}
 				</tr>
 			</thead>
-			<tbody>
-				for _, row := range rows {
-					@entryRow(p, row, false)
-				}
+			<tbody id="entries.rows">
+				@entriesPage(p, rows)
 			</tbody>
 		</table>
 	</div>

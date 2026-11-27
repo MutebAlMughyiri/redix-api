@@ -512,22 +512,47 @@ var newest = moment.Of(time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC))
 func everyRow(Row) bool { return true }
 
 // Listed is the entries of projectID that caller sees and query's search keeps - kinds, statuses, text, mine, from, to, number, as the app's
-// list sends them - newest first, take of them, every one when take is 0: the list both doors show (UC-028, redix-app #104, redix-api #166). The
-// error is the database's.
+// list sends them - newest first from where its before begins, take of them, every one when take is 0: the list both doors show (UC-028,
+// redix-app #104, redix-api #166). unknownEntry (400) for a before the project does not hold; the error is the database's otherwise.
 func Listed(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values, take int) ([]Row, error) {
-	return rowsOf(ctx, read, projectID, caller, func(store.Entry, facts) bool { return true }, searchOf(query).keeps, take)
+	start, err := startOf(ctx, read, projectID, query)
+	if err != nil {
+		return nil, err
+	}
+	return rowsOf(ctx, read, start, caller, func(store.Entry, facts) bool { return true }, searchOf(query).keeps, take)
 }
 
-// rowsOf is the entries of projectID keep keeps of those caller sees, as the lists show them and show keeps (EntriesEndpoints.RowsAsync), newest
+// first is where a list of projectID's entries begins: before every one of them.
+func first(projectID uuid.UUID) store.EntriesBeforeParams {
+	return store.EntriesBeforeParams{ProjectID: projectID, CreatedAt: newest, Number: math.MaxInt64}
+}
+
+// startOf is where query's list begins: after the entry its before names, so Show more reads the next page alone (findings row 383), or first;
+// unknownEntry (400) for an entry projectID does not hold. The error is the database's otherwise.
+func startOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, query url.Values) (store.EntriesBeforeParams, error) {
+	start := first(projectID)
+	if query.Get("before") == "" {
+		return start, nil
+	}
+	id, err := uuid.Parse(query.Get("before"))
+	if err != nil {
+		return start, changes.Refuse(http.StatusBadRequest, "unknownEntry")
+	}
+	entry, err := read.EntryOf(ctx, store.EntryOfParams{ID: id, ProjectID: projectID})
+	start.CreatedAt, start.Number = entry.CreatedAt, entry.Number
+	return start, changes.Unknown(err, "unknownEntry")
+}
+
+// rowsOf is the entries from after keep keeps of those caller sees, as the lists show them and show keeps (EntriesEndpoints.RowsAsync), newest
 // first: read a batch at a time with that batch's facts, until take are kept, every one when take is 0 (#87).
-func rowsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, keep func(store.Entry, facts) bool, show func(Row) bool, take int) ([]Row, error) {
-	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access}
+func rowsOf(ctx context.Context, read *store.Queries, after store.EntriesBeforeParams, caller access.Caller, keep func(store.Entry, facts) bool, show func(Row) bool, take int) ([]Row, error) {
+	c := changes.Change{Ctx: ctx, Q: read, ProjectID: after.ProjectID, Access: caller.Access}
 	known, err := sharedFactsOf(c)
 	if err != nil {
 		return nil, err
 	}
 	var views []Row
-	after := store.EntriesBeforeParams{ProjectID: c.ProjectID, CreatedAt: newest, Number: math.MaxInt64, Take: entryBatch}
+	after.Take = entryBatch
 	if take > 0 {
 		after.Take = int64(min(take, entryBatch))
 	}
@@ -592,7 +617,7 @@ func (known facts) rowsAmong(c changes.Change, caller access.Caller, entries []s
 
 // mine is where the caller's own entries stand, newest first (UC-030).
 func (s Routes) mine(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := rowsOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, func(entry store.Entry, _ facts) bool { return entry.CreatedByUserID == caller.UserID }, everyRow, 0)
+	views, err := rowsOf(r.Context(), s.database.Queries(), first(web.ID(r, "projectId")), caller, func(entry store.Entry, _ facts) bool { return entry.CreatedByUserID == caller.UserID }, everyRow, 0)
 	s.answer(w, r, views, err)
 }
 
@@ -633,14 +658,19 @@ func RowOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller
 }
 
 // list is the entries of the project the caller may see, newest first (the owner, 8 Nov 2026), those a search keeps when anything narrows them
-// (redix-app #104), the newest take of them when take is above 0 (redix-app #105), and with attachable only those a shared file can go on
-// (redix-app #115 D6).
+// (redix-app #104), the newest take of them when take is above 0 (redix-app #105), after the entry before names when it names one (findings row
+// 383), and with attachable only those a shared file can go on (redix-app #115 D6); unknownEntry (400) for a before the project does not hold.
 func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	query := r.URL.Query()
 	search := searchOf(query)
 	attachableOnly := strings.EqualFold(query.Get("attachable"), "true")
 	take, _ := strconv.Atoi(query.Get("take"))
-	kept, err := rowsOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, func(entry store.Entry, _ facts) bool { return !attachableOnly || attachableBy(entry, caller) }, search.keeps,
+	start, err := startOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), query)
+	if err != nil {
+		s.answer(w, r, nil, err)
+		return
+	}
+	kept, err := rowsOf(r.Context(), s.database.Queries(), start, caller, func(entry store.Entry, _ facts) bool { return !attachableOnly || attachableBy(entry, caller) }, search.keeps,
 		max(take, 0))
 	if err != nil {
 		problem.Status(w, r, http.StatusInternalServerError)
@@ -669,7 +699,7 @@ type Count struct {
 // Counted is how many of projectID's entries caller sees query's search keeps - kinds, statuses, text, mine, from, to, number, as Listed reads
 // them - and how many they see, in one read of every entry they see (findings row 337). The error is the database's.
 func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) (Count, error) {
-	seen, err := rowsOf(ctx, read, projectID, caller, func(store.Entry, facts) bool { return true }, everyRow, 0)
+	seen, err := rowsOf(ctx, read, first(projectID), caller, func(store.Entry, facts) bool { return true }, everyRow, 0)
 	if err != nil {
 		return Count{}, err
 	}

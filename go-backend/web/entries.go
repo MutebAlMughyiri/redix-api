@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -35,13 +34,36 @@ var (
 // the API, a page at a time; the project list while the caller chooses a project. The error is the database's.
 func (s site) entriesTab(r *http.Request, p page) (templ.Component, error) {
 	query := r.URL.Query()
-	take, _ := strconv.Atoi(query.Get("take"))
-	take = max(take, entriesShown)
-	rows, err := entries.Listed(r.Context(), s.Database.Queries(), p.project.ID, p.caller, query, take+1)
+	rows, err := entries.Listed(r.Context(), s.Database.Queries(), p.project.ID, p.caller, query, entriesShown+1)
 	if err != nil {
 		return nil, err
 	}
-	return entriesList(p, query, rows[:min(len(rows), take)], len(rows) > take, take), nil
+	return entriesList(p, query, rows[:min(len(rows), entriesShown)], len(rows) > entriesShown), nil
+}
+
+// entriesMore is Show more's answer (findings row 383): the page after the entry its before names, as the list's filters keep them, added under
+// the rows shown, and Show more again out of band while a page was full; 404 outside a project, and for an entry the project no longer holds.
+func (s site) entriesMore(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.working(w, r)
+	if !ok {
+		return
+	}
+	if !p.inProject() {
+		http.NotFound(w, r)
+		return
+	}
+	rows, err := entries.Listed(r.Context(), s.Database.Queries(), p.project.ID, p.caller, r.URL.Query(), entriesShown+1)
+	var refused changes.Refusal
+	switch {
+	case errors.As(err, &refused):
+		http.NotFound(w, r)
+		return
+	case err != nil:
+		failed(w)
+		return
+	}
+	shown := rows[:min(len(rows), entriesShown)]
+	draw(w, r, http.StatusOK, entriesPage(p, shown), entriesMoreButton(p, shown, len(rows) > entriesShown, true))
 }
 
 // entriesCount is the line under Entries' filters, «عدد القيود: 12 من 48»: the entries the search keeps of those the person sees, asked on its
@@ -92,9 +114,6 @@ func narrows(query url.Values) bool {
 	}
 	return false
 }
-
-// takeMore is the query of the list's next page: the same filters, as many entries again.
-func takeMore(take int) string { return `{"take":"` + strconv.Itoa(take+entriesShown) + `"}` }
 
 // entryDetails is an entry of the project in the details panel, as the lists show it (redix-api #166): 404 for one the caller does not see, and
 // the sign-in form in the whole shell for a session that ended.

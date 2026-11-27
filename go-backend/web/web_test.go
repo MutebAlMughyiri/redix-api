@@ -1285,26 +1285,43 @@ func TestWeb_R166_ShowMoreAddsAPageWithTheSameFilters(t *testing.T) {
 	if got := strings.Count(first, `id="entries.row.`); got != 30 {
 		t.Errorf("the first page holds %d", got)
 	}
-	has(t, first, `hx-vals="{&#34;take&#34;:&#34;60&#34;}"`)
-	has(t, first, `hx-include="[id='entries.filters']"`)
-	second := w.listed("?take=60")
-	if got := strings.Count(second, `id="entries.row.`); got != 31 {
-		t.Errorf("the second page holds %d", got)
+	has(t, first, `hx-include="[id='entries.filters']" hx-target="[id='entries.rows']" hx-swap="beforeend"`)
+	asked := regexp.MustCompile(`hx-get="/entries-more\?before=([0-9a-f-]+)"`).FindStringSubmatch(first)
+	if asked == nil || !strings.Contains(first, `<tr id="entries.row.`+asked[1]+`"`) {
+		t.Fatalf("Show more asks after no row shown: %v", asked)
 	}
-	lacks(t, second, `id="entries.more"`)
+	second := w.browser.Send("GET", "/entries-more?before="+asked[1], nil).Body.String()
+	if got := strings.Count(second, `id="entries.row.`); got != 1 {
+		t.Errorf("findings row 383: the next page holds %d, not the one entry after those shown", got)
+	}
+	has(t, second, `<button id="entries.more" hx-swap-oob="delete"></button>`)
+	if filtered := w.browser.Send("GET", "/entries-more?before="+asked[1]+"&statuses=approved", nil).Body.String(); strings.Contains(filtered, `id="entries.row.`) {
+		t.Error("the next page drops the list's filters")
+	}
 }
 
+// The list and its next page answer a failing database with 500; with no project the list is the projects, and a next page, as one after an
+// entry the project does not hold, is not found.
 func TestWeb_R166_TheListAnswersAFailingDatabaseWith500AndWithNoProjectTheProjects(t *testing.T) {
 	w := newWorking(t)
+	last := w.approved(100)
 	has(t, w.listed(""), `id="projects.title"`)
+	if code := w.browser.Send("GET", "/entries-more?before="+last, nil).Code; code != http.StatusNotFound {
+		t.Errorf("a next page with no project: %d", code)
+	}
 	w.home()
-	for n := int64(1); ; n++ {
-		answered, failed := w.browser.SendFailing(n, "GET", "/tab/entries?statuses=approved", nil)
-		if !failed {
-			break
-		}
-		if answered.Code != http.StatusInternalServerError {
-			t.Errorf("the list with the database failing at its call %d answers %d", n, answered.Code)
+	if code := w.browser.Send("GET", "/entries-more?before="+uuid.NewString(), nil).Code; code != http.StatusNotFound {
+		t.Errorf("a next page after an entry the project does not hold: %d", code)
+	}
+	for _, path := range []string{"/tab/entries?statuses=approved", "/entries-more?before=" + last} {
+		for n := int64(1); ; n++ {
+			answered, failed := w.browser.SendFailing(n, "GET", path, nil)
+			if !failed {
+				break
+			}
+			if answered.Code != http.StatusInternalServerError {
+				t.Errorf("%s with the database failing at its call %d answers %d", path, n, answered.Code)
+			}
 		}
 	}
 }
@@ -5264,7 +5281,6 @@ func TestWeb_R180_EveryPagesSearchIsFoldedUntilAskedFor(t *testing.T) {
 	if rows := strings.Count(w.browser.Send("GET", "/tab/entries?search=on&number=1", nil).Body.String(), `<tr id="entries.row.`); rows != 1 {
 		t.Errorf("an open search filters: %d rows", rows)
 	}
-	lacks(t, w.browser.Send("GET", "/tab/entries?take=60", nil).Body.String(), `class="filters"`)
 	cleared := w.browser.Send("GET", "/tab/entries", nil).Body.String()
 	if rows := strings.Count(cleared, `<tr id="entries.row.`); rows != 2 {
 		t.Errorf("closing the search clears its filters: %d rows", rows)
