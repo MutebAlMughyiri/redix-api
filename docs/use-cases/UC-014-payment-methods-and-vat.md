@@ -57,6 +57,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | A method pays from the accounts its dialog ticks, and a change to them is the method's History line (redix-app #109 R3) | `settings.setPaysFrom` | `settings_test.TestR3_AMethodPaysFromTheAccountsItsDialogTicks` |
 | A method naming no accounts pays from every one, and an account added later is paid from by every method (R4, D1b); a deleted account or method takes its links with it | `settings.AddPaymentMethod`, `settings.TickOnEveryMethod`, `accounts.Routes.delete` | `settings_test.TestR4_D1b_EveryMethodPaysFromEveryAccountUntilOneIsUnticked` |
 | A method pays from at least one of the project's accounts (R10) | `settings.setPaysFrom` | `settings_test.TestR10_AMethodPaysFromAtLeastOneOfTheProjectsAccounts` |
+| AC-40.2: each payment method pays from the accounts ticked against it in its dialog, every one until one is unticked, and an account added later is paid from by every method (D1b) | `settings.setPaysFrom` | `settings_test.TestR3_AMethodPaysFromTheAccountsItsDialogTicks`, `TestR4_D1b_EveryMethodPaysFromEveryAccountUntilOneIsUnticked` |
 
 ## On the web: Payment methods (redix-api #174)
 

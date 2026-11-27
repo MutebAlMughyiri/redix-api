@@ -84,7 +84,7 @@ func body(name string, accountIDs ...string) string {
 	return string(sent)
 }
 
-// R3 (the owner, 12 Nov 2026): a payment method pays from the accounts its dialog ticks, and a change to them is the method's History line.
+// R3, AC-40.2 (the owner, 12 Nov 2026): a payment method pays from the accounts its dialog ticks, and a change to them is the method's History line.
 func TestR3_AMethodPaysFromTheAccountsItsDialogTicks(t *testing.T) {
 	a := approved(t)
 	bank, custody := a.account("حساب المؤسسة"), a.account("عهدة A")
@@ -105,7 +105,7 @@ func TestR3_AMethodPaysFromTheAccountsItsDialogTicks(t *testing.T) {
 	}
 }
 
-// R4 and D1b (the owner, 17 Nov 2026): a method naming no accounts pays from every one, and an account added later is paid from by every method of its
+// R4 and D1b, AC-40.2 (the owner, 17 Nov 2026): a method naming no accounts pays from every one, and an account added later is paid from by every method of its
 // project, the ones copied from the template among them.
 func TestR4_D1b_EveryMethodPaysFromEveryAccountUntilOneIsUnticked(t *testing.T) {
 	a := approved(t)
@@ -150,7 +150,7 @@ func TestR10_AMethodPaysFromAtLeastOneOfTheProjectsAccounts(t *testing.T) {
 	}
 }
 
-// R5: the API refuses an expense whose account its payment method does not pay from, and takes it once the account is ticked.
+// R5, AC-40.4: the API refuses an expense whose account its payment method does not pay from, and takes it once the account is ticked.
 func TestR5_AnExpenseGoesOnlyThroughAnAccountItsMethodPaysFrom(t *testing.T) {
 	a := approved(t)
 	bank, custody := a.account("حساب المؤسسة"), a.account("عهدة A")

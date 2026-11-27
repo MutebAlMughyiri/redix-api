@@ -61,6 +61,10 @@ Tests are in `ExpensesTests` and `SimpleExpenseTests`.
 | AC-16.3: an id used twice saves once | `entries.Routes.record` | `ExpensesTests.AC_16_3_AnUploadSentAgainLandsOnceAndAnswersTheEntry`, `AnIdSomeoneElseUsedIsRefusedAndTellsThemNothingOfIt` |
 | FR-21: who recorded it and its total are in the History table | `history.Write`, one record per table | `ExpensesTests.FR_21_AnExpenseIsInTheHistoryWithWhoAndItsTotal`, `ADraftIsCreatedInTheHistoryRatherThanSubmitted` |
 | AC-43.1: the caller's most used suppliers first | `suppliers.Routes.search` | `ExpensesTests.AC_43_1_TheSearchPutsWhatTheCallerUsedMostFirstAndThenByName`, `AC_43_1_MostUsedIsTheCallersOwnNotSomeoneElses` |
+| FR-08, BR-01: a purchase's total is the amount typed, or, left out, its unit price times its quantity | `entries.purchaseForm.total` | `ExpensesTests.BR_01_LeftWithoutAnAmountTheTotalIsThePriceTimesTheQuantity`, `AnAmountTypedWinsOverThePriceAndQuantityWhichStayAsTyped` |
+| AC-40.4: an expense through an account its payment method does not pay from is refused, `accountNotOffered`, and taken once the account is ticked | `entries.recording` | `settings_test.TestR5_AnExpenseGoesOnlyThroughAnAccountItsMethodPaysFrom` |
+| AC-08.1, AC-08.2, AC-08.3, BR-14: the amounts before VAT and after a discount, and the VAT of an entry. **Retired 7 Nov 2026:** no VAT, discount or amount before VAT is stored or shown, only the total; the VAT statement works each total's VAT out at the configured rate (the owner, redix-api #96 D4, UC-047) | - | - |
+| BR-24: a payment that differs from its bill, its own date and bank fees. **Retired 7 Nov 2026:** an expense is paid its total on its own date (the owner, redix-api #96 D7, D10) | - | - |
 
 No QR code is read: the invoice QR was removed from the app, the web and the API (the owner, 23 Nov 2026, findings row 303).
 

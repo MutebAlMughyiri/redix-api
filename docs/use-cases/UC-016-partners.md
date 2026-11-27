@@ -64,6 +64,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | Findings row 199: someone else's draft keeps a partner from being deleted and says whose; the caller's own drafts are deleted with them | `partners.deletable`, `partners.Routes.delete` | `PartnerDeleteTests.Row_199_SomeoneElsesDraftHoldsThePartnerAndSaysWhoseWhileTheCallersOwnDraftsAreDeletedWithThem` |
 | Findings row 202: a delete that would take the caller's own drafts needs `DeleteEntries` too | `partners.deletable` | `PartnerDeleteTests.Row_202_ADeleteThatTakesTheCallersOwnDraftsNeedsDeleteEntriesTooWhileOneWithNoDraftOfTheirsDoesNot` |
 | Findings row 203, BR-42: whose draft names a partner is told only to whoever holds `ManageSettings` | `partners.Routes.list` | `PartnerDeleteTests.Row_203_WhoseDraftNamesAPartnerIsToldOnlyToWhoeverMayDeletePartners` |
+| FR-27, BR-05: each partner's share is worked out from the balances, never typed, and the shares add up to 100 | `partners.Routes.capital` | `MoneyMovementTests.AC_25_2_AC_27_1_EachBalanceIsTheirMovementsAndTheSharesAddUpTo100` |
 
 ## On the web: Partners (redix-api #169)
 

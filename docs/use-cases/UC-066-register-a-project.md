@@ -29,7 +29,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | A registered project has its manager, all or nothing | `projects.Routes.register` | `RegistrationTests.ARegisteredProjectHasItsManager`, `ABadFieldCreatesNothing` |
 | Its declared partners are kept in their order with it, all or nothing | `projects.declaredPartners` | `RegistrationTests.R109_TheDeclaredPartnersAreKeptInTheirOrderAndABlankOneCreatesNothing` |
 | Someone signed in registers with their own login | `projects.Routes.create` | `RegistrationTests.SomeoneSignedInRegistersWithTheirOwnLogin` |
-| A waiting project gives no permission (BR-34) | `access.Book.Of` | `RegistrationTests.AWaitingProjectGivesNoPermission` |
+| A waiting project gives no permission (BR-34, AC-52.1) | `access.Book.Of` | `RegistrationTests.AWaitingProjectGivesNoPermission` |
 | Only the admin approves, and sees what is needed to decide | `access.ApproveProjects` | `RegistrationTests.OnlyTheAdminApproves`, `TheAdminSeesWhatIsNeededToDecide` |
 | The admin sees nothing inside a project (BR-29) | `ProjectPermission` rows | `RegistrationTests.TheAdminSeesNothingInsideAProject` |
 | A rejection says why | `projects.Routes.reject` | `RegistrationTests.ARejectionSaysWhy` |

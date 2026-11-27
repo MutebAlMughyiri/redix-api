@@ -34,3 +34,4 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | A password change is in the History table, never the password's hash (UC-005) | `auth.Sessions.ReplacePassword` | `ChangePasswordTests.APasswordChangeIsInTheHistoryWithTheValuesBeforeAndAfterButNeverThePasswordHash` |
 | Changing the password needs a session | `access.Gate.Working` | `ChangePasswordTests.ChangingThePasswordNeedsASession` |
 | A temporary-password session reaches nothing but the password change | `access.Gate.Working` | `ChangePasswordTests.EveryEndpointNotOpenToAllRefusesASessionWithATemporaryPassword` |
+| BR-36: a new password keeps the policy, the shortest length the configuration names with a letter and a digit, and is not the current one (redix-api #97 D1, #113) | `auth.Sessions.changePassword` | `ChangePasswordTests.R113_ANewPasswordShortWithoutALetterOrADigitOrUnchangedIsRefused` |

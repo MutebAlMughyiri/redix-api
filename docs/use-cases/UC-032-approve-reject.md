@@ -27,6 +27,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 | AC-44.1: approving the first expense on a pending supplier approves it too, and rejecting leaves it; the supplier is read from the entry's own rows (findings row 348) | `entries.Routes.approve`, `entries.approveItsSupplier`, `entries.supplierIDOf` | `entries.TestAC44_1_R348_ApprovingAPurchaseApprovesTheWaitingSupplierItNames`, `ApprovalsTests.AC_44_1_ApprovingTheFirstExpenseOnAPendingSupplierApprovesItToo`, `AC_44_1_RejectingItLeavesTheSupplierPending` |
 | A credit note waits for its invoice, or goes with it. **Retired by redix-api #119:** a credit note is a plain minus row naming no bill, approved on its own (BR-18) | - | - |
 | Each step is recorded, with who and why | the `entry_decisions` table, `history.Write` | `ApprovalsTests.EachSendingAndDecisionIsRecordedWithWhoAndWhy` |
+| FR-18: the inbox lists what waits for approval, oldest first, each with its file when it has one | `entries.PendingOf` | `ApprovalsTests.AC_18_1_TheInboxIsOldestFirstWithTheFileWhenThereIsOne` |
 
 ## On the web: Approvals (redix-api #167)
 

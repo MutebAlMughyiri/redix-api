@@ -68,6 +68,8 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 | redix-api #131 D2: the report screens' routes open for whoever holds `SeeReports` and for no one else | `reports.Map`, `entries.Map` | `ReportFilesTests.R131_D2_TheReportScreensOpenForWhoeverSeesReportsAndForNoOneElse` |
 | redix-api #131 D2: issuing and every file need `GenerateReports`; `MoveMoney` and `SeeAllCapital` no longer do | `reports.Map` | `ReportFilesTests.R131_D2_IssuingAndEveryFileNeedGenerateReportsAndMoveMoneyOrSeeAllCapitalNoLongerDo` |
 | redix-api #131 D1, BR-31: a file's رأس المال holds only the partners its reader may see, and its اجمالي الكل, which the summary's line reads, stays the whole capital | `reports.forFilesOf`, `entries.ItemReport.WithTablesOf` | `ReportFilesTests.R131_D1_AFilesCapitalHoldsOnlyThePartnersItsReaderSeesAndTheWholeCapitalStill` |
+| FR-29, BR-09: each periodic report is numbered after the latest, and its expense difference is its expenses less the previous report's | `reports.Routes.issue` | `RemoveApprovedEntryTests.D2_AReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference`, `ReportFilesTests.AC_29_1_AC_45_2_TheIssuedReportHoldsEveryFigureAsWorkedOutByHand` |
+| FR-33, FR-45: an item's, a contract's and the periodic report export as PDF and Excel; the periodic PDF keeps the statement's layout, its summary first and then a page per item | `reports.ReportFileOf`, `reports.periodicDocumentOf` | `reports.TestAC_45_1_ThePdfHasThePeriodicSummaryThenAPagePerItem`, `ContractorPaymentsTests.Owner12Nov_AContractsPdfAndWorkbookHoldItsOwnPaymentsAndNotAnothersOnTheSameItem` |
 
 ## On the web: Reports (redix-api #171)
 

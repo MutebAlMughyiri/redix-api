@@ -56,6 +56,7 @@ func exec(t *testing.T, database db.DB, statements ...string) {
 	}
 }
 
+// BR-33, NFR-12: a permission counts only in the project it was ticked in, so any number of projects run side by side on one design.
 func TestBR33_APermissionCountsOnlyInTheProjectItWasTickedIn(t *testing.T) {
 	_, book := world(t)
 	access, err := book.Of(context.Background(), user)

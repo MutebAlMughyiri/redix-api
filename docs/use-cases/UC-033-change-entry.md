@@ -30,7 +30,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 | A deleted entry leaves only the History table | `entries.Delete` | `EntryChangesTests.ADeletedEntryLeavesNothingButTheHistory` |
 | A bill not approved is removed, whether a draft, waiting or rejected | `entries.Routes.delete` | `EntryChangesTests.ABillNotApprovedIsRemoved` |
 | Deleting is its own permission | `entries.Routes.delete` | `EntryChangesTests.DeletingIsItsOwnPermission` |
-| AC-50.1: whoever holds the removal removes an approved entry softly, and the History table says who and when | `entries.Routes.delete` | `RemoveApprovedEntryTests.D1_WhoeverHoldsTheRemovalRemovesAnApprovedEntrySoftlyAndTheHistorySaysWhoAndWhen` |
+| AC-50.1, FR-50: whoever holds the removal removes an approved entry softly, and the History table says who and when | `entries.Routes.delete` | `RemoveApprovedEntryTests.D1_WhoeverHoldsTheRemovalRemovesAnApprovedEntrySoftlyAndTheHistorySaysWhoAndWhen` |
 | AC-50.1: without the removal an approved entry stays, whatever else they hold | `entries.Routes.delete` | `RemoveApprovedEntryTests.D1_WithoutTheRemovalAnApprovedEntryStaysWhateverElseTheyHold` |
 | D1: nobody holds the removal until it is ticked | `users.TickStarter` | `RemoveApprovedEntryTests.D1_NobodyHoldsTheRemovalUntilItIsTicked` |
 | D1: the removal alone deletes nothing that is not approved | `entries.Routes.delete` | `RemoveApprovedEntryTests.D1_TheRemovalAloneDeletesNothingThatIsNotApproved` |

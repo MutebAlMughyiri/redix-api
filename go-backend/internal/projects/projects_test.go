@@ -84,6 +84,7 @@ func TestUC004_AProjectIsRefusedForEachReason(t *testing.T) {
 	}
 }
 
+// UC-066 AC-52.1: someone with no account registers a project, which makes their login and the project together, and the admin sees it waiting.
 func TestUC066_SomeoneWithNoAccountRegistersAProjectAndTheAdminSeesItWaiting(t *testing.T) {
 	a := newAPI(t)
 	code, answer := a.Ask("POST", "/projects/register", `{"name":"مشروع","startDate":"2026-11-05","units":["أ"],"displayName":"B","username":"b",
