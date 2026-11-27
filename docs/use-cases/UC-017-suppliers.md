@@ -40,9 +40,9 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Finance adds a supplier with its name, VAT number, mobile and default item (FR-06) | `suppliers.Add` | `FinanceAddsASupplierWithAllItsDetails` |
+| Finance adds a supplier with its name, VAT number, mobile and default item (FR-06) | `suppliers.Add` | `TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog`; .NET's `FinanceAddsASupplierWithAllItsDetails` read its database, so it does not replay |
 | BR-16: a VAT number is empty or at most 20 digits; more, or anything but digits, is refused (the owner, 7 Nov 2026) | `suppliers.refusalOf` | `SuppliersTests.BR_16_AVatNumberIsNoneOrAnyNumberOfAtMost20Digits`, `BR_16_AVatNumberOfMoreThan20DigitsOrAnythingButDigitsIsRefused` |
-| A number another supplier holds is refused, naming that supplier (AC-06.1) | `suppliers.refusalOf` | `AVatNumberAnotherSupplierHoldsIsRefusedNamingThatSupplier`, `AnEditToANumberAnotherSupplierHoldsIsRefused` |
+| A number another supplier holds is refused, naming that supplier (AC-06.1). **Retired 24 Nov 2026:** two suppliers may share a VAT number (the owner, redix-api #107 D1) | - | `TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog` adds two of one number |
 | A disabled supplier still holds its number | `suppliers.refusalOf` | `ADisabledSupplierStillHoldsItsVatNumber` |
 | The database holds a number to one supplier in a project | The unique index `ix_suppliers_project_id_vat_number` | `TheDatabaseHoldsAVatNumberToOneSupplierInAProject` |
 | One number may be in two projects (BR-33) | The unique index `ix_suppliers_project_id_vat_number`, per project | `OneVatNumberMayBeInTwoProjects` |

@@ -221,14 +221,29 @@ var seeds = []string{"user", "give", "inactive", "approve"}
 
 func TestReplayDotNetsAnswers(t *testing.T) {
 	tests, order, hosts := recorded(t)
+	replayed, waiting, byHand, underReview := chosen(t, tests, order)
+	swept := sweptSteps(replayed, tests, hosts)
+	for _, name := range replayed {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			replay(t, tests[name], hosts, swept[name])
+		})
+	}
+	t.Logf("%d tests replayed against .NET's answers; %d wait for routes not yet on Go; %d are ported by hand - about SQL Server itself, reading its "+
+		"database or racing it; "+
+		"%d of them with requests .NET crashed on, which wait for review (#76 row 263)", len(replayed), waiting, byHand, underReview)
+}
+
+// chosen is which of the recorded tests replay against Go, in their order, and how many of the rest wait for routes not yet on Go, are ported by
+// hand, or replay with requests .NET crashed on.
+func chosen(t *testing.T, tests map[string][]step, order []string) (replayed []string, waiting, byHand, underReview int) {
+	t.Helper()
 	discovery, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "routes.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = discovery.Close() }()
 	routes := server.Routes(server.Parts{Database: discovery, Clock: clock.System{}, SigningKey: []byte("k"), SignIn: environment.SignInDefaults, Log: quiet}).API
-	var byHand, waiting, underReview int
-	var replayed []string
 	for _, name := range order {
 		steps := tests[name]
 		switch {
@@ -248,16 +263,7 @@ func TestReplayDotNetsAnswers(t *testing.T) {
 		}
 		replayed = append(replayed, name)
 	}
-	swept := sweptSteps(replayed, tests, hosts)
-	for _, name := range replayed {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			replay(t, tests[name], hosts, swept[name])
-		})
-	}
-	t.Logf("%d tests replayed against .NET's answers; %d wait for routes not yet on Go; %d are ported by hand - about SQL Server itself, reading its "+
-		"database or racing it; "+
-		"%d of them with requests .NET crashed on, which wait for review (#76 row 263)", len(replayed), waiting, byHand, underReview)
+	return replayed, waiting, byHand, underReview
 }
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))

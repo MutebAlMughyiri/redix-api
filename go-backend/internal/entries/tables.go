@@ -192,7 +192,7 @@ func (f contractForm) keep(c changes.Change, r Request, entry store.Entry, t tab
 		})
 }
 
-// paymentView is a recorded contractor payment and what its contract stands at with it (ContractorPaymentView, BR-07).
+// paymentView is a recorded contractor payment and what its contract stands at with it (ContractorPaymentView, BR-04).
 type paymentView struct {
 	ID             uuid.UUID   `json:"id"`
 	Status         named       `json:"status"`

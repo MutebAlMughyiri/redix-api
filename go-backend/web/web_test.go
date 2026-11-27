@@ -1647,6 +1647,7 @@ func TestWeb_R327_AReportTabOpensAgainOnWhatItWasOpenedFor(t *testing.T) {
 	has(t, w.browser.Send("GET", "/tab/periodicReport", nil).Body.String(), `<h2 id="periodicReport.title">تقرير رقم 1 · `)
 }
 
+// UC-033 BR-11: an approved entry is not changed.
 func TestWeb_R166_UC033_AnApprovedEntryIsNotChanged(t *testing.T) {
 	w := newWorking(t)
 	approved := w.approved(70)
@@ -1705,7 +1706,9 @@ func TestWeb_R166_UC033_FixFillsARejectedEntryWithItsColumns(t *testing.T) {
 	has(t, form, `<input id="addEntry.column.quantity" name="column.quantity" inputmode="decimal" pattern="[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" value="3">`)
 }
 
-func TestWeb_R166_BR07_AContractPaymentShowsTheContractsFiguresAsTheAmountChanges(t *testing.T) {
+// UC-022 BR-04, FR-13: a contract payment shows the contract's value, what is paid and what remains after it, warns past the value and still
+// saves; outside the contract it takes nothing from what remains.
+func TestWeb_R166_BR04_AContractPaymentShowsTheContractsFiguresAsTheAmountChanges(t *testing.T) {
 	w := newWorking(t)
 	_, supplier := w.Ask("POST", w.path+"/suppliers", `{"name":"مؤسسة الإتقان"}`, w.token)
 	w.Ask("PUT", w.path+"/items/"+w.item+"/type", `{"type":"both"}`, w.token)
@@ -2461,6 +2464,7 @@ func (w working) capitalIn(partnerID string, amount int, description string) {
 	}
 }
 
+// UC-016 BR-05, BR-28: Partners lists the capital and each partner's share, unrounded and shown with ten decimals, and balance.
 func TestWeb_R169_UC040_PartnersListsTheCapitalAndEachPartnersShare(t *testing.T) {
 	w := newWorking(t)
 	first, second := w.partner("شريك أ", w.manager.String()), w.partner("شريك ب", "")
@@ -2672,6 +2676,8 @@ func TestWeb_R170_UC017_SuppliersListsTheRegisterAsTheAppsScreen(t *testing.T) {
 	}
 }
 
+// UC-017 FR-06, redix-api #107 D1: a supplier is added, edited, disabled and enabled with its name, VAT number, mobile and default item, as
+// the app's dialog, and two suppliers may share a VAT number.
 func TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog(t *testing.T) {
 	w := newWorking(t)
 	w.home()
@@ -2783,6 +2789,8 @@ func (w working) paid(contract, contractor string, amount int, approve bool) str
 	return id
 }
 
+// UC-020 BR-04: Contracts lists each contract's value, what is paid and what remains - the value less the payments inside it -, an overrun in
+// brackets and an open value as open.
 func TestWeb_R170_UC020_ContractsListsEachContractsValuePaidAndRemaining(t *testing.T) {
 	w := newWorking(t)
 	w.funded(100000)
@@ -3968,6 +3976,8 @@ func TestWeb_R174_UC012_CategoriesAndItemsChangeAsTheAppsDialogs(t *testing.T) {
 	}
 }
 
+// UC-012 AC-39.1, D1: a category or an item moves among its own and the order is kept, the order the periodic report reads; an order that is
+// not exactly the list's is refused.
 func TestWeb_R174_D1_ARowMovesAmongItsOwnAndTheOrderIsKept(t *testing.T) {
 	w := newWorking(t)
 	var category string
@@ -4064,6 +4074,8 @@ func TestWeb_R174_UC013_ColumnsListAsTheAppsScreen(t *testing.T) {
 	lacks(t, w.browser.Send("GET", "/tab/itemColumns?item="+uuid.NewString(), nil).Body.String(), `id="columns.itemDetails"`)
 }
 
+// UC-013 AC-41.1, AC-41.2, BR-20, BR-21: New column, Edit and Delete as the app's dialogs; a core column is renamed and never deleted, and a
+// deleted column keeps its row.
 func TestWeb_R174_UC013_NewEditAndDeleteAColumnAsTheAppsDialogs(t *testing.T) {
 	w := newWorking(t)
 	w.home()

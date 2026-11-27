@@ -89,6 +89,6 @@ The web's Partners is the app's screen in the shell: the capital total from `par
 
 | What | Use case |
 | --- | --- |
-| Capital movements, and a withdrawn partner's zero balance (FR-25); `IsActive` was removed by findings row 148 | The capital movement use cases |
+| Capital movements, and a withdrawn partner's zero balance (FR-25); `IsActive` was removed by findings row 148 | The capital movement use cases (UC-040) | `MoneyMovementTests.R4_R6_A_110_APartnerEntryIsAContributionOrAWithdrawalAndTheOldRoutesAreGone`, `AWithdrawalTakesFromTheCapitalAndTheAccount` |
 | Each partner's capital and share, and someone seeing only their own (BR-05, BR-31) | UC-044 "Compute partner shares" |
 | A partner's pocket account | Retired by redix-api #99: adding a partner makes no account |

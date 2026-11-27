@@ -85,7 +85,7 @@ func standingWordKeyOf(contract store.Contract, paid fixed.Total) string {
 }
 
 // Standing is what a contract stands at with a payment counted inside it on top of what the ledger holds of it: what was paid, what waits, what
-// remains after the payment, and whether it goes beyond the value (ContractorPaymentView, BR-07).
+// remains after the payment, and whether it goes beyond the value (ContractorPaymentView, BR-04).
 type Standing struct {
 	Paid, Pending, RemainingAfter fixed.Total
 	IsOverrun                     bool

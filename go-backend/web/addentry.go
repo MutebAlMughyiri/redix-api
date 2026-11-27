@@ -211,7 +211,7 @@ func (f entryForm) figuresFollow() templ.Attributes {
 }
 
 // entryFigures is a contract payment's figures as the form now stands: the contract's value, what is paid, what remains after this payment, what
-// waits, and whether it goes beyond the value (BR-07, redix-api #166).
+// waits, and whether it goes beyond the value (BR-04, redix-api #166).
 func (s site) entryFigures(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {

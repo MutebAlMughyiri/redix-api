@@ -166,7 +166,7 @@ func TestR398_ARowSaysWhyItsCallerMayNotChangeIt(t *testing.T) {
 	}
 }
 
-// Findings row 348: approving an entry approves the supplier it names while that supplier waits (AC-44.1), found from the entry's own rows rather
+// Findings row 348: approving an entry approves the supplier it names while that supplier waits (AC-44.1, BR-30), found from the entry's own rows rather
 // than every waiting entry's facts.
 func TestAC44_1_R348_ApprovingAPurchaseApprovesTheWaitingSupplierItNames(t *testing.T) {
 	a := approved(t, started)
