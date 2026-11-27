@@ -124,7 +124,7 @@ func Routes(parts Parts) Doors {
 
 // fixedLimits is every limit a check holds to that is no configuration value, by the key GET /config answers it under, so the app checks a
 // field against the API's own number before it sends (redix-api #107 R8): the API's constants, and the shortest password signIn, the
-// instance's config file, sets.
+// instance's config file, sets; and how many lines a history's page holds, so the app knows a full page from the last (#97 row 6).
 func fixedLimits(signIn environment.SignIn) map[string]int {
 	return map[string]int{
 		"entryDescriptionMaxLength":   entries.DescriptionMaxLength,
@@ -146,5 +146,6 @@ func fixedLimits(signIn environment.SignIn) map[string]int {
 		"documentNameMaxLength":       documents.NameMaxLength,
 		"documentGroupMaxLength":      documents.GroupMaxLength,
 		"columnValueMaxLength":        structure.ValueMaxLength,
+		"historyPageSize":             entries.PageSize,
 	}
 }
