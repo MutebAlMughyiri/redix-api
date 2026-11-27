@@ -498,7 +498,8 @@ func TestWeb_AC02_6_AForgottenPasswordIsResetWithTheEmailedCodeThenTheSignInSays
 	}
 	has(t, sent.Body.String(), "إن كان للحساب بريد، أرسلنا إليه رمزًا صالحًا 15 دقيقة.")
 	code := api.Emails.LastCodeTo("a@example.com")
-	reset := browser.Send("POST", "/reset-with-code", url.Values{"login": {"a@example.com"}, "code": {code}, "new": {"Reset-chosen-4"}, "confirm": {"Reset-chosen-4"}})
+	inArabic := strings.NewReplacer("0", "٠", "1", "١", "2", "٢", "3", "٣", "4", "٤", "5", "٥", "6", "٦", "7", "٧", "8", "٨", "9", "٩").Replace(code)
+	reset := browser.Send("POST", "/reset-with-code", url.Values{"login": {"a@example.com"}, "code": {inArabic}, "new": {"Reset-chosen-4"}, "confirm": {"Reset-chosen-4"}})
 	has(t, reset.Body.String(), `<p id="signIn.notice" class="notice" role="status">تغيّرت كلمة المرور. سجّل الدخول.</p>`)
 	if signing := api.Browser().Send("POST", "/sign-in", url.Values{"username": {username}, "password": {"Reset-chosen-4"}}); signing.Code != http.StatusOK {
 		t.Errorf("the new password signs in: %d", signing.Code)
@@ -541,7 +542,7 @@ func TestWeb_AC02_8_OneLoginAsksFiveTimesAnHourTheAppsAsksCountedWithTheWebs(t *
 func TestWeb_R107_SignInFormsHoldTheBrowserToTheAPIsRules(t *testing.T) {
 	api := testapi.New(t)
 	code := api.Browser().Send("POST", "/forgot-password", url.Values{"login": {"someone"}}).Body.String()
-	has(t, code, `autocomplete="one-time-code" autofocus required maxlength="6" pattern="[0-9]{6}"`)
+	has(t, code, `autocomplete="one-time-code" autofocus required maxlength="6" pattern="[0-9٠-٩]{6}"`)
 	has(t, code, `id="forgotPassword.new" name="new" type="password" autocomplete="new-password" required minlength="8" pattern="(?=.*\p{L})(?=.*\p{Nd}).*"`)
 }
 
@@ -1088,7 +1089,7 @@ func TestWeb_R107_RegistrationHoldsTheBrowserToTheAPIsLimits(t *testing.T) {
 	has(t, form, `name="partnerName" maxlength="100"`)
 	has(t, form, `name="displayName" required maxlength="100"`)
 	has(t, form, `name="username" autocomplete="username" required maxlength="50"`)
-	has(t, form, `type="tel" autocomplete="tel" maxlength="20" pattern="[+]?[0-9]*"`)
+	has(t, form, `type="tel" autocomplete="tel" maxlength="20" pattern="[+]?[0-9٠-٩]*"`)
 	has(t, form, `autocomplete="new-password" required minlength="8"`)
 }
 
@@ -1591,7 +1592,7 @@ func TestWeb_R166_UC033_ChangeFillsTheFormAndSavesThroughTheAppsRule(t *testing.
 	form := w.browser.Send("GET", "/tab/changeEntry?entry="+draft, nil).Body.String()
 	has(t, form, `<h2 id="addEntry.title">تعديل</h2>`)
 	has(t, form, `value="`+w.item+":"+w.table+`" selected>التسليح</option>`)
-	has(t, form, `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="-?[0-9,]+([.][0-9]{1,2}0*)?" value="30">`)
+	has(t, form, `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="-?[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" value="30">`)
 	has(t, form, `hx-post="/entry/`+draft+`"`)
 	changed := w.browser.Send("POST", "/entry/"+draft, w.typedEntry("45", true)).Body.String()
 	has(t, changed, "أُرسل للاعتماد.")
@@ -1608,11 +1609,11 @@ func TestWeb_R301_ChangeEntryOpensAgainOnItsEntryAsItStands(t *testing.T) {
 	w.home()
 	typed := w.typedEntry("99", false)
 	typed.Set("entry", draft)
-	has(t, w.browser.Send("GET", "/tab/changeEntry?"+typed.Encode(), nil).Body.String(), `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="-?[0-9,]+([.][0-9]{1,2}0*)?" value="99">`)
+	has(t, w.browser.Send("GET", "/tab/changeEntry?"+typed.Encode(), nil).Body.String(), `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="-?[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" value="99">`)
 	w.browser.Send("GET", "/tab/home", nil)
 	again := w.browser.Send("GET", "/tab/changeEntry", nil).Body.String()
 	has(t, again, `<h2 id="addEntry.title">تعديل</h2>`)
-	has(t, again, `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="-?[0-9,]+([.][0-9]{1,2}0*)?" value="30">`)
+	has(t, again, `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="-?[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" value="30">`)
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `id="web.tab.changeEntry"`)
 }
 
@@ -1701,7 +1702,7 @@ func TestWeb_R166_UC033_FixFillsARejectedEntryWithItsColumns(t *testing.T) {
 	w.home()
 	form := w.browser.Send("GET", "/tab/changeEntry?entry="+id, nil).Body.String()
 	has(t, form, `<h2 id="addEntry.title">تعديل وإعادة إرسال</h2>`)
-	has(t, form, `<input id="addEntry.column.quantity" name="column.quantity" inputmode="decimal" pattern="[0-9,]+([.][0-9]{1,2}0*)?" value="3">`)
+	has(t, form, `<input id="addEntry.column.quantity" name="column.quantity" inputmode="decimal" pattern="[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" value="3">`)
 }
 
 func TestWeb_R166_BR07_AContractPaymentShowsTheContractsFiguresAsTheAmountChanges(t *testing.T) {
@@ -2046,8 +2047,8 @@ func TestWeb_R107_AmountsHoldTheBrowserToAtMostTwoDecimalsAndTheirSign(t *testin
 	w := newWorking(t)
 	w.Ask("POST", w.path+"/accounts", `{"name":"حساب احتياطي","type":"bank"}`, w.token)
 	w.home()
-	has(t, w.browser.Send("GET", "/details/transfer", nil).Body.String(), `name="amount" inputmode="decimal" pattern="[0-9,]+([.][0-9]{1,2}0*)?" required`)
-	has(t, w.browser.Send("GET", "/tab/reconcile", nil).Body.String(), `inputmode="decimal" pattern="-?[0-9,]+([.][0-9]{1,2}0*)?"`)
+	has(t, w.browser.Send("GET", "/details/transfer", nil).Body.String(), `name="amount" inputmode="decimal" pattern="[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" required`)
+	has(t, w.browser.Send("GET", "/tab/reconcile", nil).Body.String(), `inputmode="decimal" pattern="-?[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?"`)
 }
 
 func TestWeb_R168_BR15_DisableEnableAndDeleteAsTheAppsRoutes(t *testing.T) {
@@ -2235,6 +2236,7 @@ func TestWeb_R168_FR23_TransferMovesMoneyBetweenTwoActiveAccounts(t *testing.T) 
 		has(t, w.browser.Send("POST", "/transfer", typed).Body.String(), "يجب أن يقع التاريخ ضمن فترة المشروع وألا يكون في المستقبل.")
 	}
 	typed.Set("date", "2026-11-15")
+	typed.Set("amount", "٢٠٠")
 	moved := w.browser.Send("POST", "/transfer", typed).Body.String()
 	has(t, moved, `<div id="web.content" hx-swap-oob="innerHTML">`)
 	has(t, moved, `<td id="accounts.balance.`+spare+`" class="amount">200.00</td>`)
@@ -2676,8 +2678,8 @@ func TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog(t *testin
 	form := w.browser.Send("GET", "/details/supplier/new", nil).Body.String()
 	has(t, form, `<option id="suppliers.defaultItem.option.`+w.item+`" value="`+w.item+`">التسليح</option>`)
 	has(t, form, `name="name" required maxlength="100"`)
-	has(t, form, `inputmode="numeric" maxlength="20" pattern="[0-9]*"`)
-	has(t, form, `type="tel" maxlength="20" pattern="[+]?[0-9]*"`)
+	has(t, form, `inputmode="numeric" maxlength="20" pattern="[0-9٠-٩]*"`)
+	has(t, form, `type="tel" maxlength="20" pattern="[+]?[0-9٠-٩]*"`)
 	has(t, w.browser.Send("POST", "/supplier", url.Values{"name": {" "}}).Body.String(), "أدخل اسماً من 1 إلى 100 حرف.")
 	has(t, w.browser.Send("POST", "/supplier", url.Values{"name": {"مؤسسة أ"}, "vatNumber": {"30a"}}).Body.String(), "الرقم الضريبي رقم من 20 خانة على الأكثر.")
 	added := w.browser.Send("POST", "/supplier", url.Values{"name": {"مؤسسة أ"}, "vatNumber": {"300222"}}).Body.String()
@@ -2853,7 +2855,7 @@ func TestWeb_R170_UC020_NewContractEditDisableAndEnableAsTheAppsDialog(t *testin
 		t.Fatal(err)
 	}
 	edit := w.browser.Send("GET", "/details/contract/"+contract+"?asking=edit", nil).Body.String()
-	has(t, edit, `<input id="contracts.value" name="value" inputmode="decimal" pattern="[0-9,]+([.][0-9]{1,2}0*)?" value="5000">`)
+	has(t, edit, `<input id="contracts.value" name="value" inputmode="decimal" pattern="[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" value="5000">`)
 	has(t, edit, `<option id="contracts.contractor.option.none" value="">مقاول أ</option>`)
 	opened := w.browser.Send("POST", "/contract/"+contract+"/edit", url.Values{"openValue": {"true"}, "value": {""}, "notes": {"مفتوح الآن"}}).Body.String()
 	has(t, opened, `<dd id="contract.value" class="money">مفتوح</dd>`)
@@ -3504,14 +3506,20 @@ func TestWeb_R173_UC008_NewUserAddsThePersonWithWhatIsTicked(t *testing.T) {
 	has(t, refused, `<p id="newUser.message" class="refusal" role="alert">لا تُمنح هذه الصلاحية داخل مشروع.</p>`)
 	has(t, refused, `<input id="newUser.username" name="username" required maxlength="50" autocomplete="off" value="user.e">`)
 	has(t, refused, `<input id="newUser.password" name="password" type="password" autocomplete="new-password" required minlength="8" pattern="(?=.*\p{L})(?=.*\p{Nd}).*">`)
-	added := w.browser.Send("POST", "/users/new", typed("user.e", "RecordEntries", "SeeChosenCapital")).Body.String()
+	adding := typed("user.e", "RecordEntries", "SeeChosenCapital")
+	adding.Set("mobile", "٠٥٠٠٠٠٠٠٠٠")
+	added := w.browser.Send("POST", "/users/new", adding).Body.String()
 	has(t, added, `<h3 id="user.title">User E</h3>`)
 	has(t, added, `<dd id="user.roleName">محاسب</dd>`)
 	has(t, added, `<input id="newUser.name" name="name" required maxlength="100" value="" autofocus>`)
 	read := w.Database.Read
 	var person string
-	if err := read.QueryRow("SELECT id FROM users WHERE username = 'user.e'").Scan(&person); err != nil {
+	var mobile string
+	if err := read.QueryRow("SELECT id, mobile FROM users WHERE username = 'user.e'").Scan(&person, &mobile); err != nil {
 		t.Fatal(err)
+	}
+	if mobile != "0500000000" {
+		t.Errorf("redix-api #107 R6: a mobile typed in Arabic digits is kept in Western ones, as the app sends it: %q", mobile)
 	}
 	var permissions, unseenPartner, unseen int
 	for query, into := range map[string]*int{
@@ -3770,7 +3778,7 @@ func TestWeb_R107_UsersHoldTheBrowserToTheAPIsLimits(t *testing.T) {
 	has(t, newUser, `name="name" required maxlength="100"`)
 	has(t, newUser, `name="username" required maxlength="50"`)
 	has(t, newUser, `name="roleName" maxlength="50"`)
-	has(t, newUser, `type="tel" maxlength="20" pattern="[+]?[0-9]*"`)
+	has(t, newUser, `type="tel" maxlength="20" pattern="[+]?[0-9٠-٩]*"`)
 	has(t, newUser, `type="email" required maxlength="254"`)
 	has(t, newUser, `required minlength="8" pattern="(?=.*\p{L})(?=.*\p{Nd}).*"`)
 	edit := w.browser.Send("GET", "/details/user/"+builder.String()+"?asking=edit", nil).Body.String()

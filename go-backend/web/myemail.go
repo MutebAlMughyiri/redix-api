@@ -51,7 +51,7 @@ func (s site) confirmEmail(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := s.Codes.ConfirmEmail(r.Context(), p.caller.UserID, r.PostFormValue("code"))
+	err := s.Codes.ConfirmEmail(r.Context(), p.caller.UserID, westernDigits(r.PostFormValue("code")))
 	var refused changes.Refusal
 	if errors.As(err, &refused) && refused.Status == http.StatusConflict {
 		draw(w, r, http.StatusOK, myEmailCodeForm(p, r.PostFormValue("email"), "users.emailTaken"))

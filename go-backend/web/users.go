@@ -170,7 +170,7 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	typed := userTyped{name: r.PostFormValue("name"), mobile: r.PostFormValue("mobile"), email: r.PostFormValue("email"), roleName: r.PostFormValue("roleName")}
+	typed := userTyped{name: r.PostFormValue("name"), mobile: westernDigits(r.PostFormValue("mobile")), email: r.PostFormValue("email"), roleName: r.PostFormValue("roleName")}
 	userID := person.ID
 	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
 		switch action {
@@ -293,7 +293,7 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := r.PostForm
-	typed := users.NewPerson{DisplayName: form.Get("name"), Username: form.Get("username"), Mobile: form.Get("mobile"), Email: form.Get("email"),
+	typed := users.NewPerson{DisplayName: form.Get("name"), Username: form.Get("username"), Mobile: westernDigits(form.Get("mobile")), Email: form.Get("email"),
 		TemporaryPassword: form.Get("password"), RoleName: form.Get("roleName")}
 	for _, name := range form["permission"] {
 		if permission, known := access.Named(name); known {

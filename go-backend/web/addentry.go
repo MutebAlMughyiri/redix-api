@@ -182,7 +182,7 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 		form.suppliers, err = suppliers.Search(ctx, read, p.project.ID, p.caller, typed.Get("supplierText"))
 	}
 	if form.asksContract() && err == nil {
-		payment, _ := fixed.TypedIn(typed.Get("amount"))
+		payment, _ := typedIn(typed.Get("amount"))
 		if typed.Get("outside") == "true" {
 			payment = fixed.Typed{}
 		}
@@ -244,11 +244,14 @@ func (f entryForm) account() uuid.UUID {
 func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 	typed := f.typed
 	date, _ := time.Parse(time.DateOnly, typed.Get("date"))
-	amount, _ := fixed.TypedIn(typed.Get("amount"))
+	amount, _ := typedIn(typed.Get("amount"))
 	values := web.Ordered{Values: map[string]string{}}
 	for _, column := range f.columns {
 		values.Keys = append(values.Keys, column.Key)
 		values.Values[column.Key] = typed.Get("column." + column.Key)
+		if column.DataType == structure.Number || column.DataType == structure.Amount {
+			values.Values[column.Key] = westernDigits(values.Values[column.Key])
+		}
 	}
 	request := entries.Request{ID: entryID, ItemID: f.item.ID, TableID: f.table.ID, Date: moment.Date{Time: date}, Amount: amount, AccountID: f.account(),
 		Description: typed.Get("description"), ColumnValues: values, Submit: send, IsOutsideContract: f.asksContract() && typed.Get("outside") == "true",
@@ -266,7 +269,7 @@ func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 // that is no number, or a method that pays from no account the caller may use; "" when nothing does.
 func (f entryForm) whatIsWrong() string {
 	if typed := strings.TrimSpace(f.typed.Get("amount")); typed != "" {
-		if _, isNumber := fixed.TypedIn(typed); !isNumber {
+		if _, isNumber := typedIn(typed); !isNumber {
 			return "expenses.invalidAmount"
 		}
 	}

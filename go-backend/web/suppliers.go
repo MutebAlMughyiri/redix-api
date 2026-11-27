@@ -175,7 +175,7 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defaultItem, _ := uuid.Parse(r.PostFormValue("defaultItem"))
-	typed := supplierTyped{name: r.PostFormValue("name"), vatNumber: r.PostFormValue("vatNumber"), mobile: r.PostFormValue("mobile"), defaultItem: defaultItem}
+	typed := supplierTyped{name: r.PostFormValue("name"), vatNumber: westernDigits(r.PostFormValue("vatNumber")), mobile: westernDigits(r.PostFormValue("mobile")), defaultItem: defaultItem}
 	supplier := suppliers.View{}
 	if action != "" {
 		supplierID, _ := uuid.Parse(r.PathValue("id"))

@@ -62,7 +62,7 @@ func (s site) resetWithCode(w http.ResponseWriter, r *http.Request) {
 		draw(w, r, http.StatusUnprocessableEntity, forgotPasswordForm(p, "changePassword.mismatch", login, true))
 		return
 	}
-	refusal, err := s.Codes.ResetWithCode(r.Context(), login, r.PostFormValue("code"), r.PostFormValue("new"))
+	refusal, err := s.Codes.ResetWithCode(r.Context(), login, westernDigits(r.PostFormValue("code")), r.PostFormValue("new"))
 	if err != nil {
 		failed(w)
 		return

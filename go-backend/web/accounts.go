@@ -381,7 +381,7 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request) {
 	}
 	from, _ := uuid.Parse(r.PostFormValue("from"))
 	to, _ := uuid.Parse(r.PostFormValue("to"))
-	amount, _ := fixed.TypedIn(r.PostFormValue("amount"))
+	amount, _ := typedIn(r.PostFormValue("amount"))
 	date, _ := time.Parse(time.DateOnly, r.PostFormValue("date"))
 	request := accounts.TransferRequest{FromAccountID: from, ToAccountID: to, Amount: amount.Number, Date: moment.Date{Time: date}, Notes: r.PostFormValue("notes")}
 	err := s.change(r, p, func(c changes.Change) error { return accounts.Transfer(c, request) })
@@ -436,7 +436,7 @@ func (s site) countOf(r *http.Request, p page, query url.Values) (count, error) 
 func (c count) total() fixed.Total {
 	sum := fixed.Total{}
 	for _, text := range c.typed {
-		if typed, isNumber := fixed.TypedIn(text); isNumber {
+		if typed, isNumber := typedIn(text); isNumber {
 			sum = sum.Plus(typed.Total())
 		}
 	}
@@ -500,7 +500,7 @@ func (s site) keepCount(w http.ResponseWriter, r *http.Request) {
 		if text == "" {
 			continue
 		}
-		typed, isNumber := fixed.TypedIn(text)
+		typed, isNumber := typedIn(text)
 		if !isNumber {
 			shown.refusal = "reconciliations.invalidAmount"
 			draw(w, r, http.StatusOK, countPage(p, shown))

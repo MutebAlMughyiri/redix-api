@@ -35,7 +35,7 @@ type registering struct {
 func (s site) registeringOf(r *http.Request) registering {
 	_ = r.ParseForm()
 	typed := registering{name: r.PostFormValue("name"), description: r.PostFormValue("description"), startDate: r.PostFormValue("startDate"),
-		displayName: r.PostFormValue("displayName"), username: r.PostFormValue("username"), mobile: r.PostFormValue("mobile"),
+		displayName: r.PostFormValue("displayName"), username: r.PostFormValue("username"), mobile: westernDigits(r.PostFormValue("mobile")),
 		units: r.PostForm["unit"], partners: r.PostForm["partner"]}
 	if typed.startDate == "" {
 		typed.startDate = s.freshRegistering().startDate

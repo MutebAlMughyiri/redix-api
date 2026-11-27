@@ -188,7 +188,7 @@ func (typed contractTyped) terms() (contracts.Terms, string) {
 	}{{typed.value, "contracts.invalidValue", &terms.Value, typed.openValue}, {typed.unitPrice, "contracts.invalidUnitPrice", &terms.UnitPrice, true},
 		{typed.quantity, "contracts.invalidQuantity", &terms.Quantity, true}}
 	for _, figure := range figures {
-		number, isNumber := fixed.TypedIn(figure.text)
+		number, isNumber := typedIn(figure.text)
 		switch {
 		case isNumber:
 			*figure.into = number.Number
