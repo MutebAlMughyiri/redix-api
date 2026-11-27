@@ -16,3 +16,11 @@ templ panelHead(p page, id, title string) {
 		<button id={ id + ".close" } class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
 	</div>
 }
+
+// contentBeside is the page's content again, carried out of band beside the panel's answer once what its list shows changed: the one place a list
+// says where it goes (findings row 385).
+templ contentBeside() {
+	<div id="web.content" hx-swap-oob="innerHTML">
+		{ children... }
+	</div>
+}

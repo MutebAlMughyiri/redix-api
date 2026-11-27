@@ -163,9 +163,9 @@ templ partnerGone(p page) {
 
 // partnersBeside is Partners again, carried out of band beside the panel, once a partner was added, changed or deleted.
 templ partnersBeside(p page, shown partnersShown) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@partnersList(p, shown)
-	</div>
+	}
 }
 
 // partnerHistoryPage is the partner history as the app's screen shows it: a search, the partner and the person to narrow by, then each line,

@@ -3817,7 +3817,7 @@ func TestWeb_R173_R112_PermissionRequestsApproveAndRejectAsTheAppsScreen(t *test
 	list := w.browser.Send("GET", "/tab/requests", nil).Body.String()
 	has(t, list, `<strong id="permissionRequests.row.`+asked+`.title">User B</strong>`)
 	has(t, list, "يُضاف: إدارة المستخدمين\nأتابع المستخدمين\n")
-	has(t, w.browser.Send("GET", "/details/permission-request/"+asked+"/reject", nil).Body.String(), `<h3 id="permissionRequests.rejectTitle">رفض طلب User B</h3>`)
+	has(t, w.browser.Send("GET", "/details/permission-request/"+asked+"/reject", nil).Body.String(), `<h3 id="permissionRequests.reject.title">رفض طلب User B</h3>`)
 	has(t, w.browser.Send("POST", "/permission-request/"+asked+"/reject", nil).Body.String(), `<p id="permissionRequests.rejectRefusal" class="refusal" role="alert">اذكر السبب</p>`)
 	rejected := w.browser.Send("POST", "/permission-request/"+asked+"/reject", url.Values{"reason": {"ليس الآن"}}).Body.String()
 	has(t, rejected, `<div id="web.content" hx-swap-oob="innerHTML">`)

@@ -158,7 +158,7 @@ templ supplierForm(p page, editing suppliers.View, typed supplierTyped, items []
 
 // suppliersBeside is Suppliers again, carried out of band beside the panel, once a supplier was added or changed.
 templ suppliersBeside(p page, shown suppliersShown) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@suppliersList(p, shown)
-	</div>
+	}
 }

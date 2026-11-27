@@ -39,18 +39,15 @@ templ registeredList(p page, waiting []projects.RegisteredView, said said) {
 
 // registeredBeside is Registered projects again, carried out of band beside the panel a rejection closed.
 templ registeredBeside(p page, waiting []projects.RegisteredView) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@registeredList(p, waiting, said{})
-	</div>
+	}
 }
 
 // rejectProjectForm is a registered project's Reject in the details panel, as the app's sheet asks it: the project's name and the reason; why it
 // could not be kept.
 templ rejectProjectForm(p page, project projects.RegisteredView, reason, refusal string) {
-	<div class="details-head">
-		<h3 id="registered.rejectTitle">{ p.words.Of("registered.reject") }</h3>
-		<button id="registered.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "registered.reject", p.words.Of("registered.reject"))
 	<form id="registered.rejectForm" class="details-form" hx-post={ "/registered/" + project.ID.String() + "/reject" } hx-target="[id='web.details']">
 		<p id="registered.about" class="hint">{ project.Name }</p>
 		<div class="field">

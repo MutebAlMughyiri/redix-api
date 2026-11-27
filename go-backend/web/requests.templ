@@ -68,10 +68,7 @@ templ askPage(p page) {
 // askForm is Ask for permissions' Send in the details panel, as the app's dialog asks it: the reason, and below it what the ticks ask; why it
 // could not be sent.
 templ askForm(p page, asked []string, reason, refusal string) {
-	<div class="details-head">
-		<h3 id="permissionRequest.dialogTitle">{ p.words.Of("permissionRequests.title") }</h3>
-		<button id="permissionRequest.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "permissionRequest.dialog", p.words.Of("permissionRequests.title"))
 	<form id="permissionRequest.reasonForm" class="details-form" hx-post="/permission-request" hx-include="[id='permissionRequest.form']" hx-target="[id='web.details']">
 		<div class="field">
 			<label id="permissionRequest.reason.label" for="permissionRequest.reason">{ p.words.Of("permissionRequests.reason") }</label>
@@ -120,10 +117,7 @@ templ requestsList(p page, shown requestsShown) {
 // requestRejectForm is a request's Reject in the details panel, as the app's sheet asks it: who asked and what, the reason, and why it could not be
 // kept.
 templ requestRejectForm(p page, request users.RequestView, location *time.Location, refusal string) {
-	<div class="details-head">
-		<h3 id="permissionRequests.rejectTitle">{ p.words.Of("permissionRequests.rejectTitle", request.DisplayName) }</h3>
-		<button id="permissionRequests.close" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "permissionRequests.reject", p.words.Of("permissionRequests.rejectTitle", request.DisplayName))
 	<form id="permissionRequests.requestRejectForm" class="details-form" hx-post={ "/permission-request/" + request.ID.String() + "/reject" } hx-target="[id='web.details']">
 		<p id="permissionRequests.about" class="hint lines">{ askedIn(p, request, location) }</p>
 		<div class="field">
@@ -141,7 +135,7 @@ templ requestRejectForm(p page, request users.RequestView, location *time.Locati
 
 // requestsBeside is Permission requests again, carried out of band beside the panel a rejection closed.
 templ requestsBeside(p page, shown requestsShown) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@requestsList(p, shown)
-	</div>
+	}
 }

@@ -57,9 +57,9 @@ templ documentsList(p page, shown documentsShown) {
 
 // documentsBeside is Documents again, carried out of band beside the panel, once a document was added or removed.
 templ documentsBeside(p page, shown documentsShown) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@documentsList(p, shown)
-	</div>
+	}
 }
 
 // documentPanel is a document in the details panel: its group, its file's name and day, the picture or the PDF itself (fileShown), as the app's

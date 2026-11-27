@@ -107,9 +107,9 @@ templ categoriesList(p page, shown structureShown, refusal string) {
 
 // categoriesBeside is Categories and items again, carried out of band beside the panel, once a category or an item changed.
 templ categoriesBeside(p page, shown structureShown) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@categoriesList(p, shown, "")
-	</div>
+	}
 }
 
 // categoryPanel is a category in the details panel: how many items it holds or that it is disabled, why its change was refused; Add item,

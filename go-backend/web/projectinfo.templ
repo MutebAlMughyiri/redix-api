@@ -83,9 +83,9 @@ templ projectInfoPage(p page, said said) {
 
 // projectInfoBeside is More info again, carried out of band, with the project's name wherever the shell shows it, once a form kept a change.
 templ projectInfoBeside(p page) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@projectInfoPage(p, said{})
-	</div>
+	}
 	@projectButton(p, true)
 	@projectMenuBeside(p)
 }
@@ -93,10 +93,7 @@ templ projectInfoBeside(p page) {
 // projectInfoForm is one of More info's forms in the details panel, as the app's dialogs ask them: Rename, the time zones, Add unit or a unit's
 // Rename, a unit's Delete and Close the project, each of the last two asked first; what was typed and why it could not be kept.
 templ projectInfoForm(p page, asking string, unit projects.Unit, typed, refusal string, now time.Time) {
-	<div class="details-head">
-		<h3 id="projectInfo.formTitle">{ p.words.Of(projectInfoTitle(asking, unit)) }</h3>
-		<button id="projectInfo.formClose" class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
-	</div>
+	@panelHead(p, "projectInfo.form", p.words.Of(projectInfoTitle(asking, unit)))
 	<form id="projectInfo.form" class="details-form" hx-post={ "/project-info/" + asking } hx-target="[id='web.details']">
 		if unit.Name != "" {
 			<input id="projectInfo.formUnit" type="hidden" name="unit" value={ unit.ID.String() }/>

@@ -51,9 +51,9 @@ templ methodsList(p page, shown methodsShown) {
 
 // methodsBeside is Payment methods again, carried out of band beside the panel, once a method was added, changed or deleted.
 templ methodsBeside(p page, shown methodsShown) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@methodsList(p, shown)
-	</div>
+	}
 }
 
 // methodPanel is a payment method in the details panel: the accounts it pays from, that it is disabled, why its change was refused; Rename,

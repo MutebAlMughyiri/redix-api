@@ -82,9 +82,9 @@ templ tablesGone(p page) {
 
 // tablesBeside is Tables again, carried out of band beside the panel, once a subgroup was added, renamed or deleted.
 templ tablesBeside(p page, shown tablesShown) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@tablesList(p, shown, "")
-	</div>
+	}
 }
 
 // tablePanel is a table in the details panel: its kind and how many approved entries it holds, why its change was refused; a subgroup a person

@@ -85,9 +85,9 @@ templ columnsGone(p page) {
 
 // columnsBeside is Columns again, carried out of band beside the panel, once a column was added, changed or deleted.
 templ columnsBeside(p page, shown columnsShown) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@columnsList(p, shown, "")
-	</div>
+	}
 }
 
 // columnPanel is a column in the details panel: what its row says, a list's choices, why its change was refused; Edit, and Delete for one not

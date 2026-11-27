@@ -188,9 +188,9 @@ templ accountGone(p page, accountID uuid.UUID, said said) {
 
 // listBeside is Accounts again, carried out of band beside the panel, once an account was added or changed.
 templ listBeside(p page, shown accountsShown) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@accountsList(p, shown)
-	</div>
+	}
 }
 
 // accountForm is New account or Edit in the details panel, as the app's account dialog asks it: the name; the type, for a new one only; who

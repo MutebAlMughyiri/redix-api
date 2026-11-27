@@ -175,9 +175,9 @@ templ existingForm(p page, username, refusal string) {
 
 // usersBeside is Users again, carried out of band beside the panel, once a person was added or changed.
 templ usersBeside(p page, shown usersShown) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@usersList(p, shown)
-	</div>
+	}
 }
 
 // newUserPage is New user as the app's screen asks it (UC-008): the name with its hint, the username, role name, mobile, email and temporary

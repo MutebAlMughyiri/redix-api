@@ -258,7 +258,7 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, contract
 
 // contractsBeside is Contracts again, carried out of band beside the panel, once a contract was added or changed.
 templ contractsBeside(p page, shown contractsShown) {
-	<div id="web.content" hx-swap-oob="innerHTML">
+	@contentBeside() {
 		@contractsList(p, shown)
-	</div>
+	}
 }
