@@ -4162,7 +4162,7 @@
     },
     "/me/email/confirm": {
       "post": {
-        "description": "confirm makes the email the code was sent to the user's (AC-10.4), unless another account took it meanwhile; a changed email ends every code the user still holds.\n\nAccess: a session whose password is changed.",
+        "description": "confirm makes the email the code was sent to the user's (AC-56.1), unless another account took it meanwhile; a changed email ends every code the user still holds.\n\nAccess: a session whose password is changed.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4208,7 +4208,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "confirm makes the email the code was sent to the user's (AC-10.4), unless another account took it meanwhile; a changed email ends every code the user still holds.",
+        "summary": "confirm makes the email the code was sent to the user's (AC-56.1), unless another account took it meanwhile; a changed email ends every code the user still holds.",
         "tags": [
           "auth"
         ]
@@ -5324,7 +5324,7 @@
     },
     "/projects/{projectId}/archive/json": {
       "get": {
-        "description": "archive hands over the project's archive (AC-73.1): one JSON file holding every row of its 44 tables, read in one snapshot; a History line, Archive, names who took it (R15).\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "archive hands over the project's archive (AC-58.1): one JSON file holding every row of its 44 tables, read in one snapshot; a History line, Archive, names who took it (R15).\n\nAccess: needs the ManageProjectFiles permission.",
         "parameters": [
           {
             "in": "path",
@@ -5351,7 +5351,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "archive hands over the project's archive (AC-73.1): one JSON file holding every row of its 44 tables, read in one snapshot; a History line, Archive, names who took it (R15).",
+        "summary": "archive hands over the project's archive (AC-58.1): one JSON file holding every row of its 44 tables, read in one snapshot; a History line, Archive, names who took it (R15).",
         "tags": [
           "archive"
         ]
@@ -11063,7 +11063,7 @@
     },
     "/projects/{projectId}/project-file": {
       "post": {
-        "description": "load loads a project file into an approved project that holds no entry yet (FR-53, D4). A file that is not a project file answers notAProjectFile, a newer one newerVersion (AC-53.9), and a project holding an entry projectHasEntries (409, AC-53.3), each before anything changes. Then its missing categories, items, tables, contracts, partners, suppliers and payment methods are added (D5, D6, D13), every row is recorded through Add entry's own checks and approved in the caller's name (D7, AC-53.4), counting from the file's report time (D12), what each account really held becomes one reconciliation (D8, AC-53.8), and the file's report is issued with its number and time (D9, AC-53.7); a number the project already issued is reportAlreadyIssued. Whoever may not do all that by hand is refused 403 first (findings row 342). Any refusal, a row's or a part's, answers rowsRefused with every one of them under rows, and nothing is saved (D3, D14, AC-53.5).\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "load loads a project file into an approved project that holds no entry yet (FR-57, D4). A file that is not a project file answers notAProjectFile, a newer one newerVersion (AC-57.9), and a project holding an entry projectHasEntries (409, AC-57.3), each before anything changes. Then its missing categories, items, tables, contracts, partners, suppliers and payment methods are added (D5, D6, D13), every row is recorded through Add entry's own checks and approved in the caller's name (D7, AC-57.4), counting from the file's report time (D12), what each account really held becomes one reconciliation (D8, AC-57.8), and the file's report is issued with its number and time (D9, AC-57.7); a number the project already issued is reportAlreadyIssued. Whoever may not do all that by hand is refused 403 first (findings row 342). Any refusal, a row's or a part's, answers rowsRefused with every one of them under rows, and nothing is saved (D3, D14, AC-57.5).\n\nAccess: needs the ManageProjectFiles permission.",
         "parameters": [
           {
             "in": "path",
@@ -11153,7 +11153,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "load loads a project file into an approved project that holds no entry yet (FR-53, D4).",
+        "summary": "load loads a project file into an approved project that holds no entry yet (FR-57, D4).",
         "tags": [
           "projectfile"
         ]
@@ -11768,7 +11768,7 @@
     },
     "/projects/{projectId}/retrieve": {
       "post": {
-        "description": "retrieve makes the project's own rows its archive's (AC-73.3): every retrieved table emptied of the project's rows and filled with the archive's, each row as it was, in one transaction, with one History line, Retrieve. A bill's or a PDF's row names its file in the storage, which a retrieve never touches. ?preview=true says what it would do and changes nothing (AC-73.2). An archive of another project or of a newer release, or naming what this server lacks, is refused, and nothing is saved (AC-73.5).\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "retrieve makes the project's own rows its archive's (AC-58.3): every retrieved table emptied of the project's rows and filled with the archive's, each row as it was, in one transaction, with one History line, Retrieve. A bill's or a PDF's row names its file in the storage, which a retrieve never touches. ?preview=true says what it would do and changes nothing (AC-58.2). An archive of another project or of a newer release, or naming what this server lacks, is refused, and nothing is saved (AC-58.5).\n\nAccess: needs the ManageProjectFiles permission.",
         "parameters": [
           {
             "in": "path",
@@ -11845,7 +11845,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "retrieve makes the project's own rows its archive's (AC-73.3): every retrieved table emptied of the project's rows and filled with the archive's, each row as it was, in one transaction, with one History line, Retrieve.",
+        "summary": "retrieve makes the project's own rows its archive's (AC-58.3): every retrieved table emptied of the project's rows and filled with the archive's, each row as it was, in one transaction, with one History line, Retrieve.",
         "tags": [
           "archive"
         ]

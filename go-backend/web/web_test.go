@@ -4942,6 +4942,8 @@ func TestWeb_R342_LoadFileIsGrayForWhoeverMayNotDoWhatLoadingDoes(t *testing.T) 
 	}
 }
 
+// UC-071, AC-57.3, AC-57.5, AC-58.8: Load file loads a project file into a project holding no entry and lists every refused row with its
+// owner's words, nothing saved; it stands gray in a project holding entries, and without ManageProjectFiles no route of the project's files answers.
 func TestWeb_R175_UC071_LoadFileLoadsAProjectFileAndListsEveryRefusedRowAsTheApp(t *testing.T) {
 	w := newWorking(t)
 	page := w.home()

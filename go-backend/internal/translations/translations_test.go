@@ -41,9 +41,9 @@ func TestUC001_ALanguageWithNoWordsIsNotFound(t *testing.T) {
 	}
 }
 
-// Each language's bundle holds its own words: the app's title, the project chooser's, and AC-86.7's line saying when the widget's rows were read,
+// Each language's bundle holds its own words: the app's title, the project chooser's, and AC-59.7's line saying when the widget's rows were read,
 // with the place of the time.
-func TestUC001_AC_86_7_EachLanguagesBundleHoldsItsOwnWords(t *testing.T) {
+func TestUC001_AC_59_7_EachLanguagesBundleHoldsItsOwnWords(t *testing.T) {
 	api := testapi.New(t)
 	for language, want := range map[string]map[string]string{
 		"ar": {"app.title": "REDIX", "projects.choose": "اختر المشروع", "home.widgetReadAt": "آخر تحديث {0}"},

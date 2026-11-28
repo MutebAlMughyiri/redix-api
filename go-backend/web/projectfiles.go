@@ -19,7 +19,7 @@ import (
 )
 
 // mayLoadFile says whether p's caller may load a project file: what loading does (access.Access.LoadsProjectFiles, findings row 342), in a project
-// not finished that holds no entry yet, as the app's Project.mayLoadFile (AC-53.3).
+// not finished that holds no entry yet, as the app's Project.mayLoadFile (AC-57.3).
 func (p page) mayLoadFile() bool { return p.loadFileGray() == "" }
 
 // mayRetrieve says whether p's caller may retrieve an archive: ManageProjectFiles, in a project not finished, as the app's Project.mayRetrieve
@@ -120,7 +120,7 @@ func (p page) loadedWords(done projectfile.Loaded, refusal string) string {
 	return p.words.Of("projects.loadFileDoneNoReport", strconv.Itoa(done.Entries), strconv.Itoa(done.Tables))
 }
 
-// archiveFile hands over the project's archive (GET /project-file/archive, AC-73.1) through the rule the app's route runs, named as the app names
+// archiveFile hands over the project's archive (GET /project-file/archive, AC-58.1) through the rule the app's route runs, named as the app names
 // it, «{project} - أرشيف {date time}» by the project's clock. 404 without ManageProjectFiles, as the side menu leaves Archive out.
 func (s site) archiveFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)

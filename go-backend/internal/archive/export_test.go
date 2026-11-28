@@ -3,7 +3,7 @@
 
 package archive
 
-// Placed says whether the table called name is listed: the project's own, kept, or shared with its reason (AC-73.7).
+// Placed says whether the table called name is listed: the project's own, kept, or shared with its reason (AC-58.7).
 func Placed(name string) bool {
 	_, listed := tableNamed(name)
 	_, isShared := shared[name]
@@ -13,7 +13,7 @@ func Placed(name string) bool {
 // Archived is how many tables an archive holds.
 func Archived() int { return len(tables) }
 
-// Retrieved is the name and the scope of each table a retrieve replaces, for the tests to read them back (AC-73.9).
+// Retrieved is the name and the scope of each table a retrieve replaces, for the tests to read them back (AC-58.9).
 func Retrieved() [][2]string {
 	var replaced [][2]string
 	for _, t := range retrieved {

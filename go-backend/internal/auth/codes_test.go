@@ -83,7 +83,7 @@ func TestAC02_8_OneLoginAsksFiveTimesAnHour(t *testing.T) {
 	}
 }
 
-func TestAC10_4_ANewEmailIsTheUsersOnceItsCodeIsTyped(t *testing.T) {
+func TestAC56_1_ANewEmailIsTheUsersOnceItsCodeIsTyped(t *testing.T) {
 	a := newAPI(t, false)
 	token := a.session()["accessToken"].(string)
 	if code, _ := a.post("/me/email", `{"email":" new@example.com "}`, token); code != 202 {
@@ -97,7 +97,7 @@ func TestAC10_4_ANewEmailIsTheUsersOnceItsCodeIsTyped(t *testing.T) {
 	}
 }
 
-func TestAC10_4_AnEmailThatIsNotOneOrIsTakenIsRefused(t *testing.T) {
+func TestAC56_1_AnEmailThatIsNotOneOrIsTakenIsRefused(t *testing.T) {
 	a := newAPI(t, false)
 	token := a.session()["accessToken"].(string)
 	if code, answer := a.post("/me/email", `{"email":"not an email"}`, token); code != 400 || answer["code"] != "emailInvalid" {

@@ -39,7 +39,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 
 ## My email in Settings
 
-Settings › «بريدي» changes the signed-in person's own email (redix-api #127, AC-10.4, R3); the admin and whoever registered a project set theirs here (D6). Both routes need a working session.
+Settings › «بريدي» changes the signed-in person's own email (redix-api #127, AC-56.1, R3); the admin and whoever registered a project set theirs here (D6). Both routes need a working session.
 
 | Endpoint | Purpose | Answers |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A new address holds only once its code is entered, and the old one until then (AC-10.4) | `auth.Codes.askToConfirm`, `auth.Codes.confirm`, the `email_codes` table | `MyEmailTests.AC_10_4_ANewAddressHoldsOnlyOnceItsCodeIsEnteredAndTheOldOneUntilThen`, `AC_10_4_AWrongCodeLeavesTheOldAddress` |
+| A new address holds only once its code is entered, and the old one until then (AC-56.1) | `auth.Codes.askToConfirm`, `auth.Codes.confirm`, the `email_codes` table | `MyEmailTests.AC_10_4_ANewAddressHoldsOnlyOnceItsCodeIsEnteredAndTheOldOneUntilThen`, `AC_56_1_AWrongCodeLeavesTheOldAddress` |
 | A new address holding ends the reset code sent to the old one; asking a code for a new address ends none while the old one holds (redix-api #127) | `auth.Codes.confirm`, `users.ChangeEmail` | `MyEmailTests.R127_ANewAddressHoldingEndsTheResetCodeSentToTheOldOne`, `R127_ACodeAskedForANewAddressEndsNoResetCodeWhileTheOldAddressHolds` |
 | A code of another purpose, or none asked for, confirms nothing | `auth.Codes.check` | `MyEmailTests.AC_10_4_AResetCodeConfirmsNoAddressAndNoCodeConfirmsNothing` |
 | The new address is well formed and no other account holds it, when asked and when confirmed (R9) | `users.RefusalOfEmail` | `MyEmailTests.R9_AnAddressAnotherAccountHoldsOrOneNotWellFormedIsRefusedAndNothingIsSent`, `R9_AnAddressAnotherAccountTookBeforeItsCodeWasEnteredIsRefused` |
@@ -72,4 +72,4 @@ Settings shows the email the person's account holds, and My email asks for a new
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| My email sends a code to the new email and keeps it once the code comes back; an email another account holds, or a wrong code, is refused (AC-10.4) | `auth.Codes.AskToConfirmEmail`, `auth.Codes.ConfirmEmail` | `TestWeb_R175_UC010_MyEmailIsConfirmedWithTheEmailedCodeAsTheAppsDialogs` |
+| My email sends a code to the new email and keeps it once the code comes back; an email another account holds, or a wrong code, is refused (AC-56.1) | `auth.Codes.AskToConfirmEmail`, `auth.Codes.ConfirmEmail` | `TestWeb_R175_UC010_MyEmailIsConfirmedWithTheEmailedCodeAsTheAppsDialogs` |

@@ -47,7 +47,7 @@ const (
 	asksPerLoginAnHour = 5
 )
 
-// Codes emails six-digit codes to reset a forgotten password (UC-002, AC-02.8) and to confirm a new email (redix-api #127, AC-10.4).
+// Codes emails six-digit codes to reset a forgotten password (UC-002, AC-02.8) and to confirm a new email (redix-api #127, AC-56.1).
 type Codes struct {
 	database db.DB
 	clock    clock.Clock
@@ -224,7 +224,7 @@ type confirmEmailRequest struct {
 	Code string `json:"code"`
 }
 
-// confirm makes the email the code was sent to the user's (AC-10.4), unless another account took it meanwhile; a changed email ends every code the
+// confirm makes the email the code was sent to the user's (AC-56.1), unless another account took it meanwhile; a changed email ends every code the
 // user still holds.
 func (c Codes) confirm(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request confirmEmailRequest

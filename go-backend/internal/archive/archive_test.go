@@ -114,7 +114,7 @@ func textOf(columns []string, values []any) string {
 }
 
 // rowsNow is every row the project holds of each table a retrieve replaces, each as its text, sorted.
-// unchanged fails t when a table's rows or History's lines differ from rows and lines, read before (AC-73.2, R12).
+// unchanged fails t when a table's rows or History's lines differ from rows and lines, read before (AC-58.2, R12).
 func (a *project) unchanged(t *testing.T, rows map[string][]string, lines int) {
 	t.Helper()
 	for _, table := range archive.Retrieved() {
@@ -199,8 +199,8 @@ func rowsOfTable(described map[string]any, table string) []any {
 	return described["tables"].(map[string]any)[table].([]any)
 }
 
-// UC-073 AC-73.7: every table of the database is the project's own, kept, or shared with its reason, so none is left out of an archive unseen.
-func TestAC73_7_EveryTableOfTheDatabaseIsTheProjectsKeptOrShared(t *testing.T) {
+// UC-073 AC-58.7: every table of the database is the project's own, kept, or shared with its reason, so none is left out of an archive unseen.
+func TestAC58_7_EveryTableOfTheDatabaseIsTheProjectsKeptOrShared(t *testing.T) {
 	a := testapi.New(t)
 	found, err := a.Database.Read.Query("SELECT name FROM sqlite_master WHERE type = 'table'")
 	if err != nil {
@@ -223,9 +223,9 @@ func TestAC73_7_EveryTableOfTheDatabaseIsTheProjectsKeptOrShared(t *testing.T) {
 	}
 }
 
-// UC-073 AC-73.1, R15: the archive is one JSON file holding every row of the project's tables as stored; a bill or a PDF is its attachment's
+// UC-073 AC-58.1, R15: the archive is one JSON file holding every row of the project's tables as stored; a bill or a PDF is its attachment's
 // row, its file staying in the storage; taking it is a History line in the taker's name.
-func TestAC73_1_AnArchiveHoldsEveryRowOfTheProjectAndNamesItsFilesAndWhoTookIt(t *testing.T) {
+func TestAC58_1_AnArchiveHoldsEveryRowOfTheProjectAndNamesItsFilesAndWhoTookIt(t *testing.T) {
 	a := loaded(t)
 	answered := a.Send("GET", a.path()+"/archive/json", ``, "Authorization", "Bearer "+a.token)
 	if answered.Code != 200 || answered.Header().Get("Content-Type") != "application/json" ||
@@ -258,9 +258,9 @@ func TestAC73_1_AnArchiveHoldsEveryRowOfTheProjectAndNamesItsFilesAndWhoTookIt(t
 	}
 }
 
-// UC-073 AC-73.9, AC-73.3, AC-73.4: archived, changed, retrieved, the project's own rows are the archive's again, while History, the issued
+// UC-073 AC-58.9, AC-58.3, AC-58.4: archived, changed, retrieved, the project's own rows are the archive's again, while History, the issued
 // report, the entry counter and the members stay as they are, and «سجل المشروع» says it was retrieved.
-func TestAC73_9_RetrievedTheProjectIsItsArchiveAgainWhileHistoryReportsAndMembersStay(t *testing.T) {
+func TestAC58_9_RetrievedTheProjectIsItsArchiveAgainWhileHistoryReportsAndMembersStay(t *testing.T) {
 	a := loaded(t)
 	archived := a.taken()
 	taken := a.rowsNow()
@@ -315,8 +315,8 @@ func TestAC73_9_RetrievedTheProjectIsItsArchiveAgainWhileHistoryReportsAndMember
 	}
 }
 
-// UC-073 AC-73.2: a preview says when and by whom the archive was taken and seven counts now and after, and changes nothing.
-func TestAC73_2_APreviewCountsNowAndAfterAndChangesNothing(t *testing.T) {
+// UC-073 AC-58.2: a preview says when and by whom the archive was taken and seven counts now and after, and changes nothing.
+func TestAC58_2_APreviewCountsNowAndAfterAndChangesNothing(t *testing.T) {
 	a := loaded(t)
 	archived := a.taken()
 	a.keep("المخطط")
@@ -331,8 +331,8 @@ func TestAC73_2_APreviewCountsNowAndAfterAndChangesNothing(t *testing.T) {
 	a.unchanged(t, rows, lines)
 }
 
-// UC-073 AC-73.6, D7: an archive taken on an earlier release is brought to the server's by its own migrations, and retrieves.
-func TestAC73_6_AnArchiveOfAnEarlierReleaseIsBroughtUp(t *testing.T) {
+// UC-073 AC-58.6, D7: an archive taken on an earlier release is brought to the server's by its own migrations, and retrieves.
+func TestAC58_6_AnArchiveOfAnEarlierReleaseIsBroughtUp(t *testing.T) {
 	a := loaded(t)
 	archived := redescribed(t, a.taken(), func(described map[string]any) {
 		described["release"] = 8
@@ -356,9 +356,9 @@ func TestAC73_6_AnArchiveOfAnEarlierReleaseIsBroughtUp(t *testing.T) {
 	}
 }
 
-// UC-073 AC-73.5, R12, R14: a file that is no archive, an archive of a newer release, or one naming what this server lacks is refused, and the
+// UC-073 AC-58.5, R12, R14: a file that is no archive, an archive of a newer release, or one naming what this server lacks is refused, and the
 // project is as it was.
-func TestAC73_5_AnArchiveThatCannotRetrieveIsRefusedAndNothingIsSaved(t *testing.T) {
+func TestAC58_5_AnArchiveThatCannotRetrieveIsRefusedAndNothingIsSaved(t *testing.T) {
 	a := loaded(t)
 	archived := a.taken()
 	firstEntry := func(change func(map[string]any)) []byte {
@@ -401,7 +401,7 @@ func TestAC73_5_AnArchiveThatCannotRetrieveIsRefusedAndNothingIsSaved(t *testing
 }
 
 // UC-073 R12: another project's archive is refused, naming that project.
-func TestAC73_5_AnotherProjectsArchiveIsRefusedNamingIt(t *testing.T) {
+func TestAC58_5_AnotherProjectsArchiveIsRefusedNamingIt(t *testing.T) {
 	a := loaded(t)
 	other := a.started("مشروع آخر")
 	_, archived := a.archived(other, a.token)
@@ -411,7 +411,7 @@ func TestAC73_5_AnotherProjectsArchiveIsRefusedNamingIt(t *testing.T) {
 }
 
 // UC-073 R17: a finished project is archived, and its retrieve answers projectFinished.
-func TestAC73_5_AFinishedProjectIsArchivedNeverRetrieved(t *testing.T) {
+func TestAC58_5_AFinishedProjectIsArchivedNeverRetrieved(t *testing.T) {
 	a := loaded(t)
 	if code, answer := a.Ask("POST", a.path()+"/close", ``, a.token); code != 200 {
 		t.Fatalf("close: %d %v", code, answer)
@@ -422,8 +422,8 @@ func TestAC73_5_AFinishedProjectIsArchivedNeverRetrieved(t *testing.T) {
 	}
 }
 
-// UC-073 AC-73.8: without «ملفات المشروع» neither the archive, the retrieve nor UC-071's load answers.
-func TestAC73_8_WithoutManageProjectFilesNoRouteOfTheProjectsFilesAnswers(t *testing.T) {
+// UC-073 AC-58.8: without «ملفات المشروع» neither the archive, the retrieve nor UC-071's load answers.
+func TestAC58_8_WithoutManageProjectFilesNoRouteOfTheProjectsFilesAnswers(t *testing.T) {
 	a := loaded(t)
 	archived := a.taken()
 	member, token := a.Person("أحمد")

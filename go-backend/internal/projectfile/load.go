@@ -55,7 +55,7 @@ const (
 	// OwnerFile is the file itself, read as a project: an account the project lacks, a file named in a row, a choice the lists do not hold, a
 	// report the project issued already.
 	OwnerFile Owner = "file"
-	// OwnerEntry is Add entry, which every row goes through (AC-53.4).
+	// OwnerEntry is Add entry, which every row goes through (AC-57.4).
 	OwnerEntry Owner = "entry"
 	// OwnerStructure is the structure: a category, an item or a subgroup.
 	OwnerStructure Owner = "structure"
@@ -71,7 +71,7 @@ const (
 	OwnerReconciliation Owner = "reconciliation"
 )
 
-// Refusal is one refusal of a load (ProjectFileRefusal, AC-53.5, D14): where it is, by the file's category, item and table and the row's place
+// Refusal is one refusal of a load (ProjectFileRefusal, AC-57.5, D14): where it is, by the file's category, item and table and the row's place
 // counted from 1 (0 for the part itself), whose rule refused it and its code, with the column, the value and the column's name a code names.
 type Refusal struct {
 	Category  string `json:"category"`
@@ -102,13 +102,13 @@ func (p place) refusal(row int, by Owner, code string) Refusal {
 	return Refusal{Category: p.category, Item: p.item.Name, Table: p.table.Name, Row: row, Owner: by, Code: code}
 }
 
-// load loads a project file into an approved project that holds no entry yet (FR-53, D4). A file that is not a project file answers
-// notAProjectFile, a newer one newerVersion (AC-53.9), and a project holding an entry projectHasEntries (409, AC-53.3), each before anything
+// load loads a project file into an approved project that holds no entry yet (FR-57, D4). A file that is not a project file answers
+// notAProjectFile, a newer one newerVersion (AC-57.9), and a project holding an entry projectHasEntries (409, AC-57.3), each before anything
 // changes. Then its missing categories, items, tables, contracts, partners, suppliers and payment methods are added (D5, D6, D13), every row is
-// recorded through Add entry's own checks and approved in the caller's name (D7, AC-53.4), counting from the file's report time (D12), what each
-// account really held becomes one reconciliation (D8, AC-53.8), and the file's report is issued with its number and time (D9, AC-53.7); a number
+// recorded through Add entry's own checks and approved in the caller's name (D7, AC-57.4), counting from the file's report time (D12), what each
+// account really held becomes one reconciliation (D8, AC-57.8), and the file's report is issued with its number and time (D9, AC-57.7); a number
 // the project already issued is reportAlreadyIssued. Whoever may not do all that by hand is refused 403 first (findings row 342). Any refusal, a row's or a part's, answers rowsRefused with every one of them under rows, and
-// nothing is saved (D3, D14, AC-53.5).
+// nothing is saved (D3, D14, AC-57.5).
 func (s Routes) load(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	if !caller.Access.LoadsProjectFiles(web.ID(r, "projectId")) {
 		problem.Status(w, r, http.StatusForbidden)
@@ -128,15 +128,15 @@ func (s Routes) load(w http.ResponseWriter, r *http.Request, caller access.Calle
 }
 
 // Loaded is what a load answers: how many entries it recorded, in how many tables, and the number of the report it issued, 0 for none
-// (AC-53.7).
+// (AC-57.7).
 type Loaded struct {
 	Entries int   `json:"entries"`
 	Tables  int   `json:"tables"`
 	Report  int64 `json:"report"`
 }
 
-// Load loads the project file content holds into c's project, as the route's description says (FR-53, D4): refused as notAProjectFile or
-// newerVersion (400, AC-53.9), projectHasEntries (409, AC-53.3), or rowsRefused with every refused row under rows (400, AC-53.5), and nothing
+// Load loads the project file content holds into c's project, as the route's description says (FR-57, D4): refused as notAProjectFile or
+// newerVersion (400, AC-57.9), projectHasEntries (409, AC-57.3), or rowsRefused with every refused row under rows (400, AC-57.5), and nothing
 // is saved; what it loaded.
 func Load(c changes.Change, content []byte) (Loaded, error) {
 	projectFile, err := read(content)

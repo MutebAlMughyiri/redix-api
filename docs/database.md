@@ -108,7 +108,7 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | id | name | Meaning |
 | --- | --- | --- |
 | 0 | ResetPassword | Reset a forgotten password from the sign-in screen: the code goes to the account's email (AC-02.6). |
-| 1 | ConfirmEmail | Make a new address the person's email, in Settings: the code goes to the new address (AC-10.4). |
+| 1 | ConfirmEmail | Make a new address the person's email, in Settings: the code goes to the new address (AC-56.1). |
 
 ### lk_entry_decision_action
 

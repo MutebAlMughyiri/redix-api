@@ -25,7 +25,7 @@ import (
 var Parts = []string{"entries", "contracts", "accounts", "suppliers", "partners", "items", "attachments"}
 
 // Retrieval is what a retrieve answers: when the archive was taken, and how many of each part the project holds after it; a preview also says
-// by whom it was taken and how many it holds now (AC-73.2).
+// by whom it was taken and how many it holds now (AC-58.2).
 type Retrieval struct {
 	ArchivedAt moment.Moment    `json:"archivedAt"`
 	ArchivedBy string           `json:"archivedBy,omitempty"`
@@ -33,10 +33,10 @@ type Retrieval struct {
 	After      map[string]int64 `json:"after"`
 }
 
-// retrieve makes the project's own rows its archive's (AC-73.3): every retrieved table emptied of the project's rows and filled with the
+// retrieve makes the project's own rows its archive's (AC-58.3): every retrieved table emptied of the project's rows and filled with the
 // archive's, each row as it was, in one transaction, with one History line, Retrieve. A bill's or a PDF's row names its file in the storage, which
-// a retrieve never touches. ?preview=true says what it would do and changes nothing (AC-73.2). An archive of another project or of a newer
-// release, or naming what this server lacks, is refused, and nothing is saved (AC-73.5).
+// a retrieve never touches. ?preview=true says what it would do and changes nothing (AC-58.2). An archive of another project or of a newer
+// release, or naming what this server lacks, is refused, and nothing is saved (AC-58.5).
 func (s Routes) retrieve(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	content, _, sent := attachments.Sent(w, r)
 	if !sent {
@@ -48,10 +48,10 @@ func (s Routes) retrieve(w http.ResponseWriter, r *http.Request, caller access.C
 	}
 }
 
-// Retrieve makes projectID's own rows those of the archive content holds, retrieved by caller through writer's database and clock (AC-73.3):
+// Retrieve makes projectID's own rows those of the archive content holds, retrieved by caller through writer's database and clock (AC-58.3):
 // every retrieved table emptied of the project's rows and filled with the archive's, in one transaction, with one History line, Retrieve; with
-// preview, what it would do, changing nothing (AC-73.2). A file that is no archive is notAnArchive, one of a newer release newerArchive (400),
-// one of another project archiveOfAnotherProject (409, naming it), and nothing is saved (AC-73.5).
+// preview, what it would do, changing nothing (AC-58.2). A file that is no archive is notAnArchive, one of a newer release newerArchive (400),
+// one of another project archiveOfAnotherProject (409, naming it), and nothing is saved (AC-58.5).
 func Retrieve(ctx context.Context, writer changes.Writer, projectID uuid.UUID, caller access.Caller, content []byte, preview bool) (Retrieval, error) {
 	s := Routes{database: writer.Database, writer: writer}
 	archived, err := opened(content)
@@ -140,7 +140,7 @@ func filled(ctx context.Context, scratch db.Scratch, archived file) error {
 	return tx.Commit()
 }
 
-// override makes the project's own rows the archive's (AC-73.3): every retrieved table emptied of the project's rows, the rows naming others
+// override makes the project's own rows the archive's (AC-58.3): every retrieved table emptied of the project's rows, the rows naming others
 // first, then filled from rows, each row as it was. A row this server's database does not take, naming a person it lacks, is archiveDoesNotFit,
 // and the transaction keeps nothing.
 func override(ctx context.Context, tx *sql.Tx, projectID uuid.UUID, rows map[string][]row) error {

@@ -96,7 +96,7 @@ func migrationsOn(database *sql.DB) (*goose.Provider, error) {
 	return goose.NewProvider(goose.DialectSQLite3, database, scripts)
 }
 
-// Release is the migration the database stands at, which an archive keeps as the release it was taken on (UC-073 AC-73.1).
+// Release is the migration the database stands at, which an archive keeps as the release it was taken on (UC-073 AC-58.1).
 func (db DB) Release(ctx context.Context) (int64, error) {
 	var release int64
 	err := db.Read.QueryRowContext(ctx, "SELECT COALESCE(MAX(version_id), 0) FROM goose_db_version WHERE is_applied = 1").Scan(&release)
@@ -150,7 +150,7 @@ func (db DB) Exec(ctx context.Context, statement string, args ...any) error {
 }
 
 // InSQL runs change in one IMMEDIATE transaction as InTx does, handing it the transaction itself beside the named queries, for statements no
-// named query can hold: a retrieve's, whose tables and columns come from the schema (UC-073 AC-73.3).
+// named query can hold: a retrieve's, whose tables and columns come from the schema (UC-073 AC-58.3).
 func (db DB) InSQL(ctx context.Context, change func(*sql.Tx, *store.Queries) error) error {
 	return db.inTx(ctx, func(tx *sql.Tx) error { return change(tx, db.writes.WithTx(tx)) })
 }

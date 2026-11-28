@@ -30,7 +30,7 @@ func mobileField() templ.Attributes {
 	return templ.Attributes{"maxlength": strconv.Itoa(users.MobileMaxLength), "pattern": "[+]?" + digits + "*"}
 }
 
-// codeField is what a code's field holds the browser to, Forgot password's and My email's (AC-02.8, AC-10.4, redix-api #107 R5): the API's
+// codeField is what a code's field holds the browser to, Forgot password's and My email's (AC-02.8, AC-56.1, redix-api #107 R5): the API's
 // CodeDigits digits, so a code that cannot be right spends none of the tries the API counts.
 func codeField() templ.Attributes {
 	length := strconv.Itoa(auth.CodeDigits)

@@ -29,7 +29,7 @@ func TestR125_ANilListOrMapIsWrittenEmpty(t *testing.T) {
 	}
 }
 
-// redix-api #125, AC-73.1: a project's archive is laid out as encoding/json's MarshalIndent laid it out, its nil lists written empty.
+// redix-api #125, AC-58.1: a project's archive is laid out as encoding/json's MarshalIndent laid it out, its nil lists written empty.
 func TestR125_AnIndentedValueIsLaidOutAsMarshalIndentLaidItOut(t *testing.T) {
 	full := line{Name: "حساب", Lines: []string{"x", "y"}, Values: map[string]string{"b": "2", "a": "1"}, Count: 2}
 	v1, _ := jsonv1.MarshalIndent(full, "", " ")

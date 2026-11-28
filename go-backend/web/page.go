@@ -245,7 +245,7 @@ var menuNeeds = map[string]access.Permission{"addEntry": access.RecordEntries, "
 	"retrieve": access.ManageProjectFiles}
 
 // handsOver are the side menu's items that hand a file over rather than open a tab, by the path that hands it: Archive, as the app's button
-// hands the project's archive to the phone (AC-73.1).
+// hands the project's archive to the phone (AC-58.1).
 var handsOver = map[string]string{"archive": "/project-file/archive"}
 
 // offers says whether p's caller may use the tab named name: the side menu and the open tabs leave out one they may not, and its content is not

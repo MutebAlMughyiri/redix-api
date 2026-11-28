@@ -15,7 +15,7 @@ import (
 )
 
 // table is one table holding a project's rows: its name, the condition finding the project's rows in it, and whether a retrieve replaces them
-// (AC-73.3) or leaves them as they are (AC-73.4).
+// (AC-58.3) or leaves them as they are (AC-58.4).
 type table struct {
 	name      string
 	scope     string
@@ -80,7 +80,7 @@ var tables = []table{
 }
 
 // shared are the tables holding no project's rows, each with why: with them and the lookups, lk_, tables names every table of the database
-// (AC-73.7).
+// (AC-58.7).
 var shared = map[string]string{
 	"users":                 "a person signs in once, whatever projects they belong to",
 	"devices":               "a person's signed-in phones",

@@ -21,7 +21,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// What names an archive (AC-73.1); a file naming another is notAnArchive.
+// What names an archive (AC-58.1); a file naming another is notAnArchive.
 const (
 	format  = "redix.archive"
 	version = 1
@@ -60,7 +60,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", "/projects/{projectId:guid}/retrieve", gate.Changes(access.ManageProjectFiles, s.retrieve))
 }
 
-// archive hands over the project's archive (AC-73.1): one JSON file holding every row of its 44 tables, read in one snapshot; a History line,
+// archive hands over the project's archive (AC-58.1): one JSON file holding every row of its 44 tables, read in one snapshot; a History line,
 // Archive, names who took it (R15).
 func (s Routes) archive(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	content, projectName, err := Take(r.Context(), s.writer, web.ID(r, "projectId"), caller)
@@ -70,7 +70,7 @@ func (s Routes) archive(w http.ResponseWriter, r *http.Request, caller access.Ca
 }
 
 // Take is projectID's archive taken by caller through writer's database and clock, the file the API hands over, with the project's name
-// (AC-73.1); a History line, Archive, names who took it (R15).
+// (AC-58.1); a History line, Archive, names who took it (R15).
 func Take(ctx context.Context, writer changes.Writer, projectID uuid.UUID, caller access.Caller) ([]byte, string, error) {
 	archived, err := Routes{database: writer.Database, writer: writer}.taken(ctx, projectID, caller.UserID)
 	if err != nil {

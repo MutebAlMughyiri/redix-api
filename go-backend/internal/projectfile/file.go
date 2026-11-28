@@ -1,7 +1,7 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package projectfile loads a project's file into REDIX (UC-071, FR-53, BR-43): a project that lived in Excel comes in at once, every part of it
+// Package projectfile loads a project's file into REDIX (UC-071, FR-57, BR-43): a project that lived in Excel comes in at once, every part of it
 // through the owner that takes it by hand, inside one change. The load holds no rule of its own: it reads the file, finds or adds each part, and
 // asks the owners; one refusal anywhere saves nothing (ProjectFileEndpoints).
 package projectfile
@@ -140,7 +140,7 @@ func textOf(value json.RawMessage) string {
 	return ""
 }
 
-// read reads text as a project file (ProjectFile.Read, AC-53.9): one that does not say it is a REDIX project file, or is not laid out as one, a
+// read reads text as a project file (ProjectFile.Read, AC-57.9): one that does not say it is a REDIX project file, or is not laid out as one, a
 // report with no date and time among it, answers notAProjectFile, and one of a version newer than this API reads newerVersion, both before
 // anything else is read.
 func read(text []byte) (file, error) {

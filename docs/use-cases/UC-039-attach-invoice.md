@@ -18,13 +18,13 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| AC-46.10c, D5: every kind that pays something is listed, with or without a file | `entries.attachableBy`, `entries.Routes.list` | `EntryFileTests.AC_46_10c_D5_EveryKindThatPaysSomethingIsListedWithOrWithoutAFile` |
+| AC-49.7, D5: every kind that pays something is listed, with or without a file | `entries.attachableBy`, `entries.Routes.list` | `EntryFileTests.AC_46_10c_D5_EveryKindThatPaysSomethingIsListedWithOrWithoutAFile` |
 | A deduction, a credit note and a removed entry are not listed and cannot take one: the first two refused as entryNotAttachable, a removed one not found, as on every route of an entry (redix-api #119) | `entries.attachableBy`, `entries.Routes.entry` | `EntryFileTests.AC_46_10c_ADeductionACreditNoteAndARemovedEntryAreNotListedAndCannotTakeOne` |
-| AC-46.10f, R7, R8: a person lists and attaches to their own; with `ManageAnyEntry` others' too, never their drafts; the list and the attach agree | `entries.mayHandle`, `entries.Routes.attach` | `EntryFileTests.AC_46_10f_FieldListsAndAttachesToTheirOwnAlone`, `AC_46_10f_WhoeverManagesAnyEntryListsAndAttachesToOthersButNeverToTheirDrafts` |
-| AC-46.10a, R10, D15: a file goes on an approved entry, its figures stay, and a History line is written | `entries.Routes.attach` | `EntryFileTests.AC_46_10a_R10_AFileGoesOnAnApprovedEntryItsFiguresStayAndAHistoryLineIsWritten` |
-| AC-46.10e, R5, D1: an entry with a file is listed, and keeps both after the attach | `entries.attachableBy`, `Attach` | `EntryFileTests.AC_46_10e_R5_AnEntryWithAFileIsListedAndKeepsBothFilesAfterTheAttach` |
-| AC-46.10g, R9: the entry's own route carries every file it holds, the oldest first, each with its role, name, type and date | `entries.facts.view`, `EntryAttachmentView` | `EntryFileTests.AC_46_10g_R9_TheEntrysPageCarriesEveryFileItHoldsTheOldestFirstEachWithItsRoleNameTypeAndDate` |
-| AC-46.10g: an entry with no file carries none, and none of another entry's | `entries.facts.view` | `EntryFileTests.AC_46_10g_AnEntryWithNoFileCarriesNoneAndNoOtherEntrysFile` |
+| AC-49.9, R7, R8: a person lists and attaches to their own; with `ManageAnyEntry` others' too, never their drafts; the list and the attach agree | `entries.mayHandle`, `entries.Routes.attach` | `EntryFileTests.AC_46_10f_FieldListsAndAttachesToTheirOwnAlone`, `AC_49_9_WhoeverManagesAnyEntryListsAndAttachesToOthersButNeverToTheirDrafts` |
+| AC-49.5, R10, D15: a file goes on an approved entry, its figures stay, and a History line is written | `entries.Routes.attach` | `EntryFileTests.AC_46_10a_R10_AFileGoesOnAnApprovedEntryItsFiguresStayAndAHistoryLineIsWritten` |
+| AC-49.8, R5, D1: an entry with a file is listed, and keeps both after the attach | `entries.attachableBy`, `Attach` | `EntryFileTests.AC_46_10e_R5_AnEntryWithAFileIsListedAndKeepsBothFilesAfterTheAttach` |
+| AC-49.10, R9: the entry's own route carries every file it holds, the oldest first, each with its role, name, type and date | `entries.facts.view`, `EntryAttachmentView` | `EntryFileTests.AC_46_10g_R9_TheEntrysPageCarriesEveryFileItHoldsTheOldestFirstEachWithItsRoleNameTypeAndDate` |
+| AC-49.10: an entry with no file carries none, and none of another entry's | `entries.facts.view` | `EntryFileTests.AC_46_10g_AnEntryWithNoFileCarriesNoneAndNoOtherEntrysFile` |
 | D5: each file takes its table's role | `entries.fileRole` | `EntryFileTests.D5_EachFileTakesItsTablesRole` |
 | D15: every entry keeps its status, and nobody is asked again | `entries.Routes.attach` | `EntryFileTests.AWaitingEntryStaysWaitingAndADraftStaysADraft`, `D15_AnApprovedEntryStaysApprovedAndNobodyIsAskedAgain` |
 | G1, BR-22: a file already on an entry is refused, the same entry too | `entries.fileOnAnotherEntry` | `EntryFileTests.G1_BR_22_AFileAlreadyOnAnEntryIsRefused` |
