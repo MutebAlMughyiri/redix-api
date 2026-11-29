@@ -62,3 +62,16 @@ func TestN16_R7_AStatusASPNETHasNoDefaultsForHasNeitherTypeNorTitleAndIsFailed(t
 		t.Errorf("body %s", got.Body)
 	}
 }
+
+// redix-api #107 step 6, #150 R7: a status answered with no reason of its own carries the code that names it, so the refusals every route shares
+// are read by their codes as every other refusal is: signInRequired, forbidden and unsupportedMediaType among them.
+func TestR150_R7_EveryBareStatusCarriesTheCodeThatNamesIt(t *testing.T) {
+	for status, code := range map[int]string{400: "badRequest", 401: "signInRequired", 403: "forbidden", 404: "notFound", 415: "unsupportedMediaType",
+		429: "tooManyRequests", 500: "unexpected", 503: "unavailable"} {
+		got := answer(func(w http.ResponseWriter, r *http.Request) { Status(w, r, status) })
+		var body map[string]any
+		if err := json.Unmarshal(got.Body.Bytes(), &body); err != nil || got.Code != status || body["code"] != code {
+			t.Errorf("%d: answered %d %s (%v)", status, got.Code, got.Body, err)
+		}
+	}
+}
