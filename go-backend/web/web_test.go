@@ -86,6 +86,43 @@ func TestWeb_R91_APersonSignsInWithTheirEmail(t *testing.T) {
 	has(t, signing.Body.String(), `id="myAccount.signOut"`)
 }
 
+// redix-api #188 R1, R2, R4, R7: the web's sign-in offers Google only where the instance is set up for it; the account holding the email Google
+// proved signs in, a page sending the browser on to the shell from REDIX's own address; an email no account holds is said on the sign-in form.
+func TestWeb_R188_AGoogleAccountSignsInOnTheWeb(t *testing.T) {
+	plain := testapi.New(t).Browser()
+	lacks(t, plain.Send("GET", "/", nil).Body.String(), `id="signIn.google"`)
+	if code := plain.Send("GET", "/google/start", nil).Code; code != http.StatusNotFound {
+		t.Errorf("start, not set up: %d", code)
+	}
+	google := testapi.NewGoogle(t, "User.A@redix.example")
+	api := testapi.WithGoogle(t, google)
+	id, _ := api.Person("User A")
+	api.Exec("UPDATE users SET email = 'user.a@redix.example' WHERE id = ?", id.String())
+	browser := api.Browser()
+	has(t, browser.Send("GET", "/", nil).Body.String(), `<p id="signIn.or" class="or">أو</p><a id="signIn.google" class="google" href="/google/start">`)
+	started := browser.Send("GET", "/google/start", nil)
+	back := browser.Send("GET", google.Choose(t, started.Header().Get("Location")), nil)
+	has(t, back.Body.String(), `<meta http-equiv="refresh" content="0;url=/">`)
+	has(t, browser.Send("GET", "/", nil).Body.String(), `id="myAccount.signOut"`)
+	google.Email = "stranger@redix.example"
+	stranger := api.Browser()
+	started = stranger.Send("GET", "/google/start", nil)
+	refused := stranger.Send("GET", google.Choose(t, started.Header().Get("Location")), nil).Body.String()
+	has(t, refused, `<p id="signIn.message" class="refusal" role="alert">لا يوجد حساب في REDIX بهذا البريد. اطلب من مدير مشروعك إضافته.</p>`)
+	lacks(t, refused, `id="myAccount.signOut"`)
+	for n := int64(1); ; n++ {
+		failing := api.Browser()
+		started = failing.Send("GET", "/google/start", nil)
+		answered, failed := failing.SendFailing(n, "GET", google.Choose(t, started.Header().Get("Location")), nil)
+		if !failed {
+			break
+		}
+		if answered.Code != http.StatusInternalServerError {
+			t.Errorf("Google's return with the database failing at its call %d answers %d", n, answered.Code)
+		}
+	}
+}
+
 func TestWeb_R1_AWrongPasswordAnswersTheFormWithTheAppsWords(t *testing.T) {
 	api := testapi.New(t)
 	id, _ := api.Person("User A")

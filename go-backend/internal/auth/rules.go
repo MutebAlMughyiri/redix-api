@@ -26,9 +26,11 @@ const (
 	weakPassword       = "weakPassword"
 	sessionExpired     = "sessionExpired"
 	codeWrong          = "codeWrong"
+	// googleFailed is a sign-in with Google that did not finish: cancelled on Google's page, or a step that failed (redix-api #188); and
+	// googleNoAccount an email Google proved that no account holds (R4).
+	googleFailed    = "googleFailed"
+	googleNoAccount = "googleNoAccount"
 )
-
-const ()
 
 // attempt is what typing password, whose check against user's hash gave verdict, does to user (User.SignIn): "" when it signs in, or the
 // refusal, and the user as the attempt leaves it. A locked account refuses even the right password; the fifth wrong password in a row locks it

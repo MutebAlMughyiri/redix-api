@@ -80,6 +80,9 @@ type Settings struct {
 	EmailSmtp, EmailFrom string
 	// EmailFolder keeps each email instead of sending it where no mail server is named (Email__Folder).
 	EmailFolder string
+	// GoogleClientID and GoogleClientSecret are the instance's Google client, which signs people in with their Google account; "" where it
+	// offers no Google sign-in (Google__ClientId, Google__ClientSecret, redix-api #188 R7).
+	GoogleClientID, GoogleClientSecret string
 	// Documented says whether the API serves its OpenAPI document and Swagger UI: in Dev and QA, never in Prod or an environment no settings
 	// name, since the document lists every route to anyone who asks (redix-api #142 R4).
 	Documented bool
@@ -154,6 +157,8 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		EmailSmtp:            get("Email__Smtp", ""),
 		EmailFrom:            get("Email__From", ""),
 		EmailFolder:          get("Email__Folder", filepath.Join(data, "Emails")),
+		GoogleClientID:       get("Google__ClientId", ""),
+		GoogleClientSecret:   get("Google__ClientSecret", ""),
 		WebFolder:            get("Web__Folder", ""),
 		Given:                given,
 	}, nil

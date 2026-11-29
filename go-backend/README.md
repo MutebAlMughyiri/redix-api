@@ -42,6 +42,7 @@ keeps the settings file on its standard input.
 | `REDIX_Jwt__SigningKey` | The tokens' key, base64 | required |
 | `REDIX_Admin__Username`, `REDIX_Admin__Password` | The first user, made on an empty database | |
 | `REDIX_Email__Smtp`, `REDIX_Email__From` | The mail server every email is handed to, as host:port, and the address it comes from; Prod hands it to Postfix on the same machine (#127, #145). With none, each email is written to `REDIX_Email__Folder` | Prod: `127.0.0.1:25` |
+| `REDIX_Google__ClientId`, `REDIX_Google__ClientSecret` | The Google client that signs people in with their Google account, the app and the web alike (#188 R7); with both set, `GET /config` answers `googleSignIn` 1 and the sign-in screens show the button | empty: no Google sign-in |
 | `REDIX_Registration__PermitsPerHour`, `REDIX_EmailCodes__PermitsPerHour` | The two limits | 5 |
 | `REDIX_Sessions__IdleTimeout` | The session timeout: how long a session lasts unused before its person signs in again, on the web and on a phone without biometrics (NFR-09), as a Go duration (`12h`, `30m`); each instance's `/etc/redix/<instance>.env` names it | `12h` |
 | `REDIX_Sessions__WebIdleTimeout` | The web's session timeout: a web session ends after this long unused, every request renewing it (NFR-09; the owner, 25 Nov 2026); the app keeps `REDIX_Sessions__IdleTimeout` | `10m` |

@@ -7,6 +7,7 @@
   --accent: #006A67; --on-accent: #FFFFFF; --select: #CDEDEA;
   --chrome: #EFF5F3; --chrome-line: #D5DEDC; --content: #FBFDFC; --text: #161D1C; --quiet: #56615F; --faint: #7F8A88;
   --input: #FFFFFF; --outline: #8F9998; --refusal: #BA1A1A; --refusal-bg: #FFDAD6; --ok: #2F6E4E;
+  --google-fill: #FFFFFF; --google-line: #747775; --google-text: #1F1F1F;
   --font: system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic", "Noto Sans", Tahoma, sans-serif;
   color-scheme: light;
 }
@@ -16,6 +17,7 @@
     --accent: #80D5D0; --on-accent: #003735; --select: #1F3B39;
     --chrome: #1B2120; --chrome-line: #2C3533; --content: #141918; --text: #DDE4E2; --quiet: #A7B2B0; --faint: #7F8A88;
     --input: #0E1514; --outline: #5C6766; --refusal: #FFB4AB; --refusal-bg: #5C0F0A; --ok: #8FD1AC;
+    --google-fill: #131314; --google-line: #8E918F; --google-text: #E3E3E3;
     color-scheme: dark;
   }
 }
@@ -23,6 +25,7 @@
   --accent: #80D5D0; --on-accent: #003735; --select: #1F3B39;
   --chrome: #1B2120; --chrome-line: #2C3533; --content: #141918; --text: #DDE4E2; --quiet: #A7B2B0; --faint: #7F8A88;
   --input: #0E1514; --outline: #5C6766; --refusal: #FFB4AB; --refusal-bg: #5C0F0A; --ok: #8FD1AC;
+  --google-fill: #131314; --google-line: #8E918F; --google-text: #E3E3E3;
   color-scheme: dark;
 }
 html, body { height: 100%; margin: 0; overflow: hidden; }
@@ -122,6 +125,13 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
 .refusal { margin: 0; padding: 8px 10px; border-radius: 5px; background: var(--refusal-bg); color: var(--refusal); font-size: 12.5px; }
 .primary { font: inherit; font-weight: 600; height: 34px; border: 0; border-radius: 5px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 .secondary { font: inherit; font-weight: 600; height: 34px; border: 1px solid var(--accent); border-radius: 5px; background: transparent; color: var(--accent); cursor: pointer; }
+/* Sign in with Google: its line «أو», and Google's own button, white or near-black with a gray edge, in its colours on both themes (#188 D6). */
+.signin .or { margin: 0; display: flex; align-items: center; gap: 10px; color: var(--quiet); font-size: 12px; }
+.signin .or::before, .signin .or::after { content: ""; flex: 1; border-block-start: 1px solid var(--chrome-line); }
+.google { display: flex; align-items: center; justify-content: center; gap: 10px; height: 34px; box-sizing: border-box; border: 1px solid var(--google-line);
+  border-radius: 5px; background: var(--google-fill); color: var(--google-text); font-weight: 500; text-decoration: none; }
+.google:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.google-mark { width: 18px; height: 18px; }
 .notice { margin: 0; padding: 8px 10px; border-radius: 5px; background: var(--select); color: var(--text); font-size: 12.5px; }
 .form-links { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
 .form-links span { color: var(--faint); cursor: not-allowed; }

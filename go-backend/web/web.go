@@ -61,6 +61,8 @@ type Parts struct {
 	AttachmentsFolder string
 	// SignIn is how signing in holds, as the app's routes hold it: its shortest password the web's new users and registrations keep (#97 D1).
 	SignIn environment.SignIn
+	// Google signs people in with their Google account, on the web and, through the pages GoogleForTheApp draws, on the app (redix-api #188).
+	Google auth.Google
 }
 
 // site draws the pages.
@@ -92,9 +94,14 @@ func (b *wordBook) of(ctx context.Context, read *store.Queries, language string)
 	return found, nil
 }
 
+// newSite is the site drawn from parts.
+func newSite(parts Parts) site {
+	return site{Parts: parts, assets: loadAssets(), words: &wordBook{byLanguage: map[string]words{}}}
+}
+
 // Routes is every page of the web, behind Go's own cross-origin check, which refuses a form another site posts (#161 R17).
 func Routes(parts Parts) http.Handler {
-	s := site{Parts: parts, assets: loadAssets(), words: &wordBook{byLanguage: map[string]words{}}}
+	s := newSite(parts)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /assets/{file}", s.assets.serve)
@@ -103,6 +110,8 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("GET /forgot-password", s.forgotPassword)
 	mux.HandleFunc("POST /forgot-password", s.sendResetCode)
 	mux.HandleFunc("POST /reset-with-code", s.resetWithCode)
+	mux.HandleFunc("GET /google/start", s.googleStart)
+	mux.HandleFunc("GET /google/callback", s.googleCallback)
 	mux.HandleFunc("GET /register", s.registerForm)
 	mux.HandleFunc("POST /register", s.register)
 	mux.HandleFunc("POST /register/{list}", s.listed)

@@ -25,6 +25,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/dbtest"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historytest"
@@ -65,13 +66,26 @@ func New(t *testing.T) *API {
 // each, for a test that reaches them (findings row 290).
 func Limited(t *testing.T, perHour int) *API {
 	t.Helper()
+	return built(t, perHour, auth.Google{})
+}
+
+// WithGoogle is the API on a fresh database of t's own, its instance set up to sign people in with Google, which google stands in for
+// (redix-api #188).
+func WithGoogle(t *testing.T, google *Google) *API {
+	t.Helper()
+	return built(t, 100000, auth.NewGoogle(googleClient, googleSecret, slog.New(slog.NewTextHandler(io.Discard, nil))).At(google.endpoints()))
+}
+
+// built is the API on a fresh database of t's own, its per-address windows taking perHour requests an hour, signing in with google.
+func built(t *testing.T, perHour int, google auth.Google) *API {
+	t.Helper()
 	database, failure := dbtest.Open(t, filepath.Join(t.TempDir(), "redix.db"))
 	fake := clock.NewFake(time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC))
 	emails, folder := &Emails{}, filepath.Join(t.TempDir(), "attachments")
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	doors := server.Routes(server.Parts{Database: database, Clock: fake, SigningKey: signingKey, Sender: emails, EmailCodesPerHour: perHour,
 		AttachmentsFolder: folder, TypstPath: typstPath(),
-		RegistrationsPerHour: perHour, SignIn: environment.SignInDefaults, Documented: true, Log: quiet})
+		RegistrationsPerHour: perHour, SignIn: environment.SignInDefaults, Documented: true, Log: quiet, Google: google})
 	failures, err := incidents.Open(filepath.Join(t.TempDir(), "incidents.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -88,11 +102,19 @@ func Limited(t *testing.T, perHour int) *API {
 // under the History net.
 type Browser struct {
 	api     *API
+	door    http.Handler
 	cookies map[string]string
 }
 
 // Browser is a new browser on a's web pages, holding no cookie yet.
-func (a *API) Browser() *Browser { return &Browser{api: a, cookies: map[string]string{}} }
+func (a *API) Browser() *Browser {
+	return &Browser{api: a, door: a.pages, cookies: map[string]string{}}
+}
+
+// PhoneBrowser is a new browser on a's own address, as the app opens the phone's browser there to sign in with Google (redix-api #188 D1).
+func (a *API) PhoneBrowser() *Browser {
+	return &Browser{api: a, door: a.handler, cookies: map[string]string{}}
+}
 
 // Send asks the web's pages method on path with form, as a form posts it, and headers as name and value pairs, carrying the browser's cookies; it
 // keeps the cookies the answer sets and drops those it clears.
@@ -136,7 +158,7 @@ func (b *Browser) serve(n int64, request *http.Request, headers ...string) (*htt
 	failed := false
 	historytest.Check(b.api.t, b.api.Database, func() {
 		b.api.failure.BeforeCommit(n)
-		b.api.pages.ServeHTTP(recorder, request)
+		b.door.ServeHTTP(recorder, request)
 		failed = b.api.failure.Failed()
 		b.api.failure.At(0)
 	})

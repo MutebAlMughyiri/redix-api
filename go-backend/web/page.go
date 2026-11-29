@@ -52,6 +52,8 @@ type page struct {
 	arriving bool
 	// notice is the word key the sign-in form says above its fields, once, in the answer that brought it: after a reset, auth.passwordReset.
 	notice string
+	// google offers signing in with Google, where the instance is set up for it (redix-api #188 R7).
+	google bool
 	// details is what the shell's details panel shows when the whole shell is drawn: nothing, or the entry a notification opened.
 	details templ.Component
 	// said is what the change that brought the front tab there said, for the tab to show: Ask for permissions' sent, on My permissions.
@@ -87,7 +89,11 @@ func languageOf(r *http.Request) string {
 
 // page is the shell for r before anyone is known: its language and words, its view, and the host it answers on.
 func (s site) page(r *http.Request) (page, error) {
-	language := languageOf(r)
+	return s.pageIn(r, languageOf(r))
+}
+
+// pageIn is page in language, whatever r asks in: the app's pages through Google speak the app's language, not the phone browser's.
+func (s site) pageIn(r *http.Request, language string) (page, error) {
 	found, err := s.words.of(r.Context(), s.Database.Queries(), language)
 	if err != nil {
 		return page{}, err
@@ -97,7 +103,7 @@ func (s site) page(r *http.Request) (page, error) {
 		host = r.Host
 	}
 	p := page{words: found, language: language, theme: themeOf(r), host: host, view: viewOf(r), assets: s.assets, details: templ.NopComponent,
-		passwordMinimum: s.SignIn.PasswordMinimumLength}
+		passwordMinimum: s.SignIn.PasswordMinimumLength, google: s.Google.Ready()}
 	p.content = emptyContent(p)
 	return p, nil
 }

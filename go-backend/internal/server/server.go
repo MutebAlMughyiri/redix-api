@@ -62,6 +62,8 @@ type Parts struct {
 	// TypstPath is the typst binary that makes the report PDFs (REDIX_Typst__Path, #140 D2).
 	TypstPath string
 	Log       *slog.Logger
+	// Google signs people in with their Google account, where the instance names its client (redix-api #188 R7).
+	Google auth.Google
 }
 
 // Doors are the two ways into REDIX, on one set of rules (redix-api #161 S14): the app's API, answering JSON, and the web's pages, answering HTML.
@@ -98,9 +100,10 @@ func Routes(parts Parts) Doors {
 	if parts.Documented {
 		apidoc.Map(router)
 	}
-	config.Map(router, database, fixedLimits(parts.SignIn))
+	config.Map(router, database, fixedLimits(parts.SignIn, parts.Google))
 	auth.MapSessions(router, gate, sessions)
 	auth.MapCodes(router, gate, codes, emailCodes)
+	auth.MapGoogle(router, sessions, codes)
 	users.Map(router, gate, database, now, parts.SignIn.PasswordMinimumLength)
 	projects.Map(router, gate, database, book, now, registrations, parts.SignIn.PasswordMinimumLength)
 	structure.Map(router, gate, database, now)
@@ -117,15 +120,28 @@ func Routes(parts Parts) Doors {
 	projectfile.Map(router, gate, database, now)
 	archive.Map(router, gate, database, now)
 	sync.Map(router, gate)
-	return Doors{API: router, Pages: site.Routes(site.Parts{SignIn: parts.SignIn, Database: database, Sessions: auth.NewSessions(database, tokens, book, now, parts.SignIn.ForTheWeb()), Codes: codes, EmailCodes: emailCodes, Registrations: registrations, Gate: gate, Book: book,
+	pages := site.Parts{SignIn: parts.SignIn, Database: database, Sessions: auth.NewSessions(database, tokens, book, now, parts.SignIn.ForTheWeb()), Codes: codes, EmailCodes: emailCodes, Registrations: registrations, Gate: gate, Book: book,
 		Clock: now, Typst: statement.Typst{Path: parts.TypstPath}, Links: links, ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links),
-		AttachmentsFolder: parts.AttachmentsFolder})}
+		AttachmentsFolder: parts.AttachmentsFolder, Google: parts.Google}
+	start, callback := site.GoogleForTheApp(pages)
+	// The app's first step of signing in with Google, opened in the phone's browser with the app's id, the PKCE challenge of a verifier only it
+	// holds and its language: on to Google's page (redix-api #188 R3, R8); 404 where the instance offers no Google sign-in (R7).
+	router.Handle("GET", "/auth/google/start", start)
+	// Google's return for the app: a page that sends the browser on to the app's own link with a code good once for 2 minutes, or the refusal,
+	// googleNoAccount or googleFailed (redix-api #188 R4, R8, D9).
+	router.Handle("GET", "/auth/google/callback", callback)
+	return Doors{API: router, Pages: site.Routes(pages)}
 }
 
 // fixedLimits is every limit a check holds to that is no configuration value, by the key GET /config answers it under, so the app checks a
 // field against the API's own number before it sends (redix-api #107 R8): the API's constants, and the shortest password signIn, the
-// instance's config file, sets; and how many lines a history's page holds, so the app knows a full page from the last (#97 row 6).
-func fixedLimits(signIn environment.SignIn) map[string]int {
+// instance's config file, sets; how many lines a history's page holds, so the app knows a full page from the last (#97 row 6); and googleSignIn,
+// 1 where the instance offers signing in with Google, so the app shows its button only there (redix-api #188 R7).
+func fixedLimits(signIn environment.SignIn, google auth.Google) map[string]int {
+	googleSignIn := 0
+	if google.Ready() {
+		googleSignIn = 1
+	}
 	return map[string]int{
 		"entryDescriptionMaxLength":   entries.DescriptionMaxLength,
 		"nameMaxLength":               naming.MaxLength,
@@ -147,5 +163,6 @@ func fixedLimits(signIn environment.SignIn) map[string]int {
 		"documentGroupMaxLength":      documents.GroupMaxLength,
 		"columnValueMaxLength":        structure.ValueMaxLength,
 		"historyPageSize":             entries.PageSize,
+		"googleSignIn":                googleSignIn,
 	}
 }

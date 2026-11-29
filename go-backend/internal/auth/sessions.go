@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -96,21 +97,44 @@ func (s Sessions) SignIn(ctx context.Context, login, password string) (Opened, s
 		return Opened{}, invalidCredentials, nil
 	}
 	checked := credentials.Check(user.PasswordHash, password)
+	return s.open(ctx, user.ID, password, now, func(current store.User) credentials.Verdict { return again(checked, user, current, password) })
+}
+
+// SignInByGoogle opens a session for the person with userID, whose account Google proved holds their verified email (redix-api #188 R4): no
+// password is asked, and the lock holds as for one (R6). It is the session, or accountLocked; the error is the database's.
+func (s Sessions) SignInByGoogle(ctx context.Context, userID uuid.UUID) (Opened, string, error) {
+	return s.open(ctx, userID, "", moment.Of(s.clock.Now()), func(store.User) credentials.Verdict { return credentials.Right })
+}
+
+// GoogleAccount is the account holding email, the one Google proved, in any case of its letters: an email only, never a username (redix-api
+// #188 R4). No account answers googleNoAccount, and none is made.
+func (s Sessions) GoogleAccount(ctx context.Context, email string) (store.User, string, error) {
+	user, err := s.database.Queries().UserWithEmail(ctx, strings.TrimSpace(email))
+	if errors.Is(err, sql.ErrNoRows) {
+		return store.User{}, googleNoAccount, nil
+	}
+	return user, "", err
+}
+
+// open is one attempt to sign in as the person with userID at now, the person as the change reads them, inside it, so attempts at once each
+// count: verdict is what the proof they gave says of them, password the one they typed, or "". A refusal is kept, with its History line; a
+// session opens a new device and writes SignIn.
+func (s Sessions) open(ctx context.Context, userID uuid.UUID, password string, now moment.Moment, verdict func(current store.User) credentials.Verdict) (Opened, string, error) {
 	var opened Opened
 	refusal := ""
-	err = s.database.InTx(ctx, func(q *store.Queries) error {
-		current, err := q.UserWithID(ctx, user.ID)
+	err := s.database.InTx(ctx, func(q *store.Queries) error {
+		current, err := q.UserWithID(ctx, userID)
 		if err != nil {
 			return err
 		}
 		var left store.User
-		refusal, left = attempt(s.policy, current, again(checked, user, current, password), password, now)
+		refusal, left = attempt(s.policy, current, verdict(current), password, now)
 		if refusal != "" {
 			return saveAttempt(ctx, q, current, left, refusedAction(current, left), now)
 		}
-		opened = Opened{User: left, Device: store.Device{ID: uuid.Must(uuid.NewV7()), UserID: user.ID}}
+		opened = Opened{User: left, Device: store.Device{ID: uuid.Must(uuid.NewV7()), UserID: userID}}
 		opened.RefreshToken = renew(&opened.Device, now, s.policy.SessionIdle)
-		err = q.AddDevice(ctx, store.AddDeviceParams{ID: opened.Device.ID, UserID: user.ID, RefreshTokenHash: opened.Device.RefreshTokenHash,
+		err = q.AddDevice(ctx, store.AddDeviceParams{ID: opened.Device.ID, UserID: userID, RefreshTokenHash: opened.Device.RefreshTokenHash,
 			RefreshExpiresAt: opened.Device.RefreshExpiresAt, LastSeenAt: now})
 		if err != nil {
 			return err

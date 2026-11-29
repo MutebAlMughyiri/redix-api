@@ -333,6 +333,26 @@
         ],
         "type": "object"
       },
+      "auth.googleFinish": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "verifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "userId",
+          "verifier"
+        ],
+        "type": "object"
+      },
       "auth.refreshRequest": {
         "properties": {
           "refreshToken": {
@@ -3805,6 +3825,108 @@
         "summary": "forgotPassword answers 202 at once, whoever the login names, so the answer says nothing about which accounts exist; then, when it names one with an email, it emails a reset code in the asker's language.",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/auth/google/callback": {
+      "get": {
+        "description": "Google's return for the app: a page that sends the browser on to the app's own link with a code good once for 2 minutes, or the refusal, googleNoAccount or googleFailed (redix-api #188 R4, R8, D9).",
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "security": [],
+        "summary": "Google's return for the app: a page that sends the browser on to the app's own link with a code good once for 2 minutes, or the refusal, googleNoAccount or googleFailed (redix-api #188 R4, R8, D9).",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/auth/google/finish": {
+      "post": {
+        "description": "Trades the code Google's return page handed the app, with the verifier whose challenge the app began with, for a session as a sign-in answers it; googleFailed for a wrong, spent or expired code or verifier, accountLocked for a locked account (redix-api #188 R6, R8).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth.googleFinish"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/auth.session"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: accountLocked, googleFailed, invalidCredentials."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "security": [],
+        "summary": "Trades the code Google's return page handed the app, with the verifier whose challenge the app began with, for a session as a sign-in answers it; googleFailed for a wrong, spent or expired code or verifier, accountLocked for a locked account (redix-api #188 R6, R8).",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/google/start": {
+      "get": {
+        "description": "The app's first step of signing in with Google, opened in the phone's browser with the app's id, the PKCE challenge of a verifier only it holds and its language: on to Google's page (redix-api #188 R3, R8); 404 where the instance offers no Google sign-in (R7).",
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "security": [],
+        "summary": "The app's first step of signing in with Google, opened in the phone's browser with the app's id, the PKCE challenge of a verifier only it holds and its language: on to Google's page (redix-api #188 R3, R8); 404 where the instance offers no Google sign-in (R7).",
+        "tags": [
+          "server"
         ]
       }
     },

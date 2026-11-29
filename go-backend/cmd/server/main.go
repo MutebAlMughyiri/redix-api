@@ -79,6 +79,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 		Database: database, Clock: now, SigningKey: settings.SigningKey, Sender: email.SenderOf(settings.EmailSmtp, settings.EmailFrom, settings.EmailFolder),
 		EmailCodesPerHour: settings.EmailCodesPerHour, RegistrationsPerHour: settings.RegistrationsPerHour, SignIn: settings.SignIn, WebFolder: settings.WebFolder,
 		AttachmentsFolder: settings.AttachmentsFolder, TypstPath: settings.TypstPath, Documented: settings.Documented, Log: logger,
+		Google: auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, logger),
 	})
 	failures, err := incidents.Open(settings.IncidentsPath)
 	if err != nil {

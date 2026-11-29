@@ -32,15 +32,19 @@ import (
 	"github.com/google/uuid"
 )
 
-// What a code is for (EmailCodePurpose).
+// What a code is for (EmailCodePurpose): one emailed to reset a password or confirm an email, or the one REDIX's return page hands the app after
+// Google proved who it is (redix-api #188 D4).
 const (
 	resetPassword int64 = 0
 	confirmEmail  int64 = 1
+	googleSignIn  int64 = 2
 )
 
 const (
 	// codeLifetime is how long an emailed code may be typed (EmailCode.Lifetime).
 	codeLifetime = 15 * time.Minute
+	// handOffLifetime is how long the app has to trade the code Google's return hands it (redix-api #188 R8).
+	handOffLifetime = 2 * time.Minute
 	// triesAllowed is how many times a code may be typed, right or wrong (AC-02.8).
 	triesAllowed = 5
 	// asksPerLoginAnHour is how often one login may ask for a reset code, whatever the address (EmailCode.AsksPerLoginAnHour).
@@ -115,7 +119,7 @@ func (c Codes) SendResetCode(ctx context.Context, login, language string) {
 	if !found || user.Email == "" {
 		return
 	}
-	code, err := c.make(ctx, user.ID, resetPassword, user.Email)
+	code, err := c.make(ctx, user.ID, resetPassword, user.Email, "")
 	if err == nil {
 		err = email.Send(ctx, c.database, c.sender, user.Email, language, "email.resetSubject", "email.resetBody", code)
 	}
@@ -209,7 +213,7 @@ func (c Codes) AskToConfirmEmail(ctx context.Context, userID uuid.UUID, typed, l
 	if refusal != "" {
 		return changes.Refuse(status, refusal)
 	}
-	code, err := c.make(ctx, userID, confirmEmail, address)
+	code, err := c.make(ctx, userID, confirmEmail, address, "")
 	if err != nil {
 		return err
 	}
@@ -286,24 +290,46 @@ func accountOf(ctx context.Context, read *store.Queries, login string) (store.Us
 	return user, err == nil, err
 }
 
+// HandOff is the code REDIX's return page hands the app once Google proved the person with userID holds address: good once, for 2 minutes, and
+// only with the verifier whose challenge the app began with (redix-api #188 R8, D4).
+func (c Codes) HandOff(ctx context.Context, userID uuid.UUID, address, challenge string) (string, error) {
+	return c.make(ctx, userID, googleSignIn, address, challenge)
+}
+
+// TakeHandOff spends the person with userID's hand-off code when code is it and verifier is the one the app began with: true once, then never
+// again. A database that fails is its error, never a wrong code.
+func (c Codes) TakeHandOff(ctx context.Context, userID uuid.UUID, code, verifier string) (bool, error) {
+	now := moment.Of(c.clock.Now())
+	handOff, right, err := c.check(ctx, userID, googleSignIn, code+ChallengeOf(verifier), now)
+	if err != nil || !right {
+		return false, err
+	}
+	return true, c.database.InTx(ctx, func(q *store.Queries) error {
+		return q.SpendCode(ctx, store.SpendCodeParams{ID: handOff.ID, UsedAt: now})
+	})
+}
+
 // CodeDigits is how many digits a code an email carries has: the number make draws, and the length the web's code fields hold the browser to and
 // the app reads, so a code that cannot be right spends none of the tries check counts (redix-api #107 R8).
 const CodeDigits = 6
 
-// make replaces the user's earlier codes for purpose with a new one of CodeDigits digits for address, keeping only its hash, and returns it
-// (EmailCode.MakeAsync).
-func (c Codes) make(ctx context.Context, userID uuid.UUID, purpose int64, address string) (string, error) {
+// lifetimes is how long a code of each purpose may be used.
+var lifetimes = map[int64]time.Duration{resetPassword: codeLifetime, confirmEmail: codeLifetime, googleSignIn: handOffLifetime}
+
+// make replaces the user's earlier codes for purpose with a new one of CodeDigits digits for address, keeping only the hash of the code followed by
+// bound, so only one who also holds what bound was made from can use it, and returns it (EmailCode.MakeAsync). An emailed code is bound to "".
+func (c Codes) make(ctx context.Context, userID uuid.UUID, purpose int64, address, bound string) (string, error) {
 	number, err := rand.Int(rand.Reader, big.NewInt(int64(math.Pow10(CodeDigits))))
 	if err != nil {
 		return "", err
 	}
 	code := fmt.Sprintf("%0*d", CodeDigits, number.Int64())
-	expiresAt := moment.Of(c.clock.Now().Add(codeLifetime))
+	expiresAt := moment.Of(c.clock.Now().Add(lifetimes[purpose]))
 	err = c.database.InTx(ctx, func(q *store.Queries) error {
 		if err := q.DeleteCodes(ctx, store.DeleteCodesParams{UserID: userID, Purpose: purpose}); err != nil {
 			return err
 		}
-		return q.AddCode(ctx, store.AddCodeParams{ID: uuid.Must(uuid.NewV7()), UserID: userID, Purpose: purpose, Email: address, CodeHash: credentials.Hash(code), ExpiresAt: expiresAt})
+		return q.AddCode(ctx, store.AddCodeParams{ID: uuid.Must(uuid.NewV7()), UserID: userID, Purpose: purpose, Email: address, CodeHash: credentials.Hash(code + bound), ExpiresAt: expiresAt})
 	})
 	return code, err
 }
