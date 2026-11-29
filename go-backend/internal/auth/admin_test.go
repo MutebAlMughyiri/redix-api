@@ -6,6 +6,7 @@ package auth
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,6 +71,19 @@ func TestBR29_NoAdminIsMadeWithoutAUsername(t *testing.T) {
 	database := emptyDatabase(t)
 	if err := SeedAdmin(context.Background(), database, "", "Temporary-1", now); err != nil {
 		t.Fatal(err)
+	}
+	if got := count(t, database, "SELECT count(*) FROM users"); got != 0 {
+		t.Errorf("users: %d", got)
+	}
+}
+
+// redix-api #186 R7: the first admin's password is never kept as a setting, so an empty database with an admin's name and no password stops
+// the server, naming the variable, and makes no one with an empty password.
+func TestR186_R7_NoFirstAdminWithoutAPassword(t *testing.T) {
+	database := emptyDatabase(t)
+	err := SeedAdmin(context.Background(), database, "prod-admin", "", now)
+	if err == nil || !strings.Contains(err.Error(), "REDIX_Admin__Password") {
+		t.Errorf("err %v", err)
 	}
 	if got := count(t, database, "SELECT count(*) FROM users"); got != 0 {
 		t.Errorf("users: %d", got)

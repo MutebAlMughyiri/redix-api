@@ -4,12 +4,13 @@
 
 # Prepares an Ubuntu 24.04 server for REDIX, or brings one up to date (redix-api #145). It is the record of every step: on a new server, at any
 # company, copy this folder over and run it again. Running it twice changes nothing the second time (R4). The server runs three instances of
-# the API, prod, qa and dev, each with its own settings file, name, port, database and files (R25). There is no backup yet (the owner, 20 Nov
-# 2026; redix-api #157 plans it for release 2): each instance's data stays in /var/lib/redix/<instance>, copied by hand (README.md).
+# the API, prod, qa and dev, each with its own name, port, database and files (R25), and its settings kept in its own database (#186). There is
+# no backup yet (the owner, 20 Nov 2026; redix-api #157 plans it for release 2): each instance's data stays in /var/lib/redix/<instance>,
+# copied by hand (README.md). Moving to a new server is that folder copied over, then this script (#186 R2).
 #
-# From the PC, in go-backend (README.md, "Deploying"):
+# From the PC, in go-backend (README.md, "Deploying"); a filled <instance>.env is copied only for a new server or a value to change:
 #   GOEXPERIMENT=jsonv2 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o bin/redix-server ./cmd/server
-#   scp -i ~/.ssh/redix -r deploy bin/redix-server <prod.env> <qa.env> <dev.env> root@<ip>:/opt/redix-setup/
+#   scp -i ~/.ssh/redix -r deploy bin/redix-server [<prod.env> <qa.env> <dev.env>] root@<ip>:/opt/redix-setup/
 #   ssh -i ~/.ssh/redix root@<ip> bash /opt/redix-setup/deploy/setup.sh
 #
 # It installs only what REDIX needs (R15): the API, Typst for the PDFs, Postfix and OpenDKIM for the email.
@@ -26,10 +27,10 @@ restart_api=false
 say() { printf '\n== %s\n' "$*"; }
 stop() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
 
-# setting answers the value of $2 in the settings file $1 (prod, qa or dev), read as systemd's EnvironmentFile reads it: the text after
-# the first =, whatever it holds. Read as shell, the ; between two Urls ended the line, so production's port 80 was left out of the firewall and
+# setting answers the value of $2 among instance $1's settings (prod, qa or dev), as step 1 read them from its database: the text after the
+# first =, whatever it holds. Read as shell, the ; between two Urls ended the line, so production's port 80 was left out of the firewall and
 # no name could prove itself to Let's Encrypt (found on WSL, R11); a $ in a password would have been expanded.
-setting() { sed -n "s/^$2=//p" "$here/$1.env" | tail -n 1; }
+setting() { sed -n "s/^$2=//p" "$work/$1.env" | tail -n 1; }
 
 # installs copies $1 to $2 with mode $3 when it differs, and answers whether it did.
 installs() {
@@ -37,28 +38,54 @@ installs() {
   install -m "$3" "$1" "$2"
 }
 
-say "1. This is a fresh or known Ubuntu 24.04, run as root, with every settings file"
+say "1. This is a fresh or known Ubuntu 24.04, run as root, with the server program; each instance's settings, from its own database"
 [[ $EUID -eq 0 ]] || stop "run it as root"
 . /etc/os-release
 [[ $ID == ubuntu && $VERSION_ID == 24.04 ]] || stop "it is made for Ubuntu 24.04, this is $PRETTY_NAME"
-for file in "${instances[@]/%/.env}"; do
-  [[ -s $here/$file ]] || stop "copy the filled $file next to deploy/ (deploy/prod.env.example and qa.env.example, filled on the PC)"
-  sed -i 's/\r$//' "$here/$file"
-done
-for instance in "${instances[@]}"; do
-  admin=REDIX_Admin
-  [[ $instance == prod ]] && admin=REDIX_Prod_Admin
-  for key in REDIX_Urls REDIX_Domain REDIX_Jwt__SigningKey "${admin}__Username" "${admin}__Password" REDIX_Email__From; do
-    [[ -n $(setting "$instance" "$key") ]] || stop "$key is empty in $instance.env"
-  done
-done
-[[ -n $(setting prod REDIX_Certificates__Proves) ]] || stop "REDIX_Certificates__Proves is empty in prod.env: production's port 80 proves qa's and dev's names"
-# The mail leaves under production's name, whichever instance sends it.
-domain=$(setting prod REDIX_Domain)
-readonly domain
 [[ -s $here/redix-server ]] || stop "copy bin/redix-server next to deploy/ (built on the PC, README.md \"Deploying\")"
 grep -qE '^(ssh-ed25519|ssh-rsa|ecdsa-)' /root/.ssh/authorized_keys 2>/dev/null \
   || stop "no key in /root/.ssh/authorized_keys: turning passwords off would lock everyone out"
+id redix >/dev/null 2>&1 || useradd --system --home-dir /var/lib/redix --no-create-home --shell /usr/sbin/nologin redix
+install -d -m 700 /etc/redix
+install -d -m 750 -o redix -g redix /var/lib/redix /var/lib/redix/certificates
+installs "$here/redix-server" /usr/local/bin/redix-server 755 && restart_api=true
+# Every setting is a row of the instance's own database (redix-api #186 R1), read here through the server program, as its redix user, into
+# a folder root alone reads (R9). systemd hands an instance only which it is and where its database lies (R5), and the first admin's password
+# when a filled settings file names it, for a database with no one yet (R7); the next run, with no such file, leaves the password out.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+declare -A environment_of=([prod]=Prod [qa]=QA [dev]=Dev)
+for instance in "${instances[@]}"; do
+  install -d -m 750 -o redix -g redix "/var/lib/redix/$instance" "/var/lib/redix/$instance/attachments"
+  printf 'REDIX_Environment=%s\nREDIX_Database__Path=/var/lib/redix/%s/redix.db\n' "${environment_of[$instance]}" "$instance" > "$work/$instance.start"
+  if [[ -s $here/$instance.env ]]; then
+    tr -d '\r' < "$here/$instance.env" | { grep -E '^REDIX_([A-Za-z]+_)?Admin__Password=' || true; } >> "$work/$instance.start"
+  fi
+  mapfile -t start < "$work/$instance.start"
+  # What the instance's settings file held before #186, then a filled one beside deploy/ (a new server, or a value to change), each kept in
+  # the database (D4); the filled one is deleted once kept.
+  for file in "/etc/redix/$instance.env" "$here/$instance.env"; do
+    if [[ -s $file ]]; then
+      tr -d '\r' < "$file" | runuser -u redix -- env "${start[@]}" /usr/local/bin/redix-server settings import /dev/stdin
+      restart_api=true
+    fi
+  done
+  rm -f "$here/$instance.env"
+  installs "$work/$instance.start" "/etc/redix/$instance.env" 600 && restart_api=true
+  runuser -u redix -- env "${start[@]}" /usr/local/bin/redix-server settings export > "$work/$instance.env"
+done
+for instance in "${instances[@]}"; do
+  for key in REDIX_Urls REDIX_Domain REDIX_Jwt__SigningKey REDIX_Admin__Username REDIX_Email__From; do
+    [[ -n $(setting "$instance" "$key") ]] || stop "$key is not set for $instance: name it in a filled $instance.env beside deploy/ (deploy/$instance.env.example)"
+  done
+done
+[[ -n $(setting prod REDIX_Certificates__Proves) ]] || stop "REDIX_Certificates__Proves is not set for prod: production's port 80 proves qa's and dev's names"
+for key in REDIX_Email__RelayLogin REDIX_Email__RelayKey; do
+  [[ -n $(setting prod "$key") ]] || stop "$key is not set for prod: the mail leaves through Brevo's relay (step 7)"
+done
+# The mail leaves under production's name, whichever instance sends it.
+domain=$(setting prod REDIX_Domain)
+readonly domain
 
 say "2. The clock reads UTC (R14)"
 timedatectl set-timezone UTC
@@ -70,7 +97,7 @@ postfix postfix/mailname string $domain
 EOF
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q --no-install-recommends openssh-server ufw unattended-upgrades postfix opendkim opendkim-tools
+apt-get install -y -q --no-install-recommends openssh-server ufw unattended-upgrades postfix libsasl2-modules opendkim opendkim-tools
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
@@ -103,8 +130,7 @@ for rule in $open; do ufw allow "$rule"; done
 ufw --force enable
 
 say "6. Typst $typst_version, checked against its pinned SHA-256 (R9)"
-download=$(mktemp -d)
-trap 'rm -rf "$download"' EXIT
+download=$work
 if [[ $(typst --version 2>/dev/null) != "typst $typst_version "* ]]; then
   curl -fsSL -o "$download/typst.tar.xz" "https://github.com/typst/typst/releases/download/v$typst_version/typst-x86_64-unknown-linux-musl.tar.xz"
   echo "$typst_sha256  $download/typst.tar.xz" | sha256sum -c -
@@ -112,19 +138,16 @@ if [[ $(typst --version 2>/dev/null) != "typst $typst_version "* ]]; then
   install -m 755 "$download/typst" /usr/local/bin/typst
 fi
 
-say "7. The redix user, each instance's folders and settings, and the API"
-id redix >/dev/null 2>&1 || useradd --system --home-dir /var/lib/redix --no-create-home --shell /usr/sbin/nologin redix
-install -d -m 700 /etc/redix
-install -d -m 750 -o redix -g redix /var/lib/redix /var/lib/redix/certificates
-for instance in "${instances[@]}"; do
-  install -d -m 750 -o redix -g redix "/var/lib/redix/$instance" "/var/lib/redix/$instance/attachments"
-  installs "$here/$instance.env" "/etc/redix/$instance.env" 600 && restart_api=true
-done
-installs "$here/redix-server" /usr/local/bin/redix-server 755 && restart_api=true
-
-say "8. Email: Postfix sends from this machine alone, OpenDKIM signs it (R12)"
+say "7. Email: Postfix sends from this machine alone, OpenDKIM signs it (R12), Brevo's relay carries it"
+# The company blocks port 25 out (#147, Q7), the one way a mail server reaches another, so Postfix hands each signed message to Brevo's
+# relay on 587, which delivers it (the owner, 29 Nov 2026). Should port 25 open, the relay's four settings go and mail leaves directly.
+relay='[smtp-relay.brevo.com]:587'
+(umask 077 && printf '%s %s:%s\n' "$relay" "$(setting prod REDIX_Email__RelayLogin)" "$(setting prod REDIX_Email__RelayKey)" > /etc/postfix/sasl_passwd.new)
+installs /etc/postfix/sasl_passwd.new /etc/postfix/sasl_passwd 600 && postmap /etc/postfix/sasl_passwd
+rm /etc/postfix/sasl_passwd.new
 postconf -e "inet_interfaces = loopback-only" "inet_protocols = ipv4" "myhostname = $domain" "mydomain = $domain" 'myorigin = $mydomain' \
-  "mydestination = localhost" "smtpd_tls_security_level = none" "smtp_tls_security_level = may" \
+  "mydestination = localhost" "smtpd_tls_security_level = none" "smtp_tls_security_level = encrypt" \
+  "relayhost = $relay" "smtp_sasl_auth_enable = yes" "smtp_sasl_password_maps = hash:/etc/postfix/sasl_passwd" "smtp_sasl_security_options = noanonymous" \
   "smtpd_milters = inet:127.0.0.1:8891" 'non_smtpd_milters = $smtpd_milters' "milter_default_action = accept"
 keys=/etc/opendkim/keys/$domain
 if [[ ! -s $keys/redix.private ]]; then
@@ -147,14 +170,14 @@ EOF
 systemctl enable opendkim postfix
 systemctl restart opendkim postfix
 
-say "9. The services: the three instances of the API"
+say "8. The services: the three instances of the API"
 installs "$here/deploy/redix@.service" /etc/systemd/system/redix@.service 644 && restart_api=true
 systemctl daemon-reload
 services=("${instances[@]/#/redix@}")
 systemctl enable --now "${services[@]}"
 if $restart_api; then systemctl restart "${services[@]}"; fi
 
-say "10. What runs now (R10: no request is sent to the API)"
+say "9. What runs now (R10: no request is sent to the API)"
 for service in "${services[@]}" postfix opendkim; do
   printf '%-26s %s\n' "$service" "$(systemctl is-active "$service")"
 done
@@ -168,22 +191,19 @@ for instance in "${instances[@]}"; do
   web_url=$(setting "$instance" REDIX_Web__Urls)
   if [[ -n $web_url ]]; then printf '%s web, https://%s:%s\n' "$instance" "$name" "${web_url##*:}"; fi
 done
-# Postfix sends over IPv4 alone, so the check dials Gmail's IPv4 address: its name may be reached over IPv6, which reported port 25
-# open on 20 Nov 2026 while the company blocked it on IPv4 and every message waited in the queue.
-gmail=$(getent ahostsv4 gmail-smtp-in.l.google.com | awk 'NR == 1 {print $1}')
-if timeout 5 bash -c "exec 3<>/dev/tcp/$gmail/25" 2>/dev/null; then
-  echo "Port 25 out: open, mail goes straight to the receiving servers"
+if timeout 5 bash -c "exec 3<>/dev/tcp/smtp-relay.brevo.com/587" 2>/dev/null; then
+  echo "The mail relay: smtp-relay.brevo.com:587 reached"
 else
-  echo "Port 25 out: CLOSED by the company - ask them to open it, or name a relay (Q7)"
+  echo "The mail relay: smtp-relay.brevo.com:587 NOT reached - every message waits in Postfix's queue"
 fi
 
-say "11. The DNS records: each instance's name (R25), the mail's (R13), and this server's reverse DNS, set in the company's panel"
+say "10. The DNS records: each instance's name (R25), the mail's (R13), and this server's reverse DNS, set in the company's panel"
 for instance in "${instances[@]}"; do
   printf '%s.  A  %s\n' "$(setting "$instance" REDIX_Domain)" "$(hostname -I | awk '{print $1}')"
 done
 cat <<EOF
 $(hostname -I | awk '{print $1}')  PTR  $domain.
-$domain.         TXT  "v=spf1 a:$domain include:_spf.mx.cloudflare.net -all"
+$domain.         TXT  "v=spf1 a:$domain include:_spf.mx.cloudflare.net include:spf.brevo.com -all"
 _dmarc.$domain.  TXT  "v=DMARC1; p=quarantine"
 EOF
 cat "$keys/redix.txt"

@@ -1,8 +1,9 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package config serves the values the app reads at start, before anyone signs in: how long it waits for an answer, the VAT rate, and anything
-// later made configurable (UC-070). None is ever a secret: secrets stay in environment variables.
+// Package config owns config_values, every setting an instance needs (redix-api #186 R1): it serves the public ones, which the app reads at
+// start before anyone signs in, such as how long it waits for an answer and the VAT rate (UC-070), and hands the server the rest, its keys
+// among them, which no route answers (#186 R3).
 package config
 
 import (
@@ -16,15 +17,16 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/google/uuid"
 )
 
 // Map routes GET /config, open to everyone. Beside the configuration values it answers fixed, the limits the API's checks hold to that are no
 // configuration value, each by its key, so the app checks a field against the API's own number before it sends (redix-api #107 R8).
 func Map(router *web.Router, database db.DB, fixed map[string]int) {
 	values := database.Queries()
-	// Every configuration value by its key, for anyone, so none is a secret (UC-070), and every fixed limit.
+	// Every public setting by its key, for anyone (UC-070, #186 R3), and every fixed limit.
 	router.Handle("GET", "/config", func(w http.ResponseWriter, r *http.Request) {
-		rows, err := values.Values(r.Context())
+		rows, err := values.PublicValues(r.Context())
 		if err != nil {
 			problem.Status(w, r, http.StatusInternalServerError)
 			return
@@ -37,6 +39,31 @@ func Map(router *web.Router, database db.DB, fixed map[string]int) {
 			byKey[key] = strconv.Itoa(limit)
 		}
 		web.JSON(w, r, http.StatusOK, byKey)
+	})
+}
+
+// Stored is every setting the database keeps, by key, for the server to read as it starts (#186 R1).
+func Stored(ctx context.Context, database db.DB) (map[string]string, error) {
+	rows, err := database.Queries().Values(ctx)
+	if err != nil {
+		return nil, err
+	}
+	stored := make(map[string]string, len(rows))
+	for _, row := range rows {
+		stored[row.Key] = row.Value
+	}
+	return stored, nil
+}
+
+// Save keeps values, each by its key, together: a new setting hidden, a kept one public or hidden as it was (#186 R4, R6).
+func Save(ctx context.Context, database db.DB, values map[string]string) error {
+	return database.InTx(ctx, func(q *store.Queries) error {
+		for key, value := range values {
+			if err := q.SaveValue(ctx, store.SaveValueParams{ID: uuid.Must(uuid.NewV7()), Key: key, Value: value}); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

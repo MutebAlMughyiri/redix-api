@@ -20,7 +20,12 @@ of the .NET API, at its old paths and again under `/api/v1` (redix-api #140).
 
 ## Settings
 
-Environment variables, named as the .NET API read them, `REDIX_` first; an environment's own, `REDIX_{Environment}_`, wins.
+Each setting is a row of `config_values` in the instance's own database, by the name below without `REDIX_` (redix-api #186). A variable
+of that name, `REDIX_` first, wins, and an environment's own, `REDIX_{Environment}_`, wins over it; what a variable gives is kept in the
+database as the server starts, so the PC's scripts work as they did. Two are never kept: `REDIX_Database__Path`, which the server needs to
+find its database, and the first admin's password. `GET /config` answers only the rows marked `is_public`: the six the app reads (UC-070),
+none of these. `redix-server settings export` writes an instance's settings as a settings file holds them, and `redix-server settings import
+<file>` keeps a settings file's.
 
 | Variable | What | Default |
 | --- | --- | --- |
@@ -72,7 +77,9 @@ on the new server. It installs only what REDIX runs: the API, which holds its ow
 email. Running it twice changes nothing the second time. There is no backup yet (the owner, 20 Nov 2026; #157 plans it for release 2): each
 instance's data stays on the server, copied by hand (below).
 
-The server runs three instances of the API, each a `redix@` service with its own settings file, name, port and folder (R25):
+The server runs three instances of the API, each a `redix@` service with its own name, port and folder, and its settings in its own
+database (R25, #186). Its settings file in `/etc/redix` holds two lines, which instance it is and where its database lies, and on a new
+server the first admin's password until the next run:
 
 | Instance | Name | Ports | Settings | Data |
 | --- | --- | --- | --- | --- |
@@ -89,8 +96,10 @@ Before the first run:
    Mail to REDIX is received by Cloudflare's Email Routing, free, and forwarded to the owner's inbox (redix-api #147): in Cloudflare, Email ›
    Email Routing › Settings › Subdomains adds the domain; Destination addresses holds the owner's inbox, confirmed by its link; Routing
    rules send info@ and no-reply@ to it. The domain keeps one SPF record, the value the script prints, naming this server and Cloudflare.
-2. On the PC, outside the repo: filled copies of `deploy/prod.env.example` named `prod.env`, of `deploy/qa.env.example` named `qa.env`
-   and again, for dev, `dev.env`.
+2. For a new server with no data, on the PC, outside the repo: filled copies of `deploy/prod.env.example` named `prod.env`, of
+   `deploy/qa.env.example` named `qa.env` and again, for dev, `dev.env`; the script keeps them in each instance's database and deletes
+   them. To move REDIX to another server, copy `/var/lib/redix` over instead, and no file is filled (#186 R2). To change one value later,
+   a file holding that line alone.
 3. The PC's key on the server, put there with the company's root password, once; then change that password in the panel:
 
        ssh-keygen -t ed25519 -f ~/.ssh/redix
@@ -102,8 +111,11 @@ Every run, the first or a new version, from go-backend in Git Bash (`make build`
     scp -i ~/.ssh/redix -r deploy bin/redix-server <prod.env> <qa.env> <dev.env> root@<ip>:/opt/redix-setup/
     ssh -i ~/.ssh/redix root@<ip> bash /opt/redix-setup/deploy/setup.sh
 
-It ends by listing the services, each instance's certificate and whether port 25 is open, and prints the DNS records the names and the mail
-need. It sends no request to the API.
+It ends by listing the services, each instance's certificate and whether the mail relay is reached, and prints the DNS records the names and
+the mail need. It sends no request to the API.
+
+The mail leaves through Brevo's relay (redix-api #147, the owner, 29 Nov 2026), since the company blocks port 25 out: Brevo's free account
+holds the domain, authenticated in its Senders, Domains & Dedicated IPs page, and prod.env carries its SMTP login and key.
 
 ### Copying an instance by hand
 
@@ -115,6 +127,14 @@ seconds the copy takes, so the database is not caught in the middle of a write, 
     ssh -i ~/.ssh/redix root@<ip> systemctl start redix@prod
 
 To bring one back, stop it, copy the folder over `/var/lib/redix/<instance>`, give it to the redix user (`chown -R redix:redix`), start it.
+A database copied into another instance, as qa was filled from the owner's data, carries the instance it came from's settings: keep the
+receiving one's first, and give them back after the copy (#186 R8):
+
+    ssh -i ~/.ssh/redix root@<ip> 'runuser -u redix -- env $(cat /etc/redix/qa.env) redix-server settings export > /root/qa-keep.env'
+    (stop qa, copy the database in, chown, as above)
+    ssh -i ~/.ssh/redix root@<ip> 'runuser -u redix -- env $(cat /etc/redix/qa.env) redix-server settings import /dev/stdin < /root/qa-keep.env; rm /root/qa-keep.env'
+
+then start it.
 
 ## Where it stands (17 Nov 2026)
 

@@ -1,17 +1,19 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package environment owns the API's settings, read from environment variables only (R11), under the names .NET read: REDIX_Jwt__SigningKey, and an
-// environment's own REDIX_{Environment}_Jwt__SigningKey, which wins (redix-api #118).
+// Package environment owns the API's settings, under the names .NET read: Jwt__SigningKey, kept as a row of the instance's database
+// (redix-api #186 R1), and given by a variable when one is set, REDIX_Jwt__SigningKey, or an environment's own REDIX_{Environment}_Jwt__SigningKey,
+// which wins (redix-api #118).
 package environment
 
 import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"os"
+	"maps"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -83,7 +85,14 @@ type Settings struct {
 	Documented bool
 	// WebFolder holds the web front end's files, served for every path that is not a route; "" while there is no front end (Web__Folder, R18).
 	WebFolder string
+	// Given is every value a REDIX_ variable gave, by key, which the server keeps in its database as it starts, so the database holds every
+	// setting (#186 R6); never where the database is, nor the first admin's password (neverKept).
+	Given map[string]string
 }
+
+// neverKept are the settings never kept in the database: where it is, which is needed to find it (#186 R5), and the first admin's password,
+// which only makes the first admin, whose hash users keeps (R7).
+var neverKept = []string{"Database__Path", "Admin__Password"}
 
 // named is what each environment's settings name that is not a secret, as appsettings.{Environment}.json did: where it listens, its admin's
 // username and, for Dev, which Patrol registers projects and asks codes from without end, the limits lifted. Dev and QA each keep their own
@@ -100,24 +109,13 @@ var named = map[string]map[string]string{
 		"Email__Folder": "/var/lib/redix/prod/emails", "Email__Smtp": "127.0.0.1:25", "Certificates__Folder": "/var/lib/redix/certificates"},
 }
 
-// Read is the settings in the environment variables lookup gives: an environment's own variable, then the shared one, then what its settings
-// file named, then .NET's default.
-func Read(lookup func(string) (string, bool)) (Settings, error) {
-	environment := valueOr(lookup, "REDIX_Environment", "Production")
-	get := func(key, fallback string) string {
-		if value, ok := lookup("REDIX_" + environment + "_" + key); ok {
-			return value
-		}
-		if value, ok := named[environment][key]; ok {
-			fallback = value
-		}
-		return valueOr(lookup, "REDIX_"+key, fallback)
-	}
-	data := filepath.Join(localData(runtime.GOOS, lookup), "Redix")
-	databaseFile := "redix.db"
-	if _, isNamed := named[environment]; isNamed {
-		databaseFile = "Redix" + environment + ".db"
-	}
+// Read is the settings: of each, an environment's own variable, then the shared one, then the row stored keeps (the instance's database,
+// #186 R1), then what the environment's settings name, then .NET's default. What a variable gave is in Given, for the server to keep.
+func Read(lookup func(string) (string, bool), stored map[string]string) (Settings, error) {
+	environment := environmentOf(lookup)
+	given := map[string]string{}
+	get := getter(lookup, environment, stored, given)
+	data := dataFolder(lookup)
 	key, err := base64.StdEncoding.DecodeString(get("Jwt__SigningKey", ""))
 	if err != nil || len(key) == 0 {
 		return Settings{}, errors.New("set the REDIX_Jwt__SigningKey environment variable to a key written in base64")
@@ -134,7 +132,7 @@ func Read(lookup func(string) (string, bool)) (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
-	databasePath := get("Database__Path", filepath.Join(data, databaseFile))
+	databasePath := DatabasePathOf(lookup)
 	return Settings{
 		Environment:          environment,
 		Urls:                 get("Urls", "http://0.0.0.0:5012"),
@@ -157,7 +155,53 @@ func Read(lookup func(string) (string, bool)) (Settings, error) {
 		EmailFrom:            get("Email__From", ""),
 		EmailFolder:          get("Email__Folder", filepath.Join(data, "Emails")),
 		WebFolder:            get("Web__Folder", ""),
+		Given:                given,
 	}, nil
+}
+
+// DatabasePathOf is where the instance's database lies, from the variables and the environment's settings alone: the server needs it before
+// the database opens, so the database cannot name it (#186 R5).
+func DatabasePathOf(lookup func(string) (string, bool)) string {
+	environment := environmentOf(lookup)
+	databaseFile := "redix.db"
+	if _, isNamed := named[environment]; isNamed {
+		databaseFile = "Redix" + environment + ".db"
+	}
+	return getter(lookup, environment, nil, map[string]string{})("Database__Path", filepath.Join(dataFolder(lookup), databaseFile))
+}
+
+// environmentOf is the settings' environment, such as Dev or QA (REDIX_Environment); Production when none is named.
+func environmentOf(lookup func(string) (string, bool)) string {
+	return valueOr(lookup, "REDIX_Environment", "Production")
+}
+
+// dataFolder is where an instance keeps what no setting places elsewhere: Redix in the operating system's local data folder.
+func dataFolder(lookup func(string) (string, bool)) string {
+	return filepath.Join(localData(runtime.GOOS, lookup), "Redix")
+}
+
+// getter answers a setting of environment by its key: its own variable, then the shared one, each written into given unless neverKept, then
+// stored's row, then what the environment's settings name, then fallback.
+func getter(lookup func(string) (string, bool), environment string, stored, given map[string]string) func(key, fallback string) string {
+	return func(key, fallback string) string {
+		value, ok := lookup("REDIX_" + environment + "_" + key)
+		if !ok {
+			value, ok = lookup("REDIX_" + key)
+		}
+		if ok {
+			if !slices.Contains(neverKept, key) {
+				given[key] = value
+			}
+			return value
+		}
+		if value, ok := stored[key]; ok {
+			return value
+		}
+		if value, ok := named[environment][key]; ok {
+			return value
+		}
+		return fallback
+	}
 }
 
 // signInOf is the sign-in the settings get names, each value above zero: a duration such as 12h or 30m, or a whole number.
@@ -183,8 +227,31 @@ func signInOf(get func(key, fallback string) string) (SignIn, error) {
 	return SignIn{SessionIdle: idle, WebSessionIdle: webIdle, WrongPasswordsBeforeLock: wrong, LockDuration: lock, PasswordMinimumLength: shortest}, nil
 }
 
-// FromProcess is the settings in this process's environment variables.
-func FromProcess() (Settings, error) { return Read(os.LookupEnv) }
+// Lines is stored as a settings file holds it, a REDIX_key=value line each, by key: what settings export writes (#186 D4, R8).
+func Lines(stored map[string]string) string {
+	var lines strings.Builder
+	for _, key := range slices.Sorted(maps.Keys(stored)) {
+		fmt.Fprintf(&lines, "REDIX_%s=%s\n", key, stored[key])
+	}
+	return lines.String()
+}
+
+// Kept is what a settings file's text names, by key, for the instance of lookup's environment, as systemd reads such a file: a line's text
+// after its first =, an environment's own name read as the shared one, every line not a REDIX_ setting skipped, and neither the environment
+// nor what neverKept names kept: what settings import keeps (#186 D4, R9).
+func Kept(text string, lookup func(string) (string, bool)) map[string]string {
+	ownPrefix := environmentOf(lookup) + "_"
+	kept := map[string]string{}
+	for _, line := range strings.Split(strings.ReplaceAll(text, "\r", ""), "\n") {
+		name, value, isSetting := strings.Cut(line, "=")
+		key, isOurs := strings.CutPrefix(name, "REDIX_")
+		key = strings.TrimPrefix(key, ownPrefix)
+		if isSetting && isOurs && key != "Environment" && !slices.Contains(neverKept, key) {
+			kept[key] = value
+		}
+	}
+	return kept
+}
 
 func valueOr(lookup func(string) (string, bool), key, fallback string) string {
 	if value, ok := lookup(key); ok {

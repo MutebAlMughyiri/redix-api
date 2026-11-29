@@ -486,6 +486,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.projectsOfUserWithRowsStmt, err = db.PrepareContext(ctx, projectsOfUserWithRows); err != nil {
 		return nil, fmt.Errorf("error preparing query ProjectsOfUserWithRows: %w", err)
 	}
+	if q.publicValuesStmt, err = db.PrepareContext(ctx, publicValues); err != nil {
+		return nil, fmt.Errorf("error preparing query PublicValues: %w", err)
+	}
 	if q.purchaseDetailsOfStmt, err = db.PrepareContext(ctx, purchaseDetailsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query PurchaseDetailsOf: %w", err)
 	}
@@ -656,6 +659,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.saveUserStmt, err = db.PrepareContext(ctx, saveUser); err != nil {
 		return nil, fmt.Errorf("error preparing query SaveUser: %w", err)
+	}
+	if q.saveValueStmt, err = db.PrepareContext(ctx, saveValue); err != nil {
+		return nil, fmt.Errorf("error preparing query SaveValue: %w", err)
 	}
 	if q.setContractPlaceStmt, err = db.PrepareContext(ctx, setContractPlace); err != nil {
 		return nil, fmt.Errorf("error preparing query SetContractPlace: %w", err)
@@ -1549,6 +1555,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing projectsOfUserWithRowsStmt: %w", cerr)
 		}
 	}
+	if q.publicValuesStmt != nil {
+		if cerr := q.publicValuesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing publicValuesStmt: %w", cerr)
+		}
+	}
 	if q.purchaseDetailsOfStmt != nil {
 		if cerr := q.purchaseDetailsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing purchaseDetailsOfStmt: %w", cerr)
@@ -1832,6 +1843,11 @@ func (q *Queries) Close() error {
 	if q.saveUserStmt != nil {
 		if cerr := q.saveUserStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing saveUserStmt: %w", cerr)
+		}
+	}
+	if q.saveValueStmt != nil {
+		if cerr := q.saveValueStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing saveValueStmt: %w", cerr)
 		}
 	}
 	if q.setContractPlaceStmt != nil {
@@ -2222,6 +2238,7 @@ type Queries struct {
 	projectsHoldingEntriesStmt          *sql.Stmt
 	projectsOfUserStmt                  *sql.Stmt
 	projectsOfUserWithRowsStmt          *sql.Stmt
+	publicValuesStmt                    *sql.Stmt
 	purchaseDetailsOfStmt               *sql.Stmt
 	reconciliationBalancesOfStmt        *sql.Stmt
 	registerNamesStmt                   *sql.Stmt
@@ -2279,6 +2296,7 @@ type Queries struct {
 	saveSubgroupStmt                    *sql.Stmt
 	saveSupplierStmt                    *sql.Stmt
 	saveUserStmt                        *sql.Stmt
+	saveValueStmt                       *sql.Stmt
 	setContractPlaceStmt                *sql.Stmt
 	setDefaultProjectStmt               *sql.Stmt
 	setDetailsStmt                      *sql.Stmt
@@ -2478,6 +2496,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		projectsHoldingEntriesStmt:          q.projectsHoldingEntriesStmt,
 		projectsOfUserStmt:                  q.projectsOfUserStmt,
 		projectsOfUserWithRowsStmt:          q.projectsOfUserWithRowsStmt,
+		publicValuesStmt:                    q.publicValuesStmt,
 		purchaseDetailsOfStmt:               q.purchaseDetailsOfStmt,
 		reconciliationBalancesOfStmt:        q.reconciliationBalancesOfStmt,
 		registerNamesStmt:                   q.registerNamesStmt,
@@ -2535,6 +2554,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		saveSubgroupStmt:                    q.saveSubgroupStmt,
 		saveSupplierStmt:                    q.saveSupplierStmt,
 		saveUserStmt:                        q.saveUserStmt,
+		saveValueStmt:                       q.saveValueStmt,
 		setContractPlaceStmt:                q.setContractPlaceStmt,
 		setDefaultProjectStmt:               q.setDefaultProjectStmt,
 		setDetailsStmt:                      q.setDetailsStmt,

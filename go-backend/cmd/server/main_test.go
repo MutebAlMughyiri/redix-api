@@ -171,6 +171,10 @@ func TestTheServerRefusesToStartOnWhatItCannotWorkWith(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
+		"an empty database and no first admin's password, which is never kept (#186 R7)": func(t *testing.T) {
+			settings(t, "http://"+freeAddress(t))
+			t.Setenv("REDIX_Admin__Password", "")
+		},
 		"an address that is not one": func(t *testing.T) { settings(t, "http://[::1") },
 		"a domain whose HTTP port is taken, so it could never be proven": func(t *testing.T) {
 			withDomain(t, freeAddress(t), busy.Addr().String())
@@ -346,5 +350,50 @@ func TestR17_ABodyOverTheConfiguredSizeIsRefused(t *testing.T) {
 		if refused := response.StatusCode == http.StatusBadRequest; refused != want {
 			t.Errorf("a body of %d bytes answered %d", size, response.StatusCode)
 		}
+	}
+}
+
+// redix-api #186 D4, R8, R9: settings import keeps what a settings file names, the first admin's password and where the database is left out;
+// settings export writes every setting kept, as such a file holds them; the server, started with no variable for a setting, reads its row;
+// and any other word stops it, naming the three.
+func TestR186_TheServerImportsExportsAndReadsItsSettings(t *testing.T) {
+	address := freeAddress(t)
+	settings(t, "http://"+freeAddress(t))
+	file := filepath.Join(t.TempDir(), "qa.env")
+	text := "# qa\nREDIX_Environment=QA\nREDIX_Test_Urls=http://" + address + "\nREDIX_Email__From=no-reply@redix.example\nREDIX_Admin__Password=never\n"
+	if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(context.Background(), quiet, []string{"settings", "import", file}); err != nil {
+		t.Fatal(err)
+	}
+	read, write, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := os.Stdout
+	os.Stdout = write
+	err = run(context.Background(), quiet, []string{"settings", "export"})
+	os.Stdout = saved
+	_ = write.Close()
+	exported, _ := io.ReadAll(read)
+	if err != nil || !strings.Contains(string(exported), "REDIX_Urls=http://"+address+"\n") || !strings.Contains(string(exported), "REDIX_Email__From=no-reply@redix.example\n") ||
+		strings.Contains(string(exported), "never") || strings.Contains(string(exported), "Database__Path") {
+		t.Fatalf("exported (%v):\n%s", err, exported)
+	}
+	t.Setenv("REDIX_Urls", "")
+	os.Unsetenv("REDIX_Urls")
+	ctx, stop := context.WithCancel(context.Background())
+	stopped := make(chan error, 1)
+	go func() { stopped <- run(ctx, quiet, nil) }()
+	if body := firstAnswer("http://" + address + "/health"); !strings.Contains(body, "Healthy") {
+		t.Errorf("the server did not listen where its row says: %q", body)
+	}
+	stop()
+	if err := <-stopped; err != nil {
+		t.Errorf("stopped with %v", err)
+	}
+	if err := run(context.Background(), quiet, []string{"settings", "show"}); err == nil || !strings.Contains(err.Error(), "settings export") {
+		t.Errorf("an unknown word: %v", err)
 	}
 }

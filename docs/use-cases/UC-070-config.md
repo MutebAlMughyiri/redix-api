@@ -8,7 +8,7 @@
 
 ## How it works
 
-`config_values` holds one row per value: a `Key` and its `Value` as text. `GET /config` answers every row by its key, to anyone, so a value here is never a secret: secrets stay in environment variables.
+`config_values` holds one row per setting: its `key`, its `value` as text, and `is_public`, whether the app may read it. Since redix-api #186 "Settings in the database" every setting an instance needs is a row here, its token key and the mail's relay among them, hidden; `GET /config` answers the public rows alone, to anyone, so a hidden one reaches no one. A new row is hidden unless marked. The six below are public.
 
 | Key | Starts at | Means |
 | --- | --- | --- |
@@ -58,3 +58,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | The largest picture and file are `pictureLimitBytes` and `fileLimitBytes`, a changed value holding at the next file, and every word naming one says it (#97 D2) | `config.FileLimitsOf`, `attachments.Keep`, `translations.Words` | `TestR97_TheFileLimitsAreTheConfigsAndTheWordsSayThem` |
 | A body past it is refused before any route reads it, on the API and the web alike | `http.MaxBytesHandler` in `serve` | `TestR17_ABodyOverTheConfiguredSizeIsRefused` |
 | A value that is no whole number of megabytes above 0, or none, stops the server at its start, naming the key | `config.RequestSize` | `TestR17_ALargestRequestThatIsNoNumberOfMegabytesIsRefused`, `TestTheServerRefusesToStartOnWhatItCannotWorkWith` |
+| `GET /config` answers the rows marked `is_public` alone; a setting kept by the server is hidden unless marked, and a public one stays public when kept again (#186 R3, R4) | `config.Map`, the `PublicValues` query, `SaveValue` | `TestR186_R3_TheAppReadsOnlyPublicSettings` |
+| Every other setting an instance needs is a hidden row of its own database, read as the server starts after a `REDIX_` variable, which wins and is kept (#186 R1, R6) | `environment.Read`, `config.Stored`, `config.Save` | `TestR186_R1_TheServerReadsItsSettingsFromItsDatabase`, `TestR186_R6_AnEnvironmentValueWinsAndIsSaved` |
+| Where the database lies comes from the environment alone, and the first admin's password is never kept; an empty database with no password set stops the server, naming it (#186 R5, R7) | `environment.DatabasePathOf`, `neverKept`, `auth.SeedAdmin` | `TestR186_R5_WhereTheDatabaseIsComesFromTheEnvironment`, `TestR186_R7_TheFirstAdminsPasswordIsNeverSaved`, `TestR186_R7_NoFirstAdminWithoutAPassword` |
+| `redix-server settings export` writes an instance's settings as a settings file holds them, and `settings import` keeps a file's, so a copied database gets its instance's settings back (#186 R8, R9) | `environment.Lines`, `environment.Kept`, `command` in `cmd/server` | `TestR186_R8_ExportThenImportGivesTheSameSettings` |

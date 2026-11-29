@@ -80,3 +80,24 @@ func TestR17_ALargestRequestThatIsNoNumberOfMegabytesIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// redix-api #186 R3, R4: GET /config answers the settings marked public alone; a setting kept by Save is hidden unless marked, and Save leaves
+// a public one public, so the server's own settings, its keys among them, reach no one.
+func TestR186_R3_TheAppReadsOnlyPublicSettings(t *testing.T) {
+	api := testapi.New(t)
+	err := config.Save(context.Background(), api.Database, map[string]string{"Jwt__SigningKey": "secret-key", "vatRatePercent": "15"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := values(t, api)
+	if _, answered := got["Jwt__SigningKey"]; answered {
+		t.Errorf("a hidden setting was answered: %v", got)
+	}
+	if got["vatRatePercent"] != "15" {
+		t.Errorf("a public setting saved again left the answer: %v", got)
+	}
+	stored, err := config.Stored(context.Background(), api.Database)
+	if err != nil || stored["Jwt__SigningKey"] != "secret-key" {
+		t.Errorf("the server reads every setting, hidden ones too: %v %v", stored["Jwt__SigningKey"], err)
+	}
+}

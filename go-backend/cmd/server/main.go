@@ -42,20 +42,29 @@ func main() {
 	}
 }
 
-// run serves the API until ctx ends, as systemd's stop ends it; with the argument migrate, it brings the database up to date and stops.
+// run serves the API until ctx ends, as systemd's stop ends it, or does what args name and stops (command). It opens the database first,
+// where the variables place it (redix-api #186 R5), reads its settings from the variables and the database, and keeps in the database what a
+// variable gave (R6).
 func run(ctx context.Context, logger *slog.Logger, args []string) error {
-	settings, err := environment.FromProcess()
-	if err != nil {
-		return err
-	}
-	database, err := db.Open(ctx, settings.DatabasePath)
+	databasePath := environment.DatabasePathOf(os.LookupEnv)
+	database, err := db.Open(ctx, databasePath)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = database.Close() }()
-	if len(args) > 0 && args[0] == "migrate" {
-		logger.Info("the database's schema is up to date", "path", settings.DatabasePath)
-		return nil
+	if len(args) > 0 {
+		return command(ctx, logger, database, databasePath, args)
+	}
+	stored, err := config.Stored(ctx, database)
+	if err != nil {
+		return err
+	}
+	settings, err := environment.Read(os.LookupEnv, stored)
+	if err != nil {
+		return err
+	}
+	if err := config.Save(ctx, database, settings.Given); err != nil {
+		return err
 	}
 	requestSize, err := config.RequestSize(ctx, database)
 	if err != nil {
@@ -79,6 +88,32 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 		return problem.Traced(incidents.Recorded(door, failures, logger, now))
 	}
 	return serve(ctx, logger, settings, requestSize, recorded(doors.API), recorded(doors.Pages))
+}
+
+// command does what args name, on the database at databasePath, which opening it brought up to date, and stops (redix-api #186 D4):
+// migrate, for that alone; settings export, which writes every setting the database keeps as a settings file holds them; settings import
+// <file>, which keeps what a settings file names. setup.sh reads and seeds an instance through them, and copying a database into another
+// instance keeps that one's settings by exporting them before and importing them after (R8, R9).
+func command(ctx context.Context, logger *slog.Logger, database db.DB, databasePath string, args []string) error {
+	switch {
+	case len(args) == 1 && args[0] == "migrate":
+		logger.Info("the database's schema is up to date", "path", databasePath)
+		return nil
+	case len(args) == 2 && args[0] == "settings" && args[1] == "export":
+		stored, err := config.Stored(ctx, database)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Print(environment.Lines(stored))
+		return err
+	case len(args) == 3 && args[0] == "settings" && args[1] == "import":
+		text, err := os.ReadFile(args[2])
+		if err != nil {
+			return err
+		}
+		return config.Save(ctx, database, environment.Kept(string(text), os.LookupEnv))
+	}
+	return fmt.Errorf("the server takes migrate, settings export or settings import <file>, not %q", args)
 }
 
 // serve answers until ctx ends: the API on the first of Urls and, when Web__Urls names one, the web's pages on its first (redix-api #161 S14).

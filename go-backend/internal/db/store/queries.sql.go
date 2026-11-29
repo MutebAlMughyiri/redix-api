@@ -4542,6 +4542,39 @@ func (q *Queries) ProjectsOfUserWithRows(ctx context.Context, userID uuid.UUID) 
 	return items, nil
 }
 
+const publicValues = `-- name: PublicValues :many
+SELECT key, value FROM config_values WHERE is_public = 1
+`
+
+type PublicValuesRow struct {
+	Key   string
+	Value string
+}
+
+// The settings the app may read, by key: GET /config answers these alone (#186 R3).
+func (q *Queries) PublicValues(ctx context.Context) ([]PublicValuesRow, error) {
+	rows, err := q.query(ctx, q.publicValuesStmt, publicValues)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PublicValuesRow
+	for rows.Next() {
+		var i PublicValuesRow
+		if err := rows.Scan(&i.Key, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const purchaseDetailsOf = `-- name: PurchaseDetailsOf :many
 SELECT purchase_details.entry_id, purchase_details.supplier_id FROM json_each(?1) AS named CROSS JOIN purchase_details ON purchase_details.entry_id = named.value
 `
@@ -5521,6 +5554,23 @@ func (q *Queries) SaveUser(ctx context.Context, arg SaveUserParams) error {
 	return err
 }
 
+const saveValue = `-- name: SaveValue :exec
+INSERT INTO config_values (id, key, value) VALUES (?1, ?2, ?3)
+ON CONFLICT (key) DO UPDATE SET value = excluded.value
+`
+
+type SaveValueParams struct {
+	ID    uuid.UUID
+	Key   string
+	Value string
+}
+
+// Keeps a setting's value, adding it hidden when it is new and leaving whether a kept one is public as it is (#186 R4, R6).
+func (q *Queries) SaveValue(ctx context.Context, arg SaveValueParams) error {
+	_, err := q.exec(ctx, q.saveValueStmt, saveValue, arg.ID, arg.Key, arg.Value)
+	return err
+}
+
 const setContractPlace = `-- name: SetContractPlace :exec
 UPDATE contracts SET sort_order = ?1 WHERE id = ?2
 `
@@ -6364,7 +6414,7 @@ type ValuesRow struct {
 
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
-// Every configurable value, by its key.
+// Every setting, by its key: the server's own readers' (redix-api #186 R1).
 func (q *Queries) Values(ctx context.Context) ([]ValuesRow, error) {
 	rows, err := q.query(ctx, q.valuesStmt, values)
 	if err != nil {
