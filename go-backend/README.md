@@ -114,8 +114,9 @@ Every run, the first or a new version, from go-backend in Git Bash (`make build`
 It ends by listing the services, each instance's certificate and whether the mail relay is reached, and prints the DNS records the names and
 the mail need. It sends no request to the API.
 
-The mail leaves through Brevo's relay (redix-api #147, the owner, 29 Nov 2026), since the company blocks port 25 out: Brevo's free account
-holds the domain, authenticated in its Senders, Domains & Dedicated IPs page, and prod.env carries its SMTP login and key.
+The mail leaves through Resend's relay (redix-api #147, the owner, 29 Nov 2026), since the company blocks port 25 out: Resend's free account
+holds the domain, verified with the records it adds under it (its own return path and DKIM, so the domain's SPF record stays as the script
+prints it), and prod's settings carry its login, the word `resend`, and an API key with sending access.
 
 ### Copying an instance by hand
 

@@ -81,7 +81,7 @@ for instance in "${instances[@]}"; do
 done
 [[ -n $(setting prod REDIX_Certificates__Proves) ]] || stop "REDIX_Certificates__Proves is not set for prod: production's port 80 proves qa's and dev's names"
 for key in REDIX_Email__RelayLogin REDIX_Email__RelayKey; do
-  [[ -n $(setting prod "$key") ]] || stop "$key is not set for prod: the mail leaves through Brevo's relay (step 7)"
+  [[ -n $(setting prod "$key") ]] || stop "$key is not set for prod: the mail leaves through Resend's relay (step 7)"
 done
 # The mail leaves under production's name, whichever instance sends it.
 domain=$(setting prod REDIX_Domain)
@@ -138,10 +138,11 @@ if [[ $(typst --version 2>/dev/null) != "typst $typst_version "* ]]; then
   install -m 755 "$download/typst" /usr/local/bin/typst
 fi
 
-say "7. Email: Postfix sends from this machine alone, OpenDKIM signs it (R12), Brevo's relay carries it"
-# The company blocks port 25 out (#147, Q7), the one way a mail server reaches another, so Postfix hands each signed message to Brevo's
-# relay on 587, which delivers it (the owner, 29 Nov 2026). Should port 25 open, the relay's four settings go and mail leaves directly.
-relay='[smtp-relay.brevo.com]:587'
+say "7. Email: Postfix sends from this machine alone, OpenDKIM signs it (R12), Resend's relay carries it"
+# The company blocks port 25 out (#147, Q7), the one way a mail server reaches another, so Postfix hands each signed message to Resend's
+# relay on 587, which delivers it (the owner, 29 Nov 2026: Resend's free plan, Brevo asking an SMS code he could not receive). Its login is
+# the word resend, its key an API key with sending access. Should port 25 open, the relay's four settings go and mail leaves directly.
+relay='[smtp.resend.com]:587'
 (umask 077 && printf '%s %s:%s\n' "$relay" "$(setting prod REDIX_Email__RelayLogin)" "$(setting prod REDIX_Email__RelayKey)" > /etc/postfix/sasl_passwd.new)
 installs /etc/postfix/sasl_passwd.new /etc/postfix/sasl_passwd 600 && postmap /etc/postfix/sasl_passwd
 rm /etc/postfix/sasl_passwd.new
@@ -191,10 +192,10 @@ for instance in "${instances[@]}"; do
   web_url=$(setting "$instance" REDIX_Web__Urls)
   if [[ -n $web_url ]]; then printf '%s web, https://%s:%s\n' "$instance" "$name" "${web_url##*:}"; fi
 done
-if timeout 5 bash -c "exec 3<>/dev/tcp/smtp-relay.brevo.com/587" 2>/dev/null; then
-  echo "The mail relay: smtp-relay.brevo.com:587 reached"
+if timeout 5 bash -c "exec 3<>/dev/tcp/smtp.resend.com/587" 2>/dev/null; then
+  echo "The mail relay: smtp.resend.com:587 reached"
 else
-  echo "The mail relay: smtp-relay.brevo.com:587 NOT reached - every message waits in Postfix's queue"
+  echo "The mail relay: smtp.resend.com:587 NOT reached - every message waits in Postfix's queue"
 fi
 
 say "10. The DNS records: each instance's name (R25), the mail's (R13), and this server's reverse DNS, set in the company's panel"
@@ -203,7 +204,7 @@ for instance in "${instances[@]}"; do
 done
 cat <<EOF
 $(hostname -I | awk '{print $1}')  PTR  $domain.
-$domain.         TXT  "v=spf1 a:$domain include:_spf.mx.cloudflare.net include:spf.brevo.com -all"
+$domain.         TXT  "v=spf1 a:$domain include:_spf.mx.cloudflare.net -all"
 _dmarc.$domain.  TXT  "v=DMARC1; p=quarantine"
 EOF
 cat "$keys/redix.txt"
