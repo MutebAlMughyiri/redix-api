@@ -73,6 +73,19 @@ func TestWeb_R1_TheRightPasswordOpensTheShellWithItsMotion(t *testing.T) {
 	has(t, signing.Body.String(), `id="myAccount.signOut"`)
 }
 
+// redix-api #91 R1, R3: the web signs a person in with their email where the username goes, through the rule the app's sign-in shares.
+func TestWeb_R91_APersonSignsInWithTheirEmail(t *testing.T) {
+	api := testapi.New(t)
+	id, _ := api.Person("User A")
+	api.Exec("UPDATE users SET email = 'user.a@redix.example' WHERE id = ?", id.String())
+	browser := api.Browser()
+	signing := browser.Send("POST", "/sign-in", url.Values{"username": {"User.A@redix.example"}, "password": {password}})
+	if signing.Code != http.StatusOK {
+		t.Fatalf("sign-in by email: %d %s", signing.Code, signing.Body)
+	}
+	has(t, signing.Body.String(), `id="myAccount.signOut"`)
+}
+
 func TestWeb_R1_AWrongPasswordAnswersTheFormWithTheAppsWords(t *testing.T) {
 	api := testapi.New(t)
 	id, _ := api.Person("User A")
@@ -80,10 +93,10 @@ func TestWeb_R1_AWrongPasswordAnswersTheFormWithTheAppsWords(t *testing.T) {
 	if answered.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("a refusal answers 422, which htmx is told to swap: %d", answered.Code)
 	}
-	has(t, answered.Body.String(), "اسم المستخدم أو كلمة المرور غير صحيحة.")
+	has(t, answered.Body.String(), "اسم المستخدم أو البريد أو كلمة المرور غير صحيح.")
 	has(t, answered.Body.String(), `value="`+id.String()+`"`)
 	unknown := api.Browser().Send("POST", "/sign-in", url.Values{"username": {"nobody"}, "password": {"wrong-1"}})
-	has(t, unknown.Body.String(), "اسم المستخدم أو كلمة المرور غير صحيحة.")
+	has(t, unknown.Body.String(), "اسم المستخدم أو البريد أو كلمة المرور غير صحيح.")
 }
 
 func TestWeb_R1_TheFifthWrongPasswordLocksAsOnThePhone(t *testing.T) {

@@ -83,16 +83,17 @@ type signInRequest struct {
 	Password string `json:"password"`
 }
 
-// SignIn opens a session for username with password on a new device: the rule signIn answers the app with, which the web's sign-in shares
-// (redix-api #161 S1). It is the session, or the refusal signIn describes; the error is the database's.
-func (s Sessions) SignIn(ctx context.Context, username, password string) (Opened, string, error) {
+// SignIn opens a session for the person login names, by username or by email (redix-api #91 R1, accountOf), with password on a new device:
+// the rule signIn answers the app with, which the web's sign-in shares (redix-api #161 S1). An unknown email answers as an unknown username
+// does, invalidCredentials, so no answer tells which addresses have an account (#91 R5). It is the session, or the refusal signIn describes; the error is the database's.
+func (s Sessions) SignIn(ctx context.Context, login, password string) (Opened, string, error) {
 	now := moment.Of(s.clock.Now())
-	user, err := s.database.Queries().UserNamed(ctx, username)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Opened{}, invalidCredentials, nil
-	}
+	user, found, err := accountOf(ctx, s.database.Queries(), login)
 	if err != nil {
 		return Opened{}, "", err
+	}
+	if !found {
+		return Opened{}, invalidCredentials, nil
 	}
 	checked := credentials.Check(user.PasswordHash, password)
 	var opened Opened

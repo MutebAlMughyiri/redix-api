@@ -179,3 +179,31 @@ func TestUC062_SigningOutEndsThisSessionOnly(t *testing.T) {
 		t.Errorf("the other session: %d", code)
 	}
 }
+
+// redix-api #91 R1, R7: a person signs in with their email where the username goes, in any case of its letters, with their password; the
+// username still signs in as before.
+func TestR91_R1_APersonSignsInWithTheirEmailInAnyCase(t *testing.T) {
+	a := newAPI(t, false)
+	a.Exec("UPDATE users SET email = 'manager@redix.example' WHERE username = 'Manager'")
+	for _, login := range []string{"manager@redix.example", "Manager@Redix.Example", " manager@redix.example ", "Manager"} {
+		if code, answer := a.signIn(login, password); code != 200 || answer["username"] != "Manager" {
+			t.Errorf("%q: %d %v", login, code, answer)
+		}
+	}
+}
+
+// redix-api #91 R5: an email no account holds answers as a wrong username does, and a wrong password typed with the email counts toward the
+// account's lock as one typed with the username does.
+func TestR91_R5_AWrongEmailAnswersAsAWrongUsernameAndCountsTowardTheLock(t *testing.T) {
+	a := newAPI(t, false)
+	a.Exec("UPDATE users SET email = 'manager@redix.example' WHERE username = 'Manager'")
+	if code, answer := a.signIn("nobody@redix.example", password); code != 401 || answer["code"] != "invalidCredentials" {
+		t.Errorf("unknown email: %d %v", code, answer)
+	}
+	for i := 1; i <= 5; i++ {
+		a.signIn("MANAGER@redix.example", "Wrong-password-1")
+	}
+	if code, answer := a.signIn("Manager", password); code != 401 || answer["code"] != "accountLocked" {
+		t.Errorf("after five wrong passwords by email: %d %v", code, answer)
+	}
+}

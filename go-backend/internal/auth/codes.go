@@ -107,7 +107,7 @@ func (c Codes) MayAskReset(login string) bool {
 // app with, which the web's Forgot password shares (redix-api #161). It answers nothing either way, so no answer says which accounts exist; a
 // failure is logged.
 func (c Codes) SendResetCode(ctx context.Context, login, language string) {
-	user, found, err := c.accountOf(ctx, login)
+	user, found, err := accountOf(ctx, c.database.Queries(), login)
 	if err != nil {
 		c.log.Error("a reset code was not sent", "error", err)
 		return
@@ -154,7 +154,7 @@ func (c Codes) resetWithCode(w http.ResponseWriter, r *http.Request) {
 // the web's Forgot password shares (redix-api #161). It refuses codeWrong or weakPassword as resetWithCode describes; the error is the database's.
 func (c Codes) ResetWithCode(ctx context.Context, login, typed, newPassword string) (string, error) {
 	now := moment.Of(c.clock.Now())
-	user, _, err := c.accountOf(ctx, login)
+	user, _, err := accountOf(ctx, c.database.Queries(), login)
 	if err != nil {
 		return "", err
 	}
@@ -272,10 +272,10 @@ func (c Codes) ConfirmEmail(ctx context.Context, userID uuid.UUID, typed string)
 	})
 }
 
-// accountOf is the account login names: the one with that username, or else the one with that email (AccountOfAsync).
-func (c Codes) accountOf(ctx context.Context, login string) (store.User, bool, error) {
+// accountOf is the account login names: the one with that username, or else the one with that email, in any case of its letters
+// (AccountOfAsync): how signing in and a forgotten password both find a person (redix-api #91 R1).
+func accountOf(ctx context.Context, read *store.Queries, login string) (store.User, bool, error) {
 	typed := strings.TrimSpace(login)
-	read := c.database.Queries()
 	user, err := read.UserNamed(ctx, typed)
 	if errors.Is(err, sql.ErrNoRows) {
 		user, err = read.UserWithEmail(ctx, typed)

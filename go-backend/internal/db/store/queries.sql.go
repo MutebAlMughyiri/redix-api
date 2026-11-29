@@ -2243,7 +2243,7 @@ func (q *Queries) DocumentsOfContract(ctx context.Context, contractID uuid.UUID)
 }
 
 const emailTaken = `-- name: EmailTaken :one
-SELECT EXISTS (SELECT 1 FROM users WHERE email = ?1 AND id <> ?2) AS taken
+SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower(?1) AND id <> ?2) AS taken
 `
 
 type EmailTakenParams struct {
@@ -6270,10 +6270,10 @@ func (q *Queries) UserNames(ctx context.Context) ([]UserNamesRow, error) {
 }
 
 const userWithEmail = `-- name: UserWithEmail :one
-SELECT id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email FROM users WHERE email = ?1 AND email <> ''
+SELECT id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email FROM users WHERE lower(email) = lower(?1) AND email <> ''
 `
 
-// The user whose email this is; an empty email names nobody.
+// The user whose email this is, in any case of its letters (redix-api #91 R7); an empty email names nobody.
 func (q *Queries) UserWithEmail(ctx context.Context, email string) (User, error) {
 	row := q.queryRow(ctx, q.userWithEmailStmt, userWithEmail, email)
 	var i User

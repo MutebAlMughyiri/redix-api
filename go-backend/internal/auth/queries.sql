@@ -47,11 +47,11 @@ UPDATE devices SET is_revoked = 1 WHERE user_id = sqlc.arg(user_id) AND id <> sq
 SELECT project_id FROM user_default_projects WHERE user_id = sqlc.arg(user_id);
 
 -- name: UserWithEmail :one
--- The user whose email this is; an empty email names nobody.
-SELECT * FROM users WHERE email = sqlc.arg(email) AND email <> '';
+-- The user whose email this is, in any case of its letters (redix-api #91 R7); an empty email names nobody.
+SELECT * FROM users WHERE lower(email) = lower(sqlc.arg(email)) AND email <> '';
 
 -- name: EmailTaken :one
-SELECT EXISTS (SELECT 1 FROM users WHERE email = sqlc.arg(email) AND id <> sqlc.arg(user_id)) AS taken;
+SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower(sqlc.arg(email)) AND id <> sqlc.arg(user_id)) AS taken;
 
 -- name: SetEmail :exec
 UPDATE users SET email = sqlc.arg(email) WHERE id = sqlc.arg(id);

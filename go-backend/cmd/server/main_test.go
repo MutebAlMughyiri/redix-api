@@ -175,6 +175,10 @@ func TestTheServerRefusesToStartOnWhatItCannotWorkWith(t *testing.T) {
 			settings(t, "http://"+freeAddress(t))
 			t.Setenv("REDIX_Admin__Password", "")
 		},
+		"a setting longer than the database keeps, which it cannot save (#186 R6)": func(t *testing.T) {
+			settings(t, "http://"+freeAddress(t))
+			t.Setenv("REDIX_Email__From", strings.Repeat("a", 501))
+		},
 		"an address that is not one": func(t *testing.T) { settings(t, "http://[::1") },
 		"a domain whose HTTP port is taken, so it could never be proven": func(t *testing.T) {
 			withDomain(t, freeAddress(t), busy.Addr().String())

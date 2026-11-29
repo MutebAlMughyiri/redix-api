@@ -10,7 +10,7 @@
 
 | Endpoint | Purpose | Answers |
 | --- | --- | --- |
-| `POST /auth/sign-in` | Checks a username and password and opens a session on a new device | `200` a session; `401` with `code` `invalidCredentials` or `accountLocked` |
+| `POST /auth/sign-in` | Checks a username or an email, and a password, and opens a session on a new device (redix-api #91) | `200` a session; `401` with `code` `invalidCredentials` or `accountLocked` |
 | `POST /auth/refresh` | Renews a session with the device's refresh token, which it replaces | `200` a session; `401` with `code` `sessionExpired` |
 | `POST /auth/forgot-password` | `{ login }`, a username or an email: sends a six-digit code to the account's email, in the language of `Accept-Language`, once the answer has left (redix-api #127, R5) | `202` at once whatever was typed, an unknown account and one with no email included; `429` asked too often |
 | `POST /auth/reset-with-code` | `{ login, code, newPassword }`: replaces the password once the code is right, and signs the person out everywhere | `204`; `400` `codeWrong` or `weakPassword` |
@@ -34,6 +34,8 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | A password is stored only as its hash (NFR-09) | `credentials.Hash`, in ASP.NET Core Identity's format (PBKDF2, HMAC-SHA512, 100,000 iterations), so .NET's hashes still check | `AuthTests.TheRightPasswordOpensASessionWithA15MinuteAccessToken` |
 | The right password opens a session with a 15-minute access token (FR-01, AC-01.1) | `auth.Sessions.SignIn`, `AccessTokens` | `AuthTests.TheRightPasswordOpensASessionWithA15MinuteAccessToken` |
 | A wrong password and an unknown username get the same answer (AC-01.2) | `auth.Sessions.SignIn`, `auth.attempt` | `AuthTests.AWrongPasswordAndAnUnknownUsernameGetTheSameAnswer` |
+| A person signs in with their username or their email, in any case of its letters, with their password; the app and the web through the one rule (redix-api #91 R1, R3, R7) | `auth.accountOf`, which a forgotten password shares, `auth.Sessions.SignIn` | `TestR91_R1_APersonSignsInWithTheirEmailInAnyCase`, `TestWeb_R91_APersonSignsInWithTheirEmail` |
+| An email no account holds answers as an unknown username does, and wrong passwords typed with the email count toward the account's lock (redix-api #91 R5) | `auth.Sessions.SignIn`, `auth.attempt` | `TestR91_R5_AWrongEmailAnswersAsAWrongUsernameAndCountsTowardTheLock` |
 | Five wrong passwords in a row lock the account for 15 minutes (AC-01.2) | `auth.attempt` | `AuthTests.FiveWrongPasswordsInARowLockTheAccountFor15Minutes` |
 | The right password clears the count of wrong ones | `auth.attempt` | `AuthTests.TheRightPasswordClearsTheCountOfWrongOnes` |
 | Someone inactive in every project signs in and renews as anyone does, to his project list, and a wrong password says what it says to anyone (redix-api #126, D3, R10) | `auth.attempt`, `auth.Sessions.Renew` | `AuthTests.R126_D3_SomeoneInactiveInEveryProjectSignsInAndRenewsAsAnyoneDoes`, `R126_R10_SomeoneInactiveInEveryProjectIsToldAWrongPasswordAsAnyoneIs` |
