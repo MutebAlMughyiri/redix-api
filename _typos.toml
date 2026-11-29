@@ -17,6 +17,8 @@ Entrys = "Entrys"
 Anothers = "Anothers"
 # The SMTP command.
 HELO = "HELO"
+# Unicode's class of decimal digits, \p{Nd}, in the new password's pattern, which takes an Arabic digit as well as a Western one (#107 R6).
+Nd = "Nd"
 # The owner's own words, quoted as he typed them.
 poin = "poin"
 reciept = "reciept"
