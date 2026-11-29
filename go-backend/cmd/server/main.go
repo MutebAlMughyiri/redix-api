@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -91,8 +92,9 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 }
 
 // command does what args name, on the database at databasePath, which opening it brought up to date, and stops (redix-api #186 D4):
-// migrate, for that alone; settings export, which writes every setting the database keeps as a settings file holds them; settings import
-// <file>, which keeps what a settings file names. setup.sh reads and seeds an instance through them, and copying a database into another
+// migrate, for that alone; settings export, which writes every setting the database keeps as a settings file holds them; settings import,
+// which keeps what the settings file on its standard input names. It reads the input it was handed rather than reopening a path, which the
+// redix user setup.sh runs it as may not open (found on the server, 30 Nov 2026). setup.sh reads and seeds an instance through them, and copying a database into another
 // instance keeps that one's settings by exporting them before and importing them after (R8, R9).
 func command(ctx context.Context, logger *slog.Logger, database db.DB, databasePath string, args []string) error {
 	switch {
@@ -106,14 +108,14 @@ func command(ctx context.Context, logger *slog.Logger, database db.DB, databaseP
 		}
 		_, err = fmt.Print(environment.Lines(stored))
 		return err
-	case len(args) == 3 && args[0] == "settings" && args[1] == "import":
-		text, err := os.ReadFile(args[2])
+	case len(args) == 2 && args[0] == "settings" && args[1] == "import":
+		text, err := io.ReadAll(os.Stdin)
 		if err != nil {
 			return err
 		}
 		return config.Save(ctx, database, environment.Kept(string(text), os.LookupEnv))
 	}
-	return fmt.Errorf("the server takes migrate, settings export or settings import <file>, not %q", args)
+	return fmt.Errorf("the server takes migrate, settings export or settings import, not %q", args)
 }
 
 // serve answers until ctx ends: the API on the first of Urls and, when Web__Urls names one, the web's pages on its first (redix-api #161 S14).

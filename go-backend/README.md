@@ -24,8 +24,8 @@ Each setting is a row of `config_values` in the instance's own database, by the 
 of that name, `REDIX_` first, wins, and an environment's own, `REDIX_{Environment}_`, wins over it; what a variable gives is kept in the
 database as the server starts, so the PC's scripts work as they did. Two are never kept: `REDIX_Database__Path`, which the server needs to
 find its database, and the first admin's password. `GET /config` answers only the rows marked `is_public`: the six the app reads (UC-070),
-none of these. `redix-server settings export` writes an instance's settings as a settings file holds them, and `redix-server settings import
-<file>` keeps a settings file's.
+none of these. `redix-server settings export` writes an instance's settings as a settings file holds them, and `redix-server settings import`
+keeps the settings file on its standard input.
 
 | Variable | What | Default |
 | --- | --- | --- |
@@ -133,7 +133,7 @@ receiving one's first, and give them back after the copy (#186 R8):
 
     ssh -i ~/.ssh/redix root@<ip> 'runuser -u redix -- env $(cat /etc/redix/qa.env) redix-server settings export > /root/qa-keep.env'
     (stop qa, copy the database in, chown, as above)
-    ssh -i ~/.ssh/redix root@<ip> 'runuser -u redix -- env $(cat /etc/redix/qa.env) redix-server settings import /dev/stdin < /root/qa-keep.env; rm /root/qa-keep.env'
+    ssh -i ~/.ssh/redix root@<ip> 'runuser -u redix -- env $(cat /etc/redix/qa.env) redix-server settings import < /root/qa-keep.env; rm /root/qa-keep.env'
 
 then start it.
 

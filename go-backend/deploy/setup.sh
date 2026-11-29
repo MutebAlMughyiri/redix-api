@@ -66,7 +66,7 @@ for instance in "${instances[@]}"; do
   # the database (D4); the filled one is deleted once kept.
   for file in "/etc/redix/$instance.env" "$here/$instance.env"; do
     if [[ -s $file ]]; then
-      tr -d '\r' < "$file" | runuser -u redix -- env "${start[@]}" /usr/local/bin/redix-server settings import /dev/stdin
+      tr -d '\r' < "$file" | runuser -u redix -- env "${start[@]}" /usr/local/bin/redix-server settings import
       restart_api=true
     fi
   done

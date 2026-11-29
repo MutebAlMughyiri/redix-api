@@ -353,7 +353,7 @@ func TestR17_ABodyOverTheConfiguredSizeIsRefused(t *testing.T) {
 	}
 }
 
-// redix-api #186 D4, R8, R9: settings import keeps what a settings file names, the first admin's password and where the database is left out;
+// redix-api #186 D4, R8, R9: settings import keeps what the settings file on its standard input names, the first admin's password and where the database is left out;
 // settings export writes every setting kept, as such a file holds them; the server, started with no variable for a setting, reads its row;
 // and any other word stops it, naming the three.
 func TestR186_TheServerImportsExportsAndReadsItsSettings(t *testing.T) {
@@ -364,7 +364,16 @@ func TestR186_TheServerImportsExportsAndReadsItsSettings(t *testing.T) {
 	if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := run(context.Background(), quiet, []string{"settings", "import", file}); err != nil {
+	input, err := os.Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = input.Close() }()
+	stdin := os.Stdin
+	os.Stdin = input
+	err = run(context.Background(), quiet, []string{"settings", "import"})
+	os.Stdin = stdin
+	if err != nil {
 		t.Fatal(err)
 	}
 	read, write, err := os.Pipe()
