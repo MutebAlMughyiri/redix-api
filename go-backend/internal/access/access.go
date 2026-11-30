@@ -132,11 +132,12 @@ func (a Access) Holds(projectID uuid.UUID, permission Permission) bool {
 }
 
 // LoadsProjectFiles says whether the person may load a project file into projectID: «ملفات المشروع», and what the file does in their name -
-// approves its rows, records each account's real balance and issues its periodic report - over every table, so nobody does through a file what
-// they could not do by hand (the owner, 24 Nov 2026, findings row 342).
+// records its rows as entries paid from the project's accounts, approves them, records each account's real balance and issues its periodic
+// report - over every table, so nobody does through a file what they could not do by hand (the owner, 24 Nov 2026, findings row 342), and
+// whoever it lets in is never refused row by row after (the owner, 1 Dec 2026, findings row 428).
 func (a Access) LoadsProjectFiles(projectID uuid.UUID) bool {
-	return a.SeesEveryTable(projectID) && a.Holds(projectID, ManageProjectFiles) && a.Holds(projectID, ApproveEntries) && a.Holds(projectID, MoveMoney) &&
-		a.Holds(projectID, GenerateReports)
+	return a.SeesEveryTable(projectID) && a.Holds(projectID, ManageProjectFiles) && a.Holds(projectID, RecordEntries) && a.Holds(projectID, ChargeAnyAccount) &&
+		a.Holds(projectID, ApproveEntries) && a.Holds(projectID, MoveMoney) && a.Holds(projectID, GenerateReports)
 }
 
 // In is what the person holds in projectID: what they hold everywhere first, then the project's own, each once (UserAccess.In); empty, never

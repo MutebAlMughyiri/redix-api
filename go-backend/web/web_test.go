@@ -4986,7 +4986,7 @@ func TestWeb_R342_LoadFileIsGrayForWhoeverMayNotDoWhatLoadingDoes(t *testing.T) 
 	browser.Send("GET", "/", nil)
 	tab := browser.Send("GET", "/tab/loadFile", nil).Body.String()
 	has(t, tab, `<button id="loadFile.load" class="primary small" type="submit" disabled>`)
-	has(t, tab, `<p id="loadFile.gray" class="hint">تحميل ملف المشروع يعتمد قيوده ويسجل الأرصدة الفعلية ويصدر تقريره، فيحتاج رؤية كل الجداول`)
+	has(t, tab, `<p id="loadFile.gray" class="hint">تحميل ملف المشروع يسجل قيوده ويصرفها من حسابات المشروع ويعتمدها ويسجل الأرصدة الفعلية ويصدر تقريره، فيحتاج رؤية كل الجداول`)
 	if code := browser.SendFile("/load-file", "project.json", projectFile(`10.5`), nil).Code; code != http.StatusForbidden {
 		t.Errorf("loading with ManageProjectFiles alone: %d", code)
 	}

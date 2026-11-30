@@ -74,6 +74,10 @@ func TestR342_LoadingNeedsEveryTableAndThePermissionsOfWhatItDoes(t *testing.T) 
 		t.Errorf("with ManageProjectFiles alone: %d, want 403", code)
 	}
 	grant("ApproveEntries", "MoveMoney", "GenerateReports")
+	if code, _ := a.AskWithFile(path, "project.json", fileWithBalance(`10.5`), loader, nil); code != 403 {
+		t.Errorf("without recording entries and paying from any account (findings row 428): %d, want 403", code)
+	}
+	grant("RecordEntries", "ChargeAnyAccount")
 	var table string
 	if err := a.Database.Read.QueryRow(`SELECT subgroups.id FROM subgroups JOIN items ON items.id = subgroups.item_id JOIN categories ON categories.id = items.category_id
 		WHERE categories.project_id = ? LIMIT 1`, id).Scan(&table); err != nil {
