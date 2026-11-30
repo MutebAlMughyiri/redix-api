@@ -5745,18 +5745,22 @@ func (q *Queries) SetUnitName(ctx context.Context, arg SetUnitNameParams) error 
 	return err
 }
 
-const spendCode = `-- name: SpendCode :exec
-UPDATE email_codes SET used_at = ?1 WHERE id = ?2
+const spendCode = `-- name: SpendCode :execrows
+UPDATE email_codes SET used_at = ?1 WHERE id = ?2 AND used_at = ?3
 `
 
 type SpendCodeParams struct {
 	UsedAt moment.Moment
 	ID     uuid.UUID
+	Unused moment.Moment
 }
 
-func (q *Queries) SpendCode(ctx context.Context, arg SpendCodeParams) error {
-	_, err := q.exec(ctx, q.spendCodeStmt, spendCode, arg.UsedAt, arg.ID)
-	return err
+func (q *Queries) SpendCode(ctx context.Context, arg SpendCodeParams) (int64, error) {
+	result, err := q.exec(ctx, q.spendCodeStmt, spendCode, arg.UsedAt, arg.ID, arg.Unused)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const structureSourceOf = `-- name: StructureSourceOf :many

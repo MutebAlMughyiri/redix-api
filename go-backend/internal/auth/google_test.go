@@ -100,6 +100,19 @@ func TestR188_R8_TheHandOffCodeOpensOnceAndOnlyForTheAppThatBegan(t *testing.T) 
 	}
 }
 
+// Findings row 426: requests that carry the same hand-off code at the same moment open one session between them, never one each.
+func TestRow426_AHandOffCodeOpensOnceEvenWhenRequestsCarryItAtOnce(t *testing.T) {
+	a, google := googled(t)
+	link := a.throughGoogle(google)
+	body := `{"userId":"` + link.Get("user") + `","code":"` + link.Get("code") + `","verifier":"` + verifier + `"}`
+	if got := a.atOnce("/auth/google/finish", body, "", 200); got != 1 {
+		t.Errorf("sessions opened: %d", got)
+	}
+	if got := a.Count("SELECT count(*) FROM devices"); got != 1 {
+		t.Errorf("devices: %d", got)
+	}
+}
+
 // redix-api #188 R4: an email Google proved that no account holds sends the app googleNoAccount and makes no account; an email Google has not
 // verified opens nothing.
 func TestR188_R4_NoAccountHoldsTheEmailOrGoogleHasNotVerifiedIt(t *testing.T) {

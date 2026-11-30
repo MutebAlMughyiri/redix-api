@@ -172,8 +172,11 @@ func (c Codes) ResetWithCode(ctx context.Context, login, typed, newPassword stri
 	if !users.KeepsPolicy(newPassword, user.Username, c.shortest) {
 		return weakPassword, nil
 	}
-	return "", c.database.InTx(ctx, func(q *store.Queries) error {
-		if err := q.SpendCode(ctx, store.SpendCodeParams{ID: code.ID, UsedAt: now}); err != nil {
+	refusal := ""
+	err = c.database.InTx(ctx, func(q *store.Queries) error {
+		spent, err := spend(ctx, q, code, now)
+		if err != nil || !spent {
+			refusal = codeWrong
 			return err
 		}
 		reset, err := users.ResetPassword(ctx, q, user, newPassword, false)
@@ -182,6 +185,7 @@ func (c Codes) ResetWithCode(ctx context.Context, login, typed, newPassword stri
 		}
 		return history.Write(ctx, q, now, user.ID, history.ResetPassword, users.Change(user, reset))
 	})
+	return refusal, err
 }
 
 // changeEmailRequest is the body POST /me/email reads (UC-010).
@@ -265,8 +269,12 @@ func (c Codes) ConfirmEmail(ctx context.Context, userID uuid.UUID, typed string)
 		return changes.Refuse(status, refusal)
 	}
 	return c.database.InTx(ctx, func(q *store.Queries) error {
-		if err := q.SpendCode(ctx, store.SpendCodeParams{ID: code.ID, UsedAt: now}); err != nil {
+		spent, err := spend(ctx, q, code, now)
+		if err != nil {
 			return err
+		}
+		if !spent {
+			return changes.Refuse(http.StatusBadRequest, codeWrong)
 		}
 		changed, err := users.ChangeEmail(ctx, q, user, code.Email)
 		if err != nil {
@@ -304,9 +312,19 @@ func (c Codes) TakeHandOff(ctx context.Context, userID uuid.UUID, code, verifier
 	if err != nil || !right {
 		return false, err
 	}
-	return true, c.database.InTx(ctx, func(q *store.Queries) error {
-		return q.SpendCode(ctx, store.SpendCodeParams{ID: handOff.ID, UsedAt: now})
+	taken := false
+	err = c.database.InTx(ctx, func(q *store.Queries) error {
+		taken, err = spend(ctx, q, handOff, now)
+		return err
 	})
+	return taken, err
+}
+
+// spend marks code used at now, unless a request carrying it at the same moment spent it first: false then, which every caller answers as a
+// wrong code, so a code opens once however many requests carry it (findings row 426).
+func spend(ctx context.Context, q *store.Queries, code store.EmailCode, now moment.Moment) (bool, error) {
+	spent, err := q.SpendCode(ctx, store.SpendCodeParams{ID: code.ID, UsedAt: now, Unused: moment.Never})
+	return spent == 1, err
 }
 
 // CodeDigits is how many digits a code an email carries has: the number make draws, and the length the web's code fields hold the browser to and

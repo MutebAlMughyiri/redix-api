@@ -75,5 +75,5 @@ SELECT * FROM email_codes WHERE user_id = sqlc.arg(user_id) AND purpose = sqlc.a
 -- Counts one try of a code, only while it has tries left, so two tries at once never both count as the last.
 UPDATE email_codes SET tries = tries + 1 WHERE id = sqlc.arg(id) AND tries < sqlc.arg(tries_allowed);
 
--- name: SpendCode :exec
-UPDATE email_codes SET used_at = sqlc.arg(used_at) WHERE id = sqlc.arg(id);
+-- name: SpendCode :execrows
+UPDATE email_codes SET used_at = sqlc.arg(used_at) WHERE id = sqlc.arg(id) AND used_at = sqlc.arg(unused);
