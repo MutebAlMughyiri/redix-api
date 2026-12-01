@@ -423,7 +423,7 @@ const listKeys = selectRow + `const row = event.target.closest('tr[hx-get]'); if
 // postedIDs is the ids a reorder posts in their new order, comma separated, leaving out what is no id (findings row 386).
 func postedIDs(r *http.Request) []uuid.UUID {
 	var ids []uuid.UUID
-	for _, id := range strings.Split(r.PostFormValue("ids"), ",") {
+	for id := range strings.SplitSeq(r.PostFormValue("ids"), ",") {
 		if parsed, err := uuid.Parse(id); err == nil {
 			ids = append(ids, parsed)
 		}

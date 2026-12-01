@@ -420,8 +420,7 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 	err = s.change(r, p, func(c changes.Change) error {
 		return keep(c, form.request(entryID, send))
 	})
-	var refused changes.Refusal
-	if errors.As(err, &refused) {
+	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
 		form.refused = refusedColumn(refused)
 	}
 	if form.said.refusal, err = refusalOf("expenses", err); err != nil {

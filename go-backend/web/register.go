@@ -114,7 +114,7 @@ func (s site) register(w http.ResponseWriter, r *http.Request) {
 	}
 	startDate, _ := time.Parse(time.DateOnly, typed.startDate)
 	_, _, refusal, err := projects.Register(r.Context(), s.Database, s.Clock.Now(), projects.Registration{
-		Start:       projects.Start{Name: typed.name, StartDate: moment.Date{Time: startDate}, Units: typed.units, Description: typed.description, Partners: typed.partners},
+		Name: typed.name, StartDate: moment.Date{Time: startDate}, Units: typed.units, Description: typed.description, Partners: typed.partners,
 		DisplayName: typed.displayName, Username: typed.username, Mobile: typed.mobile, Password: r.PostFormValue("password")}, s.SignIn.PasswordMinimumLength)
 	if err != nil {
 		failed(w)

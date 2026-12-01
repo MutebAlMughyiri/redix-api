@@ -284,8 +284,7 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request) {
 		accountID, err = accounts.Add(c, typed.name, accountTypeOf(typed.kind), typed.custodian)
 		return err
 	})
-	var refused changes.Refusal
-	if errors.As(err, &refused) {
+	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
 		s.accountFormOf(w, r, p, editing, typed, "accounts."+refused.Code)
 		return
 	}
@@ -385,8 +384,7 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request) {
 	date, _ := time.Parse(time.DateOnly, r.PostFormValue("date"))
 	request := accounts.TransferRequest{FromAccountID: from, ToAccountID: to, Amount: amount.Number, Date: moment.Date{Time: date}, Notes: r.PostFormValue("notes")}
 	err := s.change(r, p, func(c changes.Change) error { return accounts.Transfer(c, request) })
-	var refused changes.Refusal
-	if errors.As(err, &refused) {
+	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
 		s.transferFormOf(w, r, p, r.PostForm, "transfers."+refused.Code)
 		return
 	}

@@ -87,7 +87,7 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	content, _, err := attachments.FormFile(r)
-	answer := loaded{said: said{refusal: p.loadFileGray()}}
+	answer := loaded{refusal: p.loadFileGray()}
 	switch {
 	case err != nil:
 		answer.refusal = "documents.fileRequired"
@@ -174,7 +174,7 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request) {
 	}
 	preview := step == "preview"
 	content, _, err := attachments.FormFile(r)
-	answer := retrieved{said: said{refusal: "projects.retrieve.projectFinished"}}
+	answer := retrieved{refusal: "projects.retrieve.projectFinished"}
 	switch {
 	case err != nil:
 		answer.refusal = "documents.fileRequired"

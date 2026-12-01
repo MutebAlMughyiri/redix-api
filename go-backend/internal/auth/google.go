@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -71,9 +72,7 @@ const googleCookie = "redix_google"
 func (g Google) Begin(w http.ResponseWriter, r *http.Request, callback, language string, carried url.Values) {
 	state, verifier := randomText(), randomText()
 	kept := url.Values{"state": {state}, "verifier": {verifier}}
-	for key, values := range carried {
-		kept[key] = values
-	}
+	maps.Copy(kept, carried)
 	keepGoogleCookie(w, callback, kept.Encode(), 10*time.Minute)
 	asked := url.Values{"client_id": {g.clientID}, "redirect_uri": {addressOf(r, callback)}, "response_type": {"code"}, "scope": {"openid email"},
 		"state": {state}, "code_challenge": {ChallengeOf(verifier)}, "code_challenge_method": {"S256"}, "prompt": {"select_account"}, "hl": {language}}

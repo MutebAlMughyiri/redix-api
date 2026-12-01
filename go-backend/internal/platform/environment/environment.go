@@ -247,7 +247,7 @@ func Lines(stored map[string]string) string {
 func Kept(text string, lookup func(string) (string, bool)) map[string]string {
 	ownPrefix := environmentOf(lookup) + "_"
 	kept := map[string]string{}
-	for _, line := range strings.Split(strings.ReplaceAll(text, "\r", ""), "\n") {
+	for line := range strings.SplitSeq(strings.ReplaceAll(text, "\r", ""), "\n") {
 		name, value, isSetting := strings.Cut(line, "=")
 		key, isOurs := strings.CutPrefix(name, "REDIX_")
 		key = strings.TrimPrefix(key, ownPrefix)

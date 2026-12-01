@@ -182,8 +182,7 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request) {
 			return entries.Remove(c, p.caller, entryID)
 		}
 	})
-	var refused changes.Refusal
-	if errors.As(err, &refused) {
+	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
 		shown, err = said{refusal: refusalWord(refused, action)}, nil
 	}
 	if action == "reject" && shown.refusal == "approvals.reasonRequired" {

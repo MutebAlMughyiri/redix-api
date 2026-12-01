@@ -97,7 +97,7 @@ func gainsChoices(column structure.ColumnView) bool {
 // linesOf is a text area's lines, each a choice the app sends as one.
 func linesOf(typed string) []structure.ChoiceRequest {
 	var choices []structure.ChoiceRequest
-	for _, line := range strings.Split(strings.ReplaceAll(typed, "\r\n", "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.ReplaceAll(typed, "\r\n", "\n"), "\n") {
 		choices = append(choices, structure.ChoiceRequest{Name: line})
 	}
 	return choices

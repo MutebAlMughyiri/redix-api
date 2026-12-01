@@ -33,8 +33,7 @@ func TestR97_TheFileLimitsAreTheConfigsAndTheWordsSayThem(t *testing.T) {
 			_, _, err := attachments.Keep(c, a.AttachmentsFolder, content, name, anyFile)
 			return err
 		})
-		var refused changes.Refusal
-		if errors.As(err, &refused) {
+		if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
 			return refused.Code
 		}
 		if err != nil {

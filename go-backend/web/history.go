@@ -149,8 +149,7 @@ func (s site) approvalHistoryOf(ctx context.Context, p page, query url.Values) (
 func (s site) accountHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
 	shown, err := s.historyOf(ctx, p, "accountHistory", "/account-history", query)
 	lines, linesErr := entries.AccountHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
-	var refused changes.Refusal
-	if errors.As(linesErr, &refused) {
+	if _, isRefusal := errors.AsType[changes.Refusal](linesErr); isRefusal {
 		linesErr = nil
 	}
 	shown.full = len(lines) == entries.PageSize
@@ -192,8 +191,7 @@ func accountLineValues(p page, line entries.AccountLine) []string {
 func (s site) partnerHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
 	shown, err := s.historyOf(ctx, p, "partnerHistory", "/partner-history", query)
 	lines, linesErr := entries.PartnerHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
-	var refused changes.Refusal
-	if errors.As(linesErr, &refused) {
+	if _, isRefusal := errors.AsType[changes.Refusal](linesErr); isRefusal {
 		linesErr = nil
 	}
 	shown.full = len(lines) == entries.PageSize
