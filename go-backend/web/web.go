@@ -8,6 +8,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"runtime/debug"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/legal"
@@ -222,4 +224,17 @@ func draw(w http.ResponseWriter, r *http.Request, status int, components ...temp
 // failed answers a database that failed, as the API answers it: 500.
 func failed(w http.ResponseWriter) {
 	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+}
+
+// refusalOf is why a change was refused, in the words of the screen whose words start with screen: its code, refused for one without; "" when
+// it was kept. The error is the database's.
+func refusalOf(screen string, err error) (string, error) {
+	var refused changes.Refusal
+	switch {
+	case errors.As(err, &refused) && refused.Code == "":
+		return screen + ".refused", nil
+	case errors.As(err, &refused):
+		return screen + "." + refused.Code, nil
+	}
+	return "", err
 }
