@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00015, the last adding the word before the app's version, 20 Nov 2026). It was read from a database migrated from scratch, through SQLite's own catalog; `TestR19_ANewDatabaseHoldsEveryTableIndexAndTrigger` holds the migrations to it. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00036, the last giving a gray Load file the words of everything it needs, 1 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog; `TestR19_ANewDatabaseHoldsEveryTableIndexAndTrigger` holds the migrations to it. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -109,6 +109,7 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | --- | --- | --- |
 | 0 | ResetPassword | Reset a forgotten password from the sign-in screen: the code goes to the account's email (AC-02.6). |
 | 1 | ConfirmEmail | Make a new address the person's email, in Settings: the code goes to the new address (AC-56.1). |
+| 2 | GoogleSignIn | Hand a Google sign-in back to the app that began it: the code goes to the app's own link, never by email, bound to the app's challenge (redix-api #188). |
 
 ### lk_entry_decision_action
 
@@ -353,13 +354,13 @@ Other indexes: `user_id`.
 
 ### email_codes
 
-The codes sent by email, each kept as its hash (redix-api #127): one per person and purpose, the last sent, which works once, for 15 minutes and 5 tries.
+The codes sent by email, each kept as its hash (redix-api #127): one per person and purpose, the last sent, which works once, for 15 minutes and 5 tries. Google's hand-off code (purpose 2) is handed to the app instead, and works once, for 2 minutes (redix-api #188).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | user_id | TEXT (UUID) | not null | FK | `users.id` (cascade delete) |
-| purpose | INTEGER | not null | FK | `lk_email_code_purpose.id`: 0 ResetPassword, 1 ConfirmEmail |
+| purpose | INTEGER | not null | FK | `lk_email_code_purpose.id`: 0 ResetPassword, 1 ConfirmEmail, 2 GoogleSignIn |
 | email | TEXT (at most 254) | not null |  |  |
 | code_hash | TEXT (at most 200) | not null |  |  |
 | expires_at | TEXT (a UTC moment) | not null |  |  |
@@ -1251,12 +1252,15 @@ Other indexes: `language` (#87).
 
 ### config_values
 
-The configurable values, such as how long the app waits for an answer (UC-070).
+The configurable values, such as how long the app waits for an answer (UC-070), and every setting an instance needs (redix-api #186).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | key | TEXT (at most 100) | not null |  |  |
 | value | TEXT (at most 500) | not null |  |  |
+| is_public | INTEGER (0 or 1) | not null |  |  |
 
 Unique: `key`.
+
+`is_public` says which values the app may read: `GET /config` answers those alone, and a value not marked is never answered (redix-api #186 R3, R4).
