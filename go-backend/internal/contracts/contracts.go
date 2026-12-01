@@ -13,16 +13,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
 )
@@ -30,100 +24,6 @@ import (
 // NotesMaxLength is the longest notes a contract keeps (Contract.NotesMaxLength): the API's check, and the number the web's field holds the
 // browser to and the app reads (redix-api #107 R8).
 const NotesMaxLength = 1000
-
-// Money is what the ledger holds inside a contract (ContractMoney, BR-04): what was paid, which counts only once approved (BR-10), and what waits
-// for approval beside it.
-type Money struct {
-	Paid, Pending fixed.Total
-}
-
-// MoneyOf is what the ledger holds inside each contract of the project, leaving out the entry leftOut, the one being changed; a contract with
-// nothing is not among them, and holds nothing.
-func MoneyOf(ctx context.Context, q *store.Queries, projectID, leftOut uuid.UUID) (map[uuid.UUID]Money, error) {
-	rows, err := q.ContractMoney(ctx, store.ContractMoneyParams{ProjectID: projectID, LeftOut: leftOut})
-	money := map[uuid.UUID]Money{}
-	for _, row := range rows {
-		held := money[row.ContractID]
-		if row.Status == ledger.Approved {
-			held.Paid = held.Paid.Plus(fixed.Counted(fixed.Number(row.Total)))
-		} else {
-			held.Pending = held.Pending.Plus(fixed.Counted(fixed.Number(row.Total)))
-		}
-		money[row.ContractID] = held
-	}
-	return money, err
-}
-
-// Remaining is the contract's value less what was paid, below zero once overrun; nothing for an open-value contract, which has no remaining
-// (Contract.RemainingAfter, BR-04).
-func Remaining(contract store.Contract, paid fixed.Total) fixed.Total {
-	if contract.IsOpenValue {
-		return fixed.Total{}
-	}
-	return fixed.Counted(contract.Value).Minus(paid)
-}
-
-// Overrun says whether paid goes beyond the contract's value, which shows an alert; never for an open-value contract (Contract.IsOverrunBy).
-func Overrun(contract store.Contract, paid fixed.Total) bool {
-	return !contract.IsOpenValue && paid.Number() > contract.Value
-}
-
-// standingWordKeyOf is the word of how contract stands with paid inside it, which its chip shows (findings row 297): disabled, then overrun,
-// then open value, then not started while nothing was paid, else running.
-func standingWordKeyOf(contract store.Contract, paid fixed.Total) string {
-	switch {
-	case !contract.IsActive:
-		return "contracts.disabled"
-	case Overrun(contract, paid):
-		return "contracts.overrun"
-	case contract.IsOpenValue:
-		return "contracts.openValue"
-	case paid.Number() == 0:
-		return "contracts.notStarted"
-	}
-	return "contracts.running"
-}
-
-// Standing is what a contract stands at with a payment counted inside it on top of what the ledger holds of it: what was paid, what waits, what
-// remains after the payment, and whether it goes beyond the value (ContractorPaymentView, BR-04).
-type Standing struct {
-	Paid, Pending, RemainingAfter fixed.Total
-	IsOverrun                     bool
-}
-
-// StandingOf is how contract stands with payment counted inside it on top of held, nothing for a payment outside it: the one owner of a payment's
-// answer and of the web's Add entry figures (redix-api #166).
-func StandingOf(contract store.Contract, held Money, payment fixed.Total) Standing {
-	counted := held.Paid.Plus(held.Pending).Plus(payment)
-	return Standing{Paid: held.Paid, Pending: held.Pending, RemainingAfter: Remaining(contract, counted), IsOverrun: Overrun(contract, counted)}
-}
-
-// StandingIn is the contract contractID of projectID and how it stands with payment counted inside it, leaving out the entry leftOut, the one
-// being changed. The error is the database's.
-func StandingIn(ctx context.Context, q *store.Queries, projectID, contractID, leftOut uuid.UUID, payment fixed.Total) (store.Contract, Standing, error) {
-	contract, err := q.ContractOf(ctx, store.ContractOfParams{ID: contractID, ProjectID: projectID})
-	money, moneyErr := MoneyOf(ctx, q, projectID, leftOut)
-	return contract, StandingOf(contract, money[contractID], payment), errors.Join(err, moneyErr)
-}
-
-// Routes keeps a project's contracts.
-type Routes struct {
-	database db.DB
-	writer   changes.Writer
-}
-
-// Map routes the contracts: reading them for whoever reads the project, changing them for whoever holds ManageSettings, in a project not finished
-// (AC-04.1).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
-	const contracts = "/projects/{projectId:guid}/contracts"
-	keeps := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageSettings, handler) }
-	router.Handle("GET", contracts, gate.Needs(access.ReadProject, s.list))
-	router.Handle("POST", contracts, keeps(s.add))
-	router.Handle("PUT", contracts+"/{contractId:guid}", keeps(s.amend))
-	router.Handle("POST", contracts+"/{contractId:guid}/disable", keeps(s.activate(false)))
-	router.Handle("POST", contracts+"/{contractId:guid}/enable", keeps(s.activate(true)))
-}
 
 // documentView is a document as the app shows it (AttachmentView).
 type documentView struct {
@@ -185,16 +85,6 @@ func List(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]View, e
 		views = append(views, view)
 	}
 	return views, nil
-}
-
-// list is the project's contracts in the order added, disabled ones included, each with what it paid and what remains (UC-020).
-func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	views, err := List(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, views)
 }
 
 // Terms is what can change on a contract, which is what the app sends to amend it (ContractTerms).
@@ -303,25 +193,6 @@ func keep(c changes.Change, action history.Action, before, after store.Contract,
 	return nil
 }
 
-// addContractRequest is the body POST /projects/{projectId}/contracts (UC-020) reads.
-type addContractRequest struct {
-	SupplierID uuid.UUID `json:"supplierId"`
-	ItemID     uuid.UUID `json:"itemId"`
-	Terms
-}
-
-// add adds a contract last among its item's tables, refused as refusalOfParties, Terms.refusal and refusalOfDocuments say (400).
-func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request addContractRequest
-	if !web.Read(w, r, &request) {
-		return
-	}
-	s.writer.Done(w, r, caller, func(c changes.Change) error {
-		_, err := Add(c, request.SupplierID, request.ItemID, request.Terms)
-		return err
-	})
-}
-
 // Add adds the contract of the supplier for the item on terms, last among the item's tables (ContractsEndpoints.AddAsync), refused as
 // refusalOfParties, Terms.refusal and refusalOfDocuments say (400): the one way a contract is added, by hand or by a project file's load.
 func Add(c changes.Change, supplierID, itemID uuid.UUID, terms Terms) (uuid.UUID, error) {
@@ -341,25 +212,6 @@ func Add(c changes.Change, supplierID, itemID uuid.UUID, terms Terms) (uuid.UUID
 	contract := terms.into(store.Contract{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, ItemID: itemID, SortOrder: place, SupplierID: supplierID,
 		IsActive: true})
 	return contract.ID, keep(c, history.Create, store.Contract{}, contract, terms.AttachmentIDs)
-}
-
-// amendContractRequest is the body PUT /projects/{projectId}/contracts/{contractId} reads (UC-020).
-type amendContractRequest struct {
-	Terms
-	SupplierID uuid.UUID `json:"supplierId,omitzero"`
-	ItemID     uuid.UUID `json:"itemId,omitzero"`
-}
-
-// amend amends a contract's Terms and adds to its documents, and changes its contractor or item while no payment names it, or answers
-// contractHasPayments (409); its other refusals are those of adding.
-func (s Routes) amend(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request amendContractRequest
-	if !web.Read(w, r, &request) {
-		return
-	}
-	s.writer.Done(w, r, caller, func(c changes.Change) error {
-		return Amend(c, web.ID(r, "contractId"), request.SupplierID, request.ItemID, request.Terms)
-	})
 }
 
 // Amend gives the contract contractID of the change's project terms, adding to its documents, and supplierID as its contractor and itemID as its
@@ -402,13 +254,6 @@ func Amend(c changes.Change, contractID, supplierID, itemID uuid.UUID, terms Ter
 		}
 	}
 	return keep(c, history.Update, before, after, terms.AttachmentIDs)
-}
-
-// activate disables a contract, so no new payment names it while it stays in the reports, or brings it back.
-func (s Routes) activate(active bool) access.Handler {
-	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-		s.writer.Done(w, r, caller, func(c changes.Change) error { return Activate(c, web.ID(r, "contractId"), active) })
-	}
 }
 
 // Activate disables the contract contractID of the change's project, or brings it back, as activate does: the rule both doors call, the app's
