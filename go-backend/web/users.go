@@ -454,8 +454,17 @@ func (s userPermissionsShown) keptAt(path string) templ.Attributes {
 func (s site) userPermissionsOf(ctx context.Context, p page, userID uuid.UUID, refusal string) (userPermissionsShown, error) {
 	read := s.Database.Queries()
 	listed, err := s.usersOf(ctx, p, "")
-	known, partnersErr := partners.ListOf(ctx, read, p.project.ID, p.caller)
-	tables, tablesErr := entries.SightTablesOf(ctx, read, p.project.ID, p.caller.Access)
+	if err != nil {
+		return userPermissionsShown{}, err
+	}
+	known, err := partners.ListOf(ctx, read, p.project.ID, p.caller)
+	if err != nil {
+		return userPermissionsShown{}, err
+	}
+	tables, err := entries.SightTablesOf(ctx, read, p.project.ID, p.caller.Access)
+	if err != nil {
+		return userPermissionsShown{}, err
+	}
 	person, found := listed.personOf(userID)
 	shown := userPermissionsShown{person: person, found: found, tables: tables, refusal: refusal}
 	for _, partner := range known {
@@ -463,7 +472,7 @@ func (s site) userPermissionsOf(ctx context.Context, p page, userID uuid.UUID, r
 			shown.ownPartner = partner.ID
 		}
 	}
-	return shown, errors.Join(err, partnersErr, tablesErr)
+	return shown, nil
 }
 
 // userPermissionsTab is a person's Permissions in its tab (UC-008, redix-api #173), opened from their panel in Users.

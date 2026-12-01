@@ -131,8 +131,11 @@ func TestR11_DevAndQaNameNoDomain(t *testing.T) {
 
 func TestNFR09_TheSessionTimeoutIsTheConfigFilesAndRefusesWhatIsNoDuration(t *testing.T) {
 	got, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__IdleTimeout": "30m"}), nil)
-	if err != nil || got.SignIn.SessionIdle != 30*time.Minute {
-		t.Errorf("30m: %v %v", got.SignIn.SessionIdle, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.SignIn.SessionIdle != 30*time.Minute {
+		t.Errorf("30m: %v", got.SignIn.SessionIdle)
 	}
 	for _, wrong := range []string{"12", "0h", "-1h", "soon"} {
 		if _, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__IdleTimeout": wrong}), nil); err == nil {
@@ -146,8 +149,11 @@ func TestNFR09_TheSessionTimeoutIsTheConfigFilesAndRefusesWhatIsNoDuration(t *te
 func TestR97_TheSignInPolicyIsTheConfigFilesAndRefusesWhatIsNoValue(t *testing.T) {
 	got, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_SignIn__WrongPasswordsBeforeLock": "3", "REDIX_SignIn__LockDuration": "1h",
 		"REDIX_Passwords__MinimumLength": "12"}), nil)
-	if err != nil || got.SignIn.WrongPasswordsBeforeLock != 3 || got.SignIn.LockDuration != time.Hour || got.SignIn.PasswordMinimumLength != 12 {
-		t.Errorf("%+v %v", got.SignIn, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.SignIn.WrongPasswordsBeforeLock != 3 || got.SignIn.LockDuration != time.Hour || got.SignIn.PasswordMinimumLength != 12 {
+		t.Errorf("%+v", got.SignIn)
 	}
 	for variable, wrong := range map[string]string{"REDIX_SignIn__WrongPasswordsBeforeLock": "0", "REDIX_SignIn__LockDuration": "15",
 		"REDIX_Passwords__MinimumLength": "eight"} {
@@ -160,8 +166,11 @@ func TestR97_TheSignInPolicyIsTheConfigFilesAndRefusesWhatIsNoValue(t *testing.T
 // NFR-09 (the owner, 25 Nov 2026): the web's session timeout is its own setting, 10 minutes to start with, and the web's sign-in takes it.
 func TestR16_TheWebsSessionTimeoutIsItsOwnSettingAndTheWebTakesIt(t *testing.T) {
 	got, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__WebIdleTimeout": "20m"}), nil)
-	if err != nil || got.SignIn.WebSessionIdle != 20*time.Minute || got.SignIn.ForTheWeb().SessionIdle != 20*time.Minute || got.SignIn.SessionIdle != 12*time.Hour {
-		t.Errorf("%+v %v", got.SignIn, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.SignIn.WebSessionIdle != 20*time.Minute || got.SignIn.ForTheWeb().SessionIdle != 20*time.Minute || got.SignIn.SessionIdle != 12*time.Hour {
+		t.Errorf("%+v", got.SignIn)
 	}
 	if _, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__WebIdleTimeout": "ten"}), nil); err == nil {
 		t.Error("a web timeout that is no duration was taken")
@@ -189,8 +198,12 @@ func TestR186_R5_WhereTheDatabaseIsComesFromTheEnvironment(t *testing.T) {
 		t.Errorf("qa: %s", got)
 	}
 	stored := map[string]string{"Jwt__SigningKey": key, "Database__Path": "/elsewhere/redix.db"}
-	if got, err := Read(lookupIn(map[string]string{"REDIX_Environment": "Prod"}), stored); err != nil || got.DatabasePath != "/var/lib/redix/prod/redix.db" {
-		t.Errorf("a row named the database: %s %v", got.DatabasePath, err)
+	got, err := Read(lookupIn(map[string]string{"REDIX_Environment": "Prod"}), stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.DatabasePath != "/var/lib/redix/prod/redix.db" {
+		t.Errorf("a row named the database: %s", got.DatabasePath)
 	}
 }
 

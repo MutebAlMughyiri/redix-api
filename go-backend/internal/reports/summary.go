@@ -184,9 +184,18 @@ func (s Routes) summary(w http.ResponseWriter, r *http.Request, caller access.Ca
 // home (redix-api #165, #80 D7). The error is the database's.
 func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, unseen string) (Summary, error) {
 	figures, err := accounts.FiguresOf(ctx, read, projectID, unseen)
-	at, difference, reconciledErr := accounts.Reconciled(ctx, read, projectID)
-	waiting, waitingErr := WaitingOf(ctx, read, projectID, unseen)
-	expenses, revenue, categoriesErr := categoriesOf(ctx, read, projectID, unseen)
+	if err != nil {
+		return Summary{}, err
+	}
+	at, difference, err := accounts.Reconciled(ctx, read, projectID)
+	if err != nil {
+		return Summary{}, err
+	}
+	waiting, err := WaitingOf(ctx, read, projectID, unseen)
+	if err != nil {
+		return Summary{}, err
+	}
+	expenses, revenue, err := categoriesOf(ctx, read, projectID, unseen)
 	return Summary{figures.Revenue(), figures.Expenses, figures.Surplus(), !at.IsZero(), difference, waiting,
-		fixed.Percent(figures.Expenses.Number(), figures.Revenue().Number(), 2, false), expenses, revenue}, errors.Join(err, reconciledErr, waitingErr, categoriesErr)
+		fixed.Percent(figures.Expenses.Number(), figures.Revenue().Number(), 2, false), expenses, revenue}, err
 }

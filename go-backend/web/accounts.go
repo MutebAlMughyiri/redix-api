@@ -417,6 +417,9 @@ type count struct {
 // countOf is the count query holds over the project's last one, as the app's screen fills its fields from it. The error is the database's.
 func (s site) countOf(r *http.Request, p page, query url.Values) (count, error) {
 	latest, err := accounts.LatestOf(r.Context(), s.Database.Queries(), p.project.ID, nil)
+	if err != nil {
+		return count{}, err
+	}
 	shown := count{latest: latest, typed: map[uuid.UUID]string{}}
 	for _, balance := range latest.Balances {
 		key := "balance." + balance.AccountID.String()
@@ -427,7 +430,7 @@ func (s site) countOf(r *http.Request, p page, query url.Values) (count, error) 
 			shown.typed[balance.AccountID] = balance.ActualBalance.Number().Plain()
 		}
 	}
-	return shown, err
+	return shown, nil
 }
 
 // total is the sum of what is typed, as the app's screen adds its fields; what is no number adds nothing.

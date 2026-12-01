@@ -332,8 +332,11 @@ func (s site) changeEntryTab(r *http.Request, p page) (templ.Component, error) {
 		typed.Set("entry", entryID.String())
 	}
 	form, err := s.entryFormOf(r.Context(), p, typed)
+	if err != nil {
+		return nil, err
+	}
 	form.editing = row
-	return addEntry(p, form), err
+	return addEntry(p, form), nil
 }
 
 // valuesOf is an entry's request as the form's fields hold it.
@@ -394,11 +397,11 @@ func (s site) recordEntry(w http.ResponseWriter, r *http.Request) {
 // as typed, saying why not and marking the column refused. A finished project saves nothing, as the app's route refuses it at its gate (AC-04.1).
 func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entries.Row, keep func(changes.Change, entries.Request) error) {
 	form, err := s.entryFormOf(r.Context(), p, r.PostForm)
-	form.editing = editing
 	if err != nil {
 		failed(w)
 		return
 	}
+	form.editing = editing
 	if form.said.refusal = form.whatIsWrong(); p.finished() {
 		form.said.refusal = "expenses.projectFinished"
 	}

@@ -529,7 +529,10 @@ func Reconciled(ctx context.Context, q *store.Queries, projectID uuid.UUID) (mom
 		return moment.Moment{}, fixed.Total{}, err
 	}
 	figures, err := FiguresOf(ctx, q, projectID, access.Everything)
-	return view.At, view.ActualTotal.Minus(figures.Surplus()), err
+	if err != nil {
+		return moment.Moment{}, fixed.Total{}, err
+	}
+	return view.At, view.ActualTotal.Minus(figures.Surplus()), nil
 }
 
 // latestActual is the project's latest check, its moment and actual total in a Reconciliation, and each account's actual balance, typed's

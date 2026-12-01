@@ -130,7 +130,13 @@ func kindWord(kind string) string {
 // decision as the app's line says it - the entry's item, supplier and amount, and a rejection's reason. The error is the database's.
 func (s site) approvalHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
 	shown, err := s.historyOf(ctx, p, "approvalHistory", "/approval-history", query)
-	lines, linesErr := entries.ApprovalHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
+	if err != nil {
+		return history{}, err
+	}
+	lines, err := entries.ApprovalHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
+	if err != nil {
+		return history{}, err
+	}
 	shown.full = len(lines) == entries.PageSize
 	for _, line := range lines {
 		key := "history.entryApproved"
@@ -140,7 +146,7 @@ func (s site) approvalHistoryOf(ctx context.Context, p page, query url.Values) (
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: line.Kind.Name(), what: p.words.Of(key, parts(line.Item, line.Party, statement.Money(line.Amount)), line.Reason),
 			who: shown.when(p, line.By, line.Kind.Name() == "approved", line.At)})
 	}
-	return shown, errors.Join(err, linesErr)
+	return shown, nil
 }
 
 // accountHistoryOf is the page of the account history query asks, through the rule the app's route answers (entries.AccountHistoryOf): each line
@@ -148,9 +154,12 @@ func (s site) approvalHistoryOf(ctx context.Context, p page, query url.Values) (
 // database's.
 func (s site) accountHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
 	shown, err := s.historyOf(ctx, p, "accountHistory", "/account-history", query)
-	lines, linesErr := entries.AccountHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
-	if _, isRefusal := errors.AsType[changes.Refusal](linesErr); isRefusal {
-		linesErr = nil
+	if err != nil {
+		return history{}, err
+	}
+	lines, err := entries.AccountHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
+	if _, isRefusal := errors.AsType[changes.Refusal](err); !isRefusal && err != nil {
+		return history{}, err
 	}
 	shown.full = len(lines) == entries.PageSize
 	for _, line := range lines {
@@ -158,7 +167,7 @@ func (s site) accountHistoryOf(ctx context.Context, p page, query url.Values) (h
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: kind, what: p.words.Of("history."+kind, accountLineValues(p, line)...),
 			who: shown.when(p, line.By, kind == "entryIn" || kind == "entryOut", line.At)})
 	}
-	return shown, errors.Join(err, linesErr)
+	return shown, nil
 }
 
 // accountLineValues are what fills an account history line's word, as the app's AccountHistoryKind fills it.
@@ -190,9 +199,12 @@ func accountLineValues(p page, line entries.AccountLine) []string {
 // database's.
 func (s site) partnerHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
 	shown, err := s.historyOf(ctx, p, "partnerHistory", "/partner-history", query)
-	lines, linesErr := entries.PartnerHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
-	if _, isRefusal := errors.AsType[changes.Refusal](linesErr); isRefusal {
-		linesErr = nil
+	if err != nil {
+		return history{}, err
+	}
+	lines, err := entries.PartnerHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
+	if _, isRefusal := errors.AsType[changes.Refusal](err); !isRefusal && err != nil {
+		return history{}, err
 	}
 	shown.full = len(lines) == entries.PageSize
 	for _, line := range lines {
@@ -200,7 +212,7 @@ func (s site) partnerHistoryOf(ctx context.Context, p page, query url.Values) (h
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: kind, what: p.words.Of("history."+kind, partnerLineValues(p, line)...),
 			who: shown.when(p, line.By, kind == "capitalIn" || kind == "capitalOut", line.At)})
 	}
-	return shown, errors.Join(err, linesErr)
+	return shown, nil
 }
 
 // partnerLineValues are what fills a partner history line's word, as the app's PartnerHistoryKind fills it.
@@ -233,13 +245,19 @@ var (
 // the app's says it, only for whoever may see its record (UC-069). The error is the database's.
 func (s site) projectHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
 	shown, err := s.historyOf(ctx, p, "projectHistory", "/project-history", query)
-	lines, linesErr := entries.ProjectHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
+	if err != nil {
+		return history{}, err
+	}
+	lines, err := entries.ProjectHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
+	if err != nil {
+		return history{}, err
+	}
 	shown.full = len(lines) == entries.PageSize
 	for _, line := range lines {
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: line.Action.Name(), what: projectLineText(p, line, shown.location),
 			who: shown.when(p, line.By, false, line.At)})
 	}
-	return shown, errors.Join(err, linesErr)
+	return shown, nil
 }
 
 // projectLineText is what a line of «سجل المشروع» says, as the app's ProjectHistoryLine.textIn: what was done to what, a permission by its own

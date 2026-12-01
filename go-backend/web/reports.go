@@ -64,8 +64,11 @@ func (s site) reportsOf(ctx context.Context, p page, said said) (reportsShown, e
 // reportsTab is Reports in its tab (UC-053, redix-api #171): the periodic reports, Issue asked first, and the item reports of each side.
 func (s site) reportsTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.reportsOf(r.Context(), p, said{asking: r.URL.Query().Get("asking")})
+	if err != nil {
+		return nil, err
+	}
 	shown.asking = shown.said.asking == "issue" && p.mayIssue(shown)
-	return reportsPage(p, shown), err
+	return reportsPage(p, shown), nil
 }
 
 // issueReport issues the next report through reports.IssueNext, the rule the app's route runs, and answers Reports saying it was issued, or why

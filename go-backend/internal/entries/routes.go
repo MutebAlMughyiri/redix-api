@@ -440,7 +440,10 @@ func supplierIDOf(c changes.Change, entry store.Entry) (uuid.UUID, error) {
 		return uuid.Nil, err
 	}
 	contract, err := c.Q.ContractOf(c.Ctx, store.ContractOfParams{ID: payments[0].ContractID, ProjectID: c.ProjectID})
-	return contract.SupplierID, err
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return contract.SupplierID, nil
 }
 
 // rejectEntryRequest is the body POST /projects/{projectId}/entries/{entryId}/reject reads (UC-032).
@@ -539,8 +542,11 @@ func startOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, quer
 		return start, changes.Refuse(http.StatusBadRequest, "unknownEntry")
 	}
 	entry, err := read.EntryOf(ctx, store.EntryOfParams{ID: id, ProjectID: projectID})
+	if err != nil {
+		return start, changes.Unknown(err, "unknownEntry")
+	}
 	start.CreatedAt, start.Number = entry.CreatedAt, entry.Number
-	return start, changes.Unknown(err, "unknownEntry")
+	return start, nil
 }
 
 // rowsOf is the entries from after keep keeps of those caller sees, as the lists show them and show keeps (EntriesEndpoints.RowsAsync), newest
