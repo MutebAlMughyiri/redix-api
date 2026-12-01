@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/templates"
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
@@ -50,12 +51,13 @@ func (s site) registerForm(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 		return
 	}
-	draw(w, r, http.StatusOK, registerProject(p, "", s.freshRegistering()))
+	draw(w, r, http.StatusOK, registerProject(p, "", s.freshRegistering(), nil))
 }
 
 // registerTab is Register new project signed in, in its tab, opened from the project menu (redix-api #164).
-func (s site) registerTab(_ *http.Request, p page) (templ.Component, error) {
-	return registerProject(p, "", s.freshRegistering()), nil
+func (s site) registerTab(r *http.Request, p page) (templ.Component, error) {
+	sources, err := templates.ListOf(r.Context(), s.Database.Queries(), p.caller)
+	return registerProject(p, "", s.freshRegistering(), sources), err
 }
 
 // freshRegistering is the form before anything is typed: today its start date, as the app's form starts.
@@ -109,7 +111,7 @@ func (s site) register(w http.ResponseWriter, r *http.Request) {
 	}
 	typed := s.registeringOf(r)
 	if !s.Registrations.AllowsCaller(r) {
-		draw(w, r, http.StatusUnprocessableEntity, registerProject(p, "register.tooManyTries", typed))
+		draw(w, r, http.StatusUnprocessableEntity, registerProject(p, "register.tooManyTries", typed, nil))
 		return
 	}
 	startDate, _ := time.Parse(time.DateOnly, typed.startDate)
@@ -121,7 +123,7 @@ func (s site) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if refusal != "" {
-		draw(w, r, http.StatusUnprocessableEntity, registerProject(p, "register."+refusal, typed))
+		draw(w, r, http.StatusUnprocessableEntity, registerProject(p, "register."+refusal, typed, nil))
 		return
 	}
 	p.notice = "register.sent"
@@ -146,8 +148,13 @@ func (s site) create(w http.ResponseWriter, r *http.Request, p page, caller acce
 		failed(w)
 		return
 	}
+	sources, err := templates.ListOf(r.Context(), s.Database.Queries(), caller)
+	if err != nil {
+		failed(w)
+		return
+	}
 	if refusal != "" {
-		draw(w, r, http.StatusOK, registerProject(p, "projects."+refusal, typed))
+		draw(w, r, http.StatusOK, registerProject(p, "projects."+refusal, typed, sources))
 		return
 	}
 	if p, err = s.open(r, p, caller); err != nil {
@@ -155,5 +162,5 @@ func (s site) create(w http.ResponseWriter, r *http.Request, p page, caller acce
 		return
 	}
 	p.notice = typed.name + " · " + p.words.Of("projects.pending")
-	draw(w, r, http.StatusOK, registerProject(p, "", s.freshRegistering()), projectMenuBeside(p))
+	draw(w, r, http.StatusOK, registerProject(p, "", s.freshRegistering(), sources), projectMenuBeside(p))
 }

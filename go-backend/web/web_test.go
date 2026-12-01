@@ -2020,15 +2020,21 @@ func TestWeb_R167_TheApprovalHistoryIsLeftOutForWhoeverMayNotApprove(t *testing.
 	}
 }
 
+// redix-api #164, #111 D1: a signed-in person registers a project they manage, its structure from the default template or one of their own; an
+// earlier project is no source.
 func TestWeb_R164_UC006_ASignedInPersonRegistersAProjectTheyManage(t *testing.T) {
 	w := newWorking(t)
 	w.home()
+	_, saved := w.Ask("POST", w.path+"/save-as-template", `{"name":"قالب A"}`, w.token)
+	template := testapi.Field(saved, "id").(string)
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `<a id="projects.new" class="menu-link" href="#" hx-get="/tab/registerProject"`)
 	form := w.browser.Send("GET", "/tab/registerProject", nil).Body.String()
-	has(t, form, `value="`+w.id+`">مشروع A</option>`)
+	has(t, form, `<option id="newProject.structureSource.option.none" value="">`)
+	has(t, form, `value="`+template+`">قالب A</option>`)
+	lacks(t, form, `value="`+w.id+`"`)
 	lacks(t, form, `id="newProject.managerHeading"`)
 	lacks(t, form, `id="newProject.password"`)
-	typed := url.Values{"name": {"مشروع هـ"}, "startDate": {"2026-11-21"}, "unit": {"B1"}, "structureSource": {w.id}}
+	typed := url.Values{"name": {"مشروع هـ"}, "startDate": {"2026-11-21"}, "unit": {"B1"}, "structureSource": {template}}
 	created := w.browser.Send("POST", "/register", typed).Body.String()
 	has(t, created, `<p id="newProject.notice" class="notice" role="status">مشروع هـ · بانتظار الاعتماد</p>`)
 	has(t, created, `<div id="web.projects" hx-swap-oob="innerHTML">`)
@@ -2037,11 +2043,13 @@ func TestWeb_R164_UC006_ASignedInPersonRegistersAProjectTheyManage(t *testing.T)
 		t.Errorf("the project waits for the admin: %d", got)
 	}
 	if got := w.Count(`SELECT count(*) FROM project_structure_sources JOIN projects ON projects.id = project_structure_sources.project_id WHERE projects.name = 'مشروع هـ'`); got != 1 {
-		t.Errorf("its structure comes from the project chosen: %d", got)
+		t.Errorf("its structure comes from the template chosen: %d", got)
 	}
 	has(t, w.browser.Send("POST", "/register", url.Values{"name": {" "}, "startDate": {"2026-11-21"}}).Body.String(), "اكتب اسماً من 1 إلى 100 حرف.")
-	has(t, w.browser.Send("POST", "/register", url.Values{"name": {"مشروع و"}, "startDate": {"2026-11-21"}, "structureSource": {uuid.NewString()}}).Body.String(),
-		"لا يمكنك النسخ من ذلك المشروع.")
+	for _, source := range []string{uuid.NewString(), w.id} {
+		has(t, w.browser.Send("POST", "/register", url.Values{"name": {"مشروع و"}, "startDate": {"2026-11-21"}, "structureSource": {source}}).Body.String(),
+			"اختر القالب الافتراضي أو أحد قوالبك")
+	}
 	for n := int64(1); ; n++ {
 		answered, failed := w.browser.SendFailing(n, "POST", "/register", url.Values{"name": {"مشروع ز"}, "startDate": {"2026-11-21"}})
 		if !failed {

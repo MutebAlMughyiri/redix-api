@@ -8,12 +8,14 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/templates"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
 // registerProject is Register new project in the sign-in's place (UC-066, redix-api #164): the project, its units and partners, and the manager's
-// own login, as the app's register form has them; the cursor waits in the project's name. message is the word key of a refusal, or "".
-templ registerProject(p page, message string, typed registering) {
+// own login, as the app's register form has them; the cursor waits in the project's name. message is the word key of a refusal, or "". Signed in,
+// the structure comes from one of sources: the default template or one of the caller's own (redix-api #111 D1).
+templ registerProject(p page, message string, typed registering, sources []templates.View) {
 	<div class={ templ.KV("signin wide", !p.in), templ.KV("register-tab", p.in) }>
 		<form
 			id="newProject.form"
@@ -53,10 +55,11 @@ templ registerProject(p page, message string, typed registering) {
 				<div class="field">
 					<label id="newProject.structureSource.label" for="newProject.structureSource">{ p.words.Of("projects.structureSource") }</label>
 					<select id="newProject.structureSource" name="structureSource">
-						<option id="newProject.structureSource.option.none" value="">{ p.words.Of("projects.defaultTemplate") }</option>
-						for _, project := range p.projects {
-							if project.MayOpen() {
-								<option id={ "newProject.structureSource.option." + project.ID.String() } value={ project.ID.String() }>{ project.Name }</option>
+						for _, source := range sources {
+							if source.IsDefault {
+								<option id="newProject.structureSource.option.none" value="">{ p.words.Of("projects.defaultTemplate") }</option>
+							} else {
+								<option id={ "newProject.structureSource.option." + source.ID.String() } value={ source.ID.String() }>{ source.Name }</option>
 							}
 						}
 					</select>
