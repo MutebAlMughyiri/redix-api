@@ -78,6 +78,7 @@ Every entry, whatever its table, is recorded by `entries.Record` through one rou
 | Secrets come from environment variables prefixed `REDIX_`, never a file in the repo: on the owner's PC Windows user variables, on the server `/etc/redix/{prod,qa,dev}.env`, one per instance. An environment's own, prefixed `REDIX_{name}_`, win over the shared ones: `REDIX_QA_Admin__Password` | `internal/platform/environment` |
 | Every email leaves through one sender, its words the translations' in the language the request asked in | `internal/email` |
 | A business value someone may change while the API runs is a row of `config_values` (UC-070), never a setting in a file | `internal/config` |
+| A file serves one purpose, and its name says which: a package's `routes.go` maps its routes and answers them; each rule both doors call lives in a file named for its purpose (redix-api #148) | Every package |
 
 The full data model is the pinned **Database design** issue. The database as it stands is mapped in [Database](database.md).
 

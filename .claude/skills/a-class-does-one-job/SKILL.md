@@ -17,7 +17,11 @@ The `internal/entries` package is the shape to copy; each file says its job in o
 | --- | --- |
 | `routes.go` | Maps the routes and answers them: who may call, what comes back |
 | `recording.go` | Records and changes an entry, writing its History: `Record`, remove, restore (redix-api #119) |
-| `tables.go` | The tables an entry is recorded on, and what each kind of table checks |
+| `list.go` | The entries a person sees: one, a list a batch at a time, a count, a row, what waits |
+| `decisions.go`, `removal.go`, `sending.go` | Approving and rejecting; removing and restoring; sending a draft |
+| `tables.go` | How each kind of table keeps an entry, and what it checks |
+| `offered.go` | The tables an entry may be recorded on, an item's tables, the tables a person's sight ticks |
+| `history_sight.go` | Who sees which line of a project's history |
 | `facts.go` | What a list of entries shows of each, read at once: the one owner of joining an entry to its names |
 | `access.Access.SeesCapitalOf` | Who may see a partner's money (BR-31), asked by every list |
 
