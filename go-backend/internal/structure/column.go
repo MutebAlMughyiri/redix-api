@@ -83,8 +83,8 @@ func ofDefaultColumn(row store.DefaultColumn) column {
 }
 
 // onItem is the column as item itemID's, at its own place (ItemColumn.Of).
-func (c column) onItem(id, itemID uuid.UUID, isHidden bool) store.ItemColumn {
-	return store.ItemColumn{ID: id, ItemID: itemID, IsHidden: isHidden, Key: c.Key, Name: c.Name, DataType: int64(c.DataType), IsCore: c.IsCore,
+func (c column) onItem(id, itemID uuid.UUID) store.ItemColumn {
+	return store.ItemColumn{ID: id, ItemID: itemID, Key: c.Key, Name: c.Name, DataType: int64(c.DataType), IsCore: c.IsCore,
 		IsRequired: c.IsRequired, ShowInReports: c.ShowInReports, SortOrder: c.SortOrder, Choices: c.choicesText()}
 }
 

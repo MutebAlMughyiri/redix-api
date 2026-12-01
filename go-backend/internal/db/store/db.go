@@ -288,6 +288,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.entriesBeforeStmt, err = db.PrepareContext(ctx, entriesBefore); err != nil {
 		return nil, fmt.Errorf("error preparing query EntriesBefore: %w", err)
 	}
+	if q.entriesHoldingColumnStmt, err = db.PrepareContext(ctx, entriesHoldingColumn); err != nil {
+		return nil, fmt.Errorf("error preparing query EntriesHoldingColumn: %w", err)
+	}
 	if q.entriesNamedStmt, err = db.PrepareContext(ctx, entriesNamed); err != nil {
 		return nil, fmt.Errorf("error preparing query EntriesNamed: %w", err)
 	}
@@ -1265,6 +1268,11 @@ func (q *Queries) Close() error {
 	if q.entriesBeforeStmt != nil {
 		if cerr := q.entriesBeforeStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing entriesBeforeStmt: %w", cerr)
+		}
+	}
+	if q.entriesHoldingColumnStmt != nil {
+		if cerr := q.entriesHoldingColumnStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing entriesHoldingColumnStmt: %w", cerr)
 		}
 	}
 	if q.entriesNamedStmt != nil {
@@ -2284,6 +2292,7 @@ type Queries struct {
 	dropStructureSourceStmt             *sql.Stmt
 	emailTakenStmt                      *sql.Stmt
 	entriesBeforeStmt                   *sql.Stmt
+	entriesHoldingColumnStmt            *sql.Stmt
 	entriesNamedStmt                    *sql.Stmt
 	entriesOfStmt                       *sql.Stmt
 	entryExistsStmt                     *sql.Stmt
@@ -2556,6 +2565,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		dropStructureSourceStmt:             q.dropStructureSourceStmt,
 		emailTakenStmt:                      q.emailTakenStmt,
 		entriesBeforeStmt:                   q.entriesBeforeStmt,
+		entriesHoldingColumnStmt:            q.entriesHoldingColumnStmt,
 		entriesNamedStmt:                    q.entriesNamedStmt,
 		entriesOfStmt:                       q.entriesOfStmt,
 		entryExistsStmt:                     q.entryExistsStmt,

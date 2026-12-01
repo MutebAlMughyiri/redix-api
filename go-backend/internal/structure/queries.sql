@@ -88,9 +88,9 @@ ON CONFLICT (id) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_
 DELETE FROM subgroups WHERE id = ?;
 
 -- name: SaveItemColumn :exec
-INSERT INTO item_columns (id, item_id, is_hidden, key, name, data_type, is_core, is_required, show_in_reports, sort_order, choices)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET is_hidden = excluded.is_hidden, name = excluded.name, is_required = excluded.is_required,
+INSERT INTO item_columns (id, item_id, key, name, data_type, is_core, is_required, show_in_reports, sort_order, choices)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, is_required = excluded.is_required,
     show_in_reports = excluded.show_in_reports, sort_order = excluded.sort_order, choices = excluded.choices;
 
 -- name: RemoveItemColumn :exec

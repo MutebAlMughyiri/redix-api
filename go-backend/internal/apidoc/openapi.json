@@ -6936,7 +6936,7 @@
     },
     "/projects/{projectId}/default-columns/{itemType}/{columnId}": {
       "delete": {
-        "description": "deleteOfTemplate deletes a column of the default template, so new items no longer start with it. With applyToAllItems - sent in the query, since a DELETE carries no content (redix-api #98) - it hides it on every existing item of this type too (AC-41.3). coreColumn (409) for a core column.\n\nAccess: needs the ManageStructure permission.",
+        "description": "deleteOfTemplate deletes a column of the default template, so new items no longer start with it. With applyToAllItems - sent in the query, since a DELETE carries no content (redix-api #98) - it deletes it on every existing item of this type too, with its values (AC-41.3). coreColumn (409) for a core column.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -7019,7 +7019,7 @@
         },
         "summary": "deleteOfTemplate deletes a column of the default template, so new items no longer start with it.",
         "tags": [
-          "structure"
+          "entries"
         ]
       },
       "put": {
@@ -8995,7 +8995,7 @@
     },
     "/projects/{projectId}/items/{itemId}/columns/{columnId}": {
       "delete": {
-        "description": "deleteOfItem deletes a column of one item by hiding it: it leaves entry, and its values stay on their entries and in History (AC-41.2, BR-21). coreColumn (409) for a core column, which is never deleted (BR-20).\n\nAccess: needs the ManageStructure permission.",
+        "description": "deleteOfItem deletes a column of one item and its values on the item's entries (redix-api #111 R6). coreColumn (409) for a core column, which is never deleted (BR-20).\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -9060,9 +9060,9 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "deleteOfItem deletes a column of one item by hiding it: it leaves entry, and its values stay on their entries and in History (AC-41.2, BR-21).",
+        "summary": "deleteOfItem deletes a column of one item and its values on the item's entries (redix-api #111 R6).",
         "tags": [
-          "structure"
+          "entries"
         ]
       },
       "put": {
@@ -9154,6 +9154,79 @@
         "summary": "editOfItem changes a column of one item (BR-20, BR-21): its type never changes, and a list's choices are only added to; signedListExists (400) for a sign on a second list of the item (redix-api #129).",
         "tags": [
           "structure"
+        ]
+      }
+    },
+    "/projects/{projectId}/items/{itemId}/columns/{columnId}/values-count": {
+      "get": {
+        "description": "valuesCount answers GET .../items/{itemId}/columns/{columnId}/values-count with how many entries hold a value of the column: {\"entries\": n}.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "columnId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "valuesCount answers GET .../items/{itemId}/columns/{columnId}/values-count with how many entries hold a value of the column: {\"entries\": n}.",
+        "tags": [
+          "entries"
         ]
       }
     },

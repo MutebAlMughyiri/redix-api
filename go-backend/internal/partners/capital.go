@@ -105,7 +105,7 @@ func MovementsOf(ctx context.Context, read *store.Queries, projectID, partnerID 
 	var capitalColumns []store.ItemColumn
 	for _, item := range items {
 		for _, column := range columns {
-			if item.Type == int64(structure.Capital) && column.ItemID == item.ID && !column.IsHidden {
+			if item.Type == int64(structure.Capital) && column.ItemID == item.ID {
 				capitalColumns = append(capitalColumns, column)
 			}
 		}

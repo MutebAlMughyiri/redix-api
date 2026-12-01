@@ -38,6 +38,10 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	reads := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ReadProject, handler) }
 	router.Handle("GET", project+"/entry-tables", reads(s.entryTables))
 	router.Handle("GET", project+"/items/{itemId:guid}/tables", reads(s.itemTables))
+	manage := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageStructure, handler) }
+	router.Handle("GET", project+"/items/{itemId:guid}/columns/{columnId:guid}/values-count", gate.Needs(access.ManageStructure, s.valuesCount))
+	router.Handle("DELETE", project+"/items/{itemId:guid}/columns/{columnId:guid}", manage(s.deleteOfItem))
+	router.Handle("DELETE", project+"/default-columns/{itemType}/{columnId:guid}", manage(s.deleteOfTemplate))
 	router.Handle("GET", project+"/tables", reads(s.sightTables))
 	router.Handle("POST", project+"/entries/{entryId:guid}/invoice", gate.Changes(access.RecordEntries, s.attach))
 	router.Handle("GET", project+"/reports/items/{itemId:guid}", gate.Needs(access.SeeReports, s.itemReportRoute))

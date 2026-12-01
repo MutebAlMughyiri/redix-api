@@ -76,7 +76,7 @@ func (c change) addTemplateColumns(item store.Item, renumbered bool) error {
 		if renumbered {
 			one.SortOrder = int64(i)
 		}
-		if err := c.saveItemColumn(store.ItemColumn{}, one.onItem(uuid.Must(uuid.NewV7()), item.ID, false)); err != nil {
+		if err := c.saveItemColumn(store.ItemColumn{}, one.onItem(uuid.Must(uuid.NewV7()), item.ID)); err != nil {
 			return err
 		}
 	}

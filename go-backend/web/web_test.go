@@ -4137,7 +4137,7 @@ func TestWeb_R174_UC013_ColumnsListAsTheAppsScreen(t *testing.T) {
 	has(t, own, `<p id="columns.itemDetails" class="hint wide">الحديد · مشتريات</p>`)
 	has(t, own, `<button id="columns.thisItem" type="button" aria-pressed="true"`)
 	has(t, own, `data-reorder="/columns/`+w.item+`/item/reorder"`)
-	core := w.idsIn("SELECT id FROM item_columns WHERE item_id = ? AND is_core = 1 AND is_hidden = 0 ORDER BY sort_order", w.item)
+	core := w.idsIn("SELECT id FROM item_columns WHERE item_id = ? AND is_core = 1 ORDER BY sort_order", w.item)
 	if len(core) == 0 {
 		t.Fatal("a purchases item has core columns")
 	}
@@ -4184,19 +4184,19 @@ func TestWeb_R174_UC013_NewEditAndDeleteAColumnAsTheAppsDialogs(t *testing.T) {
 	}
 	has(t, w.browser.Send("GET", "/details/columns/"+w.item+"/item/"+grade+"?asking=edit", nil).Body.String(), `<p id="columns.existingChoices" class="hint">أولى · ثانية</p>`)
 	has(t, w.browser.Send("POST", page+"/"+grade+"/edit", url.Values{"name": {"الدرجة"}, "reports": {"on"}, "choices": {"ثالثة"}}).Body.String(), `<dd id="column.choices">أولى · ثانية · ثالثة</dd>`)
-	has(t, w.browser.Send("GET", "/details/columns/"+w.item+"/item/"+note+"?asking=delete", nil).Body.String(), `<p id="column.deleteQuestion" class="section-title">حذفه؟</p>`)
+	has(t, w.browser.Send("GET", "/details/columns/"+w.item+"/item/"+note+"?asking=delete", nil).Body.String(), `<p id="column.deleteQuestion" class="section-title">حذف العمود «ملاحظة»؟ تُحذف قيمه من 0 قيدًا، ويبقى في السجل ما كان عليه.</p>`)
 	deleted := w.browser.Send("POST", page+"/"+note+"/delete", nil).Body.String()
 	lacks(t, deleted, `id="columns.row.`+note+`"`)
-	if hidden := w.Count(`SELECT count(*) FROM item_columns WHERE id = '` + note + `' AND is_hidden = 1`); hidden != 1 {
-		t.Errorf("a deleted column is hidden, its values kept: %d", hidden)
+	if left := w.Count(`SELECT count(*) FROM item_columns WHERE id = '` + note + `'`); left != 0 {
+		t.Errorf("a deleted column is gone, its values with it (redix-api #111 R6): %d left", left)
 	}
 	core := w.idsIn("SELECT id FROM item_columns WHERE item_id = ? AND is_core = 1", w.item)
 	lacks(t, w.browser.Send("GET", "/details/columns/"+w.item+"/item/"+core[0], nil).Body.String(), `id="columns.delete"`)
 	has(t, w.browser.Send("POST", page+"/"+core[0]+"/delete", nil).Body.String(), "العمود الأساسي لا يُحذف، ولا يتغير منه إلا اسمه.")
-	columns := w.idsIn("SELECT id FROM item_columns WHERE item_id = ? AND is_hidden = 0 ORDER BY sort_order", w.item)
+	columns := w.idsIn("SELECT id FROM item_columns WHERE item_id = ? ORDER BY sort_order", w.item)
 	slices.Reverse(columns)
 	w.browser.Send("POST", page+"/reorder", url.Values{"ids": {strings.Join(columns, ",")}})
-	if again := w.idsIn("SELECT id FROM item_columns WHERE item_id = ? AND is_hidden = 0 ORDER BY sort_order", w.item); !slices.Equal(again, columns) {
+	if again := w.idsIn("SELECT id FROM item_columns WHERE item_id = ? ORDER BY sort_order", w.item); !slices.Equal(again, columns) {
 		t.Errorf("the item's columns keep their new order: %v", again)
 	}
 	has(t, w.browser.Send("POST", page+"/reorder", url.Values{"ids": {columns[0]}}).Body.String(), `<p id="columns.refusal" class="refusal wide" role="alert">تغيّرت القائمة. حاول مرة أخرى.</p>`)
@@ -4225,7 +4225,7 @@ func TestWeb_R174_UC013_ATemplatesChangeAsksWhetherItReachesEveryItem(t *testing
 	if only := w.Count(`SELECT count(*) FROM item_columns WHERE item_id = '` + w.item + `' AND name = 'المورد الفرعي'`); only != 0 {
 		t.Errorf("the template only leaves the items: %d", only)
 	}
-	if every := w.Count(`SELECT count(*) FROM item_columns WHERE item_id = '` + w.item + `' AND name = 'رقم الطلب' AND is_hidden = 0`); every != 1 {
+	if every := w.Count(`SELECT count(*) FROM item_columns WHERE item_id = '` + w.item + `' AND name = 'رقم الطلب'`); every != 1 {
 		t.Errorf("every item takes a column applied to all: %d", every)
 	}
 	var order string
@@ -4238,8 +4238,8 @@ func TestWeb_R174_UC013_ATemplatesChangeAsksWhetherItReachesEveryItem(t *testing
 	}
 	has(t, w.browser.Send("GET", "/details/columns/"+w.item+"/template/"+order+"?asking=delete", nil).Body.String(), `id="applyToAll.apply"`)
 	w.browser.Send("POST", page+"/"+order+"/delete", url.Values{"applyToAll": {"true"}})
-	if kept := w.Count(`SELECT count(*) FROM item_columns WHERE item_id = '` + w.item + `' AND name = 'رقم أمر الشراء' AND is_hidden = 0`); kept != 0 {
-		t.Errorf("a delete applied to all hides it on the items: %d", kept)
+	if kept := w.Count(`SELECT count(*) FROM item_columns WHERE item_id = '` + w.item + `' AND name = 'رقم أمر الشراء'`); kept != 0 {
+		t.Errorf("a delete applied to all deletes it on the items: %d", kept)
 	}
 	template := w.idsIn("SELECT id FROM default_columns WHERE project_id = ? AND item_type = 0 ORDER BY sort_order", w.id)
 	slices.Reverse(template)

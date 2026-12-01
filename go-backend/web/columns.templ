@@ -184,10 +184,10 @@ templ applyQuestion(p page) {
 
 // deleteQuestion is a column's Delete in the details panel, asked first as the app's swipe asks it; a template's column then asks the app's
 // question, deleted from the template only or from every item of the type. Cancel keeps it.
-templ deleteQuestion(p page, shown columnsShown, column structure.ColumnView) {
+templ deleteQuestion(p page, shown columnsShown, column structure.ColumnView, question string) {
 	@panelHead(p, "column", column.Name)
 	<form id="column.deleteForm" class="details-form" hx-post={ shown.path() + "/" + column.ID.String() + "/delete" } hx-target="[id='web.details']">
-		<p id="column.deleteQuestion" class="section-title">{ p.words.Of("swipe.question") }</p>
+		<p id="column.deleteQuestion" class="section-title">{ question }</p>
 		if shown.template {
 			@applyQuestion(p)
 		}

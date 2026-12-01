@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
@@ -188,10 +190,25 @@ func (s site) columnDetails(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Query().Get("asking") == "edit":
 		draw(w, r, http.StatusOK, columnForm(p, shown, column, "", ""))
 	case r.URL.Query().Get("asking") == "delete":
-		draw(w, r, http.StatusOK, deleteQuestion(p, shown, column))
+		question, err := s.deleteQuestionOf(r.Context(), p, shown, column)
+		if err != nil {
+			failed(w)
+			return
+		}
+		draw(w, r, http.StatusOK, deleteQuestion(p, shown, column, question))
 	default:
 		draw(w, r, http.StatusOK, columnPanel(p, shown, column, ""))
 	}
+}
+
+// deleteQuestionOf is what deleting column asks, as the app's swipe does: an item's names how many entries lose its value (redix-api #111 R6),
+// a template's asks plainly.
+func (s site) deleteQuestionOf(ctx context.Context, p page, shown columnsShown, column structure.ColumnView) (string, error) {
+	if shown.template {
+		return p.words.Of("swipe.question"), nil
+	}
+	count, err := entries.ValuesCount(changes.Change{Ctx: ctx, Q: s.Database.Queries(), ProjectID: p.project.ID}, shown.item.ID, column.ID)
+	return p.words.Of("columns.removeQuestion", column.Name, strconv.Itoa(count)), err
 }
 
 // typedColumn is the column New column's form typed.
@@ -259,9 +276,9 @@ func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
 			case action == "edit":
 				return structure.EditItemColumn(c, itemID, columnID, typedEdit(r))
 			case template:
-				return structure.DeleteTemplateColumn(c, shown.item.Type, columnID, applyToAll)
+				return entries.DeleteTemplateColumn(c, shown.item.Type, columnID, applyToAll)
 			}
-			return structure.DeleteItemColumn(c, itemID, columnID)
+			return entries.DeleteItemColumn(c, itemID, columnID)
 		})
 		if refusal, err = refusalOf("columns", err); err != nil {
 			failed(w)

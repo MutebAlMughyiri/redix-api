@@ -242,3 +242,12 @@ SELECT table_id FROM entry_tables WHERE entry_id = sqlc.arg(entry_id);
 -- Whether the entry's table is unticked for the person, so they are not told of it (#106 R11).
 SELECT EXISTS (SELECT 1 FROM entry_tables WHERE entry_tables.entry_id = sqlc.arg(entry_id) AND entry_tables.table_id IN (
     SELECT table_id FROM unseen_tables WHERE unseen_tables.user_id = sqlc.arg(user_id) AND unseen_tables.project_id = sqlc.arg(project_id))) AS hidden;
+
+-- name: EntriesHoldingColumn :many
+-- The entries of an item - its expenses and purchases, and its contracts' payments - holding a value of the column key: what deleting that column
+-- takes the value off (redix-api #111 R6).
+SELECT entries.* FROM entries WHERE entries.id IN (
+    SELECT expense_details.entry_id FROM expense_details WHERE expense_details.item_id = sqlc.arg(item_id)
+    UNION SELECT contractor_payment_details.entry_id FROM contractor_payment_details JOIN contracts ON contracts.id = contractor_payment_details.contract_id
+    WHERE contracts.item_id = sqlc.arg(item_id))
+AND json_type(entries.column_values, '$."' || CAST(sqlc.arg(key) AS TEXT) || '"') IS NOT NULL ORDER BY entries.id;

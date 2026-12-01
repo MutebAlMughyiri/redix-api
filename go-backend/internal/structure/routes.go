@@ -6,7 +6,6 @@ package structure
 import (
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -64,11 +63,9 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", project+"/items/{itemId:guid}/columns", manage(s.addToItem))
 	router.Handle("POST", project+"/items/{itemId:guid}/columns/reorder", manage(s.reorderOfItem))
 	router.Handle("PUT", project+"/items/{itemId:guid}/columns/{columnId:guid}", manage(s.editOfItem))
-	router.Handle("DELETE", project+"/items/{itemId:guid}/columns/{columnId:guid}", manage(s.deleteOfItem))
 	router.Handle("POST", project+"/default-columns/{itemType}", manage(s.addToTemplate))
 	router.Handle("POST", project+"/default-columns/{itemType}/reorder", manage(s.reorderOfTemplate))
 	router.Handle("PUT", project+"/default-columns/{itemType}/{columnId:guid}", manage(s.editOfTemplate))
-	router.Handle("DELETE", project+"/default-columns/{itemType}/{columnId:guid}", manage(s.deleteOfTemplate))
 }
 
 type reorderRequest struct {
@@ -280,7 +277,7 @@ func (s Routes) columnsOfItem(w http.ResponseWriter, r *http.Request, _ access.C
 
 // columnsOfTemplate is the project's default template for one type of item, in order.
 func (s Routes) columnsOfTemplate(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	itemType, ok := itemTypeOf(w, r)
+	itemType, ok := ItemTypeOf(w, r)
 	if !ok {
 		return
 	}
@@ -321,12 +318,6 @@ func (s Routes) editOfItem(w http.ResponseWriter, r *http.Request, caller access
 	}
 }
 
-// deleteOfItem deletes a column of one item by hiding it: it leaves entry, and its values stay on their entries and in History (AC-41.2, BR-21).
-// coreColumn (409) for a core column, which is never deleted (BR-20).
-func (s Routes) deleteOfItem(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	s.done(w, r, caller, func(c change) error { return DeleteItemColumn(c.Change, web.ID(r, "itemId"), web.ID(r, "columnId")) })
-}
-
 // addTemplateColumnRequest is the body POST /projects/{projectId}/default-columns/{itemType} (UC-013) reads.
 type addTemplateColumnRequest struct {
 	ColumnRequest
@@ -336,7 +327,7 @@ type addTemplateColumnRequest struct {
 // addToTemplate adds a column to the default template, so new items of this type start with it, and to every existing one with applyToAllItems
 // (AC-41.3); refused as on an item.
 func (s Routes) addToTemplate(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	itemType, ok := itemTypeOf(w, r)
+	itemType, ok := ItemTypeOf(w, r)
 	if !ok {
 		return
 	}
@@ -357,7 +348,7 @@ type reorderTemplateColumnsRequest struct {
 // reorderOfTemplate puts the default template in the order given, and with applyToAllItems every existing item of this type follows it, what only
 // that item has after the rest (AC-41.3): invalidOrder (400) for a list that is not exactly its columns.
 func (s Routes) reorderOfTemplate(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	itemType, ok := itemTypeOf(w, r)
+	itemType, ok := ItemTypeOf(w, r)
 	if !ok {
 		return
 	}
@@ -376,7 +367,7 @@ type editTemplateColumnRequest struct {
 // editOfTemplate changes a column of the default template, and with applyToAllItems the same column on every existing item of this type
 // (AC-41.3); refused as on an item.
 func (s Routes) editOfTemplate(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	itemType, ok := itemTypeOf(w, r)
+	itemType, ok := ItemTypeOf(w, r)
 	if !ok {
 		return
 	}
@@ -386,27 +377,4 @@ func (s Routes) editOfTemplate(w http.ResponseWriter, r *http.Request, caller ac
 			return EditTemplateColumn(c.Change, itemType, web.ID(r, "columnId"), request.EditRequest, request.ApplyToAllItems)
 		})
 	}
-}
-
-// deleteOfTemplate deletes a column of the default template, so new items no longer start with it. With applyToAllItems - sent in the query,
-// since a DELETE carries no content (redix-api #98) - it hides it on every existing item of this type too (AC-41.3). coreColumn (409) for a core column.
-func (s Routes) deleteOfTemplate(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	itemType, ok := itemTypeOf(w, r)
-	if !ok {
-		return
-	}
-	applyToAllItems, given := boolean(r.URL.Query().Get("applyToAllItems"))
-	if !given {
-		problem.Status(w, r, http.StatusBadRequest)
-		return
-	}
-	s.done(w, r, caller, func(c change) error {
-		return DeleteTemplateColumn(c.Change, itemType, web.ID(r, "columnId"), applyToAllItems)
-	})
-}
-
-// boolean is a query value as bool.TryParse read it: true or false in any case; false and false for anything else or nothing.
-func boolean(value string) (bool, bool) {
-	value = strings.TrimSpace(value)
-	return strings.EqualFold(value, "true"), strings.EqualFold(value, "true") || strings.EqualFold(value, "false")
 }

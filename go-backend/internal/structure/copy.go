@@ -24,7 +24,7 @@ func Copy(ctx context.Context, q *store.Queries, projectID uuid.UUID) error {
 }
 
 // CopyInto gives target source's tables and columns schema (the owner, 1 Dec 2026, redix-api #111 R10): its default columns; its active
-// categories with their active items, each with its subgroups and its shown columns, or the default columns of its type when it shows none.
+// categories with their active items, each with its subgroups and its columns, or the default columns of its type when it has none.
 // Never payment methods, suppliers, entries, contracts or balances (AC-05.2): the one copy an approved project and a saved template make.
 func CopyInto(ctx context.Context, q *store.Queries, source, target uuid.UUID) error {
 	defaults, err := q.DefaultColumnsOf(ctx, source)
@@ -95,7 +95,7 @@ func copyCategories(ctx context.Context, q *store.Queries, source, projectID uui
 	return nil
 }
 
-// copyItem copies item into categoryID with its subgroups and shown columns; an item showing none takes the default columns of its type.
+// copyItem copies item into categoryID with its subgroups and columns; an item with none takes the default columns of its type.
 func copyItem(ctx context.Context, q *store.Queries, item store.Item, categoryID uuid.UUID, subgroups []store.Subgroup, columns []store.ItemColumn,
 	defaults []store.DefaultColumn) error {
 	copied := store.Item{ID: uuid.Must(uuid.NewV7()), CategoryID: categoryID, Name: item.Name, Type: item.Type, SortOrder: item.SortOrder, IsActive: true,
@@ -110,17 +110,17 @@ func copyItem(ctx context.Context, q *store.Queries, item store.Item, categoryID
 			}
 		}
 	}
-	var shown []column
+	var ofItem []column
 	for _, row := range columns {
-		if row.ItemID == item.ID && !row.IsHidden {
-			shown = append(shown, ofItemColumn(row))
+		if row.ItemID == item.ID {
+			ofItem = append(ofItem, ofItemColumn(row))
 		}
 	}
-	if len(shown) == 0 {
-		shown = defaultsOfType(defaults, item.Type)
+	if len(ofItem) == 0 {
+		ofItem = defaultsOfType(defaults, item.Type)
 	}
-	for _, one := range shown {
-		if err := q.SaveItemColumn(ctx, store.SaveItemColumnParams(one.onItem(uuid.Must(uuid.NewV7()), copied.ID, false))); err != nil {
+	for _, one := range ofItem {
+		if err := q.SaveItemColumn(ctx, store.SaveItemColumnParams(one.onItem(uuid.Must(uuid.NewV7()), copied.ID))); err != nil {
 			return err
 		}
 	}

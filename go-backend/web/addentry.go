@@ -147,7 +147,7 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 		return form, err
 	}
 	for _, row := range rows {
-		if !row.IsHidden && !structure.IsEntryField(row.Key) && structure.DataType(row.DataType) != structure.File {
+		if !structure.IsEntryField(row.Key) && structure.DataType(row.DataType) != structure.File {
 			form.columns = append(form.columns, structure.ColumnOf(row))
 		}
 	}

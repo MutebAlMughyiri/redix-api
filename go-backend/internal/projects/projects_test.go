@@ -237,7 +237,7 @@ func TestBR34_ApprovingCopiesTheTemplateTellsTheManagerAndOpensThePermissions(t 
 	}
 }
 
-// FR-05, AC-05.2, redix-api #111 R10: a template saved from a project keeps its active categories, their active items and their shown columns,
+// FR-05, AC-05.2, redix-api #111 R10: a template saved from a project keeps its active categories, their active items and their columns,
 // and a project started from it copies those and nothing else: no payment method, and only the general cash supplier its approval adds.
 func TestFR05_R111_ATemplateGivesItsActiveTablesAndColumnsAndNoPaymentMethod(t *testing.T) {
 	a := newAPI(t)
@@ -248,9 +248,6 @@ func TestFR05_R111_ATemplateGivesItsActiveTablesAndColumnsAndNoPaymentMethod(t *
 	a.Exec("UPDATE categories SET is_active = 0 WHERE id = (SELECT id FROM categories WHERE project_id = ? ORDER BY sort_order LIMIT 1)", source)
 	a.Exec(`UPDATE items SET is_active = 0 WHERE id = (SELECT items.id FROM items JOIN categories ON categories.id = items.category_id
 		WHERE categories.project_id = ? AND categories.is_active = 1 ORDER BY items.id LIMIT 1)`, source)
-	a.Exec(`UPDATE item_columns SET is_hidden = 1 WHERE id = (SELECT item_columns.id FROM item_columns JOIN items ON items.id = item_columns.item_id
-		JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ? AND categories.is_active = 1 AND items.is_active = 1
-		ORDER BY item_columns.id LIMIT 1)`, source)
 	activeItems := `SELECT items.id FROM items JOIN categories ON categories.id = items.category_id
 		WHERE categories.project_id = ? AND categories.is_active = 1 AND items.is_active = 1`
 	want := map[string]int{
@@ -258,7 +255,7 @@ func TestFR05_R111_ATemplateGivesItsActiveTablesAndColumnsAndNoPaymentMethod(t *
 		"categories":      a.Count("SELECT count(*) FROM categories WHERE project_id = ? AND is_active = 1", source),
 		"items":           a.Count("SELECT count(*) FROM ("+activeItems+")", source),
 		"subgroups":       a.Count("SELECT count(*) FROM subgroups WHERE item_id IN ("+activeItems+")", source),
-		"item columns":    a.Count("SELECT count(*) FROM item_columns WHERE is_hidden = 0 AND item_id IN ("+activeItems+")", source),
+		"item columns":    a.Count("SELECT count(*) FROM item_columns WHERE item_id IN ("+activeItems+")", source),
 		"payment methods": 0,
 		"general cash":    1,
 	}

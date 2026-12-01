@@ -110,7 +110,7 @@ func isAmount(key string) bool { return key == "total" || key == "amount" }
 func printedOf(columns []store.ItemColumn, kind int64) []store.ItemColumn {
 	var printed []store.ItemColumn
 	for _, column := range columns {
-		if !column.IsHidden && column.ShowInReports && asksOf(kind).asks(column.Key) && !isAmount(column.Key) {
+		if column.ShowInReports && asksOf(kind).asks(column.Key) && !isAmount(column.Key) {
 			printed = append(printed, column)
 		}
 	}

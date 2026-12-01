@@ -68,12 +68,12 @@ func offered(c changes.Change, held access.Access) ([]table, error) {
 // the one place that says so (findings row 360).
 func isGeneral(subgroup store.Subgroup) bool { return subgroup.Name == "" }
 
-// asked is those of columns, the item itemID's, that an entry of form f is asked: not hidden (BR-21) and its form's own - the one rule Record's
+// asked is those of columns, the item itemID's, that an entry of form f is asked: its form's own - the one rule Record's
 // tables and Submit's missing columns read (findings row 360).
 func asked(columns []store.ItemColumn, itemID uuid.UUID, f form) []store.ItemColumn {
 	var kept []store.ItemColumn
 	for _, column := range columns {
-		if column.ItemID == itemID && !column.IsHidden && f.asks(column.Key) {
+		if column.ItemID == itemID && f.asks(column.Key) {
 			kept = append(kept, column)
 		}
 	}

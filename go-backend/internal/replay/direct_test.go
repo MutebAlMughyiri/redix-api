@@ -65,7 +65,8 @@ func applyDirect(t *testing.T, database db.DB, names mapping, s step) {
 
 // writeRow adds, changes or removes row in table, its columns matched by name without underscores or case, Group as group_name; the rowversion
 // SQLite has no place for is left out (N5), and so is a whole-number key EF had not been given yet - zero or its temporary negative - which SQLite
-// numbers as SQL Server did. A row to remove that is already gone - the request before it removed it - is already the state wanted.
+// numbers as SQL Server did. A row to remove that is already gone - the request before it removed it - is already the state wanted. A column .NET
+// hid is deleted in Go, which keeps no IsHidden (redix-api #111 Q3, D7): a row written hidden is removed, and the field is left out.
 func writeRow(tx *sql.Tx, names mapping, table string, row directRow) error {
 	columns, keys, err := columnsOfTable(tx, table)
 	if err != nil {
@@ -74,6 +75,12 @@ func writeRow(tx *sql.Tx, names mapping, table string, row directRow) error {
 	values := map[string]any{}
 	for source, raw := range row.Values {
 		if source == "RowVersion" {
+			continue
+		}
+		if source == "IsHidden" {
+			if string(raw) == "1" {
+				row.State = "deleted"
+			}
 			continue
 		}
 		at := slices.IndexFunc(columns, func(column string) bool {

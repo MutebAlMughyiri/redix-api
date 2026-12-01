@@ -36,7 +36,7 @@ func (c change) template(itemType ItemType) ([]store.DefaultColumn, error) {
 	return c.Q.DefaultColumnsOfType(c.Ctx, store.DefaultColumnsOfTypeParams{ProjectID: c.ProjectID, ItemType: int64(itemType)})
 }
 
-// columnsOfType is the shown columns of the project's items of itemType, by item.
+// columnsOfType is the columns of the project's items of itemType, by item.
 func (c change) columnsOfType(itemType ItemType) (map[uuid.UUID][]store.ItemColumn, error) {
 	items, err := c.Q.ItemsOf(c.Ctx, c.ProjectID)
 	if err != nil {
@@ -88,10 +88,10 @@ func AddToTemplate(c changes.Change, itemType ItemType, typed ColumnRequest, app
 	for itemID, columns := range byItem {
 		onItem := added
 		onItem.SortOrder = int64(len(columns))
-		if hasTwoSignedLists(append(asColumns(visible(columns), ofItemColumn), onItem)) {
+		if hasTwoSignedLists(append(asColumns(columns, ofItemColumn), onItem)) {
 			return changes.Refuse(http.StatusBadRequest, signedListExists)
 		}
-		if err := one.saveItemColumn(store.ItemColumn{}, onItem.onItem(uuid.Must(uuid.NewV7()), itemID, false)); err != nil {
+		if err := one.saveItemColumn(store.ItemColumn{}, onItem.onItem(uuid.Must(uuid.NewV7()), itemID)); err != nil {
 			return err
 		}
 	}
@@ -128,14 +128,13 @@ func ReorderTemplate(c changes.Change, itemType ItemType, ids []uuid.UUID, apply
 		return err
 	}
 	for _, columns := range byItem {
-		ordered := visible(columns)
-		slices.SortStableFunc(ordered, func(a, b store.ItemColumn) int {
+		slices.SortStableFunc(columns, func(a, b store.ItemColumn) int {
 			if placeA, placeB := placeOr(placeOfKey, a.Key), placeOr(placeOfKey, b.Key); placeA != placeB {
 				return compare(placeA, placeB)
 			}
 			return compare(a.SortOrder, b.SortOrder)
 		})
-		for place, before := range ordered {
+		for place, before := range columns {
 			after := before
 			after.SortOrder = int64(place)
 			if err := one.saveItemColumn(before, after); err != nil {
@@ -212,22 +211,21 @@ func (c change) editOnItems(itemType ItemType, key string, typed EditRequest) er
 		return err
 	}
 	for _, columns := range byItem {
-		shown := visible(columns)
 		var changed []store.ItemColumn
-		for i, row := range shown {
+		for i, row := range columns {
 			if row.Key != key {
 				continue
 			}
 			if edited, refusal := ofItemColumn(row).edited(typed); refusal == nil {
-				shown[i] = edited.onItem(row.ID, row.ItemID, false)
+				columns[i] = edited.onItem(row.ID, row.ItemID)
 				changed = append(changed, row)
 			}
 		}
-		if hasTwoSignedLists(asColumns(shown, ofItemColumn)) {
+		if hasTwoSignedLists(asColumns(columns, ofItemColumn)) {
 			return changes.Refuse(http.StatusBadRequest, signedListExists)
 		}
 		for _, before := range changed {
-			if err := c.saveItemColumn(before, shown[slices.IndexFunc(shown, func(row store.ItemColumn) bool { return row.ID == before.ID })]); err != nil {
+			if err := c.saveItemColumn(before, columns[slices.IndexFunc(columns, func(row store.ItemColumn) bool { return row.ID == before.ID })]); err != nil {
 				return err
 			}
 		}
@@ -235,36 +233,38 @@ func (c change) editOnItems(itemType ItemType, key string, typed EditRequest) er
 	return nil
 }
 
-// DeleteTemplateColumn deletes columnID of the template of itemType, and hides it on every existing item of that type when applyToAll, as
-// deleteOfTemplate does: the rule both doors call, the app's route and the web's Delete column (redix-api #174). NotFound for no such column;
-// coreColumn (409) for a core one.
-func DeleteTemplateColumn(c changes.Change, itemType ItemType, columnID uuid.UUID, applyToAll bool) error {
+// RemoveTemplateColumn removes columnID of the template of itemType and, when applyToAll, the column of its key on every existing item of that
+// type (AC-41.3), each with its History line, and is the items' columns removed, whose values entries.DeleteTemplateColumn then takes off their
+// entries (redix-api #111 R6). NotFound for no such column; coreColumn (409) for a core one.
+func RemoveTemplateColumn(c changes.Change, itemType ItemType, columnID uuid.UUID, applyToAll bool) ([]store.ItemColumn, error) {
 	one := change{c}
 	column, _, err := one.templateColumn(itemType, columnID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if column.IsCore {
-		return changes.Refuse(http.StatusConflict, coreColumn)
+		return nil, changes.Refuse(http.StatusConflict, coreColumn)
 	}
 	if err := one.Remove("DefaultColumns", column.ID, defaultColumnFields(column), func() error { return c.Q.RemoveDefaultColumn(c.Ctx, column.ID) }); err != nil {
-		return err
+		return nil, err
 	}
 	if !applyToAll {
-		return nil
+		return nil, nil
 	}
 	byItem, err := one.columnsOfType(itemType)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	var removed []store.ItemColumn
 	for _, columns := range byItem {
-		for _, row := range visible(columns) {
+		for _, row := range columns {
 			if row.Key == column.Key && !row.IsCore {
-				if err := one.hide(row); err != nil {
-					return err
+				if err := one.removeItemColumn(row); err != nil {
+					return nil, err
 				}
+				removed = append(removed, row)
 			}
 		}
 	}
-	return nil
+	return removed, nil
 }

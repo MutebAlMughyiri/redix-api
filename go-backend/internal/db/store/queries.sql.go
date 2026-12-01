@@ -1455,7 +1455,7 @@ func (q *Queries) ChosenTimeZones(ctx context.Context) ([]ProjectTimeZone, error
 }
 
 const columnsOf = `-- name: ColumnsOf :many
-SELECT id, item_id, is_hidden, "key", name, data_type, is_core, is_required, show_in_reports, sort_order, choices FROM item_columns
+SELECT id, item_id, "key", name, data_type, is_core, is_required, show_in_reports, sort_order, choices FROM item_columns
 WHERE item_id IN (SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ?)
 ORDER BY sort_order, id
 `
@@ -1473,7 +1473,6 @@ func (q *Queries) ColumnsOf(ctx context.Context, projectID uuid.UUID) ([]ItemCol
 		if err := rows.Scan(
 			&i.ID,
 			&i.ItemID,
-			&i.IsHidden,
 			&i.Key,
 			&i.Name,
 			&i.DataType,
@@ -1497,7 +1496,7 @@ func (q *Queries) ColumnsOf(ctx context.Context, projectID uuid.UUID) ([]ItemCol
 }
 
 const columnsOfItem = `-- name: ColumnsOfItem :many
-SELECT id, item_id, is_hidden, "key", name, data_type, is_core, is_required, show_in_reports, sort_order, choices FROM item_columns WHERE item_id = ? ORDER BY sort_order, id
+SELECT id, item_id, "key", name, data_type, is_core, is_required, show_in_reports, sort_order, choices FROM item_columns WHERE item_id = ? ORDER BY sort_order, id
 `
 
 // An item's columns, the deleted ones included.
@@ -1513,7 +1512,6 @@ func (q *Queries) ColumnsOfItem(ctx context.Context, itemID uuid.UUID) ([]ItemCo
 		if err := rows.Scan(
 			&i.ID,
 			&i.ItemID,
-			&i.IsHidden,
 			&i.Key,
 			&i.Name,
 			&i.DataType,
@@ -2342,6 +2340,58 @@ func (q *Queries) EntriesBefore(ctx context.Context, arg EntriesBeforeParams) ([
 		arg.Number,
 		arg.Take,
 	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Entry
+	for rows.Next() {
+		var i Entry
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Kind,
+			&i.Status,
+			&i.EntryDate,
+			&i.Amount,
+			&i.AccountID,
+			&i.Description,
+			&i.CreatedByUserID,
+			&i.CreatedAt,
+			&i.ApprovedAt,
+			&i.ColumnValues,
+			&i.Number,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const entriesHoldingColumn = `-- name: EntriesHoldingColumn :many
+SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.account_id, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number FROM entries WHERE entries.id IN (
+    SELECT expense_details.entry_id FROM expense_details WHERE expense_details.item_id = ?1
+    UNION SELECT contractor_payment_details.entry_id FROM contractor_payment_details JOIN contracts ON contracts.id = contractor_payment_details.contract_id
+    WHERE contracts.item_id = ?1)
+AND json_type(entries.column_values, '$."' || CAST(?2 AS TEXT) || '"') IS NOT NULL ORDER BY entries.id
+`
+
+type EntriesHoldingColumnParams struct {
+	ItemID uuid.UUID
+	Key    string
+}
+
+// The entries of an item - its expenses and purchases, and its contracts' payments - holding a value of the column key: what deleting that column
+// takes the value off (redix-api #111 R6).
+func (q *Queries) EntriesHoldingColumn(ctx context.Context, arg EntriesHoldingColumnParams) ([]Entry, error) {
+	rows, err := q.query(ctx, q.entriesHoldingColumnStmt, entriesHoldingColumn, arg.ItemID, arg.Key)
 	if err != nil {
 		return nil, err
 	}
@@ -5494,16 +5544,15 @@ func (q *Queries) SaveItem(ctx context.Context, arg SaveItemParams) error {
 }
 
 const saveItemColumn = `-- name: SaveItemColumn :exec
-INSERT INTO item_columns (id, item_id, is_hidden, key, name, data_type, is_core, is_required, show_in_reports, sort_order, choices)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET is_hidden = excluded.is_hidden, name = excluded.name, is_required = excluded.is_required,
+INSERT INTO item_columns (id, item_id, key, name, data_type, is_core, is_required, show_in_reports, sort_order, choices)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, is_required = excluded.is_required,
     show_in_reports = excluded.show_in_reports, sort_order = excluded.sort_order, choices = excluded.choices
 `
 
 type SaveItemColumnParams struct {
 	ID            uuid.UUID
 	ItemID        uuid.UUID
-	IsHidden      bool
 	Key           string
 	Name          string
 	DataType      int64
@@ -5518,7 +5567,6 @@ func (q *Queries) SaveItemColumn(ctx context.Context, arg SaveItemColumnParams) 
 	_, err := q.exec(ctx, q.saveItemColumnStmt, saveItemColumn,
 		arg.ID,
 		arg.ItemID,
-		arg.IsHidden,
 		arg.Key,
 		arg.Name,
 		arg.DataType,

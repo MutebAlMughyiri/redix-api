@@ -57,7 +57,7 @@ func subgroupFields(row store.Subgroup) map[string]any {
 }
 
 func itemColumnFields(row store.ItemColumn) map[string]any {
-	return map[string]any{"ItemId": row.ItemID, "IsHidden": row.IsHidden, "Key": row.Key, "Name": row.Name, "DataType": row.DataType, "IsCore": row.IsCore,
+	return map[string]any{"ItemId": row.ItemID, "Key": row.Key, "Name": row.Name, "DataType": row.DataType, "IsCore": row.IsCore,
 		"IsRequired": row.IsRequired, "ShowInReports": row.ShowInReports, "SortOrder": row.SortOrder, "Choices": json.RawMessage(orEmptyList(row.Choices))}
 }
 

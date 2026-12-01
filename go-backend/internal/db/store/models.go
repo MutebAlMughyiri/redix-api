@@ -182,7 +182,6 @@ type Item struct {
 type ItemColumn struct {
 	ID            uuid.UUID
 	ItemID        uuid.UUID
-	IsHidden      bool
 	Key           string
 	Name          string
 	DataType      int64
