@@ -66,4 +66,5 @@ Numbered in build order; the same number in the app's documentation is the same 
 | [UC-070](use-cases/UC-070-config.md) | Keep configurable values in one table, starting with how long the app waits for an answer | The app, before sign-in |
 | [UC-071](use-cases/UC-071-load-a-project-file.md) | Load a project's JSON file: its structure, entries, actual balances and last report | Whoever holds `ManageProjectFiles` |
 | [UC-073](use-cases/UC-073-archive-and-retrieve.md) | Archive a project to one file, every row with its files, and retrieve it over the project | Whoever holds `ManageProjectFiles` |
+| [UC-074](use-cases/UC-074-templates.md) | Templates, each manager's own: made from the default or saved from a project, shaped, and started from | Anyone signed in; saving a project needs `ManageStructure` |
 | [UC-062](use-cases/UC-062-sign-out.md) | Sign out of one device | Every signed-in user |

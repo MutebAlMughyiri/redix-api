@@ -139,6 +139,8 @@ func (s site) entryDetails(w http.ResponseWriter, r *http.Request) {
 // question, "reject" its reason.
 type said struct {
 	notice, refusal, asking string
+	// values fill the notice's places, such as a saved template's name.
+	values []string
 }
 
 // entryAction runs an action on the entry the path names - approve, reject, send or remove - through the rule the app's route runs, behind the same gate,

@@ -42,6 +42,9 @@ type page struct {
 	projects []projects.View
 	// project is the project the caller works in, the one the top bar names; the zero view while they choose one.
 	project projects.View
+	// inTemplate says project is one of the caller's templates, opened from Templates, where the shell offers its structure's pages alone
+	// (redix-api #111 D2).
+	inTemplate bool
 	// defaultProject is the project the caller's sign-in opens straight into, starred in their list; uuid.Nil when none is (AC-37.1).
 	defaultProject uuid.UUID
 	// in shows the side menu and the tabs: someone is signed in with no temporary password left to change (AC-02.1).
@@ -140,7 +143,7 @@ func (s site) front(r *http.Request, p page) (page, error) {
 
 // projectFree are the tabs that show while no project is chosen: the person's own. Every other one shows the project list until one is
 // chosen, as the phone opens no project's screen before (findings row 374).
-var projectFree = []string{"myHistory", "notifications", "registered", "registerProject", "changePassword"}
+var projectFree = []string{"myHistory", "notifications", "registered", "registerProject", "changePassword", "templates"}
 
 // identify is p for caller: their name, their projects and the one they work in; or the change-password form while a temporary password is left
 // to change (AC-02.1, #161 R13). Every action starts from it and reads only what it answers itself (findings row 300). The error is the
@@ -163,6 +166,9 @@ func (s site) identify(r *http.Request, p page, caller access.Caller) (page, err
 		return p, err
 	}
 	p.project = p.projectOf()
+	if p.view.Project != uuid.Nil && p.project.ID != p.view.Project {
+		return s.inTemplateOf(r.Context(), p, p.view.Project)
+	}
 	return p, nil
 }
 
@@ -257,6 +263,9 @@ var handsOver = map[string]string{"archive": "/project-file/archive"}
 // offers says whether p's caller may use the tab named name: the side menu and the open tabs leave out one they may not, and its content is not
 // drawn, even asked for by its address, as the app hides its screen (REDIX rule of 7 Nov).
 func (p page) offers(name string) bool {
+	if p.inTemplate && !slices.Contains(templateTabs, name) && !slices.Contains(projectFree, name) {
+		return false
+	}
 	needs, guarded := menuNeeds[name]
 	return !guarded || p.may(needs)
 }
@@ -268,7 +277,7 @@ func (p page) offers(name string) bool {
 // findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); an item's Columns
 // and Tables, from its panel (#174); Notifications, from the top bar, and Change password and Registered projects, from Settings' list in My
 // account (#175, findings row 321).
-var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"partnerHistory", "partners.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"itemColumns", "columns.title"}, {"itemTables", "categories.tables"}, {"notifications", "notifications.title"}, {"changePassword", "myAccount.changePassword"}, {"registered", "registered.title"}}
+var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"partnerHistory", "partners.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"itemColumns", "columns.title"}, {"itemTables", "categories.tables"}, {"notifications", "notifications.title"}, {"changePassword", "myAccount.changePassword"}, {"registered", "registered.title"}, {"templates", "templates.title"}}
 
 // contents are what each built feature's tab shows, by its item's name; an item with none stands gray until its feature is built (#161 R15).
 var contents = map[string]tab{
@@ -298,6 +307,7 @@ var contents = map[string]tab{
 	"projectInfo":       site.projectInfoTab,
 	"notifications":     site.notificationsTab,
 	"registered":        site.registeredTab,
+	"templates":         site.templatesTab,
 	"permissionRequest": site.askTab,
 	"requests":          site.requestsTab,
 	"partnerHistory":    site.partnerHistoryTab,

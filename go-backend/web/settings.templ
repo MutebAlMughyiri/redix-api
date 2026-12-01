@@ -31,6 +31,7 @@ templ settingsMenu(p page) {
 				<small id="sharedSettings.myEmail.subtitle" class="hint">{ p.email }</small>
 			</button>
 			<button id="sharedSettings.changePassword" class="choice" type="button" hx-get="/tab/changePassword" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("myAccount.changePassword") }</button>
+			<button id="sharedSettings.templates" class="choice" type="button" hx-get="/tab/templates" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("templates.title") }</button>
 			if p.mayApproveProjects() {
 				<button id="sharedSettings.registered" class="choice" type="button" hx-get="/tab/registered" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("registered.title") }</button>
 			}

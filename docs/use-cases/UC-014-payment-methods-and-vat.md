@@ -8,7 +8,7 @@
 
 ## How it fits together
 
-The seeded template project holds three payment methods: شبكة, تحويل and كاش. FR-40 named a fourth, سداد, which went on 7 November 2026 (redix-api #96, D25). When a project is approved it takes its own copy of them, always from the template: what registration chooses is where the categories and items come from, and it says so on the form. So one project's change touches no other (BR-33).
+A project's payment methods are its own from the start: an approved project starts with none, and its manager adds the ones it pays with before recording an expense (the owner, 1 Dec 2026, redix-api #111 R10, G7). Until then the seeded template held three, شبكة, تحويل and كاش, which every approved project took; migration 00038 deleted them. So one project's change touches no other (BR-33).
 
 Each method pays from the accounts its dialog ticks (redix-app #109): a method kept before that change, or added naming none, pays from every account of its project, and an account added later is paid from by every method of its project, until someone unticks it (D1b, the owner 17 Nov 2026). Add entry asks the method first and offers only the accounts it pays from.
 
@@ -41,9 +41,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| An approved project starts with the three methods | `structure.Copy`, from the template's payment methods | `PaymentMethodsTests.AnApprovedProjectStartsWithTheThreeMethods` |
-| They are rows of its own | `settings.AddPaymentMethod` | `PaymentMethodsTests.ProjectsTakeTheirOwnRowsOfTheTemplatesMethods` |
-| A project copied from an earlier one still starts from the seed | `structure.Copy` | `PaymentMethodsTests.AProjectCopiedFromAnEarlierOneStillStartsFromTheSeed` |
+| An approved project starts with no payment method (redix-api #111 G7) | `structure.CopyInto` copies none | `TestBR34_ApprovingCopiesTheTemplateTellsTheManagerAndOpensThePermissions`, `TestR111_D1_R4_ANewProjectStartsFromTheDefaultOrTheMakersTemplateOnly` |
 | A method is added at the end, and renamed | `settings.Routes.add`, `Rename` | `PaymentMethodsTests.FinanceAddsAMethodAtTheEndOfTheList`, `FinanceRenamesAMethod` |
 | A method needs a name of 1 to 100 characters | `settings.CreatePaymentMethod`, `settings.RenamePaymentMethod`, `projects.newProject` | `PaymentMethodsTests.AMethodNeedsANameOfAtMost100Characters` |
 | A disabled method leaves entry and stays on the list (AC-40.1) | `settings.Routes.list`, `List` | `PaymentMethodsTests.ADisabledMethodLeavesEntryAndStaysOnTheList` |

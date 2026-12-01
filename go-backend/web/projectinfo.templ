@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
@@ -18,7 +19,7 @@ templ projectInfoPage(p page, said said) {
 	</div>
 	<div id="projectInfo.body" class="entry-form">
 		if said.notice != "" {
-			<p id="projectInfo.notice" class="notice" role="status">{ p.words.Of(said.notice) }</p>
+			<p id="projectInfo.notice" class="notice" role="status">{ p.words.Of(said.notice, said.values...) }</p>
 		}
 		if said.refusal != "" {
 			<p id="projectInfo.refusal" class="refusal" role="alert">{ p.words.Of(said.refusal) }</p>
@@ -27,6 +28,9 @@ templ projectInfoPage(p page, said said) {
 			<h3 id="projectInfo.name" class="section-title">{ p.project.Name }</h3>
 			if p.mayManageProject() {
 				<button id="projectInfo.rename" class="quiet-button" type="button" hx-get="/details/project-info/rename" hx-target="[id='web.details']">{ p.words.Of("projects.rename") }</button>
+			}
+			if p.may(access.ManageStructure) {
+				<button id="projectInfo.saveAsTemplate" class="quiet-button" type="button" hx-get="/details/project-info/saveAsTemplate" hx-target="[id='web.details']">{ p.words.Of("templates.saveAs") }</button>
 			}
 		</div>
 		<div class="info-row">
@@ -81,10 +85,11 @@ templ projectInfoPage(p page, said said) {
 	</div>
 }
 
-// projectInfoBeside is More info again, carried out of band, with the project's name wherever the shell shows it, once a form kept a change.
-templ projectInfoBeside(p page) {
+// projectInfoBeside is More info again, carried out of band, with the project's name wherever the shell shows it, once a form kept a change,
+// saying what said says.
+templ projectInfoBeside(p page, said said) {
 	@contentBeside() {
-		@projectInfoPage(p, said{})
+		@projectInfoPage(p, said)
 	}
 	@projectButton(p, true)
 	@projectMenuBeside(p)
@@ -99,10 +104,13 @@ templ projectInfoForm(p page, asking string, unit projects.Unit, typed, refusal 
 			<input id="projectInfo.formUnit" type="hidden" name="unit" value={ unit.ID.String() }/>
 		}
 		switch asking {
-			case "rename", "unit":
+			case "rename", "unit", "saveAsTemplate":
 				<div class="field">
 					<label id="projectInfo.field.label" for="projectInfo.field">{ p.words.Of(projectInfoLabel(asking)) }</label>
 					<input id="projectInfo.field" name="value" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ typedOr(typed, asking, unit, p) } autofocus/>
+					if asking == "saveAsTemplate" {
+						<small id="projectInfo.saveAsTemplateHint" class="hint">{ p.words.Of("templates.saveAsHint") }</small>
+					}
 				</div>
 			case "timeZone":
 				<div id="projectInfo.timeZones" class="type-choice">

@@ -513,7 +513,7 @@ Other indexes: `user_id`.
 
 ### project_structure_sources
 
-The earlier project each registration chose to copy the structure from when it is approved (UC-012, findings row 214); no row copies the default template.
+The template a registration waiting for the admin chose to copy its tables from (UC-012, redix-api #111 D1); no row copies the default template. The row goes once the admin approves or rejects the registration, so it never outlives its use, and a template a row names is not deleted (D5). Migration 00038 deleted every row kept before templates, each naming an earlier project, the default or a decided registration (D7).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
@@ -523,6 +523,20 @@ The earlier project each registration chose to copy the structure from when it i
 Unique: the key only.
 
 Other indexes: `structure_source_id`.
+
+### templates
+
+Each project manager's own templates ([UC-074](use-cases/UC-074-templates.md), redix-api #111): a template is a hidden project (`projects.is_template` = 1), as the default template is, and this row names its maker. Its name is its project's. The default has no row, since it is everyone's. Deleting a template erases its project and everything under it; only its History lines stay.
+
+| Column | Type | Null | Key | Points at |
+| --- | --- | --- | --- | --- |
+| project_id | TEXT (UUID) | not null | PK FK | `projects.id`, deleted with it |
+| owner_id | TEXT (UUID) | not null | FK | `users.id` |
+| created_at | TEXT (moment) | not null |  |  |
+
+Unique: the key only.
+
+Other indexes: `owner_id`.
 
 ## Structure and settings
 
@@ -617,7 +631,6 @@ What each item asks for at entry (FR-41).
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | item_id | TEXT (UUID) | not null | FK | `items.id` |
-| is_hidden | INTEGER (0 or 1) | not null |  |  |
 | key | TEXT (at most 50) | not null |  |  |
 | name | TEXT (at most 100) | not null |  |  |
 | data_type | INTEGER | not null | FK | `lk_column_data_type.id`: 0 Text, 1 Number, 2 Amount, 3 Date, 4 List, 5 File |

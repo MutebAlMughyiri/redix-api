@@ -8,9 +8,9 @@
 
 ## Where a structure comes from
 
-The default template is a project (`Projects.IsTemplate`) that nobody is a member of, seeded from BRS section 3. Copying from it and copying from an earlier project are therefore one copy.
+The default template is a project (`Projects.IsTemplate`) that nobody is a member of, seeded from BRS section 3. A manager's own templates are hidden projects too, each named by a row of `templates` ([UC-074](UC-074-templates.md), redix-api #111), so copying from the default and copying from one of them are one copy.
 
-A project's structure is copied **when the admin approves it** (`ProjectStructure.ApproveAsync`), never before. Registering from the sign-in page always takes the template; someone signed in may name an earlier project they can read (`CreateProjectRequest.StructureSourceId`, kept as a row of `ProjectStructureSources`, findings row 214). Only active categories and active items are copied, with their subgroups; never entries, contracts or balances (AC-05.2).
+A project's structure is copied **when the admin approves it** (`ProjectStructure.ApproveAsync`), never before. Registering from the sign-in page always takes the default template; someone signed in may name one of their own templates (`structureSourceId`, kept as a row of `ProjectStructureSources` until the admin decides, redix-api #111 D1, D5). Only active categories and active items are copied, with their subgroups and columns, and the default columns; never payment methods, suppliers, entries, contracts or balances (AC-05.2, #111 R10).
 
 ## Endpoints
 
@@ -46,7 +46,7 @@ Every change also answers `409` `projectFinished` in a finished project. `type` 
 | `Subgroups` | An item's groups, a general one named `''` in each, so an entry always has a subgroup and reports never special-case it; its place among the item's tables |
 | `Contracts.SortOrder` | A contract's place among its item's tables, in the same order as the item's subgroups (.NET's migration `ContractTableOrder`: after the subgroups, in the order the contracts were added) |
 | `Projects.IsTemplate` | The default template |
-| `ProjectStructureSources` | The earlier project to copy from on approval; no row for the template (findings row 214) |
+| `ProjectStructureSources` | The template a waiting registration chose, dropped once the admin approves or rejects it; no row for the default (redix-api #111 D5) |
 
 ## Rules and where they live
 
@@ -61,7 +61,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | BR-31, redix-api #109: رأس المال's tables show every partner to whoever sees all capital, their own to a partner, none to anyone else | `entries.Routes.itemTables`, `PartnerSight` | `CategoriesTests.BR_31_UC_109_RasAlMalsTablesShowEveryPartnerToWhoeverSeesAllCapitalTheirOwnToAPartnerAndNoneToAnyoneElse` |
 | redix-api #109: revenue goes into every revenue item but رأس المال, and a capital item is offered only for a partner | `structure.ItemType.OfferedFor` | `CategoriesTests.UC_109_RevenueGoesIntoEveryRevenueItemButRasAlMalAndAPartnerIntoNothingElse` |
 | The template holds the categories and items of BRS section 3 | `StructureSeed` | `CategoriesTests.TheTemplateHoldsTheCategoriesAndItemsOfTheBrs` |
-| An earlier project chosen at registration is a row of its own, with its History line; choosing the template keeps none, and the database refuses a source naming no project (findings row 214) | `projects.Routes.create`, `projects.Routes.register` | `CategoriesTests.R214_ARegistrationThatChoseAnEarlierProjectKeepsItInARowWithItsHistoryAndOneThatChoseTheTemplateKeepsNone`, `R214_TheDatabaseRefusesAStructureSourceNamingNoProject` |
+| A template chosen at registration is a row of its own, with its History line, until the admin decides; choosing the default keeps none; an earlier project or another person's template is refused `unknownSource` (redix-api #111 D1, D5) | `projects.Create`, `projects.decideProject` | `TestR111_D1_R4_ANewProjectStartsFromTheDefaultOrTheMakersTemplateOnly`, `TestR111_D5_ATemplateAWaitingRegistrationStartsFromIsKept` |
 | The category تكلفة الأراضي holds one item, تكلفة الأرض, of both types, because an entry needs an item (BRS section 3 lists it empty) | `StructureSeed` | `CategoriesTests.LandCostCanBeRecordedBecauseItsCategoryHoldsOneItemOfBothTypes` |
 | A subgroup no entry uses is removed, and one added later still goes last; the general one is never removed | `structure.Routes.deleteSubgroup`, `AddSubgroup` | `CategoriesTests.ASubgroupNoEntryUsesIsRemoved`, `ASubgroupAddedAfterARemovalStillGoesLast`, `ASubgroupAnEntryUsesIsNotRemoved`, `TheGeneralSubgroupIsNeverRemoved` |
 | An item's tables, its general one, its subgroups and its contracts, reorder as one list, which is the order of its sheet; a new subgroup or contract goes last (AC-46.8) | `structure.Routes.reorderTables`, `Tables`, `structure.NextTablePlace` | `CategoriesTests.AC_46_8_AnItemsTablesAreReorderedAsOneListTheGeneralOneToo`, `AC_46_8_AnItemListsItsGeneralTableEachSubgroupAndEachContractWithTheirEntriesAndANewTableGoesLast`, `AnOrderOfTablesNamesEveryTableExactlyOnce`, `OneProjectsRoutesNeverReachAnothersSubgroups` |
@@ -77,8 +77,8 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | Every item has a general subgroup | `structure.change.addTemplateColumns`, `db/migrations/00004_template.sql` | `CategoriesTests.EveryItemHasAGeneralSubgroup`, `AnItemIsAddedWithItsTypeAtTheEndOfItsCategoryWithItsGeneralGroup` |
 | Every approved project starts with its own copy of the structure | `structure.Copy` | `CategoriesTests.ApprovingCopiesTheTemplateIntoRowsOfTheProjectsOwn`, `ThePublicRegistrationStartsFromTheTemplateWhenApproved` |
 | A waiting or rejected project has no structure | `structure.Copy` | `CategoriesTests.AWaitingOrRejectedProjectHasNoStructure` |
-| A project copies an earlier one's structure, and nothing else (AC-05.2) | `structure.Copy`, `structure.copyCategories` | `CategoriesTests.AProjectCopiedFromAnEarlierOneTakesItsStructureAtApproval` |
-| What was disabled is not copied | `structure.copyCategories` | `CategoriesTests.WhatWasDisabledInTheEarlierProjectIsNotCopied` |
+| A project copies its template's tables and columns, and nothing else (AC-05.2, redix-api #111 R10) | `structure.Copy`, `structure.CopyInto` | `TestFR05_R111_ATemplateGivesItsActiveTablesAndColumnsAndNoPaymentMethod`, `TestR111_R10_ATemplateHoldsTheTablesAndColumnsAlone` |
+| What was disabled is not copied | `structure.copyCategories` | `TestFR05_R111_ATemplateGivesItsActiveTablesAndColumnsAndNoPaymentMethod` |
 | Only a project the caller reads can be copied (BR-33) | `projects.Routes.create` | `CategoriesTests.AnEarlierProjectTheCallerCannotReadCannotBeCopied`, `TheTemplateItselfCannotBeNamedAsAnEarlierProject` |
 | Nobody sees the template | Nobody holds a permission in it | `CategoriesTests.NobodySeesTheTemplate` |
 | A change in one project touches nothing else (BR-33) | Each project's own rows | `CategoriesTests.AChangeInOneProjectLeavesTheTemplateAndOtherProjectsAlone` |

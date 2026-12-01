@@ -1,0 +1,70 @@
+package web
+
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/templates"
+)
+
+// templatesList is Templates as the app's screen lists them (UC-074, redix-api #111): the default, for everyone, then the caller's own, each with
+// its counts; a name the caller may shape opens it in the shell; the caller's own are renamed and deleted from the details panel.
+templ templatesList(p page, listed []templates.View, said said) {
+	<div class="view-head">
+		<h2 id="templates.title">{ p.words.Of("templates.title") }</h2>
+		<button id="templates.add" class="quiet-button" type="button" hx-get="/details/templates/new" hx-target="[id='web.details']">{ p.words.Of("templates.new") }</button>
+	</div>
+	if said.refusal != "" {
+		<p id="templates.refusal" class="refusal wide" role="alert">{ p.words.Of(said.refusal) }</p>
+	}
+	<ul id="templates.list" class="request-list">
+		for _, template := range listed {
+			<li id={ "templates.row." + template.ID.String() } class="request-card">
+				if template.MayShape {
+					<button id={ "templates.name." + template.ID.String() } class="link-button" type="button" hx-post={ "/template/" + template.ID.String() } hx-target="[id='web.shell']" hx-swap="outerHTML">{ templateName(p, template) }</button>
+				} else {
+					<strong id={ "templates.name." + template.ID.String() }>{ templateName(p, template) }</strong>
+				}
+				<small id={ "templates.counts." + template.ID.String() } class="hint">{ p.words.Of("templates.counts", strconv.Itoa(template.Categories), strconv.Itoa(template.Items)) }</small>
+				if !template.IsDefault {
+					<span id={ "templates.actions." + template.ID.String() } class="details-actions">
+						<button id={ "templates.rename." + template.ID.String() } class="quiet-button" type="button" hx-get={ "/details/templates/" + template.ID.String() + "?asking=rename" } hx-target="[id='web.details']">{ p.words.Of("templates.rename") }</button>
+						<button id={ "templates.delete." + template.ID.String() } class="quiet-button danger" type="button" hx-get={ "/details/templates/" + template.ID.String() + "?asking=delete" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
+					</span>
+				}
+			</li>
+		}
+	</ul>
+	if len(listed) < 2 {
+		<p id="templates.empty" class="empty">{ p.words.Of("templates.empty") }</p>
+	}
+}
+
+// templatesBeside is Templates again, carried out of band beside the panel a change closed.
+templ templatesBeside(p page, listed []templates.View) {
+	@contentBeside() {
+		@templatesList(p, listed, said{})
+	}
+}
+
+// templateForm is New template, a template's Rename, or its Delete asked first, in the details panel, as the app's dialogs and swipe ask them;
+// what was typed and why it could not be kept.
+templ templateForm(p page, template templates.View, asking, typed, refusal string) {
+	@panelHead(p, "templates.form", p.words.Of(templateFormTitle(asking)))
+	<form id="templates.form" class="details-form" hx-post={ templateFormPath(template, asking) } hx-target="[id='web.details']">
+		if asking == "delete" {
+			<p id="templates.question" class="section-title">{ p.words.Of("templates.deleteQuestion", template.Name) }</p>
+		} else {
+			<div class="field">
+				<label id="templates.field.label" for="templates.field">{ p.words.Of("templates.name") }</label>
+				<input id="templates.field" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ typedOrName(typed, template) } autofocus/>
+			</div>
+		}
+		if refusal != "" {
+			<p id="templates.formRefusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
+		}
+		<span id="templates.formActions" class="details-actions">
+			<button id="templates.formSave" class="primary small" type="submit">{ p.words.Of(templateFormTitle(asking)) }</button>
+		</span>
+	</form>
+}

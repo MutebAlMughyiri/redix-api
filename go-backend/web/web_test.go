@@ -23,6 +23,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
@@ -4586,6 +4587,84 @@ func TestWeb_R175_MoreInfoChangesAreForWhoeverManagesTheProject(t *testing.T) {
 			}
 		}
 	}
+}
+
+// redix-api #111 Q2, R10, R14: More info saves the project as a template of the caller's own, as the app's Project info does: its name offered,
+// the note saying what a template keeps, a name taken refused in the app's words, and the saved template named; whoever does not shape the
+// structure has no such button, and its form answers 404.
+func TestWeb_R111_MoreInfoSavesTheProjectAsATemplate(t *testing.T) {
+	w := newWorking(t)
+	w.home()
+	has(t, w.browser.Send("GET", "/tab/projectInfo", nil).Body.String(), `<button id="projectInfo.saveAsTemplate" class="quiet-button" type="button" hx-get="/details/project-info/saveAsTemplate"`)
+	form := w.browser.Send("GET", "/details/project-info/saveAsTemplate", nil).Body.String()
+	has(t, form, `<input id="projectInfo.field" name="value" required maxlength="100" value="مشروع A" autofocus>`)
+	has(t, form, `<small id="projectInfo.saveAsTemplateHint" class="hint">تُحفظ التصنيفات والبنود وجداولها وأعمدتها، دون القيود وطرق الدفع والموردين.</small>`)
+	saved := w.browser.Send("POST", "/project-info/saveAsTemplate", url.Values{"value": {"قالب A"}}).Body.String()
+	has(t, saved, `<p id="projectInfo.notice" class="notice" role="status">حُفظ كقالب «قالب A»</p>`)
+	if got := w.Count("SELECT count(*) FROM templates JOIN projects ON projects.id = templates.project_id WHERE projects.name = 'قالب A' AND templates.owner_id = ?", w.manager); got != 1 {
+		t.Errorf("the caller's templates named قالب A: %d", got)
+	}
+	has(t, w.browser.Send("POST", "/project-info/saveAsTemplate", url.Values{"value": {"قالب A"}}).Body.String(), "لديك قالب بهذا الاسم")
+	builder := w.member("User B", "")
+	browser := w.memberBrowser(builder)
+	lacks(t, browser.Send("GET", "/tab/projectInfo", nil).Body.String(), `id="projectInfo.saveAsTemplate"`)
+	if code := browser.Send("GET", "/details/project-info/saveAsTemplate", nil).Code; code != http.StatusNotFound {
+		t.Errorf("Save as template's form without ManageStructure: %d", code)
+	}
+	if code := browser.Send("POST", "/project-info/saveAsTemplate", url.Values{"value": {"قالب B"}}).Code; code != http.StatusForbidden {
+		t.Errorf("saving as a template without ManageStructure: %d", code)
+	}
+}
+
+// redix-api #111 R2, R5, D2, R14: Templates, from My account, as the app's screen: the default for everyone, then the caller's own with their
+// counts; a template is made from the default, renamed and deleted in the details panel, a name refused in the app's words; a name opens the
+// template in the shell, its Categories in front and the structure's pages alone offered; another person reaches none of it.
+func TestWeb_R111_TemplatesAreMadeRenamedDeletedAndOpenedAsTheAppsScreen(t *testing.T) {
+	w := newWorking(t)
+	w.home()
+	has(t, w.browser.Send("GET", "/", nil).Body.String(), `<button id="sharedSettings.templates" class="choice" type="button" hx-get="/tab/templates"`)
+	list := w.browser.Send("GET", "/tab/templates", nil).Body.String()
+	has(t, list, `<strong id="templates.name.`+access.DefaultTemplate.String()+`">القالب الافتراضي، للجميع</strong>`)
+	has(t, list, `id="templates.counts.`+access.DefaultTemplate.String()+`"`)
+	has(t, list, `<p id="templates.empty" class="empty">`)
+	has(t, w.browser.Send("GET", "/details/templates/new", nil).Body.String(), `<input id="templates.field" name="name" required maxlength="100" value="" autofocus>`)
+	has(t, w.browser.Send("POST", "/templates/new/new", url.Values{"name": {" "}}).Body.String(), `<p id="templates.formRefusal" class="refusal" role="alert">أدخل اسماً من 1 إلى 100 حرف.</p>`)
+	made := w.browser.Send("POST", "/templates/new/new", url.Values{"name": {"قالب أ"}}).Body.String()
+	has(t, made, `<div id="web.content" hx-swap-oob="innerHTML">`)
+	var template string
+	if err := w.Database.Read.QueryRow("SELECT templates.project_id FROM templates JOIN projects ON projects.id = templates.project_id WHERE projects.name = 'قالب أ'").Scan(&template); err != nil {
+		t.Fatal(err)
+	}
+	has(t, made, `<button id="templates.name.`+template+`" class="link-button" type="button" hx-post="/template/`+template+`"`)
+	lacks(t, made, `id="templates.empty"`)
+	has(t, w.browser.Send("POST", "/templates/new/new", url.Values{"name": {"قالب أ"}}).Body.String(), "لديك قالب بهذا الاسم")
+	has(t, w.browser.Send("GET", "/details/templates/"+template+"?asking=rename", nil).Body.String(), `value="قالب أ" autofocus>`)
+	has(t, w.browser.Send("POST", "/templates/"+template+"/rename", url.Values{"name": {"قالب ب"}}).Body.String(), ">قالب ب</button>")
+
+	has(t, w.browser.Send("GET", "/tab/entries", nil).Body.String(), `id="entries.title"`)
+	opened := w.browser.Send("POST", "/template/"+template, nil).Body.String()
+	has(t, opened, `id="categories.title"`)
+	lacks(t, opened, `id="web.item.entries"`)
+	lacks(t, w.browser.Send("GET", "/tab/entries", nil).Body.String(), `id="entries.title"`)
+	w.browser.Send("POST", "/project/"+w.id, nil)
+
+	has(t, w.browser.Send("GET", "/details/templates/"+template+"?asking=delete", nil).Body.String(),
+		`<p id="templates.question" class="section-title">حذف القالب «قالب ب»؟ تبقى بنية المشاريع التي أُنشئت منه كما هي.</p>`)
+	lacks(t, w.browser.Send("POST", "/templates/"+template+"/delete", nil).Body.String(), `id="templates.row.`+template+`"`)
+	if got := w.Count("SELECT count(*) FROM projects WHERE id = ?", template); got != 0 {
+		t.Errorf("a deleted template's project is still there: %d", got)
+	}
+
+	other := w.memberBrowser(w.member("User B", ""))
+	_, kept := w.Ask("POST", "/templates", `{"name":"قالب ج"}`, w.token)
+	keptID := testapi.Field(kept, "id").(string)
+	if code := other.Send("GET", "/details/templates/"+keptID+"?asking=rename", nil).Code; code != http.StatusNotFound {
+		t.Errorf("another person's Rename form: %d", code)
+	}
+	if code := other.Send("POST", "/template/"+keptID, nil).Code; code != http.StatusNotFound {
+		t.Errorf("another person opens the template: %d", code)
+	}
+	lacks(t, other.Send("GET", "/tab/templates", nil).Body.String(), keptID)
 }
 
 func TestWeb_R175_UC036_NotificationsListWhatThePersonWasToldAsTheAppsScreen(t *testing.T) {
