@@ -60,7 +60,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | One project's contracts are never another's (BR-33) | `access.Gate.Needs`, the `ContractOf` query, by id and project | `OneProjectsContractsAreNeverAnothers` |
 | A copied project starts with no contracts (AC-05.2) | `structure.Copy` copies only structure | `ACopiedProjectStartsWithNoContracts` |
 | A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `AFinishedProjectRefusesEveryChangeAndStaysReadable` |
-| FR-31: the contracts report shows each contract's value, what is paid and what is left, and an overrun, as a PDF and as one workbook table | `reports.contractsDocumentOf`, `reports.contractsWorkbookOf` | `reports.TestFR31_TheContractsPdfShowsEachContractsValuePaidAndWhatIsLeftAndAnOverrun`, `TestFindings131_TheContractsWorkbookIsOneStatementTableOfWhatEachContractHasLeft` |
+| FR-31: the contracts show each contract's value, what is paid and what is left, and an overrun, on the Contracts list the app and the web show; a contract's own report has its PDF and workbook, and the all-contracts files went (findings row 285, the owner, 1 Dec 2026) | `contracts.List`, `contracts.Remaining`, `contracts.Overrun` | `contracts.TestFR31_AContractAnswersWhatIsLeftOfItsValueAndAnOverrun` |
 
 ## On the web: Contracts (redix-api #170)
 
