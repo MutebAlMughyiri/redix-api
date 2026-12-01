@@ -317,3 +317,25 @@ func (s Routes) sightTables(w http.ResponseWriter, r *http.Request, caller acces
 	}
 	web.JSON(w, r, http.StatusOK, views)
 }
+
+// projectHistory is a page of «سجل المشروع» (UC-069 R1-R5): every action in the project, one line per request, newest first, each only for
+// someone who may see its record; area keeps one kind of record, any other text every kind.
+func (s Routes) projectHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	lines, err := ProjectHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
+	if err != nil {
+		problem.Status(w, r, http.StatusInternalServerError)
+		return
+	}
+	web.JSON(w, r, http.StatusOK, lines)
+}
+
+// myHistory is a page of «سجلي» (UC-069 R6): every line of the caller's own login, whoever wrote it, newest first; what a change set shows
+// only as the name, username, mobile and email it gave, never a hash, a code or a token. area keeps one kind, any other text every kind.
+func (s Routes) myHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	lines, err := MyHistoryOf(r.Context(), s.database.Queries(), caller, r.URL.Query())
+	if err != nil {
+		problem.Status(w, r, http.StatusInternalServerError)
+		return
+	}
+	web.JSON(w, r, http.StatusOK, lines)
+}
