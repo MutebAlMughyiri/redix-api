@@ -8,7 +8,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
-// myPermissionsPage is My permissions as the app's screen shows it (redix-api #112): Ask for permissions, gray in a finished project; the search;
+// myPermissionsPage is My permissions as the app's screen shows it (redix-api #112): Ask for permissions, a finished project's too; the search;
 // the hint; the latest request, Withdraw while it waits; the permissions held, read only, the partners whose capital they see; and the tables,
 // saying when some are not theirs.
 templ myPermissionsPage(p page, shown myPermissionsShown) {
@@ -16,7 +16,7 @@ templ myPermissionsPage(p page, shown myPermissionsShown) {
 		<h2 id="myPermissions.title">{ p.words.Of("permissions.mine") }</h2>
 		<span id="myPermissions.actions" class="head-actions">
 			@searchToggle(p, "myPermissions.searchToggle", "/tab/myPermissions")
-			<button id="myPermissions.ask" class="primary small" type="button" hx-get="/tab/permissionRequest" hx-target="[id='web.content']" disabled?={ p.finished() }>{ p.words.Of("permissionRequests.ask") }</button>
+			<button id="myPermissions.ask" class="primary small" type="button" hx-get="/tab/permissionRequest" hx-target="[id='web.content']">{ p.words.Of("permissionRequests.ask") }</button>
 		</span>
 	</div>
 	if p.searching {

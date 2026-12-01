@@ -97,7 +97,7 @@ func (s site) myPermissionsTab(r *http.Request, p page) (templ.Component, error)
 }
 
 // withdrawRequest takes back the caller's waiting request through users.Withdraw, the rule the app's route runs, and draws My permissions again
-// saying so, or why not; a finished project changes nothing, as the API refuses it.
+// saying so, or why not.
 func (s site) withdrawRequest(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -120,10 +120,10 @@ func (s site) withdrawRequest(w http.ResponseWriter, r *http.Request) {
 	draw(w, r, http.StatusOK, myPermissionsPage(p, shown))
 }
 
-// askingChange runs act as one change to p's project, saying done once kept or why it was refused in the app's words; a finished project changes
-// nothing, as the API refuses a request's changes in it. The error is the database's.
+// askingChange runs act as one change to p's project, saying done once kept or why it was refused in the app's words; a finished project takes
+// it, as its users (findings row 289). The error is the database's.
 func (s site) askingChange(p page, r *http.Request, act func(c changes.Change) error, done string) (said, error) {
-	err := s.change(r, p, act)
+	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, act)
 	refusal, err := refusalOf("permissionRequests", err)
 	if err != nil || refusal != "" {
 		return said{refusal: refusal}, err

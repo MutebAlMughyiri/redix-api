@@ -3833,8 +3833,8 @@ func TestWeb_R173_R112_AskForPermissionsAndWithdrawAsTheAppsScreens(t *testing.T
 		t.Fatalf("closing: %d %v", code, answer)
 	}
 	closed := w.memberBrowser(builder)
-	has(t, closed.Send("GET", "/tab/myPermissions", nil).Body.String(), `hx-target="[id='web.content']" disabled>`)
-	has(t, closed.Send("POST", "/permission-request", wanted).Body.String(), "المشروع منتهٍ فلا يتغير")
+	has(t, closed.Send("GET", "/tab/myPermissions", nil).Body.String(), `hx-get="/tab/permissionRequest" hx-target="[id='web.content']">`)
+	has(t, closed.Send("POST", "/permission-request", wanted).Body.String(), "أُرسل طلبك إلى مدير المستخدمين")
 }
 
 // redix-api #107 D4, R5, R8: Users' forms check what HTML can before sending, their numbers the API's own: a person's name, username, mobile,
@@ -3928,7 +3928,7 @@ func TestWeb_R173_R112_RequestsAreForWhoeverManagesTheUsers(t *testing.T) {
 	if code, answer := w.Ask("POST", w.path+"/close", ``, w.token); code >= 300 {
 		t.Fatalf("closing: %d %v", code, answer)
 	}
-	has(t, w.browser.Send("POST", "/permission-request/"+asked+"/approve", nil).Body.String(), `<p id="permissionRequests.refusal" class="refusal wide" role="alert">المشروع منتهٍ فلا يتغير</p>`)
+	has(t, w.browser.Send("POST", "/permission-request/"+asked+"/approve", nil).Body.String(), "اعتُمد طلب User B")
 	for _, ask := range []struct{ method, path string }{{"GET", "/tab/requests"}, {"GET", "/tab/myPermissions"}, {"GET", "/details/permission-request/" + asked + "/reject"},
 		{"POST", "/permission-request/" + asked + "/reject"}, {"POST", "/permission-request/withdraw"}} {
 		for n := int64(1); ; n++ {

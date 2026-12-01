@@ -113,6 +113,32 @@ func TestR112_ARejectionCarriesItsReasonAndChangesNothing(t *testing.T) {
 	}
 }
 
+// Findings row 289, the owner, 1 Dec 2026: a finished project takes requests as it takes its users, so a person asks, withdraws and asks again,
+// and the manager approves one and rejects the next, none refused projectFinished.
+func TestRow289_AFinishedProjectTakesRequestsAsItTakesItsUsers(t *testing.T) {
+	a := newAPI(t)
+	sara := a.person("sara", "سارة", project, access.ReadProject)
+	a.exec(`UPDATE projects SET status = 1 WHERE id = ?`, project)
+	asking := func(gives string) string {
+		t.Helper()
+		code, asked := a.ask("POST", a.requests(), `{"gives":["`+gives+`"],"reason":"أقرأ التقارير"}`, a.as(sara))
+		if code != 201 {
+			t.Fatalf("ask: %d %v", code, asked)
+		}
+		return a.requests() + "/" + field(asked, "id").(string)
+	}
+	asking("seeReports")
+	if code, answer := a.ask("DELETE", a.requests()+"/mine", ``, a.as(sara)); code != 200 {
+		t.Errorf("withdraw: %d %v", code, answer)
+	}
+	if code, answer := a.ask("POST", asking("seeReports")+"/approve", ``, a.as(a.manager)); code != 200 || a.held(sara.String()) != 2 {
+		t.Errorf("approve: %d %v, held %d", code, answer, a.held(sara.String()))
+	}
+	if code, answer := a.ask("POST", asking("recordEntries")+"/reject", `{"reason":"ليس الآن"}`, a.as(a.manager)); code != 200 {
+		t.Errorf("reject: %d %v", code, answer)
+	}
+}
+
 // redix-api #112 R7: a new request replaces the waiting one, and the person may withdraw theirs.
 func TestR112_ANewRequestReplacesTheWaitingOneAndOneIsWithdrawn(t *testing.T) {
 	a := newAPI(t)
