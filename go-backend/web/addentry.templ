@@ -69,7 +69,7 @@ templ addEntry(p page, form entryForm) {
 			</div>
 			<div class="field">
 				<label id="addEntry.amount.label" for="addEntry.amount">{ p.words.Of("expenses.amount") }</label>
-				<input id="addEntry.amount" name="amount" { moneyField(!form.item.IsRevenue)... } value={ form.typed.Get("amount") } aria-invalid?={ form.said.refusal == "expenses.invalidAmount" } { form.figuresFollow()... }/>
+				<input id="addEntry.amount" name="amount" { moneyField(!form.item.IsRevenue)... } value={ form.typed.Get("amount") } { refusedWhen(form.said.refusal == "expenses.invalidAmount")... } { form.figuresFollow()... }/>
 			</div>
 			if form.asksContract() {
 				@contractFigures(p, form)
@@ -145,18 +145,18 @@ templ columnField(form entryForm, column structure.ColumnView) {
 		<label id={ "addEntry.column." + column.Key + ".label" } for={ "addEntry.column." + column.Key } class={ templ.KV("required", column.IsRequired) }>{ column.Name }</label>
 		switch  {
 			case column.DataType == structure.List && len(column.Choices) > 0:
-				<select id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } aria-invalid?={ form.refused == column.Key }>
+				<select id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } { refusedWhen(form.refused == column.Key)... }>
 					<option id={ "addEntry.column." + column.Key + ".option.none" } value=""></option>
 					for _, choice := range column.Choices {
 						<option id={ "addEntry.columnOption." + column.Key + "." + choice.ID.String() } value={ choice.ID.String() } selected?={ choice.ID.String() == form.typed.Get("column." + column.Key) }>{ choice.Name }</option>
 					}
 				</select>
 			case column.DataType == structure.Date:
-				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } type="date" value={ form.typed.Get("column." + column.Key) } aria-invalid?={ form.refused == column.Key }/>
+				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } type="date" value={ form.typed.Get("column." + column.Key) } { refusedWhen(form.refused == column.Key)... }/>
 			case column.DataType == structure.Number || column.DataType == structure.Amount:
-				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } { moneyField(false)... } value={ form.typed.Get("column." + column.Key) } aria-invalid?={ form.refused == column.Key }/>
+				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } { moneyField(false)... } value={ form.typed.Get("column." + column.Key) } { refusedWhen(form.refused == column.Key)... }/>
 			default:
-				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } maxlength={ strconv.Itoa(structure.ValueMaxLength) } value={ form.typed.Get("column." + column.Key) } aria-invalid?={ form.refused == column.Key }/>
+				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } maxlength={ strconv.Itoa(structure.ValueMaxLength) } value={ form.typed.Get("column." + column.Key) } { refusedWhen(form.refused == column.Key)... }/>
 		}
 	</div>
 }

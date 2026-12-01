@@ -62,7 +62,7 @@ templ projectInfoPage(p page, said said) {
 		<h3 id="projectInfo.descriptionHeading" class="section-title">{ p.words.Of("projectInfo.description") }</h3>
 		if p.mayManageProject() {
 			<form id="projectInfo.descriptionForm" hx-post="/project-info/describe" hx-target="[id='web.content']">
-				<textarea id="projectInfo.description" name="value" rows="4" maxlength={ strconv.Itoa(projects.DescriptionMaxLength) }>{ p.project.Description }</textarea>
+				<textarea id="projectInfo.description" name="value" aria-labelledby="projectInfo.descriptionHeading" rows="4" maxlength={ strconv.Itoa(projects.DescriptionMaxLength) }>{ p.project.Description }</textarea>
 				<small id="projectInfo.description.hint" class="hint">{ p.words.Of("projectInfo.descriptionHint") }</small>
 				<span id="projectInfo.descriptionActions" class="details-actions">
 					<button id="projectInfo.saveDescription" class="primary small" type="submit">{ p.words.Of("projectInfo.save") }</button>

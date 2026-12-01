@@ -104,7 +104,7 @@ func (v view) keepLook(w http.ResponseWriter) {
 		"details": {strconv.Itoa(v.DetailsWidth)}}.Encode())
 }
 
-// keepProject sets the project v works in in its cookie.
+// keepProject keeps, in v's cookie, the project v works in.
 func (v view) keepProject(w http.ResponseWriter) { setPreference(w, projectCookie, v.Project.String()) }
 
 // keepTabs sets v's open tabs in their cookie.

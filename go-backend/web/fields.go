@@ -37,6 +37,15 @@ func codeField() templ.Attributes {
 	return templ.Attributes{"maxlength": length, "pattern": digits + "{" + length + "}"}
 }
 
+// refusedWhen marks a field the save was refused for, aria-invalid="true", which a screen reader announces and the stylesheet draws in the
+// refusal's color, as the app marks the field (redix-api #107 R2); nothing for one that was not.
+func refusedWhen(refused bool) templ.Attributes {
+	if refused {
+		return templ.Attributes{"aria-invalid": "true"}
+	}
+	return templ.Attributes{}
+}
+
 // moneyField is what an amount's field holds the browser to, as the API reads one typed (fixed.TypedIn) and keeps it (IsAcceptableMoney): digits,
 // thousands commas, at most two decimals once trailing zeros are dropped, and a minus only when signed, where the API takes one - an expense's
 // deduction, a count's balance (redix-api #107 R5). Above zero, and a minus choice's sign, only the API checks.

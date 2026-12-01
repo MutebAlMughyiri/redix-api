@@ -1597,6 +1597,7 @@ func TestWeb_R166_UC022_AddEntrySaysWhyNotAndKeepsWhatWasTyped(t *testing.T) {
 		refused := w.browser.Send("POST", "/entry", w.typedEntry(amount, true)).Body.String()
 		has(t, refused, word)
 		has(t, refused, `<input id="addEntry.description" name="description" maxlength="2000" value="دفعة">`)
+		has(t, refused, `value="`+amount+`" aria-invalid="true"`)
 	}
 	early := w.typedEntry("50", true)
 	early.Set("date", "2026-10-01")
@@ -4489,7 +4490,7 @@ func TestWeb_R175_UC006_MoreInfoShowsTheProjectAsTheAppsScreen(t *testing.T) {
 	has(t, info, `id="projectInfo.timeZone"`)
 	has(t, info, `>A1</span>`)
 	has(t, info, `id="projectInfo.rename"`)
-	has(t, info, `<textarea id="projectInfo.description" name="value" rows="4" maxlength="2000"></textarea>`)
+	has(t, info, `<textarea id="projectInfo.description" name="value" aria-labelledby="projectInfo.descriptionHeading" rows="4" maxlength="2000"></textarea>`)
 	has(t, w.browser.Send("GET", "/details/project-info/rename", nil).Body.String(), `name="value" required maxlength="100"`)
 	builder := w.member("User B", "")
 	reader := w.memberBrowser(builder).Send("GET", "/tab/projectInfo", nil).Body.String()
