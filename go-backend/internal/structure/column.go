@@ -17,129 +17,11 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/stored"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
 )
 
-// ItemType is what an item is for (ItemType, FR-38), which also says its side: an expense or revenue.
-type ItemType int64
-
-// The types of item, as the database keeps them.
-const (
-	Purchases ItemType = iota
-	ContractorPayments
-	Both
-	Sale
-	VatRefund
-	OtherRevenue
-	Capital
-)
-
-var itemTypes = web.Enum{"purchases", "contractorPayments", "both", "sale", "vatRefund", "otherRevenue", "capital"}
-
-// MarshalJSON writes the type by its name.
-func (t ItemType) MarshalJSON() ([]byte, error) { return itemTypes.Write(int64(t)) }
-
-// UnmarshalJSON reads the type by its name or its number.
-func (t *ItemType) UnmarshalJSON(data []byte) error {
-	value, err := itemTypes.Read(data)
-	*t = ItemType(value)
-	return err
-}
-
-// ItemTypes are the types of item in the order the app's choice lists them.
-var ItemTypes = []ItemType{Purchases, ContractorPayments, Both, Sale, VatRefund, OtherRevenue, Capital}
-
-// Name is the type's name, as the API writes it and the app's words key it.
-func (t ItemType) Name() string { return itemTypes[t] }
-
-// ItemTypeNamed is the type name names, and whether one does.
-func ItemTypeNamed(name string) (ItemType, bool) {
-	value, err := itemTypes.Parse(name)
-	return ItemType(value), err == nil
-}
-
-// IsRevenue says whether an item of this type is on the revenue side: its entries are money coming in (ItemTypes.IsRevenue).
-func (t ItemType) IsRevenue() bool { return t >= Sale }
-
-// OfferedFor says whether entering kind offers an item of this type, when the item is active (Item.IsOfferedFor, AC-05.3, AC-38.1): an expense,
-// an item of its type or of both; revenue of any kind, every revenue item but a capital one; capital, every capital item (redix-api #109).
-func (t ItemType) OfferedFor(kind ItemType) bool {
-	if kind.IsRevenue() {
-		return t.IsRevenue() && (t == Capital) == (kind == Capital)
-	}
-	return t == Both || t == kind
-}
-
-// hasSubgroupTables says whether an item of this type prints its subgroups as tables: every item but a capital one, whose tables are its partners
-// alone (Item.HasSubgroupTables).
-func (t ItemType) hasSubgroupTables() bool { return t != Capital }
-
-// takesPurchases says whether an item of this type holds purchases, so a sub-table (the owner, 7 Nov 2026).
-func (t ItemType) takesPurchases() bool { return t == Purchases || t == Both }
-
-// DataType is what a column holds (ColumnDataType, FR-41); a person chooses among the first five, and a file is the attachment's alone.
-type DataType int64
-
-// The data types, in the order dataTypes names them.
-const (
-	Text DataType = iota
-	Number
-	Amount
-	Date
-	List
-	File
-)
-
-var dataTypes = web.Enum{"text", "number", "amount", "date", "list", "file"}
-
-// OfferedDataTypes are the data types a person chooses for a new column, in the order the app's choice lists them (ColumnDataType.offered): a
-// file is the attachment's alone.
-var OfferedDataTypes = []DataType{Text, Number, Amount, Date, List}
-
-// Name is the data type's name, as the API writes it and the app's words key it.
-func (d DataType) Name() string { return dataTypes[d] }
-
-// DataTypeNamed is the data type name names, and whether one does.
-func DataTypeNamed(name string) (DataType, bool) {
-	value, err := dataTypes.Parse(name)
-	return DataType(value), err == nil
-}
-
-// MarshalJSON writes the data type by its name.
-func (d DataType) MarshalJSON() ([]byte, error) { return dataTypes.Write(int64(d)) }
-
-// UnmarshalJSON reads the data type by its name or its number.
-func (d *DataType) UnmarshalJSON(data []byte) error {
-	value, err := dataTypes.Read(data)
-	*d = DataType(value)
-	return err
-}
-
-// Sign is the sign a list's choice gives the amount of the entry that chooses it (ChoiceSign, redix-api #129).
-type Sign int64
-
-// The signs a choice gives its entry: none, plus and minus.
-const (
-	Unsigned Sign = iota
-	Plus
-	Minus
-)
-
-var signs = web.Enum{"none", "plus", "minus"}
-
-// Name is the sign's name, as the API writes it and the app's words key it.
-func (s Sign) Name() string { return signs[s] }
-
-// MarshalJSON writes the sign by its name.
-func (s Sign) MarshalJSON() ([]byte, error) { return signs.Write(int64(s)) }
-
-// UnmarshalJSON reads the sign by its name or its number.
-func (s *Sign) UnmarshalJSON(data []byte) error {
-	value, err := signs.Read(data)
-	*s = Sign(value)
-	return err
-}
+// A column and its choices: what it is, what it accepts and the rules of a request to add or edit one (UC-013, BR-20, BR-21,
+// redix-api #148).
 
 // choice is one choice of a list column, as the column's definition keeps it (ColumnChoice): its id - what an entry keeps once it chooses it -
 // its name and its sign, under the C# names, its sign a number.
@@ -161,30 +43,6 @@ type ChoiceRequest struct {
 	Name string `json:"name"`
 	Sign Sign   `json:"sign,omitzero"`
 }
-
-// The refusals of a change to a project's structure (StructureChangeOutcome), each raised with its status where it is refused, so the API
-// document lists it: those of a row's state are conflicts, the rest bad requests (ProjectStructure.Refused, findings row 299).
-const (
-	invalidOrder          = "invalidOrder"
-	generalSubgroup       = "generalSubgroup"
-	subgroupInUse         = "subgroupInUse"
-	itemHasEntries        = "itemHasEntries"
-	itemHasContract       = "itemHasContract"
-	itemHasPartners       = "itemHasPartners"
-	capitalItemExists     = "capitalItemExists"
-	invalidDataType       = "invalidDataType"
-	invalidOptions        = "invalidOptions"
-	coreColumn            = "coreColumn"
-	signedListExists      = "signedListExists"
-	revenueTakesNoColumns = "revenueTakesNoColumns"
-	itemTakesNoPurchases  = "itemTakesNoPurchases"
-)
-
-// change is one write to a project's structure, with the writers of its rows.
-type change struct{ changes.Change }
-
-// generalName is the name of an item's general group, the one an entry falls in when it names no other (Subgroup.GeneralName).
-const generalName = ""
 
 // column is what a default column and an item column hold alike (Column, FR-41): the rules of BR-20 and BR-21 are about it.
 type column struct {
@@ -381,65 +239,6 @@ func inOrder(rows []uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int64, bool) {
 		places[id] = int64(place)
 	}
 	return places, true
-}
-
-func (c change) saveCategory(before, after store.Category) error {
-	return c.Save("Categories", after.ID, before.ID == uuid.Nil, categoryFields(before), categoryFields(after),
-		func() error { return c.Q.SaveCategory(c.Ctx, store.SaveCategoryParams(after)) })
-}
-
-func (c change) saveItem(before, after store.Item) error {
-	return c.Save("Items", after.ID, before.ID == uuid.Nil, itemFields(before), itemFields(after),
-		func() error { return c.Q.SaveItem(c.Ctx, store.SaveItemParams(after)) })
-}
-
-func (c change) saveSubgroup(before, after store.Subgroup) error {
-	return c.Save("Subgroups", after.ID, before.ID == uuid.Nil, subgroupFields(before), subgroupFields(after),
-		func() error { return c.Q.SaveSubgroup(c.Ctx, store.SaveSubgroupParams(after)) })
-}
-
-func (c change) saveItemColumn(before, after store.ItemColumn) error {
-	return c.Save("ItemColumns", after.ID, before.ID == uuid.Nil, itemColumnFields(before), itemColumnFields(after),
-		func() error { return c.Q.SaveItemColumn(c.Ctx, store.SaveItemColumnParams(after)) })
-}
-
-func (c change) saveDefaultColumn(before, after store.DefaultColumn) error {
-	return c.Save("DefaultColumns", after.ID, before.ID == uuid.Nil, defaultColumnFields(before), defaultColumnFields(after),
-		func() error { return c.Q.SaveDefaultColumn(c.Ctx, store.SaveDefaultColumnParams(after)) })
-}
-
-// The rows as History keeps them, under the C# property names, an enum as its number.
-
-func categoryFields(row store.Category) map[string]any {
-	return map[string]any{"ProjectId": row.ProjectID, "Name": row.Name, "SortOrder": row.SortOrder, "IsActive": row.IsActive}
-}
-
-func itemFields(row store.Item) map[string]any {
-	return map[string]any{"CategoryId": row.CategoryID, "Name": row.Name, "Type": row.Type, "SortOrder": row.SortOrder, "IsActive": row.IsActive,
-		"ShowsTablePercentages": row.ShowsTablePercentages}
-}
-
-func subgroupFields(row store.Subgroup) map[string]any {
-	return map[string]any{"ItemId": row.ItemID, "Name": row.Name, "SortOrder": row.SortOrder}
-}
-
-func itemColumnFields(row store.ItemColumn) map[string]any {
-	return map[string]any{"ItemId": row.ItemID, "IsHidden": row.IsHidden, "Key": row.Key, "Name": row.Name, "DataType": row.DataType, "IsCore": row.IsCore,
-		"IsRequired": row.IsRequired, "ShowInReports": row.ShowInReports, "SortOrder": row.SortOrder, "Choices": json.RawMessage(orEmptyList(row.Choices))}
-}
-
-func defaultColumnFields(row store.DefaultColumn) map[string]any {
-	return map[string]any{"ProjectId": row.ProjectID, "ItemType": row.ItemType, "Key": row.Key, "Name": row.Name, "DataType": row.DataType,
-		"IsCore": row.IsCore, "IsRequired": row.IsRequired, "ShowInReports": row.ShowInReports, "SortOrder": row.SortOrder,
-		"Choices": json.RawMessage(orEmptyList(row.Choices))}
-}
-
-// orEmptyList is a kept list of choices, or an empty one for a row not yet written.
-func orEmptyList(kept string) string {
-	if kept == "" {
-		return "[]"
-	}
-	return kept
 }
 
 // IsEntryField says whether an entry answers the column key in a field of its own rather than among its column values: its description, date,

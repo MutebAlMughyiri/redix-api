@@ -202,3 +202,6 @@ func DeleteSubgroup(c changes.Change, itemID, subgroupID uuid.UUID) error {
 	}
 	return change{c}.Remove("Subgroups", subgroup.ID, subgroupFields(subgroup), func() error { return c.Q.RemoveSubgroup(c.Ctx, subgroup.ID) })
 }
+
+// generalName is the name of an item's general group, the one an entry falls in when it names no other (Subgroup.GeneralName).
+const generalName = ""
