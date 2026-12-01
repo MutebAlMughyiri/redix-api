@@ -8,6 +8,8 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -316,4 +318,96 @@ func TickStarter(ctx context.Context, q *store.Queries, projectID, managerID uui
 		}
 	}
 	return nil
+}
+
+// Give ticks the permission named permission for userID in the change's project, as give does: the rule both doors call, the app's route and
+// the web's Users (redix-api #173). NotFound when they are not in it; invalidPermission (400) for one that is not a project's.
+func Give(c changes.Change, userID uuid.UUID, permission string) error {
+	if err := inProject(c, userID); err != nil {
+		return err
+	}
+	given, ok := access.Named(permission)
+	if !ok || !given.InAProject() {
+		return changes.Refuse(http.StatusBadRequest, "invalidPermission")
+	}
+	return changeOf(c).give(c.ProjectID, userID, given)
+}
+
+// Take removes the permission named permission from userID in the change's project, as take does: the rule both doors call, the app's route and
+// the web's Users (redix-api #173). NotFound when they are not in it; invalidPermission (400); lastManager (409).
+func Take(c changes.Change, userID uuid.UUID, permission string) error {
+	if err := inProject(c, userID); err != nil {
+		return err
+	}
+	taking, ok := access.Named(permission)
+	if !ok || !taking.InAProject() {
+		return changes.Refuse(http.StatusBadRequest, "invalidPermission")
+	}
+	return changeOf(c).take(c.ProjectID, userID, taking)
+}
+
+// SeeTables ticks tableIDs for userID in the change's project when seen, or unticks them, as seeTables does: the rule both doors call, the app's
+// route and the web's Users (redix-api #173). NotFound when they are not in it, or for a table that is no group, contract or partner of the
+// project (#184), and then nothing changes.
+func SeeTables(c changes.Change, userID uuid.UUID, seen bool, tableIDs []uuid.UUID) error {
+	if err := inProject(c, userID); err != nil {
+		return err
+	}
+	for _, tableID := range tableIDs {
+		known, err := isTable(c, c.ProjectID, tableID)
+		if err != nil {
+			return err
+		}
+		if !known {
+			return changes.NotFound
+		}
+	}
+	apply := changeOf(c).unsee
+	if seen {
+		apply = changeOf(c).see
+	}
+	for _, tableID := range tableIDs {
+		if err := apply(c.ProjectID, userID, tableID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// NameRole gives userID in the change's project the free-text role name, "" taking it away, as setRoleName does: the rule both doors call, the
+// app's route and the web's Users (redix-api #173). NotFound when they are not in it; invalidRoleName (400) past 50 characters.
+func NameRole(c changes.Change, userID uuid.UUID, roleName string) error {
+	if err := inProject(c, userID); err != nil {
+		return err
+	}
+	roleName = strings.TrimSpace(roleName)
+	if utf8.RuneCountInString(roleName) > RoleNameMaxLength {
+		return changes.Refuse(http.StatusBadRequest, "invalidRoleName")
+	}
+	return changeOf(c).nameRole(c.ProjectID, userID, roleName)
+}
+
+// Disable makes userID inactive in the change's project (#126), as disable does: the rule both doors call, the app's route and the web's Users
+// (redix-api #173). NotFound when they are not in it; lastManager (409) when they are its only active manager of users.
+func Disable(c changes.Change, userID uuid.UUID) error {
+	if err := inProject(c, userID); err != nil {
+		return err
+	}
+	last, err := isTheLastManager(c.Ctx, c.Q, c.ProjectID, userID)
+	if err != nil {
+		return err
+	}
+	if last {
+		return changes.Refuse(http.StatusConflict, "lastManager")
+	}
+	return changeOf(c).disable(c.ProjectID, userID)
+}
+
+// Enable makes userID active in the change's project again (#126), as enable does: the rule both doors call (redix-api #173). NotFound when they
+// are not in it.
+func Enable(c changes.Change, userID uuid.UUID) error {
+	if err := inProject(c, userID); err != nil {
+		return err
+	}
+	return changeOf(c).endInactive(c.ProjectID, userID, history.Enable)
 }
