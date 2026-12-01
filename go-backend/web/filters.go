@@ -55,7 +55,7 @@ func (f filter) summary(p page) string {
 	return parts(chosen...)
 }
 
-// inputType is a choice's input: a check box among several, a radio button for one.
+// inputType is a choice's input: a checkbox among several, a radio button for one.
 func (f filter) inputType() string {
 	if f.several {
 		return "checkbox"

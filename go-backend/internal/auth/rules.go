@@ -26,7 +26,7 @@ const (
 	weakPassword       = "weakPassword"
 	sessionExpired     = "sessionExpired"
 	codeWrong          = "codeWrong"
-	// googleFailed is a sign-in with Google that did not finish: cancelled on Google's page, or a step that failed (redix-api #188); and
+	// googleFailed is a sign-in with Google that did not finish: canceled on Google's page, or a step that failed (redix-api #188); and
 	// googleNoAccount an email Google proved that no account holds (R4).
 	googleFailed    = "googleFailed"
 	googleNoAccount = "googleNoAccount"

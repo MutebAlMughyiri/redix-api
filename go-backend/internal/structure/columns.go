@@ -530,8 +530,8 @@ func (c change) editOnItems(itemType ItemType, key string, typed EditRequest) er
 	return nil
 }
 
-// deleteOfTemplate deletes a column of the default template, so new items no longer start with it, and with applyToAllItems - sent in the query,
-// since a delete has no body (redix-api #98) - hides it on every existing item of this type (AC-41.3). coreColumn (409) for a core column.
+// deleteOfTemplate deletes a column of the default template, so new items no longer start with it. With applyToAllItems - sent in the query,
+// since a DELETE carries no content (redix-api #98) - it hides it on every existing item of this type too (AC-41.3). coreColumn (409) for a core column.
 func (s Routes) deleteOfTemplate(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	itemType, ok := itemTypeOf(w, r)
 	if !ok {

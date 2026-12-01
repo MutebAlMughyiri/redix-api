@@ -226,7 +226,7 @@ func Add(c changes.Change, name string, login uuid.UUID) (uuid.UUID, error) {
 	return partnerID, c.Record(history.Create, "PartnerUsers", partnerID, nil, map[string]any{"ProjectId": c.ProjectID, "UserId": login})
 }
 
-// Declare keeps the partner named name at place among the change's project's capital tables, with its Create line: the one way a partner is
+// Declare keeps the partner named name at place among the change's project's capital tables, with its History line of creation: the one way a partner is
 // saved new, which Add calls and a registration calls for each partner it declares, so the partner history shows when every partner was added
 // (findings row 294).
 func Declare(c changes.Change, name string, place int64) (uuid.UUID, error) {

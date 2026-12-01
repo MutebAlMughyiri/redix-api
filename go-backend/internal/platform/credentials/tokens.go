@@ -87,7 +87,7 @@ func (e LifetimeError) Error() string { return "auth: the access token's lifetim
 // Is makes a lifetime error one of ErrNotValid.
 func (e LifetimeError) Is(target error) bool { return target == ErrNotValid }
 
-// Check is the session a token speaks for, when this key signed it for this issuer and audience and it is valid now: not before its start and
+// Check is the session a token speaks for, when this key signed it for this issuer and audience, and it is valid now: not before its start and
 // before its end, with no leeway, as AccessTokens.ValidationParameters checked it.
 func (t Tokens) Check(token string) (Session, error) {
 	var read claims

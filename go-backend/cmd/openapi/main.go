@@ -1,7 +1,7 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Command openapi writes internal/apidoc/openapi.json, the OpenAPI document of every route, read from the code by Go's own type checker
+// This command writes internal/apidoc/openapi.json, the OpenAPI document of every route, read from the code by Go's own type checker
 // (redix-api #142 R1): run by go generate in internal/apidoc, and checked against the code by this package's test.
 package main
 
@@ -40,8 +40,8 @@ func main() {
 
 // Generate is the OpenAPI document of every route the API's packages register with web.Router.Handle: the method and path the call names; the
 // permission of the gate around its handler; the doc comment over the call, or else the handler's, as its description; and from the handler's
-// code and the helpers it calls, what web.Read reads, what web.JSON answers with each status, and the codes problem.Refuse and changes.Refuse
-// refuse with.
+// code and the helpers it calls, what web.Read reads, what web.JSON answers with each status, and the codes that problem.Refuse and changes.Refuse
+// answer with.
 func Generate() ([]byte, error) {
 	loaded, err := packages.Load(&packages.Config{Mode: packages.NeedName | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo}, module+"/internal/...")
 	if err != nil {
@@ -199,7 +199,7 @@ func dereference(t types.Type) types.Type {
 // platform are the packages whose code a route runs but does not describe: the gate, the router, problem details, the database.
 var platform = map[string]bool{"access": true, "web": true, "problem": true, "store": true, "db": true}
 
-// handler reads the expression a route is registered with: the gate around it says the access it needs, and every function of the API's own it
+// handler reads the expression a route is registered with: the gate wrapping it says the access it needs, and every function of the API's own it
 // names - the handler, a local wrapper such as keeps, a method that makes the handler - is read for what it does. The innermost function with a
 // doc comment, the handler itself rather than a limit around it, describes the route when the call has none over it.
 func (g *generator) handler(expression ast.Node, p *packages.Package, r *route, reading map[string]bool) {
@@ -240,7 +240,7 @@ func appendDoc(docs []string, doc string) []string {
 	return append(docs, doc)
 }
 
-// bound is what a helper's parameter was given by the call that is being read: the type of a value passed as any, a constant passed as a string,
+// bound is what a helper's parameter was given by the call that is being read: the type of the value passed as any, a constant passed as a string,
 // the constants a variable passed as a string can be, read where it was assigned - a refusal handed to a helper that answers it (redix-api #161) -
 // and a function literal passed as a function, read in the package it is written in.
 type bound struct {
@@ -814,7 +814,7 @@ func (g *generator) enumOf(marshal *types.Func) []string {
 	return names
 }
 
-// object is a struct as encoding/json writes it: each exported field by its json name, required unless omitempty or omitzero, as web.Read
+// object is a struct as encoding/json writes it: each exported field by its JSON name, required unless omitempty or omitzero, as web.Read
 // requires it; an embedded struct's fields as its own.
 func (g *generator) object(structure *types.Struct) map[string]any {
 	properties := map[string]any{}
@@ -847,7 +847,7 @@ func (g *generator) object(structure *types.Struct) map[string]any {
 }
 
 // handedOnIn is every call of body handed as an argument to a function of our own: what it answers is that function's to judge - codeOf turns
-// an owner's refusal into a row of a project file's rowsRefused -, so the route does not answer its refusals itself and they are not read as
+// an owner's refusal into a row of a project file's rowsRefused -, so the route does not answer its refusals itself, and they are not read as
 // the route's (findings row 292).
 func handedOnIn(body *ast.BlockStmt, p *packages.Package, functions map[string]source) map[*ast.CallExpr]bool {
 	handed := map[*ast.CallExpr]bool{}

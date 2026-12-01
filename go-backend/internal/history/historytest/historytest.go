@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package historytest is the net under History (redix-api #140, the owner's choice of 16 Nov 2026): around any write a test makes, it checks that
-// every row the write added, changed or removed has a new History line naming its table and id, so a forgotten line fails a test instead of
+// every row the change added, changed or removed has a new History line naming its table and id, so a forgotten line fails a test instead of
 // leaving a silent gap. It runs only in tests; the server pays nothing for it.
 package historytest
 
@@ -35,7 +35,7 @@ type owner struct {
 // recordedWithTheirOwner are the tables whose rows .NET recorded, as they were added or removed, only through the line of a record owning them:
 // the units and partners a project is started with, under its RegisterProject line (Project.New, PartnersEndpoints.DeclaredWith), and an account's
 // custodian, under the account's line (AccountsEndpoints.Add, Delete); and what each account held at a reconciliation, under its line
-// (ReconciliationsEndpoints.EnterAsync); and which accounts a payment method pays from, under the line of the method or of the account added or
+// (ReconciliationsEndpoints.EnterAsync); and the accounts a payment method pays from, under the line of the method or of the account added or
 // removed with them, or the method's own line when what it pays from changes (redix-app #109). A row of one added or removed passes when the same
 // write recorded one of its owners; a row changed still needs its own line.
 var recordedWithTheirOwner = map[string][]owner{

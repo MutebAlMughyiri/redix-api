@@ -122,8 +122,8 @@ type traceKey struct{}
 
 type factsKey struct{}
 
-// Facts is what a request turned out to be, which its log line and, when it fails, its incident keep (redix-api #150): the code it was answered
-// with, which write records, and who asked, which the gate records.
+// Facts holds what a request turned out to be, which its log line and, when it fails, its incident keep (redix-api #150): the code it was answered
+// with, recorded by write, and who asked, recorded by the gate.
 type Facts struct {
 	Code      string
 	UserID    string

@@ -148,8 +148,8 @@ func offered(isActive bool, status int64, addedBy, actor uuid.UUID, keepsSetting
 	return isActive && (status == approved || addedBy == actor || keepsSettings)
 }
 
-// MayName says whether actor, holding held, may name the supplier supplierID in a purchase of projectID, as Search offers it (BR-19); one the
-// project does not hold may not be named. The error is the database's.
+// MayName says whether actor, with the permissions in held, may name the supplier supplierID in a purchase of projectID, as Search offers it (BR-19);
+// one the project does not hold may not be named. The error is the database's.
 func MayName(ctx context.Context, read *store.Queries, projectID, supplierID, actor uuid.UUID, held access.Access) (bool, error) {
 	supplier, err := read.SupplierOf(ctx, store.SupplierOfParams{ID: supplierID, ProjectID: projectID})
 	if errors.Is(err, sql.ErrNoRows) {
@@ -313,7 +313,7 @@ func (s Routes) edit(w http.ResponseWriter, r *http.Request, caller access.Calle
 }
 
 // Edit changes the supplier supplierID of the change's project as request types it, as edit does: the rule both doors call, the app's route
-// and the web's Suppliers (redix-api #170). notFound (404) for one the project does not hold, refused as Add is.
+// and the web's Suppliers (redix-api #170). notFound (404) for one the project does not hold, refused as by Add.
 func Edit(c changes.Change, supplierID uuid.UUID, request Request) error {
 	before, err := changes.Found(c.Q.SupplierOf(c.Ctx, store.SupplierOfParams{ID: supplierID, ProjectID: c.ProjectID}))
 	if err != nil {

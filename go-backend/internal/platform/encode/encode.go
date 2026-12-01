@@ -12,7 +12,7 @@ import (
 	"encoding/json/v2"
 )
 
-// written is encoding/json's behaviour with nil lists and maps written empty.
+// written is encoding/json's behavior with nil lists and maps written empty.
 var written = json.JoinOptions(jsonv1.DefaultOptionsV1(), json.FormatNilSliceAsNull(false), json.FormatNilMapAsNull(false))
 
 // JSON is value as the API writes JSON: an answer, a History line's values, a list a query reads.

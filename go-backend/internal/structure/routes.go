@@ -31,7 +31,7 @@ func (s Routes) write(w http.ResponseWriter, r *http.Request, caller access.Call
 	return s.writer.Write(w, r, caller, func(c changes.Change) error { return work(change{c}) })
 }
 
-// done runs work as write does and answers 200 with no body.
+// done runs work as write does and answers 200 with an empty body.
 func (s Routes) done(w http.ResponseWriter, r *http.Request, caller access.Caller, work func(change) error) {
 	s.writer.Done(w, r, caller, func(c changes.Change) error { return work(change{c}) })
 }
@@ -134,7 +134,7 @@ func itemViewOf(item store.Item, subgroups []store.Subgroup) ItemView {
 	return ItemView{ID: item.ID, Name: item.Name, Type: ItemType(item.Type), IsActive: item.IsActive, Subgroups: views, ShowsTablePercentages: item.ShowsTablePercentages}
 }
 
-// categories is projectID's categories, each with those of its items offers keeps, in the order of the periodic report (AC-39.1).
+// categories lists projectID's categories, each with those of its items offers keeps, in the order of the periodic report (AC-39.1).
 func categories(ctx context.Context, read *store.Queries, projectID uuid.UUID, offers func(category store.Category, item store.Item) bool) ([]CategoryView, error) {
 	categories, err := read.CategoriesOf(ctx, projectID)
 	items, itemsErr := read.ItemsOf(ctx, projectID)
@@ -280,7 +280,7 @@ func idsOf[T any](rows []T, id func(T) uuid.UUID) []uuid.UUID {
 	return ids
 }
 
-// changeCategory applies apply to categoryID in the change's project: NotFound for one the project does not hold.
+// changeCategory runs apply on categoryID in the change's project: NotFound for one the project does not hold.
 func changeCategory(c changes.Change, categoryID uuid.UUID, apply func(*store.Category)) error {
 	before, err := changes.Found(c.Q.CategoryOf(c.Ctx, store.CategoryOfParams{ID: categoryID, ProjectID: c.ProjectID}))
 	if err != nil {
@@ -445,7 +445,7 @@ func itemIn(c changes.Change, itemID uuid.UUID) (store.Item, error) {
 	return changes.Found(c.Q.ItemOf(c.Ctx, store.ItemOfParams{ID: itemID, ProjectID: c.ProjectID}))
 }
 
-// changeItem applies apply to itemID in the change's project: NotFound for one the project does not hold.
+// changeItem runs apply on itemID in the change's project: NotFound for one the project does not hold.
 func changeItem(c changes.Change, itemID uuid.UUID, apply func(*store.Item)) error {
 	before, err := itemIn(c, itemID)
 	if err != nil {

@@ -186,7 +186,7 @@ type describeEntryRequest struct {
 }
 
 // describe changes an entry's description, allowed even once it is approved (AC-50.2, BR-11): notYourEntry (403), invalidDescription (400).
-// The entry is read again inside the change, so an approval made meanwhile is kept. Its line is written whether or not anything changed, as
+// The entry is read again inside the change, so an approval made meanwhile is kept. Its line is written even when nothing changed, as
 // .NET's AddHistory wrote it.
 func (s Routes) describe(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var typed describeEntryRequest

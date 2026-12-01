@@ -44,7 +44,7 @@ func TestR98_AnEditIsPutAndAPostToItIsRefused(t *testing.T) {
 	}
 }
 
-// redix-api #98: a delete is DELETE on the thing's own route; the old POST .../delete route is gone and deletes nothing.
+// redix-api #98: deleting is DELETE on the thing's own route; the old POST .../delete route is gone and deletes nothing.
 func TestR98_ADeleteIsDeleteAndTheOldDeleteRouteIsGone(t *testing.T) {
 	api := testapi.New(t)
 	token, path := api.ApprovedProject()

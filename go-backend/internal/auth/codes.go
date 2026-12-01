@@ -331,11 +331,11 @@ func spend(ctx context.Context, q *store.Queries, code store.EmailCode, now mome
 // the app reads, so a code that cannot be right spends none of the tries check counts (redix-api #107 R8).
 const CodeDigits = 6
 
-// lifetimes is how long a code of each purpose may be used.
+// lifetimes holds how long a code of each purpose may be used.
 var lifetimes = map[int64]time.Duration{resetPassword: codeLifetime, confirmEmail: codeLifetime, googleSignIn: handOffLifetime}
 
-// make replaces the user's earlier codes for purpose with a new one of CodeDigits digits for address, keeping only the hash of the code followed by
-// bound, so only one who also holds what bound was made from can use it, and returns it (EmailCode.MakeAsync). An emailed code is bound to "".
+// make replaces the user's earlier codes for purpose with a new one of CodeDigits digits for address and returns it (EmailCode.MakeAsync). Only the
+// hash of the code followed by bound is kept, so only one who also holds what bound was made from can use it. An emailed code is bound to "".
 func (c Codes) make(ctx context.Context, userID uuid.UUID, purpose int64, address, bound string) (string, error) {
 	number, err := rand.Int(rand.Reader, big.NewInt(int64(math.Pow10(CodeDigits))))
 	if err != nil {

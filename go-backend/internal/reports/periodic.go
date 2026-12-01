@@ -86,7 +86,7 @@ func latestOf(c changes.Change) (store.LatestPeriodicReportRow, error) {
 	return store.LatestPeriodicReportRow{}, err
 }
 
-// snapshotOf is the report numbered number, issued at from what is approved now: what was approved since the previous one is marked new, whatever
+// snapshotOf is the report that number names, issued at from what is approved now: what was approved since the previous one is marked new, whatever
 // its date, and the expenses' difference starts from the previous report's (BR-09, BR-26). Every item with a total has its report, the expenses'
 // first, then the revenue's.
 func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed.Total) (Snapshot, error) {
@@ -157,7 +157,7 @@ func IssueNext(c changes.Change) (Report, error) {
 	return Issue(c, latest.Number+1, c.Now)
 }
 
-// Issue issues the change's project's report numbered number at the moment at, from what is approved now: a numbered Snapshot that never
+// Issue issues the change's project's report that number names at the moment at, from what is approved now: a numbered Snapshot that never
 // changes (BR-26, PeriodicReportsEndpoints.IssueAsync). What was approved since the previous one is marked new, whatever its date, and the
 // expenses' difference starts from the previous report's (BR-09). The route issues the next number now; a project file's load, the file's number
 // at the file's time (redix-api #132 D9).
@@ -249,9 +249,9 @@ func (s Routes) periodicReport(w http.ResponseWriter, r *http.Request, caller ac
 	s.answer(w, r, report, err)
 }
 
-// PeriodicReportOf is projectID's report numbered number as it was issued, as periodicReport answers it to whoever holds held: whole for whoever
-// sees every partner, otherwise only the lines of the partners they see, and no item's report (BR-31, #184). The rule both doors call, the app's
-// route and the web's report (redix-api #171); found is false for a number not issued, and the error is the database's.
+// PeriodicReportOf is projectID's report that number names, as it was issued and as periodicReport answers it to whoever holds the permissions in
+// held: whole for whoever sees every partner, otherwise only the lines of the partners they see, and no item's report (BR-31, #184). The rule both
+// doors call, the app's route and the web's report (redix-api #171); found is false for a number not issued, and the error is the database's.
 func PeriodicReportOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, number int64, held access.Access) (Snapshot, bool, error) {
 	report, found, err := issuedOf(ctx, read, projectID, number)
 	if err != nil || !found {

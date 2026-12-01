@@ -67,7 +67,7 @@ func (s myPermissionsShown) shows(p page) []access.Permission {
 }
 
 // requestText is the caller's latest request as My permissions says it: where it stands, a rejection's reason in it, and while it waits what
-// it asks, why and when.
+// it asks, the reason and the time.
 func (s myPermissionsShown) requestText(p page) string {
 	stands := p.words.Of("permissionRequests."+s.request.StatusName(), s.request.RejectionReason)
 	if !s.request.IsWaiting() {

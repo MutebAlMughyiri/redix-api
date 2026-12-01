@@ -60,8 +60,8 @@ func (c change) give(projectID, userID uuid.UUID, given access.Permission) error
 }
 
 // take removes taking from userID in projectID; taking ReadProject takes them out of it, with every permission, their role name and their being
-// inactive. lastManager (409) when it would leave the project with no active manager of its users (BR-29, ProjectUsersEndpoints.TakeAsync). One
-// they do not hold changes nothing.
+// inactive. lastManager (409) when it would leave the project with no active manager of its users (BR-29, ProjectUsersEndpoints.TakeAsync). Taking
+// a permission they lack changes nothing.
 func (c change) take(projectID, userID uuid.UUID, taking access.Permission) error {
 	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: projectID, UserID: userID})
 	if err != nil {

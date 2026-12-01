@@ -51,7 +51,7 @@ func approved(t *testing.T, at time.Time) project {
 	return a
 }
 
-// dated records an expense dated date, and is the status and code the API answered.
+// dated records an expense on the day date, and is the status and code the API answered.
 func (a project) dated(date string) (int, any) {
 	sent, _ := json.Marshal(map[string]any{"id": uuid.Must(uuid.NewV7()), "itemId": a.item, "tableId": a.table, "date": date, "amount": 100,
 		"accountId": a.account, "paymentMethodId": a.method, "description": "", "columnValues": map[string]string{}})

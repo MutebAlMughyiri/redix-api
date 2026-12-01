@@ -22,7 +22,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// facts is what a list of a project's entries shows of each, read at once (EntryFacts): the one owner of joining an entry to its names, its
+// facts holds what a list of a project's entries shows of each, read at once (EntryFacts): the one owner of joining an entry to its names, its
 // invoice, its file and what its account holds.
 type facts struct {
 	expenses       map[uuid.UUID]store.ExpenseDetail

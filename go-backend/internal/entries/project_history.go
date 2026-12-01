@@ -72,7 +72,7 @@ type thing struct {
 // always are owners every request has: a file kept never shows alone, but through what it is attached to (D4).
 var always = []string{""}
 
-// things is every History table a project's lines are of; a table missing here shows nothing, and TestR2_EveryProjectTableIsAThing fails.
+// things lists every History table a project's lines are of; a table missing here shows nothing, and TestR2_EveryProjectTableIsAThing fails.
 var things = map[string]thing{
 	"Entries":                  {name: "entry", area: "entries", saidAs: map[string]string{"Create": "drafted"}, seen: sight.entry, describe: entry},
 	"ExpenseDetails":           {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},

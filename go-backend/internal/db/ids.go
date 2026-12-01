@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// IDList is ids as the JSON list a query reads with json_each, naming the rows it reads, each once, so no row is read twice (#87). A list of
+// IDList is ids as the JSON list a query reads row by row, naming the rows it reads, each once, so no row is read twice (#87). A list of
 // ids always encodes.
 func IDList(ids []uuid.UUID) string {
 	listed := make([]uuid.UUID, 0, len(ids))

@@ -17,7 +17,7 @@ func (a api) held(userID string) int {
 }
 
 // redix-api #112 R1, R2, R5, R6, R9: a person asks for one permission given and one taken, with a reason; nothing changes; the managers are told,
-// the request waits on their list with the person's name, and «سجلي»'s neighbour, «سجل المشروع», holds it.
+// the request waits on their list with the person's name, and «سجلي»'s neighbor, «سجل المشروع», holds it.
 func TestR112_APersonAsksAndNothingChangesUntilAManagerDecides(t *testing.T) {
 	a := newAPI(t)
 	sara := a.person("sara", "سارة", project, access.ReadProject, access.SeeReports)
@@ -44,7 +44,7 @@ func TestR112_APersonAsksAndNothingChangesUntilAManagerDecides(t *testing.T) {
 	}
 }
 
-// redix-api #125: a request whose kept permissions are not a list of names, a shape the database's json_valid lets through but the API never
+// redix-api #125: a request whose kept permissions are not a list of names, a shape the database's JSON check lets through but the API never
 // writes, answers 500 on the person's own list, the managers' list and the approval, where it read as no permission; approving it changes nothing.
 func TestR125_ARequestKeptInAShapeTheAPINeverWritesAnswers500AndChangesNothing(t *testing.T) {
 	a := newAPI(t)

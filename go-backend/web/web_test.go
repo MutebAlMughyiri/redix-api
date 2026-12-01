@@ -1547,7 +1547,7 @@ func TestWeb_R166_AnActionAnswersAFailingDatabaseWith500(t *testing.T) {
 	}
 }
 
-// typedEntry is Add entry's form as a person fills it for the item's table, with amount, sent for approval when send.
+// typedEntry is Add entry's form as a person fills it for the item's table, with amount, sent for approval when send is true.
 func (w working) typedEntry(amount string, send bool) url.Values {
 	submit := "draft"
 	if send {
@@ -3433,7 +3433,7 @@ func TestWeb_R172_UC069_MyHistoryTellsEveryLineOfMyOwnLogin(t *testing.T) {
 
 // Findings row 293 (the owner, 23 Nov 2026): one details panel, following the tab in front - every selection the panel shows is kept for its tab,
 // and a tab coming from /tab/ selects and shows its own again; a row opening a tab of its own is not kept (findings row 326). The browser's
-// behaviour is proved by redix-web-automation's EntriesTest and ReportsTest.
+// behavior is proved by redix-web-automation's EntriesTest and ReportsTest.
 func TestWeb_D293_TheDetailsPanelFollowsTheTabInFront(t *testing.T) {
 	browser, _ := signedIn(t, testapi.New(t), "User A")
 	page := browser.Send("GET", "/", nil).Body.String()
@@ -3444,7 +3444,7 @@ func TestWeb_D293_TheDetailsPanelFollowsTheTabInFront(t *testing.T) {
 }
 
 // The side menu's line takes its drag for itself: pressing it starts none of the browser's own mouse actions, which dragged the side menu's link
-// beside it and cancelled the line's drag after its first step (redix-web-automation WorkInTheShellTest, 23 Nov 2026).
+// beside it and canceled the line's drag after its first step (redix-web-automation WorkInTheShellTest, 23 Nov 2026).
 func TestWeb_R10_TheSideLinesPressStartsNoDragOfItsOwn(t *testing.T) {
 	browser, _ := signedIn(t, testapi.New(t), "User A")
 	has(t, browser.Send("GET", "/", nil).Body.String(), `hx-on:pointerdown="event.preventDefault(); this.setPointerCapture(event.pointerId);`)
@@ -5342,7 +5342,7 @@ func TestWeb_R180_EveryPagesSearchIsFoldedUntilAskedFor(t *testing.T) {
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `.search-toggle[aria-expanded=&#34;false&#34;]`)
 }
 
-// Closing the details panel - its ✕, a form's Cancel, Esc - goes through one closeDetails, which forgets the row the tab in front had selected,
+// Closing the details panel - its ✕, a form's Cancel, Esc - goes through one closeDetails. It forgets the row the tab in front had selected,
 // so the panel stops following it until a row is chosen again (the owner, 23 Nov 2026, findings row 325).
 func TestWeb_R325_ClosingThePanelStopsItFollowingTheSelection(t *testing.T) {
 	w := newWorking(t)

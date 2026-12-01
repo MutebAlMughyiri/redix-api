@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package server wires every domain's routes into one router: the one the binary serves, and the one the replays of .NET's recorded answers drive
-// (redix-api #140), so the two can never differ; and beside it the web's pages, on the same rules (#161).
+// (redix-api #140), so the two can never differ; and next to it the web's pages, on the same rules (#161).
 package server
 
 import (
@@ -67,7 +67,7 @@ type Parts struct {
 }
 
 // Doors are the two ways into REDIX, on one set of rules (redix-api #161 S14): the app's API, answering JSON, and the web's pages, answering HTML.
-// Both stand on the same sessions, gate and access book, so a write either makes is seen by both.
+// Both stand on the same sessions, gate and access book, so a change either makes is seen by both.
 type Doors struct {
 	API   *web.Router
 	Pages http.Handler

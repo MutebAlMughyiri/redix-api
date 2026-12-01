@@ -188,7 +188,7 @@ func serveAll(ctx context.Context, servers []*http.Server, listen func(*http.Ser
 }
 
 // until runs listen until ctx ends, then shuts server down within ten seconds and waits for it: a server closed that way is no error, a
-// shutdown that failed is.
+// failed shutdown is an error.
 func until(ctx context.Context, server *http.Server, listen func() error) error {
 	stopped := make(chan error, 1)
 	go func() {

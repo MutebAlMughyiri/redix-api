@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-// decimals is how many decimals a number keeps, and scale ten to that.
+// decimals holds the decimals every figure keeps, and scale ten to that power.
 const (
 	decimals = 4
 	scale    = 10000
@@ -54,7 +54,7 @@ func Parse(text string) (Number, error) {
 	return Number(whole.Int64()), nil
 }
 
-// errTooLarge is a number past what a Number holds.
+// errTooLarge is a figure larger than the largest Number.
 var errTooLarge = errors.New("fixed: the number is past what is kept")
 
 // beyond is the number that stands for one past what is kept, on the side of sign: its last decimals make it no acceptable amount, so a request

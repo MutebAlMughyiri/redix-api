@@ -42,7 +42,7 @@ func (o *Ordered) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-// KeptText is the object as SQL Server's json column gives it back, the form .NET read and answered (Entries.ColumnValues is json): its keys in
+// KeptText is the object as SQL Server's JSON column gives it back, the form .NET read and answered (Entries.ColumnValues is JSON): its keys in
 // order, no spaces, and every character as it is but a quote, a backslash and a control character - \b \f \n \r \t short, any other as
 // \u00XX in upper case.
 func (o Ordered) KeptText() string {

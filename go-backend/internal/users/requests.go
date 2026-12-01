@@ -47,7 +47,7 @@ func (s requestStatus) MarshalJSON() ([]byte, error) { return requestStatuses.Wr
 // and the app reads (redix-api #107 R8).
 const ReasonMaxLength = 500
 
-// RequestView is a request as the app and the web show it: who asked, what they ask given and taken, why, when, and where it stands.
+// RequestView is a request as the app and the web show it: the person who asked, the permissions given and taken, the reason, the time, and where it stands.
 type RequestView struct {
 	ID              uuid.UUID           `json:"id"`
 	UserID          uuid.UUID           `json:"userId"`
@@ -347,7 +347,7 @@ func decide(c changes.Change, requestID uuid.UUID, status requestStatus, reason 
 	return notifications.Tell(c.Ctx, c.Q, row.UserID, c.ProjectID, kind, c.Now)
 }
 
-// permissionsNamed is the project permissions names names, each once, when every one is one of them, but ReadProject, and fits; otherwise the
+// permissionsNamed is the project permissions that names lists, each once, when every one is one of them, but ReadProject, and fits; otherwise the
 // code saying why not: invalidPermission, or unfit when fits refuses one.
 func permissionsNamed(names []string, fits func(access.Permission) bool, unfit string) ([]access.Permission, string) {
 	var permissions []access.Permission

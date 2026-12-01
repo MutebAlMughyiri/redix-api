@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package email sends what REDIX emails - a code to reset a password or to confirm an email - in the asker's language (redix-api #127). Sending
-// waits on the network or a file, so it runs after the write that made the code has committed (R14).
+// waits on the network or a file, so it runs after the change that made the code has committed (R14).
 package email
 
 import (
@@ -30,19 +30,19 @@ type Sender interface {
 // SenderOf is the sender the settings name: the mail server at smtpAddress when one is named, otherwise the folder, as on the owner's PC.
 func SenderOf(smtpAddress, from, folder string) Sender {
 	if smtpAddress != "" {
-		return Smtp{Address: smtpAddress, From: from}
+		return SMTP{Address: smtpAddress, From: from}
 	}
 	return Folder{Path: folder}
 }
 
-// Smtp hands each email to the mail server at Address, from From: on the published server, Postfix on that same machine, which sends it on
-// (the owner, 17 Nov 2026, redix-api #127 and #145). It listens there alone, so it asks for no password and offers no TLS.
-type Smtp struct {
+// SMTP hands each email to the mail server at Address, sent from the address in From: on the published server, Postfix on that same machine, which
+// sends it on (the owner, 17 Nov 2026, redix-api #127 and #145). It listens there alone, so it asks for no password and offers no TLS.
+type SMTP struct {
 	Address, From string
 }
 
 // Deliver sends the email as UTF-8 text, its subject encoded so an Arabic one arrives whole.
-func (s Smtp) Deliver(_ context.Context, to, subject, body string) error {
+func (s SMTP) Deliver(_ context.Context, to, subject, body string) error {
 	encoded := base64.StdEncoding.EncodeToString([]byte(body))
 	var lines []string
 	for len(encoded) > 76 {
@@ -69,7 +69,8 @@ func (f Folder) Deliver(_ context.Context, to, subject, body string) error {
 	return os.WriteFile(filepath.Join(f.Path, name), []byte("To: "+to+"\nSubject: "+subject+"\n\n"+body+"\n"), 0o644)
 }
 
-// Send writes the email whose words are subjectKey and bodyKey in language, with code in the body's {0}, and delivers it to to (EmailSender.SendAsync).
+// Send writes the email whose words are subjectKey and bodyKey in language, with code in the body's {0}, and delivers it to the address to
+// (EmailSender.SendAsync).
 func Send(ctx context.Context, database db.DB, sender Sender, to, language, subjectKey, bodyKey, code string) error {
 	rows, err := database.Queries().WordsOf(ctx, store.WordsOfParams{Language: language, SubjectKey: subjectKey, BodyKey: bodyKey})
 	if err != nil {

@@ -33,7 +33,7 @@ func rulesIn(text string) []string {
 // cited is a name in backticks, the way a page's row cites the test that proves it.
 var cited = regexp.MustCompile("`([A-Za-z0-9_.]+)`")
 
-// redix-api #95 R1 to R5: every rule a use case page's table names is named by a test - a Go test's name or comment, or the name of a .NET
+// redix-api #95 R1 to R5: every rule a use case page's table names is named by a test - the name or comment of a Go test, or the name of a .NET
 // recording the replay runs - or its row cites a recording the replay runs, as `Class.Name` or `Name`, since a recording keeps .NET's name; so no
 // rule arrives unproven. A row that says retired, and a page that opens **Retired, name what no longer holds.
 func TestEveryRuleOnAUseCasePageIsNamedByATest(t *testing.T) {

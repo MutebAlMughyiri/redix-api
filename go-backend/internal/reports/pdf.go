@@ -93,7 +93,7 @@ func (s Routes) periodicPdf(w http.ResponseWriter, r *http.Request, caller acces
 	s.sendFile(w, r, file, pdfType, PeriodicFileName(number, true), err)
 }
 
-// PeriodicPdfOf is projectID's report numbered number as a PDF laid out as report 23 (UC-054), its capital showing only the partners caller may
+// PeriodicPdfOf is projectID's report that number names, as a PDF laid out as report 23 (UC-054), its capital showing only the partners caller may
 // see (redix-api #131 D1, BR-31), as periodicPdf answers it: the rule both doors call, the app's route and the web's (redix-api #171). found is
 // false for a number not issued; the error is the database's or typst's.
 func PeriodicPdfOf(ctx context.Context, read *store.Queries, typst statement.Typst, projectID uuid.UUID, number int64, caller access.Caller) ([]byte, bool, error) {
@@ -110,7 +110,7 @@ func PeriodicPdfOf(ctx context.Context, read *store.Queries, typst statement.Typ
 	return file, true, err
 }
 
-// PeriodicFileName is the name the report numbered number's file is handed under, its PDF or its workbook.
+// PeriodicFileName is the name the file of the report that number names is handed under, its PDF or its workbook.
 func PeriodicFileName(number int64, isPdf bool) string {
 	if isPdf {
 		return fmt.Sprintf("report-%d.pdf", number)

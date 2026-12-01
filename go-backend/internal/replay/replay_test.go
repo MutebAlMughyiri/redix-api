@@ -823,15 +823,15 @@ func sameBody(names mapping, netType string, s step, got *httptest.ResponseRecor
 	if strings.HasPrefix(route, "GET /translations/") {
 		goJSON = wordsDotNetHad(netJSON, goJSON)
 	}
-	if everyones[route] || tiedByChance[route] {
+	if listsOfEveryTest[route] || tiedByChance[route] {
 		return sameItems(names, netJSON, goJSON, tiedByChance[route])
 	}
 	return same(names, "$", "", netJSON, goJSON)
 }
 
-// everyones are the routes that list rows of every test - every project waiting for the admin - so .NET's answer held other tests' rows too,
+// listsOfEveryTest are the routes that list rows of every test - every project waiting for the admin - so .NET's answer held other tests' rows too,
 // since its tests share one database, while each replay starts fresh: Go's every item must be .NET's item of the same id, field by field.
-var everyones = map[string]bool{"GET /projects/registered": true}
+var listsOfEveryTest = map[string]bool{"GET /projects/registered": true}
 
 // tiedByChance are the routes whose list .NET ordered on fields two items may share, leaving such items in the order SQL Server read them - for
 // version 7 GUIDs, chance - where Go breaks the tie by name: Go's items must be .NET's items, every one, each compared with .NET's of its id.
@@ -903,7 +903,7 @@ func same(names mapping, path, key string, net, got any) []string {
 		if !ok {
 			return []string{fmt.Sprintf("%s: an object in .NET's answer, %v in Go's", path, got)}
 		}
-		// A key may hold an id - a sync's lists are keyed by address - so keys are read through the mapping too, those naming fewer ids first, so
+		// A key may hold an id - a sync's lists are keyed by address - so keys are read through the mapping too. Those naming fewer ids come first, so
 		// the lists that show an item's id are compared before the one keyed by it.
 		keys := make([]string, 0, len(net))
 		for name := range net {

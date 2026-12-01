@@ -12,7 +12,7 @@ import (
 	"log/slog"
 )
 
-// Read reads kept into into; into stays as it was for a value not kept, and for one it cannot read, which is logged.
+// Read reads kept into the value into, which stays as it was for a value not kept, and for one it cannot read, which is logged.
 func Read(kept []byte, into any) {
 	if err := json.Unmarshal(kept, into); err != nil && len(kept) > 0 {
 		slog.Warn("a stored JSON value could not be read", "into", fmt.Sprintf("%T", into), "error", err)

@@ -19,7 +19,7 @@ import (
 )
 
 // Findings row 341: a file kept by a change that is then refused - a later file too large, as the web's contract form can send - goes with the
-// change, leaving nothing on disk; a change that is kept keeps its file.
+// change, leaving nothing on disk; a kept change holds its file.
 func TestR341_AFileKeptByAChangeNotKeptLeavesNothingOnDisk(t *testing.T) {
 	a := testapi.New(t)
 	person, _ := a.Person("A")

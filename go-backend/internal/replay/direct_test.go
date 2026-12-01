@@ -30,7 +30,7 @@ type directRow struct {
 // sqlServerOwn are the test classes about SQL Server itself - its migrations' steps - whose writes have no SQLite twin; each is ported by hand.
 var sqlServerOwn = []string{"MigrationStepsTests"}
 
-// replayable says whether every direct write of the test is one the replay can make again: rows the recorder kept, in a test not about SQL
+// replayable says whether every direct write of the test is a write the replay can make again: rows the recorder kept, in a test not about SQL
 // Server's own workings.
 func replayable(name string, steps []step) bool {
 	if !slices.ContainsFunc(steps, func(s step) bool { return s.Step == "direct" }) {
@@ -65,7 +65,7 @@ func applyDirect(t *testing.T, database db.DB, names mapping, s step) {
 
 // writeRow adds, changes or removes row in table, its columns matched by name without underscores or case, Group as group_name; the rowversion
 // SQLite has no place for is left out (N5), and so is a whole-number key EF had not been given yet - zero or its temporary negative - which SQLite
-// numbers as SQL Server did. A row to remove that is already gone - the request before it removed it - is the state the write wanted.
+// numbers as SQL Server did. A row to remove that is already gone - the request before it removed it - is already the state wanted.
 func writeRow(tx *sql.Tx, names mapping, table string, row directRow) error {
 	columns, keys, err := columnsOfTable(tx, table)
 	if err != nil {
@@ -148,8 +148,8 @@ func namesOf(tx *sql.Tx, query, of string) ([]string, error) {
 }
 
 // locate is the condition that finds row's one row in table: by its key, or - when the key holds an id of .NET's no answer showed, as a column
-// the approval copied - by a unique index whose every column the row names, after which the replay knows the two ids as one. A row neither finds
-// stops the replay, so a write never matches nothing unnoticed.
+// the approval copied - by a unique index the row names every column of, after which the replay knows the two ids as one. A row neither finds
+// stops the replay, so no row goes unmatched unnoticed.
 func locate(tx *sql.Tx, names mapping, table string, keys []string, values map[string]any, recorded map[string]json.RawMessage) (string, []any, error) {
 	candidates := [][]string{keys}
 	indexNames, err := namesOf(tx, "SELECT name FROM pragma_index_list(?) WHERE \"unique\" = 1 AND origin <> 'pk'", table)

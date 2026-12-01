@@ -118,8 +118,8 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	accountsTotal.First().MoneyFormula(fmt.Sprintf("SUM(E2:E%d)", lastAccount)).Align("center")
 	accountsTotal.AsNew().Boxed()
 	top := max(9, lastAccount+2)
-	labelled(sheet, top, revenueSide, "ايرادات").AsTotal()
-	labelled(sheet, top, expensesSide, "مصروفات").AsTotal()
+	labeled(sheet, top, revenueSide, "ايرادات").AsTotal()
+	labeled(sheet, top, expensesSide, "مصروفات").AsTotal()
 	expensesTotal := top + 1 + len(report.Categories)
 	revenue := top + 1 + len(report.RevenueCategories)
 	withoutSales := revenue + 2
@@ -242,8 +242,8 @@ func linkToSheetOf(line statement.Range, itemID uuid.UUID, sheets map[uuid.UUID]
 	}
 }
 
-// labelled is a label in column with nothing beside it yet; it answers the two cells.
-func labelled(sheet *statement.Worksheet, row, column int, label string) statement.Range {
+// labeled is a label in column with nothing beside it yet; it answers the two cells.
+func labeled(sheet *statement.Worksheet, row, column int, label string) statement.Range {
 	sheet.Cell(row, column).Set(label)
 	return sheet.Range(row, column, row, column+1)
 }
@@ -251,13 +251,13 @@ func labelled(sheet *statement.Worksheet, row, column int, label string) stateme
 // amounted is a label in column and an amount beside it; it answers the two cells.
 func amounted(sheet *statement.Worksheet, row, column int, label string, amount fixed.Number) statement.Range {
 	sheet.Cell(row, column+1).Money(amount.Float())
-	return labelled(sheet, row, column, label)
+	return labeled(sheet, row, column, label)
 }
 
 // figured is a label in column and a formula shown as an amount beside it; it answers the two cells.
 func figured(sheet *statement.Worksheet, row, column int, label, formula string) statement.Range {
 	sheet.Cell(row, column+1).MoneyFormula(formula)
-	return labelled(sheet, row, column, label)
+	return labeled(sheet, row, column, label)
 }
 
 // heading is a bold label of the heading, at the top right; it answers the bold cell beside it.
@@ -300,7 +300,7 @@ func (s Routes) periodicWorkbook(w http.ResponseWriter, r *http.Request, caller 
 	s.sendFile(w, r, file, excelType, PeriodicFileName(number, false), err)
 }
 
-// PeriodicWorkbookOf is projectID's report numbered number as a workbook with live totals (UC-055), its capital showing only the partners caller
+// PeriodicWorkbookOf is projectID's report that number names, as a workbook with live totals (UC-055), its capital showing only the partners caller
 // may see (redix-api #131 D1, BR-31), each receipt linked on the address r came to, as periodicWorkbook answers it: the rule both doors call, the
 // app's route and the web's (redix-api #171). found is false for a number not issued; the error is the database's or the workbook's.
 func PeriodicWorkbookOf(r *http.Request, read *store.Queries, links attachments.Links, projectID uuid.UUID, number int64, caller access.Caller) ([]byte, bool, error) {
@@ -323,7 +323,7 @@ func PeriodicWorkbookOf(r *http.Request, read *store.Queries, links attachments.
 	return file, true, err
 }
 
-// issued is the report numbered number as it was issued; not found for a number not issued.
+// issued is the report that number names, as it was issued; not found for a number not issued.
 func issuedOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, number int64) (Snapshot, bool, error) {
 	kept, err := read.PeriodicReportSnapshot(ctx, store.PeriodicReportSnapshotParams{ProjectID: projectID, Number: number})
 	if err != nil || len(kept) == 0 {

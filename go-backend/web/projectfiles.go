@@ -71,7 +71,7 @@ func (s site) loadFileTab(_ *http.Request, p page) (templ.Component, error) {
 }
 
 // loadFile loads the project file the form sent (POST /load-file) through the rule the app's route runs, and answers Load file again saying
-// what it loaded, or why not in the app's words, with every refused row listed as the app's Refused screen lists them. 403 without
+// what it loaded, or why not in the app's words. Every refused row is listed as the app's Refused screen lists them. 403 without
 // ManageProjectFiles; 404 with no project open.
 func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)

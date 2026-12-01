@@ -3590,7 +3590,7 @@ type MembersRow struct {
 	DisplayName string
 }
 
-// Everyone active in a project, by name (D7).
+// The active people in a project, by name (D7).
 func (q *Queries) Members(ctx context.Context, projectID uuid.UUID) ([]MembersRow, error) {
 	rows, err := q.query(ctx, q.membersStmt, members, projectID)
 	if err != nil {
@@ -6335,7 +6335,7 @@ WHERE user_projects.project_id = ?1
 ORDER BY user_projects.is_inactive, users.display_name COLLATE names
 `
 
-// Everyone in a project, the inactive last, by name (D7).
+// The people in a project, the inactive last, by name (D7).
 func (q *Queries) UsersInProject(ctx context.Context, projectID uuid.UUID) ([]User, error) {
 	rows, err := q.query(ctx, q.usersInProjectStmt, usersInProject, projectID)
 	if err != nil {

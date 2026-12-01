@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// manyEntries writes 1,200 approved purchases into the project, over three batches of the list, most of them sharing their moment with others
+// manyEntries writes 1,200 approved purchases into the project, over three batches of the list. Most of them share their moment with others
 // (only three moments among them), so the list's order rests on the number as much as on the moment.
 func (a project) manyEntries() {
 	a.t.Helper()
@@ -29,7 +29,7 @@ func (a project) manyEntries() {
 			'2026-11-16T10:0' || (i % 3) || ':00.0000000Z', '2026-11-16T10:00:00.0000000Z', '{}', 1000 + i FROM n`, project, a.account, manager)
 }
 
-// redix-api #87 R6, R7: the entries list reads 500 entries at a time with that batch's facts, and answers as it did reading every entry: every
+// redix-api #87 R6, R7: the entries list reads 500 entries at a time with that batch's facts, and answers as it did when it read every entry: every
 // entry once, newest first and then by number, across batches whose ends fall inside a moment; and take stops anywhere, at a batch's end too.
 func TestR87_6_TheEntriesListReadInBatchesKeepsItsOrderAndItsTake(t *testing.T) {
 	a := approved(t, started)

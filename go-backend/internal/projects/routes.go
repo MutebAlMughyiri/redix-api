@@ -312,8 +312,8 @@ type Registration struct {
 	Password    string `json:"password"`
 }
 
-// register lets someone with no account register a project and become its manager (UC-066): the project's refusals as create's, then the new
-// user's; 201 with the project as its manager sees it.
+// register lets someone with no account register a project and become its manager (UC-066): the project's refusals as creating one answers them, then
+// the new user's; 201 with the project as its manager sees it.
 func (p Routes) register(w http.ResponseWriter, r *http.Request) {
 	var request Registration
 	if !web.Read(w, r, &request) {
@@ -737,7 +737,7 @@ func (p Routes) change(w http.ResponseWriter, r *http.Request, caller access.Cal
 	}
 }
 
-// changeProject applies decide to the change's project and its units, keeps what it changed and records each change under action, as
+// changeProject runs decide on the change's project and its units, keeps what it changed and records each change under action, as
 // ChangeAsync and AddHistoryOfChanges did: NotFound for no such project; projectFinished (409) in a finished project; then the refusal decide
 // gives, each with its own status.
 func changeProject(c changes.Change, action history.Action, decide func(projectChangeContext) error) error {

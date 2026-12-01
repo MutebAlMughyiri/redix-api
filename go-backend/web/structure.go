@@ -66,7 +66,7 @@ func itemTypeWord(itemType structure.ItemType) string {
 	return wordOf("categories.type", itemType.Name())
 }
 
-// wordOf is the word key prefix names name by, its first letter capitalised: "columns.type" and "text", columns.typeText (findings row 386).
+// wordOf is the word key prefix names name by, its first letter capitalized: "columns.type" and "text", columns.typeText (findings row 386).
 func wordOf(prefix, name string) string { return prefix + strings.ToUpper(name[:1]) + name[1:] }
 
 // categoryLine is what a category's row says under its name, as the app's card does: how many items it holds, or that it is disabled.

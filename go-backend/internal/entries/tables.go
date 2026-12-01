@@ -160,7 +160,7 @@ func keepExpense(c changes.Change, r Request, entry store.Entry, itemID, subgrou
 		})
 }
 
-// addDetail writes a row of the entry entryID by write, with its Create line, whose record is the entry, the row's key.
+// addDetail writes a row of the entry entryID by write, with its History line of creation, whose record is the entry, the row's key.
 func addDetail(c changes.Change, table string, entryID uuid.UUID, values map[string]any, write func() error) error {
 	if err := write(); err != nil {
 		return err
@@ -272,9 +272,9 @@ func (t table) sign(r Request) structure.Sign {
 	return structure.Unsigned
 }
 
-// offered is every table of the project whoever holds held may enter into, in the order of the report (EntryTable.OfferedAsync): each active
-// category's items, each with its tables in the order its sheet prints them. An expense item's groups and active contracts are offered to whoever
-// records entries; a revenue item's groups and a capital item's partners to whoever moves money (BR-30, redix-api #109).
+// offered is every table of the project whoever holds the permissions in held may enter into, in the order of the report (EntryTable.OfferedAsync):
+// each active category's items, each with its tables in the order its sheet prints them. An expense item's groups and active contracts are offered to
+// whoever records entries; a revenue item's groups and a capital item's partners to whoever moves money (BR-30, redix-api #109).
 func offered(c changes.Change, held access.Access) ([]table, error) {
 	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
 	categories, err := q.CategoriesOf(ctx, projectID)
@@ -421,8 +421,8 @@ func (s Routes) entryTables(w http.ResponseWriter, r *http.Request, caller acces
 	web.JSON(w, r, http.StatusOK, views)
 }
 
-// Offered is every table of c's project whoever holds held may enter into, as entryTables answers them: the rule both doors call, the app's
-// route and the web's Add entry (redix-api #166). The error is the database's.
+// Offered is every table of c's project whoever holds the permissions in held may enter into, as entryTables answers them: the rule both doors call,
+// the app's route and the web's Add entry (redix-api #166). The error is the database's.
 func Offered(c changes.Change, held access.Access) ([]OfferedCategory, error) {
 	tables, err := offered(c, held)
 	if err != nil {
@@ -467,9 +467,9 @@ func (s Routes) itemTables(w http.ResponseWriter, r *http.Request, caller access
 	}
 }
 
-// ItemTablesOf is itemID's tables in the change's project for whoever holds held, in the order its sheet prints them, as itemTables answers them:
-// the rule both doors call, the app's route and the web's Tables (redix-api #174). changes.NotFound for an item the project does not hold; any
-// other error is the database's.
+// ItemTablesOf is itemID's tables in the change's project for whoever holds the permissions in held, in the order its sheet prints them, as
+// itemTables answers them: the rule both doors call, the app's route and the web's Tables (redix-api #174). changes.NotFound for an item the project
+// does not hold; any other error is the database's.
 func ItemTablesOf(c changes.Change, itemID uuid.UUID, held access.Access) ([]ItemTableView, error) {
 	item, err := changes.Found(c.Q.ItemOf(c.Ctx, store.ItemOfParams{ID: itemID, ProjectID: c.ProjectID}))
 	if err != nil {
@@ -526,8 +526,8 @@ func (s Routes) sightTables(w http.ResponseWriter, r *http.Request, caller acces
 	web.JSON(w, r, http.StatusOK, views)
 }
 
-// SightTablesOf is projectID's tables as «الجداول» ticks them for whoever holds held, as sightTables answers them: the rule both doors call, the
-// app's route and the web's New user and Permissions (redix-api #173). The error is the database's.
+// SightTablesOf is projectID's tables as «الجداول» ticks them for whoever holds the permissions in held, as sightTables answers them: the rule both
+// doors call, the app's route and the web's New user and Permissions (redix-api #173). The error is the database's.
 func SightTablesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, held access.Access) ([]OfferedCategory, error) {
 	categories, err := q.CategoriesOf(ctx, projectID)
 	items, itemsErr := q.ItemsOf(ctx, projectID)

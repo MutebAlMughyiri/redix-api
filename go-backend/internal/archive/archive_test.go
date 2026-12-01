@@ -88,7 +88,7 @@ func (a *project) taken() []byte {
 	return archived
 }
 
-// retrieved sends archived to the project's retrieve, a preview when preview, as token's holder.
+// retrieved sends archived to the project's retrieve, a preview when preview is true, as token's holder.
 func (a *project) retrieved(archived []byte, preview bool, token string) (int, map[string]any) {
 	a.t.Helper()
 	path := a.path() + "/retrieve"

@@ -195,7 +195,7 @@ func accountLineValues(p page, line entries.AccountLine) []string {
 }
 
 // partnerHistoryOf is the page of the partner history query asks, through the rule the app's route answers (entries.PartnerHistoryOf): each line
-// as the app's says it, an approved movement's saying who approved it. A partner the caller does not see lists nothing. The error is the
+// as the app's says it, an approved movement's saying who approved it. A partner hidden from the caller lists nothing. The error is the
 // database's.
 func (s site) partnerHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
 	shown, err := s.historyOf(ctx, p, "partnerHistory", "/partner-history", query)

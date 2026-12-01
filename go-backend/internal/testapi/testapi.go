@@ -69,14 +69,14 @@ func Limited(t *testing.T, perHour int) *API {
 	return built(t, perHour, auth.Google{})
 }
 
-// WithGoogle is the API on a fresh database of t's own, its instance set up to sign people in with Google, which google stands in for
+// WithGoogle is the API on a fresh database of t's own, its instance set up to sign people in with Google, the fake Google standing in for it
 // (redix-api #188).
 func WithGoogle(t *testing.T, google *Google) *API {
 	t.Helper()
 	return built(t, 100000, auth.NewGoogle(googleClient, googleSecret, slog.New(slog.NewTextHandler(io.Discard, nil))).At(google.endpoints()))
 }
 
-// built is the API on a fresh database of t's own, its per-address windows taking perHour requests an hour, signing in with google.
+// built is the API on a fresh database of t's own, its per-address windows taking perHour requests an hour, signing in with the fake Google.
 func built(t *testing.T, perHour int, google auth.Google) *API {
 	t.Helper()
 	database, failure := dbtest.Open(t, filepath.Join(t.TempDir(), "redix.db"))

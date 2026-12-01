@@ -211,7 +211,7 @@ func codeOf(err error) (string, error) {
 	return "", err
 }
 
-// orRefused is err, or the load refused over rows.
+// orRefused is the error given, or the load refused over rows.
 func orRefused(err error, rows []Refusal) error {
 	if err != nil {
 		return err

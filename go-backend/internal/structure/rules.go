@@ -442,8 +442,8 @@ func orEmptyList(kept string) string {
 	return kept
 }
 
-// IsEntryField says whether the column key is one an entry answers in a field of its own - its description, date, supplier, amount, account,
-// payment method, file, contract or place in it - rather than among its column values (Column.IsEntryField, redix-api #129, R5).
+// IsEntryField says whether an entry answers the column key in a field of its own rather than among its column values: its description, date,
+// supplier, amount, account, payment method, file, contract or place in it (Column.IsEntryField, redix-api #129, R5).
 func IsEntryField(key string) bool { return slices.Contains(entryFieldKeys, key) }
 
 // SignOfChoice is the sign value - a choice's id - gives the column, and whether the column is a list whose choices carry a sign at all

@@ -379,7 +379,7 @@ func seenOf(item entries.OfferedItem, sees func(uuid.UUID) bool) int {
 	return seen
 }
 
-// tableIDsOf is the ids of item's tables, those its tick ticks.
+// tableIDsOf lists the ids of item's tables, the ones its tick ticks.
 func tableIDsOf(item entries.OfferedItem) []uuid.UUID {
 	ids := make([]uuid.UUID, 0, len(item.Tables))
 	for _, table := range item.Tables {

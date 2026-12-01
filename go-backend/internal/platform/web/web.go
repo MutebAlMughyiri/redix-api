@@ -37,7 +37,7 @@ type Router struct {
 	checks   map[string]map[string]func(string) bool
 }
 
-// NewRouter is a router whose every other path is a file of frontEnd, the web front end's folder; "" when there is none yet.
+// NewRouter is a router serving every other path as a file of frontEnd, the web front end's folder; "" when there is none yet.
 func NewRouter(frontEnd string) *Router {
 	return &Router{mux: http.NewServeMux(), frontEnd: frontEnd, files: http.FileServer(http.Dir(frontEnd)), checks: map[string]map[string]func(string) bool{}}
 }
@@ -170,9 +170,9 @@ func JSON(w http.ResponseWriter, r *http.Request, status int, value any) {
 	_, _ = w.Write(body)
 }
 
-// Read decodes the request's JSON body into request, a struct whose every field is required unless tagged omitzero, as .NET bound a request record
-// with RespectRequiredConstructorParameters and RespectNullableAnnotations, its init properties with defaults being the optional ones: no body at all
-// answers 400 before its type is looked at, as ASP.NET Core answered a missing body; a body that is not JSON answers 415; a missing or null required
+// Read decodes the request's JSON body into request, a struct with every field required unless tagged omitzero, as .NET bound a request record
+// with RespectRequiredConstructorParameters and RespectNullableAnnotations, its init properties with defaults being the optional ones: a missing body
+// answers 400 before its type is looked at, as ASP.NET Core answered it; a body that is not JSON answers 415; a missing or null required
 // field and a value of the wrong type answer 400, a field tagged refuse with its word - a figure that is no number, an amount's invalidAmount
 // (redix-api #107 D6); names match whatever their case, and fields the struct does not have are ignored.
 func Read(w http.ResponseWriter, r *http.Request, request any) bool {

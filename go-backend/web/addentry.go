@@ -240,7 +240,7 @@ func (f entryForm) account() uuid.UUID {
 
 // request is what the form's typed values ask the API to record as entryID, as the app's screen sends it (AddEntryScreen._body): its table,
 // date, amount, account, payment method for an expense, description, column values in the item's order, supplier for a purchase, and inside
-// or outside the contract for a contract's payment; sent for approval when send.
+// or outside the contract for a contract's payment; sent for approval when send is true.
 func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 	typed := f.typed
 	date, _ := time.Parse(time.DateOnly, typed.Get("date"))

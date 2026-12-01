@@ -34,7 +34,7 @@ type Google struct {
 	log                    *slog.Logger
 }
 
-// GoogleEndpoints are where Google asks the person, trades a code for a token, and says whose the token is.
+// GoogleEndpoints are where Google asks the person, trades a code for a token, and says who the token belongs to.
 type GoogleEndpoints struct {
 	Authorize, Token, UserInfo string
 }
@@ -79,16 +79,17 @@ func (g Google) Begin(w http.ResponseWriter, r *http.Request, callback, language
 	http.Redirect(w, r, g.endpoints.Authorize+"?"+asked.Encode(), http.StatusSeeOther)
 }
 
-// Returned is what Google's return to callback says: the email Google proved and verified, or the refusal; and what Begin carried.
+// Returned is what Google's return to callback says: the email Google proved and verified, or the refusal; and the values the sign-in carried
+// from its start.
 type Returned struct {
 	Email   string
 	Carried url.Values
 	Refusal string
 }
 
-// Return reads Google's answer to Begin on callback: the state must be the one Begin kept; then the server itself trades the code, with its secret
+// Return reads Google's answer to Google.Begin on callback: the state must be the one it kept; then the server itself trades the code, with its secret
 // and the verifier, for the person's email over TLS (R5, D2), taken only when Google has verified it. A cancel on Google's page, a state that is
-// not Begin's or a failed trade is googleFailed. The cookie is spent either way.
+// not Google.Begin's or a failed trade is googleFailed. The cookie is spent either way.
 func (g Google) Return(w http.ResponseWriter, r *http.Request, callback string) Returned {
 	keepGoogleCookie(w, callback, "", -time.Second)
 	cookie, err := r.Cookie(googleCookie)

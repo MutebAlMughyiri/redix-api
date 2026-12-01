@@ -34,7 +34,7 @@ type file struct {
 	Categories []fileCategory `json:"categories"`
 }
 
-// fileReport is the report a project file was written from (D9): its number, 0 for none, and its date and time in Saudi Arabia.
+// fileReport is the report a project file was written from (D9): the number, 0 for none, and the date and time in Saudi Arabia.
 type fileReport struct {
 	Number int64  `json:"number"`
 	Date   string `json:"date"`

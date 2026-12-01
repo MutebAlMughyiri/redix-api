@@ -43,7 +43,7 @@ func TestR19_ANewDatabaseHoldsEveryTableIndexAndTrigger(t *testing.T) {
 	}
 }
 
-// redix-api #87 R5: every foreign key leads an index, so a join or a delete through it never reads the whole table, and every whole-number column
+// redix-api #87 R5: every foreign key leads an index, so a join or a deletion through it never reads the whole table, and every whole-number column
 // named for an enum (a kind, status, type, action, role or purpose) keys its lookup table. A key or an enum column added without them fails here.
 func TestR87_5_EveryForeignKeyLeadsAnIndexAndEveryEnumColumnKeysItsLookupTable(t *testing.T) {
 	db := open(t)

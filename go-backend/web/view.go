@@ -40,7 +40,7 @@ var recordTabs = map[string][]string{"userPermissions": {"user"}, "itemColumns":
 const (
 	// lookCookie keeps the bars, the side menu and its width, which the View menu changes; tabsCookie keeps the open tabs. Each is written only by
 	// what changes it, so neither save carries a stale copy of the other over it: one cookie for both lost a tab opened while the side menu's
-	// line was dragged, the drag's save leaving before the tab's answer came back.
+	// line was dragged, the drag's cookie leaving before the tab's answer came back.
 	lookCookie = "redix_view"
 	tabsCookie = "redix_tabs"
 	// projectCookie keeps the project a person chose to work in, as the app keeps the project it opened (redix-api #165).

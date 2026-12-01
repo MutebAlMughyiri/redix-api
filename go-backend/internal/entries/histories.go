@@ -64,7 +64,7 @@ func recordLines(c changes.Change, records [][2]string) historyLines {
 	}
 }
 
-// recordList is records, [table, id] pairs, as the JSON list a query reads with json_each. A list of strings always encodes.
+// recordList is records, [table, id] pairs, as the JSON list a query reads row by row. A list of strings always encodes.
 func recordList(records [][2]string) string {
 	named, _ := encode.JSON(records)
 	return string(named)

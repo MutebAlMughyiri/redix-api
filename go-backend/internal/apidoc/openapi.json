@@ -4660,7 +4660,7 @@
     },
     "/projects/register": {
       "post": {
-        "description": "register lets someone with no account register a project and become its manager (UC-066): the project's refusals as create's, then the new user's; 201 with the project as its manager sees it.",
+        "description": "register lets someone with no account register a project and become its manager (UC-066): the project's refusals as creating one answers them, then the new user's; 201 with the project as its manager sees it.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4724,7 +4724,7 @@
           }
         },
         "security": [],
-        "summary": "register lets someone with no account register a project and become its manager (UC-066): the project's refusals as create's, then the new user's; 201 with the project as its manager sees it.",
+        "summary": "register lets someone with no account register a project and become its manager (UC-066): the project's refusals as creating one answers them, then the new user's; 201 with the project as its manager sees it.",
         "tags": [
           "projects"
         ]
@@ -6462,7 +6462,7 @@
     },
     "/projects/{projectId}/contracts/{contractId}": {
       "put": {
-        "description": "amend amends a contract's Terms and adds to its documents, and changes its contractor or item while no payment names it, or answers contractHasPayments (409); refused as add is.\n\nAccess: needs the ManageSettings permission.",
+        "description": "amend amends a contract's Terms and adds to its documents, and changes its contractor or item while no payment names it, or answers contractHasPayments (409); its other refusals are those of adding.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -6538,7 +6538,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "amend amends a contract's Terms and adds to its documents, and changes its contractor or item while no payment names it, or answers contractHasPayments (409); refused as add is.",
+        "summary": "amend amends a contract's Terms and adds to its documents, and changes its contractor or item while no payment names it, or answers contractHasPayments (409); its other refusals are those of adding.",
         "tags": [
           "contracts"
         ]
@@ -6546,7 +6546,7 @@
     },
     "/projects/{projectId}/contracts/{contractId}/disable": {
       "post": {
-        "description": "activate disables a contract, so no new payment names it and it stays in the reports, or brings it back.\n\nAccess: needs the ManageSettings permission.",
+        "description": "activate disables a contract, so no new payment names it while it stays in the reports, or brings it back.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -6592,7 +6592,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activate disables a contract, so no new payment names it and it stays in the reports, or brings it back.",
+        "summary": "activate disables a contract, so no new payment names it while it stays in the reports, or brings it back.",
         "tags": [
           "contracts"
         ]
@@ -6600,7 +6600,7 @@
     },
     "/projects/{projectId}/contracts/{contractId}/enable": {
       "post": {
-        "description": "activate disables a contract, so no new payment names it and it stays in the reports, or brings it back.\n\nAccess: needs the ManageSettings permission.",
+        "description": "activate disables a contract, so no new payment names it while it stays in the reports, or brings it back.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -6646,7 +6646,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activate disables a contract, so no new payment names it and it stays in the reports, or brings it back.",
+        "summary": "activate disables a contract, so no new payment names it while it stays in the reports, or brings it back.",
         "tags": [
           "contracts"
         ]
@@ -6893,7 +6893,7 @@
     },
     "/projects/{projectId}/default-columns/{itemType}/{columnId}": {
       "delete": {
-        "description": "deleteOfTemplate deletes a column of the default template, so new items no longer start with it, and with applyToAllItems - sent in the query, since a delete has no body (redix-api #98) - hides it on every existing item of this type (AC-41.3). coreColumn (409) for a core column.\n\nAccess: needs the ManageStructure permission.",
+        "description": "deleteOfTemplate deletes a column of the default template, so new items no longer start with it. With applyToAllItems - sent in the query, since a DELETE carries no content (redix-api #98) - it hides it on every existing item of this type too (AC-41.3). coreColumn (409) for a core column.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -6974,7 +6974,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "deleteOfTemplate deletes a column of the default template, so new items no longer start with it, and with applyToAllItems - sent in the query, since a delete has no body (redix-api #98) - hides it on every existing item of this type (AC-41.3).",
+        "summary": "deleteOfTemplate deletes a column of the default template, so new items no longer start with it.",
         "tags": [
           "structure"
         ]
@@ -8055,7 +8055,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/description": {
       "put": {
-        "description": "describe changes an entry's description, allowed even once it is approved (AC-50.2, BR-11): notYourEntry (403), invalidDescription (400). The entry is read again inside the change, so an approval made meanwhile is kept. Its line is written whether or not anything changed, as .NET's AddHistory wrote it.\n\nAccess: needs the RecordEntries permission.",
+        "description": "describe changes an entry's description, allowed even once it is approved (AC-50.2, BR-11): notYourEntry (403), invalidDescription (400). The entry is read again inside the change, so an approval made meanwhile is kept. Its line is written even when nothing changed, as .NET's AddHistory wrote it.\n\nAccess: needs the RecordEntries permission.",
         "parameters": [
           {
             "in": "path",
@@ -9738,7 +9738,7 @@
     },
     "/projects/{projectId}/members": {
       "get": {
-        "description": "members is everyone active in the project, by name (ProjectUsersEndpoints.Members).\n\nAccess: needs the ReadProject permission.",
+        "description": "members lists everyone active in the project, by name (ProjectUsersEndpoints.Members).\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -9775,7 +9775,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "members is everyone active in the project, by name (ProjectUsersEndpoints.Members).",
+        "summary": "members lists everyone active in the project, by name (ProjectUsersEndpoints.Members).",
         "tags": [
           "users"
         ]

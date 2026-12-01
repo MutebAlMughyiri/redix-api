@@ -66,7 +66,7 @@ func TestR17_TheLargestRequestIsTheConfigValueInMegabytes(t *testing.T) {
 	}
 }
 
-// A largest request that is no whole number of megabytes above 0, or none, is no size: the server stops at its start, naming the key (R17).
+// A limit on the request size that is no whole number of megabytes above 0, or none, is no size: the server stops at its start, naming the key (R17).
 func TestR17_ALargestRequestThatIsNoNumberOfMegabytesIsRefused(t *testing.T) {
 	for value, statement := range map[string]string{
 		"thirty":  "UPDATE config_values SET value = 'thirty' WHERE key = 'requestSizeMegabytes'",

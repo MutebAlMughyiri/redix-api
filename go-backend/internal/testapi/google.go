@@ -92,7 +92,7 @@ func (g *Google) token(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"access_token": token, "token_type": "Bearer"})
 }
 
-// userInfo answers whose an access token is: Email, and whether Google verified it.
+// userInfo answers who an access token belongs to: Email, and whether Google verified it.
 func (g *Google) userInfo(w http.ResponseWriter, r *http.Request) {
 	g.lock.Lock()
 	defer g.lock.Unlock()

@@ -42,7 +42,7 @@ func (s SignIn) ForTheWeb() SignIn {
 	return s
 }
 
-// Settings is every setting the API reads.
+// Settings holds every setting the API reads.
 type Settings struct {
 	// Environment names the settings' environment, such as Dev or QA (REDIX_Environment).
 	Environment string

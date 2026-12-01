@@ -25,7 +25,7 @@ func decided(t *testing.T) project {
 }
 
 // AC-19.1, redix-api #107 R4: a rejection with no reason is refused reasonRequired, one past 500 characters invalidReason, one word for each
-// check, as a registered project's and a permission request's are.
+// check, as for a registered project and a permission request.
 func TestR4_ARejectionsReasonAnswersOneWordForEachCheck(t *testing.T) {
 	a := approved(t, started)
 	waiting := a.sent(a.item, a.table, 300)
@@ -36,7 +36,7 @@ func TestR4_ARejectionsReasonAnswersOneWordForEachCheck(t *testing.T) {
 	}
 }
 
-// kinds is each line's kind of the approval history at query, newest first.
+// kinds lists each line's kind of the approval history at query, newest first.
 func (a project) kinds(query string) []string {
 	a.t.Helper()
 	var kinds []string

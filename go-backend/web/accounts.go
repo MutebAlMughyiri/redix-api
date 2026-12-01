@@ -406,7 +406,7 @@ func (p page) mayCount() bool {
 	return !p.finished() && p.may(access.MoveMoney) && p.caller.Access.SeesEveryTable(p.project.ID)
 }
 
-// count is Update the actual balances as typed: the last count, each account's balance as typed - the last count's when nothing was typed -,
+// count is Update the actual balances as typed: the last count, each account's balance as typed - as last counted when nothing was typed -,
 // and why it could not be kept.
 type count struct {
 	latest  accounts.Reconciliation

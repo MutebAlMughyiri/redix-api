@@ -209,8 +209,8 @@ func ItemReportOf(c changes.Change, item store.Item, shows func(uuid.UUID) bool)
 	return reports.Of(item, shows)
 }
 
-// ItemReports is what every item report of a project reads alike - the entries the reader sees with their facts, oldest first, what was approved
-// since the latest periodic report, the contracts, the registers' names and the contracts' money - read once for as many items as a periodic
+// ItemReports is what every item report of a project reads alike: the entries the reader sees with their facts, oldest first, what was approved
+// since the latest periodic report, the contracts, the registers' names and the contracts' money. It is read once for as many items as a periodic
 // report issues, rather than once each (findings row 347).
 type ItemReports struct {
 	c                   changes.Change

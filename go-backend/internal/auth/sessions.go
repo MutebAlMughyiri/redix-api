@@ -39,7 +39,7 @@ type Sessions struct {
 	policy environment.SignIn
 }
 
-// NewSessions is the sessions of database, whose access tokens tokens signs and whose holdings book keeps, held as signIn says (NFR-09): an
+// NewSessions is the sessions of database, its access tokens signed by tokens and its holdings kept by book, held as signIn says (NFR-09): an
 // access token lasts at most half the session timeout, so a session in use renews before its refresh token ends - every few minutes on the
 // web's 10, every 15 on the phone's 12 hours (the owner, 25 Nov 2026).
 func NewSessions(database db.DB, tokens credentials.Tokens, book *access.Book, clock clock.Clock, signIn environment.SignIn) Sessions {

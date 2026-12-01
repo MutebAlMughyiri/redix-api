@@ -344,7 +344,7 @@ func (s site) recordTitlesOf(ctx context.Context, p page) (map[string]string, er
 	return map[string]string{"itemReport": item.Name}, nil
 }
 
-// ignoreMissing is err, but none for a row not found.
+// ignoreMissing is the error given, but none for a row not found.
 func ignoreMissing(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil

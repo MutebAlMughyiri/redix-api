@@ -26,7 +26,7 @@ const (
 // refreshTo is the address a page's meta refresh sends the browser on to.
 var refreshTo = regexp.MustCompile(`http-equiv="refresh" content="0;url=([^"]*)"`)
 
-// googled is the API set up for Google, which google stands in for, holding "Manager", whose email is manager@redix.example.
+// googled is the API set up for Google, the fake Google standing in for it, holding "Manager", whose email is manager@redix.example.
 func googled(t *testing.T) (api, *testapi.Google) {
 	t.Helper()
 	google := testapi.NewGoogle(t, "Manager@Redix.Example")
@@ -113,8 +113,8 @@ func TestRow426_AHandOffCodeOpensOnceEvenWhenRequestsCarryItAtOnce(t *testing.T)
 	}
 }
 
-// redix-api #188 R4: an email Google proved that no account holds sends the app googleNoAccount and makes no account; an email Google has not
-// verified opens nothing.
+// redix-api #188 R4: an email Google proved that no account holds sends the app googleNoAccount and makes no account; an email Google left
+// unverified opens nothing.
 func TestR188_R4_NoAccountHoldsTheEmailOrGoogleHasNotVerifiedIt(t *testing.T) {
 	a, google := googled(t)
 	google.Email = "stranger@redix.example"

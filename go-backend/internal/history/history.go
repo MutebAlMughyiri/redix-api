@@ -61,7 +61,7 @@ type Change struct {
 	After     map[string]any
 }
 
-// Write adds one History line with q, inside the write it records, under the trace id of the request that made it (UC-069 R7), so the lines one
+// Write adds one History line with q, inside the change it records, under the trace id of the request that made it (UC-069 R7), so the lines one
 // request wrote are read back as one action.
 func Write(ctx context.Context, q *store.Queries, at moment.Moment, userID uuid.UUID, action Action, change Change) error {
 	before, err := encode.JSON(orEmpty(change.Before))

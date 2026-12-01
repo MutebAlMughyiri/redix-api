@@ -133,8 +133,8 @@ type documentView struct {
 	SizeBytes   int64     `json:"sizeBytes"`
 }
 
-// View is a contract as its list and the contracts report show it, with its value, paid and remaining (ContractView, BR-04), what will remain
-// once what waits for approval is approved, and the word of how it stands (findings row 297).
+// View is a contract as its list shows it, with its value, paid and remaining (ContractView, BR-04), and what will remain once what waits
+// for approval is approved. It says the word of how it stands too (findings row 297).
 type View struct {
 	ID                     uuid.UUID      `json:"id"`
 	ItemID                 uuid.UUID      `json:"itemId"`
@@ -257,7 +257,7 @@ func refusalOfDocuments(c changes.Change, attachmentIDs []uuid.UUID) error {
 	return nil
 }
 
-// orRefused is err when there is one, and the refusal code (400) otherwise.
+// orRefused is the error given, when there is one, and the refusal code (400) otherwise.
 func orRefused(err error, code string) error {
 	if err != nil {
 		return err
@@ -270,7 +270,7 @@ func fields(row store.Contract) map[string]any {
 		"IsOpenValue": row.IsOpenValue, "UnitPrice": row.UnitPrice, "Quantity": row.Quantity, "Notes": row.Notes, "IsActive": row.IsActive}
 }
 
-// keep writes the contract and its line of action, which .NET's AddHistory wrote whether or not anything changed, then attaches what it does not
+// keep writes the contract and its line of action, which .NET's AddHistory wrote even when nothing changed, then attaches what it does not
 // carry yet of attachmentIDs, each with its line.
 func keep(c changes.Change, action history.Action, before, after store.Contract, attachmentIDs []uuid.UUID) error {
 	if err := c.Q.SaveContract(c.Ctx, store.SaveContractParams(after)); err != nil {
@@ -351,7 +351,7 @@ type amendContractRequest struct {
 }
 
 // amend amends a contract's Terms and adds to its documents, and changes its contractor or item while no payment names it, or answers
-// contractHasPayments (409); refused as add is.
+// contractHasPayments (409); its other refusals are those of adding.
 func (s Routes) amend(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request amendContractRequest
 	if !web.Read(w, r, &request) {
@@ -404,7 +404,7 @@ func Amend(c changes.Change, contractID, supplierID, itemID uuid.UUID, terms Ter
 	return keep(c, history.Update, before, after, terms.AttachmentIDs)
 }
 
-// activate disables a contract, so no new payment names it and it stays in the reports, or brings it back.
+// activate disables a contract, so no new payment names it while it stays in the reports, or brings it back.
 func (s Routes) activate(active bool) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		s.writer.Done(w, r, caller, func(c changes.Change) error { return Activate(c, web.ID(r, "contractId"), active) })

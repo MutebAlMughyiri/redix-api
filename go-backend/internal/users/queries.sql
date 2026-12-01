@@ -17,7 +17,7 @@ SELECT * FROM user_projects WHERE project_id = sqlc.arg(project_id) AND user_id 
 SELECT * FROM users WHERE username = sqlc.arg(username) AND NOT EXISTS (SELECT 1 FROM system_permissions WHERE system_permissions.user_id = users.id);
 
 -- name: UsersInProject :many
--- Everyone in a project, the inactive last, by name (D7).
+-- The people in a project, the inactive last, by name (D7).
 SELECT users.* FROM users JOIN user_projects ON user_projects.user_id = users.id
 WHERE user_projects.project_id = sqlc.arg(project_id)
 ORDER BY user_projects.is_inactive, users.display_name COLLATE names;
@@ -33,7 +33,7 @@ WHERE user_projects.project_id = sqlc.arg(project_id)
     AND devices.last_seen_at = (SELECT MAX(latest.last_seen_at) FROM devices AS latest WHERE latest.user_id = devices.user_id);
 
 -- name: Members :many
--- Everyone active in a project, by name (D7).
+-- The active people in a project, by name (D7).
 SELECT users.id, users.display_name FROM users
 WHERE EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.project_id = sqlc.arg(project_id) AND project_permissions.user_id = users.id)
   AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.project_id = sqlc.arg(project_id) AND inactive_members.user_id = users.id)

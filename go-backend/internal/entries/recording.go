@@ -149,7 +149,7 @@ func recordedWith(kind int64) access.Permission {
 	return access.MoveMoney
 }
 
-// mayHandle says whether caller may act on entry at all (EntryChanges.MayHandle): they entered it, or it was sent and they manage any entry; a draft
+// mayHandle says whether caller may act on entry at all (EntryChanges.MayHandle): they entered it, or they manage any entry once it is sent; a draft
 // is its author's alone until it is sent (BR-42).
 func mayHandle(entry store.Entry, caller access.Caller) bool {
 	return entry.CreatedByUserID == caller.UserID || (entry.Status != ledger.Draft && caller.Access.Holds(entry.ProjectID, access.ManageAnyEntry))
@@ -178,7 +178,7 @@ func kept(c changes.Change, typed Request, existing store.Entry) (any, error) {
 }
 
 // Typed is the entry entryID of c's project as caller would type it again: the request that records it as it stands, its amount as typed - a
-// credit note's without its minus, as Add entry shows it - which the web's Change fills Add entry with (redix-api #166). changes.NotFound for an
+// credit note's without the minus, as Add entry shows it - which the web's Change fills Add entry with (redix-api #166). changes.NotFound for an
 // entry caller does not see; otherwise the error is the database's.
 func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, error) {
 	entry, err := seenEntry(c, caller, entryID)
@@ -433,7 +433,7 @@ func missingOf(description string, values map[string]string, columns []store.Ite
 	return missing
 }
 
-// fileOnAnotherEntry says whether the file, or the same bytes, are on an entry of the project other than editing already (BR-22).
+// fileOnAnotherEntry says whether the file, or the same bytes, is on an entry of the project other than editing already (BR-22).
 func fileOnAnotherEntry(c changes.Change, attachmentID, editing uuid.UUID) (bool, error) {
 	attachment, err := c.Q.AttachmentOf(c.Ctx, store.AttachmentOfParams{ID: attachmentID, ProjectID: c.ProjectID})
 	if err != nil {
@@ -442,8 +442,8 @@ func fileOnAnotherEntry(c changes.Change, attachmentID, editing uuid.UUID) (bool
 	return c.Q.FileOnAnotherEntry(c.Ctx, store.FileOnAnotherEntryParams{ProjectID: c.ProjectID, Sha256: attachment.Sha256, Editing: editing})
 }
 
-// add keeps a new entry under its project's next number (FR-54), with its line - sent, or created - each of its rows with its line, and when sent
-// its decision and the deciders told, once its rows say its table (EntryRecording.AddAsync, #106 R11).
+// add keeps a new entry under its project's next number (FR-54), with its line - sent, or created - and each of its rows with its line. When it is sent,
+// its decision is kept, and the deciders are told once its rows say its table (EntryRecording.AddAsync, #106 R11).
 func add(c changes.Change, entry store.Entry, typed Request, t table, tellDeciders bool) error {
 	number, err := c.Q.NextEntryNumber(c.Ctx, c.ProjectID)
 	if err != nil {

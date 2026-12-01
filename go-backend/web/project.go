@@ -38,7 +38,7 @@ func (p page) openable(id uuid.UUID) (projects.View, bool) {
 // inProject says whether p's caller works in a project, or still chooses one.
 func (p page) inProject() bool { return p.project.ID != uuid.Nil }
 
-// may says whether p's caller holds permission in the project they work in, as the app's buttons ask it.
+// may: whether p's caller holds permission in the project they work in, as the app's buttons ask it.
 func (p page) may(permission access.Permission) bool {
 	return p.caller.Access.Holds(p.project.ID, permission)
 }

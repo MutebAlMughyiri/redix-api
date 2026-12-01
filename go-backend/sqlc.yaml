@@ -1,6 +1,6 @@
 # sqlc: each domain keeps its queries in its own folder; all are generated into one package, internal/db/store, so every domain shares one type per
 # table (redix-api #140, R9, R16). Every domain shares one schema and one set of types:
-# a GUID is uuid.UUID, a moment moment.Moment, a date moment.Date, a yes/no bool, four decimals fixed.Number (G9, G10, N6).
+# a GUID is uuid.UUID, a moment is moment.Moment, a date is moment.Date, a yes/no is bool, four decimals are fixed.Number (G9, G10, N6).
 version: "2"
 overrides:
   go:

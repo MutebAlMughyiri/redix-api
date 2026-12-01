@@ -191,7 +191,7 @@ func (u Routes) changeUser(w http.ResponseWriter, r *http.Request, caller access
 }
 
 // changeOfUser changes the person userID through apply and records it as action: NotFound for no such person; otherProject (403) unless caller
-// manages the users of every project they are in and they are not an admin; then refusalOf's refusal, a status with its code.
+// manages the users of every project they are in, and they are not an admin; then refusalOf's refusal, a status with its code.
 func changeOfUser(c changes.Change, caller access.Caller, userID uuid.UUID, action history.Action, refusalOf func(store.User) (int, string, error),
 	apply func(store.User) (store.User, error)) error {
 	user, err := changes.Found(c.Q.UserWithID(c.Ctx, userID))
@@ -237,7 +237,7 @@ func mayChange(ctx context.Context, read *store.Queries, caller access.Caller, u
 	return true, nil
 }
 
-// members is everyone active in the project, by name (ProjectUsersEndpoints.Members).
+// members lists everyone active in the project, by name (ProjectUsersEndpoints.Members).
 func (u Routes) members(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	rows, err := u.database.Queries().Members(r.Context(), web.ID(r, "projectId"))
 	if err != nil {
