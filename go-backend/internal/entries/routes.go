@@ -580,15 +580,15 @@ func rowsOf(ctx context.Context, read *store.Queries, after store.EntriesBeforeP
 
 // rowsAmong is each of entries caller may see and keep keeps, as the lists show it: what it is, whether caller may change it, its files and,
 // rejected, the last reason; known reads the entries' own facts first.
-func (known facts) rowsAmong(c changes.Change, caller access.Caller, entries []store.Entry, keep func(store.Entry, facts) bool) ([]Row, error) {
-	if err := known.readEntries(c, entries); err != nil {
+func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store.Entry, keep func(store.Entry, facts) bool) ([]Row, error) {
+	if err := f.readEntries(c, entries); err != nil {
 		return nil, err
 	}
 	finished, err := c.Q.ProjectIsFinished(c.Ctx, c.ProjectID)
 	if err != nil {
 		return nil, err
 	}
-	seen := known.seenAmong(caller, c.ProjectID, entries)
+	seen := f.seenAmong(caller, c.ProjectID, entries)
 	rejections, err := c.Q.RejectionsOf(c.Ctx, entriesNamed(seen))
 	if err != nil {
 		return nil, err
@@ -599,12 +599,12 @@ func (known facts) rowsAmong(c changes.Change, caller access.Caller, entries []s
 	}
 	var rows []Row
 	for _, entry := range seen {
-		if !keep(entry, known) {
+		if !keep(entry, f) {
 			continue
 		}
-		view := known.row(entry, caller.UserID)
+		view := f.row(entry, caller.UserID)
 		view.ChangeRefusal, view.Removable = changeRefusal(entry, caller, finished), refusalOfRemove(entry, caller) == nil
-		for _, file := range known.files[entry.ID] {
+		for _, file := range f.files[entry.ID] {
 			view.Files = append(view.Files, File{Role: named{file.Role, roles}.Name(), Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
 		}
 		if entry.Status == ledger.Rejected {

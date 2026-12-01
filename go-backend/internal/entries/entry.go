@@ -115,9 +115,9 @@ func tooLong(text string, limit int) bool { return utf8.RuneCountInString(text) 
 // enteredAt is when typed was entered, «وقت الإدخال»: the moment the phone kept it with no connection, or now, when it arrived - now too for a
 // kept moment later than now, from a phone whose clock ran ahead, so no entry is entered at a time still to come (findings row 417). The
 // history's line says when it arrived either way.
-func (typed Request) enteredAt(now moment.Moment) moment.Moment {
-	if typed.EnteredAt.IsZero() || typed.EnteredAt.After(now.Time) {
+func (r Request) enteredAt(now moment.Moment) moment.Moment {
+	if r.EnteredAt.IsZero() || r.EnteredAt.After(now.Time) {
 		return now
 	}
-	return typed.EnteredAt
+	return r.EnteredAt
 }

@@ -178,10 +178,10 @@ func (s site) accountAction(w http.ResponseWriter, r *http.Request) {
 
 // accountFilter is the account history's account filter as the approved design draws it (redix-api #183): every account, then each, the one
 // shown's query holds chosen.
-func (s accountsShown) accountFilter(p page, shown history) filter {
+func (a accountsShown) accountFilter(p page, shown history) filter {
 	all := filter{id: "accountHistory.accountChoice", label: "expenses.account", choices: []filterChoice{{id: "accountHistory.accountChoice.option.none", name: "account",
 		word: p.words.Of("history.all"), chosen: shown.query.Get("account") == ""}}}
-	for _, account := range s.accounts {
+	for _, account := range a.accounts {
 		all.choices = append(all.choices, filterChoice{id: "accountHistory.account." + account.ID.String(), name: "account", value: account.ID.String(), word: account.Name,
 			chosen: account.ID.String() == shown.query.Get("account")})
 	}
