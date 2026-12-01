@@ -200,8 +200,8 @@ func (o opened) style(sheet, cell string) *excelize.Style {
 }
 
 func (o opened) fill(sheet, cell string) string {
-	if colours := o.style(sheet, cell).Fill.Color; len(colours) > 0 {
-		return strings.ToUpper(strings.TrimPrefix(colours[0], "FF"))
+	if colors := o.style(sheet, cell).Fill.Color; len(colors) > 0 {
+		return strings.ToUpper(strings.TrimPrefix(colors[0], "FF"))
 	}
 	return ""
 }

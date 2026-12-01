@@ -1,7 +1,7 @@
 /* Copyright 2026 Tech Details. All rights reserved.
    Use of this file is governed by the LICENSE file at the root of this repository. */
 
-/* REDIX web: the shell every page lives in, as the owner approved it on 21 Nov 2026 (redix-api #80, #161). The app's colours, the device's own
+/* REDIX web: the shell every page lives in, as the owner approved it on 21 Nov 2026 (redix-api #80, #161). The app's colors, the device's own
    font, logical properties only, so one sheet serves Arabic and English. What the shell shows is the state of three checkboxes in its View menu. */
 :root {
   --accent: #006A67; --on-accent: #FFFFFF; --select: #CDEDEA;
@@ -125,7 +125,7 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
 .refusal { margin: 0; padding: 8px 10px; border-radius: 5px; background: var(--refusal-bg); color: var(--refusal); font-size: 12.5px; }
 .primary { font: inherit; font-weight: 600; height: 34px; border: 0; border-radius: 5px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 .secondary { font: inherit; font-weight: 600; height: 34px; border: 1px solid var(--accent); border-radius: 5px; background: transparent; color: var(--accent); cursor: pointer; }
-/* Sign in with Google: its line «أو», and Google's own button, white or near-black with a gray edge, in its colours on both themes (#188 D6). */
+/* Sign in with Google: its line «أو», and Google's own button, white or near-black with a gray edge, in its colors on both themes (#188 D6). */
 .signin .or { margin: 0; display: flex; align-items: center; gap: 10px; color: var(--quiet); font-size: 12px; }
 .signin .or::before, .signin .or::after { content: ""; flex: 1; border-block-start: 1px solid var(--chrome-line); }
 .google { display: flex; align-items: center; justify-content: center; gap: 10px; height: 34px; box-sizing: border-box; border: 1px solid var(--google-line);

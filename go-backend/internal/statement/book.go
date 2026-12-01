@@ -18,10 +18,10 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-// The statement's colours: the grey of header rows and totals, the green of cash a person holds, of the accounts' total and of a row new since
-// the last report (BR-26), and the grey text of a line kept for reference, the sales and what leaves them out.
+// The statement's colors: the gray of header rows and totals, the green of cash a person holds, of the accounts' total and of a row new since
+// the last report (BR-26), and the gray text of a line kept for reference, the sales and what leaves them out.
 const (
-	Grey  = "D9D9D9"
+	Gray  = "D9D9D9"
 	Green = "B6D7A8"
 	Muted = "B7B7B7"
 )
@@ -163,7 +163,7 @@ func (s *Worksheet) Range(row1, column1, row2, column2 int) Range {
 }
 
 // Print says how the sheet prints (StatementStyle.Print, redix-api #129): A4, one page wide and as many tall as it needs, and at its foot the
-// sheet's name on the left, the page of the pages in the centre, and footer, the project and the report's number, on the right.
+// sheet's name on the left, the page of the pages in the center, and footer, the project and the report's number, on the right.
 func (s *Worksheet) Print(footer string) { s.footer = footer }
 
 // Landscape prints the sheet across the page.
@@ -278,8 +278,8 @@ func (c *Cell) Set(value any) *Cell {
 	return c
 }
 
-// Centred writes value, centred.
-func (c *Cell) Centred(value any) *Cell {
+// Centered writes value, centered.
+func (c *Cell) Centered(value any) *Cell {
 	c.look.horizontal = "center"
 	return c.Set(value)
 }
@@ -302,7 +302,7 @@ func (c *Cell) PercentFormula(formula string) *Cell {
 	return c
 }
 
-// Date writes day as the statement does, centred.
+// Date writes day as the statement does, centered.
 func (c *Cell) Date(day time.Time) *Cell {
 	c.Value, c.look.format, c.look.horizontal = day, DateFormat, "center"
 	return c
@@ -407,7 +407,7 @@ const (
 	medium = 2
 )
 
-// style is the look as one style: in the statement's font, centred upright, or - plain - in Excel's own, Calibri 11 at the cell's foot.
+// style is the look as one style: in the statement's font, centered upright, or - plain - in Excel's own, Calibri 11 at the cell's foot.
 func (l look) style(plain bool) *excelize.Style {
 	family, size, vertical := font, float64(fontSize), "center"
 	if plain {
@@ -480,9 +480,9 @@ func (r Range) outline(line int) Range {
 // Boxed draws a medium line round the range.
 func (r Range) Boxed() Range { return r.outline(medium) }
 
-// Fill paints the range colour.
-func (r Range) Fill(colour string) Range {
-	return r.each(func(cell *Cell, _, _ int) { cell.look.fill = colour })
+// Fill paints the range color.
+func (r Range) Fill(color string) Range {
+	return r.each(func(cell *Cell, _, _ int) { cell.look.fill = color })
 }
 
 // Bold makes the range's text bold.
@@ -493,8 +493,8 @@ func (r Range) Size(size float64) Range {
 	return r.each(func(cell *Cell, _, _ int) { cell.look.size = size })
 }
 
-// Centre centres the range's content.
-func (r Range) Centre() Range {
+// Center centers the range's content.
+func (r Range) Center() Range {
 	return r.each(func(cell *Cell, _, _ int) { cell.look.horizontal = "center" })
 }
 
@@ -510,12 +510,12 @@ func (r Range) UnderlineHair() Range {
 	})
 }
 
-// AsTitle is a table's title row: grey, a medium line round it, centred.
-func (r Range) AsTitle() Range { return r.Fill(Grey).outline(medium).Centre() }
+// AsTitle is a table's title row: gray, a medium line round it, centered.
+func (r Range) AsTitle() Range { return r.Fill(Gray).outline(medium).Center() }
 
-// AsHeader is a header row: grey, a hair line under it, centred.
+// AsHeader is a header row: gray, a hair line under it, centered.
 func (r Range) AsHeader() Range {
-	return r.Fill(Grey).each(func(cell *Cell, _, _ int) { cell.look.bottom, cell.look.horizontal = hair, "center" })
+	return r.Fill(Gray).each(func(cell *Cell, _, _ int) { cell.look.bottom, cell.look.horizontal = hair, "center" })
 }
 
 // AsBody is lines of a table: hair lines all round, text wrapping where its column is full.
@@ -525,10 +525,10 @@ func (r Range) AsBody() Range {
 	})
 }
 
-// AsTotal is a total: bold on grey.
-func (r Range) AsTotal() Range { return r.Bold().Fill(Grey) }
+// AsTotal is a total: bold on gray.
+func (r Range) AsTotal() Range { return r.Bold().Fill(Gray) }
 
-// AsMutedTotal is a total kept for reference: bold grey text on grey.
+// AsMutedTotal is a total kept for reference: bold gray text on gray.
 func (r Range) AsMutedTotal() Range {
 	return r.AsTotal().each(func(cell *Cell, _, _ int) { cell.look.color = Muted })
 }

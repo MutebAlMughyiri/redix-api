@@ -96,11 +96,11 @@ func inReadingOrder(report Snapshot) []entries.ItemReport {
 func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UUID]statement.Placed, words waitingWords, zone string) {
 	title := sheet.Range(1, 1, 1, 5).Merge()
 	title.First().Set(report.ProjectName)
-	title.Bold().Size(15).Centre()
+	title.Bold().Size(15).Center()
 	issuedAt := report.IssuedAt.In(zones.Location(zone))
-	heading(sheet, 2, "رقم التقرير:").Centred(strconv.FormatInt(report.Number, 10)).Format("@")
+	heading(sheet, 2, "رقم التقرير:").Centered(strconv.FormatInt(report.Number, 10)).Format("@")
 	heading(sheet, 3, "تاريخ التقرير:").Date(time.Date(issuedAt.Year(), issuedAt.Month(), issuedAt.Day(), 0, 0, 0, 0, time.UTC))
-	heading(sheet, 4, "وقت التقرير:").Centred(issuedAt.Format("03:04 PM"))
+	heading(sheet, 4, "وقت التقرير:").Centered(issuedAt.Format("03:04 PM"))
 	lastAccount := 1
 	for _, account := range report.Accounts {
 		lastAccount++
@@ -112,8 +112,8 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	}
 	lastAccount = max(2, lastAccount)
 	accountsTitle := sheet.Range(2, 6, 3, 6).Merge()
-	accountsTitle.First().Centred("إجمالي\nالحسابات")
-	accountsTitle.Fill(statement.Grey).Wrap().Boxed()
+	accountsTitle.First().Centered("إجمالي\nالحسابات")
+	accountsTitle.Fill(statement.Gray).Wrap().Boxed()
 	accountsTotal := sheet.Range(4, 6, 5, 6).Merge()
 	accountsTotal.First().MoneyFormula(fmt.Sprintf("SUM(E2:E%d)", lastAccount)).Align("center")
 	accountsTotal.AsNew().Boxed()

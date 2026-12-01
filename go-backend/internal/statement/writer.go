@@ -32,13 +32,13 @@ type Table struct {
 	NumberHeader string
 }
 
-// CellKind is how a column's cells are written: as they are, centred, as a day, or as an amount centred, the price of one.
+// CellKind is how a column's cells are written: as they are, centered, as a day, or as an amount centered, the price of one.
 type CellKind int
 
 // The cell kinds, in the order CellKind names them.
 const (
 	Text CellKind = iota
-	Centred
+	Centered
 	Day
 	Price
 )
@@ -160,7 +160,7 @@ func (b *Book) table(sheet *Worksheet, row *int, last int, table Table) (string,
 	*row++
 	first := *row
 	for _, entry := range table.Rows {
-		sheet.Cell(*row, 1).Centred(entry.Number)
+		sheet.Cell(*row, 1).Centered(entry.Number)
 		for column, kind := range table.Columns {
 			cell := span(sheet, *row, column, stretch)
 			write(cell, kind.Kind, entry.Cells[column])
@@ -227,7 +227,7 @@ func write(cell *Cell, kind CellKind, value any) {
 	}
 	cell.Set(value)
 	switch kind {
-	case Centred:
+	case Centered:
 		cell.Align("center")
 	case Price:
 		cell.Format(MoneyFormat).Align("center")
@@ -235,7 +235,7 @@ func write(cell *Cell, kind CellKind, value any) {
 	}
 }
 
-// line is a line under a table: its label across every column but the last, grey and bold; it answers the cell its figure goes in.
+// line is a line under a table: its label across every column but the last, gray and bold; it answers the cell its figure goes in.
 func line(sheet *Worksheet, row, last int, label string) *Cell {
 	sheet.Range(row, 1, row, last-1).Merge().First().Set(label)
 	sheet.Range(row, 1, row, last).AsTotal()
@@ -292,7 +292,7 @@ func (l *ChoiceLists) AddTo(book *Book) {
 		sheet.Cell(block.row+1, 2).Set("الإشارة")
 		for place, choice := range block.choices {
 			sheet.Cell(block.row+2+place, 1).Set(choice.Name)
-			sheet.Cell(block.row+2+place, 2).Centred(choice.Sign)
+			sheet.Cell(block.row+2+place, 2).Centered(choice.Sign)
 		}
 		sheet.Range(block.row+2, 1, block.row+1+len(block.choices), 2).AsBody()
 	}

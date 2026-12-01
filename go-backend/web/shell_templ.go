@@ -2079,7 +2079,7 @@ func signInForm(p page, message string, username string) templ.Component {
 	})
 }
 
-// googleMark is Google's own G, which its sign-in button carries, in Google's colours in both themes (redix-api #188 D6).
+// googleMark is Google's own G, which its sign-in button carries, in Google's colors in both themes (redix-api #188 D6).
 func googleMark() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

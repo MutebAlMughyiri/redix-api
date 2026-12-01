@@ -2,7 +2,7 @@
 -- Copyright 2026 Tech Details. All rights reserved.
 -- Use of this file is governed by the LICENSE file at the root of this repository.
 
--- The words of the links to the privacy policy, the terms of use and the packages' licences, in Settings and on registering a project
+-- The words of the links to the privacy policy, the terms of use and the packages' licenses, in Settings and on registering a project
 -- (redix-api #143 R7, R8).
 INSERT INTO translation_keys (id, key, description) VALUES
     ('5e75e53d-b090-4a3b-86c4-afb89e4efe96', 'legal.privacy', ''),

@@ -4,8 +4,8 @@
 #set page(paper: "a4", margin: 1.2cm, footer: context align(center, counter(page).display()))
 #set text(font: "IBM Plex Sans Arabic", size: 9pt, lang: "ar")
 #set block(spacing: 5pt)
-#let header-grey = rgb("#eeeeee")
-#let line-grey = rgb("#e0e0e0")
+#let header-gray = rgb("#eeeeee")
+#let line-gray = rgb("#e0e0e0")
 #let new-green = rgb("#c8e6c9")
 #let weight(strong) = if strong { "bold" } else { "regular" }
 #let width(column) = if "pt" in column { column.pt * 1pt } else { column.fr * 1fr }
@@ -24,8 +24,8 @@
       table(
         columns: part.widths.map(width),
         inset: 3pt,
-        stroke: (x, y) => if y == 0 { none } else { (bottom: 0.5pt + line-grey) },
-        fill: (x, y) => if y == 0 { header-grey } else if rows.at(y - 1).isNew { new-green } else { white },
+        stroke: (x, y) => if y == 0 { none } else { (bottom: 0.5pt + line-gray) },
+        fill: (x, y) => if y == 0 { header-gray } else if rows.at(y - 1).isNew { new-green } else { white },
         table.header(..part.header.map(title => text(weight: "bold", title))),
         ..rows.map(row => row.cells.map(cell => text(weight: weight(cell.strong), cell.text))).flatten(),
       )

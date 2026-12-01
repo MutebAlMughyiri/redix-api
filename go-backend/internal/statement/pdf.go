@@ -179,7 +179,7 @@ func pdfTable(table Table) Block {
 	}
 	block.Header = append(block.Header, table.Amount.Header)
 	for _, row := range table.Rows {
-		line := PdfRow{Cells: []PdfCell{{Text: textOf(Centred, row.Number)}}, IsNew: row.IsNew}
+		line := PdfRow{Cells: []PdfCell{{Text: textOf(Centered, row.Number)}}, IsNew: row.IsNew}
 		for index, column := range table.Columns {
 			line.Cells = append(line.Cells, PdfCell{Text: textOf(column.Kind, row.Cells[index])})
 		}

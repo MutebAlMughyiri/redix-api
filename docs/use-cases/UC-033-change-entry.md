@@ -16,7 +16,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Findings row 398 (the owner, 24 Nov 2026): every entry row carries `changeRefusal`, the code a change of it by the caller would be refused with now - `projectFinished`, `entryApproved`, `notYourEntry`, `entryWaitingForDecision`, `unknownTable` - empty while they may: the app greys Edit and writes that code's words under it, the web offers Change only while it is empty | `entries.changeRefusal`, `entries.Row.ChangeRefusal` | `entries.TestR398_ARowSaysWhyItsCallerMayNotChangeIt` |
+| Findings row 398 (the owner, 24 Nov 2026): every entry row carries `changeRefusal`, the code a change of it by the caller would be refused with now - `projectFinished`, `entryApproved`, `notYourEntry`, `entryWaitingForDecision`, `unknownTable` - empty while they may: the app grays Edit and writes that code's words under it, the web offers Change only while it is empty | `entries.changeRefusal`, `entries.Row.ChangeRefusal` | `entries.TestR398_ARowSaysWhyItsCallerMayNotChangeIt` |
 | An author changes their draft, and it holds the new values | `entries.Routes.change`, `entries.replace` | `EntryChangesTests.AnAuthorChangesTheirDraftAndItHoldsTheNewValues` |
 | A change keeps who entered it and when | `entries.replace` | `EntryChangesTests.AChangeKeepsWhoEnteredItAndWhen` |
 | Every change is in the History table, before and after | `history.Write` | `EntryChangesTests.EveryChangeIsInTheHistoryWithTheValuesBeforeAndAfter` |

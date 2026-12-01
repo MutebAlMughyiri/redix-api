@@ -91,7 +91,7 @@ func tableOf(title string, columns []entries.ReportColumn, amountName string, ro
 	return table
 }
 
-// columnOf is a column of an item as its table prints it: a date as a day, an amount as money, a text as it is, anything else centred; a list with
+// columnOf is a column of an item as its table prints it: a date as a day, an amount as money, a text as it is, anything else centered; a list with
 // the choices its cells take (redix-api #129).
 func columnOf(column entries.ReportColumn) statement.Column {
 	var kind statement.CellKind
@@ -103,7 +103,7 @@ func columnOf(column entries.ReportColumn) statement.Column {
 	case structure.Text:
 		kind = statement.Text
 	default:
-		kind = statement.Centred
+		kind = statement.Centered
 	}
 	printed := statement.Column{Header: column.Name, Kind: kind, AllowsBlank: !column.IsRequired, IsFile: column.Key == "attachment"}
 	for _, choice := range column.Choices {

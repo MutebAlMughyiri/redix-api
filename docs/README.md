@@ -8,7 +8,7 @@ The server of REDIX (Real Estate Development Intelligence): it keeps every proje
 | [Database](database.md) | See every table, its columns and keys, what each points at, the lookup tables and their values, and the diagrams of how the tables relate |
 | [Decisions](decisions.md) | Know why things are as they are |
 | [Validations](validations.md) | Every check REDIX makes, screen by screen: what it refuses, the words a person reads, and where the API, the app and the web make it, for the owner's review (#107) |
-| [The web's design](web/DESIGN.md) | See the shell every web page lives in: its parts, how a feature joins it, its colours and its weight |
+| [The web's design](web/DESIGN.md) | See the shell every web page lives in: its parts, how a feature joins it, its colors and its weight |
 | [Environments](environments.md) | Open any environment: its web and API addresses, its data, and which app talks to it |
 | [Use cases](#use-cases) | Know what each part does, who may use it, and where each rule lives in the code |
 | The OpenAPI document | Read every route, what it takes, answers and refuses, at `/openapi/v1.json`, with Swagger UI at `/swagger`, in Dev and QA: written from the Go code by `go generate ./internal/apidoc` (redix-api #142) |

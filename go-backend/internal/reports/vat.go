@@ -33,7 +33,7 @@ func vatWorkbookOf(quarters []entries.VatQuarter, ratePercent string) ([]byte, e
 		ordinal := quarterOrdinals[(quarter.Start.Month()-1)/3]
 		sheet := book.AddSheet(fmt.Sprintf("ضريبة الربع %s %d", ordinal, quarter.Start.Year()))
 		sheet.Cell(1, 1).Set(fmt.Sprintf("ضريبة المشتريات عن الربع %s سنة %d", ordinal, quarter.Start.Year()))
-		sheet.Range(1, 1, 1, len(vatTitles)).Merge().Bold().Centre()
+		sheet.Range(1, 1, 1, len(vatTitles)).Merge().Bold().Center()
 		for column, title := range vatTitles {
 			sheet.Cell(2, column+1).Set(title)
 		}
