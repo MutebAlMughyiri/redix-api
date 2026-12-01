@@ -3949,7 +3949,7 @@ func (w working) idsIn(query string, args ...any) []string {
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var ids []string
 	for rows.Next() {
 		var id string

@@ -328,9 +328,11 @@ func mineTablesHint(p page) string {
 }
 
 // readOnlyTick and readOnlyTables are what a tick does on My permissions: nothing, it only shows.
-func readOnlyTick(access.Permission) templ.Attributes { return templ.Attributes{"disabled": true} }
+func readOnlyTick(_ access.Permission) templ.Attributes { return templ.Attributes{"disabled": true} }
 
-func readOnlyTables([]uuid.UUID, bool) templ.Attributes { return templ.Attributes{"disabled": true} }
+func readOnlyTables(_ []uuid.UUID, _ bool) templ.Attributes {
+	return templ.Attributes{"disabled": true}
+}
 
 // askedChanged grays Ask for permissions' Send until a tick differs from what the caller holds, as the app's button waits for something asked.
 // A constant of our own, holding no person's data.

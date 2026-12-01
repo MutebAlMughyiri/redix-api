@@ -130,7 +130,7 @@ func (g Google) emailOf(ctx context.Context, code, verifier, redirect string) (s
 		return "", err
 	}
 	if !person.EmailVerified || person.Email == "" {
-		return "", errors.New("Google has not verified the account's email")
+		return "", errors.New("the account's email is not verified by Google")
 	}
 	return person.Email, nil
 }

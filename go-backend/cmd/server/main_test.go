@@ -395,7 +395,9 @@ func TestR186_TheServerImportsExportsAndReadsItsSettings(t *testing.T) {
 		t.Fatalf("exported (%v):\n%s", err, exported)
 	}
 	t.Setenv("REDIX_Urls", "")
-	os.Unsetenv("REDIX_Urls")
+	if err := os.Unsetenv("REDIX_Urls"); err != nil {
+		t.Fatal(err)
+	}
 	ctx, stop := context.WithCancel(context.Background())
 	stopped := make(chan error, 1)
 	go func() { stopped <- run(ctx, quiet, nil) }()

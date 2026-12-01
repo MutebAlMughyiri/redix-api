@@ -42,7 +42,7 @@ type gatedRoute struct {
 // project's permission holds it there, ApproveProjects everywhere, as it is never ticked in a project.
 func gatedRoutes(t *testing.T, api *testapi.API, project string) []gatedRoute {
 	t.Helper()
-	needs, parameter := regexp.MustCompile(`needs the (\w+) permission`), regexp.MustCompile(`\{[^}]+\}`)
+	needs, parameter := regexp.MustCompile(`needs the (\w+) permission`), regexp.MustCompile(`\{[^}]+}`)
 	var routes []gatedRoute
 	for path, operations := range documented(t, api) {
 		for method, operation := range operations {

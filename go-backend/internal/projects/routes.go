@@ -241,7 +241,7 @@ func (p Routes) create(w http.ResponseWriter, r *http.Request, caller access.Cal
 // of what was typed - invalidName, invalidDescription, unitNameTaken, unknownSource for a structure source caller may not read; the error is
 // the database's.
 func Create(ctx context.Context, database db.DB, now time.Time, caller access.Caller, request Start) (uuid.UUID, string, error) {
-	project, units, partners, refusal := started(request)
+	project, units, partnerNames, refusal := started(request)
 	if refusal != "" {
 		return uuid.Nil, refusal, nil
 	}
@@ -250,7 +250,7 @@ func Create(ctx context.Context, database db.DB, now time.Time, caller access.Ca
 	}
 	at := moment.Of(now)
 	return project.ID, "", database.InTx(ctx, func(q *store.Queries) error {
-		if err := addWithManager(ctx, q, project, units, partners, caller.UserID, at); err != nil {
+		if err := addWithManager(ctx, q, project, units, partnerNames, caller.UserID, at); err != nil {
 			return err
 		}
 		if request.StructureSourceID == uuid.Nil {
@@ -270,11 +270,11 @@ func started(request Start) (store.Project, []string, []string, string) {
 	if refusal != "" {
 		return store.Project{}, nil, nil, refusal
 	}
-	partners, ok := declaredPartners(request.Partners)
+	partnerNames, ok := declaredPartners(request.Partners)
 	if !ok {
 		return store.Project{}, nil, nil, invalidName
 	}
-	return store.Project{ID: uuid.Must(uuid.NewV7()), Name: name, StartDate: request.StartDate, Status: pendingApproval, Description: description}, units, partners, ""
+	return store.Project{ID: uuid.Must(uuid.NewV7()), Name: name, StartDate: request.StartDate, Status: pendingApproval, Description: description}, units, partnerNames, ""
 }
 
 // addWithManager keeps a new project waiting for the admin, its units and partners, and its manager's permissions, recording the project as
@@ -339,7 +339,7 @@ type Registered struct{ ProjectID, ManagerID uuid.UUID }
 // (UC-066): the rule both doors call, the app's registration and the web's (redix-api #164, #80 D7). It refuses as register describes, with the
 // status the refusal answers; the error is the database's.
 func Register(ctx context.Context, database db.DB, now time.Time, registration Registration, shortest int) (Registered, int, string, error) {
-	project, units, partners, refused := started(registration.Start)
+	project, units, partnerNames, refused := started(registration.Start)
 	if refused != "" {
 		return Registered{}, http.StatusBadRequest, refused, nil
 	}
@@ -352,7 +352,7 @@ func Register(ctx context.Context, database db.DB, now time.Time, registration R
 		if err := users.Add(ctx, q, manager, manager.ID, at); err != nil {
 			return err
 		}
-		return addWithManager(ctx, q, project, units, partners, manager.ID, at)
+		return addWithManager(ctx, q, project, units, partnerNames, manager.ID, at)
 	})
 }
 

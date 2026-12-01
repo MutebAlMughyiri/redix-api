@@ -236,7 +236,7 @@ func signInOf(get func(key, fallback string) string) (SignIn, error) {
 func Lines(stored map[string]string) string {
 	var lines strings.Builder
 	for _, key := range slices.Sorted(maps.Keys(stored)) {
-		fmt.Fprintf(&lines, "REDIX_%s=%s\n", key, stored[key])
+		_, _ = fmt.Fprintf(&lines, "REDIX_%s=%s\n", key, stored[key])
 	}
 	return lines.String()
 }
