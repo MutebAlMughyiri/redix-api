@@ -651,13 +651,18 @@ func newWorking(t *testing.T) working {
 	w.item = testapi.Field(item, "id").(string)
 	read := w.Database.Read
 	for query, into := range map[string]*string{
-		"SELECT id FROM subgroups WHERE item_id = '" + w.item + "'":                        &w.table,
-		"SELECT id FROM accounts WHERE project_id = '" + w.id + "'":                        &w.account,
-		"SELECT payment_methods.id FROM payment_methods WHERE project_id = '" + w.id + "'": &w.method,
+		"SELECT id FROM subgroups WHERE item_id = '" + w.item + "'": &w.table,
+		"SELECT id FROM accounts WHERE project_id = '" + w.id + "'": &w.account,
 	} {
 		if err := read.QueryRow(query).Scan(into); err != nil {
 			t.Fatal(query, err)
 		}
+	}
+	if code, answer := w.Ask("POST", w.path+"/payment-methods", `{"name":"شبكة","accountIds":["`+w.account+`"]}`, w.token); code >= 300 {
+		t.Fatalf("payment method: %d %v", code, answer)
+	}
+	if err := read.QueryRow("SELECT id FROM payment_methods WHERE project_id = ?", w.id).Scan(&w.method); err != nil {
+		t.Fatal(err)
 	}
 	w.browser = w.Browser()
 	if signing := w.browser.Send("POST", "/sign-in", url.Values{"username": {w.manager.String()}, "password": {password}}); signing.Code != http.StatusOK {

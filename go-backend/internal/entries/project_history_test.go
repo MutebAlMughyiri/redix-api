@@ -74,8 +74,8 @@ func TestR2_OneRequestIsOneLineOfTheRecordItActedOn(t *testing.T) {
 	a := approved(t, started)
 	a.dated("2026-11-16")
 	a.Ask("POST", a.path+"/items/"+a.item+"/columns", `{"name":"المقاس","dataType":"text","isRequired":false,"showInReports":true,"choices":[]}`, a.token)
-	want := []string{"created column المقاس", "drafted entry 1", "created item التسليح", "created category الحديد", "created account حساب المؤسسة",
-		"approved project مشروع A", "registered project مشروع A"}
+	want := []string{"created column المقاس", "drafted entry 1", "created paymentMethod شبكة", "created item التسليح", "created category الحديد",
+		"created account حساب المؤسسة", "approved project مشروع A", "registered project مشروع A"}
 	if got := a.said(a.path+"/history", a.token); !slices.Equal(got, want) {
 		t.Errorf("the project's history:\n got %q\nwant %q", got, want)
 	}
@@ -157,7 +157,7 @@ func TestR5_AHistoryIsFilteredByKindAndPersonAndSearched(t *testing.T) {
 	a := approved(t, started)
 	saraID, sara := a.member("سارة", "ReadProject", "SeeProjectHistory", "ManageProject")
 	a.Ask("POST", a.path+"/units", `{"name":"B5"}`, sara)
-	if got := a.said(a.path+"/history?area=accounts", a.token); !slices.Equal(got, []string{"created account حساب المؤسسة"}) {
+	if got := a.said(a.path+"/history?area=accounts", a.token); !slices.Equal(got, []string{"created paymentMethod شبكة", "created account حساب المؤسسة"}) {
 		t.Errorf("the accounts alone: %q", got)
 	}
 	if got := a.said(a.path+"/history?by="+saraID.String(), a.token); !slices.Equal(got, []string{"created unit B5"}) {
@@ -166,7 +166,7 @@ func TestR5_AHistoryIsFilteredByKindAndPersonAndSearched(t *testing.T) {
 	if got := a.said(a.path+"/history?text=الحديد", a.token); !slices.Equal(got, []string{"created category الحديد"}) {
 		t.Errorf("what holds the typed word: %q", got)
 	}
-	if got := a.said(a.path+"/history?area=anything", a.token); len(got) != 6 {
+	if got := a.said(a.path+"/history?area=anything", a.token); len(got) != 7 {
 		t.Errorf("any other kind keeps every kind: %q", got)
 	}
 }

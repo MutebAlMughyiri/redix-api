@@ -170,8 +170,9 @@ var removedSinceDotNet = []string{"GET /projects/{id}/entries/attachable", "POST
 	"DELETE /projects/{id}/users/{id}/partners/{id}"}
 
 // removedWithTheirFeature are the tests of a feature taken away since .NET, which nothing replays: the invoice QR's match (findings row 303),
-// the checks the owner dropped - a VAT number two suppliers share, a count leaving an account out (redix-api #107 D1) -, and the capital
-// permissions with their chosen partners, a partner now a table ticked for each person (#184 D1; its Go tests prove the ticks).
+// the checks the owner dropped - a VAT number two suppliers share, a count leaving an account out (redix-api #107 D1) -, the capital
+// permissions with their chosen partners, a partner now a table ticked for each person (#184 D1; its Go tests prove the ticks), and starting
+// a project from an earlier one, which templates replaced, the default now read by everyone (#111 D1, Q5; the templates tests prove them).
 var removedWithTheirFeature = []string{"EntryFileTests.AC_49_2_D6_TheQrCodesMatchAloneIsAnsweredForThePinOverTheList",
 	"CategoriesTests.BR_31_UC_109_RasAlMalsTablesShowEveryPartnerToWhoeverSeesAllCapitalTheChosenOnesToWhoeverTheyAreChosenForAndNoneToAnyoneElse",
 	"MoneyMovementTests.BR_31_SomeoneSeesTheTotalAndTheLineOfThePartnerChosenForThemAndNoOneElses",
@@ -190,7 +191,14 @@ var removedWithTheirFeature = []string{"EntryFileTests.AC_49_2_D6_TheQrCodesMatc
 	"PartnersTests.SomeoneWhoIsNoPartnerSeesNoPartners", "AccountHistoryTests.H9_APartnersMoneyShowsOnlyToWhoeverSeesAllCapital",
 	"SuppliersTests.ADisabledSupplierStillHoldsItsVatNumber", "SuppliersTests.APendingSupplierAlreadyHoldsItsVatNumber",
 	"SuppliersTests.AVatNumberAlreadyInTheRegisterIsRefusedToFieldNamingItsSupplier", "SuppliersTests.AVatNumberAnotherSupplierHoldsIsRefusedNamingThatSupplier",
-	"SuppliersTests.AnEditToANumberAnotherSupplierHoldsIsRefused", "MoneyMovementTests.AReconciliationNeedsEveryActiveAccountAndNoOtherProjects"}
+	"SuppliersTests.AnEditToANumberAnotherSupplierHoldsIsRefused", "MoneyMovementTests.AReconciliationNeedsEveryActiveAccountAndNoOtherProjects",
+	"ColumnsTests.AnEarlierProjectsColumnsAreCopiedWithoutWhatItDeleted", "ContractsTests.ACopiedProjectStartsWithNoContracts",
+	"PartnersTests.ACopiedProjectStartsWithNoPartners", "PaymentMethodsTests.AProjectCopiedFromAnEarlierOneStillStartsFromTheSeed",
+	"CategoriesTests.WhatWasDisabledInTheEarlierProjectIsNotCopied", "CategoriesTests.TheTemplateItselfCannotBeNamedAsAnEarlierProject",
+	"CategoriesTests.AProjectCopiedFromAnEarlierOneTakesItsStructureAtApproval", "CategoriesTests.AnEarlierProjectTheCallerCannotReadCannotBeCopied",
+	"CategoriesTests.NobodySeesTheTemplate",
+	"CategoriesTests.R214_ARegistrationThatChoseAnEarlierProjectKeepsItInARowWithItsHistoryAndOneThatChoseTheTemplateKeepsNone",
+	"SuppliersTests.ACopiedProjectStartsWithOnlyTheGeneralCashSupplier"}
 
 // rewordedSinceDotNet are the tests whose refusal now answers one word for one check where .NET answered one for two (redix-api #107 R4): a
 // registered project's rejection with no reason answers reasonRequired, as an entry's and a permission request's do, where .NET answered
@@ -215,6 +223,32 @@ var upgradedWith = map[access.Permission][]access.Permission{access.ManageProjec
 // neededSinceDotNet are the routes whose permission changed since .NET, with the one they need now: a step that ticked .NET's permission alone
 // is refused where .NET answered, and is not compared; the route's own tests prove its permission (UC-073 D2).
 var neededSinceDotNet = map[string]access.Permission{"POST /projects/{id}/project-file": access.ManageProjectFiles}
+
+// dotNetsPaymentMethods are the template's three payment methods, which .NET's approval copied into every project it approved
+// (ProjectStructure.ApproveAsync) and Go's never does (redix-api #111 R10): the replay gives each project it approves the three, in their order,
+// so the steps after it meet the project .NET's did, as upgradedWith gives a permission .NET gave.
+var dotNetsPaymentMethods = []string{"شبكة", "تحويل", "كاش"}
+
+// givenDotNetsPaymentMethods gives projectID dotNetsPaymentMethods, each with an id of its own, as .NET's copy did.
+func givenDotNetsPaymentMethods(ctx context.Context, q *store.Queries, projectID uuid.UUID) error {
+	for order, name := range dotNetsPaymentMethods {
+		method := store.SavePaymentMethodParams{ID: uuid.Must(uuid.NewV7()), ProjectID: projectID, Name: name, SortOrder: int64(order), IsActive: true}
+		if err := q.SavePaymentMethod(ctx, method); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// approvedBy says which project s approved, when it is an approval Go answered 200: the project then takes dotNetsPaymentMethods.
+func approvedBy(names mapping, s step, got *httptest.ResponseRecorder) (uuid.UUID, bool) {
+	segments := strings.Split(names.into(s.Path), "/")
+	if s.Method != http.MethodPost || len(segments) != 4 || segments[1] != "projects" || segments[3] != "approve" || got.Code != http.StatusOK {
+		return uuid.Nil, false
+	}
+	projectID, err := uuid.Parse(segments[2])
+	return projectID, err == nil
+}
 
 // seeds is what a replay can put straight into the database, as the factory's helpers did.
 var seeds = []string{"user", "give", "inactive", "approve"}
@@ -422,6 +456,11 @@ func replay(t *testing.T, steps []step, hosts []host, swept map[int]bool) {
 				}
 			} else {
 				historytest.Check(t, database, func() { got = send(handlerOf(s), names, s) })
+			}
+			if projectID, approved := approvedBy(names, s, got); approved {
+				if err := database.InTx(context.Background(), func(q *store.Queries) error { return givenDotNetsPaymentMethods(context.Background(), q, projectID) }); err != nil {
+					t.Fatal(err)
+				}
 			}
 			resolve()
 			if s.Status == http.StatusInternalServerError {
@@ -692,6 +731,9 @@ func seed(t *testing.T, database db.DB, names mapping, s step) {
 				return err
 			}
 			if err := structure.Copy(context.Background(), q, projectID); err != nil {
+				return err
+			}
+			if err := givenDotNetsPaymentMethods(context.Background(), q, projectID); err != nil {
 				return err
 			}
 			return suppliers.AddGeneralCash(context.Background(), q, projectID, manager)

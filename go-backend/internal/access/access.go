@@ -126,9 +126,22 @@ func (a Access) Unseen(projectID uuid.UUID) string {
 const Everything = "[]"
 
 // Holds says whether the person holds permission in projectID, or everywhere: a permission counts only in the project it was ticked in, so one project
-// never opens another (BR-33).
+// never opens another (BR-33). The default template is read by everyone and shaped by the admin alone (redix-api #111 Q5, D6).
 func (a Access) Holds(projectID uuid.UUID, permission Permission) bool {
-	return slices.Contains(a.everywhere, permission) || slices.Contains(a.byProject[projectID], permission)
+	return slices.Contains(a.everywhere, permission) || slices.Contains(a.byProject[projectID], permission) || a.holdsInTheDefault(projectID, permission)
+}
+
+// DefaultTemplate is the hidden project whose tables a new project copies when its registration names no template of its maker's (migration
+// 00004_template): everyone's, so its one owner is here, where who may read and shape it is decided (redix-api #111 Q5).
+var DefaultTemplate = uuid.MustParse("f11ea9ed-0623-ebf7-abff-3f4e8714248a")
+
+// holdsInTheDefault says whether permission holds in projectID because it is the default template: everyone reads it, and the admin, who
+// approves projects everywhere, shapes its tables (redix-api #111 D6).
+func (a Access) holdsInTheDefault(projectID uuid.UUID, permission Permission) bool {
+	if projectID != DefaultTemplate {
+		return false
+	}
+	return permission == ReadProject || permission == ManageStructure && slices.Contains(a.everywhere, ApproveProjects)
 }
 
 // LoadsProjectFiles says whether the person may load a project file into projectID: «ملفات المشروع», and what the file does in their name -

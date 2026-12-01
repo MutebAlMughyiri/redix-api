@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/templates"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/google/uuid"
 )
@@ -33,15 +34,21 @@ type Start struct {
 
 // Create starts the project request describes at now, waiting for the admin, with caller as its manager, as create answers it (UC-004): the
 // rule both doors call, the app's route and the web's signed-in Register new project (redix-api #164). It is the project's id, or the refusal
-// of what was typed - invalidName, invalidDescription, unitNameTaken, unknownSource for a structure source caller may not read; the error is
+// of what was typed - invalidName, invalidDescription, unitNameTaken, unknownSource for a structure source that is neither the default template nor one of caller's (redix-api #111 D1); the error is
 // the database's.
 func Create(ctx context.Context, database db.DB, now time.Time, caller access.Caller, request Start) (uuid.UUID, string, error) {
 	project, units, partnerNames, refusal := started(request)
 	if refusal != "" {
 		return uuid.Nil, refusal, nil
 	}
-	if request.StructureSourceID != uuid.Nil && !caller.Access.Holds(request.StructureSourceID, access.ReadProject) {
-		return uuid.Nil, "unknownSource", nil
+	if request.StructureSourceID != uuid.Nil {
+		ofTheirs, err := templates.IsTemplateOf(ctx, database.Queries(), request.StructureSourceID, caller.UserID)
+		if err != nil {
+			return uuid.Nil, "", err
+		}
+		if !ofTheirs {
+			return uuid.Nil, "unknownSource", nil
+		}
 	}
 	at := moment.Of(now)
 	return project.ID, "", database.InTx(ctx, func(q *store.Queries) error {

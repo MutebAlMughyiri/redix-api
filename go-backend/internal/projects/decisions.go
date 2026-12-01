@@ -95,13 +95,16 @@ func waitingIn(c changes.Change) (store.Project, error) {
 	return project, err
 }
 
-// decideProject keeps the admin's decision on a waiting project, before to after, with its History line under action, then also, and tells its
-// managers told.
+// decideProject keeps the admin's decision on a waiting project, before to after, with its History line under action, then also, drops its
+// spent choice of template (redix-api #111 D5), and tells its managers told.
 func decideProject(c changes.Change, action history.Action, told notifications.Kind, before, after store.Project, also func(context.Context, *store.Queries) error) error {
 	if err := keepChanges(c.Ctx, c.Q, c.Actor, action, c.Now, before, after, nil, nil); err != nil {
 		return err
 	}
 	if err := also(c.Ctx, c.Q); err != nil {
+		return err
+	}
+	if err := c.Q.DropStructureSource(c.Ctx, after.ID); err != nil {
 		return err
 	}
 	return notifications.TellManagers(c.Ctx, c.Q, after.ID, told, c.Now)

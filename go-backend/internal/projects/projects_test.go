@@ -218,7 +218,7 @@ func TestBR34_ApprovingCopiesTheTemplateTellsTheManagerAndOpensThePermissions(t 
 	}
 	inheritedColumns := a.Count(`SELECT count(*) FROM items JOIN categories ON categories.id = items.category_id
 		JOIN default_columns ON default_columns.project_id = categories.project_id AND default_columns.item_type = items.type WHERE categories.project_id = ?`, template)
-	want := map[string]int{"default columns": 53, "categories": 9, "items": 36, "subgroups": 36, "item columns": inheritedColumns, "payment methods": 3, "general cash": 1}
+	want := map[string]int{"default columns": 53, "categories": 9, "items": 36, "subgroups": 36, "item columns": inheritedColumns, "payment methods": 0, "general cash": 1}
 	if got := a.structureOf(project); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("copied %v, want %v", got, want)
 	}
@@ -237,7 +237,9 @@ func TestBR34_ApprovingCopiesTheTemplateTellsTheManagerAndOpensThePermissions(t 
 	}
 }
 
-func TestFR05_AChosenSourceGivesItsActiveStructureAndTheTemplatesPaymentMethods(t *testing.T) {
+// FR-05, AC-05.2, redix-api #111 R10: a template saved from a project keeps its active categories, their active items and their shown columns,
+// and a project started from it copies those and nothing else: no payment method, and only the general cash supplier its approval adds.
+func TestFR05_R111_ATemplateGivesItsActiveTablesAndColumnsAndNoPaymentMethod(t *testing.T) {
 	a := newAPI(t)
 	_, token := a.person("starter", false)
 	_, admin := a.person("admin", true)
@@ -249,7 +251,6 @@ func TestFR05_AChosenSourceGivesItsActiveStructureAndTheTemplatesPaymentMethods(
 	a.Exec(`UPDATE item_columns SET is_hidden = 1 WHERE id = (SELECT item_columns.id FROM item_columns JOIN items ON items.id = item_columns.item_id
 		JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ? AND categories.is_active = 1 AND items.is_active = 1
 		ORDER BY item_columns.id LIMIT 1)`, source)
-	a.Exec("UPDATE payment_methods SET name = 'غير القالب' WHERE project_id = ?", source)
 	activeItems := `SELECT items.id FROM items JOIN categories ON categories.id = items.category_id
 		WHERE categories.project_id = ? AND categories.is_active = 1 AND items.is_active = 1`
 	want := map[string]int{
@@ -258,10 +259,15 @@ func TestFR05_AChosenSourceGivesItsActiveStructureAndTheTemplatesPaymentMethods(
 		"items":           a.Count("SELECT count(*) FROM ("+activeItems+")", source),
 		"subgroups":       a.Count("SELECT count(*) FROM subgroups WHERE item_id IN ("+activeItems+")", source),
 		"item columns":    a.Count("SELECT count(*) FROM item_columns WHERE is_hidden = 0 AND item_id IN ("+activeItems+")", source),
-		"payment methods": 3,
+		"payment methods": 0,
 		"general cash":    1,
 	}
-	code, answer := a.Ask("POST", "/projects", `{"name":"مشروع B","startDate":"2026-11-10","units":[],"structureSourceId":"`+source+`"}`, token)
+	code, answer := a.Ask("POST", "/projects/"+source+"/save-as-template", `{"name":"قالب A"}`, token)
+	if code != 201 {
+		t.Fatalf("save as template: %d %v", code, answer)
+	}
+	template := testapi.Field(answer, "id").(string)
+	code, answer = a.Ask("POST", "/projects", `{"name":"مشروع B","startDate":"2026-11-10","units":[],"structureSourceId":"`+template+`"}`, token)
 	if code != 201 {
 		t.Fatalf("start from a source: %d %v", code, answer)
 	}
@@ -269,9 +275,6 @@ func TestFR05_AChosenSourceGivesItsActiveStructureAndTheTemplatesPaymentMethods(
 	a.Ask("POST", "/projects/"+copied+"/approve", ``, admin)
 	if got := a.structureOf(copied); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("copied %v, want %v", got, want)
-	}
-	if got := a.Count("SELECT count(*) FROM payment_methods WHERE project_id = ? AND name = 'غير القالب'", copied); got != 0 {
-		t.Errorf("the payment methods came from the source, not the template")
 	}
 }
 

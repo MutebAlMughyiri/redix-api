@@ -46,6 +46,9 @@ var recordedWithTheirOwner = map[string][]owner{
 	"entry_decisions":         {{"Entries", "entry_id"}},
 	"partner_users":           {{"Partners", "partner_id"}},
 	"payment_method_accounts": {{"PaymentMethods", "payment_method_id"}, {"Accounts", "account_id"}},
+	// A template's permissions, under the template's own line, and a registration's choice of template, spent under the decision's (redix-api #111).
+	"project_permissions":       {{"Templates", "project_id"}},
+	"project_structure_sources": {{"Projects", "project_id"}},
 }
 
 // counters are the columns that move with no History line of their own: a project's last entry number, which each entry's own line carries
@@ -54,7 +57,8 @@ var counters = map[string]string{"projects": "last_entry_number"}
 
 // copiedOnApproval are the tables whose new rows .NET recorded only through the ApproveProject line of the project they were copied into: its
 // structure, its payment methods and its general cash supplier (ProjectStructure.ApproveAsync). A new row of one passes when the same write
-// approved a project.
+// approved a project, or made a template, whose Create line stands for the tables copied into it; a row of one removed passes when the same
+// write deleted a template, whose Delete line stands for the tables erased with it (redix-api #111).
 var copiedOnApproval = map[string]bool{"default_columns": true, "categories": true, "items": true, "subgroups": true, "item_columns": true,
 	"payment_methods": true, "suppliers": true}
 
@@ -73,7 +77,7 @@ func Check(t testing.TB, database db.DB, write func()) {
 
 	write()
 
-	lines, approved, retrieved := map[string]bool{}, false, false
+	lines, approved, retrieved, madeTemplate, deletedTemplate := map[string]bool{}, false, false, false, false
 	found, err := database.Read.Query("SELECT table_name, record_id, action FROM history WHERE id > ?", lastLine)
 	if err != nil {
 		t.Fatal(err)
@@ -85,6 +89,8 @@ func Check(t testing.TB, database db.DB, write func()) {
 		}
 		lines[table+" "+record] = true
 		approved = approved || (table == "Projects" && action == "ApproveProject")
+		madeTemplate = madeTemplate || (table == "Templates" && action == "Create")
+		deletedTemplate = deletedTemplate || (table == "Templates" && action == "Delete")
 		// A retrieve puts back thousands of rows under one Retrieve line on the project: the archive it puts back is each row's record, so a row
 		// added, changed or removed passes when the same write recorded one (UC-073 D9).
 		retrieved = retrieved || (table == "Projects" && action == "Retrieve")
@@ -99,12 +105,14 @@ func Check(t testing.TB, database db.DB, write func()) {
 			for _, owned := range recordedWithTheirOwner[table] {
 				withItsOwner = withItsOwner || !existed && lines[owned.table+" "+now.values[owned.column]] || !kept && lines[owned.table+" "+was.values[owned.column]]
 			}
-			copied := copiedOnApproval[table] && !existed && approved
+			copied := copiedOnApproval[table] && (!existed && (approved || madeTemplate) || !kept && deletedTemplate)
 			record := now.record
 			if !kept {
 				record = was.record
 			}
-			if !lines[historyName(table)+" "+record] && !withItsOwner && !copied && !retrieved {
+			// A template's hidden project is added, renamed and removed under the template's own line (redix-api #111).
+			asTemplate := table == "projects" && lines["Templates "+record]
+			if !lines[historyName(table)+" "+record] && !withItsOwner && !copied && !retrieved && !asTemplate {
 				t.Errorf("History net: %s %s changed with no History line", table, id)
 			}
 		}

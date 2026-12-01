@@ -72,3 +72,7 @@ SELECT * FROM projects WHERE status = 2 ORDER BY start_date, name COLLATE names;
 SELECT project_permissions.project_id, users.display_name, users.username, users.mobile
 FROM project_permissions JOIN users ON users.id = project_permissions.user_id JOIN projects ON projects.id = project_permissions.project_id
 WHERE project_permissions.permission = 'ManageUsers' AND projects.status = 2 ORDER BY project_permissions.id;
+
+-- name: DropStructureSource :exec
+-- A decided registration's choice of template is spent: approved, its tables are copied; rejected, it is never approved (redix-api #111 D5).
+DELETE FROM project_structure_sources WHERE project_id = ?;

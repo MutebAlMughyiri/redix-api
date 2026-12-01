@@ -141,6 +141,9 @@ func List(ctx context.Context, read *store.Queries, book *access.Book, now time.
 	}
 	var views []View
 	for _, project := range projects {
+		if project.IsTemplate {
+			continue
+		}
 		approved := project.Status == active || project.Status == finished
 		if seen.access.Holds(project.ID, access.ReadProject) || (isTheirs[project.ID] && (!approved || seen.inactive[project.ID])) {
 			views = append(views, seen.view(project, unitsOf[project.ID]))

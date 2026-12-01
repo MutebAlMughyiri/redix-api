@@ -45,6 +45,9 @@ func approved(t *testing.T, at time.Time) project {
 	if err := read.QueryRow("SELECT id FROM accounts").Scan(&a.account); err != nil {
 		t.Fatal(err)
 	}
+	if code, answer := a.Ask("POST", a.path+"/payment-methods", `{"name":"شبكة","accountIds":["`+a.account+`"]}`, a.token); code >= 300 {
+		t.Fatalf("payment method: %d %v", code, answer)
+	}
 	if err := read.QueryRow("SELECT payment_methods.id FROM payment_methods JOIN projects ON projects.id = payment_methods.project_id WHERE projects.is_template = 0").Scan(&a.method); err != nil {
 		t.Fatal(err)
 	}

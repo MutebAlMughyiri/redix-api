@@ -88,6 +88,7 @@ var shared = map[string]string{
 	"system_permissions":    "what a person holds everywhere",
 	"user_default_projects": "the project a person opens straight into, their own choice",
 	"config_values":         "the server's settings",
+	"templates":             "a manager's own templates, each a hidden project of its own (redix-api #111)",
 	"translation_keys":      "the words",
 	"translations":          "the words",
 	"goose_db_version":      "the schema's own version",

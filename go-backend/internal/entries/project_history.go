@@ -39,7 +39,7 @@ var actions = web.Enum{"created", "changed", "deleted", "disabled", "enabled", "
 // What a line of the project history says it was done to (D5).
 var thingNames = web.Enum{"entry", "invoice", "file", "account", "custody", "transfer", "reconciliation", "paymentMethod", "partner", "partnerLogin", "supplier",
 	"contract", "contractDocument", "category", "item", "subgroup", "column", "defaultColumn", "project", "unit", "timeZone", "document",
-	"periodicReport", "permission", "person", "roleName", "partnerSight", "permissionRequest", "tableSight"}
+	"periodicReport", "permission", "person", "roleName", "partnerSight", "permissionRequest", "tableSight", "template"}
 
 // What a line of one's own history says happened to one's login (R6).
 var loginKinds = web.Enum{"signIn", "signOut", "signInFailed", "locked", "passwordChanged", "passwordReset", "biometricsOn", "biometricsOff",
@@ -98,6 +98,7 @@ var things = map[string]thing{
 	"ItemColumns":             {name: "column", area: "structure", owners: []string{"Items", "DefaultColumns"}, seen: sight.everyone, describe: ofItem},
 	"DefaultColumns":          {name: "defaultColumn", area: "structure", seen: sight.everyone, describe: nameIn("Name")},
 	"Projects":                {name: "project", area: "project", seen: sight.everyone, describe: nameIn("Name")},
+	"Templates":               {name: "template", area: "structure", seen: sight.everyone, describe: nameIn("Name")},
 	"Units":                   {name: "unit", area: "project", seen: sight.everyone, describe: nameIn("Name")},
 	"ProjectTimeZones":        {name: "timeZone", area: "project", seen: sight.everyone, describe: nameIn("TimeZone")},
 	"ProjectStructureSources": {name: "project", area: "project", owners: []string{"Projects"}, seen: sight.everyone, describe: nothing},

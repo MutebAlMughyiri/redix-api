@@ -2,7 +2,7 @@
 -- Use of this file is governed by the LICENSE file at the root of this repository.
 
 -- name: StructureSourceOf :many
--- The earlier project a registration chose to copy the structure from; none is copying the template (ProjectStructureSource.OfAsync).
+-- The template a waiting registration chose to copy its tables from; none is the default template (redix-api #111 D1).
 SELECT structure_source_id FROM project_structure_sources WHERE project_id = ?;
 
 -- name: CategoriesOf :many
@@ -110,3 +110,19 @@ UPDATE contracts SET sort_order = sqlc.arg(sort_order) WHERE id = sqlc.arg(id);
 
 -- name: SetPartnerPlace :exec
 UPDATE partners SET sort_order = sqlc.arg(sort_order) WHERE id = sqlc.arg(id);
+
+-- name: EraseItemColumns :exec
+-- Erase: a deleted template's tables and columns, each table after the ones naming it (redix-api #111 R5).
+DELETE FROM item_columns WHERE item_id IN (SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ?);
+
+-- name: EraseSubgroups :exec
+DELETE FROM subgroups WHERE item_id IN (SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ?);
+
+-- name: EraseItems :exec
+DELETE FROM items WHERE category_id IN (SELECT id FROM categories WHERE project_id = ?);
+
+-- name: EraseCategories :exec
+DELETE FROM categories WHERE project_id = ?;
+
+-- name: EraseDefaultColumns :exec
+DELETE FROM default_columns WHERE project_id = ?;

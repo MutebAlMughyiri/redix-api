@@ -8,42 +8,42 @@ package structure
 import (
 	"context"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/google/uuid"
 )
 
-// template is the project a new project's structure is copied from when its registration chose none (StructureSeed.TemplateId), seeded by the
-// migration 00004_template.
-var template = uuid.MustParse("f11ea9ed-0623-ebf7-abff-3f4e8714248a")
-
-// Copy gives projectID, as the admin approves it, the structure its registration chose or the template's (ProjectStructure.ApproveAsync, FR-05):
-// the source's default columns; its active categories with their active items, each with its subgroups and its shown columns, or the default
-// columns of its type when it shows none; and the template's payment methods. Never entries, contracts or balances (AC-05.2). A copy has no History
-// line of its own: the approval's line is the record.
+// Copy gives projectID, as the admin approves it, the tables of the template its registration chose, or the default's (FR-05, redix-api #111):
+// CopyInto from that source. A copy has no History line of its own: the approval's line is the record.
 func Copy(ctx context.Context, q *store.Queries, projectID uuid.UUID) error {
 	source, err := sourceOf(ctx, q, projectID)
 	if err != nil {
 		return err
 	}
+	return CopyInto(ctx, q, source, projectID)
+}
+
+// CopyInto gives target source's tables and columns schema (the owner, 1 Dec 2026, redix-api #111 R10): its default columns; its active
+// categories with their active items, each with its subgroups and its shown columns, or the default columns of its type when it shows none.
+// Never payment methods, suppliers, entries, contracts or balances (AC-05.2): the one copy an approved project and a saved template make.
+func CopyInto(ctx context.Context, q *store.Queries, source, target uuid.UUID) error {
 	defaults, err := q.DefaultColumnsOf(ctx, source)
 	if err != nil {
 		return err
 	}
 	for _, row := range defaults {
-		if err := q.SaveDefaultColumn(ctx, store.SaveDefaultColumnParams(ofDefaultColumn(row).inTemplate(uuid.Must(uuid.NewV7()), projectID, row.ItemType))); err != nil {
+		if err := q.SaveDefaultColumn(ctx, store.SaveDefaultColumnParams(ofDefaultColumn(row).inTemplate(uuid.Must(uuid.NewV7()), target, row.ItemType))); err != nil {
 			return err
 		}
 	}
-	if err := copyCategories(ctx, q, source, projectID, defaults); err != nil {
-		return err
-	}
-	methods, err := q.PaymentMethodsOf(ctx, template)
-	if err != nil {
-		return err
-	}
-	for _, method := range methods {
-		method.ID, method.ProjectID, method.IsActive = uuid.Must(uuid.NewV7()), projectID, true
-		if err := q.SavePaymentMethod(ctx, store.SavePaymentMethodParams(method)); err != nil {
+	return copyCategories(ctx, q, source, target, defaults)
+}
+
+// Erase removes every table and column projectID holds, what CopyInto and its shaping wrote: a deleted template leaves none behind (the owner,
+// 2 Dec 2026, redix-api #111 R5).
+func Erase(ctx context.Context, q *store.Queries, projectID uuid.UUID) error {
+	for _, erase := range []func(context.Context, uuid.UUID) error{q.EraseItemColumns, q.EraseSubgroups, q.EraseItems, q.EraseCategories, q.EraseDefaultColumns} {
+		if err := erase(ctx, projectID); err != nil {
 			return err
 		}
 	}
@@ -53,7 +53,7 @@ func Copy(ctx context.Context, q *store.Queries, projectID uuid.UUID) error {
 func sourceOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (uuid.UUID, error) {
 	chosen, err := q.StructureSourceOf(ctx, projectID)
 	if err != nil || len(chosen) == 0 {
-		return template, err
+		return access.DefaultTemplate, err
 	}
 	return chosen[0], nil
 }

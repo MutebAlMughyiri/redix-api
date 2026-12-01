@@ -117,6 +117,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.addSystemPermissionStmt, err = db.PrepareContext(ctx, addSystemPermission); err != nil {
 		return nil, fmt.Errorf("error preparing query AddSystemPermission: %w", err)
 	}
+	if q.addTemplateStmt, err = db.PrepareContext(ctx, addTemplate); err != nil {
+		return nil, fmt.Errorf("error preparing query AddTemplate: %w", err)
+	}
+	if q.addTemplateProjectStmt, err = db.PrepareContext(ctx, addTemplateProject); err != nil {
+		return nil, fmt.Errorf("error preparing query AddTemplateProject: %w", err)
+	}
 	if q.addTransferStmt, err = db.PrepareContext(ctx, addTransfer); err != nil {
 		return nil, fmt.Errorf("error preparing query AddTransfer: %w", err)
 	}
@@ -246,6 +252,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.deleteEveryCodeStmt, err = db.PrepareContext(ctx, deleteEveryCode); err != nil {
 		return nil, fmt.Errorf("error preparing query DeleteEveryCode: %w", err)
 	}
+	if q.deleteTemplatePermissionsStmt, err = db.PrepareContext(ctx, deleteTemplatePermissions); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteTemplatePermissions: %w", err)
+	}
+	if q.deleteTemplateProjectStmt, err = db.PrepareContext(ctx, deleteTemplateProject); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteTemplateProject: %w", err)
+	}
 	if q.deletedAccountsOfStmt, err = db.PrepareContext(ctx, deletedAccountsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query DeletedAccountsOf: %w", err)
 	}
@@ -266,6 +278,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.documentsOfContractStmt, err = db.PrepareContext(ctx, documentsOfContract); err != nil {
 		return nil, fmt.Errorf("error preparing query DocumentsOfContract: %w", err)
+	}
+	if q.dropStructureSourceStmt, err = db.PrepareContext(ctx, dropStructureSource); err != nil {
+		return nil, fmt.Errorf("error preparing query DropStructureSource: %w", err)
 	}
 	if q.emailTakenStmt, err = db.PrepareContext(ctx, emailTaken); err != nil {
 		return nil, fmt.Errorf("error preparing query EmailTaken: %w", err)
@@ -293,6 +308,21 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.entryTablesOfStmt, err = db.PrepareContext(ctx, entryTablesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query EntryTablesOf: %w", err)
+	}
+	if q.eraseCategoriesStmt, err = db.PrepareContext(ctx, eraseCategories); err != nil {
+		return nil, fmt.Errorf("error preparing query EraseCategories: %w", err)
+	}
+	if q.eraseDefaultColumnsStmt, err = db.PrepareContext(ctx, eraseDefaultColumns); err != nil {
+		return nil, fmt.Errorf("error preparing query EraseDefaultColumns: %w", err)
+	}
+	if q.eraseItemColumnsStmt, err = db.PrepareContext(ctx, eraseItemColumns); err != nil {
+		return nil, fmt.Errorf("error preparing query EraseItemColumns: %w", err)
+	}
+	if q.eraseItemsStmt, err = db.PrepareContext(ctx, eraseItems); err != nil {
+		return nil, fmt.Errorf("error preparing query EraseItems: %w", err)
+	}
+	if q.eraseSubgroupsStmt, err = db.PrepareContext(ctx, eraseSubgroups); err != nil {
+		return nil, fmt.Errorf("error preparing query EraseSubgroups: %w", err)
 	}
 	if q.expenseDetailsOfStmt, err = db.PrepareContext(ctx, expenseDetailsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ExpenseDetailsOf: %w", err)
@@ -594,6 +624,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.removeUnseenPartnerStmt, err = db.PrepareContext(ctx, removeUnseenPartner); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveUnseenPartner: %w", err)
 	}
+	if q.renameTemplateStmt, err = db.PrepareContext(ctx, renameTemplate); err != nil {
+		return nil, fmt.Errorf("error preparing query RenameTemplate: %w", err)
+	}
 	if q.renewDeviceStmt, err = db.PrepareContext(ctx, renewDevice); err != nil {
 		return nil, fmt.Errorf("error preparing query RenewDevice: %w", err)
 	}
@@ -722,6 +755,15 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.tableOfEntryStmt, err = db.PrepareContext(ctx, tableOfEntry); err != nil {
 		return nil, fmt.Errorf("error preparing query TableOfEntry: %w", err)
+	}
+	if q.templateInUseStmt, err = db.PrepareContext(ctx, templateInUse); err != nil {
+		return nil, fmt.Errorf("error preparing query TemplateInUse: %w", err)
+	}
+	if q.templateOwnersOfStmt, err = db.PrepareContext(ctx, templateOwnersOf); err != nil {
+		return nil, fmt.Errorf("error preparing query TemplateOwnersOf: %w", err)
+	}
+	if q.templatesOwnedByStmt, err = db.PrepareContext(ctx, templatesOwnedBy); err != nil {
+		return nil, fmt.Errorf("error preparing query TemplatesOwnedBy: %w", err)
 	}
 	if q.transfersOfStmt, err = db.PrepareContext(ctx, transfersOf); err != nil {
 		return nil, fmt.Errorf("error preparing query TransfersOf: %w", err)
@@ -940,6 +982,16 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing addSystemPermissionStmt: %w", cerr)
 		}
 	}
+	if q.addTemplateStmt != nil {
+		if cerr := q.addTemplateStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing addTemplateStmt: %w", cerr)
+		}
+	}
+	if q.addTemplateProjectStmt != nil {
+		if cerr := q.addTemplateProjectStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing addTemplateProjectStmt: %w", cerr)
+		}
+	}
 	if q.addTransferStmt != nil {
 		if cerr := q.addTransferStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing addTransferStmt: %w", cerr)
@@ -1155,6 +1207,16 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing deleteEveryCodeStmt: %w", cerr)
 		}
 	}
+	if q.deleteTemplatePermissionsStmt != nil {
+		if cerr := q.deleteTemplatePermissionsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteTemplatePermissionsStmt: %w", cerr)
+		}
+	}
+	if q.deleteTemplateProjectStmt != nil {
+		if cerr := q.deleteTemplateProjectStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteTemplateProjectStmt: %w", cerr)
+		}
+	}
 	if q.deletedAccountsOfStmt != nil {
 		if cerr := q.deletedAccountsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing deletedAccountsOfStmt: %w", cerr)
@@ -1188,6 +1250,11 @@ func (q *Queries) Close() error {
 	if q.documentsOfContractStmt != nil {
 		if cerr := q.documentsOfContractStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing documentsOfContractStmt: %w", cerr)
+		}
+	}
+	if q.dropStructureSourceStmt != nil {
+		if cerr := q.dropStructureSourceStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing dropStructureSourceStmt: %w", cerr)
 		}
 	}
 	if q.emailTakenStmt != nil {
@@ -1233,6 +1300,31 @@ func (q *Queries) Close() error {
 	if q.entryTablesOfStmt != nil {
 		if cerr := q.entryTablesOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing entryTablesOfStmt: %w", cerr)
+		}
+	}
+	if q.eraseCategoriesStmt != nil {
+		if cerr := q.eraseCategoriesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing eraseCategoriesStmt: %w", cerr)
+		}
+	}
+	if q.eraseDefaultColumnsStmt != nil {
+		if cerr := q.eraseDefaultColumnsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing eraseDefaultColumnsStmt: %w", cerr)
+		}
+	}
+	if q.eraseItemColumnsStmt != nil {
+		if cerr := q.eraseItemColumnsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing eraseItemColumnsStmt: %w", cerr)
+		}
+	}
+	if q.eraseItemsStmt != nil {
+		if cerr := q.eraseItemsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing eraseItemsStmt: %w", cerr)
+		}
+	}
+	if q.eraseSubgroupsStmt != nil {
+		if cerr := q.eraseSubgroupsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing eraseSubgroupsStmt: %w", cerr)
 		}
 	}
 	if q.expenseDetailsOfStmt != nil {
@@ -1735,6 +1827,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing removeUnseenPartnerStmt: %w", cerr)
 		}
 	}
+	if q.renameTemplateStmt != nil {
+		if cerr := q.renameTemplateStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing renameTemplateStmt: %w", cerr)
+		}
+	}
 	if q.renewDeviceStmt != nil {
 		if cerr := q.renewDeviceStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing renewDeviceStmt: %w", cerr)
@@ -1950,6 +2047,21 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing tableOfEntryStmt: %w", cerr)
 		}
 	}
+	if q.templateInUseStmt != nil {
+		if cerr := q.templateInUseStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing templateInUseStmt: %w", cerr)
+		}
+	}
+	if q.templateOwnersOfStmt != nil {
+		if cerr := q.templateOwnersOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing templateOwnersOfStmt: %w", cerr)
+		}
+	}
+	if q.templatesOwnedByStmt != nil {
+		if cerr := q.templatesOwnedByStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing templatesOwnedByStmt: %w", cerr)
+		}
+	}
 	if q.transfersOfStmt != nil {
 		if cerr := q.transfersOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing transfersOfStmt: %w", cerr)
@@ -2115,6 +2227,8 @@ type Queries struct {
 	addRoleNameStmt                     *sql.Stmt
 	addStructureSourceStmt              *sql.Stmt
 	addSystemPermissionStmt             *sql.Stmt
+	addTemplateStmt                     *sql.Stmt
+	addTemplateProjectStmt              *sql.Stmt
 	addTransferStmt                     *sql.Stmt
 	addUnitStmt                         *sql.Stmt
 	addUnseenContractStmt               *sql.Stmt
@@ -2158,6 +2272,8 @@ type Queries struct {
 	defaultProjectOfStmt                *sql.Stmt
 	deleteCodesStmt                     *sql.Stmt
 	deleteEveryCodeStmt                 *sql.Stmt
+	deleteTemplatePermissionsStmt       *sql.Stmt
+	deleteTemplateProjectStmt           *sql.Stmt
 	deletedAccountsOfStmt               *sql.Stmt
 	deviceIsOpenStmt                    *sql.Stmt
 	deviceWithIDStmt                    *sql.Stmt
@@ -2165,6 +2281,7 @@ type Queries struct {
 	documentOfStmt                      *sql.Stmt
 	documentsOfStmt                     *sql.Stmt
 	documentsOfContractStmt             *sql.Stmt
+	dropStructureSourceStmt             *sql.Stmt
 	emailTakenStmt                      *sql.Stmt
 	entriesBeforeStmt                   *sql.Stmt
 	entriesNamedStmt                    *sql.Stmt
@@ -2174,6 +2291,11 @@ type Queries struct {
 	entryHiddenFromStmt                 *sql.Stmt
 	entryOfStmt                         *sql.Stmt
 	entryTablesOfStmt                   *sql.Stmt
+	eraseCategoriesStmt                 *sql.Stmt
+	eraseDefaultColumnsStmt             *sql.Stmt
+	eraseItemColumnsStmt                *sql.Stmt
+	eraseItemsStmt                      *sql.Stmt
+	eraseSubgroupsStmt                  *sql.Stmt
 	expenseDetailsOfStmt                *sql.Stmt
 	fileOnAnotherEntryStmt              *sql.Stmt
 	groupInProjectStmt                  *sql.Stmt
@@ -2274,6 +2396,7 @@ type Queries struct {
 	removeUnseenContractStmt            *sql.Stmt
 	removeUnseenGroupStmt               *sql.Stmt
 	removeUnseenPartnerStmt             *sql.Stmt
+	renameTemplateStmt                  *sql.Stmt
 	renewDeviceStmt                     *sql.Stmt
 	revenueDetailsOfStmt                *sql.Stmt
 	revokeDeviceStmt                    *sql.Stmt
@@ -2317,6 +2440,9 @@ type Queries struct {
 	supplierOfStmt                      *sql.Stmt
 	suppliersOfStmt                     *sql.Stmt
 	tableOfEntryStmt                    *sql.Stmt
+	templateInUseStmt                   *sql.Stmt
+	templateOwnersOfStmt                *sql.Stmt
+	templatesOwnedByStmt                *sql.Stmt
 	transfersOfStmt                     *sql.Stmt
 	unitsOfStmt                         *sql.Stmt
 	unseenContractOfStmt                *sql.Stmt
@@ -2373,6 +2499,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		addRoleNameStmt:                     q.addRoleNameStmt,
 		addStructureSourceStmt:              q.addStructureSourceStmt,
 		addSystemPermissionStmt:             q.addSystemPermissionStmt,
+		addTemplateStmt:                     q.addTemplateStmt,
+		addTemplateProjectStmt:              q.addTemplateProjectStmt,
 		addTransferStmt:                     q.addTransferStmt,
 		addUnitStmt:                         q.addUnitStmt,
 		addUnseenContractStmt:               q.addUnseenContractStmt,
@@ -2416,6 +2544,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		defaultProjectOfStmt:                q.defaultProjectOfStmt,
 		deleteCodesStmt:                     q.deleteCodesStmt,
 		deleteEveryCodeStmt:                 q.deleteEveryCodeStmt,
+		deleteTemplatePermissionsStmt:       q.deleteTemplatePermissionsStmt,
+		deleteTemplateProjectStmt:           q.deleteTemplateProjectStmt,
 		deletedAccountsOfStmt:               q.deletedAccountsOfStmt,
 		deviceIsOpenStmt:                    q.deviceIsOpenStmt,
 		deviceWithIDStmt:                    q.deviceWithIDStmt,
@@ -2423,6 +2553,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		documentOfStmt:                      q.documentOfStmt,
 		documentsOfStmt:                     q.documentsOfStmt,
 		documentsOfContractStmt:             q.documentsOfContractStmt,
+		dropStructureSourceStmt:             q.dropStructureSourceStmt,
 		emailTakenStmt:                      q.emailTakenStmt,
 		entriesBeforeStmt:                   q.entriesBeforeStmt,
 		entriesNamedStmt:                    q.entriesNamedStmt,
@@ -2432,6 +2563,11 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		entryHiddenFromStmt:                 q.entryHiddenFromStmt,
 		entryOfStmt:                         q.entryOfStmt,
 		entryTablesOfStmt:                   q.entryTablesOfStmt,
+		eraseCategoriesStmt:                 q.eraseCategoriesStmt,
+		eraseDefaultColumnsStmt:             q.eraseDefaultColumnsStmt,
+		eraseItemColumnsStmt:                q.eraseItemColumnsStmt,
+		eraseItemsStmt:                      q.eraseItemsStmt,
+		eraseSubgroupsStmt:                  q.eraseSubgroupsStmt,
 		expenseDetailsOfStmt:                q.expenseDetailsOfStmt,
 		fileOnAnotherEntryStmt:              q.fileOnAnotherEntryStmt,
 		groupInProjectStmt:                  q.groupInProjectStmt,
@@ -2532,6 +2668,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		removeUnseenContractStmt:            q.removeUnseenContractStmt,
 		removeUnseenGroupStmt:               q.removeUnseenGroupStmt,
 		removeUnseenPartnerStmt:             q.removeUnseenPartnerStmt,
+		renameTemplateStmt:                  q.renameTemplateStmt,
 		renewDeviceStmt:                     q.renewDeviceStmt,
 		revenueDetailsOfStmt:                q.revenueDetailsOfStmt,
 		revokeDeviceStmt:                    q.revokeDeviceStmt,
@@ -2575,6 +2712,9 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		supplierOfStmt:                      q.supplierOfStmt,
 		suppliersOfStmt:                     q.suppliersOfStmt,
 		tableOfEntryStmt:                    q.tableOfEntryStmt,
+		templateInUseStmt:                   q.templateInUseStmt,
+		templateOwnersOfStmt:                q.templateOwnersOfStmt,
+		templatesOwnedByStmt:                q.templatesOwnedByStmt,
 		transfersOfStmt:                     q.transfersOfStmt,
 		unitsOfStmt:                         q.unitsOfStmt,
 		unseenContractOfStmt:                q.unseenContractOfStmt,

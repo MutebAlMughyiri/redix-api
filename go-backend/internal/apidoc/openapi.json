@@ -3354,6 +3354,49 @@
         ],
         "type": "object"
       },
+      "templates.View": {
+        "properties": {
+          "categories": {
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "mayShape": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "categories",
+          "id",
+          "isDefault",
+          "items",
+          "mayShape",
+          "name"
+        ],
+        "type": "object"
+      },
+      "templates.nameRequest": {
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "users.NewPerson": {
         "properties": {
           "displayName": {
@@ -11883,6 +11926,78 @@
         ]
       }
     },
+    "/projects/{projectId}/save-as-template": {
+      "post": {
+        "description": "saveAs makes a template of the caller's holding the route project's tables, unlinked from it (redix-api #111 Q2, R12): 201 with it; invalidName (400) or templateNameTaken (409).\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/templates.nameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/templates.View"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidName."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: templateNameTaken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "saveAs makes a template of the caller's holding the route project's tables, unlinked from it (redix-api #111 Q2, R12): 201 with it; invalidName (400) or templateNameTaken (409).",
+        "tags": [
+          "templates"
+        ]
+      }
+    },
     "/projects/{projectId}/summary": {
       "get": {
         "description": "summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items' - the capital among the revenue (redix-api #109) - and the completion (UC-049, UC-063), read on every request so an approval shows at once (AC-34.1).\n\nAccess: needs the ReadProject permission.",
@@ -13473,6 +13588,227 @@
         "summary": "Swagger UI on the document, to read every route and try it with a session's access token (redix-api #142 R2).",
         "tags": [
           "apidoc"
+        ]
+      }
+    },
+    "/templates": {
+      "get": {
+        "description": "list answers the default template, then the caller's own by name (redix-api #111 R2, R3, R8).\n\nAccess: a session whose password is changed.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/templates.View"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "list answers the default template, then the caller's own by name (redix-api #111 R2, R3, R8).",
+        "tags": [
+          "templates"
+        ]
+      },
+      "post": {
+        "description": "create makes a template of the caller's holding the default template's tables (redix-api #111 R5): 201 with it; invalidName (400) or templateNameTaken (409).\n\nAccess: a session whose password is changed.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/templates.nameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/templates.View"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidName."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: templateNameTaken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "create makes a template of the caller's holding the default template's tables (redix-api #111 R5): 201 with it; invalidName (400) or templateNameTaken (409).",
+        "tags": [
+          "templates"
+        ]
+      }
+    },
+    "/templates/{templateId}": {
+      "delete": {
+        "description": "delete takes a template of the caller's away (redix-api #111 R5): 200; 404 for a template not theirs.\n\nAccess: a session whose password is changed.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "templateId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: templateInUse."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "delete takes a template of the caller's away (redix-api #111 R5): 200; 404 for a template not theirs.",
+        "tags": [
+          "templates"
+        ]
+      },
+      "put": {
+        "description": "rename names a template of the caller's (redix-api #111 R5): 200; 404 for a template not theirs; invalidName (400) or templateNameTaken (409).\n\nAccess: a session whose password is changed.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "templateId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/templates.nameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidName."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: templateNameTaken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "rename names a template of the caller's (redix-api #111 R5): 200; 404 for a template not theirs; invalidName (400) or templateNameTaken (409).",
+        "tags": [
+          "templates"
         ]
       }
     },

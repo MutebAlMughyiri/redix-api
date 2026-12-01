@@ -712,6 +712,40 @@ func (q *Queries) AddSystemPermission(ctx context.Context, arg AddSystemPermissi
 	return err
 }
 
+const addTemplate = `-- name: AddTemplate :exec
+INSERT INTO templates (project_id, owner_id, created_at) VALUES (?1, ?2, ?3)
+`
+
+type AddTemplateParams struct {
+	ProjectID uuid.UUID
+	OwnerID   uuid.UUID
+	CreatedAt moment.Moment
+}
+
+func (q *Queries) AddTemplate(ctx context.Context, arg AddTemplateParams) error {
+	_, err := q.exec(ctx, q.addTemplateStmt, addTemplate, arg.ProjectID, arg.OwnerID, arg.CreatedAt)
+	return err
+}
+
+const addTemplateProject = `-- name: AddTemplateProject :exec
+
+INSERT INTO projects (id, name, start_date, status, rejection_reason, description, is_template, last_entry_number)
+VALUES (?1, ?2, '1900-01-01', 0, '', '', 1, 0)
+`
+
+type AddTemplateProjectParams struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+// A template's hidden project (redix-api #111 D2): marked a template, so no list shows it, and active, so its maker may shape it.
+func (q *Queries) AddTemplateProject(ctx context.Context, arg AddTemplateProjectParams) error {
+	_, err := q.exec(ctx, q.addTemplateProjectStmt, addTemplateProject, arg.ID, arg.Name)
+	return err
+}
+
 const addTransfer = `-- name: AddTransfer :exec
 INSERT INTO transfers (id, project_id, from_account_id, to_account_id, amount, date, notes, created_by_user_id, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -2045,6 +2079,25 @@ func (q *Queries) DeleteEveryCode(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
+const deleteTemplatePermissions = `-- name: DeleteTemplatePermissions :exec
+DELETE FROM project_permissions WHERE project_id = ?1
+`
+
+func (q *Queries) DeleteTemplatePermissions(ctx context.Context, projectID uuid.UUID) error {
+	_, err := q.exec(ctx, q.deleteTemplatePermissionsStmt, deleteTemplatePermissions, projectID)
+	return err
+}
+
+const deleteTemplateProject = `-- name: DeleteTemplateProject :exec
+DELETE FROM projects WHERE id = ?1 AND is_template = 1
+`
+
+// The template's hidden project, its templates row going with it (ON DELETE CASCADE).
+func (q *Queries) DeleteTemplateProject(ctx context.Context, id uuid.UUID) error {
+	_, err := q.exec(ctx, q.deleteTemplateProjectStmt, deleteTemplateProject, id)
+	return err
+}
+
 const deletedAccountsOf = `-- name: DeletedAccountsOf :many
 SELECT id, at, project_id, user_id, "action", table_name, record_id, "before", "after", trace_id FROM history WHERE +project_id = ? AND table_name = 'Accounts' AND action = 'Delete'
 `
@@ -2240,6 +2293,16 @@ func (q *Queries) DocumentsOfContract(ctx context.Context, contractID uuid.UUID)
 		return nil, err
 	}
 	return items, nil
+}
+
+const dropStructureSource = `-- name: DropStructureSource :exec
+DELETE FROM project_structure_sources WHERE project_id = ?
+`
+
+// A decided registration's choice of template is spent: approved, its tables are copied; rejected, it is never approved (redix-api #111 D5).
+func (q *Queries) DropStructureSource(ctx context.Context, projectID uuid.UUID) error {
+	_, err := q.exec(ctx, q.dropStructureSourceStmt, dropStructureSource, projectID)
+	return err
 }
 
 const emailTaken = `-- name: EmailTaken :one
@@ -2544,6 +2607,52 @@ func (q *Queries) EntryTablesOf(ctx context.Context, entries interface{}) ([]Ent
 		return nil, err
 	}
 	return items, nil
+}
+
+const eraseCategories = `-- name: EraseCategories :exec
+DELETE FROM categories WHERE project_id = ?
+`
+
+func (q *Queries) EraseCategories(ctx context.Context, projectID uuid.UUID) error {
+	_, err := q.exec(ctx, q.eraseCategoriesStmt, eraseCategories, projectID)
+	return err
+}
+
+const eraseDefaultColumns = `-- name: EraseDefaultColumns :exec
+DELETE FROM default_columns WHERE project_id = ?
+`
+
+func (q *Queries) EraseDefaultColumns(ctx context.Context, projectID uuid.UUID) error {
+	_, err := q.exec(ctx, q.eraseDefaultColumnsStmt, eraseDefaultColumns, projectID)
+	return err
+}
+
+const eraseItemColumns = `-- name: EraseItemColumns :exec
+DELETE FROM item_columns WHERE item_id IN (SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ?)
+`
+
+// Erase: a deleted template's tables and columns, each table after the ones naming it (redix-api #111 R5).
+func (q *Queries) EraseItemColumns(ctx context.Context, projectID uuid.UUID) error {
+	_, err := q.exec(ctx, q.eraseItemColumnsStmt, eraseItemColumns, projectID)
+	return err
+}
+
+const eraseItems = `-- name: EraseItems :exec
+DELETE FROM items WHERE category_id IN (SELECT id FROM categories WHERE project_id = ?)
+`
+
+func (q *Queries) EraseItems(ctx context.Context, projectID uuid.UUID) error {
+	_, err := q.exec(ctx, q.eraseItemsStmt, eraseItems, projectID)
+	return err
+}
+
+const eraseSubgroups = `-- name: EraseSubgroups :exec
+DELETE FROM subgroups WHERE item_id IN (SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ?)
+`
+
+func (q *Queries) EraseSubgroups(ctx context.Context, projectID uuid.UUID) error {
+	_, err := q.exec(ctx, q.eraseSubgroupsStmt, eraseSubgroups, projectID)
+	return err
 }
 
 const expenseDetailsOf = `-- name: ExpenseDetailsOf :many
@@ -4993,6 +5102,20 @@ func (q *Queries) RemoveUnseenPartner(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const renameTemplate = `-- name: RenameTemplate :exec
+UPDATE projects SET name = ?1 WHERE id = ?2 AND is_template = 1
+`
+
+type RenameTemplateParams struct {
+	Name string
+	ID   uuid.UUID
+}
+
+func (q *Queries) RenameTemplate(ctx context.Context, arg RenameTemplateParams) error {
+	_, err := q.exec(ctx, q.renameTemplateStmt, renameTemplate, arg.Name, arg.ID)
+	return err
+}
+
 const renewDevice = `-- name: RenewDevice :exec
 UPDATE devices SET refresh_token_hash = ?1, refresh_expires_at = ?2, last_seen_at = ?3,
     uses_biometrics = ?4 WHERE id = ?5
@@ -5770,7 +5893,7 @@ SELECT structure_source_id FROM project_structure_sources WHERE project_id = ?
 
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
-// The earlier project a registration chose to copy the structure from; none is copying the template (ProjectStructureSource.OfAsync).
+// The template a waiting registration chose to copy its tables from; none is the default template (redix-api #111 D1).
 func (q *Queries) StructureSourceOf(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.query(ctx, q.structureSourceOfStmt, structureSourceOf, projectID)
 	if err != nil {
@@ -5991,6 +6114,80 @@ func (q *Queries) TableOfEntry(ctx context.Context, entryID uuid.UUID) ([]uuid.U
 			return nil, err
 		}
 		items = append(items, table_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const templateInUse = `-- name: TemplateInUse :one
+SELECT EXISTS (SELECT 1 FROM project_structure_sources WHERE structure_source_id = ?1)
+`
+
+// Whether a registration waiting for the admin starts from the template projectID (redix-api #111 D5): only a waiting one keeps its choice.
+func (q *Queries) TemplateInUse(ctx context.Context, projectID uuid.UUID) (bool, error) {
+	row := q.queryRow(ctx, q.templateInUseStmt, templateInUse, projectID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const templateOwnersOf = `-- name: TemplateOwnersOf :many
+SELECT owner_id FROM templates WHERE project_id = ?1
+`
+
+// Who made the template projectID; none for a project that is no one's template.
+func (q *Queries) TemplateOwnersOf(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.query(ctx, q.templateOwnersOfStmt, templateOwnersOf, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var owner_id uuid.UUID
+		if err := rows.Scan(&owner_id); err != nil {
+			return nil, err
+		}
+		items = append(items, owner_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const templatesOwnedBy = `-- name: TemplatesOwnedBy :many
+SELECT projects.id, projects.name FROM templates JOIN projects ON projects.id = templates.project_id
+WHERE templates.owner_id = ?1 ORDER BY projects.name COLLATE names, projects.id
+`
+
+type TemplatesOwnedByRow struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// The templates owner made, by name in Arabic dictionary order (redix-api #111 R2).
+func (q *Queries) TemplatesOwnedBy(ctx context.Context, ownerID uuid.UUID) ([]TemplatesOwnedByRow, error) {
+	rows, err := q.query(ctx, q.templatesOwnedByStmt, templatesOwnedBy, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TemplatesOwnedByRow
+	for rows.Next() {
+		var i TemplatesOwnedByRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
