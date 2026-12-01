@@ -1,0 +1,241 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package entries
+
+import (
+	"context"
+	"errors"
+	"math"
+	"net/http"
+	"net/url"
+	"slices"
+	"time"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/google/uuid"
+)
+
+// The entries a person sees: one, a list read a batch at a time, a count, a row and what waits for approval (redix-api #87,
+// #106, #148).
+
+// seenEntry is the entry entryID of c's project when caller sees it: changes.NotFound for one removed, one of a table they do not see (#106 R9),
+// or none.
+func seenEntry(c changes.Change, caller access.Caller, entryID uuid.UUID) (store.Entry, error) {
+	entry, err := changes.Found(c.Q.EntryOf(c.Ctx, store.EntryOfParams{ID: entryID, ProjectID: c.ProjectID}))
+	if err == nil && entry.Status == ledger.Removed {
+		err = changes.NotFound
+	}
+	if err == nil {
+		err = seen(c.Ctx, c.Q, caller.Access, entry)
+	}
+	return entry, err
+}
+
+// seen is NotFound for an entry of a table held does not see (#106 R9); an entry with no table, a capital movement, is the capital ticks'.
+func seen(ctx context.Context, q *store.Queries, held access.Access, entry store.Entry) error {
+	tables, err := q.TableOfEntry(ctx, entry.ID)
+	if err == nil && slices.ContainsFunc(tables, func(table uuid.UUID) bool { return !held.Sees(entry.ProjectID, table) }) {
+		return changes.NotFound
+	}
+	return err
+}
+
+// seenAmong is those of entries caller may see, in their order (EntriesEndpoints.SeenByAsync): a draft only for who entered it (BR-42), and
+// any other only in a table they see, a partner's money in its partner's (BR-31, #184).
+func (f facts) seenAmong(caller access.Caller, projectID uuid.UUID, entries []store.Entry) []store.Entry {
+	var seen []store.Entry
+	for _, entry := range entries {
+		if (entry.Status != ledger.Draft || entry.CreatedByUserID == caller.UserID) && f.tableSeen(caller.Access, projectID, entry.ID) {
+			seen = append(seen, entry)
+		}
+	}
+	return seen
+}
+
+// entryBatch is how many entries a list reads at a time, newest first, with their facts, until it holds what it shows; its first batch is as
+// many as it shows, so a page whose entries are all seen and kept reads no more (#87).
+const entryBatch = 500
+
+// newest is a moment after every entry's, where a list begins.
+var newest = moment.Of(time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC))
+
+// everyRow shows every row a list keeps.
+func everyRow(Row) bool { return true }
+
+// Listed is the entries of projectID that caller sees and query's search keeps - kinds, statuses, text, mine, from, to, number, as the app's
+// list sends them - newest first from where its before begins, take of them, every one when take is 0: the list both doors show (UC-028,
+// redix-app #104, redix-api #166). unknownEntry (400) for a before the project does not hold; the error is the database's otherwise.
+func Listed(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values, take int) ([]Row, error) {
+	start, err := startOf(ctx, read, projectID, query)
+	if err != nil {
+		return nil, err
+	}
+	return rowsOf(ctx, read, start, caller, func(store.Entry, facts) bool { return true }, searchOf(query).keeps, take)
+}
+
+// first is where a list of projectID's entries begins: before every one of them.
+func first(projectID uuid.UUID) store.EntriesBeforeParams {
+	return store.EntriesBeforeParams{ProjectID: projectID, CreatedAt: newest, Number: math.MaxInt64}
+}
+
+// startOf is where query's list begins: after the entry its before names, so Show more reads the next page alone (findings row 383), or first;
+// unknownEntry (400) for an entry projectID does not hold. The error is the database's otherwise.
+func startOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, query url.Values) (store.EntriesBeforeParams, error) {
+	start := first(projectID)
+	if query.Get("before") == "" {
+		return start, nil
+	}
+	id, err := uuid.Parse(query.Get("before"))
+	if err != nil {
+		return start, changes.Refuse(http.StatusBadRequest, "unknownEntry")
+	}
+	entry, err := read.EntryOf(ctx, store.EntryOfParams{ID: id, ProjectID: projectID})
+	if err != nil {
+		return start, changes.Unknown(err, "unknownEntry")
+	}
+	start.CreatedAt, start.Number = entry.CreatedAt, entry.Number
+	return start, nil
+}
+
+// rowsOf is the entries from after keep keeps of those caller sees, as the lists show them and show keeps (EntriesEndpoints.RowsAsync), newest
+// first: read a batch at a time with that batch's facts, until take are kept, every one when take is 0 (#87).
+func rowsOf(ctx context.Context, read *store.Queries, after store.EntriesBeforeParams, caller access.Caller, keep func(store.Entry, facts) bool, show func(Row) bool, take int) ([]Row, error) {
+	c := changes.Change{Ctx: ctx, Q: read, ProjectID: after.ProjectID, Access: caller.Access}
+	known, err := sharedFactsOf(c)
+	if err != nil {
+		return nil, err
+	}
+	var views []Row
+	after.Take = entryBatch
+	if take > 0 {
+		after.Take = int64(min(take, entryBatch))
+	}
+	for {
+		batch, err := c.Q.EntriesBefore(c.Ctx, after)
+		if err != nil || len(batch) == 0 {
+			return views, err
+		}
+		after.CreatedAt, after.Number, after.Take = batch[len(batch)-1].CreatedAt, batch[len(batch)-1].Number, entryBatch
+		rows, err := known.rowsAmong(c, caller, batch, keep)
+		if err != nil {
+			return nil, err
+		}
+		for _, view := range rows {
+			if !show(view) {
+				continue
+			}
+			views = append(views, view)
+			if len(views) == take {
+				return views, nil
+			}
+		}
+	}
+}
+
+// rowsAmong is each of entries caller may see and keep keeps, as the lists show it: what it is, whether caller may change it, its files and,
+// rejected, the last reason; known reads the entries' own facts first.
+func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store.Entry, keep func(store.Entry, facts) bool) ([]Row, error) {
+	if err := f.readEntries(c, entries); err != nil {
+		return nil, err
+	}
+	finished, err := c.Q.ProjectIsFinished(c.Ctx, c.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	seen := f.seenAmong(caller, c.ProjectID, entries)
+	rejections, err := c.Q.RejectionsOf(c.Ctx, entriesNamed(seen))
+	if err != nil {
+		return nil, err
+	}
+	lastReason := map[uuid.UUID]string{}
+	for _, row := range rejections {
+		lastReason[row.EntryID] = row.Reason
+	}
+	var rows []Row
+	for _, entry := range seen {
+		if !keep(entry, f) {
+			continue
+		}
+		view := f.row(entry, caller.UserID)
+		view.ChangeRefusal, view.Removable = changeRefusal(entry, caller, finished), refusalOfRemove(entry, caller) == nil
+		for _, file := range f.files[entry.ID] {
+			view.Files = append(view.Files, File{Role: named{file.Role, roles}.Name(), Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
+		}
+		if entry.Status == ledger.Rejected {
+			view.RejectionReason = lastReason[entry.ID]
+		}
+		rows = append(rows, view)
+	}
+	return rows, nil
+}
+
+// RowOf is the entry entryID of projectID as the lists show it, when caller sees it (BR-31, BR-42): the row the app reads and the web's details
+// panel shows (findings row 201, redix-api #166); false for one they do not see, or none. The error is the database's.
+func RowOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, entryID uuid.UUID) (Row, bool, error) {
+	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access}
+	entry, err := changes.Found(read.EntryOf(ctx, store.EntryOfParams{ID: entryID, ProjectID: projectID}))
+	if errors.Is(err, changes.NotFound) || entry.Status == ledger.Removed {
+		return Row{}, false, nil
+	}
+	if err != nil {
+		return Row{}, false, err
+	}
+	known, err := sharedFactsOf(c)
+	if err != nil {
+		return Row{}, false, err
+	}
+	rows, err := known.rowsAmong(c, caller, []store.Entry{entry}, func(store.Entry, facts) bool { return true })
+	if err != nil || len(rows) == 0 {
+		return Row{}, false, err
+	}
+	return rows[0], true, nil
+}
+
+// Count is how many entries a search keeps of those a person sees, and how many they see: «عدد القيود: 12 من 48» (findings row 337).
+type Count struct {
+	Shown int `json:"shown"`
+	Seen  int `json:"seen"`
+}
+
+// Counted is how many of projectID's entries caller sees query's search keeps - kinds, statuses, text, mine, from, to, number, as Listed reads
+// them - and how many they see, in one read of every entry they see (findings row 337). The error is the database's.
+func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) (Count, error) {
+	seen, err := rowsOf(ctx, read, first(projectID), caller, func(store.Entry, facts) bool { return true }, everyRow, 0)
+	if err != nil {
+		return Count{}, err
+	}
+	keeps := searchOf(query).keeps
+	counted := Count{Seen: len(seen)}
+	for _, row := range seen {
+		if keeps(row) {
+			counted.Shown++
+		}
+	}
+	return counted, nil
+}
+
+// PendingOf is what waits for a decision in projectID that caller sees, oldest first, as pending answers it (AC-18.1): the rule both doors
+// call, the app's route and the web's Approvals (redix-api #167). The error is the database's.
+func PendingOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller) ([]Pending, error) {
+	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access}
+	waiting, err := c.Q.PendingEntriesOf(c.Ctx, c.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	known, err := factsOf(c, waiting)
+	if err != nil {
+		return nil, err
+	}
+	var views []Pending
+	for _, entry := range waiting {
+		if known.tableSeen(caller.Access, c.ProjectID, entry.ID) {
+			views = append(views, known.pending(entry))
+		}
+	}
+	return views, nil
+}
