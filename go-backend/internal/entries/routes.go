@@ -4,6 +4,8 @@
 package entries
 
 import (
+	"database/sql"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -338,4 +340,111 @@ func (s Routes) myHistory(w http.ResponseWriter, r *http.Request, caller access.
 		return
 	}
 	web.JSON(w, r, http.StatusOK, lines)
+}
+
+// accountHistory is a page of the project's account history (AccountHistory, redix-app #89): accounts added, changed, disabled, enabled or
+// deleted, a custodian changed, transfers, entries once approved or reversed, and checks; account keeps one account's lines, unknownAccount (400)
+// for one not in the project.
+func (s Routes) accountHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	lines, err := AccountHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
+	if changes.Answered(w, r, err) {
+		return
+	}
+	web.JSON(w, r, http.StatusOK, lines)
+}
+
+// partnerHistory is a page of the project's partner history (PartnerHistory, redix-app #101): partners added, changed and deleted, and capital
+// movements once approved or reversed, for the partners the caller sees (BR-31); partner keeps one partner's lines, unknownPartner (400) for one
+// not in the project or not seen.
+func (s Routes) partnerHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	lines, err := PartnerHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
+	if changes.Answered(w, r, err) {
+		return
+	}
+	web.JSON(w, r, http.StatusOK, lines)
+}
+
+// approvalHistory is a page of the project's approval history (ApprovalHistory, the owner 12 Nov 2026): every entry approved or rejected, by whom and
+// when, a rejection with its reason; kind keeps the decisions on entries of one kind, any other text every kind.
+func (s Routes) approvalHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	lines, err := ApprovalHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
+	if err != nil {
+		problem.Status(w, r, http.StatusInternalServerError)
+		return
+	}
+	web.JSON(w, r, http.StatusOK, lines)
+}
+
+// itemReportRoute is the report of an item of the project (ItemReportEndpoints.Report): a capital item shows the caller only the partners they see
+// (BR-31), its total the whole capital; 404 for an item of another project.
+func (s Routes) itemReportRoute(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
+	report, err := ItemReportIn(c, web.ID(r, "itemId"))
+	s.answer(w, r, report, err)
+}
+
+// contractReportRoute is the report of one contract, as the Contracts screen opens it (the owner, 12 Nov 2026): its item's report holding that
+// contract's table alone; 404 for a contract of another project.
+func (s Routes) contractReportRoute(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
+	report, err := ContractReportOf(c, web.ID(r, "contractId"))
+	s.answer(w, r, report, err)
+}
+
+// record records an entry as a draft, or sent for approval (EntryRecording.Record, UC-022): the same id from whoever recorded it answers that
+// entry, so a retried upload lands once (AC-16.3, UC-029), asked inside the change so two at once cannot both record it; from anyone else
+// entryExists (409), and an empty one invalidEntryId (400).
+func (s Routes) record(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	var typed Request
+	if !web.Read(w, r, &typed) {
+		return
+	}
+	var answer any
+	var retried statusView
+	if s.writer.Write(w, r, caller, func(c changes.Change) error {
+		earlier, err := c.Q.EntryOf(c.Ctx, store.EntryOfParams{ID: typed.ID, ProjectID: c.ProjectID})
+		switch {
+		case err == nil && earlier.CreatedByUserID == caller.UserID:
+			retried = statusView{ID: earlier.ID, Number: earlier.Number, Status: statusOf(earlier.Status)}
+			return nil
+		case err != nil && !errors.Is(err, sql.ErrNoRows):
+			return err
+		case typed.ID == uuid.Nil:
+			return changes.Refuse(http.StatusBadRequest, "invalidEntryId")
+		}
+		exists, err := c.Q.EntryExists(c.Ctx, typed.ID)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return changes.Refuse(http.StatusConflict, "entryExists")
+		}
+		recorded, err := kept(c, typed, store.Entry{})
+		answer = recorded
+		return err
+	}) {
+		if retried.ID != uuid.Nil {
+			web.JSON(w, r, http.StatusOK, retried)
+			return
+		}
+		w.Header().Set("Location", "/projects/"+web.ID(r, "projectId").String()+"/entries/"+typed.ID.String())
+		web.JSON(w, r, http.StatusCreated, answer)
+	}
+}
+
+// change changes an entry before it is approved (EntryRecording.Change, UC-033), through every check a new one passes; it may move to another
+// table, of any kind: 404 for one not in the project, then the refusals of refusalOfChange.
+func (s Routes) change(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	var typed Request
+	if !web.Read(w, r, &typed) {
+		return
+	}
+	var answer any
+	if s.writer.Write(w, r, caller, func(c changes.Change) error {
+		changed, err := Change(c, caller, web.ID(r, "entryId"), typed)
+		answer = changed
+		return err
+	}) {
+		web.JSON(w, r, http.StatusOK, answer)
+	}
 }

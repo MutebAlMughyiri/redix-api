@@ -22,7 +22,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/stored"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -187,17 +186,6 @@ func (l AccountLine) holds(text string) bool {
 	return spelling.Holds(text, l.Amount.Number(), l.By, l.Account, l.OtherAccount, l.NameWas, l.Custodian)
 }
 
-// accountHistory is a page of the project's account history (AccountHistory, redix-app #89): accounts added, changed, disabled, enabled or
-// deleted, a custodian changed, transfers, entries once approved or reversed, and checks; account keeps one account's lines, unknownAccount (400)
-// for one not in the project.
-func (s Routes) accountHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	lines, err := AccountHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
-	if changes.Answered(w, r, err) {
-		return
-	}
-	web.JSON(w, r, http.StatusOK, lines)
-}
-
 // AccountHistoryOf is a page of projectID's account history as caller sees it, as accountHistory answers it, paged and narrowed by query's
 // account, by, before and text: the rule both doors call, the app's route and the web's (redix-api #168). unknownAccount (400) for an account
 // not in the project; otherwise the error is the database's.
@@ -309,17 +297,6 @@ func (l PartnerLine) holds(text string) bool {
 	return spelling.Holds(text, l.Amount.Number(), l.By, l.Partner, l.Account, l.NameWas, l.Login)
 }
 
-// partnerHistory is a page of the project's partner history (PartnerHistory, redix-app #101): partners added, changed and deleted, and capital
-// movements once approved or reversed, for the partners the caller sees (BR-31); partner keeps one partner's lines, unknownPartner (400) for one
-// not in the project or not seen.
-func (s Routes) partnerHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	lines, err := PartnerHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
-	if changes.Answered(w, r, err) {
-		return
-	}
-	web.JSON(w, r, http.StatusOK, lines)
-}
-
 // PartnerHistoryOf is a page of projectID's partner history as caller sees it, as partnerHistory answers it, paged and narrowed by query's
 // partner, by, before and text: the rule both doors call, the app's route and the web's (redix-api #169). unknownPartner (400) for a partner not
 // in the project or not seen; otherwise the error is the database's.
@@ -409,17 +386,6 @@ type ApprovalLine struct {
 
 func (l ApprovalLine) holds(text string) bool {
 	return spelling.Holds(text, l.Amount, l.By, l.Item, l.Party, l.Reason)
-}
-
-// approvalHistory is a page of the project's approval history (ApprovalHistory, the owner 12 Nov 2026): every entry approved or rejected, by whom and
-// when, a rejection with its reason; kind keeps the decisions on entries of one kind, any other text every kind.
-func (s Routes) approvalHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	lines, err := ApprovalHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, lines)
 }
 
 // ApprovalHistoryOf is a page of projectID's approval history as caller sees it, as approvalHistory answers it, paged and narrowed by query's

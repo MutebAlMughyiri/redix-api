@@ -29,70 +29,12 @@ func refusedOver(status int, code, column string) error {
 	return changes.RefuseOver(status, code, "columnKey", column)
 }
 
-// record records an entry as a draft, or sent for approval (EntryRecording.Record, UC-022): the same id from whoever recorded it answers that
-// entry, so a retried upload lands once (AC-16.3, UC-029), asked inside the change so two at once cannot both record it; from anyone else
-// entryExists (409), and an empty one invalidEntryId (400).
-func (s Routes) record(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var typed Request
-	if !web.Read(w, r, &typed) {
-		return
-	}
-	var answer any
-	var retried statusView
-	if s.writer.Write(w, r, caller, func(c changes.Change) error {
-		earlier, err := c.Q.EntryOf(c.Ctx, store.EntryOfParams{ID: typed.ID, ProjectID: c.ProjectID})
-		switch {
-		case err == nil && earlier.CreatedByUserID == caller.UserID:
-			retried = statusView{ID: earlier.ID, Number: earlier.Number, Status: statusOf(earlier.Status)}
-			return nil
-		case err != nil && !errors.Is(err, sql.ErrNoRows):
-			return err
-		case typed.ID == uuid.Nil:
-			return changes.Refuse(http.StatusBadRequest, "invalidEntryId")
-		}
-		exists, err := c.Q.EntryExists(c.Ctx, typed.ID)
-		if err != nil {
-			return err
-		}
-		if exists {
-			return changes.Refuse(http.StatusConflict, "entryExists")
-		}
-		recorded, err := kept(c, typed, store.Entry{})
-		answer = recorded
-		return err
-	}) {
-		if retried.ID != uuid.Nil {
-			web.JSON(w, r, http.StatusOK, retried)
-			return
-		}
-		w.Header().Set("Location", "/projects/"+web.ID(r, "projectId").String()+"/entries/"+typed.ID.String())
-		web.JSON(w, r, http.StatusCreated, answer)
-	}
-}
-
 // statusView is where an entry stands (EntryStatusView): what answers an upload sent again.
 type statusView struct {
 	ID              uuid.UUID `json:"id"`
 	Number          int64     `json:"number"`
 	Status          named     `json:"status"`
 	RejectionReason string    `json:"rejectionReason"`
-}
-
-// change changes an entry before it is approved (EntryRecording.Change, UC-033), through every check a new one passes; it may move to another
-// table, of any kind: 404 for one not in the project, then the refusals of refusalOfChange.
-func (s Routes) change(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var typed Request
-	if !web.Read(w, r, &typed) {
-		return
-	}
-	var answer any
-	if s.writer.Write(w, r, caller, func(c changes.Change) error {
-		changed, err := Change(c, caller, web.ID(r, "entryId"), typed)
-		answer = changed
-		return err
-	}) {
-		web.JSON(w, r, http.StatusOK, answer)
-	}
 }
 
 // Change changes the entry entryID of c's project to typed as caller, and is the entry as kept (UC-033): changes.NotFound for an entry caller

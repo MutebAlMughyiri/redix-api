@@ -5,11 +5,9 @@ package entries
 
 import (
 	"errors"
-	"net/http"
 	"slices"
 	"time"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -391,14 +389,6 @@ func signedFor(entry store.Entry) fixed.Total {
 	return fixed.Counted(entry.Amount)
 }
 
-// itemReportRoute is the report of an item of the project (ItemReportEndpoints.Report): a capital item shows the caller only the partners they see
-// (BR-31), its total the whole capital; 404 for an item of another project.
-func (s Routes) itemReportRoute(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
-	report, err := ItemReportIn(c, web.ID(r, "itemId"))
-	s.answer(w, r, report, err)
-}
-
 // ItemReportIn is the report of the item itemID of c's project as c.Access sees it, each partner's table for whoever sees that partner's
 // capital, as itemReportRoute answers it: the rule both doors call, the app's route and the web's item report (redix-api #171). NotFound for an
 // item of another project.
@@ -408,14 +398,6 @@ func ItemReportIn(c changes.Change, itemID uuid.UUID) (ItemReport, error) {
 		return ItemReport{}, err
 	}
 	return ItemReportOf(c, item, func(partnerID uuid.UUID) bool { return c.Access.Sees(c.ProjectID, partnerID) })
-}
-
-// contractReportRoute is the report of one contract, as the Contracts screen opens it (the owner, 12 Nov 2026): its item's report holding that
-// contract's table alone; 404 for a contract of another project.
-func (s Routes) contractReportRoute(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
-	report, err := ContractReportOf(c, web.ID(r, "contractId"))
-	s.answer(w, r, report, err)
 }
 
 // ContractReportOf is the report of the contract contractID (ItemReportEndpoints.OfContractAsync), for its screen and its files: its item's report
