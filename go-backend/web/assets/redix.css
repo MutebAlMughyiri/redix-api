@@ -119,10 +119,10 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
 .signin h1 { margin: 0; font-size: 18px; font-weight: 600; }
 .signin .hint { margin: 0; color: var(--quiet); }
 .field { display: flex; flex-direction: column; gap: 5px; }
-.field label { font-size: 12.5px; font-weight: 500; }
+.field label { font-size: 13px; font-weight: 500; }
 .field input { font: inherit; font-size: 14px; height: 34px; box-sizing: border-box; padding-inline: 10px; border: 1px solid var(--outline); border-radius: 5px; background: var(--input); color: var(--text); }
 .field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
-.refusal { margin: 0; padding: 8px 10px; border-radius: 5px; background: var(--refusal-bg); color: var(--refusal); font-size: 12.5px; }
+.refusal { margin: 0; padding: 8px 10px; border-radius: 5px; background: var(--refusal-bg); color: var(--refusal); font-size: 13px; }
 .primary { font: inherit; font-weight: 600; height: 34px; border: 0; border-radius: 5px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 .secondary { font: inherit; font-weight: 600; height: 34px; border: 1px solid var(--accent); border-radius: 5px; background: transparent; color: var(--accent); cursor: pointer; }
 /* Sign in with Google: its line «أو», and Google's own button, white or near-black with a gray edge, in its colors on both themes (#188 D6). */
@@ -132,8 +132,8 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
   border-radius: 5px; background: var(--google-fill); color: var(--google-text); font-weight: 500; text-decoration: none; }
 .google:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .google-mark { width: 18px; height: 18px; }
-.notice { margin: 0; padding: 8px 10px; border-radius: 5px; background: var(--select); color: var(--text); font-size: 12.5px; }
-.form-links { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.notice { margin: 0; padding: 8px 10px; border-radius: 5px; background: var(--select); color: var(--text); font-size: 13px; }
+.form-links { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .form-links span { color: var(--faint); cursor: not-allowed; }
 .form-links a { color: var(--accent); text-decoration: none; }
 .form-links a:hover { text-decoration: underline; }
@@ -230,7 +230,7 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
 .tile { border: 1px solid var(--chrome-line); border-radius: 6px; background: var(--content); }
 .tile-head { display: flex; flex-direction: column; gap: 2px; padding: 10px; } .tile-head b { font-size: 14px; font-variant-numeric: tabular-nums; }
-.shares { list-style: none; margin: 0; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+.shares { list-style: none; margin: 0; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .shares li { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; } .shares .figure { font-variant-numeric: tabular-nums; } .shares .bar { grid-column: 1 / -1; height: 4px; }
 .custody { display: flex; align-items: baseline; gap: 10px; padding: 10px 14px; } .custody b { margin-inline-start: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
 .grid-wrap { overflow: auto; border: 1px solid var(--chrome-line); border-radius: 6px; }
@@ -247,10 +247,10 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .signin h2.section { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--quiet); }
 .field textarea { font: inherit; font-size: 14px; min-height: 60px; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--outline); border-radius: 5px; background: var(--input); color: var(--text); resize: vertical; }
 .field small.hint { font-size: 12px; }
-.list-field { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; } .list-field legend { padding: 0; margin-block-end: 6px; font-size: 12.5px; font-weight: 500; }
+.list-field { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; } .list-field legend { padding: 0; margin-block-end: 6px; font-size: 13px; font-weight: 500; }
 .toolbar { display: flex; gap: 8px; align-items: center; } .toolbar input { flex: 1; min-width: 0; font: inherit; font-size: 14px; height: 34px; box-sizing: border-box; padding-inline: 10px;
   border: 1px solid var(--outline); border-radius: 5px; background: var(--input); color: var(--text); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; } .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--chrome-line); border-radius: 999px; font-size: 12.5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; } .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--chrome-line); border-radius: 999px; font-size: 13px; }
 [dir="rtl"] .chip { padding: 2px 10px 2px 4px; } .chip .remove { font: inherit; border: 0; background: transparent; color: var(--quiet); cursor: pointer; border-radius: 999px; padding: 0 5px; }
 .chip .remove:hover { background: var(--select); color: var(--text); }
 
@@ -266,7 +266,7 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .filters input[type="search"], .filters input[type="date"], .filters input[type="number"] { font: inherit; height: 30px; box-sizing: border-box; padding-inline: 8px;
   border: 1px solid var(--outline); border-radius: 5px; background: var(--input); color: var(--text); }
 .picks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; } .picks legend { float: inline-start; margin-inline-end: 4px; color: var(--quiet); font-size: 12px; }
-.pick { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 1px solid var(--chrome-line); border-radius: 999px; font-size: 12.5px; color: var(--quiet); cursor: pointer; }
+.pick { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 1px solid var(--chrome-line); border-radius: 999px; font-size: 13px; color: var(--quiet); cursor: pointer; }
 .pick:has(input:checked) { background: var(--select); color: var(--text); border-color: var(--accent); } .pick input { accent-color: var(--accent); margin: 0; }
 
 /* A filter (redix-api #183): one button saying what it filters and what is chosen, standing out while it narrows the list, opening its choices
@@ -299,8 +299,8 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .filter-list .list-foot { display: flex; justify-content: space-between; border-block-start: 1px solid var(--chrome-line); margin-block-start: 4px; padding: 6px 8px 2px; }
 .clear-all { margin-inline-start: auto; }
 .shares .percent { margin-inline-start: 6px; color: var(--quiet); font-size: 12px; }
-.link-button { font: inherit; font-size: 12.5px; color: var(--accent); background: transparent; border: 0; padding: 0; cursor: pointer; } .link-button:hover { text-decoration: underline; }
-.quiet-button.more { align-self: center; margin-block-start: 10px; font-size: 12.5px; }
+.link-button { font: inherit; font-size: 13px; color: var(--accent); background: transparent; border: 0; padding: 0; cursor: pointer; } .link-button:hover { text-decoration: underline; }
+.quiet-button.more { align-self: center; margin-block-start: 10px; font-size: 13px; }
 .minus { color: var(--refusal); } .chip.warn { color: var(--refusal); border-color: var(--refusal); } .strong { font-weight: 700; }
 
 /* The details panel beside a list, like Google Drive's (the base design, redix-api #166): hidden while empty; a row's click fills it. */
@@ -320,7 +320,7 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
   background: transparent; color: var(--text); cursor: pointer; white-space: nowrap; }
 .panel-menu button:hover:not(:disabled) { background: var(--select); } .panel-menu button:disabled { color: var(--faint); cursor: not-allowed; }
 .panel-menu button.danger { color: var(--refusal); }
-.facts { margin: 0; padding: 10px 14px; display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; font-size: 12.5px; } .facts dt { color: var(--quiet); } .facts dd { margin: 0; overflow-wrap: anywhere; }
+.facts { margin: 0; padding: 10px 14px; display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; font-size: 13px; } .facts dt { color: var(--quiet); } .facts dd { margin: 0; overflow-wrap: anywhere; }
 .facts dd.money { font-variant-numeric: tabular-nums; font-weight: 600; } .facts .refused { color: var(--refusal); }
 .grid tbody tr[hx-get] { cursor: pointer; } .grid tbody tr:hover td { background: var(--chrome); } .grid tr[aria-selected="true"] td { background: var(--select); }
 .grid tbody tr:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -331,7 +331,7 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .details-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px; } .details-say { margin: 0 14px 12px; } .file-picture { display: block; max-inline-size: 100%; margin-block-start: 6px; border-radius: 6px; } .details-picture { display: block; max-inline-size: calc(100% - 28px); margin: 0 14px 12px; border-radius: 6px; } .file-pdf { inline-size: 100%; block-size: 360px; border: 1px solid var(--chrome-line); background: var(--content); } .details-picture.file-pdf { inline-size: calc(100% - 28px); }
 .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-radius: 6px; background: var(--refusal-bg); }
 .ask span { flex: 1 1 100%; color: var(--refusal); } .primary.danger { background: var(--refusal); color: var(--on-accent); }
-.filters a { color: var(--accent); text-decoration: none; font-size: 12.5px; } .filters a:hover { text-decoration: underline; }
+.filters a { color: var(--accent); text-decoration: none; font-size: 13px; } .filters a:hover { text-decoration: underline; }
 
 /* Add entry (redix-api #166): the fields in a grid that folds to one column, a column's list, the refused field, the actions. */
 .entry-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 14px 18px; max-width: 780px; }
@@ -339,7 +339,7 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .field select { font: inherit; font-size: 14px; height: 34px; box-sizing: border-box; padding-inline: 8px; border: 1px solid var(--outline); border-radius: 5px; background: var(--input); color: var(--text); }
 .field [aria-invalid="true"] { border-color: var(--refusal); } label.required::after { content: " *"; color: var(--refusal); }
 .pair { display: flex; gap: 8px; } .pair > * { flex: 1 1 0; min-width: 0; }
-.section-title { margin: 4px 0 0; font-size: 12.5px; font-weight: 600; color: var(--quiet); }
+.section-title { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--quiet); }
 .form-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .quick-add { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 10px 16px; margin: 0; padding: 10px 12px;
   border: 1px solid var(--chrome-line); border-radius: 6px; }
@@ -368,13 +368,13 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 /* Categories and items (redix-api #174): a category's row heads its items, a handle where a row moves, an item type form showing one side's types. */
 .grid.structure tr.category td { font-weight: 600; } .grid.structure tr.item td, .grid.structure tr.no-items td { padding-inline-start: 28px; } .grid.structure .handle { cursor: grab; color: var(--quiet); margin-inline-end: 6px; user-select: none; } .type-choice { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; } .type-choice:has(input[name=side][value=expenses]:checked) label.revenue, .type-choice:has(input[name=side][value=revenue]:checked) label.expenses { display: none; }
 /* Columns (redix-api #174): the template or this item, chosen as one of two; a new column's choices only for a list; the app's question a template's change asks. */
-.segmented { display: inline-flex; border: 1px solid var(--chrome-line); border-radius: 999px; overflow: hidden; margin-block: 4px 8px; } .segmented button { border: 0; background: transparent; color: var(--text); font: inherit; font-size: 12.5px; padding: 4px 12px; cursor: pointer; } .segmented button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); } .column-form .choices { display: none; } .column-form:has(option[value=list]:checked) .choices { display: grid; } .apply-question { display: grid; gap: 6px; }
+.segmented { display: inline-flex; border: 1px solid var(--chrome-line); border-radius: 999px; overflow: hidden; margin-block: 4px 8px; } .segmented button { border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; padding: 4px 12px; cursor: pointer; } .segmented button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); } .column-form .choices { display: none; } .column-form:has(option[value=list]:checked) .choices { display: grid; } .apply-question { display: grid; gap: 6px; }
 /* More info (redix-api #175): a fact and the action beside it on one line; a unit a row of its own. */
 .info-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; } .info-row.unit { padding-block: 4px; border-bottom: 1px solid var(--chrome-line); }
 /* Notifications (redix-api #175): the top bar's count, gone while nothing is unread - a chip's own display would keep it - and an unread row bold. */
 .chip[hidden] { display: none; } .grid tr.unread td > span { font-weight: 700; }
 /* Settings (redix-api #175): a section a row of buttons and links that wrap; the segments as a choice of links. */
-.segmented a { padding: 4px 12px; color: var(--text); text-decoration: none; font-size: 12.5px; } .segmented a[aria-current=true] { background: var(--accent); color: var(--on-accent); }
+.segmented a { padding: 4px 12px; color: var(--text); text-decoration: none; font-size: 13px; } .segmented a[aria-current=true] { background: var(--accent); color: var(--on-accent); }
 
 /* A side's item reports and an item's report, as the owner approved their redesign (23 Nov 2026): the total line, a grid whose categories fold
    open onto their items, the share of each, the way back, and a table or contract opening alone. */
