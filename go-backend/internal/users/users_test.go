@@ -191,6 +191,8 @@ func texts(list any) []string {
 	return all
 }
 
+// BR-29, #126 R8: a project's last active manager of its users keeps managing them, and cannot be made inactive there, by anyone; with a second,
+// the first can, and then the second cannot.
 func TestBR29_TheLastActiveManagerKeepsManagingUsers(t *testing.T) {
 	a := newAPI(t)
 	path := a.users() + "/" + a.manager.String()
@@ -200,12 +202,16 @@ func TestBR29_TheLastActiveManagerKeepsManagingUsers(t *testing.T) {
 			t.Errorf("%v: %d %v", request, code, answer)
 		}
 	}
-	a.person("second", "Second", project, access.ReadProject, access.ManageUsers)
+	second := a.person("second", "Second", project, access.ReadProject, access.ManageUsers)
 	if code, _ := a.ask("POST", path+"/disable", ``, token); code != 200 {
 		t.Errorf("with a second manager: %d", code)
 	}
+	if code, answer := a.ask("POST", a.users()+"/"+second.String()+"/disable", ``, a.as(second)); code != 409 || field(answer, "code") != "lastManager" {
+		t.Errorf("then the second: %d %v", code, answer)
+	}
 }
 
+// #126: taking Read project takes someone out with their role name and their being inactive, so added again they arrive active.
 func TestUC126_TakingReadProjectTakesSomeoneOutWithTheirRoleNameAndBeingInactive(t *testing.T) {
 	a := newAPI(t)
 	person := a.person("b", "B", project, access.ReadProject, access.RecordEntries)
@@ -219,6 +225,9 @@ func TestUC126_TakingReadProjectTakesSomeoneOutWithTheirRoleNameAndBeingInactive
 	}
 	if code, _ := a.ask("POST", path+"/enable", ``, token); code != 404 {
 		t.Errorf("someone no longer in the project: %d", code)
+	}
+	if code, answer := a.ask("POST", a.users()+"/existing", `{"username":"b"}`, token); code != 200 || a.membership(answer)["isInactive"] != false {
+		t.Errorf("added again: %d %v", code, answer)
 	}
 }
 
