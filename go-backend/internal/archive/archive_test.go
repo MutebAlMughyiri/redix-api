@@ -344,6 +344,10 @@ func TestAC58_6_AnArchiveOfAnEarlierReleaseIsBroughtUp(t *testing.T) {
 			}
 		}
 		tables["project_permissions"] = held
+		// Release 8 kept whether an item's column was hidden, which 00039 dropped (redix-api #111 D7): an archive of then holds it.
+		for _, column := range tables["item_columns"].([]any) {
+			column.(map[string]any)["is_hidden"] = 0
+		}
 	})
 	taken := a.rowsNow()
 	a.Ask("POST", a.path()+"/categories", `{"name":"الحديد"}`, a.token)
