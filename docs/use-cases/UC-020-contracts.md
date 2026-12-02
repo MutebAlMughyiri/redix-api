@@ -37,29 +37,29 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Finance adds a contract with its contractor, item and value (FR-07) | `contracts.Routes.add` | `FinanceAddsAContractWithItsContractorItemAndValue` |
-| A new contract has its whole value remaining | `ContractMoney` | `ANewContractHasItsWholeValueRemaining` |
+| Finance adds a contract with its contractor, item and value (FR-07) | `contracts.Routes.add` | `TestFR07_FinanceAddsAContractWithItsContractorItemAndValue` |
+| A new contract has its whole value remaining | `ContractMoney` | `TestFR07_FinanceAddsAContractWithItsContractorItemAndValue` |
 | The remaining is the value less what was paid inside (AC-07.1, BR-04) | `contracts.Remaining` | `TheRemainingIsTheValueLessWhatWasPaidInsideTheContract` |
 | A payment beyond the value leaves a negative remaining, with an alert (AC-07.1) | `contracts.Overrun` | `APaymentBeyondTheValueLeavesANegativeRemainingWithAnAlert` |
 | An open-value contract adds up, with no remaining and no alert (AC-07.2) | `contracts.Remaining`, `IsOverrunBy` | `AnOpenValueContractAddsUpWithNoRemainingAndNoAlert` |
-| An open-value contract keeps no value | `contracts.Terms.into` | `AnOpenValueContractKeepsNoValue` |
-| A value is above zero, with at most two decimals (NFR-04) | `contracts.Terms.refusal`, `Money` | `AValueIsAboveZeroWithAtMostTwoDecimals` |
-| A unit price and a quantity are not below zero, with at most two decimals | `contracts.Terms.refusal`, `Money` | `AUnitPriceAndAQuantityAreNotBelowZeroWithAtMostTwoDecimals` |
-| Notes have at most 1000 characters | `contracts.Terms.refusal` | `NotesHaveAtMost1000Characters` |
-| The contractor is an active supplier of the project (BR-15, BR-33) | `contracts.refusalOfParties` | `TheContractorIsAnActiveSupplierOfTheProject` |
-| The item takes contractor payments (the issue's precondition) | `structure.Offers` | `TheItemTakesContractorPayments`, `ADisabledItemTakesNoNewContract` |
-| An amendment changes the terms and keeps the contractor | `contracts.Routes.amend` | `AnAmendmentChangesTheTermsAndKeepsTheContractor`, `AnAmendmentCanMakeAContractOpenValue`, `AnAmendmentAnswersAsAddingDoes` |
+| An open-value contract keeps no value | `contracts.Terms.into` | `TestAC07_2_AnOpenValueContractKeepsNoValue` |
+| A value is above zero, with at most two decimals (NFR-04) | `contracts.Terms.refusal`, `Money` | `TestNFR04_AContractsFiguresAndNotesAreChecked` |
+| A unit price and a quantity are not below zero, with at most two decimals | `contracts.Terms.refusal`, `Money` | `TestNFR04_AContractsFiguresAndNotesAreChecked` |
+| Notes have at most 1000 characters | `contracts.Terms.refusal` | `TestNFR04_AContractsFiguresAndNotesAreChecked` |
+| The contractor is an active supplier of the project (BR-15, BR-33) | `contracts.refusalOfParties` | `TestBR15_TheContractorIsAnActiveSupplierAndTheItemTakesContractorPayments` |
+| The item takes contractor payments (the issue's precondition) | `structure.Offers` | `TestBR15_TheContractorIsAnActiveSupplierAndTheItemTakesContractorPayments` |
+| An amendment changes the terms and keeps the contractor | `contracts.Routes.amend` | `TestUC020_AnAmendmentChangesTheTermsAndKeepsTheContractor` |
 | A contract answers what will remain once its waiting payments are approved, and the word of how it stands - disabled, overrun, open value, not started, running - which the app and the web show and no longer work out (findings row 297) | `contracts.List`, `standingWordKeyOf`, `StandingOf` | `TestR297_AContractSaysHowItStands`, `TestR297_WhatRemainsOnceApprovedCountsWhatWaits` |
-| A contract answers its parties, and whether any payment names it | `ContractView`, `contracts.Routes.list` | `AContractAnswersItsPartiesAndThatItHasNoPayments` |
-| A contract's contractor and item change while it has no payments, in the History table, old and new; new ones answer as adding does | `contracts.Routes.amend`, `amendContractRequest` | `AContractsPartiesChangeWhileItHasNoPaymentsAndTheHistoryShowsThemOldAndNew`, `NewPartiesAnswerAsAddingDoes` |
-| Any payment, even a draft or a rejected one, holds them, and a refusal changes nothing; the terms can still change | `contracts.Routes.amend` | `AContractWithAnyPaymentKeepsItsPartiesAndChangesNothing`, `AContractWithAPaymentStillChangesItsTerms` |
-| Every change of a contract is in the History table | `contracts.keep` | `EveryChangeOfAContractIsInTheHistory` |
-| Disabled, it stays on the list, never deleted | No delete route | `ADisabledContractStaysOnTheListAndCanBeEnabled` |
-| Contracts show in the order added | `contracts.Routes.list` | `ContractsShowInTheOrderTheyWereAdded` |
-| Everyone with access reads them; only Finance changes them (BR-31) | `access.ReadProject`, `ManageSettings` | `EveryoneWithAccessReadsContractsAndOnlyFinanceChangesThem` |
-| One project's contracts are never another's (BR-33) | `access.Gate.Needs`, the `ContractOf` query, by id and project | `OneProjectsContractsAreNeverAnothers` |
-| A copied project starts with no contracts (AC-05.2) | `structure.Copy` copies only structure | `ACopiedProjectStartsWithNoContracts` |
-| A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `AFinishedProjectRefusesEveryChangeAndStaysReadable` |
+| A contract answers its parties, and whether any payment names it | `ContractView`, `contracts.Routes.list` | `TestFR07_FinanceAddsAContractWithItsContractorItemAndValue` |
+| A contract's contractor and item change while it has no payments, in the History table, old and new; new ones answer as adding does | `contracts.Routes.amend`, `amendContractRequest` | `TestUC020_AContractsPartiesChangeWhileItHasNoPaymentsAndAnyPaymentHoldsThem` |
+| Any payment, even a draft or a rejected one, holds them, and a refusal changes nothing; the terms can still change | `contracts.Routes.amend` | `TestUC020_AContractsPartiesChangeWhileItHasNoPaymentsAndAnyPaymentHoldsThem` |
+| Every change of a contract is in the History table | `contracts.keep` | `TestUC020_EveryChangeIsInTheHistoryADisabledContractStaysListedAndTheOrderIsTheAddingOrder` |
+| Disabled, it stays on the list, never deleted | No delete route | `TestUC020_EveryChangeIsInTheHistoryADisabledContractStaysListedAndTheOrderIsTheAddingOrder` |
+| Contracts show in the order added | `contracts.Routes.list` | `TestUC020_EveryChangeIsInTheHistoryADisabledContractStaysListedAndTheOrderIsTheAddingOrder` |
+| Everyone with access reads them; only Finance changes them (BR-31) | `access.ReadProject`, `ManageSettings` | `TestBR31_BR33_AC04_1_WhoReadsAndChangesContracts` |
+| One project's contracts are never another's (BR-33) | `access.Gate.Needs`, the `ContractOf` query, by id and project | `TestBR31_BR33_AC04_1_WhoReadsAndChangesContracts` |
+| A copied project starts with no contracts (AC-05.2) | `structure.Copy` copies only structure | `TestR111_R10_ATemplateHoldsTheTablesAndColumnsAlone` |
+| A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `TestBR31_BR33_AC04_1_WhoReadsAndChangesContracts` |
 | FR-31: the contracts show each contract's value, what is paid and what is left, and an overrun, on the Contracts list the app and the web show; a contract's own report has its PDF and workbook, and the all-contracts files went (findings row 285, the owner, 1 Dec 2026) | `contracts.List`, `contracts.Remaining`, `contracts.Overrun` | `contracts.TestFR31_AContractAnswersWhatIsLeftOfItsValueAndAnOverrun` |
 
 ## On the web: Contracts (redix-api #170)

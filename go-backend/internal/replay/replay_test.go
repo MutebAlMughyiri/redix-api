@@ -191,7 +191,7 @@ var removedWithTheirFeature = []string{"EntryFileTests.AC_49_2_D6_TheQrCodesMatc
 	"SuppliersTests.ADisabledSupplierStillHoldsItsVatNumber", "SuppliersTests.APendingSupplierAlreadyHoldsItsVatNumber",
 	"SuppliersTests.AVatNumberAlreadyInTheRegisterIsRefusedToFieldNamingItsSupplier", "SuppliersTests.AVatNumberAnotherSupplierHoldsIsRefusedNamingThatSupplier",
 	"SuppliersTests.AnEditToANumberAnotherSupplierHoldsIsRefused", "MoneyMovementTests.AReconciliationNeedsEveryActiveAccountAndNoOtherProjects",
-	"ColumnsTests.AnEarlierProjectsColumnsAreCopiedWithoutWhatItDeleted", "ContractsTests.ACopiedProjectStartsWithNoContracts",
+	"ColumnsTests.AnEarlierProjectsColumnsAreCopiedWithoutWhatItDeleted",
 	"PartnersTests.ACopiedProjectStartsWithNoPartners",
 	"CategoriesTests.WhatWasDisabledInTheEarlierProjectIsNotCopied", "CategoriesTests.TheTemplateItselfCannotBeNamedAsAnEarlierProject",
 	"CategoriesTests.AProjectCopiedFromAnEarlierOneTakesItsStructureAtApproval", "CategoriesTests.AnEarlierProjectTheCallerCannotReadCannotBeCopied",
