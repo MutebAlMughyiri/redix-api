@@ -46,27 +46,27 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | Findings row 357: the accounts an entry may name have one owner, the picker's and recording's: an active one the person holds, any active one with `ChargeAnyAccount`, any active one for revenue; `GET /accounts/offered` lists an expense's, the web's Add entry a revenue's too | `accounts.Offered`, `accounts.ListOf`, `entries.refusalOfPayment` | `web.TestWeb_R357_ARevenueEntryOffersTheActiveAccountsRecordingTakes` |
 | An edit is `PUT` on the account's own route, and a `POST` to it answers `405` and changes nothing (redix-api #98) | the router | `TestR98_AnEditIsPutAndAPostToItIsRefused` |
 | A delete is `DELETE` on the account's own route; the old `POST …/delete` is gone (redix-api #98) | the router | `TestR98_ADeleteIsDeleteAndTheOldDeleteRouteIsGone` |
-| A bank account is added, holding nothing until an entry or a transfer moves money into it | `accounts.Routes.add` | `AccountsTests.FinanceAddsABankAccountWithItsOpeningBalance` |
-| A cash custody is held by someone in the project | `accounts.Routes.add`, `accounts.handTo` | `AccountsTests.FinanceAddsACashCustodyHeldBySomeoneInTheProject` |
-| A bank account may have a custodian | `accounts.Routes.refused` | `AccountsTests.ABankAccountMayHaveACustodian` |
+| A bank account is added, holding nothing until an entry or a transfer moves money into it | `accounts.Routes.add` | `TestFR10_R10_FinanceAddsAccountsHoldingNothingBanksFirstThenInTheOrderAdded` |
+| A cash custody is held by someone in the project | `accounts.Routes.add`, `accounts.handTo` | `TestFR10_R10_FinanceAddsAccountsHoldingNothingBanksFirstThenInTheOrderAdded` |
+| A bank account may have a custodian | `accounts.Routes.refused` | `TestFR10_R10_FinanceAddsAccountsHoldingNothingBanksFirstThenInTheOrderAdded` |
 | An overdrawn account may open below zero. **Retired with the opening balance (redix-app #89, 10 Nov 2026):** money enters an account only through entries and transfers | - | - |
-| A cash custody needs a custodian, on adding and on editing | `accounts.Routes.refused` | `AccountsTests.ACashCustodyNeedsACustodian`, `AnEditCannotLeaveACashCustodyWithNobody` |
-| A custodian must be in the project (BR-33) | `accounts.Routes.refused`, `users.Routes.member` | `AccountsTests.ACustodianMustBeInTheProject` |
-| An account needs a name of 1 to 100 characters | `accounts.Routes.refused` | `AccountsTests.AnAccountNeedsANameOfAtMost100Characters` |
+| A cash custody needs a custodian, on adding and on editing | `accounts.Routes.refused` | `TestAnAccountsNameAndCustodianAreCheckedOnAddingAndEditing` |
+| A custodian must be in the project (BR-33) | `accounts.Routes.refused`, `users.Routes.member` | `TestAnAccountsNameAndCustodianAreCheckedOnAddingAndEditing` |
+| An account needs a name of 1 to 100 characters | `accounts.Routes.refused` | `TestAnAccountsNameAndCustodianAreCheckedOnAddingAndEditing` |
 | An opening balance has two decimals (NFR-04) and a limit. **Retired with the opening balance (redix-app #89, 10 Nov 2026):** money enters an account only through entries and transfers | - | - |
-| An edit changes the name and the custodian; the type never changes | `accounts.Routes.edit`, `accounts.handTo` | `AccountsTests.AnEditChangesTheNameTheOpeningBalanceAndTheCustodian`, `AnEditCanLeaveABankAccountWithNobody` |
+| An edit changes the name and the custodian; the type never changes | `accounts.Routes.edit`, `accounts.handTo` | `TestR21_AnEditChangesTheNameAndTheCustodianAndIsInTheHistory` |
 | A changed opening balance is in the History table, old and new. **Retired with the opening balance (redix-app #89, 10 Nov 2026):** money enters an account only through entries and transfers | - | - |
-| An account an entry names still changes its name | `accounts.Routes.edit` | `AccountsTests.AnAccountWithAnEntryStillChangesItsName` |
-| A disabled account leaves entry and stays on the list (BR-15) | `accounts.ListOf` | `AccountsTests.ADisabledAccountLeavesEntryAndStaysOnTheList`, `EnablingBringsAnAccountBackIntoEntry` |
-| Banks come first, then in the order added | `accounts.ListOf` | `AccountsTests.BanksComeFirstThenInTheOrderTheyWereAdded` |
-| A custodian sees their custody and every other account, and changes none (AC-22.1, BR-31) | `accounts.ListOf`, `access.ManageSettings` | `AccountsTests.ACustodianSeesTheirCustodyAndEveryOtherAccountWithoutChangingThem` |
-| Field is offered only what they hold, and only while it is active (open question 4) | `accounts.ListOf` | `AccountsTests.FieldIsOfferedOnlyTheAccountsTheyHold`, `FieldHoldingNothingIsOfferedNothing`, `FieldIsNotOfferedADisabledAccountTheyHold` |
-| Finance is offered every active account | `access.ChargeAnyAccount` | `AccountsTests.FinanceIsOfferedEveryActiveAccount`, `FieldIsOfferedOnlyTheAccountsTheyHold` |
-| One project's accounts are never another's (BR-33) | `access.Gate.Needs`, `accounts.Routes.account` | `AccountsTests.OneProjectsAccountsAreNeverAnothers` |
-| A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `AccountsTests.AFinishedProjectRefusesEveryChangeAndStaysReadable` |
-| Everyone with access reads; only Finance changes | `access.ManageSettings` | `AccountsTests.EveryoneWithAccessReadsAccountsAndOnlyFinanceChangesThem` |
-| The people to choose among are the active ones, once each, with nothing but a name | `users.Routes.members` | `AccountsTests.TheMembersListNamesEachActivePersonOnceWithNothingElse`, `EveryoneWithAccessReadsTheMembersAndNobodyElse` |
-| AC-22.2, BR-39: an account is added with no opening balance and holds nothing until money moves into it; an approved entry or a transfer moves it, a draft, a waiting or a rejected entry never, and it may go below zero | `accounts.Add`, `accounts.Balances` | `AccountsTests.R10_FinanceAddsABankAccountThatHoldsNothingUntilMoneyMovesIntoIt`, `TestR2_R4_ABalanceMovesOnlyWithApprovedEntriesAndMayGoBelowZero` |
+| An account an entry names still changes its name | `accounts.Routes.edit` | `TestR21_AnEditChangesTheNameAndTheCustodianAndIsInTheHistory` |
+| A disabled account leaves entry and stays on the list (BR-15) | `accounts.ListOf` | `TestBR15_EachIsOfferedTheActiveAccountsTheyMayPayFrom` |
+| Banks come first, then in the order added | `accounts.ListOf` | `TestFR10_R10_FinanceAddsAccountsHoldingNothingBanksFirstThenInTheOrderAdded` |
+| A custodian sees their custody and every other account, and changes none (AC-22.1, BR-31) | `accounts.ListOf`, `access.ManageSettings` | `TestAC22_1_BR33_AC04_1_EveryoneReadsAccountsAndOnlyFinanceChangesThem` |
+| Field is offered only what they hold, and only while it is active (open question 4) | `accounts.ListOf` | `TestBR15_EachIsOfferedTheActiveAccountsTheyMayPayFrom` |
+| Finance is offered every active account | `access.ChargeAnyAccount` | `TestBR15_EachIsOfferedTheActiveAccountsTheyMayPayFrom` |
+| One project's accounts are never another's (BR-33) | `access.Gate.Needs`, `accounts.Routes.account` | `TestAC22_1_BR33_AC04_1_EveryoneReadsAccountsAndOnlyFinanceChangesThem` |
+| A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `TestAC22_1_BR33_AC04_1_EveryoneReadsAccountsAndOnlyFinanceChangesThem` |
+| Everyone with access reads; only Finance changes | `access.ManageSettings` | `TestAC22_1_BR33_AC04_1_EveryoneReadsAccountsAndOnlyFinanceChangesThem` |
+| The people to choose among are the active ones, once each, with nothing but a name | `users.Routes.members` | `TestTheMembersAreTheActiveOnesOnceEachWithANameAlone` |
+| AC-22.2, BR-39: an account is added with no opening balance and holds nothing until money moves into it; an approved entry or a transfer moves it, a draft, a waiting or a rejected entry never, and it may go below zero | `accounts.Add`, `accounts.Balances` | `TestFR10_R10_FinanceAddsAccountsHoldingNothingBanksFirstThenInTheOrderAdded`, `TestR2_R4_ABalanceMovesOnlyWithApprovedEntriesAndMayGoBelowZero` |
 | AC-22.3, BR-15: an account an entry, a check or a transfer names is not deleted, `accountInUse`, and may still be disabled; one nothing names is deleted, its history kept in its project | `accounts.Delete` | `TestR15_BR15_AnAccountIsDeletedOnlyWhenNothingNamesIt` |
 | AC-22.4, BR-40: nothing refuses an entry for its account's balance; when what waits on an account passes what it holds, the inbox says by how much, the shared line says the account falls short, and a transfer of the gap clears both | `entries.accountShortByOf` | `TestR2_R4_ABalanceMovesOnlyWithApprovedEntriesAndMayGoBelowZero`, `TestR5_D6_TheInboxSaysByHowMuchWhatWaitsIsShortOfItsAccount`, `TestR16_TheEntriesListCarriesTheShortfallADraftCountsItselfAndApprovalForgetsIt` |
 | AC-23.2, BR-41: a transfer to the same account, of no amount, touching a disabled account or another project's, or of more than the account holds is refused and nothing moves; one that passes counts at once in both balances and never in the surplus | `accounts.Transfer` | `TestR14_R26_D1_ATransferIsRefusedWhereItMayNotMoveAndNothingMoves`, `TestFR23_ATransferMovesMoneyBetweenTwoAccountsAtOnceAndNeverTheSurplus` |
