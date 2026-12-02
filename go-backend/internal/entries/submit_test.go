@@ -166,21 +166,15 @@ func TestUC028_WhoSendsWhichEntry(t *testing.T) {
 // D16: a contractor's payment kept as a draft is sent with or without its receipt, and waits on its contract.
 func TestD16_ADraftContractorPaymentIsSentWithOrWithoutItsReceiptAndWaitsOnItsContract(t *testing.T) {
 	a := approved(t, started)
-	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"مؤسسة الإتقان"}`, a.token)
-	a.Ask("PUT", a.path+"/items/"+a.item+"/type", `{"type":"both"}`, a.token)
-	a.Ask("POST", a.path+"/contracts", `{"supplierId":"`+testapi.Field(supplier, "id").(string)+`","itemId":"`+a.item+`","value":1000,"isOpenValue":false}`, a.token)
-	var contract string
-	if err := a.Database.Read.QueryRow("SELECT id FROM contracts").Scan(&contract); err != nil {
-		t.Fatal(err)
-	}
+	contract := a.contractOf("مؤسسة الإتقان", 1000)
 	var ids []string
 	for _, receipt := range []string{a.kept("receipt.pdf"), ""} {
 		id := uuid.NewString()
-		fields := map[string]any{"paymentMethodId": a.method}
+		fields := map[string]any{}
 		if receipt != "" {
 			fields["attachmentId"] = receipt
 		}
-		if code, answer := a.Ask("POST", a.path+"/entries", a.entryBody(id, a.item, contract, 300, false, fields), a.token); code != 201 {
+		if code, answer := a.Ask("POST", a.path+"/entries", a.paymentBody(id, contract, 300, false, fields), a.token); code != 201 {
 			t.Fatalf("payment draft: %d %v", code, answer)
 		}
 		ids = append(ids, id)

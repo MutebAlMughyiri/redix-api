@@ -4,6 +4,8 @@
 package entries_test
 
 import (
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -37,20 +39,35 @@ func (a project) rolesOf(entry string) []string {
 	return roles
 }
 
+// contractOf is a contract of the item with a new contractor named contractor, worth value, or of an open value when it is 0; its id.
+func (a project) contractOf(contractor string, value int) string {
+	a.t.Helper()
+	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"`+contractor+`"}`, a.token)
+	a.Ask("PUT", a.path+"/items/"+a.item+"/type", `{"type":"both"}`, a.token)
+	if code, answer := a.Ask("POST", a.path+"/contracts", fmt.Sprintf(`{"supplierId":"%v","itemId":"%s","value":%d,"isOpenValue":%t}`, testapi.Field(supplier, "id"), a.item,
+		value, value == 0), a.token); code != 200 {
+		a.t.Fatalf("the contract: %d %v", code, answer)
+	}
+	var contract string
+	if err := a.Database.Read.QueryRow("SELECT id FROM contracts WHERE supplier_id = ?", testapi.Field(supplier, "id")).Scan(&contract); err != nil {
+		a.t.Fatal(err)
+	}
+	return contract
+}
+
+// paymentBody is the request of a payment of amount on contract, sent for approval when submit, with what extra adds.
+func (a project) paymentBody(id, contract string, amount float64, submit bool, extra map[string]any) string {
+	fields := map[string]any{"paymentMethodId": a.method}
+	maps.Copy(fields, extra)
+	return a.entryBody(id, a.item, contract, amount, submit, fields)
+}
+
 // contractPayment is a contractor's payment of amount on a contract of the item, sent with the file receipt; the payment's id and the
 // contract's.
 func (a project) contractPayment(amount float64, receipt string) (string, string) {
 	a.t.Helper()
-	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"مؤسسة الإتقان"}`, a.token)
-	a.Ask("PUT", a.path+"/items/"+a.item+"/type", `{"type":"both"}`, a.token)
-	a.Ask("POST", a.path+"/contracts", `{"supplierId":"`+testapi.Field(supplier, "id").(string)+`","itemId":"`+a.item+`","value":34000,"isOpenValue":false}`, a.token)
-	var contract string
-	if err := a.Database.Read.QueryRow("SELECT id FROM contracts").Scan(&contract); err != nil {
-		a.t.Fatal(err)
-	}
-	id := uuid.NewString()
-	if code, answer := a.Ask("POST", a.path+"/entries", a.entryBody(id, a.item, contract, amount, true, map[string]any{"paymentMethodId": a.method,
-		"attachmentId": receipt}), a.token); code != 201 {
+	contract, id := a.contractOf("مؤسسة الإتقان", 34000), uuid.NewString()
+	if code, answer := a.Ask("POST", a.path+"/entries", a.paymentBody(id, contract, amount, true, map[string]any{"attachmentId": receipt}), a.token); code != 201 {
 		a.t.Fatalf("the payment: %d %v", code, answer)
 	}
 	return id, contract

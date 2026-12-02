@@ -49,6 +49,7 @@ func pagesOf(t *testing.T, document statement.Document) []string {
 	return pages
 }
 
+// FR-45: the periodic report's PDF keeps the statement's layout, its summary first and then a page per item.
 func TestAC_45_1_ThePdfHasThePeriodicSummaryThenAPagePerItem(t *testing.T) {
 	capital := capitalOf(partnerMoney{"سالم", 500})
 	report := reportOf(capital, item("الرسوم", "الرسوم والفواتير", subgroup("", row(100, "R1"))), item("بلاط", "التشطيب", subgroup("", row(30, "B1"))))

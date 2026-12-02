@@ -33,23 +33,23 @@ Both kinds of expense share `EntryRequest` and `EntryRecording`: the payment met
 
 ## Rules
 
-Tests are in `ContractorPaymentsTests`.
+The tests are Go's, in `internal/entries/contract_payments_test.go`.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| R11: a payment goes under its item's general subgroup, even when the item has named ones | `reports.detailsOf` | `R11_APaymentGoesUnderItsItemsGeneralSubgroupEvenWhenTheItemHasNamedOnes`, `ThePaymentTakesItsItemAndUnitFromTheContractInTheItemsGeneralSubgroup` |
-| AC-07.1: a real 30,000 leaves 4,000, and 5,000 more is saved with an alert and (1,000) | `ContractMoney`, `contracts.Remaining`, `IsOverrunBy` | `AC_07_1_ThePaymentsOfA34000ContractLeaveItsRemainingAndOneMoreOverrunsItWithAnAlertAndIsSaved` |
-| AC-07.2: an open-value contract only adds up | `Contract` | `AC_07_2_AnOpenValueContractAddsUpWithNoRemainingAndNoAlert` |
-| BR-10: only an approved payment is paid; a pending one waits beside it | `ContractMoney` | `BR_10_OnlyAnApprovedPaymentIsPaidAndAPendingOneWaitsBesideIt`, `ADraftAndARejectedPaymentCountForNothing` |
-| The alert counts what waits | `entries.contractForm.answer` | `TheAlertWhileEnteringCountsWhatWaitsSoTwoPendingPaymentsCannotOverrunUnseen` |
-| AC-13.1: outside the contract it enters the item total and leaves the remaining | `ContractMoney` | `AC_13_1_APaymentOutsideTheContractEntersTheItemTotalAndLeavesTheRemainingAlone` |
-| AC-14.1: a deduction of 136 reduces the item total and the paid | `entries.amountOf` | `AC_14_1_ADeductionOf136ReducesTheItemTotalAndThePaidOnTheContract` |
-| D14: a deduction says why in its notes | `entries.refusal` | `D14_ADeductionSaysWhyInItsNotes` |
-| D16: a payment is sent with no receipt, and writes no invoice row | `entries.Routes.record` | `D16_APaymentIsSentWithNoReceipt`, `D16_APaymentWritesNoInvoiceRow` |
-| A receipt is linked as a receipt; a file already on an entry is refused | `EntryRecording` | `TheReceiptIsLinkedAsAReceiptAndAFileAlreadyOnAnEntryIsRefused` |
-| AC-38.1: an item that takes no contractor payments | `structure.Offers` | `AC_38_1_AContractWhoseItemIsDisabledTakesNoPayment` |
-| Open question 4: only what the user may charge | `entries.refusal` | `OpenQuestion4_FieldChargesAnAccountTheyHoldAndNoOther` |
-| FR-41: its columns, and never a purchase's | `EntryAnswers` | `FR_41_ARequiredCustomColumnIsAskedOfAPaymentWhenSending`, `FR_41_WhatOnlyAPurchaseHoldsIsNeverAskedOfAPayment` |
-| What was typed; a disabled contract; a finished project; the History table; an id sent twice | `EntryRecording`, `ProjectChanges` | `WhatWasTypedIsRefusedWhenItCannotBeKept`, `ADisabledContractOrOneOfAnotherProjectIsRefused`, `AnEmptyIdIsRefused`, `AC_04_1_AFinishedProjectRecordsNoPayment`, `FR_21_APaymentIsInTheHistory`, `AC_16_3_APaymentSentAgainLandsOnce` |
-| Editing a waiting payment counts it once, keeps the contract's other waiting payments, and answers 200 | `contracts.MoneyOf` (`leftOut`), `entries.contractForm.answer` | `ContractorPaymentsTests.EditingAWaitingPaymentCountsItOnceKeepsTheOthersAndAnswersOk` |
-| FR-12: a contractor payment goes on its contract, which answers what is paid and what remains with it, an overrun alerted and still saved; its receipt is optional (redix-api #96 D16) | `contracts.StandingOf` | `ContractorPaymentsTests.AC_07_1_ThePaymentsOfA34000ContractLeaveItsRemainingAndOneMoreOverrunsItWithAnAlertAndIsSaved`, `D16_APaymentIsSentWithNoReceipt` |
+| R11: a payment goes under its item's general subgroup, even when the item has named ones | `entries.keepExpense` | `TestUC027_R11_D16_APaymentGoesUnderItsItemsGeneralTableAndItsFileIfAnyIsAReceiptOfItsOwn` |
+| AC-07.1: a real 30,000 leaves 4,000, and 5,000 more is saved with an alert and (1,000) | `ContractMoney`, `contracts.Remaining`, `IsOverrunBy` | `TestAC07_1_BR10_FR12_FR21_APaymentIsPaidOnceApprovedAndOneThatOverrunsIsSavedWithAnAlertCountingWhatWaits` |
+| AC-07.2: an open-value contract only adds up | `Contract` | `TestAC07_2_AC31_1_AnOpenValueContractAddsUpWithNothingRemainingAndAValuedOneLeavesItsValueLessWhatWasPaid` |
+| BR-10: only an approved payment is paid; a pending one waits beside it | `ContractMoney` | `TestAC07_1_BR10_FR12_FR21_APaymentIsPaidOnceApprovedAndOneThatOverrunsIsSavedWithAnAlertCountingWhatWaits`, `TestBR10_ADraftAndARejectedPaymentCountForNothing` |
+| The alert counts what waits | `entries.contractForm.answer` | `TestAC07_1_BR10_FR12_FR21_APaymentIsPaidOnceApprovedAndOneThatOverrunsIsSavedWithAnAlertCountingWhatWaits` |
+| AC-13.1: outside the contract it enters the item total and leaves the remaining | `ContractMoney` | `TestAC13_1_R129_R1_APaymentOutsideTheContractEntersTheItemsTotalLeavesTheRemainingAndPrintsItsPlace` |
+| AC-14.1: a deduction of 136 reduces the item total and the paid | `entries.amountOf` | `TestAC14_1_D14_ADeductionTakesFromThePaidAndTheItemsTotalAndSaysWhyInItsNotes` |
+| D14: a deduction says why in its notes | `entries.refusal` | `TestAC14_1_D14_ADeductionTakesFromThePaidAndTheItemsTotalAndSaysWhyInItsNotes` |
+| D16: a payment is sent with no receipt | `entries.Routes.record` | `TestUC027_R11_D16_APaymentGoesUnderItsItemsGeneralTableAndItsFileIfAnyIsAReceiptOfItsOwn` |
+| A receipt is linked as a receipt; a file already on an entry is refused | `EntryRecording` | `TestUC027_R11_D16_APaymentGoesUnderItsItemsGeneralTableAndItsFileIfAnyIsAReceiptOfItsOwn` |
+| AC-38.1: an item that takes no contractor payments | `structure.Offers` | `TestUC027_NFR04_AC38_1_AC04_1_APaymentThatCannotBeKeptIsRefusedSayingWhy` |
+| Open question 4: only what the user may charge | `entries.refusal` | `TestUC027_NFR04_AC38_1_AC04_1_APaymentThatCannotBeKeptIsRefusedSayingWhy` |
+| FR-41: its columns, and never a purchase's | `EntryAnswers` | `TestFR41_R129_R3_APaymentIsAskedItsColumnsAndNothingOnlyAPurchaseHasAndAPurchaseNothingOnlyAPaymentHas` |
+| What was typed; a disabled contract; a finished project; the History table; an id sent twice | `EntryRecording`, `ProjectChanges` | `TestUC027_NFR04_AC38_1_AC04_1_APaymentThatCannotBeKeptIsRefusedSayingWhy`, `TestAC07_1_BR10_FR12_FR21_APaymentIsPaidOnceApprovedAndOneThatOverrunsIsSavedWithAnAlertCountingWhatWaits`, `TestAC16_3_APaymentSentAgainLandsOnce` |
+| Editing a waiting payment counts it once, keeps the contract's other waiting payments, and answers 200 | `contracts.MoneyOf` (`leftOut`), `entries.contractForm.answer` | `TestUC027_EditingAWaitingPaymentCountsItOnceKeepsTheOthersAndAnswersOk` |
+| FR-12: a contractor payment goes on its contract, which answers what is paid and what remains with it, an overrun alerted and still saved; its receipt is optional (redix-api #96 D16) | `contracts.StandingOf` | `TestAC07_1_BR10_FR12_FR21_APaymentIsPaidOnceApprovedAndOneThatOverrunsIsSavedWithAnAlertCountingWhatWaits`, `TestUC027_R11_D16_APaymentGoesUnderItsItemsGeneralTableAndItsFileIfAnyIsAReceiptOfItsOwn` |
