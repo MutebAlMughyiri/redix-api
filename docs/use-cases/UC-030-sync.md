@@ -11,15 +11,14 @@
 | `GET /projects/{id}/sync?since={stamp}` | A stamp, and every list by the address the app reads it at. The current stamp answers no lists |
 | `GET /projects/{id}/entries/mine` | Where the caller's own entries stand, newest first |
 
-Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/Class.Name`; one named `Test…` is Go's own.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A first sync answers every list | `sync.read` | `SyncTests.AFirstSyncAnswersEveryListAtTheAddressTheAppReadsItAt` |
-| A kept list is what its own read answers | `sync.read` | `SyncTests.EachListHoldsWhatItsOwnReadAnswers` |
-| Nothing changed answers nothing | `sync.Map` | `SyncTests.NothingChangedAnswersNoLists` |
-| AC-05.1: an item Finance added reaches the field at the next sync, in its offered lists and in Add entry's table list (`entry-tables`), with no online visit to Add entry first | `sync.read` | `SyncTests.AC_05_1_AnItemFinanceAddedReachesTheFieldAtTheNextSync` |
-| A row leaving a list changes the stamp too | `sync.Map` | `SyncTests.ARowThatLeftAListChangesTheStampToo` |
-| The field keeps only the accounts they may charge | `accounts.ListOf` | `SyncTests.TheFieldKeepsOnlyTheAccountsTheyMayCharge` |
-| Each person keeps only their own entries' status | `entries.Routes.mine` | `SyncTests.EachPersonKeepsOnlyTheStatusOfTheirOwnEntries` |
-| Someone outside the project gets nothing | The `ReadProject` policy | `SyncTests.SomeoneOutsideTheProjectGetsNothing` |
+| A first sync answers every list | `sync.read` | `TestUC030_AFirstSyncAnswersEveryListAtItsAddressHoldingWhatItsOwnReadAnswers` |
+| A kept list is what its own read answers | `sync.read` | `TestUC030_AFirstSyncAnswersEveryListAtItsAddressHoldingWhatItsOwnReadAnswers` |
+| Nothing changed answers nothing | `sync.Map` | `TestUC030_NothingChangedAnswersNoLists` |
+| AC-05.1: an item Finance added reaches the field at the next sync, in its offered lists and in Add entry's table list (`entry-tables`), with no online visit to Add entry first | `sync.read` | `TestAC05_1_AnItemFinanceAddedReachesTheFieldAtTheNextSync` |
+| A row leaving a list changes the stamp too | `sync.Map` | `TestUC030_ARowThatLeftAListChangesTheStampToo` |
+| The field keeps only the accounts they may charge | `accounts.ListOf` | `TestUC030_TheFieldKeepsOnlyTheAccountsTheyMayCharge` |
+| Each person keeps only their own entries' status | `entries.Routes.mine` | `TestUC030_EachPersonKeepsOnlyTheStatusOfTheirOwnEntries` |
+| Someone outside the project gets nothing | The `ReadProject` policy | `TestUC030_SomeoneOutsideTheProjectGetsNothing` |
