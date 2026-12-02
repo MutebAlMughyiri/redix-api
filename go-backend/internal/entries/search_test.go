@@ -9,17 +9,20 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
-
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
+	"github.com/google/uuid"
 )
 
 // sale is the project's sale item and its general table, which revenue goes on.
-func (a project) sale() (item, table string) {
+func (a project) sale() (item, table string) { return a.itemOf(structure.Sale) }
+
+// itemOf is the project's item of type itemType and its general table.
+func (a project) itemOf(itemType structure.ItemType) (item, table string) {
 	a.t.Helper()
 	project := strings.TrimPrefix(a.path, "/projects/")
-	if err := a.Database.Read.QueryRow(`SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ? AND items.type = 3`,
-		project).Scan(&item); err != nil {
+	if err := a.Database.Read.QueryRow(`SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ? AND items.type = ?`,
+		project, int64(itemType)).Scan(&item); err != nil {
 		a.t.Fatal(err)
 	}
 	if err := a.Database.Read.QueryRow(`SELECT id FROM subgroups WHERE item_id = ?`, item).Scan(&table); err != nil {

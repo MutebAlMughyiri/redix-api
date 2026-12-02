@@ -55,8 +55,8 @@ Tests are in `internal/entries/submit_test.go`; a name with its class before it 
 | NFR-05: a list of 1,000 entries answers within two seconds, and the periodic report holding them is issued within five (measured 27 Nov 2026: 165 ms and 214 ms) | `entries.Routes.list`, `reports.Routes.issue` | `entries_test.TestNFR05_AThousandEntriesAreListedWithinTwoSecondsAndTheirReportIssuedWithinFive` |
 | Findings row 383: a page begins after the entry its `before` names, wherever it falls among the batches; an id the project holds no entry by answers `unknownEntry` | `entries.startOf` | `entries_test.TestR383_APageBeginsAfterTheEntryItsBeforeNames` |
 | An entry reads back whole | `ViewOfAsync` | `TestUC028_ReadingADraftAnswersWhatItsKindHasAndEmptyForTheRest`, `ReadingACreditNoteAnswersWhatItIsLinkedTo` |
-| A rejected revenue or partner entry is sent again and waits once more; it has no columns to check | `entries.Routes.missingOf` | `RevenueTests.ARejectedRevenueEntryIsSentAgainAndWaitsOnceMore` |
-| BR-31: one partner's money read by its id answers 404 to anyone the partner's table is not ticked for (#184); the list and the single read share one filter | `entries.Routes.seenBy`, `Read` | `RevenueTests.BR_31_OnePartnersMoneyReadByItsIdIsLeftToThatPartnerAndWhoeverSeesAllCapital` |
+| A rejected revenue or partner entry is sent again and waits once more; it has no columns to check | `entries.Routes.missingOf` | `TestARejectedRevenueEntryIsSentAgainAndWaitsOnceMore` |
+| BR-31: one partner's money read by its id answers 404 to anyone the partner's table is not ticked for (#184); the list and the single read share one filter | `entries.Routes.seenBy`, `Read` | `TestBR31_OneListHoldsRevenueAndPartnersMoneyAndAPartnersOnlyForWhoeverSeesIt` |
 
 ## On the web: the entries and the details panel (redix-api #166)
 

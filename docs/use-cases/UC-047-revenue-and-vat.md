@@ -26,22 +26,22 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| D23: a refund is plain revenue that raises revenue and surplus | `RevenueTable` | `RevenueTests.D23_ARefundIsPlainRevenueThatRaisesRevenueAndSurplus` |
-| UC-026: a credit note and a reversal take away from the statement what their bills counted | `entries.VatQuarters` | `RevenueTests.UC_026_ACreditNoteAndAReversalTakeAwayFromTheStatementWhatTheirBillsCounted` |
-| Other revenue reaches its account; a revenue entry has no period since findings row 149 | `RevenueTable`, `AccountMoney` | `RevenueTests.OtherRevenueReachesItsAccount` |
-| Only whoever moves money records revenue | `MapProjectChanges(MoveMoney)` | `RevenueTests.OnlyWhoeverMovesMoneyRecordsRevenue` |
-| FR-28: revenue goes on a revenue item's table, and an entry on an expense table is an expense (redix-api #110) | `entries.offered` | `RevenueTests.FR_28_RevenueGoesOnARevenueItemAndAnExpenseTablesEntryIsAnExpense` |
-| AC-46.7: the summary keeps revenue categories apart from expense ones | `reports.SummaryOf` | `RevenueTests.AC_46_7_TheSummaryKeepsRevenueCategoriesApartFromExpenseOnes` |
-| BR-06, AC-46.7: the summary's revenue side is its revenue categories, رأس المال first as the structure orders it (redix-api #109), adding up to the revenue for every reader, as the periodic report's does | `reports.SummaryOf`, `ItemTotals` | `RevenueTests.BR_06_TheSummaryGivesEveryReaderTheCapitalSoTheRevenueSideAddsUpToTheRevenue` |
-| Removing an approved sale takes it out of the revenue | `entries.Routes.delete` | `RevenueTests.App_119_RemovingASaleTakesItOutOfTheRevenue` |
-| The entries list holds revenue and partners' money with their status; a partner's money shows only to whoever sees all capital, or to that partner (BR-31) | `entries.Routes.rows` | `RevenueTests.OneList_TheEntriesListHoldsRevenueAndPartnersMoneyWithTheirStatus`, `BR_31_InTheEntriesListAPartnerSeesTheirOwnMoneyAndNoOneElses` |
+| D23: a refund is plain revenue that raises revenue and surplus | `RevenueTable` | `TestD23_AC28_1_ARefundIsPlainRevenueThatRaisesRevenueAndSurplus` |
+| UC-026: a credit note and a reversal take away from the statement what their bills counted | `entries.VatQuarters` | `TestAC32_1_AC32_2_D19_UC026_TheStatementListsTheApprovedPurchasesPerQuarter` |
+| Other revenue reaches its account; a revenue entry has no period since findings row 149 | `RevenueTable`, `AccountMoney` | `TestR10_FR28_RevenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount` |
+| Only whoever moves money records revenue | `MapProjectChanges(MoveMoney)` | `TestOnlyWhoeverMovesMoneyRecordsRevenueOnAnItemTheListOffers` |
+| FR-28: revenue goes on a revenue item's table, and an entry on an expense table is an expense (redix-api #110) | `entries.offered` | `TestR10_FR28_RevenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount` |
+| AC-46.7: the summary keeps revenue categories apart from expense ones | `reports.SummaryOf` | `TestAC46_7_BR06_TheSummarysRevenueCategoriesAddUpToTheRevenueForEveryReader` |
+| BR-06, AC-46.7: the summary's revenue side is its revenue categories, رأس المال first as the structure orders it (redix-api #109), adding up to the revenue for every reader, as the periodic report's does | `reports.SummaryOf`, `ItemTotals` | `TestAC46_7_BR06_TheSummarysRevenueCategoriesAddUpToTheRevenueForEveryReader` |
+| Removing an approved sale takes it out of the revenue | `entries.Routes.delete` | `TestApp119_RemovingAnApprovedSaleTakesItOutOfTheRevenue` |
+| The entries list holds revenue and partners' money with their status; a partner's money shows only to whoever sees all capital, or to that partner (BR-31) | `entries.Routes.rows` | `TestBR31_OneListHoldsRevenueAndPartnersMoneyAndAPartnersOnlyForWhoeverSeesIt` |
 | redix-app #83: an entry on the list carries its description, the account it was paid from or reached and, for an expense, its payment method, which the app's shared text holds | `entries.rowView`, `entries.facts.row` | `TestRow201_UC083_AnEntryRowReadsItselfAndTheListGivesTheNewestAsAsked` |
-| A waiting revenue or partner entry is deleted with everything it holds | `entries.removeRows` | `RevenueTests.OneList_AWaitingRevenueOrPartnerEntryIsDeletedWithEverythingItHolds` |
-| The revenue list and the sales invoice are gone | `entries.Map` | `RevenueTests.NoRevenueList_TheRevenueListAndTheSalesInvoiceAreGone` |
-| AC-32.1, D19: the statement lists approved purchases with their supplier and what was bought | `entries.VatQuarters` | `RevenueTests.AC_32_1_D19_TheStatementListsApprovedPurchasesWithTheirSupplierAndWhatWasBought` |
-| AC-32.2: a custom period across quarters has a section per quarter | `entries.VatQuarters` | `RevenueTests.AC_32_2_ACustomPeriodAcrossQuartersHasASectionPerQuarter`, `APeriodEndingBeforeItStartsIsRefused` |
-| Revenue takes its item as the table list offers it: an item of a disabled category answers `unknownItem` | `structure.Offers` | `RevenueTests.RevenueOnAnItemOfADisabledCategoryIsRefusedAsTheTableListHidesIt` |
-| AC-28.1: a VAT refund is plain revenue, raising revenue and the surplus; it has no quarter, so no difference with a quarter's VAT is shown (redix-api #96 D23) | `accounts.FiguresOf` | `RevenueTests.D23_ARefundIsPlainRevenueThatRaisesRevenueAndSurplus` |
+| A waiting revenue or partner entry is deleted with everything it holds | `entries.removeRows` | `TestAWaitingRevenueOrPartnerEntryIsDeletedWithEverythingItHolds` |
+| The revenue list and the sales invoice are gone | `entries.Map` | `TestTheRevenueListAndTheSalesInvoiceAreGone` |
+| AC-32.1, D19: the statement lists approved purchases with their supplier and what was bought | `entries.VatQuarters` | `TestAC32_1_AC32_2_D19_UC026_TheStatementListsTheApprovedPurchasesPerQuarter` |
+| AC-32.2: a custom period across quarters has a section per quarter | `entries.VatQuarters` | `TestAC32_1_AC32_2_D19_UC026_TheStatementListsTheApprovedPurchasesPerQuarter` |
+| Revenue takes its item as the table list offers it: an item of a disabled category answers `unknownItem` | `structure.Offers` | `TestOnlyWhoeverMovesMoneyRecordsRevenueOnAnItemTheListOffers` |
+| AC-28.1: a VAT refund is plain revenue, raising revenue and the surplus; it has no quarter, so no difference with a quarter's VAT is shown (redix-api #96 D23) | `accounts.FiguresOf` | `TestD23_AC28_1_ARefundIsPlainRevenueThatRaisesRevenueAndSurplus` |
 | FR-32, FR-47: the VAT statement is its workbook, for the period asked, a sheet per quarter in Excel's own look, each approved purchase with its supplier's VAT number, and its VAT and its amount before VAT formulas on its total at the configured rate; a period ending before it starts answers `invalidPeriod` (redix-api #96 D5, D18, D19) | `reports.Routes.vatWorkbook`, `reports.vatWorkbookOf` | `reports.TestRow267_TheVatWorkbookIsInExcelsOwnLookCalibri11WithNoPageSetup`, `ReportFilesTests.R129_APurchaseWithNoSupplierIsOnTheVatStatementWithNoPartyAndNoVatNumber` |
 | BR-17, AC-32.3: a bill declared in a later quarter, and the exceptions list. **Retired 7 Nov 2026:** a bill is in the quarter of its date and there is no exceptions list; the workbook works the VAT out of every total, whatever its party's number, and the accountant clears a row a seller charged none on (the owner, redix-api #96 D18 to D20) | - | - |
 | FR-42, AC-42.1: the sales invoice. **Retired 8 Nov 2026:** the Revenue screen and the sales invoice were removed completely (the owner) | - | - |
