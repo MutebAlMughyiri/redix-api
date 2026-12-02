@@ -11,7 +11,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/limits"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
@@ -23,18 +22,14 @@ type Routes struct {
 	database db.DB
 	book     *access.Book
 	clock    clock.Clock
-	// shortest is the shortest password the config file allows, which a registering manager's keeps (REDIX_Passwords__MinimumLength, #97 D1).
-	shortest int
 }
 
-// Map routes the projects: listing and starting them for a working session; registering one with no session, perAddress times an hour; their
-// name, description, units and closing for whoever manages the project; the default project; and for the admin, the projects waiting and the
-// decision on each.
-func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Book, clock clock.Clock, perAddress *limits.Window, shortest int) {
-	p := Routes{database: database, book: book, clock: clock, shortest: shortest}
-	router.Handle("GET", "/projects", gate.Working(p.list))
-	router.Handle("POST", "/projects", gate.Working(p.create))
-	router.Handle("POST", "/projects/register", perAddress.PerAddress(p.register))
+// Map routes the projects: listing and starting them for a signed-in person; their name, description, units and closing for whoever manages the
+// project; the default project; and for the admin, the projects waiting and the decision on each.
+func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Book, clock clock.Clock) {
+	p := Routes{database: database, book: book, clock: clock}
+	router.Handle("GET", "/projects", gate.SignedIn(p.list))
+	router.Handle("POST", "/projects", gate.SignedIn(p.create))
 	router.Handle("GET", "/projects/registered", gate.Needs(access.ApproveProjects, p.waiting))
 	router.Handle("POST", "/projects/{projectId:guid}/approve", gate.Needs(access.ApproveProjects, p.approve))
 	router.Handle("POST", "/projects/{projectId:guid}/reject", gate.Needs(access.ApproveProjects, p.reject))
@@ -42,13 +37,13 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Boo
 	router.Handle("PUT", "/projects/{projectId:guid}", manage(p.rename))
 	router.Handle("PUT", "/projects/{projectId:guid}/description", manage(p.describe))
 	router.Handle("PUT", "/projects/{projectId:guid}/time-zone", manage(p.setTimeZone))
-	router.Handle("GET", "/time-zones", gate.Working(p.timeZones))
+	router.Handle("GET", "/time-zones", gate.SignedIn(p.timeZones))
 	router.Handle("POST", "/projects/{projectId:guid}/units", manage(p.addUnit))
 	router.Handle("PUT", "/projects/{projectId:guid}/units/{unitId:guid}", manage(p.renameUnit))
 	router.Handle("DELETE", "/projects/{projectId:guid}/units/{unitId:guid}", manage(p.deleteUnit))
 	router.Handle("POST", "/projects/{projectId:guid}/close", manage(p.close))
 	router.Handle("POST", "/projects/{projectId:guid}/default", gate.Needs(access.ReadProject, p.setDefault))
-	router.Handle("DELETE", "/projects/default", gate.Working(p.removeDefault))
+	router.Handle("DELETE", "/projects/default", gate.SignedIn(p.removeDefault))
 }
 
 // list is the projects the person may read, and those they started or were made inactive in, the active first, the latest start first
@@ -80,26 +75,6 @@ func (p Routes) create(w http.ResponseWriter, r *http.Request, caller access.Cal
 	}
 	w.Header().Set("Location", "/projects/"+projectID.String())
 	p.answer(w, r, http.StatusCreated, projectID, caller.UserID)
-}
-
-// register lets someone with no account register a project and become its manager (UC-066): the project's refusals as creating one answers them, then
-// the new user's; 201 with the project as its manager sees it.
-func (p Routes) register(w http.ResponseWriter, r *http.Request) {
-	var request Registration
-	if !web.Read(w, r, &request) {
-		return
-	}
-	registered, status, refusal, err := Register(r.Context(), p.database, p.clock.Now(), request, p.shortest)
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	if refusal != "" {
-		problem.Refuse(w, r, status, refusal)
-		return
-	}
-	w.Header().Set("Location", "/projects/"+registered.ProjectID.String())
-	p.answer(w, r, http.StatusCreated, registered.ProjectID, registered.ManagerID)
 }
 
 // waiting is the projects waiting for the admin, the earliest start first, each with its manager (RegistrationEndpoints.Waiting).

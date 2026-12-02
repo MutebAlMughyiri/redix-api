@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 )
 
@@ -36,40 +35,33 @@ func count(t *testing.T, database db.DB, query string) int {
 	return n
 }
 
-func TestBR29_AnEmptyDatabaseGetsItsAdminWhoMustChangeThePasswordAndMayApproveProjects(t *testing.T) {
+// BR-29, redix-api #190 D2: an empty database gets its admin, whose email the settings name, called by it, and who may approve projects.
+func TestBR29_R190_D2_AnEmptyDatabaseGetsItsAdminByTheirEmailWhoMayApproveProjects(t *testing.T) {
 	database := emptyDatabase(t)
-	if err := SeedAdmin(context.Background(), database, "real-admin", "Temporary-1", now); err != nil {
+	if err := SeedAdmin(context.Background(), database, "admin@redix.example", now); err != nil {
 		t.Fatal(err)
 	}
-	var hash string
-	var mustChange bool
-	if err := database.Read.QueryRow("SELECT password_hash, must_change_password FROM users WHERE username = 'real-admin'").Scan(&hash, &mustChange); err != nil {
-		t.Fatal(err)
-	}
-	if !mustChange || credentials.Check(hash, "Temporary-1") != credentials.Right {
-		t.Errorf("must change %v, password checks %v", mustChange, credentials.Check(hash, "Temporary-1"))
-	}
-	if got := count(t, database, "SELECT count(*) FROM system_permissions WHERE permission = 'ApproveProjects'"); got != 1 {
-		t.Errorf("approvers: %d", got)
+	if got := count(t, database, `SELECT count(*) FROM users JOIN system_permissions ON system_permissions.user_id = users.id
+		WHERE email = 'admin@redix.example' AND display_name = 'admin@redix.example' AND permission = 'ApproveProjects'`); got != 1 {
+		t.Errorf("admins: %d", got)
 	}
 }
 
 func TestBR29_ADatabaseWithUsersGetsNoSecondAdmin(t *testing.T) {
 	database := emptyDatabase(t)
-	if err := SeedAdmin(context.Background(), database, "real-admin", "Temporary-1", now); err != nil {
-		t.Fatal(err)
-	}
-	if err := SeedAdmin(context.Background(), database, "other-admin", "Temporary-2", now); err != nil {
-		t.Fatal(err)
+	for _, email := range []string{"admin@redix.example", "other@redix.example"} {
+		if err := SeedAdmin(context.Background(), database, email, now); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if got := count(t, database, "SELECT count(*) FROM users"); got != 1 {
 		t.Errorf("users: %d", got)
 	}
 }
 
-func TestBR29_NoAdminIsMadeWithoutAUsername(t *testing.T) {
+func TestBR29_NoAdminIsMadeWithoutAnEmail(t *testing.T) {
 	database := emptyDatabase(t)
-	if err := SeedAdmin(context.Background(), database, "", "Temporary-1", now); err != nil {
+	if err := SeedAdmin(context.Background(), database, "", now); err != nil {
 		t.Fatal(err)
 	}
 	if got := count(t, database, "SELECT count(*) FROM users"); got != 0 {
@@ -77,12 +69,10 @@ func TestBR29_NoAdminIsMadeWithoutAUsername(t *testing.T) {
 	}
 }
 
-// redix-api #186 R7: the first admin's password is never kept as a setting, so an empty database with an admin's name and no password stops
-// the server, naming the variable, and makes no one with an empty password.
-func TestR186_R7_NoFirstAdminWithoutAPassword(t *testing.T) {
+// redix-api #190 D2: a first admin's email that is none stops the server, naming the variable, and makes no one.
+func TestR190_D2_NoFirstAdminWithAnEmailThatIsNone(t *testing.T) {
 	database := emptyDatabase(t)
-	err := SeedAdmin(context.Background(), database, "prod-admin", "", now)
-	if err == nil || !strings.Contains(err.Error(), "REDIX_Admin__Password") {
+	if err := SeedAdmin(context.Background(), database, "prod-admin", now); err == nil || !strings.Contains(err.Error(), "REDIX_Admin__Email") {
 		t.Errorf("err %v", err)
 	}
 	if got := count(t, database, "SELECT count(*) FROM users"); got != 0 {

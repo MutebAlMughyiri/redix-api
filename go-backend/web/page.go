@@ -32,8 +32,8 @@ type page struct {
 	host   string
 	view   view
 	assets assets
-	// person is the signed-in person's name, and email the address their account holds; "" before anyone signs in.
-	person, email string
+	// me is the signed-in person; the zero user before anyone signs in.
+	me store.User
 	// searching says whether the tab in front shows its search, and searchOpened that it was just opened, its field taking the cursor (#180).
 	searching, searchOpened bool
 	// caller is who is signed in, and what they hold; the zero caller before anyone is.
@@ -47,16 +47,12 @@ type page struct {
 	inTemplate bool
 	// defaultProject is the project the caller's sign-in opens straight into, starred in their list; uuid.Nil when none is (AC-37.1).
 	defaultProject uuid.UUID
-	// in shows the side menu and the tabs: someone is signed in with no temporary password left to change (AC-02.1).
+	// in shows the side menu and the tabs: someone is signed in.
 	in bool
-	// passwordMinimum is the shortest password the instance's config file sets (#97 D1), which a new password's field holds the browser to.
-	passwordMinimum int
 	// arriving plays the parts' motion once, in the answer to signing in (#161 R6).
 	arriving bool
-	// notice is the word key the sign-in form says above its fields, once, in the answer that brought it: after a reset, auth.passwordReset.
+	// notice is what Register new project's form says above its fields, once, in the answer that brought it: the project waits for the admin.
 	notice string
-	// google offers signing in with Google, where the instance is set up for it (redix-api #188 R7).
-	google bool
 	// details is what the shell's details panel shows when the whole shell is drawn: nothing, or the entry a notification opened.
 	details templ.Component
 	// said is what the change that brought the front tab there said, for the tab to show: Ask for permissions' sent, on My permissions.
@@ -64,7 +60,9 @@ type page struct {
 	// recordTitles name what the open record tabs show, which their titles say instead of their page's word: an item's report, its item (the
 	// owner, 23 Nov 2026).
 	recordTitles map[string]string
-	content      templ.Component
+	// google offers signing in with Google, where the instance is set up for it (redix-api #188 R7).
+	google  bool
+	content templ.Component
 }
 
 // words are one language's words by key (translations); a key with no word shows itself, so a missing word is seen, never hidden.
@@ -106,7 +104,7 @@ func (s site) pageIn(r *http.Request, language string) (page, error) {
 		host = r.Host
 	}
 	p := page{words: found, language: language, theme: themeOf(r), host: host, view: viewOf(r), assets: s.assets, details: templ.NopComponent,
-		passwordMinimum: s.SignIn.PasswordMinimumLength, google: s.Google.Ready()}
+		google: s.Google.Ready()}
 	p.content = emptyContent(p)
 	return p, nil
 }
@@ -115,7 +113,7 @@ func (s site) pageIn(r *http.Request, language string) (page, error) {
 // front, the only ones that show it (findings row 300). The error is the database's.
 func (s site) open(r *http.Request, p page, caller access.Caller) (page, error) {
 	p, err := s.identify(r, p, caller)
-	if err != nil || !p.in {
+	if err != nil {
 		return p, err
 	}
 	return s.front(r, p)
@@ -143,20 +141,14 @@ func (s site) front(r *http.Request, p page) (page, error) {
 
 // projectFree are the tabs that show while no project is chosen: the person's own. Every other one shows the project list until one is
 // chosen, as the phone opens no project's screen before (findings row 374).
-var projectFree = []string{"myHistory", "notifications", "registered", "registerProject", "changePassword", "templates"}
+var projectFree = []string{"myHistory", "notifications", "registered", "registerProject", "templates"}
 
-// identify is p for caller: their name, their projects and the one they work in; or the change-password form while a temporary password is left
-// to change (AC-02.1, #161 R13). Every action starts from it and reads only what it answers itself (findings row 300). The error is the
-// database's.
+// identify is p for caller: who they are, their projects and the one they work in. Every action starts from it and reads only what it answers
+// itself (findings row 300). The error is the database's.
 func (s site) identify(r *http.Request, p page, caller access.Caller) (page, error) {
-	user, err := s.Database.Queries().UserWithID(r.Context(), caller.UserID)
-	if err != nil {
+	var err error
+	if p.me, err = s.Database.Queries().UserWithID(r.Context(), caller.UserID); err != nil {
 		return p, err
-	}
-	p.person, p.email = user.DisplayName, user.Email
-	if caller.MustChangePassword {
-		p.content = changePasswordForm(p, "", caller.Username)
-		return p, nil
 	}
 	p.in, p.caller = true, caller
 	if p.projects, err = projects.List(r.Context(), s.Database.Queries(), s.Book, s.Clock.Now(), caller.UserID); err != nil {
@@ -275,9 +267,9 @@ func (p page) offers(name string) bool {
 // of the actual balances and the account history, from Accounts (#168); the partner history, from Partners (#169); an item's or a contract's
 // report, from a side's item reports, and a periodic report, from Reports (#171); My history, from My account in the status bar (#172,
 // findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); an item's Columns
-// and Tables, from its panel (#174); Notifications, from the top bar, and Change password and Registered projects, from Settings' list in My
+// and Tables, from its panel (#174); Notifications, from the top bar, and Registered projects and Templates, from Settings' list in My
 // account (#175, findings row 321).
-var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"partnerHistory", "partners.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"itemColumns", "columns.title"}, {"itemTables", "categories.tables"}, {"notifications", "notifications.title"}, {"changePassword", "myAccount.changePassword"}, {"registered", "registered.title"}, {"templates", "templates.title"}}
+var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"partnerHistory", "partners.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"itemColumns", "columns.title"}, {"itemTables", "categories.tables"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}, {"templates", "templates.title"}}
 
 // contents are what each built feature's tab shows, by its item's name; an item with none stands gray until its feature is built (#161 R15).
 var contents = map[string]tab{
@@ -319,7 +311,6 @@ var contents = map[string]tab{
 	"documents":         site.documentsTab,
 	"loadFile":          site.loadFileTab,
 	"retrieve":          site.retrieveTab,
-	"changePassword":    func(_ site, _ *http.Request, p page) (templ.Component, error) { return changePasswordTab(p), nil },
 }
 
 // tabTitle is what an open tab is called: the name of the record a record tab shows, when it names one, otherwise its page's word.
@@ -456,6 +447,9 @@ const listSelects = selectRow + `const row = event.target.closest('tr[hx-get]');
 // sayNoConnection is what a sign-in form shows when its request never reached the server: its refusal line says the form's no-connection word
 // (findings row 386).
 const sayNoConnection = `const message = this.querySelector('.refusal'); message.textContent = this.dataset.noConnection; message.hidden = false`
+
+// countDown counts the minute after a code down on the button that asks for another, which waits for its end (redix-api #190 B1).
+const countDown = `const button = this.querySelector('[data-again]'); let left = 60; const tick = () => { button.disabled = left > 0; button.textContent = left > 0 ? button.dataset.againIn.replace('{0}', '0:' + String(left).padStart(2, '0')) : button.dataset.again; if (left-- > 0) setTimeout(tick, 1000) }; tick()`
 
 // foldGroup folds a category's row open onto its items, or shut, on a side's item reports (the owner's redesign, 23 Nov 2026); foldKeys does it
 // for Enter and Space.

@@ -17,7 +17,10 @@ import (
 // exempt are the tables whose rows change with no History line, as in .NET, each with why.
 var exempt = map[string]string{
 	"devices":               "a session's device: signing in, renewing and signing out are recorded against the user (AuthEndpoints)",
-	"email_codes":           "an emailed code is a means, not a record: the reset or the new email it leads to is recorded (EmailCode)",
+	"email_codes":           "an emailed code is a means, not a record: the sign-in or the new email it leads to is recorded",
+	"blocked_installs":      "a device blocked for an hour is no change to the books (redix-api #190 B7)",
+	"google_codes":          "a Google sign-in's code for two minutes, its SignInByGoogle line written as it opens (redix-api #188 R8)",
+	"emails_sent":           "the day's count of emails is the mail service's budget, not a record (redix-api #190 B5)",
 	"history":               "History itself",
 	"notification_entries":  "the entry a notification opens, told with it",
 	"notifications":         "what someone is told is not a change to the books: what they are told of has its own line (NotificationsEndpoints)",

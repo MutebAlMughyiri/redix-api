@@ -18,17 +18,14 @@ const Lifetime = 15 * time.Minute
 // issuer is the issuer and audience of every REDIX token.
 const issuer = "redix"
 
-// Session is who an access token speaks for: the user, the device the session is open on, and whether the password must be changed first.
-// Nothing about permissions is in it: they are read on each request, so a change counts at once.
+// Session is who an access token speaks for: the user, and the device the session is open on. Nothing about permissions is in it: they are read on
+// each request, so a change counts at once.
 type Session struct {
-	UserID             uuid.UUID
-	Username           string
-	DeviceID           uuid.UUID
-	MustChangePassword bool
+	UserID   uuid.UUID
+	DeviceID uuid.UUID
 }
 
-// Tokens issues the access tokens an app sends with each request, and checks them, with the key in REDIX_Jwt__SigningKey; tokens .NET issued
-// with the same key are accepted, so a signed-in phone stays signed in (R5).
+// Tokens issues the access tokens an app sends with each request, and checks them, with the key in REDIX_Jwt__SigningKey.
 type Tokens struct {
 	key      []byte
 	clock    clock.Clock
@@ -46,12 +43,10 @@ func (t Tokens) Lasting(lifetime time.Duration) Tokens {
 	return t
 }
 
-// claims is what a token carries, under the names .NET gave them.
+// claims is what a token carries.
 type claims struct {
 	jwt.RegisteredClaims
-	Name               string `json:"name"`
-	DeviceID           string `json:"sid"`
-	MustChangePassword bool   `json:"mustChangePassword"`
+	DeviceID string `json:"sid"`
 }
 
 // Create is a signed access token for session, and the moment it expires.
@@ -59,15 +54,13 @@ func (t Tokens) Create(session Session) (string, time.Time) {
 	now := t.clock.Now()
 	expiresAt := now.Add(t.lifetime)
 	token, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"aud":                issuer,
-		"iss":                issuer,
-		"exp":                expiresAt.Unix(),
-		"iat":                now.Unix(),
-		"nbf":                now.Unix(),
-		"sub":                session.UserID.String(),
-		"name":               session.Username,
-		"sid":                session.DeviceID.String(),
-		"mustChangePassword": session.MustChangePassword,
+		"aud": issuer,
+		"iss": issuer,
+		"exp": expiresAt.Unix(),
+		"iat": now.Unix(),
+		"nbf": now.Unix(),
+		"sub": session.UserID.String(),
+		"sid": session.DeviceID.String(),
 	}).SignedString(t.key)
 	return token, expiresAt
 }
@@ -105,5 +98,5 @@ func (t Tokens) Check(token string) (Session, error) {
 	if userErr != nil || deviceErr != nil {
 		return Session{}, ErrNotValid
 	}
-	return Session{UserID: userID, Username: read.Name, DeviceID: deviceID, MustChangePassword: read.MustChangePassword}, nil
+	return Session{UserID: userID, DeviceID: deviceID}, nil
 }

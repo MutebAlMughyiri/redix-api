@@ -55,8 +55,6 @@ REDIX's own model, as the generated workbook lays it out (redix-api #130), with 
 
 ## Rules and where they live
 
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/<Class>.<name>`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | redix-api #128 D6: a loaded file's rows are numbered by their date, then the file's order, not the order of its tables | `projectfile.record` | `TestR128_D6_ALoadedFilesRowsAreNumberedByTheirDateThenTheFilesOrder` |

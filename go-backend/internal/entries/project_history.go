@@ -30,7 +30,7 @@ import (
 // record; and every line of one's own login.
 
 // What a line of the project history is filtered under (R5), then what a line of one's own history is.
-var areas = web.Enum{"entries", "accounts", "partners", "suppliers", "structure", "project", "people", "signIn", "password", "biometrics", "details"}
+var areas = web.Enum{"entries", "accounts", "partners", "suppliers", "structure", "project", "people", "signIn", "biometrics", "details"}
 
 // What a line of the project history says was done (D5).
 var actions = web.Enum{"created", "changed", "deleted", "disabled", "enabled", "drafted", "sent", "approved", "rejected", "restored", "registered",
@@ -42,8 +42,7 @@ var thingNames = web.Enum{"entry", "invoice", "file", "account", "custody", "tra
 	"periodicReport", "permission", "person", "roleName", "partnerSight", "permissionRequest", "tableSight", "template"}
 
 // What a line of one's own history says happened to one's login (R6).
-var loginKinds = web.Enum{"signIn", "signOut", "signInFailed", "locked", "passwordChanged", "passwordReset", "biometricsOn", "biometricsOff",
-	"created", "changed"}
+var loginKinds = web.Enum{"signIn", "fingerprint", "google", "signOut", "biometricsOn", "biometricsOff", "created", "changed"}
 
 // one is the value of enum named name.
 func one(enum web.Enum, name string) named { return named{int64(slices.Index(enum, name)), enum} }
@@ -520,8 +519,8 @@ func reasonOf(decisions []store.EntryDecision, entryID uuid.UUID, at moment.Mome
 // loginKind is what a line of a login says happened to it, and the kind of one's history it is filtered under.
 type loginKind struct{ kind, area string }
 
-var loginKindOf = map[string]loginKind{"SignIn": {"signIn", "signIn"}, "SignOut": {"signOut", "signIn"}, "SignInFailed": {"signInFailed", "signIn"},
-	"AccountLocked": {"locked", "signIn"}, "ChangePassword": {"passwordChanged", "password"}, "ResetPassword": {"passwordReset", "password"},
+var loginKindOf = map[string]loginKind{"SignIn": {"signIn", "signIn"}, "SignInByFingerprint": {"fingerprint", "signIn"},
+	"SignInByGoogle": {"google", "signIn"}, "SignOut": {"signOut", "signIn"},
 	"TurnOnBiometrics": {"biometricsOn", "biometrics"}, "TurnOffBiometrics": {"biometricsOff", "biometrics"}, "Create": {"created", "details"},
 	"Update": {"changed", "details"}}
 
@@ -561,7 +560,7 @@ func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, qu
 	return page(query, mine, each(keep, func(row store.History) LoginLine {
 		kind, gave := loginKindOf[row.Action], valuesIn(row.After)
 		var about []string
-		for _, field := range []string{"DisplayName", "Username", "Mobile", "Email"} {
+		for _, field := range []string{"DisplayName", "Mobile", "Email"} {
 			if text := gave.text(field); text != "" && row.Action == "Update" {
 				about = append(about, text)
 			}

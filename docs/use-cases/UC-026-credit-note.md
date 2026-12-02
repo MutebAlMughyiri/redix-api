@@ -20,7 +20,7 @@
 
 ## Rules
 
-Tests are in `internal/entries/credit_note_test.go`, beside `simple_expense_test.go`; the migration's is .NET's, replayed.
+Tests are in `internal/entries/credit_note_test.go`, beside `simple_expense_test.go`.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |

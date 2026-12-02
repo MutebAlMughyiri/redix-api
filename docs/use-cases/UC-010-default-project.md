@@ -4,7 +4,7 @@
 
 **What it is for:** opening the usual project straight after sign-in (FR-37): a default project always opens directly (the owner, 8 Nov 2026).
 **Who uses it:** anyone signed in, for themselves.
-**Issue:** redix-api #28; the app side is redix-app #29.
+**Issue:** redix-api #28; the app side is redix-app #29. My name and mobile: redix-api #190 D12, R2.
 
 ## Endpoints
 
@@ -23,8 +23,6 @@ A session answers `defaultProjectId`, the project sign-in opens; empty when ther
 
 ## Rules and where they live
 
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/<Class>.<name>`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | A default project is kept for the next session, which opens it (AC-37.1) | `projects.Routes.setDefault`, `projects.DefaultOf` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
@@ -37,39 +35,37 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | Removing the default leaves none, so sign-in shows the list | `projects.Routes.removeDefault` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
 | One user's default changes nothing for another | `projects.Routes.setDefault` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
 
-## My email in Settings
+## My email, name and mobile in Settings
 
-Settings › «بريدي» changes the signed-in person's own email (redix-api #127, AC-56.1, R3); the admin and whoever registered a project set theirs here (D6). Both routes need a working session.
+Settings › «بريدي» changes the signed-in person's own email (redix-api #127, AC-56.1, R3), and «اسمي وجوالي» their name and mobile (redix-api #190 R2, D12): a person with no name goes by their email until they type one, and may sign in by the mobile once it is kept. The routes need a session.
 
 | Endpoint | Purpose | Answers |
 | --- | --- | --- |
-| `POST /me/email` with `{ email }` | Sends a six-digit code to the new address, in the language of `Accept-Language`; the email stays as it was | `202`; `400` `emailInvalid`; `409` `emailTaken`; `429` asked too often (`EmailCodes:PermitsPerHour`) |
-| `POST /me/email/confirm` with `{ code }` | Makes the address the last code went to the person's email, ending every code sent before it | `204`; `400` `codeWrong`; `409` `emailTaken` |
+| `POST /me/email` with `{ email }` | Sends a code of four digits to the new address, in the language of `Accept-Language`, with the sign-in's rations (UC-002); the email stays as it was | `202`; `400` `emailInvalid`; `409` `emailTaken`; `429` `tooManyCodes`, `codesPaused` or `deviceBlocked` |
+| `POST /me/email/confirm` with `{ email, code }` | Makes the address the code went to the person's email | `204`; `400` `codeWrong` or `emailInvalid`; `409` `emailTaken` |
+| `PUT /me` with `{ displayName, mobile }` | Keeps the person's own name and mobile, each empty for none | `204`; `400` `invalidName` or `invalidMobile`; `409` `mobileTaken` |
 
-A session answers `email`, which Settings shows; empty while none is set. The codes are kept in `EmailCodes` (UC-002).
-
-Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/Class.Name`; one named `Test…` is Go's own.
+A session answers `email`, `displayName` and `mobile`, which Settings shows. The codes are kept in `email_codes` (UC-002).
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A new address holds only once its code is entered, and the old one until then (AC-56.1) | `auth.Codes.askToConfirm`, `auth.Codes.confirm`, the `email_codes` table | `MyEmailTests.AC_10_4_ANewAddressHoldsOnlyOnceItsCodeIsEnteredAndTheOldOneUntilThen`, `AC_56_1_AWrongCodeLeavesTheOldAddress` |
-| A new address holding ends the reset code sent to the old one; asking a code for a new address ends none while the old one holds (redix-api #127) | `auth.Codes.confirm`, `users.ChangeEmail` | `MyEmailTests.R127_ANewAddressHoldingEndsTheResetCodeSentToTheOldOne`, `R127_ACodeAskedForANewAddressEndsNoResetCodeWhileTheOldAddressHolds` |
-| A code of another purpose, or none asked for, confirms nothing | `auth.Codes.check` | `MyEmailTests.AC_10_4_AResetCodeConfirmsNoAddressAndNoCodeConfirmsNothing` |
-| The new address is well formed and no other account holds it, when asked and when confirmed (R9) | `users.RefusalOfEmail` | `MyEmailTests.R9_AnAddressAnotherAccountHoldsOrOneNotWellFormedIsRefusedAndNothingIsSent`, `R9_AnAddressAnotherAccountTookBeforeItsCodeWasEnteredIsRefused` |
-| The admin sets his email here and then resets his password with it (D6, R10) | `auth.Codes.askToConfirm`, `auth.Codes.confirm`, `auth.Codes.forgotPassword` | `MyEmailTests.D6_R10_TheAdminSetsHisEmailInSettingsAndThenResetsWithIt` |
-| The confirmation is in the language the phone asked in (AC-02.10) | `email.Send` | `MyEmailTests.AC_02_10_TheConfirmationIsInTheLanguageThePhoneAskedIn` |
-| A confirmed address is in the History table, by the person, with the old and the new (UC-005) | `auth.Codes.confirm` | `MyEmailTests.AConfirmedAddressIsInTheHistoryByThePersonWithTheOldAndTheNew` |
+| A new address holds only once its code is entered, and the old one until then; the change is in the History table, with the old and the new (AC-56.1, UC-005) | `auth.Codes.askToConfirm`, `auth.Codes.ConfirmEmail`, the `email_codes` table | `TestAC56_1_ANewEmailIsTheUsersOnceItsCodeIsTyped` |
+| The new address is well formed and no other account holds it, when asked and when confirmed (R9) | `users.RefusalOfEmail` | `TestAC56_1_AnEmailThatIsNotOneOrIsTakenIsRefused` |
+| The code is in the language the phone asked in (AC-02.10) | `email.Send` | `TestR127_ACodeIsEmailedInTheAskersLanguage` |
+| A person keeps their own name and mobile, a mobile another account holds refused (redix-api #190 R2, R17, D12) | `users.EditMine` | `TestR190_D12_R17_APersonWithNoNameGoesByTheirEmailUntilTheyTypeOne` |
 
-## On the web: My email (redix-api #175)
+## On the web: My email, My name and mobile (redix-api #175, #190)
 
-Settings shows the email the person's account holds, and My email asks for a new one in the details panel, as the app's two dialogs do: the new email and Send code, through `auth.Codes.AskToConfirmEmail`, the rule `POST /me/email` runs, one address asking only so often, the app's asks and the web's counted together; then the code sent to it and Save, through `auth.Codes.ConfirmEmail`, the rule `POST /me/email/confirm` runs. Kept, the panel closes and Settings shows the new email; refused, the form says why in the app's words: an email the rules refuse, one another account holds, or a code that is wrong or expired. Its pages are in `go-backend/web` (`myemail.go`, `myemail.templ`).
+Settings shows the email the person's account holds, and My email asks for a new one in the details panel, as the app's two dialogs do: the new email and Send code, through `auth.Codes.AskToConfirmEmail`, the rule `POST /me/email` runs, the app's asks and the web's counted together; then the code sent to it and Save, through `auth.Codes.ConfirmEmail`, the rule `POST /me/email/confirm` runs. Kept, the panel closes and Settings shows the new email; refused, the form says why in the app's words: an email the rules refuse, one another account holds, or a code that is wrong or expired. My name and mobile keeps both through `users.EditMine`, the rule `PUT /me` runs. Its pages are in `go-backend/web` (`myemail.go`, `myemail.templ`).
 
 | Page | Purpose | Answers |
 | --- | --- | --- |
 | `GET /details/my-email` | My email's first step | `200` the form |
 | `POST /my-email` | Sends a code to the `email` typed | `200` the code's step, or the form saying why not |
-| `POST /my-email/confirm` | Keeps the email the `code` was sent to | `200` the panel closed, Settings beside it; or the code's step saying why not |
+| `POST /my-email/confirm` | Keeps the `email` the `code` was sent to | `200` the panel closed, Settings beside it; or the code's step saying why not |
+| `GET /details/my-details`, `POST /my-details` | My name and mobile; keeps `name` and `mobile` | `200` the form; then the panel closed, Settings beside it; or the form saying why not |
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | My email sends a code to the new email and keeps it once the code comes back; an email another account holds, or a wrong code, is refused (AC-56.1) | `auth.Codes.AskToConfirmEmail`, `auth.Codes.ConfirmEmail` | `TestWeb_R175_UC010_MyEmailIsConfirmedWithTheEmailedCodeAsTheAppsDialogs` |
+| My name and mobile are kept from Settings, in the app's words when refused (redix-api #190 R2, D12) | `users.EditMine` | `TestWeb_R190_R2_D12_MyNameAndMobileAreKeptFromSettings` |

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
 	"github.com/google/uuid"
 )
 
@@ -18,14 +18,12 @@ var started = time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
 
 // member adds a person called name to the project, holding permissions, and is their id and a token of theirs.
 func (a project) member(name string, permissions ...string) (uuid.UUID, string) {
-	id := uuid.Must(uuid.NewV7())
-	a.Exec(`INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email)
-		VALUES (?, ?, ?, '', ?, 0, 0, '1900-01-01T00:00:00.0000000Z', '2026-11-01T10:00:00.0000000Z', '')`, id, id.String(), name, credentials.Hash("Patrol-chosen-2"))
+	id, token := a.Person(name)
 	for _, permission := range permissions {
 		a.Exec(`INSERT INTO project_permissions (id, project_id, user_id, permission) VALUES (?, ?, ?, ?)`, uuid.NewString(), strings.TrimPrefix(a.path, "/projects/"),
 			id, permission)
 	}
-	return id, a.Token(id, false)
+	return id, token
 }
 
 // lines is the page a history at path answers token, newest first.
@@ -171,26 +169,28 @@ func TestR5_AHistoryIsFilteredByKindAndPersonAndSearched(t *testing.T) {
 	}
 }
 
-// UC-069 R6 (R9, R14): «سجلي» is every line of one's own login, whoever wrote it, and never another's or a hash.
+// UC-069 R6 (R9, R14), redix-api #190 R8: «سجلي» is every line of one's own login, whoever wrote it - a sign-in by code, one by fingerprint -, and
+// never another's or a hash.
 func TestR6_MyHistoryIsMyOwnLoginsLinesAlone(t *testing.T) {
 	a := approved(t, started)
 	saraID, _ := a.member("سارة", "ReadProject")
 	a.member("علي", "ReadProject")
-	a.Ask("POST", "/auth/sign-in", `{"username":"`+saraID.String()+`","password":"wrong-password-1"}`, ``)
-	a.Ask("POST", "/auth/sign-in", `{"username":"`+saraID.String()+`","password":"Patrol-chosen-2"}`, ``)
-	a.Ask("POST", "/users/"+saraID.String()+"/reset-password", `{"temporaryPassword":"Second-temp0rary-1"}`, a.token)
-	lines := a.lines("/me/history", a.Token(saraID, false))
+	a.Ask("PUT", "/users/"+saraID.String(), `{"displayName":"سارة","mobile":"","email":"sara@example.test"}`, a.token)
+	_, session := a.Ask("POST", "/auth/biometrics", `{"on":true}`, testapi.Field(a.SignIn("sara@example.test"), "accessToken").(string))
+	a.Exec(`UPDATE devices SET refresh_expires_at = '2026-11-16T09:00:00.0000000Z' WHERE uses_biometrics = 1`)
+	a.Ask("POST", "/auth/refresh", `{"refreshToken":"`+testapi.Field(session, "refreshToken").(string)+`"}`, "")
+	lines := a.lines("/me/history", a.Token(saraID))
 	var kinds []string
 	for _, line := range lines {
 		kinds = append(kinds, line["kind"].(string)+" by "+line["by"].(string))
 	}
-	if want := []string{"passwordReset by x", "signIn by سارة", "signInFailed by سارة"}; !slices.Equal(kinds, want) {
+	if want := []string{"fingerprint by سارة", "biometricsOn by سارة", "signIn by سارة", "changed by x"}; !slices.Equal(kinds, want) {
 		t.Errorf("Sara's own history:\n got %q\nwant %q", kinds, want)
 	}
-	if password := a.lines("/me/history?area=password", a.Token(saraID, false)); len(password) != 1 || password[0]["kind"] != "passwordReset" {
-		t.Errorf("the password's lines alone: %v", password)
+	if signIns := a.lines("/me/history?area=signIn", a.Token(saraID)); len(signIns) != 2 {
+		t.Errorf("the sign-ins' lines alone: %v", signIns)
 	}
-	if typed := a.lines("/me/history?text=x", a.Token(saraID, false)); len(typed) != 1 || typed[0]["by"] != "x" {
+	if typed := a.lines("/me/history?text=x", a.Token(saraID)); len(typed) != 1 || typed[0]["by"] != "x" {
 		t.Errorf("what holds the typed word: %v", typed)
 	}
 	if got := a.said(a.path+"/history", a.token); slices.ContainsFunc(got, func(line string) bool { return strings.Contains(line, "sign") }) {
@@ -199,7 +199,7 @@ func TestR6_MyHistoryIsMyOwnLoginsLinesAlone(t *testing.T) {
 	if _, answer := a.Ask("GET", "/me/history", ``, a.token); len(answer.([]any)) != 0 {
 		t.Errorf("the manager reads Sara's lines as their own: %v", answer)
 	}
-	sent := a.Send("GET", "/me/history", ``, "Authorization", "Bearer "+a.Token(saraID, false))
+	sent := a.Send("GET", "/me/history", ``, "Authorization", "Bearer "+a.Token(saraID))
 	if strings.Contains(sent.Body.String(), "Hash") || strings.Contains(sent.Body.String(), "$") {
 		t.Errorf("a hash in my history: %s", sent.Body.String())
 	}

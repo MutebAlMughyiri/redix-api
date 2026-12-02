@@ -10,10 +10,8 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/google/uuid"
 )
 
@@ -40,18 +38,16 @@ func newAPI(t *testing.T) api {
 	return a
 }
 
-// person adds someone, with permissions in projectID, straight in the database, as the .NET factory's seeds did.
-func (a api) person(username, displayName string, projectID uuid.UUID, permissions ...access.Permission) uuid.UUID {
-	id := uuid.Must(uuid.NewV7())
-	a.Exec(`INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email)
-		VALUES (?, ?, ?, '', ?, 0, 0, '1900-01-01T00:00:00.0000000Z', '2026-11-01T10:00:00.0000000Z', ?)`, id, username, displayName, credentials.Hash("Patrol-chosen-2"), username+"@example.com")
+// person adds someone called displayName, who reads name's email, with permissions in projectID, straight in the database.
+func (a api) person(name, displayName string, projectID uuid.UUID, permissions ...access.Permission) uuid.UUID {
+	id := a.Reader(displayName, name+"@example.com")
 	for _, permission := range permissions {
 		a.Exec(`INSERT INTO project_permissions (id, project_id, user_id, permission) VALUES (?, ?, ?, ?)`, uuid.NewString(), projectID, id, string(permission))
 	}
 	return id
 }
 
-func (a api) as(userID uuid.UUID) string { return a.Token(userID, false) }
+func (a api) as(userID uuid.UUID) string { return a.Token(userID) }
 
 func (a api) ask(method, path, body, token string) (int, any) {
 	return a.Ask(method, path, body, token)
@@ -63,14 +59,17 @@ func field(answer any, name string) any { return testapi.Field(answer, name) }
 
 func (a api) users() string { return "/projects/" + project.String() + "/users" }
 
-// FR-02, #184 D1: a new person holds ReadProject, the permissions ticked and a role name, and sees every table but those left unticked, a
-// partner's among them.
+// FR-02, #184 D1, redix-api #190 D7: a new person is made with an email, a name and a mobile, holds ReadProject, the permissions ticked and a role
+// name, and sees every table but those left unticked, a partner's among them; the code to their email then signs them in.
 func TestFR02_AManagerAddsSomeoneWithReadProjectTheTicksAPartnerUntickedAndARoleName(t *testing.T) {
 	a := newAPI(t)
-	code, answer := a.ask("POST", a.users(), `{"displayName":" B ","username":" b ","mobile":"","email":"b@example.com","temporaryPassword":"Temporary-1",
+	code, answer := a.AskEachCallFailing("POST", a.users(), `{"displayName":" B ","mobile":" 0500000000 ","email":" b@example.com ",
 		"permissions":["recordEntries"],"unseenTableIds":["`+partner.String()+`"],"roleName":" مشرف ميداني "}`, a.as(a.manager))
-	if code != 201 || field(answer, "username") != "b" || field(answer, "displayName") != "B" || field(answer, "mustChangePassword") != true {
+	if code != 201 || field(answer, "displayName") != "B" || field(answer, "mobile") != "0500000000" || field(answer, "email") != "b@example.com" {
 		t.Fatalf("%d %v", code, answer)
+	}
+	if session := a.SignIn("b@example.com"); field(session, "userId") != field(answer, "id") {
+		t.Errorf("their session: %v", session)
 	}
 	projects := field(answer, "projects").([]any)
 	held := projects[0].(map[string]any)
@@ -82,12 +81,58 @@ func TestFR02_AManagerAddsSomeoneWithReadProjectTheTicksAPartnerUntickedAndARole
 	}
 }
 
-// FR-02, AC-55.1 (#55 D1, R9): each field of a new person has its limit, their username and email are nobody else's whatever the case, a wrong
-// password is named after the fields before it, and a refusal creates nothing. The form names the username first.
+// redix-api #190 D11, G1: an account already in REDIX is added by its email, in any case of its letters, keeping its own name and mobile whatever is
+// typed; someone already in the project and the admin are refused.
+func TestR190_D11_SomeoneAlreadyInREDIXIsAddedByTheirEmail(t *testing.T) {
+	a := newAPI(t)
+	person := a.person("b", "B", other, access.ReadProject)
+	code, answer := a.AskEachCallFailing("POST", a.users(), `{"email":"B@EXAMPLE.COM","displayName":"Someone else","mobile":"0500000009","permissions":["recordEntries"]}`,
+		a.as(a.manager))
+	if code != 201 || field(answer, "id") != person.String() || field(answer, "displayName") != "B" || field(answer, "mobile") != "" ||
+		len(a.membership(answer)["permissions"].([]any)) != 2 {
+		t.Errorf("%d %v", code, answer)
+	}
+	a.answers("POST", a.users(), `{"email":"b@example.com"}`, a.as(a.manager), 409, "alreadyInProject")
+	admin := a.person("admin", "Admin", other, access.ReadProject)
+	a.exec(`INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, 'ApproveProjects')`, uuid.NewString(), admin)
+	a.answers("POST", a.users(), `{"email":"admin@example.com"}`, a.as(a.manager), 409, "adminNotAdded")
+	if got := a.Count("SELECT count(*) FROM users"); got != 3 {
+		t.Errorf("users: %d", got)
+	}
+}
+
+// redix-api #190 D12: a person with no name typed is called by their email, until they type one in Settings, where their mobile is theirs to add (R2);
+// a mobile another account holds is refused (R17), as is a name or a mobile that is none.
+func TestR190_D12_R17_APersonWithNoNameGoesByTheirEmailUntilTheyTypeOne(t *testing.T) {
+	a := newAPI(t)
+	_, answer := a.ask("POST", a.users(), `{"email":"b@example.com"}`, a.as(a.manager))
+	if field(answer, "displayName") != "b@example.com" {
+		t.Errorf("made: %v", answer)
+	}
+	theirs := field(a.SignIn("b@example.com"), "accessToken").(string)
+	if code, _ := a.AskEachCallFailing("PUT", "/me", `{"displayName":" B ","mobile":" +966500000000 "}`, theirs); code != 204 {
+		t.Fatalf("their name: %d", code)
+	}
+	if session := a.SignIn("b@example.com"); field(session, "displayName") != "B" || field(session, "mobile") != "+966500000000" {
+		t.Errorf("named: %v", session)
+	}
+	a.answers("PUT", "/me", `{"displayName":"Manager","mobile":"+966500000000"}`, a.as(a.manager), 409, "mobileTaken")
+	a.answers("PUT", "/me", `{"displayName":"`+strings.Repeat("م", 101)+`","mobile":""}`, theirs, 400, "invalidName")
+	a.answers("PUT", "/me", `{"displayName":"B","mobile":"mobile"}`, theirs, 400, "invalidMobile")
+	a.answers("PUT", "/me", `{"displayName":1}`, theirs, 400, "")
+	a.answers("PUT", "/me", `{"displayName":"  ","mobile":""}`, theirs, 204, "")
+	if session := a.SignIn("b@example.com"); field(session, "displayName") != "b@example.com" || field(session, "mobile") != "" {
+		t.Errorf("the name taken away: %v", session)
+	}
+}
+
+// FR-02, AC-55.1 (#55 D1, R9), redix-api #190 R17: each field of a new person has its limit, their mobile is nobody else's, and a refusal creates
+// nothing.
 func TestFR02_AC55_1_D1_R9_ANewPersonIsRefusedForEachReasonAndNothingIsCreated(t *testing.T) {
 	a := newAPI(t)
+	a.exec("UPDATE users SET mobile = '0500000001'")
 	base := func(change string) string {
-		fields := map[string]any{"displayName": "B", "username": "b", "mobile": "", "email": "b@example.com", "temporaryPassword": "Temporary-1"}
+		fields := map[string]any{"displayName": "B", "mobile": "", "email": "b@example.com"}
 		if err := json.Unmarshal([]byte(change), &fields); err != nil {
 			t.Fatal(err)
 		}
@@ -96,33 +141,27 @@ func TestFR02_AC55_1_D1_R9_ANewPersonIsRefusedForEachReasonAndNothingIsCreated(t
 	}
 	token := a.as(a.manager)
 	for change, want := range map[string]string{
-		`{"username":"","temporaryPassword":"","displayName":"","email":""}`: "invalidUsername",
-		`{"username":"   "}`:                                           "invalidUsername",
-		`{"temporaryPassword":"Short-1"}`:                              "weakPassword",
-		`{"temporaryPassword":"only-letters"}`:                         "weakPassword",
-		`{"temporaryPassword":"1234567890"}`:                           "weakPassword",
-		`{"username":"user-name-9","temporaryPassword":"USER-NAME-9"}`: "weakPassword",
-		`{"displayName":"   "}`:                                        "invalidName",
-		`{"mobile":"٠٥٠"}`:                                             "invalidMobile",
-		`{"mobile":"012345678901234567890"}`:                           "invalidMobile",
-		`{"mobile":"05+00000000"}`:                                     "invalidMobile",
-		`{"mobile":"050 000 0000"}`:                                    "invalidMobile",
-		`{"mobile":"++966500000000"}`:                                  "invalidMobile",
-		`{"mobile":"+"}`:                                               "invalidMobile",
-		`{"mobile":"mobile"}`:                                          "invalidMobile",
-		`{"email":""}`:                                                 "emailInvalid",
-		`{"email":"   "}`:                                              "emailInvalid",
-		`{"email":"ali"}`:                                              "emailInvalid",
-		`{"email":"ali@"}`:                                             "emailInvalid",
-		`{"email":"@example.com"}`:                                     "emailInvalid",
-		`{"email":"ali@@example.com"}`:                                 "emailInvalid",
-		`{"email":"Ali <ali@example.com>"}`:                            "emailInvalid",
-		`{"email":"MANAGER@EXAMPLE.COM"}`:                              "emailTaken",
-		`{"username":"MANAGER"}`:                                       "usernameTaken",
-		`{"permissions":["approveProjects"]}`:                          "invalidPermission",
-		`{"permissions":["seeAllCapital"]}`:                            "badRequest",
-		`{"roleName":"` + strings.Repeat("م", 51) + `"}`:               "invalidRoleName",
-		`{"unseenTableIds":["` + uuid.NewString() + `"]}`:              "unknownTable",
+		`{"displayName":"` + strings.Repeat("م", 101) + `"}`: "invalidName",
+		`{"mobile":"0500000001"}`:                            "mobileTaken",
+		`{"mobile":"٠٥٠"}`:                                   "invalidMobile",
+		`{"mobile":"012345678901234567890"}`:                 "invalidMobile",
+		`{"mobile":"05+00000000"}`:                           "invalidMobile",
+		`{"mobile":"050 000 0000"}`:                          "invalidMobile",
+		`{"mobile":"++966500000000"}`:                        "invalidMobile",
+		`{"mobile":"+"}`:                                     "invalidMobile",
+		`{"mobile":"mobile"}`:                                "invalidMobile",
+		`{"email":""}`:                                       "emailInvalid",
+		`{"email":"   "}`:                                    "emailInvalid",
+		`{"email":"ali"}`:                                    "emailInvalid",
+		`{"email":"ali@"}`:                                   "emailInvalid",
+		`{"email":"@example.com"}`:                           "emailInvalid",
+		`{"email":"ali@@example.com"}`:                       "emailInvalid",
+		`{"email":"Ali <ali@example.com>"}`:                  "emailInvalid",
+		`{"email":"MANAGER@EXAMPLE.COM"}`:                    "alreadyInProject",
+		`{"permissions":["approveProjects"]}`:                "invalidPermission",
+		`{"permissions":["seeAllCapital"]}`:                  "badRequest",
+		`{"roleName":"` + strings.Repeat("م", 51) + `"}`:     "invalidRoleName",
+		`{"unseenTableIds":["` + uuid.NewString() + `"]}`:    "unknownTable",
 	} {
 		if code, answer := a.ask("POST", a.users(), base(change), token); code < 400 || field(answer, "code") != want {
 			t.Errorf("%s: %d %v, want %s", change, code, answer, want)
@@ -253,22 +292,26 @@ func TestUC126_TakingReadProjectTakesSomeoneOutWithTheirRoleNameAndBeingInactive
 	}
 	a.answers("POST", path+"/enable", ``, token, 404, "")
 	a.answers("POST", path+"/permissions/recordEntries", ``, token, 404, "")
-	if code, answer := a.ask("POST", a.users()+"/existing", `{"username":"b"}`, token); code != 200 || a.membership(answer)["isInactive"] != false ||
+	if code, answer := a.ask("POST", a.users(), `{"email":"b@example.com"}`, token); code != 201 || a.membership(answer)["isInactive"] != false ||
 		a.membership(answer)["roleName"] != "" {
 		t.Errorf("added again: %d %v", code, answer)
 	}
 }
 
-func TestUC007_AResetPasswordMustBeChangedAndSignsOutEveryDevice(t *testing.T) {
+// UC-007, redix-api #190 R7: whoever lost their mailbox gets back in through whoever manages their users, who changes their email: the code then goes
+// there, and the one before opens nothing of theirs.
+func TestUC007_R190_R7_WhoeverManagesUsersChangesAnothersEmailWhichIsHowALostMailboxIsRecovered(t *testing.T) {
 	a := newAPI(t)
 	person := a.person("b", "B", project, access.ReadProject)
-	theirs := a.as(person)
-	code, answer := a.ask("POST", "/users/"+person.String()+"/reset-password", `{"temporaryPassword":"Temporary-2"}`, a.as(a.manager))
-	if code != 200 || field(answer, "mustChangePassword") != true {
+	code, answer := a.AskEachCallFailing("PUT", "/users/"+person.String(), `{"displayName":"B","mobile":"","email":"b2@example.com"}`, a.as(a.manager))
+	if code != 200 || field(answer, "email") != "b2@example.com" {
 		t.Fatalf("%d %v", code, answer)
 	}
-	if code, _ := a.ask("GET", "/projects/"+project.String()+"/members", ``, theirs); code != 401 {
-		t.Errorf("their device after the reset: %d", code)
+	if session := a.SignIn("b2@example.com"); field(session, "userId") != person.String() {
+		t.Errorf("by the new email: %v", session)
+	}
+	if session := a.SignIn("b@example.com"); field(session, "userId") == person.String() {
+		t.Errorf("by the email they lost: %v", session)
 	}
 }
 
@@ -289,9 +332,7 @@ func TestIssue182_EachPersonSaysWhenTheyWereLastSeenOrNeverBeforeTheirFirstSignI
 		t.Errorf("before anyone signs in: %v", before)
 	}
 	signIn := func() string {
-		if code, answer := a.ask("POST", "/auth/sign-in", `{"username":"b","password":"Patrol-chosen-2"}`, ``); code != 200 {
-			t.Fatalf("signing in: %d %v", code, answer)
-		}
+		a.SignIn("b@example.com")
 		at, _ := json.Marshal(moment.Moment{Time: a.Clock.Now()})
 		return strings.Trim(string(at), `"`)
 	}
@@ -306,20 +347,5 @@ func TestIssue182_EachPersonSaysWhenTheyWereLastSeenOrNeverBeforeTheirFirstSignI
 	}
 	if _, changed := a.ask("PUT", "/projects/"+project.String()+"/users/"+person.String()+"/role-name", `{"roleName":"مراقب"}`, a.as(a.manager)); field(changed, "lastSeenAt") != latest {
 		t.Errorf("the answer to a change: %v", changed)
-	}
-}
-
-// #97 D1 (the owner, 24 Nov 2026): a password is at least as long as the config file's shortest, whatever it names.
-func TestR97_APasswordKeepsTheShortestLengthTheConfigFileNames(t *testing.T) {
-	for _, typed := range []struct {
-		password string
-		shortest int
-		keeps    bool
-	}{
-		{"abcd1234", 8, true}, {"abcd1234", 12, false}, {"abcd12345678", 12, true}, {"abc123", 6, true}, {"abc12", 6, false},
-	} {
-		if got := users.KeepsPolicy(typed.password, "someone", typed.shortest); got != typed.keeps {
-			t.Errorf("%s at %d: %v", typed.password, typed.shortest, got)
-		}
 	}
 }

@@ -17,7 +17,7 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 | Money | `INTEGER` ten-thousandths (N6), so four decimals stay exact, rounded only in totals (BR-13) |
 | Free JSON | `TEXT` holding JSON: a column's options, an entry's custom values, a report's snapshot, a History row's before and after |
 | An enum column points at its lookup table | It stores the member's number, `INTEGER`, with a foreign key to `lk_{enum}.id`; `history.action` stores the name, with its foreign key to `lk_history_action.name`, so no History row changed |
-| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `email_codes.user_id`, `notification_entries.notification_id`, `partner_users.partner_id`, `reconciliation_balances.reconciliation_id`, `supplier_default_items.supplier_id`, `translations.translation_key_id`, `units.project_id` cascade |
+| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `notification_entries.notification_id`, `partner_users.partner_id`, `reconciliation_balances.reconciliation_id`, `supplier_default_items.supplier_id`, `translations.translation_key_id`, `units.project_id` cascade |
 | History is never changed | Triggers refuse an update or a delete of a `history` row (AC-21.1, `TestAC21_1_HistoryIsNeverChangedOrDeleted`) |
 
 49 tables hold the business, 13 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
@@ -26,7 +26,7 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 
 Every answer of 400 or more is kept in `incidents.db`, a SQLite file beside the database (`REDIX_Incidents__Path`), not in it (redix-api #150): a
 failing database must not lose the incident about it, and the replay that fails the database call by call must not count its writes. The API
-makes its one table when it opens the file, and lets an incident go after 90 days. Never a password, a code or a file's content.
+makes its one table when it opens the file, and lets an incident go after 90 days. Never a code or a file's content.
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ One SQLite file holds both sides (N9). A table whose rows belong to one project,
 
 | Side | Tables |
 | --- | --- |
-| Core (16, with the 13 lookup tables) | config_values, devices, email_codes, history, inactive_members, notification_entries, notifications, project_permissions, project_role_names, project_structure_sources, projects, system_permissions, translation_keys, translations, user_default_projects, users |
+| Core (19, with the 12 lookup tables) | blocked_installs, config_values, devices, email_codes, emails_sent, google_codes, history, inactive_members, notification_entries, notifications, project_permissions, project_role_names, project_structure_sources, projects, system_permissions, translation_keys, translations, user_default_projects, users |
 | A project's (32) | account_custodians, accounts, attachments, capital_movement_details, categories, contract_attachments, contractor_payment_details, contracts, default_columns, documents, entries, entry_attachments, entry_decisions, expense_details, item_columns, items, partner_users, partners, payment_method_accounts, payment_methods, periodic_reports, project_time_zones, purchase_details, reconciliation_balances, reconciliations, revenue_details, subgroups, supplier_default_items, suppliers, transfers, units |
 
 The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole until release 2, and the notifications stay core, since the bell spans projects (D6).
@@ -63,7 +63,6 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | --- | --- | --- |
 | [lk_account_type](#lk_account_type) | INTEGER | `accounts.type` |
 | [lk_column_data_type](#lk_column_data_type) | INTEGER | `default_columns.data_type`, `item_columns.data_type` |
-| [lk_email_code_purpose](#lk_email_code_purpose) | INTEGER | `email_codes.purpose` |
 | [lk_entry_attachment_role](#lk_entry_attachment_role) | INTEGER | `entry_attachments.role` |
 | [lk_entry_decision_action](#lk_entry_decision_action) | INTEGER | `entry_decisions.action` |
 | [lk_entry_kind](#lk_entry_kind) | INTEGER | `entries.kind` |
@@ -103,14 +102,6 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | 2 | BankReceipt | A bank transfer receipt. |
 | 3 | Other | Anything else. |
 
-### lk_email_code_purpose
-
-| id | name | Meaning |
-| --- | --- | --- |
-| 0 | ResetPassword | Reset a forgotten password from the sign-in screen: the code goes to the account's email (AC-02.6). |
-| 1 | ConfirmEmail | Make a new address the person's email, in Settings: the code goes to the new address (AC-56.1). |
-| 2 | GoogleSignIn | Hand a Google sign-in back to the app that began it: the code goes to the app's own link, never by email, bound to the app's challenge (redix-api #188). |
-
 ### lk_entry_decision_action
 
 | id | name | Meaning |
@@ -143,14 +134,10 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 
 | id | name | Meaning |
 | --- | --- | --- |
-| 0 | SignIn | A user signed in on a new device (UC-002). |
+| 0 | SignIn | A user signed in on a new device with a code (UC-002). |
 | 1 | SignOut | A user signed out of a device (UC-062). |
-| 2 | SignInFailed | A wrong password was typed for a user, or any password while they are locked or disabled; what was typed never enters the History table (UC-005). |
-| 3 | AccountLocked | A wrong password locked a user's account (AC-01.2, UC-005). |
-| 4 | ChangePassword | A user replaced their password (UC-003); the password's hash never enters the History table. |
-| 5 | Create | A project manager created a user (UC-007, UC-009), Finance added a unit (UC-006), a contract (UC-020) or an account, someone saved an entry as a draft, or the parts of a new entry (UC-022), or moved money between two accounts (redix-app #89). |
-| 6 | Update | A user's name or mobile was changed (UC-007), an account (UC-015), or a contract amended (UC-020). |
-| 7 | ResetPassword | A user was given a new temporary password (UC-007). |
+| 5 | Create | A project manager created a user (UC-008), or an email no account held signed in first (UC-002), Finance added a unit (UC-006), a contract (UC-020) or an account, someone saved an entry as a draft, or the parts of a new entry (UC-022), or moved money between two accounts (redix-app #89). |
+| 6 | Update | A user's name, mobile or email was changed (UC-007, UC-010), an account (UC-015), or a contract amended (UC-020). |
 | 8 | Disable | A user, a contract or an account was disabled (UC-007, UC-020, redix-app #89). |
 | 9 | Enable | A disabled user, contract or account was enabled (UC-007, UC-020, redix-app #89). |
 | 10 | AssignProject | A user was given a permission in a project (UC-008, UC-009). |
@@ -170,6 +157,8 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | 24 | Reverse | An entry approved at once as the opposite of another, written by reversing before it went (redix-api #119, D5). Nothing writes it now; it stays because History rows never change (AC-21.1), and the histories read it as the approval of an ordinary entry. |
 | 25 | Archive | A project's archive was taken, by whom (UC-073 R15). |
 | 26 | Retrieve | A project was retrieved from an archive: one line standing for every row it put back, naming when the archive was taken (UC-073 D9). |
+| 27 | SignInByFingerprint | A session that had ended unused was opened again by the phone's fingerprint or face (UC-011, redix-api #190 R8). |
+| 28 | SignInByGoogle | A user signed in with the Google account holding their email (UC-002, redix-api #190 R20). |
 
 ### lk_item_type
 
@@ -290,7 +279,6 @@ erDiagram
     lk_account_type ||--o{ accounts : "type"
     lk_history_action ||--o{ history : "action"
     lk_notification_kind ||--o{ notifications : "kind"
-    lk_email_code_purpose ||--o{ email_codes : "purpose"
 ```
 
 ## People and projects
@@ -300,7 +288,6 @@ Who signs in, the projects, and who may do what in each.
 ```mermaid
 erDiagram
     users ||--o{ devices : "user_id"
-    users ||--o{ email_codes : "user_id"
     users ||--o{ system_permissions : "user_id"
     projects ||--o{ units : "project_id"
     projects ||--o{ project_permissions : "project_id"
@@ -322,17 +309,12 @@ Everyone who signs in to REDIX.
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
-| username | TEXT | not null |  |  |
 | display_name | TEXT (at most 100) | not null |  |  |
 | mobile | TEXT (at most 20) | not null |  |  |
-| password_hash | TEXT (at most 200) | not null |  |  |
-| must_change_password | INTEGER (0 or 1) | not null |  |  |
-| failed_sign_ins | INTEGER | not null |  |  |
-| locked_until | TEXT (a UTC moment) | not null |  |  |
 | created_at | TEXT (a UTC moment) | not null |  |  |
 | email | TEXT | not null |  |  |
 
-Unique: the key; `email` where `email<>''`; `username`.
+Unique: the key; `email`; `mobile` where `mobile<>''`.
 
 ### devices
 
@@ -347,6 +329,7 @@ The phones signed in, one per sign-in, each with its refresh token's hash.
 | is_revoked | INTEGER (0 or 1) | not null |  |  |
 | uses_biometrics | INTEGER (0 or 1) | not null |  |  |
 | last_seen_at | TEXT (a UTC moment) | not null |  |  |
+| install | TEXT (at most 64) | not null |  |  |
 
 Unique: `refresh_token_hash`.
 
@@ -354,22 +337,50 @@ Other indexes: `user_id`.
 
 ### email_codes
 
-The codes sent by email, each kept as its hash (redix-api #127): one per person and purpose, the last sent, which works once, for 15 minutes and 5 tries. Google's hand-off code (purpose 2) is handed to the app instead, and works once, for 2 minutes (redix-api #188).
+The codes sent by email in the last day, each kept as its hash (redix-api #190): an address's latest works once, for 15 minutes and 5 tries. Who asked - the login typed and the install it was typed on - is what the rations count (UC-002).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
-| user_id | TEXT (UUID) | not null | FK | `users.id` (cascade delete) |
-| purpose | INTEGER | not null | FK | `lk_email_code_purpose.id`: 0 ResetPassword, 1 ConfirmEmail, 2 GoogleSignIn |
-| email | TEXT (at most 254) | not null |  |  |
-| code_hash | TEXT (at most 200) | not null |  |  |
+| login | TEXT (at most 254) | not null |  | The email or mobile typed |
+| address | TEXT (at most 254) | not null |  | The email it went to, or a mobile no account holds, which nothing is mailed to |
+| install | TEXT (at most 64) | not null |  |  |
+| is_newcomers | INTEGER (0 or 1) | not null |  | An email no account held |
+| code_hash | TEXT (at most 64) | not null |  |  |
+| asked_at | TEXT (a UTC moment) | not null |  |  |
 | expires_at | TEXT (a UTC moment) | not null |  |  |
 | tries | INTEGER | not null |  |  |
 | used_at | TEXT (a UTC moment) | not null |  |  |
 
-Unique: the key only.
+Other indexes: `address, asked_at`; `install, asked_at`.
 
-Other indexes: `user_id, purpose`; `purpose`.
+### blocked_installs
+
+An install that asked codes for too many logins, until its block ends (redix-api #190 B7).
+
+| Column | Type | Null | Key | Points at |
+| --- | --- | --- | --- | --- |
+| install | TEXT (at most 64) | not null | PK |  |
+| ends_at | TEXT (a UTC moment) | not null |  |  |
+
+### emails_sent
+
+How many emails left each UTC day (redix-api #190 B5, D8).
+
+| Column | Type | Null | Key | Points at |
+| --- | --- | --- | --- | --- |
+| day | TEXT (yyyy-mm-dd) | not null | PK |  |
+| count | INTEGER | not null |  |  |
+
+### google_codes
+
+The code Google's return handed the app, kept as its hash bound to the app's challenge, for 2 minutes, gone as it is traded (redix-api #188 R8).
+
+| Column | Type | Null | Key | Points at |
+| --- | --- | --- | --- | --- |
+| code_hash | TEXT (at most 64) | not null | PK |  |
+| address | TEXT (at most 254) | not null |  | The email Google proved |
+| expires_at | TEXT (a UTC moment) | not null |  |  |
 
 ### system_permissions
 

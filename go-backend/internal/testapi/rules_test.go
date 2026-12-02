@@ -1,7 +1,7 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-package replay
+package testapi
 
 import (
 	"io/fs"
@@ -30,12 +30,8 @@ func rulesIn(text string) []string {
 	return rules
 }
 
-// cited is a name in backticks, the way a page's row cites the test that proves it.
-var cited = regexp.MustCompile("`([A-Za-z0-9_.]+)`")
-
-// redix-api #95 R1 to R5: every rule a use case page's table names is named by a test - the name or comment of a Go test, or the name of a .NET
-// recording the replay runs - or its row cites a recording the replay runs, as `Class.Name` or `Name`, since a recording keeps .NET's name; so no
-// rule arrives unproven. A row that says retired, and a page that opens **Retired, name what no longer holds.
+// redix-api #95 R1 to R5: every rule a use case page's table names is named by a test, in its name or comment, so no rule arrives unproven. A row
+// that says retired, and a page that opens **Retired, name what no longer holds.
 func TestEveryRuleOnAUseCasePageIsNamedByATest(t *testing.T) {
 	named := map[string]bool{}
 	err := filepath.WalkDir(filepath.Join("..", ".."), func(path string, entry fs.DirEntry, err error) error {
@@ -51,16 +47,6 @@ func TestEveryRuleOnAUseCasePageIsNamedByATest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tests, order, _ := recorded(t)
-	replayed, _, _, _ := chosen(t, tests, order)
-	runs := map[string]bool{}
-	for _, name := range replayed {
-		for _, number := range rulesIn(name) {
-			named[number] = true
-		}
-		_, short, _ := strings.Cut(name, ".")
-		runs[name], runs[short] = true, true
-	}
 	pages, _ := filepath.Glob(filepath.Join("..", "..", "..", "docs", "use-cases", "*.md"))
 	if len(pages) == 0 {
 		t.Fatal("no use case pages")
@@ -72,8 +58,7 @@ func TestEveryRuleOnAUseCasePageIsNamedByATest(t *testing.T) {
 		}
 		var unnamed []string
 		for line := range strings.Lines(string(text)) {
-			replays := slices.ContainsFunc(cited.FindAllStringSubmatch(line, -1), func(name []string) bool { return runs[name[1]] })
-			if strings.HasPrefix(line, "|") && !strings.Contains(strings.ToLower(line), "retired") && !replays {
+			if strings.HasPrefix(line, "|") && !strings.Contains(strings.ToLower(line), "retired") {
 				for _, number := range rulesIn(line) {
 					if !named[number] && !slices.Contains(unnamed, number) {
 						unnamed = append(unnamed, number)

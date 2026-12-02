@@ -2,7 +2,7 @@
 
 # Architecture
 
-One Go program and one SQLite file, on one small Linux server (redix-api #140). It keeps every path, answer, status code and error the .NET API gave, at its old paths and again under `/api/v1`; the .NET API was removed on 17 Nov 2026. Everything lives in `go-backend/`, whose [README](../go-backend/README.md) holds its settings, commands and deployment.
+One Go program and one SQLite file, on one small Linux server (redix-api #140). Its routes answer at their paths and again under `/api/v1`. Everything lives in `go-backend/`, whose [README](../go-backend/README.md) holds its settings, commands and deployment.
 
 ```
 go-backend/
@@ -12,8 +12,8 @@ go-backend/
   internal/db/store/      the code sqlc generates from every domain's queries.sql, each query prepared once as the server starts
   internal/changes/       what every change inside a project shares: one transaction, the refusal it rolls back with, a History line for every row
   internal/access/        what each person may do, everywhere and in each project, and the gate every route passes
-  internal/auth/          sign-in, sessions and devices, the codes sent by email, the forgotten password, and the admin's seed
-  internal/users/         people: their logins, their role names, who is inactive in which project
+  internal/auth/          sign-in by a code sent to the email, the codes' rations, sessions and devices, and the first admin
+  internal/users/         people: their names, mobiles and emails, their role names, who is inactive in which project
   internal/projects/      projects and their units, registration and approval, each person's default project
   internal/structure/     what entries are recorded against: categories, items, subgroups and columns, the default template, Add entry's tables
   internal/settings/      what a project keeps besides its structure: its payment methods
@@ -37,13 +37,12 @@ go-backend/
   internal/legal/         the privacy policy and the terms, served at /privacy and /terms, and the copyright notice every source file opens with
   internal/apidoc/        the OpenAPI document and Swagger UI on it, at /openapi/v1.json and /swagger, in Dev and QA only
   internal/incidents/     one log line per request, every failure kept 90 days in incidents.db with its trace id, a panic answered 500
-  internal/email/         the one sender of every email: into a folder today (redix-api #127)
+  internal/email/         the one sender of every email, and how many leave a day (redix-api #127, #190 B5)
   internal/naming/        what a name may be
-  internal/platform/      what every domain shares: the router (web), problem answers (problem), tokens and passwords (credentials),
+  internal/platform/      what every domain shares: the router (web), problem answers (problem), tokens (credentials),
                           money (fixed), moments (moment), the clock, the limits, the environment's settings, Arabic spelling
   internal/server/        every domain's routes on one router, /health, and the web's pages beside them on the same rules
   internal/testapi/       the one way a domain's tests ask the API
-  internal/replay/        the .NET API's recorded tests, replayed against Go with every answer compared (testdata/golden)
   web/                    the web front end, REDIX's second door (redix-api #80, #161): its pages inside one shell, the stylesheet and htmx;
                           every web file, calling the owners the app's routes call ([the web's design](web/DESIGN.md))
   deploy/                 the server setup script (setup.sh) and the API's systemd unit; the backups' files, kept for #157 and not run
@@ -75,7 +74,7 @@ Every entry, whatever its table, is recorded by `entries.Record` through one rou
 | The API sends codes, never words; the app shows the word for the code | `changes.Refuse`, `problem`, and the words in `translations` |
 | Enums travel as camelCase names, such as `active` | `web.Enum` |
 | Each environment is a name: `Dev` (automated runs, 127.0.0.1:5010, `RedixDev.db`), `QA` (the owner's own testing, 127.0.0.1:5012, `RedixQA.db`) and `Prod` (the published server, answering HTTPS on its domain itself, its data under `/var/lib/redix/prod`; the server's qa and dev instances beside it, #145 R25) | `internal/platform/environment` |
-| Secrets come from environment variables prefixed `REDIX_`, never a file in the repo: on the owner's PC Windows user variables, on the server `/etc/redix/{prod,qa,dev}.env`, one per instance. An environment's own, prefixed `REDIX_{name}_`, win over the shared ones: `REDIX_QA_Admin__Password` | `internal/platform/environment` |
+| Secrets come from environment variables prefixed `REDIX_`, never a file in the repo: on the owner's PC Windows user variables, on the server `/etc/redix/{prod,qa,dev}.env`, one per instance. An environment's own, prefixed `REDIX_{name}_`, win over the shared ones: `REDIX_QA_Admin__Email` | `internal/platform/environment` |
 | Every email leaves through one sender, its words the translations' in the language the request asked in | `internal/email` |
 | A business value someone may change while the API runs is a row of `config_values` (UC-070), never a setting in a file | `internal/config` |
 | A file serves one purpose, and its name says which: a package's `routes.go` maps its routes and answers them; each rule both doors call lives in a file named for its purpose (redix-api #148) | Every package |
@@ -84,4 +83,4 @@ The full data model is the pinned **Database design** issue. The database as it 
 
 ## Tests
 
-`testapi.New` is the whole router on a fresh database of the test's own, with a clock the test moves and every email kept in memory; every request runs under the History net (`historytest`), which fails on any row changed without its History line. `internal/replay` replays the 852 tests the .NET API's suite recorded, comparing every answer, workbook cells included; since .NET's removal those recordings are kept as they are. `make test` runs everything, and `make cover` fails when coverage falls below its floor (redix-api #141).
+`testapi.New` is the whole router on a fresh database of the test's own, with a clock the test moves and every email kept in memory; every request runs under the History net (`historytest`), which fails on any row changed without its History line. `make test` runs everything, and `make cover` fails when coverage falls below its floor (redix-api #141).

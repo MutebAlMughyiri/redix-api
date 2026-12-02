@@ -11,11 +11,11 @@
 | Route | Needs | Answers |
 | --- | --- | --- |
 | `GET /projects/{id}/history?area=&by=&before=&text=` | `SeeProjectHistory` | A page of the project's actions, newest first, 50 at a time |
-| `GET /me/history?area=&by=&before=&text=` | A session whose password is changed | A page of the caller's own login's lines |
+| `GET /me/history?area=&by=&before=&text=` | Any session | A page of the caller's own login's lines |
 
 `area` keeps one kind (any other text, every kind), `by` one person's lines, `before` the lines older than the one named, `text` those holding what was typed. The accounts', partners' and approvals' histories take the same `by`, `before` and `text`.
 
-A line of the project history is what was done (`action`), to what (`thing`), the record's `name`, what else it names (`about`), its old name after a rename (`nameWas`), the accounts money went `from` and `to`, and its `amount` (0 for none). A line of «سجلي» is what happened to the login (`kind`), and the name, username, mobile and email a change of it gave (`about`).
+A line of the project history is what was done (`action`), to what (`thing`), the record's `name`, what else it names (`about`), its old name after a rename (`nameWas`), the accounts money went `from` and `to`, and its `amount` (0 for none). A line of «سجلي» is what happened to the login (`kind`), and the name, mobile and email a change of it gave (`about`).
 
 ## One request is one line
 
@@ -61,7 +61,7 @@ An entry's Create is said as `drafted`; every other action as `actionOf` says it
 
 ## On the web: the project history and My history (redix-api #172)
 
-«سجل المشروع» opens from the side menu for whoever holds SeeProjectHistory, as the app's screen: every action in the project, one line per request, newest first, each only for someone who may see its record, from `entries.ProjectHistoryOf`, the function `GET /projects/{id}/history` calls too. Each line says what was done to what - a permission by its own word -, what it was about, the name it had, what it went from and to, and its amount, then who did it and when in the project's time; a search, the kind (the app's areas in a project) and the person narrow it, and Show more adds the next page. «سجلي» opens from the top bar beside the person's name, for everyone signed in (#172 D1), from `entries.MyHistoryOf`, the function `GET /me/history` calls too: every line of the person's own login, whoever wrote it, narrowed by a search and the kind (signing in, the password, biometrics, their details). Both are drawn on `web/history.go`'s one owner of a history page, with the other three.
+«سجل المشروع» opens from the side menu for whoever holds SeeProjectHistory, as the app's screen: every action in the project, one line per request, newest first, each only for someone who may see its record, from `entries.ProjectHistoryOf`, the function `GET /projects/{id}/history` calls too. Each line says what was done to what - a permission by its own word -, what it was about, the name it had, what it went from and to, and its amount, then who did it and when in the project's time; a search, the kind (the app's areas in a project) and the person narrow it, and Show more adds the next page. «سجلي» opens from the top bar beside the person's name, for everyone signed in (#172 D1), from `entries.MyHistoryOf`, the function `GET /me/history` calls too: every line of the person's own login, whoever wrote it, narrowed by a search and the kind (signing in, biometrics, their details). Both are drawn on `web/history.go`'s one owner of a history page, with the other three.
 
 | Page | Purpose | Answers |
 | --- | --- | --- |

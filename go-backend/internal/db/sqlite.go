@@ -140,8 +140,8 @@ func (db DB) InTx(ctx context.Context, change func(*store.Queries) error) error 
 	return db.inTx(ctx, func(tx *sql.Tx) error { return change(db.writes.WithTx(tx)) })
 }
 
-// Exec runs one statement no named query holds, in a transaction of its own: for the tests and the replay's seeds, which put rows straight into
-// the database as the .NET factory's helpers did. The server writes only through InTx.
+// Exec runs one statement no named query holds, in a transaction of its own: for the tests, which put rows straight into the
+// database. The server writes only through InTx.
 func (db DB) Exec(ctx context.Context, statement string, args ...any) error {
 	return db.inTx(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, statement, args...)

@@ -157,8 +157,8 @@ func TestAC37_2_ADefaultProjectSomeoneIsInactiveInIsSkippedNotClearedAndComesBac
 	a.ask("POST", "/projects/"+project.String()+"/default", ``, a.as(person))
 	for _, step := range []struct{ action, opens string }{{"disable", ""}, {"enable", project.String()}} {
 		a.ask("POST", a.users()+"/"+person.String()+"/"+step.action, ``, a.as(a.manager))
-		if code, answer := a.ask("POST", "/auth/sign-in", `{"username":"b","password":"Patrol-chosen-2"}`, ``); code != 200 || field(answer, "defaultProjectId") != step.opens {
-			t.Errorf("after %s: %d %v", step.action, code, answer)
+		if session := a.SignIn("b@example.com"); field(session, "defaultProjectId") != step.opens {
+			t.Errorf("after %s: %v", step.action, session)
 		}
 		if got := a.Count("SELECT count(*) FROM user_default_projects WHERE user_id = ?", person); got != 1 {
 			t.Errorf("after %s, the default kept: %d", step.action, got)

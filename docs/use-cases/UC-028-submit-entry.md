@@ -30,7 +30,7 @@ No new table. `Permission.ManageAnyEntry` is ticked per person (UC-009).
 
 ## Rules
 
-Tests are in `internal/entries/submit_test.go`; a name with its class before it is .NET's, replayed.
+Tests are in `internal/entries/submit_test.go`.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |

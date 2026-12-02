@@ -39,8 +39,6 @@ An account belongs to one project (BR-33). Its type is set when it is added and 
 
 ## Rules and where they live
 
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/<Class>.<name>`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Findings row 357: the accounts an entry may name have one owner, the picker's and recording's: an active one the person holds, any active one with `ChargeAnyAccount`, any active one for revenue; `GET /accounts/offered` lists an expense's, the web's Add entry a revenue's too | `accounts.Offered`, `accounts.ListOf`, `entries.refusalOfPayment` | `web.TestWeb_R357_ARevenueEntryOffersTheActiveAccountsRecordingTakes` |

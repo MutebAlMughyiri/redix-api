@@ -13,15 +13,14 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
-// usersList is Users as the app's screen shows them (UC-008): New user and Add an existing user, a search, then each person - their name, said
-// disabled when they are, their username, role name and mobile, and how many permissions they hold here.
+// usersList is Users as the app's screen shows them (UC-008): New user, a search, then each person - their name, said disabled when they are, their
+// email, role name and mobile, and how many permissions they hold here.
 templ usersList(p page, shown usersShown) {
 	<div class="view-head">
 		<h2 id="users.title">{ p.words.Of("users.title") }</h2>
 		<span id="users.actions" class="head-actions">
 			@searchToggle(p, "users.searchToggle", "/tab/users")
 			<button id="users.new" class="primary small" type="button" hx-get="/tab/newUser" hx-target="[id='web.content']">{ p.words.Of("users.new") }</button>
-			<button id="users.addExisting" class="quiet-button" type="button" hx-get="/details/user/existing" hx-target="[id='web.details']">{ p.words.Of("users.addExisting") }</button>
 		</span>
 	</div>
 	if p.searching {
@@ -50,7 +49,7 @@ templ usersList(p page, shown usersShown) {
 								if heldHere(person).IsInactive {
 									<span id={ "users.status." + person.ID.String() } class="chip">{ p.words.Of("users.disabled") }</span>
 								}
-								<small id={ "users.details." + person.ID.String() } class="hint">{ parts(person.Username, heldHere(person).RoleName, person.Mobile) }</small>
+								<small id={ "users.details." + person.ID.String() } class="hint">{ parts(emailBeside(person.DisplayName, person.Email), heldHere(person).RoleName, person.Mobile) }</small>
 								<small id={ "users.permissionsLine." + person.ID.String() } class="hint">{ permissionCount(p, person) }</small>
 								<small id={ "users.lastSeen." + person.ID.String() } class="hint">{ shown.lastSeen(p, person) }</small>
 							</td>
@@ -62,13 +61,12 @@ templ usersList(p page, shown usersShown) {
 	}
 }
 
-// userPanel is a person in the details panel: their username, role name, mobile and email, how many permissions they hold, why their change was
-// refused; Edit, Permissions, Reset password, and Disable - asked first - or Enable, as the app's row menu offers them.
+// userPanel is a person in the details panel: their role name, mobile and email, how many permissions they hold, why their change was refused;
+// Edit, Permissions, and Disable - asked first - or Enable, as the app's row menu offers them.
 templ userPanel(p page, person users.View, said said) {
 	@panelHead(p, "user", person.DisplayName) {
 		<button id="users.edit" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("users.edit") }</button>
 		<button id="users.permissions" class="quiet-button" type="button" hx-get={ "/tab/userPermissions?user=" + person.ID.String() } hx-target="[id='web.content']">{ p.words.Of("permissions.title") }</button>
-		<button id="users.resetPassword" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() + "?asking=reset" } hx-target="[id='web.details']">{ p.words.Of("users.resetPassword") }</button>
 		if heldHere(person).IsInactive {
 			<button id="users.enable" class="quiet-button" type="button" hx-post={ "/user/" + person.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("users.enable") }</button>
 		} else {
@@ -76,8 +74,6 @@ templ userPanel(p page, person users.View, said said) {
 		}
 	}
 	<dl class="facts">
-		<dt id="user.username.label">{ p.words.Of("users.username") }</dt>
-		<dd id="user.username">{ person.Username }</dd>
 		if heldHere(person).RoleName != "" {
 			<dt id="user.roleName.label">{ p.words.Of("users.roleName") }</dt>
 			<dd id="user.roleName">{ heldHere(person).RoleName }</dd>
@@ -86,10 +82,8 @@ templ userPanel(p page, person users.View, said said) {
 			<dt id="user.mobile.label">{ p.words.Of("users.mobile") }</dt>
 			<dd id="user.mobile"><bdi>{ person.Mobile }</bdi></dd>
 		}
-		if person.Email != "" {
-			<dt id="user.email.label">{ p.words.Of("users.email") }</dt>
-			<dd id="user.email">{ person.Email }</dd>
-		}
+		<dt id="user.email.label">{ p.words.Of("users.email") }</dt>
+		<dd id="user.email">{ person.Email }</dd>
 	</dl>
 	<p id="user.permissionsLine" class="hint details-foot">{ permissionCount(p, person) }</p>
 	if said.refusal != "" {
@@ -111,7 +105,7 @@ templ userForm(p page, person users.View, typed userTyped, refusal string) {
 	<form id="user.form" class="details-form" hx-post={ "/user/" + person.ID.String() + "/edit" } hx-target="[id='web.details']">
 		<div class="field">
 			<label id="users.editName.label" for="users.editName">{ p.words.Of("users.name") }</label>
-			<input id="users.editName" name="name" required maxlength={ strconv.Itoa(users.NameMaxLength) } value={ typed.name } autofocus/>
+			<input id="users.editName" name="name" maxlength={ strconv.Itoa(users.NameMaxLength) } value={ typed.name } autofocus/>
 		</div>
 		<div class="field">
 			<label id="users.editMobile.label" for="users.editMobile">{ p.words.Of("users.mobile") }</label>
@@ -134,45 +128,6 @@ templ userForm(p page, person users.View, typed userTyped, refusal string) {
 	</form>
 }
 
-// resetForm is Reset password in the details panel, as the app's dialog asks it: what it does, the temporary password and its rules; and why it
-// could not be kept.
-templ resetForm(p page, person users.View, refusal string) {
-	@panelHead(p, "user", p.words.Of("users.resetPassword"))
-	<form id="user.resetForm" class="details-form" hx-post={ "/user/" + person.ID.String() + "/reset" } hx-target="[id='web.details']">
-		<p id="users.resetName" class="hint">{ person.DisplayName }</p>
-		<p id="users.resetExplain" class="hint">{ p.words.Of("users.resetExplain") }</p>
-		<div class="field">
-			<label id="users.resetPasswordField.label" for="users.resetPasswordField">{ p.words.Of("users.temporaryPassword") }</label>
-			<input id="users.resetPasswordField" name="password" type="password" autocomplete="new-password" required { p.newPassword()... } autofocus/>
-			<small id="users.resetPasswordField.hint" class="hint">{ p.words.Of("common.passwordRules") }</small>
-		</div>
-		if refusal != "" {
-			<p id="user.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
-		<span id="user.resetActions" class="details-actions">
-			<button id="user.resetSave" class="primary small" type="submit">{ p.words.Of("users.resetPassword") }</button>
-		</span>
-	</form>
-}
-
-// existingForm is Add an existing user in the details panel, as the app's dialog asks it: the username of someone already in REDIX; and why
-// they could not be added.
-templ existingForm(p page, username, refusal string) {
-	@panelHead(p, "user", p.words.Of("users.addExisting"))
-	<form id="user.existingForm" class="details-form" hx-post="/user" hx-target="[id='web.details']">
-		<div class="field">
-			<label id="users.existingUsername.label" for="users.existingUsername">{ p.words.Of("users.username") }</label>
-			<input id="users.existingUsername" name="username" required maxlength={ strconv.Itoa(users.UsernameMaxLength) } value={ username } autofocus/>
-		</div>
-		if refusal != "" {
-			<p id="user.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
-		<span id="user.existingActions" class="details-actions">
-			<button id="user.add" class="primary small" type="submit">{ p.words.Of("users.add") }</button>
-		</span>
-	</form>
-}
-
 // usersBeside is Users again, carried out of band beside the panel, once a person was added or changed.
 templ usersBeside(p page, shown usersShown) {
 	@contentBeside() {
@@ -180,9 +135,9 @@ templ usersBeside(p page, shown usersShown) {
 	}
 }
 
-// newUserPage is New user as the app's screen asks it (UC-008): the name with its hint, the username, role name, mobile, email and temporary
-// password with its rules; the permissions to tick, ReadProject always; and the tables to
-// tick, every one seen until unticked. Why it could not be kept stands at its top.
+// newUserPage is New user as the app's screen asks it (UC-008, redix-api #190 D11): the person's email, and the name with its hint, role name and
+// mobile, none of them required; the permissions to tick, ReadProject always; and the tables to tick, every one seen until unticked. Why it could not
+// be kept stands at its top.
 templ newUserPage(p page, shown newUserShown) {
 	<div class="view-head">
 		<h2 id="newUser.title">{ p.words.Of("users.new") }</h2>
@@ -192,13 +147,13 @@ templ newUserPage(p page, shown newUserShown) {
 			<p id="newUser.message" class="refusal" role="alert">{ p.words.Of(shown.refusal) }</p>
 		}
 		<div class="field">
-			<label id="newUser.name.label" for="newUser.name">{ p.words.Of("users.name") }</label>
-			<input id="newUser.name" name="name" required maxlength={ strconv.Itoa(users.NameMaxLength) } value={ shown.typed.DisplayName } autofocus/>
-			<small id="newUser.name.hint" class="hint">{ p.words.Of("users.nameHint") }</small>
+			<label id="newUser.email.label" for="newUser.email">{ p.words.Of("users.email") }</label>
+			<input id="newUser.email" name="email" type="email" required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ shown.typed.Email } autofocus/>
 		</div>
 		<div class="field">
-			<label id="newUser.username.label" for="newUser.username">{ p.words.Of("users.username") }</label>
-			<input id="newUser.username" name="username" required maxlength={ strconv.Itoa(users.UsernameMaxLength) } autocomplete="off" value={ shown.typed.Username }/>
+			<label id="newUser.name.label" for="newUser.name">{ p.words.Of("users.name") }</label>
+			<input id="newUser.name" name="name" maxlength={ strconv.Itoa(users.NameMaxLength) } value={ shown.typed.DisplayName }/>
+			<small id="newUser.name.hint" class="hint">{ p.words.Of("users.nameHint") }</small>
 		</div>
 		<div class="field">
 			<label id="newUser.roleName.label" for="newUser.roleName">{ p.words.Of("users.roleName") }</label>
@@ -207,15 +162,6 @@ templ newUserPage(p page, shown newUserShown) {
 		<div class="field">
 			<label id="newUser.mobile.label" for="newUser.mobile">{ p.words.Of("users.mobile") }</label>
 			<input id="newUser.mobile" name="mobile" type="tel" { mobileField()... } value={ shown.typed.Mobile }/>
-		</div>
-		<div class="field">
-			<label id="newUser.email.label" for="newUser.email">{ p.words.Of("users.email") }</label>
-			<input id="newUser.email" name="email" type="email" required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ shown.typed.Email }/>
-		</div>
-		<div class="field">
-			<label id="newUser.password.label" for="newUser.password">{ p.words.Of("users.temporaryPassword") }</label>
-			<input id="newUser.password" name="password" type="password" autocomplete="new-password" required { p.newPassword()... }/>
-			<small id="newUser.password.hint" class="hint">{ parts(p.words.Of("users.temporaryPasswordHint"), p.words.Of("common.passwordRules")) }</small>
 		</div>
 		<h3 id="newUser.permissionsHeading" class="section-title">{ p.words.Of("permissions.title") }</h3>
 		<fieldset id="newUser.permissions" class="permission-ticks">

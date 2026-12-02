@@ -17,8 +17,6 @@
 
 **Completion is computed, not typed** (the owner, 7 November 2026): `ProjectFigures.CompletionPercent` is the approved expenses as a percentage of revenue, to two decimals. It is 0 while nothing came in, and passes 100 once expenses pass revenue. UC-063 first had it typed by whoever holds `ManageProject`; cost is the approved expenses; everyone sees both.
 
-Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/Class.Name`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Findings row 328 (the owner, 24 Nov 2026): each item counts its approved entries and the tables - a purchase's or a revenue's subgroup, a partner's - that hold one, a category its items' entries, as an item's own report counts them, the tables unticked for the caller left out; the side's page shows them beside each name, the web's and the app's | `reports.ItemTotals`, `ItemTotalsOf` | `web.TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport` |
@@ -52,7 +50,7 @@ The web lands where the app lands: the default project's home, or the list of th
 | A star makes a project the default, saying so, and a second clears it, as the app's star (AC-37.1) | `projects.SetDefault`, `projects.RemoveDefault`, `web.site.starProject` | `TestWeb_R165_AC37_1_TheStarMakesAProjectTheDefaultAndAgainClearsIt` |
 | The web's home shows the summary always and lists no entries; Add entry opens Add entry for whoever may enter expenses (findings row 306) | `web.home`, `web.page.mayEnterExpenses` | `TestWeb_R306_TheHomeShowsTheSummaryAlwaysAndListsNoEntries` |
 | My account, at the status bar's end, opens My history, Shared settings and Sign out; the status bar is always shown (findings row 306) | `web.statusBar` | `TestWeb_R306_MyAccountInTheStatusBarHoldsMyHistorySharedSettingsAndSignOut` |
-| Settings is a list beside My account's menu, opened on hover or focus, where the app has a screen (findings row 321): the language and the appearance kept in a cookie (#175 D1), switched at once - not the count of the home's entries, the web's home listing none (findings row 306) - My email with the address the account holds, Change password, Registered projects for whoever approves them, the privacy policy and the terms of use the web serves too, each an item of its own, and the version - switching project and the default are the top bar's project list's (findings row 323); who is signed in, My history and Sign out are My account's own | `web.settingsMenu`, `web.site.chooseTheme`, `legal.Privacy`, `legal.Terms` | `TestWeb_R175_R321_SettingsIsAListInMyAccount` |
+| Settings is a list beside My account's menu, opened on hover or focus, where the app has a screen (findings row 321): the language and the appearance kept in a cookie (#175 D1), switched at once - not the count of the home's entries, the web's home listing none (findings row 306) - My name and mobile, My email with the address the account holds, Registered projects for whoever approves them, the privacy policy and the terms of use the web serves too, each an item of its own, and the version - switching project and the default are the top bar's project list's (findings row 323); who is signed in, My history and Sign out are My account's own | `web.settingsMenu`, `web.site.chooseTheme`, `legal.Privacy`, `legal.Terms` | `TestWeb_R175_R321_SettingsIsAListInMyAccount` |
 
 ## On the web: the item reports (redix-api #171)
 

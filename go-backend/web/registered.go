@@ -20,9 +20,9 @@ func registeredLine(project projects.RegisteredView) string {
 	return parts(append([]string{dateText(project.StartDate.Time)}, project.Units...)...)
 }
 
-// managerLine is who registered it, as the app's card says: their name, username and mobile.
+// managerLine is who registered it, as the app's card says: their name, email and mobile.
 func managerLine(project projects.RegisteredView) string {
-	return parts(project.ManagerName, project.ManagerUsername, project.ManagerMobile)
+	return parts(project.ManagerName, emailBeside(project.ManagerName, project.ManagerEmail), project.ManagerMobile)
 }
 
 // registeredTab is Registered projects in its tab (UC-006, redix-api #175), from Settings, for whoever approves the projects people register:

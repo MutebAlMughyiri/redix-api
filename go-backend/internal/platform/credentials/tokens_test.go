@@ -31,7 +31,7 @@ func tokensAt(t *testing.T, now time.Time) Tokens {
 
 func TestR5_ATokenDotNetIssuedStillSpeaksForItsSession(t *testing.T) {
 	session, err := tokensAt(t, issuedAt.Add(14*time.Minute)).Check(dotNetToken)
-	want := Session{UserID: uuid.MustParse("0193a1b2-0000-7000-8000-000000000001"), Username: "dev-admin", DeviceID: uuid.MustParse("0193a1b2-0000-7000-8000-0000000000d1"), MustChangePassword: true}
+	want := Session{UserID: uuid.MustParse("0193a1b2-0000-7000-8000-000000000001"), DeviceID: uuid.MustParse("0193a1b2-0000-7000-8000-0000000000d1")}
 	if err != nil || session != want {
 		t.Errorf("%+v %v", session, err)
 	}
@@ -59,7 +59,7 @@ func TestR5_ATokenSignedWithAnotherKeyOrChangedIsRefused(t *testing.T) {
 
 func TestR5_ATokenMadeHereLastsFifteenMinutesAndChecks(t *testing.T) {
 	tokens := tokensAt(t, issuedAt)
-	session := Session{UserID: uuid.New(), Username: "manager", DeviceID: uuid.New()}
+	session := Session{UserID: uuid.New(), DeviceID: uuid.New()}
 	token, expiresAt := tokens.Create(session)
 	if !expiresAt.Equal(issuedAt.Add(15 * time.Minute)) {
 		t.Errorf("expires %v", expiresAt)

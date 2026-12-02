@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
 	"github.com/google/uuid"
 )
@@ -20,15 +19,13 @@ type api struct {
 
 func newAPI(t *testing.T) api { return api{API: testapi.New(t), t: t} }
 
-// person adds someone straight in the database, an admin when admin is true, and is their token.
-func (a api) person(username string, admin bool) (uuid.UUID, string) {
-	id := uuid.Must(uuid.NewV7())
-	a.Exec(`INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email)
-		VALUES (?, ?, ?, '', ?, 0, 0, '1900-01-01T00:00:00.0000000Z', '2026-11-01T10:00:00.0000000Z', '')`, id, username, username, credentials.Hash("Patrol-chosen-2"))
+// person adds someone straight in the database, an admin when admin is true, and is them and a token of theirs.
+func (a api) person(name string, admin bool) (uuid.UUID, string) {
+	id := a.Reader(name, name+"@example.test")
 	if admin {
 		a.Exec(`INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, 'ApproveProjects')`, uuid.NewString(), id)
 	}
-	return id, a.Token(id, false)
+	return id, a.Token(id)
 }
 
 // started is a project the token's person starts, approved straight in the database when approved is true.
@@ -94,22 +91,28 @@ func TestUC004_AProjectIsRefusedForEachReason(t *testing.T) {
 	}
 }
 
-// UC-066 AC-52.1: someone with no account registers a project, which makes their login and the project together, and the admin sees it waiting.
-func TestUC066_SomeoneWithNoAccountRegistersAProjectAndTheAdminSeesItWaiting(t *testing.T) {
+// UC-066 AC-52.1, redix-api #190 R15, R19: someone new signs in by a code to their email, which makes their account, and registers a project, which the
+// admin sees waiting with whoever asked; with no session nobody registers one.
+func TestUC066_R190_R15_ANewcomerSignsInRegistersAProjectAndTheAdminSeesItWaiting(t *testing.T) {
 	a := newAPI(t)
-	code, answer := a.Ask("POST", "/projects/register", `{"name":"مشروع","startDate":"2026-11-05","units":["أ"],"displayName":"B","username":"b",
-		"mobile":"0500000000","password":"Register-1"}`, "")
+	token := testapi.Field(a.SignIn("b@example.test"), "accessToken").(string)
+	if code, _ := a.Ask("PUT", "/me", `{"displayName":"B","mobile":"0500000000"}`, token); code != 204 {
+		t.Fatalf("their name and mobile: %d", code)
+	}
+	code, answer := a.AskEachCallFailing("POST", "/projects", `{"name":"مشروع","startDate":"2026-11-05","units":["أ"]}`, token)
 	if code != 201 || testapi.Field(answer, "status") != "pendingApproval" {
 		t.Fatalf("%d %v", code, answer)
 	}
-	if code, answer := a.Ask("POST", "/projects/register", `{"name":"مشروع","startDate":"2026-11-05","units":[],"displayName":"x","username":"B",
-		"mobile":"","password":"Register-1"}`, ""); code != 409 || testapi.Field(answer, "code") != "usernameTaken" {
-		t.Errorf("a taken username: %d %v", code, answer)
+	for path, want := range map[string]int{"/projects": 401, "/projects/register": 405} {
+		if code, _ := a.Ask("POST", path, `{"name":"مشروع","startDate":"2026-11-05","units":[]}`, ""); code != want {
+			t.Errorf("%s with no session: %d", path, code)
+		}
 	}
 	_, admin := a.person("admin", true)
 	_, waiting := a.Ask("GET", "/projects/registered", "", admin)
 	listed := waiting.([]any)
-	if len(listed) != 1 || testapi.Field(listed[0], "managerUsername") != "b" || testapi.Field(listed[0], "managerMobile") != "0500000000" {
+	if len(listed) != 1 || testapi.Field(listed[0], "managerName") != "B" ||
+		testapi.Field(listed[0], "managerEmail") != "b@example.test" || testapi.Field(listed[0], "managerMobile") != "0500000000" {
 		t.Errorf("%v", waiting)
 	}
 	_, someone := a.person("someone", false)
@@ -191,8 +194,8 @@ func TestBR34_ApprovingCopiesTheTemplateTellsTheManagerAndOpensThePermissions(t 
 	}
 }
 
-// UC-012: a project waiting or rejected has no structure, and one registered by someone with no account starts with the template's once approved.
-func TestUC012_AWaitingOrRejectedProjectHasNoStructureAndARegisteredOneTheTemplatesOnceApproved(t *testing.T) {
+// UC-012: a project waiting or rejected has no structure, and starts with the template's once approved.
+func TestUC012_AWaitingOrRejectedProjectHasNoStructureAndAnApprovedOneTheTemplates(t *testing.T) {
 	a := newAPI(t)
 	_, token := a.person("starter", false)
 	_, admin := a.person("admin", true)
@@ -204,10 +207,9 @@ func TestUC012_AWaitingOrRejectedProjectHasNoStructureAndARegisteredOneTheTempla
 	if code, answer := a.Ask("POST", "/projects/"+rejected+"/reject", `{"reason":"مكرر"}`, admin); code != 200 || fmt.Sprint(a.structureOf(rejected)) != none {
 		t.Errorf("rejected: %d %v, %v", code, answer, a.structureOf(rejected))
 	}
-	_, answer := a.Ask("POST", "/projects/register", `{"name":"مشروع C","startDate":"2026-11-05","units":[],"displayName":"ريم","username":"reem","mobile":"","password":"Register-1"}`, "")
-	registered := testapi.Field(answer, "id").(string)
-	if code, answer := a.Ask("POST", "/projects/"+registered+"/approve", ``, admin); code != 200 || a.structureOf(registered)["categories"] != 9 {
-		t.Errorf("registered, then approved: %d %v, %v", code, answer, a.structureOf(registered))
+	waiting := a.started(token, false)
+	if code, answer := a.Ask("POST", "/projects/"+waiting+"/approve", ``, admin); code != 200 || a.structureOf(waiting)["categories"] != 9 {
+		t.Errorf("approved: %d %v, %v", code, answer, a.structureOf(waiting))
 	}
 }
 
@@ -280,12 +282,12 @@ func TestAC52_2_TheAdminRejectsAProjectSayingWhy(t *testing.T) {
 	}
 }
 
-// Findings row 294: the partners a registration declares are added with their Create line, as partners.Add records one, so the partner history
+// Findings row 294: the partners a new project declares are added with their Create line, as partners.Add records one, so the partner history
 // shows when every partner was added; the registration's request stays one line of the project history.
-func TestUC066_D294_ARegistrationsPartnersEachHaveTheirCreateLine(t *testing.T) {
+func TestUC066_D294_ARegisteredProjectsPartnersEachHaveTheirCreateLine(t *testing.T) {
 	a := newAPI(t)
-	code, answer := a.Ask("POST", "/projects/register", `{"name":"مشروع","startDate":"2026-11-05","units":["أ"],"partners":["شريك أ","شريك ب"],"displayName":"B",
-		"username":"b","mobile":"0500000000","password":"Register-1"}`, "")
+	_, token := a.person("starter", false)
+	code, answer := a.Ask("POST", "/projects", `{"name":"مشروع","startDate":"2026-11-05","units":["أ"],"partners":["شريك أ","شريك ب"]}`, token)
 	if code != 201 {
 		t.Fatalf("%d %v", code, answer)
 	}

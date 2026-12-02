@@ -50,7 +50,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", project+"/partners/history", reads(s.partnerHistory))
 	router.Handle("GET", project+"/approvals/history", gate.Needs(access.ApproveEntries, s.approvalHistory))
 	router.Handle("GET", project+"/history", gate.Needs(access.SeeProjectHistory, s.projectHistory))
-	router.Handle("GET", "/me/history", gate.Working(s.myHistory))
+	router.Handle("GET", "/me/history", gate.SignedIn(s.myHistory))
 	router.Handle("POST", project+"/entries", gate.Changes(access.ReadProject, s.record))
 	router.Handle("PUT", project+"/entries/{entryId:guid}", gate.Changes(access.ReadProject, s.change))
 	router.Handle("GET", project+"/entries/{entryId:guid}", reads(s.read))
@@ -336,7 +336,7 @@ func (s Routes) projectHistory(w http.ResponseWriter, r *http.Request, caller ac
 }
 
 // myHistory is a page of «سجلي» (UC-069 R6): every line of the caller's own login, whoever wrote it, newest first; what a change set shows
-// only as the name, username, mobile and email it gave, never a hash, a code or a token. area keeps one kind, any other text every kind.
+// only as the name, mobile and email it gave, never a code or a token. area keeps one kind, any other text every kind.
 func (s Routes) myHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	lines, err := MyHistoryOf(r.Context(), s.database.Queries(), caller, r.URL.Query())
 	if err != nil {

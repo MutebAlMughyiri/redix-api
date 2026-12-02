@@ -24,7 +24,7 @@ Each environment is a name, and the name alone picks the port, the database and 
 | Production | `REDIX_Environment=Prod`, by `deploy/setup.sh` | https://&lt;domain&gt;:8443 | `/var/lib/redix/prod/redix.db` |
 | qa and dev for testers, on the same server (#145 R25) | `QA` and `Dev`, by `deploy/setup.sh` | https://qa.&lt;domain&gt;:8444, https://dev.&lt;domain&gt;:8445 | `/var/lib/redix/qa/redix.db`, `/var/lib/redix/dev/redix.db` |
 
-Secrets are environment variables prefixed `REDIX_`, never a file in the repo; an environment's own, prefixed `REDIX_{name}_` such as `REDIX_QA_Admin__Password`, win. The schema is brought up to date as the server starts. `GET /health` answers `Healthy` when the database is reachable. A `.db` file opens in GoLand's Database window as a SQLite data source.
+Secrets are environment variables prefixed `REDIX_`, never a file in the repo; an environment's own, prefixed `REDIX_{name}_` such as `REDIX_QA_Admin__Email`, win. The schema is brought up to date as the server starts. `GET /health` answers `Healthy` when the database is reachable. A `.db` file opens in GoLand's Database window as a SQLite data source.
 
 ## Words
 
@@ -36,6 +36,6 @@ New words reach the database with a migration in `go-backend/internal/db/migrati
 
 ```
 cd go-backend
-make test     # every test, the replay of the .NET API's recorded answers among them
+make test     # every test
 make cover    # the same, failing below the coverage floor (redix-api #141)
 ```

@@ -45,11 +45,19 @@ func heldHere(person users.View) users.ProjectView {
 	return person.Projects[0]
 }
 
-// shown is what the search keeps: as the app's, it finds a person's name, username, mobile and role name.
+// shown is what the search keeps: as the app's, it finds a person's name, email, mobile and role name.
 func (s usersShown) shown() []users.View {
 	return slices.DeleteFunc(slices.Clone(s.all), func(person users.View) bool {
-		return !searchHolds(s.text, person.DisplayName, person.Username, person.Mobile, heldHere(person).RoleName)
+		return !searchHolds(s.text, person.DisplayName, person.Email, person.Mobile, heldHere(person).RoleName)
 	})
+}
+
+// emailBeside is the email shown beside a person's name: "" while it stands for the name (users.NameOf, redix-api #190 D12).
+func emailBeside(name, email string) string {
+	if name == email {
+		return ""
+	}
+	return email
 }
 
 // personOf is the person userID, and whether the project holds them.
@@ -89,7 +97,7 @@ func userTypedOf(person users.View) userTyped {
 	return userTyped{name: person.DisplayName, mobile: person.Mobile, email: person.Email, roleName: heldHere(person).RoleName}
 }
 
-// userDetails is a person in the details panel, or one of its forms for ?asking=edit or reset; 404 for someone not in the project.
+// userDetails is a person in the details panel, or one of its forms for ?asking=edit; 404 for someone not in the project.
 func (s site) userDetails(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -110,41 +118,25 @@ func (s site) userDetails(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	switch asking := r.URL.Query().Get("asking"); asking {
-	case "edit":
+	asking := r.URL.Query().Get("asking")
+	if asking == "edit" {
 		draw(w, r, http.StatusOK, userForm(p, person, userTypedOf(person), ""))
-	case "reset":
-		draw(w, r, http.StatusOK, resetForm(p, person, ""))
-	default:
-		draw(w, r, http.StatusOK, userPanel(p, person, said{asking: asking}))
-	}
-}
-
-// existingUserForm is Add an existing user in the details panel, for whoever manages the project's users.
-func (s site) existingUserForm(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
 		return
 	}
-	if !p.inProject() || !p.may(access.ManageUsers) {
-		http.NotFound(w, r)
-		return
-	}
-	draw(w, r, http.StatusOK, existingForm(p, "", ""))
+	draw(w, r, http.StatusOK, userPanel(p, person, said{asking: asking}))
 }
 
-// keepUser runs what the panel asks of a person through the rules the app's routes run: Add an existing user (users.AddExisting), Edit - the
-// name, mobile and email when one changed (users.EditDetails), then the role name when it changed (users.NameRole), as the app's dialog sends
-// them -, Reset password (users.ResetTemporary), Disable (users.Disable) and Enable (users.Enable), in one change. The panel shows the person
-// and Users beside it follows; refused, the panel says why in the app's words. 403 without ManageUsers; as the app's routes, a finished
-// project's users stay manageable.
+// keepUser runs what the panel asks of a person through the rules the app's routes run: Edit - the name, mobile and email when one changed
+// (users.EditDetails), then the role name when it changed (users.NameRole), as the app's dialog sends them -, Disable (users.Disable) and Enable
+// (users.Enable), in one change. The panel shows the person and Users beside it follows; refused, the panel says why in the app's words. 403
+// without ManageUsers; as the app's routes, a finished project's users stay manageable.
 func (s site) keepUser(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return
 	}
 	action := r.PathValue("action")
-	if !p.inProject() || r.ParseForm() != nil || !slices.Contains([]string{"", "edit", "reset", "disable", "enable"}, action) {
+	if !p.inProject() || r.ParseForm() != nil || !slices.Contains([]string{"edit", "disable", "enable"}, action) {
 		http.NotFound(w, r)
 		return
 	}
@@ -157,21 +149,15 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 		return
 	}
-	person := users.View{}
-	if action != "" {
-		userID, _ := uuid.Parse(r.PathValue("id"))
-		var found bool
-		if person, found = shown.personOf(userID); !found {
-			http.NotFound(w, r)
-			return
-		}
+	userID, _ := uuid.Parse(r.PathValue("id"))
+	person, found := shown.personOf(userID)
+	if !found {
+		http.NotFound(w, r)
+		return
 	}
 	typed := userTyped{name: r.PostFormValue("name"), mobile: westernDigits(r.PostFormValue("mobile")), email: r.PostFormValue("email"), roleName: r.PostFormValue("roleName")}
-	userID := person.ID
 	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
 		switch action {
-		case "":
-			userID, err = users.AddExisting(c, r.PostFormValue("username"))
 		case "edit":
 			was := userTypedOf(person)
 			if typed.name != was.name || typed.mobile != was.mobile || typed.email != was.email {
@@ -180,8 +166,6 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request) {
 			if err == nil && strings.TrimSpace(typed.roleName) != was.roleName {
 				err = users.NameRole(c, userID, typed.roleName)
 			}
-		case "reset":
-			err = users.ResetTemporary(c, p.caller, userID, r.PostFormValue("password"), s.SignIn.PasswordMinimumLength)
 		case "disable":
 			err = users.Disable(c, userID)
 		case "enable":
@@ -195,14 +179,9 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if refusal != "" {
-		switch action {
-		case "":
-			draw(w, r, http.StatusOK, existingForm(p, r.PostFormValue("username"), refusal))
-		case "edit":
+		if action == "edit" {
 			draw(w, r, http.StatusOK, userForm(p, person, typed, refusal))
-		case "reset":
-			draw(w, r, http.StatusOK, resetForm(p, person, refusal))
-		default:
+		} else {
 			draw(w, r, http.StatusOK, userPanel(p, person, said{refusal: refusal}))
 		}
 		return

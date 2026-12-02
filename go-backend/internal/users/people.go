@@ -22,8 +22,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// The people of REDIX and of a project: a person as the lists show them, their details and temporary password, and adding one
-// (UC-007, UC-008, redix-api #148).
+// The people of REDIX and of a project: a person as the lists show them, their details, and adding one (UC-007, UC-008, redix-api #148, #190).
 
 // ProjectView is what a person holds in one project (UserProjectView), as the app's and the web's Users read it.
 type ProjectView struct {
@@ -37,12 +36,10 @@ type ProjectView struct {
 
 // View is a person and what they hold in their projects (UserView), as the app's and the web's Users read them (redix-api #173).
 type View struct {
-	ID                 uuid.UUID `json:"id"`
-	Username           string    `json:"username"`
-	DisplayName        string    `json:"displayName"`
-	Mobile             string    `json:"mobile"`
-	Email              string    `json:"email"`
-	MustChangePassword bool      `json:"mustChangePassword"`
+	ID          uuid.UUID `json:"id"`
+	DisplayName string    `json:"displayName"`
+	Mobile      string    `json:"mobile"`
+	Email       string    `json:"email"`
 	// LastSeenAt is when they were last seen, on a phone or the web: their latest sign-in or renewal, moment.Never before their first
 	// (redix-api #182).
 	LastSeenAt moment.Moment `json:"lastSeenAt"`
@@ -72,8 +69,7 @@ func viewOf(user store.User, rows []store.UserProject, lastSeenAt moment.Moment)
 		projects = append(projects, ProjectView{ProjectID: row.ProjectID, Permissions: permissions, RoleName: row.RoleName,
 			IsInactive: row.IsInactive, UnseenTables: unseen})
 	}
-	return View{ID: user.ID, Username: user.Username, DisplayName: user.DisplayName, Mobile: user.Mobile, Email: user.Email, MustChangePassword: user.MustChangePassword,
-		LastSeenAt: lastSeenAt, Projects: projects}
+	return View{ID: user.ID, DisplayName: user.DisplayName, Mobile: user.Mobile, Email: user.Email, LastSeenAt: lastSeenAt, Projects: projects}
 }
 
 // lastSeenOf is when userID was last seen, on any device, or moment.Never before their first sign-in (redix-api #182).
@@ -86,41 +82,10 @@ func lastSeenOf(ctx context.Context, read *store.Queries, userID uuid.UUID) (mom
 }
 
 // EditDetails changes the person userID's name, mobile and email as caller, as edit does (UC-007): the rule both doors call, the app's route
-// and the web's Users (redix-api #173). Refused as changeOfUser says, then invalidName, invalidMobile, emailInvalid (400) or emailTaken (409).
+// and the web's Users (redix-api #173), and how whoever lost their mailbox gets back in (#190 R7). NotFound for no such person; otherProject (403)
+// unless caller manages the users of every project they are in, and they are not an admin; then invalidName, invalidMobile, emailInvalid (400),
+// mobileTaken or emailTaken (409).
 func EditDetails(c changes.Change, caller access.Caller, userID uuid.UUID, displayName, mobile, email string) error {
-	name, mobile, email := strings.TrimSpace(displayName), strings.TrimSpace(mobile), strings.TrimSpace(email)
-	return changeOfUser(c, caller, userID, history.Update, func(user store.User) (int, string, error) {
-		if refusal := RefusalOfDetails(name, mobile); refusal != "" {
-			return http.StatusBadRequest, refusal, nil
-		}
-		return RefusalOfEmail(c.Ctx, c.Q, email, user.ID)
-	}, func(user store.User) (store.User, error) {
-		if err := c.Q.SetDetails(c.Ctx, store.SetDetailsParams{ID: user.ID, DisplayName: name, Mobile: mobile}); err != nil {
-			return user, err
-		}
-		user.DisplayName, user.Mobile = name, mobile
-		return ChangeEmail(c.Ctx, c.Q, user, email)
-	})
-}
-
-// ResetTemporary gives the person userID the temporary password, which they must change at their next sign-in, signing out every device of
-// theirs, as resetPassword does (UC-007): the rule both doors call, the app's route and the web's Users (redix-api #173). Refused as
-// changeOfUser says, then weakPassword (400) for one that does not keep the policy.
-func ResetTemporary(c changes.Change, caller access.Caller, userID uuid.UUID, password string, shortest int) error {
-	return changeOfUser(c, caller, userID, history.ResetPassword, func(user store.User) (int, string, error) {
-		if !KeepsPolicy(password, user.Username, shortest) {
-			return http.StatusBadRequest, "weakPassword", nil
-		}
-		return 0, "", nil
-	}, func(user store.User) (store.User, error) {
-		return ResetPassword(c.Ctx, c.Q, user, password, true)
-	})
-}
-
-// changeOfUser changes the person userID through apply and records it as action: NotFound for no such person; otherProject (403) unless caller
-// manages the users of every project they are in, and they are not an admin; then refusalOf's refusal, a status with its code.
-func changeOfUser(c changes.Change, caller access.Caller, userID uuid.UUID, action history.Action, refusalOf func(store.User) (int, string, error),
-	apply func(store.User) (store.User, error)) error {
 	user, err := changes.Found(c.Q.UserWithID(c.Ctx, userID))
 	if err != nil {
 		return err
@@ -132,18 +97,35 @@ func changeOfUser(c changes.Change, caller access.Caller, userID uuid.UUID, acti
 	if !mayChange {
 		return changes.Refuse(http.StatusForbidden, "otherProject")
 	}
-	status, refusal, err := refusalOf(user)
+	return change{c}.details(user, displayName, mobile, strings.TrimSpace(email))
+}
+
+// EditMine changes the change's actor's own name and mobile (redix-api #190 R2, D12): the rule both doors call, the app's route and the web's
+// Settings. Refused as EditDetails refuses a name or a mobile.
+func EditMine(c changes.Change, displayName, mobile string) error {
+	user, err := c.Q.UserWithID(c.Ctx, c.Actor)
 	if err != nil {
 		return err
 	}
-	if refusal != "" {
-		return changes.Refuse(status, refusal)
+	return change{c}.details(user, displayName, mobile, user.Email)
+}
+
+// details keeps user's name, their email when none is typed (NameOf), mobile and email, and records them.
+func (c change) details(user store.User, displayName, mobile, email string) error {
+	name, phone := strings.TrimSpace(displayName), strings.TrimSpace(mobile)
+	if err := refusalOfDetails(c.Ctx, c.Q, name, phone, user.ID); err != nil {
+		return err
 	}
-	changed, err := apply(user)
+	if err := RefusalOfEmail(c.Ctx, c.Q, email, user.ID); err != nil {
+		return err
+	}
+	changed := user
+	changed.DisplayName, changed.Mobile = NameOf(name, email), phone
+	changed, err := ChangeEmail(c.Ctx, c.Q, changed, email)
 	if err != nil {
 		return err
 	}
-	return changeOf(c).record(action, Change(user, changed))
+	return c.record(history.Update, Change(user, changed))
 }
 
 // mayChange says whether the caller may change userID: not an admin, in at least one project, and every one of them one whose users the caller
@@ -188,23 +170,22 @@ func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Vi
 	return views, nil
 }
 
-// NewPerson is a new person as New user types them, the body POST /projects/{projectId}/users (UC-008) reads and the web's New user sends.
+// NewPerson is a person as New user types them, the body POST /projects/{projectId}/users (UC-008) reads and the web's New user sends: their email,
+// and a name and a mobile only for an account of theirs not made yet (redix-api #190 D11).
 type NewPerson struct {
-	DisplayName       string              `json:"displayName"`
-	Username          string              `json:"username"`
-	Mobile            string              `json:"mobile"`
-	Email             string              `json:"email"`
-	TemporaryPassword string              `json:"temporaryPassword"`
-	Permissions       []access.Permission `json:"permissions,omitzero"`
-	RoleName          string              `json:"roleName,omitzero"`
-	UnseenTableIDs    []uuid.UUID         `json:"unseenTableIds,omitzero"`
+	Email          string              `json:"email"`
+	DisplayName    string              `json:"displayName,omitzero"`
+	Mobile         string              `json:"mobile,omitzero"`
+	Permissions    []access.Permission `json:"permissions,omitzero"`
+	RoleName       string              `json:"roleName,omitzero"`
+	UnseenTableIDs []uuid.UUID         `json:"unseenTableIds,omitzero"`
 }
 
-// Create adds the new person typed to the change's project with a temporary password, ReadProject and the permissions ticked, the tables -
-// groups, contracts and partners (#184) - unticked and a role name (FR-02), as create does: the rule both doors call, the app's route and the
-// web's New user (redix-api #173). Refused with invalidRoleName, invalidPermission, unknownTable, the details' and the email's refusals, or
-// usernameTaken (409); it is the new person's id.
-func Create(c changes.Change, typed NewPerson, shortest int) (uuid.UUID, error) {
+// Create adds the person whose email is typed to the change's project, an account made for an email none holds (redix-api #190 D11), with
+// ReadProject and the permissions ticked, the tables - groups, contracts and partners (#184) - unticked and a role name (FR-02), as create does:
+// the rule both doors call, the app's route and the web's New user (redix-api #173). Refused with invalidRoleName, invalidPermission, unknownTable,
+// New's refusals, or alreadyInProject or adminNotAdded (409); it is the person's id.
+func Create(c changes.Change, typed NewPerson) (uuid.UUID, error) {
 	roleName := strings.TrimSpace(typed.RoleName)
 	if utf8.RuneCountInString(roleName) > RoleNameMaxLength {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidRoleName")
@@ -221,54 +202,47 @@ func Create(c changes.Change, typed NewPerson, shortest int) (uuid.UUID, error) 
 			return uuid.Nil, changes.Refuse(http.StatusBadRequest, "unknownTable")
 		}
 	}
-	user, status, refusal, err := New(c.Ctx, c.Q, typed.DisplayName, typed.Username, typed.Mobile, typed.TemporaryPassword, true, c.Now, shortest)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	if refusal != "" {
-		return uuid.Nil, changes.Refuse(status, refusal)
-	}
-	user.Email = strings.TrimSpace(typed.Email)
-	if status, refusal, err := RefusalOfEmail(c.Ctx, c.Q, user.Email, uuid.Nil); err != nil || refusal != "" {
-		if err != nil {
-			return uuid.Nil, err
-		}
-		return uuid.Nil, changes.Refuse(status, refusal)
-	}
 	made := changeOf(c)
-	if err := Add(c.Ctx, c.Q, user, c.Actor, c.Now); err != nil {
+	userID, err := made.holderOf(typed)
+	if err != nil {
 		return uuid.Nil, err
 	}
 	ticked := append([]access.Permission{access.ReadProject}, typed.Permissions...)
 	for i, permission := range ticked {
 		if !slices.Contains(ticked[:i], permission) {
-			if err := made.addPermission(c.ProjectID, user.ID, permission); err != nil {
+			if err := made.addPermission(c.ProjectID, userID, permission); err != nil {
 				return uuid.Nil, err
 			}
 		}
 	}
 	for _, tableID := range typed.UnseenTableIDs {
-		if err := made.unsee(c.ProjectID, user.ID, tableID); err != nil {
+		if err := made.unsee(c.ProjectID, userID, tableID); err != nil {
 			return uuid.Nil, err
 		}
 	}
-	return user.ID, made.nameRole(c.ProjectID, user.ID, roleName)
+	return userID, made.nameRole(c.ProjectID, userID, roleName)
 }
 
-// AddExisting adds the person already in REDIX called username to the change's project with ReadProject, as addExisting does (UC-008): the
-// rule both doors call, the app's route and the web's Users (redix-api #173). unknownUser (404) for nobody of that name, or an admin; someone
-// already in the project stays as they are.
-func AddExisting(c changes.Change, username string) (uuid.UUID, error) {
-	found, err := c.Q.NonAdminNamed(c.Ctx, strings.TrimSpace(username))
-	if err != nil {
+// holderOf is the account holding the email typed, made when none does: alreadyInProject or adminNotAdded (409) for one not to be added.
+func (c change) holderOf(typed NewPerson) (uuid.UUID, error) {
+	found, err := c.Q.UserWithEmail(c.Ctx, strings.TrimSpace(typed.Email))
+	if errors.Is(err, sql.ErrNoRows) {
+		user, err := New(c.Ctx, c.Q, typed.DisplayName, typed.Mobile, typed.Email, c.Now)
+		if err != nil {
+			return uuid.Nil, err
+		}
+		return user.ID, Add(c.Ctx, c.Q, user, c.Actor, c.Now)
+	}
+	admin, adminErr := c.Q.IsAdmin(c.Ctx, found.ID)
+	held, heldErr := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: found.ID})
+	if err := errors.Join(err, adminErr, heldErr); err != nil {
 		return uuid.Nil, err
 	}
-	if len(found) == 0 {
-		return uuid.Nil, changes.Refuse(http.StatusNotFound, "unknownUser")
+	if admin {
+		return uuid.Nil, changes.Refuse(http.StatusConflict, "adminNotAdded")
 	}
-	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: found[0].ID})
-	if err != nil || len(held) > 0 {
-		return found[0].ID, err
+	if len(held) > 0 {
+		return uuid.Nil, changes.Refuse(http.StatusConflict, "alreadyInProject")
 	}
-	return found[0].ID, changeOf(c).addPermission(c.ProjectID, found[0].ID, access.ReadProject)
+	return found.ID, nil
 }

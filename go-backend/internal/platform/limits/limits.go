@@ -1,7 +1,7 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package limits owns the fixed windows that cap how often one caller may ask - to register, or for an email code - per hour, as ASP.NET Core's
+// Package limits owns the fixed windows that cap how often one caller may ask for an email code per hour, as ASP.NET Core's
 // fixed window rate limiter did (redix-api #140, N15). One process owns them (R3), so they live in memory.
 package limits
 
@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 )
 
 // Window lets each key ask permits times per length of time, counted from its first ask.
@@ -56,19 +55,7 @@ func (w *Window) Allow(key string) bool {
 	return true
 }
 
-// PerAddress lets a request through within the window for its caller's address, and answers 429 past it, as RequireRateLimiting did.
-func (w *Window) PerAddress(next http.HandlerFunc) http.HandlerFunc {
-	return func(writer http.ResponseWriter, r *http.Request) {
-		if !w.AllowsCaller(r) {
-			problem.Status(writer, r, http.StatusTooManyRequests)
-			return
-		}
-		next(writer, r)
-	}
-}
-
-// AllowsCaller counts one ask by r's caller, by its address, and says whether it is within the window's permits: the check PerAddress makes, for a
-// door that answers a refusal its own way, as the web's pages do (redix-api #161).
+// AllowsCaller counts one ask by r's caller, by its address, and says whether it is within the window's permits.
 func (w *Window) AllowsCaller(r *http.Request) bool { return w.Allow(clientOf(r)) }
 
 // clientOf is the address a request came from (G14): the connection's own. The API answers the internet itself, with no proxy in front

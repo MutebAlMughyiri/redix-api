@@ -22,8 +22,6 @@
 
 **Transfers between accounts came back on 10 November 2026** (redix-app #89 R3, the owner: "return back transfer between accounts"), as an action on Accounts for whoever holds `MoveMoney`: `POST /projects/{projectId}/transfers`, `accounts.Routes.transfer`, each transfer moving both accounts' balances (R2). They had been removed on 8 November ("remove this feature completely"); RedixReal held none.
 
-Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/Class.Name`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | BR-12, redix-api #107 R3: a transfer is dated within its project's period and never after its today in its zone, as an entry is (`invalidDate`); the app alone checked it, and the web stored the zero date of a date it could not read | `accounts.Transfer`, `zones.MayDate` | `TestBR12_ATransferIsDatedWithinItsProjectAsAnEntryIs`, `TestWeb_R168_FR23_TransferMovesMoneyBetweenTwoActiveAccounts` |

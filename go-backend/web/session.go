@@ -6,17 +6,22 @@ package web
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 )
 
 // The session's cookies: the access token, at most half the session timeout, and the device's refresh token, the web's session timeout unused,
-// 10 minutes to start with (#161 S2, NFR-09; the owner, 25 Nov 2026).
+// 12 hours to start with (#161 S2, NFR-09, #190 Q1); and the id this browser keeps, which every code it asks for names (#190 D14).
 const (
 	accessCookie  = "redix_access"
 	refreshCookie = "redix_refresh"
+	installCookie = "redix_install"
 )
 
 // session is the caller r's cookies speak for. An access token found expired is renewed from the refresh cookie inside this request, and both
@@ -36,13 +41,14 @@ func (s site) session(w http.ResponseWriter, r *http.Request) (access.Caller, bo
 	if err != nil {
 		return access.Caller{}, false, nil
 	}
-	opened, refusal, err := s.Sessions.Renew(r.Context(), refresh.Value)
-	if err != nil {
-		return access.Caller{}, false, err
-	}
-	if refusal != "" {
+	opened, err := s.Sessions.Renew(r.Context(), refresh.Value)
+	var refused changes.Refusal
+	if errors.As(err, &refused) {
 		forget(w)
 		return access.Caller{}, false, nil
+	}
+	if err != nil {
+		return access.Caller{}, false, err
 	}
 	caller, err := s.Gate.Check(r.Context(), s.keep(w, opened))
 	return caller, err == nil, err
@@ -76,59 +82,90 @@ func ended(r *http.Request) string {
 	return ""
 }
 
-// signIn signs in through the rule the app's route uses (UC-002, #161 R1, R4): the shell's parts arrive, the name and Sign out in the top bar
-// (R6); a refusal answers the form again with the app's words for it, as 422, which htmx is told to swap (S4).
+// installOf is the id r's browser keeps, made and kept the first time it is asked for (#190 D14).
+func installOf(w http.ResponseWriter, r *http.Request) string {
+	if kept, err := r.Cookie(installCookie); err == nil {
+		return kept.Value
+	}
+	install := uuid.NewString()
+	setPreference(w, installCookie, install)
+	return install
+}
+
+// loginOf is the email or mobile r's form types, a mobile in either digits (#107 R6).
+func loginOf(r *http.Request) string {
+	return strings.TrimSpace(westernDigits(r.PostFormValue("login")))
+}
+
+// askForCode mails a sign-in code through the rule the app's route uses (UC-002, #190 R1): the code's form in the sign-in's place, whoever the
+// login names; a refusal says why in the app's words, the form kept as typed. The code leaves once the answer is out, as the app's route sends it
+// after answering 202.
+func (s site) askForCode(w http.ResponseWriter, r *http.Request) {
+	p, err := s.page(r)
+	if err != nil {
+		failed(w)
+		return
+	}
+	login := loginOf(r)
+	asked, err := s.Codes.Ask(r, login, installOf(w, r))
+	if s.signInRefused(w, r, p, err) {
+		return
+	}
+	draw(w, r, http.StatusOK, codeForm(p, login))
+	_ = http.NewResponseController(w).Flush()
+	s.Codes.MailToSignIn(r, asked, p.language)
+}
+
+// signIn signs in with the code the email brought, through the rule the app's route uses (UC-002, #190 R1, R19): the shell's parts arrive, the name
+// and Sign out in the top bar (#161 R6); a refusal says why in the app's words, the form kept as typed.
 func (s site) signIn(w http.ResponseWriter, r *http.Request) {
 	p, err := s.page(r)
 	if err != nil {
 		failed(w)
 		return
 	}
-	username := r.PostFormValue("username")
-	opened, refusal, err := s.Sessions.SignIn(r.Context(), username, r.PostFormValue("password"))
-	if err != nil {
-		failed(w)
-		return
-	}
-	if refusal != "" {
-		draw(w, r, http.StatusUnprocessableEntity, signInForm(p, "signIn."+refusal, username))
+	opened, err := s.Sessions.SignIn(r.Context(), loginOf(r), westernDigits(r.PostFormValue("code")), installOf(w, r))
+	if s.signInRefused(w, r, p, err) {
 		return
 	}
 	s.arrive(w, r, p, opened)
 }
 
-// changePassword replaces a temporary password through the rule the app's route uses (UC-003, AC-02.1, #161 R13); the two new passwords must
-// match first, as the app checks them.
-func (s site) changePassword(w http.ResponseWriter, r *http.Request) {
+// signInRefused says whether err refused a sign-in's step, once it has answered why: in the form's own line, the rest of it left as it stands, as
+// 422, which htmx is told to swap (#161 S4); 500 for a failing database.
+func (s site) signInRefused(w http.ResponseWriter, r *http.Request, p page, err error) bool {
+	refusal, err := codeRefusalOf(err)
+	switch {
+	case err != nil:
+		failed(w)
+	case refusal != "":
+		w.Header().Set("HX-Retarget", "[id='signIn.message']")
+		w.Header().Set("HX-Reswap", "outerHTML")
+		draw(w, r, http.StatusUnprocessableEntity, signInMessage(p, refusal))
+	default:
+		return false
+	}
+	return true
+}
+
+// codeRefusalOf is why a code was not sent or not taken, as a word: an email's own refusal as Users says it, every other as the sign-in does; ""
+// when nothing refused. The error is the database's.
+func codeRefusalOf(err error) (string, error) {
+	var refused changes.Refusal
+	if errors.As(err, &refused) && strings.HasPrefix(refused.Code, "email") {
+		return refusalOf("users", err)
+	}
+	return refusalOf("signIn", err)
+}
+
+// backToSignIn is the sign-in form again, back from its code's, the login as it was typed (#190 R14).
+func (s site) backToSignIn(w http.ResponseWriter, r *http.Request) {
 	p, err := s.page(r)
 	if err != nil {
 		failed(w)
 		return
 	}
-	caller, signedIn, err := s.session(w, r)
-	if err != nil {
-		failed(w)
-		return
-	}
-	if !signedIn {
-		p.content = signInForm(p, ended(r), "")
-		reshell(w, r, p)
-		return
-	}
-	if r.PostFormValue("new") != r.PostFormValue("confirm") {
-		draw(w, r, http.StatusUnprocessableEntity, changePasswordForm(p, "changePassword.mismatch", caller.Username))
-		return
-	}
-	opened, refusal, err := s.Sessions.ReplacePassword(r.Context(), caller.Session, r.PostFormValue("current"), r.PostFormValue("new"))
-	if err != nil {
-		failed(w)
-		return
-	}
-	if refusal != "" {
-		draw(w, r, http.StatusUnprocessableEntity, changePasswordForm(p, "changePassword."+refusal, caller.Username))
-		return
-	}
-	s.arrive(w, r, p, opened)
+	draw(w, r, http.StatusOK, signInForm(p, "", loginOf(r)))
 }
 
 // arrive keeps opened's session in its cookies and answers the whole shell, its parts arriving with their motion, Home in front, as the app opens

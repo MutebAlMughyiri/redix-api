@@ -37,8 +37,6 @@ Every change also answers `409` `projectFinished` in a finished project.
 
 ## Rules and where they live
 
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/<Class>.<name>`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | An approved project starts with no payment method (redix-api #111 G7) | `structure.CopyInto` copies none | `TestBR34_ApprovingCopiesTheTemplateTellsTheManagerAndOpensThePermissions`, `TestR111_D1_R4_ANewProjectStartsFromTheDefaultOrTheMakersTemplateOnly` |

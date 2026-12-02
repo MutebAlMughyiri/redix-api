@@ -23,8 +23,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/legal"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/limits"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
@@ -45,24 +43,19 @@ var build = func() string {
 	return ""
 }()
 
-// Parts are what the pages run on: the same database, sessions, codes, gate and access book as the app's API, and the same windows that cap how
-// often one address asks for an emailed code and registers a project.
+// Parts are what the pages run on: the same database, sessions, codes, gate and access book as the app's API.
 type Parts struct {
-	Database      db.DB
-	Sessions      auth.Sessions
-	Codes         auth.Codes
-	EmailCodes    *limits.Window
-	Registrations *limits.Window
-	Gate          *access.Gate
-	Book          *access.Book
-	Clock         clock.Clock
-	Typst         statement.Typst
-	Links         attachments.Links
-	ByLink        http.HandlerFunc
+	Database db.DB
+	Sessions auth.Sessions
+	Codes    auth.Codes
+	Gate     *access.Gate
+	Book     *access.Book
+	Clock    clock.Clock
+	Typst    statement.Typst
+	Links    attachments.Links
+	ByLink   http.HandlerFunc
 	// AttachmentsFolder keeps the files people send, the attachment store the app's routes keep them in (NFR-10).
 	AttachmentsFolder string
-	// SignIn is how signing in holds, as the app's routes hold it: its shortest password the web's new users and registrations keep (#97 D1).
-	SignIn environment.SignIn
 	// Google signs people in with their Google account, on the web and, through the pages GoogleForTheApp draws, on the app (redix-api #188).
 	Google auth.Google
 }
@@ -107,17 +100,13 @@ func Routes(parts Parts) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /assets/{file}", s.assets.serve)
-	mux.HandleFunc("GET /sign-in", s.signInAgain)
-	mux.HandleFunc("POST /sign-in", s.signIn)
-	mux.HandleFunc("GET /forgot-password", s.forgotPassword)
-	mux.HandleFunc("POST /forgot-password", s.sendResetCode)
-	mux.HandleFunc("POST /reset-with-code", s.resetWithCode)
+	mux.HandleFunc("POST /sign-in", s.askForCode)
+	mux.HandleFunc("POST /sign-in/code", s.signIn)
+	mux.HandleFunc("POST /sign-in/back", s.backToSignIn)
 	mux.HandleFunc("GET /google/start", s.googleStart)
 	mux.HandleFunc("GET /google/callback", s.googleCallback)
-	mux.HandleFunc("GET /register", s.registerForm)
 	mux.HandleFunc("POST /register", s.register)
 	mux.HandleFunc("POST /register/{list}", s.listed)
-	mux.HandleFunc("POST /change-password", s.changePassword)
 	mux.HandleFunc("POST /sign-out", s.signOut)
 	mux.HandleFunc("GET /tab/{name}", s.openTab)
 	mux.HandleFunc("DELETE /tab/{name}", s.closeTab)
@@ -166,8 +155,6 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("GET /project-history", s.projectHistoryMore)
 	mux.HandleFunc("GET /my-history", s.myHistoryMore)
 	mux.HandleFunc("GET /details/user/{id}", s.userDetails)
-	mux.HandleFunc("GET /details/user/existing", s.existingUserForm)
-	mux.HandleFunc("POST /user", s.keepUser)
 	mux.HandleFunc("POST /users/new", s.createUser)
 	mux.HandleFunc("POST /user/{id}/permission/{permission}", s.keepPermission)
 	mux.HandleFunc("POST /user/{id}/tables", s.keepTables)
@@ -186,6 +173,8 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("GET /details/project-info/{asking}", s.projectInfoDetails)
 	mux.HandleFunc("GET /notifications/count", s.notificationsButton)
 	mux.HandleFunc("GET /theme/{theme}", s.chooseTheme)
+	mux.HandleFunc("GET /details/my-details", s.myDetailsDialog)
+	mux.HandleFunc("POST /my-details", s.keepMyDetails)
 	mux.HandleFunc("GET /details/my-email", s.myEmailDialog)
 	mux.HandleFunc("POST /my-email", s.askToConfirmEmail)
 	mux.HandleFunc("POST /my-email/confirm", s.confirmEmail)

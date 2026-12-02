@@ -4,104 +4,141 @@
 package auth_test
 
 import (
+	"crypto/sha256"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
+	"github.com/google/uuid"
 )
 
-const password = "Patrol-chosen-2"
+const (
+	manager = "manager@example.test"
+	phone   = "phone"
+)
 
-// api is the API through testapi, on a fresh database holding "Manager", whose password is password.
+// api is the API through testapi, on a fresh database holding "مدير المشروع", who reads manager.
 type api struct {
 	*testapi.API
-	t *testing.T
+	t         *testing.T
+	managerID uuid.UUID
 }
 
-func newAPI(t *testing.T, mustChange bool) api {
+func newAPI(t *testing.T) api {
 	t.Helper()
-	a := api{API: testapi.New(t), t: t}
-	a.Exec(`INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email)
-		VALUES ('0193a1b2-0000-7000-8000-000000000001', 'Manager', 'مدير المشروع', '', ?, ?, 0, '1900-01-01T00:00:00.0000000Z', '2026-11-01T10:00:00.0000000Z', '')`,
-		credentials.Hash(password), mustChange)
-	return a
+	return holding(t, testapi.New(t))
+}
+
+func holding(t *testing.T, a *testapi.API) api {
+	t.Helper()
+	return api{API: a, t: t, managerID: a.Reader("مدير المشروع", manager)}
 }
 
 func (a api) post(path, body, bearer string) (int, map[string]any) {
 	a.t.Helper()
 	code, answer := a.Ask("POST", path, body, bearer)
 	object, _ := answer.(map[string]any)
-	if object == nil {
-		object = map[string]any{}
-	}
 	return code, object
 }
 
-func (a api) signIn(username, typed string) (int, map[string]any) {
-	return a.post("/auth/sign-in", `{"username":"`+username+`","password":"`+typed+`"}`, "")
-}
-
+// session is a session the manager opens, with its new device.
 func (a api) session() map[string]any {
 	a.t.Helper()
-	code, answer := a.signIn("manager", password)
-	if code != 200 {
-		a.t.Fatalf("sign-in: %d %v", code, answer)
-	}
-	return answer
+	return a.SignIn(manager).(map[string]any)
 }
 
-func TestAC01_1_SigningInOpensASessionAndRecordsIt(t *testing.T) {
-	a := newAPI(t, false)
-	answer := a.session()
-	if answer["username"] != "Manager" || answer["displayName"] != "مدير المشروع" || answer["mustChangePassword"] != false || answer["defaultProjectId"] != "" ||
-		answer["accessTokenExpiresAt"] != "2026-11-16T10:15:00Z" || len(answer["refreshToken"].(string)) != 43 || answer["usesBiometrics"] != false {
-		t.Errorf("%v", answer)
+// AC-01.1, FR-01, redix-api #190 R1: a code sent to the email opens a session, and History says who signed in with it.
+func TestAC01_1_R190_R1_TheEmailedCodeOpensASessionAndRecordsIt(t *testing.T) {
+	a := newAPI(t)
+	a.Exec("UPDATE users SET mobile = '0500000001'")
+	a.Code(manager, phone)
+	body := `{"login":"` + manager + `","install":"` + phone + `","code":"` + a.codeOf(manager) + `"}`
+	code, answer := a.post("/auth/email-code/finish", body, "")
+	if code != 200 || answer["userId"] != a.managerID.String() || answer["displayName"] != "مدير المشروع" || answer["email"] != manager ||
+		answer["mobile"] != "0500000001" || answer["defaultProjectId"] != "" || answer["accessTokenExpiresAt"] != "2026-11-16T10:15:00Z" ||
+		len(answer["refreshToken"].(string)) != 43 || answer["usesBiometrics"] != false {
+		t.Errorf("%d %v", code, answer)
 	}
 	if permissions, ok := answer["permissions"].([]any); !ok || len(permissions) != 0 {
 		t.Errorf("permissions %v", answer["permissions"])
 	}
-	if got := a.Count("SELECT count(*) FROM history WHERE action = 'SignIn'"); got != 1 {
+	if got := a.Count("SELECT count(*) FROM history WHERE action = 'SignIn' AND user_id = ?", a.managerID); got != 1 {
 		t.Errorf("history lines: %d", got)
 	}
-}
-
-func TestAC01_1_AWrongUsernameAndAWrongPasswordAnswerTheSame(t *testing.T) {
-	a := newAPI(t, false)
-	for _, typed := range [][2]string{{"nobody", password}, {"manager", "Wrong-password-1"}} {
-		if code, answer := a.signIn(typed[0], typed[1]); code != 401 || answer["code"] != "invalidCredentials" {
-			t.Errorf("%v: %d %v", typed, code, answer)
+	if got := a.Count("SELECT count(*) FROM devices WHERE user_id = ? AND install = ?", a.managerID, phone); got != 1 {
+		t.Errorf("devices: %d", got)
+	}
+	for _, refused := range []string{`{"login":1}`, strings.Replace(body, `"`+phone+`"`, `"`+strings.Repeat("a", 65)+`"`, 1)} {
+		if code, _ := a.post("/auth/email-code/finish", refused, ""); code != 400 {
+			t.Errorf("%.60s: %d", refused, code)
 		}
 	}
 }
 
-func TestAC01_2_FiveWrongPasswordsLockTheAccountForFifteenMinutes(t *testing.T) {
-	a := newAPI(t, false)
-	for i := 1; i <= 5; i++ {
-		if code, answer := a.signIn("manager", "Wrong-password-1"); code != 401 || answer["code"] != "invalidCredentials" {
-			t.Fatalf("wrong %d: %d %v", i, code, answer)
-		}
+// redix-api #190 R2, R16, Q6: a mobile stored for a person finds their account, its code goes to their email, and it is as they typed it or their
+// email in any case; a mobile nobody stored opens nothing, whatever is typed.
+func TestR190_R16_AMobileSignsInOnlyOnceItIsStoredAndItsCodeGoesToTheEmail(t *testing.T) {
+	a := newAPI(t)
+	a.asks("0500000001", phone)
+	for code := range 5 {
+		a.wants("a mobile nobody stored", a.tries("0500000001", strings.Repeat(string(rune('0'+code)), 4)), "400 codeWrong")
 	}
-	if code, answer := a.signIn("manager", password); code != 401 || answer["code"] != "accountLocked" {
-		t.Errorf("locked: %d %v", code, answer)
-	}
-	a.Clock.Advance(15 * time.Minute)
-	if code, _ := a.signIn("manager", password); code != 200 {
-		t.Errorf("after 15 minutes: %d", code)
-	}
-	if got := a.Count("SELECT count(*) FROM history WHERE action = 'AccountLocked'"); got != 1 {
-		t.Errorf("AccountLocked lines: %d", got)
-	}
-}
-
-func TestR29_AUsernameSignsInWhateverItsCase(t *testing.T) {
-	if code, _ := newAPI(t, false).signIn("MANAGER", password); code != 200 {
-		t.Errorf("%d", code)
+	a.Exec("UPDATE users SET mobile = '0500000001'")
+	a.asks("0500000001", phone)
+	a.wants("a mobile stored", a.tries("0500000001", a.codeOf(manager)), "200")
+	a.asks("0500000001", phone)
+	a.wants("the email the code went to", a.tries(strings.ToUpper(manager), a.codeOf(manager)), "200")
+	if got := a.Count("SELECT count(*) FROM users"); got != 1 {
+		t.Errorf("%d accounts", got)
 	}
 }
 
+// redix-api #190 R6, R16: a mobile nobody holds opens nothing, however right the code: no account is made of a
+// mobile.
+func TestR190_R16_NoAccountIsMadeOfAMobile(t *testing.T) {
+	a := newAPI(t)
+	a.asks("0500000002", phone)
+	var id string
+	if err := a.Database.Read.QueryRow("SELECT id FROM email_codes").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	// The code no mail carried, made 0000: what is kept of a code is the hash of its row's id and it.
+	a.Exec("UPDATE email_codes SET code_hash = ?", fmt.Sprintf("%X", sha256.Sum256([]byte(id+"0000"))))
+	a.wants("the right code", a.tries("0500000002", "0000"), "400 codeWrong")
+	if got := a.Count("SELECT count(*) FROM users"); got != 1 {
+		t.Errorf("%d accounts", got)
+	}
+}
+
+// redix-api #190 R19, D12, D13: a code to an email no account holds makes the account when the code is typed, never when it is asked for: called by
+// its email, in no project, recorded as made by its own; the next code signs in to the same one.
+func TestR190_R19_AnEmailNoAccountHoldsBecomesOneWhenItsCodeIsTyped(t *testing.T) {
+	a := newAPI(t)
+	a.Code("New@example.test", phone)
+	if got := a.Count("SELECT count(*) FROM users"); got != 1 {
+		t.Fatalf("%d accounts before the code was typed", got)
+	}
+	code, answer := a.AskEachCallFailing("POST", "/auth/email-code/finish", `{"login":"New@example.test","install":"phone","code":"`+a.codeOf("New@example.test")+`"}`, "")
+	if code != 200 || testapi.Field(answer, "displayName") != "New@example.test" || testapi.Field(answer, "mobile") != "" {
+		t.Fatalf("%d %v", code, answer)
+	}
+	token := testapi.Field(answer, "accessToken").(string)
+	if code, projects := a.Ask("GET", "/projects", "", token); code != 200 || len(projects.([]any)) != 0 {
+		t.Errorf("their projects: %d %v", code, projects)
+	}
+	if again := a.SignIn("new@EXAMPLE.test"); testapi.Field(again, "userId") != testapi.Field(answer, "userId") {
+		t.Errorf("signed in again: %v", again)
+	}
+	if got := a.Count("SELECT count(*) FROM history WHERE action = 'Create' AND table_name = 'Users' AND user_id = record_id"); got != 1 {
+		t.Errorf("%d Create lines", got)
+	}
+}
+
+// NFR-09: a refresh token renews once and lasts 12 hours unused.
 func TestNFR09_ARefreshTokenRenewsOnceAndLastsTwelveHoursUnused(t *testing.T) {
-	a := newAPI(t, false)
+	a := newAPI(t)
 	first := a.session()["refreshToken"].(string)
 	code, renewed := a.post("/auth/refresh", `{"refreshToken":"`+first+`"}`, "")
 	if code != 200 || renewed["refreshToken"] == first {
@@ -110,66 +147,59 @@ func TestNFR09_ARefreshTokenRenewsOnceAndLastsTwelveHoursUnused(t *testing.T) {
 	if code, answer := a.post("/auth/refresh", `{"refreshToken":"`+first+`"}`, ""); code != 401 || answer["code"] != "sessionExpired" {
 		t.Errorf("the replaced token: %d %v", code, answer)
 	}
+	if code, _ := a.AskEachCallFailing("POST", "/auth/refresh", `{"refreshToken":"`+renewed["refreshToken"].(string)+`"}`, ""); code != 200 {
+		t.Errorf("another renewal: %d", code)
+	}
+	last := a.session()["refreshToken"].(string)
 	a.Clock.Advance(12 * time.Hour)
-	if code, answer := a.post("/auth/refresh", `{"refreshToken":"`+renewed["refreshToken"].(string)+`"}`, ""); code != 401 || answer["code"] != "sessionExpired" {
+	if code, answer := a.post("/auth/refresh", `{"refreshToken":"`+last+`"}`, ""); code != 401 || answer["code"] != "sessionExpired" {
 		t.Errorf("after 12 hours: %d %v", code, answer)
 	}
+	if code, _ := a.post("/auth/refresh", `{"refreshToken":1}`, ""); code != 400 {
+		t.Errorf("a token that is no text: %d", code)
+	}
 }
 
-func TestUC011_APhoneThatUsesBiometricsStaysSignedInPastTwelveHours(t *testing.T) {
-	a := newAPI(t, false)
-	code, answer := a.post("/auth/biometrics", `{"on":true}`, a.session()["accessToken"].(string))
-	if code != 200 || answer["usesBiometrics"] != true {
+// UC-011, AC-11.1, redix-api #190 R8: a phone that uses biometrics stays signed in past 12 hours, and a session that had ended, which its
+// fingerprint or face opens again, is recorded as a sign-in by it, while a renewal of one still open is not.
+func TestUC011_R190_R8_APhoneThatUsesBiometricsStaysSignedInAndHistorySaysSo(t *testing.T) {
+	a := newAPI(t)
+	code, answer := a.AskEachCallFailing("POST", "/auth/biometrics", `{"on":true}`, a.session()["accessToken"].(string))
+	if code != 200 || testapi.Field(answer, "usesBiometrics") != true {
 		t.Fatalf("%d %v", code, answer)
+	}
+	lines := func() int {
+		return a.Count("SELECT count(*) FROM history WHERE action = 'SignInByFingerprint' AND user_id = ?", a.managerID)
+	}
+	a.Clock.Advance(11 * time.Hour)
+	_, answer = a.Ask("POST", "/auth/refresh", `{"refreshToken":"`+testapi.Field(answer, "refreshToken").(string)+`"}`, "")
+	if lines() != 0 {
+		t.Error("a renewal of an open session was recorded as a sign-in")
 	}
 	a.Clock.Advance(13 * time.Hour)
-	if code, _ := a.post("/auth/refresh", `{"refreshToken":"`+answer["refreshToken"].(string)+`"}`, ""); code != 200 {
-		t.Errorf("after 13 hours: %d", code)
+	code, answer = a.AskEachCallFailing("POST", "/auth/refresh", `{"refreshToken":"`+testapi.Field(answer, "refreshToken").(string)+`"}`, "")
+	if code != 200 || lines() != 1 {
+		t.Errorf("after 13 hours: %d %v, %d lines", code, answer, lines())
+	}
+	code, answer = a.post("/auth/biometrics", `{"on":false}`, testapi.Field(answer, "accessToken").(string))
+	if code != 200 {
+		t.Fatalf("off: %d", code)
+	}
+	if code, _ := a.post("/auth/biometrics", `{"on":1}`, testapi.Field(answer, "accessToken").(string)); code != 400 {
+		t.Errorf("a switch that is neither: %d", code)
+	}
+	a.Clock.Advance(12 * time.Hour)
+	if code, _ := a.Ask("POST", "/auth/refresh", `{"refreshToken":"`+testapi.Field(answer, "refreshToken").(string)+`"}`, ""); code != 401 {
+		t.Errorf("12 hours after turning it off: %d", code)
 	}
 }
 
-func TestUC003_ChangingThePasswordKeepsThisPhoneAndSignsOutTheOthers(t *testing.T) {
-	a := newAPI(t, true)
-	other := a.session()["accessToken"].(string)
-	this := a.session()["accessToken"].(string)
-	if code, _ := a.post("/auth/biometrics", `{"on":true}`, this); code != 403 {
-		t.Errorf("a temporary password reached a working route: %d", code)
-	}
-	code, answer := a.post("/auth/change-password", `{"currentPassword":"`+password+`","newPassword":"Chosen-password-3"}`, this)
-	if code != 200 || answer["mustChangePassword"] != false {
-		t.Fatalf("%d %v", code, answer)
-	}
-	if code, _ := a.post("/auth/sign-out", ``, other); code != 401 {
-		t.Errorf("the other phone: %d", code)
-	}
-	if code, _ := a.post("/auth/biometrics", `{"on":false}`, answer["accessToken"].(string)); code != 200 {
-		t.Errorf("this phone's renewed session: %d", code)
-	}
-	if code, _ := a.signIn("manager", "Chosen-password-3"); code != 200 {
-		t.Errorf("the new password: %d", code)
-	}
-}
-
-func TestUC003_AWrongCurrentPasswordOrAWeakNewOneIsRefused(t *testing.T) {
-	a := newAPI(t, true)
-	token := a.session()["accessToken"].(string)
-	for body, want := range map[string]string{
-		`{"currentPassword":"Wrong-password-1","newPassword":"Chosen-password-3"}`: "invalidCredentials",
-		`{"currentPassword":"` + password + `","newPassword":"short1"}`:            "weakPassword",
-		`{"currentPassword":"` + password + `","newPassword":"onlyletters"}`:       "weakPassword",
-		`{"currentPassword":"` + password + `","newPassword":"` + password + `"}`:  "weakPassword",
-	} {
-		if code, answer := a.post("/auth/change-password", body, token); code != 400 || answer["code"] != want {
-			t.Errorf("%s: %d %v", body, code, answer)
-		}
-	}
-}
-
+// UC-062: signing out ends this session only.
 func TestUC062_SigningOutEndsThisSessionOnly(t *testing.T) {
-	a := newAPI(t, false)
+	a := newAPI(t)
 	other := a.session()["accessToken"].(string)
 	this := a.session()["accessToken"].(string)
-	if code, _ := a.post("/auth/sign-out", ``, this); code != 204 {
+	if code, _ := a.AskEachCallFailing("POST", "/auth/sign-out", ``, this); code != 204 {
 		t.Fatalf("sign-out: %d", code)
 	}
 	if code, _ := a.post("/auth/biometrics", `{"on":false}`, this); code != 401 {
@@ -177,33 +207,5 @@ func TestUC062_SigningOutEndsThisSessionOnly(t *testing.T) {
 	}
 	if code, _ := a.post("/auth/biometrics", `{"on":false}`, other); code != 200 {
 		t.Errorf("the other session: %d", code)
-	}
-}
-
-// redix-api #91 R1, R7: a person signs in with their email where the username goes, in any case of its letters, with their password; the
-// username still signs in as before.
-func TestR91_R1_APersonSignsInWithTheirEmailInAnyCase(t *testing.T) {
-	a := newAPI(t, false)
-	a.Exec("UPDATE users SET email = 'manager@redix.example' WHERE username = 'Manager'")
-	for _, login := range []string{"manager@redix.example", "Manager@Redix.Example", " manager@redix.example ", "Manager"} {
-		if code, answer := a.signIn(login, password); code != 200 || answer["username"] != "Manager" {
-			t.Errorf("%q: %d %v", login, code, answer)
-		}
-	}
-}
-
-// redix-api #91 R5: an email no account holds answers as a wrong username does, and a wrong password typed with the email counts toward the
-// account's lock as one typed with the username does.
-func TestR91_R5_AWrongEmailAnswersAsAWrongUsernameAndCountsTowardTheLock(t *testing.T) {
-	a := newAPI(t, false)
-	a.Exec("UPDATE users SET email = 'manager@redix.example' WHERE username = 'Manager'")
-	if code, answer := a.signIn("nobody@redix.example", password); code != 401 || answer["code"] != "invalidCredentials" {
-		t.Errorf("unknown email: %d %v", code, answer)
-	}
-	for i := 1; i <= 5; i++ {
-		a.signIn("MANAGER@redix.example", "Wrong-password-1")
-	}
-	if code, answer := a.signIn("Manager", password); code != 401 || answer["code"] != "accountLocked" {
-		t.Errorf("after five wrong passwords by email: %d %v", code, answer)
 	}
 }

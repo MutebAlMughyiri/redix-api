@@ -51,17 +51,16 @@ A new permission is code: a route has to name it, and a migration adds it. The d
 | `GET /projects` | Any session | The projects they hold `ReadProject` in, and those they registered that wait, each with `permissions`; those they are inactive in with `isInactive` true and no permissions (redix-api #126) |
 | `GET /projects/{projectId}/users` | `ManageUsers` | `200` this project's people, each with what they hold in it |
 | `POST /projects/{projectId}/users` | `ManageUsers` | `201` a new login holding `ReadProject`, the `permissions` ticked, and every table but the `unseenTableIds`, a partner's among them (#184); `400` `invalidPermission` or `unknownTable`, and `badRequest` for a retired capital permission |
-| `POST /projects/{projectId}/users/existing` | `ManageUsers` | `200` adds `{ username }` holding `ReadProject`; `404` `unknownUser` |
 | `POST /projects/{projectId}/users/{userId}/permissions/{permission}` | `ManageUsers` | `200`; `400` `invalidPermission`, a retired capital permission too; `404` someone not in the project |
 | `DELETE /projects/{projectId}/users/{userId}/permissions/{permission}` | `ManageUsers` | `200`; `ReadProject` takes every one of theirs; `409` `lastManager` |
 | `POST /projects/{projectId}/users/{userId}/partners/{partnerId}`, and `DELETE` | - | **Retired 24 Nov 2026 (#184):** a partner is ticked as any table, through `POST /projects/{projectId}/users/{userId}/tables` |
 | `PUT /projects/{projectId}/users/{userId}/role-name` | `ManageUsers` | `200` names `{ roleName }`, a label only that decides nothing; `400` `invalidRoleName` |
 | `POST /projects/{projectId}/users/{userId}/disable` and `/enable` | `ManageUsers` | `200` makes the person inactive in this project or active again (redix-api #126, UC-007); `409` `lastManager` on disable; `404` someone not in the project |
-| `PUT /users/{userId}`; `POST` to its `/reset-password` | See below | `200`; `403` `otherProject` |
+| `PUT /users/{userId}` | See below | `200`; `403` `otherProject` |
 
 A permission is named in the route as the app names it, `approveEntries`, whatever its case.
 
-A login is shared across projects, so changing one needs `ManageUsers` in every project that login is in, and a login holding a system permission can never be changed there. Otherwise one project's manager could reset a password and sign in to another project, or as the admin.
+A login is shared across projects, so changing one needs `ManageUsers` in every project that login is in, and a login holding a system permission can never be changed there. Otherwise one project's manager could type another email, whose code signs in to another project, or as the admin.
 
 A session answers `permissions`, what the user holds everywhere.
 
@@ -73,11 +72,9 @@ A session answers `permissions`, what the user holds everywhere.
 
 ## Rules and where they are proven
 
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/<Class>.<name>`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| The admin holds approving projects from the first start | `auth.SeedAdmin` | `TestBR29_AnEmptyDatabaseGetsItsAdminWhoMustChangeThePasswordAndMayApproveProjects` |
+| The admin holds approving projects from the first start | `auth.SeedAdmin` | `TestBR29_R190_D2_AnEmptyDatabaseGetsItsAdminByTheirEmailWhoMayApproveProjects` |
 | A change in the database counts at the next request (BR-32) | `access.Book.Of` | `TestBR32_AChangeCountsAtTheNextRequestWithNothingToRemember`, `TestBR32_ANewRowGivesAPermissionAtTheNextRequest` |
 | A project someone is inactive in gives him nothing, so every route of it refuses him (redix-api #126) | `access.Book.Of` | `TestR5_EveryRouteOfAProjectSomeoneIsInactiveInRefusesThemAndTheirOtherProjectWorks` |
 | A permission held everywhere reaches every project, and a project that is not there is not found (BR-29) | `access.Access.In` | `TestBR29_ASystemPermissionCountsEverywhere`, `TestBR29_APermissionHeldEverywhereReachesEveryProjectAndAnUnknownOneIsNotFound` |

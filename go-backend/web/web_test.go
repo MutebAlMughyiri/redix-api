@@ -24,21 +24,17 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
-// password is the password testapi.Person gives everyone.
-const password = "Patrol-chosen-2"
-
-// signedIn is a browser in which name has signed in, and their username.
+// signedIn is a browser in which name, who reads EmailOf, has signed in, and their id.
 func signedIn(t *testing.T, api *testapi.API, name string) (*testapi.Browser, string) {
 	t.Helper()
 	id, _ := api.Person(name)
 	browser := api.Browser()
-	answered := browser.Send("POST", "/sign-in", url.Values{"username": {id.String()}, "password": {password}})
-	if answered.Code != http.StatusOK {
+	if answered := browser.SignIn(testapi.EmailOf(id)); answered.Code != http.StatusOK {
 		t.Fatalf("sign-in: %d %s", answered.Code, answered.Body)
 	}
 	return browser, id.String()
@@ -58,7 +54,7 @@ func lacks(t *testing.T, body, unwanted string) {
 	}
 }
 
-func TestWeb_R1_TheRightPasswordOpensTheShellWithItsMotion(t *testing.T) {
+func TestWeb_R1_TheRightCodeOpensTheShellWithItsMotion(t *testing.T) {
 	api := testapi.New(t)
 	browser, _ := signedIn(t, api, "User A")
 	answered := browser.Send("GET", "/", nil)
@@ -66,7 +62,7 @@ func TestWeb_R1_TheRightPasswordOpensTheShellWithItsMotion(t *testing.T) {
 	has(t, answered.Body.String(), "User A")
 	browser2 := api.Browser()
 	id, _ := api.Person("User B")
-	signing := browser2.Send("POST", "/sign-in", url.Values{"username": {id.String()}, "password": {password}})
+	signing := browser2.SignIn(testapi.EmailOf(id))
 	if signing.Header().Get("HX-Retarget") != "[id='web.shell']" || signing.Header().Get("HX-Reswap") != "outerHTML" {
 		t.Errorf("signing in answers the whole shell in place: %v", signing.Header())
 	}
@@ -74,22 +70,62 @@ func TestWeb_R1_TheRightPasswordOpensTheShellWithItsMotion(t *testing.T) {
 	has(t, signing.Body.String(), `id="myAccount.signOut"`)
 }
 
-// redix-api #91 R1, R3: the web signs a person in with their email where the username goes, through the rule the app's sign-in shares.
-func TestWeb_R91_APersonSignsInWithTheirEmail(t *testing.T) {
+// redix-api #190 R1, R6, R14: the web asks for a code by email, which the next form takes, telling where it went, whoever the login names; a wrong
+// code is refused in the form's own line, the code's form left as it stands; Back goes to the email, as it was typed.
+func TestWeb_R190_R1_R6_R14_TheCodeSentToTheEmailSignsInOnTheWeb(t *testing.T) {
 	api := testapi.New(t)
 	id, _ := api.Person("User A")
-	api.Exec("UPDATE users SET email = 'user.a@redix.example' WHERE id = ?", id.String())
-	browser := api.Browser()
-	signing := browser.Send("POST", "/sign-in", url.Values{"username": {"User.A@redix.example"}, "password": {password}})
-	if signing.Code != http.StatusOK {
-		t.Fatalf("sign-in by email: %d %s", signing.Code, signing.Body)
+	browser, email := api.Browser(), testapi.EmailOf(id)
+	sent := browser.Send("POST", "/sign-in", url.Values{"login": {" " + email + " "}})
+	if sent.Code != http.StatusOK {
+		t.Fatalf("asking: %d %s", sent.Code, sent.Body)
 	}
-	has(t, signing.Body.String(), `id="myAccount.signOut"`)
+	for _, key := range []string{"signIn.codeForm", "signIn.back", "signIn.codeTitle", "signIn.codeSent", "signIn.codeLogin", "signIn.code", "signIn.message", "signIn.submit",
+		"signIn.anotherCode"} {
+		has(t, sent.Body.String(), `id="`+key+`"`)
+	}
+	has(t, sent.Body.String(), "أرسلنا الرمز إلى "+email+". يعمل مرة واحدة خلال 15 دقيقة.")
+	code := api.Emails.LastCodeTo(email)
+	wrong := "0000"
+	if code == wrong {
+		wrong = "0001"
+	}
+	refused := browser.Send("POST", "/sign-in/code", url.Values{"login": {email}, "code": {wrong}})
+	if refused.Code != http.StatusUnprocessableEntity || refused.Header().Get("HX-Retarget") != "[id='signIn.message']" {
+		t.Errorf("a wrong code: %d %v", refused.Code, refused.Header())
+	}
+	has(t, refused.Body.String(), `<p id="signIn.message" class="refusal" role="alert">الرمز غير صحيح أو انتهت صلاحيته.</p>`)
+	has(t, browser.Send("POST", "/sign-in/back", url.Values{"login": {email}}).Body.String(), `value="`+email+`"`)
+	inArabic := strings.NewReplacer("0", "٠", "1", "١", "2", "٢", "3", "٣", "4", "٤", "5", "٥", "6", "٦", "7", "٧", "8", "٨", "9", "٩").Replace(code)
+	has(t, browser.Send("POST", "/sign-in/code", url.Values{"login": {email}, "code": {inArabic}}).Body.String(), `id="myAccount.signOut"`)
+	if got := api.Count("SELECT count(DISTINCT install) FROM devices WHERE user_id = ? AND install = ?", id, browser.Cookie("redix_install")); got != 1 {
+		t.Errorf("the device keeps the browser's install: %d", got)
+	}
 }
 
-// redix-api #188 R1, R2, R4, R7: the web's sign-in offers Google only where the instance is set up for it; the account holding the email Google
-// proved signs in, a page sending the browser on to the shell from REDIX's own address; an email no account holds is said on the sign-in form.
-func TestWeb_R188_AGoogleAccountSignsInOnTheWeb(t *testing.T) {
+// redix-api #190 R16, Q6, B1: a mobile stored for an account signs in with the code sent to its email, the form saying so without naming it; another
+// code waits for the last to be a minute old, which the form counts down.
+func TestWeb_R190_R16_B1_AMobileSignsInAndAnotherCodeWaitsAMinute(t *testing.T) {
+	api := testapi.Rationed(t, environment.RationsDefaults)
+	id, _ := api.Person("User A")
+	api.Exec("UPDATE users SET mobile = '0500000001'")
+	browser := api.Browser()
+	sent := browser.Send("POST", "/sign-in", url.Values{"login": {"٠٥٠٠٠٠٠٠٠١"}}).Body.String()
+	has(t, sent, "أرسلنا الرمز إلى بريد الحساب صاحب هذا الرقم إن وُجد. يعمل مرة واحدة خلال 15 دقيقة.")
+	has(t, sent, `data-again-in="أرسل رمزًا آخر بعد {0}"`)
+	lacks(t, sent, testapi.EmailOf(id))
+	browser.Send("POST", "/sign-in", url.Values{"login": {"0500000001"}})
+	if got := api.Emails.Count(); got != 1 {
+		t.Errorf("%d emails within the minute", got)
+	}
+	signed := browser.Send("POST", "/sign-in/code", url.Values{"login": {"0500000001"}, "code": {api.Emails.LastCodeTo(testapi.EmailOf(id))}})
+	has(t, signed.Body.String(), `id="myAccount.signOut"`)
+}
+
+// redix-api #188 R1, R2, R7, #190 R20: the web's sign-in offers Google, under the code's button, only where the instance is set up for it; the account
+// holding the email Google proved signs in, made when none holds it, a page sending the browser on to the shell from REDIX's own address; a sign-in
+// that did not finish is said on the sign-in form.
+func TestWeb_R190_R20_R188_AGoogleAccountSignsInOnTheWeb(t *testing.T) {
 	plain := testapi.New(t).Browser()
 	lacks(t, plain.Send("GET", "/", nil).Body.String(), `id="signIn.google"`)
 	if code := plain.Send("GET", "/google/start", nil).Code; code != http.StatusNotFound {
@@ -97,23 +133,27 @@ func TestWeb_R188_AGoogleAccountSignsInOnTheWeb(t *testing.T) {
 	}
 	google := testapi.NewGoogle(t, "User.A@redix.example")
 	api := testapi.WithGoogle(t, google)
-	id, _ := api.Person("User A")
-	api.Exec("UPDATE users SET email = 'user.a@redix.example' WHERE id = ?", id.String())
-	browser := api.Browser()
-	has(t, browser.Send("GET", "/", nil).Body.String(), `<p id="signIn.or" class="or">أو</p><a id="signIn.google" class="google" href="/google/start">`)
-	started := browser.Send("GET", "/google/start", nil)
-	back := browser.Send("GET", google.Choose(t, started.Header().Get("Location")), nil)
-	has(t, back.Body.String(), `<meta http-equiv="refresh" content="0;url=/">`)
-	has(t, browser.Send("GET", "/", nil).Body.String(), `id="myAccount.signOut"`)
-	google.Email = "stranger@redix.example"
+	api.Reader("User A", "user.a@redix.example")
+	for _, email := range []string{"User.A@redix.example", "newcomer@redix.example"} {
+		google.Email = email
+		browser := api.Browser()
+		has(t, browser.Send("GET", "/", nil).Body.String(), `<p id="signIn.or" class="or">أو</p><a id="signIn.google" class="google" href="/google/start">`)
+		started := browser.Send("GET", "/google/start", nil)
+		back := browser.Send("GET", google.Choose(t, started.Header().Get("Location")), nil)
+		has(t, back.Body.String(), `<meta http-equiv="refresh" content="0;url=/">`)
+		has(t, browser.Send("GET", "/", nil).Body.String(), `id="myAccount.signOut"`)
+	}
+	if got := api.Count("SELECT count(*) FROM users"); got != 2 {
+		t.Errorf("accounts: %d", got)
+	}
 	stranger := api.Browser()
-	started = stranger.Send("GET", "/google/start", nil)
-	refused := stranger.Send("GET", google.Choose(t, started.Header().Get("Location")), nil).Body.String()
-	has(t, refused, `<p id="signIn.message" class="refusal" role="alert">لا يوجد حساب في REDIX بهذا البريد. اطلب من مدير مشروعك إضافته.</p>`)
+	stranger.Send("GET", "/google/start", nil)
+	refused := stranger.Send("GET", "/google/callback?error=access_denied", nil).Body.String()
+	has(t, refused, `<p id="signIn.message" class="refusal" role="alert">تعذّر الدخول بحساب Google. حاول مرة أخرى.</p>`)
 	lacks(t, refused, `id="myAccount.signOut"`)
 	for n := int64(1); ; n++ {
 		failing := api.Browser()
-		started = failing.Send("GET", "/google/start", nil)
+		started := failing.Send("GET", "/google/start", nil)
 		answered, failed := failing.SendFailing(n, "GET", google.Choose(t, started.Header().Get("Location")), nil)
 		if !failed {
 			break
@@ -124,43 +164,63 @@ func TestWeb_R188_AGoogleAccountSignsInOnTheWeb(t *testing.T) {
 	}
 }
 
-func TestWeb_R1_AWrongPasswordAnswersTheFormWithTheAppsWords(t *testing.T) {
+// redix-api #190 R19, R15: an email no account holds signs in too, which makes its account: the projects' list opens, empty, with Register new project.
+func TestWeb_R190_R15_R19_ANewcomerSignsInToAnEmptyListWithRegisterNewProject(t *testing.T) {
 	api := testapi.New(t)
-	id, _ := api.Person("User A")
-	answered := api.Browser().Send("POST", "/sign-in", url.Values{"username": {id.String()}, "password": {"wrong-1"}})
-	if answered.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("a refusal answers 422, which htmx is told to swap: %d", answered.Code)
-	}
-	has(t, answered.Body.String(), "اسم المستخدم أو البريد أو كلمة المرور غير صحيح.")
-	has(t, answered.Body.String(), `value="`+id.String()+`"`)
-	unknown := api.Browser().Send("POST", "/sign-in", url.Values{"username": {"nobody"}, "password": {"wrong-1"}})
-	has(t, unknown.Body.String(), "اسم المستخدم أو البريد أو كلمة المرور غير صحيح.")
+	arrived := api.Browser().SignIn("new@example.test").Body.String()
+	has(t, arrived, `id="projects.title"`)
+	has(t, arrived, `id="projects.new"`)
+	has(t, arrived, "new@example.test")
 }
 
-func TestWeb_R1_TheFifthWrongPasswordLocksAsOnThePhone(t *testing.T) {
-	api := testapi.New(t)
-	id, _ := api.Person("User A")
-	browser := api.Browser()
-	for range 5 {
-		browser.Send("POST", "/sign-in", url.Values{"username": {id.String()}, "password": {"wrong-1"}})
+// redix-api #190 R16, B2 to B5, B7: what an ask is refused for, in the app's words, in the form's own line; the app's asks count with the web's.
+func TestWeb_R190_B2_B5_B7_AnAskIsRefusedInTheAppsWords(t *testing.T) {
+	rations := environment.RationsDefaults
+	rations.CodesWait = 0
+	for name, step := range map[string]struct {
+		change func(rations *environment.Rations)
+		says   string
+	}{
+		"B3":  {func(rations *environment.Rations) { rations.CodesPerCaller = 1 }, "طلبت رموزًا كثيرة لهذا البريد. حاول لاحقًا."},
+		"B2":  {func(rations *environment.Rations) { rations.CodesPerAddressAnHour = 1 }, "طلبت رموزًا كثيرة لهذا البريد. حاول لاحقًا."},
+		"B5":  {func(rations *environment.Rations) { rations.EmailsADay = 1 }, "توقف إرسال رموز الدخول حتى الغد. ادخل بطريقة أخرى أو حاول غدًا."},
+		"B4":  {func(rations *environment.Rations) { rations.NewcomerEmailsADay = 1 }, "توقف إرسال رموز الدخول حتى الغد. ادخل بطريقة أخرى أو حاول غدًا."},
+		"B7":  {func(rations *environment.Rations) { rations.LoginsPerInstall = 1 }, "جرّبت عناوين كثيرة من هذا الجهاز. حاول بعد ساعة."},
+		"R16": {func(rations *environment.Rations) {}, "أدخل بريدًا إلكترونيًا أو رقم جوال."},
+	} {
+		own := rations
+		step.change(&own)
+		api := testapi.Rationed(t, own)
+		browser := api.Browser()
+		login := "new@example.test"
+		if name == "B7" {
+			browser.Send("POST", "/sign-in", url.Values{"login": {"other@example.test"}})
+		} else {
+			api.Code(login, "phone")
+		}
+		if name == "R16" {
+			login = "new"
+		}
+		refused := browser.Send("POST", "/sign-in", url.Values{"login": {login}})
+		if refused.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d", name, refused.Code)
+		}
+		has(t, refused.Body.String(), step.says)
 	}
-	answered := browser.Send("POST", "/sign-in", url.Values{"username": {id.String()}, "password": {password}})
-	if answered.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("a locked account refuses the right password: %d", answered.Code)
-	}
-	has(t, answered.Body.String(), "محاولات خاطئة كثيرة. حاول مرة أخرى لاحقاً.")
 }
 
+// redix-api #190 R2, R10, R12, R15, R16: the sign-in is one field for an email or a mobile and its button, with no password, no register link and no
+// line under the button.
 func TestWeb_R2_TheSignInFormHasWhatTheAppsHas(t *testing.T) {
 	body := testapi.New(t).Browser().Send("GET", "/", nil).Body.String()
-	for _, key := range []string{"signIn.username", "signIn.password", "signIn.submit", "signIn.registerProject", "auth.forgotPassword", "signIn.message",
-		"appVersion.line", "myAccount.arabic", "myAccount.english"} {
+	for _, key := range []string{"signIn.login", "signIn.sendCode", "signIn.message", "appVersion.line", "myAccount.arabic", "myAccount.english"} {
 		has(t, body, `id="`+key+`"`)
 	}
 	has(t, body, "الإصدار 1.0.0")
-	has(t, body, `autocomplete="username"`)
-	has(t, body, `autocomplete="current-password"`)
-	has(t, body, "autofocus")
+	has(t, body, `<label id="signIn.login.label" for="signIn.login">البريد الإلكتروني أو رقم الجوال</label>`)
+	has(t, body, `autocomplete="username" autofocus required maxlength="254"`)
+	lacks(t, body, `type="password"`)
+	lacks(t, body, `hx-get="/register"`)
 	lacks(t, body, `class="side"`)
 }
 
@@ -289,37 +349,12 @@ func TestWeb_R12_R20_TheSignInFormCarriesTheLanguageAndEnglishReadsLeftToRight(t
 	}
 	english := browser.Send("GET", "/", nil).Body.String()
 	has(t, english, `<html lang="en" dir="ltr">`)
-	has(t, english, ">Sign in</button>")
+	has(t, english, ">Send sign-in code</button>")
 	if browser.Send("GET", "/language/fr", nil).Code != http.StatusNotFound {
 		t.Error("a language REDIX has no words for is refused")
 	}
 	asked := testapi.New(t).Browser().Send("GET", "/", nil, "Accept-Language", "en-GB,en;q=0.9")
 	has(t, asked.Body.String(), `<html lang="en" dir="ltr">`)
-}
-
-func TestWeb_R13_ATemporaryPasswordIsChangedBeforeAnythingElse(t *testing.T) {
-	api := testapi.New(t)
-	id, _ := api.Person("User A")
-	api.Exec(`UPDATE users SET must_change_password = 1 WHERE id = ?`, id)
-	browser := api.Browser()
-	signing := browser.Send("POST", "/sign-in", url.Values{"username": {id.String()}, "password": {password}}).Body.String()
-	has(t, signing, `id="changePassword.current"`)
-	lacks(t, signing, `class="side"`)
-	if browser.Send("GET", "/tab/notifications", nil).Header().Get("HX-Retarget") != "[id='web.shell']" {
-		t.Error("a tab answers the change-password form in the whole shell while the password is temporary")
-	}
-	mismatch := browser.Send("POST", "/change-password", url.Values{"current": {password}, "new": {"Chosen-new-3"}, "confirm": {"Chosen-new-4"}})
-	if mismatch.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("two new passwords that differ are refused: %d", mismatch.Code)
-	}
-	has(t, mismatch.Body.String(), "كلمتا المرور الجديدتان غير متطابقتين.")
-	weak := browser.Send("POST", "/change-password", url.Values{"current": {password}, "new": {"short"}, "confirm": {"short"}})
-	has(t, weak.Body.String(), "استخدم 8 أحرف على الأقل")
-	wrong := browser.Send("POST", "/change-password", url.Values{"current": {"wrong-1"}, "new": {"Chosen-new-3"}, "confirm": {"Chosen-new-3"}})
-	has(t, wrong.Body.String(), "كلمة المرور الحالية غير صحيحة.")
-	changed := browser.Send("POST", "/change-password", url.Values{"current": {password}, "new": {"Chosen-new-3"}, "confirm": {"Chosen-new-3"}})
-	has(t, changed.Body.String(), `class="shell in arriving"`)
-	has(t, browser.Send("GET", "/", nil).Body.String(), `class="shell in"`)
 }
 
 func TestWeb_R14_R15_EverySideMenuItemOpensItsTabOnceBuilt(t *testing.T) {
@@ -338,7 +373,7 @@ func TestWeb_R16_SignOutEndsThisBrowserAndClearsItsCookies(t *testing.T) {
 	open := `SELECT count(*) FROM devices WHERE is_revoked = 0`
 	before := api.Count(open)
 	answered := browser.Send("POST", "/sign-out", nil)
-	has(t, answered.Body.String(), `id="signIn.username"`)
+	has(t, answered.Body.String(), `id="signIn.login"`)
 	if browser.Cookie("redix_access") != "" || browser.Cookie("redix_refresh") != "" {
 		t.Error("signing out clears the session's cookies")
 	}
@@ -353,25 +388,24 @@ func TestWeb_R16_AnExpiredAccessTokenIsRenewedInsideTheRequest(t *testing.T) {
 	api := testapi.New(t)
 	browser, _ := signedIn(t, api, "User A")
 	before := browser.Cookie("redix_access")
-	api.Clock.Advance(6 * time.Minute)
+	api.Clock.Advance(16 * time.Minute)
 	has(t, browser.Send("GET", "/", nil).Body.String(), `class="shell in"`)
 	if browser.Cookie("redix_access") == before || browser.Cookie("redix_access") == "" {
 		t.Error("the access token is renewed and kept")
 	}
 }
 
-// NFR-09 (the owner, 25 Nov 2026): on the web a session ends after 10 minutes unused, the phone's 12 hours not its own; while in use it never
-// does, each request renewing it.
-func TestWeb_R16_TenMinutesUnusedEndTheSessionAndUseKeepsItOpen(t *testing.T) {
+// NFR-09, redix-api #190 Q1: on the web a session ends after 12 hours unused, as on the phone; while in use it never does, each request renewing it.
+func TestWeb_R16_TwelveHoursUnusedEndTheSessionAndUseKeepsItOpen(t *testing.T) {
 	api := testapi.New(t)
 	browser, _ := signedIn(t, api, "User A")
-	for range 8 {
-		api.Clock.Advance(4 * time.Minute)
+	for range 3 {
+		api.Clock.Advance(11 * time.Hour)
 		if page := browser.Send("GET", "/", nil).Body.String(); strings.Contains(page, "انتهت الجلسة") {
 			t.Fatal("a session in use ended")
 		}
 	}
-	api.Clock.Advance(11 * time.Minute)
+	api.Clock.Advance(12 * time.Hour)
 	page := browser.Send("GET", "/", nil).Body.String()
 	has(t, page, "انتهت الجلسة. سجّل الدخول مرة أخرى.")
 	if browser.Cookie("redix_refresh") != "" {
@@ -385,16 +419,16 @@ func TestWeb_R16_TenMinutesUnusedEndTheSessionAndUseKeepsItOpen(t *testing.T) {
 func TestWeb_R17_TheSessionsCookiesAreHiddenFromScriptAndOtherSites(t *testing.T) {
 	api := testapi.New(t)
 	id, _ := api.Person("User A")
-	signing := api.Browser().Send("POST", "/sign-in", url.Values{"username": {id.String()}, "password": {password}})
+	signing := api.Browser().SignIn(testapi.EmailOf(id))
 	for _, cookie := range signing.Result().Cookies() {
-		if cookie.Name == "redix_tabs" {
-			continue // a choice of the person's, as the look and the language, which signing in sets too (findings row 324)
+		if cookie.Name == "redix_tabs" || cookie.Name == "redix_install" {
+			continue // the browser's own, as the look and the language, which signing in sets too (findings row 324, redix-api #190 D14)
 		}
 		if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/" {
 			t.Errorf("%s is HttpOnly, Secure, SameSite=Strict on /: %+v", cookie.Name, cookie)
 		}
 	}
-	elsewhere := api.Browser().Send("POST", "/sign-in", url.Values{"username": {id.String()}, "password": {password}}, "Origin", "https://elsewhere.example",
+	elsewhere := api.Browser().Send("POST", "/sign-in", url.Values{"login": {testapi.EmailOf(id)}}, "Origin", "https://elsewhere.example",
 		"Sec-Fetch-Site", "cross-site")
 	if elsewhere.Code != http.StatusForbidden {
 		t.Errorf("a form another site posts is refused: %d", elsewhere.Code)
@@ -404,26 +438,16 @@ func TestWeb_R17_TheSessionsCookiesAreHiddenFromScriptAndOtherSites(t *testing.T
 func TestWeb_EveryPageAnswersAFailingDatabaseWith500(t *testing.T) {
 	api := testapi.New(t)
 	id, _ := api.Person("User A")
-	if answered, _ := api.Browser().SendFailing(1, "POST", "/forgot-password", url.Values{"login": {"nobody"}}); answered.Code != http.StatusInternalServerError {
-		t.Errorf("asking for a code with the words' first read failing answers %d", answered.Code)
-	}
-	for n := int64(1); ; n++ {
-		answered, failed := api.Browser().SendFailing(n, "POST", "/sign-in", url.Values{"username": {id.String()}, "password": {password}})
-		if !failed {
-			break
-		}
-		if answered.Code != http.StatusInternalServerError {
-			t.Errorf("signing in with the database failing at its call %d answers %d", n, answered.Code)
-		}
-	}
+	email := testapi.EmailOf(id)
+	api.Browser().EachCallFails("POST", "/sign-in", url.Values{"login": {email}})
+	api.Browser().EachCallFails("POST", "/sign-in/code", url.Values{"login": {email}, "code": {api.Emails.LastCodeTo(email)}})
+	api.Browser().EachCallFails("POST", "/sign-in/back", url.Values{"login": {email}})
 	browser, _ := signedIn(t, api, "User B")
 	for _, step := range []struct {
 		method, path string
 		form         url.Values
 	}{
-		{"GET", "/", nil}, {"GET", "/tab/notifications", nil}, {"DELETE", "/tab/notifications", nil}, {"GET", "/sign-in", nil}, {"GET", "/forgot-password", nil},
-		{"POST", "/reset-with-code", url.Values{"login": {"nobody"}, "code": {"000000"}, "new": {"Reset-chosen-4"}, "confirm": {"Reset-chosen-4"}}},
-		{"POST", "/change-password", url.Values{"current": {password}, "new": {"Chosen-new-3"}, "confirm": {"Chosen-new-3"}}}, {"POST", "/sign-out", nil},
+		{"GET", "/", nil}, {"GET", "/tab/notifications", nil}, {"DELETE", "/tab/notifications", nil}, {"POST", "/sign-out", nil},
 	} {
 		for n := int64(1); ; n++ {
 			answered, failed := browser.SendFailing(n, step.method, step.path, step.form)
@@ -451,21 +475,15 @@ func TestWeb_R5_ClosingATabNotOpenChangesNothing(t *testing.T) {
 	has(t, browser.Send("DELETE", "/tab/notifications", nil).Body.String(), `id="projects.title"`)
 }
 
-func TestWeb_R13_ChangingAPasswordWithNoSessionAnswersTheSignInForm(t *testing.T) {
-	answered := testapi.New(t).Browser().Send("POST", "/change-password", url.Values{"current": {password}, "new": {"Chosen-new-3"}, "confirm": {"Chosen-new-3"}})
-	if answered.Header().Get("HX-Retarget") != "[id='web.shell']" {
-		t.Errorf("no session answers the whole shell: %v", answered.Header())
-	}
-	has(t, answered.Body.String(), `id="signIn.username"`)
-}
-
 func TestWeb_EveryElementsIdIsTheOnlyOneOnItsPage(t *testing.T) {
 	api := testapi.New(t)
 	pages := map[string]string{"signed out": api.Browser().Send("GET", "/", nil).Body.String()}
 	browser, _ := signedIn(t, api, "User A")
 	browser.Send("GET", "/tab/notifications", nil)
 	pages["signed in"] = browser.Send("GET", "/", nil).Body.String()
-	pages["forgot password, a code sent"] = pages["signed out"] + api.Browser().Send("POST", "/forgot-password", url.Values{"login": {"nobody"}}).Body.String()
+	signedOut, form, _ := strings.Cut(pages["signed out"], `<form id="signIn.form"`)
+	_, after, _ := strings.Cut(form, "</form>")
+	pages["signed out, a code sent"] = signedOut + api.Browser().Send("POST", "/sign-in", url.Values{"login": {"nobody@example.test"}}).Body.String() + after
 	for name, page := range pages {
 		seen := map[string]bool{}
 		for _, id := range regexp.MustCompile(` id="([^"]+)"`).FindAllStringSubmatch(page, -1) {
@@ -480,14 +498,10 @@ func TestWeb_EveryElementsIdIsTheOnlyOneOnItsPage(t *testing.T) {
 	}
 }
 
-func TestWeb_R19_AfterAWrongPasswordTheCursorWaitsInPassword(t *testing.T) {
-	api := testapi.New(t)
-	id, _ := api.Person("User A")
-	browser := api.Browser()
+func TestWeb_R19_TheCursorWaitsInTheEmailThenInTheCode(t *testing.T) {
+	browser := testapi.New(t).Browser()
 	has(t, browser.Send("GET", "/", nil).Body.String(), `autocomplete="username" autofocus required`)
-	refused := browser.Send("POST", "/sign-in", url.Values{"username": {id.String()}, "password": {"wrong-1"}}).Body.String()
-	has(t, refused, `autocomplete="current-password" autofocus required`)
-	lacks(t, refused, `autocomplete="username" autofocus`)
+	has(t, browser.Send("POST", "/sign-in", url.Values{"login": {"someone@example.test"}}).Body.String(), `autocomplete="one-time-code" autofocus required`)
 }
 
 func TestWeb_R18_TheLookAndTheTabsAreKeptApartSoNeitherSaveUndoesTheOther(t *testing.T) {
@@ -516,109 +530,11 @@ func TestWeb_R2_TheVersionLineCarriesTheBuildKeptWholeInArabic(t *testing.T) {
 	lacks(t, body[:strings.Index(body, `id="web.statusBar"`)], `id="appVersion.line"`)
 }
 
-// withEmail gives name an account with address as its email, as confirming one would, and is their username.
-func withEmail(t *testing.T, api *testapi.API, name, address string) string {
-	t.Helper()
-	id, _ := api.Person(name)
-	api.Exec("UPDATE users SET email = ? WHERE username = ?", address, id.String())
-	return id.String()
-}
-
-func TestWeb_AC02_6_ForgotPasswordOpensFromTheSignInAndCancelGoesBack(t *testing.T) {
-	browser := testapi.New(t).Browser()
-	has(t, browser.Send("GET", "/", nil).Body.String(), `<a id="auth.forgotPassword" href="#" hx-get="/forgot-password"`)
-	form := browser.Send("GET", "/forgot-password", nil).Body.String()
-	for _, key := range []string{"forgotPassword.title", "forgotPassword.login", "forgotPassword.send", "forgotPassword.message", "forgotPassword.cancel"} {
-		has(t, form, `id="`+key+`"`)
-	}
-	has(t, form, "اسم المستخدم أو البريد")
-	lacks(t, form, `id="forgotPassword.code"`)
-	has(t, browser.Send("GET", "/sign-in", nil).Body.String(), `id="signIn.username"`)
-}
-
-func TestWeb_AC02_6_AForgottenPasswordIsResetWithTheEmailedCodeThenTheSignInSaysSo(t *testing.T) {
-	api := testapi.New(t)
-	username := withEmail(t, api, "User A", "a@example.com")
-	browser := api.Browser()
-	sent := browser.Send("POST", "/forgot-password", url.Values{"login": {" a@example.com "}})
-	if sent.Code != http.StatusOK {
-		t.Fatalf("send: %d", sent.Code)
-	}
-	for _, key := range []string{"forgotPassword.sent", "forgotPassword.code", "forgotPassword.new", "forgotPassword.confirm", "forgotPassword.reset"} {
-		has(t, sent.Body.String(), `id="`+key+`"`)
-	}
-	has(t, sent.Body.String(), "إن كان للحساب بريد، أرسلنا إليه رمزًا صالحًا 15 دقيقة.")
-	code := api.Emails.LastCodeTo("a@example.com")
-	inArabic := strings.NewReplacer("0", "٠", "1", "١", "2", "٢", "3", "٣", "4", "٤", "5", "٥", "6", "٦", "7", "٧", "8", "٨", "9", "٩").Replace(code)
-	reset := browser.Send("POST", "/reset-with-code", url.Values{"login": {"a@example.com"}, "code": {inArabic}, "new": {"Reset-chosen-4"}, "confirm": {"Reset-chosen-4"}})
-	has(t, reset.Body.String(), `<p id="signIn.notice" class="notice" role="status">تغيّرت كلمة المرور. سجّل الدخول.</p>`)
-	if signing := api.Browser().Send("POST", "/sign-in", url.Values{"username": {username}, "password": {"Reset-chosen-4"}}); signing.Code != http.StatusOK {
-		t.Errorf("the new password signs in: %d", signing.Code)
-	}
-	again := browser.Send("POST", "/reset-with-code", url.Values{"login": {"a@example.com"}, "code": {code}, "new": {"Reset-chosen-5"}, "confirm": {"Reset-chosen-5"}})
-	if again.Code != http.StatusUnprocessableEntity {
-		t.Errorf("a used code is refused: %d", again.Code)
-	}
-	has(t, again.Body.String(), "الرمز غير صحيح أو انتهت صلاحيته.")
-}
-
-func TestWeb_AC02_7_AnUnknownLoginIsAnsweredAsAKnownOneAndNothingIsSent(t *testing.T) {
-	api := testapi.New(t)
-	answered := api.Browser().Send("POST", "/forgot-password", url.Values{"login": {"nobody"}})
-	if answered.Code != http.StatusOK || api.Emails.Count() != 0 {
-		t.Errorf("%d, %d emails", answered.Code, api.Emails.Count())
-	}
-	has(t, answered.Body.String(), `id="forgotPassword.sent"`)
-}
-
-func TestWeb_AC02_8_OneLoginAsksFiveTimesAnHourTheAppsAsksCountedWithTheWebs(t *testing.T) {
-	api := testapi.New(t)
-	for range 4 {
-		api.Send("POST", "/auth/forgot-password", `{"login":"someone"}`)
-	}
-	browser := api.Browser()
-	if fifth := browser.Send("POST", "/forgot-password", url.Values{"login": {"SOMEONE"}}); fifth.Code != http.StatusOK {
-		t.Fatalf("the fifth ask: %d", fifth.Code)
-	}
-	sixth := browser.Send("POST", "/forgot-password", url.Values{"login": {"someone"}, "sent": {"true"}})
-	if sixth.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("the sixth ask is refused: %d", sixth.Code)
-	}
-	has(t, sixth.Body.String(), "طلبات كثيرة. حاول بعد قليل.")
-	has(t, sixth.Body.String(), `id="forgotPassword.code"`)
-}
-
-// redix-api #107 D4, R5, R8: the sign-in forms check what HTML can before sending, their numbers the API's own: a code's CodeDigits digits, so a
-// code that cannot be right spends no try, and a new password at the instance's shortest, with a letter and a digit.
-func TestWeb_R107_SignInFormsHoldTheBrowserToTheAPIsRules(t *testing.T) {
-	api := testapi.New(t)
-	code := api.Browser().Send("POST", "/forgot-password", url.Values{"login": {"someone"}}).Body.String()
-	has(t, code, `autocomplete="one-time-code" autofocus required maxlength="6" pattern="[0-9٠-٩]{6}"`)
-	has(t, code, `id="forgotPassword.new" name="new" type="password" autocomplete="new-password" required minlength="8" pattern="(?=.*\p{L})(?=.*\p{Nd}).*"`)
-}
-
-func TestWeb_AC02_6_AResetIsRefusedWithTheAppsWords(t *testing.T) {
-	api := testapi.New(t)
-	withEmail(t, api, "User A", "a@example.com")
-	browser := api.Browser()
-	browser.Send("POST", "/forgot-password", url.Values{"login": {"a@example.com"}})
-	code := api.Emails.LastCodeTo("a@example.com")
-	for _, step := range []struct {
-		form url.Values
-		says string
-	}{
-		{url.Values{"code": {code}, "new": {"Reset-chosen-4"}, "confirm": {"Reset-chosen-5"}}, "كلمتا المرور الجديدتان غير متطابقتين."},
-		{url.Values{"code": {code}, "new": {"short"}, "confirm": {"short"}}, "استخدم 8 أحرف على الأقل فيها حرف ورقم، وليست اسم المستخدم."},
-		{url.Values{"code": {"000000"}, "new": {"Reset-chosen-4"}, "confirm": {"Reset-chosen-4"}}, "الرمز غير صحيح أو انتهت صلاحيته."},
-	} {
-		step.form.Set("login", "a@example.com")
-		answered := browser.Send("POST", "/reset-with-code", step.form)
-		if answered.Code != http.StatusUnprocessableEntity {
-			t.Errorf("%q: %d", step.says, answered.Code)
-		}
-		has(t, answered.Body.String(), step.says)
-		has(t, answered.Body.String(), `value="a@example.com"`)
-	}
+// redix-api #107 D4, R5, R8: the code's field checks what HTML can before sending, its number the API's own: CodeDigits digits, so a code that cannot
+// be right spends no try.
+func TestWeb_R107_TheCodesFieldHoldsTheBrowserToTheAPIsRules(t *testing.T) {
+	code := testapi.New(t).Browser().Send("POST", "/sign-in", url.Values{"login": {"someone@example.test"}}).Body.String()
+	has(t, code, `autocomplete="one-time-code" autofocus required maxlength="4" pattern="[0-9٠-٩]{4}"`)
 }
 
 // working is a project as its manager works in it on the web: approved, with an item, its table, a bank account and a payment method, and a browser
@@ -634,18 +550,11 @@ type working struct {
 func newWorking(t *testing.T) working {
 	t.Helper()
 	w := working{API: testapi.New(t), t: t}
-	w.manager = uuid.Must(uuid.NewV7())
-	admin := uuid.Must(uuid.NewV7())
-	for _, id := range []uuid.UUID{w.manager, admin} {
-		w.Exec(`INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email)
-			VALUES (?, ?, 'User A', '', ?, 0, 0, '1900-01-01T00:00:00.0000000Z', '2026-11-01T10:00:00.0000000Z', '')`, id, id.String(), credentials.Hash(password))
-	}
-	w.Exec(`INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, 'ApproveProjects')`, uuid.NewString(), admin)
-	w.token = w.Token(w.manager, false)
+	w.manager, w.token = w.Person("User A")
 	_, answer := w.Ask("POST", "/projects", `{"name":"مشروع A","startDate":"2026-11-01","units":["A1"]}`, w.token)
 	w.id = testapi.Field(answer, "id").(string)
 	w.path = "/projects/" + w.id
-	w.Ask("POST", w.path+"/approve", ``, w.Token(admin, false))
+	w.Ask("POST", w.path+"/approve", ``, w.Admin())
 	w.Ask("POST", w.path+"/accounts", `{"name":"حساب المؤسسة","type":"bank"}`, w.token)
 	_, category := w.Ask("POST", w.path+"/categories", `{"name":"الحديد"}`, w.token)
 	_, item := w.Ask("POST", w.path+"/categories/"+testapi.Field(category, "id").(string)+"/items", `{"name":"التسليح","type":"purchases"}`, w.token)
@@ -666,7 +575,7 @@ func newWorking(t *testing.T) working {
 		t.Fatal(err)
 	}
 	w.browser = w.Browser()
-	if signing := w.browser.Send("POST", "/sign-in", url.Values{"username": {w.manager.String()}, "password": {password}}); signing.Code != http.StatusOK {
+	if signing := w.browser.SignIn(testapi.EmailOf(w.manager)); signing.Code != http.StatusOK {
 		t.Fatalf("sign-in: %d", signing.Code)
 	}
 	return w
@@ -705,7 +614,7 @@ func TestWeb_UC019_QuickAddAddsTheSupplierAndPicksItAndAVatNumberMayBeShared(t *
 	w.Exec(`INSERT INTO project_permissions (id, project_id, user_id, permission) VALUES (?, ?, ?, 'AddSupplier'), (?, ?, ?, 'RecordEntries')`, uuid.NewString(), w.id,
 		member, uuid.NewString(), w.id, member)
 	other := w.Browser()
-	other.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	other.SignIn(testapi.EmailOf(member))
 	other.Send("POST", "/project/"+w.id, nil)
 	has(t, other.Send("GET", "/tab/addEntry?quickAdd=1", nil).Body.String(), `id="addEntry.quickAddPendingHint"`)
 	w.Exec(`DELETE FROM project_permissions WHERE user_id = ? AND permission = 'AddSupplier'`, member)
@@ -759,7 +668,7 @@ func TestWeb_R169_PartnersAnswerAFailingDatabaseWith500(t *testing.T) {
 func TestWeb_R165_ChoosingAProjectWithTheSessionEndedAnswersTheSignInForm(t *testing.T) {
 	w := newWorking(t)
 	w.Clock.Advance(13 * time.Hour)
-	has(t, w.browser.Send("POST", "/project/"+w.id, nil).Body.String(), `id="signIn.username"`)
+	has(t, w.browser.Send("POST", "/project/"+w.id, nil).Body.String(), `id="signIn.login"`)
 }
 
 // redix-api #182: Users says under each person when they last signed in, in the project's time, or that they have not yet, as the app's row.
@@ -857,9 +766,9 @@ func TestWeb_R24Nov_ARecordsActionsStandInItsPanelHeadsMenu(t *testing.T) {
 	has(t, menu, `id="entry.approve"`)
 	lacks(t, panel, `details-actions"`)
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	has(t, browser.Send("GET", "/details/account/"+w.account, nil).Body.String(), `></div><button id="account.close"`)
 }
@@ -879,7 +788,7 @@ func TestWeb_R337_TheFiltersEndWithTheirCountAskedOnItsOwn(t *testing.T) {
 	has(t, w.browser.Send("GET", "/entries-count?statuses=approved", nil).Body.String(), "عدد القيود: 0 من 2")
 	stranger := w.Browser()
 	someone, _ := w.Person("User C")
-	stranger.Send("POST", "/sign-in", url.Values{"username": {someone.String()}, "password": {password}})
+	stranger.SignIn(testapi.EmailOf(someone))
 	if code := stranger.Send("GET", "/entries-count", nil).Code; code != http.StatusNotFound {
 		t.Errorf("outside a project: %d", code)
 	}
@@ -1007,11 +916,11 @@ func TestWeb_R165_WhatWaitsShowsOnlyToWhoeverMayApprove(t *testing.T) {
 	w := newWorking(t)
 	w.sent(50)
 	member, _ := w.Person("User B")
-	if code, answer := w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token); code >= 300 {
+	if code, answer := w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token); code >= 300 {
 		t.Fatalf("adding: %d %v", code, answer)
 	}
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	home := browser.Send("POST", "/project/"+w.id, nil).Body.String()
 	has(t, home, `id="summary.card"`)
 	lacks(t, home, `id="summary.pending"`)
@@ -1117,78 +1026,52 @@ func TestWeb_R165_EveryIdOnTheHomeIsTheOnlyOne(t *testing.T) {
 }
 
 // registration is a whole Register new project form, as a person fills it in.
-func registration(username string) url.Values {
-	return url.Values{"name": {"مشروع د"}, "description": {""}, "startDate": {"2026-11-21"}, "unit": {"A1", "A2"}, "partner": {"شريك أ"},
-		"displayName": {"مدير د"}, "username": {username}, "mobile": {"0500000000"}, "password": {"Chosen-passw0rd-1"}}
+func registration() url.Values {
+	return url.Values{"name": {"مشروع د"}, "description": {""}, "startDate": {"2026-11-21"}, "unit": {"A1", "A2"}, "partner": {"شريك أ"}}
 }
 
-func TestWeb_R164_TheSignInsRegisterLinkOpensItsFormAndCancelGoesBack(t *testing.T) {
-	browser := testapi.New(t).Browser()
-	has(t, browser.Send("GET", "/", nil).Body.String(), `<a id="signIn.registerProject" href="#" hx-get="/register"`)
-	form := browser.Send("GET", "/register", nil).Body.String()
-	for _, key := range []string{"newProject.title", "newProject.hint", "newProject.name", "newProject.startDate", "newProject.unitName", "newProject.addUnit",
-		"newProject.partnerName", "newProject.addPartner", "newProject.managerName", "newProject.username", "newProject.mobile", "newProject.password",
-		"legal.agreement", "newProject.submit", "newProject.cancel"} {
+// redix-api #190 R15: Register new project is a signed-in person's, from the projects' list alone; whoever is not signed in is asked to.
+func TestWeb_R164_R190_R15_RegisterNewProjectIsASignedInPersonsAlone(t *testing.T) {
+	api := testapi.New(t)
+	has(t, api.Browser().Send("GET", "/tab/registerProject", nil).Body.String(), `id="signIn.login"`)
+	has(t, api.Browser().Send("POST", "/register", registration()).Body.String(), `id="signIn.login"`)
+	if got := api.Count("SELECT count(*) FROM projects WHERE name = 'مشروع د'"); got != 0 {
+		t.Errorf("%d projects", got)
+	}
+	browser, _ := signedIn(t, api, "User A")
+	form := browser.Send("GET", "/tab/registerProject", nil).Body.String()
+	for _, key := range []string{"newProject.title", "newProject.name", "newProject.startDate", "newProject.unitName", "newProject.addUnit", "newProject.partnerName",
+		"newProject.addPartner", "newProject.submit", "newProject.cancel"} {
 		has(t, form, `id="`+key+`"`)
 	}
 	has(t, form, `value="2026-11-`)
-	has(t, browser.Send("GET", "/sign-in", nil).Body.String(), `id="signIn.username"`)
 }
 
 // redix-api #107 D4, R5, R8: registration checks what HTML can before sending, its numbers the API's own: the project's name, description, units
-// and partners, its manager's name, username, mobile and password.
+// and partners.
 func TestWeb_R107_RegistrationHoldsTheBrowserToTheAPIsLimits(t *testing.T) {
-	form := testapi.New(t).Browser().Send("GET", "/register", nil).Body.String()
+	browser, _ := signedIn(t, testapi.New(t), "User A")
+	form := browser.Send("GET", "/tab/registerProject", nil).Body.String()
 	has(t, form, `name="name" autofocus required maxlength="100"`)
 	has(t, form, `name="description" maxlength="2000"`)
 	has(t, form, `name="unitName" maxlength="100"`)
 	has(t, form, `name="partnerName" maxlength="100"`)
-	has(t, form, `name="displayName" required maxlength="100"`)
-	has(t, form, `name="username" autocomplete="username" required maxlength="50"`)
-	has(t, form, `type="tel" autocomplete="tel" maxlength="20" pattern="[+]?[0-9٠-٩]*"`)
-	has(t, form, `autocomplete="new-password" required minlength="8"`)
-}
-
-func TestWeb_R164_UC066_ARegistrationWaitsForTheAdminAndTheSignInSaysSo(t *testing.T) {
-	api := testapi.New(t)
-	answered := api.Browser().Send("POST", "/register", registration("manager.d"))
-	if answered.Code != http.StatusOK {
-		t.Fatalf("register: %d %s", answered.Code, answered.Body)
-	}
-	has(t, answered.Body.String(), `<p id="signIn.notice" class="notice" role="status">أُرسل للاعتماد. سجّل الدخول لمتابعته.</p>`)
-	if got := api.Count(`SELECT count(*) FROM projects WHERE name = 'مشروع د' AND status = 2`); got != 1 {
-		t.Errorf("the project waits for the admin: %d", got)
-	}
-	if got := api.Count(`SELECT count(*) FROM units JOIN projects ON projects.id = units.project_id WHERE projects.name = 'مشروع د'`); got != 2 {
-		t.Errorf("its units: %d", got)
-	}
-	signing := api.Browser().Send("POST", "/sign-in", url.Values{"username": {"manager.d"}, "password": {"Chosen-passw0rd-1"}})
-	if signing.Code != http.StatusOK {
-		t.Errorf("the manager signs in with their own password: %d", signing.Code)
-	}
 }
 
 func TestWeb_R164_ARefusalAnswersTheFormWithTheAppsWordsAndKeepsWhatWasTyped(t *testing.T) {
-	api := testapi.New(t)
-	api.Browser().Send("POST", "/register", registration("manager.d"))
+	browser, _ := signedIn(t, testapi.New(t), "User A")
 	for _, step := range []struct {
 		change func(url.Values)
 		says   string
 	}{
 		{func(form url.Values) { form.Set("name", "") }, "اكتب اسماً من 1 إلى 100 حرف."},
-		{func(form url.Values) { form.Set("password", "short") }, "استخدم 8 أحرف على الأقل فيها حرف ورقم، وليست اسم المستخدم."},
-		{func(form url.Values) { form["unit"] = []string{"A1", "A1"} }, "لا يصح أن تحمل وحدتان الاسم نفسه."},
-		{func(form url.Values) { form.Set("username", "manager.d") }, "اسم المستخدم هذا مستخدم. إن كان لك، سجّل الدخول وسجّل المشروع من مشاريعك."},
+		{func(form url.Values) { form["unit"] = []string{"A1", "A1"} }, "توجد وحدة بهذا الاسم في هذا المشروع."},
 	} {
-		form := registration("manager.e")
+		form := registration()
 		step.change(form)
-		answered := api.Browser().Send("POST", "/register", form)
-		if answered.Code != http.StatusUnprocessableEntity {
-			t.Errorf("%q: %d", step.says, answered.Code)
-		}
-		has(t, answered.Body.String(), step.says)
-		has(t, answered.Body.String(), `<input type="hidden" name="partner" value="شريك أ">`)
-		lacks(t, answered.Body.String(), "Chosen-passw0rd-1")
+		refused := browser.Send("POST", "/register", form).Body.String()
+		has(t, refused, step.says)
+		has(t, refused, `<input type="hidden" name="partner" value="شريك أ">`)
 	}
 }
 
@@ -1208,39 +1091,14 @@ func TestWeb_R164_AddAndRemoveAnswerTheListAlone(t *testing.T) {
 	if code := browser.Send("POST", "/register/people", nil).Code; code != http.StatusNotFound {
 		t.Errorf("a list the form has not: %d", code)
 	}
-}
-
-func TestWeb_R164_RegisteringAnswersAFailingDatabaseWith500(t *testing.T) {
-	api := testapi.New(t)
-	for _, step := range []struct {
-		path string
-		form url.Values
-	}{{"/register", nil}, {"/register/units", url.Values{"unitName": {"A1"}}}} {
-		for n := int64(1); ; n++ {
-			answered, failed := api.Browser().SendFailing(n, "POST", step.path, step.form)
-			if !failed {
-				break
-			}
-			if answered.Code != http.StatusInternalServerError {
-				t.Errorf("%s with the database failing at its call %d answers %d", step.path, n, answered.Code)
-			}
-		}
-	}
-	for n := int64(1); ; n++ {
-		answered, failed := api.Browser().SendFailing(n, "POST", "/register", registration("manager.f"))
-		if !failed {
-			break
-		}
-		if answered.Code != http.StatusInternalServerError {
-			t.Errorf("registering with the database failing at its call %d answers %d", n, answered.Code)
-		}
-	}
+	browser.EachCallFails("POST", "/register/units", url.Values{"unitName": {"A1"}})
 }
 
 func TestWeb_R164_EveryIdOnTheRegisterFormIsTheOnlyOneAndNoneIsTheFrames(t *testing.T) {
-	form := registration("manager.h")
+	form := registration()
 	form.Set("name", "")
-	fragment := testapi.New(t).Browser().Send("POST", "/register", form).Body.String()
+	browser, _ := signedIn(t, testapi.New(t), "User A")
+	fragment := browser.Send("POST", "/register", form).Body.String()
 	seen := map[string]bool{}
 	for _, id := range regexp.MustCompile(` id="([^"]+)"`).FindAllStringSubmatch(fragment, -1) {
 		if seen[id[1]] || strings.HasPrefix(id[1], "web.") || id[1] == "appVersion.line" {
@@ -1248,7 +1106,7 @@ func TestWeb_R164_EveryIdOnTheRegisterFormIsTheOnlyOneAndNoneIsTheFrames(t *test
 		}
 		seen[id[1]] = true
 	}
-	if len(seen) < 25 {
+	if len(seen) < 15 {
 		t.Errorf("only %d ids", len(seen))
 	}
 }
@@ -1263,7 +1121,7 @@ func TestWeb_R165_AC37_1_TheStarMakesAProjectTheDefaultAndAgainClearsIt(t *testi
 	has(t, starred.Body.String(), `<p id="web.projects.notice" class="notice" role="status">مشروع A هو مشروعك الافتراضي الآن، ويُفتح عند الدخول.</p>`)
 	lacks(t, starred.Body.String(), `id="web.shell"`)
 	again := w.Browser()
-	again.Send("POST", "/sign-in", url.Values{"username": {w.manager.String()}, "password": {password}})
+	again.SignIn(testapi.EmailOf(w.manager))
 	has(t, again.Send("GET", "/", nil).Body.String(), `<h2 id="home.title">مشروع A</h2>`)
 	cleared := w.browser.Send("POST", "/project/"+w.id+"/default", nil).Body.String()
 	has(t, cleared, `aria-pressed="false"`)
@@ -1510,9 +1368,9 @@ func TestWeb_R166_AnActionIsGatedAsTheAppsRouteIs(t *testing.T) {
 	w := newWorking(t)
 	id := w.sent(40)
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	has(t, browser.Send("GET", "/details/entry/"+id, nil).Body.String(), `id="entry.approve" class="primary small" type="button" disabled`)
 	if code := browser.Send("POST", "/entry/"+id+"/approve", nil).Code; code != http.StatusForbidden {
@@ -1814,31 +1672,6 @@ func TestWeb_R166_BR04_AContractPaymentShowsTheContractsFiguresAsTheAmountChange
 	has(t, w.browser.Send("POST", "/entry", typed).Body.String(), "حُفظت، والعقد متجاوَز.")
 }
 
-func TestWeb_R290_ForgotPasswordAndRegisterShareTheAppsPerAddressWindows(t *testing.T) {
-	api := testapi.Limited(t, 2)
-	api.Send("POST", "/auth/forgot-password", `{"login":"someone"}`)
-	browser := api.Browser()
-	if second := browser.Send("POST", "/forgot-password", url.Values{"login": {"another"}}); second.Code != http.StatusOK {
-		t.Fatalf("the second ask from the address: %d", second.Code)
-	}
-	third := browser.Send("POST", "/forgot-password", url.Values{"login": {"a third"}})
-	if third.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("the third ask from the address is refused: %d", third.Code)
-	}
-	has(t, third.Body.String(), "طلبات كثيرة. حاول بعد قليل.")
-	for _, username := range []string{"manager.e", "manager.f"} {
-		browser.Send("POST", "/register", registration(username))
-	}
-	refused := browser.Send("POST", "/register", registration("manager.g"))
-	if refused.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("the third registration from the address is refused: %d", refused.Code)
-	}
-	has(t, refused.Body.String(), "محاولات كثيرة. حاول مرة أخرى لاحقاً.")
-	if got := api.Count(`SELECT count(*) FROM users WHERE username = 'manager.g'`); got != 0 {
-		t.Errorf("a refused registration keeps nothing: %d", got)
-	}
-}
-
 func TestWeb_R167_UC032_ApprovalsListsWhatWaitsFilteredAndSearchedAsTheAppsDo(t *testing.T) {
 	w := newWorking(t)
 	first, second, decided := w.sent(40), w.sent(70), w.approved(90)
@@ -1894,9 +1727,9 @@ func TestWeb_R167_R7_ApprovalsIsLeftOutForWhoeverMayNotApprove(t *testing.T) {
 	w := newWorking(t)
 	id := w.sent(40)
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	shell := browser.Send("POST", "/project/"+w.id, nil).Body.String()
 	lacks(t, shell, `id="web.item.approvals"`)
 	opened := browser.Send("GET", "/tab/approvals", nil).Body.String()
@@ -1992,9 +1825,9 @@ func TestWeb_R167_TheApprovalHistoryIsLeftOutForWhoeverMayNotApprove(t *testing.
 	w := newWorking(t)
 	w.approved(90)
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	lacks(t, browser.Send("GET", "/tab/approvalHistory", nil).Body.String(), `id="approvalHistory.title"`)
 	if code := browser.Send("GET", "/approval-history?before=99", nil).Code; code != http.StatusNotFound {
@@ -2033,8 +1866,6 @@ func TestWeb_R164_UC006_ASignedInPersonRegistersAProjectTheyManage(t *testing.T)
 	has(t, form, `<option id="newProject.structureSource.option.none" value="">`)
 	has(t, form, `value="`+template+`">قالب A</option>`)
 	lacks(t, form, `value="`+w.id+`"`)
-	lacks(t, form, `id="newProject.managerHeading"`)
-	lacks(t, form, `id="newProject.password"`)
 	typed := url.Values{"name": {"مشروع هـ"}, "startDate": {"2026-11-21"}, "unit": {"B1"}, "structureSource": {template}}
 	created := w.browser.Send("POST", "/register", typed).Body.String()
 	has(t, created, `<p id="newProject.notice" class="notice" role="status">مشروع هـ · بانتظار الاعتماد</p>`)
@@ -2165,9 +1996,9 @@ func TestWeb_R168_BR15_DisableEnableAndDeleteAsTheAppsRoutes(t *testing.T) {
 func TestWeb_R168_AnAccountsActionsAreGatedAsTheAppsRoutesAre(t *testing.T) {
 	w := newWorking(t)
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	lacks(t, browser.Send("GET", "/details/account/"+w.account, nil).Body.String(), `hx-post="/account/`)
 	if code := browser.Send("POST", "/account/"+w.account+"/disable", nil).Code; code != http.StatusForbidden {
@@ -2222,9 +2053,9 @@ func TestWeb_R168_UC015_NewAccountAndEditAsTheAppsDialog(t *testing.T) {
 		t.Errorf("the account is renamed: %d", got)
 	}
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	if code := browser.Send("GET", "/details/account/new", nil).Code; code != http.StatusNotFound {
 		t.Errorf("New account without ManageSettings: %d", code)
@@ -2327,9 +2158,9 @@ func TestWeb_R168_FR23_TransferMovesMoneyBetweenTwoActiveAccounts(t *testing.T) 
 	has(t, moved, `<td id="accounts.balance.`+spare+`" class="amount">200.00</td>`)
 	has(t, moved, `<td id="accounts.balance.`+w.account+`" class="amount">300.00</td>`)
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	if code := browser.Send("POST", "/transfer", typed).Code; code != http.StatusForbidden {
 		t.Errorf("transferring without MoveMoney: %d", code)
@@ -2407,9 +2238,9 @@ func TestWeb_R168_FR24_TheCountKeepsTheActualBalancesAndAccountsShowsThem(t *tes
 func TestWeb_R168_TheCountIsLeftToWhoeverMayUpdateIt(t *testing.T) {
 	w := newWorking(t)
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	has(t, browser.Send("GET", "/tab/reconcile", nil).Body.String(), `<p id="reconcile.message" class="hint">`)
 	if code := browser.Send("POST", "/count", url.Values{"balance." + w.account: {"5"}}).Code; code != http.StatusForbidden {
@@ -2631,9 +2462,9 @@ func TestWeb_R169_APartnersChangesAreGatedAsTheAppsRoutesAre(t *testing.T) {
 	w := newWorking(t)
 	partner := w.partner("شريك أ", "")
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	if code := browser.Send("GET", "/details/partner/new", nil).Code; code != http.StatusNotFound {
 		t.Errorf("New partner without ManageSettings: %d", code)
@@ -2731,7 +2562,7 @@ func TestWeb_R170_UC017_SuppliersListsTheRegisterAsTheAppsScreen(t *testing.T) {
 	gone := w.supplier(`{"name":"مؤسسة قديمة"}`)
 	w.Ask("POST", w.path+"/suppliers/"+gone+"/disable", ``, w.token)
 	member, memberToken := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	w.Ask("POST", w.path+"/users/"+member.String()+"/permissions/AddSupplier", ``, w.token)
 	_, waiting := w.Ask("POST", w.path+"/suppliers", `{"name":"مورد من الموقع"}`, memberToken)
 	w.home()
@@ -2807,9 +2638,9 @@ func TestWeb_R170_ASuppliersChangesAreGatedAsTheAppsRoutesAre(t *testing.T) {
 	w := newWorking(t)
 	supplier := w.supplier(`{"name":"مؤسسة أ"}`)
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	list := browser.Send("GET", "/tab/suppliers", nil).Body.String()
 	has(t, list, `<button id="suppliers.add" class="primary small" type="button" disabled`)
@@ -2971,9 +2802,9 @@ func TestWeb_R170_AContractsChangesAreGatedAsTheAppsRoutesAre(t *testing.T) {
 	builder := w.supplier(`{"name":"مقاول أ"}`)
 	contract := w.contract(builder, `"value":1000,"isOpenValue":false`)
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	has(t, browser.Send("GET", "/tab/contracts", nil).Body.String(), `<button id="contracts.add" class="primary small" type="button" disabled`)
 	lacks(t, browser.Send("GET", "/details/contract/"+contract, nil).Body.String(), `id="contracts.edit"`)
@@ -3059,10 +2890,10 @@ func TestWeb_R171_UC053_ReportsListsThePeriodicReportsAndIssuesTheNextAskedFirst
 func TestWeb_R171_UC053_ThePeriodicReportsAreForWhoeverSeesEveryTable(t *testing.T) {
 	w := newWorking(t)
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	w.Ask("POST", w.path+"/users/"+member.String()+"/permissions/SeeReports", ``, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	seeing := browser.Send("GET", "/tab/reports", nil).Body.String()
 	has(t, seeing, `<p id="reports.noneIssued" class="empty">`)
@@ -3246,11 +3077,11 @@ func TestWeb_R171_UC053_APeriodicReportShowsEachSectionAsIssued(t *testing.T) {
 		}
 	}
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	w.Ask("POST", w.path+"/users/"+member.String()+"/permissions/SeeReports", ``, w.token)
 	w.Ask("POST", w.path+"/users/"+member.String()+"/tables", `{"seen":false,"tableIds":["`+w.table+`"]}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	has(t, browser.Send("GET", "/tab/periodicReport?number=1", nil).Body.String(), `<p id="periodicReport.notForYou" class="empty">`)
 }
@@ -3295,10 +3126,10 @@ func TestWeb_R171_UC054_EachReportsPdfAsTheAppsRouteHandsIt(t *testing.T) {
 		}
 	}
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	w.Ask("POST", w.path+"/users/"+member.String()+"/permissions/SeeReports", ``, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	has(t, browser.Send("GET", "/tab/periodicReport?number=1", nil).Body.String(),
 		`<button id="periodicReport.file.pdf" class="quiet-button" type="button" disabled title="يحتاج صلاحية «يُصدر التقارير».">`)
@@ -3407,9 +3238,9 @@ func TestWeb_R172_UC069_TheProjectHistoryTellsEachLineAsTheAppsDoes(t *testing.T
 		}
 	}
 	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users/existing", `{"username":"`+member.String()+`"}`, w.token)
+	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {member.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(member))
 	browser.Send("POST", "/project/"+w.id, nil)
 	lacks(t, browser.Send("GET", "/", nil).Body.String(), `id="web.item.projectHistory"`)
 	if code := browser.Send("GET", "/project-history", nil).Code; code != http.StatusNotFound {
@@ -3423,12 +3254,12 @@ func TestWeb_R172_UC069_MyHistoryTellsEveryLineOfMyOwnLogin(t *testing.T) {
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `<button id="web.myHistory" class="choice" type="button" hx-get="/tab/myHistory"`)
 	mine := w.browser.Send("GET", "/tab/myHistory?search=on", nil).Body.String()
 	has(t, mine, `<h2 id="myHistory.title">سجلي</h2>`)
-	has(t, mine, `تسجيل الدخول`)
+	has(t, mine, `دخول برمز`)
 	has(t, mine, `id="myHistory.kindChoice"`)
 	lacks(t, mine, `id="myHistory.personChoice"`)
-	has(t, w.browser.Send("GET", "/tab/myHistory?area=password", nil).Body.String(), `<p id="myHistory.empty" class="empty">`)
+	has(t, w.browser.Send("GET", "/tab/myHistory?area=biometrics", nil).Body.String(), `<p id="myHistory.empty" class="empty">`)
 	stranger, _ := signedIn(t, w.API, "User C")
-	has(t, stranger.Send("GET", "/tab/myHistory", nil).Body.String(), `تسجيل الدخول`)
+	has(t, stranger.Send("GET", "/tab/myHistory", nil).Body.String(), `دخول برمز`)
 	if code := stranger.Send("GET", "/my-history?before=999999", nil).Code; code != http.StatusOK {
 		t.Errorf("the next page of My history with no project chosen: %d", code)
 	}
@@ -3464,11 +3295,11 @@ func TestWeb_R10_TheSideLinesPressStartsNoDragOfItsOwn(t *testing.T) {
 	has(t, browser.Send("GET", "/", nil).Body.String(), `hx-on:pointerdown="event.preventDefault(); this.setPointerCapture(event.pointerId);`)
 }
 
-// member adds the person called name to the working project as the app's Add an existing user does, with roleName; it is their id.
+// member adds the person called name to the working project as New user does someone already in REDIX, with roleName; it is their id.
 func (w working) member(name, roleName string) uuid.UUID {
 	w.t.Helper()
 	person, _ := w.Person(name)
-	if code, answer := w.Ask("POST", w.path+"/users/existing", `{"username":"`+person.String()+`"}`, w.token); code >= 300 {
+	if code, answer := w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(person)+`"}`, w.token); code >= 300 {
 		w.t.Fatalf("adding %s: %d %v", name, code, answer)
 	}
 	if roleName != "" {
@@ -3485,7 +3316,7 @@ func TestWeb_R173_UC008_UsersListsEveryoneAsTheAppsScreen(t *testing.T) {
 	w.home()
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `hx-get="/tab/users"`)
 	list := w.browser.Send("GET", "/tab/users", nil).Body.String()
-	has(t, list, `<small id="users.details.`+builder.String()+`" class="hint">`+builder.String()+` · مهندس الموقع</small>`)
+	has(t, list, `<small id="users.details.`+builder.String()+`" class="hint">`+testapi.EmailOf(builder)+` · مهندس الموقع</small>`)
 	has(t, list, `<small id="users.permissionsLine.`+builder.String()+`" class="hint">الصلاحيات: 1</small>`)
 	has(t, list, `<span id="users.status.`+gone.String()+`" class="chip">معطّل</span>`)
 	has(t, list, `<button id="users.new" class="primary small" type="button" hx-get="/tab/newUser"`)
@@ -3503,17 +3334,11 @@ func TestWeb_R173_UC008_UsersListsEveryoneAsTheAppsScreen(t *testing.T) {
 	}
 }
 
-func TestWeb_R173_UC007_EditResetDisableEnableAndAddExistingAsTheAppsDialogs(t *testing.T) {
+func TestWeb_R173_UC007_EditDisableAndEnableAsTheAppsDialogs(t *testing.T) {
 	w := newWorking(t)
 	builder := w.member("User B", "")
-	newcomer, _ := w.Person("User D")
 	w.home()
-	has(t, w.browser.Send("GET", "/details/user/existing", nil).Body.String(), `id="users.existingUsername"`)
-	has(t, w.browser.Send("POST", "/user", url.Values{"username": {"nobody-here"}}).Body.String(), "لا يوجد مستخدم بهذا الاسم.")
-	added := w.browser.Send("POST", "/user", url.Values{"username": {newcomer.String()}}).Body.String()
-	has(t, added, `<h3 id="user.title">User D</h3>`)
-	has(t, added, `<div id="web.content" hx-swap-oob="innerHTML">`)
-	has(t, w.browser.Send("GET", "/details/user/"+builder.String()+"?asking=edit", nil).Body.String(), `<input id="users.editName" name="name" required maxlength="100" value="User B" autofocus>`)
+	has(t, w.browser.Send("GET", "/details/user/"+builder.String()+"?asking=edit", nil).Body.String(), `<input id="users.editName" name="name" maxlength="100" value="User B" autofocus>`)
 	has(t, w.browser.Send("POST", "/user/"+builder.String()+"/edit", url.Values{"name": {"User B"}, "mobile": {"abc"}}).Body.String(),
 		`<p id="user.refusal" class="refusal" role="alert">اكتب رقم الجوال`)
 	edited := w.browser.Send("POST", "/user/"+builder.String()+"/edit", url.Values{"name": {"المهندس ب"}, "mobile": {""}, "email": {"b@example.com"}, "roleName": {"مشرف"}}).Body.String()
@@ -3521,9 +3346,6 @@ func TestWeb_R173_UC007_EditResetDisableEnableAndAddExistingAsTheAppsDialogs(t *
 	has(t, edited, `<dd id="user.roleName">مشرف</dd>`)
 	has(t, w.browser.Send("POST", "/user/"+builder.String()+"/edit", url.Values{"name": {"المهندس ب"}, "email": {"b@example.com"}, "roleName": {strings.Repeat("م", 51)}}).Body.String(),
 		"المسمى الوظيفي 50 حرفاً على الأكثر.")
-	has(t, w.browser.Send("GET", "/details/user/"+builder.String()+"?asking=reset", nil).Body.String(), `id="users.resetPasswordField"`)
-	has(t, w.browser.Send("POST", "/user/"+builder.String()+"/reset", url.Values{"password": {"short"}}).Body.String(), "استخدم 8 أحرف على الأقل")
-	has(t, w.browser.Send("POST", "/user/"+builder.String()+"/reset", url.Values{"password": {"Temporary-77"}}).Body.String(), `<h3 id="user.title">المهندس ب</h3>`)
 	has(t, w.browser.Send("GET", "/details/user/"+builder.String()+"?asking=disable", nil).Body.String(), "تعطيل هذا المستخدم؟")
 	disabled := w.browser.Send("POST", "/user/"+builder.String()+"/disable", nil).Body.String()
 	has(t, disabled, `id="users.enable"`)
@@ -3541,20 +3363,20 @@ func TestWeb_R173_UsersAreForWhoeverManagesThem(t *testing.T) {
 	w := newWorking(t)
 	builder := w.member("User B", "")
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {builder.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(builder))
 	browser.Send("POST", "/project/"+w.id, nil)
 	lacks(t, browser.Send("GET", "/", nil).Body.String(), `id="web.item.users"`)
 	if code := browser.Send("GET", "/details/user/"+builder.String(), nil).Code; code != http.StatusNotFound {
 		t.Errorf("a person's panel without ManageUsers: %d", code)
 	}
-	if code := browser.Send("POST", "/user", url.Values{"username": {"x"}}).Code; code != http.StatusForbidden {
-		t.Errorf("adding without ManageUsers: %d", code)
+	if code := browser.Send("POST", "/user/"+builder.String()+"/disable", nil).Code; code != http.StatusForbidden {
+		t.Errorf("disabling without ManageUsers: %d", code)
 	}
 	w.home()
 	for _, ask := range []struct{ method, path string }{{"GET", "/tab/users"}, {"GET", "/details/user/" + builder.String()}, {"POST", "/user/" + builder.String() + "/edit"},
-		{"POST", "/user/" + builder.String() + "/disable"}, {"POST", "/user"}} {
+		{"POST", "/user/" + builder.String() + "/disable"}} {
 		for n := int64(1); ; n++ {
-			answered, failed := w.browser.SendFailing(n, ask.method, ask.path, url.Values{"name": {"User B2"}, "username": {builder.String()}})
+			answered, failed := w.browser.SendFailing(n, ask.method, ask.path, url.Values{"name": {"User B2"}, "email": {testapi.EmailOf(builder)}})
 			if !failed {
 				break
 			}
@@ -3573,7 +3395,7 @@ func TestWeb_R173_UC008_NewUserAsksWhatTheAppsScreenAsks(t *testing.T) {
 	form := w.browser.Send("GET", "/tab/newUser", nil).Body.String()
 	has(t, form, `<h2 id="newUser.title">مستخدم جديد</h2>`)
 	has(t, form, `id="newUser.name.hint"`)
-	has(t, form, `id="newUser.password.hint"`)
+	lacks(t, form, `type="password"`)
 	has(t, form, `<input id="newUser.readProject.input" type="checkbox" checked disabled name="permission" value="ReadProject">`)
 	lacks(t, form, `seeChosenCapital`)
 	lacks(t, form, `seeAllCapital`)
@@ -3588,24 +3410,22 @@ func TestWeb_R173_UC008_NewUserAddsThePersonWithWhatIsTicked(t *testing.T) {
 	w := newWorking(t)
 	partner := w.partner("الشريك A", "")
 	w.home()
-	typed := func(username string, permissions ...string) url.Values {
-		return url.Values{"name": {"User E"}, "username": {username}, "mobile": {""}, "email": {username + "@example.com"}, "password": {"Temporary-77"},
-			"roleName": {"محاسب"}, "permission": permissions, "seen": {}}
+	typed := func(name string, permissions ...string) url.Values {
+		return url.Values{"name": {"User E"}, "mobile": {""}, "email": {name + "@example.com"}, "roleName": {"محاسب"}, "permission": permissions, "seen": {}}
 	}
 	refused := w.browser.Send("POST", "/users/new", typed("user.e", "ApproveProjects")).Body.String()
 	has(t, refused, `<p id="newUser.message" class="refusal" role="alert">لا تُمنح هذه الصلاحية داخل مشروع.</p>`)
-	has(t, refused, `<input id="newUser.username" name="username" required maxlength="50" autocomplete="off" value="user.e">`)
-	has(t, refused, `<input id="newUser.password" name="password" type="password" autocomplete="new-password" required minlength="8" pattern="(?=.*\p{L})(?=.*\p{Nd}).*">`)
+	has(t, refused, `<input id="newUser.email" name="email" type="email" required maxlength="254" value="user.e@example.com" autofocus>`)
 	adding := typed("user.e", "RecordEntries", "SeeChosenCapital")
 	adding.Set("mobile", "٠٥٠٠٠٠٠٠٠٠")
 	added := w.browser.Send("POST", "/users/new", adding).Body.String()
 	has(t, added, `<h3 id="user.title">User E</h3>`)
 	has(t, added, `<dd id="user.roleName">محاسب</dd>`)
-	has(t, added, `<input id="newUser.name" name="name" required maxlength="100" value="" autofocus>`)
+	has(t, added, `<input id="newUser.name" name="name" maxlength="100" value="">`)
 	read := w.Database.Read
 	var person string
 	var mobile string
-	if err := read.QueryRow("SELECT id, mobile FROM users WHERE username = 'user.e'").Scan(&person, &mobile); err != nil {
+	if err := read.QueryRow("SELECT id, mobile FROM users WHERE email = 'user.e@example.com'").Scan(&person, &mobile); err != nil {
 		t.Fatal(err)
 	}
 	if mobile != "0500000000" {
@@ -3627,26 +3447,25 @@ func TestWeb_R173_UC008_NewUserAddsThePersonWithWhatIsTicked(t *testing.T) {
 	seen := typed("user.f", "RecordEntries")
 	seen.Set("seen", w.table)
 	w.browser.Send("POST", "/users/new", seen)
-	if err := read.QueryRow("SELECT count(*) FROM unseen_groups JOIN users ON users.id = unseen_groups.user_id WHERE users.username = 'user.f' AND subgroup_id = ?", w.table).Scan(&unseen); err != nil || unseen != 0 {
+	if err := read.QueryRow("SELECT count(*) FROM unseen_groups JOIN users ON users.id = unseen_groups.user_id WHERE users.email = 'user.f@example.com' AND subgroup_id = ?", w.table).Scan(&unseen); err != nil || unseen != 0 {
 		t.Errorf("a table left ticked is seen: %d unseen, %v", unseen, err)
 	}
-	has(t, w.browser.Send("POST", "/users/new", typed("user.e", "RecordEntries")).Body.String(), "اسم المستخدم هذا مستخدم. اختر غيره.")
+	has(t, w.browser.Send("POST", "/users/new", typed("user.e", "RecordEntries")).Body.String(), "هذا الشخص في المشروع.")
 }
 
 func TestWeb_R173_NewUserIsForWhoeverManagesTheUsers(t *testing.T) {
 	w := newWorking(t)
 	builder := w.member("User B", "")
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {builder.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(builder))
 	browser.Send("POST", "/project/"+w.id, nil)
-	if code := browser.Send("POST", "/users/new", url.Values{"username": {"x"}}).Code; code != http.StatusForbidden {
+	if code := browser.Send("POST", "/users/new", url.Values{"email": {"x@example.com"}}).Code; code != http.StatusForbidden {
 		t.Errorf("New user without ManageUsers: %d", code)
 	}
 	w.home()
 	for _, ask := range []struct{ method, path string }{{"GET", "/tab/newUser"}, {"POST", "/users/new"}} {
 		for n := int64(1); ; n++ {
-			answered, failed := w.browser.SendFailing(n, ask.method, ask.path, url.Values{"name": {"User G"}, "username": {"user.g"}, "email": {"g@example.com"},
-				"password": {"Temporary-77"}})
+			answered, failed := w.browser.SendFailing(n, ask.method, ask.path, url.Values{"name": {"User G"}, "email": {"g@example.com"}})
 			if !failed {
 				break
 			}
@@ -3729,7 +3548,7 @@ func TestWeb_R173_PermissionsAreForWhoeverManagesTheUsers(t *testing.T) {
 	w := newWorking(t)
 	builder := w.member("User B", "")
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {builder.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(builder))
 	browser.Send("POST", "/project/"+w.id, nil)
 	if code := browser.Send("POST", "/user/"+builder.String()+"/permission/ManageUsers", url.Values{"held": {"on"}}).Code; code != http.StatusForbidden {
 		t.Errorf("a tick without ManageUsers: %d", code)
@@ -3753,7 +3572,7 @@ func TestWeb_R173_PermissionsAreForWhoeverManagesTheUsers(t *testing.T) {
 func (w working) memberBrowser(person uuid.UUID) *testapi.Browser {
 	w.t.Helper()
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {person.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(person))
 	browser.Send("POST", "/project/"+w.id, nil)
 	return browser
 }
@@ -3789,7 +3608,7 @@ func TestWeb_R173_R112_AskingNeedsAProjectAndAnswersAFailingDatabase(t *testing.
 	w := newWorking(t)
 	builder := w.member("User B", "")
 	outside := w.Browser()
-	outside.Send("POST", "/sign-in", url.Values{"username": {builder.String()}, "password": {password}})
+	outside.SignIn(testapi.EmailOf(builder))
 	for _, ask := range []struct{ method, path string }{{"GET", "/details/permission-request"}, {"POST", "/permission-request"}, {"POST", "/permission-request/withdraw"}} {
 		if code := outside.Send(ask.method, ask.path, nil).Code; code != http.StatusNotFound {
 			t.Errorf("%s %s with no project: %d", ask.method, ask.path, code)
@@ -3851,12 +3670,12 @@ func TestWeb_R173_R112_AskForPermissionsAndWithdrawAsTheAppsScreens(t *testing.T
 	has(t, closed.Send("POST", "/permission-request", wanted).Body.String(), "أُرسل طلبك إلى مدير المستخدمين")
 }
 
-// redix-api #107 D4, R5, R8: Users' forms check what HTML can before sending, their numbers the API's own: a person's name, username, mobile,
-// email and role name, a new password's policy at the instance's shortest, and a request's reason.
+// redix-api #107 D4, R5, R8: Users' forms check what HTML can before sending, their numbers the API's own: a person's name, mobile, email and role
+// name, and a request's reason.
 func TestWeb_R107_UsersHoldTheBrowserToTheAPIsLimits(t *testing.T) {
 	w := newWorking(t)
 	builder := w.member("User B", "")
-	if code, answer := w.Ask("POST", w.path+"/permission-requests", `{"gives":["ManageUsers"],"reason":"أتابع المستخدمين"}`, w.Token(builder, false)); code != http.StatusCreated {
+	if code, answer := w.Ask("POST", w.path+"/permission-requests", `{"gives":["ManageUsers"],"reason":"أتابع المستخدمين"}`, w.Token(builder)); code != http.StatusCreated {
 		t.Fatalf("asking: %d %v", code, answer)
 	}
 	var asked string
@@ -3865,17 +3684,13 @@ func TestWeb_R107_UsersHoldTheBrowserToTheAPIsLimits(t *testing.T) {
 	}
 	w.home()
 	newUser := w.browser.Send("GET", "/tab/newUser", nil).Body.String()
-	has(t, newUser, `name="name" required maxlength="100"`)
-	has(t, newUser, `name="username" required maxlength="50"`)
+	has(t, newUser, `name="name" maxlength="100"`)
 	has(t, newUser, `name="roleName" maxlength="50"`)
 	has(t, newUser, `type="tel" maxlength="20" pattern="[+]?[0-9٠-٩]*"`)
 	has(t, newUser, `type="email" required maxlength="254"`)
-	has(t, newUser, `required minlength="8" pattern="(?=.*\p{L})(?=.*\p{Nd}).*"`)
 	edit := w.browser.Send("GET", "/details/user/"+builder.String()+"?asking=edit", nil).Body.String()
 	has(t, edit, `type="email" required maxlength="254"`)
 	has(t, edit, `name="roleName" maxlength="50"`)
-	has(t, w.browser.Send("GET", "/details/user/"+builder.String()+"?asking=reset", nil).Body.String(), `required minlength="8"`)
-	has(t, w.browser.Send("GET", "/details/user/existing", nil).Body.String(), `name="username" required maxlength="50"`)
 	has(t, w.memberBrowser(builder).Send("GET", "/details/permission-request?permission=ManageUsers", nil).Body.String(), `required maxlength="500"`)
 	has(t, w.browser.Send("GET", "/details/permission-request/"+asked+"/reject", nil).Body.String(), `required maxlength="500"`)
 }
@@ -3885,7 +3700,7 @@ func TestWeb_R173_R112_PermissionRequestsApproveAndRejectAsTheAppsScreen(t *test
 	builder := w.member("User B", "")
 	ask := func() string {
 		w.t.Helper()
-		if code, answer := w.Ask("POST", w.path+"/permission-requests", `{"gives":["ManageUsers"],"reason":"أتابع المستخدمين"}`, w.Token(builder, false)); code != http.StatusCreated {
+		if code, answer := w.Ask("POST", w.path+"/permission-requests", `{"gives":["ManageUsers"],"reason":"أتابع المستخدمين"}`, w.Token(builder)); code != http.StatusCreated {
 			t.Fatalf("asking: %d %v", code, answer)
 		}
 		var id string
@@ -3925,7 +3740,7 @@ func TestWeb_R173_R112_PermissionRequestsApproveAndRejectAsTheAppsScreen(t *test
 func TestWeb_R173_R112_RequestsAreForWhoeverManagesTheUsers(t *testing.T) {
 	w := newWorking(t)
 	builder := w.member("User B", "")
-	w.Ask("POST", w.path+"/permission-requests", `{"gives":["ManageUsers"],"reason":"أتابع المستخدمين"}`, w.Token(builder, false))
+	w.Ask("POST", w.path+"/permission-requests", `{"gives":["ManageUsers"],"reason":"أتابع المستخدمين"}`, w.Token(builder))
 	var asked string
 	if err := w.Database.Read.QueryRow("SELECT id FROM permission_requests WHERE user_id = ?", builder).Scan(&asked); err != nil {
 		t.Fatal(err)
@@ -4670,7 +4485,7 @@ func TestWeb_R111_TemplatesAreMadeRenamedDeletedAndOpenedAsTheAppsScreen(t *test
 func TestWeb_R175_UC036_NotificationsListWhatThePersonWasToldAsTheAppsScreen(t *testing.T) {
 	w := newWorking(t)
 	builder := w.member("User B", "")
-	w.Ask("POST", w.path+"/permission-requests", `{"gives":["ManageUsers"],"reason":"أتابع المستخدمين"}`, w.Token(builder, false))
+	w.Ask("POST", w.path+"/permission-requests", `{"gives":["ManageUsers"],"reason":"أتابع المستخدمين"}`, w.Token(builder))
 	var notice, approved string
 	for kind, into := range map[int]*string{5: &notice, 3: &approved} {
 		if err := w.Database.Read.QueryRow("SELECT id FROM notifications WHERE user_id = ? AND kind = ?", w.manager, kind).Scan(into); err != nil {
@@ -4709,7 +4524,7 @@ func TestWeb_R175_UC036_AnEntrysNotificationOpensItBesideEntries(t *testing.T) {
 	id := uuid.Must(uuid.NewV7()).String()
 	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","amount":100,"accountId":"` + w.account +
 		`","paymentMethodId":"` + w.method + `","description":"","columnValues":{},"submit":true}`
-	if code, answer := w.Ask("POST", w.path+"/entries", body, w.Token(builder, false)); code != http.StatusCreated {
+	if code, answer := w.Ask("POST", w.path+"/entries", body, w.Token(builder)); code != http.StatusCreated {
 		t.Fatalf("recording: %d %v", code, answer)
 	}
 	if code, answer := w.Ask("POST", w.path+"/entries/approve", `{"entryIds":["`+id+`"]}`, w.token); code != http.StatusOK {
@@ -4720,7 +4535,7 @@ func TestWeb_R175_UC036_AnEntrysNotificationOpensItBesideEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {builder.String()}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(builder))
 	opened := browser.Send("GET", "/notification/"+notice+"/open", nil).Body.String()
 	has(t, opened, `<div id="web.tab.entries" class="tab" role="tab" aria-selected="true">`)
 	has(t, opened, `<h3 id="entry.title">`)
@@ -4730,7 +4545,7 @@ func TestWeb_R175_UC036_AnEntrysNotificationOpensItBesideEntries(t *testing.T) {
 func TestWeb_R175_NotificationsAnswerAFailingDatabase(t *testing.T) {
 	w := newWorking(t)
 	builder := w.member("User B", "")
-	w.Ask("POST", w.path+"/permission-requests", `{"gives":["ManageUsers"],"reason":"أتابع المستخدمين"}`, w.Token(builder, false))
+	w.Ask("POST", w.path+"/permission-requests", `{"gives":["ManageUsers"],"reason":"أتابع المستخدمين"}`, w.Token(builder))
 	var notice string
 	if err := w.Database.Read.QueryRow("SELECT id FROM notifications WHERE user_id = ?", w.manager).Scan(&notice); err != nil {
 		t.Fatal(err)
@@ -4762,12 +4577,11 @@ func TestWeb_R175_R321_SettingsIsAListInMyAccount(t *testing.T) {
 	has(t, settings, `id="myAccount.language"`)
 	has(t, settings, `<a id="sharedSettings.theme.system" href="/theme/system" aria-current="true">`)
 	lacks(t, settings, `id="sharedSettings.entriesShown"`)
-	has(t, settings, `hx-get="/tab/changePassword"`)
+	has(t, settings, `hx-get="/details/my-details"`)
 	has(t, settings, `hx-get="/details/my-email"`)
 	has(t, settings, `<a id="legal.privacy" class="choice" href="/privacy" target="_blank" rel="noopener">`)
 	has(t, settings, `id="sharedSettings.version"`)
 	lacks(t, settings, `id="sharedSettings.registered"`)
-	has(t, w.browser.Send("GET", "/tab/changePassword", nil).Body.String(), `id="changePassword.form"`)
 	if privacy := w.browser.Send("GET", "/privacy", nil); privacy.Code != http.StatusOK || !strings.Contains(privacy.Header().Get("Content-Type"), "text/html") {
 		t.Errorf("the web serves the privacy policy: %d %s", privacy.Code, privacy.Header().Get("Content-Type"))
 	}
@@ -4783,15 +4597,39 @@ func TestWeb_R175_R321_SettingsIsAListInMyAccount(t *testing.T) {
 	lacks(t, w.browser.Send("GET", "/", nil).Body.String(), `data-theme=`)
 }
 
+// redix-api #190 R2, D12, R17: Settings' My name and mobile keeps both, My account showing the name at once; a mobile another account holds is refused,
+// and a name left empty is the email again.
+func TestWeb_R190_R2_D12_MyNameAndMobileAreKeptFromSettings(t *testing.T) {
+	w := newWorking(t)
+	other := w.member("User B", "")
+	w.Exec("UPDATE users SET mobile = '0500000009' WHERE id = ?", other)
+	w.home()
+	form := w.browser.Send("GET", "/details/my-details", nil).Body.String()
+	has(t, form, `<input id="myDetails.name" name="name" autocomplete="name" maxlength="100" value="User A" autofocus>`)
+	has(t, form, `<input id="myDetails.mobile" name="mobile" type="tel" autocomplete="tel" maxlength="20" pattern="[+]?[0-9٠-٩]*" value="">`)
+	kept := w.browser.Send("POST", "/my-details", url.Values{"name": {"المدير أ"}, "mobile": {"٠٥٠٠٠٠٠٠٠١"}}).Body.String()
+	has(t, kept, `<small id="sharedSettings.myDetails.subtitle" class="hint" hx-swap-oob="true">المدير أ · 0500000001</small>`)
+	has(t, kept, `<b id="web.accountMenu.name">المدير أ</b>`)
+	has(t, w.browser.Send("POST", "/my-details", url.Values{"name": {"المدير أ"}, "mobile": {"0500000009"}}).Body.String(),
+		`<p id="myDetails.refusal" class="refusal" role="alert">رقم الجوال لشخص آخر.</p>`)
+	w.browser.Send("POST", "/my-details", url.Values{"name": {" "}, "mobile": {""}})
+	has(t, w.browser.Send("GET", "/", nil).Body.String(), `<small id="sharedSettings.myDetails.subtitle" class="hint">`+testapi.EmailOf(w.manager)+`</small>`)
+	w.browser.EachCallFails("GET", "/details/my-details", nil)
+	w.browser.EachCallFails("POST", "/my-details", url.Values{"name": {"المدير أ"}})
+	has(t, w.Browser().Send("GET", "/details/my-details", nil).Body.String(), `id="signIn.login"`)
+	has(t, w.Browser().Send("POST", "/my-details", nil).Body.String(), `id="signIn.login"`)
+}
+
 func TestWeb_R175_UC010_MyEmailIsConfirmedWithTheEmailedCodeAsTheAppsDialogs(t *testing.T) {
 	w := newWorking(t)
 	w.home()
-	has(t, w.browser.Send("GET", "/", nil).Body.String(), `<small id="sharedSettings.myEmail.subtitle" class="hint"></small>`)
+	email := testapi.EmailOf(w.manager)
+	has(t, w.browser.Send("GET", "/", nil).Body.String(), `<small id="sharedSettings.myEmail.subtitle" class="hint">`+email+`</small>`)
 	has(t, w.browser.Send("GET", "/details/my-email", nil).Body.String(), `<input id="myEmail.email" name="email" type="email" required maxlength="254" value="" autofocus>`)
 	has(t, w.browser.Send("POST", "/my-email", url.Values{"email": {"not-an-email"}}).Body.String(), `<p id="myEmail.refusal" class="refusal" role="alert">`)
 	sent := w.browser.Send("POST", "/my-email", url.Values{"email": {"a.new@example.com"}}).Body.String()
 	has(t, sent, `<p id="myEmail.sentTo" class="hint">أدخل الرمز المرسل إلى a.new@example.com.</p>`)
-	has(t, w.browser.Send("POST", "/my-email/confirm", url.Values{"email": {"a.new@example.com"}, "code": {"000000"}}).Body.String(), "الرمز غير صحيح أو انتهت صلاحيته.")
+	has(t, w.browser.Send("POST", "/my-email/confirm", url.Values{"email": {"a.new@example.com"}, "code": {"00000"}}).Body.String(), "الرمز غير صحيح أو انتهت صلاحيته.")
 	confirmed := w.browser.Send("POST", "/my-email/confirm", url.Values{"email": {"a.new@example.com"}, "code": {w.Emails.LastCodeTo("a.new@example.com")}}).Body.String()
 	has(t, confirmed, `<small id="sharedSettings.myEmail.subtitle" class="hint" hx-swap-oob="true">a.new@example.com</small>`)
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `<small id="sharedSettings.myEmail.subtitle" class="hint">a.new@example.com</small>`)
@@ -4803,7 +4641,7 @@ func TestWeb_R175_UC010_MyEmailIsConfirmedWithTheEmailedCodeAsTheAppsDialogs(t *
 	has(t, w.browser.Send("POST", "/my-email/confirm", url.Values{"email": {"c@example.com"}, "code": {code}}).Body.String(), "هذا البريد لحساب آخر.")
 	for _, ask := range []struct{ method, path string }{{"POST", "/my-email"}, {"POST", "/my-email/confirm"}} {
 		for n := int64(1); ; n++ {
-			answered, failed := w.browser.SendFailing(n, ask.method, ask.path, url.Values{"email": {"d@example.com"}, "code": {"000000"}})
+			answered, failed := w.browser.SendFailing(n, ask.method, ask.path, url.Values{"email": {"d@example.com"}, "code": {"00000"}})
 			if !failed {
 				break
 			}
@@ -4816,7 +4654,7 @@ func TestWeb_R175_UC010_MyEmailIsConfirmedWithTheEmailedCodeAsTheAppsDialogs(t *
 
 func TestWeb_R175_UC006_RegisteredProjectsAreApprovedOrRejectedAsTheAppsScreen(t *testing.T) {
 	w := newWorking(t)
-	var admin string
+	var admin uuid.UUID
 	if err := w.Database.Read.QueryRow("SELECT user_id FROM system_permissions WHERE permission = 'ApproveProjects'").Scan(&admin); err != nil {
 		t.Fatal(err)
 	}
@@ -4827,12 +4665,12 @@ func TestWeb_R175_UC006_RegisteredProjectsAreApprovedOrRejectedAsTheAppsScreen(t
 	}
 	first, second := waiting("مشروع C"), waiting("مشروع D")
 	browser := w.Browser()
-	browser.Send("POST", "/sign-in", url.Values{"username": {admin}, "password": {password}})
+	browser.SignIn(testapi.EmailOf(admin))
 	has(t, browser.Send("GET", "/", nil).Body.String(), `<button id="sharedSettings.registered" class="choice" type="button" hx-get="/tab/registered"`)
 	list := browser.Send("GET", "/tab/registered", nil).Body.String()
 	has(t, list, `<strong id="registered.name.`+first+`">مشروع C</strong>`)
 	has(t, list, `<small id="registered.details.`+first+`" class="hint">01.11.2026 · B1 · B2</small>`)
-	has(t, list, `<small id="registered.manager.`+first+`" class="hint">User A · `+w.manager.String()+`</small>`)
+	has(t, list, `<small id="registered.manager.`+first+`" class="hint">User A · `+testapi.EmailOf(w.manager)+`</small>`)
 	has(t, list, `<p id="registered.description.`+first+`" class="lines">فلل</p>`)
 	rejecting := browser.Send("GET", "/details/registered/"+first+"/reject", nil).Body.String()
 	has(t, rejecting, `<p id="registered.about" class="hint">مشروع C</p>`)
@@ -4902,16 +4740,11 @@ func TestWeb_R174_UC012_TablesNameAContractsAndAPartnersKindAsTheApps(t *testing
 func TestWeb_R175_SettingsFormsNeedASessionAndAnswerAFailingDatabase(t *testing.T) {
 	w := newWorking(t)
 	outside := w.Browser()
-	for _, ask := range []struct{ method, path string }{{"GET", "/details/my-email"}, {"POST", "/my-email"}, {"POST", "/my-email/confirm"},
-		{"GET", "/details/user/existing"}} {
-		has(t, outside.Send(ask.method, ask.path, url.Values{"count": {"6"}}).Body.String(), `id="signIn.username"`)
-	}
-	builder := w.member("User B", "")
-	if code := w.memberBrowser(builder).Send("GET", "/details/user/existing", nil).Code; code != http.StatusNotFound {
-		t.Errorf("Add an existing user without ManageUsers: %d", code)
+	for _, ask := range []struct{ method, path string }{{"GET", "/details/my-email"}, {"POST", "/my-email"}, {"POST", "/my-email/confirm"}} {
+		has(t, outside.Send(ask.method, ask.path, url.Values{"count": {"6"}}).Body.String(), `id="signIn.login"`)
 	}
 	w.home()
-	for _, ask := range []struct{ method, path string }{{"GET", "/details/my-email"}, {"GET", "/details/user/existing"}} {
+	for _, ask := range []struct{ method, path string }{{"GET", "/details/my-email"}} {
 		for n := int64(1); ; n++ {
 			answered, failed := w.browser.SendFailing(n, ask.method, ask.path, url.Values{"count": {"6"}})
 			if !failed {
@@ -5022,7 +4855,7 @@ func TestWeb_R175_UC064_DocumentsNeedASessionAndAnswerAFailingDatabase(t *testin
 	outside := w.Browser()
 	for _, ask := range []struct{ method, path string }{{"GET", "/tab/documents"}, {"GET", "/details/document/new"}, {"POST", "/document/new/add"},
 		{"POST", "/document/x/remove"}, {"GET", "/attachment/x"}} {
-		has(t, outside.Send(ask.method, ask.path, nil).Body.String(), `id="signIn.username"`)
+		has(t, outside.Send(ask.method, ask.path, nil).Body.String(), `id="signIn.login"`)
 	}
 	w.home()
 	w.browser.SendFile("/document/new/add", "plan.pdf", []byte("%PDF plan"), map[string]string{"name": "مخطط"})
@@ -5032,7 +4865,7 @@ func TestWeb_R175_UC064_DocumentsNeedASessionAndAnswerAFailingDatabase(t *testin
 	}
 	person, _ := w.Person("User C")
 	elsewhere := w.Browser()
-	elsewhere.Send("POST", "/sign-in", url.Values{"username": {person.String()}, "password": {password}})
+	elsewhere.SignIn(testapi.EmailOf(person))
 	for _, ask := range []struct{ method, path string }{{"GET", "/details/document/" + documentID}, {"POST", "/document/new/add"},
 		{"POST", "/document/" + documentID + "/remove"}, {"GET", "/attachment/" + attachmentID}} {
 		if code := elsewhere.Send(ask.method, ask.path, nil).Code; code != http.StatusNotFound {
@@ -5190,11 +5023,11 @@ func TestWeb_R175_ProjectFilesNeedASessionAndAnswerAFailingDatabase(t *testing.T
 	w := newWorking(t)
 	outside := w.Browser()
 	for _, ask := range []struct{ method, path string }{{"POST", "/load-file"}, {"GET", "/project-file/archive"}, {"POST", "/retrieve/preview"}} {
-		has(t, outside.Send(ask.method, ask.path, nil).Body.String(), `id="signIn.username"`)
+		has(t, outside.Send(ask.method, ask.path, nil).Body.String(), `id="signIn.login"`)
 	}
 	person, _ := w.Person("User C")
 	elsewhere := w.Browser()
-	elsewhere.Send("POST", "/sign-in", url.Values{"username": {person.String()}, "password": {password}})
+	elsewhere.SignIn(testapi.EmailOf(person))
 	for _, ask := range []struct{ method, path string }{{"POST", "/load-file"}, {"GET", "/project-file/archive"}, {"POST", "/retrieve/preview"}} {
 		if code := elsewhere.Send(ask.method, ask.path, nil).Code; code != http.StatusNotFound {
 			t.Errorf("%s %s with no project open: %d", ask.method, ask.path, code)
@@ -5396,7 +5229,7 @@ func TestWeb_R324_SigningInOpensHome(t *testing.T) {
 	browser, id := signedIn(t, api, "User A")
 	browser.Send("GET", "/tab/notifications", nil)
 	browser.Send("POST", "/sign-out", nil)
-	again := browser.Send("POST", "/sign-in", url.Values{"username": {id}, "password": {password}}).Body.String()
+	again := browser.SignIn(id + "@example.test").Body.String()
 	has(t, again, `id="web.tab.home" class="tab" role="tab" aria-selected="true"`)
 	has(t, again, `id="web.tab.notifications" class="tab" role="tab" aria-selected="false"`)
 	has(t, browser.Send("GET", "/", nil).Body.String(), `id="web.tab.home" class="tab" role="tab" aria-selected="true"`)

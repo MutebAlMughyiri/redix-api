@@ -33,8 +33,6 @@ An amendment is an edit of the terms: the value, open value, unit price, quantit
 
 ## Rules and where they live
 
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/ContractsTests.<name>`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Finance adds a contract with its contractor, item and value (FR-07) | `contracts.Routes.add` | `TestFR07_FinanceAddsAContractWithItsContractorItemAndValue` |

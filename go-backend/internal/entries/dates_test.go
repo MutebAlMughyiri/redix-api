@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
 	"github.com/google/uuid"
 )
@@ -24,13 +23,8 @@ type project struct {
 func approved(t *testing.T, at time.Time) project {
 	a := project{API: testapi.New(t), t: t}
 	a.Clock.Set(at)
-	manager, admin := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	for _, id := range []uuid.UUID{manager, admin} {
-		a.Exec(`INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email)
-			VALUES (?, ?, 'x', '', ?, 0, 0, '1900-01-01T00:00:00.0000000Z', '2026-11-01T10:00:00.0000000Z', '')`, id, id.String(), credentials.Hash("Patrol-chosen-2"))
-	}
-	a.Exec(`INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, 'ApproveProjects')`, uuid.NewString(), admin)
-	a.token, a.admin = a.Token(manager, false), a.Token(admin, false)
+	_, a.token = a.Person("x")
+	a.admin = a.Admin()
 	return a.another()
 }
 

@@ -23,12 +23,8 @@ type Action string
 const (
 	SignIn            Action = "SignIn"
 	SignOut           Action = "SignOut"
-	SignInFailed      Action = "SignInFailed"
-	AccountLocked     Action = "AccountLocked"
-	ChangePassword    Action = "ChangePassword"
 	Create            Action = "Create"
 	Update            Action = "Update"
-	ResetPassword     Action = "ResetPassword"
 	Disable           Action = "Disable"
 	Enable            Action = "Enable"
 	AssignProject     Action = "AssignProject"
@@ -46,6 +42,10 @@ const (
 	Delete            Action = "Delete"
 	Restore           Action = "Restore"
 	Reverse           Action = "Reverse"
+	// SignInByFingerprint is a session a code began, opened again by the phone's fingerprint or face after it ended (redix-api #190 R8).
+	SignInByFingerprint Action = "SignInByFingerprint"
+	// SignInByGoogle is a session opened by the email a Google account proved (redix-api #190 R20).
+	SignInByGoogle Action = "SignInByGoogle"
 	// Archive and Retrieve are a project archived and retrieved from an archive, one line each on the project (UC-073 D9).
 	Archive  Action = "Archive"
 	Retrieve Action = "Retrieve"

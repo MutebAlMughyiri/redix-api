@@ -26,13 +26,12 @@ Every change records its line: the History net (`historytest.Check`, redix-api #
 
 | Action | When | Record | Values |
 | --- | --- | --- | --- |
-| `SignIn` | A user signs in (UC-002) | The user | What the sign-in changed, such as the count of wrong passwords cleared |
-| `SignInFailed` | A wrong password is typed for a user, at sign-in or at a password change, or any password while they are locked (AC-01.2) | The user whose name was typed; an unknown username records nothing | The count of wrong passwords; never what was typed |
-| `AccountLocked` | A wrong password locks the account | The same | The count, and `LockedUntil`, old and new |
-| `ChangePassword` | A user changes their password (UC-003) | The user | `MustChangePassword`, when a temporary password ends; never the password's hash |
+| `SignIn` | A user signs in with a code (UC-002) | The user | None: the record itself says it happened |
+| `SignInByFingerprint` | A session that had ended unused is opened again by the phone's fingerprint or face (UC-011, redix-api #190 R8) | The user | None |
+| `SignInByGoogle` | A user signs in with the Google account holding their email (UC-002, redix-api #190 R20) | The user | None |
 | `SignOut` | A user signs out of a device (UC-062) | The user | None: the record itself says it happened |
-| `Create`, `Update`, `ResetPassword` | A user is managed (UC-007, UC-008); `Disable` and `Enable` on a user are the login-wide switch before redix-api #126 | The user |
-| `Disable`, `Enable` | A person is made inactive in a project, or active again (redix-api #126); `RemoveProject` when taking him out of it ends it | His row of `InactiveMembers`, with the project | What the action changed; never the password's hash |
+| `Create`, `Update` | A user is made as they are added to a project, or as an email no account holds signs in first (UC-002, UC-008), or their name, mobile or email changes (UC-007, UC-010); `Disable` and `Enable` on a user are the login-wide switch before redix-api #126 | The user | What the action changed |
+| `Disable`, `Enable` | A person is made inactive in a project, or active again (redix-api #126); `RemoveProject` when taking them out of it ends it | Their row of `InactiveMembers`, with the project | What the action changed |
 | `AssignProject`, `RemoveProject` | A permission in a project is ticked or unticked (UC-008, UC-009) | The `ProjectPermissions` row | The permission; every value of a removed row in `Before` |
 | `RegisterProject` | A project is registered (UC-006, UC-066) | The project | Every value of the new record |
 | `Create` | A unit is added (UC-006) | The unit | Every value of the new record |
@@ -42,20 +41,15 @@ Every change records its line: the History net (`historytest.Check`, redix-api #
 
 ## How a use case records an action
 
-Inside the write that makes its change, the endpoint records it with `changes.Change.Record`, which calls `history.Write` on the same transaction: the values are the ones the change set, and the change and its record are kept or lost together. Only the values the endpoint passes enter the History table, so a password hash never does.
+Inside the write that makes its change, the endpoint records it with `changes.Change.Record`, which calls `history.Write` on the same transaction: the values are the ones the change set, and the change and its record are kept or lost together. Only the values the endpoint passes enter the History table, so a code never does.
 
 ## Rules and where they live
 
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/<Class>.<name>`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A sign-in is recorded with the user and the time | `auth.Sessions.SignIn` | `AuthTests.ASignInIsInTheHistoryWithTheUserAndTheTime` |
-| A refused sign-in is recorded against the user whose name was typed, and never what was typed | `auth.saveAttempt` | `AuthTests.AWrongPasswordIsInTheHistoryAgainstTheUserAndNeverSaysWhatWasTyped`, `AuthTests.TryingWhileLockedIsAFailedSignIn`, `AuthTests.R126_R10_SomeoneInactiveInEveryProjectIsToldAWrongPasswordAsAnyoneIs` |
-| The wrong password that locks the account is recorded as a lockout, at sign-in or at a password change | `auth.saveAttempt` | `AuthTests.TheWrongPasswordThatLocksTheAccountIsRecordedAsALockout`, `ChangePasswordTests.AWrongCurrentPasswordIsRefusedAndCountsTowardTheLockout` |
-| An unknown username records nothing, because there is nobody to record it against | `auth.Sessions.SignIn` | `AuthTests.AnUnknownUsernameRecordsNothing` |
-| A password change is recorded with the values before and after, never the password's hash | `auth.Sessions.ReplacePassword` | `ChangePasswordTests.APasswordChangeIsInTheHistoryWithTheValuesBeforeAndAfterButNeverThePasswordHash` |
-| A record is built from the values the save changes | `accounts.custodianFields` | Both tests above |
+| A sign-in is recorded with the user and the time | `auth.Sessions.SignIn` | `TestAC01_1_R190_R1_TheEmailedCodeOpensASessionAndRecordsIt` |
+| A sign-in by fingerprint or face is its own line (redix-api #190 R8) | `auth.Sessions.Renew` | `TestUC011_R190_R8_APhoneThatUsesBiometricsStaysSignedInAndHistorySaysSo` |
+| A record is built from the values the save changes | `accounts.custodianFields`, and each domain's `fields` | `TestAC02_1_ANewPersonIsKeptAsTypedAndSignsInWithACode`, `TestR6_MyHistoryIsMyOwnLoginsLinesAlone` |
 | No record can be changed or deleted, through the API or any query (AC-21.1) | The triggers `history_is_append_only_update` and `history_is_append_only_delete`, in migration 00001 | `TestAC21_1_HistoryIsNeverChangedOrDeleted` |
 
 ## Read by

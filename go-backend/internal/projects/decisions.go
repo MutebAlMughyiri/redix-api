@@ -38,7 +38,7 @@ func WaitingOf(ctx context.Context, read *store.Queries) ([]RegisteredView, erro
 		}
 		for _, manager := range managers {
 			if manager.ProjectID == project.ID {
-				view.ManagerName, view.ManagerUsername, view.ManagerMobile = manager.DisplayName, manager.Username, manager.Mobile
+				view.ManagerName, view.ManagerEmail, view.ManagerMobile = manager.DisplayName, manager.Email, manager.Mobile
 				break
 			}
 		}

@@ -103,9 +103,7 @@ func (g *generator) handler(expression ast.Node, p *packages.Package, r *route, 
 			case "access.Gate.Needs", "access.Gate.Changes":
 				r.access = "needs the " + constant.StringVal(p.TypesInfo.Types[n.Args[0]].Value) + " permission"
 			case "access.Gate.SignedIn":
-				r.access = "any session, one that must still change its password too"
-			case "access.Gate.Working":
-				r.access = "a session whose password is changed"
+				r.access = "any session"
 			}
 			if variable, isVariable := typeutil.Callee(p.TypesInfo, n).(*types.Var); isVariable && g.literals[variable] != nil {
 				g.handler(g.literals[variable].Body, p, r, reading)

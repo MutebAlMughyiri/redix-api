@@ -25,15 +25,13 @@ A project answers as `{ id, name, startDate, status, rejectionReason, descriptio
 
 ## Rules and where they live
 
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/<Class>.<name>`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | A project is in Asia/Riyadh until its manager puts it in another zone of the list; its entries' today is counted there, every moment staying UTC; a change is a History line, written once (redix-app #107, D1, D3) | `projects.Routes.setTimeZone`, `zones.Of` | `projects_test.TestR4_107_AManagerPutsTheProjectInAZoneOfTheList`, `TestR4_107_OnlyAZoneOfTheListOnlyByItsManagerOnlyWhileOpen`, `TestR4_107_TheZonesOfferedComeWithTheirCityAndOffset` |
 | A project's description is kept for everyone in it, trimmed, and in the History table; an empty one clears it (redix-api 93) | `projects.Routes.describe` | `TestUC006_ADescriptionOfAtMost2000CharactersIsKeptForEveryoneInTheProjectUntilCleared` |
-| A description has at most 2,000 characters, when written and when the project is made or registered | `projects.Routes.describe` | `TestUC006_ADescriptionOfAtMost2000CharactersIsKeptForEveryoneInTheProjectUntilCleared`, `TestUC004_AProjectIsRefusedForEachReason`; `RegistrationTests.More_info_ARegistrationWithADescriptionTooLongCreatesNothing` |
+| A description has at most 2,000 characters, when written and when the project is made or registered | `projects.Routes.describe` | `TestUC006_ADescriptionOfAtMost2000CharactersIsKeptForEveryoneInTheProjectUntilCleared`, `TestUC004_AProjectIsRefusedForEachReason` |
 | Only `ManageProject` describes a project, and only while it is open (AC-04.1) | `access.ManageProject`, `projects.Routes.describe` | `TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt`, `TestAC04_1_BR38_AFinishedProjectRefusesEveryChangeAndStaysListed` |
-| A description can be written when a project is made, and the admin reads it before deciding | `projects.startRequest`, `registerProjectRequest`, `registeredView` | `TestUC004_StartingAProjectMakesItsStarterItsManagerWaitingForTheAdmin`; `RegistrationTests.More_info_TheAdminReadsTheDescriptionBeforeDeciding` |
+| A description can be written when a project is made, and the admin reads it before deciding | `projects.startRequest`, `registeredView` | `TestUC004_StartingAProjectMakesItsStarterItsManagerWaitingForTheAdmin`, `TestUC066_R190_R15_ANewcomerSignsInRegistersAProjectAndTheAdminSeesItWaiting` |
 | A project keeps its units, in the order given | `projects.newProject`, `projects.Routes.addUnit` | `TestBR38_BR37_AProjectAndItsUnitsAreRenamedAddedAndDeletedEachInTheHistory` |
 | A bad unit name refuses the whole project and saves nothing | `projects.Routes.create` | `TestUC004_AProjectIsRefusedForEachReason` |
 | A request missing a field answers 400, in every environment | `web.Read` | `TestUC004_AProjectIsRefusedForEachReason` |
@@ -45,7 +43,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | A finished project refuses them all, a unit of another project is 404, and only whoever holds `ManageProject` does them | `access.Gate.Changes`, `projects.Map` | `TestAC04_1_BR38_AFinishedProjectRefusesEveryChangeAndStaysListed`, `TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt` |
 | A project with entries waiting for approval cannot be closed; drafts and decided entries hold nothing open, and another project's entries nothing here (BR-35) | `projects.Routes.close` | `TestBR35_AnEntryWaitingForApprovalAloneHoldsItsOwnProjectOpen` |
 | The status travels by its glossary name, `active` or `finished` | `projects.statusNames` | `TestAC04_1_BR38_AFinishedProjectRefusesEveryChangeAndStaysListed` |
-| A unit's name cannot repeat inside its project, compared trimmed; projects may repeat a name, because each is separate (BR-37, BR-33) | `projects.Routes.addUnit` | `TestBR38_BR37_AProjectAndItsUnitsAreRenamedAddedAndDeletedEachInTheHistory`, `TestUC004_AProjectIsRefusedForEachReason`, `TestBR37_BR33_ProjectsMayRepeatANameAndEachTheirUnitsNames`; `RegistrationTests.BR_37_ARegistrationCannotRepeatAUnitsName` |
+| A unit's name cannot repeat inside its project, compared trimmed; projects may repeat a name, because each is separate (BR-37, BR-33) | `projects.Routes.addUnit` | `TestBR38_BR37_AProjectAndItsUnitsAreRenamedAddedAndDeletedEachInTheHistory`, `TestUC004_AProjectIsRefusedForEachReason`, `TestBR37_BR33_ProjectsMayRepeatANameAndEachTheirUnitsNames` |
 | A project or a unit needs a name of 1 to 100 characters, spaces around it trimmed | `projects.newProject` | `TestUC006_AProjectOrAUnitIsRenamedOnlyToANameOfAtMost100Characters` |
 | Whoever registers a project manages it | `projects.addWithManager` | `TestUC004_StartingAProjectMakesItsStarterItsManagerWaitingForTheAdmin` |
 | Creating a project, adding a unit and closing a project are in the History table | `projects.addWithManager`, `projects.Routes.change`, `history.Changed` | `TestBR38_BR37_AProjectAndItsUnitsAreRenamedAddedAndDeletedEachInTheHistory`, `TestAC04_1_BR38_AFinishedProjectRefusesEveryChangeAndStaysListed` |
@@ -69,7 +67,7 @@ The web's More info is the app's screen in the shell, its item in the side menu 
 
 ## On the web: Registered projects (redix-api #175)
 
-Registered projects is the app's screen in a tab, from Settings, for whoever approves the projects people register: each project waiting, the earliest start first, from `projects.WaitingOf`, the function `GET /projects/registered` answers - its name, start date and units, who registered it with their username and mobile, its description - with Approve, through `projects.ApproveProject`, and Reject, asking the reason in the details panel, through `projects.RejectProject`, the rules the app's routes run. Anyone else sees its title only. Its pages are in `go-backend/web` (`registered.go`, `registered.templ`).
+Registered projects is the app's screen in a tab, from Settings, for whoever approves the projects people register: each project waiting, the earliest start first, from `projects.WaitingOf`, the function `GET /projects/registered` answers - its name, start date and units, who registered it with their email and mobile, its description - with Approve, through `projects.ApproveProject`, and Reject, asking the reason in the details panel, through `projects.RejectProject`, the rules the app's routes run. Anyone else sees its title only. Its pages are in `go-backend/web` (`registered.go`, `registered.templ`).
 
 | Page | Purpose | Answers |
 | --- | --- | --- |

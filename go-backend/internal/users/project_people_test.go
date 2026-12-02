@@ -12,9 +12,9 @@ import (
 	"github.com/google/uuid"
 )
 
-// newPerson is the request adding someone called username, with mobile.
-func newPerson(username, mobile string) string {
-	return `{"displayName":" B ","username":" ` + username + ` ","mobile":" ` + mobile + ` ","email":" ` + username + `@example.com ","temporaryPassword":"Temporary-1"}`
+// newPerson is the request adding someone who reads name's email, with mobile.
+func newPerson(name, mobile string) string {
+	return `{"displayName":" B ","mobile":" ` + mobile + ` ","email":" ` + name + `@example.com "}`
 }
 
 // member is the path of userID in the project's people.
@@ -39,43 +39,36 @@ func (a api) listed() []string {
 	return said
 }
 
-// AC-02.1, AC-07.8, UC-007: a new person is kept as typed, their spaces cut off - a mobile starting with a plus, or none -, signs in with the
-// temporary password, which they must change, and History keeps who they are and never the password.
-func TestAC02_1_AC07_8_ANewPersonIsKeptAsTypedAndSignsInWithATemporaryPasswordTheyMustChange(t *testing.T) {
+// AC-02.1, UC-007, redix-api #190 D7: a new person is kept as typed, their spaces cut off - a mobile starting with a plus, or none -, signs in with the
+// code sent to their email, and History keeps who they are.
+func TestAC02_1_ANewPersonIsKeptAsTypedAndSignsInWithACode(t *testing.T) {
 	a := newAPI(t)
-	for username, mobile := range map[string]string{"b": "+966500000000", "c": ""} {
-		code, answer := a.AskEachCallFailing("POST", a.users(), newPerson(username, mobile), a.as(a.manager))
-		if code != 201 || field(answer, "displayName") != "B" || field(answer, "username") != username || field(answer, "mobile") != mobile ||
-			field(answer, "email") != username+"@example.com" {
+	for name, mobile := range map[string]string{"b": "+966500000000", "c": ""} {
+		code, answer := a.AskEachCallFailing("POST", a.users(), newPerson(name, mobile), a.as(a.manager))
+		if code != 201 || field(answer, "displayName") != "B" || field(answer, "mobile") != mobile || field(answer, "email") != name+"@example.com" {
 			t.Errorf("%d %v", code, answer)
 		}
-		if code, answer := a.ask("POST", "/auth/sign-in", `{"username":"`+username+`","password":"Temporary-1"}`, ``); code != 200 || field(answer, "mustChangePassword") != true {
-			t.Errorf("signing in: %d %v", code, answer)
+		if session := a.SignIn(name + "@example.com"); field(session, "userId") != field(answer, "id") {
+			t.Errorf("signing in: %v", session)
 		}
 		if got := a.Count(`SELECT count(*) FROM history WHERE table_name = 'Users' AND action = 'Create' AND user_id = ? AND record_id = ?
-			AND after LIKE '%"Username"%' AND after NOT LIKE '%hash%'`, a.manager, field(answer, "id")); got != 1 {
-			t.Errorf("History lines of %s, without the password: %d", username, got)
+			AND after LIKE '%"Email"%'`, a.manager, field(answer, "id")); got != 1 {
+			t.Errorf("History lines of %s: %d", name, got)
 		}
 	}
 }
 
-// UC-008: an existing user is added by their exact username, seeing the project and nothing more, once however often asked; nobody's username, and
-// the admin's, are unknown.
-func TestUC008_BR33_AnExistingUserIsAddedByTheirUsernameSeeingTheProjectAndTheAdminNever(t *testing.T) {
+// UC-008: someone already in REDIX is added by their email seeing the project and nothing more, and once.
+func TestUC008_BR33_SomeoneAlreadyInREDIXIsAddedByTheirEmailSeeingTheProjectAndNothingMore(t *testing.T) {
 	a := newAPI(t)
 	person := a.person("b", "B", other, access.ReadProject)
-	a.exec(`INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, 'ApproveProjects')`, uuid.NewString(), a.person("admin", "Admin", other))
-	for range 2 {
-		code, answer := a.AskEachCallFailing("POST", a.users()+"/existing", `{"username":" b "}`, a.as(a.manager))
-		if code != 200 || fmt.Sprint(a.membership(answer)["permissions"]) != "[readProject]" {
-			t.Errorf("%d %v", code, answer)
-		}
+	code, answer := a.AskEachCallFailing("POST", a.users(), `{"email":" b@example.com "}`, a.as(a.manager))
+	if code != 201 || fmt.Sprint(a.membership(answer)["permissions"]) != "[readProject]" {
+		t.Errorf("%d %v", code, answer)
 	}
+	a.answers("POST", a.users(), `{"email":"b@example.com"}`, a.as(a.manager), 409, "alreadyInProject")
 	if got := a.Count("SELECT count(*) FROM project_permissions WHERE user_id = ? AND project_id = ?", person, project); got != 1 {
 		t.Errorf("rows: %d", got)
-	}
-	for _, username := range []string{"nobody", "admin"} {
-		a.answers("POST", a.users()+"/existing", `{"username":"`+username+`"}`, a.as(a.manager), 404, "unknownUser")
 	}
 }
 
@@ -171,7 +164,7 @@ func TestBR33_OnlyWhoeverManagesAProjectsUsersSeesAndChangesItsPeopleAndNoOtherP
 		for _, request := range [][3]string{
 			{"GET", a.users(), ``},
 			{"POST", a.users(), newPerson("d", "")},
-			{"POST", a.users() + "/existing", `{"username":"c"}`},
+			{"POST", a.users(), `{"email":"c@example.com"}`},
 			{"POST", a.member(shared) + "/permissions/manageUsers", ``},
 			{"DELETE", a.member(shared) + "/permissions/readProject", ``},
 			{"PUT", a.member(shared) + "/role-name", `{"roleName":"مدير المشروع"}`},
@@ -190,19 +183,15 @@ func TestBR33_ALoginIsChangedOnlyByWhoManagesEveryProjectItIsInAndNeverTheAdmins
 	admin := a.person("admin", "Admin", project, access.ReadProject, access.SeeReports)
 	a.exec(`INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, 'ApproveProjects')`, uuid.NewString(), admin)
 	theirs, token := a.as(shared), a.as(a.manager)
-	changes := [][3]string{{"POST", "/reset-password", `{"temporaryPassword":"Temporary-2"}`}, {"PUT", "", `{"displayName":"x","mobile":"","email":"x@example.com"}`}}
-	for _, change := range changes {
-		for _, userID := range []uuid.UUID{shared, admin} {
-			a.answers(change[0], "/users/"+userID.String()+change[1], change[2], token, 403, "otherProject")
-		}
+	change := `{"displayName":"x","mobile":"","email":"x@example.com"}`
+	for _, userID := range []uuid.UUID{shared, admin} {
+		a.answers("PUT", "/users/"+userID.String(), change, token, 403, "otherProject")
 	}
-	a.answers("PUT", "/users/"+uuid.NewString(), changes[1][2], token, 404, "")
+	a.answers("PUT", "/users/"+uuid.NewString(), change, token, 404, "")
 	a.answers("GET", "/projects/"+project.String()+"/members", ``, theirs, 200, "")
 	a.alsoIn(a.manager, other)
 	a.exec(`INSERT INTO project_permissions (id, project_id, user_id, permission) VALUES (?, ?, ?, 'ManageUsers')`, uuid.NewString(), other, a.manager)
-	for _, change := range changes {
-		if code, answer := a.AskEachCallFailing(change[0], "/users/"+shared.String()+change[1], change[2], token); code != 200 {
-			t.Errorf("managing both: %s: %d %v", change[1], code, answer)
-		}
+	if code, answer := a.AskEachCallFailing("PUT", "/users/"+shared.String(), change, token); code != 200 {
+		t.Errorf("managing both: %d %v", code, answer)
 	}
 }

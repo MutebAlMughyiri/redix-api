@@ -35,8 +35,8 @@ func settings(t *testing.T, urls string) string {
 	database := filepath.Join(folder, "redix.db")
 	for key, value := range map[string]string{
 		"REDIX_Environment": "Test", "REDIX_Urls": urls, "REDIX_Database__Path": database,
-		"REDIX_Jwt__SigningKey": base64.StdEncoding.EncodeToString([]byte("test-key-for-the-server-main-32b")),
-		"REDIX_Admin__Username": "test-admin", "REDIX_Admin__Password": "Test-admin-passw0rd",
+		"REDIX_Jwt__SigningKey":     base64.StdEncoding.EncodeToString([]byte("test-key-for-the-server-main-32b")),
+		"REDIX_Admin__Email":        "test-admin@redix.example",
 		"REDIX_Attachments__Folder": filepath.Join(folder, "attachments"), "REDIX_Email__Folder": filepath.Join(folder, "emails"),
 	} {
 		t.Setenv(key, value)
@@ -171,9 +171,9 @@ func TestTheServerRefusesToStartOnWhatItCannotWorkWith(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
-		"an empty database and no first admin's password, which is never kept (#186 R7)": func(t *testing.T) {
+		"a first admin's email that is none (#190 D2)": func(t *testing.T) {
 			settings(t, "http://"+freeAddress(t))
-			t.Setenv("REDIX_Admin__Password", "")
+			t.Setenv("REDIX_Admin__Email", "test-admin")
 		},
 		"a setting longer than the database keeps, which it cannot save (#186 R6)": func(t *testing.T) {
 			settings(t, "http://"+freeAddress(t))
@@ -328,7 +328,7 @@ func TestR25_ProductionsHttpPortProvesTheNamesOfTheOtherInstances(t *testing.T) 
 }
 
 // No request's body passes the config value requestSizeMegabytes, read as the server starts: a larger one is refused before any route reads
-// it, as Caddy refused it (redix-api #145 R17; the owner, 23 Nov 2026: kept in the config table). Set to 1, a sign-in a byte under 1 MB is read
+// it, as Caddy refused it (redix-api #145 R17; the owner, 23 Nov 2026: kept in the config table). Set to 1, a renewal a byte under 1 MB is read
 // and answered, one a byte over is refused; config's own test proves it starts at 30.
 func TestR17_ABodyOverTheConfiguredSizeIsRefused(t *testing.T) {
 	address := freeAddress(t)
@@ -343,10 +343,10 @@ func TestR17_ABodyOverTheConfiguredSizeIsRefused(t *testing.T) {
 	_ = database.Close()
 	started(t, quiet, address)
 
-	signIn := []byte(`{"username": "nobody", "password": "Wrong-passw0rd"}`)
+	renewal := []byte(`{"refreshToken": "nobody's"}`)
 	for size, want := range map[int]bool{1<<20 - 1: false, 1<<20 + 1: true} {
-		body := append(append([]byte{}, signIn...), bytes.Repeat([]byte(" "), size-len(signIn))...)
-		response, err := http.Post("http://"+address+"/auth/sign-in", "application/json", bytes.NewReader(body))
+		body := append(append([]byte{}, renewal...), bytes.Repeat([]byte(" "), size-len(renewal))...)
+		response, err := http.Post("http://"+address+"/auth/refresh", "application/json", bytes.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -357,14 +357,14 @@ func TestR17_ABodyOverTheConfiguredSizeIsRefused(t *testing.T) {
 	}
 }
 
-// redix-api #186 D4, R8, R9: settings import keeps what the settings file on its standard input names, the first admin's password and where the database is left out;
+// redix-api #186 D4, R8, R9: settings import keeps what the settings file on its standard input names, where the database is left out;
 // settings export writes every setting kept, as such a file holds them; the server, started with no variable for a setting, reads its row;
 // and any other word stops it, naming the three.
 func TestR186_TheServerImportsExportsAndReadsItsSettings(t *testing.T) {
 	address := freeAddress(t)
 	settings(t, "http://"+freeAddress(t))
 	file := filepath.Join(t.TempDir(), "qa.env")
-	text := "# qa\nREDIX_Environment=QA\nREDIX_Test_Urls=http://" + address + "\nREDIX_Email__From=no-reply@redix.example\nREDIX_Admin__Password=never\n"
+	text := "# qa\nREDIX_Environment=QA\nREDIX_Test_Urls=http://" + address + "\nREDIX_Email__From=no-reply@redix.example\nREDIX_Database__Path=never\n"
 	if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}

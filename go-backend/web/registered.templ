@@ -7,7 +7,7 @@ import (
 )
 
 // registeredList is Registered projects as the app's screen lists them (UC-006): each project waiting for the admin, its name, start date and
-// units, who registered it and their username and mobile, its description, with Approve and Reject; why a decision was refused.
+// units, who registered it and their email and mobile, its description, with Approve and Reject; why a decision was refused.
 templ registeredList(p page, waiting []projects.RegisteredView, said said) {
 	<div class="view-head">
 		<h2 id="registered.title">{ p.words.Of("registered.title") }</h2>

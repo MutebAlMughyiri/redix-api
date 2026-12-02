@@ -112,7 +112,7 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
 .search-toggle { position: relative; gap: 6px; } .search-toggle .arrow { transform: rotate(90deg); } .search-toggle[aria-expanded="true"] .arrow { transform: rotate(-90deg); }
 .search-toggle[aria-expanded="true"] { background: var(--select); color: var(--text); }
 
-/* The sign-in, change-password and forgot-password forms, inside the content area, each in one box. */
+/* The sign-in form and its code's, inside the content area, each in one box. */
 .signin { height: 100%; display: grid; place-items: center; }
 .signin > * { width: 100%; max-width: 340px; padding: 24px; border: 1px solid var(--chrome-line); border-radius: 8px; background: var(--chrome); }
 .signin > *, .signin form { display: flex; flex-direction: column; gap: 14px; }
@@ -124,7 +124,6 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
 .field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
 .refusal { margin: 0; padding: 8px 10px; border-radius: 5px; background: var(--refusal-bg); color: var(--refusal); font-size: 13px; }
 .primary { font: inherit; font-weight: 600; height: 34px; border: 0; border-radius: 5px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-.secondary { font: inherit; font-weight: 600; height: 34px; border: 1px solid var(--accent); border-radius: 5px; background: transparent; color: var(--accent); cursor: pointer; }
 /* Sign in with Google: its line «أو», and Google's own button, white or near-black with a gray edge, in its colors on both themes (#188 D6). */
 .signin .or { margin: 0; display: flex; align-items: center; gap: 10px; color: var(--quiet); font-size: 12px; }
 .signin .or::before, .signin .or::after { content: ""; flex: 1; border-block-start: 1px solid var(--chrome-line); }
@@ -243,7 +242,6 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 @media (max-width: 720px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
 
 /* Register new project (redix-api #164): the sign-in's box made wider, its units and partners added one at a time. */
-.signin.wide > * { max-width: 520px; } .signin.wide { height: auto; align-items: start; padding-block: 20px; }
 .signin h2.section { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--quiet); }
 .field textarea { font: inherit; font-size: 14px; min-height: 60px; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--outline); border-radius: 5px; background: var(--input); color: var(--text); resize: vertical; }
 .field small.hint { font-size: 12px; }

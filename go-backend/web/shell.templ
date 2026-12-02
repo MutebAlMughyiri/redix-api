@@ -3,7 +3,11 @@
 
 package web
 
-import "strconv"
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
+)
 
 // htmxConfig has htmx swap a refusal, answered 422 with its form, and keep its own styles out of the page (#161 S4); and settle new content at once:
 // htmx binds a swapped part's own triggers when it settles, 20 ms later by default, for transitions the shell has none of, and a person or a test
@@ -80,7 +84,7 @@ templ topBar(p page) {
 				@projectMenu(p, "")
 			</div>
 		}
-		if p.person != "" {
+		if p.in {
 			<div class="end">
 				<button id="web.notifications" class="quiet-button" type="button" hx-get="/tab/notifications" hx-target="[id='web.content']">
 					{ p.words.Of("notifications.title") }
@@ -233,7 +237,7 @@ templ detailsPanel(outOfBand bool) {
 templ statusBar(p page) {
 	<footer id="web.statusBar" class="status">
 		<span id="web.host" class="host"><span id="web.host.dot" class="dot" aria-hidden="true"></span>{ p.host }</span>
-		if p.person == "" {
+		if !p.in {
 			<span id="appVersion.line" class="version">{ p.words.Of("app.version") + " " + Version }<bdi>{ build }</bdi></span>
 		} else {
 			<button id="web.account" class="account" type="button" popovertarget="web.accountMenu" aria-haspopup="menu">
@@ -241,12 +245,7 @@ templ statusBar(p page) {
 				<span id="web.account.arrow" class="arrow" aria-hidden="true">{ arrow }</span>
 			</button>
 			<div id="web.accountMenu" class="menu-pop account-menu" popover>
-				<div id="web.accountMenu.who" class="account-who">
-					<b id="web.accountMenu.name">{ p.person }</b>
-					if p.caller.Username != "" {
-						<small id="web.accountMenu.username" class="hint">{ p.caller.Username }</small>
-					}
-				</div>
+				@accountWho(p, false)
 				@settingsMenu(p)
 				<button id="web.myHistory" class="choice" type="button" hx-get="/tab/myHistory" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("history.myTitle") }</button>
 				<hr class="menu-line"/>
@@ -261,10 +260,20 @@ templ emptyContent(p page) {
 	<p id="web.pickFromMenu" class="empty">{ p.words.Of("web.pickFromMenu") }</p>
 }
 
-// signInForm is the sign-in, in the content area: what the app's sign-in has, with the language at its foot, since Settings cannot be reached
-// before signing in (#161 R2, R12, R19). The cursor waits in Username, or in Password when a refusal kept the
-// username (#76 row 286). message is the word key of a refusal, or ""; p.notice says what just happened, as after a reset.
-templ signInForm(p page, message string, username string) {
+// accountWho is who is signed in: their name, and the email they are found by unless it stands for the name (redix-api #190 R13, D12).
+templ accountWho(p page, outOfBand bool) {
+	<div id="web.accountMenu.who" class="account-who" { swapOutOfBand(outOfBand)... }>
+		<b id="web.accountMenu.name">{ p.me.DisplayName }</b>
+		if email := emailBeside(p.me.DisplayName, p.me.Email); email != "" {
+			<small id="web.accountMenu.email" class="hint">{ email }</small>
+		}
+	</div>
+}
+
+// signInForm is the sign-in, in the content area: what the app's sign-in has - the email or mobile a code is sent for, and Google beside it for a
+// day the mail is down (redix-api #190 R1, R16, R20) - with the language at its foot, since Settings cannot be reached before signing in (#161 R2, R12, R19). message is the word key of a refusal, or
+// "".
+templ signInForm(p page, message string, login string) {
 	<div class="signin">
 		<form
 			id="signIn.form"
@@ -276,17 +285,12 @@ templ signInForm(p page, message string, username string) {
 		>
 			<h1 id="signIn.title">{ p.words.Of("app.title") }</h1>
 			<p id="signIn.hint" class="hint">{ p.words.Of("signIn.hint") }</p>
-			<p id="signIn.notice" class="notice" role="status" hidden?={ p.notice == "" }>{ p.words.Of(p.notice) }</p>
 			<div class="field">
-				<label id="signIn.username.label" for="signIn.username">{ p.words.Of("signIn.username") }</label>
-				<input id="signIn.username" name="username" autocomplete="username" autofocus?={ username == "" } required value={ username }/>
+				<label id="signIn.login.label" for="signIn.login">{ p.words.Of("signIn.emailOrMobile") }</label>
+				<input id="signIn.login" name="login" autocomplete="username" autofocus required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ login }/>
 			</div>
-			<div class="field">
-				<label id="signIn.password.label" for="signIn.password">{ p.words.Of("signIn.password") }</label>
-				<input id="signIn.password" name="password" type="password" autocomplete="current-password" autofocus?={ username != "" } required/>
-			</div>
-			<p id="signIn.message" class="refusal" role="alert" hidden?={ message == "" }>{ p.words.Of(message) }</p>
-			<button id="signIn.submit" class="primary" type="submit">{ p.words.Of("signIn.submit") }</button>
+			@signInMessage(p, message)
+			<button id="signIn.sendCode" class="primary" type="submit">{ p.words.Of("signIn.sendCode") }</button>
 			if p.google {
 				<p id="signIn.or" class="or">{ p.words.Of("signIn.or") }</p>
 				<a id="signIn.google" class="google" href="/google/start">
@@ -294,10 +298,6 @@ templ signInForm(p page, message string, username string) {
 					<span id="signIn.google.label">{ p.words.Of("signIn.google") }</span>
 				</a>
 			}
-			<div class="form-links">
-				<a id="signIn.registerProject" href="#" hx-get="/register" hx-target="closest .signin" hx-swap="outerHTML">{ p.words.Of("signIn.registerProject") }</a>
-				<a id="auth.forgotPassword" href="#" hx-get="/forgot-password" hx-target="closest .signin" hx-swap="outerHTML">{ p.words.Of("auth.forgotPassword") }</a>
-			</div>
 			<div class="form-language">
 				@languageChoice(p)
 			</div>
@@ -350,84 +350,52 @@ templ googleBack(p page, message string, link string) {
 	</html>
 }
 
-// forgotPasswordForm is Forgot password, in the sign-in's place (UC-002, AC-02.6): the username or email and Send, then, once a code is sent,
-// the code and the new password twice, as the app's screen has them. Two forms in one box, so Enter in the login sends and Enter below resets;
-// the reset carries the login the code was sent for. message is the word key of a refusal, or "".
-templ forgotPasswordForm(p page, message string, login string, sent bool) {
-	<div class="signin">
-		<div
-			data-no-connection={ p.words.Of("auth.noConnection") }
+// codeForm is the code a sign-in waits for, in the sign-in's place, as the app's screen has it (redix-api #190 R6, R14, R18): Back to the email,
+// where the code went, the code, and another one once the last is a minute old (B1).
+templ codeForm(p page, login string) {
+	<div class="signin" hx-on::load={ templ.JSUnsafeFuncCall(countDown) }>
+		<form
+			id="signIn.codeForm"
+			hx-post="/sign-in/code"
+			hx-target="closest .signin"
+			hx-swap="outerHTML"
+			data-no-connection={ p.words.Of("signIn.noConnection") }
 			hx-on::send-error={ templ.JSUnsafeFuncCall(sayNoConnection) }
 		>
-			<h1 id="forgotPassword.title">{ p.words.Of("auth.forgotPassword") }</h1>
-			<p id="forgotPassword.message" class="refusal" role="alert" hidden?={ message == "" }>{ p.words.Of(message) }</p>
-			<form id="forgotPassword.sendForm" hx-post="/forgot-password" hx-target="closest .signin" hx-swap="outerHTML">
-				<div class="field">
-					<label id="forgotPassword.login.label" for="forgotPassword.login">{ p.words.Of("auth.loginOrEmail") }</label>
-					<input id="forgotPassword.login" name="login" autocomplete="username" autofocus?={ !sent } required value={ login }/>
-				</div>
-				if sent {
-					<input type="hidden" name="sent" value="true"/>
+			<button id="signIn.back" class="quiet-button" type="button" hx-post="/sign-in/back" hx-include="closest form" hx-params="login">{ p.words.Of("common.back") }</button>
+			<h1 id="signIn.codeTitle">{ p.words.Of("signIn.codeTitle") }</h1>
+			<p id="signIn.codeSent" class="notice" role="status">
+				if users.IsMobile(login) {
+					{ p.words.Of("signIn.codeSentForMobile") }
+				} else {
+					{ p.words.Of("signIn.codeSent", login) }
 				}
-				<button id="forgotPassword.send" class="secondary" type="submit">{ p.words.Of("auth.sendCode") }</button>
-			</form>
-			if sent {
-				<p id="forgotPassword.sent" class="notice" role="status">{ p.words.Of("auth.codeSent") }</p>
-				<form id="forgotPassword.form" hx-post="/reset-with-code" hx-target="closest .signin" hx-swap="outerHTML">
-					<input id="forgotPassword.codeLogin" type="text" name="login" autocomplete="username" value={ login } hidden/>
-					<div class="field">
-						<label id="forgotPassword.code.label" for="forgotPassword.code">{ p.words.Of("auth.code") }</label>
-						<input id="forgotPassword.code" name="code" inputmode="numeric" autocomplete="one-time-code" autofocus required { codeField()... }/>
-					</div>
-					<div class="field">
-						<label id="forgotPassword.new.label" for="forgotPassword.new">{ p.words.Of("changePassword.new") }</label>
-						<input id="forgotPassword.new" name="new" type="password" autocomplete="new-password" required { p.newPassword()... }/>
-					</div>
-					<div class="field">
-						<label id="forgotPassword.confirm.label" for="forgotPassword.confirm">{ p.words.Of("changePassword.confirm") }</label>
-						<input id="forgotPassword.confirm" name="confirm" type="password" autocomplete="new-password" required/>
-					</div>
-					<button id="forgotPassword.reset" class="primary" type="submit">{ p.words.Of("auth.resetWithCode") }</button>
-				</form>
-			}
-			<div class="form-links">
-				<a id="forgotPassword.cancel" href="#" hx-get="/sign-in" hx-target="closest .signin" hx-swap="outerHTML">{ p.words.Of("common.cancel") }</a>
+			</p>
+			<input id="signIn.codeLogin" type="hidden" name="login" value={ login }/>
+			<div class="field">
+				<label id="signIn.code.label" for="signIn.code">{ p.words.Of("signIn.codeTitle") }</label>
+				<input id="signIn.code" name="code" inputmode="numeric" autocomplete="one-time-code" autofocus required { codeField()... }/>
 			</div>
-		</div>
+			@signInMessage(p, "")
+			<button id="signIn.submit" class="primary" type="submit">{ p.words.Of("signIn.submit") }</button>
+			<button
+				id="signIn.anotherCode"
+				class="quiet-button"
+				type="button"
+				disabled
+				hx-post="/sign-in"
+				hx-include="closest form"
+				hx-params="login"
+				data-again={ p.words.Of("signIn.anotherCode") }
+				data-again-in={ p.words.Of("signIn.anotherCodeIn") }
+			></button>
+		</form>
 	</div>
 }
 
-// changePasswordForm replaces a temporary password before anything else (AC-02.1, #161 R13), in the content area; the hidden username tells a
-// password manager whose password it is (R19). message is the word key of a refusal, or "".
-templ changePasswordForm(p page, message string, username string) {
-	<div class="signin">
-		<form
-			id="changePassword.form"
-			hx-post="/change-password"
-			hx-target="closest .signin"
-			hx-swap="outerHTML"
-			data-no-connection={ p.words.Of("changePassword.noConnection") }
-			hx-on::send-error={ templ.JSUnsafeFuncCall(sayNoConnection) }
-		>
-			<h1 id="changePassword.title">{ p.words.Of("changePassword.title") }</h1>
-			<p id="changePassword.hint" class="hint">{ p.words.Of("changePassword.hint") }</p>
-			<input id="changePassword.username" type="text" name="username" autocomplete="username" value={ username } hidden/>
-			<div class="field">
-				<label id="changePassword.current.label" for="changePassword.current">{ p.words.Of("changePassword.current") }</label>
-				<input id="changePassword.current" name="current" type="password" autocomplete="current-password" autofocus required/>
-			</div>
-			<div class="field">
-				<label id="changePassword.new.label" for="changePassword.new">{ p.words.Of("changePassword.new") }</label>
-				<input id="changePassword.new" name="new" type="password" autocomplete="new-password" required { p.newPassword()... }/>
-			</div>
-			<div class="field">
-				<label id="changePassword.confirm.label" for="changePassword.confirm">{ p.words.Of("changePassword.confirm") }</label>
-				<input id="changePassword.confirm" name="confirm" type="password" autocomplete="new-password" required/>
-			</div>
-			<p id="changePassword.message" class="refusal" role="alert" hidden?={ message == "" }>{ p.words.Of(message) }</p>
-			<button id="changePassword.submit" class="primary" type="submit">{ p.words.Of("changePassword.submit") }</button>
-		</form>
-	</div>
+// signInMessage is the line that says why a sign-in's step was refused; hidden while nothing is. message is its word key.
+templ signInMessage(p page, message string) {
+	<p id="signIn.message" class="refusal" role="alert" hidden?={ message == "" }>{ p.words.Of(message) }</p>
 }
 
 // languageChoice is the two languages, the one in use marked; choosing one draws the page again in it (#161 S6).

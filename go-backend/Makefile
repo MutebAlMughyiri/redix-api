@@ -10,7 +10,7 @@ export GOEXPERIMENT := jsonv2
 build:
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o bin/redix-server ./cmd/server
 
-# Every test, the replay of .NET's recorded answers among them.
+# Every test.
 test:
 	go test ./... -timeout 30m
 
@@ -18,7 +18,7 @@ test:
 # failing below the floor, which only rises, until it is 100 (redix-api #141, D3).
 FLOOR := 96.6
 cover:
-	go test ./... -timeout 40m -coverprofile=cover.out -coverpkg=$$(go list ./... | grep -v -E '/db/store$$|/testapi$$|/replay$$|/historytest$$|/dbtest$$' | paste -sd, -)
+	go test ./... -timeout 40m -coverprofile=cover.out -coverpkg=$$(go list ./... | grep -v -E '/db/store$$|/testapi$$|/historytest$$|/dbtest$$' | paste -sd, -)
 	grep -v '_templ.go:' cover.out > cover.kept.out
 	go tool cover -func=cover.kept.out | awk -v floor=$(FLOOR) '/^total:/ { sub("%", "", $$3); print "coverage " $$3 "%, floor " floor "%"; exit ($$3 + 0 < floor) }'
 

@@ -72,12 +72,12 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 		return err
 	}
 	now := clock.System{}
-	if err := auth.SeedAdmin(ctx, database, settings.AdminUsername, settings.AdminPassword, moment.Of(now.Now())); err != nil {
+	if err := auth.SeedAdmin(ctx, database, settings.AdminEmail, moment.Of(now.Now())); err != nil {
 		return err
 	}
 	doors := server.Routes(server.Parts{
 		Database: database, Clock: now, SigningKey: settings.SigningKey, Sender: email.SenderOf(settings.EmailSmtp, settings.EmailFrom, settings.EmailFolder),
-		EmailCodesPerHour: settings.EmailCodesPerHour, RegistrationsPerHour: settings.RegistrationsPerHour, SignIn: settings.SignIn, WebFolder: settings.WebFolder,
+		Rations: settings.Rations, SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, WebFolder: settings.WebFolder,
 		AttachmentsFolder: settings.AttachmentsFolder, TypstPath: settings.TypstPath, Documented: settings.Documented, Log: logger,
 		Google: auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, logger),
 	})

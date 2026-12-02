@@ -230,26 +230,33 @@ func (q *Queries) AddCapitalDetails(ctx context.Context, arg AddCapitalDetailsPa
 }
 
 const addCode = `-- name: AddCode :exec
-INSERT INTO email_codes (id, user_id, purpose, email, code_hash, expires_at, tries, used_at) VALUES (?, ?, ?, ?, ?, ?, 0, '1900-01-01T00:00:00.0000000Z')
+INSERT INTO email_codes (id, login, address, install, is_newcomers, code_hash, asked_at, expires_at, tries, used_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
 `
 
 type AddCodeParams struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	Purpose   int64
-	Email     string
-	CodeHash  string
-	ExpiresAt moment.Moment
+	ID          uuid.UUID
+	Login       string
+	Address     string
+	Install     string
+	IsNewcomers bool
+	CodeHash    string
+	AskedAt     moment.Moment
+	ExpiresAt   moment.Moment
+	UsedAt      moment.Moment
 }
 
 func (q *Queries) AddCode(ctx context.Context, arg AddCodeParams) error {
 	_, err := q.exec(ctx, q.addCodeStmt, addCode,
 		arg.ID,
-		arg.UserID,
-		arg.Purpose,
-		arg.Email,
+		arg.Login,
+		arg.Address,
+		arg.Install,
+		arg.IsNewcomers,
 		arg.CodeHash,
+		arg.AskedAt,
 		arg.ExpiresAt,
+		arg.UsedAt,
 	)
 	return err
 }
@@ -292,7 +299,8 @@ func (q *Queries) AddDecision(ctx context.Context, arg AddDecisionParams) error 
 }
 
 const addDevice = `-- name: AddDevice :exec
-INSERT INTO devices (id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at) VALUES (?, ?, ?, ?, 0, 0, ?)
+INSERT INTO devices (id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at, install)
+VALUES (?, ?, ?, ?, 0, 0, ?, ?)
 `
 
 type AddDeviceParams struct {
@@ -301,6 +309,7 @@ type AddDeviceParams struct {
 	RefreshTokenHash string
 	RefreshExpiresAt moment.Moment
 	LastSeenAt       moment.Moment
+	Install          string
 }
 
 func (q *Queries) AddDevice(ctx context.Context, arg AddDeviceParams) error {
@@ -310,6 +319,7 @@ func (q *Queries) AddDevice(ctx context.Context, arg AddDeviceParams) error {
 		arg.RefreshTokenHash,
 		arg.RefreshExpiresAt,
 		arg.LastSeenAt,
+		arg.Install,
 	)
 	return err
 }
@@ -374,6 +384,21 @@ func (q *Queries) AddExpenseDetails(ctx context.Context, arg AddExpenseDetailsPa
 		arg.SubgroupID,
 		arg.PaymentMethodID,
 	)
+	return err
+}
+
+const addGoogleCode = `-- name: AddGoogleCode :exec
+INSERT INTO google_codes (code_hash, address, expires_at) VALUES (?, ?, ?)
+`
+
+type AddGoogleCodeParams struct {
+	CodeHash  string
+	Address   string
+	ExpiresAt moment.Moment
+}
+
+func (q *Queries) AddGoogleCode(ctx context.Context, arg AddGoogleCodeParams) error {
+	_, err := q.exec(ctx, q.addGoogleCodeStmt, addGoogleCode, arg.CodeHash, arg.Address, arg.ExpiresAt)
 	return err
 }
 
@@ -863,33 +888,22 @@ func (q *Queries) AddUnseenPartner(ctx context.Context, arg AddUnseenPartnerPara
 }
 
 const addUser = `-- name: AddUser :exec
-INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO users (id, display_name, mobile, created_at, email) VALUES (?, ?, ?, ?, ?)
 `
 
 type AddUserParams struct {
-	ID                 uuid.UUID
-	Username           string
-	DisplayName        string
-	Mobile             string
-	PasswordHash       string
-	MustChangePassword bool
-	FailedSignIns      int64
-	LockedUntil        moment.Moment
-	CreatedAt          moment.Moment
-	Email              string
+	ID          uuid.UUID
+	DisplayName string
+	Mobile      string
+	CreatedAt   moment.Moment
+	Email       string
 }
 
 func (q *Queries) AddUser(ctx context.Context, arg AddUserParams) error {
 	_, err := q.exec(ctx, q.addUserStmt, addUser,
 		arg.ID,
-		arg.Username,
 		arg.DisplayName,
 		arg.Mobile,
-		arg.PasswordHash,
-		arg.MustChangePassword,
-		arg.FailedSignIns,
-		arg.LockedUntil,
 		arg.CreatedAt,
 		arg.Email,
 	)
@@ -1237,6 +1251,20 @@ func (q *Queries) BalancesOf(ctx context.Context, reconciliationID uuid.UUID) ([
 	return items, nil
 }
 
+const blockInstall = `-- name: BlockInstall :exec
+INSERT INTO blocked_installs (install, ends_at) VALUES (?, ?) ON CONFLICT (install) DO UPDATE SET ends_at = excluded.ends_at
+`
+
+type BlockInstallParams struct {
+	Install string
+	EndsAt  moment.Moment
+}
+
+func (q *Queries) BlockInstall(ctx context.Context, arg BlockInstallParams) error {
+	_, err := q.exec(ctx, q.blockInstallStmt, blockInstall, arg.Install, arg.EndsAt)
+	return err
+}
+
 const capitalDetailsOf = `-- name: CapitalDetailsOf :many
 SELECT capital_movement_details.entry_id, capital_movement_details.partner_id FROM json_each(?1) AS named
 CROSS JOIN capital_movement_details ON capital_movement_details.entry_id = named.value
@@ -1452,6 +1480,23 @@ func (q *Queries) ChosenTimeZones(ctx context.Context) ([]ProjectTimeZone, error
 		return nil, err
 	}
 	return items, nil
+}
+
+const codesSince = `-- name: CodesSince :one
+SELECT count(*) FROM email_codes WHERE address = ?1 AND asked_at > ?2
+`
+
+type CodesSinceParams struct {
+	Address string
+	SinceAt moment.Moment
+}
+
+// How many codes an address asked for since a moment (redix-api #190 B2).
+func (q *Queries) CodesSince(ctx context.Context, arg CodesSinceParams) (int64, error) {
+	row := q.queryRow(ctx, q.codesSinceStmt, codesSince, arg.Address, arg.SinceAt)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const columnsOf = `-- name: ColumnsOf :many
@@ -1813,6 +1858,24 @@ func (q *Queries) ContractsWithPayments(ctx context.Context, projectID uuid.UUID
 	return items, nil
 }
 
+const countEmail = `-- name: CountEmail :execrows
+UPDATE emails_sent SET count = count + 1 WHERE day = ?1 AND count < ?2
+`
+
+type CountEmailParams struct {
+	Day        string
+	DailyLimit int64
+}
+
+// Counts one more email of a day, only while it has had fewer than the day's limit (redix-api #190 B5, D8).
+func (q *Queries) CountEmail(ctx context.Context, arg CountEmailParams) (int64, error) {
+	result, err := q.exec(ctx, q.countEmailStmt, countEmail, arg.Day, arg.DailyLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const countTry = `-- name: CountTry :execrows
 UPDATE email_codes SET tries = tries + 1 WHERE id = ?1 AND tries < ?2
 `
@@ -2054,26 +2117,23 @@ func (q *Queries) DefaultProjectOf(ctx context.Context, userID uuid.UUID) ([]uui
 	return items, nil
 }
 
-const deleteCodes = `-- name: DeleteCodes :exec
-DELETE FROM email_codes WHERE user_id = ?1 AND purpose = ?2
+const deleteCodesBefore = `-- name: DeleteCodesBefore :exec
+DELETE FROM email_codes WHERE asked_at < ?1
 `
 
-type DeleteCodesParams struct {
-	UserID  uuid.UUID
-	Purpose int64
-}
-
-func (q *Queries) DeleteCodes(ctx context.Context, arg DeleteCodesParams) error {
-	_, err := q.exec(ctx, q.deleteCodesStmt, deleteCodes, arg.UserID, arg.Purpose)
+// The codes asked before a moment, which no rule counts any more.
+func (q *Queries) DeleteCodesBefore(ctx context.Context, beforeAt moment.Moment) error {
+	_, err := q.exec(ctx, q.deleteCodesBeforeStmt, deleteCodesBefore, beforeAt)
 	return err
 }
 
-const deleteEveryCode = `-- name: DeleteEveryCode :exec
-DELETE FROM email_codes WHERE user_id = ?1
+const deleteGoogleCodesBefore = `-- name: DeleteGoogleCodesBefore :exec
+DELETE FROM google_codes WHERE expires_at <= ?1
 `
 
-func (q *Queries) DeleteEveryCode(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.exec(ctx, q.deleteEveryCodeStmt, deleteEveryCode, userID)
+// The codes that ended before a moment.
+func (q *Queries) DeleteGoogleCodesBefore(ctx context.Context, beforeAt moment.Moment) error {
+	_, err := q.exec(ctx, q.deleteGoogleCodesBeforeStmt, deleteGoogleCodesBefore, beforeAt)
 	return err
 }
 
@@ -2154,7 +2214,7 @@ func (q *Queries) DeviceIsOpen(ctx context.Context, arg DeviceIsOpenParams) (boo
 }
 
 const deviceWithID = `-- name: DeviceWithID :one
-SELECT id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at FROM devices WHERE id = ?1
+SELECT id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at, install FROM devices WHERE id = ?1
 `
 
 func (q *Queries) DeviceWithID(ctx context.Context, id uuid.UUID) (Device, error) {
@@ -2168,12 +2228,13 @@ func (q *Queries) DeviceWithID(ctx context.Context, id uuid.UUID) (Device, error
 		&i.IsRevoked,
 		&i.UsesBiometrics,
 		&i.LastSeenAt,
+		&i.Install,
 	)
 	return i, err
 }
 
 const deviceWithRefreshToken = `-- name: DeviceWithRefreshToken :one
-SELECT id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at FROM devices WHERE refresh_token_hash = ?1
+SELECT id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at, install FROM devices WHERE refresh_token_hash = ?1
 `
 
 func (q *Queries) DeviceWithRefreshToken(ctx context.Context, refreshTokenHash string) (Device, error) {
@@ -2187,6 +2248,7 @@ func (q *Queries) DeviceWithRefreshToken(ctx context.Context, refreshTokenHash s
 		&i.IsRevoked,
 		&i.UsesBiometrics,
 		&i.LastSeenAt,
+		&i.Install,
 	)
 	return i, err
 }
@@ -2304,7 +2366,7 @@ func (q *Queries) DropStructureSource(ctx context.Context, projectID uuid.UUID) 
 }
 
 const emailTaken = `-- name: EmailTaken :one
-SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower(?1) AND id <> ?2) AS taken
+SELECT EXISTS (SELECT 1 FROM users WHERE email = ?1 AND id <> ?2) AS taken
 `
 
 type EmailTakenParams struct {
@@ -2317,6 +2379,34 @@ func (q *Queries) EmailTaken(ctx context.Context, arg EmailTakenParams) (bool, e
 	var taken bool
 	err := row.Scan(&taken)
 	return taken, err
+}
+
+const emailsSentOn = `-- name: EmailsSentOn :many
+SELECT count FROM emails_sent WHERE day = ?1
+`
+
+// How many emails left on a day, nothing for a day none did (redix-api #190 B5).
+func (q *Queries) EmailsSentOn(ctx context.Context, day string) ([]int64, error) {
+	rows, err := q.query(ctx, q.emailsSentOnStmt, emailsSentOn, day)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var count int64
+		if err := rows.Scan(&count); err != nil {
+			return nil, err
+		}
+		items = append(items, count)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const entriesBefore = `-- name: EntriesBefore :many
@@ -3210,6 +3300,22 @@ func (q *Queries) InactiveProjectsOf(ctx context.Context, userID uuid.UUID) ([]u
 	return items, nil
 }
 
+const installIsBlocked = `-- name: InstallIsBlocked :one
+SELECT EXISTS (SELECT 1 FROM blocked_installs WHERE install = ?1 AND ends_at > ?2) AS is_blocked
+`
+
+type InstallIsBlockedParams struct {
+	Install string
+	NowAt   moment.Moment
+}
+
+func (q *Queries) InstallIsBlocked(ctx context.Context, arg InstallIsBlockedParams) (bool, error) {
+	row := q.queryRow(ctx, q.installIsBlockedStmt, installIsBlocked, arg.Install, arg.NowAt)
+	var is_blocked bool
+	err := row.Scan(&is_blocked)
+	return is_blocked, err
+}
+
 const isAdmin = `-- name: IsAdmin :one
 SELECT EXISTS (SELECT 1 FROM system_permissions WHERE user_id = ?1) AS is_admin
 `
@@ -3451,16 +3557,12 @@ func (q *Queries) KeptPartnerIDs(ctx context.Context, arg KeptPartnerIDsParams) 
 }
 
 const lastCode = `-- name: LastCode :many
-SELECT id, user_id, purpose, email, code_hash, expires_at, tries, used_at FROM email_codes WHERE user_id = ?1 AND purpose = ?2 ORDER BY id DESC LIMIT 1
+SELECT id, login, address, install, is_newcomers, code_hash, asked_at, expires_at, tries, used_at FROM email_codes WHERE address = ?1 ORDER BY id DESC LIMIT 1
 `
 
-type LastCodeParams struct {
-	UserID  uuid.UUID
-	Purpose int64
-}
-
-func (q *Queries) LastCode(ctx context.Context, arg LastCodeParams) ([]EmailCode, error) {
-	rows, err := q.query(ctx, q.lastCodeStmt, lastCode, arg.UserID, arg.Purpose)
+// The latest code of an address, the only one that may still be typed (redix-api #190 B1).
+func (q *Queries) LastCode(ctx context.Context, address string) ([]EmailCode, error) {
+	rows, err := q.query(ctx, q.lastCodeStmt, lastCode, address)
 	if err != nil {
 		return nil, err
 	}
@@ -3470,10 +3572,12 @@ func (q *Queries) LastCode(ctx context.Context, arg LastCodeParams) ([]EmailCode
 		var i EmailCode
 		if err := rows.Scan(
 			&i.ID,
-			&i.UserID,
-			&i.Purpose,
-			&i.Email,
+			&i.Login,
+			&i.Address,
+			&i.Install,
+			&i.IsNewcomers,
 			&i.CodeHash,
+			&i.AskedAt,
 			&i.ExpiresAt,
 			&i.Tries,
 			&i.UsedAt,
@@ -3679,7 +3783,7 @@ func (q *Queries) ManagersOf(ctx context.Context, projectID uuid.UUID) ([]uuid.U
 }
 
 const managersOfPending = `-- name: ManagersOfPending :many
-SELECT project_permissions.project_id, users.display_name, users.username, users.mobile
+SELECT project_permissions.project_id, users.display_name, users.email, users.mobile
 FROM project_permissions JOIN users ON users.id = project_permissions.user_id JOIN projects ON projects.id = project_permissions.project_id
 WHERE project_permissions.permission = 'ManageUsers' AND projects.status = 2 ORDER BY project_permissions.id
 `
@@ -3687,7 +3791,7 @@ WHERE project_permissions.permission = 'ManageUsers' AND projects.status = 2 ORD
 type ManagersOfPendingRow struct {
 	ProjectID   uuid.UUID
 	DisplayName string
-	Username    string
+	Email       string
 	Mobile      string
 }
 
@@ -3704,7 +3808,7 @@ func (q *Queries) ManagersOfPending(ctx context.Context) ([]ManagersOfPendingRow
 		if err := rows.Scan(
 			&i.ProjectID,
 			&i.DisplayName,
-			&i.Username,
+			&i.Email,
 			&i.Mobile,
 		); err != nil {
 			return nil, err
@@ -3792,6 +3896,34 @@ func (q *Queries) MethodPaysFrom(ctx context.Context, arg MethodPaysFromParams) 
 	return is_paid_from, err
 }
 
+const mobileTaken = `-- name: MobileTaken :one
+SELECT EXISTS (SELECT 1 FROM users WHERE mobile = ?1 AND mobile <> '' AND id <> ?2) AS taken
+`
+
+type MobileTakenParams struct {
+	Mobile string
+	UserID uuid.UUID
+}
+
+func (q *Queries) MobileTaken(ctx context.Context, arg MobileTakenParams) (bool, error) {
+	row := q.queryRow(ctx, q.mobileTakenStmt, mobileTaken, arg.Mobile, arg.UserID)
+	var taken bool
+	err := row.Scan(&taken)
+	return taken, err
+}
+
+const newcomerCodesSince = `-- name: NewcomerCodesSince :one
+SELECT count(*) FROM email_codes WHERE is_newcomers = 1 AND asked_at >= ?1
+`
+
+// How many codes went to addresses no account held since a moment (redix-api #190 B4).
+func (q *Queries) NewcomerCodesSince(ctx context.Context, sinceAt moment.Moment) (int64, error) {
+	row := q.queryRow(ctx, q.newcomerCodesSinceStmt, newcomerCodesSince, sinceAt)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const nextEntryNumber = `-- name: NextEntryNumber :one
 UPDATE projects SET last_entry_number = last_entry_number + 1 WHERE id = ? RETURNING last_entry_number
 `
@@ -3803,45 +3935,6 @@ func (q *Queries) NextEntryNumber(ctx context.Context, id uuid.UUID) (int64, err
 	var last_entry_number int64
 	err := row.Scan(&last_entry_number)
 	return last_entry_number, err
-}
-
-const nonAdminNamed = `-- name: NonAdminNamed :many
-SELECT id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email FROM users WHERE username = ?1 AND NOT EXISTS (SELECT 1 FROM system_permissions WHERE system_permissions.user_id = users.id)
-`
-
-// A user who is not an admin, by a username matched whatever its case.
-func (q *Queries) NonAdminNamed(ctx context.Context, username string) ([]User, error) {
-	rows, err := q.query(ctx, q.nonAdminNamedStmt, nonAdminNamed, username)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []User
-	for rows.Next() {
-		var i User
-		if err := rows.Scan(
-			&i.ID,
-			&i.Username,
-			&i.DisplayName,
-			&i.Mobile,
-			&i.PasswordHash,
-			&i.MustChangePassword,
-			&i.FailedSignIns,
-			&i.LockedUntil,
-			&i.CreatedAt,
-			&i.Email,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const notificationsAbout = `-- name: NotificationsAbout :many
@@ -3999,6 +4092,24 @@ type OtherActiveManagersParams struct {
 // How many others manage the project's users and are active in it (ProjectManagers).
 func (q *Queries) OtherActiveManagers(ctx context.Context, arg OtherActiveManagersParams) (int64, error) {
 	row := q.queryRow(ctx, q.otherActiveManagersStmt, otherActiveManagers, arg.ProjectID, arg.UserID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const otherLoginsSince = `-- name: OtherLoginsSince :one
+SELECT count(DISTINCT login) FROM email_codes WHERE install = ?1 AND login <> ?2 AND asked_at > ?3
+`
+
+type OtherLoginsSinceParams struct {
+	Install string
+	Login   string
+	SinceAt moment.Moment
+}
+
+// How many logins other than this one an install asked codes for since a moment (redix-api #190 B7).
+func (q *Queries) OtherLoginsSince(ctx context.Context, arg OtherLoginsSinceParams) (int64, error) {
+	row := q.queryRow(ctx, q.otherLoginsSinceStmt, otherLoginsSince, arg.Install, arg.Login, arg.SinceAt)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -5227,29 +5338,6 @@ func (q *Queries) RevokeDevice(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-const revokeEveryDevice = `-- name: RevokeEveryDevice :exec
-UPDATE devices SET is_revoked = 1 WHERE user_id = ?1
-`
-
-func (q *Queries) RevokeEveryDevice(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.exec(ctx, q.revokeEveryDeviceStmt, revokeEveryDevice, userID)
-	return err
-}
-
-const revokeOtherDevices = `-- name: RevokeOtherDevices :exec
-UPDATE devices SET is_revoked = 1 WHERE user_id = ?1 AND id <> ?2
-`
-
-type RevokeOtherDevicesParams struct {
-	UserID       uuid.UUID
-	KeptDeviceID uuid.UUID
-}
-
-func (q *Queries) RevokeOtherDevices(ctx context.Context, arg RevokeOtherDevicesParams) error {
-	_, err := q.exec(ctx, q.revokeOtherDevicesStmt, revokeOtherDevices, arg.UserID, arg.KeptDeviceID)
-	return err
-}
-
 const roleNameOf = `-- name: RoleNameOf :many
 SELECT id, project_id, user_id, role_name FROM project_role_names WHERE project_id = ?1 AND user_id = ?2
 `
@@ -5700,31 +5788,6 @@ func (q *Queries) SaveSupplier(ctx context.Context, arg SaveSupplierParams) erro
 	return err
 }
 
-const saveUser = `-- name: SaveUser :exec
-UPDATE users SET failed_sign_ins = ?1, locked_until = ?2, password_hash = ?3,
-    must_change_password = ?4 WHERE id = ?5
-`
-
-type SaveUserParams struct {
-	FailedSignIns      int64
-	LockedUntil        moment.Moment
-	PasswordHash       string
-	MustChangePassword bool
-	ID                 uuid.UUID
-}
-
-// What signing in or changing the password leaves on the user: the wrong passwords counted, the lock, the hash, and whether it must still change.
-func (q *Queries) SaveUser(ctx context.Context, arg SaveUserParams) error {
-	_, err := q.exec(ctx, q.saveUserStmt, saveUser,
-		arg.FailedSignIns,
-		arg.LockedUntil,
-		arg.PasswordHash,
-		arg.MustChangePassword,
-		arg.ID,
-	)
-	return err
-}
-
 const saveValue = `-- name: SaveValue :exec
 INSERT INTO config_values (id, key, value) VALUES (?1, ?2, ?3)
 ON CONFLICT (key) DO UPDATE SET value = excluded.value
@@ -5810,23 +5873,6 @@ type SetPartnerPlaceParams struct {
 
 func (q *Queries) SetPartnerPlace(ctx context.Context, arg SetPartnerPlaceParams) error {
 	_, err := q.exec(ctx, q.setPartnerPlaceStmt, setPartnerPlace, arg.SortOrder, arg.ID)
-	return err
-}
-
-const setPassword = `-- name: SetPassword :exec
-UPDATE users SET password_hash = ?1, must_change_password = ?2, failed_sign_ins = 0,
-    locked_until = '1900-01-01T00:00:00.0000000Z' WHERE id = ?3
-`
-
-type SetPasswordParams struct {
-	PasswordHash       string
-	MustChangePassword bool
-	ID                 uuid.UUID
-}
-
-// A password set by a reset: the lock lifted and the wrong passwords forgotten.
-func (q *Queries) SetPassword(ctx context.Context, arg SetPasswordParams) error {
-	_, err := q.exec(ctx, q.setPasswordStmt, setPassword, arg.PasswordHash, arg.MustChangePassword, arg.ID)
 	return err
 }
 
@@ -5932,6 +5978,15 @@ func (q *Queries) SpendCode(ctx context.Context, arg SpendCodeParams) (int64, er
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const startEmailsDay = `-- name: StartEmailsDay :exec
+INSERT INTO emails_sent (day, count) VALUES (?, 0) ON CONFLICT (day) DO NOTHING
+`
+
+func (q *Queries) StartEmailsDay(ctx context.Context, day string) error {
+	_, err := q.exec(ctx, q.startEmailsDayStmt, startEmailsDay, day)
+	return err
 }
 
 const structureSourceOf = `-- name: StructureSourceOf :many
@@ -6170,6 +6225,23 @@ func (q *Queries) TableOfEntry(ctx context.Context, entryID uuid.UUID) ([]uuid.U
 		return nil, err
 	}
 	return items, nil
+}
+
+const takeGoogleCode = `-- name: TakeGoogleCode :one
+DELETE FROM google_codes WHERE code_hash = ?1 AND expires_at > ?2 RETURNING address
+`
+
+type TakeGoogleCodeParams struct {
+	CodeHash string
+	NowAt    moment.Moment
+}
+
+// The email a code was handed to the app for, the code gone as it is read, so it opens once (redix-api #188 R8).
+func (q *Queries) TakeGoogleCode(ctx context.Context, arg TakeGoogleCodeParams) (string, error) {
+	row := q.queryRow(ctx, q.takeGoogleCodeStmt, takeGoogleCode, arg.CodeHash, arg.NowAt)
+	var address string
+	err := row.Scan(&address)
+	return address, err
 }
 
 const templateInUse = `-- name: TemplateInUse :one
@@ -6463,29 +6535,6 @@ func (q *Queries) UnseenTables(ctx context.Context, userID uuid.UUID) ([]UnseenT
 	return items, nil
 }
 
-const userNamed = `-- name: UserNamed :one
-SELECT id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email FROM users WHERE username = ?1
-`
-
-// The user signing in, by a username matched whatever its case (R29).
-func (q *Queries) UserNamed(ctx context.Context, username string) (User, error) {
-	row := q.queryRow(ctx, q.userNamedStmt, userNamed, username)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.Username,
-		&i.DisplayName,
-		&i.Mobile,
-		&i.PasswordHash,
-		&i.MustChangePassword,
-		&i.FailedSignIns,
-		&i.LockedUntil,
-		&i.CreatedAt,
-		&i.Email,
-	)
-	return i, err
-}
-
 const userNames = `-- name: UserNames :many
 SELECT id, display_name FROM users
 `
@@ -6519,22 +6568,17 @@ func (q *Queries) UserNames(ctx context.Context) ([]UserNamesRow, error) {
 }
 
 const userWithEmail = `-- name: UserWithEmail :one
-SELECT id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email FROM users WHERE lower(email) = lower(?1) AND email <> ''
+SELECT id, display_name, mobile, created_at, email FROM users WHERE email = ?1
 `
 
-// The user whose email this is, in any case of its letters (redix-api #91 R7); an empty email names nobody.
+// The user whose email this is, in any case of its letters (redix-api #91 R7).
 func (q *Queries) UserWithEmail(ctx context.Context, email string) (User, error) {
 	row := q.queryRow(ctx, q.userWithEmailStmt, userWithEmail, email)
 	var i User
 	err := row.Scan(
 		&i.ID,
-		&i.Username,
 		&i.DisplayName,
 		&i.Mobile,
-		&i.PasswordHash,
-		&i.MustChangePassword,
-		&i.FailedSignIns,
-		&i.LockedUntil,
 		&i.CreatedAt,
 		&i.Email,
 	)
@@ -6542,7 +6586,7 @@ func (q *Queries) UserWithEmail(ctx context.Context, email string) (User, error)
 }
 
 const userWithID = `-- name: UserWithID :one
-SELECT id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email FROM users WHERE id = ?1
+SELECT id, display_name, mobile, created_at, email FROM users WHERE id = ?1
 `
 
 func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -6550,32 +6594,34 @@ func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
 	var i User
 	err := row.Scan(
 		&i.ID,
-		&i.Username,
 		&i.DisplayName,
 		&i.Mobile,
-		&i.PasswordHash,
-		&i.MustChangePassword,
-		&i.FailedSignIns,
-		&i.LockedUntil,
 		&i.CreatedAt,
 		&i.Email,
 	)
 	return i, err
 }
 
-const usernameTaken = `-- name: UsernameTaken :one
-SELECT EXISTS (SELECT 1 FROM users WHERE username = ?1) AS taken
+const userWithMobile = `-- name: UserWithMobile :one
+SELECT id, display_name, mobile, created_at, email FROM users WHERE mobile = ?1 AND mobile <> ''
 `
 
-func (q *Queries) UsernameTaken(ctx context.Context, username string) (bool, error) {
-	row := q.queryRow(ctx, q.usernameTakenStmt, usernameTaken, username)
-	var taken bool
-	err := row.Scan(&taken)
-	return taken, err
+// The user whose mobile this is (redix-api #190 R16); an empty mobile names nobody.
+func (q *Queries) UserWithMobile(ctx context.Context, mobile string) (User, error) {
+	row := q.queryRow(ctx, q.userWithMobileStmt, userWithMobile, mobile)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.Mobile,
+		&i.CreatedAt,
+		&i.Email,
+	)
+	return i, err
 }
 
 const usersInProject = `-- name: UsersInProject :many
-SELECT users.id, users.username, users.display_name, users.mobile, users.password_hash, users.must_change_password, users.failed_sign_ins, users.locked_until, users.created_at, users.email FROM users JOIN user_projects ON user_projects.user_id = users.id
+SELECT users.id, users.display_name, users.mobile, users.created_at, users.email FROM users JOIN user_projects ON user_projects.user_id = users.id
 WHERE user_projects.project_id = ?1
 ORDER BY user_projects.is_inactive, users.display_name COLLATE names
 `
@@ -6592,13 +6638,8 @@ func (q *Queries) UsersInProject(ctx context.Context, projectID uuid.UUID) ([]Us
 		var i User
 		if err := rows.Scan(
 			&i.ID,
-			&i.Username,
 			&i.DisplayName,
 			&i.Mobile,
-			&i.PasswordHash,
-			&i.MustChangePassword,
-			&i.FailedSignIns,
-			&i.LockedUntil,
 			&i.CreatedAt,
 			&i.Email,
 		); err != nil {

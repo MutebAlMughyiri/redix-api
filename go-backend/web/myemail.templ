@@ -41,3 +41,25 @@ templ myEmailCodeForm(p page, email, refusal string) {
 		</span>
 	</form>
 }
+
+// myDetailsForm is My name and mobile in the details panel, as the app's dialog asks them (redix-api #190 R2, D12): the name, the person's email
+// standing for one left empty, and the mobile, which signs in once kept; why they could not be kept.
+templ myDetailsForm(p page, name, mobile, refusal string) {
+	@panelHead(p, "myDetails", p.words.Of("settings.myDetails"))
+	<form id="myDetails.form" class="details-form" hx-post="/my-details" hx-target="[id='web.details']">
+		<div class="field">
+			<label id="myDetails.name.label" for="myDetails.name">{ p.words.Of("users.name") }</label>
+			<input id="myDetails.name" name="name" autocomplete="name" maxlength={ strconv.Itoa(users.NameMaxLength) } value={ name } autofocus/>
+		</div>
+		<div class="field">
+			<label id="myDetails.mobile.label" for="myDetails.mobile">{ p.words.Of("users.mobile") }</label>
+			<input id="myDetails.mobile" name="mobile" type="tel" autocomplete="tel" { mobileField()... } value={ mobile }/>
+		</div>
+		if refusal != "" {
+			<p id="myDetails.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
+		}
+		<span id="myDetails.formActions" class="details-actions">
+			<button id="myDetails.save" class="primary small" type="submit">{ p.words.Of("users.save") }</button>
+		</span>
+	</form>
+}

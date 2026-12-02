@@ -85,22 +85,19 @@ func TestR1_ARouteSaysWhatItReadsAnswersRefusesAndNeeds(t *testing.T) {
 		"map[items:map[$ref:#/components/schemas/accounts.View] type:array]" {
 		t.Errorf("the accounts answer %v", accounts)
 	}
-	signIn := read.Paths["/auth/sign-in"]["post"]
-	if signIn.Security == nil || len(signIn.Security) != 0 || signIn.Responses["401"].Description != "Refused: accountLocked, invalidCredentials." {
-		t.Errorf("signing in asks for %v, not nothing, and is refused with %q", signIn.Security, signIn.Responses["401"].Description)
+	ask := read.Paths["/auth/email-code"]["post"]
+	if ask.Security == nil || len(ask.Security) != 0 || ask.Responses["429"].Description != "Refused: codesPaused, deviceBlocked, tooManyCodes." {
+		t.Errorf("asking for a code asks for %v, not nothing, and is refused with %q", ask.Security, ask.Responses["429"].Description)
 	}
 }
 
 func TestR1_ARefusalIsToldUnderTheStatusItsCodeIsAnsweredWith(t *testing.T) {
 	_, read := generated(t)
-	register := read.Paths["/projects/register"]["post"]
-	if register.Responses["409"].Description != "Refused: usernameTaken." || strings.Contains(register.Responses["400"].Description, "usernameTaken") {
-		t.Errorf("registering is refused with 400 %q and 409 %q", register.Responses["400"].Description, register.Responses["409"].Description)
+	start := read.Paths["/projects"]["post"]
+	if !strings.Contains(start.Responses["400"].Description, "unitNameTaken") || start.Responses["201"].Content["application/json"] == nil {
+		t.Errorf("starting a project answers %+v", start.Responses)
 	}
-	if !strings.Contains(register.Responses["400"].Description, "unitNameTaken") || register.Responses["201"].Content["application/json"] == nil {
-		t.Errorf("registering answers %+v", register.Responses)
-	}
-	if people := read.Paths["/projects/{projectId}/users"]["post"].Responses["409"].Description; people != "Refused: emailTaken, usernameTaken." {
+	if people := read.Paths["/projects/{projectId}/users"]["post"].Responses["409"].Description; people != "Refused: adminNotAdded, alreadyInProject, emailTaken, mobileTaken." {
 		t.Errorf("adding a person is refused with 409 %q", people)
 	}
 }

@@ -13,8 +13,7 @@ of the .NET API, at its old paths and again under `/api/v1` (redix-api #140).
 | `internal/db/store` | The code sqlc generates from every domain's queries, each prepared once as the server starts |
 | `internal/changes` | What every change inside a project shares: one transaction, the refusal it rolls back with, a History line for every row |
 | `internal/statement` | The statement workbook every report file shares, written with excelize, and the report PDFs' pages, laid out by a Typst template with the Arabic font embedded |
-| `internal/platform` | What the domains share: the router, problem answers, tokens and passwords, money and moments as .NET wrote them |
-| `internal/replay` | The .NET API's recorded tests replayed against Go, every answer compared (`testdata/golden`); kept as they were recorded since .NET's removal |
+| `internal/platform` | What the domains share: the router, problem answers, tokens, money and moments |
 | `web` | The web front end, the second door (redix-api #161): its pages inside one shell, the stylesheet and htmx, calling the owners the app's routes call; see [the web's design](../docs/web/DESIGN.md) |
 | `deploy/` | The server setup script and the API's systemd unit; the backups' files, kept for #157 and not run |
 
@@ -22,14 +21,14 @@ of the .NET API, at its old paths and again under `/api/v1` (redix-api #140).
 
 Each setting is a row of `config_values` in the instance's own database, by the name below without `REDIX_` (redix-api #186). A variable
 of that name, `REDIX_` first, wins, and an environment's own, `REDIX_{Environment}_`, wins over it; what a variable gives is kept in the
-database as the server starts, so the PC's scripts work as they did. Two are never kept: `REDIX_Database__Path`, which the server needs to
-find its database, and the first admin's password. `GET /config` answers only the rows marked `is_public`: the six the app reads (UC-070),
+database as the server starts, so the PC's scripts work as they did. One is never kept: `REDIX_Database__Path`, which the server needs to
+find its database. `GET /config` answers only the rows marked `is_public`: the six the app reads (UC-070),
 none of these. `redix-server settings export` writes an instance's settings as a settings file holds them, and `redix-server settings import`
 keeps the settings file on its standard input.
 
 | Variable | What | Default |
 | --- | --- | --- |
-| `REDIX_Environment` | Which environment's settings: `Dev` takes port 5010, the admin `dev-admin`, no asking limits and `RedixDev.db`; `QA` port 5012, the admin `real-admin` and `RedixQA.db`, as their `appsettings` files named; `Prod`, the published server, HTTPS on its domain on 8443 and 80 (443 is the web front end's) and its data under `/var/lib/redix`, its secrets in `deploy/prod.env.example`; a variable set wins | `Production` |
+| `REDIX_Environment` | Which environment's settings: `Dev` takes port 5010, no asking limits and `RedixDev.db`; `QA` port 5012 and `RedixQA.db`; `Prod`, the published server, HTTPS on its domain on 8443 and 80 (443 is the web front end's) and its data under `/var/lib/redix`, its secrets in `deploy/prod.env.example`; a variable set wins | `Production` |
 | `REDIX_Urls` | Where the API listens: with no domain, plain HTTP on the first; with one, HTTPS on the first and, for production, HTTP on the second, which only proves the names and sends everyone to HTTPS; qa and dev on the server name no second (#145 D-R25) | `http://0.0.0.0:5012`; Prod: `https://:8443;http://:80`, set in `/etc/redix/prod.env`, where `setup.sh` reads the firewall's ports too |
 | `REDIX_Domain` | The name the API answers HTTPS on, with the certificate Let's Encrypt gives it; empty for plain HTTP (#145) | |
 | `REDIX_Certificates__Folder` | Where the domain's certificate is kept | `Redix/Certificates`; Prod: `/var/lib/redix/certificates` |
@@ -40,13 +39,13 @@ keeps the settings file on its standard input.
 | `REDIX_Web__Folder` | The web front end's files; empty for none | |
 | `REDIX_Web__Urls` | Where the web's pages listen, read as `REDIX_Urls` is: the first address, HTTPS with the domain's certificate when there is a domain; empty for no web (#161) | Dev `http://127.0.0.1:5020`, QA `http://127.0.0.1:5022`; Prod `https://:443`, in `/etc/redix/prod.env` |
 | `REDIX_Jwt__SigningKey` | The tokens' key, base64 | required |
-| `REDIX_Admin__Username`, `REDIX_Admin__Password` | The first user, made on an empty database | |
+| `REDIX_Admin__Email` | The first user's email, made on an empty database, who signs in with a code sent to it (#190 D2) | |
 | `REDIX_Email__Smtp`, `REDIX_Email__From` | The mail server every email is handed to, as host:port, and the address it comes from; Prod hands it to Postfix on the same machine (#127, #145). With none, each email is written to `REDIX_Email__Folder` | Prod: `127.0.0.1:25` |
 | `REDIX_Google__ClientId`, `REDIX_Google__ClientSecret` | The Google client that signs people in with their Google account, the app and the web alike (#188 R7); with both set, `GET /config` answers `googleSignIn` 1 and the sign-in screens show the button | empty: no Google sign-in |
-| `REDIX_Registration__PermitsPerHour`, `REDIX_EmailCodes__PermitsPerHour` | The two limits | 5 |
+| `REDIX_EmailCodes__PermitsPerHour`, `REDIX_EmailCodes__PerAddressAnHour`, `REDIX_EmailCodes__PerAddressADay`, `REDIX_EmailCodes__AddressesPerDevice`, `REDIX_EmailCodes__Wait` | The codes' rations (#190 R11): from one network address an hour, to one email an hour and a day, the logins one install may ask for an hour, and how long between two codes (a Go duration) | `5`, `5`, `10`, `5`, `1m`; Dev on the PC: no end |
+| `REDIX_Email__DailyLimit`, `REDIX_Email__NewcomerDailyLimit` | How many emails leave a UTC day, and how many of them may go to an email no account holds (#190 B4, B5) | `100000`; Prod `70`, `20`; on the server qa `20`, `5` and dev `10`, `3` |
 | `REDIX_Sessions__IdleTimeout` | The session timeout: how long a session lasts unused before its person signs in again, on the web and on a phone without biometrics (NFR-09), as a Go duration (`12h`, `30m`); each instance's `/etc/redix/<instance>.env` names it | `12h` |
-| `REDIX_Sessions__WebIdleTimeout` | The web's session timeout: a web session ends after this long unused, every request renewing it (NFR-09; the owner, 25 Nov 2026); the app keeps `REDIX_Sessions__IdleTimeout` | `10m` |
-| `REDIX_SignIn__WrongPasswordsBeforeLock`, `REDIX_SignIn__LockDuration`, `REDIX_Passwords__MinimumLength` | The sign-in policy (AC-01.2, #97 D1): the wrong passwords in a row that lock an account, how long it stays locked (a Go duration), the shortest password; each instance's `/etc/redix/<instance>.env` names them | `5`, `15m`, `8` |
+| `REDIX_Sessions__WebIdleTimeout` | The web's session timeout: a web session ends after this long unused, every request renewing it (NFR-09, #190 Q1) | `12h` |
 | `REDIX_Typst__Path` | The typst binary that makes the report PDFs; the tests read it too | `typst` on the path |
 
 ## Working on it
@@ -60,7 +59,7 @@ the user variable once to its `typst.exe`, or `go test ./...` fails those tests 
 
 | Command | Does |
 | --- | --- |
-| `make test` | Every test, the replay of .NET's answers among them (about seven minutes) |
+| `make test` | Every test |
 | `make cover` | The same, failing below the coverage floor (redix-api #141) |
 | `go generate ./internal/apidoc` | Writes the OpenAPI document from the code (`cmd/openapi`), after any change to a route, what it reads, answers or refuses; `make test` fails until it is rewritten. Dev and QA serve it at `/openapi/v1.json`, with Swagger UI at `/swagger` (#142). It reads a route's calls six functions deep; a call handed to another call, and a function marked `//apidoc:gathers` (one that gathers refusals into rows its caller answers together), are not read as the route's own refusals (findings row 292). |
 | `go tool templ generate` | Writes the web's pages from their `.templ` files (templ, a tool in go.mod), after any change to one; the generated `_templ.go` files are committed (#80 D14) |
@@ -79,8 +78,7 @@ email. Running it twice changes nothing the second time. There is no backup yet 
 instance's data stays on the server, copied by hand (below).
 
 The server runs three instances of the API, each a `redix@` service with its own name, port and folder, and its settings in its own
-database (R25, #186). Its settings file in `/etc/redix` holds two lines, which instance it is and where its database lies, and on a new
-server the first admin's password until the next run:
+database (R25, #186). Its settings file in `/etc/redix` holds two lines, which instance it is and where its database lies:
 
 | Instance | Name | Ports | Settings | Data |
 | --- | --- | --- | --- | --- |
@@ -110,7 +108,10 @@ Every run, the first or a new version, from go-backend in Git Bash (`make build`
 
     GOEXPERIMENT=jsonv2 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o bin/redix-server ./cmd/server
     scp -i ~/.ssh/redix -r deploy bin/redix-server <prod.env> <qa.env> <dev.env> root@<ip>:/opt/redix-setup/
-    ssh -i ~/.ssh/redix root@<ip> bash /opt/redix-setup/deploy/setup.sh
+    ssh -i ~/.ssh/redix root@<ip> bash /opt/redix-setup/deploy/setup.sh [<instance>...]
+
+Each instance runs its own copy of the program, `/usr/local/lib/redix/<instance>/redix-server`: naming `dev` brings dev alone to this version,
+while qa and prod keep theirs; naming none brings all three.
 
 It ends by listing the services, each instance's certificate and whether the mail relay is reached, and prints the DNS records the names and
 the mail need. It sends no request to the API.
@@ -132,18 +133,8 @@ To bring one back, stop it, copy the folder over `/var/lib/redix/<instance>`, gi
 A database copied into another instance, as qa was filled from the owner's data, carries the instance it came from's settings: keep the
 receiving one's first, and give them back after the copy (#186 R8):
 
-    ssh -i ~/.ssh/redix root@<ip> 'runuser -u redix -- env $(cat /etc/redix/qa.env) redix-server settings export > /root/qa-keep.env'
+    ssh -i ~/.ssh/redix root@<ip> 'runuser -u redix -- env $(cat /etc/redix/qa.env) /usr/local/lib/redix/qa/redix-server settings export > /root/qa-keep.env'
     (stop qa, copy the database in, chown, as above)
-    ssh -i ~/.ssh/redix root@<ip> 'runuser -u redix -- env $(cat /etc/redix/qa.env) redix-server settings import < /root/qa-keep.env; rm /root/qa-keep.env'
+    ssh -i ~/.ssh/redix root@<ip> 'runuser -u redix -- env $(cat /etc/redix/qa.env) /usr/local/lib/redix/qa/redix-server settings import < /root/qa-keep.env; rm /root/qa-keep.env'
 
 then start it.
-
-## Where it stands (17 Nov 2026)
-
-| Phase | State |
-| --- | --- |
-| P2, the routes | All 147 on Go. 852 of .NET's recorded tests replay against them, every answer matching - each workbook cell by cell, each write a test made straight into the database repeated in SQLite. 39 are ported by hand: SQL Server's own migrations and lookup tables, tests reading its database or racing it, one opening a link .NET's own key signed. One waits: .NET's Swagger page, which Go will generate itself (#142) |
-| P3, the data | `migrate-data` proven on a copy of RedixQA: 59 tables equal, the figures equal, and Go signed in qa's admin and read the project and both issued reports |
-| P4, the phone | The Patrol tests run against Go as Dev (`REDIX_Environment=Dev`) |
-| P5, the rehearsal | Waits for the cloud server |
-| P6, the switch | The owner's |

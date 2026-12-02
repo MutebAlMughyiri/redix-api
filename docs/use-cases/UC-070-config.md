@@ -25,10 +25,10 @@ Beside the rows, `GET /config` answers the fixed limits the API's checks hold to
 | `entryDescriptionMaxLength` | `2000`, `entries.DescriptionMaxLength` | The longest description an entry keeps, counted in characters once trimmed (`invalidDescription`) |
 | `nameMaxLength` | `100`, `naming.MaxLength` | The longest name anything of a project may have: an account, a unit, an item, a partner (`invalidName`) |
 | `transferNotesMaxLength` | `1000`, `accounts.NotesMaxLength` | The longest notes a transfer keeps (`invalidNotes`) |
-| `personNameMaxLength`, `usernameMaxLength`, `mobileMaxLength`, `emailMaxLength` | `100`, `50`, `20`, `254`, `users.NameMaxLength` and the like | The longest name, username, mobile and email a person keeps (`invalidName`, `invalidUsername`, `invalidMobile`, `emailInvalid`) |
+| `personNameMaxLength`, `mobileMaxLength`, `emailMaxLength` | `100`, `20`, `254`, `users.NameMaxLength` and the like | The longest name, mobile and email a person keeps (`invalidName`, `invalidMobile`, `emailInvalid`) |
 | `roleNameMaxLength` | `50`, `users.RoleNameMaxLength` | The longest role name a person has in a project (`invalidRoleName`) |
 | `permissionReasonMaxLength` | `500`, `users.ReasonMaxLength` | The longest reason a permission request or its refusal gives (`invalidReason`) |
-| `codeDigits` | `6`, `auth.CodeDigits` | How many digits a code an email carries has, so a code that cannot be right spends none of the tries the API counts (`codeWrong`) |
+| `codeDigits` | `4`, `auth.CodeDigits` | How many digits a code an email carries has, so a code that cannot be right spends none of the tries the API counts (`codeWrong`) |
 | `projectDescriptionMaxLength`, `projectReasonMaxLength` | `2000`, `500`, `projects.DescriptionMaxLength`, `ReasonMaxLength` | The longest description a project keeps, and the longest reason its rejection gives (`invalidDescription`, `invalidReason`) |
 | `approvalReasonMaxLength` | `500`, `entries.ApprovalReasonMaxLength` | The longest reason an entry's rejection gives (`invalidReason`) |
 | `contractNotesMaxLength` | `1000`, `contracts.NotesMaxLength` | The longest notes a contract keeps (`invalidNotes`) |
@@ -36,7 +36,6 @@ Beside the rows, `GET /config` answers the fixed limits the API's checks hold to
 | `documentNameMaxLength`, `documentGroupMaxLength` | `200`, `100`, `documents.NameMaxLength`, `GroupMaxLength` | The longest name and group a document keeps (`invalidName`, `invalidGroup`) |
 | `columnValueMaxLength` | `1000`, `structure.ValueMaxLength` | The longest value an entry gives a text column (`invalidColumnValue`) |
 | `historyPageSize` | `50`, `entries.PageSize` | How many lines a page of a history holds, so the app knows a full page, after which another may follow, from the last (redix-api #97 row 6) |
-| `passwordMinimumLength` | the instance's `REDIX_Passwords__MinimumLength`, 8 to start with | The shortest password (`weakPassword`), from the config file rather than a constant, fixed until the instance starts again (#97 D1) |
 
 The owner, 7 November 2026: "add time out 10 second for all request. add config table in db to set the time out. later we will use this config table to add any configurable value"; files wait longer, since a 25 MB document or a report built on the server cannot answer in 10 seconds on a phone's network.
 
@@ -46,8 +45,6 @@ UPDATE ConfigValues SET Value = '15' WHERE [Key] = 'requestTimeoutSeconds';
 ```
 
 ## Rules and where they are proven
-
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/<Class>.<name>`; one named `Test…` is Go's own.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
@@ -60,5 +57,5 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | A value that is no whole number of megabytes above 0, or none, stops the server at its start, naming the key | `config.RequestSize` | `TestR17_ALargestRequestThatIsNoNumberOfMegabytesIsRefused`, `TestTheServerRefusesToStartOnWhatItCannotWorkWith` |
 | `GET /config` answers the rows marked `is_public` alone; a setting kept by the server is hidden unless marked, and a public one stays public when kept again (#186 R3, R4) | `config.Map`, the `PublicValues` query, `SaveValue` | `TestR186_R3_TheAppReadsOnlyPublicSettings` |
 | Every other setting an instance needs is a hidden row of its own database, read as the server starts after a `REDIX_` variable, which wins and is kept (#186 R1, R6) | `environment.Read`, `config.Stored`, `config.Save` | `TestR186_R1_TheServerReadsItsSettingsFromItsDatabase`, `TestR186_R6_AnEnvironmentValueWinsAndIsSaved` |
-| Where the database lies comes from the environment alone, and the first admin's password is never kept; an empty database with no password set stops the server, naming it (#186 R5, R7) | `environment.DatabasePathOf`, `neverKept`, `auth.SeedAdmin` | `TestR186_R5_WhereTheDatabaseIsComesFromTheEnvironment`, `TestR186_R7_TheFirstAdminsPasswordIsNeverSaved`, `TestR186_R7_NoFirstAdminWithoutAPassword` |
+| Where the database lies comes from the environment alone, and is never kept (#186 R5, R7) | `environment.DatabasePathOf`, `neverKept` | `TestR186_R5_WhereTheDatabaseIsComesFromTheEnvironment`, `TestR186_R7_WhereTheDatabaseIsIsNeverSaved` |
 | `redix-server settings export` writes an instance's settings as a settings file holds them, and `settings import` keeps the file on its standard input, so a copied database gets its instance's settings back (#186 R8, R9) | `environment.Lines`, `environment.Kept`, `command` in `cmd/server` | `TestR186_R8_ExportThenImportGivesTheSameSettings` |

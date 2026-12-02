@@ -12,9 +12,6 @@ SELECT * FROM user_projects WHERE project_id = sqlc.arg(project_id);
 -- name: ProjectOfUser :many
 SELECT * FROM user_projects WHERE project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id);
 
--- name: NonAdminNamed :many
--- A user who is not an admin, by a username matched whatever its case.
-SELECT * FROM users WHERE username = sqlc.arg(username) AND NOT EXISTS (SELECT 1 FROM system_permissions WHERE system_permissions.user_id = users.id);
 
 -- name: UsersInProject :many
 -- The people in a project, the inactive last, by name (D7).
@@ -45,16 +42,10 @@ SELECT EXISTS (SELECT 1 FROM system_permissions WHERE user_id = sqlc.arg(user_id
 -- name: ProjectIDsOfUser :many
 SELECT DISTINCT project_id FROM project_permissions WHERE user_id = sqlc.arg(user_id);
 
--- name: UsernameTaken :one
-SELECT EXISTS (SELECT 1 FROM users WHERE username = sqlc.arg(username)) AS taken;
 
 -- name: SetDetails :exec
 UPDATE users SET display_name = sqlc.arg(display_name), mobile = sqlc.arg(mobile) WHERE id = sqlc.arg(id);
 
--- name: SetPassword :exec
--- A password set by a reset: the lock lifted and the wrong passwords forgotten.
-UPDATE users SET password_hash = sqlc.arg(password_hash), must_change_password = sqlc.arg(must_change_password), failed_sign_ins = 0,
-    locked_until = '1900-01-01T00:00:00.0000000Z' WHERE id = sqlc.arg(id);
 
 -- name: PermissionsOf :many
 SELECT * FROM project_permissions WHERE project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id);

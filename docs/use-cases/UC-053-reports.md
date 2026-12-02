@@ -27,8 +27,6 @@ A report keeps every figure as issued, in `PeriodicReports.Snapshot`. What was a
 
 **Not proven:** AC-33.1's "opens in Excel, Google Sheets and Numbers" has not been tried in those programs; the tests open each file with excelize. Findings row 119 says what is left.
 
-Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/Class.Name`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | AC-29.3: numbered with no gaps; the next says what waits | `reports.Routes.issue`, `Next` | `TestAC29_3_ReportsAreNumberedWithNoGapsAndTheNextSaysWhatWaits` |

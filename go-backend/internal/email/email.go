@@ -1,13 +1,14 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package email sends what REDIX emails - a code to reset a password or to confirm an email - in the asker's language (redix-api #127). Sending
-// waits on the network or a file, so it runs after the change that made the code has committed (R14).
+// Package email sends what REDIX emails - a code to sign in or to confirm an email - in the asker's language (redix-api #127, #190), never more a
+// day than the instance may (#190 B5). Sending waits on the network or a file, so it runs after the change that made the code has committed (R14).
 package email
 
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"mime"
 	"net/smtp"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
 )
@@ -25,6 +27,44 @@ import (
 // Sender delivers one email.
 type Sender interface {
 	Deliver(ctx context.Context, to, subject, body string) error
+}
+
+// Rationed hands each email to Sender, at most Daily of them a UTC day, so the mail service's budget is never spent: the one owner of the day's
+// count, which every email passes (redix-api #190 B5, D8).
+type Rationed struct {
+	Database db.DB
+	Clock    clock.Clock
+	Sender   Sender
+	Daily    int
+}
+
+// ErrDailyLimit says the day's emails are all sent.
+var ErrDailyLimit = errors.New("email: the day's emails are all sent")
+
+func (r Rationed) day() string { return r.Clock.Now().UTC().Format(time.DateOnly) }
+
+// Paused says whether the day's emails are all sent, as q reads it.
+func (r Rationed) Paused(ctx context.Context, q *store.Queries) (bool, error) {
+	sent, err := q.EmailsSentOn(ctx, r.day())
+	return len(sent) > 0 && sent[0] >= int64(r.Daily), err
+}
+
+// Deliver counts the email and hands it to Sender, or refuses it with ErrDailyLimit when the day's are all sent.
+func (r Rationed) Deliver(ctx context.Context, to, subject, body string) error {
+	err := r.Database.InTx(ctx, func(q *store.Queries) error {
+		if err := q.StartEmailsDay(ctx, r.day()); err != nil {
+			return err
+		}
+		counted, err := q.CountEmail(ctx, store.CountEmailParams{Day: r.day(), DailyLimit: int64(r.Daily)})
+		if err == nil && counted == 0 {
+			return ErrDailyLimit
+		}
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	return r.Sender.Deliver(ctx, to, subject, body)
 }
 
 // SenderOf is the sender the settings name: the mail server at smtpAddress when one is named, otherwise the folder, as on the owner's PC.

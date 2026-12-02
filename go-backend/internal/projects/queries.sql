@@ -69,7 +69,7 @@ SELECT * FROM projects WHERE status = 2 ORDER BY start_date, name COLLATE names;
 
 -- name: ManagersOfPending :many
 -- Who manages the users of each project waiting for the admin.
-SELECT project_permissions.project_id, users.display_name, users.username, users.mobile
+SELECT project_permissions.project_id, users.display_name, users.email, users.mobile
 FROM project_permissions JOIN users ON users.id = project_permissions.user_id JOIN projects ON projects.id = project_permissions.project_id
 WHERE project_permissions.permission = 'ManageUsers' AND projects.status = 2 ORDER BY project_permissions.id;
 

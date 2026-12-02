@@ -51,8 +51,8 @@ func (s site) newUserTab(r *http.Request, p page) (templ.Component, error) {
 }
 
 // createUser adds the person New user typed through users.Create, the rule the app's route runs: ReadProject and the permissions ticked, the
-// tables left unticked unseen, partners among them (#184), with a temporary password they change at their first sign-in. Kept, the form starts again
-// and the person shows in the details panel; refused, the form says why in the app's words. 403 without ManageUsers.
+// tables left unticked unseen, partners among them (#184), an account made for an email none holds (#190 D11). Kept, the form starts again and the
+// person shows in the details panel; refused, the form says why in the app's words. 403 without ManageUsers.
 func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -72,8 +72,7 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := r.PostForm
-	typed := users.NewPerson{DisplayName: form.Get("name"), Username: form.Get("username"), Mobile: westernDigits(form.Get("mobile")), Email: form.Get("email"),
-		TemporaryPassword: form.Get("password"), RoleName: form.Get("roleName")}
+	typed := users.NewPerson{Email: form.Get("email"), DisplayName: form.Get("name"), Mobile: westernDigits(form.Get("mobile")), RoleName: form.Get("roleName")}
 	for _, name := range form["permission"] {
 		if permission, known := access.Named(name); known {
 			typed.Permissions = append(typed.Permissions, permission)
@@ -90,7 +89,7 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 	}
 	var created uuid.UUID
 	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
-		created, err = users.Create(c, typed, s.SignIn.PasswordMinimumLength)
+		created, err = users.Create(c, typed)
 		return err
 	})
 	refusal, err := refusalOf("users", err)
@@ -99,7 +98,6 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 		return
 	case refusal != "":
-		typed.TemporaryPassword = ""
 		shown.typed, shown.refusal = typed, refusal
 		draw(w, r, http.StatusOK, newUserPage(p, shown))
 		return

@@ -13,8 +13,6 @@
 
 `entry_decisions` holds every step: sent, approved, rejected, with who, when and why.
 
-Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/Class.Name`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Approving marks when, and it counts | `entries.Routes.approve` | `TestUC032_AnEntryCountsOnlyOnceApprovedAndMarksWhen` |

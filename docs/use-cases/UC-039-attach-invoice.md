@@ -14,8 +14,6 @@
 
 An entry can take a file when it pays something, so no deduction or credit note, and was not removed (redix-api #119), whatever its kind and whether it has files already (D1, D5); `entries.attachableBy` answers it, with `entries.mayHandle`, for the list and for the attach alike (D2, findings row 198). The file is what the entry's table names its file (`entries.fileRole`, D5): an invoice for a purchase, a receipt for a contractor payment, a bank receipt for a partner's money, anything else for revenue, and anything else for a table the project no longer offers; the app names each by its word, `entries.fileInvoice`, `entries.fileReceipt`, `entries.fileBankReceipt` and `entries.fileOther`, whose words the seed carries (migration 00002). Attaching puts only the file on it and writes it in the History table (redix-api #96, D15): its figures and its status stay as they were, an approved one included, and nobody is asked again.
 
-Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/Class.Name`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | AC-49.7, D5: every kind that pays something is listed, with or without a file | `entries.attachableBy`, `entries.Routes.list` | `TestAC49_7_D5_EveryKindThatPaysSomethingIsListedAndEachFileTakesItsTablesRole` |

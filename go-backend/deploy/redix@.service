@@ -2,6 +2,7 @@
 # on its own name and port with the certificate it keeps itself; production alone also listens on 80, to prove the three names to Let's
 # Encrypt and send everyone else to HTTPS (D1, D-R25), and binding port 80 is the one privilege an instance holds. Its settings are rows of
 # its own database (redix-api #186); /etc/redix/%i.env names only which instance it is and where that database lies, which setup.sh writes.
+# Its program is its own copy, so one instance is brought to a new version alone (setup.sh).
 # Its database, WAL and attachments live in /var/lib/redix/%i, the certificates of all three in /var/lib/redix/certificates.
 [Unit]
 Description=REDIX API, %i
@@ -12,8 +13,8 @@ Wants=network-online.target
 User=redix
 Group=redix
 EnvironmentFile=/etc/redix/%i.env
-ExecStartPre=/usr/local/bin/redix-server migrate
-ExecStart=/usr/local/bin/redix-server
+ExecStartPre=/usr/local/lib/redix/%i/redix-server migrate
+ExecStart=/usr/local/lib/redix/%i/redix-server
 Restart=on-failure
 RestartSec=2
 StateDirectory=redix/%i redix/certificates

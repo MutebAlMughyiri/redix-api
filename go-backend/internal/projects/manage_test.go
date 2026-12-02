@@ -180,10 +180,10 @@ func TestAC04_1_BR38_AFinishedProjectRefusesEveryChangeAndStaysListed(t *testing
 
 // BR-33, AC-03.1, AC-36.1, AC-36.2, AC-N08: whoever started a project changes it with nothing more ticked; anyone else does what is ticked for them in
 // each project, so one who only reads, records or approves in it changes nothing, nor does one of another project; a project nobody has answers as one
-// they may not enter, a unit of another is not found, and nobody enters with no session or with a temporary password.
+// they may not enter, a unit of another is not found, and nobody enters with no session.
 func TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt(t *testing.T) {
 	a := newAPI(t)
-	managerID, token := a.person("starter", false)
+	_, token := a.person("starter", false)
 	id := a.started(token, true)
 	_, ids := unitsOf(a.listed(token)[id])
 	path := "/projects/" + id
@@ -202,7 +202,7 @@ func TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndLis
 	}
 	for _, change := range [][3]string{{"PUT", path, `{"name":"x"}`}, {"PUT", path + "/description", `{"description":"x"}`}, {"POST", path + "/units", `{"name":"x"}`},
 		{"PUT", path + "/units/" + ids[0], `{"name":"x"}`}, {"DELETE", path + "/units/" + ids[0], ``}, {"POST", path + "/close", ``}} {
-		for _, reader := range append(readers, other, a.Token(managerID, true)) {
+		for _, reader := range append(readers, other) {
 			a.refused(change[0], change[1], change[2], reader, 403, "")
 		}
 		a.refused(change[0], change[1], change[2], "", 401, "")
@@ -222,14 +222,10 @@ func TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndLis
 	a.changed("POST", path+"/units", `{"name":"ج"}`, token)
 }
 
-// opens is the project signing in opens username straight into, "" for the list.
-func (a api) opens(username string) any {
+// opens is the project signing in as name opens straight into, "" for the list.
+func (a api) opens(name string) any {
 	a.t.Helper()
-	code, answer := a.Ask("POST", "/auth/sign-in", `{"username":"`+username+`","password":"Patrol-chosen-2"}`, "")
-	if code != 200 {
-		a.t.Fatalf("signing in: %d %v", code, answer)
-	}
-	return testapi.Field(answer, "defaultProjectId")
+	return testapi.Field(a.SignIn(name+"@example.test"), "defaultProjectId")
 }
 
 // AC-37.1, AC-37.2, BR-33, findings row 216: a person's default project, a finished one too, is one row keyed by them, which a new one changes, and

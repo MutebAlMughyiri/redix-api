@@ -12,61 +12,20 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
-// The refusals a sign-in, a password change or an emailed code answers with.
+// The refusals asking for a code, typing one or renewing a session answers with (redix-api #190).
 const (
-	invalidCredentials = "invalidCredentials"
-	accountLocked      = "accountLocked"
-	weakPassword       = "weakPassword"
-	sessionExpired     = "sessionExpired"
-	codeWrong          = "codeWrong"
-	// googleFailed is a sign-in with Google that did not finish: canceled on Google's page, or a step that failed (redix-api #188); and
-	// googleNoAccount an email Google proved that no account holds (R4).
-	googleFailed    = "googleFailed"
-	googleNoAccount = "googleNoAccount"
+	invalidLogin   = "invalidLogin"
+	tooManyCodes   = "tooManyCodes"
+	codesPaused    = "codesPaused"
+	deviceBlocked  = "deviceBlocked"
+	codeWrong      = "codeWrong"
+	sessionExpired = "sessionExpired"
+	// googleFailed is a sign-in with Google whose code is wrong, spent, too late or another app's (redix-api #188 R8).
+	googleFailed = "googleFailed"
 )
-
-// attempt is what typing password, whose check against user's hash gave verdict, does to user (User.SignIn): "" when it signs in, or the
-// refusal, and the user as the attempt leaves it. A locked account refuses even the right password; the fifth wrong password in a row locks it
-// for 15 minutes and still answers invalidCredentials; a right password kept with a weaker hash is hashed again.
-func attempt(signIn environment.SignIn, user store.User, verdict credentials.Verdict, password string, now moment.Moment) (string, store.User) {
-	if user.LockedUntil.After(now.Time) {
-		return accountLocked, user
-	}
-	switch verdict {
-	case credentials.Wrong:
-		user.FailedSignIns++
-		if user.FailedSignIns >= int64(signIn.WrongPasswordsBeforeLock) {
-			user.LockedUntil = moment.Of(now.Add(signIn.LockDuration))
-			user.FailedSignIns = 0
-		}
-		return invalidCredentials, user
-	case credentials.RightButWeak:
-		user.PasswordHash = credentials.Hash(password)
-	case credentials.Right:
-	}
-	user.FailedSignIns = 0
-	return "", user
-}
-
-// refusedAction is the History action of a refused attempt: AccountLocked when it locked the account, SignInFailed otherwise.
-func refusedAction(before, after store.User) history.Action {
-	if !after.LockedUntil.Equal(before.LockedUntil.Time) {
-		return history.AccountLocked
-	}
-	return history.SignInFailed
-}
-
-// mayReplace says whether newPassword may replace currentPassword: it keeps the policy and is not the current password (PasswordPolicy.MayReplace).
-func mayReplace(newPassword, currentPassword, username string, shortest int) bool {
-	return users.KeepsPolicy(newPassword, username, shortest) && newPassword != currentPassword
-}
 
 // renew gives device a new refresh token, which it returns, keeping only its hash, valid for idle from now: the session timeout, the config
 // file's REDIX_Sessions__IdleTimeout (Device.RenewRefreshToken, NFR-09).
@@ -80,9 +39,9 @@ func renew(device *store.Device, now moment.Moment, idle time.Duration) string {
 	return token
 }
 
-// hashOf is how a refresh token is kept: its SHA-256 in upper-case hex (Device.HashOf).
-func hashOf(refreshToken string) string {
-	sum := sha256.Sum256([]byte(refreshToken))
+// hashOf is how a refresh token or a code is kept: its SHA-256 in upper-case hex (Device.HashOf).
+func hashOf(secret string) string {
+	sum := sha256.Sum256([]byte(secret))
 	return strings.ToUpper(hex.EncodeToString(sum[:]))
 }
 

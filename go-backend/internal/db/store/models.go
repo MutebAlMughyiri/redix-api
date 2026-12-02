@@ -90,6 +90,7 @@ type Device struct {
 	IsRevoked        bool
 	UsesBiometrics   bool
 	LastSeenAt       moment.Moment
+	Install          string
 }
 
 type Document struct {
@@ -103,14 +104,16 @@ type Document struct {
 }
 
 type EmailCode struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	Purpose   int64
-	Email     string
-	CodeHash  string
-	ExpiresAt moment.Moment
-	Tries     int64
-	UsedAt    moment.Moment
+	ID          uuid.UUID
+	Login       string
+	Address     string
+	Install     string
+	IsNewcomers bool
+	CodeHash    string
+	AskedAt     moment.Moment
+	ExpiresAt   moment.Moment
+	Tries       int64
+	UsedAt      moment.Moment
 }
 
 type Entry struct {
@@ -351,16 +354,11 @@ type UnseenPartner struct {
 }
 
 type User struct {
-	ID                 uuid.UUID
-	Username           string
-	DisplayName        string
-	Mobile             string
-	PasswordHash       string
-	MustChangePassword bool
-	FailedSignIns      int64
-	LockedUntil        moment.Moment
-	CreatedAt          moment.Moment
-	Email              string
+	ID          uuid.UUID
+	DisplayName string
+	Mobile      string
+	CreatedAt   moment.Moment
+	Email       string
 }
 
 type UserProject struct {

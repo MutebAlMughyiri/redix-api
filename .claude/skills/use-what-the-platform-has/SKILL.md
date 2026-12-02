@@ -29,7 +29,7 @@ Reach for these; never build beside them.
 | A route | `net/http`'s `ServeMux` patterns, through one router | `internal/platform/web` |
 | An error answer | RFC 7807 problem details with a code | `internal/platform/problem` |
 | Is the API and its database up | `/health`, a ping of the read pool | `internal/server` |
-| Sign-in | JWT (`golang-jwt/jwt`) and PBKDF2 passwords | `internal/platform/credentials` |
+| Sign-in | JWT (`golang-jwt/jwt`) and a code sent to the email | `internal/platform/credentials`, `internal/auth` |
 | Who may call a route | The gate, each route naming its permission | `access.Gate.Needs` |
 | A query | sqlc, generating Go from each domain's `queries.sql` | `internal/db/store` |
 | A change to the tables | goose migrations, embedded in the binary, run as the server starts | `internal/db/migrations` |

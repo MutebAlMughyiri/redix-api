@@ -15,8 +15,6 @@ A notification holds a kind, not text, so its words come from the app in the rea
 
 **Not built:** sending to the phone through Firebase or Huawei Push Kit, which needs those accounts. Until then the phone learns when it reads this list, so AC-20.1's minute holds only once push exists. Findings row 114 "UC-036, push to a closed phone" says what is missing.
 
-Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/Class.Name`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Findings row 363: a notification is written and forgotten by its own package alone - `Tell`, `TellOfEntry`, `ForgetEntry` - whichever package tells it; who may be told of an entry stays the entry's rule (#106 R11) | `notifications.Tell`, `notifications.TellOfEntry`, `notifications.ForgetEntry` | the entries', users' and projects' notification tests |

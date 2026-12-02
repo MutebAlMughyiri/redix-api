@@ -3,8 +3,8 @@ package web
 import "strconv"
 
 // settingsMenu is Settings as My account opens it, a list beside its menu on hover or focus, where the app has a screen (the owner, 23 Nov
-// 2026, findings row 321): the language and the appearance, switched at once; My email, with the address the account holds, in the details
-// panel; Change password and, for whoever approves them, Registered projects, in their tabs; the privacy policy and the terms of use, each an
+// 2026, findings row 321): the language and the appearance, switched at once; My name and mobile, and My email, with what the account holds, in the details
+// panel; Templates and, for whoever approves them, Registered projects, in their tabs; the privacy policy and the terms of use, each an
 // item of its own; and the version - switching project and the default are the top bar's project list's (findings row 323). Who is signed in, My history and Sign out are My account's own. No
 // fingerprint row (D1); no count of the home's entries (findings row 306).
 templ settingsMenu(p page) {
@@ -26,11 +26,14 @@ templ settingsMenu(p page) {
 					}
 				</nav>
 			</div>
+			<button id="sharedSettings.changeDetails" class="choice sub-choice" type="button" hx-get="/details/my-details" hx-target="[id='web.details']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">
+				{ p.words.Of("settings.myDetails") }
+				@myDetailsLine(p, false)
+			</button>
 			<button id="sharedSettings.changeEmail" class="choice sub-choice" type="button" hx-get="/details/my-email" hx-target="[id='web.details']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">
 				{ p.words.Of("settings.myEmail") }
-				<small id="sharedSettings.myEmail.subtitle" class="hint">{ p.email }</small>
+				@myEmailLine(p, false)
 			</button>
-			<button id="sharedSettings.changePassword" class="choice" type="button" hx-get="/tab/changePassword" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("myAccount.changePassword") }</button>
 			<button id="sharedSettings.templates" class="choice" type="button" hx-get="/tab/templates" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("templates.title") }</button>
 			if p.mayApproveProjects() {
 				<button id="sharedSettings.registered" class="choice" type="button" hx-get="/tab/registered" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("registered.title") }</button>
@@ -42,12 +45,19 @@ templ settingsMenu(p page) {
 	</div>
 }
 
-// myEmailKept carries the email just confirmed into Settings' list, out of band, the details panel closing beside it (UC-010).
-templ myEmailKept(email string) {
-	<small id="sharedSettings.myEmail.subtitle" class="hint" hx-swap-oob="true">{ email }</small>
+// myDetailsLine is the name and mobile the account holds, under My name and mobile.
+templ myDetailsLine(p page, outOfBand bool) {
+	<small id="sharedSettings.myDetails.subtitle" class="hint" { swapOutOfBand(outOfBand)... }>{ parts(p.me.DisplayName, p.me.Mobile) }</small>
 }
 
-// changePasswordTab is Change password in its tab, from Settings' list, as the app's screen: the form the first sign-in asks too.
-templ changePasswordTab(p page) {
-	@changePasswordForm(p, "", p.caller.Username)
+// myEmailLine is the email the account holds, under My email.
+templ myEmailLine(p page, outOfBand bool) {
+	<small id="sharedSettings.myEmail.subtitle" class="hint" { swapOutOfBand(outOfBand)... }>{ p.me.Email }</small>
+}
+
+// meKept carries the person as they now are into My account and its Settings, out of band, the details panel closing beside it (UC-010).
+templ meKept(p page) {
+	@accountWho(p, true)
+	@myDetailsLine(p, true)
+	@myEmailLine(p, true)
 }

@@ -16,8 +16,8 @@ func TestBR32_TheDatabaseRefusesAPermissionTheCodeDoesNotKnowAndTheAdminsInAProj
 	db := open(t)
 	user, project := uuid.NewString(), uuid.NewString()
 	for _, statement := range []string{
-		`INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email)
-			VALUES ('` + user + `', 'manager', 'x', '', 'x', 0, 0, '1900-01-01T00:00:00.0000000Z', '2026-11-01T10:00:00.0000000Z', '')`,
+		`INSERT INTO users (id, display_name, mobile, created_at, email)
+			VALUES ('` + user + `', 'x', '', '2026-11-01T10:00:00.0000000Z', 'manager@example.test')`,
 		`INSERT INTO projects (id, name, start_date, status, rejection_reason, description, is_template, last_entry_number)
 			VALUES ('` + project + `', 'مشروع A', '2026-11-01', 1, '', '', 0, 0)`,
 	} {

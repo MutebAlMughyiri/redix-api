@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
 )
 
@@ -26,15 +25,11 @@ const (
 // refreshTo is the address a page's meta refresh sends the browser on to.
 var refreshTo = regexp.MustCompile(`http-equiv="refresh" content="0;url=([^"]*)"`)
 
-// googled is the API set up for Google, the fake Google standing in for it, holding "Manager", whose email is manager@redix.example.
+// googled is the API set up for Google, the fake Google standing in for it, holding the manager.
 func googled(t *testing.T) (api, *testapi.Google) {
 	t.Helper()
-	google := testapi.NewGoogle(t, "Manager@Redix.Example")
-	a := api{API: testapi.WithGoogle(t, google), t: t}
-	a.Exec(`INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email)
-		VALUES ('0193a1b2-0000-7000-8000-000000000001', 'Manager', 'مدير المشروع', '', ?, 0, 0, '1900-01-01T00:00:00.0000000Z', '2026-11-01T10:00:00.0000000Z', 'manager@redix.example')`,
-		credentials.Hash(password))
-	return a, google
+	google := testapi.NewGoogle(t, "Manager@Example.Test")
+	return holding(t, testapi.WithGoogle(t, google)), google
 }
 
 // throughGoogle is the app's sign-in on the phone's browser, begun with verifier's challenge: the app's own link REDIX's return page sends the
@@ -60,22 +55,36 @@ func (a api) throughGoogle(google *testapi.Google) url.Values {
 	return link.Query()
 }
 
-// finish is the app's last step: the code its link brought, with the verifier it shows.
-func (a api) finish(link url.Values, shown string) (int, map[string]any) {
-	return a.post("/auth/google/finish", `{"userId":"`+link.Get("user")+`","code":"`+link.Get("code")+`","verifier":"`+shown+`"}`, "")
+// finishBody is what the app sends to trade the code its link brought, with the verifier it shows.
+func finishBody(link url.Values, shown string) string {
+	return `{"code":"` + link.Get("code") + `","verifier":"` + shown + `","install":"` + phone + `"}`
 }
 
-// redix-api #188 R1, R2, R3: the app opens Google's page in the phone's browser; the account holding the email Google proved, in any case of its
-// letters, signs in as a password would, writing SignIn.
+// finish is the app's last step: the code its link brought, with the verifier it shows.
+func (a api) finish(link url.Values, shown string) (int, map[string]any) {
+	a.t.Helper()
+	return a.post("/auth/google/finish", finishBody(link, shown), "")
+}
+
+// redix-api #188 R1, R2, R3, #190 R8, R20: the app opens Google's page in the phone's browser; the account holding the email Google proved, in any
+// case of its letters, signs in on that phone as a code would, writing SignInByGoogle; a body or an install that is none is refused.
 func TestR188_R1_AGoogleAccountSignsInTheAccountHoldingItsEmail(t *testing.T) {
 	a, google := googled(t)
 	link := a.throughGoogle(google)
 	code, answer := a.finish(link, verifier)
-	if code != 200 || answer["username"] != "Manager" || answer["email"] != "manager@redix.example" || len(answer["refreshToken"].(string)) != 43 {
+	if code != 200 || answer["userId"] != a.managerID.String() || answer["email"] != manager || len(answer["refreshToken"].(string)) != 43 {
 		t.Fatalf("%d %v", code, answer)
 	}
-	if got := a.Count("SELECT count(*) FROM history WHERE action = 'SignIn'"); got != 1 {
-		t.Errorf("SignIn lines: %d", got)
+	if got := a.Count("SELECT count(*) FROM history WHERE action = 'SignInByGoogle' AND user_id = ?", a.managerID); got != 1 {
+		t.Errorf("SignInByGoogle lines: %d", got)
+	}
+	if got := a.Count("SELECT count(*) FROM devices WHERE user_id = ? AND install = ?", a.managerID, phone); got != 1 {
+		t.Errorf("devices: %d", got)
+	}
+	for _, refused := range []string{`{"code":1}`, strings.Replace(finishBody(link, verifier), `"`+phone+`"`, `"`+strings.Repeat("a", 65)+`"`, 1)} {
+		if code, _ := a.post("/auth/google/finish", refused, ""); code != 400 {
+			t.Errorf("%.60s: %d", refused, code)
+		}
 	}
 }
 
@@ -104,8 +113,7 @@ func TestR188_R8_TheHandOffCodeOpensOnceAndOnlyForTheAppThatBegan(t *testing.T) 
 func TestRow426_AHandOffCodeOpensOnceEvenWhenRequestsCarryItAtOnce(t *testing.T) {
 	a, google := googled(t)
 	link := a.throughGoogle(google)
-	body := `{"userId":"` + link.Get("user") + `","code":"` + link.Get("code") + `","verifier":"` + verifier + `"}`
-	if got := a.AtOnce(5, "POST", "/auth/google/finish", body, "", 200); got != 1 {
+	if got := a.AtOnce(5, "POST", "/auth/google/finish", finishBody(link, verifier), "", 200); got != 1 {
 		t.Errorf("sessions opened: %d", got)
 	}
 	if got := a.Count("SELECT count(*) FROM devices"); got != 1 {
@@ -113,20 +121,27 @@ func TestRow426_AHandOffCodeOpensOnceEvenWhenRequestsCarryItAtOnce(t *testing.T)
 	}
 }
 
-// redix-api #188 R4: an email Google proved that no account holds sends the app googleNoAccount and makes no account; an email Google left
-// unverified opens nothing.
-func TestR188_R4_NoAccountHoldsTheEmailOrGoogleHasNotVerifiedIt(t *testing.T) {
+// redix-api #190 R19, R20: an email Google proved that no account holds makes the account, as a typed code does.
+func TestR190_R20_AnEmailGoogleProvedMakesItsAccount(t *testing.T) {
 	a, google := googled(t)
-	google.Email = "stranger@redix.example"
-	if link := a.throughGoogle(google); link.Get("refusal") != "googleNoAccount" || link.Has("code") {
-		t.Errorf("no account: %v", link)
+	google.Email = "stranger@example.test"
+	if code, answer := a.finish(a.throughGoogle(google), verifier); code != 200 || answer["email"] != "stranger@example.test" || answer["displayName"] != "stranger@example.test" {
+		t.Errorf("%d %v", code, answer)
+	}
+	if got := a.Count("SELECT count(*) FROM users WHERE email = 'stranger@example.test'"); got != 1 {
+		t.Errorf("accounts: %d", got)
+	}
+}
+
+// redix-api #188 R4: an email Google left unverified opens nothing and makes no account.
+func TestR188_R4_AnEmailGoogleHasNotVerifiedOpensNothing(t *testing.T) {
+	a, google := googled(t)
+	google.Email, google.Verified = "stranger@example.test", false
+	if link := a.throughGoogle(google); link.Has("code") {
+		t.Errorf("%v", link)
 	}
 	if got := a.Count("SELECT count(*) FROM users"); got != 1 {
-		t.Errorf("users: %d", got)
-	}
-	google.Email, google.Verified = "manager@redix.example", false
-	if link := a.throughGoogle(google); link.Get("refusal") != "googleFailed" || link.Has("code") {
-		t.Errorf("not verified: %v", link)
+		t.Errorf("accounts: %d", got)
 	}
 }
 
@@ -140,12 +155,12 @@ func TestR188_R5_TheServerAsksGoogleForTheEmailOnlyForItsOwnState(t *testing.T) 
 	returned, _ := url.Parse(google.Choose(t, started.Header().Get("Location")))
 	forged := returned.Query()
 	forged.Set("state", "someone-elses-state")
-	if back := phone.Send("GET", returned.Path+"?"+forged.Encode(), nil).Body.String(); !strings.Contains(back, "com.techdetails.redix:/google-signed-in?refusal=googleFailed") ||
+	if back := phone.Send("GET", returned.Path+"?"+forged.Encode(), nil).Body.String(); !strings.Contains(back, `content="0;url=com.techdetails.redix:/google-signed-in"`) ||
 		!strings.Contains(back, "Signing in with Google did not finish. Try again.") {
 		t.Errorf("forged state: %s", back)
 	}
 	phone.Send("GET", "/auth/google/start?"+url.Values{"app": {"com.techdetails.redix"}, "challenge": {auth.ChallengeOf(verifier)}, "language": {"en"}}.Encode(), nil)
-	if back := phone.Send("GET", "/auth/google/callback?error=access_denied", nil).Body.String(); !strings.Contains(back, "refusal=googleFailed") {
+	if back := phone.Send("GET", "/auth/google/callback?error=access_denied", nil).Body.String(); !strings.Contains(back, `content="0;url=com.techdetails.redix:/google-signed-in"`) {
 		t.Errorf("cancelled: %s", back)
 	}
 }
@@ -154,7 +169,7 @@ func TestR188_R5_TheServerAsksGoogleForTheEmailOnlyForItsOwnState(t *testing.T) 
 func TestR188_R5_GoogleRefusingTheTradeOpensNothing(t *testing.T) {
 	a, google := googled(t)
 	google.Refuses = true
-	if link := a.throughGoogle(google); link.Get("refusal") != "googleFailed" || link.Has("code") {
+	if link := a.throughGoogle(google); link.Has("code") {
 		t.Errorf("%v", link)
 	}
 }
@@ -184,24 +199,9 @@ func TestR188_AFailingDatabaseAnswers500(t *testing.T) {
 			t.Errorf("the return with the database failing at its call %d answers %d", n, answered.Code)
 		}
 	}
-	for n := int64(1); ; n++ {
-		link := a.throughGoogle(google)
-		answered, failed := a.SendFailing(n, "POST", "/auth/google/finish", `{"userId":"`+link.Get("user")+`","code":"`+link.Get("code")+`","verifier":"`+verifier+`"}`)
-		if !failed {
-			break
-		}
-		if answered.Code != 500 {
-			t.Errorf("finishing with the database failing at its call %d answers %d", n, answered.Code)
-		}
-	}
-}
-
-// redix-api #188 R6: a locked account stays locked when Google proves its email.
-func TestR188_R6_ALockedAccountStaysLocked(t *testing.T) {
-	a, google := googled(t)
-	a.Exec("UPDATE users SET locked_until = '2026-11-16T10:10:00.0000000Z'")
-	if code, answer := a.finish(a.throughGoogle(google), verifier); code != 401 || answer["code"] != "accountLocked" {
-		t.Errorf("%d %v", code, answer)
+	link := a.throughGoogle(google)
+	if answered := a.EachCallFails("POST", "/auth/google/finish", finishBody(link, verifier)); answered.Code != 200 {
+		t.Errorf("finishing: %d", answered.Code)
 	}
 }
 

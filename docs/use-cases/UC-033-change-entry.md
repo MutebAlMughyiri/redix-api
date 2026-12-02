@@ -12,8 +12,6 @@
 
 **Removing an approved entry** (redix-api #119, D1): `RemoveApprovedEntries` is ticked per person per project, and nobody holds it until it is ticked, not even whoever starts the project. A removed entry is `entries.removed`: no list shows it, reading it by its id answers `404`, and since every figure counts only approved entries (BR-10), it leaves the summary, its account, its item, its contract's paid amount and a partner's capital as if never approved. A periodic report issued before keeps it as issued (BR-26), so the next report shows the difference (D2). Entries reversed before redix-api #119 stay as two ordinary approved entries, the entry and its opposite, so no figure moved (D5); the History line their opposite wrote stays, since History never changes (AC-21.1), and the histories read it as an approval.
 
-Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/Class.Name`; one named `Test…` is Go's own.
-
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Findings row 398 (the owner, 24 Nov 2026): every entry row carries `changeRefusal`, the code a change of it by the caller would be refused with now - `projectFinished`, `entryApproved`, `notYourEntry`, `entryWaitingForDecision`, `unknownTable` - empty while they may: the app grays Edit and writes that code's words under it, the web offers Change only while it is empty | `entries.changeRefusal`, `entries.Row.ChangeRefusal` | `entries.TestR398_ARowSaysWhyItsCallerMayNotChangeIt` |
@@ -43,7 +41,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 | D1: a removed entry is not offered to take an invoice | `entries.attachableBy` | `TestAC49_7_D1_ADeductionACreditNoteAndARemovedEntryAreNotListedAndCannotTakeOne` |
 | D2: a report issued before keeps the removed entry, and the next shows the difference | BR-26 | `TestD2_AReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference` |
 | D3: nothing is reversed any more | No route | `TestD3_NothingIsReversedAnyMore` |
-| D5: an entry reversed before reads as an ordinary approved entry | `AccountHistory`, `PartnerHistory` | `RemoveApprovedEntryTests.D5_AnEntryReversedBeforeReadsAsAnOrdinaryApprovedEntry` |
+| D5: an entry reversed before reads as an ordinary approved entry | `AccountHistory`, `PartnerHistory` | `TestD5_AnEntryReversedBeforeReadsAsAnOrdinaryApprovedEntry` |
 | A description longer than 2,000 characters answers `invalidDescription`; one of 2,000 is kept (redix-api #129) | `entries.Routes.describe`, `entries.descriptionMaxLength` | `TestAC50_2_NotesChangeOnAnyEntryAndAnApprovedEntryStaysAsTheServerKeepsIt` |
 
 ## On the web: Change and Fix (redix-api #166)

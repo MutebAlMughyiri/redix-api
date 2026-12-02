@@ -5,7 +5,6 @@ package projects
 
 import (
 	"context"
-	"net/http"
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -20,7 +19,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Starting a project: a manager's new one, and a registration by someone with no account (UC-066, redix-api #148).
+// Starting a project: anyone signed in starts one, as its manager, and it waits for the admin (UC-004, redix-api #148, #190 R15).
 
 // Start is a project as the one starting it types it (CreateProjectRequest), on the phone or on the web.
 type Start struct {
@@ -104,48 +103,14 @@ func addWithManager(ctx context.Context, q *store.Queries, project store.Project
 	return users.TickStarter(ctx, q, project.ID, managerID, now)
 }
 
-// Registration is a project registered with its manager's own new login (RegisterProjectRequest): the body POST /projects/register reads
-// (UC-066), and what the web's form sends.
-type Registration struct {
-	Start
-	DisplayName string `json:"displayName"`
-	Username    string `json:"username"`
-	Mobile      string `json:"mobile"`
-	Password    string `json:"password"`
-}
-
-// Registered is a registration kept: the project waiting for the admin, and its manager.
-type Registered struct{ ProjectID, ManagerID uuid.UUID }
-
-// Register keeps registration at now: the project waiting for the admin, with the one registering it as its manager on a login of their own
-// (UC-066): the rule both doors call, the app's registration and the web's (redix-api #164, #80 D7). It refuses as register describes, with the
-// status the refusal answers; the error is the database's.
-func Register(ctx context.Context, database db.DB, now time.Time, registration Registration, shortest int) (Registered, int, string, error) {
-	project, units, partnerNames, refused := started(registration.Start)
-	if refused != "" {
-		return Registered{}, http.StatusBadRequest, refused, nil
-	}
-	at := moment.Of(now)
-	manager, status, refusal, err := users.New(ctx, database.Queries(), registration.DisplayName, registration.Username, registration.Mobile, registration.Password, false, at, shortest)
-	if err != nil || refusal != "" {
-		return Registered{}, status, refusal, err
-	}
-	return Registered{ProjectID: project.ID, ManagerID: manager.ID}, http.StatusCreated, "", database.InTx(ctx, func(q *store.Queries) error {
-		if err := users.Add(ctx, q, manager, manager.ID, at); err != nil {
-			return err
-		}
-		return addWithManager(ctx, q, project, units, partnerNames, manager.ID, at)
-	})
-}
-
 // RegisteredView is a project waiting for the admin, with who registered it (RegisteredProjectView).
 type RegisteredView struct {
-	ID              uuid.UUID   `json:"id"`
-	Name            string      `json:"name"`
-	StartDate       moment.Date `json:"startDate"`
-	Units           []string    `json:"units"`
-	ManagerName     string      `json:"managerName"`
-	ManagerUsername string      `json:"managerUsername"`
-	ManagerMobile   string      `json:"managerMobile"`
-	Description     string      `json:"description"`
+	ID            uuid.UUID   `json:"id"`
+	Name          string      `json:"name"`
+	StartDate     moment.Date `json:"startDate"`
+	Units         []string    `json:"units"`
+	ManagerName   string      `json:"managerName"`
+	ManagerEmail  string      `json:"managerEmail"`
+	ManagerMobile string      `json:"managerMobile"`
+	Description   string      `json:"description"`
 }

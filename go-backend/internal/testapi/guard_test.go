@@ -12,9 +12,9 @@ import (
 	"testing"
 )
 
-// foundations are the packages under internal whose own tests drive a piece of the platform directly - a middleware, the router, the net, the
-// replay of .NET's answers - rather than asking the API as a domain's tests do.
-var foundations = map[string]bool{"platform": true, "db": true, "history": true, "access": true, "testapi": true, "replay": true, "incidents": true}
+// foundations are the packages under internal whose own tests drive a piece of the platform directly - a middleware, the router, the net -
+// rather than asking the API as a domain's tests do.
+var foundations = map[string]bool{"platform": true, "db": true, "history": true, "access": true, "testapi": true, "incidents": true}
 
 // A domain's test that asks the router itself could leave the History net out, which is the forgetting the net exists to stop: every domain's
 // test asks through testapi.
@@ -49,7 +49,7 @@ func TestNoTestOnlyPackageIsInThePublishedBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name := range strings.FieldsSeq(string(listed)) {
-		if strings.HasSuffix(name, "/testapi") || strings.HasSuffix(name, "/historytest") || strings.HasSuffix(name, "/replay") || name == "testing" {
+		if strings.HasSuffix(name, "/testapi") || strings.HasSuffix(name, "/historytest") || name == "testing" {
 			t.Errorf("the server links %s, a package made for tests", name)
 		}
 	}

@@ -13,12 +13,12 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -27,40 +27,39 @@ import (
 	"github.com/google/uuid"
 )
 
-// Sessions opens, renews, secures and ends sessions (AuthEndpoints) for both doors, the app's API and the web's pages (redix-api #161 S1):
-// sign-in (UC-002), renewal with a device's refresh token, changing the password (UC-003), sign-out (UC-062), and a phone that uses biometrics
-// (UC-011).
+// Sessions opens, renews and ends sessions for both doors, the app's API and the web's pages (redix-api #161 S1): sign-in by an emailed code
+// (UC-002, redix-api #190), renewal with a device's refresh token, sign-out (UC-062), and a phone that uses biometrics (UC-011).
 type Sessions struct {
 	database db.DB
 	tokens   credentials.Tokens
 	book     *access.Book
 	clock    clock.Clock
-	// policy is how signing in holds on this instance: the session timeout, the lock, the shortest password (NFR-09, AC-01.2, #97 D1).
-	policy environment.SignIn
+	codes    Codes
+	// idle is how long a session lasts unused (NFR-09).
+	idle time.Duration
 }
 
-// NewSessions is the sessions of database, its access tokens signed by tokens and its holdings kept by book, held as signIn says (NFR-09): an
-// access token lasts at most half the session timeout, so a session in use renews before its refresh token ends - every few minutes on the
-// web's 10, every 15 on the phone's 12 hours (the owner, 25 Nov 2026).
-func NewSessions(database db.DB, tokens credentials.Tokens, book *access.Book, clock clock.Clock, signIn environment.SignIn) Sessions {
-	return Sessions{database: database, tokens: tokens.Lasting(min(credentials.Lifetime, signIn.SessionIdle/2)), book: book, clock: clock, policy: signIn}
+// NewSessions is the sessions of database, its access tokens signed by tokens, its holdings kept by book and its sign-ins proved by codes, each
+// lasting idle unused (NFR-09): an access token lasts at most half of it, so a session in use renews before its refresh token ends (the owner, 25
+// Nov 2026).
+func NewSessions(database db.DB, tokens credentials.Tokens, book *access.Book, clock clock.Clock, codes Codes, idle time.Duration) Sessions {
+	return Sessions{database: database, tokens: tokens.Lasting(min(credentials.Lifetime, idle/2)), book: book, clock: clock, codes: codes, idle: idle}
 }
 
-// Opened is a session a sign-in, a renewal or a password change opened: the user as it left them, their device, and the device's new refresh token.
+// Opened is a session a sign-in or a renewal opened: the user as it left them, their device, and the device's new refresh token.
 type Opened struct {
 	User         store.User
 	Device       store.Device
 	RefreshToken string
 }
 
-// MapSessions routes POST /auth/sign-in and /auth/refresh, open without a session; /auth/change-password and /auth/sign-out, open to any session;
-// and /auth/biometrics, open to a working one.
+// MapSessions routes POST /auth/email-code/finish and /auth/refresh, open without a session; and /auth/sign-out and /auth/biometrics, for a
+// signed-in person.
 func MapSessions(router *web.Router, gate *access.Gate, s Sessions) {
-	router.Handle("POST", "/auth/sign-in", s.signIn)
+	router.Handle("POST", "/auth/email-code/finish", s.signIn)
 	router.Handle("POST", "/auth/refresh", s.refresh)
-	router.Handle("POST", "/auth/change-password", gate.SignedIn(s.changePassword))
 	router.Handle("POST", "/auth/sign-out", gate.SignedIn(s.signOut))
-	router.Handle("POST", "/auth/biometrics", gate.Working(s.setBiometrics))
+	router.Handle("POST", "/auth/biometrics", gate.SignedIn(s.setBiometrics))
 }
 
 // session is an open session, as every one of these endpoints answers it (Session).
@@ -68,104 +67,87 @@ type session struct {
 	AccessToken          string              `json:"accessToken"`
 	AccessTokenExpiresAt moment.Moment       `json:"accessTokenExpiresAt"`
 	RefreshToken         string              `json:"refreshToken"`
-	MustChangePassword   bool                `json:"mustChangePassword"`
 	Permissions          []access.Permission `json:"permissions"`
 	DefaultProjectID     string              `json:"defaultProjectId"`
 	UsesBiometrics       bool                `json:"usesBiometrics"`
 	UserID               uuid.UUID           `json:"userId"`
-	Username             string              `json:"username"`
 	DisplayName          string              `json:"displayName"`
 	Email                string              `json:"email"`
+	Mobile               string              `json:"mobile"`
 }
 
-// signInRequest is the body POST /auth/sign-in (UC-002) reads.
+// signInRequest is the body POST /auth/email-code/finish (UC-002) reads: the login and install the code was asked with, and the code.
 type signInRequest struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
+	Login   string `json:"login"`
+	Install string `json:"install"`
+	Code    string `json:"code"`
 }
 
-// SignIn opens a session for the person login names, by username or by email (redix-api #91 R1, accountOf), with password on a new device:
-// the rule signIn answers the app with, which the web's sign-in shares (redix-api #161 S1). An unknown email answers as an unknown username
-// does, invalidCredentials, so no answer tells which addresses have an account (#91 R5). It is the session, or the refusal signIn describes; the error is the database's.
-func (s Sessions) SignIn(ctx context.Context, login, password string) (Opened, string, error) {
+// SignIn opens a session on a new device, install's, for whoever holds the address the code for login was sent to, typed (redix-api #190 R1): the
+// rule signIn answers the app with, which the web's sign-in shares (#161 S1). An email no account holds becomes a new account's as the code is
+// typed, never before (R19, D13). Refused codeWrong (400) for a code that is not the latest sent, unused and unexpired with a try left, and for a
+// mobile no account holds.
+func (s Sessions) SignIn(ctx context.Context, login, typed, install string) (Opened, error) {
 	now := moment.Of(s.clock.Now())
-	user, found, err := accountOf(ctx, s.database.Queries(), login)
+	address, _, err := addressOf(ctx, s.database.Queries(), strings.TrimSpace(login))
 	if err != nil {
-		return Opened{}, "", err
+		return Opened{}, err
 	}
-	if !found {
-		return Opened{}, invalidCredentials, nil
+	code, err := s.codes.check(ctx, address, typed, now)
+	if err != nil {
+		return Opened{}, err
 	}
-	checked := credentials.Check(user.PasswordHash, password)
-	return s.open(ctx, user.ID, password, now, func(current store.User) credentials.Verdict { return again(checked, user, current, password) })
-}
-
-// SignInByGoogle opens a session for the person with userID, whose account Google proved holds their verified email (redix-api #188 R4): no
-// password is asked, and the lock holds as for one (R6). It is the session, or accountLocked; the error is the database's.
-func (s Sessions) SignInByGoogle(ctx context.Context, userID uuid.UUID) (Opened, string, error) {
-	return s.open(ctx, userID, "", moment.Of(s.clock.Now()), func(store.User) credentials.Verdict { return credentials.Right })
-}
-
-// GoogleAccount is the account holding email, the one Google proved, in any case of its letters: an email only, never a username (redix-api
-// #188 R4). No account answers googleNoAccount, and none is made.
-func (s Sessions) GoogleAccount(ctx context.Context, email string) (store.User, string, error) {
-	user, err := s.database.Queries().UserWithEmail(ctx, strings.TrimSpace(email))
-	if errors.Is(err, sql.ErrNoRows) {
-		return store.User{}, googleNoAccount, nil
-	}
-	return user, "", err
-}
-
-// open is one attempt to sign in as the person with userID at now, the person as the change reads them, inside it, so attempts at once each
-// count: verdict is what the proof they gave says of them, password the one they typed, or "". A refusal is kept, with its History line; a
-// session opens a new device and writes SignIn.
-func (s Sessions) open(ctx context.Context, userID uuid.UUID, password string, now moment.Moment, verdict func(current store.User) credentials.Verdict) (Opened, string, error) {
 	var opened Opened
-	refusal := ""
-	err := s.database.InTx(ctx, func(q *store.Queries) error {
-		current, err := q.UserWithID(ctx, userID)
-		if err != nil {
+	err = s.database.InTx(ctx, func(q *store.Queries) error {
+		if err := spend(ctx, q, code, now); err != nil {
 			return err
 		}
-		var left store.User
-		refusal, left = attempt(s.policy, current, verdict(current), password, now)
-		if refusal != "" {
-			return saveAttempt(ctx, q, current, left, refusedAction(current, left), now)
-		}
-		opened = Opened{User: left, Device: store.Device{ID: uuid.Must(uuid.NewV7()), UserID: userID}}
-		opened.RefreshToken = renew(&opened.Device, now, s.policy.SessionIdle)
-		err = q.AddDevice(ctx, store.AddDeviceParams{ID: opened.Device.ID, UserID: userID, RefreshTokenHash: opened.Device.RefreshTokenHash,
-			RefreshExpiresAt: opened.Device.RefreshExpiresAt, LastSeenAt: now})
-		if err != nil {
-			return err
-		}
-		return saveAttempt(ctx, q, current, left, history.SignIn, now)
+		opened, err = s.open(ctx, q, address, install, history.SignIn, now)
+		return err
 	})
-	if refusal != "" {
-		return Opened{}, refusal, err
-	}
-	return opened, "", err
+	return opened, err
 }
 
-// again is the check of password against current's hash: checked, made against before's outside the change since hashing is slow, unless the
-// password changed in between (findings row 339). The attempt itself is worked out inside the change, from the user as it reads them, so wrong
-// passwords typed at once each count and none writes back a hash replaced meanwhile.
-func again(checked credentials.Verdict, before, current store.User, password string) credentials.Verdict {
-	if current.PasswordHash != before.PasswordHash {
-		return credentials.Check(current.PasswordHash, password)
+// open is a session opened on a new device, install's, for whoever holds address, which a code or Google proved, and recorded as by says.
+func (s Sessions) open(ctx context.Context, q *store.Queries, address, install string, by history.Action, now moment.Moment) (Opened, error) {
+	user, err := holderOf(ctx, q, address, now)
+	if err != nil {
+		return Opened{}, err
 	}
-	return checked
+	opened := Opened{User: user, Device: store.Device{ID: uuid.Must(uuid.NewV7()), UserID: user.ID, Install: install}}
+	opened.RefreshToken = renew(&opened.Device, now, s.idle)
+	return opened, errors.Join(q.AddDevice(ctx, store.AddDeviceParams{ID: opened.Device.ID, UserID: user.ID, RefreshTokenHash: opened.Device.RefreshTokenHash,
+		RefreshExpiresAt: opened.Device.RefreshExpiresAt, LastSeenAt: now, Install: install}),
+		history.Write(ctx, q, now, user.ID, by, history.Change{Table: "Users", RecordID: user.ID}))
 }
 
-// signIn opens a session on a new device (FR-01, AC-01.1) and records it in History. A wrong username and a wrong password both answer
-// invalidCredentials; a locked account answers accountLocked (AC-01.2), and a refusal is recorded against the user whose name was typed.
+// holderOf is the account holding address, made for an email none holds (redix-api #190 R19), or codeWrong for a mobile none holds.
+func holderOf(ctx context.Context, q *store.Queries, address string, now moment.Moment) (store.User, error) {
+	user, err := q.UserWithEmail(ctx, address)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return user, err
+	}
+	if users.IsMobile(address) {
+		return store.User{}, changes.Refuse(http.StatusBadRequest, codeWrong)
+	}
+	if user, err = users.New(ctx, q, "", "", address, now); err != nil {
+		return store.User{}, err
+	}
+	return user, users.Add(ctx, q, user, user.ID, now)
+}
+
+// signIn opens a session with the code the email brought (FR-01, AC-01.1) and records it in History: codeWrong (400).
 func (s Sessions) signIn(w http.ResponseWriter, r *http.Request) {
 	var request signInRequest
 	if !web.Read(w, r, &request) {
 		return
 	}
-	opened, refusal, err := s.SignIn(r.Context(), request.Username, request.Password)
-	s.reply(w, r, opened, refusal, err, http.StatusUnauthorized)
+	if len(request.Install) > InstallMaxLength {
+		problem.Status(w, r, http.StatusBadRequest)
+		return
+	}
+	opened, err := s.SignIn(r.Context(), request.Login, request.Code, request.Install)
+	s.reply(w, r, opened, err)
 }
 
 // refreshRequest is the body POST /auth/refresh (UC-002) reads.
@@ -174,24 +156,31 @@ type refreshRequest struct {
 }
 
 // Renew renews a session from its device's refresh token: the rule refresh answers the app with, which the web's pages renew their cookie with
-// (redix-api #161 S1). It is the session, or sessionExpired; the error is the database's.
-func (s Sessions) Renew(ctx context.Context, refreshToken string) (Opened, string, error) {
+// (redix-api #161 S1). A session that had ended unused, which a phone's fingerprint or face opens again (UC-011), is recorded as a sign-in by it
+// (redix-api #190 R8). Refused sessionExpired (401).
+func (s Sessions) Renew(ctx context.Context, refreshToken string) (Opened, error) {
 	now := moment.Of(s.clock.Now())
 	read := s.database.Queries()
 	device, err := read.DeviceWithRefreshToken(ctx, hashOf(refreshToken))
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && !canRefresh(device, now)) {
-		return Opened{}, sessionExpired, nil
+		return Opened{}, changes.Refuse(http.StatusUnauthorized, sessionExpired)
 	}
 	if err != nil {
-		return Opened{}, "", err
+		return Opened{}, err
 	}
 	user, err := read.UserWithID(ctx, device.UserID)
 	if err != nil {
-		return Opened{}, "", err
+		return Opened{}, err
 	}
+	byFingerprint := !device.RefreshExpiresAt.After(now.Time)
 	opened := Opened{User: user, Device: device}
-	opened.RefreshToken = renew(&opened.Device, now, s.policy.SessionIdle)
-	return opened, "", s.database.InTx(ctx, func(q *store.Queries) error { return renewDevice(ctx, q, opened.Device) })
+	opened.RefreshToken = renew(&opened.Device, now, s.idle)
+	return opened, s.database.InTx(ctx, func(q *store.Queries) error {
+		if err := renewDevice(ctx, q, opened.Device); err != nil || !byFingerprint {
+			return err
+		}
+		return history.Write(ctx, q, now, user.ID, history.SignInByFingerprint, history.Change{Table: "Users", RecordID: user.ID})
+	})
 }
 
 // refresh renews a session with its device's refresh token, which it replaces (#126 R6). An unknown, revoked or expired one answers sessionExpired.
@@ -200,68 +189,8 @@ func (s Sessions) refresh(w http.ResponseWriter, r *http.Request) {
 	if !web.Read(w, r, &request) {
 		return
 	}
-	opened, refusal, err := s.Renew(r.Context(), request.RefreshToken)
-	s.reply(w, r, opened, refusal, err, http.StatusUnauthorized)
-}
-
-// changePasswordRequest is the body POST /auth/change-password (UC-003) reads.
-type changePasswordRequest struct {
-	CurrentPassword string `json:"currentPassword"`
-	NewPassword     string `json:"newPassword"`
-}
-
-// ReplacePassword replaces the password of session's user: the rule changePassword answers the app with, which the web's change-password form
-// shares (redix-api #161 S1). It is the renewed session, or the refusal changePassword describes; the error is the database's.
-func (s Sessions) ReplacePassword(ctx context.Context, session credentials.Session, currentPassword, newPassword string) (Opened, string, error) {
-	now := moment.Of(s.clock.Now())
-	user, device, err := s.signedIn(ctx, session)
-	if err != nil {
-		return Opened{}, "", err
-	}
-	checked := credentials.Check(user.PasswordHash, currentPassword)
-	if refusal, _ := attempt(s.policy, user, checked, currentPassword, now); refusal == "" && !mayReplace(newPassword, currentPassword, user.Username, s.policy.PasswordMinimumLength) {
-		return Opened{}, weakPassword, nil
-	}
-	replaced := credentials.Hash(newPassword)
-	var opened Opened
-	refusal := ""
-	err = s.database.InTx(ctx, func(q *store.Queries) error {
-		current, err := q.UserWithID(ctx, user.ID)
-		if err != nil {
-			return err
-		}
-		var left store.User
-		refusal, left = attempt(s.policy, current, again(checked, user, current, currentPassword), currentPassword, now)
-		if refusal != "" {
-			return saveAttempt(ctx, q, current, left, refusedAction(current, left), now)
-		}
-		left.PasswordHash, left.MustChangePassword = replaced, false
-		opened = Opened{User: left, Device: device}
-		opened.RefreshToken = renew(&opened.Device, now, s.policy.SessionIdle)
-		if err := q.RevokeOtherDevices(ctx, store.RevokeOtherDevicesParams{UserID: user.ID, KeptDeviceID: device.ID}); err != nil {
-			return err
-		}
-		if err := renewDevice(ctx, q, opened.Device); err != nil {
-			return err
-		}
-		return saveAttempt(ctx, q, current, left, history.ChangePassword, now)
-	})
-	if refusal != "" {
-		return Opened{}, refusal, err
-	}
-	return opened, "", err
-}
-
-// changePassword replaces the signed-in user's password (UC-003, AC-02.1), records it, and signs out the user's other devices; this one stays signed
-// in with a renewed session. A wrong current password answers invalidCredentials and counts toward the lock; a new one the policy refuses, or the
-// current one again, answers weakPassword.
-func (s Sessions) changePassword(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request changePasswordRequest
-	if !web.Read(w, r, &request) {
-		return
-	}
-	opened, refusal, err := s.ReplacePassword(r.Context(), caller.Session, request.CurrentPassword, request.NewPassword)
-	s.reply(w, r, opened, refusal, err, http.StatusBadRequest)
+	opened, err := s.Renew(r.Context(), request.RefreshToken)
+	s.reply(w, r, opened, err)
 }
 
 // SignOut ends the session on session's device, and only that one: the rule signOut answers the app with, which the web's Sign out shares
@@ -305,7 +234,7 @@ func (s Sessions) setBiometrics(w http.ResponseWriter, r *http.Request, caller a
 	}
 	device.UsesBiometrics = request.On
 	opened := Opened{User: user, Device: device}
-	opened.RefreshToken = renew(&opened.Device, now, s.policy.SessionIdle)
+	opened.RefreshToken = renew(&opened.Device, now, s.idle)
 	action := history.TurnOffBiometrics
 	if request.On {
 		action = history.TurnOnBiometrics
@@ -331,34 +260,16 @@ func (s Sessions) signedIn(ctx context.Context, session credentials.Session) (st
 	return user, device, cmp.Or(err, deviceErr)
 }
 
-// reply answers the app with opened, or with refusal as refusedStatus; a failed database answers 500.
-func (s Sessions) reply(w http.ResponseWriter, r *http.Request, opened Opened, refusal string, err error, refusedStatus int) {
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
+// reply answers the app with opened, or with why it was not.
+func (s Sessions) reply(w http.ResponseWriter, r *http.Request, opened Opened, err error) {
+	if !changes.Answered(w, r, err) {
+		s.answer(w, r, opened)
 	}
-	if refusal != "" {
-		problem.Refuse(w, r, refusedStatus, refusal)
-		return
-	}
-	s.answer(w, r, opened)
 }
 
 // AccessToken is a new access token for opened, and when it expires.
 func (s Sessions) AccessToken(opened Opened) (string, time.Time) {
-	return s.tokens.Create(credentials.Session{UserID: opened.User.ID, Username: opened.User.Username, DeviceID: opened.Device.ID,
-		MustChangePassword: opened.User.MustChangePassword})
-}
-
-// saveAttempt keeps what an attempt left on the user, and its History line.
-func saveAttempt(ctx context.Context, q *store.Queries, before, after store.User, action history.Action, now moment.Moment) error {
-	err := q.SaveUser(ctx, store.SaveUserParams{
-		ID: after.ID, FailedSignIns: after.FailedSignIns, LockedUntil: after.LockedUntil, PasswordHash: after.PasswordHash, MustChangePassword: after.MustChangePassword,
-	})
-	if err != nil {
-		return err
-	}
-	return history.Write(ctx, q, now, after.ID, action, users.Change(before, after))
+	return s.tokens.Create(credentials.Session{UserID: opened.User.ID, DeviceID: opened.Device.ID})
 }
 
 func renewDevice(ctx context.Context, q *store.Queries, device store.Device) error {
@@ -387,8 +298,8 @@ func (s Sessions) answer(w http.ResponseWriter, r *http.Request, opened Opened) 
 	}
 	accessToken, expiresAt := s.AccessToken(opened)
 	web.JSON(w, r, http.StatusOK, session{
-		AccessToken: accessToken, AccessTokenExpiresAt: moment.Of(expiresAt), RefreshToken: opened.RefreshToken, MustChangePassword: user.MustChangePassword,
+		AccessToken: accessToken, AccessTokenExpiresAt: moment.Of(expiresAt), RefreshToken: opened.RefreshToken,
 		Permissions: held.Everywhere(), DefaultProjectID: defaultProjectID, UsesBiometrics: device.UsesBiometrics,
-		UserID: user.ID, Username: user.Username, DisplayName: user.DisplayName, Email: user.Email,
+		UserID: user.ID, DisplayName: user.DisplayName, Email: user.Email, Mobile: user.Mobile,
 	})
 }

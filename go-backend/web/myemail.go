@@ -4,11 +4,13 @@
 package web
 
 import (
-	"errors"
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
 // myEmailDialog is My email's first step in the details panel, as the app's dialog asks it: the new email, and Send code.
@@ -20,19 +22,16 @@ func (s site) myEmailDialog(w http.ResponseWriter, r *http.Request) {
 	draw(w, r, http.StatusOK, myEmailForm(p, "", ""))
 }
 
-// askToConfirmEmail emails a code to the email typed through auth.Codes.AskToConfirmEmail, the rule the app's route runs, and asks for it; one
-// address asks only so often, the app's asks and the web's counted together (AC-02.8). Refused, the form says why in the app's words.
+// askToConfirmEmail emails a code to the email typed through auth.Codes.AskToConfirmEmail, the rule the app's route runs, and asks for it. Refused,
+// the form says why in the app's words.
 func (s site) askToConfirmEmail(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return
 	}
 	typed := strings.TrimSpace(r.PostFormValue("email"))
-	if !s.EmailCodes.AllowsCaller(r) {
-		draw(w, r, http.StatusOK, myEmailForm(p, typed, "auth.tooManyRequests"))
-		return
-	}
-	refusal, err := refusalOf("users", s.Codes.AskToConfirmEmail(r.Context(), p.caller.UserID, typed, p.language))
+	asked, err := s.Codes.AskToConfirmEmail(r, p.caller, typed)
+	refusal, err := codeRefusalOf(err)
 	switch {
 	case err != nil:
 		failed(w)
@@ -40,6 +39,8 @@ func (s site) askToConfirmEmail(w http.ResponseWriter, r *http.Request) {
 		draw(w, r, http.StatusOK, myEmailForm(p, typed, refusal))
 	default:
 		draw(w, r, http.StatusOK, myEmailCodeForm(p, typed, ""))
+		_ = http.NewResponseController(w).Flush()
+		s.Codes.MailToConfirm(r, asked, p.language)
 	}
 }
 
@@ -51,25 +52,54 @@ func (s site) confirmEmail(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := s.Codes.ConfirmEmail(r.Context(), p.caller.UserID, westernDigits(r.PostFormValue("code")))
-	var refused changes.Refusal
-	if errors.As(err, &refused) && refused.Status == http.StatusConflict {
-		draw(w, r, http.StatusOK, myEmailCodeForm(p, r.PostFormValue("email"), "users.emailTaken"))
-		return
-	}
-	refusal, err := refusalOf("auth", err)
+	typed := r.PostFormValue("email")
+	refusal, err := codeRefusalOf(s.Codes.ConfirmEmail(r.Context(), p.caller.UserID, typed, westernDigits(r.PostFormValue("code"))))
 	if err != nil {
 		failed(w)
 		return
 	}
 	if refusal != "" {
-		draw(w, r, http.StatusOK, myEmailCodeForm(p, r.PostFormValue("email"), refusal))
+		draw(w, r, http.StatusOK, myEmailCodeForm(p, typed, refusal))
 		return
 	}
-	user, err := s.Database.Queries().UserWithID(r.Context(), p.caller.UserID)
+	s.saidOfMe(w, r, p)
+}
+
+// myDetailsDialog is My name and mobile in the details panel, as the app's dialog asks them (UC-010, redix-api #190 R2, D12).
+func (s site) myDetailsDialog(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.working(w, r)
+	if !ok {
+		return
+	}
+	draw(w, r, http.StatusOK, myDetailsForm(p, p.me.DisplayName, p.me.Mobile, ""))
+}
+
+// keepMyDetails keeps the person's own name and mobile through users.EditMine, the rule the app's route runs, and closes the details panel, My
+// account showing them; refused, the form says why in the app's words.
+func (s site) keepMyDetails(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.working(w, r)
+	if !ok {
+		return
+	}
+	name, mobile := r.PostFormValue("name"), westernDigits(r.PostFormValue("mobile"))
+	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error { return users.EditMine(c, name, mobile) })
+	refusal, err := refusalOf("users", err)
+	switch {
+	case err != nil:
+		failed(w)
+	case refusal != "":
+		draw(w, r, http.StatusOK, myDetailsForm(p, name, mobile, refusal))
+	default:
+		s.saidOfMe(w, r, p)
+	}
+}
+
+// saidOfMe closes the details panel, My account and its Settings showing the person as they now are.
+func (s site) saidOfMe(w http.ResponseWriter, r *http.Request, p page) {
+	p, err := s.identify(r, p, p.caller)
 	if err != nil {
 		failed(w)
 		return
 	}
-	draw(w, r, http.StatusOK, myEmailKept(user.Email))
+	draw(w, r, http.StatusOK, meKept(p))
 }

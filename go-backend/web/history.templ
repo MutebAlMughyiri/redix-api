@@ -76,7 +76,7 @@ templ projectHistoryPage(p page, shown history) {
 templ myHistoryPage(p page, shown history) {
 	<div class="view-head">
 		<h2 id="myHistory.title">{ p.words.Of("history.myTitle") }</h2>
-		<span id="myHistory.person" class="hint">{ p.person }</span>
+		<span id="myHistory.person" class="hint">{ p.me.DisplayName }</span>
 		<span id="myHistory.actions" class="head-actions">
 			@searchToggle(p, "myHistory.searchToggle", "/tab/myHistory")
 		</span>

@@ -57,36 +57,39 @@ type API struct {
 	failure           *dbtest.Failure
 }
 
-// New is the API on a fresh database of t's own, its per-address windows too wide for any test to reach.
+// New is the API on a fresh database of t's own, its rations too wide for any test to reach.
 func New(t *testing.T) *API {
 	t.Helper()
-	return Limited(t, 100000)
+	return Rationed(t, wide)
 }
 
-// Limited is the API on a fresh database of t's own whose per-address windows - email codes and registrations - take perHour requests an hour
-// each, for a test that reaches them (findings row 290).
-func Limited(t *testing.T, perHour int) *API {
-	t.Helper()
-	return built(t, perHour, auth.Google{})
-}
+// wide are rations no test reaches.
+var wide = environment.Rations{CodesPerCaller: 100000, CodesPerAddressAnHour: 100000, CodesPerAddressADay: 100000, LoginsPerInstall: 100000,
+	EmailsADay: 100000, NewcomerEmailsADay: 100000}
 
 // WithGoogle is the API on a fresh database of t's own, its instance set up to sign people in with Google, the fake Google standing in for it
 // (redix-api #188).
 func WithGoogle(t *testing.T, google *Google) *API {
 	t.Helper()
-	return built(t, 100000, auth.NewGoogle(googleClient, googleSecret, slog.New(slog.NewTextHandler(io.Discard, nil))).At(google.endpoints()))
+	return built(t, wide, auth.NewGoogle(googleClient, googleSecret, slog.New(slog.NewTextHandler(io.Discard, nil))).At(google.endpoints()))
 }
 
-// built is the API on a fresh database of t's own, its per-address windows taking perHour requests an hour, signing in with the fake Google.
-func built(t *testing.T, perHour int, google auth.Google) *API {
+// Rationed is the API on a fresh database of t's own, sending as many emails as rations allows, for a test that reaches them (redix-api #190 R11).
+func Rationed(t *testing.T, rations environment.Rations) *API {
+	t.Helper()
+	return built(t, rations, auth.Google{})
+}
+
+// built is the API on a fresh database of t's own, sending as many emails as rations allows and signing in with the fake Google.
+func built(t *testing.T, rations environment.Rations, google auth.Google) *API {
 	t.Helper()
 	database, failure := dbtest.Open(t, filepath.Join(t.TempDir(), "redix.db"))
 	fake := clock.NewFake(time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC))
 	emails, folder := &Emails{}, filepath.Join(t.TempDir(), "attachments")
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
-	doors := server.Routes(server.Parts{Database: database, Clock: fake, SigningKey: signingKey, Sender: emails, EmailCodesPerHour: perHour,
-		AttachmentsFolder: folder, TypstPath: typstPath(),
-		RegistrationsPerHour: perHour, SignIn: environment.SignInDefaults, Documented: true, Log: quiet, Google: google})
+	doors := server.Routes(server.Parts{Database: database, Clock: fake, SigningKey: signingKey, Sender: emails, Rations: rations, AttachmentsFolder: folder,
+		TypstPath: typstPath(), SessionIdle: environment.SessionIdleDefault, WebSessionIdle: environment.SessionIdleDefault, Documented: true, Log: quiet,
+		Google: google})
 	failures, err := incidents.Open(filepath.Join(t.TempDir(), "incidents.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -187,6 +190,13 @@ func (b *Browser) EachCallFails(method, path string, form url.Values, headers ..
 	}
 }
 
+// SignIn signs the browser in as whoever reads email, with the code it brings (redix-api #190 R1), and is the answer.
+func (b *Browser) SignIn(email string) *httptest.ResponseRecorder {
+	b.api.t.Helper()
+	b.Send("POST", "/sign-in", url.Values{"login": {email}})
+	return b.Send("POST", "/sign-in/code", url.Values{"login": {email}, "code": {b.api.Emails.LastCodeTo(email)}})
+}
+
 // Cookie is the value of the browser's cookie called name; "" when it holds none.
 func (b *Browser) Cookie(name string) string { return b.cookies[name] }
 
@@ -197,8 +207,8 @@ func (a *API) Send(method, path, body string, headers ...string) *httptest.Respo
 	return answered
 }
 
-// SendFailing is Send with the database failing its nth call of the request, unless a write commits first, and whether that call came: as the
-// replay fails each call of a step, so every branch answering a failed database runs (redix-api #141 D1). 0 fails none.
+// SendFailing is Send with the database failing its nth call of the request, unless a write commits first, and whether that call came, so every
+// branch answering a failed database runs (redix-api #141 D1). 0 fails none.
 func (a *API) SendFailing(n int64, method, path, body string, headers ...string) (*httptest.ResponseRecorder, bool) {
 	a.t.Helper()
 	recorder := httptest.NewRecorder()
@@ -293,13 +303,59 @@ func answerOf(answered *httptest.ResponseRecorder) (int, any) {
 	return answered.Code, answer
 }
 
-// Person is a user called name, in no project yet, and a token of theirs.
+// EmailOf is the email of id, whom Person made.
+func EmailOf(id uuid.UUID) string { return id.String() + "@example.test" }
+
+// Person is a user called name, who reads EmailOf, in no project yet, and a token of theirs.
 func (a *API) Person(name string) (uuid.UUID, string) {
 	a.t.Helper()
 	id := uuid.Must(uuid.NewV7())
-	a.Exec(`INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email)
-		VALUES (?, ?, ?, '', ?, 0, 0, '1900-01-01T00:00:00.0000000Z', '2026-11-01T10:00:00.0000000Z', '')`, id, id.String(), name, credentials.Hash("Patrol-chosen-2"))
-	return id, a.Token(id, false)
+	a.add(id, name, EmailOf(id))
+	return id, a.Token(id)
+}
+
+// Reader is a user called name who reads email, in no project yet.
+func (a *API) Reader(name, email string) uuid.UUID {
+	a.t.Helper()
+	id := uuid.Must(uuid.NewV7())
+	a.add(id, name, email)
+	return id
+}
+
+func (a *API) add(id uuid.UUID, name, email string) {
+	a.t.Helper()
+	a.Exec(`INSERT INTO users (id, display_name, mobile, created_at, email) VALUES (?, ?, '', '2026-11-01T10:00:00.0000000Z', ?)`, id, name, email)
+}
+
+// Admin is a new admin's token, who may approve projects.
+func (a *API) Admin() string {
+	a.t.Helper()
+	id, token := a.Person("admin")
+	a.Exec(`INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, 'ApproveProjects')`, uuid.NewString(), id)
+	return token
+}
+
+// SignIn is the session whoever reads email opens with the code it brings (redix-api #190 R1), on an install of their own.
+func (a *API) SignIn(email string) any {
+	a.t.Helper()
+	a.Code(email, email)
+	code, answer := a.Finish(email, email, a.Emails.LastCodeTo(email))
+	if code != http.StatusOK {
+		a.t.Fatalf("signing in as %s: %d %v", email, code, answer)
+	}
+	return answer
+}
+
+// Code asks for a sign-in code as whoever types login on a phone called install: the status and the JSON answer.
+func (a *API) Code(login, install string) (int, any) {
+	a.t.Helper()
+	return a.Ask("POST", "/auth/email-code", `{"login":"`+login+`","install":"`+install+`"}`, "")
+}
+
+// Finish types code for login on a phone called install: the status and the session.
+func (a *API) Finish(login, install, code string) (int, any) {
+	a.t.Helper()
+	return a.Ask("POST", "/auth/email-code/finish", `{"login":"`+login+`","install":"`+install+`","code":"`+code+`"}`, "")
 }
 
 // Form is a multipart form holding content as its file called name and fields beside it, as the app sends a file: its body and content type.
@@ -341,25 +397,19 @@ func (a *API) AskWithFile(path, name string, content []byte, token string, field
 // the manager's token and the project's path.
 func (a *API) ApprovedProject() (token, path string) {
 	a.t.Helper()
-	manager, admin := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	for _, id := range []uuid.UUID{manager, admin} {
-		a.Exec(`INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at, email)
-			VALUES (?, ?, 'x', '', ?, 0, 0, '1900-01-01T00:00:00.0000000Z', '2026-11-01T10:00:00.0000000Z', '')`, id, id.String(), credentials.Hash("Patrol-chosen-2"))
-	}
-	a.Exec(`INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, 'ApproveProjects')`, uuid.NewString(), admin)
-	token = a.Token(manager, false)
+	_, token = a.Person("x")
 	code, answer := a.Ask("POST", "/projects", `{"name":"مشروع A","startDate":"2026-11-01","units":[]}`, token)
 	if code != 201 {
 		a.t.Fatalf("start: %d %v", code, answer)
 	}
 	path = "/projects/" + Field(answer, "id").(string)
-	if code, _ := a.Ask("POST", path+"/approve", ``, a.Token(admin, false)); code != 200 {
+	if code, _ := a.Ask("POST", path+"/approve", ``, a.Admin()); code != 200 {
 		a.t.Fatalf("approve: %d", code)
 	}
 	return token, path
 }
 
-// Exec writes straight into the database, as a test sets up what it needs, as the .NET factory's seeds did.
+// Exec writes straight into the database, as a test sets up what it needs.
 func (a *API) Exec(statement string, args ...any) {
 	a.t.Helper()
 	if err := a.Database.Exec(context.Background(), statement, args...); err != nil {
@@ -368,12 +418,12 @@ func (a *API) Exec(statement string, args ...any) {
 }
 
 // Token is a bearer token of userID on a device of their own, open for 12 hours.
-func (a *API) Token(userID uuid.UUID, mustChangePassword bool) string {
+func (a *API) Token(userID uuid.UUID) string {
 	a.t.Helper()
 	device := uuid.Must(uuid.NewV7())
-	a.Exec(`INSERT INTO devices (id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at)
-		VALUES (?, ?, ?, '2026-11-17T10:00:00.0000000Z', 0, 0, '2026-11-16T10:00:00.0000000Z')`, device, userID, device.String())
-	token, _ := a.tokens.Create(credentials.Session{UserID: userID, Username: "u", DeviceID: device, MustChangePassword: mustChangePassword})
+	a.Exec(`INSERT INTO devices (id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at, install)
+		VALUES (?, ?, ?, '2026-11-17T10:00:00.0000000Z', 0, 0, '2026-11-16T10:00:00.0000000Z', ?)`, device, userID, device.String(), device.String())
+	token, _ := a.tokens.Create(credentials.Session{UserID: userID, DeviceID: device})
 	return token
 }
 
@@ -416,15 +466,15 @@ func (e *Emails) Count() int {
 	return len(e.sent)
 }
 
-var sixDigits = regexp.MustCompile(`\b\d{6}\b`)
+var codeDigits = regexp.MustCompile(`\b\d{4}\b`)
 
-// LastCodeTo is the six-digit code of the last email sent to address, or "" when none was.
+// LastCodeTo is the code of the last email sent to address, in any case, or "" when none was.
 func (e *Emails) LastCodeTo(address string) string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for _, sent := range slices.Backward(e.sent) {
-		if sent.to == address {
-			return sixDigits.FindString(sent.body)
+		if strings.EqualFold(sent.to, address) {
+			return codeDigits.FindString(sent.body)
 		}
 	}
 	return ""

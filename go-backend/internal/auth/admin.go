@@ -1,43 +1,37 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package auth signs people in and keeps their sessions (UC-002), and makes the first admin (BR-29).
+// Package auth signs people in with a code sent to their email and keeps their sessions (UC-002, redix-api #190), and makes the first admin (BR-29).
 package auth
 
 import (
 	"context"
-	"errors"
+	"fmt"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/google/uuid"
 )
 
-// SeedAdmin makes the first user, the admin (BR-29), when the database has no user and a username is set: the username from REDIX_Admin__Username,
-// the password from the environment's REDIX_{Environment}_Admin__Password (#118), to be changed at first sign-in, and the right to approve projects
-// (AdminSeed). The password is never kept as a setting (redix-api #186 R7), so a database with no one yet and no password set stops the server,
-// naming the variable, rather than making an admin with an empty password.
-func SeedAdmin(ctx context.Context, database db.DB, username, password string, now moment.Moment) error {
-	if username == "" {
+// SeedAdmin makes the first user, the admin (BR-29), when the database has no user and the settings name an email, REDIX_Admin__Email: they sign in
+// by a code sent to it and may approve projects (redix-api #190 D2). An email that is not one stops the server, naming the variable.
+func SeedAdmin(ctx context.Context, database db.DB, email string, now moment.Moment) error {
+	if email == "" {
 		return nil
 	}
 	return database.InTx(ctx, func(q *store.Queries) error {
 		if has, err := q.HasUsers(ctx); err != nil || has {
 			return err
 		}
-		if password == "" {
-			return errors.New("the database has no one yet: set REDIX_Admin__Password, or an environment's own, to make the first admin")
-		}
-		id := uuid.Must(uuid.NewV7())
-		err := q.AddUser(ctx, store.AddUserParams{
-			ID: id, Username: username, DisplayName: username, PasswordHash: credentials.Hash(password),
-			MustChangePassword: true, LockedUntil: moment.Never, CreatedAt: now,
-		})
+		admin, err := users.New(ctx, q, "", "", email, now)
 		if err != nil {
+			return fmt.Errorf("REDIX_Admin__Email makes the first admin: %w", err)
+		}
+		if err := users.Add(ctx, q, admin, admin.ID, now); err != nil {
 			return err
 		}
-		return q.AddSystemPermission(ctx, store.AddSystemPermissionParams{ID: uuid.Must(uuid.NewV7()), UserID: id, Permission: "ApproveProjects"})
+		return q.AddSystemPermission(ctx, store.AddSystemPermissionParams{ID: uuid.Must(uuid.NewV7()), UserID: admin.ID, Permission: "ApproveProjects"})
 	})
 }

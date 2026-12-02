@@ -11,7 +11,8 @@
 # From the PC, in go-backend (README.md, "Deploying"); a filled <instance>.env is copied only for a new server or a value to change:
 #   GOEXPERIMENT=jsonv2 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o bin/redix-server ./cmd/server
 #   scp -i ~/.ssh/redix -r deploy bin/redix-server [<prod.env> <qa.env> <dev.env>] root@<ip>:/opt/redix-setup/
-#   ssh -i ~/.ssh/redix root@<ip> bash /opt/redix-setup/deploy/setup.sh
+#   ssh -i ~/.ssh/redix root@<ip> bash /opt/redix-setup/deploy/setup.sh [<instance>...]
+# Each instance runs its own copy of the server program, so naming one, dev, brings its program alone to this version; naming none brings all.
 #
 # It installs only what REDIX needs (R15): the API, Typst for the PDFs, Postfix and OpenDKIM for the email.
 # The API holds its own HTTPS certificate (D1), so there is no web server in front of it.
@@ -22,7 +23,8 @@ readonly here
 readonly typst_version=0.15.1
 readonly typst_sha256=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
 readonly instances=(prod qa dev)
-restart_api=false
+readonly updated=("${@:-${instances[@]}}")
+declare -A restarts=()
 
 say() { printf '\n== %s\n' "$*"; }
 stop() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
@@ -35,8 +37,11 @@ setting() { sed -n "s/^$2=//p" "$work/$1.env" | tail -n 1; }
 # installs copies $1 to $2 with mode $3 when it differs, and answers whether it did.
 installs() {
   if cmp -s "$1" "$2"; then return 1; fi
-  install -m "$3" "$1" "$2"
+  install -D -m "$3" "$1" "$2"
 }
+
+# program answers where instance $1's own copy of the server program lies.
+program() { printf '/usr/local/lib/redix/%s/redix-server' "$1"; }
 
 say "1. This is a fresh or known Ubuntu 24.04, run as root, with the server program; each instance's settings, from its own database"
 [[ $EUID -eq 0 ]] || stop "run it as root"
@@ -48,34 +53,33 @@ grep -qE '^(ssh-ed25519|ssh-rsa|ecdsa-)' /root/.ssh/authorized_keys 2>/dev/null 
 id redix >/dev/null 2>&1 || useradd --system --home-dir /var/lib/redix --no-create-home --shell /usr/sbin/nologin redix
 install -d -m 700 /etc/redix
 install -d -m 750 -o redix -g redix /var/lib/redix /var/lib/redix/certificates
-installs "$here/redix-server" /usr/local/bin/redix-server 755 && restart_api=true
+for instance in "${updated[@]}"; do
+  [[ " ${instances[*]} " == *" $instance "* ]] || stop "there is no instance $instance, only ${instances[*]}"
+  installs "$here/redix-server" "$(program "$instance")" 755 && restarts[$instance]=true
+done
 # Every setting is a row of the instance's own database (redix-api #186 R1), read here through the server program, as its redix user, into
-# a folder root alone reads (R9). systemd hands an instance only which it is and where its database lies (R5), and the first admin's password
-# when a filled settings file names it, for a database with no one yet (R7); the next run, with no such file, leaves the password out.
+# a folder root alone reads (R9). systemd hands an instance only which it is and where its database lies (R5).
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 declare -A environment_of=([prod]=Prod [qa]=QA [dev]=Dev)
 for instance in "${instances[@]}"; do
   install -d -m 750 -o redix -g redix "/var/lib/redix/$instance" "/var/lib/redix/$instance/attachments"
   printf 'REDIX_Environment=%s\nREDIX_Database__Path=/var/lib/redix/%s/redix.db\n' "${environment_of[$instance]}" "$instance" > "$work/$instance.start"
-  if [[ -s $here/$instance.env ]]; then
-    tr -d '\r' < "$here/$instance.env" | { grep -E '^REDIX_([A-Za-z]+_)?Admin__Password=' || true; } >> "$work/$instance.start"
-  fi
   mapfile -t start < "$work/$instance.start"
   # What the instance's settings file held before #186, then a filled one beside deploy/ (a new server, or a value to change), each kept in
   # the database (D4); the filled one is deleted once kept.
   for file in "/etc/redix/$instance.env" "$here/$instance.env"; do
     if [[ -s $file ]]; then
-      tr -d '\r' < "$file" | runuser -u redix -- env "${start[@]}" /usr/local/bin/redix-server settings import
-      restart_api=true
+      tr -d '\r' < "$file" | runuser -u redix -- env "${start[@]}" "$(program "$instance")" settings import
+      restarts[$instance]=true
     fi
   done
   rm -f "$here/$instance.env"
-  installs "$work/$instance.start" "/etc/redix/$instance.env" 600 && restart_api=true
-  runuser -u redix -- env "${start[@]}" /usr/local/bin/redix-server settings export > "$work/$instance.env"
+  installs "$work/$instance.start" "/etc/redix/$instance.env" 600 && restarts[$instance]=true
+  runuser -u redix -- env "${start[@]}" "$(program "$instance")" settings export > "$work/$instance.env"
 done
-for instance in "${instances[@]}"; do
-  for key in REDIX_Urls REDIX_Domain REDIX_Jwt__SigningKey REDIX_Admin__Username REDIX_Email__From; do
+for instance in "${updated[@]}"; do
+  for key in REDIX_Urls REDIX_Domain REDIX_Jwt__SigningKey REDIX_Admin__Email REDIX_Email__From; do
     [[ -n $(setting "$instance" "$key") ]] || stop "$key is not set for $instance: name it in a filled $instance.env beside deploy/ (deploy/$instance.env.example)"
   done
 done
@@ -172,11 +176,11 @@ systemctl enable opendkim postfix
 systemctl restart opendkim postfix
 
 say "8. The services: the three instances of the API"
-installs "$here/deploy/redix@.service" /etc/systemd/system/redix@.service 644 && restart_api=true
+installs "$here/deploy/redix@.service" /etc/systemd/system/redix@.service 644 && for instance in "${instances[@]}"; do restarts[$instance]=true; done
 systemctl daemon-reload
 services=("${instances[@]/#/redix@}")
 systemctl enable --now "${services[@]}"
-if $restart_api; then systemctl restart "${services[@]}"; fi
+for instance in "${!restarts[@]}"; do systemctl restart "redix@$instance"; done
 
 say "9. What runs now (R10: no request is sent to the API)"
 for service in "${services[@]}" postfix opendkim; do

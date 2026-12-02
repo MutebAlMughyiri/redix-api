@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -20,13 +21,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/google/uuid"
 )
 
 // Google signs a person in with their Google account through the browser, on the app and the web alike (redix-api #188): REDIX's server is
 // Google's client, so its secret never leaves the server (D1, R5), and Google's page opens in the browser, so a phone needs no Google services
-// (R3). It proves an email and nothing more; which account that email opens is the sessions' rule (R4).
+// (R3). It proves an email and nothing more, as a code does; which account that email opens is the sessions' rule (#190 R20).
 type Google struct {
 	clientID, clientSecret string
 	endpoints              GoogleEndpoints
@@ -63,6 +68,9 @@ func (g Google) Ready() bool {
 	return g.clientID != "" && g.clientSecret != ""
 }
 
+// handOffLifetime is how long the app has to trade the code Google's return hands it (redix-api #188 R8).
+const handOffLifetime = 2 * time.Minute
+
 // googleCookie carries one sign-in through Google's page: the state Google hands back, the PKCE verifier only the server knows, and what the door
 // that began it reads back (D3). Lax, so the browser sends it when Google sends the person back; ten minutes to choose an account.
 const googleCookie = "redix_google"
@@ -74,38 +82,37 @@ func (g Google) Begin(w http.ResponseWriter, r *http.Request, callback, language
 	kept := url.Values{"state": {state}, "verifier": {verifier}}
 	maps.Copy(kept, carried)
 	keepGoogleCookie(w, callback, kept.Encode(), 10*time.Minute)
-	asked := url.Values{"client_id": {g.clientID}, "redirect_uri": {addressOf(r, callback)}, "response_type": {"code"}, "scope": {"openid email"},
+	asked := url.Values{"client_id": {g.clientID}, "redirect_uri": {returnAddress(r, callback)}, "response_type": {"code"}, "scope": {"openid email"},
 		"state": {state}, "code_challenge": {ChallengeOf(verifier)}, "code_challenge_method": {"S256"}, "prompt": {"select_account"}, "hl": {language}}
 	http.Redirect(w, r, g.endpoints.Authorize+"?"+asked.Encode(), http.StatusSeeOther)
 }
 
-// Returned is what Google's return to callback says: the email Google proved and verified, or the refusal; and the values the sign-in carried
-// from its start.
+// Returned is what Google's return to callback says: the email Google proved and verified, "" when the sign-in did not finish; and the values it
+// carried from its start.
 type Returned struct {
 	Email   string
 	Carried url.Values
-	Refusal string
 }
 
 // Return reads Google's answer to Google.Begin on callback: the state must be the one it kept; then the server itself trades the code, with its secret
 // and the verifier, for the person's email over TLS (R5, D2), taken only when Google has verified it. A cancel on Google's page, a state that is
-// not Google.Begin's or a failed trade is googleFailed. The cookie is spent either way.
+// not Google.Begin's or a failed trade did not finish. The cookie is spent either way.
 func (g Google) Return(w http.ResponseWriter, r *http.Request, callback string) Returned {
 	keepGoogleCookie(w, callback, "", -time.Second)
 	cookie, err := r.Cookie(googleCookie)
 	if err != nil {
-		return Returned{Carried: url.Values{}, Refusal: googleFailed}
+		return Returned{Carried: url.Values{}}
 	}
 	kept, err := url.ParseQuery(cookie.Value)
 	if err != nil {
-		return Returned{Carried: url.Values{}, Refusal: googleFailed}
+		return Returned{Carried: url.Values{}}
 	}
-	failed := Returned{Carried: kept, Refusal: googleFailed}
+	failed := Returned{Carried: kept}
 	query := r.URL.Query()
 	if kept.Get("state") == "" || subtle.ConstantTimeCompare([]byte(kept.Get("state")), []byte(query.Get("state"))) != 1 || query.Get("code") == "" {
 		return failed
 	}
-	email, err := g.emailOf(r.Context(), query.Get("code"), kept.Get("verifier"), addressOf(r, callback))
+	email, err := g.emailOf(r.Context(), query.Get("code"), kept.Get("verifier"), returnAddress(r, callback))
 	if err != nil {
 		g.log.Warn("signing in with Google did not finish", "error", err)
 		return failed
@@ -165,9 +172,9 @@ func keepGoogleCookie(w http.ResponseWriter, callback, value string, lasts time.
 		SameSite: http.SameSiteLaxMode})
 }
 
-// addressOf is path on the address r came to, which Google must know as one of the client's return addresses: each instance answers HTTPS itself,
+// returnAddress is path on the address r came to, which Google must know as one of the client's return addresses: each instance answers HTTPS itself,
 // with no proxy in front (D7).
-func addressOf(r *http.Request, path string) string {
+func returnAddress(r *http.Request, path string) string {
 	scheme := "https"
 	if r.TLS == nil {
 		scheme = "http"
@@ -191,27 +198,63 @@ func randomText() string {
 
 // MapGoogle routes POST /auth/google/finish, open with no session: the app's last step, trading the code REDIX's return page handed it for a
 // session (R8).
-func MapGoogle(router *web.Router, sessions Sessions, codes Codes) {
-	// Trades the code Google's return page handed the app, with the verifier whose challenge the app began with, for a session as a sign-in
-	// answers it; googleFailed for a wrong, spent or expired code or verifier, accountLocked for a locked account (redix-api #188 R6, R8).
-	router.Handle("POST", "/auth/google/finish", func(w http.ResponseWriter, r *http.Request) {
-		var request googleFinish
-		if !web.Read(w, r, &request) {
-			return
-		}
-		taken, err := codes.TakeHandOff(r.Context(), request.UserID, request.Code, request.Verifier)
-		if err != nil || !taken {
-			sessions.reply(w, r, Opened{}, googleFailed, err, http.StatusUnauthorized)
-			return
-		}
-		opened, refusal, err := sessions.SignInByGoogle(r.Context(), request.UserID)
-		sessions.reply(w, r, opened, refusal, err, http.StatusUnauthorized)
-	})
+func MapGoogle(router *web.Router, s Sessions) {
+	router.Handle("POST", "/auth/google/finish", s.finishGoogle)
 }
 
-// googleFinish is the body POST /auth/google/finish reads: whose code it is, the code, and the verifier whose challenge the app began with.
+// googleFinish is the body POST /auth/google/finish reads: the code the app was handed, the verifier whose challenge it began with, and its
+// install.
 type googleFinish struct {
-	UserID   uuid.UUID `json:"userId"`
-	Code     string    `json:"code"`
-	Verifier string    `json:"verifier"`
+	Code     string `json:"code"`
+	Verifier string `json:"verifier"`
+	Install  string `json:"install"`
+}
+
+// finishGoogle trades the code Google's return page handed the app, with the verifier whose challenge the app began with, for a session as a
+// sign-in answers it; googleFailed (401) for a wrong, spent or expired code or verifier (redix-api #188 R8).
+func (s Sessions) finishGoogle(w http.ResponseWriter, r *http.Request) {
+	var request googleFinish
+	if !web.Read(w, r, &request) {
+		return
+	}
+	if len(request.Install) > InstallMaxLength {
+		problem.Status(w, r, http.StatusBadRequest)
+		return
+	}
+	ctx, now := r.Context(), moment.Of(s.clock.Now())
+	var opened Opened
+	err := s.database.InTx(ctx, func(q *store.Queries) error {
+		address, err := q.TakeGoogleCode(ctx, store.TakeGoogleCodeParams{CodeHash: hashOf(request.Code + ChallengeOf(request.Verifier)), NowAt: now})
+		if errors.Is(err, sql.ErrNoRows) {
+			return changes.Refuse(http.StatusUnauthorized, googleFailed)
+		}
+		if err != nil {
+			return err
+		}
+		opened, err = s.open(ctx, q, address, request.Install, history.SignInByGoogle, now)
+		return err
+	})
+	s.reply(w, r, opened, err)
+}
+
+// SignInByGoogle opens a session on a new device, install's, for whoever holds address, the email Google proved (redix-api #188 R4, #190 R20): the
+// web's way in by Google.
+func (s Sessions) SignInByGoogle(ctx context.Context, address, install string) (Opened, error) {
+	var opened Opened
+	err := s.database.InTx(ctx, func(q *store.Queries) error {
+		var err error
+		opened, err = s.open(ctx, q, address, install, history.SignInByGoogle, moment.Of(s.clock.Now()))
+		return err
+	})
+	return opened, err
+}
+
+// HandOff is the code REDIX's return page hands the app once Google proved address: good once, for 2 minutes, and only for the app holding the
+// verifier of challenge, so a code another app catches opens nothing (redix-api #188 R8). The ended ones go.
+func (s Sessions) HandOff(ctx context.Context, address, challenge string) (string, error) {
+	code, now := randomText(), moment.Of(s.clock.Now())
+	return code, s.database.InTx(ctx, func(q *store.Queries) error {
+		return errors.Join(q.DeleteGoogleCodesBefore(ctx, now), q.AddGoogleCode(ctx, store.AddGoogleCodeParams{CodeHash: hashOf(code + challenge),
+			Address: address, ExpiresAt: moment.Of(now.Add(handOffLifetime))}))
+	})
 }

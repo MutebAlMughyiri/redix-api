@@ -24,9 +24,9 @@ const key = "dGVzdC1rZXktZm9yLWdvLWJhY2tlbmQtb25seS0zMmI="
 func TestR11_AnEnvironmentsOwnSettingWinsOverTheShared(t *testing.T) {
 	got, err := Read(lookupIn(map[string]string{
 		"REDIX_Environment": "QA", "REDIX_Jwt__SigningKey": key,
-		"REDIX_Admin__Username": "shared-admin", "REDIX_QA_Admin__Username": "real-admin", "REDIX_Urls": "http://127.0.0.1:5012",
+		"REDIX_Admin__Email": "shared@redix.example", "REDIX_QA_Admin__Email": "qa@redix.example", "REDIX_Urls": "http://127.0.0.1:5012",
 	}), nil)
-	if err != nil || got.AdminUsername != "real-admin" || got.Urls != "http://127.0.0.1:5012" || got.Environment != "QA" {
+	if err != nil || got.AdminEmail != "qa@redix.example" || got.Urls != "http://127.0.0.1:5012" || got.Environment != "QA" {
 		t.Errorf("%+v %v", got, err)
 	}
 }
@@ -36,8 +36,8 @@ func TestR11_WhatIsNotSetTakesDotNetsDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Environment != "Production" || got.Urls != "http://0.0.0.0:5012" || got.RegistrationsPerHour != 5 || got.EmailCodesPerHour != 5 ||
-		got.SignIn != (SignIn{SessionIdle: 12 * time.Hour, WebSessionIdle: 10 * time.Minute, WrongPasswordsBeforeLock: 5, LockDuration: 15 * time.Minute, PasswordMinimumLength: 8}) {
+	if got.Environment != "Production" || got.Urls != "http://0.0.0.0:5012" || got.SessionIdle != 12*time.Hour || got.WebSessionIdle != 12*time.Hour ||
+		got.Rations != RationsDefaults {
 		t.Errorf("%+v", got)
 	}
 	if !strings.Contains(got.AttachmentsFolder, "Redix") || !strings.HasSuffix(got.AttachmentsFolder, "Attachments") {
@@ -61,7 +61,7 @@ func TestR11_DevAndQaTakeWhatTheirSettingsFilesNamedEachWithItsOwnDatabaseAndASe
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dev.Urls != "http://127.0.0.1:5010" || dev.AdminUsername != "dev-admin" || dev.RegistrationsPerHour != 100000 || dev.EmailCodesPerHour != 100000 ||
+	if dev.Urls != "http://127.0.0.1:5010" || dev.AdminEmail != "" || dev.Rations.CodesPerCaller != 100000 || dev.Rations.CodesWait != 0 ||
 		filepath.Base(dev.DatabasePath) != "RedixDev.db" {
 		t.Errorf("Dev read %+v", dev)
 	}
@@ -69,7 +69,7 @@ func TestR11_DevAndQaTakeWhatTheirSettingsFilesNamedEachWithItsOwnDatabaseAndASe
 	if err != nil {
 		t.Fatal(err)
 	}
-	if qa.Urls != "http://0.0.0.0:6000" || qa.AdminUsername != "real-admin" || qa.RegistrationsPerHour != 5 || filepath.Base(qa.DatabasePath) != "RedixQA.db" {
+	if qa.Urls != "http://0.0.0.0:6000" || qa.Rations != RationsDefaults || filepath.Base(qa.DatabasePath) != "RedixQA.db" {
 		t.Errorf("QA read %+v", qa)
 	}
 }
@@ -77,15 +77,15 @@ func TestR11_DevAndQaTakeWhatTheirSettingsFilesNamedEachWithItsOwnDatabaseAndASe
 // Prod answers HTTPS on the domain its settings name and keeps its data and certificate where deploy/setup.sh lays them out (#145 D1).
 func TestR11_ProdAnswersOnItsDomainAndKeepsItsDataWhereTheDeployLaysItOut(t *testing.T) {
 	prod, err := Read(lookupIn(map[string]string{
-		"REDIX_Environment": "Prod", "REDIX_Jwt__SigningKey": key, "REDIX_Prod_Admin__Username": "owner", "REDIX_Domain": "redix.example",
+		"REDIX_Environment": "Prod", "REDIX_Jwt__SigningKey": key, "REDIX_Prod_Admin__Email": "owner@redix.example", "REDIX_Domain": "redix.example",
 		"REDIX_Urls": "https://:8443;http://:80",
 	}), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if prod.Urls != "https://:8443;http://:80" || prod.Domain != "redix.example" || prod.CertificatesFolder != "/var/lib/redix/certificates" || prod.DatabasePath != "/var/lib/redix/prod/redix.db" ||
-		prod.AttachmentsFolder != "/var/lib/redix/prod/attachments" || prod.EmailFolder != "/var/lib/redix/prod/emails" || prod.AdminUsername != "owner" ||
-		prod.RegistrationsPerHour != 5 {
+		prod.AttachmentsFolder != "/var/lib/redix/prod/attachments" || prod.EmailFolder != "/var/lib/redix/prod/emails" || prod.AdminEmail != "owner@redix.example" ||
+		prod.Rations.EmailsADay != 70 || prod.Rations.NewcomerEmailsADay != 20 {
 		t.Errorf("Prod read %+v", prod)
 	}
 }
@@ -134,8 +134,8 @@ func TestNFR09_TheSessionTimeoutIsTheConfigFilesAndRefusesWhatIsNoDuration(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.SignIn.SessionIdle != 30*time.Minute {
-		t.Errorf("30m: %v", got.SignIn.SessionIdle)
+	if got.SessionIdle != 30*time.Minute {
+		t.Errorf("30m: %v", got.SessionIdle)
 	}
 	for _, wrong := range []string{"12", "0h", "-1h", "soon"} {
 		if _, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__IdleTimeout": wrong}), nil); err == nil {
@@ -144,33 +144,34 @@ func TestNFR09_TheSessionTimeoutIsTheConfigFilesAndRefusesWhatIsNoDuration(t *te
 	}
 }
 
-// #97 D1 (the owner, 24 Nov 2026): the wrong passwords that lock an account, how long it stays locked and the shortest password are each
-// instance's config file's, as the session timeout is, and a value that is no number above zero stops the API from starting.
-func TestR97_TheSignInPolicyIsTheConfigFilesAndRefusesWhatIsNoValue(t *testing.T) {
-	got, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_SignIn__WrongPasswordsBeforeLock": "3", "REDIX_SignIn__LockDuration": "1h",
-		"REDIX_Passwords__MinimumLength": "12"}), nil)
+// redix-api #190 R11, B1 to B5, B7, #97 D1: how many codes and emails an instance sends is its own settings', each a number above zero - the wait,
+// a duration - and a value that is none stops the API from starting.
+func TestR190_R11_TheRationsAreTheInstancesSettingsAndRefuseWhatIsNoValue(t *testing.T) {
+	got, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_EmailCodes__PermitsPerHour": "1", "REDIX_EmailCodes__PerAddressAnHour": "2",
+		"REDIX_EmailCodes__PerAddressADay": "3", "REDIX_EmailCodes__AddressesPerDevice": "4", "REDIX_EmailCodes__Wait": "30s", "REDIX_Email__DailyLimit": "6",
+		"REDIX_Email__NewcomerDailyLimit": "5"}), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.SignIn.WrongPasswordsBeforeLock != 3 || got.SignIn.LockDuration != time.Hour || got.SignIn.PasswordMinimumLength != 12 {
-		t.Errorf("%+v", got.SignIn)
+	if got.Rations != (Rations{CodesPerCaller: 1, CodesPerAddressAnHour: 2, CodesPerAddressADay: 3, LoginsPerInstall: 4, CodesWait: 30 * time.Second, EmailsADay: 6,
+		NewcomerEmailsADay: 5}) {
+		t.Errorf("%+v", got.Rations)
 	}
-	for variable, wrong := range map[string]string{"REDIX_SignIn__WrongPasswordsBeforeLock": "0", "REDIX_SignIn__LockDuration": "15",
-		"REDIX_Passwords__MinimumLength": "eight"} {
-		if _, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, variable: wrong}), nil); err == nil {
-			t.Errorf("%s=%s was taken", variable, wrong)
+	for variable, wrong := range map[string]string{"REDIX_EmailCodes__PermitsPerHour": "0", "REDIX_Email__DailyLimit": "many", "REDIX_EmailCodes__Wait": "60"} {
+		if _, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, variable: wrong}), nil); err == nil || !strings.Contains(err.Error(), variable) {
+			t.Errorf("%s=%s: %v", variable, wrong, err)
 		}
 	}
 }
 
-// NFR-09 (the owner, 25 Nov 2026): the web's session timeout is its own setting, 10 minutes to start with, and the web's sign-in takes it.
-func TestR16_TheWebsSessionTimeoutIsItsOwnSettingAndTheWebTakesIt(t *testing.T) {
+// NFR-09 (the owner, 25 Nov 2026): the web's session timeout is its own setting, 12 hours to start with (redix-api #190 Q1).
+func TestR16_TheWebsSessionTimeoutIsItsOwnSetting(t *testing.T) {
 	got, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__WebIdleTimeout": "20m"}), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.SignIn.WebSessionIdle != 20*time.Minute || got.SignIn.ForTheWeb().SessionIdle != 20*time.Minute || got.SignIn.SessionIdle != 12*time.Hour {
-		t.Errorf("%+v", got.SignIn)
+	if got.WebSessionIdle != 20*time.Minute || got.SessionIdle != 12*time.Hour {
+		t.Errorf("%+v", got)
 	}
 	if _, err := Read(lookupIn(map[string]string{"REDIX_Jwt__SigningKey": key, "REDIX_Sessions__WebIdleTimeout": "ten"}), nil); err == nil {
 		t.Error("a web timeout that is no duration was taken")
@@ -184,7 +185,7 @@ func TestR186_R1_TheServerReadsItsSettingsFromItsDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Urls != "http://127.0.0.1:6000" || got.EmailFrom != "no-reply@redix.example" || got.SignIn.WebSessionIdle != 20*time.Minute || len(got.Given) != 0 {
+	if got.Urls != "http://127.0.0.1:6000" || got.EmailFrom != "no-reply@redix.example" || got.WebSessionIdle != 20*time.Minute || len(got.Given) != 0 {
 		t.Errorf("%+v", got)
 	}
 }
@@ -224,22 +225,17 @@ func TestR186_R6_AnEnvironmentValueWinsAndIsSaved(t *testing.T) {
 	}
 }
 
-// redix-api #186 R7: the first admin's password, and where the database is, are never kept: neither a variable nor a settings file hands them
-// to the database.
-func TestR186_R7_TheFirstAdminsPasswordIsNeverSaved(t *testing.T) {
-	got, err := Read(lookupIn(map[string]string{"REDIX_Environment": "Prod", "REDIX_Jwt__SigningKey": key, "REDIX_Prod_Admin__Password": "first",
-		"REDIX_Database__Path": "/var/lib/redix/prod/redix.db"}), nil)
+// redix-api #186 R7: where the database is is never kept: neither a variable nor a settings file hands it to the database.
+func TestR186_R7_WhereTheDatabaseIsIsNeverSaved(t *testing.T) {
+	got, err := Read(lookupIn(map[string]string{"REDIX_Environment": "Prod", "REDIX_Jwt__SigningKey": key, "REDIX_Database__Path": "/var/lib/redix/prod/redix.db"}), nil)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if _, kept := got.Given["Admin__Password"]; kept || got.AdminPassword != "first" {
-		t.Errorf("given %v, admin password %q", got.Given, got.AdminPassword)
 	}
 	if _, kept := got.Given["Database__Path"]; kept {
 		t.Errorf("given %v", got.Given)
 	}
-	file := "REDIX_Environment=Prod\nREDIX_Prod_Admin__Password=first\nREDIX_Database__Path=/x.db\nREDIX_Prod_Admin__Username=prod-admin\n"
-	if kept := Kept(file, lookupIn(map[string]string{"REDIX_Environment": "Prod"})); !maps.Equal(kept, map[string]string{"Admin__Username": "prod-admin"}) {
+	file := "REDIX_Environment=Prod\nREDIX_Database__Path=/x.db\nREDIX_Prod_Admin__Email=prod@redix.example\n"
+	if kept := Kept(file, lookupIn(map[string]string{"REDIX_Environment": "Prod"})); !maps.Equal(kept, map[string]string{"Admin__Email": "prod@redix.example"}) {
 		t.Errorf("kept %v", kept)
 	}
 }

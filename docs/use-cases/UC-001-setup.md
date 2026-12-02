@@ -13,7 +13,7 @@
 | `GET /health` | Answers `Healthy` when the API runs and reaches the database | No |
 | `GET /translations/{language}` | Every word of `ar` or `en` in one bundle, with an ETag; `304` while unchanged, `404` for another language | No: the sign-in screen needs its words |
 | `GET /swagger`, `GET /openapi/v1.json` | Swagger UI on the OpenAPI document of every route, generated from the Go code: its path, what it reads, what it answers with each status, the codes it refuses with, the permission it needs (#142) | No; served in Dev and QA only, never Prod |
-| `GET /privacy`, `GET /terms` | The privacy policy and the terms of use, one copy each, in Arabic and English (redix-api #143) | No: the stores link to them, and a person reads them before registering |
+| `GET /privacy`, `GET /terms` | The privacy policy and the terms of use, one copy each, in Arabic and English (redix-api #143) | No: the stores link to them, and the app's and the web's Settings open them |
 
 ## Tables
 
@@ -23,8 +23,6 @@
 | `translations` | The word's value in each language, unique per key and language |
 
 ## Rules and where they live
-
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/<Class>.<name>`; one named `Test…` is Go's own.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
@@ -44,7 +42,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | Every error answer carries a code, a bare status's too: `notFound`, `unexpected`, ... (#150 R1, R7) | `problem.Status` | `TestN16_R7_ABareNotFoundIsProblemDetailsAsUseStatusCodePagesWroteItWithItsCode`, `TestR1_R3_D1_ARefusalAnswersItsCodeAndIsKeptWithItsTraceRouteAndWhoAsked` |
 | Every answer carries its trace id as `X-Trace-Id`, a problem's in its body too; the app's own `traceparent` keeps its trace id (#150 R2, R10) | `problem.Traced` | `TestR10_AnAnswerKeepsTheTraceIdOfTheAppsTraceparent` |
 | Every request writes one log line: method, route with its ids named `{id}`, status, code, time taken, user, project, trace id (#150 R5) | `incidents.Recorded` | `TestR5_EveryRequestWritesOneLogLineAndASuccessIsNoIncident` |
-| Every answer of 400 or more is kept in `incidents.db`, refusals included, with its trace id, route, code and who asked; never a password, code or file (#150 R3, R11, D1) | `incidents.Recorded` | `TestR1_R3_D1_ARefusalAnswersItsCodeAndIsKeptWithItsTraceRouteAndWhoAsked` |
+| Every answer of 400 or more is kept in `incidents.db`, refusals included, with its trace id, route, code and who asked; never a code or a file (#150 R3, R11, D1) | `incidents.Recorded` | `TestR1_R3_D1_ARefusalAnswersItsCodeAndIsKeptWithItsTraceRouteAndWhoAsked` |
 | A panic is answered 500 with its code and trace id, and kept with its stack (#150 R6) | `incidents.Recorded` | `TestR6_APanicAnswers500WithItsCodeAndTraceIdAndIsKeptWithItsStack` |
 | An incident the file cannot take is still in the log (#150 R8) | `incidents.Recorded` | `TestR8_AnIncidentTheFileCannotTakeIsStillInTheLog` |
 | An incident is kept 90 days (#150 R12) | `incidents.Store` | `TestR12_AnIncidentPastNinetyDaysGoesWhenTheNextIsKept` |

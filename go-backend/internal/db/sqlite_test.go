@@ -32,11 +32,11 @@ func count(t *testing.T, db DB, query string) int {
 
 func TestR19_ANewDatabaseHoldsEveryTableIndexAndTrigger(t *testing.T) {
 	db := open(t)
-	if got := count(t, db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'goose_db_version'"); got != 66 {
-		t.Errorf("tables: %d, want 66", got)
+	if got := count(t, db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'goose_db_version'"); got != 68 {
+		t.Errorf("tables: %d, want 68", got)
 	}
-	if got := count(t, db, "SELECT count(*) FROM sqlite_schema WHERE type = 'index' AND sql IS NOT NULL"); got != 117 {
-		t.Errorf("indexes: %d, want 117", got)
+	if got := count(t, db, "SELECT count(*) FROM sqlite_schema WHERE type = 'index' AND sql IS NOT NULL"); got != 116 {
+		t.Errorf("indexes: %d, want 116", got)
 	}
 	if got := count(t, db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'goose_db_version' AND sql NOT LIKE '%) STRICT'"); got != 0 {
 		t.Errorf("tables not STRICT: %d", got)
@@ -74,8 +74,8 @@ func TestR87_5_EveryForeignKeyLeadsAnIndexAndEveryEnumColumnKeysItsLookupTable(t
 
 func TestR31_ANewDatabaseStartsWithItsWordsAndLookups(t *testing.T) {
 	db := open(t)
-	if got := count(t, db, "SELECT count(*) FROM translations"); got != 2074 {
-		t.Errorf("words: %d, want 2074", got)
+	if got := count(t, db, "SELECT count(*) FROM translations"); got != 1996 {
+		t.Errorf("words: %d, want 1996", got)
 	}
 	if got := count(t, db, "SELECT count(*) FROM lk_entry_kind"); got != 5 {
 		t.Errorf("entry kinds: %d, want 5", got)
@@ -106,8 +106,8 @@ func TestAC21_1_HistoryIsNeverChangedOrDeleted(t *testing.T) {
 	db := open(t)
 	ctx := context.Background()
 	for _, setUp := range []string{
-		`INSERT INTO users (id, username, display_name, mobile, password_hash, must_change_password, failed_sign_ins, locked_until, created_at)
-			VALUES ('0193a1b2-0000-7000-8000-000000000001', 'dev-admin', 'Dev', '', '', 0, 0, '1900-01-01T00:00:00.0000000Z', '2026-11-16T10:00:00.0000000Z')`,
+		`INSERT INTO users (id, display_name, mobile, created_at, email)
+			VALUES ('0193a1b2-0000-7000-8000-000000000001', 'Dev', '', '2026-11-16T10:00:00.0000000Z', 'dev@example.test')`,
 		`INSERT INTO history (at, project_id, user_id, action, table_name, record_id, before, after)
 			VALUES ('2026-11-16T10:00:00.0000000Z', '00000000-0000-0000-0000-000000000000', '0193a1b2-0000-7000-8000-000000000001',
 			(SELECT name FROM lk_history_action ORDER BY id LIMIT 1), 'Users', '0193a1b2-0000-7000-8000-000000000001', '{}', '{}')`,

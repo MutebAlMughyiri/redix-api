@@ -25,11 +25,11 @@ type Routes struct {
 // shapes a project's structure saves it as a template. A template's tables are shaped through the structure's own routes, by its id.
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	t := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
-	router.Handle("GET", "/templates", gate.Working(t.list))
-	router.Handle("POST", "/templates", gate.Working(t.create))
+	router.Handle("GET", "/templates", gate.SignedIn(t.list))
+	router.Handle("POST", "/templates", gate.SignedIn(t.create))
 	router.Handle("POST", "/projects/{projectId:guid}/save-as-template", gate.Needs(access.ManageStructure, t.saveAs))
-	router.Handle("PUT", "/templates/{templateId:guid}", gate.Working(t.rename))
-	router.Handle("DELETE", "/templates/{templateId:guid}", gate.Working(t.delete))
+	router.Handle("PUT", "/templates/{templateId:guid}", gate.SignedIn(t.rename))
+	router.Handle("DELETE", "/templates/{templateId:guid}", gate.SignedIn(t.delete))
 }
 
 // nameRequest is the name a template is given.

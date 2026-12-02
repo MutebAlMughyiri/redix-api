@@ -41,7 +41,7 @@ func NewGate(tokens credentials.Tokens, database db.DB, book *Book, log *slog.Lo
 	return &Gate{tokens: tokens, read: database.Queries(), book: book, log: log}
 }
 
-// SignedIn lets through anyone signed in on an open device, a temporary password too: changing it is all such a session may do (MayChangePassword).
+// SignedIn lets through anyone signed in on an open device, the policy of every route not open to all.
 func (g *Gate) SignedIn(next Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if caller, ok := g.caller(w, r); ok {
@@ -50,20 +50,9 @@ func (g *Gate) SignedIn(next Handler) http.HandlerFunc {
 	}
 }
 
-// Working lets through anyone signed in with no temporary password left to change (AC-02.1), the policy of every route not open to all.
-func (g *Gate) Working(next Handler) http.HandlerFunc {
-	return g.SignedIn(func(w http.ResponseWriter, r *http.Request, caller Caller) {
-		if caller.MustChangePassword {
-			problem.Status(w, r, http.StatusForbidden)
-			return
-		}
-		next(w, r, caller)
-	})
-}
-
-// Needs lets through a working caller who holds permission in the route's {projectId}, or everywhere when the route names no project (FR-03).
+// Needs lets through a signed-in caller who holds permission in the route's {projectId}, or everywhere when the route names no project (FR-03).
 func (g *Gate) Needs(permission Permission, next Handler) http.HandlerFunc {
-	return g.Working(func(w http.ResponseWriter, r *http.Request, caller Caller) {
+	return g.SignedIn(func(w http.ResponseWriter, r *http.Request, caller Caller) {
 		projectID, _ := uuid.Parse(r.PathValue("projectId"))
 		if !caller.Access.Holds(projectID, permission) {
 			g.log.Info("refused", "userId", caller.UserID, "projectId", projectID, "path", r.URL.Path, "permission", permission)
@@ -74,7 +63,7 @@ func (g *Gate) Needs(permission Permission, next Handler) http.HandlerFunc {
 	})
 }
 
-// Changes lets through a working caller who holds permission in the route's {projectId}, as Needs does, unless the project is finished: a finished
+// Changes lets through a signed-in caller who holds permission in the route's {projectId}, as Needs does, unless the project is finished: a finished
 // project is read-only, and every change to it answers projectFinished (409, AC-04.1, ProjectChanges).
 func (g *Gate) Changes(permission Permission, next Handler) http.HandlerFunc {
 	return g.Needs(permission, func(w http.ResponseWriter, r *http.Request, caller Caller) {

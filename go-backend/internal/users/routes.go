@@ -17,27 +17,24 @@ import (
 	"github.com/google/uuid"
 )
 
-// Routes keeps people and who is in each project: editing a person and resetting their password (UC-007), and a project's members, its users and
+// Routes keeps people and who is in each project: editing a person (UC-007) and oneself (redix-api #190 D12), and a project's members, its users and
 // what each may do there (FR-02, BR-29 to BR-33, #120, #126).
 type Routes struct {
 	database db.DB
 	writer   changes.Writer
-	// shortest is the shortest password the config file allows (REDIX_Passwords__MinimumLength, #97 D1).
-	shortest int
 }
 
-// Map routes PUT /users/{userId} and POST /users/{userId}/reset-password for a working session; GET /projects/{projectId}/members for whoever reads
-// the project; and the project's users routes for whoever manages its users.
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, shortest int) {
-	u := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, shortest: shortest}
+// Map routes PUT /users/{userId} and PUT /me for a signed-in person; GET /projects/{projectId}/members for whoever reads the project; and the
+// project's users routes for whoever manages its users.
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
+	u := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	u.mapRequests(router, gate)
-	router.Handle("PUT", "/users/{userId:guid}", gate.Working(u.edit))
-	router.Handle("POST", "/users/{userId:guid}/reset-password", gate.Working(u.resetPassword))
+	router.Handle("PUT", "/users/{userId:guid}", gate.SignedIn(u.edit))
+	router.Handle("PUT", "/me", gate.SignedIn(u.editMine))
 	router.Handle("GET", "/projects/{projectId:guid}/members", gate.Needs(access.ReadProject, u.members))
 	manage := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ManageUsers, handler) }
 	router.Handle("GET", "/projects/{projectId:guid}/users", manage(u.list))
 	router.Handle("POST", "/projects/{projectId:guid}/users", manage(u.create))
-	router.Handle("POST", "/projects/{projectId:guid}/users/existing", manage(u.addExisting))
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", manage(u.give))
 	router.Handle("DELETE", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", manage(u.take))
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/tables", manage(u.seeTables))
@@ -53,7 +50,8 @@ type editUserRequest struct {
 	Email       string `json:"email"`
 }
 
-// edit changes a person's name, mobile and email (UC-007): invalidName, invalidMobile, emailInvalid (400) or emailTaken (409).
+// edit changes a person's name, mobile and email (UC-007): invalidName, invalidMobile, emailInvalid (400), mobileTaken or emailTaken
+// (409).
 func (u Routes) edit(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request editUserRequest
 	if !web.Read(w, r, &request) {
@@ -64,21 +62,21 @@ func (u Routes) edit(w http.ResponseWriter, r *http.Request, caller access.Calle
 	})
 }
 
-// resetPasswordRequest is the body POST /users/{userId}/reset-password (UC-007) reads.
-type resetPasswordRequest struct {
-	TemporaryPassword string `json:"temporaryPassword"`
+// editMineRequest is the body PUT /me (UC-010) reads.
+type editMineRequest struct {
+	DisplayName string `json:"displayName"`
+	Mobile      string `json:"mobile"`
 }
 
-// resetPassword gives a person a temporary password they must change at their next sign-in, signing out every device of theirs (UC-007):
-// weakPassword (400) when it does not keep the policy.
-func (u Routes) resetPassword(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request resetPasswordRequest
+// editMine changes the signed-in person's own name and mobile (redix-api #190 R2, D12): invalidName, invalidMobile (400) or mobileTaken (409); 204.
+func (u Routes) editMine(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	var request editMineRequest
 	if !web.Read(w, r, &request) {
 		return
 	}
-	u.changeUser(w, r, caller, func(c changes.Change, userID uuid.UUID) error {
-		return ResetTemporary(c, caller, userID, request.TemporaryPassword, u.shortest)
-	})
+	if !changes.Answered(w, r, u.writer.Run(r.Context(), uuid.Nil, caller, func(c changes.Change) error { return EditMine(c, request.DisplayName, request.Mobile) })) {
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 // changeUser runs a change to the person the route names and answers them with all their projects (UsersEndpoints.ChangeAsync).
@@ -113,8 +111,9 @@ func (u Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	web.JSON(w, r, http.StatusOK, views)
 }
 
-// create adds a new person to the project with a temporary password, ReadProject and the permissions ticked, the tables unticked and a role name
-// (FR-02): invalidRoleName, invalidPermission, unknownTable, the details' and the email's refusals, or usernameTaken (409); 201 with them.
+// create adds a person to the project by their email, an account made for one none holds (redix-api #190 D11), with ReadProject and the permissions
+// ticked, the tables unticked and a role name (FR-02): invalidRoleName, invalidPermission, unknownTable, invalidName, invalidMobile, emailInvalid
+// (400), mobileTaken, alreadyInProject or adminNotAdded (409); 201 with them.
 func (u Routes) create(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request NewPerson
 	if !web.Read(w, r, &request) {
@@ -122,35 +121,13 @@ func (u Routes) create(w http.ResponseWriter, r *http.Request, caller access.Cal
 	}
 	var created uuid.UUID
 	if !u.writer.Write(w, r, caller, func(c changes.Change) (err error) {
-		created, err = Create(c, request, u.shortest)
+		created, err = Create(c, request)
 		return err
 	}) {
 		return
 	}
 	w.Header().Set("Location", "/users/"+created.String())
 	u.answerInProject(w, r, http.StatusCreated, web.ID(r, "projectId"), created)
-}
-
-// addExistingUserRequest is the body POST /projects/{projectId}/users/existing (UC-008) reads.
-type addExistingUserRequest struct {
-	Username string `json:"username"`
-}
-
-// addExisting adds a person already in REDIX, by username, to the project with ReadProject: unknownUser (404) for nobody of that name, or an admin.
-func (u Routes) addExisting(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request addExistingUserRequest
-	if !web.Read(w, r, &request) {
-		return
-	}
-	projectID := web.ID(r, "projectId")
-	var userID uuid.UUID
-	if !u.writer.Write(w, r, caller, func(c changes.Change) (err error) {
-		userID, err = AddExisting(c, request.Username)
-		return err
-	}) {
-		return
-	}
-	u.answerInProject(w, r, http.StatusOK, projectID, userID)
 }
 
 // give ticks a permission for someone in the project: 404 when they are not in it, invalidPermission (400) for one that is not a project's.

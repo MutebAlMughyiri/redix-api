@@ -18,19 +18,13 @@ import (
 // would refuse, the API staying the second layer (the owner, 23 Nov 2026; redix-api #107 R5). One owner per kind of field, which every form with
 // such a field asks.
 
-// newPassword is what a new password's field holds the browser to, the API's users.KeepsPolicy (UC-007, redix-api #107 R5): at least the
-// instance's shortest, a letter and a digit. That it is not the username only the API checks.
-func (p page) newPassword() templ.Attributes {
-	return templ.Attributes{"minlength": strconv.Itoa(p.passwordMinimum), "pattern": `(?=.*\p{L})(?=.*\p{Nd}).*`}
-}
-
-// mobileField is what a mobile's field holds the browser to, a person's on New user, Edit and registration (UC-007, redix-api #107 R5): at most
+// mobileField is what a mobile's field holds the browser to, a person's on New user, Edit and My name and mobile (UC-007, redix-api #107 R5): at most
 // users.MobileMaxLength characters, digits after one plus, as the API's users.IsAcceptableMobile.
 func mobileField() templ.Attributes {
 	return templ.Attributes{"maxlength": strconv.Itoa(users.MobileMaxLength), "pattern": "[+]?" + digits + "*"}
 }
 
-// codeField is what a code's field holds the browser to, Forgot password's and My email's (AC-02.8, AC-56.1, redix-api #107 R5): the API's
+// codeField is what a code's field holds the browser to, the sign-in's and My email's (UC-002, AC-56.1, redix-api #107 R5): the API's
 // CodeDigits digits, so a code that cannot be right spends none of the tries the API counts.
 func codeField() templ.Attributes {
 	length := strconv.Itoa(auth.CodeDigits)
