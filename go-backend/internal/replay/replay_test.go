@@ -148,7 +148,6 @@ var readTheDatabase = []string{
 // ranAtOnce are the tests that send requests at the same moment, whose outcome - which entry took which number - is the order they reached .NET's
 // database, which a replay one request at a time cannot repeat; each is ported by hand.
 var ranAtOnce = []string{
-	"EntryNumberTests.G1_EntriesArrivingAtTheSameMomentEachTakeANumberOfTheirOwn",
 	"PasswordResetTests.D3_TriesSentAtOnceCheckNoMoreGuessesThanACodeAllows",
 }
 
