@@ -172,6 +172,20 @@ func (b *Browser) serve(n int64, request *http.Request, headers ...string) (*htt
 	return recorder, failed
 }
 
+// EachCallFails is SendFailing with the database failing the request's first call, then its second, and so on, wanting 500 each time, until a
+// request in which no call failed, whose answer it is: every branch answering a failed database runs, and the History net checks that none
+// changed anything (redix-api #141 D1, #178 D3).
+func (b *Browser) EachCallFails(method, path string, form url.Values, headers ...string) *httptest.ResponseRecorder {
+	b.api.t.Helper()
+	for n := int64(1); ; n++ {
+		answered, failed := b.SendFailing(n, method, path, form, headers...)
+		if !failed {
+			return answered
+		}
+		wantFailed(b.api.t, method, path, n, answered)
+	}
+}
+
 // Cookie is the value of the browser's cookie called name; "" when it holds none.
 func (b *Browser) Cookie(name string) string { return b.cookies[name] }
 
@@ -202,14 +216,51 @@ func (a *API) SendFailing(n int64, method, path, body string, headers ...string)
 	return recorder, failed
 }
 
+// EachCallFails is SendFailing with the database failing the request's first call, then its second, and so on, wanting 500 each time, until a
+// request in which no call failed, whose answer it is: every branch answering a failed database runs, and the History net checks that none
+// changed anything (redix-api #141 D1, #178 D3).
+func (a *API) EachCallFails(method, path, body string, headers ...string) *httptest.ResponseRecorder {
+	a.t.Helper()
+	for n := int64(1); ; n++ {
+		answered, failed := a.SendFailing(n, method, path, body, headers...)
+		if !failed {
+			return answered
+		}
+		wantFailed(a.t, method, path, n, answered)
+	}
+}
+
+// wantFailed reports answered unless it is the 500 a request answers when the database failed its nth call.
+func wantFailed(t *testing.T, method, path string, n int64, answered *httptest.ResponseRecorder) {
+	t.Helper()
+	if answered.Code != http.StatusInternalServerError {
+		t.Errorf("%s %s, the database failing at its call %d: %d %s", method, path, n, answered.Code, answered.Body.String())
+	}
+}
+
 // Ask is Send as token - none when "" - with the status and the JSON answer.
 func (a *API) Ask(method, path, body, token string) (int, any) {
 	a.t.Helper()
-	var headers []string
-	if token != "" {
-		headers = []string{"Authorization", "Bearer " + token}
+	return answerOf(a.Send(method, path, body, bearer(token)...))
+}
+
+// AskEachCallFailing is Ask sent through EachCallFails: the database fails each of the request's calls in turn before the answer counted
+// (redix-api #178 D3).
+func (a *API) AskEachCallFailing(method, path, body, token string) (int, any) {
+	a.t.Helper()
+	return answerOf(a.EachCallFails(method, path, body, bearer(token)...))
+}
+
+// bearer is the header carrying token, none when it is "".
+func bearer(token string) []string {
+	if token == "" {
+		return nil
 	}
-	answered := a.Send(method, path, body, headers...)
+	return []string{"Authorization", "Bearer " + token}
+}
+
+// answerOf is answered's status and its JSON answer.
+func answerOf(answered *httptest.ResponseRecorder) (int, any) {
 	var answer any
 	_ = json.Unmarshal(answered.Body.Bytes(), &answer)
 	return answered.Code, answer

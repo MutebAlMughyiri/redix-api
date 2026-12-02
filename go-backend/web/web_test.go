@@ -4596,10 +4596,10 @@ func TestWeb_R111_MoreInfoSavesTheProjectAsATemplate(t *testing.T) {
 	w := newWorking(t)
 	w.home()
 	has(t, w.browser.Send("GET", "/tab/projectInfo", nil).Body.String(), `<button id="projectInfo.saveAsTemplate" class="quiet-button" type="button" hx-get="/details/project-info/saveAsTemplate"`)
-	form := w.browser.Send("GET", "/details/project-info/saveAsTemplate", nil).Body.String()
+	form := w.browser.EachCallFails("GET", "/details/project-info/saveAsTemplate", nil).Body.String()
 	has(t, form, `<input id="projectInfo.field" name="value" required maxlength="100" value="مشروع A" autofocus>`)
 	has(t, form, `<small id="projectInfo.saveAsTemplateHint" class="hint">تُحفظ التصنيفات والبنود وجداولها وأعمدتها، دون القيود وطرق الدفع والموردين.</small>`)
-	saved := w.browser.Send("POST", "/project-info/saveAsTemplate", url.Values{"value": {"قالب A"}}).Body.String()
+	saved := w.browser.EachCallFails("POST", "/project-info/saveAsTemplate", url.Values{"value": {"قالب A"}}).Body.String()
 	has(t, saved, `<p id="projectInfo.notice" class="notice" role="status">حُفظ كقالب «قالب A»</p>`)
 	if got := w.Count("SELECT count(*) FROM templates JOIN projects ON projects.id = templates.project_id WHERE projects.name = 'قالب A' AND templates.owner_id = ?", w.manager); got != 1 {
 		t.Errorf("the caller's templates named قالب A: %d", got)
@@ -4623,13 +4623,13 @@ func TestWeb_R111_TemplatesAreMadeRenamedDeletedAndOpenedAsTheAppsScreen(t *test
 	w := newWorking(t)
 	w.home()
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `<button id="sharedSettings.templates" class="choice" type="button" hx-get="/tab/templates"`)
-	list := w.browser.Send("GET", "/tab/templates", nil).Body.String()
+	list := w.browser.EachCallFails("GET", "/tab/templates", nil).Body.String()
 	has(t, list, `<strong id="templates.name.`+access.DefaultTemplate.String()+`">القالب الافتراضي، للجميع</strong>`)
 	has(t, list, `id="templates.counts.`+access.DefaultTemplate.String()+`"`)
 	has(t, list, `<p id="templates.empty" class="empty">`)
-	has(t, w.browser.Send("GET", "/details/templates/new", nil).Body.String(), `<input id="templates.field" name="name" required maxlength="100" value="" autofocus>`)
+	has(t, w.browser.EachCallFails("GET", "/details/templates/new", nil).Body.String(), `<input id="templates.field" name="name" required maxlength="100" value="" autofocus>`)
 	has(t, w.browser.Send("POST", "/templates/new/new", url.Values{"name": {" "}}).Body.String(), `<p id="templates.formRefusal" class="refusal" role="alert">أدخل اسماً من 1 إلى 100 حرف.</p>`)
-	made := w.browser.Send("POST", "/templates/new/new", url.Values{"name": {"قالب أ"}}).Body.String()
+	made := w.browser.EachCallFails("POST", "/templates/new/new", url.Values{"name": {"قالب أ"}}).Body.String()
 	has(t, made, `<div id="web.content" hx-swap-oob="innerHTML">`)
 	var template string
 	if err := w.Database.Read.QueryRow("SELECT templates.project_id FROM templates JOIN projects ON projects.id = templates.project_id WHERE projects.name = 'قالب أ'").Scan(&template); err != nil {
@@ -4638,19 +4638,19 @@ func TestWeb_R111_TemplatesAreMadeRenamedDeletedAndOpenedAsTheAppsScreen(t *test
 	has(t, made, `<button id="templates.name.`+template+`" class="link-button" type="button" hx-post="/template/`+template+`"`)
 	lacks(t, made, `id="templates.empty"`)
 	has(t, w.browser.Send("POST", "/templates/new/new", url.Values{"name": {"قالب أ"}}).Body.String(), "لديك قالب بهذا الاسم")
-	has(t, w.browser.Send("GET", "/details/templates/"+template+"?asking=rename", nil).Body.String(), `value="قالب أ" autofocus>`)
-	has(t, w.browser.Send("POST", "/templates/"+template+"/rename", url.Values{"name": {"قالب ب"}}).Body.String(), ">قالب ب</button>")
+	has(t, w.browser.EachCallFails("GET", "/details/templates/"+template+"?asking=rename", nil).Body.String(), `value="قالب أ" autofocus>`)
+	has(t, w.browser.EachCallFails("POST", "/templates/"+template+"/rename", url.Values{"name": {"قالب ب"}}).Body.String(), ">قالب ب</button>")
 
 	has(t, w.browser.Send("GET", "/tab/entries", nil).Body.String(), `id="entries.title"`)
-	opened := w.browser.Send("POST", "/template/"+template, nil).Body.String()
+	opened := w.browser.EachCallFails("POST", "/template/"+template, nil).Body.String()
 	has(t, opened, `id="categories.title"`)
 	lacks(t, opened, `id="web.item.entries"`)
 	lacks(t, w.browser.Send("GET", "/tab/entries", nil).Body.String(), `id="entries.title"`)
 	w.browser.Send("POST", "/project/"+w.id, nil)
 
-	has(t, w.browser.Send("GET", "/details/templates/"+template+"?asking=delete", nil).Body.String(),
+	has(t, w.browser.EachCallFails("GET", "/details/templates/"+template+"?asking=delete", nil).Body.String(),
 		`<p id="templates.question" class="section-title">حذف القالب «قالب ب»؟ تبقى بنية المشاريع التي أُنشئت منه كما هي.</p>`)
-	lacks(t, w.browser.Send("POST", "/templates/"+template+"/delete", nil).Body.String(), `id="templates.row.`+template+`"`)
+	lacks(t, w.browser.EachCallFails("POST", "/templates/"+template+"/delete", nil).Body.String(), `id="templates.row.`+template+`"`)
 	if got := w.Count("SELECT count(*) FROM projects WHERE id = ?", template); got != 0 {
 		t.Errorf("a deleted template's project is still there: %d", got)
 	}

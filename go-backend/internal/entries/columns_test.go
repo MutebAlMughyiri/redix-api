@@ -57,10 +57,10 @@ func TestR111_R6_R13_DeletingAColumnTakesItsValuesOffTheEntriesWithTheirHistory(
 	holding := a.holding(size, "12")
 	a.holding(color, "أحمر")
 	path := a.path + "/items/" + a.item + "/columns/" + sizeID
-	if code, answer := a.Ask("GET", path+"/values-count", ``, a.token); code != 200 || testapi.Field(answer, "entries") != 1.0 {
+	if code, answer := a.AskEachCallFailing("GET", path+"/values-count", ``, a.token); code != 200 || testapi.Field(answer, "entries") != 1.0 {
 		t.Errorf("values count: %d %v", code, answer)
 	}
-	if code, answer := a.Ask("DELETE", path, ``, a.token); code != 200 {
+	if code, answer := a.AskEachCallFailing("DELETE", path, ``, a.token); code != 200 {
 		t.Fatalf("delete: %d %v", code, answer)
 	}
 	if got := a.valuesOf(holding); got != `{}` {
@@ -101,7 +101,7 @@ func TestR111_R6_ATemplateColumnDeletedForAllItemsTakesTheirValuesOff(t *testing
 		t.Fatal(err)
 	}
 	holding := a.holding(key, "مؤسسة ب")
-	if code, answer := a.Ask("DELETE", a.path+"/default-columns/purchases/"+templateColumn+"?applyToAllItems=true", ``, a.token); code != 200 {
+	if code, answer := a.AskEachCallFailing("DELETE", a.path+"/default-columns/purchases/"+templateColumn+"?applyToAllItems=true", ``, a.token); code != 200 {
 		t.Fatalf("delete: %d %v", code, answer)
 	}
 	if got := a.Count("SELECT count(*) FROM item_columns WHERE key = ?", key); got != 0 {

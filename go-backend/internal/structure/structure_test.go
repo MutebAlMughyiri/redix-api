@@ -108,6 +108,17 @@ func TestAC41_3_ATemplateColumnReachesExistingItemsOnlyWhenApplied(t *testing.T)
 	}
 }
 
+// AC-41.1: a revenue item's template takes no column, for revenue asks what its template gives.
+func TestAC41_1_ARevenueTemplateTakesNoColumn(t *testing.T) {
+	a := approved(t)
+	for _, revenue := range []string{"sale", "vatRefund", "otherRevenue", "capital"} {
+		code, answer := a.Ask("POST", a.project+"/default-columns/"+revenue, `{"name":"الوزن","dataType":"number","isRequired":false,"showInReports":true,"choices":[],"applyToAllItems":false}`, a.token)
+		if code != 400 || testapi.Field(answer, "code") != "revenueTakesNoColumns" {
+			t.Errorf("a column on the %s template: %d %v", revenue, code, answer)
+		}
+	}
+}
+
 func TestR129_ATableTakesOneListWhoseChoicesGiveASign(t *testing.T) {
 	a := approved(t)
 	category := testapi.Field(a.ask("POST", "/categories", `{"name":"الحديد"}`, 201), "id").(string)
@@ -116,6 +127,11 @@ func TestR129_ATableTakesOneListWhoseChoicesGiveASign(t *testing.T) {
 		`{"name":"اتجاه","dataType":"list","isRequired":false,"showInReports":true,"choices":[{"name":"له","sign":"plus"},{"name":"عليه","sign":"minus"}]}`, a.token)
 	if code != 400 || testapi.Field(answer, "code") != "signedListExists" {
 		t.Errorf("a second signed list on a purchase item, which has نوع القيد: %d %v", code, answer)
+	}
+	signed := `{"name":"اتجاه","dataType":"list","isRequired":false,"showInReports":true,"choices":[{"name":"له","sign":"plus"},{"name":"عليه","sign":"minus"}]`
+	if code, answer := a.Ask("POST", a.project+"/default-columns/purchases", signed+`,"applyToAllItems":false}`, a.token); code != 400 ||
+		testapi.Field(answer, "code") != "signedListExists" {
+		t.Errorf("a second signed list on the purchases template, which has نوع القيد: %d %v", code, answer)
 	}
 	a.ask("POST", "/items/"+item+"/columns", `{"name":"اللون","dataType":"list","isRequired":false,"showInReports":true,"choices":[{"name":" أحمر "},{"name":"أحمر"},{"name":""}]}`, 200)
 	columns := a.ask("GET", "/items/"+item+"/columns", ``, 200).([]any)

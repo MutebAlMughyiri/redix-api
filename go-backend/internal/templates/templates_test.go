@@ -31,7 +31,7 @@ func newWorld(t *testing.T) world {
 // saved saves the world's project as a template named name, and is the template's id.
 func (w world) saved(name string) string {
 	w.t.Helper()
-	code, answer := w.Ask("POST", w.project+"/save-as-template", `{"name":"`+name+`"}`, w.token)
+	code, answer := w.AskEachCallFailing("POST", w.project+"/save-as-template", `{"name":"`+name+`"}`, w.token)
 	if code != 201 {
 		w.t.Fatalf("save as template: %d %v", code, answer)
 	}
@@ -41,7 +41,7 @@ func (w world) saved(name string) string {
 // listed is the ids Templates lists for token's holder, in their order.
 func (w world) listed(token string) []string {
 	w.t.Helper()
-	code, answer := w.Ask("GET", "/templates", ``, token)
+	code, answer := w.AskEachCallFailing("GET", "/templates", ``, token)
 	if code != 200 {
 		w.t.Fatalf("templates: %d %v", code, answer)
 	}
@@ -167,7 +167,7 @@ func TestR111_D1_R4_ANewProjectStartsFromTheDefaultOrTheMakersTemplateOnly(t *te
 // History lines stay: made, renamed and deleted (the owner, 2 Dec 2026).
 func TestR111_R5_G6_ATemplateIsMadeRenamedAndDeletedByItsMaker(t *testing.T) {
 	w := newWorld(t)
-	code, answer := w.Ask("POST", "/templates", `{"name":"قالب B"}`, w.token)
+	code, answer := w.AskEachCallFailing("POST", "/templates", `{"name":"قالب B"}`, w.token)
 	if code != 201 || testapi.Field(answer, "categories") == 0.0 {
 		t.Fatalf("new template: %d %v", code, answer)
 	}
@@ -182,13 +182,13 @@ func TestR111_R5_G6_ATemplateIsMadeRenamedAndDeletedByItsMaker(t *testing.T) {
 			t.Errorf("%s %s %s: %v", refused.method, refused.path, refused.body, answer)
 		}
 	}
-	if code, _ := w.Ask("PUT", "/templates/"+template, `{"name":"قالب الفلل"}`, w.token); code != 200 {
+	if code, _ := w.AskEachCallFailing("PUT", "/templates/"+template, `{"name":"قالب الفلل"}`, w.token); code != 200 {
 		t.Fatalf("rename: %d", code)
 	}
 	if got := w.Count("SELECT count(*) FROM projects WHERE id = ? AND name = 'قالب الفلل'", template); got != 1 {
 		t.Error("the template kept its old name")
 	}
-	if code, _ := w.Ask("DELETE", "/templates/"+template, ``, w.token); code != 200 {
+	if code, _ := w.AskEachCallFailing("DELETE", "/templates/"+template, ``, w.token); code != 200 {
 		t.Fatalf("delete: %d", code)
 	}
 	if slices.Contains(w.listed(w.token), template) {
@@ -237,15 +237,15 @@ func TestR111_Q5_D6_TheDefaultIsEveryonesToReadAndTheAdminsToShape(t *testing.T)
 func TestR111_D5_ATemplateAWaitingRegistrationStartsFromIsKept(t *testing.T) {
 	w := newWorld(t)
 	template := w.saved("قالب A")
-	code, answer := w.Ask("POST", "/projects", `{"name":"مشروع B","startDate":"2026-12-01","units":[],"structureSourceId":"`+template+`"}`, w.token)
+	code, answer := w.AskEachCallFailing("POST", "/projects", `{"name":"مشروع B","startDate":"2026-12-01","units":[],"structureSourceId":"`+template+`"}`, w.token)
 	if code != 201 {
 		t.Fatalf("start: %d %v", code, answer)
 	}
 	started := testapi.Field(answer, "id").(string)
-	if code, answer := w.Ask("DELETE", "/templates/"+template, ``, w.token); code != 409 || testapi.Field(answer, "code") != "templateInUse" {
+	if code, answer := w.AskEachCallFailing("DELETE", "/templates/"+template, ``, w.token); code != 409 || testapi.Field(answer, "code") != "templateInUse" {
 		t.Errorf("deleted while waiting: %d %v", code, answer)
 	}
-	if code, _ := w.Ask("POST", "/projects/"+started+"/reject", `{"reason":"ناقص"}`, w.admin); code != 200 {
+	if code, _ := w.AskEachCallFailing("POST", "/projects/"+started+"/reject", `{"reason":"ناقص"}`, w.admin); code != 200 {
 		t.Fatalf("reject: %d", code)
 	}
 	if code, answer := w.Ask("DELETE", "/templates/"+template, ``, w.token); code != 200 {
