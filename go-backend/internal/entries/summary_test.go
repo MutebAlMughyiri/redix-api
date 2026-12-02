@@ -89,7 +89,7 @@ func TestUC063_CompletionIsExpensesAsAPercentageOfRevenueEveryoneSeesItAndNobody
 	}
 }
 
-// AC-30.1: an item's report adds its tables and its contracts' payments up to its total.
+// AC-30.1, FR-30: an item's report holds its purchases and its payments, a table per subgroup and each contract, adding up to its total.
 func TestAC30_1_AnItemsSubgroupsAndContractPaymentsAddUpToItsTotal(t *testing.T) {
 	a := approved(t, started)
 	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"شركة النخيل"}`, a.token)
