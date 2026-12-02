@@ -17,5 +17,5 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 | --- | --- | --- |
 | AC-16.3: an upload sent again does not repeat the entry | `entries.Routes.record` | `ExpensesTests.AC_16_3_AnUploadSentAgainLandsOnceAndAnswersTheEntry`, `ContractorPaymentsTests.AC_16_3_APaymentSentAgainLandsOnce` |
 | Someone else's id is refused, and tells them nothing of it | `entries.Routes.record` | `ExpensesTests.AnIdSomeoneElseUsedIsRefusedAndTellsThemNothingOfIt` |
-| A file sent again is kept once | `attachments.Routes.upload` | `AttachmentsTests.TheSameFileSentAgainIsKeptOnce` |
+| A file sent again is kept once | `attachments.Routes.upload` | `TestFR09_APictureOrAPdfIsKeptWithItsNameTypeSizeAndHashAndServedBackUnchanged` |
 | Findings row 417: an entry the phone kept with no connection is entered when it was typed - its `enteredAt`, by the server's clock as the phone knew it - and «وقت الإدخال» says that moment; one sent with none, or with a moment later than its arrival, is entered when it arrives. The history's line says when it arrived either way, and a change never moves it | `entries.Request.enteredAt` | `TestRow417_AnEntryKeptOfflineIsEnteredWhenItWasTypedAndTheHistorySaysWhenItArrived` |

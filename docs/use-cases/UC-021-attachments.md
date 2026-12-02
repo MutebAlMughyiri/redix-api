@@ -34,16 +34,16 @@ A contract's documents join here (UC-020 step 3): adding or amending a contract 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Findings row 341: a file kept by a change that is then refused - a later file of the same form too large, the rest of the change refused - is removed again with it, leaving nothing on disk; the file is still written inside the change, which holds every other change for as long as the disk takes, until it is written before the change | `attachments.Keep`, `changes.Change.Undone`, `changes.Writer.Run` | `attachments.TestR341_AFileKeptByAChangeNotKeptLeavesNothingOnDisk` |
-| An image or a PDF is kept with its name, type, size and hash (FR-09) | `attachments.Keep` | `AttachmentsTests.APictureOrAPdfIsKeptWithItsNameTypeSizeAndHash` |
-| A file that is not an image or a PDF is refused | `attachments.Keep` | `AFileThatIsNotAPictureOrAPdfIsRefused`, `WhatAFileIsComesFromItsBytesNotFromWhatTheSenderSays` |
-| A picture is under 1 MB (NFR-06) | `attachments.Keep` | `APictureOf1MbOrMoreIsRefusedAndOneJustBelowIsKept`; `APdfOf1MbOrMoreIsKept` |
-| Files live outside the database, and come back unchanged | `attachments.Keep`, `attachments.Routes.read` | `TheFileIsKeptOutsideTheDatabaseAndServedBackUnchanged` |
-| A typed name never reaches the disk | `attachments.Keep` | `ANameTheSenderChoseNeverReachesThePathOfTheFile` |
-| Only people with access to the project read a file (BR-33) | The `ReadProject` policy, `attachments.Routes.read` | `SomeoneWithNoAccessToTheProjectCannotReadOrKeepAFile`, `AFileOfAnotherProjectIsNotFoundEvenForSomeoneInBoth`, `WithoutASessionNoFileIsServed` |
-| Field and Finance keep files; Reader and Project manager only read them | `ProjectPermission` rows | `FieldAndFinanceKeepFiles`, `WhoHoldsNoAttachFilesCannotKeepAFileButReadsIt` |
-| A finished project keeps no new file and still serves its own (AC-04.1) | `access.Gate.Changes` | `AFinishedProjectKeepsNoNewFileAndStillServesItsOwn` |
-| Keeping a file, and linking it to a contract, is in the History table with which file | `history.Write` | `KeepingAFileIsInTheHistory`, `LinkingADocumentToAContractIsInTheHistoryWithWhichOne` |
-| A contract carries its documents, each staying once attached, and only files of its project | `contracts.refusalOfDocuments`, `contracts.keep` | `AContractCarriesItsDocumentFromWhenItIsAdded`, `AnAmendmentAddsADocumentAndKeepsThoseAlreadyCarried`, `ADocumentOfAnotherProjectIsRefusedOnAContract` |
+| An image or a PDF is kept with its name, type, size and hash (FR-09) | `attachments.Keep` | `TestFR09_APictureOrAPdfIsKeptWithItsNameTypeSizeAndHashAndServedBackUnchanged` |
+| A file that is not an image or a PDF is refused | `attachments.Keep` | `TestNFR06_Row138_AFileIsWhatItsBytesSayAndAPictureStaysUnderItsLimit` |
+| A picture is under 1 MB (NFR-06) | `attachments.Keep` | `TestNFR06_Row138_AFileIsWhatItsBytesSayAndAPictureStaysUnderItsLimit`; `TestNFR06_Row138_AFileIsWhatItsBytesSayAndAPictureStaysUnderItsLimit` |
+| Files live outside the database, and come back unchanged | `attachments.Keep`, `attachments.Routes.read` | `TestFR09_APictureOrAPdfIsKeptWithItsNameTypeSizeAndHashAndServedBackUnchanged` |
+| A typed name never reaches the disk | `attachments.Keep` | `TestANameTheSenderChoseNeverReachesThePathOfTheFile` |
+| Only people with access to the project read a file (BR-33) | The `ReadProject` policy, `attachments.Routes.read` | `TestBR33_AC04_1_WhoReadsAndKeepsAProjectsFiles` |
+| Field and Finance keep files; Reader and Project manager only read them | `ProjectPermission` rows | `TestBR33_AC04_1_WhoReadsAndKeepsAProjectsFiles` |
+| A finished project keeps no new file and still serves its own (AC-04.1) | `access.Gate.Changes` | `TestBR33_AC04_1_WhoReadsAndKeepsAProjectsFiles` |
+| Keeping a file, and linking it to a contract, is in the History table with which file | `history.Write` | `TestAContractCarriesItsDocumentsAndKeepingAndLinkingAreInTheHistory` |
+| A contract carries its documents, each staying once attached, and only files of its project | `contracts.refusalOfDocuments`, `contracts.keep` | `TestAContractCarriesItsDocumentsAndKeepingAndLinkingAreInTheHistory` |
 
 ## Not proved here
 
