@@ -25,20 +25,19 @@ No new table: it uses `suppliers.status` and `suppliers.created_by_user_id`. Who
 
 ## Rules and where they live
 
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/SuppliersTests.<name>`; one named `Test…` is Go's own.
+The tests are Go's, in `internal/suppliers/suppliers_test.go`.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| What Field adds waits for approval, and shows so (AC-44.1) | `suppliers.Add` | `WhatFieldAddsWaitsForApproval` |
-| What Finance adds is approved at once | `suppliers.Add` | `FinanceAddsASupplierWithAllItsDetails` |
-| What Field adds is validated as any supplier (BR-16) | `suppliers.refusalOf` | `WhatFieldAddsIsValidatedAsAnySupplier` |
-| A number already in the register is refused, naming its supplier (BR-19) | `suppliers.refusalOf` | `AVatNumberAlreadyInTheRegisterIsRefusedToFieldNamingItsSupplier` |
+| What Field adds waits for approval, and shows so (AC-44.1) | `suppliers.Add` | `TestFR44_AC44_1_BR19_BR31_WhatTheFieldAddsWaitsAndIsOfferedToItsAdderAndFinanceOnly` |
+| What Finance adds is approved at once | `suppliers.Add` | `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
+| What Field adds is validated as any supplier (BR-16) | `suppliers.refusalOf` | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberMobileOrItem` |
 | A pending supplier already holds its number. **Retired 24 Nov 2026:** two suppliers may share a VAT number (the owner, redix-api #107 D1) | - | - |
-| A pending supplier is offered to who added it and to Finance only (step 3) | `suppliers.Routes.search` | `APendingSupplierIsOfferedToWhoAddedItAndToFinanceOnly` |
-| Everyone with access sees it in the register, marked (BR-31) | `suppliers.Routes.list` | `EveryoneWithAccessSeesAPendingSupplierInTheRegister` |
-| Only Finance and Field add suppliers | `access.AddSupplier` | `OnlyFinanceAndFieldAddSuppliers` |
-| Field changes nothing else | `access.ManageSettings` | `OnlyFinanceChangesSuppliers` |
-| A finished project refuses it (AC-04.1) | `access.Gate.Changes` | `AFinishedProjectRefusesWhatFieldAdds` |
+| A pending supplier is offered to who added it and to Finance only (step 3) | `suppliers.Routes.search` | `TestFR44_AC44_1_BR19_BR31_WhatTheFieldAddsWaitsAndIsOfferedToItsAdderAndFinanceOnly` |
+| Everyone with access sees it in the register, marked (BR-31) | `suppliers.Routes.list` | `TestFR44_AC44_1_BR19_BR31_WhatTheFieldAddsWaitsAndIsOfferedToItsAdderAndFinanceOnly` |
+| Only Finance and Field add suppliers | `access.AddSupplier` | `TestBR31_BR33_AC04_1_WhoReadsAddsAndChangesSuppliersOfTheirProjectAloneWhileItIsNotFinished` |
+| Field changes nothing else | `access.ManageSettings` | `TestBR31_BR33_AC04_1_WhoReadsAddsAndChangesSuppliersOfTheirProjectAloneWhileItIsNotFinished` |
+| A finished project refuses it (AC-04.1) | `access.Gate.Changes` | `TestBR31_BR33_AC04_1_WhoReadsAddsAndChangesSuppliersOfTheirProjectAloneWhileItIsNotFinished` |
 | The web's Add entry offers Quick add as the app's picker does: it starts from what the search held, digits the VAT number; it adds the supplier and picks it, keeping what was typed, a VAT number another supplier holds as well (redix-api #107 D1, Use the existing one gone with its check); whoever does not keep the settings is told it waits for approval | `web.site.quickAddSupplier`, `suppliers.Add` | `TestWeb_UC019_QuickAddAddsTheSupplierAndPicksItAndAVatNumberMayBeShared` |
 | The web offers Quick add only to whoever holds `AddSupplier`, in a project not finished | `web.page.mayAddSupplier` | `TestWeb_FR03_EveryControlAPermissionGatesIsUsableWithItAndNotWithout` |
 

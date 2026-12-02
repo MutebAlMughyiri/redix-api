@@ -139,9 +139,6 @@ func recorded(t *testing.T) (map[string][]step, []string, []host) {
 // readTheDatabase are the tests that send an id they read straight from .NET's database, which no answer showed - an item the approval copied,
 // read with WithDatabaseAsync - so the replay cannot know which of Go's rows it means; like a direct write, each is ported by hand.
 var readTheDatabase = []string{
-	"SuppliersTests.FinanceAddsASupplierWithAllItsDetails",
-	"SuppliersTests.AnEditChangesASupplierAndLeavesItItsOwnNumber",
-	"SuppliersTests.AnEditCanTakeTheDefaultItemAndTheVatNumberAway",
 	"CategoriesTests.R10_AnItemOffersAnExpenseItsGeneralTableEachNamedOneAndEachActiveContractInItsSheetsOrder",
 }
 
@@ -156,19 +153,14 @@ var ranAtOnce = []string{
 var removedSinceDotNet = []string{"GET /projects/{id}/entries/attachable", "POST /projects/{id}/users/{id}/partners/{id}",
 	"DELETE /projects/{id}/users/{id}/partners/{id}"}
 
-// removedWithTheirFeature are the tests of a feature taken away since .NET, which nothing replays: the check the owner dropped on a VAT number
-// two suppliers share (redix-api #107 D1), the capital permissions with their chosen partners, a partner now a table ticked for each person
-// (#184 D1; its Go tests prove the ticks), and starting a project from an earlier one, which templates replaced, the default now read by
+// removedWithTheirFeature are the tests of a feature taken away since .NET, which nothing replays: the capital permissions with their chosen
+// partners, a partner now a table ticked for each person (#184 D1; its Go tests prove the ticks), and starting a project from an earlier one, which templates replaced, the default now read by
 // everyone, and the template's payment methods every approved project took (#111 D1, Q5, R10; the templates tests prove them).
 var removedWithTheirFeature = []string{"CategoriesTests.BR_31_UC_109_RasAlMalsTablesShowEveryPartnerToWhoeverSeesAllCapitalTheChosenOnesToWhoeverTheyAreChosenForAndNoneToAnyoneElse",
-	"SuppliersTests.ADisabledSupplierStillHoldsItsVatNumber", "SuppliersTests.APendingSupplierAlreadyHoldsItsVatNumber",
-	"SuppliersTests.AVatNumberAlreadyInTheRegisterIsRefusedToFieldNamingItsSupplier", "SuppliersTests.AVatNumberAnotherSupplierHoldsIsRefusedNamingThatSupplier",
-	"SuppliersTests.AnEditToANumberAnotherSupplierHoldsIsRefused",
 	"CategoriesTests.WhatWasDisabledInTheEarlierProjectIsNotCopied", "CategoriesTests.TheTemplateItselfCannotBeNamedAsAnEarlierProject",
 	"CategoriesTests.AProjectCopiedFromAnEarlierOneTakesItsStructureAtApproval", "CategoriesTests.AnEarlierProjectTheCallerCannotReadCannotBeCopied",
 	"CategoriesTests.NobodySeesTheTemplate",
-	"CategoriesTests.R214_ARegistrationThatChoseAnEarlierProjectKeepsItInARowWithItsHistoryAndOneThatChoseTheTemplateKeepsNone",
-	"SuppliersTests.ACopiedProjectStartsWithOnlyTheGeneralCashSupplier"}
+	"CategoriesTests.R214_ARegistrationThatChoseAnEarlierProjectKeepsItInARowWithItsHistoryAndOneThatChoseTheTemplateKeepsNone"}
 
 // rewordedSinceDotNet are the tests whose refusal now answers one word for one check where .NET answered one for two (redix-api #107 R4): a
 // registered project's rejection with no reason answers reasonRequired, as an entry's and a permission request's do, where .NET answered

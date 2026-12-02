@@ -24,24 +24,23 @@ No new table. An index on `suppliers (project_id, name)` serves the order. `supp
 
 ## Rules and where they live
 
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/SuppliersTests.<name>`; one named `Test…` is Go's own.
+The tests are Go's, in `internal/suppliers/suppliers_test.go`.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Findings row 356: the suppliers a person may name have one owner, the search's and recording's (BR-19): active, and approved, or added by them, or any while they keep the settings | `suppliers.MayName`, `suppliers.Search`, `entries.purchaseForm.refusal` | the suppliers' and entries' tests of BR-19 |
-| Three letters of the name find the supplier (AC-43.1) | `suppliers.Routes.search` | `ThreeLettersOfTheNameFindTheSupplier` |
-| A search treats أ إ آ with ا, ة with ه, ى with ي, ؤ with و, ئ with ي alike and ignores tashkeel, both ways; an answer shows the name as it was typed | `spelling.Normalize`, `suppliers.Routes.search` | `ASearchTreatsArabicSpellingVariantsAlikeAndIgnoresTashkeel`, `ArabicSpellingKeepsOneFormOfEachLetterAndNoTashkeel`, `AnAnswerShowsTheNameAsItWasTyped` |
-| A rename moves what a search finds; tashkeel counts for nothing toward the three letters | `suppliers.save`, `suppliers.Routes.search` | `ARenamedSupplierIsFoundByItsNewNameAndNoLongerByItsOldOne`, `TashkeelCountsForNothingTowardTheThreeLettersASearchNeeds` |
-| The migration fills the normalized name of rows saved before it, by the same rule | `spelling.Normalize`, .NET's migration `SupplierNormalizedName`, before the data moved to SQLite | `TheMigrationFillsTheNormalizedNameOfSuppliersSavedBeforeIt` |
-| Part of the VAT number finds the supplier (AC-43.1) | `suppliers.Routes.search` | `PartOfTheVatNumberFindsTheSupplier` |
-| Fewer than three letters narrow nothing down | `suppliers.Routes.search` | `FewerThanThreeLettersNarrowNothingDown` |
-| With no text, the suppliers on offer, by name | `suppliers.Routes.search` | `NoTextOffersTheSuppliersByName` |
-| An exact VAT number finds every supplier holding it, listed with any supplier whose name or number holds the same digits: part of a name or a number lists every match (FR-43; the owner, 19 Nov 2026, findings row 273; a number shared since redix-api #107 D1) | `suppliers.Routes.search` | `AnExactVatNumberFindsItsSupplierAlone`, which holds no other match |
-| A number nobody holds finds nothing, so the app can offer a quick add (FR-43) | `suppliers.Routes.search` | `AVatNumberNoSupplierHoldsFindsNothing` |
-| A disabled supplier is not offered (BR-15) | `suppliers.Routes.search` | `ADisabledSupplierIsNotOffered` |
-| An answer holds at most 20 suppliers, within a second (AC-43.1) | `suppliers.Routes.search`, the index `ix_suppliers_project_id_name` | `ASearchAnswersAtMost20SuppliersWithinASecond` |
-| Everyone with access searches (BR-31) | `access.ReadProject` | `EveryoneWithAccessSearches` |
-| A search never reaches another project (BR-33) | `suppliers.Routes.search` | `ASearchNeverReachesAnotherProject` |
+| Findings row 356: the suppliers a person may name have one owner, the search's and recording's (BR-19): active, and approved, or added by them, or any while they keep the settings | `suppliers.MayName`, `suppliers.Search`, `entries.purchaseForm.refusal` | `TestFR44_AC44_1_BR19_BR31_WhatTheFieldAddsWaitsAndIsOfferedToItsAdderAndFinanceOnly`, `TestBR19_FR44_R129_TheSupplierIsOptionalAndOfTheRegisterAndAWaitingOneIsItsAddersAlone` |
+| Three letters of the name find the supplier (AC-43.1) | `suppliers.Routes.search` | `TestFR43_AC43_1_ASearchFindsByThreeLettersOfTheNameOrDigitsOfTheVatNumberHoweverSpelled` |
+| A search treats أ إ آ with ا, ة with ه, ى with ي, ؤ with و, ئ with ي alike and ignores tashkeel, both ways; an answer shows the name as it was typed | `spelling.Normalize`, `suppliers.Routes.search` | `TestFR43_AC43_1_ASearchFindsByThreeLettersOfTheNameOrDigitsOfTheVatNumberHoweverSpelled`, `TestFR43_OneFormOfEachLetterAndNoTashkeel` |
+| A rename moves what a search finds; tashkeel counts for nothing toward the three letters | `suppliers.save`, `suppliers.Routes.search` | `TestFR43_AC43_1_ASearchFindsByThreeLettersOfTheNameOrDigitsOfTheVatNumberHoweverSpelled` |
+| Part of the VAT number finds the supplier (AC-43.1) | `suppliers.Routes.search` | `TestFR43_AC43_1_ASearchFindsByThreeLettersOfTheNameOrDigitsOfTheVatNumberHoweverSpelled` |
+| Fewer than three letters narrow nothing down | `suppliers.Routes.search` | `TestFR43_AC43_1_ASearchFindsByThreeLettersOfTheNameOrDigitsOfTheVatNumberHoweverSpelled` |
+| With no text, the suppliers on offer, by name | `suppliers.Routes.search` | `TestFR43_AC43_1_ASearchFindsByThreeLettersOfTheNameOrDigitsOfTheVatNumberHoweverSpelled` |
+| An exact VAT number finds every supplier holding it, listed with any supplier whose name or number holds the same digits: part of a name or a number lists every match (FR-43; the owner, 19 Nov 2026, findings row 273; a number shared since redix-api #107 D1) | `suppliers.Routes.search` | `TestFR43_AC43_1_ASearchFindsByThreeLettersOfTheNameOrDigitsOfTheVatNumberHoweverSpelled` |
+| A number nobody holds finds nothing, so the app can offer a quick add (FR-43) | `suppliers.Routes.search` | `TestFR43_AC43_1_ASearchFindsByThreeLettersOfTheNameOrDigitsOfTheVatNumberHoweverSpelled` |
+| A disabled supplier is not offered (BR-15) | `suppliers.Routes.search` | `TestBR15_ADisabledSupplierStaysInTheRegisterOfferedNoMoreUntilEnabled` |
+| An answer holds at most 20 suppliers, within a second (AC-43.1) | `suppliers.Search`, the index `ix_suppliers_project_id_name` | `TestAC43_1_ASearchOffersAtMostTwentySuppliers` |
+| Everyone with access searches (BR-31) | `access.ReadProject` | `TestBR31_BR33_AC04_1_WhoReadsAddsAndChangesSuppliersOfTheirProjectAloneWhileItIsNotFinished` |
+| A search never reaches another project (BR-33) | `suppliers.Routes.search` | `TestBR31_BR33_AC04_1_WhoReadsAddsAndChangesSuppliersOfTheirProjectAloneWhileItIsNotFinished` |
 
 ## Left to later use cases
 

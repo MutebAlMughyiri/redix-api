@@ -36,32 +36,26 @@ Anything but `name` may be left out. Every change also answers `409` `projectFin
 
 ## Rules and where they live
 
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/SuppliersTests.<name>`; one named `Test…` is Go's own.
+The tests are Go's, in `internal/suppliers/suppliers_test.go`.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Finance adds a supplier with its name, VAT number, mobile and default item (FR-06) | `suppliers.Add` | `TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog`; .NET's `FinanceAddsASupplierWithAllItsDetails` read its database, so it does not replay |
-| BR-16: a VAT number is empty or at most 20 digits; more, or anything but digits, is refused (the owner, 7 Nov 2026) | `suppliers.refusalOf` | `SuppliersTests.BR_16_AVatNumberIsNoneOrAnyNumberOfAtMost20Digits`, `BR_16_AVatNumberOfMoreThan20DigitsOrAnythingButDigitsIsRefused` |
+| Finance adds a supplier with its name, VAT number, mobile and default item (FR-06) | `suppliers.Add` | `TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog`, `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
 | A number another supplier holds is refused, naming that supplier (AC-06.1). **Retired 24 Nov 2026:** two suppliers may share a VAT number (the owner, redix-api #107 D1) | - | `TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog` adds two of one number |
-| A disabled supplier still holds its number | `suppliers.refusalOf` | `ADisabledSupplierStillHoldsItsVatNumber` |
-| The database holds a number to one supplier in a project | The unique index `ix_suppliers_project_id_vat_number` | `TheDatabaseHoldsAVatNumberToOneSupplierInAProject` |
-| One number may be in two projects (BR-33) | The unique index `ix_suppliers_project_id_vat_number`, per project | `OneVatNumberMayBeInTwoProjects` |
-| BR-16: a VAT number is none, or any number of at most 20 digits; anything else is refused | `suppliers.refusalOf` | `BR_16_AVatNumberIsNoneOrAnyNumberOfAtMost20Digits`, `BR_16_AVatNumberOfMoreThan20DigitsOrAnythingButDigitsIsRefused`, `BR_16_ASupplierWithNoVatNumberIsSavedWithNone` |
-| Any number of suppliers may have no number | The unique index `ix_suppliers_project_id_vat_number`, which skips an empty number | `AnyNumberOfSuppliersMayHaveNoVatNumber` |
-| An edit changes a supplier and leaves it its own number | `suppliers.Routes.edit` | `AnEditChangesASupplierAndLeavesItItsOwnNumber` |
-| An edit can take the default item and the number away | `suppliers.defaultTo`, `suppliers.typedInto` | `AnEditCanTakeTheDefaultItemAndTheVatNumberAway` |
-| A name has 1 to 100 characters, a mobile at most 20, in ASCII digits with a leading `+` at most | `suppliers.refusalOf`, `users.IsAcceptableMobile` | `ASupplierNeedsANameOfAtMost100Characters`, `AMobileMayHaveAtMost20Characters`, `ASuppliersMobileIsDigitsOnAddAndOnEdit` |
-| A default item must be in the project (BR-33) | `structure.change.item` | `ADefaultItemMustBeInTheProject` |
-| Disabled, it stays in the register, never deleted (BR-15) | No delete route; `suppliers.Routes.activate` | `ADisabledSupplierStaysInTheRegisterAndCanBeEnabled` |
-| The register lists suppliers by name | `suppliers.Routes.list` | `TheRegisterListsSuppliersByName` |
-| An approved project starts with the general cash supplier | `structure.Copy`, `suppliers.AddGeneralCash` | `AnApprovedProjectStartsWithTheGeneralCashSupplier` |
-| The general cash supplier can be renamed and never disabled, by a flag set at approval, so another supplier with its name can | `suppliers.AddGeneralCash`, `suppliers.Routes.activate` | `TheGeneralCashSupplierCannotBeDisabled`, `TheGeneralCashSupplierCanBeRenamedAndStaysTheGeneralOne`, `ASupplierNamedLikeTheGeneralOneCanBeDisabled` |
-| The migration marks the row the approval named, in a project approved before it | .NET's migration `GeneralCashSupplierFlag`, before the data moved to SQLite | `TheMigrationMarksTheRowTheApprovalNamedInAProjectApprovedBeforeIt` |
-| A copied project starts with only that one (AC-05.2) | `structure.Copy` | `ACopiedProjectStartsWithOnlyTheGeneralCashSupplier` |
-| Everyone with access reads the register (BR-31) | `access.ReadProject` | `EveryoneWithAccessReadsTheRegister` |
-| Only Finance changes suppliers | `access.ManageSettings` | `OnlyFinanceChangesSuppliers` |
-| One project's suppliers are never another's (BR-33) | `access.Gate.Needs`, the `SupplierOf` query, by id and project | `OneProjectsSuppliersAreNeverAnothers` |
-| A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `AFinishedProjectRefusesEveryChangeAndStaysReadable` |
+| BR-16: a VAT number is none, or any number of at most 20 digits; anything else is refused (the owner, 7 Nov 2026) | `suppliers.refusalOf` | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberMobileOrItem`, `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
+| Any number of suppliers may have no number | `suppliers.refusalOf`, which compares no number with another | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberMobileOrItem` |
+| An edit changes a supplier and leaves it its own number | `suppliers.Routes.edit` | `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
+| An edit can take the default item and the number away | `suppliers.defaultTo`, `suppliers.typedInto` | `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
+| A name has 1 to 100 characters, a mobile at most 20, in ASCII digits with a leading `+` at most | `suppliers.refusalOf`, `users.IsAcceptableMobile` | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberMobileOrItem` |
+| A default item must be in the project (BR-33) | `structure.change.item` | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberMobileOrItem` |
+| Disabled, it stays in the register, never deleted (BR-15) | No delete route; `suppliers.Routes.activate` | `TestBR15_ADisabledSupplierStaysInTheRegisterOfferedNoMoreUntilEnabled` |
+| The register lists suppliers by name | `suppliers.Routes.list` | `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
+| An approved project starts with the general cash supplier | `structure.Copy`, `suppliers.AddGeneralCash` | `TestUC017_AProjectStartsWithTheGeneralCashSupplierWhichIsRenamedAndNeverDisabled` |
+| The general cash supplier can be renamed and never disabled, by a flag set at approval, so another supplier with its name can | `suppliers.AddGeneralCash`, `suppliers.Routes.activate` | `TestUC017_AProjectStartsWithTheGeneralCashSupplierWhichIsRenamedAndNeverDisabled` |
+| Everyone with access reads the register (BR-31) | `access.ReadProject` | `TestFR44_AC44_1_BR19_BR31_WhatTheFieldAddsWaitsAndIsOfferedToItsAdderAndFinanceOnly` |
+| Only Finance changes suppliers | `access.ManageSettings` | `TestBR31_BR33_AC04_1_WhoReadsAddsAndChangesSuppliersOfTheirProjectAloneWhileItIsNotFinished` |
+| One project's suppliers are never another's (BR-33) | `access.Gate.Needs`, the `SupplierOf` query, by id and project | `TestBR31_BR33_AC04_1_WhoReadsAddsAndChangesSuppliersOfTheirProjectAloneWhileItIsNotFinished` |
+| A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `TestBR31_BR33_AC04_1_WhoReadsAddsAndChangesSuppliersOfTheirProjectAloneWhileItIsNotFinished` |
 
 ## On the web: Suppliers (redix-api #170)
 
