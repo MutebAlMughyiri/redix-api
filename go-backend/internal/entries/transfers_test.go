@@ -158,6 +158,10 @@ func TestR21_TransfersAndAccountChangesAreInTheHistory(t *testing.T) {
 	}
 	a.Ask("POST", a.path+"/accounts/"+treasury+"/disable", ``, a.token)
 	a.Ask("POST", a.path+"/accounts/"+treasury+"/enable", ``, a.token)
+	custodian, _ := a.member("K", "ReadProject")
+	if code, answer := a.AskEachCallFailing("POST", a.path+"/accounts", `{"name":"عهدة الموقع","type":"cashCustody","custodianId":"`+custodian.String()+`"}`, a.token); code != 200 {
+		t.Fatalf("a custody: %d %v", code, answer)
+	}
 	if got := a.Count("SELECT count(*) FROM history WHERE table_name = 'Accounts' AND record_id = ?", treasury); got != 3 {
 		t.Errorf("the account's History lines, added, disabled and enabled: %d", got)
 	}

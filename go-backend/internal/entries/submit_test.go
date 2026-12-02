@@ -107,7 +107,7 @@ func TestFR41_EveryRequiredColumnLeftEmptyIsNamedAndWhatADraftHoldsAnswersIt(t *
 	}
 	a.descriptionRequired()
 	empty := a.draftOf(a.token, 200, nil)
-	code, answer := a.submitted(empty, a.token)
+	code, answer := a.AskEachCallFailing("POST", a.path+"/entries/"+empty+"/submit", ``, a.token)
 	missing := testapi.Field(answer, "missing")
 	if code != 400 || testapi.Field(answer, "code") != "entryIncomplete" || missing == nil || !slices.Contains(missing.([]any), any("description")) ||
 		!slices.Contains(missing.([]any), any(key)) {

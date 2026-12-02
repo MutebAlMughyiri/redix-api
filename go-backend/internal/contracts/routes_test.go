@@ -178,7 +178,7 @@ func TestUC020_AContractsPartiesChangeWhileItHasNoPaymentsAndAnyPaymentHoldsThem
 	id := a.added(a.terms(nil))
 	second := a.supplierNamed("مؤسسة البناء")
 	a.refused("PUT", "/contracts/"+id, `{"value":1000,"isOpenValue":false,"supplierId":"`+uuid.NewString()+`"}`, 400, "unknownSupplier")
-	if code, answer := a.Ask("PUT", a.path+"/contracts/"+id, `{"value":1000,"isOpenValue":false,"supplierId":"`+second+`"}`, a.token); code != 200 {
+	if code, answer := a.AskEachCallFailing("PUT", a.path+"/contracts/"+id, `{"value":1000,"isOpenValue":false,"supplierId":"`+second+`"}`, a.token); code != 200 {
 		t.Fatalf("new contractor: %d %v", code, answer)
 	}
 	if got := a.Count(`SELECT count(*) FROM history WHERE table_name = 'Contracts' AND record_id = ? AND action = 'Update' AND before LIKE ? AND after LIKE ?`, id,
@@ -199,7 +199,10 @@ func TestUC020_AContractsPartiesChangeWhileItHasNoPaymentsAndAnyPaymentHoldsThem
 	if code, answer := a.Ask("POST", a.path+"/entries", string(draft), a.token); code != 201 {
 		t.Fatalf("a draft payment: %d %v", code, answer)
 	}
-	a.refused("PUT", "/contracts/"+id, `{"value":1000,"isOpenValue":false,"supplierId":"`+a.supplier+`"}`, 409, "contractHasPayments")
+	if code, answer := a.AskEachCallFailing("PUT", a.path+"/contracts/"+id, `{"value":1000,"isOpenValue":false,"supplierId":"`+a.supplier+`"}`, a.token); code != 409 ||
+		testapi.Field(answer, "code") != "contractHasPayments" {
+		t.Errorf("new parties on a contract with a payment: %d %v", code, answer)
+	}
 	if contract := a.one(id); contract["supplierId"] != second || contract["hasPayments"] != true {
 		t.Errorf("after the refusal: %v", contract)
 	}

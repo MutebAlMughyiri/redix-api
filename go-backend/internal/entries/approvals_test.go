@@ -208,8 +208,9 @@ func TestAC44_1_RejectingLeavesThePendingSupplierAndTwoApprovedTogetherApproveIt
 		t.Errorf("after the rejection: %v", got)
 	}
 	first, second := a.onSupplier(field, supplier, 200), a.onSupplier(field, supplier, 90)
-	if approved, failed := a.decided(a.token, first, second); len(approved) != 2 || len(failed) != 0 {
-		t.Fatalf("approved %v, failed %v", approved, failed)
+	if code, answer := a.AskEachCallFailing("POST", a.path+"/entries/approve", `{"entryIds":["`+first+`","`+second+`"]}`, a.token); code != 200 ||
+		len(testapi.Field(answer, "approved").([]any)) != 2 {
+		t.Fatalf("approved together: %d %v", code, answer)
 	}
 	if got := a.supplierStatus(supplier); got != "approved" {
 		t.Errorf("after the approval: %v", got)

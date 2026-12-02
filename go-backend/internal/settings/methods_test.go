@@ -76,6 +76,15 @@ func TestUC014_AMethodIsAddedAtTheEndAndRenamedInItsPlace(t *testing.T) {
 	if got := a.listed("/payment-methods"); !slices.Equal(got, []any{"شبكة", "Bank transfer", "كاش", "Cheque"}) || a.idOf("Bank transfer") != id {
 		t.Errorf("renamed: %v", got)
 	}
+	treasury := a.account("الخزنة")
+	for _, accounts := range [][]string{{bank, treasury}, {treasury}} {
+		if code, answer := a.AskEachCallFailing("PUT", a.project+"/payment-methods/"+id, body("Bank transfer", accounts...), a.token); code != 200 {
+			t.Fatalf("paying from %v: %d %v", accounts, code, answer)
+		}
+		if got := a.methods()[id]; !slices.Equal(got, sorted(accounts...)) {
+			t.Errorf("pays from %v, want %v", got, accounts)
+		}
+	}
 }
 
 // UC-014: a method needs a name of 1 to 100 characters.
