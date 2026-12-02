@@ -40,7 +40,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 | D1: a removed payment leaves what its contract paid | `ContractMoney` | `TestD1_ARemovedPaymentLeavesWhatItsContractPaid` |
 | D1: a removed movement leaves its partner's capital and no longer holds the partner | `partners.balances`, `partners.deletable` | `TestD1_ARemovedMovementLeavesItsPartnersCapitalAndNoLongerHoldsThePartner` |
 | D1: the histories leave the removed entry's approval | `ApprovalHistory`, `AccountHistory` | `TestD1_TheHistoriesLeaveTheRemovedEntrysApproval` |
-| D1: a removed entry is not offered to take an invoice | `entries.attachableBy` | `EntryFileTests.App_119_ARemovedEntryIsNotOffered` |
+| D1: a removed entry is not offered to take an invoice | `entries.attachableBy` | `TestAC49_7_D1_ADeductionACreditNoteAndARemovedEntryAreNotListedAndCannotTakeOne` |
 | D2: a report issued before keeps the removed entry, and the next shows the difference | BR-26 | `TestD2_AReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference` |
 | D3: nothing is reversed any more | No route | `TestD3_NothingIsReversedAnyMore` |
 | D5: an entry reversed before reads as an ordinary approved entry | `AccountHistory`, `PartnerHistory` | `RemoveApprovedEntryTests.D5_AnEntryReversedBeforeReadsAsAnOrdinaryApprovedEntry` |
