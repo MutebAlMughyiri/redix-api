@@ -84,6 +84,20 @@ func TestUC030_AFirstSyncAnswersEveryListAtItsAddressHoldingWhatItsOwnReadAnswer
 	}
 }
 
+// redix-api #141 D1: a sync that cannot read one of its lists, whichever it is, answers 500 and no list.
+func TestUC030_ASyncThatCannotReadOneOfItsListsAnswers500(t *testing.T) {
+	a := approved(t)
+	for call := int64(1); ; call += 10 {
+		answered, failed := a.SendFailing(call, "GET", a.path+"/sync?since=", ``, "Authorization", "Bearer "+a.token)
+		if !failed {
+			return
+		}
+		if answered.Code != 500 {
+			t.Errorf("failing at call %d: %d %s", call, answered.Code, answered.Body)
+		}
+	}
+}
+
 // UC-030: a sync since the current stamp answers the same stamp and no list.
 func TestUC030_NothingChangedAnswersNoLists(t *testing.T) {
 	a := approved(t)

@@ -16,11 +16,7 @@ import (
 func (a project) draftOf(token string, amount float64, extra map[string]any) string {
 	a.t.Helper()
 	id := uuid.NewString()
-	fields := map[string]any{"paymentMethodId": a.method}
-	for name, value := range extra {
-		fields[name] = value
-	}
-	if code, answer := a.Ask("POST", a.path+"/entries", a.entryBody(id, a.item, a.table, amount, false, fields), token); code != 201 {
+	if code, answer := a.Ask("POST", a.path+"/entries", a.expense(id, amount, false, extra), token); code != 201 {
 		a.t.Fatalf("draft: %d %v", code, answer)
 	}
 	return id

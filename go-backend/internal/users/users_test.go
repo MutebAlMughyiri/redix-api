@@ -151,7 +151,7 @@ func TestD7_R126_MembersComeInArabicDictionaryOrderTheInactiveLeftOutAndListedLa
 	a.person("ibrahim", "ابراهيم", project, access.ReadProject)
 	gone := a.person("amna", "آمنة", project, access.ReadProject)
 	a.exec(`INSERT INTO inactive_members (id, project_id, user_id) VALUES (?, ?, ?)`, uuid.NewString(), project, gone)
-	_, answer := a.ask("GET", "/projects/"+project.String()+"/members", ``, a.as(a.manager))
+	_, answer := a.AskEachCallFailing("GET", "/projects/"+project.String()+"/members", ``, a.as(a.manager))
 	var names []string
 	for _, member := range answer.([]any) {
 		names = append(names, member.(map[string]any)["displayName"].(string))

@@ -13,11 +13,11 @@ import (
 // purchase is an expense id of amount on the item's table through the project's method, sent for approval when submit, with the file
 // attachment when not "".
 func (a project) purchase(id string, amount float64, submit bool, attachment string) string {
-	extra := map[string]any{"paymentMethodId": a.method}
+	extra := map[string]any{}
 	if attachment != "" {
 		extra["attachmentId"] = attachment
 	}
-	return a.entryBody(id, a.item, a.table, amount, submit, extra)
+	return a.expense(id, amount, submit, extra)
 }
 
 // AC-1: an expense is sent for approval with its item, date, total, account and method, and no file.

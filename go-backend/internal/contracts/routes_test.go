@@ -110,6 +110,33 @@ func TestFR07_FinanceAddsAContractWithItsContractorItemAndValue(t *testing.T) {
 	}
 }
 
+// FR-07, UC-021: a contract holds the documents it is added or amended with, each once and each a History line, and takes none the project does
+// not hold; amended to another item, it goes last among that item's tables.
+func TestFR07_UC021_AContractHoldsItsDocumentsEachOnceAndGoesLastOnAnItemItIsMovedTo(t *testing.T) {
+	a := approved(t)
+	var files []string
+	for _, name := range []string{"first.pdf", "second.pdf"} {
+		code, answer := a.AskWithFile(a.path+"/attachments", name, []byte("%PDF-1.4 "+name), a.token, nil)
+		if code >= 300 {
+			t.Fatalf("keeping %s: %d %v", name, code, answer)
+		}
+		files = append(files, answer["id"].(string))
+	}
+	id := a.added(a.terms(map[string]any{"attachmentIds": files[:1]}))
+	a.refused("PUT", "/contracts/"+id, a.terms(map[string]any{"attachmentIds": []string{uuid.NewString()}}), 400, "unknownAttachment")
+	other := a.itemOf("contractorPayments")
+	if code, answer := a.AskEachCallFailing("PUT", a.path+"/contracts/"+id, a.terms(map[string]any{"attachmentIds": files, "itemId": other}), a.token); code != 200 {
+		t.Fatalf("amending: %d %v", code, answer)
+	}
+	contract := a.one(id)
+	if documents := contract["documents"].([]any); len(documents) != 2 || contract["itemId"] != other {
+		t.Errorf("the contract: %v", contract)
+	}
+	if got := a.Count("SELECT count(*) FROM history WHERE table_name = 'ContractAttachments' AND action = 'Attach' AND record_id = ?", id); got != 2 {
+		t.Errorf("History lines of its documents: %d", got)
+	}
+}
+
 // AC-07.2: an open-value contract keeps no value.
 func TestAC07_2_AnOpenValueContractKeepsNoValue(t *testing.T) {
 	a := approved(t)

@@ -156,7 +156,7 @@ func TestRow201_UC083_AnEntryRowReadsItselfAndTheListGivesTheNewestAsAsked(t *te
 	a := approved(t, started)
 	_, other := a.member("D", fieldPermissions...)
 	first := a.draftOf(a.token, 100, map[string]any{"description": "بلاط"})
-	if code, row := a.Ask("GET", a.path+"/entries/"+first+"/row", ``, a.token); code != 200 || testapi.Field(row, "id") != first {
+	if code, row := a.AskEachCallFailing("GET", a.path+"/entries/"+first+"/row", ``, a.token); code != 200 || testapi.Field(row, "id") != first {
 		t.Errorf("its own row: %d %v", code, row)
 	}
 	for _, id := range []string{first, uuid.NewString()} {

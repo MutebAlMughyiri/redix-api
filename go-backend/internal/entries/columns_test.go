@@ -12,10 +12,17 @@ import (
 )
 
 // column adds a text column named name to the item, as its manager does, and is its id and key.
-func (a project) column(name string) (string, string) {
+func (a project) column(name string) (string, string) { return a.columnOf(name, "text", false) }
+
+// columnOf adds to the item a column called name of dataType, asked of every entry when required, with choices; its id and its key.
+func (a project) columnOf(name, dataType string, required bool, choices ...string) (string, string) {
 	a.t.Helper()
-	if code, answer := a.Ask("POST", a.path+"/items/"+a.item+"/columns", `{"name":"`+name+`","dataType":"text","isRequired":false,"showInReports":true,"choices":[]}`,
-		a.token); code >= 300 {
+	fields := map[string]any{"name": name, "dataType": dataType, "isRequired": required, "showInReports": true, "choices": []any{}}
+	for _, choice := range choices {
+		fields["choices"] = append(fields["choices"].([]any), map[string]any{"name": choice, "sign": "none"})
+	}
+	body, _ := json.Marshal(fields)
+	if code, answer := a.Ask("POST", a.path+"/items/"+a.item+"/columns", string(body), a.token); code >= 300 {
 		a.t.Fatalf("column: %d %v", code, answer)
 	}
 	var id, key string

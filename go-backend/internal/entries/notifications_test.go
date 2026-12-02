@@ -111,6 +111,7 @@ func TestUC036_MarkingOneReadChangesOnlyYourOwn(t *testing.T) {
 	a := approved(t, started)
 	_, field := a.member("C", fieldPermissions...)
 	a.fieldEntry(field, true)
+	a.failsAtEveryCall("/notifications")
 	note := a.toldOfEntries(a.token)[0]["id"].(string)
 	if code, _ := a.Ask("POST", "/notifications/"+note+"/read", ``, field); code != 404 {
 		t.Errorf("someone else's: %d", code)
