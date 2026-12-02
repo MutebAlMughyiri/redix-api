@@ -30,7 +30,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 | Someone who left a project no longer sees it (BR-33) | `notifications.Map` | `TestBR33_SomeoneWhoLeftAProjectIsNoLongerToldOfIt` |
 | Nobody reads them without signing in | The fallback policy | `TestUC036_NobodyReadsThemWithoutSigningIn` |
 | A notification about an entry names it in a row of its own, and one about the project has none; the database refuses an entry that is not (findings row 214) | `entries.tell`, `notification_entries` | `TestR214_TheAdminsDecisionTellsTheManagerAndNamesNoEntryWhileOneAboutAnEntryNamesIt`, `TestR213_R214_TheDatabaseKeepsANotificationNamingItsProjectAndRefusesWhatIsNot` |
-| A notification names a project the database knows (findings row 213) | The foreign key `notifications.project_id` → `projects.id`, `db/migrations/00001_schema.sql` | `TestR213_R214_TheDatabaseKeepsANotificationNamingItsProjectAndRefusesWhatIsNot`, `MigrationStepsTests.R213_NotificationProjectKey_EveryNotificationKeepsItsProjectWhichTheDatabaseNowNames` |
+| A notification names a project the database knows (findings row 213) | The foreign key `notifications.project_id` → `projects.id`, `db/migrations/00001_schema.sql` | `TestR213_R214_TheDatabaseKeepsANotificationNamingItsProjectAndRefusesWhatIsNot` |
 
 ## On the web: Notifications (redix-api #175)
 

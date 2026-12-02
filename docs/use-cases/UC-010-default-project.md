@@ -33,7 +33,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | A project without access cannot be the default (BR-33) | `access.ReadProject` | `ProjectsTests.AProjectWithoutAccessCannotBeTheDefault` |
 | A project waiting for approval cannot be the default | `access.ReadProject` | `ProjectsTests.AWaitingProjectCannotBeTheDefault` |
 | A finished project can be the default | `access.ReadProject` | `ProjectsTests.AFinishedProjectCanBeTheDefault` |
-| A new default replaces the old, one row per user, the user being its key (findings row 216) | The key, `projects.Routes.setDefault` | `ProjectsTests.ANewDefaultReplacesTheOld`, `R216_ADefaultProjectIsARowKeyedByItsUserSoANewDefaultChangesThatRow`, `R216_TheDatabaseRefusesASecondDefaultProjectForOneUserByItsKey`, `MigrationStepsTests.R216_UserDefaultProjectsKeyedByUser_EveryDefaultStaysKeyedByItsUserAndItsOwnIdGoes` |
+| A new default replaces the old, one row per user, the user being its key (findings row 216) | The key, `projects.Routes.setDefault` | `ProjectsTests.ANewDefaultReplacesTheOld`, `R216_ADefaultProjectIsARowKeyedByItsUserSoANewDefaultChangesThatRow`, `R216_TheDatabaseRefusesASecondDefaultProjectForOneUserByItsKey` |
 | Removing the default leaves none, so sign-in shows the list | `projects.Routes.removeDefault` | `ProjectsTests.RemovingTheDefaultLeavesNoneSoSignInShowsTheList` |
 | One user's default changes nothing for another | `projects.Routes.setDefault` | `ProjectsTests.ADefaultIsOneUsersAlone` |
 

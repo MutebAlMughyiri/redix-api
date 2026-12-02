@@ -284,7 +284,7 @@ func chosen(t *testing.T, tests map[string][]step, order []string) (replayed []s
 			// .NET crashed on some of its requests: the rest are compared, and what Go answers to those waits for the owner's review (redix-api #76
 			// rows 263, 264).
 			underReview++
-		case !replayable(name, steps), slices.Contains(readTheDatabase, name), slices.Contains(ranAtOnce, name), slices.Contains(signedByDotNet, name),
+		case !replayable(steps), slices.Contains(readTheDatabase, name), slices.Contains(ranAtOnce, name), slices.Contains(signedByDotNet, name),
 			slices.Contains(askedForMine, name), slices.Contains(removedWithTheirFeature, name), slices.Contains(rewordedSinceDotNet, name):
 			byHand++
 			continue

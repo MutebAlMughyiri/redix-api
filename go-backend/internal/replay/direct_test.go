@@ -27,16 +27,9 @@ type directRow struct {
 	Values map[string]json.RawMessage `json:"values"`
 }
 
-// sqlServerOwn are the test classes about SQL Server itself - its migrations' steps - whose writes have no SQLite twin; each is ported by hand.
-var sqlServerOwn = []string{"MigrationStepsTests"}
-
-// replayable says whether every direct write of the test is a write the replay can make again: rows the recorder kept, in a test not about SQL
-// Server's own workings.
-func replayable(name string, steps []step) bool {
-	if !slices.ContainsFunc(steps, func(s step) bool { return s.Step == "direct" }) {
-		return true
-	}
-	return !slices.Contains(sqlServerOwn, strings.SplitN(name, ".", 2)[0]) && !slices.ContainsFunc(steps, func(s step) bool { return s.Step == "direct" && s.Rows == nil })
+// replayable says whether every direct write of the test is a write the replay can make again: rows the recorder kept.
+func replayable(steps []step) bool {
+	return !slices.ContainsFunc(steps, func(s step) bool { return s.Step == "direct" && s.Rows == nil })
 }
 
 // applyDirect writes s's rows into the replay's database as the test wrote them into .NET's, each .NET id among them made Go's.
