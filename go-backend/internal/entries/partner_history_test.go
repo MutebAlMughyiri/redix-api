@@ -5,6 +5,7 @@ package entries_test
 
 import (
 	"encoding/json"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -59,33 +60,41 @@ func (a project) capitalItem() string {
 // kept a draft otherwise, and is its id.
 func (a project) movement(partner string, amount int, out, submit bool, token string) string {
 	a.t.Helper()
+	id := uuid.Must(uuid.NewV7()).String()
+	if code, answer := a.Ask("POST", a.path+"/entries", a.movementBody(id, partner, amount, out, submit, nil), token); code != 201 {
+		a.t.Fatalf("the movement of %d: %d %v", amount, code, answer)
+	}
+	return id
+}
+
+// movementBody is capital movement id of amount for partner as Add entry sends it, put in, or taken out when out, by the choice of its
+// movement type whose sign says so, with extra's fields.
+func (a project) movementBody(id, partner string, amount int, out, submit bool, extra map[string]any) string {
+	a.t.Helper()
 	item := a.capitalItem()
 	var key, choices string
 	if err := a.Database.Read.QueryRow(`SELECT key, choices FROM item_columns WHERE item_id = ? AND choices LIKE '%sign%'`, item).Scan(&key, &choices); err != nil {
 		a.t.Fatal(err)
 	}
+	var listed []struct {
+		ID   string `json:"id"`
+		Sign any    `json:"sign"`
+	}
+	if err := json.Unmarshal([]byte(choices), &listed); err != nil {
+		a.t.Fatal(err)
+	}
+	sign := map[bool][2]any{false: {"plus", 1.0}, true: {"minus", 2.0}}[out]
 	values := map[string]string{}
-	if out {
-		var listed []struct {
-			ID   string `json:"id"`
-			Sign any    `json:"sign"`
-		}
-		if err := json.Unmarshal([]byte(choices), &listed); err != nil {
-			a.t.Fatal(err)
-		}
-		for _, choice := range listed {
-			if choice.Sign == "minus" || choice.Sign == 2.0 {
-				values[key] = choice.ID
-			}
+	for _, choice := range listed {
+		if choice.Sign == sign[0] || choice.Sign == sign[1] {
+			values[key] = choice.ID
 		}
 	}
-	id := uuid.Must(uuid.NewV7()).String()
-	sent, _ := json.Marshal(map[string]any{"id": id, "itemId": item, "tableId": partner, "date": a.Clock.Now().Format("2006-01-02"), "amount": amount,
-		"accountId": a.account, "description": "", "columnValues": values, "submit": submit})
-	if code, answer := a.Ask("POST", a.path+"/entries", string(sent), token); code != 201 {
-		a.t.Fatalf("the movement of %d: %d %v", amount, code, answer)
-	}
-	return id
+	body := map[string]any{"id": id, "itemId": item, "tableId": partner, "date": a.Clock.Now().Format("2006-01-02"), "amount": amount, "accountId": a.account,
+		"description": "", "columnValues": values, "submit": submit}
+	maps.Copy(body, extra)
+	sent, _ := json.Marshal(body)
+	return string(sent)
 }
 
 // partnerLines is each line of the partner history at query as token reads it: its kind and its partner.

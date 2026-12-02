@@ -64,7 +64,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | Findings row 199: someone else's draft keeps a partner from being deleted and says whose; the caller's own drafts are deleted with them | `partners.deletable`, `partners.Routes.delete` | `TestRow199_SomeoneElsesDraftHoldsThePartnerAndSaysWhoseWhileTheCallersOwnDraftsGoWithThem` |
 | Findings row 202: a delete that would take the caller's own drafts needs `DeleteEntries` too | `partners.deletable` | `TestRow202_ADeleteThatTakesTheCallersOwnDraftsNeedsDeleteEntriesTooWhileOneWithNoDraftOfTheirsDoesNot` |
 | Findings row 203, BR-42: whose draft names a partner is told only to whoever holds `ManageSettings` | `partners.Routes.list` | `TestRow203_WhoseDraftNamesAPartnerIsToldOnlyToWhoeverMayDeletePartners` |
-| FR-27, BR-05: each partner's share is worked out from the balances, never typed, and the shares add up to 100 | `partners.Routes.capital` | `MoneyMovementTests.AC_25_2_AC_27_1_EachBalanceIsTheirMovementsAndTheSharesAddUpTo100` |
+| FR-27, BR-05: each partner's share is worked out from the balances, never typed, and the shares add up to 100 | `partners.Routes.capital` | `TestFR25_FR27_BR05_AC25_2_AC27_1_EachBalanceIsItsMovementsAndTheSharesAddUpTo100` |
 
 ## On the web: Partners (redix-api #169)
 
@@ -90,6 +90,6 @@ The web's Partners is the app's screen in the shell: the capital total from `par
 
 | What | Use case |
 | --- | --- |
-| Capital movements, and a withdrawn partner's zero balance (FR-25); `IsActive` was removed by findings row 148 | The capital movement use cases (UC-040) | `MoneyMovementTests.R4_R6_A_110_APartnerEntryIsAContributionOrAWithdrawalAndTheOldRoutesAreGone`, `AWithdrawalTakesFromTheCapitalAndTheAccount` |
+| Capital movements, and a withdrawn partner's zero balance (FR-25); `IsActive` was removed by findings row 148 | The capital movement use cases (UC-040) | `TestR4_R6_R99_APartnersMoneyIsAnEntryTheOldRoutesAreGoneAndAPartnerMakesNoAccount`, `TestFR25_FR27_BR05_AC25_2_AC27_1_EachBalanceIsItsMovementsAndTheSharesAddUpTo100` |
 | Each partner's capital and share, and someone seeing only their own (BR-05, BR-31) | UC-044 "Compute partner shares" |
 | A partner's pocket account | Retired by redix-api #99: adding a partner makes no account |

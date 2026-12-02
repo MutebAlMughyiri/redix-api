@@ -162,14 +162,11 @@ var signedByDotNet = []string{
 var removedSinceDotNet = []string{"GET /projects/{id}/entries/attachable", "POST /projects/{id}/users/{id}/partners/{id}",
 	"DELETE /projects/{id}/users/{id}/partners/{id}"}
 
-// removedWithTheirFeature are the tests of a feature taken away since .NET, which nothing replays: the checks the owner dropped - a VAT number
-// two suppliers share, a count leaving an account out (redix-api #107 D1) -, the capital permissions with their chosen partners, a partner now a
-// table ticked for each person (#184 D1; its Go tests prove the ticks), and starting a project from an earlier one, which templates replaced,
-// the default now read by everyone, and the template's payment methods every approved project took (#111 D1, Q5, R10; the templates tests
-// prove them).
+// removedWithTheirFeature are the tests of a feature taken away since .NET, which nothing replays: the check the owner dropped on a VAT number
+// two suppliers share (redix-api #107 D1), the capital permissions with their chosen partners, a partner now a table ticked for each person
+// (#184 D1; its Go tests prove the ticks), and starting a project from an earlier one, which templates replaced, the default now read by
+// everyone, and the template's payment methods every approved project took (#111 D1, Q5, R10; the templates tests prove them).
 var removedWithTheirFeature = []string{"CategoriesTests.BR_31_UC_109_RasAlMalsTablesShowEveryPartnerToWhoeverSeesAllCapitalTheChosenOnesToWhoeverTheyAreChosenForAndNoneToAnyoneElse",
-	"MoneyMovementTests.BR_31_SomeoneSeesTheTotalAndTheLineOfThePartnerChosenForThemAndNoOneElses",
-	"MoneyMovementTests.BR_31_UC_109_RasAlMalsReportIsATablePerPartnerEveryOneForWhoeverSeesAllCapitalTheirOwnForAPartnerNoneForAnyoneElseAndTheWholeCapitalForAll",
 	"PartnersTests.Row190_ManyUnchoosesOfOnePartnerAtTheSameMomentAllAnswerAsDoneAndLeaveItUnchosen",
 	"PartnersTests.UC_106_APersonIsCreatedWithChosenPartnersButNotWithBothCapitalTicksNorAnotherProjectsPartner",
 	"PartnersTests.UC_106_ChoosingAPartnerGivesChosenCapitalAndTakesSeeAllAndTakingChosenCapitalForgetsThePartners",
@@ -181,7 +178,7 @@ var removedWithTheirFeature = []string{"CategoriesTests.BR_31_UC_109_RasAlMalsTa
 	"PartnersTests.SomeoneWhoIsNoPartnerSeesNoPartners",
 	"SuppliersTests.ADisabledSupplierStillHoldsItsVatNumber", "SuppliersTests.APendingSupplierAlreadyHoldsItsVatNumber",
 	"SuppliersTests.AVatNumberAlreadyInTheRegisterIsRefusedToFieldNamingItsSupplier", "SuppliersTests.AVatNumberAnotherSupplierHoldsIsRefusedNamingThatSupplier",
-	"SuppliersTests.AnEditToANumberAnotherSupplierHoldsIsRefused", "MoneyMovementTests.AReconciliationNeedsEveryActiveAccountAndNoOtherProjects",
+	"SuppliersTests.AnEditToANumberAnotherSupplierHoldsIsRefused",
 	"ColumnsTests.AnEarlierProjectsColumnsAreCopiedWithoutWhatItDeleted",
 	"PartnersTests.ACopiedProjectStartsWithNoPartners",
 	"CategoriesTests.WhatWasDisabledInTheEarlierProjectIsNotCopied", "CategoriesTests.TheTemplateItselfCannotBeNamedAsAnEarlierProject",
