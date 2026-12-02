@@ -19,7 +19,8 @@ type api struct {
 	project string
 }
 
-// approved is an API with one approved project, its structure and payment methods copied from the template, and its manager's token.
+// approved is an API with one approved project, its structure copied from the default template, which holds no payment method (redix-api
+// #111 R10), and its manager's token.
 func approved(t *testing.T) api {
 	a := api{API: testapi.New(t), t: t}
 	a.token, a.project = a.ApprovedProject()

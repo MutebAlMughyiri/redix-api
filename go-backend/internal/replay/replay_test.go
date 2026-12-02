@@ -192,13 +192,12 @@ var removedWithTheirFeature = []string{"EntryFileTests.AC_49_2_D6_TheQrCodesMatc
 	"SuppliersTests.AVatNumberAlreadyInTheRegisterIsRefusedToFieldNamingItsSupplier", "SuppliersTests.AVatNumberAnotherSupplierHoldsIsRefusedNamingThatSupplier",
 	"SuppliersTests.AnEditToANumberAnotherSupplierHoldsIsRefused", "MoneyMovementTests.AReconciliationNeedsEveryActiveAccountAndNoOtherProjects",
 	"ColumnsTests.AnEarlierProjectsColumnsAreCopiedWithoutWhatItDeleted", "ContractsTests.ACopiedProjectStartsWithNoContracts",
-	"PartnersTests.ACopiedProjectStartsWithNoPartners", "PaymentMethodsTests.AProjectCopiedFromAnEarlierOneStillStartsFromTheSeed",
+	"PartnersTests.ACopiedProjectStartsWithNoPartners",
 	"CategoriesTests.WhatWasDisabledInTheEarlierProjectIsNotCopied", "CategoriesTests.TheTemplateItselfCannotBeNamedAsAnEarlierProject",
 	"CategoriesTests.AProjectCopiedFromAnEarlierOneTakesItsStructureAtApproval", "CategoriesTests.AnEarlierProjectTheCallerCannotReadCannotBeCopied",
 	"CategoriesTests.NobodySeesTheTemplate",
 	"CategoriesTests.R214_ARegistrationThatChoseAnEarlierProjectKeepsItInARowWithItsHistoryAndOneThatChoseTheTemplateKeepsNone",
-	"SuppliersTests.ACopiedProjectStartsWithOnlyTheGeneralCashSupplier", "PaymentMethodsTests.AnApprovedProjectStartsWithTheThreeMethods",
-	"PaymentMethodsTests.ProjectsTakeTheirOwnRowsOfTheTemplatesMethods"}
+	"SuppliersTests.ACopiedProjectStartsWithOnlyTheGeneralCashSupplier"}
 
 // rewordedSinceDotNet are the tests whose refusal now answers one word for one check where .NET answered one for two (redix-api #107 R4): a
 // registered project's rejection with no reason answers reasonRequired, as an entry's and a permission request's do, where .NET answered
