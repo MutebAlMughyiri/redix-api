@@ -33,15 +33,15 @@ Its refusals are in the endpoint's Swagger summary. Each names a word the app sh
 
 ## Rules
 
-Tests are in `ExpensesTests` and `SimpleExpenseTests`.
+Tests are in `ExpensesTests` and `internal/entries/simple_expense_test.go`.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | redix-app #109 R5: an expense goes only through an account its payment method pays from, otherwise `accountNotForMethod` (400), checked after `accountNotOffered` | `entries.refusalOfPayment` | `settings_test.TestR5_AnExpenseGoesOnlyThroughAnAccountItsMethodPaysFrom` |
-| AC-1: an expense is sent with its item, supplier, date, total, account and method, and no file | `entries.Routes.save` | `SimpleExpenseTests.AC_1_AnExpenseIsSentWithItsItemSupplierDateTotalAccountAndMethodAndNoFile` |
+| AC-1: an expense is sent with its item, supplier, date, total, account and method, and no file | `entries.Routes.save` | `TestAC1_AnExpenseIsSentWithItsItemDateTotalAccountAndMethodAndNoFile` |
 | D10: an expense is its total on its one date | `entries.Routes.save` | `ExpensesTests.D10_AnExpenseIsItsTotalOnItsOneDate` |
-| D11: a new expense writes no invoice row, and a draft with no file is sent later with none | `entries.Routes.save` | `SimpleExpenseTests.D11_ANewExpenseWritesNoInvoiceRow`, `D11_ADraftWithNoFileIsSentLaterWithNoFile` |
-| D14: a deduction says why in its description | `entries.refusal` | `SimpleExpenseTests.D14_ADeductionSaysWhyInItsNotes` |
+| D11: a new expense writes no invoice row, and a draft with no file is sent later with none | `entries.Routes.save` | `TestD11_ADraftWithNoFileIsSentLaterWithNone`; no invoice row can be written since migration 00024 dropped the table |
+| D14: a deduction says why in its description | `entries.refusal` | `TestD14_ADeductionSaysWhyInItsDescription` |
 | BR-01: left without an amount, the total is price × quantity; a typed amount wins | `reports.totalOf` | `ExpensesTests.BR_01_LeftWithoutAnAmountTheTotalIsThePriceTimesTheQuantity`, `AnAmountTypedWinsOverThePriceAndQuantityWhichStayAsTyped` |
 | The unit price and the quantity are kept with the entry as every other column is, and a table without one is refused its value; there is no product column (redix-api #129, R2, R5) | `entries.Record`, `entries.refusalOfColumns` | `ExpensesTests.R129_R5_TheUnitPriceAndTheQuantityAreKeptWithTheEntryAsEveryOtherColumnIs`, `R129_R2_ATableWithoutTheUnitPriceIsRefusedOneAndTakesItsAmountTyped`, `WhatWasTypedIsRefusedWhenItCannotBeKept` |
 | D1: every entry has one description, «الوصف», and a purchase's product and notes became it, «product · notes» where both were typed (the owner, 13 Nov 2026, redix-api #129) | `entries.Request.description`, migration `DescriptionForEveryEntry` | `ExpensesTests.AnAmountTypedWinsOverThePriceAndQuantityWhichStayAsTyped`, `MigrationStepsTests.R129_D1_DescriptionForEveryEntry_AProductAndItsNotesBecomeOneDescriptionAndTheColumnsTakeTheWorkbooksWords` |
@@ -56,7 +56,7 @@ Tests are in `ExpensesTests` and `SimpleExpenseTests`.
 | FR-41: values are stored with the entry, and must fit their column | `entries.Record`, `structure.Accepts` | `ExpensesTests.FR_41_CustomValuesAreStoredWithTheEntryAndAnEmptyOneIsNoValue`, `FR_41_AValueThatDoesNotFitItsColumnIsRefusedNamingIt`, `FR_41_AValueThatFitsItsColumnIsKept`, `AValueForAColumnTheItemDoesNotAskIsRefused` |
 | BR-21: a deleted column is no longer asked | `entries.AskedColumns` | `ExpensesTests.BR_21_ADeletedColumnIsNoLongerAsked` |
 | A file, when there is one, is linked to its entry as its invoice | `entries.Routes.save` | `ExpensesTests.TheFileOfAnInvoiceIsLinkedToItsEntryAsItsInvoice` |
-| BR-22: one file is on one expense | `EntryAttachments` | `SimpleExpenseTests.BR_22_TheSameFileOnASecondExpenseIsRefused`, `BR_22_TheSameFileSentAgainIsTheSameFileAndIsRefused`, `AFileKeptAndOnNoEntryIsFreeToUse` |
+| BR-22: one file is on one expense | `EntryAttachments` | `TestBR22_OneFileIsOnOneExpense` |
 | BR-33: nothing of another project | Each check | `ExpensesTests.BR_33_AFileOfAnotherProjectIsRefusedOnAnEntry`, `BR_33_AnAccountOfAnotherProjectIsRefused`, `BR_33_SomeoneOutsideTheProjectCannotRecordInIt` |
 | AC-16.3: an id used twice saves once | `entries.Routes.record` | `ExpensesTests.AC_16_3_AnUploadSentAgainLandsOnceAndAnswersTheEntry`, `AnIdSomeoneElseUsedIsRefusedAndTellsThemNothingOfIt` |
 | FR-21: who recorded it and its total are in the History table | `history.Write`, one record per table | `ExpensesTests.FR_21_AnExpenseIsInTheHistoryWithWhoAndItsTotal`, `ADraftIsCreatedInTheHistoryRatherThanSubmitted` |

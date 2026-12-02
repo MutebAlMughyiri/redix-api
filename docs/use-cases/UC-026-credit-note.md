@@ -35,4 +35,4 @@ Tests are in `CreditNoteTests`.
 | AC-14.1: a deduction of 136 reduces the item total and says why in its description | `EntryRecording` | `AC_14_1_ADeductionOf136ReducesTheItemTotalAndSaysWhyInItsNotes` |
 | AC-04.1: a finished project records no credit note | `ProjectChanges` | `AFinishedProjectRecordsNoCreditNote` |
 
-D14, a deduction saying why in its description, is proved in `SimpleExpenseTests.D14_ADeductionSaysWhyInItsNotes`. The checks that went with the bill, `creditNoteNeedsOriginal`, `unknownOriginalInvoice`, `creditNoteAboveOriginal` and `originalNotApproved`, are recorded in redix-api #107 "Review every validation: decide which checks stay".
+D14, a deduction saying why in its description, is proved in `TestD14_ADeductionSaysWhyInItsDescription`. The checks that went with the bill, `creditNoteNeedsOriginal`, `unknownOriginalInvoice`, `creditNoteAboveOriginal` and `originalNotApproved`, are recorded in redix-api #107 "Review every validation: decide which checks stay".
