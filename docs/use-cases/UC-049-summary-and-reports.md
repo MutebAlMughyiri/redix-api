@@ -28,7 +28,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 | AC-30.1: an item's subgroups and contract payments add up to its total | `entries.ItemReportOf` | `TestAC30_1_AnItemsSubgroupsAndContractPaymentsAddUpToItsTotal` |
 | An item of another project is not found (BR-33) | `entries.Routes.itemReportRoute` | `TestBR33_AnItemOfAnotherProjectIsNotFound` |
 | An item's own columns print when they show in reports (FR-41, row 60) | `entries.ItemReportOf` | `TestFR41_AnItemsOwnColumnsPrintWhenTheyShowInReports` |
-| BR-03, FR-34: a category's total is the sum of its items, the expenses the sum of the categories, and an approval shows at once in the surplus, in what waits and in the categories | `reports.SummaryOf` | `TestAC34_1_AnApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories`, `ReportFilesTests.TheSummaryAddsUpAsTheStatementDoes` |
+| BR-03, FR-34: a category's total is the sum of its items, the expenses the sum of the categories, and an approval shows at once in the surplus, in what waits and in the categories | `reports.SummaryOf` | `TestAC34_1_AnApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories`, `TestBR03_FR34_AReportsSummaryAddsUpAsTheStatementDoes` |
 | FR-30: an item's report holds its purchases and its payments, a table per subgroup and each contract, adding up to its total | `entries.ItemReportOf` | `TestAC30_1_AnItemsSubgroupsAndContractPaymentsAddUpToItsTotal` |
 
 ## On the web: projects and the home (redix-api #165)

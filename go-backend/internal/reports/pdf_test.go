@@ -17,7 +17,7 @@ import (
 	"github.com/ledongthuc/pdf"
 )
 
-// The PDFs as .NET's ReportFilesTests checked them: their pages, and every figure their workbook shows, read back from the PDF Typst made.
+// The PDFs: their pages, and every figure their workbook shows, read back from the PDF Typst made.
 
 // typst makes the tests' PDFs with REDIX_Typst__Path, as the server reads it, or typst on the path.
 func typst() statement.Typst {

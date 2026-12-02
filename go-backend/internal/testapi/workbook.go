@@ -5,6 +5,7 @@ package testapi
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/xuri/excelize/v2"
@@ -68,4 +69,43 @@ func (w Workbook) Row(sheet string, row int) []string {
 		return nil
 	}
 	return rows[row-1]
+}
+
+// Beside is the address of the cell one column after the one showing label, where the label's figure stands.
+func (w Workbook) Beside(sheet, label string) string {
+	w.t.Helper()
+	found, err := w.file.SearchSheet(sheet, label)
+	if err != nil || len(found) != 1 {
+		w.t.Fatalf("%s shows «%s» at %v: %v", sheet, label, found, err)
+	}
+	column, row, _ := excelize.CellNameToCoordinates(found[0])
+	cell, _ := excelize.CoordinatesToCellName(column+1, row)
+	return cell
+}
+
+// Column is the text of each cell of the column, from the first row to the sheet's last filled one.
+func (w Workbook) Column(sheet, column string) []string {
+	w.t.Helper()
+	columns, err := w.file.GetCols(sheet, excelize.Options{RawCellValue: true})
+	number, _ := excelize.ColumnNameToNumber(column)
+	if err != nil || number > len(columns) {
+		w.t.Fatalf("%s has no column %s: %v", sheet, column, err)
+	}
+	return columns[number-1]
+}
+
+// Choices is the list the cells from cell down choose from, as their validation names it, and whether one may stay empty; "" when they take any
+// value.
+func (w Workbook) Choices(sheet, cell string) (string, bool) {
+	w.t.Helper()
+	validations, err := w.file.GetDataValidations(sheet)
+	if err != nil {
+		w.t.Fatalf("%s: %v", sheet, err)
+	}
+	for _, validation := range validations {
+		if first, _, _ := strings.Cut(validation.Sqref, ":"); first == cell {
+			return validation.Formula1, validation.AllowBlank
+		}
+	}
+	return "", false
 }

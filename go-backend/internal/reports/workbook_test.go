@@ -21,7 +21,7 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-// The workbooks' layout, as .NET's ReportFilesTests checked it, each built from a report put together here and read back cell by cell with its
+// The workbooks' layout, each built from a report put together here and read back cell by cell with its
 // formulas worked out.
 
 // descriptionColumn is «الوصف», the first column of a table here, as of every table but رأس المال's (redix-api #129).

@@ -151,12 +151,6 @@ var ranAtOnce = []string{
 	"PasswordResetTests.D3_TriesSentAtOnceCheckNoMoreGuessesThanACodeAllows",
 }
 
-// signedByDotNet are the tests that open a link .NET's Data Protection signed, read from a cell of its workbook, which Go's key cannot open by
-// design (redix-api #140 G6); Go's links have their own test, in attachments.
-var signedByDotNet = []string{
-	"ReportFilesTests.Owner16Nov_AWorkbooksFileCellOpensItsFileWithNoSignInForSevenDaysAndAChangedLinkOpensNothing",
-}
-
 // removedSinceDotNet are the routes taken away since .NET with the feature they served: a step that asks one is not compared, and the rest of
 // its test is (findings row 303: the invoice QR's match; #184: choosing a partner for someone, a partner now a table ticked as any).
 var removedSinceDotNet = []string{"GET /projects/{id}/entries/attachable", "POST /projects/{id}/users/{id}/partners/{id}",
@@ -173,8 +167,6 @@ var removedWithTheirFeature = []string{"CategoriesTests.BR_31_UC_109_RasAlMalsTa
 	"PartnersTests.UC_106_ChoosingAPartnerOfAnotherProjectOrForSomeoneOutsideIsNotFound",
 	"PartnersTests.UC_106_SeeAllAndChosenCapitalExcludeEachOtherAndARegistrantSeesAll",
 	"PartnersTests.UC_106_WithoutSeeAllCapitalSomeoneSeesOnlyThePartnersChosenForThemAndTheirOwnLoginGivesNoSight",
-	"ReportFilesTests.BR_31_EveryoneReadsTheReportAndSeesOnlyTheirOwnPartnerLineButNoOneElseExports",
-	"ReportFilesTests.R131_D1_AFilesCapitalHoldsOnlyThePartnersItsReaderSeesAndTheWholeCapitalStill",
 	"PartnersTests.SomeoneWhoIsNoPartnerSeesNoPartners",
 	"SuppliersTests.ADisabledSupplierStillHoldsItsVatNumber", "SuppliersTests.APendingSupplierAlreadyHoldsItsVatNumber",
 	"SuppliersTests.AVatNumberAlreadyInTheRegisterIsRefusedToFieldNamingItsSupplier", "SuppliersTests.AVatNumberAnotherSupplierHoldsIsRefusedNamingThatSupplier",
@@ -272,7 +264,7 @@ func chosen(t *testing.T, tests map[string][]step, order []string) (replayed []s
 			// .NET crashed on some of its requests: the rest are compared, and what Go answers to those waits for the owner's review (redix-api #76
 			// rows 263, 264).
 			underReview++
-		case !replayable(steps), slices.Contains(readTheDatabase, name), slices.Contains(ranAtOnce, name), slices.Contains(signedByDotNet, name),
+		case !replayable(steps), slices.Contains(readTheDatabase, name), slices.Contains(ranAtOnce, name),
 			slices.Contains(removedWithTheirFeature, name), slices.Contains(rewordedSinceDotNet, name):
 			byHand++
 			continue
