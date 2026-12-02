@@ -22,14 +22,14 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Findings row 328 (the owner, 24 Nov 2026): each item counts its approved entries and the tables - a purchase's or a revenue's subgroup, a partner's - that hold one, a category its items' entries, as an item's own report counts them, the tables unticked for the caller left out; the side's page shows them beside each name, the web's and the app's | `reports.ItemTotals`, `ItemTotalsOf` | `web.TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport` |
-| AC-34.1: an approval shows at once in the surplus, the pending and the categories | `reports.SummaryOf`, `ItemTotals` | `SummaryTests.AC_34_1_AnApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories` |
-| The summary carries the reconciliation difference once there is one | `reports.SummaryOf` | `SummaryTests.TheSummaryCarriesTheReconciliationDifferenceOnceThereIsOne` |
-| UC-063: completion is expenses as a percentage of revenue; everyone sees it and the cost, and nobody types it | `reports.SummaryOf` | `SummaryTests.UC_063_CompletionIsExpensesAsAPercentageOfRevenue`, `UC_063_EveryoneSeesTheCompletionAndTheCostAndNobodyTypesIt` |
-| AC-30.1: an item's subgroups and contract payments add up to its total | `entries.ItemReportOf` | `SummaryTests.AC_30_1_AnItemsSubgroupsAndContractPaymentsAddUpToItsTotal` |
-| An item of another project is not found (BR-33) | `entries.Routes.itemReportRoute` | `SummaryTests.AnItemOfAnotherProjectIsNotFound` |
-| An item's own columns print when they show in reports (FR-41, row 60) | `entries.ItemReportOf` | `SummaryTests.AnItemsOwnColumnsPrintWhenTheyShowInReports` |
-| BR-03, FR-34: a category's total is the sum of its items, the expenses the sum of the categories, and an approval shows at once in the surplus, in what waits and in the categories | `reports.SummaryOf` | `SummaryTests.AC_34_1_AnApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories`, `ReportFilesTests.TheSummaryAddsUpAsTheStatementDoes` |
-| FR-30: an item's report holds its purchases and its payments, a table per subgroup and each contract, adding up to its total | `entries.ItemReportOf` | `SummaryTests.AC_30_1_AnItemsSubgroupsAndContractPaymentsAddUpToItsTotal` |
+| AC-34.1: an approval shows at once in the surplus, the pending and the categories | `reports.SummaryOf`, `ItemTotals` | `TestAC34_1_AnApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories` |
+| The summary carries the reconciliation difference once there is one | `reports.SummaryOf` | `TestUC049_TheSummaryCarriesTheReconciliationDifferenceOnceThereIsOne` |
+| UC-063: completion is expenses as a percentage of revenue; everyone sees it and the cost, and nobody types it | `reports.SummaryOf` | `TestUC063_CompletionIsExpensesAsAPercentageOfRevenueEveryoneSeesItAndNobodyTypesIt` |
+| AC-30.1: an item's subgroups and contract payments add up to its total | `entries.ItemReportOf` | `TestAC30_1_AnItemsSubgroupsAndContractPaymentsAddUpToItsTotal` |
+| An item of another project is not found (BR-33) | `entries.Routes.itemReportRoute` | `TestBR33_AnItemOfAnotherProjectIsNotFound` |
+| An item's own columns print when they show in reports (FR-41, row 60) | `entries.ItemReportOf` | `TestFR41_AnItemsOwnColumnsPrintWhenTheyShowInReports` |
+| BR-03, FR-34: a category's total is the sum of its items, the expenses the sum of the categories, and an approval shows at once in the surplus, in what waits and in the categories | `reports.SummaryOf` | `TestAC34_1_AnApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories`, `ReportFilesTests.TheSummaryAddsUpAsTheStatementDoes` |
+| FR-30: an item's report holds its purchases and its payments, a table per subgroup and each contract, adding up to its total | `entries.ItemReportOf` | `TestAC30_1_AnItemsSubgroupsAndContractPaymentsAddUpToItsTotal` |
 
 ## On the web: projects and the home (redix-api #165)
 
