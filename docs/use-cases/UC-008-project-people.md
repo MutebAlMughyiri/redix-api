@@ -28,10 +28,10 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A user sees only their projects (AC-36.1) | `projects.List` | `ProjectsTests.AUserSeesOnlyTheirProjects` |
+| A user sees only their projects (AC-36.1) | `projects.List` | `TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt` |
 | Adding a person needs a well-formed email no other account holds, whatever its case, and a refusal creates nothing (AC-55.1, D1, R9) | `users.RefusalOfEmail`, `users.Routes.create`, the unique index on `users.email` | `TestAC02_1_AC07_8_ANewPersonIsKeptAsTypedAndSignsInWithATemporaryPasswordTheyMustChange`, `TestFR02_AC55_1_D1_R9_ANewPersonIsRefusedForEachReasonAndNothingIsCreated` |
 | The email is checked after the other fields, in the order the form shows them, so an empty form names the username first | `users.Routes.create` | `TestFR02_AC55_1_D1_R9_ANewPersonIsRefusedForEachReasonAndNothingIsCreated` |
-| Each project carries what the user holds in it (AC-36.2) | `projects.List` | `ProjectsTests.PermissionsFollowWhatIsTickedInEachProject` |
+| Each project carries what the user holds in it (AC-36.2) | `projects.List` | `TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt` |
 | A manager sees only their project's people, and none of those people's other projects (BR-33) | `users.Routes.list` | `TestBR33_OnlyWhoeverManagesAProjectsUsersSeesAndChangesItsPeopleAndNoOtherProjects` |
 | A new login holds what was ticked and `ReadProject`, never the admin's permission | `users.Routes.create` | `TestFR02_AManagerAddsSomeoneWithReadProjectTheTicksAPartnerUntickedAndARoleName`, `TestFR02_AC55_1_D1_R9_ANewPersonIsRefusedForEachReasonAndNothingIsCreated` |
 | An existing user is added by their exact username, and an unknown one says so | `users.Routes.addExisting` | `TestUC008_BR33_AnExistingUserIsAddedByTheirUsernameSeeingTheProjectAndTheAdminNever` |

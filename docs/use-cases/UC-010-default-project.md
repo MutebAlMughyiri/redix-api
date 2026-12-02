@@ -27,15 +27,15 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A default project is kept for the next session, which opens it (AC-37.1) | `projects.Routes.setDefault`, `projects.DefaultOf` | `ProjectsTests.AC_37_1_ADefaultProjectIsKeptForTheNextSessionWhichOpensIt` |
-| A default without access is not offered (AC-37.2) | `projects.DefaultOf` | `ProjectsTests.ADefaultWithoutAccessIsNotOffered` |
+| A default project is kept for the next session, which opens it (AC-37.1) | `projects.Routes.setDefault`, `projects.DefaultOf` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
+| A default without access is not offered (AC-37.2) | `projects.DefaultOf` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
 | A default he is inactive in is skipped, not cleared, and comes back when he is active again (AC-37.2, redix-api #126) | `projects.DefaultOf`, `access.Book.Of` | `TestAC37_2_ADefaultProjectSomeoneIsInactiveInIsSkippedNotClearedAndComesBack` |
-| A project without access cannot be the default (BR-33) | `access.ReadProject` | `ProjectsTests.AProjectWithoutAccessCannotBeTheDefault` |
-| A project waiting for approval cannot be the default | `access.ReadProject` | `ProjectsTests.AWaitingProjectCannotBeTheDefault` |
-| A finished project can be the default | `access.ReadProject` | `ProjectsTests.AFinishedProjectCanBeTheDefault` |
-| A new default replaces the old, one row per user, the user being its key (findings row 216) | The key, `projects.Routes.setDefault` | `ProjectsTests.ANewDefaultReplacesTheOld`, `R216_ADefaultProjectIsARowKeyedByItsUserSoANewDefaultChangesThatRow`, `R216_TheDatabaseRefusesASecondDefaultProjectForOneUserByItsKey` |
-| Removing the default leaves none, so sign-in shows the list | `projects.Routes.removeDefault` | `ProjectsTests.RemovingTheDefaultLeavesNoneSoSignInShowsTheList` |
-| One user's default changes nothing for another | `projects.Routes.setDefault` | `ProjectsTests.ADefaultIsOneUsersAlone` |
+| A project without access cannot be the default (BR-33) | `access.ReadProject` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
+| A project waiting for approval cannot be the default | `access.ReadProject` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
+| A finished project can be the default | `access.ReadProject` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
+| A new default replaces the old, one row per user, the user being its key (findings row 216) | The key, `projects.Routes.setDefault` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
+| Removing the default leaves none, so sign-in shows the list | `projects.Routes.removeDefault` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
+| One user's default changes nothing for another | `projects.Routes.setDefault` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
 
 ## My email in Settings
 

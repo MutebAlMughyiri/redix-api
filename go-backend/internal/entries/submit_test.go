@@ -184,3 +184,22 @@ func TestD16_ADraftContractorPaymentIsSentWithOrWithoutItsReceiptAndWaitsOnItsCo
 		t.Errorf("the contract waits on: %v", contracts)
 	}
 }
+
+// BR-35: a project is not closed while an entry of its own waits for approval; a draft, a rejected or an approved one holds nothing open, nor does one
+// waiting in another project.
+func TestBR35_AnEntryWaitingForApprovalAloneHoldsItsOwnProjectOpen(t *testing.T) {
+	a := approved(t, started)
+	other := a.another()
+	a.draftOf(a.token, 100, nil)
+	rejected, waiting := a.sent(a.item, a.table, 100), a.sent(a.item, a.table, 200)
+	for _, step := range []struct {
+		path, body string
+		code       int
+	}{{a.path + "/entries/" + rejected + "/reject", `{"reason":"x"}`, 200}, {a.path + "/close", ``, 409}, {other.path + "/close", ``, 200},
+		{a.path + "/entries/approve", `{"entryIds":["` + waiting + `"]}`, 200}, {a.path + "/close", ``, 200}} {
+		code, answer := a.AskEachCallFailing("POST", step.path, step.body, a.token)
+		if code != step.code || code == 409 && testapi.Field(answer, "code") != "pendingEntries" {
+			t.Errorf("%s: %d %v, want %d", step.path, code, answer, step.code)
+		}
+	}
+}

@@ -89,11 +89,11 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | Every control the web offers by a permission - each side-menu item and tab of `menuNeeds`, and each button a page grays or leaves out - is usable with it and not without, as the app's own sweep (redix-app findings row 134) | `web.page.offers`, `web.page.may` | `TestWeb_FR03_EveryControlAPermissionGatesIsUsableWithItAndNotWithout` |
 | Every permission gates a control of the web, but reading the project, charging any account and the two capital ticks | the same | `TestWeb_FR03_EveryPermissionGatesAControl` |
 | Add entry opens only for whoever may record entries, as the app's button | `web.menuNeeds` | `TestWeb_FR03_EveryControlAPermissionGatesIsUsableWithItAndNotWithout` |
-| Another project answers 403 (AC-36.1) | `PermissionHandler` | `ProjectsTests.AnotherProjectIsForbidden` |
-| What a user may do follows what is ticked in each project (AC-36.2) | `access.Access.In` | `ProjectsTests.PermissionsFollowWhatIsTickedInEachProject` |
-| Field and Reader cannot change a project (AC-03.1) | `PermissionHandler` | `ProjectsTests.FieldAndReaderCannotChangeAProject` |
-| No session answers 401 (AC-N08) | `PermissionHandler` | `ProjectsTests.ASessionlessRequestIsUnauthorized` |
-| Whoever registers a project holds all 16 in it (BR-29) | `projects.addWithManager` | `ProjectsTests.WhoeverStartsAProjectManagesIt`, `TestUC004_StartingAProjectMakesItsStarterItsManagerWaitingForTheAdmin` |
+| Another project answers 403 (AC-36.1) | `PermissionHandler` | `TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt` |
+| What a user may do follows what is ticked in each project (AC-36.2) | `access.Access.In` | `TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt` |
+| Field and Reader cannot change a project (AC-03.1) | `PermissionHandler` | `TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt` |
+| No session answers 401 (AC-N08) | `PermissionHandler` | `TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt` |
+| Whoever registers a project holds all 17 in it (BR-29) | `projects.addWithManager` | `TestUC004_StartingAProjectMakesItsStarterItsManagerWaitingForTheAdmin` |
 | Deleting is its own permission | `entries.Routes.delete` | `TestUC033_ABillNotApprovedIsRemovedLeavingNothingButItsHistory` |
 | redix-api #131 D3: the upgrade gives `SeeReports` to everyone in a project, and `GenerateReports` to whoever moved money or saw all capital | .NET's migration `ReportPermissions` | None: .NET's migration of .NET's own data, which Go's `00001_schema.sql` starts from (redix-api #178 D6) |
 | BR-33, NFR-12: a permission counts only in the project it was ticked in, so any number of projects run side by side on one design | `access.Book.Of` | `access_test.TestBR33_APermissionCountsOnlyInTheProjectItWasTickedIn` |

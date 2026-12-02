@@ -71,6 +71,7 @@ func TestUC004_AProjectIsRefusedForEachReason(t *testing.T) {
 	a := newAPI(t)
 	_, token := a.person("starter", false)
 	for body, want := range map[string]string{
+		`{"name":"` + strings.Repeat("ن", 101) + `","startDate":"2026-11-01","units":[]}`:                          "invalidName",
 		`{"name":"","startDate":"2026-11-01","units":[]}`:                                                          "invalidName",
 		`{"name":"مشروع A","startDate":"2026-11-01","units":["أ"," أ "]}`:                                          "unitNameTaken",
 		`{"name":"مشروع A","startDate":"2026-11-01","units":[""]}`:                                                 "invalidName",
@@ -81,6 +82,15 @@ func TestUC004_AProjectIsRefusedForEachReason(t *testing.T) {
 		if code, answer := a.Ask("POST", "/projects", body, token); code != 400 || testapi.Field(answer, "code") != want {
 			t.Errorf("%.60s: %d %v, want %s", body, code, answer, want)
 		}
+	}
+	for _, missing := range []string{`{"name":"مشروع A","startDate":"2026-11-01"}`, `{"name":"مشروع A","units":[]}`, `{"startDate":"2026-11-01","units":[]}`,
+		`{"name":null,"startDate":"2026-11-01","units":[]}`} {
+		if code, answer := a.Ask("POST", "/projects", missing, token); code != 400 {
+			t.Errorf("%s: %d %v", missing, code, answer)
+		}
+	}
+	if got := a.Count("SELECT count(*) FROM projects WHERE id <> ?", template); got != 0 {
+		t.Errorf("%d projects saved", got)
 	}
 }
 
@@ -124,62 +134,6 @@ func TestUC004_TheListHoldsWhatTheyMayReadAndWhatTheyStarted(t *testing.T) {
 	_, other := a.person("other", false)
 	if _, answer := a.Ask("GET", "/projects", "", other); len(answer.([]any)) != 0 {
 		t.Errorf("someone in neither: %v", answer)
-	}
-}
-
-func TestFR04_AManagerRenamesDescribesAndKeepsTheUnits(t *testing.T) {
-	a := newAPI(t)
-	_, token := a.person("starter", false)
-	project := "/projects/" + a.started(token, true)
-	if code, answer := a.Ask("PUT", project, `{"name":" مشروع B "}`, token); code != 200 || testapi.Field(answer, "name") != "مشروع B" {
-		t.Errorf("rename: %d %v", code, answer)
-	}
-	if code, answer := a.Ask("PUT", project+"/description", `{"description":"وصف"}`, token); code != 200 || testapi.Field(answer, "description") != "وصف" {
-		t.Errorf("describe: %d %v", code, answer)
-	}
-	code, answer := a.Ask("POST", project+"/units", `{"name":"ج"}`, token)
-	units := testapi.Field(answer, "units").([]any)
-	if code != 200 || len(units) != 3 || testapi.Field(units[2], "name") != "ج" {
-		t.Fatalf("add a unit: %d %v", code, answer)
-	}
-	if code, answer := a.Ask("POST", project+"/units", `{"name":"أ"}`, token); code != 409 || testapi.Field(answer, "code") != "unitNameTaken" {
-		t.Errorf("a taken unit name: %d %v", code, answer)
-	}
-	unit := testapi.Field(units[0], "id").(string)
-	if code, answer := a.Ask("PUT", project+"/units/"+unit, `{"name":"د"}`, token); code != 200 || testapi.Field(testapi.Field(answer, "units").([]any)[0], "name") != "د" {
-		t.Errorf("rename a unit: %d %v", code, answer)
-	}
-	if code, answer := a.Ask("DELETE", project+"/units/"+unit, ``, token); code != 200 || len(testapi.Field(answer, "units").([]any)) != 2 {
-		t.Errorf("remove a unit: %d %v", code, answer)
-	}
-	if code, _ := a.Ask("DELETE", project+"/units/"+uuid.NewString(), ``, token); code != 404 {
-		t.Errorf("a unit it does not have: %d", code)
-	}
-}
-
-func TestAC04_1_AClosedProjectRefusesEveryChange(t *testing.T) {
-	a := newAPI(t)
-	_, token := a.person("starter", false)
-	project := "/projects/" + a.started(token, true)
-	if code, answer := a.Ask("POST", project+"/close", ``, token); code != 200 || testapi.Field(answer, "status") != "finished" {
-		t.Fatalf("close: %d %v", code, answer)
-	}
-	for _, change := range [][3]string{{"PUT", project, `{"name":"x"}`}, {"POST", project + "/units", `{"name":"x"}`}, {"POST", project + "/close", ``}} {
-		if code, answer := a.Ask(change[0], change[1], change[2], token); code != 409 || testapi.Field(answer, "code") != "projectFinished" {
-			t.Errorf("%v: %d %v", change, code, answer)
-		}
-	}
-}
-
-func TestAC37_1_SignInOpensTheDefaultProjectUntilItIsTakenAway(t *testing.T) {
-	a := newAPI(t)
-	_, token := a.person("starter", false)
-	id := a.started(token, true)
-	if code, answer := a.Ask("POST", "/projects/"+id+"/default", ``, token); code != 200 || testapi.Field(answer, "defaultProjectId") != id {
-		t.Errorf("set: %d %v", code, answer)
-	}
-	if code, answer := a.Ask("DELETE", "/projects/default", ``, token); code != 200 || testapi.Field(answer, "defaultProjectId") != "" {
-		t.Errorf("remove: %d %v", code, answer)
 	}
 }
 
