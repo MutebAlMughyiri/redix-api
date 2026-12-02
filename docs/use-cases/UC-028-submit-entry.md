@@ -30,22 +30,22 @@ No new table. `Permission.ManageAnyEntry` is ticked per person (UC-009).
 
 ## Rules
 
-Tests are in `SubmitEntryTests`.
+Tests are in `internal/entries/submit_test.go`; a name with its class before it is .NET's, replayed.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | The entries list gives only what the search keeps - the kinds asked for, the text an entry holds -, newest first, a page of `take` at a time (redix-app #104) | `entries.Routes.list`, `entries.searchOf` | `TestApp104_TheListGivesOnlyWhatTheSearchKeepsTheNewestFirstAPageAtATime` |
 | Where entries stand (`statuses`), whose they are (`mine`) and their period (`from`, `to`) are read from the query (redix-app #104) | `entries.searchOf` | `TestApp104_WhereEntriesStandWhoseTheyAreAndTheirPeriodAreReadFromTheQuery` |
 | The count under the filters is the entries the search keeps of those the caller sees (BR-31, BR-42), and those they see, read on its own request (findings row 337) | `entries.Counted` | `TestR337_TheCountIsWhatTheSearchKeepsOfWhatTheCallerSees` |
-| A complete draft becomes pending | `entries.Routes.submit` | `UC_028_ADraftWithItsFileIsSentAndIsPending` |
-| D3: a draft with no file is sent, and takes its file later (D15); AC-09.1 and the exceptions list retired with simple expense (redix-api #96) | `MissingOfAsync` | `D3_ADraftWithNoFileIsSent` |
-| FR-41: each required column is named | `entries.missingOf` | `FR_41_EveryRequiredColumnLeftEmptyIsNamed`, `FR_41_WhatADraftHoldsIsWhatAnswersItsColumns` |
-| D16: a contractor payment is sent with or without its receipt, and once sent waits on its contract | `MissingOfAsync`, `ContractMoney` | `D16_ADraftContractorPaymentIsSentWithOrWithoutItsReceiptAndWaitsOnItsContract` |
-| Only a draft or a rejected entry | `entries.Routes.submit` | `UC_033_ARejectedEntryCanBeSentAgain`, `AnEntryAlreadySentCannotBeSentAgain` |
-| BR-42: a draft is its author's alone until it is sent; Finance sends anyone's rejected entry again | `entries.Routes.seenBy`, `entries.mayHandle` | `FieldSendsTheirOwnEntryAndNotAnothersAndFinanceSendsAnyonesRejectedEntryButNotTheirDraft`, `EntryChangesTests.BR_42_ADraftIsItsAuthorsAloneUntilItIsSent`, `WhoHoldsNoRecordEntriesCannotSendAnEntry` |
+| A complete draft becomes pending | `entries.Routes.submit` | `TestUC028_ADraftWithItsFileIsSentAndIsPending` |
+| D3: a draft with no file is sent, and takes its file later (D15); AC-09.1 and the exceptions list retired with simple expense (redix-api #96) | `MissingOfAsync` | `TestD11_ADraftWithNoFileIsSentLaterWithNone` |
+| FR-41: each required column is named | `entries.missingOf` | `TestFR41_EveryRequiredColumnLeftEmptyIsNamedAndWhatADraftHoldsAnswersIt` |
+| D16: a contractor payment is sent with or without its receipt, and once sent waits on its contract | `MissingOfAsync`, `ContractMoney` | `TestD16_ADraftContractorPaymentIsSentWithOrWithoutItsReceiptAndWaitsOnItsContract` |
+| Only a draft or a rejected entry | `entries.Routes.submit` | `TestUC032_AnEntryCountsOnlyOnceApprovedAndMarksWhen`, `TestUC028_AnEntryAlreadySentCannotBeSentAgain` |
+| BR-42: a draft is its author's alone until it is sent; Finance sends anyone's rejected entry again | `entries.Routes.seenBy`, `entries.mayHandle` | `TestUC028_WhoSendsWhichEntry`, `EntryChangesTests.BR_42_ADraftIsItsAuthorsAloneUntilItIsSent`, `TestUC028_WhoSendsWhichEntry` |
 | Findings row 201: an opened entry reads itself by its id; someone else's draft is not found | `entries.Routes.row` | `EntryChangesTests.Row_201_AnOpenedEntryReadsItselfByItsId`, `EntryChangesTests.Row_201_SomeoneElsesDraftAndAnEntryThatDoesNotExistAreNotFound` |
-| BR-33 and a finished project | `ProjectChanges`, the query by project | `BR_33_AnEntryOfAnotherProjectIsNotFoundAndSomeoneOutsideIsRefused`, `AC_04_1_AFinishedProjectSendsNothing` |
-| FR-21: sending is in the History table | `history.Write` | `FR_21_SendingIsInTheHistoryAndARefusalIsNot` |
+| BR-33 and a finished project | `ProjectChanges`, the query by project | `TestBR33_AC04_1_AnEntryOfAnotherProjectIsNotFoundSomeoneOutsideIsRefusedAndAFinishedProjectSendsNothing` |
+| FR-21: sending is in the History table | `history.Write` | `TestFR21_SendingIsInTheHistoryAndARefusalIsNot` |
 | AC-54.1, R5: every entry has «رقم القيد», one more than the last its project gave, counted within the project (redix-api #128) | `entries.add` | `TestAC54_1_AKeptEntryHasANumberAndTheNextOneKeptInTheProjectHasTheNext`, `TestAC54_1_R5_EachProjectCountsItsOwnAndTakesNoneOfAnotherProjectsNumbers` |
 | AC-54.2, R3: given when the server first keeps the entry, so a draft and a pending entry have theirs; a deleted draft leaves a gap, and an upload sent again takes no other (D1, D3) | `entries.add`, `entries.Routes.record` | `TestAC54_2_ADraftAndAPendingEntryHaveTheirNumberAndADeletedDraftLeavesItsNumberUnused`, `TestFR54_AnUploadSentAgainAnswersItsNumberAndTakesNoOther` |
 | AC-54.3: changing, moving to another table, approving, removing and restoring keep the number | `EntryChanges` (the entry's row is kept) | `TestAC54_3_ChangingMovingApprovingRemovingAndRestoringAnEntryKeepsItsNumber` |
@@ -54,7 +54,7 @@ Tests are in `SubmitEntryTests`.
 | AC-54.8: the entries that existed before are numbered once by their date, then by when they were made; each project's counter is its last. **Retired with SQL Server (redix-api #140):** the migration ran once on .NET's database; Go's schema starts with every entry numbered by `entries.add` | - | - |
 | NFR-05: a list of 1,000 entries answers within two seconds, and the periodic report holding them is issued within five (measured 27 Nov 2026: 165 ms and 214 ms) | `entries.Routes.list`, `reports.Routes.issue` | `entries_test.TestNFR05_AThousandEntriesAreListedWithinTwoSecondsAndTheirReportIssuedWithinFive` |
 | Findings row 383: a page begins after the entry its `before` names, wherever it falls among the batches; an id the project holds no entry by answers `unknownEntry` | `entries.startOf` | `entries_test.TestR383_APageBeginsAfterTheEntryItsBeforeNames` |
-| An entry reads back whole | `ViewOfAsync` | `ReadingADraftAnswersWhatItsKindHasAndEmptyForTheRest`, `ReadingACreditNoteAnswersWhatItIsLinkedTo` |
+| An entry reads back whole | `ViewOfAsync` | `TestUC028_ReadingADraftAnswersWhatItsKindHasAndEmptyForTheRest`, `ReadingACreditNoteAnswersWhatItIsLinkedTo` |
 | A rejected revenue or partner entry is sent again and waits once more; it has no columns to check | `entries.Routes.missingOf` | `RevenueTests.ARejectedRevenueEntryIsSentAgainAndWaitsOnceMore` |
 | BR-31: one partner's money read by its id answers 404 to anyone the partner's table is not ticked for (#184); the list and the single read share one filter | `entries.Routes.seenBy`, `Read` | `RevenueTests.BR_31_OnePartnersMoneyReadByItsIdIsLeftToThatPartnerAndWhoeverSeesAllCapital` |
 
