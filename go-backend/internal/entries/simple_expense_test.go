@@ -12,7 +12,7 @@ import (
 
 // purchase is an expense id of amount on the item's table through the project's method, sent for approval when submit, with the file
 // attachment when not "".
-func (a project) purchase(id string, amount int, submit bool, attachment string) string {
+func (a project) purchase(id string, amount float64, submit bool, attachment string) string {
 	extra := map[string]any{"paymentMethodId": a.method}
 	if attachment != "" {
 		extra["attachmentId"] = attachment
