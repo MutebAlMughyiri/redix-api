@@ -161,18 +161,10 @@ var removedSinceDotNet = []string{"GET /projects/{id}/entries/attachable", "POST
 // (#184 D1; its Go tests prove the ticks), and starting a project from an earlier one, which templates replaced, the default now read by
 // everyone, and the template's payment methods every approved project took (#111 D1, Q5, R10; the templates tests prove them).
 var removedWithTheirFeature = []string{"CategoriesTests.BR_31_UC_109_RasAlMalsTablesShowEveryPartnerToWhoeverSeesAllCapitalTheChosenOnesToWhoeverTheyAreChosenForAndNoneToAnyoneElse",
-	"PartnersTests.Row190_ManyUnchoosesOfOnePartnerAtTheSameMomentAllAnswerAsDoneAndLeaveItUnchosen",
-	"PartnersTests.UC_106_APersonIsCreatedWithChosenPartnersButNotWithBothCapitalTicksNorAnotherProjectsPartner",
-	"PartnersTests.UC_106_ChoosingAPartnerGivesChosenCapitalAndTakesSeeAllAndTakingChosenCapitalForgetsThePartners",
-	"PartnersTests.UC_106_ChoosingAPartnerOfAnotherProjectOrForSomeoneOutsideIsNotFound",
-	"PartnersTests.UC_106_SeeAllAndChosenCapitalExcludeEachOtherAndARegistrantSeesAll",
-	"PartnersTests.UC_106_WithoutSeeAllCapitalSomeoneSeesOnlyThePartnersChosenForThemAndTheirOwnLoginGivesNoSight",
-	"PartnersTests.SomeoneWhoIsNoPartnerSeesNoPartners",
 	"SuppliersTests.ADisabledSupplierStillHoldsItsVatNumber", "SuppliersTests.APendingSupplierAlreadyHoldsItsVatNumber",
 	"SuppliersTests.AVatNumberAlreadyInTheRegisterIsRefusedToFieldNamingItsSupplier", "SuppliersTests.AVatNumberAnotherSupplierHoldsIsRefusedNamingThatSupplier",
 	"SuppliersTests.AnEditToANumberAnotherSupplierHoldsIsRefused",
 	"ColumnsTests.AnEarlierProjectsColumnsAreCopiedWithoutWhatItDeleted",
-	"PartnersTests.ACopiedProjectStartsWithNoPartners",
 	"CategoriesTests.WhatWasDisabledInTheEarlierProjectIsNotCopied", "CategoriesTests.TheTemplateItselfCannotBeNamedAsAnEarlierProject",
 	"CategoriesTests.AProjectCopiedFromAnEarlierOneTakesItsStructureAtApproval", "CategoriesTests.AnEarlierProjectTheCallerCannotReadCannotBeCopied",
 	"CategoriesTests.NobodySeesTheTemplate",

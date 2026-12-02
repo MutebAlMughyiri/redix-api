@@ -216,7 +216,6 @@ func TestUC101_OnePartnersLinesAreKeptAlone(t *testing.T) {
 	}
 }
 
-// BR-31: someone shown chosen partners sees only their lines, someone shown none sees none, and asking for a partner not shown is refused.
 // UC-101, BR-31, #184: someone a partner's table is unticked for reads none of that partner's lines, and is refused it by name; someone it is
 // ticked for reads them.
 func TestUC101_BR31_SomeoneReadsTheLinesOfThePartnersTickedForThemAndNoneOfTheOthers(t *testing.T) {
