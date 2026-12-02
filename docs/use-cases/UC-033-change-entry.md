@@ -30,19 +30,19 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 | A deleted entry leaves only the History table | `entries.Delete` | `EntryChangesTests.ADeletedEntryLeavesNothingButTheHistory` |
 | A bill not approved is removed, whether a draft, waiting or rejected | `entries.Routes.delete` | `EntryChangesTests.ABillNotApprovedIsRemoved` |
 | Deleting is its own permission | `entries.Routes.delete` | `EntryChangesTests.DeletingIsItsOwnPermission` |
-| AC-50.1, FR-50: whoever holds the removal removes an approved entry softly, and the History table says who and when | `entries.Routes.delete` | `RemoveApprovedEntryTests.D1_WhoeverHoldsTheRemovalRemovesAnApprovedEntrySoftlyAndTheHistorySaysWhoAndWhen` |
-| AC-50.1: without the removal an approved entry stays, whatever else they hold | `entries.Routes.delete` | `RemoveApprovedEntryTests.D1_WithoutTheRemovalAnApprovedEntryStaysWhateverElseTheyHold` |
-| D1: nobody holds the removal until it is ticked | `users.TickStarter` | `RemoveApprovedEntryTests.D1_NobodyHoldsTheRemovalUntilItIsTicked` |
-| D1: the removal alone deletes nothing that is not approved | `entries.Routes.delete` | `RemoveApprovedEntryTests.D1_TheRemovalAloneDeletesNothingThatIsNotApproved` |
-| D1: a removed entry leaves every list and is not found by its id | `entries.Routes.seenBy`, `entries.Routes.entry` | `RemoveApprovedEntryTests.D1_ARemovedEntryLeavesEveryListAndIsNotFoundByItsId` |
-| D1: a removed entry is not removed, changed or noted again | `entries.Routes.entry` | `RemoveApprovedEntryTests.D1_ARemovedEntryIsNotRemovedChangedOrNotedAgain` |
-| D1: a removed entry leaves the summary, its account and its item | BR-10, approved entries only | `RemoveApprovedEntryTests.D1_ARemovedEntryLeavesTheSummaryItsAccountAndItsItem` |
-| D1: a removed payment leaves what its contract paid | `ContractMoney` | `RemoveApprovedEntryTests.D1_ARemovedPaymentLeavesWhatItsContractPaid` |
-| D1: a removed movement leaves its partner's capital and no longer holds the partner | `partners.balances`, `partners.deletable` | `RemoveApprovedEntryTests.D1_ARemovedMovementLeavesItsPartnersCapitalAndNoLongerHoldsThePartner` |
-| D1: the histories leave the removed entry's approval | `ApprovalHistory`, `AccountHistory` | `RemoveApprovedEntryTests.D1_TheHistoriesLeaveTheRemovedEntrysApproval` |
+| AC-50.1, FR-50: whoever holds the removal removes an approved entry softly, and the History table says who and when | `entries.Routes.delete` | `TestAC50_1_WhoeverHoldsTheRemovalRemovesAnApprovedEntrySoftlyAndTheHistorySaysWhoAndWhen` |
+| AC-50.1: without the removal an approved entry stays, whatever else they hold | `entries.Routes.delete` | `TestAC50_1_D1_WithoutTheRemovalAnApprovedEntryStaysAndNobodyHoldsItUntilTicked` |
+| D1: nobody holds the removal until it is ticked | `users.TickStarter` | `TestAC50_1_D1_WithoutTheRemovalAnApprovedEntryStaysAndNobodyHoldsItUntilTicked` |
+| D1: the removal alone deletes nothing that is not approved | `entries.Routes.delete` | `TestD1_TheRemovalAloneDeletesNothingThatIsNotApproved` |
+| D1: a removed entry leaves every list and is not found by its id | `entries.Routes.seenBy`, `entries.Routes.entry` | `TestD1_ARemovedEntryLeavesEveryListAndIsChangedNoMore` |
+| D1: a removed entry is not removed, changed or noted again | `entries.Routes.entry` | `TestD1_ARemovedEntryLeavesEveryListAndIsChangedNoMore` |
+| D1: a removed entry leaves the summary, its account and its item | BR-10, approved entries only | `TestD1_ARemovedEntryLeavesTheSummaryItsAccountAndItsItem` |
+| D1: a removed payment leaves what its contract paid | `ContractMoney` | `TestD1_ARemovedPaymentLeavesWhatItsContractPaid` |
+| D1: a removed movement leaves its partner's capital and no longer holds the partner | `partners.balances`, `partners.deletable` | `TestD1_ARemovedMovementLeavesItsPartnersCapitalAndNoLongerHoldsThePartner` |
+| D1: the histories leave the removed entry's approval | `ApprovalHistory`, `AccountHistory` | `TestD1_TheHistoriesLeaveTheRemovedEntrysApproval` |
 | D1: a removed entry is not offered to take an invoice | `entries.attachableBy` | `EntryFileTests.App_119_ARemovedEntryIsNotOffered` |
-| D2: a report issued before keeps the removed entry, and the next shows the difference | BR-26 | `RemoveApprovedEntryTests.D2_AReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference` |
-| D3: nothing is reversed any more | No route | `RemoveApprovedEntryTests.D3_NothingIsReversedAnyMore` |
+| D2: a report issued before keeps the removed entry, and the next shows the difference | BR-26 | `TestD2_AReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference` |
+| D3: nothing is reversed any more | No route | `TestD3_NothingIsReversedAnyMore` |
 | D5: an entry reversed before reads as an ordinary approved entry | `AccountHistory`, `PartnerHistory` | `RemoveApprovedEntryTests.D5_AnEntryReversedBeforeReadsAsAnOrdinaryApprovedEntry` |
 | A description longer than 2,000 characters answers `invalidDescription`; one of 2,000 is kept (redix-api #129) | `entries.Routes.describe`, `entries.descriptionMaxLength` | `EntryChangesTests.NotesLongerThanTheLimitAreRefusedAndNotesOfTheLimitAreKept` |
 
