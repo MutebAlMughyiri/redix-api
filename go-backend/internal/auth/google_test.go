@@ -105,7 +105,7 @@ func TestRow426_AHandOffCodeOpensOnceEvenWhenRequestsCarryItAtOnce(t *testing.T)
 	a, google := googled(t)
 	link := a.throughGoogle(google)
 	body := `{"userId":"` + link.Get("user") + `","code":"` + link.Get("code") + `","verifier":"` + verifier + `"}`
-	if got := a.atOnce("/auth/google/finish", body, "", 200); got != 1 {
+	if got := a.AtOnce(5, "POST", "/auth/google/finish", body, "", 200); got != 1 {
 		t.Errorf("sessions opened: %d", got)
 	}
 	if got := a.Count("SELECT count(*) FROM devices"); got != 1 {

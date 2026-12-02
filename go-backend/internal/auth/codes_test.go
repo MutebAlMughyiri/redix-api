@@ -4,7 +4,6 @@
 package auth_test
 
 import (
-	"sync"
 	"testing"
 	"time"
 )
@@ -24,35 +23,13 @@ func (a api) lastCode(address string) string {
 
 func (a api) emailCount() int { return a.Emails.Count() }
 
-// atOnce sends body to path, with token, five times at the same moment, as requests racing with one code would, and is how many of them were
-// answered success (findings row 426).
-func (a api) atOnce(path, body, token string, success int) int {
-	answers := make(chan int, 5)
-	var sent sync.WaitGroup
-	for range 5 {
-		sent.Go(func() {
-			code, _ := a.post(path, body, token)
-			answers <- code
-		})
-	}
-	sent.Wait()
-	close(answers)
-	succeeded := 0
-	for code := range answers {
-		if code == success {
-			succeeded++
-		}
-	}
-	return succeeded
-}
-
 // Findings row 426: an emailed code resets a password once, and confirms an email once, even when requests carry it at the same moment.
 func TestRow426_AnEmailedCodeServesOnceEvenWhenRequestsCarryItAtOnce(t *testing.T) {
 	a := newAPI(t, false)
 	a.withEmail("manager@example.com")
 	a.post("/auth/forgot-password", `{"login":"manager"}`, "")
 	reset := `{"login":"manager","code":"` + a.lastCode("manager@example.com") + `","newPassword":"Reset-password-4"}`
-	if got := a.atOnce("/auth/reset-with-code", reset, "", 204); got != 1 {
+	if got := a.AtOnce(5, "POST", "/auth/reset-with-code", reset, "", 204); got != 1 {
 		t.Errorf("resets: %d", got)
 	}
 	if got := a.Count("SELECT count(*) FROM history WHERE action = 'ResetPassword'"); got != 1 {
@@ -61,7 +38,7 @@ func TestRow426_AnEmailedCodeServesOnceEvenWhenRequestsCarryItAtOnce(t *testing.
 	_, session := a.signIn("manager", "Reset-password-4")
 	token, _ := session["accessToken"].(string)
 	a.post("/me/email", `{"email":"new@example.com"}`, token)
-	if got := a.atOnce("/me/email/confirm", `{"code":"`+a.lastCode("new@example.com")+`"}`, token, 204); got != 1 {
+	if got := a.AtOnce(5, "POST", "/me/email/confirm", `{"code":"`+a.lastCode("new@example.com")+`"}`, token, 204); got != 1 {
 		t.Errorf("confirmations: %d", got)
 	}
 }

@@ -93,7 +93,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | What a user may do follows what is ticked in each project (AC-36.2) | `access.Access.In` | `ProjectsTests.PermissionsFollowWhatIsTickedInEachProject` |
 | Field and Reader cannot change a project (AC-03.1) | `PermissionHandler` | `ProjectsTests.FieldAndReaderCannotChangeAProject` |
 | No session answers 401 (AC-N08) | `PermissionHandler` | `ProjectsTests.ASessionlessRequestIsUnauthorized` |
-| Whoever registers a project holds all 16 in it (BR-29) | `projects.addWithManager` | `ProjectsTests.WhoeverStartsAProjectManagesIt`, `ProjectUsersTests.WhoeverRegistersAProjectHoldsEveryPermissionOfAProjectInIt` |
+| Whoever registers a project holds all 16 in it (BR-29) | `projects.addWithManager` | `ProjectsTests.WhoeverStartsAProjectManagesIt`, `TestUC004_StartingAProjectMakesItsStarterItsManagerWaitingForTheAdmin` |
 | Deleting is its own permission | `entries.Routes.delete` | `TestUC033_ABillNotApprovedIsRemovedLeavingNothingButItsHistory` |
 | redix-api #131 D3: the upgrade gives `SeeReports` to everyone in a project, and `GenerateReports` to whoever moved money or saw all capital | .NET's migration `ReportPermissions` | None: .NET's migration of .NET's own data, which Go's `00001_schema.sql` starts from (redix-api #178 D6) |
 | BR-33, NFR-12: a permission counts only in the project it was ticked in, so any number of projects run side by side on one design | `access.Book.Of` | `access_test.TestBR33_APermissionCountsOnlyInTheProjectItWasTickedIn` |

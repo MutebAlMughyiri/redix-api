@@ -31,13 +31,13 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A new user can sign in and must change the temporary password (AC-02.1) | `users.Routes.create` | `ProjectUsersTests.AManagerCreatesALoginHoldingWhatWasTickedAndSeeingTheProjectWhoMustChangeThePassword` |
-| A username is unique, whatever its case | The unique index, `users.Routes.create` | `ProjectUsersTests.ARepeatedUsernameIsRefusedWhateverItsCase` |
-| Each field has its limit | `users.refusalOfNew`, `users.RefusalOfDetails` | `ProjectUsersTests.AFieldOutsideItsLimitIsRefused` |
+| A new user can sign in and must change the temporary password (AC-02.1) | `users.Routes.create` | `TestAC02_1_AC07_8_ANewPersonIsKeptAsTypedAndSignsInWithATemporaryPasswordTheyMustChange` |
+| A username is unique, whatever its case | The unique index, `users.Routes.create` | `TestFR02_AC55_1_D1_R9_ANewPersonIsRefusedForEachReasonAndNothingIsCreated` |
+| Each field has its limit | `users.refusalOfNew`, `users.RefusalOfDetails` | `TestFR02_AC55_1_D1_R9_ANewPersonIsRefusedForEachReasonAndNothingIsCreated` |
 | Editing changes the name and mobile, and nothing else | `users.Routes.edit` | `UsersTests.EditingChangesTheNameAndMobile` |
 | The manager changes a person's email, or keeps it, to a well-formed one no other account holds (AC-55.1, R9) | `users.Routes.edit`, `users.RefusalOfEmail` | `UsersTests.AC_07_8_TheManagerChangesAPersonsEmailOrKeepsIt`, `AC_55_1_R9_TheManagerCannotGiveAnEmailAnotherAccountHoldsNorOneNotWellFormed` |
 | Another email ends the person's codes, a reset code to the old address and a code to an address not yet confirmed; an edit keeping the email ends none (redix-api #127) | `users.ChangeEmail`, `auth.Codes.confirm` | `UsersTests.R127_TheManagerChangingAPersonsEmailEndsTheResetCodeSentToTheOldOne`, `R127_TheManagerChangingAPersonsEmailEndsTheirCodeToAnAddressNotYetConfirmed`, `R127_AnEditThatKeepsTheEmailLeavesItsResetCodeWorking` |
-| A mobile is ASCII digits with a leading `+` at most, or empty, for a user or a supplier, so the browser front end cannot store `????`; one owner | `users.IsAcceptableMobile` | `ProjectUsersTests.AMobileIsAsciiDigitsWithALeadingPlusAtMost`, `ProjectUsersTests.AMobileMayStartWithAPlus`, `UsersTests.AnEditCannotGiveAMobileThatIsNotDigits`, `RegistrationTests.ABadFieldCreatesNothing`, `SuppliersTests.ASuppliersMobileIsDigitsOnAddAndOnEdit` |
+| A mobile is ASCII digits with a leading `+` at most, or empty, for a user or a supplier, so the browser front end cannot store `????`; one owner | `users.IsAcceptableMobile` | `TestFR02_AC55_1_D1_R9_ANewPersonIsRefusedForEachReasonAndNothingIsCreated`, `TestAC02_1_AC07_8_ANewPersonIsKeptAsTypedAndSignsInWithATemporaryPasswordTheyMustChange`, `UsersTests.AnEditCannotGiveAMobileThatIsNotDigits`, `RegistrationTests.ABadFieldCreatesNothing`, `SuppliersTests.ASuppliersMobileIsDigitsOnAddAndOnEdit` |
 | A reset forces a change, ends the lock and signs out every device | `users.ResetPassword`, the one reset a code by email uses too, `users.Routes.resetPassword` | `UsersTests.AResetForcesAChangeEndsTheLockAndSignsOutEveryDevice` |
 | A manager makes someone inactive in his project and active again, and he keeps what he holds there (redix-api #126, D1, R7) | `users.Routes.disable`, `Enable` | `TestR1_D1_R7_R9_AManagerMakesSomeoneInactiveAndActiveAgainAndTheyKeepWhatTheyHold` |
 | Every route of a project he is inactive in refuses him as for a project he is not in; his other projects work with the same session (R5) | `access.Book.Of` | `TestR5_EveryRouteOfAProjectSomeoneIsInactiveInRefusesThemAndTheirOtherProjectWorks` |
@@ -50,7 +50,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | Only whoever manages the project's users makes someone inactive, and only someone in it | `users.Map`, `users.answerInProject` | `TestR126_OnlyWhoeverManagesItsUsersMakesSomeoneInactiveAndOnlySomeoneInIt` |
 | Taking someone out of the project ends his being inactive there, so added again he arrives active | `users.Routes.take` | `TestUC126_TakingReadProjectTakesSomeoneOutWithTheirRoleNameAndBeingInactive` |
 | A user's answer says inactive for each project, and nothing for the whole login | `UserProjectView`, `UserView` | `TestR1_D1_R7_R9_AManagerMakesSomeoneInactiveAndActiveAgainAndTheyKeepWhatTheyHold` |
-| A login is changed only by someone who manages every project it is in, and never the admin's (BR-33) | `users.Routes.mayChange` | `UsersTests.SomeoneWithNoRoleOverALoginCannotChangeIt`, `ProjectUsersTests.AManagerCannotResetSomeoneInAnotherProject`, `AManagerCannotTakeOverTheAdmin` |
+| A login is changed only by someone who manages every project it is in, and never the admin's (BR-33) | `users.Routes.mayChange` | `UsersTests.SomeoneWithNoRoleOverALoginCannotChangeIt`, `TestBR33_ALoginIsChangedOnlyByWhoManagesEveryProjectItIsInAndNeverTheAdmins` |
 | Every change is in the History table, never the password's hash | `history.Write` | `UsersTests.EveryChangeIsInTheHistoryWithNoPasswordHash` |
 | The answer never carries the password's hash | `UserView` | `UsersTests.AnAnswerNeverCarriesThePasswordHash` |
 

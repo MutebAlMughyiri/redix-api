@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -200,20 +201,46 @@ func (a *API) Send(method, path, body string, headers ...string) *httptest.Respo
 // replay fails each call of a step, so every branch answering a failed database runs (redix-api #141 D1). 0 fails none.
 func (a *API) SendFailing(n int64, method, path, body string, headers ...string) (*httptest.ResponseRecorder, bool) {
 	a.t.Helper()
+	recorder := httptest.NewRecorder()
+	failed := false
+	historytest.Check(a.t, a.Database, func() {
+		a.failure.BeforeCommit(n)
+		a.handler.ServeHTTP(recorder, requestOf(method, path, body, headers))
+		failed = a.failure.Failed()
+		a.failure.At(0)
+	})
+	return recorder, failed
+}
+
+// requestOf is a request of method on path with body as JSON, and headers as name and value pairs.
+func requestOf(method, path, body string, headers []string) *http.Request {
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	for i := 0; i+1 < len(headers); i += 2 {
 		request.Header.Set(headers[i], headers[i+1])
 	}
-	recorder := httptest.NewRecorder()
-	failed := false
+	return request
+}
+
+// AtOnce asks for method on path with body as token's holder count times at the same moment, and is how many were answered code. One History net
+// is around them all: it reads the rows and then the lines, and one around each would find another's row with no line.
+func (a *API) AtOnce(count int, method, path, body, token string, code int) int {
+	a.t.Helper()
+	var answered atomic.Int64
 	historytest.Check(a.t, a.Database, func() {
-		a.failure.BeforeCommit(n)
-		a.handler.ServeHTTP(recorder, request)
-		failed = a.failure.Failed()
-		a.failure.At(0)
+		var asked sync.WaitGroup
+		for range count {
+			asked.Go(func() {
+				recorder := httptest.NewRecorder()
+				a.handler.ServeHTTP(recorder, requestOf(method, path, body, bearer(token)))
+				if recorder.Code == code {
+					answered.Add(1)
+				}
+			})
+		}
+		asked.Wait()
 	})
-	return recorder, failed
+	return int(answered.Load())
 }
 
 // EachCallFails is SendFailing with the database failing the request's first call, then its second, and so on, wanting 500 each time, until a

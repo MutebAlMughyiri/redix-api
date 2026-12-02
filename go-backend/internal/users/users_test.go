@@ -82,7 +82,9 @@ func TestFR02_AManagerAddsSomeoneWithReadProjectTheTicksAPartnerUntickedAndARole
 	}
 }
 
-func TestFR02_ANewPersonIsRefusedForEachReason(t *testing.T) {
+// FR-02, AC-55.1 (#55 D1, R9): each field of a new person has its limit, their username and email are nobody else's whatever the case, a wrong
+// password is named after the fields before it, and a refusal creates nothing. The form names the username first.
+func TestFR02_AC55_1_D1_R9_ANewPersonIsRefusedForEachReasonAndNothingIsCreated(t *testing.T) {
 	a := newAPI(t)
 	base := func(change string) string {
 		fields := map[string]any{"displayName": "B", "username": "b", "mobile": "", "email": "b@example.com", "temporaryPassword": "Temporary-1"}
@@ -94,21 +96,40 @@ func TestFR02_ANewPersonIsRefusedForEachReason(t *testing.T) {
 	}
 	token := a.as(a.manager)
 	for change, want := range map[string]string{
-		`{"username":""}`:                                 "invalidUsername",
-		`{"temporaryPassword":"short"}`:                   "weakPassword",
-		`{"displayName":""}`:                              "invalidName",
-		`{"mobile":"٠٥٠"}`:                                "invalidMobile",
-		`{"email":""}`:                                    "emailInvalid",
-		`{"username":"MANAGER"}`:                          "usernameTaken",
-		`{"email":"manager@example.com"}`:                 "emailTaken",
-		`{"permissions":["approveProjects"]}`:             "invalidPermission",
-		`{"permissions":["seeAllCapital"]}`:               "badRequest",
-		`{"roleName":"` + strings.Repeat("م", 51) + `"}`:  "invalidRoleName",
-		`{"unseenTableIds":["` + uuid.NewString() + `"]}`: "unknownTable",
+		`{"username":"","temporaryPassword":"","displayName":"","email":""}`: "invalidUsername",
+		`{"username":"   "}`:                                           "invalidUsername",
+		`{"temporaryPassword":"Short-1"}`:                              "weakPassword",
+		`{"temporaryPassword":"only-letters"}`:                         "weakPassword",
+		`{"temporaryPassword":"1234567890"}`:                           "weakPassword",
+		`{"username":"user-name-9","temporaryPassword":"USER-NAME-9"}`: "weakPassword",
+		`{"displayName":"   "}`:                                        "invalidName",
+		`{"mobile":"٠٥٠"}`:                                             "invalidMobile",
+		`{"mobile":"012345678901234567890"}`:                           "invalidMobile",
+		`{"mobile":"05+00000000"}`:                                     "invalidMobile",
+		`{"mobile":"050 000 0000"}`:                                    "invalidMobile",
+		`{"mobile":"++966500000000"}`:                                  "invalidMobile",
+		`{"mobile":"+"}`:                                               "invalidMobile",
+		`{"mobile":"mobile"}`:                                          "invalidMobile",
+		`{"email":""}`:                                                 "emailInvalid",
+		`{"email":"   "}`:                                              "emailInvalid",
+		`{"email":"ali"}`:                                              "emailInvalid",
+		`{"email":"ali@"}`:                                             "emailInvalid",
+		`{"email":"@example.com"}`:                                     "emailInvalid",
+		`{"email":"ali@@example.com"}`:                                 "emailInvalid",
+		`{"email":"Ali <ali@example.com>"}`:                            "emailInvalid",
+		`{"email":"MANAGER@EXAMPLE.COM"}`:                              "emailTaken",
+		`{"username":"MANAGER"}`:                                       "usernameTaken",
+		`{"permissions":["approveProjects"]}`:                          "invalidPermission",
+		`{"permissions":["seeAllCapital"]}`:                            "badRequest",
+		`{"roleName":"` + strings.Repeat("م", 51) + `"}`:               "invalidRoleName",
+		`{"unseenTableIds":["` + uuid.NewString() + `"]}`:              "unknownTable",
 	} {
 		if code, answer := a.ask("POST", a.users(), base(change), token); code < 400 || field(answer, "code") != want {
 			t.Errorf("%s: %d %v, want %s", change, code, answer, want)
 		}
+	}
+	if got := a.Count("SELECT count(*) FROM users"); got != 1 {
+		t.Errorf("users after the refusals: %d, want the manager alone", got)
 	}
 }
 
@@ -123,7 +144,8 @@ func TestBR33_SomeoneWhoDoesNotManageTheProjectsUsersIsRefused(t *testing.T) {
 	}
 }
 
-func TestD7_MembersComeInArabicDictionaryOrderTheInactiveLeftOut(t *testing.T) {
+// D7, redix-api #126: a project's members are those active in it, in Arabic dictionary order; its people are listed with those active first.
+func TestD7_R126_MembersComeInArabicDictionaryOrderTheInactiveLeftOutAndListedLastAmongThePeople(t *testing.T) {
 	a := newAPI(t)
 	a.person("ahmed", "أحمد", project, access.ReadProject)
 	a.person("ibrahim", "ابراهيم", project, access.ReadProject)
@@ -137,9 +159,8 @@ func TestD7_MembersComeInArabicDictionaryOrderTheInactiveLeftOut(t *testing.T) {
 	if strings.Join(names, " ") != "Manager ابراهيم أحمد" {
 		t.Errorf("%v", names)
 	}
-	_, listed := a.ask("GET", a.users(), ``, a.as(a.manager))
-	if last := listed.([]any)[3].(map[string]any); last["displayName"] != "آمنة" {
-		t.Errorf("the inactive one is not last: %v", last["displayName"])
+	if got := a.listed(); strings.Join(got, " ") != "Manager/1 ابراهيم/1 أحمد/1 آمنة/1" {
+		t.Errorf("the people, those active first by name: %v", got)
 	}
 }
 
@@ -192,7 +213,7 @@ func texts(list any) []string {
 }
 
 // BR-29, #126 R8: a project's last active manager of its users keeps managing them, and cannot be made inactive there, by anyone; with a second,
-// the first can, and then the second cannot.
+// the first can, and then the second cannot, the first not counting while inactive; active again, the first may leave.
 func TestBR29_TheLastActiveManagerKeepsManagingUsers(t *testing.T) {
 	a := newAPI(t)
 	path := a.users() + "/" + a.manager.String()
@@ -206,12 +227,16 @@ func TestBR29_TheLastActiveManagerKeepsManagingUsers(t *testing.T) {
 	if code, _ := a.ask("POST", path+"/disable", ``, token); code != 200 {
 		t.Errorf("with a second manager: %d", code)
 	}
-	if code, answer := a.ask("POST", a.users()+"/"+second.String()+"/disable", ``, a.as(second)); code != 409 || field(answer, "code") != "lastManager" {
-		t.Errorf("then the second: %d %v", code, answer)
+	theirs := a.users() + "/" + second.String()
+	for _, request := range [][2]string{{"POST", theirs + "/disable"}, {"DELETE", theirs + "/permissions/manageUsers"}, {"DELETE", theirs + "/permissions/readProject"}} {
+		a.answers(request[0], request[1], ``, a.as(second), 409, "lastManager")
 	}
+	a.answers("POST", path+"/enable", ``, a.as(second), 200, "")
+	a.answers("DELETE", path+"/permissions/readProject", ``, token, 200, "")
 }
 
-// #126: taking Read project takes someone out with their role name and their being inactive, so added again they arrive active.
+// #126: taking Read project takes someone out with their role name and their being inactive, so
+// added again they arrive active, called nothing.
 func TestUC126_TakingReadProjectTakesSomeoneOutWithTheirRoleNameAndBeingInactive(t *testing.T) {
 	a := newAPI(t)
 	person := a.person("b", "B", project, access.ReadProject, access.RecordEntries)
@@ -223,24 +248,14 @@ func TestUC126_TakingReadProjectTakesSomeoneOutWithTheirRoleNameAndBeingInactive
 	if code != 200 || len(field(answer, "projects").([]any)) != 0 {
 		t.Errorf("%d %v", code, answer)
 	}
-	if code, _ := a.ask("POST", path+"/enable", ``, token); code != 404 {
-		t.Errorf("someone no longer in the project: %d", code)
+	if got := a.listed(); strings.Join(got, " ") != "Manager/1" || len(a.projectsOf(person)) != 0 {
+		t.Errorf("the project's people: %v, and theirs: %v", got, a.projectsOf(person))
 	}
-	if code, answer := a.ask("POST", a.users()+"/existing", `{"username":"b"}`, token); code != 200 || a.membership(answer)["isInactive"] != false {
+	a.answers("POST", path+"/enable", ``, token, 404, "")
+	a.answers("POST", path+"/permissions/recordEntries", ``, token, 404, "")
+	if code, answer := a.ask("POST", a.users()+"/existing", `{"username":"b"}`, token); code != 200 || a.membership(answer)["isInactive"] != false ||
+		a.membership(answer)["roleName"] != "" {
 		t.Errorf("added again: %d %v", code, answer)
-	}
-}
-
-func TestUC007_EditingSomeoneInAProjectTheCallerDoesNotManageIsRefused(t *testing.T) {
-	a := newAPI(t)
-	shared := a.person("shared", "Shared", project, access.ReadProject)
-	a.exec(`INSERT INTO project_permissions (id, project_id, user_id, permission) VALUES (?, ?, ?, 'ReadProject')`, uuid.NewString(), other, shared)
-	code, answer := a.ask("PUT", "/users/"+shared.String(), `{"displayName":"x","mobile":"","email":"x@example.com"}`, a.as(a.manager))
-	if code != 403 || field(answer, "code") != "otherProject" {
-		t.Errorf("%d %v", code, answer)
-	}
-	if code, _ := a.ask("PUT", "/users/"+uuid.NewString(), `{"displayName":"x","mobile":"","email":"x@example.com"}`, a.as(a.manager)); code != 404 {
-		t.Errorf("nobody: %d", code)
 	}
 }
 

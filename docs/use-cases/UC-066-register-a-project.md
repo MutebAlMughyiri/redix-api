@@ -34,7 +34,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | The admin sees nothing inside a project (BR-29) | `ProjectPermission` rows | `RegistrationTests.TheAdminSeesNothingInsideAProject` |
 | A rejection says why | `projects.Routes.reject` | `RegistrationTests.ARejectionSaysWhy` |
 | A project is decided once | `projects.Routes.approve`, `projects.Routes.reject` | `RegistrationTests.AProjectIsDecidedOnce` |
-| A project manager cannot take over the admin | `users.Routes.mayChange`, `users.Routes.addExisting` | `ProjectUsersTests.AManagerCannotTakeOverTheAdmin` |
+| A project manager cannot take over the admin | `users.Routes.mayChange`, `users.Routes.addExisting` | `TestBR33_ALoginIsChangedOnlyByWhoManagesEveryProjectItIsInAndNeverTheAdmins` |
 | Too many tries from one address are refused | `limits.PerHour`, `Window.PerAddress` | `RegistrationTests.TooManyTriesAreRefused` |
 | Every registration and decision is in the History table | `history.Write` | `RegistrationTests.EveryDecisionIsInTheHistory` |
 
