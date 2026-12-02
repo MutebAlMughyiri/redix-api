@@ -136,12 +136,6 @@ func recorded(t *testing.T) (map[string][]step, []string, []host) {
 	return tests, order, hosts
 }
 
-// readTheDatabase are the tests that send an id they read straight from .NET's database, which no answer showed - an item the approval copied,
-// read with WithDatabaseAsync - so the replay cannot know which of Go's rows it means; like a direct write, each is ported by hand.
-var readTheDatabase = []string{
-	"CategoriesTests.R10_AnItemOffersAnExpenseItsGeneralTableEachNamedOneAndEachActiveContractInItsSheetsOrder",
-}
-
 // ranAtOnce are the tests that send requests at the same moment, whose outcome - which entry took which number - is the order they reached .NET's
 // database, which a replay one request at a time cannot repeat; each is ported by hand.
 var ranAtOnce = []string{
@@ -152,15 +146,6 @@ var ranAtOnce = []string{
 // its test is (findings row 303: the invoice QR's match; #184: choosing a partner for someone, a partner now a table ticked as any).
 var removedSinceDotNet = []string{"GET /projects/{id}/entries/attachable", "POST /projects/{id}/users/{id}/partners/{id}",
 	"DELETE /projects/{id}/users/{id}/partners/{id}"}
-
-// removedWithTheirFeature are the tests of a feature taken away since .NET, which nothing replays: the capital permissions with their chosen
-// partners, a partner now a table ticked for each person (#184 D1; its Go tests prove the ticks), and starting a project from an earlier one, which templates replaced, the default now read by
-// everyone, and the template's payment methods every approved project took (#111 D1, Q5, R10; the templates tests prove them).
-var removedWithTheirFeature = []string{"CategoriesTests.BR_31_UC_109_RasAlMalsTablesShowEveryPartnerToWhoeverSeesAllCapitalTheChosenOnesToWhoeverTheyAreChosenForAndNoneToAnyoneElse",
-	"CategoriesTests.WhatWasDisabledInTheEarlierProjectIsNotCopied", "CategoriesTests.TheTemplateItselfCannotBeNamedAsAnEarlierProject",
-	"CategoriesTests.AProjectCopiedFromAnEarlierOneTakesItsStructureAtApproval", "CategoriesTests.AnEarlierProjectTheCallerCannotReadCannotBeCopied",
-	"CategoriesTests.NobodySeesTheTemplate",
-	"CategoriesTests.R214_ARegistrationThatChoseAnEarlierProjectKeepsItInARowWithItsHistoryAndOneThatChoseTheTemplateKeepsNone"}
 
 // rewordedSinceDotNet are the tests whose refusal now answers one word for one check where .NET answered one for two (redix-api #107 R4): a
 // registered project's rejection with no reason answers reasonRequired, as an entry's and a permission request's do, where .NET answered
@@ -225,8 +210,7 @@ func TestReplayDotNetsAnswers(t *testing.T) {
 			replay(t, tests[name], hosts, swept[name])
 		})
 	}
-	t.Logf("%d tests replayed against .NET's answers; %d wait for routes not yet on Go; %d are ported by hand - about SQL Server itself, reading its "+
-		"database or racing it; "+
+	t.Logf("%d tests replayed against .NET's answers; %d wait for routes not yet on Go; %d are ported by hand - about SQL Server itself or racing it; "+
 		"%d of them with requests .NET crashed on, which wait for review (#76 row 263)", len(replayed), waiting, byHand, underReview)
 }
 
@@ -247,8 +231,7 @@ func chosen(t *testing.T, tests map[string][]step, order []string) (replayed []s
 			// .NET crashed on some of its requests: the rest are compared, and what Go answers to those waits for the owner's review (redix-api #76
 			// rows 263, 264).
 			underReview++
-		case !replayable(steps), slices.Contains(readTheDatabase, name), slices.Contains(ranAtOnce, name),
-			slices.Contains(removedWithTheirFeature, name), slices.Contains(rewordedSinceDotNet, name):
+		case !replayable(steps), slices.Contains(ranAtOnce, name), slices.Contains(rewordedSinceDotNet, name):
 			byHand++
 			continue
 		case slices.ContainsFunc(steps, func(s step) bool {

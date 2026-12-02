@@ -191,6 +191,26 @@ func TestBR34_ApprovingCopiesTheTemplateTellsTheManagerAndOpensThePermissions(t 
 	}
 }
 
+// UC-012: a project waiting or rejected has no structure, and one registered by someone with no account starts with the template's once approved.
+func TestUC012_AWaitingOrRejectedProjectHasNoStructureAndARegisteredOneTheTemplatesOnceApproved(t *testing.T) {
+	a := newAPI(t)
+	_, token := a.person("starter", false)
+	_, admin := a.person("admin", true)
+	none := fmt.Sprint(map[string]int{"default columns": 0, "categories": 0, "items": 0, "subgroups": 0, "item columns": 0, "payment methods": 0, "general cash": 0})
+	rejected := a.started(token, false)
+	if got := a.structureOf(rejected); fmt.Sprint(got) != none {
+		t.Errorf("waiting: %v", got)
+	}
+	if code, answer := a.Ask("POST", "/projects/"+rejected+"/reject", `{"reason":"مكرر"}`, admin); code != 200 || fmt.Sprint(a.structureOf(rejected)) != none {
+		t.Errorf("rejected: %d %v, %v", code, answer, a.structureOf(rejected))
+	}
+	_, answer := a.Ask("POST", "/projects/register", `{"name":"مشروع C","startDate":"2026-11-05","units":[],"displayName":"ريم","username":"reem","mobile":"","password":"Register-1"}`, "")
+	registered := testapi.Field(answer, "id").(string)
+	if code, answer := a.Ask("POST", "/projects/"+registered+"/approve", ``, admin); code != 200 || a.structureOf(registered)["categories"] != 9 {
+		t.Errorf("registered, then approved: %d %v, %v", code, answer, a.structureOf(registered))
+	}
+}
+
 // FR-05, AC-05.2, redix-api #111 R10: a template saved from a project keeps its active categories, their active items and their columns,
 // and a project started from it copies those and nothing else: no payment method, and only the general cash supplier its approval adds.
 func TestFR05_R111_ATemplateGivesItsActiveTablesAndColumnsAndNoPaymentMethod(t *testing.T) {
