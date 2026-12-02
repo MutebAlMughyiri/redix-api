@@ -17,7 +17,7 @@ import (
 type project struct {
 	*testapi.API
 	t                            *testing.T
-	token, path                  string
+	token, admin, path           string
 	item, table, account, method string
 }
 
@@ -30,26 +30,34 @@ func approved(t *testing.T, at time.Time) project {
 			VALUES (?, ?, 'x', '', ?, 0, 0, '1900-01-01T00:00:00.0000000Z', '2026-11-01T10:00:00.0000000Z', '')`, id, id.String(), credentials.Hash("Patrol-chosen-2"))
 	}
 	a.Exec(`INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, 'ApproveProjects')`, uuid.NewString(), admin)
-	a.token = a.Token(manager, false)
+	a.token, a.admin = a.Token(manager, false), a.Token(admin, false)
+	return a.another()
+}
+
+// another is a new project of the same manager in the same database, approved, with its bank account «حساب المؤسسة», an item of purchases and
+// a payment method paying from the account.
+func (a project) another() project {
+	a.t.Helper()
 	_, answer := a.Ask("POST", "/projects", `{"name":"مشروع A","startDate":"2026-11-01","units":[]}`, a.token)
-	a.path = "/projects/" + testapi.Field(answer, "id").(string)
-	a.Ask("POST", a.path+"/approve", ``, a.Token(admin, false))
+	id := testapi.Field(answer, "id").(string)
+	a.path = "/projects/" + id
+	a.Ask("POST", a.path+"/approve", ``, a.admin)
 	a.Ask("POST", a.path+"/accounts", `{"name":"حساب المؤسسة","type":"bank"}`, a.token)
 	_, category := a.Ask("POST", a.path+"/categories", `{"name":"الحديد"}`, a.token)
 	_, item := a.Ask("POST", a.path+"/categories/"+testapi.Field(category, "id").(string)+"/items", `{"name":"التسليح","type":"purchases"}`, a.token)
 	a.item = testapi.Field(item, "id").(string)
 	read := a.Database.Read
 	if err := read.QueryRow("SELECT id FROM subgroups WHERE item_id = ?", a.item).Scan(&a.table); err != nil {
-		t.Fatal(err)
+		a.t.Fatal(err)
 	}
-	if err := read.QueryRow("SELECT id FROM accounts").Scan(&a.account); err != nil {
-		t.Fatal(err)
+	if err := read.QueryRow("SELECT id FROM accounts WHERE project_id = ?", id).Scan(&a.account); err != nil {
+		a.t.Fatal(err)
 	}
 	if code, answer := a.Ask("POST", a.path+"/payment-methods", `{"name":"شبكة","accountIds":["`+a.account+`"]}`, a.token); code >= 300 {
-		t.Fatalf("payment method: %d %v", code, answer)
+		a.t.Fatalf("payment method: %d %v", code, answer)
 	}
-	if err := read.QueryRow("SELECT payment_methods.id FROM payment_methods JOIN projects ON projects.id = payment_methods.project_id WHERE projects.is_template = 0").Scan(&a.method); err != nil {
-		t.Fatal(err)
+	if err := read.QueryRow("SELECT id FROM payment_methods WHERE project_id = ?", id).Scan(&a.method); err != nil {
+		a.t.Fatal(err)
 	}
 	return a
 }

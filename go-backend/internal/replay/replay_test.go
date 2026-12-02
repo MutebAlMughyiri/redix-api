@@ -151,12 +151,6 @@ var ranAtOnce = []string{
 	"PasswordResetTests.D3_TriesSentAtOnceCheckNoMoreGuessesThanACodeAllows",
 }
 
-// askedForMine are the tests that ask a history for the caller's own lines with mine, which the person chip's by replaced (UC-069 D6, no old
-// form kept); TestR5_AHistoryIsFilteredByKindAndPersonAndSearched proves by.
-var askedForMine = []string{
-	"AccountHistoryTests.H10_WhatIDidListsOnlyTheAskingPersonsOwnLines",
-}
-
 // signedByDotNet are the tests that open a link .NET's Data Protection signed, read from a cell of its workbook, which Go's key cannot open by
 // design (redix-api #140 G6); Go's links have their own test, in attachments.
 var signedByDotNet = []string{
@@ -187,7 +181,7 @@ var removedWithTheirFeature = []string{"EntryFileTests.AC_49_2_D6_TheQrCodesMatc
 	"ReportFilesTests.R131_D1_AFilesCapitalHoldsOnlyThePartnersItsReaderSeesAndTheWholeCapitalStill",
 	"RevenueTests.BR_31_InTheEntriesListSomeoneSeesTheMoneyOfThePartnerChosenForThemAndNoOneElses",
 	"RevenueTests.BR_31_OnePartnersMoneyReadByItsIdIsLeftToWhoeverItIsChosenForAndWhoeverSeesAllCapital",
-	"PartnersTests.SomeoneWhoIsNoPartnerSeesNoPartners", "AccountHistoryTests.H9_APartnersMoneyShowsOnlyToWhoeverSeesAllCapital",
+	"PartnersTests.SomeoneWhoIsNoPartnerSeesNoPartners",
 	"SuppliersTests.ADisabledSupplierStillHoldsItsVatNumber", "SuppliersTests.APendingSupplierAlreadyHoldsItsVatNumber",
 	"SuppliersTests.AVatNumberAlreadyInTheRegisterIsRefusedToFieldNamingItsSupplier", "SuppliersTests.AVatNumberAnotherSupplierHoldsIsRefusedNamingThatSupplier",
 	"SuppliersTests.AnEditToANumberAnotherSupplierHoldsIsRefused", "MoneyMovementTests.AReconciliationNeedsEveryActiveAccountAndNoOtherProjects",
@@ -285,7 +279,7 @@ func chosen(t *testing.T, tests map[string][]step, order []string) (replayed []s
 			// rows 263, 264).
 			underReview++
 		case !replayable(steps), slices.Contains(readTheDatabase, name), slices.Contains(ranAtOnce, name), slices.Contains(signedByDotNet, name),
-			slices.Contains(askedForMine, name), slices.Contains(removedWithTheirFeature, name), slices.Contains(rewordedSinceDotNet, name):
+			slices.Contains(removedWithTheirFeature, name), slices.Contains(rewordedSinceDotNet, name):
 			byHand++
 			continue
 		case slices.ContainsFunc(steps, func(s step) bool {
