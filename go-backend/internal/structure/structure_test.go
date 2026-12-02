@@ -4,6 +4,7 @@
 package structure_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
@@ -30,6 +31,14 @@ func (a api) ask(method, path, body string, want int) any {
 		a.t.Fatalf("%s %s: %d %v, want %d", method, path, code, answer, want)
 	}
 	return answer
+}
+
+// itemOf adds an item of type kind in a category of its own; its id.
+func (a api) itemOf(kind string) string {
+	a.t.Helper()
+	name := fmt.Sprintf("بند %d", a.Count("SELECT count(*) FROM items"))
+	category := testapi.Field(a.ask("POST", "/categories", `{"name":"`+name+`"}`, 201), "id").(string)
+	return testapi.Field(a.ask("POST", "/categories/"+category+"/items", `{"name":"`+name+`","type":"`+kind+`"}`, 201), "id").(string)
 }
 
 func (a api) lines(table, action string) int {
@@ -64,8 +73,7 @@ func TestUC069_EveryChangeToTheStructureIsInTheHistory(t *testing.T) {
 
 func TestFR38_AChangedTypeTakesTheTemplateOfItsTypeAndKeepsWhatAPersonAddedAfterIt(t *testing.T) {
 	a := approved(t)
-	category := testapi.Field(a.ask("POST", "/categories", `{"name":"الحديد"}`, 201), "id").(string)
-	item := testapi.Field(a.ask("POST", "/categories/"+category+"/items", `{"name":"التسليح","type":"purchases"}`, 201), "id").(string)
+	item := a.itemOf("purchases")
 	a.ask("POST", "/items/"+item+"/columns", `{"name":"المقاس","dataType":"text","isRequired":false,"showInReports":true,"choices":[]}`, 200)
 	a.ask("PUT", "/items/"+item+"/type", `{"type":"contractorPayments"}`, 200)
 	columns := a.ask("GET", "/items/"+item+"/columns", ``, 200).([]any)
@@ -85,8 +93,7 @@ func TestFR38_AChangedTypeTakesTheTemplateOfItsTypeAndKeepsWhatAPersonAddedAfter
 
 func TestAC41_3_ATemplateColumnReachesExistingItemsOnlyWhenApplied(t *testing.T) {
 	a := approved(t)
-	category := testapi.Field(a.ask("POST", "/categories", `{"name":"الحديد"}`, 201), "id").(string)
-	item := testapi.Field(a.ask("POST", "/categories/"+category+"/items", `{"name":"التسليح","type":"both"}`, 201), "id").(string)
+	item := a.itemOf("both")
 	before := len(a.ask("GET", "/items/"+item+"/columns", ``, 200).([]any))
 	a.ask("POST", "/default-columns/both", `{"name":"الوزن","dataType":"number","isRequired":false,"showInReports":true,"choices":[],"applyToAllItems":false}`, 200)
 	if got := len(a.ask("GET", "/items/"+item+"/columns", ``, 200).([]any)); got != before {
@@ -121,8 +128,7 @@ func TestAC41_1_ARevenueTemplateTakesNoColumn(t *testing.T) {
 
 func TestR129_ATableTakesOneListWhoseChoicesGiveASign(t *testing.T) {
 	a := approved(t)
-	category := testapi.Field(a.ask("POST", "/categories", `{"name":"الحديد"}`, 201), "id").(string)
-	item := testapi.Field(a.ask("POST", "/categories/"+category+"/items", `{"name":"التسليح","type":"purchases"}`, 201), "id").(string)
+	item := a.itemOf("purchases")
 	code, answer := a.Ask("POST", a.project+"/items/"+item+"/columns",
 		`{"name":"اتجاه","dataType":"list","isRequired":false,"showInReports":true,"choices":[{"name":"له","sign":"plus"},{"name":"عليه","sign":"minus"}]}`, a.token)
 	if code != 400 || testapi.Field(answer, "code") != "signedListExists" {
@@ -139,4 +145,5 @@ func TestR129_ATableTakesOneListWhoseChoicesGiveASign(t *testing.T) {
 	if len(choices) != 1 || testapi.Field(choices[0], "name") != "أحمر" || testapi.Field(choices[0], "sign") != "none" {
 		t.Errorf("the choices kept: %v", choices)
 	}
+	a.refused("PUT", a.at(columnsOf(item), "اللون"), edit("اللون", nil, "أزرق:minus"), a.token, 400, "signedListExists")
 }

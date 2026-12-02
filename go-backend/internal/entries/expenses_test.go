@@ -272,10 +272,14 @@ func TestFR41_R129_R5_AValueFitsItsColumnOrIsRefusedNamingIt(t *testing.T) {
 	a := approved(t, started)
 	for dataType, values := range map[string][2]string{"number": {"125.5", "كثير"}, "amount": {"1234.56", "1.234"}, "date": {"2026-11-05", "05.11.2026"},
 		"text": {"نص حر", ""}, "list": {"", "أحمر"}} {
-		_, key := a.columnOf("عمود "+dataType, dataType, false, "أحمر")
+		id, key := a.columnOf("عمود "+dataType, dataType, false, "أحمر")
 		fits := values[0]
 		if dataType == "list" {
-			if err := a.Database.Read.QueryRow("SELECT json_extract(choices, '$[0].Id') FROM item_columns WHERE key = ?", key).Scan(&fits); err != nil {
+			if code, answer := a.Ask("PUT", a.path+"/items/"+a.item+"/columns/"+id,
+				`{"name":"عمود list","isRequired":false,"showInReports":true,"newChoices":[{"name":"أزرق","sign":"none"}]}`, a.token); code != 200 {
+				t.Fatalf("gaining a choice: %d %v", code, answer)
+			}
+			if err := a.Database.Read.QueryRow("SELECT json_extract(choices, '$[1].Id') FROM item_columns WHERE key = ?", key).Scan(&fits); err != nil {
 				t.Fatal(err)
 			}
 		}

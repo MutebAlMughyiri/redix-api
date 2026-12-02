@@ -40,48 +40,48 @@ Every change also answers `409` `projectFinished` in a finished project. A colum
 | Table | Holds |
 | --- | --- |
 | `DefaultColumns` | A project's default template: what a new item of each type starts with |
-| `item_columns` | What each item asks for, with `IsHidden` once deleted |
+| `item_columns` | What each item asks for |
 
 ## Rules and where they live
 
-Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotNetsAnswers/<Class>.<name>`; one named `Test…` is Go's own.
+The tests are Go's, in `internal/structure/columns_test.go`, `internal/entries/columns_test.go` and `internal/entries/expenses_test.go`.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A new item inherits the default columns of its type (FR-38) | `structure.change.addTemplateColumns` | `ColumnsTests.ANewItemInheritsTheDefaultColumnsOfItsType` |
-| A template item is copied with the columns of its type | `structure.copyCategories` | `ColumnsTests.ATemplateItemIsCopiedWithTheColumnsOfItsType` |
-| The core columns of a purchase are the five left of BR-20: date, supplier, total, account and file, the bill number left with D2 (findings row 150); «نوع القيد», which decides the total's sign; and «الوصف» (redix-api #129) | `StructureSeed` | `ColumnsTests.TheCoreColumnsOfAPurchaseAreTheFiveLeftOfBr20AndNawAlQaydWhichDecidesItsSign` |
-| Every template holds «الوصف» and none «ملاحظات» or «الصنف»; each column is named with the approved workbook's word (redix-api #129 D1) | `db/migrations/00004_template.sql` | `ColumnsTests.R129_D1_NoTemplateHoldsTheNotesOrTheProductAndEveryOneHoldsTheDescription`, `R129_EachColumnIsNamedWithTheApprovedWorkbooksWord` |
-| An item of both types holds the purchase columns, with what only a contractor payment has after the column it follows | `db/migrations/00004_template.sql` | `ColumnsTests.AnItemOfBothTypesHoldsThePurchaseColumnsWithWhatOnlyAContractorPaymentHasAfterWhatItFollows` |
-| Each template holds its columns in the order of the approved workbook, and a purchase's prints the supplier, the account, the method and the file (redix-api #129) | `StructureSeed` | `ColumnsTests.R129_EachTemplateHoldsItsColumnsInTheOrderOfTheApprovedWorkbook`, `R129_ThePurchaseTemplatePrintsTheSupplierTheAccountTheMethodAndTheFileButNotTheNotes` |
-| A person adds no column to a revenue item; رأس المال asks «نوع الحركة» from its template (FR-38, redix-api #129) | `structure.Routes.addToItem`, `structure.change.template` | `ColumnsTests.R129_APersonStillAddsNoColumnToARevenueItem`, `R129_RasAlMalAsksNawAlHarakaWhoseChoicesPutInAndTakeOut`, `TestAC41_1_ARevenueTemplateTakesNoColumn` |
+| A new item inherits the default columns of its type (FR-38) | `structure.change.addTemplateColumns` | `TestFR38_BR20_R129_D1_EachTypeIsAskedTheApprovedWorkbooksColumnsInItsOrder` |
+| A template item is copied with the columns of its type | `structure.copyCategories` | `TestFR38_BR20_R129_D1_EachTypeIsAskedTheApprovedWorkbooksColumnsInItsOrder` |
+| The core columns of a purchase are the five left of BR-20: date, supplier, total, account and file, the bill number left with D2 (findings row 150); «نوع القيد», which decides the total's sign; and «الوصف» (redix-api #129) | `db/migrations/00004_template.sql` | `TestFR38_BR20_R129_D1_EachTypeIsAskedTheApprovedWorkbooksColumnsInItsOrder` |
+| Every template holds «الوصف» and none «ملاحظات» or «الصنف»; each column is named with the approved workbook's word (redix-api #129 D1) | `db/migrations/00004_template.sql` | `TestFR38_BR20_R129_D1_EachTypeIsAskedTheApprovedWorkbooksColumnsInItsOrder` |
+| An item of both types holds the purchase columns, with what only a contractor payment has after the column it follows | `db/migrations/00004_template.sql` | `TestFR38_BR20_R129_D1_EachTypeIsAskedTheApprovedWorkbooksColumnsInItsOrder` |
+| Each template holds its columns in the order of the approved workbook, and a purchase's prints the supplier, the account, the method and the file (redix-api #129) | `db/migrations/00004_template.sql` | `TestFR38_BR20_R129_D1_EachTypeIsAskedTheApprovedWorkbooksColumnsInItsOrder` |
+| A person adds no column to a revenue item; رأس المال asks «نوع الحركة» from its template (FR-38, redix-api #129) | `structure.Routes.addToItem`, `structure.change.template` | `TestAC41_1_AColumnAddedToOneItemIsAskedThereOnlyAndARevenueItemTakesNone`, `TestFR38_BR20_R129_D1_EachTypeIsAskedTheApprovedWorkbooksColumnsInItsOrder`, `TestAC41_1_ARevenueTemplateTakesNoColumn` |
 | A payment is asked nothing only a purchase has, the supplier among it, and a purchase nothing only a payment has; the tables Add entry offers name the columns each asks (FR-38, redix-api #129, R3) | `entries.asksOf`, `entries.AskedColumns` | `TestFR41_R129_R3_APaymentIsAskedItsColumnsAndNothingOnlyAPurchaseHasAndAPurchaseNothingOnlyAPaymentHas` |
 | Every item and every project's template took the new columns, and the old ones follow the approved order and print as it does, a person's own after them (redix-api #129, R6) | Migration `EntryTypeAndMovementTypeLists` | None: .NET's migration of .NET's own data, which Go's `00001_schema.sql` starts from (redix-api #178 D6) |
-| A column added to one item is asked in that item only (AC-41.1) | `structure.Routes.addToItem` | `ColumnsTests.AColumnAddedToOneItemIsAskedInThatItemOnly` |
-| A column needs a name of 1 to 100 characters | `structure.columnRequest.refusalOfNew`, `structure.column.edited` | `ColumnsTests.AColumnNeedsANameOfAtMost100Characters` |
-| A list a person added gains choices; those it has stay, in their order, because entries hold them; a new choice has the limit of a name; the template's reach items only when applied (BR-21) | `structure.column.edited`, `structure.Routes.editOfItem`, `structure.Routes.editOfTemplate` | `ColumnsTests.APickListGainsChoicesAndKeepsItsOwnInTheirOrder`, `AnEditThatGivesNoNewChoiceChangesNoChoice`, `ANewChoiceIsWithinTheLimitOfAName`, `OnlyAPickListAPersonAddedGainsChoices`, `AnEntryCanHoldTheChoiceAListGained`, `AChoiceTheTemplateGainsReachesItemsOnlyWhenApplied` |
-| A pick list needs a choice; another type keeps none | `structure.columnRequest.refusalOfNew`, `structure.columnRequest.newColumn` | `ColumnsTests.APickListNeedsAChoice`, `APickListKeepsItsChoicesAndAnotherTypeNone` |
-| A list's choices live in its definition, each with its own id and an optional sign, + or − (redix-api #129) | `ColumnChoice`, `structure.choicesOf` | `ColumnsTests.R129_AListsChoicesEachHaveAnIdAndASignOfTheirOwn` |
-| An item holds at most one list whose choices give a sign, so the amount's direction has one answer (redix-api #129) | `structure.hasTwoSignedLists` | `ColumnsTests.R129_AnItemTakesOneListWhoseChoicesGiveASignSoTheAmountsDirectionHasOneAnswer`, `TestR129_ATableTakesOneListWhoseChoicesGiveASign` |
-| An entry keeps the id of the choice chosen, and a choice's name is refused (redix-api #129, R5) | `structure.Accepts`, `structure.column.choiceOf` | `ColumnsTests.R129_R5_AnEntryKeepsTheIdOfTheChoiceChosenAndIsRefusedItsName`, `TestFR41_R129_R5_AValueFitsItsColumnOrIsRefusedNamingIt` |
+| A column added to one item is asked in that item only (AC-41.1) | `structure.Routes.addToItem` | `TestAC41_1_AColumnAddedToOneItemIsAskedThereOnlyAndARevenueItemTakesNone` |
+| A column needs a name of 1 to 100 characters | `structure.ColumnRequest.refusalOfNew`, `structure.column.edited` | `TestUC013_AColumnIsRefusedForItsNameItsTypeOrItsChoices` |
+| A list a person added gains choices; those it has stay, in their order, because entries hold them; a new choice has the limit of a name; the template's reach items only when applied (BR-21) | `structure.column.edited`, `structure.Routes.editOfItem`, `structure.Routes.editOfTemplate` | `TestR129_BR21_AListKeepsEachChoiceOnceWithItsOwnIdAndSignAndGainsMoreAfterThem`, `TestUC013_AColumnIsRefusedForItsNameItsTypeOrItsChoices`, `TestFR41_R129_R5_AValueFitsItsColumnOrIsRefusedNamingIt`, `TestAC41_3_ATemplateChangeAppliedReachesEveryItemOfItsTypeADisabledOneTooAndNoOther` |
+| A pick list needs a choice; another type keeps none | `structure.ColumnRequest.refusalOfNew`, `structure.ColumnRequest.newColumn` | `TestUC013_AColumnIsRefusedForItsNameItsTypeOrItsChoices`, `TestR129_BR21_AListKeepsEachChoiceOnceWithItsOwnIdAndSignAndGainsMoreAfterThem` |
+| A list's choices live in its definition, each with its own id and an optional sign, + or − (redix-api #129) | `ColumnChoice`, `structure.choicesOf` | `TestR129_BR21_AListKeepsEachChoiceOnceWithItsOwnIdAndSignAndGainsMoreAfterThem` |
+| An item holds at most one list whose choices give a sign, so the amount's direction has one answer (redix-api #129) | `structure.hasTwoSignedLists` | `TestR129_ATableTakesOneListWhoseChoicesGiveASign` |
+| An entry keeps the id of the choice chosen, and a choice's name is refused (redix-api #129, R5) | `structure.Accepts`, `structure.column.choiceOf` | `TestFR41_R129_R5_AValueFitsItsColumnOrIsRefusedNamingIt` |
 | Every choice kept before got an id and no sign, and every value naming one holds its id (redix-api #129) | Migration `ListChoicesWithSigns` | None: .NET's migration of .NET's own data, which Go's `00001_schema.sql` starts from (redix-api #178 D6) |
-| A person chooses among five types | `structure.columnRequest.refusalOfNew` | `ColumnsTests.APersonCannotAddAFileColumn` |
-| A core column is renamed and reordered (BR-20) | `structure.column.edited`, `structure.inOrder` | `ColumnsTests.ACoreColumnIsRenamedAndReordered` |
-| A core column changes nothing but its name (BR-20) | `structure.column.edited` | `ColumnsTests.ACoreColumnChangesNothingButItsName` |
-| Any other column changes what entry asks and what prints | `structure.column.edited` | `ColumnsTests.AColumnThatIsNotCoreChangesWhatEntryAsksAndWhatPrints` |
-| A core column is never deleted, on an item or in the template (AC-41.2) | `structure.change.removeItemColumn`, `structure.RemoveTemplateColumn` | `ColumnsTests.ACoreColumnIsNeverDeleted` |
+| A person chooses among five types | `structure.ColumnRequest.refusalOfNew` | `TestUC013_AColumnIsRefusedForItsNameItsTypeOrItsChoices` |
+| A core column is renamed and reordered (BR-20) | `structure.column.edited`, `structure.inOrder` | `TestBR20_AC41_2_ACoreColumnIsRenamedAndReorderedAndNeitherChangedOtherwiseNorDeleted` |
+| A core column changes nothing but its name (BR-20) | `structure.column.edited` | `TestBR20_AC41_2_ACoreColumnIsRenamedAndReorderedAndNeitherChangedOtherwiseNorDeleted` |
+| Any other column changes what entry asks and what prints | `structure.column.edited` | `TestAC41_3_BR21_AnyOtherColumnChangesWhatEntryAsksAndPrintsItsTypeNeverAndMayBeDeleted` |
+| A core column is never deleted, on an item or in the template (AC-41.2) | `structure.change.removeItemColumn`, `structure.RemoveTemplateColumn` | `TestBR20_AC41_2_ACoreColumnIsRenamedAndReorderedAndNeitherChangedOtherwiseNorDeleted` |
 | Deleting a column removes it at once, after one question naming how many entries hold its value, and takes the value off those entries, each with its History line, which keeps the value as it was (AC-41.2, BR-21, redix-api #111 R6, R13); the columns hidden until then went with their values (D7) | `entries.DeleteItemColumn`, `entries.DeleteTemplateColumn`, `entries.ValuesCount`, migration 00039 | `TestR111_R6_R13_DeletingAColumnTakesItsValuesOffTheEntriesWithTheirHistory`, `TestR111_R6_ATemplateColumnDeletedForAllItemsTakesTheirValuesOff`, `TestR111_D7_TheMigrationDeletesTheHiddenColumnsWithTheirValues` |
-| A type never changes (AC-41.3, BR-21) | `structure.column.edited`; no request carries it | `ColumnsTests.ATypeNeverChanges` |
-| An order names every column exactly once | `structure.inOrder` | `ColumnsTests.AnOrderMustNameEveryVisibleColumnExactlyOnce` |
-| A template change leaves existing items alone unless applied (AC-41.3) | `structure.Routes.editOfTemplate` | `ColumnsTests.ATemplateChangeLeavesExistingItemsAloneUnlessApplied` |
-| A new item starts from the template as it is now | `structure.Routes.addItem` | `ColumnsTests.ANewItemStartsFromTheTemplateAsItIsNow` |
-| "Apply to all items" reaches every item of that type, disabled ones too, and no other | `structure.Routes.addToTemplate`, `structure.Routes.editOfTemplate`, `entries.Routes.deleteOfTemplate` | `ColumnsTests.AColumnAppliedToAllReachesEveryItemOfThatTypeAndNoOther`, `ARenameAppliedToAllReachesEveryItemOfThatType`, `ADeleteAppliedToAllHidesItOnEveryItemOfThatType` |
-| An order applied to all keeps what only that item has after the rest | `structure.Routes.reorderOfTemplate` | `ColumnsTests.AnOrderAppliedToAllKeepsWhatOnlyThatItemHasAfterTheRest` |
-| One project's template changes no other (BR-33) | `access.Gate.Needs` | `ColumnsTests.OneProjectsTemplateChangesNoOtherProject` |
+| A type never changes (AC-41.3, BR-21) | `structure.column.edited`; no request carries it | `TestAC41_3_BR21_AnyOtherColumnChangesWhatEntryAsksAndPrintsItsTypeNeverAndMayBeDeleted` |
+| An order names every column exactly once | `structure.inOrder` | `TestUC013_AnOrderNamesEveryColumnExactlyOnce` |
+| A template change leaves existing items alone unless applied (AC-41.3) | `structure.Routes.editOfTemplate` | `TestAC41_3_ATemplateChangeNotAppliedReachesNewItemsAlone` |
+| A new item starts from the template as it is now | `structure.Routes.addItem` | `TestAC41_3_ATemplateChangeNotAppliedReachesNewItemsAlone` |
+| "Apply to all items" reaches every item of that type, disabled ones too, and no other | `structure.Routes.addToTemplate`, `structure.Routes.editOfTemplate`, `entries.Routes.deleteOfTemplate` | `TestAC41_3_ATemplateChangeAppliedReachesEveryItemOfItsTypeADisabledOneTooAndNoOther` |
+| An order applied to all keeps what only that item has after the rest | `structure.Routes.reorderOfTemplate` | `TestAC41_3_ATemplateChangeAppliedReachesEveryItemOfItsTypeADisabledOneTooAndNoOther` |
+| One project's template changes no other (BR-33) | `access.Gate.Needs` | `TestBR33_AC04_1_WhoReadsAndChangesColumnsOfTheirProjectAloneWhileItIsNotFinished` |
 | A project takes its template's columns (AC-05.2, redix-api #111 R10) | `structure.CopyInto`, `structure.copyItem` | `TestFR05_R111_ATemplateGivesItsActiveTablesAndColumnsAndNoPaymentMethod` |
-| Everyone with access reads; only Finance changes | `access.ManageStructure` | `ColumnsTests.EveryoneWithAccessReadsColumnsAndOnlyFinanceChangesThem` |
-| One project's route never reaches another's columns (BR-33) | `structure.change.item`, `structure.change.template` | `ColumnsTests.ARouteOfOneProjectNeverReachesAnothersColumns` |
-| A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `ColumnsTests.AFinishedProjectRefusesColumnChangesAndStaysReadable` |
+| Everyone with access reads; only Finance changes | `access.ManageStructure` | `TestBR33_AC04_1_WhoReadsAndChangesColumnsOfTheirProjectAloneWhileItIsNotFinished` |
+| One project's route never reaches another's columns (BR-33) | `structure.change.item`, `structure.change.template` | `TestBR33_AC04_1_WhoReadsAndChangesColumnsOfTheirProjectAloneWhileItIsNotFinished` |
+| A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `TestBR33_AC04_1_WhoReadsAndChangesColumnsOfTheirProjectAloneWhileItIsNotFinished` |
 
 ## On the web: Columns (redix-api #174)
 
