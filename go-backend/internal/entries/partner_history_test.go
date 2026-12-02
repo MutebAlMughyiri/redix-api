@@ -38,12 +38,29 @@ func (a project) partnerNamed(name, login string) string {
 // minus (BR-05, BR-06).
 func (a project) moved(partner string, amount int, out bool) {
 	a.t.Helper()
-	project := strings.TrimPrefix(a.path, "/projects/")
-	var item, key, choices string
+	id := a.movement(partner, amount, out, true, a.token)
+	if code, answer := a.Ask("POST", a.path+"/entries/approve", `{"entryIds":["`+id+`"]}`, a.token); code != 200 {
+		a.t.Fatalf("approving the movement: %d %v", code, answer)
+	}
+}
+
+// capitalItem is the project's رأس المال item.
+func (a project) capitalItem() string {
+	a.t.Helper()
+	var item string
 	if err := a.Database.Read.QueryRow(`SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ? AND items.type = 6`,
-		project).Scan(&item); err != nil {
+		strings.TrimPrefix(a.path, "/projects/")).Scan(&item); err != nil {
 		a.t.Fatal(err)
 	}
+	return item
+}
+
+// movement records a capital movement of amount for partner as token's holder, put in or taken out when out, sent for approval when submit and
+// kept a draft otherwise, and is its id.
+func (a project) movement(partner string, amount int, out, submit bool, token string) string {
+	a.t.Helper()
+	item := a.capitalItem()
+	var key, choices string
 	if err := a.Database.Read.QueryRow(`SELECT key, choices FROM item_columns WHERE item_id = ? AND choices LIKE '%sign%'`, item).Scan(&key, &choices); err != nil {
 		a.t.Fatal(err)
 	}
@@ -64,13 +81,11 @@ func (a project) moved(partner string, amount int, out bool) {
 	}
 	id := uuid.Must(uuid.NewV7()).String()
 	sent, _ := json.Marshal(map[string]any{"id": id, "itemId": item, "tableId": partner, "date": a.Clock.Now().Format("2006-01-02"), "amount": amount,
-		"accountId": a.account, "description": "", "columnValues": values, "submit": true})
-	if code, answer := a.Ask("POST", a.path+"/entries", string(sent), a.token); code != 201 {
+		"accountId": a.account, "description": "", "columnValues": values, "submit": submit})
+	if code, answer := a.Ask("POST", a.path+"/entries", string(sent), token); code != 201 {
 		a.t.Fatalf("the movement of %d: %d %v", amount, code, answer)
 	}
-	if code, answer := a.Ask("POST", a.path+"/entries/approve", `{"entryIds":["`+id+`"]}`, a.token); code != 200 {
-		a.t.Fatalf("approving the movement: %d %v", code, answer)
-	}
+	return id
 }
 
 // partnerLines is each line of the partner history at query as token reads it: its kind and its partner.
