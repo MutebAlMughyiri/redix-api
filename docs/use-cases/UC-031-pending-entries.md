@@ -17,7 +17,7 @@ Each test named `Class.Name` is .NET's, replayed against Go as `TestReplayDotNet
 | --- | --- | --- |
 | AC-18.1: oldest first, with the file when there is one | `entries.Routes.pending` | `ApprovalsTests.AC_18_1_TheInboxIsOldestFirstWithTheFileWhenThereIsOne` |
 | A draft and what is decided are not in it | `entries.Routes.pending` | `ApprovalsTests.ADraftAndWhatIsDecidedAreNotInTheInbox` |
-| AC-54.4 (redix-api #128): each row carries its entry's own «رقم القيد», never its place in the inbox | `entries.Routes.pending`, `entries.facts.pending` | `EntryNumberTests.AC_54_4_FinancesInboxLeadsEachWaitingEntryWithItsNumber`, `AC_54_4_TheInboxShowsTheEntrysOwnNumberNotItsPlaceInTheInbox` |
+| AC-54.4 (redix-api #128): each row carries its entry's own «رقم القيد», never its place in the inbox | `entries.Routes.pending`, `entries.facts.pending` | `TestAC54_4_TheInboxShowsEachWaitingEntrysOwnNumber` |
 | Only whoever decides entries sees it | The `ApproveEntries` policy | `ApprovalsTests.OnlyWhoeverDecidesEntriesSeesTheInboxOrDecides` |
 | The approval history lists each approval and rejection, newest first, by whom and when, a rejection with its reason (the owner, 12 Nov 2026) | `entries.Routes.approvalHistory` | `TestOwner12Nov_EachApprovalAndRejectionIsALineNewestFirst_ARejectionWithItsReason` |
 | A kind keeps the decisions on entries of that kind, and any other keeps every one | `entries.Routes.approvalHistory` | `TestOwner12Nov_AKindKeepsTheDecisionsOnEntriesOfThatKind_AndAnythingElseKeepsEvery` |
