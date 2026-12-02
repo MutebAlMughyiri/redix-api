@@ -173,8 +173,8 @@ func (b *Browser) serve(n int64, request *http.Request, headers ...string) (*htt
 }
 
 // EachCallFails is SendFailing with the database failing the request's first call, then its second, and so on, wanting 500 each time, until a
-// request in which no call failed, whose answer it is: every branch answering a failed database runs, and the History net checks that none
-// changed anything (redix-api #141 D1, #178 D3).
+// request in which no call failed, whose answer it is: every branch answering a failed database runs, and none changed anything, since the
+// failing call comes before any write commits (redix-api #141 D1, #178 D3).
 func (b *Browser) EachCallFails(method, path string, form url.Values, headers ...string) *httptest.ResponseRecorder {
 	b.api.t.Helper()
 	for n := int64(1); ; n++ {
@@ -217,8 +217,8 @@ func (a *API) SendFailing(n int64, method, path, body string, headers ...string)
 }
 
 // EachCallFails is SendFailing with the database failing the request's first call, then its second, and so on, wanting 500 each time, until a
-// request in which no call failed, whose answer it is: every branch answering a failed database runs, and the History net checks that none
-// changed anything (redix-api #141 D1, #178 D3).
+// request in which no call failed, whose answer it is: every branch answering a failed database runs, and none changed anything, since the
+// failing call comes before any write commits (redix-api #141 D1, #178 D3).
 func (a *API) EachCallFails(method, path, body string, headers ...string) *httptest.ResponseRecorder {
 	a.t.Helper()
 	for n := int64(1); ; n++ {

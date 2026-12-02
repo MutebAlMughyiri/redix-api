@@ -335,15 +335,6 @@ func TestR87_AFailingDatabaseAtAnyCallOfAHistoryScreenAnswers500(t *testing.T) {
 func (a project) failsAtEveryCall(paths ...string) {
 	a.t.Helper()
 	for _, path := range paths {
-		for n := int64(1); ; n++ {
-			before := a.Count("SELECT count(*) FROM history")
-			answered, failed := a.SendFailing(n, "GET", path, ``, "Authorization", "Bearer "+a.token)
-			if !failed {
-				break
-			}
-			if answered.Code != 500 || a.Count("SELECT count(*) FROM history") != before {
-				a.t.Errorf("%s, the database failing at its call %d: %d", path, n, answered.Code)
-			}
-		}
+		a.EachCallFails("GET", path, ``, "Authorization", "Bearer "+a.token)
 	}
 }

@@ -298,16 +298,7 @@ func TestR106_EveryRouteTheSightReachesAnswersAFailingDatabase(t *testing.T) {
 		{"POST", a.path + "/users/" + a.sara.String() + "/tables", `{"seen":false,"tableIds":["` + uuid.NewString() + `"]}`, manager},
 	}
 	for _, step := range steps {
-		for n := int64(1); ; n++ {
-			before := a.Count("SELECT count(*) FROM history")
-			answered, failed := a.SendFailing(n, step.method, step.path, step.body, "Authorization", step.token)
-			if !failed {
-				break
-			}
-			if answered.Code != 500 || a.Count("SELECT count(*) FROM history") != before {
-				t.Errorf("%s %s, the database failing at its call %d: %d", step.method, step.path, n, answered.Code)
-			}
-		}
+		a.EachCallFails(step.method, step.path, step.body, "Authorization", step.token)
 	}
 }
 

@@ -464,16 +464,7 @@ func TestAFailingDatabaseAtAnyCallOfTheArchiveOrTheRetrieveAnswers500AndChangesN
 	body, contentType := a.Form("archive.json", a.taken(), nil)
 	rows := a.rowsNow()
 	for _, ask := range [][2]string{{"GET", a.path() + "/archive/json"}, {"POST", a.path() + "/retrieve?preview=true"}, {"POST", a.path() + "/retrieve"}} {
-		for n := int64(1); ; n++ {
-			lines := a.lines()
-			answered, failed := a.SendFailing(n, ask[0], ask[1], body, "Content-Type", contentType, "Authorization", "Bearer "+a.token)
-			if !failed {
-				break
-			}
-			if answered.Code != 500 || a.lines() != lines {
-				t.Errorf("%s %s, the database failing at its call %d: %d, %d History lines, %d before", ask[0], ask[1], n, answered.Code, a.lines(), lines)
-			}
-		}
+		a.EachCallFails(ask[0], ask[1], body, "Content-Type", contentType, "Authorization", "Bearer "+a.token)
 	}
 	for _, table := range archive.Retrieved() {
 		if !slices.Equal(a.rowsNow()[table[0]], rows[table[0]]) {

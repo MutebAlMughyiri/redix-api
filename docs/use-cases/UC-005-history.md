@@ -56,7 +56,7 @@ Each test named without `Test` is .NET's, replayed against Go as `TestReplayDotN
 | An unknown username records nothing, because there is nobody to record it against | `auth.Sessions.SignIn` | `AuthTests.AnUnknownUsernameRecordsNothing` |
 | A password change is recorded with the values before and after, never the password's hash | `auth.Sessions.ReplacePassword` | `ChangePasswordTests.APasswordChangeIsInTheHistoryWithTheValuesBeforeAndAfterButNeverThePasswordHash` |
 | A record is built from the values the save changes | `accounts.custodianFields` | Both tests above |
-| No record can be changed or deleted, through the API or any query (AC-21.1) | The triggers `history_is_append_only_update` and `history_is_append_only_delete`, in migration 00001 | `HistoryTests.NoRecordOfTheTrailCanBeChangedOrDeletedByAnyone` |
+| No record can be changed or deleted, through the API or any query (AC-21.1) | The triggers `history_is_append_only_update` and `history_is_append_only_delete`, in migration 00001 | `TestAC21_1_HistoryIsNeverChangedOrDeleted` |
 
 ## Read by
 

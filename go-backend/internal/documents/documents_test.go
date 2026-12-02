@@ -168,14 +168,6 @@ func TestUC064_AFailingDatabaseAtAnyCallAnswers500(t *testing.T) {
 	document := k.listed(k.token)[0]["id"].(string)
 	body, contentType := k.Form("b.docx", wordFile(), map[string]string{"name": "مستند آخر", "group": ""})
 	for _, ask := range [][3]string{{"GET", k.path + "/documents", ""}, {"POST", k.path + "/documents", body}, {"DELETE", k.path + "/documents/" + document, ""}} {
-		for n := int64(1); ; n++ {
-			answered, failed := k.SendFailing(n, ask[0], ask[1], ask[2], "Content-Type", contentType, "Authorization", "Bearer "+k.token)
-			if !failed {
-				break
-			}
-			if answered.Code != 500 {
-				t.Errorf("%s %s with the database failing at its call %d answered %d", ask[0], ask[1], n, answered.Code)
-			}
-		}
+		k.EachCallFails(ask[0], ask[1], ask[2], "Content-Type", contentType, "Authorization", "Bearer "+k.token)
 	}
 }
