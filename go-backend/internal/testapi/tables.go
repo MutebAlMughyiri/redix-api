@@ -6,20 +6,20 @@ package testapi
 import (
 	_ "embed"
 	"net/http"
-	"strings"
 )
 
 // tables is the project file the tests' projects import (redix-api #193 R13): three column sets, one list, and main categories of both sides with
-// items of every type but the capital, which a new project has (R12).
+// their items, each of one table but for the contractors' payments (R12).
 //
 //go:embed tables.json
 var tables []byte
 
-// The column sets of a project the tests record in: of purchases, of a contract's payments and of revenue.
+// The column sets of a project the tests record in: of purchases, of a contract's payments, of revenue, and the capital's, which a new project has.
 const (
 	PurchasesSet = "أعمدة المشتريات"
 	PaymentsSet  = "أعمدة العقود"
 	RevenueSet   = "أعمدة الإيرادات"
+	CapitalSet   = "أعمدة رأس المال"
 )
 
 // ApprovedProject is a project a new manager started and a new admin approved, holding the tables of tables.json: the manager's token and the
@@ -91,15 +91,15 @@ func (a *API) Column(token, path, set, name string) map[string]any {
 	return column.(map[string]any)
 }
 
-// NewItem adds the item called name, of itemType, to categoryID - standing alone for "" - with the column sets of tables.json its type needs, as the
-// holder of token: the answer's status and the item.
-func (a *API) NewItem(token, path, categoryID, name, itemType string) (int, any) {
+// NewItem adds the item called name, on side, to categoryID - standing alone for "" - with the one table it starts with, which asks a column set of
+// tables.json, as the holder of token: the answer's status and the item.
+func (a *API) NewItem(token, path, categoryID, name, side string) (int, any) {
 	a.t.Helper()
 	set := PurchasesSet
-	if strings.Contains(" sale vatRefund otherRevenue capital ", " "+itemType+" ") {
+	if side != "expenses" {
 		set = RevenueSet
 	}
-	body := `{"name":"` + name + `","type":"` + itemType + `","setId":"` + a.SetID(token, path, set) + `","contractsSetId":"` + a.SetID(token, path, PaymentsSet) + `"`
+	body := `{"name":"` + name + `","type":"` + side + `","tables":[{"name":"","setId":"` + a.SetID(token, path, set) + `"}]`
 	if categoryID != "" {
 		body += `,"categoryId":"` + categoryID + `"`
 	}

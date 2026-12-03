@@ -56,7 +56,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 }
 
 // Waiting is what waits for approval, as two figures (WaitingFigures, findings row 147): expenses, which lower the surplus once approved, and
-// revenue with the partners' money, which raises it.
+// revenue, which raises it.
 type Waiting struct {
 	ExpensesCount  int64       `json:"expensesCount"`
 	ExpensesAmount fixed.Total `json:"expensesAmount"`
@@ -78,9 +78,6 @@ func WaitingOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unsee
 		case ledger.Purchase, ledger.ContractorPayment:
 			waiting.ExpensesCount += row.Entries
 			waiting.ExpensesAmount = waiting.ExpensesAmount.Plus(amount)
-		case ledger.CapitalOut:
-			waiting.RevenueCount += row.Entries
-			waiting.RevenueAmount = waiting.RevenueAmount.Minus(amount)
 		default:
 			waiting.RevenueCount += row.Entries
 			waiting.RevenueAmount = waiting.RevenueAmount.Plus(amount)
@@ -124,7 +121,7 @@ type CategoryTotal struct {
 	EntryCount int `json:"entryCount,omitzero"`
 }
 
-// categoriesOf is each line's total with its items', the expenses' side and the revenue's, the capital among the revenue (redix-api #109), but a
+// categoriesOf is each line's total with its items', the expenses' side and the revenue's (redix-api #109), but a
 // stopped category holding no item (D19): the one owner of the lines the summary and a periodic report show.
 func categoriesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) ([]CategoryTotal, []CategoryTotal, error) {
 	totals, err := ItemTotals(ctx, q, projectID, unseen)
@@ -162,8 +159,8 @@ type Summary struct {
 	RevenueCategories        []CategoryTotal `json:"revenueCategories"`
 }
 
-// summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items' - the capital among
-// the revenue (redix-api #109) - and the completion (UC-049, UC-063), read on every request so an approval shows at once (AC-34.1).
+// summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items'
+// and the completion (UC-049, UC-063), read on every request so an approval shows at once (AC-34.1).
 func (s Routes) summary(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	projectID := web.ID(r, "projectId")
 	summary, err := SummaryOf(r.Context(), s.database.Queries(), projectID, caller.Access.Unseen(projectID))
@@ -190,6 +187,6 @@ func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, un
 		return Summary{}, err
 	}
 	expenses, revenue, err := categoriesOf(ctx, read, projectID, unseen)
-	return Summary{figures.Revenue(), figures.Expenses, figures.Surplus(), !at.IsZero(), difference, waiting,
-		fixed.Percent(figures.Expenses.Number(), figures.Revenue().Number(), 2, false), expenses, revenue}, err
+	return Summary{figures.Revenue, figures.Expenses, figures.Surplus(), !at.IsZero(), difference, waiting,
+		fixed.Percent(figures.Expenses.Number(), figures.Revenue.Number()), expenses, revenue}, err
 }

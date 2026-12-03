@@ -11,7 +11,7 @@
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
 | `GET /projects/{projectId}/archive/json` | `ManageProjectFiles` | `200` the archive, `application/json`; a History line, Archive, in the taker's name; `403` |
-| `POST /projects/{projectId}/retrieve?preview=true`, the archive as a form's `file` | `ManageProjectFiles` | `200` `{ archivedAt, archivedBy, now, after }`, each of `now` and `after` counting `entries`, `contracts`, `accounts`, `suppliers`, `partners`, `items` and `attachments`; the refusals below; nothing saved |
+| `POST /projects/{projectId}/retrieve?preview=true`, the archive as a form's `file` | `ManageProjectFiles` | `200` `{ archivedAt, archivedBy, now, after }`, each of `now` and `after` counting `entries`, `contracts`, `accounts`, `suppliers`, `items` and `attachments`; the refusals below; nothing saved |
 | `POST /projects/{projectId}/retrieve` | `ManageProjectFiles` | `200` `{ archivedAt, after }`; `400` `notAnArchive`, `newerArchive`; `409` `archiveOfAnotherProject` with the archive's project under `project`, `archiveDoesNotFit`, `projectFinished`; `403` |
 
 ## The file
@@ -35,7 +35,7 @@ One JSON file. The app names it «{project} - أرشيف {yyyy-MM-dd HH.mm}.json
 
 | Group | Tables | Retrieve |
 | --- | --- | --- |
-| The project's own | `units`, `categories`, `items`, `item_categories`, `subgroups`, `lists`, `list_choices`, `column_sets`, `set_columns`, `column_lists`, `item_column_sets`, `accounts`, `account_custodians`, `payment_methods`, `payment_method_accounts`, `suppliers`, `supplier_default_items`, `partners`, `partner_users`, `contracts`, `unseen_groups`, `unseen_contracts`, `unseen_partners`, `attachments`, `contract_attachments`, `documents`, `entries`, `expense_details`, `entry_accounts`, `entry_payment_methods`, `entry_suppliers`, `revenue_details`, `contractor_payment_details`, `capital_movement_details`, `entry_attachments`, `entry_decisions`, `transfers`, `reconciliations`, `reconciliation_balances`, `notifications`, `notification_entries`: 41 | Replaced, each row as it was |
+| The project's own | `units`, `categories`, `items`, `item_categories`, `lists`, `list_choices`, `column_sets`, `set_columns`, `column_lists`, `item_tables`, `accounts`, `account_custodians`, `payment_methods`, `payment_method_accounts`, `suppliers`, `supplier_default_items`, `contracts`, `unticked_tables`, `attachments`, `contract_attachments`, `documents`, `entries`, `entry_tables`, `entry_accounts`, `entry_payment_methods`, `entry_suppliers`, `entry_attachments`, `entry_decisions`, `transfers`, `reconciliations`, `reconciliation_balances`, `notifications`, `notification_entries`: 33 | Replaced, each row as it was |
 | What happened | `history`, `periodic_reports` | Stay: History is never deleted (AC-21.1), an issued report is on paper |
 | The project and who belongs | `projects` with its entry counter, `project_time_zones`, `project_permissions`, `project_role_names`, `inactive_members`, `permission_requests` | Stay: a removed member is never let back in, the person retrieving keeps their access, no entry number is given twice |
 | Shared | `users`, `devices`, `email_codes`, `blocked_installs`, `emails_sent`, `google_codes`, `system_permissions`, `user_default_projects`, `config_values`, `translation_keys`, `translations`, `goose_db_version`, `sqlite_sequence`, the lookups | Never in an archive |
@@ -60,7 +60,7 @@ One JSON file. The app names it «{project} - أرشيف {yyyy-MM-dd HH.mm}.json
 | AC-58.5: a file that is no archive, of a newer release, or naming a person the server lacks is refused, and nothing is saved | `archive.opened`, `archive.broughtUp`, `archive.override` | `TestAC58_5_AnArchiveThatCannotRetrieveIsRefusedAndNothingIsSaved` |
 | AC-58.5, R12: another project's archive is refused, naming that project | `archive.Routes.retrieve` | `TestAC58_5_AnotherProjectsArchiveIsRefusedNamingIt` |
 | AC-58.5, R17: a finished project is archived, never retrieved | `archive.Map` | `TestAC58_5_AFinishedProjectIsArchivedNeverRetrieved` |
-| AC-58.6: an archive of an earlier release is brought up by the server's migrations, and retrieves; one of a release before column sets is refused `archiveDoesNotFit` (redix-api #193 D16) | `db.OpenScratch`, `archive.broughtUp` | `TestAC58_6_R193_D16_AnArchiveOfAReleaseBeforeColumnSetsIsRefusedAndOneSinceIsBroughtUp` |
+| AC-58.6: an archive of an earlier release is brought up by the server's migrations, every table as it was, and retrieves; one of a release before column sets is refused `archiveDoesNotFit` (redix-api #193 D16) | `db.OpenScratch`, `archive.broughtUp` | `TestAC58_6_R193_D16_AnArchiveOfAReleaseBeforeColumnSetsIsRefusedAndOneSinceIsBroughtUpWithEveryTableAsItWas` |
 | AC-58.7: every table of the database is the project's own, kept, or shared with its reason | `archive.tables`, `archive.shared` | `TestAC58_7_EveryTableOfTheDatabaseIsTheProjectsKeptOrShared` |
 | AC-58.8: without `ManageProjectFiles` neither the archive, the retrieve nor UC-071's export and import answers | `archive.Map`, `projectfile.Map` | `TestAC58_8_WithoutManageProjectFilesNoRouteOfTheProjectsFilesAnswers` |
 | redix-api #141 D1: the database failing at any call of the archive or the retrieve answers 500 and changes nothing | `archive` | `TestAFailingDatabaseAtAnyCallOfTheArchiveOrTheRetrieveAnswers500AndChangesNothing` |

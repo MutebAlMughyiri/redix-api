@@ -7,24 +7,20 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
-// The structure's fixed words: an item's type, what a column holds and a list choice's sign, written and read by name (R11 of
+// The structure's fixed words: an item's type, a table's kind, what a column holds and a list choice's sign, written and read by name (R11 of
 // redix-api #111, redix-api #148).
 
-// ItemType is what an item is for (ItemType, FR-38), which also says its side: an expense or revenue.
+// ItemType is the side of the summary an item is on, expenses or revenue (ItemType, FR-38, redix-api #193 R21, R33). What can be recorded in an item
+// is its tables' to say.
 type ItemType int64
 
-// The types of item, as the database keeps them.
+// The sides, as the database keeps them.
 const (
-	Purchases ItemType = iota
-	ContractorPayments
-	Both
-	Sale
-	VatRefund
-	OtherRevenue
-	Capital
+	Expenses ItemType = iota
+	Revenue
 )
 
-var itemTypes = web.Enum{"purchases", "contractorPayments", "both", "sale", "vatRefund", "otherRevenue", "capital"}
+var itemTypes = web.Enum{"expenses", "revenue"}
 
 // MarshalJSON writes the type by its name.
 func (t ItemType) MarshalJSON() ([]byte, error) { return itemTypes.Write(int64(t)) }
@@ -36,8 +32,8 @@ func (t *ItemType) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-// ItemTypes are the types of item in the order the app's choice lists them.
-var ItemTypes = []ItemType{Purchases, ContractorPayments, Both, Sale, VatRefund, OtherRevenue, Capital}
+// ItemTypes are the sides in their order.
+var ItemTypes = []ItemType{Expenses, Revenue}
 
 // Name is the type's name, as the API writes it and the app's words key it.
 func (t ItemType) Name() string { return itemTypes[t] }
@@ -49,26 +45,31 @@ func ItemTypeNamed(name string) (ItemType, bool) {
 }
 
 // IsRevenue says whether an item of this type is on the revenue side: its entries are money coming in (ItemTypes.IsRevenue).
-func (t ItemType) IsRevenue() bool { return t >= Sale }
+func (t ItemType) IsRevenue() bool { return t == Revenue }
 
-// OfferedFor says whether entering kind offers an item of this type, when the item is active (Item.IsOfferedFor, AC-05.3, AC-38.1): an expense,
-// an item of its type or of both; revenue of any kind, every revenue item but a capital one; capital, every capital item (redix-api #109).
-func (t ItemType) OfferedFor(kind ItemType) bool {
-	if kind.IsRevenue() {
-		return t.IsRevenue() && (t == Capital) == (kind == Capital)
-	}
-	return t == Both || t == kind
+// TableKind is what a table of an item is (redix-api #193 R22, R24): one a person named or a contract's payments.
+type TableKind int64
+
+// The kinds of table.
+const (
+	NamedTable TableKind = iota
+	ContractTable
+)
+
+var tableKinds = web.Enum{"table", "contract"}
+
+// Name is the kind's name, as the API writes it and the app's words key it.
+func (k TableKind) Name() string { return tableKinds[k] }
+
+// MarshalJSON writes the kind by its name.
+func (k TableKind) MarshalJSON() ([]byte, error) { return tableKinds.Write(int64(k)) }
+
+// UnmarshalJSON reads the kind by its name or its number.
+func (k *TableKind) UnmarshalJSON(data []byte) error {
+	value, err := tableKinds.Read(data)
+	*k = TableKind(value)
+	return err
 }
-
-// hasSubgroupTables says whether an item of this type prints its subgroups as tables: every item but a capital one, whose tables are its partners
-// alone (Item.HasSubgroupTables).
-func (t ItemType) hasSubgroupTables() bool { return t != Capital }
-
-// takesPurchases says whether an item of this type holds purchases, so a sub-table (the owner, 7 Nov 2026).
-func (t ItemType) takesPurchases() bool { return t == Purchases || t == Both }
-
-// takesContracts says whether an item of this type holds contracts and their payments.
-func (t ItemType) takesContracts() bool { return t == ContractorPayments || t == Both }
 
 // Holds is what a column holds (redix-api #193): values of its own, the entry's date or amount, or another fact of the entry. Everything about an
 // entry asks which column holds it, never what the column is called.

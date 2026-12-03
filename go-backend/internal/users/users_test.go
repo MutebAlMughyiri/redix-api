@@ -18,10 +18,10 @@ import (
 var (
 	project = uuid.MustParse("0193a1b2-0000-7000-8000-0000000000a1")
 	other   = uuid.MustParse("0193a1b2-0000-7000-8000-0000000000a2")
-	partner = uuid.MustParse("0193a1b2-0000-7000-8000-0000000000b1")
+	table   = uuid.MustParse("0193a1b2-0000-7000-8000-0000000000b1")
 )
 
-// api is the API through testapi, on a database holding an approved project with a partner, and its manager, who manages its users.
+// api is the API through testapi, on a database holding an approved project with a table, and its manager, who manages its users.
 type api struct {
 	*testapi.API
 	t       *testing.T
@@ -33,7 +33,10 @@ func newAPI(t *testing.T) api {
 	a := api{API: testapi.New(t), t: t}
 	a.Exec(`INSERT INTO projects (id, name, start_date, status, rejection_reason, description) VALUES (?, 'مشروع A', '2026-11-01', 0, '', '')`, project)
 	a.Exec(`INSERT INTO projects (id, name, start_date, status, rejection_reason, description) VALUES (?, 'أخرى', '2026-11-01', 0, '', '')`, other)
-	a.Exec(`INSERT INTO partners (id, project_id, name, sort_order, is_deleted) VALUES (?, ?, 'شريك', 0, 0)`, partner, project)
+	item, set := uuid.NewString(), uuid.NewString()
+	a.Exec(`INSERT INTO items (id, project_id, name, type, sort_order, is_active, shows_table_percentages) VALUES (?, ?, 'رأس المال', 1, 0, 1, 1)`, item, project)
+	a.Exec(`INSERT INTO column_sets (id, project_id, name, sort_order) VALUES (?, ?, 'أعمدة', 0)`, set, project)
+	a.Exec(`INSERT INTO item_tables (id, item_id, name, set_id, sort_order) VALUES (?, ?, '', ?, 0)`, table, item, set)
 	a.manager = a.person("manager", "Manager", project, access.ReadProject, access.ManageUsers)
 	return a
 }
@@ -60,11 +63,11 @@ func field(answer any, name string) any { return testapi.Field(answer, name) }
 func (a api) users() string { return "/projects/" + project.String() + "/users" }
 
 // FR-02, #184 D1, redix-api #190 D7: a new person is made with an email, a name and a mobile, holds ReadProject, the permissions ticked and a role
-// name, and sees every table but those left unticked, a partner's among them; the code to their email then signs them in.
-func TestFR02_AManagerAddsSomeoneWithReadProjectTheTicksAPartnerUntickedAndARoleName(t *testing.T) {
+// name, and sees every table but those left unticked; the code to their email then signs them in.
+func TestFR02_AManagerAddsSomeoneWithReadProjectTheTicksATableUntickedAndARoleName(t *testing.T) {
 	a := newAPI(t)
 	code, answer := a.AskEachCallFailing("POST", a.users(), `{"displayName":" B ","mobile":" 0500000000 ","email":" b@example.com ",
-		"permissions":["recordEntries"],"unseenTableIds":["`+partner.String()+`"],"roleName":" مشرف ميداني "}`, a.as(a.manager))
+		"permissions":["recordEntries"],"unseenTableIds":["`+table.String()+`"],"roleName":" مشرف ميداني "}`, a.as(a.manager))
 	if code != 201 || field(answer, "displayName") != "B" || field(answer, "mobile") != "0500000000" || field(answer, "email") != "b@example.com" {
 		t.Fatalf("%d %v", code, answer)
 	}
@@ -76,7 +79,7 @@ func TestFR02_AManagerAddsSomeoneWithReadProjectTheTicksAPartnerUntickedAndARole
 	if got := held["permissions"].([]any); len(got) != 2 || got[0] != "readProject" || got[1] != "recordEntries" {
 		t.Errorf("permissions in .NET's order: %v", got)
 	}
-	if unseen := texts(held["unseenTables"]); held["roleName"] != "مشرف ميداني" || len(unseen) != 1 || unseen[0] != partner.String() || held["isInactive"] != false {
+	if unseen := texts(held["unseenTables"]); held["roleName"] != "مشرف ميداني" || len(unseen) != 1 || unseen[0] != table.String() || held["isInactive"] != false {
 		t.Errorf("%v", held)
 	}
 }
@@ -203,9 +206,9 @@ func TestD7_R126_MembersComeInArabicDictionaryOrderTheInactiveLeftOutAndListedLa
 	}
 }
 
-// #184 D1-D3 (the owner, 24 Nov 2026): a partner is ticked and unticked as any table, and the capital permissions are gone; whoever manages the
-// users sees every table, and a partner always sees their own, whatever is ticked.
-func TestR184_APartnerIsATableTickedForEachPersonButManagersAndThePartnerThemselvesAlwaysSeeIt(t *testing.T) {
+// #184 D1-D3 (the owner, 24 Nov 2026), redix-api #193 R35: every table is ticked and unticked for each person, and the capital permissions and the
+// partners' routes are gone; whoever manages the users sees every table, whatever is ticked.
+func TestR184_R193_R35_ATableIsTickedForEachPersonButManagersAlwaysSeeIt(t *testing.T) {
 	a := newAPI(t)
 	person := a.person("b", "B", project, access.ReadProject)
 	path := a.users() + "/" + person.String()
@@ -221,22 +224,17 @@ func TestR184_APartnerIsATableTickedForEachPersonButManagersAndThePartnerThemsel
 		t.Fatal("the person is not listed")
 		return nil
 	}
-	if code, answer := a.ask("POST", path+"/tables", `{"seen":false,"tableIds":["`+partner.String()+`"]}`, token); code != 200 {
-		t.Fatalf("unticking the partner: %d %v", code, answer)
+	if code, answer := a.ask("POST", path+"/tables", `{"seen":false,"tableIds":["`+table.String()+`"]}`, token); code != 200 {
+		t.Fatalf("unticking the table: %d %v", code, answer)
 	}
-	if got := unseen(); len(got) != 1 || got[0] != partner.String() {
-		t.Errorf("the partner unticked: %v", got)
+	if got := unseen(); len(got) != 1 || got[0] != table.String() {
+		t.Errorf("the table unticked: %v", got)
 	}
-	for _, retired := range []string{path + "/permissions/SeeAllCapital", path + "/partners/" + partner.String()} {
+	for _, retired := range []string{path + "/permissions/SeeAllCapital", path + "/partners/" + table.String()} {
 		if code, _ := a.ask("POST", retired, ``, token); code < 400 {
 			t.Errorf("%s: %d, want it refused", retired, code)
 		}
 	}
-	a.exec(`INSERT INTO partner_users (partner_id, project_id, user_id) VALUES (?, ?, ?)`, partner, project, person)
-	if got := unseen(); len(got) != 0 {
-		t.Errorf("a partner unticked for themselves: %v", got)
-	}
-	a.exec(`DELETE FROM partner_users WHERE user_id = ?`, person)
 	a.exec(`INSERT INTO project_permissions (id, project_id, user_id, permission) VALUES (?, ?, ?, 'ManageUsers')`, uuid.NewString(), project, person)
 	if got := unseen(); len(got) != 0 {
 		t.Errorf("a table unticked for someone managing the users: %v", got)

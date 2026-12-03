@@ -1,7 +1,7 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package structure keeps a project's structure: its main categories and items, each item's subgroups, the column sets items point at and the lists
+// Package structure keeps a project's structure: its main categories and items, each item's tables, the column sets tables point at and the lists
 // columns offer (UC-012, UC-013, redix-api #140, #193).
 package structure
 
@@ -20,13 +20,29 @@ import (
 // A project's lines, in the order of its summary: each main category with its items, and each item standing alone (R18, R19, D20). The summary,
 // the reports, Add entry, the ticks and the export all read them here.
 
-// Item is an item with the main category it is in, uuid.Nil for one standing alone, and the column sets it points at, for its tables and for its
-// contracts, uuid.Nil for one its type does not need.
+// Table is a table of an item: its row as kept - a contract's under no name of its own -, the name it shows, its kind, and whether it takes entries,
+// which a contract stopped does not (redix-api #193 R22).
+type Table struct {
+	store.ItemTable
+	Title    string
+	Kind     TableKind
+	IsActive bool
+}
+
+// TableName is a table as every list names it: its title with its item's name in brackets, as الجلاي (دفعات العظم); one called as its item, its title
+// alone (redix-api #193 R30, R38).
+func TableName(title, item string) string {
+	if title == item {
+		return title
+	}
+	return title + " (" + item + ")"
+}
+
+// Item is an item with the main category it is in, uuid.Nil for one standing alone, and its tables in order.
 type Item struct {
 	store.Item
-	CategoryID     uuid.UUID
-	SetID          uuid.UUID
-	ContractsSetID uuid.UUID
+	CategoryID uuid.UUID
+	Tables     []Table
 }
 
 // Line is one line of a side of the summary: a main category, or an item standing alone, whose line has its own id and name and holds it alone.
@@ -44,7 +60,7 @@ type Line struct {
 func ItemsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Item, error) {
 	rows, err := read.ItemsOf(ctx, projectID)
 	inCategories, inCategoriesErr := read.ItemCategoriesOf(ctx, projectID)
-	pointed, pointedErr := read.ItemColumnSetsOf(ctx, projectID)
+	tables, tablesErr := read.TablesOf(ctx, projectID)
 	items := make([]Item, 0, len(rows))
 	for _, row := range rows {
 		item := Item{Item: row}
@@ -53,18 +69,14 @@ func ItemsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]I
 				item.CategoryID = in.CategoryID
 			}
 		}
-		for _, set := range pointed {
-			switch {
-			case set.ItemID != row.ID:
-			case set.IsContracts:
-				item.ContractsSetID = set.SetID
-			default:
-				item.SetID = set.SetID
+		for _, table := range tables {
+			if table.ItemTable.ItemID == row.ID {
+				item.Tables = append(item.Tables, Table{table.ItemTable, table.Title, TableKind(table.Kind), table.IsActive == 1})
 			}
 		}
 		items = append(items, item)
 	}
-	return items, errors.Join(err, inCategoriesErr, pointedErr)
+	return items, errors.Join(err, inCategoriesErr, tablesErr)
 }
 
 // Lines reads projectID's lines, disabled ones included: those of expenses first, each side in its order, and each category's items in theirs. The

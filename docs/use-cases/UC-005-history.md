@@ -3,7 +3,7 @@
 # UC-005: Keep the history
 
 **What it is for:** knowing who did what to every record, and when, with the values before and after (FR-21, AC-21.1).
-**Who uses it:** nobody directly: the API writes it on its own. «سجل المشروع» and «سجلي» read it (UC-069), and so do the accounts', partners' and approvals' histories.
+**Who uses it:** nobody directly: the API writes it on its own. «سجل المشروع» and «سجلي» read it (UC-069), and so do the accounts' and approvals' histories.
 **Issue:** redix-api #23; no app side.
 
 ## The table

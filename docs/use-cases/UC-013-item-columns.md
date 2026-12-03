@@ -2,13 +2,13 @@
 
 # UC-013: Manage columns
 
-**What it is for:** deciding what an entry asks and what a report prints, without a code change (FR-41). A project keeps named column sets and named lists of its own, and every item points at the set it asks with (redix-api #193).
+**What it is for:** deciding what an entry asks and what a report prints, without a code change (FR-41). A project keeps named column sets and named lists of its own, and every table points at the set it asks with (redix-api #193 R23).
 **Who uses it:** whoever holds `ManageStructure` in the project, which is Finance. Everyone with access reads them.
 **Issue:** redix-api #31 and #193 "Templates and columns: their logic reviewed against what the owner needs, then refactored"; the app side is redix-app #32.
 
 ## How it fits together
 
-**A column set** is named and holds columns. An item points at one for its tables, and at one for its contracts when its type takes contracts; `Both` points at two. A change to a set reaches every item using it (R11). An item that needs columns of its own takes a copy of its set under its own name, and then changes alone (AC-41.3).
+**A column set** is named and holds columns. Each table of an item points at one, a contract's as any other, so two tables of one sheet may ask different columns (R23). A change to a set reaches every table using it (R11). A table that needs columns of its own takes a copy of its set under its own name, and then changes alone (AC-41.3).
 
 **A column** has a name, what it holds, whether it is required, whether it prints, and its place in the set. What it holds never changes (BR-21).
 
@@ -18,33 +18,31 @@
 | The entry's date, the entry's amount | In the entry's own place | One of each, always. Renamed and moved, never removed (R7, BR-20) |
 | The description, the supplier, the account, the payment method, the part of the contract, the file | In the entry's own place | One of each, or none (R8) |
 
-A column's key is drawn at random when the column is made, and no code names one (R15, R20). What an entry asks is read from the columns of its item's set alone.
+A column's key is drawn at random when the column is made, and no code names one (R15, R20). What an entry asks is read from the columns of its table's set alone.
 
 **A list** is named and belongs to the project (R9). Each choice has an id, a name and a sign, `none`, `plus` or `minus`. An entry keeps the id of the choice it chose, so a choice keeps its entries whatever it is called. A sign decides the direction of the amount of the entry that chooses it, so a set holds at most one column whose list has signs (redix-api #129). A choice is stopped and offered again, never deleted (D4), so no entry points at nothing.
 
-A new project starts with one list and one set, for its رأس المال alone ([UC-012](UC-012-categories-and-items.md), R12). Everything else is added by hand, or imported from another project's file ([UC-071](UC-071-load-a-project-file.md)).
+A new project starts with one list, «نوع الحركة», and one set, «أعمدة رأس المال» ([UC-012](UC-012-categories-and-items.md), R12, D31). Everything else is added by hand, or imported from another project's file ([UC-071](UC-071-load-a-project-file.md)).
 
 ## Endpoints
 
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
-| `GET /projects/{projectId}/column-sets` | `ReadProject` | `200` each set in order: `{ id, name, columns, items, forTables, forContracts }`, how many columns it has and items use it, and the types a new item of which is offered it first (G11) |
+| `GET /projects/{projectId}/column-sets` | `ReadProject` | `200` each set in order: `{ id, name, columns, tables, forTables, forContracts }`, how many columns it has and tables use it, and where it is offered first: the sides whose newest table uses it, and whether the newest contract does (D25) |
 | `POST /projects/{projectId}/column-sets` with `{ name }` | `ManageStructure` | `201` its id; the set has its date and its amount; `400` `invalidName`; `409` `setNameTaken` |
 | `PUT /projects/{projectId}/column-sets/{setId}` with `{ name }` | `ManageStructure` | `200`; `400` `invalidName`; `404`; `409` `setNameTaken` |
-| `DELETE /projects/{projectId}/column-sets/{setId}` | `ManageStructure` | `200`; `404`; `409` `setInUse` while an item uses it |
+| `DELETE /projects/{projectId}/column-sets/{setId}` | `ManageStructure` | `200`; `404`; `409` `setInUse` while a table uses it |
 | `GET /projects/{projectId}/column-sets/{setId}/columns` | `ReadProject` | `200` `{ id, key, name, holds, isRequired, showInReports, listId, choices: [{ id, name, sign, isOffered }] }`, in order; `404` |
 | `POST /projects/{projectId}/column-sets/{setId}/columns` with `{ name, holds, listId, isRequired, showInReports }` | `ManageStructure` | `200`; `400` `invalidName`, `invalidHolds` or `signedListExists`; `404`; `409` `columnNameTaken` or `holdsTaken` |
 | `POST /projects/{projectId}/column-sets/{setId}/columns/reorder` with `{ ids }` | `ManageStructure` | `200`; `400` `invalidOrder`; `404` |
 | `PUT /projects/{projectId}/column-sets/{setId}/columns/{columnId}` with `{ name, isRequired, showInReports }` | `ManageStructure` | `200`; `400` `invalidName`; `404`; `409` `columnNameTaken` or `fixedColumn` |
-| `GET /projects/{projectId}/column-sets/{setId}/columns/{columnId}/use` | `ManageStructure` | `200` `{ items, entries }`: how many items ask it and how many entries hold it; `404` |
+| `GET /projects/{projectId}/column-sets/{setId}/columns/{columnId}/use` | `ManageStructure` | `200` `{ tables, entries }`: how many tables ask it and how many entries hold it; `404` |
 | `DELETE /projects/{projectId}/column-sets/{setId}/columns/{columnId}` | `ManageStructure` | `200`; `404`; `409` `fixedColumn` |
 | `GET /projects/{projectId}/lists` | `ReadProject` | `200` each list in order, with its choices |
 | `POST`, `PUT …/{listId}`, `DELETE …/{listId}` of `/projects/{projectId}/lists` with `{ name }` | `ManageStructure` | `201` its id, `200`; `400` `invalidName`; `404`; `409` `listNameTaken`, or `listInUse` while a column offers it |
 | `POST /projects/{projectId}/lists/{listId}/choices` with `{ name, sign }` | `ManageStructure` | `200`; `400` `invalidName` or `signedListExists` with the set's name under `set`; `404`; `409` `choiceNameTaken` |
 | `PUT /projects/{projectId}/lists/{listId}/choices/{choiceId}` with `{ name, sign, isOffered }` | `ManageStructure` | As adding one |
 | `POST /projects/{projectId}/lists/{listId}/choices/reorder` with `{ ids }` | `ManageStructure` | `200`; `400` `invalidOrder`; `404` |
-| `PUT /projects/{projectId}/items/{itemId}/column-sets` with `{ setId, contractsSetId }` | `ManageStructure` | `200`; `404` for an item, or a set its type needs, that the project does not hold |
-| `POST /projects/{projectId}/items/{itemId}/own-columns` with `{ ofContracts }` | `ManageStructure` | `200`; `404` for an item, or one that points at no such set |
 
 Every change also answers `409` `projectFinished` in a finished project. `holds` is `text`, `number`, `money`, `date`, `list`, `entryDate`, `entryAmount`, `description`, `supplier`, `account`, `paymentMethod`, `agreement` or `file`.
 
@@ -56,7 +54,7 @@ Every change also answers `409` `projectFinished` in a finished project. `holds`
 | `set_columns` | A set's columns: key, name, what it holds, required, printed, place |
 | `column_lists` | The list a column offers, a row for each column that holds one |
 | `lists`, `list_choices` | A project's lists, and each one's choices: name, sign, whether offered, place |
-| `item_column_sets` | The set an item asks its tables with, and the one it asks its contracts with, a row for each it has |
+| `item_tables` | The set each table of an item asks with |
 
 ## Rules and where they live
 
@@ -64,13 +62,13 @@ The tests are Go's, in `internal/structure/columns_test.go`, `internal/structure
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| R7, R11: a new set holds the date and the amount; it is renamed, and deleted while no item uses it | `structure.CreateSet`, `structure.DeleteSet` | `TestR193_R7_R11_ANewSetHoldsTheDateAndTheAmountAndIsRenamedAndDeletedWhileNoItemUsesIt` |
-| AC-41.1, R11: a change to a set reaches every item using it, and no other | `structure.CreateColumn`, `structure.ColumnsOf` | `TestR193_R11_AChangeToASetReachesEveryItemUsingItAndNoOther`, `TestFR41_AC41_1_BR21_R193_ARequiredColumnIsAskedOfTheItemsOfItsSetWhenSendingUntilItIsRemoved` |
-| AC-41.3: an item given its own columns takes a copy of its set under its own name, and no other item changes | `structure.GiveOwnColumns` | `TestAC41_3_R193_R11_AnItemGivenItsOwnColumnsChangesAlone` |
+| R7, R11: a new set holds the date and the amount; it is renamed, and deleted while no table uses it | `structure.CreateSet`, `structure.DeleteSet` | `TestR193_R7_R11_ANewSetHoldsTheDateAndTheAmountAndIsRenamedAndDeletedWhileNoTableUsesIt` |
+| AC-41.1, R11, R23: a change to a set reaches every table using it, and no other | `structure.CreateColumn`, `structure.ColumnsOf` | `TestR193_R11_R23_AChangeToASetReachesEveryTableUsingItAndNoOther`, `TestFR41_AC41_1_BR21_R193_ARequiredColumnIsAskedOfTheItemsOfItsSetWhenSendingUntilItIsRemoved` |
+| AC-41.3, R23: a table given its own columns takes a copy of its set under its own name, and no other table changes | `structure.GiveOwnColumns` | `TestAC41_3_R193_R23_ATableGivenItsOwnColumnsChangesAlone` |
 | BR-20, R7, R8: every column is removed but the date and the amount, which are renamed and moved and change nothing else | `structure.RemoveColumn`, `structure.EditColumn` | `TestR193_R7_R8_BR20_EveryColumnIsRemovedButTheDateAndTheAmount` |
-| AC-41.2, BR-21: removing a column takes the values kept under it off the entries of every item using the set, each with its History line, which keeps the value as it was | `entries.DeleteColumn` | `TestR193_R7_D2_RemovingAColumnTakesItsValuesOffTheEntriesOfEveryItemUsingItsSet` |
+| AC-41.2, BR-21: removing a column takes the values kept under it off the entries of every table using the set, each with its History line, which keeps the value as it was | `entries.DeleteColumn` | `TestR193_R7_D2_RemovingAColumnTakesItsValuesOffTheEntriesOfEveryItemUsingItsSet` |
 | D2: what an entry keeps in its own place stays on it when its column is removed | `entries.DeleteColumn` | `TestR193_D2_WhatAnEntryKeepsInItsOwnPlaceStaysOnItWhenItsColumnIsRemoved` |
-| AC-41.2: before a column is removed, it says how many items ask it and how many entries hold it | `entries.UseOf` | `TestR193_R7_AColumnSaysHowManyItemsAskItAndHowManyEntriesHoldIt` |
+| AC-41.2: before a column is removed, it says how many tables ask it and how many entries hold it | `entries.UseOf` | `TestR193_R7_AColumnSaysHowManyTablesAskItAndHowManyEntriesHoldIt` |
 | R8: the account is optional like any other column; an entry of a set without one moves no account | `entries.askedIn` | `TestR193_R8_TheAccountIsOptionalLikeAnyOtherColumn` |
 | R8, R10: a set has one column of each fact of the entry, and any number of values | `structure.CreateColumn` | `TestR193_R8_R10_ASetTakesOneColumnOfEachFactOfTheEntryAndAnyNumberOfValues` |
 | A column is refused for its name, for one the set has, or for what it holds | `structure.CreateColumn`, `structure.EditColumn` | `TestUC013_R193_AColumnIsRefusedForItsNameOrWhatItHolds` |
@@ -106,5 +104,5 @@ Column sets and Lists are the app's two screens as tabs of the side menu, for wh
 | A set's columns list as the app's screen, the date and the amount marked fixed | `structure.ColumnsIn`, `web.setShown` | `TestWeb_R174_UC013_ColumnsListAsTheAppsScreen` |
 | New column, Edit and Delete as the app's dialogs: Delete asked first, naming what goes and what stays; the order kept, refused when it is not exactly the set's columns (AC-41.1, AC-41.2, BR-20, BR-21) | `structure.CreateColumn`, `EditColumn`, `entries.DeleteColumn`, `structure.ReorderColumns` | `TestWeb_R174_UC013_NewEditAndDeleteAColumnAsTheAppsDialogs` |
 | A list's choices are added, changed, stopped and offered again as the app's (R9, D4) | `structure.CreateChoice`, `EditChoice`, `ReorderChoices` | `TestWeb_R193_R9_AListsChoicesAreAddedChangedStoppedAndOffered` |
-| An item chooses its sets, or takes its own columns (R11, AC-41.3) | `structure.ChooseSets`, `GiveOwnColumns` | `TestWeb_R193_R11_AnItemChoosesItsColumnSetsOrTakesItsOwn` |
+| A table chooses its set, or takes its own columns (R23, AC-41.3) | `contracts.EditTable`, `structure.GiveOwnColumns` | `TestWeb_R193_R22_R23_R24_ATableIsAddedChangedMovedAndRemovedAsTheAppsDialogs` |
 | Columns are for whoever shapes the structure; a finished project shows them without handles and changes nothing (AC-04.1); a failing database answers 500 | `web.site.keepColumn`, `web.site.reorderColumns` | `TestWeb_R174_UC013_ColumnsAreForWhoeverShapesTheStructure` |

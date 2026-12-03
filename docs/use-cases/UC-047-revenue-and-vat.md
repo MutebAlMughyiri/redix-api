@@ -2,7 +2,7 @@
 
 # UC-047, UC-056: Revenue and the VAT statement
 
-**Purpose:** record money that comes in other than capital, and give the VAT statement of any period as the accountant's workbook.
+**Purpose:** record money that comes in, and give the VAT statement of any period as the accountant's workbook.
 
 **No Revenue screen and no sales invoice** (the owner, 8 Nov 2026: "remove those completely"). Revenue is entered from Add entry, on a revenue item's table, waits for approval, and shows in القيود with every other entry, where an approved one is removed by whoever holds the removal (redix-api #119). The sales invoice, its route and its table went; RedixReal held none. The VAT statement keeps its purchases.
 
@@ -10,31 +10,31 @@
 
 | Route | What it does |
 | --- | --- |
-| `POST /projects/{id}/entries` with `{ id, itemId, tableId, date, amount, accountId, description, attachmentId, submit }` | Records revenue on a revenue item's table, whose type says what it is: a VAT refund, a sale or other revenue, as a draft or sent for approval; anything but a table on offer to the caller answers `unknownTable` (redix-api #110) |
+| `POST /projects/{id}/entries` with `{ id, itemId, tableId, date, amount, accountId, description, attachmentId, submit }` | Records revenue on any table of a revenue item (redix-api #193 R27), as a draft or sent for approval; anything but a table on offer to the caller answers `unknownTable` (redix-api #110) |
 | `GET /projects/{id}/vat-statement/xlsx?from=&to=` | The statement's workbook (UC-053) |
 
 **REDIX stores no VAT** (redix-api #96, D4; the owner, 7 November 2026: "store only the invoice amount; the VAT is printed in the report without storing it"). `VatStatement` is the one owner of what the statement holds: the period's approved purchases and approved sales invoices, quarter by quarter, each a total with its date, its party, its party's VAT number and what it was. The workbook works the VAT out of each total with a formula at the configured rate, `vatRatePercent` (D18, D19): `VAT = total × rate ÷ (100 + rate)`, on every row, whether its party has a VAT number or not: an empty number means nothing (the owner, 7 Nov 2026: "if no vat number added when adding new supplier that is means nothing").
 
-`ProjectFigures` splits revenue into capital, VAT refunds, sales and other by the type of the revenue item each entry came in on (BR-07).
+`accounts.FiguresOf` adds the revenue up, whatever item each entry came in on: capital, a sale and a VAT refund are items' names, not kinds (BR-06, BR-07, redix-api #193 R26, R27, R33).
 
 **A VAT refund is plain revenue** (D23): it has no quarter and no statement to compare with.
 
 
-**Revenue items (UC-068, FR-28, FR-38).** Revenue is recorded on items, as expenses are: an item of type `Sale`, `VatRefund` or `OtherRevenue` (`RevenueDetails.ItemId`, `SubgroupId`). The type lives only on the item. A project's revenue items are its own, in a main category or standing alone (UC-012, redix-api #193 R18); رأس المال is the only one a new project starts with. What a revenue entry is asked comes from its item's set, like any entry.
+**Revenue items (UC-068, FR-28, FR-38).** Revenue is recorded on items, as expenses are: an item of the revenue side. A project's revenue items are its own, in a main category or standing alone (UC-012, redix-api #193 R18); a new project starts with none (R34). What a revenue entry is asked comes from its table's set, like any entry, and a choice marked (−) takes money out (R36).
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| D23: a refund is plain revenue that raises revenue and surplus | `RevenueTable` | `TestD23_AC28_1_ARefundIsPlainRevenueThatRaisesRevenueAndSurplus` |
+| D23: a refund is plain revenue that raises revenue and surplus | `entries.Record` | `TestD23_AC28_1_ARefundIsPlainRevenueThatRaisesRevenueAndSurplus` |
 | UC-026: a credit note and a reversal take away from the statement what their bills counted | `entries.VatQuarters` | `TestAC32_1_AC32_2_D19_UC026_TheStatementListsTheApprovedPurchasesPerQuarter` |
-| Other revenue reaches its account; a revenue entry has no period since findings row 149 | `RevenueTable`, `AccountMoney` | `TestR10_FR28_RevenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount` |
+| Other revenue reaches its account; a revenue entry has no period since findings row 149 | `entries.Record`, `accounts.FiguresOf` | `TestR10_FR28_RevenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount` |
 | Only whoever moves money records revenue | `MapProjectChanges(MoveMoney)` | `TestOnlyWhoeverMovesMoneyRecordsRevenueOnAnItemTheListOffers` |
 | FR-28: revenue goes on a revenue item's table, and an entry on an expense table is an expense (redix-api #110) | `entries.offered` | `TestR10_FR28_RevenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount` |
 | AC-46.7: the summary keeps revenue categories apart from expense ones | `reports.SummaryOf` | `TestAC46_7_BR06_TheSummarysRevenueCategoriesAddUpToTheRevenueForEveryReader` |
-| BR-06, AC-46.7: the summary's revenue side is its revenue categories, رأس المال first as the structure orders it (redix-api #109), adding up to the revenue for every reader, as the periodic report's does | `reports.SummaryOf`, `ItemTotals` | `TestAC46_7_BR06_TheSummarysRevenueCategoriesAddUpToTheRevenueForEveryReader` |
+| BR-06, AC-46.7: the summary's revenue side is its revenue lines in the structure's order, adding up to the revenue for every reader, as the periodic report's does | `reports.SummaryOf`, `ItemTotals` | `TestAC46_7_BR06_TheSummarysRevenueCategoriesAddUpToTheRevenueForEveryReader` |
 | Removing an approved sale takes it out of the revenue | `entries.Routes.delete` | `TestApp119_RemovingAnApprovedSaleTakesItOutOfTheRevenue` |
-| The entries list holds revenue and partners' money with their status; a partner's money shows only to whoever sees all capital, or to that partner (BR-31) | `entries.Routes.rows` | `TestBR31_OneListHoldsRevenueAndPartnersMoneyAndAPartnersOnlyForWhoeverSeesIt` |
+| The entries list holds revenue with its status; an entry shows only to whoever sees its table (BR-31) | `entries.Routes.rows` | `TestBR31_OneListHoldsRevenueAndAnEntryOnlyForWhoeverSeesItsTable` |
 | redix-app #83: an entry on the list carries its description, the account it was paid from or reached and, for an expense, its payment method, which the app's shared text holds | `entries.rowView`, `entries.facts.row` | `TestRow201_UC083_AnEntryRowReadsItselfAndTheListGivesTheNewestAsAsked` |
-| A waiting revenue or partner entry is deleted with everything it holds | `entries.removeRows` | `TestAWaitingRevenueOrPartnerEntryIsDeletedWithEverythingItHolds` |
+| A waiting revenue entry is deleted with everything it holds | `entries.removeRows` | `TestAWaitingRevenueEntryIsDeletedWithEverythingItHolds` |
 | The revenue list and the sales invoice are gone | `entries.Map` | `TestTheRevenueListAndTheSalesInvoiceAreGone` |
 | AC-32.1, D19: the statement lists approved purchases with their supplier and what was bought | `entries.VatQuarters` | `TestAC32_1_AC32_2_D19_UC026_TheStatementListsTheApprovedPurchasesPerQuarter` |
 | AC-32.2: a custom period across quarters has a section per quarter | `entries.VatQuarters` | `TestAC32_1_AC32_2_D19_UC026_TheStatementListsTheApprovedPurchasesPerQuarter` |

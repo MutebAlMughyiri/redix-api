@@ -11,16 +11,16 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 | Every table is STRICT | A value of the wrong type is refused, and a text column's length is a `CHECK`, as the column's limit was on SQL Server |
 | Names are snake_case (G9) | `project_id`, `vat_number`; the app and the API's JSON keep their camelCase names |
 | No row version (N5) | SQLite writes one transaction at a time, so no row needs one |
-| No column is NULL | An optional value is an empty value of its own type: `''`, `0`, `00000000-0000-0000-0000-000000000000` (none), or `1900-01-01T00:00:00.0000000Z` for a moment that has not happened; an optional id that names a row is a row in a link table, so it has its foreign key: `partner_users`, `notification_entries`, `item_categories`, `entry_accounts`, `entry_suppliers` (findings row 214) |
+| No column is NULL | An optional value is an empty value of its own type: `''`, `0`, `00000000-0000-0000-0000-000000000000` (none), or `1900-01-01T00:00:00.0000000Z` for a moment that has not happened; an optional id that names a row is a row in a link table, so it has its foreign key: `notification_entries`, `item_categories`, `entry_accounts`, `entry_suppliers` (findings row 214) |
 | Ids are UUIDs made in code | `TEXT`, version 7 (time-ordered), never made by the database; `history.id` and `entry_decisions.id` are `INTEGER` keys SQLite numbers in the order rows are written, and a lookup table's `id` is its enum's number |
 | Times | `TEXT`, ISO 8601 in UTC with seven decimals (G10), so they sort as they happened; a date is `TEXT` `yyyy-mm-dd` |
 | Money | `INTEGER` ten-thousandths (N6), so four decimals stay exact, rounded only in totals (BR-13) |
 | Free JSON | `TEXT` holding JSON: an entry's column values, a report's snapshot, a History row's before and after |
 | An enum column points at its lookup table | It stores the member's number, `INTEGER`, with a foreign key to `lk_{enum}.id`; `history.action` stores the name, with its foreign key to `lk_history_action.name`, so no History row changed |
-| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `notification_entries.notification_id`, `partner_users.partner_id`, `reconciliation_balances.reconciliation_id`, `supplier_default_items.supplier_id`, `translations.translation_key_id`, `units.project_id` cascade |
+| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `notification_entries.notification_id`, `reconciliation_balances.reconciliation_id`, `supplier_default_items.supplier_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
 | History is never changed | Triggers refuse an update or a delete of a `history` row (AC-21.1, `TestAC21_1_HistoryIsNeverChangedOrDeleted`) |
 
-60 tables hold the business, 13 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
+52 tables hold the business, 13 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
 
 ## Incidents, a file of their own
 
@@ -51,7 +51,7 @@ One SQLite file holds both sides (N9). A table whose rows belong to one project,
 | Side | Tables |
 | --- | --- |
 | Core (19, with the 13 lookup tables) | blocked_installs, config_values, devices, email_codes, emails_sent, google_codes, history, inactive_members, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, system_permissions, translation_keys, translations, user_default_projects, users |
-| A project's (41) | account_custodians, accounts, attachments, capital_movement_details, categories, column_lists, column_sets, contract_attachments, contractor_payment_details, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, expense_details, item_categories, item_column_sets, items, list_choices, lists, partner_users, partners, payment_method_accounts, payment_methods, periodic_reports, project_time_zones, reconciliation_balances, reconciliations, revenue_details, set_columns, subgroups, supplier_default_items, suppliers, transfers, units, unseen_contracts, unseen_groups, unseen_partners |
+| A project's (33) | account_custodians, accounts, attachments, categories, column_lists, column_sets, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, item_categories, item_tables, items, list_choices, lists, payment_method_accounts, payment_methods, periodic_reports, project_time_zones, reconciliation_balances, reconciliations, set_columns, supplier_default_items, suppliers, transfers, units, unticked_tables |
 
 The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole until release 2, and the notifications stay core, since the bell spans projects (D6).
 
@@ -108,8 +108,7 @@ What a column of a set holds: the first five are values kept under its key, the 
 | --- | --- | --- |
 | 0 | Invoice | The invoice (FR-09). |
 | 1 | Receipt | A receipt voucher. |
-| 2 | BankReceipt | A bank transfer receipt. |
-| 3 | Other | Anything else. |
+| 2 | Other | Anything else. |
 
 ### lk_entry_decision_action
 
@@ -125,9 +124,7 @@ What a column of a set holds: the first five are values kept under its key, the 
 | --- | --- | --- |
 | 0 | Purchase | A purchase from a supplier (FR-08). |
 | 1 | ContractorPayment | A payment to a contractor (FR-12). |
-| 2 | CapitalIn | Capital coming in from a partner. |
-| 3 | CapitalOut | Capital going out to a partner. |
-| 4 | Revenue | Revenue, such as a sale or a VAT refund. |
+| 2 | Revenue | Revenue: money that comes in, or with a choice marked (−) goes out (redix-api #193 R36). |
 
 ### lk_entry_status
 
@@ -171,15 +168,12 @@ What a column of a set holds: the first five are values kept under its key, the 
 
 ### lk_item_type
 
+An item's side of the summary (redix-api #193 R21).
+
 | id | name | Meaning |
 | --- | --- | --- |
-| 0 | Purchases | Purchases only. |
-| 1 | ContractorPayments | Contractor payments only. |
-| 2 | Both | Both purchases and contractor payments. |
-| 3 | Sale | Revenue: money from a unit sold. |
-| 4 | VatRefund | Revenue: VAT refunded, recorded like any other revenue (redix-api #96, D23). |
-| 5 | OtherRevenue | Revenue: anything else that comes in. |
-| 6 | Capital | Revenue: what the partners put in, less what they took out (BR-05, BR-06). Its tables are its partners, each a table as a contract is (redix-api #109). |
+| 0 | Expenses | What is spent. |
+| 1 | Revenue | What comes in, «رأس المال» as any other (R33). |
 
 ### lk_notification_kind
 
@@ -230,8 +224,8 @@ What a column of a set holds: the first five are values kept under its key, the 
 | SeeAllCapital | Retired 24 Nov 2026 (redix-api #184 D1): kept in the enum only for the History lines that name it; no row holds it. |
 | SeeChosenCapital | Retired 24 Nov 2026 (redix-api #184 D1), as SeeAllCapital. |
 | ManageProject | Renames one project, adds, renames and deletes its units, and closes it (FR-04, BR-38). |
-| ManageStructure | Shapes one project's expense structure: its categories, items, subgroups and columns (FR-05, FR-38, FR-39, FR-41). |
-| ManageSettings | Keeps one project's payment methods, accounts, partners, suppliers and contracts (FR-40, FR-22, UC-016, FR-06, FR-07). |
+| ManageStructure | Shapes one project's expense structure: its categories, items, tables and columns (FR-05, FR-38, FR-39, FR-41). |
+| ManageSettings | Keeps one project's payment methods, accounts, suppliers and contracts (FR-40, FR-22, FR-06, FR-07). |
 | AddSupplier | Adds a supplier to one project's register; without `manage_settings` it waits for approval (FR-44, BR-30). |
 | ChargeAnyAccount | Spends from any active account of one project; without it, only from those the user holds (BRS open question 4). The entry use cases refuse the rest. |
 | RecordEntries | Records a purchase or a contractor payment in one project's ledger (FR-08, FR-12). |
@@ -240,9 +234,9 @@ What a column of a set holds: the first five are values kept under its key, the 
 | RemoveApprovedEntries | Removes an approved entry of one project softly (redix-api #119): it leaves every list and figure as if never approved, and stays in the database with its history. |
 | AttachFiles | Keeps a picture or a PDF in one project, for an entry or a contract (FR-09). |
 | ApproveEntries | Sees the entries waiting in one project, and approves or rejects them (FR-18, FR-19). |
-| MoveMoney | Enters a project's capital movements and revenue from Add entry, which wait for approval like every entry, and reconciles its accounts (BR-30, FR-24, FR-25). |
+| MoveMoney | Enters a project's revenue from Add entry, which waits for approval like every entry, and reconciles its accounts (BR-30, FR-24, FR-25). |
 | SeeReports | «يرى التقارير»: opens one project's reports, the periodic report, an item's report, a contract's and the VAT statement (redix-api #131). |
-| GenerateReports | «يُصدر التقارير»: issues one project's next periodic report and takes every report's Excel and PDF, whose capital shows only the partners its holder may see (redix-api #131, BR-31). |
+| GenerateReports | «يُصدر التقارير»: issues one project's next periodic report and takes every report's Excel and PDF (redix-api #131). |
 | SeeProjectHistory | «يرى سجل المشروع»: reads one project's history, every action in it, each line only for whoever may see its record (UC-069). |
 | ManageProjectFiles | «ملفات المشروع»: takes one project's archive and retrieves one over it, and loads a project file (UC-073, UC-071); migration 00009 gave it to every ManageProject holder. |
 
@@ -533,7 +527,7 @@ Other indexes: `user_id`.
 
 ## Structure and settings
 
-What a project's entries are recorded against - main categories, items and subgroups -, the column sets and lists it asks with, and how it pays.
+What a project's entries are recorded against - main categories, items and their tables -, the column sets and lists it asks with, and how it pays.
 
 ```mermaid
 erDiagram
@@ -541,21 +535,20 @@ erDiagram
     projects ||--o{ items : "project_id"
     items ||--o| item_categories : "item_id"
     categories ||--o{ item_categories : "category_id"
-    items ||--o{ subgroups : "item_id"
+    items ||--o{ item_tables : "item_id"
+    column_sets ||--o{ item_tables : "set_id"
     projects ||--o{ lists : "project_id"
     lists ||--o{ list_choices : "list_id"
     projects ||--o{ column_sets : "project_id"
     column_sets ||--o{ set_columns : "set_id"
     set_columns ||--o| column_lists : "column_id"
     lists ||--o{ column_lists : "list_id"
-    items ||--o{ item_column_sets : "item_id"
-    column_sets ||--o{ item_column_sets : "set_id"
     projects ||--o{ payment_methods : "project_id"
     payment_methods ||--o{ payment_method_accounts : "payment_method_id"
     accounts ||--o{ payment_method_accounts : "account_id"
-    projects ||--o{ unseen_groups : "project_id"
-    subgroups ||--o{ unseen_groups : "subgroup_id"
-    users ||--o{ unseen_groups : "user_id"
+    projects ||--o{ unticked_tables : "project_id"
+    item_tables ||--o{ unticked_tables : "table_id"
+    users ||--o{ unticked_tables : "user_id"
 ```
 
 ### categories
@@ -577,14 +570,14 @@ Other indexes: `project_id`.
 
 ### items
 
-Each project's items, each of a type that says its side (FR-05, FR-38); in a main category of its side by a row of `item_categories`, or standing alone.
+Each project's items, its sheets, each on one side (FR-05, FR-38, redix-api #193 R21); in a main category of its side by a row of `item_categories`, or standing alone.
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | project_id | TEXT (UUID) | not null | FK | `projects.id` |
 | name | TEXT (at most 100) | not null |  |  |
-| type | INTEGER | not null | FK | `lk_item_type.id`: 0 Purchases, 1 ContractorPayments, 2 Both, 3 Sale, 4 VatRefund, 5 OtherRevenue, 6 Capital |
+| type | INTEGER | not null | FK | `lk_item_type.id`: 0 Expenses, 1 Revenue |
 | sort_order | INTEGER | not null |  |  |
 | is_active | INTEGER (0 or 1) | not null |  |  |
 | shows_table_percentages | INTEGER (0 or 1) | not null |  |  |
@@ -606,20 +599,36 @@ Unique: the key only.
 
 Other indexes: `category_id`.
 
-### subgroups
+### item_tables
 
-The groups inside an item, a general one in each (FR-05).
+The tables of each item, named ones and contracts in one list, in the order its sheet prints them (redix-api #193 R22, R23). A table with no name shows its item's (R30); a contract's has none and shows its contractor's. An entry is in one table, so a table holding any is never deleted (G16).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | item_id | TEXT (UUID) | not null | FK | `items.id` |
 | name | TEXT (at most 100) | not null |  |  |
+| set_id | TEXT (UUID) | not null | FK | `column_sets.id` |
 | sort_order | INTEGER | not null |  |  |
 
 Unique: the key only.
 
-Other indexes: `item_id`.
+Other indexes: `item_id`; `set_id`.
+
+### unticked_tables
+
+The tables unticked for each person in each project (redix-api #106): what is kept is what is not seen, so a table added later is seen by everyone. The view `unseen_tables` is the one answer to which tables a person does not see: these rows, and none in a project whose users they manage (#184).
+
+| Column | Type | Null | Key | Points at |
+| --- | --- | --- | --- | --- |
+| id | TEXT (UUID) | not null | PK |  |
+| project_id | TEXT (UUID) | not null | FK | `projects.id` |
+| user_id | TEXT (UUID) | not null | FK | `users.id` |
+| table_id | TEXT (UUID) | not null | FK | `item_tables.id`, deleted with it |
+
+Unique: `project_id, user_id, table_id`.
+
+Other indexes: `table_id`; `user_id`.
 
 ### lists
 
@@ -651,7 +660,7 @@ Unique: the key; `list_id, name`.
 
 ### column_sets
 
-Each project's column sets, which its items point at (FR-41, redix-api #193 R11).
+Each project's column sets, which its tables point at (FR-41, redix-api #193 R23).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
@@ -694,20 +703,6 @@ Unique: the key only.
 
 Other indexes: `list_id`.
 
-### item_column_sets
-
-The set an item asks its tables with, and the one it asks its contracts with, a row for each it has.
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| item_id | TEXT (UUID) | not null | PK FK | `items.id` |
-| is_contracts | INTEGER (0 or 1) | not null | PK |  |
-| set_id | TEXT (UUID) | not null | FK | `column_sets.id` |
-
-Unique: the key only.
-
-Other indexes: `set_id`.
-
 ### payment_methods
 
 The ways each project pays (FR-40).
@@ -747,7 +742,7 @@ erDiagram
     users ||--o{ suppliers : "created_by_user_id"
     items ||--o{ supplier_default_items : "item_id"
     suppliers ||--o| supplier_default_items : "supplier_id"
-    items ||--o{ contracts : "item_id"
+    item_tables ||--o| contracts : "id"
     projects ||--o{ contracts : "project_id"
     suppliers ||--o{ contracts : "supplier_id"
     attachments ||--o{ contract_attachments : "attachment_id"
@@ -757,9 +752,6 @@ erDiagram
     attachments ||--o{ documents : "attachment_id"
     projects ||--o{ documents : "project_id"
     users ||--o{ documents : "uploaded_by_user_id"
-    projects ||--o{ unseen_contracts : "project_id"
-    contracts ||--o{ unseen_contracts : "contract_id"
-    users ||--o{ unseen_contracts : "user_id"
 ```
 
 ### suppliers
@@ -798,14 +790,12 @@ Other indexes: `item_id`.
 
 ### contracts
 
-What each project's contractors were promised (FR-07).
+What each project's contractors were promised (FR-07): a table ticked «عقد» (redix-api #193 R24), whose item, place and columns its row of `item_tables` holds.
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
-| id | TEXT (UUID) | not null | PK |  |
+| id | TEXT (UUID) | not null | PK FK | `item_tables.id` |
 | project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| item_id | TEXT (UUID) | not null | FK | `items.id` |
-| sort_order | INTEGER | not null |  |  |
 | supplier_id | TEXT (UUID) | not null | FK | `suppliers.id` |
 | value | INTEGER (money, in ten-thousandths) | not null |  |  |
 | is_open_value | INTEGER (0 or 1) | not null |  |  |
@@ -816,7 +806,7 @@ What each project's contractors were promised (FR-07).
 
 Unique: the key only.
 
-Other indexes: `item_id`; `project_id`; `supplier_id`.
+Other indexes: `project_id`; `supplier_id`.
 
 ### contract_attachments
 
@@ -871,28 +861,20 @@ Other indexes: `attachment_id`; `uploaded_by_user_id`.
 
 ## The ledger
 
-Every entry, the details of each kind, its approval steps and its files.
+Every entry, the table it is in, what it names, its approval steps and its files.
 
 ```mermaid
 erDiagram
     projects ||--o{ entries : "project_id"
     users ||--o{ entries : "created_by_user_id"
-    entries ||--o| expense_details : "entry_id"
-    items ||--o{ expense_details : "item_id"
-    subgroups ||--o{ expense_details : "subgroup_id"
+    entries ||--o| entry_tables : "entry_id"
+    item_tables ||--o{ entry_tables : "table_id"
     entries ||--o| entry_accounts : "entry_id"
     accounts ||--o{ entry_accounts : "account_id"
     entries ||--o| entry_payment_methods : "entry_id"
     payment_methods ||--o{ entry_payment_methods : "payment_method_id"
     entries ||--o| entry_suppliers : "entry_id"
     suppliers ||--o{ entry_suppliers : "supplier_id"
-    contracts ||--o{ contractor_payment_details : "contract_id"
-    entries ||--o| contractor_payment_details : "entry_id"
-    entries ||--o| revenue_details : "entry_id"
-    items ||--o{ revenue_details : "item_id"
-    subgroups ||--o{ revenue_details : "subgroup_id"
-    entries ||--o| capital_movement_details : "entry_id"
-    partners ||--o{ capital_movement_details : "partner_id"
     entries ||--o{ entry_decisions : "entry_id"
     users ||--o{ entry_decisions : "user_id"
     attachments ||--o{ entry_attachments : "attachment_id"
@@ -901,13 +883,13 @@ erDiagram
 
 ### entries
 
-The ledger: every movement of money, of any kind; each kind's own fields are in a detail table keyed by the entry, and what its set's other columns hold is in `column_values`, under each column's key.
+The ledger: every movement of money, of any kind; the table it is in is its row of `entry_tables`, and what its set's other columns hold is in `column_values`, under each column's key.
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| kind | INTEGER | not null | FK | `lk_entry_kind.id`: 0 Purchase, 1 ContractorPayment, 2 CapitalIn, 3 CapitalOut, 4 Revenue |
+| kind | INTEGER | not null | FK | `lk_entry_kind.id`: 0 Purchase, 1 ContractorPayment, 2 Revenue |
 | status | INTEGER | not null | FK | `lk_entry_status.id`: 0 Draft, 1 PendingApproval, 2 Approved, 3 Rejected, 4 Removed |
 | entry_date | TEXT (a date) | not null |  |  |
 | amount | INTEGER (money, in ten-thousandths) | not null |  |  |
@@ -922,19 +904,19 @@ Unique: the key; `project_id, number`.
 
 Other indexes: `created_by_user_id`; `kind`; `project_id, created_at, number` (a page of entries in their order, #87); `project_id, status, created_at, number, kind, amount, id` (the entries of one status in their order, and what a balance sums, #87); `status`.
 
-### expense_details
+### entry_tables
 
-What every expense (a purchase or a contractor payment) has.
+The table each entry is in, the one owner every sum reads (redix-api #193 R23); and for a contract's, whether the payment is outside what it agreed.
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | entry_id | TEXT (UUID) | not null | PK FK | `entries.id` |
-| item_id | TEXT (UUID) | not null | FK | `items.id` |
-| subgroup_id | TEXT (UUID) | not null | FK | `subgroups.id` |
+| table_id | TEXT (UUID) | not null | FK | `item_tables.id` |
+| is_outside_contract | INTEGER (0 or 1) | not null |  |  |
 
 Unique: the key only.
 
-Other indexes: `item_id`; `subgroup_id`.
+Other indexes: `table_id`.
 
 ### entry_accounts
 
@@ -975,47 +957,6 @@ Unique: the key only.
 
 Other indexes: `supplier_id`.
 
-### contractor_payment_details
-
-What only a contractor payment has.
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| entry_id | TEXT (UUID) | not null | PK FK | `entries.id` |
-| contract_id | TEXT (UUID) | not null | FK | `contracts.id` |
-| is_outside_contract | INTEGER (0 or 1) | not null |  |  |
-
-Unique: the key only.
-
-Other indexes: `contract_id`.
-
-### revenue_details
-
-What only revenue has: the revenue item it came in on (FR-28, FR-38).
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| entry_id | TEXT (UUID) | not null | PK FK | `entries.id` |
-| item_id | TEXT (UUID) | not null | FK | `items.id` |
-| subgroup_id | TEXT (UUID) | not null | FK | `subgroups.id` |
-
-Unique: the key only.
-
-Other indexes: `item_id`; `subgroup_id`.
-
-### capital_movement_details
-
-What only a capital movement has: the partner (FR-25). Whether money went in or out is its entry's kind, which the choice of «نوع الحركة» in its column values decides (redix-api #129).
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| entry_id | TEXT (UUID) | not null | PK FK | `entries.id` |
-| partner_id | TEXT (UUID) | not null | FK | `partners.id` |
-
-Unique: the key only.
-
-Other indexes: `partner_id`.
-
 ### entry_decisions
 
 Each entry's steps through approval: sent, approved, rejected.
@@ -1041,15 +982,15 @@ The files each entry carries, and what each file is to it.
 | --- | --- | --- | --- | --- |
 | entry_id | TEXT (UUID) | not null | PK FK | `entries.id` |
 | attachment_id | TEXT (UUID) | not null | PK FK | `attachments.id` |
-| role | INTEGER | not null | FK | `lk_entry_attachment_role.id`: 0 Invoice, 1 Receipt, 2 BankReceipt, 3 Other |
+| role | INTEGER | not null | FK | `lk_entry_attachment_role.id`: 0 Invoice, 1 Receipt, 2 Other |
 
 Unique: the key only.
 
 Other indexes: `attachment_id`; `role`.
 
-## Money: accounts, transfers, reconciliations and partners
+## Money: accounts, transfers and reconciliations
 
-Where the money sits, how it moves between accounts, the checks against the books, and the partners whose capital it is.
+Where the money sits, how it moves between accounts, and the checks against the books.
 
 ```mermaid
 erDiagram
@@ -1064,13 +1005,6 @@ erDiagram
     users ||--o{ reconciliations : "user_id"
     accounts ||--o{ reconciliation_balances : "account_id"
     reconciliations ||--o{ reconciliation_balances : "reconciliation_id"
-    projects ||--o{ partners : "project_id"
-    partners ||--o| partner_users : "partner_id"
-    projects ||--o{ partner_users : "project_id"
-    users ||--o{ partner_users : "user_id"
-    partners ||--o{ unseen_partners : "partner_id"
-    projects ||--o{ unseen_partners : "project_id"
-    users ||--o{ unseen_partners : "user_id"
 ```
 
 ### accounts
@@ -1154,85 +1088,6 @@ What one account really held at a reconciliation; named in the plural as every o
 Unique: the key only.
 
 Other indexes: `account_id`.
-
-### partners
-
-The partners of each project (UC-016); each is a table of the project's one capital item (redix-api #109), which no partner stores: it is read from the project (`ProjectStructure.CapitalItemOf`, the owner, 16 Nov 2026).
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| id | TEXT (UUID) | not null | PK |  |
-| project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| name | TEXT (at most 100) | not null |  |  |
-| sort_order | INTEGER | not null |  |  |
-| is_deleted | INTEGER (0 or 1) | not null |  |  |
-
-Unique: the key only.
-
-Other indexes: `project_id`.
-
-### partner_users
-
-Each partner's own login, for those who have one (findings row 214): whose account the partner is. A deleted partner keeps none, so a login is one kept partner's in a project.
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| partner_id | TEXT (UUID) | not null | PK FK | `partners.id` (cascade delete) |
-| project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| user_id | TEXT (UUID) | not null | FK | `users.id` |
-
-Unique: `project_id, user_id`.
-
-Other indexes: `user_id`.
-
-### unseen_groups
-
-The groups each person does not see in each project, unticked by a manager (redix-api #106): what is kept is what is not seen, so a group added later is seen by everyone.
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| id | TEXT (UUID) | not null | PK |  |
-| project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| user_id | TEXT (UUID) | not null | FK | `users.id` |
-| subgroup_id | TEXT (UUID) | not null | FK | `subgroups.id`, deleted with it |
-
-Unique: `project_id, user_id, subgroup_id`.
-
-Other indexes: `subgroup_id`; `user_id`.
-
-### unseen_contracts
-
-The contracts each person does not see in each project, as `unseen_groups` keeps the groups (redix-api #106).
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| id | TEXT (UUID) | not null | PK |  |
-| project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| user_id | TEXT (UUID) | not null | FK | `users.id` |
-| contract_id | TEXT (UUID) | not null | FK | `contracts.id`, deleted with it |
-
-Unique: `project_id, user_id, contract_id`.
-
-Other indexes: `contract_id`; `user_id`.
-
-The view `entry_tables` names each entry's table, the one owner every sum reads: a contractor's payment is its contract's, any other expense or revenue its group's, a capital movement its partner's (#184, #76 row 359).
-
-### unseen_partners
-
-The partners each person does not see in each project, as `unseen_groups` keeps the groups: a partner is a table ticked for each person, the capital permissions and `chosen_partners` retired (redix-api #184, migration 00029, which turned who saw which partner into these rows).
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| id | TEXT (UUID) | not null | PK |  |
-| project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| user_id | TEXT (UUID) | not null | FK | `users.id` |
-| partner_id | TEXT (UUID) | not null | FK | `partners.id`, deleted with it |
-
-Unique: `project_id, user_id, partner_id`.
-
-Other indexes: `partner_id`; `user_id`.
-
-The view `unseen_tables` is the one answer to which tables a person does not see: the groups, contracts and partners unticked for them, none in a project whose users they manage, and never the partner they sign in as (#184 D2, D3).
 
 ## Reports, history and notifications
 

@@ -23,6 +23,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/stored"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
 )
 
@@ -30,16 +31,16 @@ import (
 // record; and every line of one's own login.
 
 // What a line of the project history is filtered under (R5), then what a line of one's own history is.
-var areas = web.Enum{"entries", "accounts", "partners", "suppliers", "structure", "project", "people", "signIn", "biometrics", "details"}
+var areas = web.Enum{"entries", "accounts", "suppliers", "structure", "project", "people", "signIn", "biometrics", "details"}
 
 // What a line of the project history says was done (D5).
 var actions = web.Enum{"created", "changed", "deleted", "disabled", "enabled", "drafted", "sent", "approved", "rejected", "restored", "registered",
 	"closed", "attached", "given", "taken", "issued", "archived", "retrieved"}
 
 // What a line of the project history says it was done to (D5).
-var thingNames = web.Enum{"entry", "invoice", "file", "account", "custody", "transfer", "reconciliation", "paymentMethod", "partner", "partnerLogin", "supplier",
-	"contract", "contractDocument", "category", "item", "subgroup", "column", "columnSet", "list", "listChoice", "project", "unit", "timeZone", "document",
-	"periodicReport", "permission", "person", "roleName", "partnerSight", "permissionRequest", "tableSight"}
+var thingNames = web.Enum{"entry", "invoice", "file", "account", "custody", "transfer", "reconciliation", "paymentMethod", "supplier",
+	"contract", "contractDocument", "category", "item", "table", "column", "columnSet", "list", "listChoice", "project", "unit", "timeZone", "document",
+	"periodicReport", "permission", "person", "roleName", "permissionRequest", "tableSight"}
 
 // What a line of one's own history says happened to one's login (R6).
 var loginKinds = web.Enum{"signIn", "fingerprint", "google", "signOut", "biometricsOn", "biometricsOff", "created", "changed"}
@@ -70,32 +71,28 @@ var always = []string{""}
 
 // things lists every History table a project's lines are of; a table missing here shows nothing, and TestR2_EveryProjectTableIsAThing fails.
 var things = map[string]thing{
-	"Entries":                  {name: "entry", area: "entries", saidAs: map[string]string{"Create": "drafted"}, seen: sight.entry, describe: entry},
-	"ExpenseDetails":           {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"EntryAccounts":            {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"EntryPaymentMethods":      {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"EntrySuppliers":           {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"ContractorPaymentDetails": {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"RevenueDetails":           {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"CapitalMovementDetails":   {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"Invoices":                 {name: "invoice", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: invoice},
-	"EntryAttachments":         {name: "file", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: fileOfEntry},
-	"Attachments":              {name: "file", area: "entries", owners: always, seen: sight.everyone, describe: nameIn("FileName")},
-	"Accounts":                 {name: "account", area: "accounts", seen: sight.everyone, describe: nameIn("Name")},
-	"AccountCustodians":        {name: "custody", area: "accounts", owners: []string{"Accounts"}, seen: sight.everyone, describe: custody},
-	"Transfers":                {name: "transfer", area: "accounts", seen: sight.everyone, describe: transfer},
-	"Reconciliations":          {name: "reconciliation", area: "accounts", seen: sight.everyone, describe: nothing},
-	"PaymentMethods":           {name: "paymentMethod", area: "accounts", seen: sight.everyone, describe: nameIn("Name")},
-	"Partners":                 {name: "partner", area: "partners", seen: sight.partner, describe: nameIn("Name")},
-	"PartnerUsers":             {name: "partnerLogin", area: "partners", owners: []string{"Partners"}, seen: sight.partner, describe: partnerLogin},
-	"Suppliers":                {name: "supplier", area: "suppliers", seen: sight.everyone, describe: nameIn("Name")},
+	"Entries":             {name: "entry", area: "entries", saidAs: map[string]string{"Create": "drafted"}, seen: sight.entry, describe: entry},
+	"EntryTables":         {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
+	"EntryAccounts":       {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
+	"EntryPaymentMethods": {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
+	"EntrySuppliers":      {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
+	"Invoices":            {name: "invoice", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: invoice},
+	"EntryAttachments":    {name: "file", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: fileOfEntry},
+	"Attachments":         {name: "file", area: "entries", owners: always, seen: sight.everyone, describe: nameIn("FileName")},
+	"Accounts":            {name: "account", area: "accounts", seen: sight.everyone, describe: nameIn("Name")},
+	"AccountCustodians":   {name: "custody", area: "accounts", owners: []string{"Accounts"}, seen: sight.everyone, describe: custody},
+	"Transfers":           {name: "transfer", area: "accounts", seen: sight.everyone, describe: transfer},
+	"Reconciliations":     {name: "reconciliation", area: "accounts", seen: sight.everyone, describe: nothing},
+	"PaymentMethods":      {name: "paymentMethod", area: "accounts", seen: sight.everyone, describe: nameIn("Name")},
+	"Partners":            {name: "table", area: "structure", seen: sight.table, describe: nameIn("Name")},
+	"Suppliers":           {name: "supplier", area: "suppliers", seen: sight.everyone, describe: nameIn("Name")},
 	"SupplierDefaultItems": {name: "supplier", area: "suppliers", owners: []string{"Suppliers"},
 		saidAs: map[string]string{"Create": "changed", "Update": "changed", "Delete": "changed"}, seen: sight.everyone, describe: supplierOfItem},
 	"Contracts":           {name: "contract", area: "suppliers", seen: sight.everyone, describe: contract},
 	"ContractAttachments": {name: "contractDocument", area: "suppliers", owners: []string{"Contracts"}, seen: sight.everyone, describe: contractDocument},
 	"Categories":          {name: "category", area: "structure", seen: sight.everyone, describe: nameIn("Name")},
 	"Items":               {name: "item", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
-	"Subgroups":           {name: "subgroup", area: "structure", owners: []string{"Items"}, seen: sight.everyone, describe: partOf("Items", "ItemId")},
+	"ItemTables":          {name: "table", area: "structure", owners: []string{"Items"}, seen: sight.table, describe: itemTable},
 	"ColumnSets":          {name: "columnSet", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
 	"SetColumns":          {name: "column", area: "structure", owners: []string{"ColumnSets"}, seen: sight.everyone, describe: partOf("ColumnSets", "SetId")},
 	"Lists":               {name: "list", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
@@ -109,10 +106,8 @@ var things = map[string]thing{
 	"ProjectPermissions": {name: "permission", area: "people", owners: []string{"Projects"}, seen: sight.managingUsers, describe: permission},
 	"InactiveMembers":    {name: "person", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: person},
 	"ProjectRoleNames":   {name: "roleName", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: roleName},
-	"ChosenPartners":     {name: "partnerSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: partnerSight},
-	"UnseenGroups":       {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: tableSight},
-	"UnseenContracts":    {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: tableSight},
-	"UnseenPartners":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: tableSight},
+	"ChosenPartners":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: partnerSight},
+	"UntickedTables":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: tableSight},
 	"PermissionRequests": {name: "permissionRequest", area: "people", saidAs: map[string]string{"Create": "sent"}, seen: sight.managingUsers,
 		describe: person},
 }
@@ -150,27 +145,28 @@ type record struct {
 	id    uuid.UUID
 }
 
-// knowledge is what the lines of a project say of every record, and the names of everyone.
+// knowledge is what the lines of a project say of every record, the names of everyone, and the project's tables as they are now.
 type knowledge struct {
 	records map[record]values
 	people  map[uuid.UUID]string
+	tables  map[uuid.UUID]structure.Table
 }
 
 func (k knowledge) of(table string, id uuid.UUID) values { return k.records[record{table, id}] }
 
 func (k knowledge) nameOf(table string, id uuid.UUID) string { return k.of(table, id).text("Name") }
 
-// knowledgeOf is what rows, oldest first, say of each record: every value a line kept before or after it, the newest winning.
-func knowledgeOf(rows []store.History, people map[uuid.UUID]string) knowledge {
-	known := knowledge{records: map[record]values{}, people: people}
+// recordsOf is what rows, oldest first, say of each record: every value a line kept before or after it, the newest winning.
+func recordsOf(rows []store.History) map[record]values {
+	records := map[record]values{}
 	for _, row := range rows {
 		key := record{row.TableName, row.RecordID}
-		if known.records[key] == nil {
-			known.records[key] = values{}
+		if records[key] == nil {
+			records[key] = values{}
 		}
-		known.records[key].add(row)
+		records[key].add(row)
 	}
-	return known
+	return records
 }
 
 // add takes in the values row kept before and after its change, these winning.
@@ -248,11 +244,6 @@ func transfer(d *described, record values, known knowledge) {
 	d.from, d.to = known.nameOf("Accounts", record.id("FromAccountId")), known.nameOf("Accounts", record.id("ToAccountId"))
 }
 
-// partnerLogin names the partner a login line is of, which it names as its own record, and the login.
-func partnerLogin(d *described, record values, known knowledge) {
-	d.name, d.about = known.nameOf("Partners", record.id("Id")), known.people[record.id("UserId")]
-}
-
 func contract(d *described, record values, known knowledge) {
 	d.name, d.about = known.nameOf("Suppliers", record.id("SupplierId")), known.nameOf("Items", record.id("ItemId"))
 	d.amount = record.number("Value")
@@ -291,11 +282,20 @@ func partnerSight(d *described, record values, known knowledge) {
 	d.name, d.about = known.nameOf("Partners", record.id("PartnerId")), known.people[record.id("UserId")]
 }
 
-// tableSight names the table a sight line is of, a group by its name and a contract by its contractor's, and the person (#106).
+// tableNameOf names a table as it shows now, one removed since by the name it had.
+func (k knowledge) tableNameOf(id uuid.UUID) string {
+	return cmp.Or(k.tables[id].Title, k.nameOf("ItemTables", id))
+}
+
+// itemTable names a table and the item it is of, whose name one without a name shows.
+func itemTable(d *described, record values, known knowledge) {
+	d.about = known.nameOf("Items", record.id("ItemId"))
+	d.name = cmp.Or(known.tableNameOf(record.id("Id")), d.about)
+}
+
+// tableSight names the table a sight line is of, and the person (#106).
 func tableSight(d *described, record values, known knowledge) {
-	table := record.id("TableId")
-	d.name = cmp.Or(known.nameOf("Subgroups", table), known.nameOf("Suppliers", known.of("Contracts", table).id("SupplierId")))
-	d.about = known.people[record.id("UserId")]
+	d.name, d.about = known.tableNameOf(record.id("TableId")), known.people[record.id("UserId")]
 }
 
 // requestOf is the request that wrote row: its trace id; for a line written before History kept one (D3), the moment and the person, which one
@@ -362,7 +362,7 @@ func ProjectHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 		if err != nil {
 			return nil, err
 		}
-		records, err := knownAbout(c, rows, known.authors)
+		records, err := knownAbout(c, rows, known)
 		if err != nil {
 			return nil, err
 		}
@@ -467,15 +467,15 @@ func restOfRequest(c changes.Change, row store.History, newer bool) ([]store.His
 }
 
 // naming are the tables a line's description can name a record of by an id its values keep: an entry, a supplier, an attachment, an account,
-// a partner, an item, a contract, a group, a column set or a list (the describe functions above).
-var naming = []string{"Entries", "Suppliers", "Attachments", "Accounts", "Partners", "Items", "Contracts", "Subgroups", "ColumnSets",
+// a partner, an item, a contract, a table, a column set or a list (the describe functions above).
+var naming = []string{"Entries", "Suppliers", "Attachments", "Accounts", "Partners", "Items", "Contracts", "ItemTables", "ColumnSets",
 	"Lists"}
 
-// knownAbout is what History knows of rows' records and of the records their values name, two steps on (a group's sight line names a contract, a
+// knownAbout is what History knows of rows' records and of the records their values name, two steps on (a contract's document names its contract, a
 // contract its supplier): every line of each, read through the index on table and record, where every line of the project was read (#87). A
 // record's knowledge comes from its own lines alone, so reading a few records more changes no line.
-func knownAbout(c changes.Change, rows []store.History, people map[uuid.UUID]string) (knowledge, error) {
-	known := knowledge{records: map[record]values{}, people: people}
+func knownAbout(c changes.Change, rows []store.History, names facts) (knowledge, error) {
+	known := knowledge{records: map[record]values{}, people: names.authors, tables: names.tables}
 	asked := map[record]bool{}
 	var fresh []record
 	ask := func(one record) {
@@ -496,7 +496,7 @@ func knownAbout(c changes.Change, rows []store.History, people map[uuid.UUID]str
 		if err != nil {
 			return knowledge{}, err
 		}
-		learnt := knowledgeOf(lines, people).records
+		learnt := recordsOf(lines)
 		maps.Copy(known.records, learnt)
 		fresh = nil
 		for _, kept := range learnt {

@@ -91,126 +91,43 @@ func (c change) take(projectID, userID uuid.UUID, taking access.Permission) erro
 	return c.endInactive(projectID, userID, history.RemoveProject)
 }
 
-// unseenKinds are the tables a person can be unticked from, each kept in its own store so each keeps its foreign key (#106, #184): its History
-// table, whether a table is of the kind, the rows unticking it for someone, and the writes that untick and tick it again.
-type unseenKind struct {
-	table  string
-	is     func(c change, projectID, tableID uuid.UUID) (bool, error)
-	rows   func(c change, projectID, userID, tableID uuid.UUID) ([]uuid.UUID, error)
-	add    func(c change, id, projectID, userID, tableID uuid.UUID) error
-	remove func(c change, id uuid.UUID) error
+// isTable says whether tableID is a table of projectID (#106, #184).
+func isTable(c changes.Change, projectID, tableID uuid.UUID) (bool, error) {
+	return c.Q.TableInProject(c.Ctx, store.TableInProjectParams{TableID: tableID, ProjectID: projectID})
 }
 
-var unseenKinds = []unseenKind{
-	{
-		table: "UnseenGroups",
-		is: func(c change, projectID, tableID uuid.UUID) (bool, error) {
-			groups, err := c.Q.GroupInProject(c.Ctx, store.GroupInProjectParams{TableID: tableID, ProjectID: projectID})
-			return len(groups) > 0, err
-		},
-		rows: func(c change, projectID, userID, tableID uuid.UUID) ([]uuid.UUID, error) {
-			held, err := c.Q.UnseenGroupOf(c.Ctx, store.UnseenGroupOfParams{ProjectID: projectID, UserID: userID, SubgroupID: tableID})
-			return idsOf(held, func(row store.UnseenGroup) uuid.UUID { return row.ID }), err
-		},
-		add: func(c change, id, projectID, userID, tableID uuid.UUID) error {
-			return c.Q.AddUnseenGroup(c.Ctx, store.AddUnseenGroupParams{ID: id, ProjectID: projectID, UserID: userID, SubgroupID: tableID})
-		},
-		remove: func(c change, id uuid.UUID) error { return c.Q.RemoveUnseenGroup(c.Ctx, id) },
-	},
-	{
-		table: "UnseenContracts",
-		is: func(c change, projectID, tableID uuid.UUID) (bool, error) {
-			contracts, err := c.Q.ContractInProject(c.Ctx, store.ContractInProjectParams{TableID: tableID, ProjectID: projectID})
-			return len(contracts) > 0, err
-		},
-		rows: func(c change, projectID, userID, tableID uuid.UUID) ([]uuid.UUID, error) {
-			held, err := c.Q.UnseenContractOf(c.Ctx, store.UnseenContractOfParams{ProjectID: projectID, UserID: userID, ContractID: tableID})
-			return idsOf(held, func(row store.UnseenContract) uuid.UUID { return row.ID }), err
-		},
-		add: func(c change, id, projectID, userID, tableID uuid.UUID) error {
-			return c.Q.AddUnseenContract(c.Ctx, store.AddUnseenContractParams{ID: id, ProjectID: projectID, UserID: userID, ContractID: tableID})
-		},
-		remove: func(c change, id uuid.UUID) error { return c.Q.RemoveUnseenContract(c.Ctx, id) },
-	},
-	{
-		table: "UnseenPartners",
-		is: func(c change, projectID, tableID uuid.UUID) (bool, error) {
-			kept, err := c.Q.KeptPartnerIDs(c.Ctx, store.KeptPartnerIDsParams{ProjectID: projectID, Ids: []uuid.UUID{tableID}})
-			return len(kept) > 0, err
-		},
-		rows: func(c change, projectID, userID, tableID uuid.UUID) ([]uuid.UUID, error) {
-			held, err := c.Q.UnseenPartnerOf(c.Ctx, store.UnseenPartnerOfParams{ProjectID: projectID, UserID: userID, PartnerID: tableID})
-			return idsOf(held, func(row store.UnseenPartner) uuid.UUID { return row.ID }), err
-		},
-		add: func(c change, id, projectID, userID, tableID uuid.UUID) error {
-			return c.Q.AddUnseenPartner(c.Ctx, store.AddUnseenPartnerParams{ID: id, ProjectID: projectID, UserID: userID, PartnerID: tableID})
-		},
-		remove: func(c change, id uuid.UUID) error { return c.Q.RemoveUnseenPartner(c.Ctx, id) },
-	},
-}
-
-func idsOf[T any](rows []T, id func(T) uuid.UUID) []uuid.UUID {
-	ids := make([]uuid.UUID, 0, len(rows))
-	for _, row := range rows {
-		ids = append(ids, id(row))
-	}
-	return ids
-}
-
-// kindOf is the kind of table tableID is in projectID - a group, a contract or a partner -, found false for none.
-func (c change) kindOf(projectID, tableID uuid.UUID) (unseenKind, bool, error) {
-	for _, kind := range unseenKinds {
-		is, err := kind.is(c, projectID, tableID)
-		if err != nil || is {
-			return kind, is, err
-		}
-	}
-	return unseenKind{}, false, nil
-}
-
-// unsee unticks tableID, a group, a contract or a partner of projectID, for userID: they no longer see its entries nor count them (#106, #184);
-// one already unticked, or no table of the project, changes nothing.
+// unsee unticks tableID of projectID for userID: they no longer see its entries nor count them (#106, #184); one already unticked, or no table of the
+// project, changes nothing.
 func (c change) unsee(projectID, userID, tableID uuid.UUID) error {
-	kind, found, err := c.kindOf(projectID, tableID)
+	row := store.UntickedTable{ID: uuid.Must(uuid.NewV7()), ProjectID: projectID, UserID: userID, TableID: tableID}
+	found, err := c.Q.TableInProject(c.Ctx, store.TableInProjectParams{TableID: tableID, ProjectID: projectID})
 	if err != nil || !found {
 		return err
 	}
-	held, err := kind.rows(c, projectID, userID, tableID)
+	held, err := c.Q.UntickedTableOf(c.Ctx, store.UntickedTableOfParams{ProjectID: projectID, UserID: userID, TableID: tableID})
 	if err != nil || len(held) > 0 {
 		return err
 	}
-	id := uuid.Must(uuid.NewV7())
-	if err := kind.add(c, id, projectID, userID, tableID); err != nil {
+	if err := c.Q.UntickTable(c.Ctx, store.UntickTableParams(row)); err != nil {
 		return err
 	}
-	return c.record(history.RemoveProject, history.Change{Table: kind.table, RecordID: id, ProjectID: projectID,
-		After: map[string]any{"ProjectId": projectID, "UserId": userID, "TableId": tableID}})
+	return c.record(history.RemoveProject, history.Change{Table: "UntickedTables", RecordID: row.ID, ProjectID: projectID, After: untickedFields(row)})
 }
 
 // see ticks tableID for userID again in projectID, as every table is until unticked (#106 D1).
 func (c change) see(projectID, userID, tableID uuid.UUID) error {
-	fields := map[string]any{"ProjectId": projectID, "UserId": userID, "TableId": tableID}
-	for _, kind := range unseenKinds {
-		held, err := kind.rows(c, projectID, userID, tableID)
-		if err != nil {
-			return err
-		}
-		for _, id := range held {
-			if err := kind.remove(c, id); err != nil {
-				return err
-			}
-			if err := c.record(history.AssignProject, history.Change{Table: kind.table, RecordID: id, ProjectID: projectID, Before: fields}); err != nil {
-				return err
-			}
-		}
+	held, err := c.Q.UntickedTableOf(c.Ctx, store.UntickedTableOfParams{ProjectID: projectID, UserID: userID, TableID: tableID})
+	if err != nil || len(held) == 0 {
+		return err
 	}
-	return nil
+	if err := c.Q.TickTable(c.Ctx, held[0].ID); err != nil {
+		return err
+	}
+	return c.record(history.AssignProject, history.Change{Table: "UntickedTables", RecordID: held[0].ID, ProjectID: projectID, Before: untickedFields(held[0])})
 }
 
-// isTable says whether tableID is a group, a contract or a partner of projectID (#106, #184).
-func isTable(c changes.Change, projectID, tableID uuid.UUID) (bool, error) {
-	_, found, err := changeOf(c).kindOf(projectID, tableID)
-	return found, err
+func untickedFields(row store.UntickedTable) map[string]any {
+	return map[string]any{"ProjectId": row.ProjectID, "UserId": row.UserID, "TableId": row.TableID}
 }
 
 // nameRole gives userID the free-text role name roleName in projectID, "" taking it away (ProjectRoleName.NameAsync).
@@ -347,8 +264,8 @@ func Take(c changes.Change, userID uuid.UUID, permission string) error {
 }
 
 // SeeTables ticks tableIDs for userID in the change's project when seen, or unticks them, as seeTables does: the rule both doors call, the app's
-// route and the web's Users (redix-api #173). NotFound when they are not in it, or for a table that is no group, contract or partner of the
-// project (#184), and then nothing changes.
+// route and the web's Users (redix-api #173). NotFound when they are not in it, or for a table the project does not hold (#184), and
+// then nothing changes.
 func SeeTables(c changes.Change, userID uuid.UUID, seen bool, tableIDs []uuid.UUID) error {
 	if err := inProject(c, userID); err != nil {
 		return err

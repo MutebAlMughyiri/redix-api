@@ -113,10 +113,10 @@ func (typed supplierTyped) request() suppliers.Request {
 	return suppliers.Request{Name: typed.name, VatNumber: typed.vatNumber, Mobile: typed.mobile, DefaultItemID: typed.defaultItem}
 }
 
-// supplierFormOf answers the details panel with New supplier's form - or Edit's, for editing - as typed, the purchase items it may default to,
+// supplierFormOf answers the details panel with New supplier's form - or Edit's, for editing - as typed, the expense items it may default to,
 // why it could not be kept and, for a VAT number another supplier holds, that supplier's name.
 func (s site) supplierFormOf(w http.ResponseWriter, r *http.Request, p page, editing suppliers.View, typed supplierTyped, refusal string) {
-	items, err := structure.OfferedOf(r.Context(), s.Database.Queries(), p.project.ID, structure.Purchases)
+	items, err := structure.OfferedOf(r.Context(), s.Database.Queries(), p.project.ID, structure.Expenses)
 	if err != nil {
 		failed(w)
 		return

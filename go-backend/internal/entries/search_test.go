@@ -14,18 +14,15 @@ import (
 	"github.com/google/uuid"
 )
 
-// sale is the project's sale item and its general table, which revenue goes on.
-func (a project) sale() (item, table string) { return a.itemOf(structure.Sale) }
+// sale is an item of the project's revenue and its table, which revenue goes on.
+func (a project) sale() (item, table string) { return a.itemOf(structure.Revenue) }
 
-// itemOf is the project's item of type itemType and its general table.
+// itemOf is the first item of type itemType but the project's own that has a table, and its table.
 func (a project) itemOf(itemType structure.ItemType) (item, table string) {
 	a.t.Helper()
 	project := strings.TrimPrefix(a.path, "/projects/")
-	if err := a.Database.Read.QueryRow(`SELECT items.id FROM items  WHERE items.project_id = ? AND items.type = ?`,
-		project, int64(itemType)).Scan(&item); err != nil {
-		a.t.Fatal(err)
-	}
-	if err := a.Database.Read.QueryRow(`SELECT id FROM subgroups WHERE item_id = ?`, item).Scan(&table); err != nil {
+	if err := a.Database.Read.QueryRow(`SELECT items.id, item_tables.id FROM items JOIN item_tables ON item_tables.item_id = items.id
+		WHERE items.project_id = ? AND items.type = ? AND items.id <> ? ORDER BY items.rowid`, project, int64(itemType), a.item).Scan(&item, &table); err != nil {
 		a.t.Fatal(err)
 	}
 	return item, table

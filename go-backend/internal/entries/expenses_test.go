@@ -170,23 +170,16 @@ func TestUC022_BR12_WhatWasTypedIsRefusedWhenItCannotBeKeptSayingWhy(t *testing.
 	}
 }
 
-// AC-38.1, AC-40.1, BR-33, AC-04.1: an expense goes on a table of an active item that takes purchases, of its own project, the item's general one
-// or another chosen, through an active method, with a file of the project, by someone in it who records entries, until it is finished.
-func TestAC38_1_AC40_1_BR33_AC04_1_AnExpenseGoesOnATableOfItsProjectThatTakesPurchasesUntilItIsFinished(t *testing.T) {
+// AC-38.1, AC-40.1, BR-33, AC-04.1: an expense goes on a table of an active item, of its own project, any of the item's, through an active method, with a file of the project, by someone in it who records entries, until it is finished.
+func TestAC38_1_AC40_1_BR33_AC04_1_AnExpenseGoesOnAnyTableOfAnActiveItemOfItsProjectUntilItIsFinished(t *testing.T) {
 	a := approved(t, started)
-	if code, answer := a.Ask("POST", a.path+"/items/"+a.item+"/subgroups", `{"name":"حديد ١٢"}`, a.token); code != 200 {
-		t.Fatalf("the subgroup: %d %v", code, answer)
-	}
-	var chosen string
-	if err := a.Database.Read.QueryRow("SELECT id FROM subgroups WHERE item_id = ? AND name = 'حديد ١٢'", a.item).Scan(&chosen); err != nil {
-		t.Fatal(err)
-	}
+	chosen := a.tableNamed("حديد ١٢")
 	for _, table := range []string{a.table, chosen} {
 		id := uuid.NewString()
 		if code, answer := a.Ask("POST", a.path+"/entries", a.expense(id, 6000, false, map[string]any{"tableId": table}), a.token); code != 201 {
 			t.Errorf("on %s: %d %v", table, code, answer)
 		}
-		if got := a.Count("SELECT count(*) FROM expense_details WHERE entry_id = ? AND subgroup_id = ?", id, table); got != 1 {
+		if got := a.Count("SELECT count(*) FROM entry_tables WHERE entry_id = ? AND table_id = ?", id, table); got != 1 {
 			t.Errorf("rows on the table: %d", got)
 		}
 	}
@@ -198,9 +191,9 @@ func TestAC38_1_AC40_1_BR33_AC04_1_AnExpenseGoesOnATableOfItsProjectThatTakesPur
 	}
 	_, outsider := a.Person("D")
 	a.refused("POST", a.path+"/entries", a.expense(uuid.NewString(), 6000, false, nil), outsider, 403, "")
-	contracts, contractsTable := a.itemOf(structure.ContractorPayments)
-	a.refusesExpense(a.token, false, map[string]any{"itemId": contracts, "tableId": contractsTable}, "unknownTable")
-	a.refusesExpense(a.token, false, map[string]any{"tableId": contractsTable}, "unknownTable")
+	other, otherTable := a.itemOf(structure.Expenses)
+	a.refusesExpense(a.token, false, map[string]any{"itemId": other}, "unknownTable")
+	a.refusesExpense(a.token, false, map[string]any{"tableId": otherTable}, "unknownTable")
 	a.refusesExpense(a.token, false, map[string]any{"itemId": another.item, "tableId": another.table}, "unknownTable")
 	a.refusesExpense(a.token, false, map[string]any{"attachmentId": another.kept("invoice.pdf")}, "unknownAttachment")
 	for disabled, said := range map[string]string{"/items/" + a.item: "unknownTable", "/payment-methods/" + a.method: "unknownPaymentMethod"} {
@@ -223,7 +216,7 @@ func TestAC38_1_AC40_1_BR33_AC04_1_AnExpenseGoesOnATableOfItsProjectThatTakesPur
 func TestFR41_AC41_1_BR21_R193_ARequiredColumnIsAskedOfTheItemsOfItsSetWhenSendingUntilItIsRemoved(t *testing.T) {
 	a := approved(t, started)
 	_, key := a.columnOf("المساحة م²", "number", true)
-	other, otherTable := a.itemOf(structure.OtherRevenue)
+	other, otherTable := a.itemOf(structure.Revenue)
 	onOther := map[string]any{"itemId": other, "tableId": otherTable, "paymentMethodId": uuid.Nil}
 	if code, answer := a.Ask("POST", a.path+"/entries", a.expense(uuid.NewString(), 6000, true, onOther), a.token); code != 201 {
 		t.Errorf("another item's: %d %v", code, answer)

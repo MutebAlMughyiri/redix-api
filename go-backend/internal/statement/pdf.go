@@ -126,7 +126,7 @@ func (t Typst) Pdf(document Document) ([]byte, error) {
 const pdfNumberWidth = 40
 
 // PdfPage is sheet on a PDF page, laid out as the workbook lays it (StatementPdf.Draw, findings row 130): its name, then each table with its title,
-// rows and الاجمالي, المتبقي and مبلغ الاتفاق when an amount was agreed, and its percentage when the sheet calculates one; with more than one
+// rows and الاجمالي, قيمة العقد and المبلغ المتبقي for a contract of a value, and its percentage when the sheet calculates one; with more than one
 // table, اجمالي الكل and نسبة الكل. A PDF has no formulas, so every figure the workbook leaves to one is worked out here.
 func PdfPage(sheet Sheet) Page {
 	page := Page{Title: sheet.Name, TitleSize: 13}
@@ -140,32 +140,29 @@ func PdfPage(sheet Sheet) Page {
 		totals = append(totals, total)
 		whole += total
 	}
-	if !sheet.ShowsEveryTable {
-		whole = numberOf(sheet.Whole)
-	}
-	hasWhole := len(sheet.Tables) > 1 || !sheet.ShowsEveryTable
+	hasWhole := len(sheet.Tables) > 1
 	percents := hasWhole && sheet.PercentLabel != ""
 	for index, table := range sheet.Tables {
 		page.Blocks = append(page.Blocks, Heading(table.Title, 4), pdfTable(table), AmountLine("الاجمالي", totals[index], true))
-		if table.AgreedAmount != 0 {
+		if table.ContractValue != 0 {
 			inside := fixed.Number(0)
 			for _, row := range table.Rows {
-				if row.CountsAgainstAgreement {
+				if row.IsInsideContract {
 					inside += numberOf(row.Amount)
 				}
 			}
-			agreed := numberOf(table.AgreedAmount)
-			page.Blocks = append(page.Blocks, AmountLine("المتبقي", agreed-inside, true), AmountLine("مبلغ الاتفاق", agreed, true))
+			value := numberOf(table.ContractValue)
+			page.Blocks = append(page.Blocks, AmountLine(contractValueLabel, value, true), AmountLine(remainingLabel, value-inside, true))
 		}
 		if percents {
-			page.Blocks = append(page.Blocks, Line(sheet.PercentLabel, percent(totals[index], whole), true))
+			page.Blocks = append(page.Blocks, Line(sheet.PercentLabel, Percent(totals[index], whole), true))
 		}
 	}
 	if hasWhole {
 		page.Blocks = append(page.Blocks, AmountLine("اجمالي الكل", whole, true))
 	}
 	if percents {
-		page.Blocks = append(page.Blocks, Line("نسبة الكل", percent(whole, whole), true))
+		page.Blocks = append(page.Blocks, Line("نسبة الكل", Percent(whole, whole), true))
 	}
 	return page
 }
@@ -205,8 +202,8 @@ func textOf(kind CellKind, value any) string {
 	return fmt.Sprint(value)
 }
 
-// percent is part of whole as the workbook's 0.00% writes it, rounded half away from zero; 0.00% of nothing.
-func percent(part, whole fixed.Number) string {
+// Percent is part of whole as the workbook's 0.00% writes it, rounded half away from zero; 0.00% of nothing.
+func Percent(part, whole fixed.Number) string {
 	if whole == 0 {
 		return "0.00%"
 	}

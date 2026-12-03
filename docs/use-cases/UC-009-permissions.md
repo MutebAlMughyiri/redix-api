@@ -25,10 +25,10 @@ Holding `ReadProject` is being in the project. Whoever registers a project holds
 | `ApproveProjects` | The system | Seeing the registered projects, and approving or rejecting them |
 | `ReadProject` | A project | Opening the project and reading everything in it |
 | `ManageUsers` | A project | Adding people to the project and ticking their permissions |
-| `SeeAllCapital`, `SeeChosenCapital` | - | **Retired 24 Nov 2026 (redix-api #184 D1):** a partner is a table ticked for each person, as any table; the names keep their places, so a History line that gave or took one still reads, and no route takes them |
+| `SeeAllCapital`, `SeeChosenCapital` | - | **Retired 24 Nov 2026 (redix-api #184 D1):** a table is ticked for each person; the names keep their places, so a History line that gave or took one still reads, and no route takes them |
 | `ManageProject` | A project | Its name, units and documents, and closing it |
-| `ManageStructure` | A project | Categories, items, subgroups and columns |
-| `ManageSettings` | A project | Payment methods, accounts, partners, suppliers and contracts |
+| `ManageStructure` | A project | Categories, items, tables and columns |
+| `ManageSettings` | A project | Payment methods, accounts, suppliers and contracts |
 | `AddSupplier` | A project | Adding a supplier while entering; without `ManageSettings` it waits for approval |
 | `ChargeAnyAccount` | A project | Paying from any account; without it, only from those in one's custody |
 | `RecordEntries` | A project | Entering purchases and contractor payments |
@@ -36,11 +36,11 @@ Holding `ReadProject` is being in the project. Whoever registers a project holds
 | `DeleteEntries` | A project | Deleting an entry not yet approved (UC-033) |
 | `AttachFiles` | A project | Keeping a picture or a file for an entry, a receipt or a contract |
 | `ApproveEntries` | A project | Approving or rejecting what waits, and reversing an approved entry |
-| `MoveMoney` | A project | Capital movements, revenue and reconciling |
+| `MoveMoney` | A project | Revenue and reconciling |
 | `SeeReports` | A project | «يرى التقارير»: opening the reports, the periodic report, an item's report, a contract's and the VAT statement (redix-api #131) |
-| `GenerateReports` | A project | «يُصدر التقارير»: issuing the periodic report and taking every report's Excel and PDF, whose capital holds only the partners one may see (redix-api #131, BR-31) |
+| `GenerateReports` | A project | «يُصدر التقارير»: issuing the periodic report and taking every report's Excel and PDF (redix-api #131, BR-31) |
 | `SeeProjectHistory` | A project | «يرى سجل المشروع»: reading «سجل المشروع», every action in the project, each line only for whoever may see its record (UC-069) |
-| `ManageProjectFiles` | A project | «ملفات المشروع»: taking the project's archive, which holds everything, every partner's capital and the history included; retrieving one over the project; loading a project file from Excel (UC-073, UC-071) |
+| `ManageProjectFiles` | A project | «ملفات المشروع»: taking the project's archive, which holds everything, every table and the history included; retrieving one over the project; loading a project file from Excel (UC-073, UC-071) |
 
 A new permission is code: a route has to name it, and a migration adds it. The database refuses a permission the code does not know.
 
@@ -50,10 +50,10 @@ A new permission is code: a route has to name it, and a migration adds it. The d
 | --- | --- | --- |
 | `GET /projects` | Any session | The projects they hold `ReadProject` in, and those they registered that wait, each with `permissions`; those they are inactive in with `isInactive` true and no permissions (redix-api #126) |
 | `GET /projects/{projectId}/users` | `ManageUsers` | `200` this project's people, each with what they hold in it |
-| `POST /projects/{projectId}/users` | `ManageUsers` | `201` a new login holding `ReadProject`, the `permissions` ticked, and every table but the `unseenTableIds`, a partner's among them (#184); `400` `invalidPermission` or `unknownTable`, and `badRequest` for a retired capital permission |
+| `POST /projects/{projectId}/users` | `ManageUsers` | `201` a new login holding `ReadProject`, the `permissions` ticked, and every table but the `unseenTableIds`; `400` `invalidPermission` or `unknownTable`, and `badRequest` for a retired capital permission |
 | `POST /projects/{projectId}/users/{userId}/permissions/{permission}` | `ManageUsers` | `200`; `400` `invalidPermission`, a retired capital permission too; `404` someone not in the project |
 | `DELETE /projects/{projectId}/users/{userId}/permissions/{permission}` | `ManageUsers` | `200`; `ReadProject` takes every one of theirs; `409` `lastManager` |
-| `POST /projects/{projectId}/users/{userId}/partners/{partnerId}`, and `DELETE` | - | **Retired 24 Nov 2026 (#184):** a partner is ticked as any table, through `POST /projects/{projectId}/users/{userId}/tables` |
+| `POST /projects/{projectId}/users/{userId}/partners/{partnerId}`, and `DELETE` | - | **Retired 24 Nov 2026 (#184):** it is ticked as any table, through `POST /projects/{projectId}/users/{userId}/tables` |
 | `PUT /projects/{projectId}/users/{userId}/role-name` | `ManageUsers` | `200` names `{ roleName }`, a label only that decides nothing; `400` `invalidRoleName` |
 | `POST /projects/{projectId}/users/{userId}/disable` and `/enable` | `ManageUsers` | `200` makes the person inactive in this project or active again (redix-api #126, UC-007); `409` `lastManager` on disable; `404` someone not in the project |
 | `PUT /users/{userId}` | See below | `200`; `403` `otherProject` |
@@ -79,7 +79,7 @@ A session answers `permissions`, what the user holds everywhere.
 | A project someone is inactive in gives him nothing, so every route of it refuses him (redix-api #126) | `access.Book.Of` | `TestR5_EveryRouteOfAProjectSomeoneIsInactiveInRefusesThemAndTheirOtherProjectWorks` |
 | A permission held everywhere reaches every project, and a project that is not there is not found (BR-29) | `access.Access.In` | `TestBR29_ASystemPermissionCountsEverywhere`, `TestBR29_APermissionHeldEverywhereReachesEveryProjectAndAnUnknownOneIsNotFound` |
 | The database refuses an unknown permission, and the admin's in a project (BR-32) | The `CHECK` on `project_permissions.permission`, migration 00009 | `TestBR32_TheDatabaseRefusesAPermissionTheCodeDoesNotKnowAndTheAdminsInAProject` |
-| #184 D1-D3 (the owner, 24 Nov 2026, redix-api #184): a partner is a table ticked for each person, as any table; whoever manages the users sees every table and a partner always their own, whatever is ticked, both standing gray on their Permissions with why; a person's capital sight before became partner ticks, nobody gaining or losing any | `access.Access.Sees`, the view `unseen_tables`, migration 00029 | `TestR184_APartnerIsATableTickedForEachPersonButManagersAndThePartnerThemselvesAlwaysSeeIt`, `TestR184_TheMigrationTurnsCapitalSightIntoPartnerTicksAndNobodyGainsOrLosesSight`, `TestWeb_R184_ThePermissionsOfAManagerOrAPartnerShowTheTablesTheyAlwaysSeeGray` |
+| #184 D1-D3 (the owner, 24 Nov 2026, redix-api #184): whoever manages the users sees every table, whatever is ticked, standing gray on their Permissions with why; a person's capital sight before became ticks of the tables, nobody gaining or losing any. A partner's own table, always theirs, went with partners' logins (redix-api #193 R35) | `access.Access.Sees`, the view `unseen_tables`, migrations 00029 and 00042 | `TestR184_R193_R35_ATableIsTickedForEachPersonButManagersAlwaysSeeIt`, `TestR193_R28_R29_R30_R39_R41_R42_TheMigrationKeepsEveryTableAndEntryWhereItWasAndEveryIssuedFigure`, `TestWeb_R184_ThePermissionsOfAManagerShowTheTablesTheyAlwaysSeeGray` |
 | Every route of a project names a permission, as the API document says | the gates `access.Gate.Needs` and `Changes` | `TestFR03_EveryRouteOfAProjectNeedsAPermission` |
 | Every route refuses whoever lacks its permission and opens once it is held, swept from the API document, a project's routes in the project and the rest everywhere; its own package, `go test ./internal/access`, in seconds | the gates | `TestFR03_EveryRouteRefusesWhoeverLacksItsPermissionAndOpensOnceItIsHeld` |
 | A permission is read by its name, in any case, and nothing else: an unknown name or a number is none | `access.Permission.UnmarshalJSON` | `TestFR03_APermissionIsReadByItsNameAndNothingElse` |
@@ -120,7 +120,7 @@ From صلاحياتي a person asks for permissions given and taken away in the 
 
 ## Which tables one sees (redix-api #106)
 
-A manager unticks, for one person in one project, the tables they may not see: an item's groups, its general one among them, and its contracts. Everyone sees every table until unticked, a table added later included (D1, R5, R8). An entry's table is its contract when it is a contractor's payment, otherwise its item's group, as the view `entry_tables` says; a partner's capital stays with the capital ticks (R14). One owner answers whether a person sees a table, `access.Access.Sees`, and every reader of entries asks it.
+A manager unticks, for one person in one project, the tables they may not see: an item's tables, contracts among them, those of «رأس المال» as any other (redix-api #193 R33). Everyone sees every table until unticked, a table added later included (D1, R5, R8). An entry's table is its row of `entry_tables`. One owner answers whether a person sees a table, `access.Access.Sees`, and every reader of entries asks it.
 
 | What | For someone unticked from a table |
 | --- | --- |
@@ -135,7 +135,7 @@ A manager unticks, for one person in one project, the tables they may not see: a
 | `GET /projects/{projectId}/tables` | `ReadProject` | `200` the tables as «الجداول» ticks them, by category and item in the order of the report, finished contracts included: those the caller sees, and to whoever holds `ManageUsers` every one, so a manager unticked from one can tick it back (G2) |
 | `POST /projects/{projectId}/users/{userId}/tables` `{ seen, tableIds }` | `ManageUsers` | `200` ticks the tables for the person again when `seen`, or unticks them, all of an item's in one request (findings row 280); `404` for a table neither a group nor a contract of the project, or someone not in it, and nothing changes |
 
-`POST /projects/{projectId}/users` takes `unseenTableIds`, the tables the new person starts unticked from, `400` `unknownTable` for one not the project's; the users list and `GET /projects` give each person's `unseenTables`. Every tick is a line of «سجل المشروع», «رؤية الجدول» taken or given (R13). An archive carries the ticks, and a retrieve puts them back with the groups and contracts they name, as it does the chosen partners (UC-073).
+`POST /projects/{projectId}/users` takes `unseenTableIds`, the tables the new person starts unticked from, `400` `unknownTable` for one not the project's; the users list and `GET /projects` give each person's `unseenTables`. Every tick is a line of «سجل المشروع», «رؤية الجدول» taken or given (R13). An archive carries the ticks, and a retrieve puts them back with the tables they name (UC-073).
 
 | Rule | Proven by |
 | --- | --- |
@@ -150,7 +150,7 @@ A manager unticks, for one person in one project, the tables they may not see: a
 
 ## On the web: My permissions and Permission requests (redix-api #173)
 
-The web's My permissions is the app's screen in the shell, its item in the side menu for everyone in the project: the hint; the latest request, from `users.MyRequestOf`, the function `GET …/permission-requests/mine` answers, saying where it stands, a rejection's reason in it, and while it waits what it asks, why and when, with Withdraw, through `users.Withdraw`; the permissions held, read only, drawn by the same owner as New user's and a person's Permissions, the search keeping those whose name or hint holds it, as the app's does; the partners whose capital they see; and the tables they see, saying when some are not theirs. Ask for permissions, a finished project's too (findings row 289), ticks every project permission as held, Read project fixed and one of the capital pair at most, and keeps Send gray until a tick changes; Send asks the reason in the details panel, what the ticks give and take named below it, and keeps the request through `users.Ask`; sent, My permissions comes to the front saying so and Ask closes, as the app's screen pops. Permission requests, for whoever manages the project's users, lists every request waiting from `users.WaitingRequestsOf`, who asked and what, why and when, with Approve, through `users.Approve`, and Reject, asking the reason in the details panel, through `users.Reject`; each decision is said by name. These are the rules the app's routes call, run through the shared changes.Writer, which a finished project takes as the API's routes do. Its pages are in `go-backend/web` (`requests.go`, `requests.templ`).
+The web's My permissions is the app's screen in the shell, its item in the side menu for everyone in the project: the hint; the latest request, from `users.MyRequestOf`, the function `GET …/permission-requests/mine` answers, saying where it stands, a rejection's reason in it, and while it waits what it asks, why and when, with Withdraw, through `users.Withdraw`; the permissions held, read only, drawn by the same owner as New user's and a person's Permissions, the search keeping those whose name or hint holds it, as the app's does; and the tables they see, saying when some are not theirs. Ask for permissions, a finished project's too (findings row 289), ticks every project permission as held, Read project fixed and one of the capital pair at most, and keeps Send gray until a tick changes; Send asks the reason in the details panel, what the ticks give and take named below it, and keeps the request through `users.Ask`; sent, My permissions comes to the front saying so and Ask closes, as the app's screen pops. Permission requests, for whoever manages the project's users, lists every request waiting from `users.WaitingRequestsOf`, who asked and what, why and when, with Approve, through `users.Approve`, and Reject, asking the reason in the details panel, through `users.Reject`; each decision is said by name. These are the rules the app's routes call, run through the shared changes.Writer, which a finished project takes as the API's routes do. Its pages are in `go-backend/web` (`requests.go`, `requests.templ`).
 
 | Page | Purpose | Answers |
 | --- | --- | --- |

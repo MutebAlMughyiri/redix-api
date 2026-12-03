@@ -42,14 +42,14 @@ func (a project) contract(id string) any {
 	return contracts.([]any)[at]
 }
 
-// itemReport is the item's report, and its one contract there.
+// itemReport is the item's report, and the table of its one contract there.
 func (a project) itemReport() (any, any) {
 	a.t.Helper()
 	code, report := a.Ask("GET", a.path+"/reports/items/"+a.item, ``, a.token)
-	if code != 200 || len(testapi.Field(report, "contracts").([]any)) != 1 {
+	if code != 200 || len(testapi.Field(report, "tables").([]any)) != 1 {
 		a.t.Fatalf("the item's report: %d %v", code, report)
 	}
-	return report, testapi.Field(report, "contracts").([]any)[0]
+	return report, testapi.Field(report, "tables").([]any)[0]
 }
 
 // AC-07.1, BR-10, FR-12, FR-21: a payment waits beside what is paid until it is approved; a 34,000 contract paid 30,000 leaves 4,000, and 5,000 more is
@@ -71,9 +71,9 @@ func TestAC07_1_BR10_FR12_FR21_APaymentIsPaidOnceApprovedAndOneThatOverrunsIsSav
 	a.stands(answer, "remainingAfter", 30000.0, 0.0, -1000.0, true)
 	a.approve(second)
 	a.stands(a.contract(contract), "remaining", 35000.0, 0.0, -1000.0, true)
-	if got := a.Count(`SELECT count(*) FROM history WHERE record_id = ? AND (table_name = 'Entries' AND action = 'Submit' OR table_name = 'ContractorPaymentDetails'
+	if got := a.Count(`SELECT count(*) FROM history WHERE record_id = ? AND (table_name = 'Entries' AND action = 'Submit' OR table_name = 'EntryTables'
 		AND action = 'Create')`, first); got != 2 {
-		t.Errorf("the payment and its contract are in the history on %d lines, want 2", got)
+		t.Errorf("the payment and its table are in the history on %d lines, want 2", got)
 	}
 }
 
@@ -136,7 +136,7 @@ func TestAC13_1_R129_R1_APaymentOutsideTheContractEntersTheItemsTotalLeavesTheRe
 	a.approve(inside, outside)
 	a.stands(a.contract(contract), "remaining", 1000.0, 0.0, 33000.0, false)
 	report, reported := a.itemReport()
-	if testapi.Field(report, "total") != 3000.0 || !slices.Equal(figures(reported, "paid", "paymentsTotal"), []any{1000.0, 3000.0}) {
+	if testapi.Field(report, "total") != 3000.0 || !slices.Equal(figures(reported, "paid", "total"), []any{1000.0, 3000.0}) {
 		t.Errorf("the item's report: %v", report)
 	}
 	book := a.Workbook(a.path+"/reports/items/"+a.item+"/xlsx", a.token)
@@ -162,17 +162,15 @@ func TestUC027_EditingAWaitingPaymentCountsItOnceKeepsTheOthersAndAnswersOk(t *t
 	a.stands(a.contract(contract), "remaining", 0.0, 5000.0, 10000.0, false)
 }
 
-// UC-027, redix-api #96 R11, D16: a payment is kept under its item's general table, even when the item has named ones, and, as a receipt is optional,
-// with no file; its receipt is linked as a receipt, and a file already on an entry is refused.
-func TestUC027_R11_D16_APaymentGoesUnderItsItemsGeneralTableAndItsFileIfAnyIsAReceiptOfItsOwn(t *testing.T) {
+// UC-027, redix-api #96 D16, #193 R24: a payment is in its contract's table and, as a receipt is optional, with no file; its receipt is linked as a
+// receipt, and a file already on an entry is refused.
+func TestUC027_D16_R193_R24_APaymentIsInItsContractsTableAndItsFileIfAnyIsAReceiptOfItsOwn(t *testing.T) {
 	a := approved(t, started)
 	contract := a.contractOf("مؤسسة الإتقان", 34000)
-	if code, answer := a.Ask("POST", a.path+"/items/"+a.item+"/subgroups", `{"name":"الدور الأرضي"}`, a.token); code != 200 {
-		t.Fatalf("the named table: %d %v", code, answer)
-	}
+	a.tableNamed("الدور الأرضي")
 	payment, _ := a.paid(contract, 3000, true, nil)
-	if got := a.Count("SELECT count(*) FROM expense_details WHERE entry_id = ? AND item_id = ? AND subgroup_id = ?", payment, a.item, a.table); got != 1 {
-		t.Error("the payment is not under its item's general table")
+	if got := a.Count("SELECT count(*) FROM entry_tables WHERE entry_id = ? AND table_id = ?", payment, contract); got != 1 {
+		t.Error("the payment is not in its contract's table")
 	}
 	if got := a.rolesOf(payment); len(got) != 0 {
 		t.Errorf("a payment with no receipt holds %v", got)
@@ -292,15 +290,15 @@ func TestOwner12Nov_AContractsReportAndFilesHoldItsOwnPaymentsAloneAndAnotherPro
 	a.approve(first, second)
 	route := a.path + "/reports/contracts/" + contract
 	code, report := a.AskEachCallFailing("GET", route, ``, a.token)
-	if contracts := testapi.Field(report, "contracts").([]any); code != 200 || len(contracts) != 1 || testapi.Field(contracts[0], "id") != contract ||
-		testapi.Field(contracts[0], "paymentsTotal") != 3000.0 || testapi.Field(report, "total") != 3777.0 {
+	if tables := testapi.Field(report, "tables").([]any); code != 200 || len(tables) != 1 || testapi.Field(tables[0], "id") != contract ||
+		testapi.Field(tables[0], "total") != 3000.0 || testapi.Field(report, "total") != 3777.0 {
 		t.Errorf("the contract's report: %d %v", code, report)
 	}
 	book := a.Workbook(route+"/xlsx", a.token)
-	if got := book.Column("التسليح", "A"); !slices.Equal(got, []string{"دفعات مؤسسة الإتقان", "رقم القيد", "1", "الاجمالي", "المتبقي", "مبلغ الاتفاق"}) {
+	if got := book.Column("التسليح", "A"); !slices.Equal(got, []string{"دفعات مؤسسة الإتقان", "رقم القيد", "1", "الاجمالي", "قيمة العقد", "المبلغ المتبقي"}) {
 		t.Errorf("the workbook: %q", got)
 	}
-	for cell, want := range map[string]string{"H3": "3000", "H4": "3000", "H5": "31000", "H6": "34000"} {
+	for cell, want := range map[string]string{"H3": "3000", "H4": "3000", "H5": "34000", "H6": "31000"} {
 		if got := book.Value("التسليح", cell); got != want {
 			t.Errorf("%s: %s, want %s", cell, got, want)
 		}

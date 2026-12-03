@@ -47,15 +47,16 @@ func content(t *testing.T, edits ...func(file map[string]any)) []byte {
 	return edited
 }
 
-// tablesAlone leaves the file its tables: no row, contract, partner, balance or report.
+// tablesAlone leaves the file its tables: no row, contract, balance or report.
 func tablesAlone(file map[string]any) {
 	delete(file, "report")
 	for _, category := range file["categories"].([]any) {
 		for _, item := range list(category, "items") {
 			tables := []any{}
 			for _, table := range list(item, "tables") {
-				if kind := testapi.Field(table, "kind"); kind != "contractorPayments" && kind != "capital" {
-					tables = append(tables, map[string]any{"name": testapi.Field(table, "name")})
+				if testapi.Field(table, "kind") == nil {
+					delete(table.(map[string]any), "rows")
+					tables = append(tables, table)
 				}
 			}
 			item.(map[string]any)["tables"] = tables
@@ -128,9 +129,10 @@ func adds(answer map[string]any) []string {
 func held(a *testapi.API, id string) map[string]int {
 	counts := map[string]int{}
 	for _, table := range []string{"entries", "periodic_reports", "reconciliations", "categories", "items", "lists", "column_sets", "suppliers", "payment_methods",
-		"accounts", "partners", "contracts"} {
+		"accounts", "contracts"} {
 		counts[table] = a.Count("SELECT count(*) FROM "+table+" WHERE project_id = ?", id)
 	}
+	counts["item_tables"] = a.Count("SELECT count(*) FROM item_tables JOIN items ON items.id = item_tables.item_id WHERE items.project_id = ?", id)
 	counts["set_columns"] = a.Count("SELECT count(*) FROM set_columns JOIN column_sets ON column_sets.id = set_columns.set_id WHERE column_sets.project_id = ?", id)
 	counts["list_choices"] = a.Count("SELECT count(*) FROM list_choices JOIN lists ON lists.id = list_choices.list_id WHERE lists.project_id = ?", id)
 	return counts
@@ -163,14 +165,14 @@ func TestAC57_1_R193_R13_AFileBringsItsMissingPartsAndEveryRowApprovedInTheManag
 	_, decider := allowed(a, id, "D", "ReadProject", "ApproveEntries")
 	body, contentType := a.Form("project.json", content(t), nil)
 	answered := a.EachCallFails("POST", "/projects/"+id+"/project-file", body, "Content-Type", contentType, "Authorization", "Bearer "+manager)
-	want := `{"adds":[{"part":"categories","count":3},{"part":"items","count":3},{"part":"tables","count":3},{"part":"columnSets","count":3},` +
+	want := `{"adds":[{"part":"categories","count":3},{"part":"items","count":4},{"part":"tables","count":6},{"part":"columnSets","count":3},` +
 		`{"part":"columns","count":22},{"part":"lists","count":1},{"part":"choices","count":2},{"part":"paymentMethods","count":2},{"part":"suppliers","count":2},{"part":"actualBalances","count":1}],` +
 		`"entries":8,"tables":6,"report":7}`
 	if answered.Code != 200 || strings.TrimSpace(answered.Body.String()) != want {
 		t.Fatalf("load: %d %s\nwant %s", answered.Code, answered.Body, want)
 	}
 	for _, missing := range [][2]string{{"categories", "فئة الاختبار"}, {"items", "بند الاختبار"}, {"suppliers", "مورد الاختبار"}, {"payment_methods", "طريقة الاختبار"},
-		{"partners", "شريك الاختبار"}} {
+		{"items", "رأس المال"}} {
 		idOf(t, a, missing[0], id, missing[1])
 	}
 	if got := a.Count("SELECT count(DISTINCT created_by_user_id) FROM entries WHERE project_id = ?", id); got != 1 {
@@ -187,7 +189,7 @@ func TestAC57_1_R193_R13_AFileBringsItsMissingPartsAndEveryRowApprovedInTheManag
 	}
 	tiles := idOf(t, a, "items", id, "بلاط")
 	var table string
-	if err := a.Database.Read.QueryRow("SELECT id FROM subgroups WHERE item_id = ? AND name = ''", tiles).Scan(&table); err != nil {
+	if err := a.Database.Read.QueryRow("SELECT id FROM item_tables WHERE item_id = ? AND name = ''", tiles).Scan(&table); err != nil {
 		t.Fatal(err)
 	}
 	added := uuid.NewString()
@@ -202,8 +204,8 @@ func TestAC57_1_R193_R13_AFileBringsItsMissingPartsAndEveryRowApprovedInTheManag
 	}
 	a.Ask("POST", "/projects/"+id+"/entries/approve", `{"entryIds":["`+added+`"]}`, manager)
 	_, report := a.Ask("GET", "/projects/"+id+"/reports/items/"+tiles, ``, manager)
-	for _, subgroup := range testapi.Field(report, "subgroups").([]any) {
-		for _, line := range testapi.Field(subgroup, "rows").([]any) {
+	for _, reported := range testapi.Field(report, "tables").([]any) {
+		for _, line := range testapi.Field(reported, "rows").([]any) {
 			if isNew := testapi.Field(line, "entryId") == added; testapi.Field(line, "isNew") != isNew {
 				t.Errorf("a row new %v: %v", isNew, line)
 			}
@@ -311,11 +313,11 @@ func TestAC57_2_AC57_3_AC57_9_R193_D14_TheRouteRefusesAndNothingIsSaved(t *testi
 	}{
 		{content(t), field, 403, "forbidden"},
 		{[]byte(`not a file`), manager, 400, "notAProjectFile"},
-		{[]byte(`{"format":"another.app","version":2}`), manager, 400, "notAProjectFile"},
-		{[]byte(`{"format":"redix.project","version":1}`), manager, 400, "notAProjectFile"},
-		{[]byte(`{"format":"redix.project","version":2,"lists":5}`), manager, 400, "notAProjectFile"},
-		{[]byte(`{"format":"redix.project","version":2,"report":{"number":7,"date":"2026-11-10","time":"9"}}`), manager, 400, "notAProjectFile"},
-		{[]byte(`{"format":"redix.project","version":3}`), manager, 400, "newerVersion"},
+		{[]byte(`{"format":"another.app","version":3}`), manager, 400, "notAProjectFile"},
+		{[]byte(`{"format":"redix.project","version":2}`), manager, 400, "notAProjectFile"},
+		{[]byte(`{"format":"redix.project","version":3,"lists":5}`), manager, 400, "notAProjectFile"},
+		{[]byte(`{"format":"redix.project","version":3,"report":{"number":7,"date":"2026-11-10","time":"9"}}`), manager, 400, "notAProjectFile"},
+		{[]byte(`{"format":"redix.project","version":4}`), manager, 400, "newerVersion"},
 	} {
 		if code, answer := load(a, id, refused.content, refused.token); code != refused.code || answer["code"] != refused.named {
 			t.Errorf("%s: %d %v", refused.content[:min(60, len(refused.content))], code, answer)
@@ -329,9 +331,8 @@ func TestAC57_2_AC57_3_AC57_9_R193_D14_TheRouteRefusesAndNothingIsSaved(t *testi
 	}
 	a.ImportTables(manager, "/projects/"+id)
 	var sale, table string
-	if err := a.Database.Read.QueryRow(`SELECT items.id, subgroups.id FROM items JOIN subgroups ON subgroups.item_id = items.id
-		WHERE items.project_id = ?
-		AND items.type = 3 LIMIT 1`, id).Scan(&sale, &table); err != nil {
+	if err := a.Database.Read.QueryRow(`SELECT items.id, item_tables.id FROM items JOIN item_tables ON item_tables.item_id = items.id
+		WHERE items.project_id = ? AND items.name = 'البيع'`, id).Scan(&sale, &table); err != nil {
 		t.Fatal(err)
 	}
 	draft, _ := json.Marshal(map[string]any{"id": uuid.NewString(), "itemId": sale, "tableId": table, "date": a.Clock.Now().Format("2006-01-02"), "amount": 10,
@@ -347,9 +348,9 @@ func TestAC57_2_AC57_3_AC57_9_R193_D14_TheRouteRefusesAndNothingIsSaved(t *testi
 	}
 }
 
-// R13, R16, G6, G8, T19: a project's tables exported and imported into another leave it with the same: lists, sets, lines, items, sub-tables, accounts,
+// R13, R16, G6, G8, T19: a project's tables exported and imported into another leave it with the same: lists, sets, lines, items, tables, accounts,
 // methods and suppliers, the disabled ones too, each linked to the others; a preview says so and changes nothing; imported again, the file adds
-// nothing. It carries no entry, partner, contract, person or custody, and no supplier nobody approved.
+// nothing. It carries no entry, contract, person or custody, and no supplier nobody approved.
 func TestR193_R13_R16_ExportedTablesImportedElsewhereAreTheSameAndAddNothingTheSecondTime(t *testing.T) {
 	a := testapi.New(t)
 	from, manager := ready(a)
@@ -365,7 +366,7 @@ func TestR193_R13_R16_ExportedTablesImportedElsewhereAreTheSameAndAddNothingTheS
 		}
 		return answer
 	}
-	if code, item := a.NewItem(manager, path, "", "الحراسة", "purchases"); code != 201 {
+	if code, item := a.NewItem(manager, path, "", "الحراسة", "expenses"); code != 201 {
 		t.Fatalf("an item standing alone: %d %v", code, item)
 	}
 	asked("POST", "/items/"+idOf(t, a, "items", from, "الحراسة")+"/disable", ``)
@@ -388,7 +389,7 @@ func TestR193_R13_R16_ExportedTablesImportedElsewhereAreTheSameAndAddNothingTheS
 		t.Fatalf("a supplier nobody approved: %d %v", code, answer)
 	}
 	exported := export(t, a, from, manager)
-	for _, left := range []string{"شريك الاختبار", "contractorPayments\"", "عهدة", "مورد ينتظر", "2026-11-02", "345.25", `"report"`, `"rows"`} {
+	for _, left := range []string{"contract\"", "عهدة", "مورد ينتظر", "2026-11-02", "345.25", `"report"`, `"rows"`} {
 		if strings.Contains(string(exported), left) {
 			t.Errorf("the file carries %s", left)
 		}
@@ -426,12 +427,12 @@ func TestR193_R16_AnImportOnlyAddsToWhatTheProjectHolds(t *testing.T) {
 	manager, path := a.ApprovedProject()
 	id := strings.TrimPrefix(path, "/projects/")
 	before := export(t, a, id, manager)
-	added := []byte(`{"format":"redix.project","version":2,"project":"x",
+	added := []byte(`{"format":"redix.project","version":3,"project":"x",
 		"lists":[{"name":"نوع القيد","choices":[{"name":"شراء","sign":"minus"},{"name":"تسوية"}]}],
 		"columnSets":[{"name":" أعمدة المشتريات ","columns":[{"name":"التكلفة الكلية","holds":"entryAmount","isRequired":true,"showInReports":true},
 			{"name":"المورد","holds":"supplier","isRequired":true,"showInReports":false},{"name":"الوزن","holds":"number","isRequired":true,"showInReports":true}]}],
-		"categories":[{"name":"العظم","isRevenue":false,"isDisabled":true,"items":[{"name":"الحديد","type":"both","isDisabled":true,"tables":[{"name":"مستودع"}]},
-			{"name":"الأسقف","type":"purchases","columnSet":"أعمدة المشتريات","tables":[]}]}]}`)
+		"categories":[{"name":"العظم","isRevenue":false,"isDisabled":true,"items":[{"name":"الحديد","side":"expenses","isDisabled":true,"tables":[{"name":"الحديد","columnSet":"غائبة"},{"name":"مستودع","columnSet":"أعمدة المشتريات"}]},
+			{"name":"الأسقف","side":"expenses","tables":[]}]}]}`)
 	code, answer := load(a, id, added, manager)
 	if code != 200 || !slices.Equal(adds(answer), []string{"items 1", "tables 1", "columns 1", "choices 1"}) {
 		t.Fatalf("import: %d %v", code, answer)
@@ -445,8 +446,9 @@ func TestR193_R16_AnImportOnlyAddsToWhatTheProjectHolds(t *testing.T) {
 	kinds := named(list(was, "lists"), "نوع القيد")
 	kinds["choices"] = append(list(kinds, "choices"), map[string]any{"name": "تسوية"})
 	frame := named(list(was, "categories"), "العظم")
-	named(list(frame, "items"), "الحديد")["tables"] = []any{map[string]any{"name": "مستودع"}}
-	frame["items"] = append(list(frame, "items"), map[string]any{"name": "الأسقف", "type": "purchases", "columnSet": testapi.PurchasesSet, "tables": []any{}})
+	steel := named(list(frame, "items"), "الحديد")
+	steel["tables"] = append(list(steel, "tables"), map[string]any{"name": "مستودع", "columnSet": testapi.PurchasesSet})
+	frame["items"] = append(list(frame, "items"), map[string]any{"name": "الأسقف", "side": "expenses", "tables": []any{}})
 	if want, got := marshalled(t, was), marshalled(t, is); got != want {
 		t.Errorf("after the import:\n%s\nwant:\n%s", got, want)
 	}
@@ -514,18 +516,14 @@ func TestAC57_4_AC57_5_AC57_8_R193_R16_EveryRefusalIsListedAndNothingIsSaved(t *
 			file["accounts"] = []any{map[string]any{"name": "حساب المؤسسة", "type": "bank", "actualBalance": 300},
 				map[string]any{"name": "عهدة غائبة", "type": "cashCustody", "actualBalance": 45.25}}
 		}, []string{"// 0 file accountNotInProject  عهدة غائبة"}},
-		{"BR-31: a second capital item in the file", func(file map[string]any) {
-			file["categories"] = append(list(file, "categories"), map[string]any{"name": "رأس المال", "isRevenue": true,
-				"items": []any{map[string]any{"name": "رأس مال آخر", "type": "capital", "tables": []any{}}}})
-		}, []string{"رأس المال/رأس مال آخر/ 0 structure capitalItemExists  "}},
-		{"R18, R19, G7: an item of the other side, and of a set nobody has; names that name nothing", func(file map[string]any) {
+		{"R18, R19, G7, R23: an item of the other side, a table of a set nobody has; names that name nothing", func(file map[string]any) {
 			file["categories"] = append(list(file, "categories"),
-				map[string]any{"name": "مختلط", "isRevenue": true, "items": []any{map[string]any{"name": "حديد", "type": "purchases", "columnSet": testapi.PurchasesSet, "tables": []any{}},
-					map[string]any{"name": "بيع", "type": "sale", "columnSet": "أعمدة غائبة", "tables": []any{}},
-					map[string]any{"name": "", "type": "sale", "columnSet": testapi.RevenueSet, "tables": []any{}}}},
+				map[string]any{"name": "مختلط", "isRevenue": true, "items": []any{map[string]any{"name": "حديد", "side": "expenses", "tables": []any{}},
+					map[string]any{"name": "بيع", "side": "revenue", "tables": []any{map[string]any{"name": "بيع", "columnSet": "أعمدة غائبة"}}},
+					map[string]any{"name": "", "side": "revenue", "tables": []any{}}}},
 				map[string]any{"name": strings.Repeat("ن", 101), "isRevenue": false, "items": []any{}})
-		}, []string{"مختلط/حديد/ 0 structure itemOfOtherSide  ", "مختلط/بيع/ 0 file unknownSet  ", "مختلط// 0 structure invalidName  ",
-			strings.Repeat("ن", 101) + "// 0 structure invalidName  "}},
+		}, []string{"مختلط/حديد/ 0 structure itemOfOtherSide  ", "مختلط// 0 structure invalidName  ", strings.Repeat("ن", 101) + "// 0 structure invalidName  ",
+			"مختلط/بيع/بيع 0 file unknownSet  أعمدة غائبة"}},
 		{"G7, G4: a column the set holds as something else, one a set holds already, a list nobody has, two lists with a sign", func(file map[string]any) {
 			column(file, testapi.PurchasesSet, map[string]any{"name": "العدد", "holds": "text"}, map[string]any{"name": "مورد ثان", "holds": "supplier"},
 				map[string]any{"name": "اللون", "holds": "list", "list": "الألوان"}, map[string]any{"name": " ", "holds": "text"})
@@ -540,13 +538,12 @@ func TestAC57_4_AC57_5_AC57_8_R193_R16_EveryRefusalIsListedAndNothingIsSaved(t *
 			file["accounts"] = append(list(file, "accounts"), map[string]any{"name": "", "type": "bank"})
 			file["paymentMethods"] = append(list(file, "paymentMethods"), map[string]any{"name": "", "paysFrom": []any{}})
 			file["suppliers"] = append(list(file, "suppliers"), map[string]any{"name": "مورد", "vatNumber": "12A"})
-			tiles, capital := named(items(file), "بلاط"), named(items(file), "رأس المال")
-			tiles["tables"] = append(list(tiles, "tables"), map[string]any{"name": " "})
+			tiles := named(items(file), "بلاط")
+			tiles["tables"] = append(list(tiles, "tables"), map[string]any{"name": " ", "columnSet": testapi.PurchasesSet})
 			refund := named(items(file), "استرجاع الضرائب")
-			refund["tables"] = append(list(refund, "tables"), map[string]any{"name": "فرعي"})
-			capital["tables"] = append(list(capital, "tables"), map[string]any{"name": "مقاول", "kind": "contractorPayments"})
+			refund["tables"] = append(list(refund, "tables"), map[string]any{"name": "مقاول", "kind": "contract", "columnSet": testapi.PaymentsSet})
 		}, []string{"// 0 account invalidName  ", "// 0 paymentMethod invalidName  ", "// 0 supplier invalidVatNumber  مورد", "التشطيب/بلاط/  0 structure invalidName  ",
-			"/رأس المال/مقاول 0 contract itemNotOffered  ", "استرجاع ضرائب/استرجاع الضرائب/فرعي 0 structure itemTakesNoPurchases  "}},
+			"استرجاع ضرائب/استرجاع الضرائب/مقاول 0 contract itemNotOffered  "}},
 	} {
 		t.Run(refused.name, func(t *testing.T) {
 			a := testapi.New(t)

@@ -26,7 +26,7 @@ const entriesShown = 30
 // app's chips name them (redix-app #104).
 var (
 	entryKinds = []struct{ name, word string }{{"purchase", "entries.purchases"}, {"contractorPayment", "entries.contractorPayments"},
-		{"revenue", "categories.tableRevenue"}, {"capitalIn", "capital.contribution"}, {"capitalOut", "capital.withdrawal"}}
+		{"revenue", "categories.sideRevenue"}}
 	entryStatuses = []string{"pendingApproval", "approved", "rejected", "draft"}
 )
 

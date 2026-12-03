@@ -4,6 +4,7 @@
 package entries
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -49,16 +50,13 @@ func Submit(c changes.Change, caller access.Caller, entryID uuid.UUID) error {
 	return sendOff(c, after, true)
 }
 
-// missingOfEntry is the required columns the entry gives nothing, among those its kind is asked in its item now (EntriesEndpoints.MissingOfAsync).
+// missingOfEntry is the required columns the entry gives nothing, among those its table asks now (EntriesEndpoints.MissingOfAsync).
 func missingOfEntry(c changes.Change, entry store.Entry) ([]string, error) {
 	known, err := factsOf(c, []store.Entry{entry})
 	if err != nil {
 		return nil, err
 	}
-	_, columns, err := askedOf(c, entry, known)
-	if err != nil {
-		return nil, err
-	}
-	typed, err := known.given(entry)
-	return missingOf(typed, columns), err
+	columns, err := askedOf(c, entry, known)
+	typed, givenErr := known.given(entry)
+	return missingOf(typed, columns), errors.Join(err, givenErr)
 }

@@ -5,6 +5,7 @@ package reports
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -14,7 +15,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -32,13 +32,6 @@ type reportAccount struct {
 	Balance fixed.Total          `json:"balance"`
 }
 
-type reportPartner struct {
-	Name         string        `json:"name"`
-	ID           uuid.UUID     `json:"id"`
-	Balance      fixed.Total   `json:"balance"`
-	SharePercent fixed.Written `json:"sharePercent"`
-}
-
 // Snapshot is everything a periodic report shows, as it was when issued (PeriodicReportSnapshot, BRS section 6.1). It is kept as the JSON it
 // answers with, and read back with every number in the scale it was written with; a report .NET kept, its kinds written as numbers, reads the same.
 type Snapshot struct {
@@ -47,10 +40,6 @@ type Snapshot struct {
 	IssuedAt                 moment.Moment        `json:"issuedAt"`
 	PreviousExpenses         fixed.Total          `json:"previousExpenses"`
 	Expenses                 fixed.Total          `json:"expenses"`
-	Capital                  fixed.Total          `json:"capital"`
-	VatRefunds               fixed.Total          `json:"vatRefunds"`
-	Sales                    fixed.Total          `json:"sales"`
-	OtherRevenue             fixed.Total          `json:"otherRevenue"`
 	Surplus                  fixed.Total          `json:"surplus"`
 	Categories               []CategoryTotal      `json:"categories"`
 	Accounts                 []reportAccount      `json:"accounts"`
@@ -58,8 +47,6 @@ type Snapshot struct {
 	ReconciliationDifference fixed.Total          `json:"reconciliationDifference"`
 	PendingCount             int64                `json:"pendingCount"`
 	PendingAmount            fixed.Total          `json:"pendingAmount"`
-	CapitalTotal             fixed.Total          `json:"capitalTotal"`
-	Partners                 []reportPartner      `json:"partners"`
 	Items                    []entries.ItemReport `json:"items"`
 	RevenueCategories        []CategoryTotal      `json:"revenueCategories"`
 	PendingRevenueCount      int64                `json:"pendingRevenueCount"`
@@ -90,25 +77,19 @@ func latestOf(c changes.Change) (store.LatestPeriodicReportRow, error) {
 func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed.Total) (Snapshot, error) {
 	project, err := changes.Found(c.Q.ProjectWithID(c.Ctx, c.ProjectID))
 	figures, figuresErr := accounts.FiguresOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
-	capital, lines, capitalErr := partners.Capital(c.Ctx, c.Q, c.ProjectID, func(uuid.UUID) bool { return true })
 	expenses, revenue, categoriesErr := categoriesOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
 	reconciliation, reconciliationErr := accounts.LatestOf(c.Ctx, c.Q, c.ProjectID, nil)
 	waiting, waitingErr := WaitingOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
-	if err := errors.Join(err, figuresErr, capitalErr, categoriesErr, reconciliationErr, waitingErr); err != nil {
+	if err := errors.Join(err, figuresErr, categoriesErr, reconciliationErr, waitingErr); err != nil {
 		return Snapshot{}, err
 	}
 	report := Snapshot{ProjectName: project.Name, Number: number, IssuedAt: at, PreviousExpenses: previous, Expenses: figures.Expenses,
-		Capital: figures.Capital, VatRefunds: figures.VatRefunds, Sales: figures.Sales, OtherRevenue: figures.OtherRevenue, Surplus: figures.Surplus(),
-		Categories: expenses, AccountsTotal: reconciliation.ActualTotal,
+		Surplus: figures.Surplus(), Categories: expenses, AccountsTotal: reconciliation.ActualTotal,
 		ReconciliationDifference: reconciliation.Difference, PendingCount: waiting.ExpensesCount, PendingAmount: waiting.ExpensesAmount,
-		CapitalTotal: capital, RevenueCategories: revenue,
-		PendingRevenueCount: waiting.RevenueCount, PendingRevenueAmount: waiting.RevenueAmount,
-		ExpensesDifference: figures.Expenses.Minus(previous), Revenue: figures.Revenue()}
+		RevenueCategories: revenue, PendingRevenueCount: waiting.RevenueCount, PendingRevenueAmount: waiting.RevenueAmount,
+		ExpensesDifference: figures.Expenses.Minus(previous), Revenue: figures.Revenue}
 	for _, balance := range reconciliation.Balances {
 		report.Accounts = append(report.Accounts, reportAccount{Name: balance.AccountName, Type: balance.Type, Balance: balance.ActualBalance})
-	}
-	for _, line := range lines {
-		report.Partners = append(report.Partners, reportPartner{Name: line.Name, ID: line.ID, Balance: line.Balance, SharePercent: line.SharePercent})
 	}
 	itemReports, err := entries.ItemReportsOf(c)
 	if err != nil {
@@ -119,7 +100,7 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 			if total.Total.Number() == 0 {
 				continue
 			}
-			itemReport, err := itemReports.Of(total.ID, func(uuid.UUID) bool { return true })
+			itemReport, err := itemReports.Of(total.ID)
 			if err != nil {
 				return Snapshot{}, err
 			}
@@ -228,10 +209,9 @@ func NextOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (Next
 	return Next{latest.Number + 1, waiting}, err
 }
 
-// periodicReport is a report as it was issued: every partner for whoever sees all capital, otherwise the total and only the lines of the partners
-// the caller sees, and no item's report (BR-31); 404 for a number not issued.
-func (s Routes) periodicReport(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	report, found, err := PeriodicReportOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), web.Int(r, "number"), caller.Access)
+// periodicReport is a report as it was issued; 404 for a number not issued.
+func (s Routes) periodicReport(w http.ResponseWriter, r *http.Request, _ access.Caller) {
+	report, found, err := PeriodicReportOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), web.Int(r, "number"))
 	if err != nil {
 		problem.Status(w, r, http.StatusInternalServerError)
 		return
@@ -243,25 +223,15 @@ func (s Routes) periodicReport(w http.ResponseWriter, r *http.Request, caller ac
 	s.answer(w, r, report, err)
 }
 
-// PeriodicReportOf is projectID's report that number names, as it was issued and as periodicReport answers it to whoever holds the permissions in
-// held: whole for whoever sees every partner, otherwise only the lines of the partners they see, and no item's report (BR-31, #184). The rule both
-// doors call, the app's route and the web's report (redix-api #171); found is false for a number not issued, and the error is the database's.
-func PeriodicReportOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, number int64, held access.Access) (Snapshot, bool, error) {
-	report, found, err := issuedOf(ctx, read, projectID, number)
-	if err != nil || !found {
-		return report, found, err
+// PeriodicReportOf is projectID's report that number names, as it was issued, for whoever sees every table of the project (BR-26, BR-31): the rule every
+// door calls, the app's routes and the web's report (redix-api #171). Found is false for a number not issued; the error is the database's.
+func PeriodicReportOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, number int64) (Snapshot, bool, error) {
+	kept, err := read.PeriodicReportSnapshot(ctx, store.PeriodicReportSnapshotParams{ProjectID: projectID, Number: number})
+	if err != nil || len(kept) == 0 {
+		return Snapshot{}, false, err
 	}
-	var seen []reportPartner
-	for _, partner := range report.Partners {
-		if held.Sees(projectID, partner.ID) {
-			seen = append(seen, partner)
-		}
-	}
-	if len(seen) == len(report.Partners) {
-		return report, true, nil
-	}
-	report.Partners, report.Items = seen, nil
-	return report, true, nil
+	var report Snapshot
+	return report, true, json.Unmarshal([]byte(kept[0]), &report)
 }
 
 // answer writes view, or 500 when reading it failed.

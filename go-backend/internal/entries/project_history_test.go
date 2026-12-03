@@ -67,7 +67,7 @@ func TestR1_TheProjectHistoryOpensBySeeProjectHistoryWhichAProjectsStarterHolds(
 }
 
 // UC-069 R2 (D4): one request is one line, the line of the record it acted on: starting a project is its registration, not its permissions; an
-// item is one line with its subgroup and columns; an expense one line with its details; a column added to an item on its own is a line.
+// item is one line with its tables; an expense one line with its details; a column added to an item on its own is a line.
 func TestR2_OneRequestIsOneLineOfTheRecordItActedOn(t *testing.T) {
 	a := approved(t, started)
 	a.dated("2026-11-16")
@@ -83,16 +83,17 @@ func TestR2_OneRequestIsOneLineOfTheRecordItActedOn(t *testing.T) {
 	}
 }
 
-// UC-069 R3 (R8): a line shows only to whoever may see its record: someone else's draft never, a partner only while its table is ticked for
+// UC-069 R3 (R8): a line shows only to whoever may see its record: someone else's draft never, a table only while it is ticked for
 // them (BR-31, #184), a permission only with ManageUsers.
 func TestR3_ALineShowsOnlyToWhoeverMaySeeItsRecord(t *testing.T) {
 	a := approved(t, started)
 	a.dated("2026-11-16")
 	saraID, sara := a.member("سارة", "ReadProject", "SeeProjectHistory")
 	a.Ask("POST", a.path+"/users/"+saraID.String()+"/permissions/approveEntries", ``, a.token)
-	zaid := a.partnerNamed("زيد", "")
-	a.Ask("POST", a.path+"/users/"+saraID.String()+"/tables", `{"seen":false,"tableIds":["`+zaid+`"]}`, a.token)
-	hidden := []string{"created partner زيد", "given permission approveEntries", "drafted entry 1"}
+	a.capitalTable("سعد")
+	zaid := a.capitalTable("زيد")
+	a.unticked(saraID, zaid)
+	hidden := []string{"created table زيد", "given permission approveEntries", "drafted entry 1"}
 	manager, others := a.said(a.path+"/history", a.token), a.said(a.path+"/history", sara)
 	for _, line := range hidden {
 		if !slices.Contains(manager, line) {
@@ -255,32 +256,6 @@ func TestR87_8_APagedHistoryShowsEveryLineOnceAcrossBatches(t *testing.T) {
 	}
 }
 
-// redix-api #87 R8: the partner history, read through its records' own lines a batch at a time, pages every line about its partners once,
-// newest first, however many other lines lie between them.
-func TestR87_8_APartnerHistoryPagesItsOwnLinesAcrossOtherLines(t *testing.T) {
-	a := approved(t, started)
-	a.Ask("POST", a.path+"/partners", `{"name":"زيد"}`, a.token)
-	var partner string
-	if err := a.Database.Read.QueryRow("SELECT id FROM partners WHERE name = 'زيد'").Scan(&partner); err != nil {
-		t.Fatal(err)
-	}
-	base := len(a.everyPage(a.path + "/partners/history"))
-	renamed := func(count int) {
-		a.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
-			INSERT INTO history (at, project_id, user_id, action, table_name, record_id, before, after, trace_id)
-			SELECT made.at, made.project_id, made.user_id, 'Update', 'Partners', made.record_id, '{"Name":"زيد"}', '{"Name":"زيد"}', 'renamed-' || hex(randomblob(8))
-			FROM (SELECT * FROM history WHERE table_name = 'Partners' AND record_id = ? LIMIT 1) AS made, n`, count, partner)
-	}
-	renamed(40)
-	a.longHistory()
-	renamed(40)
-	a.longHistory()
-	renamed(40)
-	if got := len(a.everyPage(a.path + "/partners/history")); got != base+120 {
-		t.Errorf("%d lines across the pages, want %d", got, base+120)
-	}
-}
-
 // everyPage is every line of the history at from, page after page, each page after the last line of the one before; it fails the test when a
 // line repeats or comes out of order (#87 R8).
 func (a project) everyPage(from string) []map[string]any {
@@ -330,7 +305,7 @@ func (a project) longHistory() {
 func TestR87_AFailingDatabaseAtAnyCallOfAHistoryScreenAnswers500(t *testing.T) {
 	a := approved(t, started)
 	a.longHistory()
-	a.failsAtEveryCall(a.path+"/history", a.path+"/history?before=1500", a.path+"/accounts/history", a.path+"/partners/history",
+	a.failsAtEveryCall(a.path+"/history", a.path+"/history?before=1500", a.path+"/accounts/history",
 		a.path+"/approvals/history", "/me/history")
 }
 

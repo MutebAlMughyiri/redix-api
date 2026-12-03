@@ -47,7 +47,7 @@ const (
 	OwnerFile Owner = "file"
 	// OwnerEntry is Add entry, which every row goes through (AC-57.4).
 	OwnerEntry Owner = "entry"
-	// OwnerStructure is the structure: a category, an item or a subgroup.
+	// OwnerStructure is the structure: a category, an item or a table.
 	OwnerStructure Owner = "structure"
 	// OwnerColumn is a column set or a column of it.
 	OwnerColumn Owner = "column"
@@ -57,8 +57,6 @@ const (
 	OwnerAccount Owner = "account"
 	// OwnerContract is a contract.
 	OwnerContract Owner = "contract"
-	// OwnerPartner is a partner.
-	OwnerPartner Owner = "partner"
 	// OwnerSupplier is a supplier of the register.
 	OwnerSupplier Owner = "supplier"
 	// OwnerPaymentMethod is a payment method.

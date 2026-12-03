@@ -148,8 +148,8 @@ type seeTablesRequest struct {
 }
 
 // seeTables ticks the tables tableIds for someone in the project when seen, or unticks them, so they no longer see their entries nor count them
-// (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table that
-// is no group, contract or partner of the project (#184), or for someone not in it, and then nothing changes.
+// (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table
+// the project does not hold (#184), or for someone not in it, and then nothing changes.
 func (u Routes) seeTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request seeTablesRequest
 	if !web.Read(w, r, &request) {

@@ -463,7 +463,7 @@ func TestWeb_EveryPageAnswersAFailingDatabaseWith500(t *testing.T) {
 // Findings row 374: while no project is chosen, every project's tab shows the project list, and only the person's own tabs show themselves.
 func TestWeb_R374_WithNoProjectChosenEveryProjectsTabShowsTheProjectList(t *testing.T) {
 	browser, _ := signedIn(t, testapi.New(t), "User A")
-	for _, tab := range []string{"accounts", "partners", "suppliers", "contracts", "documents", "projectInfo", "myPermissions", "accountHistory", "partnerHistory"} {
+	for _, tab := range []string{"accounts", "suppliers", "contracts", "documents", "projectInfo", "myPermissions", "accountHistory"} {
 		has(t, browser.Send("GET", "/tab/"+tab, nil).Body.String(), `id="projects.title"`)
 	}
 	lacks(t, browser.Send("GET", "/tab/myHistory", nil).Body.String(), `id="projects.title"`)
@@ -557,12 +557,12 @@ func newWorking(t *testing.T) working {
 	w.ImportTables(w.token, w.path)
 	w.Ask("POST", w.path+"/accounts", `{"name":"حساب المؤسسة","type":"bank"}`, w.token)
 	_, category := w.Ask("POST", w.path+"/categories", `{"name":"الحديد","isRevenue":false}`, w.token)
-	_, item := w.NewItem(w.token, w.path, testapi.Field(category, "id").(string), "التسليح", "purchases")
+	_, item := w.NewItem(w.token, w.path, testapi.Field(category, "id").(string), "التسليح", "expenses")
 	w.item = testapi.Field(item, "id").(string)
 	read := w.Database.Read
 	for query, into := range map[string]*string{
-		"SELECT id FROM subgroups WHERE item_id = '" + w.item + "'": &w.table,
-		"SELECT id FROM accounts WHERE project_id = '" + w.id + "'": &w.account,
+		"SELECT id FROM item_tables WHERE item_id = '" + w.item + "'": &w.table,
+		"SELECT id FROM accounts WHERE project_id = '" + w.id + "'":   &w.account,
 	} {
 		if err := read.QueryRow(query).Scan(into); err != nil {
 			t.Fatal(query, err)
@@ -581,10 +581,12 @@ func newWorking(t *testing.T) working {
 	return w
 }
 
-// takesContracts makes the working item take contractor payments as well.
-func (w working) takesContracts() {
+// newTable adds a table called name to the working item, with the purchases' columns.
+func (w working) newTable(name string) {
 	w.t.Helper()
-	w.Ask("PUT", w.path+"/items/"+w.item+"/type", `{"type":"both","contractsSetId":"`+w.SetID(w.token, w.path, testapi.PaymentsSet)+`"}`, w.token)
+	if code, answer := w.Ask("POST", w.path+"/items/"+w.item+"/tables", `{"name":"`+name+`","setId":"`+w.SetID(w.token, w.path, testapi.PurchasesSet)+`"}`, w.token); code >= 300 {
+		w.t.Fatalf("the table: %d %v", code, answer)
+	}
 }
 
 // UC-019: Quick add in Add entry starts from what the search held - digits the VAT number, anything else the name -, adds the supplier and picks
@@ -646,30 +648,6 @@ func TestWeb_UC019_QuickAddAddsTheSupplierAndPicksItAndAVatNumberMayBeShared(t *
 	}
 }
 
-// redix-api #169: a partner's panel, and keeping or editing a partner, answer 500 when the database fails at any of their calls.
-func TestWeb_R169_PartnersAnswerAFailingDatabaseWith500(t *testing.T) {
-	w := newWorking(t)
-	partner := w.partner("الشريك A", "")
-	w.home()
-	for _, step := range []struct {
-		method, path string
-		form         url.Values
-	}{
-		{"GET", "/details/partner/" + partner, nil}, {"POST", "/partner", url.Values{"name": {"الشريك B"}}},
-		{"POST", "/partner/" + partner + "/edit", url.Values{"name": {"الشريك C"}}},
-	} {
-		for n := int64(1); ; n++ {
-			answered, failed := w.browser.SendFailing(n, step.method, step.path, step.form)
-			if !failed {
-				break
-			}
-			if answered.Code != http.StatusInternalServerError {
-				t.Errorf("%s %s with the database failing at its call %d answered %d", step.method, step.path, n, answered.Code)
-			}
-		}
-	}
-}
-
 // redix-api #165: choosing a project once the session has ended answers the sign-in form in the whole shell.
 func TestWeb_R165_ChoosingAProjectWithTheSessionEndedAnswersTheSignInForm(t *testing.T) {
 	w := newWorking(t)
@@ -699,6 +677,9 @@ func TestWeb_R183_TheFiltersSitBehindOneButtonEachOpeningItsChoices(t *testing.T
 	has(t, none, `<div id="entries.filter.list" class="filter-list filter-panel" popover style="position-anchor: --entries-filter;">`)
 	has(t, none, `<details id="entries.kindChoice" class="filter-group">`)
 	has(t, none, `<input id="entries.kind.purchase.input" type="checkbox" name="kinds" value="purchase">`)
+	if kinds := strings.Count(none, `name="kinds"`); kinds != 3 { // redix-api #193 D32: purchase, contractorPayment and revenue
+		t.Errorf("the kinds to filter by: %d", kinds)
+	}
 	has(t, none, `id="entries.kindChoice.all"`)
 	has(t, none, `<input id="entries.mine.input" type="checkbox" name="mine" value="true">`)
 	lacks(t, none, `id="entries.filter.count"`)
@@ -888,7 +869,7 @@ func TestWeb_R165_UC049_TheSummaryIsTheApps(t *testing.T) {
 		t.Fatalf("the app's surplus: %v", testapi.Field(summary, "surplus"))
 	}
 	has(t, home, `<span id="summary.surplus" class="surplus">(100.00) <span id="summary.surplus.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></span>`)
-	has(t, home, `.percent" class="percent" dir="ltr">100%</bdi></span>`)
+	has(t, home, `.percent" class="percent" dir="ltr">100.00%</bdi></span>`)
 	has(t, home, `<b id="summary.expenses">100.00</b>`)
 	has(t, home, `<strong id="summary.pendingCount">بانتظار اعتمادك: 1</strong>`)
 	entries := w.browser.Send("GET", "/tab/entries", nil).Body.String()
@@ -1033,7 +1014,7 @@ func TestWeb_R165_EveryIdOnTheHomeIsTheOnlyOne(t *testing.T) {
 
 // registration is a whole Register new project form, as a person fills it in.
 func registration() url.Values {
-	return url.Values{"name": {"مشروع د"}, "description": {""}, "startDate": {"2026-11-21"}, "unit": {"A1", "A2"}, "partner": {"شريك أ"}}
+	return url.Values{"name": {"مشروع د"}, "description": {""}, "startDate": {"2026-11-21"}, "unit": {"A1", "A2"}}
 }
 
 // redix-api #190 R15: Register new project is a signed-in person's, from the projects' list alone; whoever is not signed in is asked to.
@@ -1046,22 +1027,22 @@ func TestWeb_R164_R190_R15_RegisterNewProjectIsASignedInPersonsAlone(t *testing.
 	}
 	browser, _ := signedIn(t, api, "User A")
 	form := browser.Send("GET", "/tab/registerProject", nil).Body.String()
-	for _, key := range []string{"newProject.title", "newProject.name", "newProject.startDate", "newProject.unitName", "newProject.addUnit", "newProject.partnerName",
-		"newProject.addPartner", "newProject.submit", "newProject.cancel"} {
+	for _, key := range []string{"newProject.title", "newProject.name", "newProject.startDate", "newProject.unitName", "newProject.addUnit", "newProject.submit",
+		"newProject.cancel"} {
 		has(t, form, `id="`+key+`"`)
 	}
 	has(t, form, `value="2026-11-`)
+	lacks(t, form, "artner")
 }
 
-// redix-api #107 D4, R5, R8: registration checks what HTML can before sending, its numbers the API's own: the project's name, description, units
-// and partners.
+// redix-api #107 D4, R5, R8: registration checks what HTML can before sending, its numbers the API's own: the project's name, description and
+// units.
 func TestWeb_R107_RegistrationHoldsTheBrowserToTheAPIsLimits(t *testing.T) {
 	browser, _ := signedIn(t, testapi.New(t), "User A")
 	form := browser.Send("GET", "/tab/registerProject", nil).Body.String()
 	has(t, form, `name="name" autofocus required maxlength="100"`)
 	has(t, form, `name="description" maxlength="2000"`)
 	has(t, form, `name="unitName" maxlength="100"`)
-	has(t, form, `name="partnerName" maxlength="100"`)
 }
 
 func TestWeb_R164_ARefusalAnswersTheFormWithTheAppsWordsAndKeepsWhatWasTyped(t *testing.T) {
@@ -1077,7 +1058,7 @@ func TestWeb_R164_ARefusalAnswersTheFormWithTheAppsWordsAndKeepsWhatWasTyped(t *
 		step.change(form)
 		refused := browser.Send("POST", "/register", form).Body.String()
 		has(t, refused, step.says)
-		has(t, refused, `<input type="hidden" name="partner" value="شريك أ">`)
+		has(t, refused, `<input type="hidden" name="unit" value="A1">`)
 	}
 }
 
@@ -1092,9 +1073,9 @@ func TestWeb_R164_AddAndRemoveAnswerTheListAlone(t *testing.T) {
 	lacks(t, removed, `value="A1"`)
 	lacks(t, removed, `value="A3"`)
 	has(t, removed, `<span id="newProject.unit.0" class="chip">`)
-	blank := browser.Send("POST", "/register/partners", url.Values{"partnerName": {"  "}}).Body.String()
+	blank := browser.Send("POST", "/register/units", url.Values{"unitName": {"  "}}).Body.String()
 	lacks(t, blank, `class="chip"`)
-	if code := browser.Send("POST", "/register/people", nil).Code; code != http.StatusNotFound {
+	if code := browser.Send("POST", "/register/partners", nil).Code; code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
 		t.Errorf("a list the form has not: %d", code)
 	}
 	browser.EachCallFails("POST", "/register/units", url.Values{"unitName": {"A1"}})
@@ -1573,11 +1554,11 @@ func TestWeb_R327_AReportTabOpensAgainOnWhatItWasOpenedFor(t *testing.T) {
 	w.browser.Send("GET", "/tab/itemReport?contract="+contract, nil)
 	w.browser.Send("GET", "/tab/expenses", nil)
 	byContract := w.browser.Send("GET", "/tab/itemReport", nil).Body.String()
-	has(t, byContract, `itemReport.payments.`+contract)
+	has(t, byContract, `itemReport.rows.`+contract)
 	lacks(t, byContract, `itemReport.notFound`)
 	w.browser.Send("GET", "/tab/itemReport?item="+w.item+"&table="+w.table, nil)
 	w.browser.Send("GET", "/tab/expenses", nil)
-	has(t, w.browser.Send("GET", "/tab/itemReport", nil).Body.String(), `<h2 id="itemReport.title">عام</h2>`)
+	has(t, w.browser.Send("GET", "/tab/itemReport", nil).Body.String(), `<h2 id="itemReport.title">التسليح</h2>`)
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `hx-get="/tab/itemReport" hx-target="[id='web.content']">التسليح</button>`)
 	w.browser.Send("POST", "/reports/issue", nil)
 	w.browser.Send("GET", "/tab/periodicReport?number=1", nil)
@@ -1649,8 +1630,7 @@ func TestWeb_R166_UC033_FixFillsARejectedEntryWithItsColumns(t *testing.T) {
 func TestWeb_R166_BR04_AContractPaymentShowsTheContractsFiguresAsTheAmountChanges(t *testing.T) {
 	w := newWorking(t)
 	_, supplier := w.Ask("POST", w.path+"/suppliers", `{"name":"مؤسسة الإتقان"}`, w.token)
-	w.takesContracts()
-	if code, answer := w.Ask("POST", w.path+"/contracts", `{"supplierId":"`+testapi.Field(supplier, "id").(string)+`","itemId":"`+w.item+`","value":1000,"isOpenValue":false}`,
+	if code, answer := w.Ask("POST", w.path+"/contracts", `{"supplierId":"`+testapi.Field(supplier, "id").(string)+`","itemId":"`+w.item+`","setId":"`+w.SetID(w.token, w.path, testapi.PaymentsSet)+`","value":1000,"isOpenValue":false}`,
 		w.token); code >= 300 {
 		t.Fatalf("the contract: %d %v", code, answer)
 	}
@@ -1860,7 +1840,7 @@ func TestWeb_R167_TheApprovalHistoryIsLeftOutForWhoeverMayNotApprove(t *testing.
 	}
 }
 
-// redix-api #164, #193 R12: a signed-in person registers a project they manage; it starts holding the capital item alone, and asks no template.
+// redix-api #164, #193 R12: a signed-in person registers a project they manage; it starts holding no sheet, and asks no template.
 func TestWeb_R164_R193_R12_UC006_ASignedInPersonRegistersAProjectTheyManage(t *testing.T) {
 	w := newWorking(t)
 	w.home()
@@ -1875,8 +1855,8 @@ func TestWeb_R164_R193_R12_UC006_ASignedInPersonRegistersAProjectTheyManage(t *t
 	if got := w.Count(`SELECT count(*) FROM projects WHERE name = 'مشروع هـ' AND status = 2`); got != 1 {
 		t.Errorf("the project waits for the admin: %d", got)
 	}
-	if got := w.idsIn(`SELECT items.name FROM items JOIN projects ON projects.id = items.project_id WHERE projects.name = 'مشروع هـ'`); !slices.Equal(got, []string{"رأس المال"}) {
-		t.Errorf("it starts holding the capital item alone: %v", got)
+	if got := w.idsIn(`SELECT items.name FROM items JOIN projects ON projects.id = items.project_id WHERE projects.name = 'مشروع هـ'`); len(got) != 0 {
+		t.Errorf("it starts holding no sheet: %v", got)
 	}
 	has(t, w.browser.Send("POST", "/register", url.Values{"name": {" "}, "startDate": {"2026-11-21"}}).Body.String(), "اكتب اسماً من 1 إلى 100 حرف.")
 	for n := int64(1); ; n++ {
@@ -2110,13 +2090,13 @@ func TestWeb_R168_TheAccountFormRefusesAndFailsAsTheAppsRoutes(t *testing.T) {
 // funded is the bank account holding amount more, by a revenue recorded into it and approved.
 func (w working) funded(amount int) {
 	w.t.Helper()
-	code, item := w.NewItem(w.token, w.path, "", "بيع الوحدات", "sale")
+	code, item := w.NewItem(w.token, w.path, "", "بيع الوحدات", "revenue")
 	if code >= 300 {
 		w.t.Fatalf("the revenue item: %d %v", code, item)
 	}
 	itemID := testapi.Field(item, "id").(string)
 	var table string
-	if err := w.Database.Read.QueryRow("SELECT id FROM subgroups WHERE item_id = ?", itemID).Scan(&table); err != nil {
+	if err := w.Database.Read.QueryRow("SELECT id FROM item_tables WHERE item_id = ?", itemID).Scan(&table); err != nil {
 		w.t.Fatal(err)
 	}
 	id := uuid.Must(uuid.NewV7()).String()
@@ -2338,32 +2318,30 @@ func TestWeb_R168_EveryKindOfAccountLineIsSaidAsTheAppsIs(t *testing.T) {
 	}
 }
 
-// partner adds a partner called name, with login as their own login when it is not empty; it is the partner's id.
-func (w working) partner(name, login string) string {
-	w.t.Helper()
-	body := `{"name":"` + name + `"}`
-	if login != "" {
-		body = `{"name":"` + name + `","userId":"` + login + `"}`
-	}
-	if code, answer := w.Ask("POST", w.path+"/partners", body, w.token); code >= 300 {
-		w.t.Fatalf("the partner: %d %v", code, answer)
-	}
-	var id string
-	if err := w.Database.Read.QueryRow("SELECT id FROM partners WHERE project_id = ? AND name = ?", w.id, name).Scan(&id); err != nil {
-		w.t.Fatal(err)
-	}
-	return id
+// capitalItem is the project's رأس المال sheet; "" while it holds none.
+func (w working) capitalItem() string {
+	return w.one("SELECT COALESCE((SELECT id FROM items WHERE name = 'رأس المال'), '')")
 }
 
-// capitalIn records amount the partner partnerID puts into the bank account, described as description, and approves it.
-func (w working) capitalIn(partnerID string, amount int, description string) {
+// capitalTable adds a table called name to رأس المال, a revenue sheet that asks the capital's columns, made with its first table; the table's id.
+func (w working) capitalTable(name string) string {
 	w.t.Helper()
-	var item string
-	if err := w.Database.Read.QueryRow("SELECT items.id FROM items  WHERE items.project_id = ? AND items.type = 6", w.id).Scan(&item); err != nil {
-		w.t.Fatal(err)
+	table := `{"name":"` + name + `","setId":"` + w.SetID(w.token, w.path, testapi.CapitalSet) + `"}`
+	path, body := w.path+"/items", `{"name":"رأس المال","type":"revenue","tables":[`+table+`]}`
+	if capital := w.capitalItem(); capital != "" {
+		path, body = path+"/"+capital+"/tables", table
 	}
+	if code, answer := w.Ask("POST", path, body, w.token); code >= 300 {
+		w.t.Fatalf("the table %s: %d %v", name, code, answer)
+	}
+	return w.one("SELECT id FROM item_tables WHERE name = '" + name + "'")
+}
+
+// capitalIn records amount put into رأس المال's table and the bank account, described as description, and approves it.
+func (w working) capitalIn(table string, amount int, description string) {
+	w.t.Helper()
 	id := uuid.Must(uuid.NewV7()).String()
-	body := `{"id":"` + id + `","itemId":"` + item + `","tableId":"` + partnerID + `","date":"2026-11-10","amount":` + strconv.Itoa(amount) + `,"accountId":"` + w.account +
+	body := `{"id":"` + id + `","itemId":"` + w.capitalItem() + `","tableId":"` + table + `","date":"2026-11-10","amount":` + strconv.Itoa(amount) + `,"accountId":"` + w.account +
 		`","description":"` + description + `","columnValues":{},"submit":true}`
 	if code, answer := w.Ask("POST", w.path+"/entries", body, w.token); code != http.StatusCreated {
 		w.t.Fatalf("the movement: %d %v", code, answer)
@@ -2373,173 +2351,31 @@ func (w working) capitalIn(partnerID string, amount int, description string) {
 	}
 }
 
-// UC-016 BR-05, BR-28: Partners lists the capital and each partner's share, unrounded and shown with ten decimals, and balance.
-func TestWeb_R169_UC040_PartnersListsTheCapitalAndEachPartnersShare(t *testing.T) {
+// redix-api #193 R35: Partners, the partner history and their panels are gone.
+func TestWeb_R193_R35_PartnersAreGone(t *testing.T) {
 	w := newWorking(t)
-	first, second := w.partner("شريك أ", w.manager.String()), w.partner("شريك ب", "")
-	w.capitalIn(first, 750, "دفعة أولى")
-	w.capitalIn(second, 250, "")
 	w.home()
-	list := w.browser.Send("GET", "/tab/partners", nil).Body.String()
-	has(t, list, `<dd id="partners.total" class="money">1,000.00 <span id="partners.total.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></dd>`)
-	has(t, list, `<span id="partners.name.`+first+`">شريك أ</span>`)
-	has(t, list, `<small id="partners.details.`+first+`" class="hint">User A</small>`)
-	has(t, list, `<small id="partners.details.`+second+`" class="hint">بدون حساب دخول</small>`)
-	has(t, list, `<td id="partners.share.`+first+`">75.0000000000%</td>`)
-	has(t, list, `<td id="partners.balance.`+second+`" class="amount">250.00</td>`)
-	if strings.Index(list, `partners.row.`+first) > strings.Index(list, `partners.row.`+second) {
-		t.Error("the largest balance comes first")
-	}
-	panel := w.browser.Send("GET", "/details/partner/"+first, nil).Body.String()
-	has(t, panel, `<h3 id="partner.title">شريك أ</h3>`)
-	has(t, panel, `class="money">750.00 <span id="partner.balance.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></b>`)
-	lacks(t, panel, "دفعة أولى")
-	lacks(t, panel, `id="partner.movements`)
-	has(t, w.browser.Send("GET", "/tab/partners", nil).Body.String(), `hx-get="/details/partner/`+second+`"`)
-	if code := w.browser.Send("GET", "/details/partner/"+uuid.NewString(), nil).Code; code != http.StatusNotFound {
-		t.Errorf("a partner not in the project: %d", code)
-	}
-	for _, path := range []string{"/tab/partners", "/details/partner/" + first} {
-		for n := int64(1); ; n++ {
-			answered, failed := w.browser.SendFailing(n, "GET", path, nil)
-			if !failed {
-				break
-			}
-			if answered.Code != http.StatusInternalServerError {
-				t.Errorf("%s with the database failing at its call %d answers %d", path, n, answered.Code)
-			}
+	lacks(t, w.browser.Send("GET", "/", nil).Body.String(), "artner")
+	for _, path := range []string{"/details/partner/new", "/partner-history"} {
+		if code := w.browser.Send("GET", path, nil).Code; code != http.StatusNotFound {
+			t.Errorf("%s: %d", path, code)
 		}
 	}
 }
 
-func TestWeb_R169_UC016_NewPartnerEditAndDeleteAsTheAppsDialogs(t *testing.T) {
+// redix-api #193 R33, D34: the report of رأس المال, as of any sheet that calculates it, shows each table's share with two decimals.
+func TestWeb_R193_R33_D34_ARasAlMalReportShowsEachTablesShareWithTwoDecimals(t *testing.T) {
 	w := newWorking(t)
-	holding := w.partner("شريك أ", "")
-	w.capitalIn(holding, 300, "")
+	first, second := w.capitalTable("شريك أ"), w.capitalTable("شريك ب")
+	w.Ask("PUT", w.path+"/items/"+w.capitalItem()+"/table-percentages", `{"isOn":true}`, w.token)
+	w.capitalIn(first, 200, "")
+	w.capitalIn(second, 100, "")
 	w.home()
-	has(t, w.browser.Send("GET", "/tab/partners", nil).Body.String(), `hx-get="/details/partner/new"`)
-	form := w.browser.Send("GET", "/details/partner/new", nil).Body.String()
-	has(t, form, `<option id="partners.login.option.`+w.manager.String()+`" value="`+w.manager.String()+`">User A</option>`)
-	has(t, w.browser.Send("POST", "/partner", url.Values{"name": {" "}}).Body.String(), "أدخل اسماً من 1 إلى 100 حرف.")
-	added := w.browser.Send("POST", "/partner", url.Values{"name": {"شريك ج"}, "login": {w.manager.String()}}).Body.String()
-	has(t, added, `<h3 id="partner.title">شريك ج</h3>`)
-	has(t, added, `<div id="web.content" hx-swap-oob="innerHTML">`)
-	has(t, w.browser.Send("POST", "/partner", url.Values{"name": {"شريك د"}, "login": {w.manager.String()}}).Body.String(), "حساب الدخول هذا لشريك آخر في هذا المشروع.")
-	newcomer := w.partnerNamed("شريك ج")
-	has(t, w.browser.Send("GET", "/details/partner/"+newcomer+"?asking=edit", nil).Body.String(), `value="شريك ج"`)
-	has(t, w.browser.Send("POST", "/partner/"+newcomer+"/edit", url.Values{"name": {"شريك ج الجديد"}, "login": {""}}).Body.String(), `<h3 id="partner.title">شريك ج الجديد</h3>`)
-	held := w.browser.Send("GET", "/details/partner/"+holding, nil).Body.String()
-	has(t, held, `id="partners.delete" class="quiet-button" type="button" disabled`)
-	has(t, held, "لا يُحذف الشريك إلا ورأس ماله صفر ولا ينتظر له قيد.")
-	has(t, w.browser.Send("GET", "/details/partner/"+newcomer+"?asking=delete", nil).Body.String(), "حذف الشريك؟")
-	deleted := w.browser.Send("POST", "/partner/"+newcomer+"/delete", nil).Body.String()
-	has(t, deleted, `<h3 id="partner.title">تم حذف الشريك.</h3>`)
-	lacks(t, deleted, `id="partners.row.`+newcomer+`"`)
-	has(t, w.browser.Send("POST", "/partner/"+holding+"/delete", nil).Body.String(), `<p id="partner.refusal" class="refusal details-say" role="alert">لا يُحذف الشريك`)
-	if code := w.browser.Send("POST", "/partner/"+holding+"/archive", nil).Code; code != http.StatusNotFound {
-		t.Errorf("an action there is none of: %d", code)
+	report := w.browser.Send("GET", "/tab/itemReport?item="+w.capitalItem(), nil).Body.String()
+	for table, share := range map[string]string{first: "66.67%", second: "33.33%"} {
+		has(t, report, `<span id="itemReport.table.`+table+`.share.percent">`+share+`</span>`)
 	}
-	if code := w.browser.Send("POST", "/partner/"+uuid.NewString()+"/edit", url.Values{"name": {"x"}}).Code; code != http.StatusNotFound {
-		t.Errorf("a partner not in the project: %d", code)
-	}
-}
-
-// partnerNamed is the id of the project's partner called name.
-func (w working) partnerNamed(name string) string {
-	w.t.Helper()
-	var id string
-	if err := w.Database.Read.QueryRow("SELECT id FROM partners WHERE project_id = ? AND name = ?", w.id, name).Scan(&id); err != nil {
-		w.t.Fatal(err)
-	}
-	return id
-}
-
-func TestWeb_R169_APartnersChangesAreGatedAsTheAppsRoutesAre(t *testing.T) {
-	w := newWorking(t)
-	partner := w.partner("شريك أ", "")
-	member, _ := w.Person("User B")
-	w.Ask("POST", w.path+"/users", `{"email":"`+testapi.EmailOf(member)+`"}`, w.token)
-	browser := w.Browser()
-	browser.SignIn(testapi.EmailOf(member))
-	browser.Send("POST", "/project/"+w.id, nil)
-	if code := browser.Send("GET", "/details/partner/new", nil).Code; code != http.StatusNotFound {
-		t.Errorf("New partner without ManageSettings: %d", code)
-	}
-	if code := browser.Send("POST", "/partner", url.Values{"name": {"x"}}).Code; code != http.StatusForbidden {
-		t.Errorf("adding without ManageSettings: %d", code)
-	}
-	w.home()
-	for n := int64(1); ; n++ {
-		answered, failed := w.browser.SendFailing(n, "POST", "/partner", url.Values{"name": {"شريك ب"}})
-		if !failed {
-			break
-		}
-		if answered.Code != http.StatusInternalServerError {
-			t.Errorf("adding with the database failing at its call %d answers %d", n, answered.Code)
-		}
-	}
-	for _, action := range []string{"edit", "delete"} {
-		for n := int64(1); ; n++ {
-			answered, failed := w.browser.SendFailing(n, "POST", "/partner/"+partner+"/"+action, url.Values{"name": {"شريك أ"}})
-			if !failed {
-				break
-			}
-			if answered.Code != http.StatusInternalServerError {
-				t.Errorf("%s with the database failing at its call %d answers %d", action, n, answered.Code)
-			}
-		}
-	}
-	partner = w.partner("شريك ب", "")
-	for n := int64(1); ; n++ {
-		answered, failed := w.browser.SendFailing(n, "GET", "/details/partner/"+partner+"?asking=edit", nil)
-		if !failed {
-			break
-		}
-		if answered.Code != http.StatusInternalServerError {
-			t.Errorf("Edit with the database failing at its call %d answers %d", n, answered.Code)
-		}
-	}
-	if code, answer := w.Ask("POST", w.path+"/close", ``, w.token); code >= 300 {
-		t.Fatalf("closing: %d %v", code, answer)
-	}
-	has(t, w.browser.Send("POST", "/partner/"+partner+"/edit", url.Values{"name": {"بعد الإغلاق"}}).Body.String(), "هذا المشروع منتهٍ، فلا يتغير فيه شيء.")
-}
-
-func TestWeb_R169_ThePartnerHistoryTellsEachLineAsTheAppsDoes(t *testing.T) {
-	w := newWorking(t)
-	first, second := w.partner("شريك أ", ""), w.partner("شريك ب", "")
-	w.Ask("PUT", w.path+"/partners/"+first, `{"name":"الشريك الأول"}`, w.token)
-	w.Ask("PUT", w.path+"/partners/"+first, `{"name":"الشريك الأول","userId":"`+w.manager.String()+`"}`, w.token)
-	w.capitalIn(first, 600, "")
-	w.Ask("DELETE", w.path+"/partners/"+second, ``, w.token)
-	w.home()
-	has(t, w.browser.Send("GET", "/tab/partners", nil).Body.String(), `hx-get="/tab/partnerHistory"`)
-	history := w.browser.Send("GET", "/tab/partnerHistory", nil).Body.String()
-	for _, line := range []string{
-		`class="decision partnerCreated">إضافة الشريك شريك ب</td>`,
-		`class="decision partnerChanged">تعديل الشريك الشريك الأول: الاسم كان شريك أ</td>`,
-		`class="decision partnerAccount">حساب الشريك الشريك الأول: User A</td>`,
-		`class="decision capitalIn">رأس مال 600.00 من الشريك الأول إلى حساب المؤسسة</td>`,
-		`class="decision partnerDeleted">حذف الشريك شريك ب</td>`,
-		`class="who">اعتمده User A · 16.11.2026 13:00</td>`,
-	} {
-		has(t, history, line)
-	}
-	one := w.browser.Send("GET", "/tab/partnerHistory?partner="+first, nil).Body.String()
-	has(t, one, "رأس مال 600.00")
-	lacks(t, one, "شريك ب")
-	has(t, w.browser.Send("GET", "/tab/partnerHistory?partner="+uuid.NewString(), nil).Body.String(), `id="partnerHistory.empty"`)
-	for _, path := range []string{"/tab/partnerHistory", "/partner-history?before=999999"} {
-		for n := int64(1); ; n++ {
-			answered, failed := w.browser.SendFailing(n, "GET", path, nil)
-			if !failed {
-				break
-			}
-			if answered.Code != http.StatusInternalServerError {
-				t.Errorf("%s with the database failing at its call %d answers %d", path, n, answered.Code)
-			}
-		}
-	}
+	has(t, w.browser.Send("GET", "/tab/revenue", nil).Body.String(), `>100.00%</span>`)
 }
 
 // supplier adds the supplier body types to the working project through the app's route; it is the supplier's id.
@@ -2670,8 +2506,7 @@ func TestWeb_R170_ASuppliersChangesAreGatedAsTheAppsRoutesAre(t *testing.T) {
 // contract makes the working item take contractor payments and gives contractor a contract on it of terms; it is the contract's id.
 func (w working) contract(contractor, terms string) string {
 	w.t.Helper()
-	w.takesContracts()
-	if code, answer := w.Ask("POST", w.path+"/contracts", `{"supplierId":"`+contractor+`","itemId":"`+w.item+`",`+terms+`}`, w.token); code >= 300 {
+	if code, answer := w.Ask("POST", w.path+"/contracts", `{"supplierId":"`+contractor+`","itemId":"`+w.item+`","setId":"`+w.SetID(w.token, w.path, testapi.PaymentsSet)+`",`+terms+`}`, w.token); code >= 300 {
 		w.t.Fatalf("the contract: %d %v", code, answer)
 	}
 	var id string
@@ -2750,7 +2585,7 @@ func TestWeb_R170_UC020_ContractsListsEachContractsValuePaidAndRemaining(t *test
 func TestWeb_R170_UC020_NewContractEditDisableAndEnableAsTheAppsDialog(t *testing.T) {
 	w := newWorking(t)
 	builder := w.supplier(`{"name":"مقاول أ"}`)
-	w.takesContracts()
+	set := w.SetID(w.token, w.path, testapi.PaymentsSet)
 	w.home()
 	form := w.browser.Send("GET", "/details/contract/new", nil).Body.String()
 	has(t, form, `<option id="contracts.item.option.`+w.item+`" value="`+w.item+`">التسليح</option>`)
@@ -2758,12 +2593,12 @@ func TestWeb_R170_UC020_NewContractEditDisableAndEnableAsTheAppsDialog(t *testin
 	has(t, form, `id="contracts.contractor.option.`+builder+`"`)
 	lacks(t, w.browser.Send("GET", "/details/contract/new?contractorText=لا+أحد&value=", nil).Body.String(), `id="contracts.contractor.option.`+builder+`"`)
 	for _, typed := range []string{"12a", "0"} {
-		has(t, w.browser.Send("POST", "/contract", url.Values{"contractor": {builder}, "item": {w.item}, "value": {typed}}).Body.String(), "أدخل قيمة عقد أكبر من صفر")
+		has(t, w.browser.Send("POST", "/contract", url.Values{"contractor": {builder}, "item": {w.item}, "set": {set}, "value": {typed}}).Body.String(), "أدخل قيمة عقد أكبر من صفر")
 	}
-	has(t, w.browser.Send("POST", "/contract", url.Values{"contractor": {builder}, "item": {w.item}, "value": {"100"}, "quantity": {"x"}}).Body.String(),
+	has(t, w.browser.Send("POST", "/contract", url.Values{"contractor": {builder}, "item": {w.item}, "set": {set}, "value": {"100"}, "quantity": {"x"}}).Body.String(),
 		"أدخل الكمية بالأرقام")
-	has(t, w.browser.Send("POST", "/contract", url.Values{"item": {w.item}, "value": {"100"}}).Body.String(), "اختر مقاولاً من الموردين.")
-	added := w.browser.Send("POST", "/contract", url.Values{"contractor": {builder}, "item": {w.item}, "value": {"5,000"}, "unitPrice": {"50"}, "quantity": {"100"}}).Body.String()
+	has(t, w.browser.Send("POST", "/contract", url.Values{"item": {w.item}, "set": {set}, "value": {"100"}}).Body.String(), "اختر مقاولاً من الموردين.")
+	added := w.browser.Send("POST", "/contract", url.Values{"contractor": {builder}, "item": {w.item}, "set": {set}, "value": {"5,000"}, "unitPrice": {"50"}, "quantity": {"100"}}).Body.String()
 	has(t, added, `<h3 id="contract.title">مقاول أ</h3>`)
 	has(t, added, `<dd id="contract.value" class="money">5,000.00</dd>`)
 	has(t, added, `<div id="web.content" hx-swap-oob="innerHTML">`)
@@ -2810,11 +2645,12 @@ func TestWeb_R170_AContractsChangesAreGatedAsTheAppsRoutesAre(t *testing.T) {
 	if code := browser.Send("POST", "/contract", url.Values{"value": {"1"}}).Code; code != http.StatusForbidden {
 		t.Errorf("adding without ManageSettings: %d", code)
 	}
+	set := w.SetID(w.token, w.path, testapi.PaymentsSet)
 	w.home()
 	for _, ask := range []struct{ method, path string }{{"POST", "/contract"}, {"POST", "/contract/" + contract + "/edit"}, {"POST", "/contract/" + contract + "/disable"},
 		{"GET", "/details/contract/" + contract}, {"GET", "/details/contract/" + contract + "?asking=edit"}, {"GET", "/details/contract/new"}} {
 		for n := int64(1); ; n++ {
-			answered, failed := w.browser.SendFailing(n, ask.method, ask.path, url.Values{"contractor": {builder}, "item": {w.item}, "value": {"200"}})
+			answered, failed := w.browser.SendFailing(n, ask.method, ask.path, url.Values{"contractor": {builder}, "item": {w.item}, "set": {set}, "value": {"200"}})
 			if !failed {
 				break
 			}
@@ -2905,7 +2741,7 @@ func TestWeb_R171_UC053_ThePeriodicReportsAreForWhoeverSeesEveryTable(t *testing
 
 // Findings row 328 (the owner, 24 Nov 2026): the side's page names beside each item how many of its tables hold an approved entry and how many
 // it holds, and beside each category its items and entries, as an item's own page counts them; the summary sends the counts to the app too.
-func TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport(t *testing.T) {
+func TestWeb_R171_R193_R32_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport(t *testing.T) {
 	w := newWorking(t)
 	w.funded(5000)
 	purchase := uuid.NewString()
@@ -2921,7 +2757,7 @@ func TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport(t *test
 	expenses := w.browser.Send("GET", "/tab/expenses", nil).Body.String()
 	has(t, expenses, `<b id="itemReports.total" class="big">1,500.00 <span id="itemReports.total.riyal" class="riyal" role="img" aria-label="ر.س">`+"\u20C1"+`</span></b>`)
 	has(t, expenses, `>الحديد</span>`)
-	has(t, expenses, `<span id="itemReports.item.`+w.item+`.count" class="hint count">الجداول: 1 · القيود: 2</span>`)
+	has(t, expenses, `<span id="itemReports.item.`+w.item+`.count" class="hint count">الجداول: 2 · القيود: 2</span>`)
 	has(t, expenses, `class="hint count">البنود: 1 · القيود: 2</span>`)
 	_, summary := w.Ask("GET", w.path+"/summary", ``, w.token)
 	counted := map[string]any{}
@@ -2932,24 +2768,24 @@ func TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport(t *test
 			}
 		}
 	}
-	if counted["entryCount"] != 2.0 || counted["tableCount"] != 1.0 {
-		t.Errorf("findings row 328: the summary's item counts %v entries in %v tables, want 2 in 1", counted["entryCount"], counted["tableCount"])
+	if counted["entryCount"] != 2.0 || counted["tableCount"] != 2.0 {
+		t.Errorf("findings row 328: the summary's item counts %v entries in %v tables, want 2 in 2", counted["entryCount"], counted["tableCount"])
 	}
-	has(t, expenses, `.share.percent">100%</span>`)
+	has(t, expenses, `.share.percent">100.00%</span>`)
 	has(t, expenses, `class="fold-group">`)
 	has(t, expenses, `hx-get="/tab/itemReport?item=`+w.item+`"`)
 	lacks(t, w.browser.Send("GET", "/tab/expenses?text=لا+شيء", nil).Body.String(), `>الحديد</span>`)
 	has(t, w.browser.Send("GET", "/tab/expenses?text=التسليح", nil).Body.String(), `class="fold-group" data-open`)
 	has(t, w.browser.Send("GET", "/tab/revenue", nil).Body.String(), `>البيع <span id="itemReports.item.`)
 	report := w.browser.Send("GET", "/tab/itemReport?item="+w.item, nil).Body.String()
-	for _, part := range []string{`<h2 id="itemReport.title">التسليح</h2>`, `<b id="itemReport.total" class="big">1,500.00 <span id="itemReport.total.riyal" class="riyal" role="img" aria-label="ر.س">` + "\u20C1" + `</span></b>`, `القيود: 2`, `>عام</td>`,
+	for _, part := range []string{`<h2 id="itemReport.title">التسليح</h2>`, `<b id="itemReport.total" class="big">1,500.00 <span id="itemReport.total.riyal" class="riyal" role="img" aria-label="ر.س">` + "\u20C1" + `</span></b>`, `القيود: 2`, `>التسليح</td>`,
 		`hx-get="/tab/itemReport?item=` + w.item + `&amp;table=` + w.table + `"`, `<a id="itemReport.path.side" href="#" hx-get="/tab/expenses"`,
-		`<td id="itemReport.contractor.` + contract + `">مقاول أ</td>`, `class="num refusal">(200.00)</td>`, `hx-get="/tab/itemReport?contract=` + contract + `"`} {
+		`<td id="itemReport.table.` + contract + `.value" class="num">1,000.00</td>`, `<td id="itemReport.table.` + contract + `.remaining" class="num refusal">(200.00)</td>`, `hx-get="/tab/itemReport?item=` + w.item + `&amp;table=` + contract + `"`} {
 		has(t, report, part)
 	}
 	lacks(t, report, `حديد 16 مم`)
 	table := w.browser.Send("GET", "/tab/itemReport?item="+w.item+"&table="+w.table, nil).Body.String()
-	for _, part := range []string{`<h2 id="itemReport.title">عام</h2>`, `<span id="itemReport.path.here">عام</span>`, `حديد 16 مم`, `>300.00</td>`,
+	for _, part := range []string{`<span id="itemReport.path.here">التسليح</span>`, `حديد 16 مم`, `>300.00</td>`,
 		`hx-get="/details/entry/` + purchase + `"`, `.foot.total" class="num">300.00</td>`} {
 		has(t, table, part)
 	}
@@ -2958,10 +2794,10 @@ func TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport(t *test
 	lacks(t, w.browser.Send("GET", "/tab/itemReport?item="+w.item+"&table="+w.table+"&text=لا+شيء", nil).Body.String(), `حديد 16 مم`)
 	found := w.browser.Send("GET", "/tab/itemReport?item="+w.item+"&text=16", nil).Body.String()
 	has(t, found, `itemReport.table.`+w.table)
-	lacks(t, found, `itemReport.contractCard.`+contract)
+	lacks(t, found, `itemReport.table.`+contract)
 	byContract := w.browser.Send("GET", "/tab/itemReport?contract="+contract, nil).Body.String()
 	for _, part := range []string{`<h2 id="itemReport.title">مقاول أ</h2>`, `قيمة العقد: 1,000.00 · المدفوع: 1,200.00 · المتبقي: (200.00)`, `مدفوع أكثر من العقد`,
-		`id="itemReport.payments.` + contract + `.foot.total" class="num">1,200.00</td>`} {
+		`id="itemReport.rows.` + contract + `.foot.total" class="num">1,200.00</td>`} {
 		has(t, byContract, part)
 	}
 	lacks(t, byContract, `حديد 16 مم`)
@@ -2983,19 +2819,14 @@ func TestWeb_R171_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport(t *test
 	}
 }
 
-// #181: the capital item's report goes back to Revenue; an open-value contract says its value is open and has no remaining.
+// #181: a revenue sheet's report goes back to Revenue; an open-value contract says its value is open and has no remaining.
 func TestWeb_R181_ARevenueItemGoesBackToRevenueAndAnOpenContractHasNoRemaining(t *testing.T) {
 	w := newWorking(t)
-	w.partner("الشريك A", "")
 	builder := w.supplier(`{"name":"مقاول أ"}`)
 	w.paid(w.contract(builder, `"value":0,"isOpenValue":true`), 100, true)
-	var capital string
-	if err := w.Database.Read.QueryRow("SELECT items.id FROM items  WHERE items.project_id = ? AND items.type = 6", w.id).Scan(&capital); err != nil {
-		t.Fatal(err)
-	}
+	w.capitalTable("B")
 	w.home()
-	partners := w.browser.Send("GET", "/tab/itemReport?item="+capital, nil).Body.String()
-	has(t, partners, `<a id="itemReport.path.side" href="#" hx-get="/tab/revenue"`)
+	has(t, w.browser.Send("GET", "/tab/itemReport?item="+w.capitalItem(), nil).Body.String(), `<a id="itemReport.path.side" href="#" hx-get="/tab/revenue"`)
 	report := w.browser.Send("GET", "/tab/itemReport?item="+w.item, nil).Body.String()
 	has(t, report, `.value" class="num">قيمة مفتوحة</td>`)
 	has(t, report, `.remaining" class="num">—</td>`)
@@ -3007,12 +2838,12 @@ func TestWeb_R171_UC050_AReportRowSaysItsValuesByColumnAndANamedTableByName(t *t
 	purchases := w.path + "/column-sets/" + w.SetID(w.token, w.path, testapi.PurchasesSet) + "/columns"
 	w.Ask("POST", purchases, `{"name":"المقاس","holds":"text","isRequired":false,"showInReports":true}`, w.token)
 	w.Ask("POST", purchases, `{"name":"الخصم","holds":"money","isRequired":false,"showInReports":true}`, w.token)
-	w.Ask("POST", w.path+"/items/"+w.item+"/subgroups", `{"name":"الدور الأول"}`, w.token)
+	w.newTable("الدور الأول")
 	var size, discount, floor string
 	for query, into := range map[string]*string{
-		"SELECT key FROM set_columns WHERE name = 'المقاس'":                                  &size,
-		"SELECT key FROM set_columns WHERE name = 'الخصم'":                                   &discount,
-		"SELECT id FROM subgroups WHERE item_id = '" + w.item + "' AND name = 'الدور الأول'": &floor,
+		"SELECT key FROM set_columns WHERE name = 'المقاس'":                                    &size,
+		"SELECT key FROM set_columns WHERE name = 'الخصم'":                                     &discount,
+		"SELECT id FROM item_tables WHERE item_id = '" + w.item + "' AND name = 'الدور الأول'": &floor,
 	} {
 		if err := w.Database.Read.QueryRow(query).Scan(into); err != nil {
 			t.Fatal(query, err)
@@ -3042,8 +2873,7 @@ func TestWeb_R171_UC053_APeriodicReportShowsEachSectionAsIssued(t *testing.T) {
 	w.funded(1000)
 	w.approved(300)
 	w.sent(200)
-	partner := w.partner("شريك أ", "")
-	w.capitalIn(partner, 500, "")
+	w.capitalIn(w.capitalTable("شريك أ"), 500, "")
 	if code, answer := w.Ask("POST", w.path+"/periodic-reports", ``, w.token); code >= 300 {
 		t.Fatalf("issuing: %d %v", code, answer)
 	}
@@ -3058,11 +2888,10 @@ func TestWeb_R171_UC053_APeriodicReportShowsEachSectionAsIssued(t *testing.T) {
 		`<dd id="periodicReport.line.expenses.current" class="money">300.00</dd>`,
 		`<dd id="periodicReport.difference" class="money strong">300.00</dd>`,
 		`<dt id="periodicReport.line.surplus.pendingExpenses.label" class="line">مصروفات بانتظار الاعتماد (1)</dt>`,
-		`<dt id="periodicReport.line.partners.0.label" class="line">شريك أ · 100.0000000000%</dt>`,
-		`<dd id="periodicReport.line.partners.total" class="money strong">500.00</dd>`,
 	} {
 		has(t, report, part)
 	}
+	lacks(t, report, "periodicReport.line.partners")
 	has(t, w.browser.Send("GET", "/tab/periodicReport?number=9", nil).Body.String(), `<p id="periodicReport.notFound" class="empty">`)
 	for n := int64(1); ; n++ {
 		answered, failed := w.browser.SendFailing(n, "GET", "/tab/periodicReport?number=1", nil)
@@ -3386,7 +3215,7 @@ func TestWeb_R173_UsersAreForWhoeverManagesThem(t *testing.T) {
 
 func TestWeb_R173_UC008_NewUserAsksWhatTheAppsScreenAsks(t *testing.T) {
 	w := newWorking(t)
-	partner := w.partner("الشريك A", "")
+	other := w.capitalTable("B")
 	w.home()
 	has(t, w.browser.Send("GET", "/tab/users", nil).Body.String(), `hx-get="/tab/newUser"`)
 	form := w.browser.Send("GET", "/tab/newUser", nil).Body.String()
@@ -3397,7 +3226,7 @@ func TestWeb_R173_UC008_NewUserAsksWhatTheAppsScreenAsks(t *testing.T) {
 	lacks(t, form, `seeChosenCapital`)
 	lacks(t, form, `seeAllCapital`)
 	has(t, form, `<p id="newUser.permissions.reportsGroup" class="section-title">`)
-	has(t, form, `<input id="tables.table.`+partner+`.input" type="checkbox" checked data-table name="seen" value="`+partner+`">`)
+	has(t, form, `<input id="tables.table.`+other+`.input" type="checkbox" checked data-table name="seen" value="`+other+`">`)
 	has(t, form, `<input id="tables.table.`+w.table+`.input" type="checkbox" checked data-table name="seen" value="`+w.table+`">`)
 	has(t, form, `<input id="tables.item.`+w.item+`.input" type="checkbox" checked data-item>`)
 	lacks(t, form, `value="ApproveProjects"`)
@@ -3405,7 +3234,7 @@ func TestWeb_R173_UC008_NewUserAsksWhatTheAppsScreenAsks(t *testing.T) {
 
 func TestWeb_R173_UC008_NewUserAddsThePersonWithWhatIsTicked(t *testing.T) {
 	w := newWorking(t)
-	partner := w.partner("الشريك A", "")
+	other := w.capitalTable("B")
 	w.home()
 	typed := func(name string, permissions ...string) url.Values {
 		return url.Values{"name": {"User E"}, "mobile": {""}, "email": {name + "@example.com"}, "roleName": {"محاسب"}, "permission": permissions, "seen": {}}
@@ -3428,23 +3257,23 @@ func TestWeb_R173_UC008_NewUserAddsThePersonWithWhatIsTicked(t *testing.T) {
 	if mobile != "0500000000" {
 		t.Errorf("redix-api #107 R6: a mobile typed in Arabic digits is kept in Western ones, as the app sends it: %q", mobile)
 	}
-	var permissions, unseenPartner, unseen int
+	var permissions, unseenOther, unseen int
 	for query, into := range map[string]*int{
-		"SELECT count(*) FROM project_permissions WHERE user_id = ?":                                &permissions,
-		"SELECT count(*) FROM unseen_partners WHERE user_id = ? AND partner_id = '" + partner + "'": &unseenPartner,
-		"SELECT count(*) FROM unseen_groups WHERE user_id = ? AND subgroup_id = '" + w.table + "'":  &unseen,
+		"SELECT count(*) FROM project_permissions WHERE user_id = ?":                              &permissions,
+		"SELECT count(*) FROM unticked_tables WHERE user_id = ? AND table_id = '" + other + "'":   &unseenOther,
+		"SELECT count(*) FROM unticked_tables WHERE user_id = ? AND table_id = '" + w.table + "'": &unseen,
 	} {
 		if err := read.QueryRow(query, person).Scan(into); err != nil {
 			t.Fatal(query, err)
 		}
 	}
-	if permissions != 2 || unseenPartner != 1 || unseen != 1 {
-		t.Errorf("the new person holds %d permissions, want 2, a retired one dropped; %d unseen partner, %d unseen table", permissions, unseenPartner, unseen)
+	if permissions != 2 || unseenOther != 1 || unseen != 1 {
+		t.Errorf("the new person holds %d permissions, want 2, a retired one dropped; %d and %d unseen tables", permissions, unseenOther, unseen)
 	}
 	seen := typed("user.f", "RecordEntries")
 	seen.Set("seen", w.table)
 	w.browser.Send("POST", "/users/new", seen)
-	if err := read.QueryRow("SELECT count(*) FROM unseen_groups JOIN users ON users.id = unseen_groups.user_id WHERE users.email = 'user.f@example.com' AND subgroup_id = ?", w.table).Scan(&unseen); err != nil || unseen != 0 {
+	if err := read.QueryRow("SELECT count(*) FROM unticked_tables JOIN users ON users.id = unticked_tables.user_id WHERE users.email = 'user.f@example.com' AND table_id = ?", w.table).Scan(&unseen); err != nil || unseen != 0 {
 		t.Errorf("a table left ticked is seen: %d unseen, %v", unseen, err)
 	}
 	has(t, w.browser.Send("POST", "/users/new", typed("user.e", "RecordEntries")).Body.String(), "هذا الشخص في المشروع.")
@@ -3484,7 +3313,7 @@ func tick(id string, ticked bool) string {
 func TestWeb_R173_UC008_PermissionsShowWhatThePersonHoldsAsTheAppsScreen(t *testing.T) {
 	w := newWorking(t)
 	builder := w.member("User B", "")
-	partner := w.partner("الشريك A", "")
+	other := w.capitalTable("B")
 	w.Ask("POST", w.path+"/users/"+builder.String()+"/permissions/RecordEntries", ``, w.token)
 	w.home()
 	has(t, w.browser.Send("GET", "/details/user/"+builder.String(), nil).Body.String(), `hx-get="/tab/userPermissions?user=`+builder.String()+`"`)
@@ -3495,7 +3324,7 @@ func TestWeb_R173_UC008_PermissionsShowWhatThePersonHoldsAsTheAppsScreen(t *test
 	has(t, page, tick("userPermissions.recordEntries", true))
 	has(t, page, tick("userPermissions.manageUsers", false))
 	has(t, page, `hx-post="/user/`+builder.String()+`/permission/RecordEntries"`)
-	has(t, page, `hx-post="/user/`+builder.String()+`/tables?table=`+partner+`"`)
+	has(t, page, `hx-post="/user/`+builder.String()+`/tables?table=`+other+`"`)
 	has(t, page, `hx-post="/user/`+builder.String()+`/tables?table=`+w.table+`"`)
 	has(t, page, tick("tables.table."+w.table, true))
 	lacks(t, page, `value="ApproveProjects"`)
@@ -3505,20 +3334,17 @@ func TestWeb_R173_UC008_PermissionsShowWhatThePersonHoldsAsTheAppsScreen(t *test
 func TestWeb_R173_UC008_EachTickIsKeptAtOnceAsTheAppsScreenKeepsIt(t *testing.T) {
 	w := newWorking(t)
 	builder := w.member("User B", "")
-	partner := w.partner("الشريك A", "")
-	w.Ask("POST", w.path+"/items/"+w.item+"/subgroups", `{"name":"الدور الأول"}`, w.token)
-	var floor string
-	if err := w.Database.Read.QueryRow("SELECT id FROM subgroups WHERE item_id = ? AND name = 'الدور الأول'", w.item).Scan(&floor); err != nil {
-		t.Fatal(err)
-	}
+	other := w.capitalTable("B")
+	w.newTable("الدور الأول")
+	floor := w.one("SELECT id FROM item_tables WHERE name = 'الدور الأول'")
 	w.home()
 	person := "/user/" + builder.String()
 	held := url.Values{"held": {"on"}}
 	given := w.browser.Send("POST", person+"/permission/RecordEntries", held).Body.String()
 	has(t, given, tick("userPermissions.recordEntries", true))
 	has(t, given, `<p id="user.permissionsLine" class="hint details-foot">الصلاحيات: 2</p>`)
-	has(t, w.browser.Send("POST", person+"/tables?table="+partner, nil).Body.String(), tick("tables.table."+partner, false))
-	has(t, w.browser.Send("POST", person+"/tables?table="+partner, held).Body.String(), tick("tables.table."+partner, true))
+	has(t, w.browser.Send("POST", person+"/tables?table="+other, nil).Body.String(), tick("tables.table."+other, false))
+	has(t, w.browser.Send("POST", person+"/tables?table="+other, held).Body.String(), tick("tables.table."+other, true))
 	between := w.browser.Send("POST", person+"/tables?table="+w.table, nil).Body.String()
 	has(t, between, tick("tables.table."+w.table, false))
 	has(t, between, tick("tables.table."+floor, true))
@@ -3594,11 +3420,11 @@ func TestWeb_R173_R112_MyPermissionsShowsWhatTheCallerHoldsAsTheAppsScreen(t *te
 	has(t, found, `id="myPermissions.recordEntries.input"`)
 	lacks(t, found, `id="myPermissions.manageUsers.input"`)
 	w.home()
-	partner := w.partner("الشريك A", "")
+	other := w.capitalTable("B")
 	w.browser.Send("POST", "/user/"+builder.String()+"/tables?table="+w.table, nil)
 	seeing := w.memberBrowser(builder).Send("GET", "/tab/myPermissions", nil).Body.String()
 	has(t, seeing, `<p id="tables.heading.hint" class="hint">التقرير الدوري لمن يرى كل الجداول</p>`)
-	has(t, seeing, `<input id="tables.table.`+partner+`.input" type="checkbox" checked disabled>`)
+	has(t, seeing, `<input id="tables.table.`+other+`.input" type="checkbox" checked disabled>`)
 }
 
 func TestWeb_R173_R112_AskingNeedsAProjectAndAnswersAFailingDatabase(t *testing.T) {
@@ -3801,7 +3627,7 @@ func TestWeb_R174_UC012_CategoriesAndItemsListAsTheAppsScreen(t *testing.T) {
 	has(t, list, `<strong id="categories.name.`+category+`">الحديد</strong>`)
 	has(t, list, `<small id="categories.details.`+category+`" class="hint">البنود: 1</small>`)
 	has(t, list, `<span id="categories.itemName.`+w.item+`">التسليح</span>`)
-	has(t, list, `<small id="categories.itemDetails.`+w.item+`" class="hint">مشتريات</small>`)
+	has(t, list, `<small id="categories.itemDetails.`+w.item+`" class="hint">الجداول: 1</small>`)
 	has(t, list, `data-reorder="/structure/reorder"`)
 	found := w.browser.Send("GET", "/tab/categories?text=التسليح", nil).Body.String()
 	has(t, found, `id="categories.card.`+category+`"`)
@@ -3819,7 +3645,7 @@ func TestWeb_R174_UC012_CategoriesAndItemsListAsTheAppsScreen(t *testing.T) {
 func TestWeb_R193_R18_R19_EachSideShowsItsMainCategoriesAndTheItemsStandingAlone(t *testing.T) {
 	w := newWorking(t)
 	_, empty := w.Ask("POST", w.path+"/categories", `{"name":"المبيعات","isRevenue":true}`, w.token)
-	_, alone := w.NewItem(w.token, w.path, "", "بند مستقل", "purchases")
+	_, alone := w.NewItem(w.token, w.path, "", "بند مستقل", "expenses")
 	aloneID, emptyID := testapi.Field(alone, "id").(string), testapi.Field(empty, "id").(string)
 	w.home()
 	list := w.browser.Send("GET", "/tab/categories", nil).Body.String()
@@ -3856,35 +3682,32 @@ func TestWeb_R174_UC012_CategoriesAndItemsChangeAsTheAppsDialogs(t *testing.T) {
 	has(t, disabled, `id="categories.enable.`+category+`"`)
 	has(t, w.browser.Send("POST", "/structure/category/"+category+"/enable", nil).Body.String(), `id="categories.disable.`+category+`"`)
 	asking := w.browser.Send("GET", "/details/structure/category/"+category+"?asking=item", nil).Body.String()
-	has(t, asking, `<input id="categories.itemType.both.input" type="radio" name="type" value="both" data-side="expenses" checked data-`)
+	has(t, asking, `<input id="categories.itemSide" type="hidden" name="side" value="expenses">`)
 	has(t, asking, `<input id="categories.itemCategory" type="hidden" name="category" value="`+category+`">`)
-	lacks(t, asking, `id="categories.itemType.sale.input"`)
+	lacks(t, asking, `id="categories.side.revenue.input"`)
 	purchases := w.SetID(w.token, w.path, testapi.PurchasesSet)
-	item := w.browser.Send("POST", "/structure/item/new/add", url.Values{"name": {"الصب"}, "type": {"purchases"}, "category": {category}, "set": {purchases}}).Body.String()
+	item := w.browser.Send("POST", "/structure/item/new/add", url.Values{"name": {"الصب"}, "side": {"expenses"}, "category": {category}, "typed": {"on"}, "table": {"0"},
+		"name.0": {""}, "set.0": {purchases}}).Body.String()
 	has(t, item, `<h3 id="item.title">الصب</h3>`)
-	has(t, item, `<dd id="item.type">مشتريات</dd>`)
+	has(t, item, `<dd id="item.tables">الجداول: 1</dd>`)
+	has(t, item, `<dd id="item.side">مصروفات</dd>`)
 	has(t, item, `<dd id="item.category">الخرسانة المسلحة</dd>`)
-	has(t, item, `hx-get="/tab/setColumns?set=`+purchases+`"`)
-	lacks(t, item, `id="item.set.contracts"`)
 	poured := w.one("SELECT id FROM items WHERE name = 'الصب'")
-	has(t, w.browser.Send("POST", "/structure/item/new/add", url.Values{"name": {"رأس مال ثانٍ"}, "type": {"capital"}, "set": {purchases}}).Body.String(),
-		`<p id="item.refusal" class="refusal" role="alert">لهذا المشروع بند رأس المال بالفعل.</p>`)
 	has(t, w.browser.Send("POST", "/structure/item/"+poured+"/rename", url.Values{"name": {"صب الخرسانة"}}).Body.String(), `<h3 id="item.title">صب الخرسانة</h3>`)
-	typing := w.browser.Send("GET", "/details/structure/item/"+poured+"?asking=type", nil).Body.String()
-	has(t, typing, `<input id="categories.itemType.purchases.input" type="radio" name="type" value="purchases" data-side="expenses" checked data-`)
-	has(t, typing, `<select id="item.contractsSet" name="contractsSet">`)
-	lacks(t, typing, `<select id="item.set" name="set">`)
-	lacks(t, typing, `id="categories.itemType.sale.input"`)
-	has(t, w.browser.Send("POST", "/structure/item/"+poured+"/type", url.Values{"type": {"contractorPayments"}, "contractsSet": {w.SetID(w.token, w.path, testapi.PaymentsSet)}}).Body.String(),
-		`<dd id="item.type">دفعات مقاولين</dd>`)
+	has(t, w.browser.Send("GET", "/details/structure/item/"+poured+"?asking=side", nil).Body.String(),
+		`<input id="categories.side.expenses.input" type="radio" name="side" value="expenses" checked>`)
+	has(t, w.browser.Send("POST", "/structure/item/"+poured+"/side", url.Values{"side": {"revenue"}}).Body.String(),
+		`<p id="item.refusal" class="refusal" role="alert">تصنيف المصروفات لبنود المصروفات، وتصنيف الإيرادات لبنود الإيرادات.</p>`)
+	w.browser.Send("POST", "/structure/item/"+poured+"/category", url.Values{"category": {""}})
+	has(t, w.browser.Send("POST", "/structure/item/"+poured+"/side", url.Values{"side": {"revenue"}}).Body.String(), `<dd id="item.side">إيرادات</dd>`)
 	w.sent(100)
-	has(t, w.browser.Send("POST", "/structure/item/"+w.item+"/type", url.Values{"type": {"sale"}}).Body.String(), "هذا البند عليه قيود، فلا يتغير نوعه.")
+	has(t, w.browser.Send("POST", "/structure/item/"+w.item+"/side", url.Values{"side": {"revenue"}}).Body.String(), "هذا البند عليه قيود، فلا يتغيّر جانبه.")
 	has(t, w.browser.Send("POST", "/structure/item/"+poured+"/percentages", url.Values{"held": {"on"}}).Body.String(),
 		`<input id="categories.tablePercentages.input" type="checkbox" name="held" value="on" checked`)
 	if on := w.Count(`SELECT count(*) FROM items WHERE id = '` + poured + `' AND shows_table_percentages = 1`); on != 1 {
 		t.Errorf("the table percentages are kept: %d", on)
 	}
-	has(t, w.browser.Send("POST", "/structure/item/"+poured+"/disable", nil).Body.String(), `<dd id="item.type">معطّل</dd>`)
+	has(t, w.browser.Send("POST", "/structure/item/"+poured+"/disable", nil).Body.String(), `<dd id="item.tables">معطّل</dd>`)
 	has(t, w.browser.Send("POST", "/structure/item/"+poured+"/enable", nil).Body.String(), `id="categories.disableItem"`)
 	for _, path := range []string{"/structure/item/" + poured + "/archive", "/structure/item/" + uuid.NewString() + "/rename", "/structure/category/" + uuid.NewString() + "/rename",
 		"/structure/unit/" + poured + "/rename", "/structure/category/new/rename", "/structure/unit/new/add"} {
@@ -3932,51 +3755,88 @@ func TestWeb_R193_R19_AMainCategoryIsMadeFilledEmptiedAndDeleted(t *testing.T) {
 	}
 }
 
-// redix-api #193 R18: Add item asks a side and its types when the item stands alone, and starts from the sets an item of its type uses; what was
-// typed stays when it is refused.
-func TestWeb_R193_R18_AnItemIsAddedStandingAloneOnItsSide(t *testing.T) {
+// redix-api #193 R18, R21, R24, G13: Add item asks the side of an item standing alone and any number of tables, each with its name and its columns, a
+// contract's its contractor and value in place of its name; another table, one taken away, a tick and another side draw the tables again as typed; kept,
+// the item has them all; refused, what was typed stays.
+func TestWeb_R193_R21_R24_R30_AnItemIsAddedWithItsTablesAContractsAmongThem(t *testing.T) {
 	w := newWorking(t)
+	builder := w.supplier(`{"name":"مقاول أ"}`)
 	w.home()
 	purchases, payments, revenue := w.SetID(w.token, w.path, testapi.PurchasesSet), w.SetID(w.token, w.path, testapi.PaymentsSet), w.SetID(w.token, w.path, testapi.RevenueSet)
 	form := w.browser.Send("GET", "/details/structure/item/new", nil).Body.String()
-	has(t, form, `<input id="categories.side.expenses.input" type="radio" name="side" value="expenses" checked>`)
-	has(t, form, `<input id="categories.itemType.sale.input" type="radio" name="type" value="sale" data-side="revenue" data-contracts-set="`+w.one("SELECT id FROM column_sets ORDER BY sort_order LIMIT 1")+`" data-set="`+revenue+`">`)
-	has(t, form, `choice.value = type.dataset[field]`)
-	has(t, form, `<option id="item.setOption.`+purchases+`" value="`+purchases+`" selected>`+testapi.PurchasesSet+`</option>`)
-	has(t, form, `<option id="item.contractsSetOption.`+payments+`" value="`+payments+`" selected>`+testapi.PaymentsSet+`</option>`)
-	refused := w.browser.Send("POST", "/structure/item/new/add", url.Values{"name": {" "}, "type": {"sale"}, "set": {revenue}}).Body.String()
-	has(t, refused, `<p id="item.refusal" class="refusal" role="alert">أدخل اسماً من 1 إلى 100 حرف.</p>`)
-	has(t, refused, `<input id="categories.itemType.sale.input" type="radio" name="type" value="sale" data-side="revenue" checked data-`)
-	has(t, refused, `<option id="item.setOption.`+revenue+`" value="`+revenue+`" selected>`)
-	added := w.browser.Send("POST", "/structure/item/new/add", url.Values{"name": {"عوائد الإعلان"}, "type": {"otherRevenue"}, "set": {revenue}}).Body.String()
+	for _, part := range []string{`<input id="categories.side.expenses.input" type="radio" name="side" value="expenses" checked hx-get="/details/structure/item/new"`,
+		`<p id="categories.tablesHeading" class="section-title">الجداول</p>`, `<span id="item.table.0.number">جدول 1</span>`,
+		`<label id="item.table.0.name.label" for="item.table.0.name">اسم الجدول</label>`, `<button id="item.table.add" class="quiet-button" type="button"`,
+		`<input id="item.table.0.contract.input" type="checkbox" name="contract.0" value="on" title=`,
+		`<option id="item.table.0.set.option.` + purchases + `" value="` + purchases + `" selected>` + testapi.PurchasesSet + `</option>`} {
+		has(t, form, part)
+	}
+	typed := func(changes ...string) url.Values {
+		values := url.Values{"typed": {"on"}, "name": {"بنود الدرج"}, "side": {"expenses"}, "table": {"0", "1"}, "name.0": {"مواد"}, "set.0": {purchases}, "set.1": {purchases}}
+		for at := 0; at < len(changes); at += 2 {
+			values.Set(changes[at], changes[at+1])
+		}
+		return values
+	}
+	pressed := func(changes ...string) string {
+		return w.browser.Send("GET", "/details/structure/item/new?"+typed(changes...).Encode(), nil).Body.String()
+	}
+	has(t, pressed("press", "add", "at", "0"), `<span id="item.table.2.number">جدول 3</span>`)
+	one := pressed("press", "remove", "at", "0")
+	lacks(t, one, `value="مواد"`)
+	lacks(t, one, `id="item.table.1.fields"`)
+	ticked := pressed("press", "tick", "at", "1", "contract.1", "on")
+	has(t, ticked, `<input id="item.table.0.name" name="name.0" maxlength="100" value="مواد" placeholder="">`)
+	has(t, ticked, `<input id="item.table.1.value" name="value.1"`)
+	has(t, ticked, `<option id="item.table.1.contractor.option.`+builder+`" value="`+builder+`">مقاول أ</option>`)
+	lacks(t, ticked, `id="item.table.1.name"`)
+	lacks(t, pressed("press", "search", "at", "1", "contract.1", "on", "contractorText.1", "لا أحد"), `id="item.table.1.contractor.option.`+builder+`"`)
+	onRevenue := pressed("press", "side", "at", "0", "contract.1", "on", "side", "revenue")
+	lacks(t, onRevenue, `id="item.table.0.contract"`)
+	has(t, onRevenue, `<option id="item.table.1.set.option.`+revenue+`" value="`+revenue+`" selected>`)
+	for _, refused := range [][]string{{"أدخل قيمة عقد أكبر من صفر، بخانتين عشريتين على الأكثر.", "contract.1", "on", "contractor.1", builder, "value.1", "x"},
+		{"اختر مقاولاً من الموردين.", "contract.1", "on", "value.1", "1000"}, {"يوجد جدول بهذا الاسم.", "name.1", "مواد"}, {"أدخل اسماً من 1 إلى 100 حرف.", "name", " "}} {
+		answered := w.browser.Send("POST", "/structure/item/new/add", typed(refused[1:]...)).Body.String()
+		has(t, answered, `<p id="item.refusal" class="refusal" role="alert">`+refused[0]+`</p>`)
+		has(t, answered, `value="مواد"`)
+	}
+	added := w.browser.Send("POST", "/structure/item/new/add", typed("contract.1", "on", "contractor.1", builder, "value.1", "1,000", "set.1", payments)).Body.String()
+	has(t, added, `<dd id="item.tables">الجداول: 2</dd>`)
 	has(t, added, `<dd id="item.category">بلا تصنيف رئيسي</dd>`)
-	_, revenueSide, _ := strings.Cut(added, `id="categories.sideTitle.revenue"`)
+	has(t, added, `>بنود الدرج</span>`)
+	item := w.one("SELECT id FROM items WHERE name = 'بنود الدرج'")
+	tables := w.browser.Send("GET", "/tab/itemTables?item="+item, nil).Body.String()
+	has(t, tables, `">مواد</span>`)
+	has(t, tables, `">مقاول أ</span>`)
+	has(t, tables, `class="hint">عقد · المتبقي 1,000.00 · القيود: 0 · `+testapi.PaymentsSet+`</small>`)
+	unnamed := w.browser.Send("POST", "/structure/item/new/add", url.Values{"typed": {"on"}, "name": {"الدهان"}, "side": {"expenses"}, "table": {"0"}, "name.0": {" "}, "set.0": {purchases}}).Body.String()
+	has(t, unnamed, `<dd id="item.tables">الجداول: 1</dd>`)
+	has(t, w.browser.Send("GET", "/tab/itemTables?item="+w.one("SELECT id FROM items WHERE name = 'الدهان'"), nil).Body.String(), `">الدهان</span>`)
+	income := w.browser.Send("POST", "/structure/item/new/add", url.Values{"name": {"عوائد الإعلان"}, "side": {"revenue"}, "typed": {"on"}}).Body.String()
+	has(t, income, `<dd id="item.tables">الجداول: 0</dd>`)
+	_, revenueSide, _ := strings.Cut(income, `id="categories.sideTitle.revenue"`)
 	has(t, revenueSide, `>عوائد الإعلان</span>`)
-	has(t, w.browser.Send("GET", "/details/structure/category/"+w.one("SELECT id FROM categories WHERE is_revenue = 1 LIMIT 1")+"?asking=item", nil).Body.String(),
-		`<input id="categories.itemType.sale.input" type="radio" name="type" value="sale" data-side="revenue" checked data-`)
+	category := w.browser.Send("GET", "/details/structure/category/"+w.one("SELECT id FROM categories WHERE is_revenue = 1 LIMIT 1")+"?asking=item", nil).Body.String()
+	has(t, category, `<input id="categories.itemSide" type="hidden" name="side" value="revenue">`)
+	lacks(t, category, `id="item.table.0.contract"`)
 }
 
-// redix-api #193 R11, D3, AC-41.3: an item points at column sets, chosen again at any time; its own columns are a copy of a set under its name,
-// which it alone uses.
-func TestWeb_R193_R11_AnItemChoosesItsColumnSetsOrTakesItsOwn(t *testing.T) {
+// redix-api #193 D29: a contract's tick is gray for whoever may not keep the settings, and so are Edit and Delete of a contract's table.
+func TestWeb_R193_D29_AContractsTickIsGrayForWhoeverMayNotKeepTheSettings(t *testing.T) {
 	w := newWorking(t)
-	w.takesContracts()
-	w.home()
-	purchases, payments := w.SetID(w.token, w.path, testapi.PurchasesSet), w.SetID(w.token, w.path, testapi.PaymentsSet)
-	asking := w.browser.Send("GET", "/details/structure/item/"+w.item+"?asking=sets", nil).Body.String()
-	has(t, asking, `<option id="item.setOption.`+purchases+`" value="`+purchases+`" selected>`)
-	has(t, asking, `<option id="item.contractsSetOption.`+payments+`" value="`+payments+`" selected>`)
-	chosen := w.browser.Send("POST", "/structure/item/"+w.item+"/sets", url.Values{"set": {payments}, "contractsSet": {payments}}).Body.String()
-	has(t, chosen, `<button id="item.set.tables.open" class="quiet-button" type="button" hx-get="/tab/setColumns?set=`+payments+`"`)
-	own := w.browser.Send("POST", "/structure/item/"+w.item+"/ownColumns", url.Values{"of": {"tables"}}).Body.String()
-	set := w.one("SELECT id FROM column_sets WHERE name = 'التسليح'")
-	has(t, own, `hx-get="/tab/setColumns?set=`+set+`" hx-target="[id='web.content']">التسليح</button>`)
-	has(t, own, `<button id="item.set.contracts.open" class="quiet-button" type="button" hx-get="/tab/setColumns?set=`+payments+`"`)
-	w.browser.Send("POST", "/structure/item/"+w.item+"/ownColumns", url.Values{"of": {"contracts"}})
-	if sets := w.idsIn("SELECT set_id FROM item_column_sets WHERE item_id = ?", w.item); slices.Contains(sets, payments) {
-		t.Errorf("its contracts' columns become its own: %v", sets)
+	contract := w.contract(w.supplier(`{"name":"مقاول أ"}`), `"value":1000,"isOpenValue":false`)
+	shaper := w.member("User B", "")
+	w.Ask("POST", w.path+"/users/"+shaper.String()+"/permissions/ManageStructure", ``, w.token)
+	browser := w.memberBrowser(shaper)
+	has(t, browser.Send("GET", "/details/structure/item/new", nil).Body.String(), `name="contract.0" value="on" disabled title="إدارة الإعدادات"`)
+	panel := browser.Send("GET", "/details/tables/"+w.item+"/"+contract, nil).Body.String()
+	has(t, panel, `<button id="tables.edit" class="quiet-button" type="button" hx-get="/details/tables/`+w.item+`/`+contract+`?asking=edit" hx-target="[id='web.details']" disabled`)
+	has(t, panel, `<button id="tables.delete" class="quiet-button" type="button" hx-get="/details/tables/`+w.item+`/`+contract+`?asking=delete" hx-target="[id='web.details']" disabled`)
+	lacks(t, browser.Send("GET", "/details/tables/"+w.item+"/"+w.table, nil).Body.String(), ` disabled`)
+	refused := browser.Send("POST", "/tables/"+w.item+"/"+contract+"/delete", nil)
+	if w.Count("SELECT count(*) FROM contracts") != 1 {
+		t.Errorf("a contract's table is removed without ManageSettings: %d %s", refused.Code, refused.Body)
 	}
-	has(t, w.browser.Send("POST", "/structure/item/"+w.item+"/sets", url.Values{"set": {uuid.NewString()}, "contractsSet": {payments}}).Body.String(), `role="alert"`)
 }
 
 // UC-012 AC-39.1, D1, redix-api #193 R18: an item moves among its category's, and a side's lines among their own, and the order is kept, the order
@@ -3984,8 +3844,8 @@ func TestWeb_R193_R11_AnItemChoosesItsColumnSetsOrTakesItsOwn(t *testing.T) {
 func TestWeb_R174_D1_ARowMovesAmongItsOwnAndTheOrderIsKept(t *testing.T) {
 	w := newWorking(t)
 	category := w.categoryOf(w.item)
-	w.NewItem(w.token, w.path, category, "الربط", "purchases")
-	_, alone := w.NewItem(w.token, w.path, "", "بند مستقل", "purchases")
+	w.NewItem(w.token, w.path, category, "الربط", "expenses")
+	_, alone := w.NewItem(w.token, w.path, "", "بند مستقل", "expenses")
 	w.home()
 	inCategory := "SELECT item_id FROM item_categories JOIN items ON items.id = item_categories.item_id WHERE category_id = ? ORDER BY items.sort_order"
 	items := w.idsIn(inCategory, category)
@@ -4081,8 +3941,8 @@ func TestWeb_R193_R11_R9_ColumnSetsAndListsAreMadeRenamedAndDeleted(t *testing.T
 	w.home()
 	frame := w.browser.Send("GET", "/", nil).Body.String()
 	for kind, said := range map[string]struct{ title, tab, opens, used, usedSaid, takenSaid, line string }{
-		"columnSets": {"مجموعات الأعمدة", "/tab/columnSets", "/tab/setColumns?set=", testapi.PurchasesSet, "تستخدمها بنود. اختر لها مجموعة أخرى أولًا.", "توجد مجموعة بهذا الاسم.",
-			"الأعمدة: 2 · البنود: 0"},
+		"columnSets": {"مجموعات الأعمدة", "/tab/columnSets", "/tab/setColumns?set=", testapi.PurchasesSet, "تستخدمها جداول. اختر لها مجموعة أخرى أولًا.", "توجد مجموعة بهذا الاسم.",
+			"الأعمدة: 2 · الجداول: 0"},
 		"lists": {"القوائم", "/tab/lists", "/tab/listChoices?list=", "نوع القيد", "يستخدمها عمود.", "توجد قائمة بهذا الاسم.", ""},
 	} {
 		has(t, frame, `hx-get="`+said.tab+`"`)
@@ -4129,7 +3989,7 @@ func TestWeb_R174_UC013_ColumnsListAsTheAppsScreen(t *testing.T) {
 	w := newWorking(t)
 	w.home()
 	set := w.SetID(w.token, w.path, testapi.PurchasesSet)
-	has(t, w.browser.Send("GET", "/details/structure/item/"+w.item, nil).Body.String(), `hx-get="/tab/setColumns?set=`+set+`"`)
+	has(t, w.browser.Send("GET", "/details/tables/"+w.item+"/"+w.table, nil).Body.String(), `hx-get="/tab/setColumns?set=`+set+`"`)
 	list := w.browser.Send("GET", "/tab/setColumns?set="+set, nil).Body.String()
 	has(t, list, `<h2 id="columns.title">الأعمدة · `+testapi.PurchasesSet+`</h2>`)
 	has(t, list, `<p id="columns.hint" class="hint wide">اسحب لتغيير الترتيب.</p>`)
@@ -4186,7 +4046,7 @@ func TestWeb_R174_UC013_NewEditAndDeleteAColumnAsTheAppsDialogs(t *testing.T) {
 	kind := w.browser.Send("GET", "/details"+page+"/"+w.Column(w.token, w.path, testapi.PurchasesSet, "نوع القيد")["id"].(string), nil).Body.String()
 	has(t, kind, `<dd id="column.choices">شراء (يضيف إلى المبلغ (+)) · مرتجع (يطرح من المبلغ (−))</dd>`)
 	has(t, w.browser.Send("GET", "/details"+page+"/"+note+"?asking=delete", nil).Body.String(),
-		`<p id="column.deleteQuestion.0" class="section-title">حذف «ملاحظة»؟ يُحذف من البنود (`+strconv.Itoa(w.Count("SELECT count(*) FROM item_column_sets WHERE set_id = ?", set))+`)، وتُحذف قيمته من القيود (0). يبقى ما كان في السجل.</p>`)
+		`<p id="column.deleteQuestion.0" class="section-title">حذف «ملاحظة»؟ يُحذف من الجداول (`+strconv.Itoa(w.Count("SELECT count(*) FROM item_tables WHERE set_id = ?", set))+`)، وتُحذف قيمته من القيود (0). يبقى ما كان في السجل.</p>`)
 	lacks(t, w.browser.Send("POST", page+"/"+note+"/delete", nil).Body.String(), `id="columns.row.`+note+`"`)
 	if left := w.Count("SELECT count(*) FROM set_columns WHERE id = ?", note); left != 0 {
 		t.Errorf("a deleted column is gone: %d left", left)
@@ -4331,52 +4191,83 @@ func TestWeb_R174_UC012_TablesListAsTheAppsScreen(t *testing.T) {
 	has(t, tables, `<button id="tables.add" class="primary small" type="button" hx-get="/details/tables/`+w.item+`/new" hx-target="[id='web.details']">`)
 	has(t, tables, `<tr id="tables.row.`+w.table+`" data-id="`+w.table+`" draggable="true"`)
 	has(t, tables, `<span id="tables.name.`+w.table+`">التسليح</span>`)
-	has(t, tables, `<small id="tables.details.`+w.table+`" class="hint">مشتريات · 0</small>`)
+	has(t, tables, `<small id="tables.details.`+w.table+`" class="hint">القيود: 0 · `+testapi.PurchasesSet+`</small>`)
 	has(t, tables, `data-reorder="/tables/`+w.item+`/reorder"`)
-	lacks(t, w.browser.Send("GET", "/details/tables/"+w.item+"/"+w.table, nil).Body.String(), `id="tables.rename"`)
 	searched := w.browser.Send("GET", "/tab/itemTables?item="+w.item+"&text=nothing-here", nil).Body.String()
 	has(t, searched, `<p id="tables.empty" class="empty">لا يوجد جدول مطابق.</p>`)
 	lacks(t, w.browser.Send("GET", "/tab/itemTables?item="+w.item+"&text=التسليح", nil).Body.String(), `draggable="true"`)
-	var sale string
-	if err := w.Database.Read.QueryRow("SELECT items.id FROM items  WHERE items.project_id = ? AND items.type = 3 LIMIT 1", w.id).Scan(&sale); err != nil {
-		t.Fatal(err)
-	}
-	revenue := w.browser.Send("GET", "/tab/itemTables?item="+sale, nil).Body.String()
-	has(t, revenue, `hx-target="[id='web.details']" disabled>`)
-	has(t, revenue, "إيرادات · 0")
+	other := w.capitalTable("B")
+	capital := w.capitalItem()
+	listed := w.browser.Send("GET", "/tab/itemTables?item="+capital, nil).Body.String()
+	has(t, listed, `<button id="tables.add" class="primary small" type="button" hx-get="/details/tables/`+capital+`/new" hx-target="[id='web.details']">`)
+	has(t, listed, `<span id="tables.name.`+other+`">B</span>`)
+	has(t, listed, `class="hint">القيود: 0 · `+testapi.CapitalSet+`</small>`)
+	panel := w.browser.Send("GET", "/details/tables/"+capital+"/"+other, nil).Body.String()
+	has(t, panel, `id="tables.edit"`)
+	has(t, panel, `id="tables.delete"`)
+	has(t, w.browser.Send("GET", "/details/tables/"+capital+"/"+other+"?asking=edit", nil).Body.String(), `id="table.0.name"`)
 	lacks(t, w.browser.Send("GET", "/tab/itemTables?item="+uuid.NewString(), nil).Body.String(), `id="tables.hint"`)
 }
 
-func TestWeb_R174_UC012_NewSubgroupRenameAndDeleteAsTheAppsDialogs(t *testing.T) {
+// redix-api #193 R22, R23, R24, R30, D30: Add table asks a name, columns and whether it is a contract; Edit changes them, a table turned into a contract
+// and back while nothing is recorded in it; its columns open, or become its own; Delete is asked first.
+func TestWeb_R193_R22_R23_R24_ATableIsAddedChangedMovedAndRemovedAsTheAppsDialogs(t *testing.T) {
 	w := newWorking(t)
+	builder := w.supplier(`{"name":"مقاول أ"}`)
 	w.home()
 	page := "/tables/" + w.item
-	has(t, w.browser.Send("GET", "/details/tables/"+w.item+"/new", nil).Body.String(), `<form id="table.form" class="details-form" hx-post="/tables/`+w.item+`/new/add"`)
-	has(t, w.browser.Send("POST", page+"/new/add", url.Values{"name": {" "}}).Body.String(), `<p id="table.refusal" class="refusal" role="alert">أدخل اسماً من 1 إلى 100 حرف.</p>`)
-	added := w.browser.Send("POST", page+"/new/add", url.Values{"name": {"الدور الأول"}}).Body.String()
+	purchases, payments := w.SetID(w.token, w.path, testapi.PurchasesSet), w.SetID(w.token, w.path, testapi.PaymentsSet)
+	typed := func(changes ...string) url.Values {
+		values := url.Values{"typed": {"on"}, "table": {"0"}, "name.0": {"الدور الأول"}, "set.0": {purchases}}
+		for at := 0; at < len(changes); at += 2 {
+			values.Set(changes[at], changes[at+1])
+		}
+		return values
+	}
+	asking := w.browser.Send("GET", "/details/tables/"+w.item+"/new", nil).Body.String()
+	has(t, asking, `<form id="table.form" class="details-form" hx-post="/tables/`+w.item+`/new/add"`)
+	has(t, asking, `<input id="table.0.name" name="name.0" maxlength="100" value="" placeholder="التسليح">`)
+	lacks(t, asking, `id="table.add"`)
+	lacks(t, asking, `id="table.0.number"`)
+	has(t, w.browser.Send("POST", page+"/new/add", typed("name.0", " ")).Body.String(), `<p id="table.refusal" class="refusal" role="alert">يوجد جدول بهذا الاسم.</p>`)
+	added := w.browser.Send("POST", page+"/new/add", typed()).Body.String()
 	has(t, added, `<h3 id="table.title">الدور الأول</h3>`)
 	has(t, added, `<div id="web.content" hx-swap-oob="innerHTML">`)
-	var floor string
-	if err := w.Database.Read.QueryRow("SELECT id FROM subgroups WHERE item_id = ? AND name = 'الدور الأول'", w.item).Scan(&floor); err != nil {
-		t.Fatal(err)
-	}
-	has(t, added, `id="tables.rename"`)
-	has(t, w.browser.Send("GET", "/details/tables/"+w.item+"/"+floor+"?asking=rename", nil).Body.String(), `<input id="table.name" name="name" required maxlength="100" value="الدور الأول" autofocus>`)
-	has(t, w.browser.Send("POST", page+"/"+floor+"/rename", url.Values{"name": {"الدور الثاني"}}).Body.String(), `<h3 id="table.title">الدور الثاني</h3>`)
-	has(t, w.browser.Send("POST", page+"/"+w.table+"/rename", url.Values{"name": {"العام"}}).Body.String(), "المجموعة العامة للبند لا يُعدَّل اسمها ولا تُحذف.")
-	order := w.idsIn("SELECT id FROM subgroups WHERE item_id = ? ORDER BY sort_order", w.item)
+	floor := w.one("SELECT id FROM item_tables WHERE name = 'الدور الأول'")
+	one := page + "/" + floor
+	has(t, added, `<button id="tables.edit" class="quiet-button" type="button" hx-get="/details`+one+`?asking=edit"`)
+	has(t, w.browser.Send("GET", "/details"+one+"?asking=edit", nil).Body.String(), `<input id="table.0.name" name="name.0" maxlength="100" value="الدور الأول" placeholder="التسليح">`)
+	has(t, w.browser.Send("POST", one+"/edit", typed("name.0", "الدور الثاني", "set.0", payments)).Body.String(), `<span id="table.columns.name">`+testapi.PaymentsSet+`</span>`)
+	has(t, w.browser.Send("GET", "/details"+one, nil).Body.String(), `<button id="table.columns.open" class="quiet-button" type="button" hx-get="/tab/setColumns?set=`+payments+`" hx-target="[id='web.content']">إعداد الأعمدة</button>`)
+	own := w.browser.Send("POST", one+"/own", nil).Body.String()
+	has(t, own, `<span id="table.columns.name">الدور الثاني</span>`)
+	has(t, w.browser.Send("POST", one+"/edit", typed("name.0", "التسليح")).Body.String(), "يوجد جدول بهذا الاسم.")
+	has(t, w.browser.Send("POST", one+"/edit", typed("contract.0", "on", "contractor.0", builder)).Body.String(), "أدخل قيمة عقد أكبر من صفر")
+	agreed := w.browser.Send("POST", one+"/edit", typed("contract.0", "on", "contractor.0", builder, "value.0", "1000")).Body.String()
+	has(t, agreed, `<h3 id="table.title">مقاول أ</h3>`)
+	has(t, agreed, `<dd id="table.holds">عقد · المتبقي 1,000.00 · القيود: 0</dd>`)
+	contractForm := w.browser.Send("GET", "/details"+one+"?asking=edit", nil).Body.String()
+	has(t, contractForm, `name="contract.0" value="on" checked`)
+	has(t, contractForm, `<option id="table.0.contractor.option.none" value="">مقاول أ</option>`)
+	has(t, contractForm, `value="1000"`)
+	has(t, w.browser.Send("POST", one+"/edit", typed("contract.0", "on", "openValue.0", "on")).Body.String(), `<dd id="table.holds">عقد مفتوح القيمة · القيود: 0</dd>`)
+	has(t, w.browser.Send("POST", one+"/edit", typed("name.0", "الدور الثاني")).Body.String(), `<h3 id="table.title">الدور الثاني</h3>`)
+	w.sent(100)
+	has(t, w.browser.Send("POST", page+"/"+w.table+"/edit", typed("contract.0", "on", "contractor.0", builder, "value.0", "1000")).Body.String(), "في هذا الجدول قيود")
+	has(t, w.browser.Send("POST", page+"/"+w.table+"/delete", nil).Body.String(), `<p id="table.refusal" class="refusal" role="alert">في هذا الجدول قيود`)
+	order := w.idsIn("SELECT id FROM item_tables WHERE item_id = ? ORDER BY sort_order", w.item)
 	slices.Reverse(order)
 	w.browser.Send("POST", page+"/reorder", url.Values{"ids": {strings.Join(order, ",")}})
-	if again := w.idsIn("SELECT id FROM subgroups WHERE item_id = ? ORDER BY sort_order", w.item); !slices.Equal(again, order) {
+	if again := w.idsIn("SELECT id FROM item_tables WHERE item_id = ? ORDER BY sort_order", w.item); !slices.Equal(again, order) {
 		t.Errorf("the tables keep their new order: %v", again)
 	}
 	has(t, w.browser.Send("POST", page+"/reorder", url.Values{"ids": {order[0]}}).Body.String(), `<p id="tables.refusal" class="refusal wide" role="alert">تغيّرت القائمة. حاول مرة أخرى.</p>`)
-	has(t, w.browser.Send("GET", "/details/tables/"+w.item+"/"+floor+"?asking=delete", nil).Body.String(), `<p id="table.deleteQuestion" class="section-title">حذفه؟</p>`)
+	has(t, w.browser.Send("GET", "/details/tables/"+w.item+"/"+floor+"?asking=delete", nil).Body.String(), `<p id="table.deleteQuestion.0" class="section-title">حذفه؟</p>`)
 	deleted := w.browser.Send("POST", page+"/"+floor+"/delete", nil).Body.String()
 	lacks(t, deleted, `id="tables.row.`+floor+`"`)
 	has(t, deleted, `<div id="web.content" hx-swap-oob="innerHTML">`)
-	for _, path := range []string{page + "/" + w.table + "/archive", page + "/" + uuid.NewString() + "/rename", "/tables/" + uuid.NewString() + "/new/add", "/tables/x/new/add",
-		page + "/new/rename"} {
+	for _, path := range []string{page + "/" + w.table + "/archive", page + "/" + uuid.NewString() + "/edit", "/tables/" + uuid.NewString() + "/new/add", "/tables/x/new/add",
+		page + "/new/edit"} {
 		if code := w.browser.Send("POST", path, url.Values{"name": {"x"}}).Code; code != http.StatusNotFound {
 			t.Errorf("%s: %d", path, code)
 		}
@@ -4396,19 +4287,20 @@ func TestWeb_R174_UC012_TablesAreForWhoeverShapesTheStructure(t *testing.T) {
 	builder := w.member("User B", "")
 	browser := w.memberBrowser(builder)
 	if code := browser.Send("POST", "/tables/"+w.item+"/new/add", url.Values{"name": {"x"}}).Code; code != http.StatusForbidden {
-		t.Errorf("a new subgroup without ManageStructure: %d", code)
+		t.Errorf("a new table without ManageStructure: %d", code)
 	}
 	if code := browser.Send("POST", "/tables/"+w.item+"/reorder", nil).Code; code != http.StatusForbidden {
 		t.Errorf("an order without ManageStructure: %d", code)
 	}
 	if code := browser.Send("GET", "/details/tables/"+w.item+"/new", nil).Code; code != http.StatusNotFound {
-		t.Errorf("a subgroup's form without ManageStructure: %d", code)
+		t.Errorf("a table's form without ManageStructure: %d", code)
 	}
+	set := w.SetID(w.token, w.path, testapi.PurchasesSet)
 	w.home()
 	for _, ask := range []struct{ method, path string }{{"GET", "/tab/itemTables?item=" + w.item}, {"GET", "/details/tables/" + w.item + "/new"},
-		{"POST", "/tables/" + w.item + "/new/add"}, {"POST", "/tables/" + w.item + "/reorder"}} {
+		{"POST", "/tables/" + w.item + "/new/add"}, {"POST", "/tables/" + w.item + "/reorder"}, {"POST", "/tables/" + w.item + "/" + w.table + "/own"}} {
 		for n := int64(1); ; n++ {
-			answered, failed := w.browser.SendFailing(n, ask.method, ask.path, url.Values{"name": {"الدور الأول"}, "ids": {w.table}})
+			answered, failed := w.browser.SendFailing(n, ask.method, ask.path, url.Values{"typed": {"on"}, "table": {"0"}, "name.0": {"الدور الأول"}, "set.0": {set}, "ids": {w.table}})
 			if !failed {
 				break
 			}
@@ -4858,18 +4750,12 @@ func TestWeb_R175_UC006_RegisteredProjectsAreApprovedOrRejectedAsTheAppsScreen(t
 	}
 }
 
-func TestWeb_R174_UC012_TablesNameAContractsAndAPartnersKindAsTheApps(t *testing.T) {
+func TestWeb_R174_UC012_TablesNameAContractAsTheApps(t *testing.T) {
 	w := newWorking(t)
 	contractor := w.supplier(`{"name":"مقاول أ"}`)
 	contract := w.contract(contractor, `"value":1000,"isOpenValue":false`)
-	partner := w.partner("الشريك A", "")
-	var capital string
-	if err := w.Database.Read.QueryRow("SELECT items.id FROM items  WHERE items.project_id = ? AND items.type = 6", w.id).Scan(&capital); err != nil {
-		t.Fatal(err)
-	}
 	w.home()
-	has(t, w.browser.Send("GET", "/tab/itemTables?item="+w.item, nil).Body.String(), `<small id="tables.details.`+contract+`" class="hint">دفعات عقد · 0</small>`)
-	has(t, w.browser.Send("GET", "/tab/itemTables?item="+capital, nil).Body.String(), `<small id="tables.details.`+partner+`" class="hint">رأس المال · 0</small>`)
+	has(t, w.browser.Send("GET", "/tab/itemTables?item="+w.item, nil).Body.String(), `<small id="tables.details.`+contract+`" class="hint">عقد · المتبقي 1,000.00 · القيود: 0 · `+testapi.PaymentsSet+`</small>`)
 }
 
 func TestWeb_R175_SettingsFormsNeedASessionAndAnswerAFailingDatabase(t *testing.T) {
@@ -5033,7 +4919,7 @@ func TestWeb_R175_UC064_DocumentsNeedASessionAndAnswerAFailingDatabase(t *testin
 
 // projectFile is a project file adding one column set, and holding one actual balance of the working project's account, written as balance.
 func projectFile(balance string) []byte {
-	return fmt.Appendf(nil, `{"format":"redix.project","version":2,"project":"مشروع A","report":{"number":0},
+	return fmt.Appendf(nil, `{"format":"redix.project","version":3,"project":"مشروع A","report":{"number":0},
 		"columnSets":[{"name":"أعمدة الموقع","columns":[{"name":"التاريخ","holds":"entryDate"},{"name":"المبلغ","holds":"entryAmount"}]}],
 		"accounts":[{"name":"حساب المؤسسة","type":"bank","actualBalance":%s}]}`, balance)
 }
@@ -5213,13 +5099,9 @@ func TestWeb_R175_D3_AContractsDocumentsAndAMovementsReceiptAreHandedOverFromThe
 	if code >= 300 {
 		t.Fatalf("uploading the receipt: %d %v", code, receipt)
 	}
-	partner := w.partner("الشريك A", "")
-	var capital string
-	if err := w.Database.Read.QueryRow("SELECT items.id FROM items  WHERE items.project_id = ? AND items.type = 6", w.id).Scan(&capital); err != nil {
-		t.Fatal(err)
-	}
+	other := w.capitalTable("B")
 	movement := uuid.Must(uuid.NewV7()).String()
-	body := `{"id":"` + movement + `","itemId":"` + capital + `","tableId":"` + partner + `","date":"2026-11-10","amount":500,"accountId":"` + w.account +
+	body := `{"id":"` + movement + `","itemId":"` + w.capitalItem() + `","tableId":"` + other + `","date":"2026-11-10","amount":500,"accountId":"` + w.account +
 		`","description":"","columnValues":{},"attachmentId":"` + receipt["id"].(string) + `","submit":true}`
 	if code, answer := w.Ask("POST", w.path+"/entries", body, w.token); code != http.StatusCreated {
 		t.Fatalf("the movement: %d %v", code, answer)
@@ -5233,7 +5115,6 @@ func TestWeb_R175_D3_AContractsDocumentsAndAMovementsReceiptAreHandedOverFromThe
 	}
 	contract := w.contract(w.supplier(`{"name":"مقاول أ"}`), `"value":1000,"isOpenValue":false,"attachmentIds":["`+document["id"].(string)+`"]`)
 	w.home()
-	lacks(t, w.browser.Send("GET", "/details/partner/"+partner, nil).Body.String(), `movements.row.`+movement)
 	movementPanel := w.browser.Send("GET", "/details/entry/"+movement, nil).Body.String()
 	has(t, movementPanel, `<a id="entry.file.0" class="file" href="/attachment/`+receipt["id"].(string)+`" download="receipt.png">receipt.png</a>`)
 	has(t, movementPanel, `<img id="entry.file.0.picture" class="file-picture" src="/attachment/`+receipt["id"].(string)+`" alt="receipt.png">`)
@@ -5260,8 +5141,8 @@ func typedFields(typed url.Values) map[string]string {
 func TestWeb_R357_ARevenueEntryOffersTheActiveAccountsRecordingTakes(t *testing.T) {
 	w := newWorking(t)
 	var item, table string
-	if err := w.Database.Read.QueryRow(`SELECT items.id, subgroups.id FROM items
-		JOIN subgroups ON subgroups.item_id = items.id WHERE items.project_id = ? AND items.type = 3`, w.id).Scan(&item, &table); err != nil {
+	if err := w.Database.Read.QueryRow(`SELECT items.id, item_tables.id FROM items
+		JOIN item_tables ON item_tables.item_id = items.id WHERE items.project_id = ? AND items.name = 'البيع'`, w.id).Scan(&item, &table); err != nil {
 		t.Fatal(err)
 	}
 	if code, answer := w.Ask("POST", w.path+"/accounts", `{"name":"حساب مغلق","type":"bank"}`, w.token); code >= 300 {
@@ -5315,20 +5196,19 @@ func TestWeb_R175_D3_AddEntryKeepsTheFileItTakesAsTheAppsInvoiceSection(t *testi
 
 func TestWeb_R175_D3_NewContractKeepsTheDocumentsItTakesAsTheAppsDialog(t *testing.T) {
 	w := newWorking(t)
-	w.takesContracts()
 	contractor := w.supplier(`{"name":"مقاول أ"}`)
 	w.home()
 	form := w.browser.Send("GET", "/details/contract/new", nil).Body.String()
 	has(t, form, `hx-post="/contract" hx-encoding="multipart/form-data"`)
 	has(t, form, `<input id="contracts.documents" name="file" type="file" multiple>`)
-	refused := w.browser.SendFile("/contract", "terms.docx", []byte("the terms"), map[string]string{"item": w.item, "value": "1000"}).Body.String()
+	refused := w.browser.SendFile("/contract", "terms.docx", []byte("the terms"), map[string]string{"item": w.item, "set": w.SetID(w.token, w.path, testapi.PaymentsSet), "value": "1000"}).Body.String()
 	has(t, refused, `id="contract.refusal"`)
 	var kept string
 	if err := w.Database.Read.QueryRow("SELECT id FROM attachments WHERE project_id = ? AND file_name = 'terms.docx'", w.id).Scan(&kept); err != nil {
 		t.Fatal(err)
 	}
 	has(t, refused, `<input type="hidden" name="document" value="`+kept+`"> <small id="contracts.added.`+kept+`" class="hint">terms.docx</small>`)
-	saved := w.browser.Send("POST", "/contract", url.Values{"contractor": {contractor}, "item": {w.item}, "value": {"1000"}, "document": {kept}}).Body.String()
+	saved := w.browser.Send("POST", "/contract", url.Values{"contractor": {contractor}, "item": {w.item}, "set": {w.SetID(w.token, w.path, testapi.PaymentsSet)}, "value": {"1000"}, "document": {kept}}).Body.String()
 	has(t, saved, `<a id="contract.document.`+kept+`" class="file" href="/attachment/`+kept+`" download="terms.docx">terms.docx</a>`)
 	var contract string
 	if err := w.Database.Read.QueryRow("SELECT id FROM contracts WHERE supplier_id = ?", contractor).Scan(&contract); err != nil {
@@ -5409,7 +5289,7 @@ func TestWeb_R180_EveryPagesSearchIsFoldedUntilAskedFor(t *testing.T) {
 	w.sent(30)
 	w.sent(40)
 	w.home()
-	for _, tab := range []string{"entries", "approvals", "approvalHistory", "accountHistory", "partnerHistory", "projectHistory", "myHistory", "contracts",
+	for _, tab := range []string{"entries", "approvals", "approvalHistory", "accountHistory", "projectHistory", "myHistory", "contracts",
 		"suppliers", "users", "categories", "documents", "notifications", "myPermissions", "expenses"} {
 		closed := w.browser.Send("GET", "/tab/"+tab, nil).Body.String()
 		lacks(t, closed, `class="filters"`)
@@ -5460,13 +5340,15 @@ func TestWeb_R180_AnItemReportsSearchKeepsItsItem(t *testing.T) {
 	has(t, w.browser.Send("GET", "/tab/itemReport?contract=&item="+w.item+"&table=&search=on&opened=1", nil).Body.String(), `id="itemReport.filters"`)
 }
 
-// A capital movement is titled on the lists by its partner, as the app titles its cards; anything else by its item (redix-api #166).
-func TestWeb_R166_ACapitalMovementIsTitledByItsPartner(t *testing.T) {
+// redix-api #193 R38: the entries list names each entry by its table with its sheet in brackets, as Add entry does, and one name when they are the same.
+func TestWeb_R193_R38_AnEntryIsNamedByItsTable(t *testing.T) {
 	w := newWorking(t)
-	partner := w.partner("شريك أ", "")
-	w.capitalIn(partner, 500, "دفعة")
+	w.capitalIn(w.capitalTable("شريك أ"), 500, "دفعة")
+	w.sent(30)
 	w.home()
-	has(t, w.browser.Send("GET", "/tab/entries", nil).Body.String(), `>شريك أ</td>`)
+	listed := w.browser.Send("GET", "/tab/entries", nil).Body.String()
+	has(t, listed, `>شريك أ (رأس المال)</td>`)
+	has(t, listed, `>التسليح</td>`)
 }
 
 // Confirming a new email with the database failing after the code is taken answers 500, the email kept (UC-010).
@@ -5487,18 +5369,15 @@ func TestWeb_R175_UC010_ConfirmingAnEmailAnswersAFailingDatabaseWith500(t *testi
 	}
 }
 
-// #184 D2, D3 (the owner, 24 Nov 2026): on a person's Permissions, every table stands gray for someone who manages the users, and a partner's
-// own table for that partner, the hint saying why: they see them whatever is ticked.
-func TestWeb_R184_ThePermissionsOfAManagerOrAPartnerShowTheTablesTheyAlwaysSeeGray(t *testing.T) {
+// #184 D2 (the owner, 24 Nov 2026): on a person's Permissions, every table stands gray for someone who manages the users, the hint saying why: they see
+// them whatever is ticked.
+func TestWeb_R184_ThePermissionsOfAManagerShowTheTablesTheyAlwaysSeeGray(t *testing.T) {
 	w := newWorking(t)
 	builder := w.member("User B", "")
-	own := w.partner("الشريك B", builder.String())
-	other := w.partner("الشريك C", "")
+	other := w.capitalTable("B")
 	w.home()
 	page := w.browser.Send("GET", "/tab/userPermissions?user="+builder.String(), nil).Body.String()
-	has(t, page, `<input id="tables.table.`+own+`.input" type="checkbox" checked disabled>`)
 	has(t, page, `hx-post="/user/`+builder.String()+`/tables?table=`+other+`"`)
-	has(t, page, "يرى الشريك جدوله دائماً.")
 	w.Ask("POST", w.path+"/users/"+builder.String()+"/permissions/ManageUsers", ``, w.token)
 	managing := w.browser.Send("GET", "/tab/userPermissions?user="+builder.String(), nil).Body.String()
 	has(t, managing, `<input id="tables.table.`+other+`.input" type="checkbox" checked disabled>`)

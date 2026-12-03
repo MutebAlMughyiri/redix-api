@@ -30,7 +30,7 @@ type reportSection struct {
 }
 
 // periodicSections are a periodic report's sections in the app's order (PeriodicReportScreen): the accounts and what they hold, the expenses
-// against the previous report's, the revenue by category, the expenses by category, the surplus with what waits, and the partners' capital.
+// against the previous report's, the revenue by category, the expenses by category, and the surplus with what waits.
 func periodicSections(p page, report reports.Snapshot) []reportSection {
 	line := func(section, name, label string, amount fixed.Total) reportLine {
 		return reportLine{id: "periodicReport.line." + section + "." + name, label: label, amount: amount}
@@ -65,16 +65,11 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 		surplus.lines = append(surplus.lines, line("surplus", "pendingRevenue",
 			p.words.Of("reports.pendingRevenue")+" ("+strconv.FormatInt(report.PendingRevenueCount, 10)+")", report.PendingRevenueAmount))
 	}
-	partners := reportSection{name: "partners", title: p.words.Of("reports.partners")}
-	for at, partner := range report.Partners {
-		partners.lines = append(partners.lines, line("partners", strconv.Itoa(at), partner.Name+" · "+shareOf(partner.SharePercent), partner.Balance))
-	}
-	partners.lines = append(partners.lines, strong("periodicReport.line.partners.total", p.words.Of("capital.total"), report.CapitalTotal))
 	return []reportSection{accounts, {name: "expenses", title: p.words.Of("summary.expenses"), lines: []reportLine{
 		line("expenses", "previous", p.words.Of("reports.previous"), report.PreviousExpenses),
 		line("expenses", "current", p.words.Of("reports.current"), report.Expenses),
 		strong("periodicReport.difference", p.words.Of("reports.difference"), report.ExpensesDifference),
-	}}, revenue, categories, surplus, partners}
+	}}, revenue, categories, surplus}
 }
 
 // periodicReportShown is a periodic report as it was issued, as the caller may see it, and the day it was issued in the project's time zone.
@@ -94,7 +89,7 @@ func (s site) periodicReportTab(r *http.Request, p page) (templ.Component, error
 	}
 	read := s.Database.Queries()
 	number, _ := strconv.ParseInt(r.URL.Query().Get("number"), 10, 64)
-	report, found, err := reports.PeriodicReportOf(r.Context(), read, p.project.ID, number, p.caller.Access)
+	report, found, err := reports.PeriodicReportOf(r.Context(), read, p.project.ID, number)
 	shown.report, shown.found, shown.location = report, found, p.location()
 	return periodicReportPage(p, shown), err
 }

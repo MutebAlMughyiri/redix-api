@@ -500,15 +500,6 @@ func (r Range) Center() Range {
 // Wrap wraps the range's text.
 func (r Range) Wrap() Range { return r.each(func(cell *Cell, _, _ int) { cell.look.wrap = true }) }
 
-// UnderlineHair draws a hair line under the range.
-func (r Range) UnderlineHair() Range {
-	return r.each(func(cell *Cell, row, _ int) {
-		if row == r.bottom {
-			cell.look.bottom = hair
-		}
-	})
-}
-
 // AsTitle is a table's title row: gray, a medium line round it, centered.
 func (r Range) AsTitle() Range { return r.Fill(Gray).outline(medium).Center() }
 

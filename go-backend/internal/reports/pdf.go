@@ -19,13 +19,13 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
-// The reports as PDFs (UC-054, FR-33, FR-45, PeriodicReportFiles): the periodic report's summary laid out as report 23, then the capital and every
-// item drawn from the very tables its workbook writes (findings row 130); an item's or a contract's report alone; and the contracts with what each
+// The reports as PDFs (UC-054, FR-33, FR-45, PeriodicReportFiles): the periodic report's summary laid out as report 23, then every item
+// drawn from the very tables its workbook writes (findings row 130); an item's or a contract's report alone; and the contracts with what each
 // has left. Words are the statement's own Arabic, as report 23 prints them.
 
 const pdfType = "application/pdf"
 
-// periodicDocumentOf is the periodic report as a PDF's pages: the summary, then a page per item, رأس المال among them.
+// periodicDocumentOf is the periodic report as a PDF's pages: the summary, then a page per item.
 func periodicDocumentOf(report Snapshot, words waitingWords, zone string) statement.Document {
 	document := statement.Document{Pages: []statement.Page{summaryPage(report, words, zone)}}
 	for _, item := range report.Items {
@@ -34,8 +34,8 @@ func periodicDocumentOf(report Snapshot, words waitingWords, zone string) statem
 	return document
 }
 
-// summaryPage is the report's summary as report 23 lays it out: the accounts, the expenses against the previous report's, the revenue, the expenses
-// by category, the surplus and the reconciliation, what waits, and each category's items that hold anything.
+// summaryPage is the report's summary as report 23 lays it out: the accounts, the expenses against the previous report's, the revenue and the expenses
+// by category, the surplus and the reconciliation, and what waits.
 func summaryPage(report Snapshot, words waitingWords, zone string) statement.Page {
 	issuedAt := report.IssuedAt.In(zones.Location(zone))
 	page := statement.Page{Title: fmt.Sprintf("%s · تقرير رقم %d · %s", report.ProjectName, report.Number, issuedAt.Format("02.01.2006 15:04")), TitleSize: 14}
@@ -65,26 +65,13 @@ func summaryPage(report Snapshot, words waitingWords, zone string) statement.Pag
 	if report.PendingRevenueCount > 0 {
 		add(statement.AmountLine(fmt.Sprintf("%s (%d)", words.revenue, report.PendingRevenueCount), report.PendingRevenueAmount.Number(), false))
 	}
-	for _, category := range report.Categories {
-		var lines []statement.Block
-		for _, item := range category.Items {
-			if item.Total.Number() != 0 {
-				lines = append(lines, statement.AmountLine(item.Name, item.Total.Number(), false))
-			}
-		}
-		if len(lines) > 0 && !category.StandsAlone {
-			add(statement.Heading("تفاصيل "+category.Name, 6))
-			add(lines...)
-		}
-	}
 	return page
 }
 
-// periodicPdf is the report as a PDF laid out as report 23 (UC-054), its capital showing only the partners the caller may see (redix-api #131 D1,
-// BR-31); 404 for a number not issued.
-func (s Routes) periodicPdf(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+// periodicPdf is the report as a PDF laid out as report 23 (UC-054); 404 for a number not issued.
+func (s Routes) periodicPdf(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	number := web.Int(r, "number")
-	file, found, err := PeriodicPdfOf(r.Context(), s.database.Queries(), s.typst, web.ID(r, "projectId"), number, caller)
+	file, found, err := PeriodicPdfOf(r.Context(), s.database.Queries(), s.typst, web.ID(r, "projectId"), number)
 	if err == nil && !found {
 		problem.Status(w, r, http.StatusNotFound)
 		return
@@ -92,11 +79,10 @@ func (s Routes) periodicPdf(w http.ResponseWriter, r *http.Request, caller acces
 	s.sendFile(w, r, file, pdfType, PeriodicFileName(number, true), err)
 }
 
-// PeriodicPdfOf is projectID's report that number names, as a PDF laid out as report 23 (UC-054), its capital showing only the partners caller may
-// see (redix-api #131 D1, BR-31), as periodicPdf answers it: the rule both doors call, the app's route and the web's (redix-api #171). found is
+// PeriodicPdfOf is projectID's report that number names, as a PDF laid out as report 23 (UC-054), as periodicPdf answers it: the rule both doors call, the app's route and the web's (redix-api #171). found is
 // false for a number not issued; the error is the database's or typst's.
-func PeriodicPdfOf(ctx context.Context, read *store.Queries, typst statement.Typst, projectID uuid.UUID, number int64, caller access.Caller) ([]byte, bool, error) {
-	report, found, err := issuedOf(ctx, read, projectID, number)
+func PeriodicPdfOf(ctx context.Context, read *store.Queries, typst statement.Typst, projectID uuid.UUID, number int64) ([]byte, bool, error) {
+	report, found, err := PeriodicReportOf(ctx, read, projectID, number)
 	if err != nil || !found {
 		return nil, found, err
 	}
@@ -105,7 +91,7 @@ func PeriodicPdfOf(ctx context.Context, read *store.Queries, typst statement.Typ
 	if err := errors.Join(wordsErr, zoneErr); err != nil {
 		return nil, true, err
 	}
-	file, err := typst.Pdf(periodicDocumentOf(forFilesOf(report, caller, projectID), words, zone))
+	file, err := typst.Pdf(periodicDocumentOf(report, words, zone))
 	return file, true, err
 }
 

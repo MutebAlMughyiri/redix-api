@@ -12,7 +12,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
@@ -27,38 +26,33 @@ type Start struct {
 	StartDate   moment.Date `json:"startDate"`
 	Units       []string    `json:"units"`
 	Description string      `json:"description,omitzero"`
-	Partners    []string    `json:"partners,omitzero"`
 }
 
 // Create starts the project request describes at now, waiting for the admin, with caller as its manager, as create answers it (UC-004): the
 // rule both doors call, the app's route and the web's signed-in Register new project (redix-api #164). It is the project's id, or the refusal
 // of what was typed - invalidName, invalidDescription, unitNameTaken; the error is the database's.
 func Create(ctx context.Context, database db.DB, now time.Time, caller access.Caller, request Start) (uuid.UUID, string, error) {
-	project, units, partnerNames, refusal := started(request)
+	project, units, refusal := started(request)
 	if refusal != "" {
 		return uuid.Nil, refusal, nil
 	}
 	return project.ID, "", database.InTx(ctx, func(q *store.Queries) error {
-		return addWithManager(ctx, q, project, units, partnerNames, caller.UserID, moment.Of(now))
+		return addWithManager(ctx, q, project, units, caller.UserID, moment.Of(now))
 	})
 }
 
-// started is the project request describes, with its units and partners, or the refusal of what was typed (Project.New, DeclaredWith).
-func started(request Start) (store.Project, []string, []string, string) {
+// started is the project request describes, with its units, or the refusal of what was typed (Project.New).
+func started(request Start) (store.Project, []string, string) {
 	name, description, units, refusal := newProject(request.Name, request.Description, request.Units)
 	if refusal != "" {
-		return store.Project{}, nil, nil, refusal
+		return store.Project{}, nil, refusal
 	}
-	partnerNames, ok := declaredPartners(request.Partners)
-	if !ok {
-		return store.Project{}, nil, nil, invalidName
-	}
-	return store.Project{ID: uuid.Must(uuid.NewV7()), Name: name, StartDate: request.StartDate, Status: pendingApproval, Description: description}, units, partnerNames, ""
+	return store.Project{ID: uuid.Must(uuid.NewV7()), Name: name, StartDate: request.StartDate, Status: pendingApproval, Description: description}, units, ""
 }
 
-// addWithManager keeps a new project waiting for the admin, its capital item, its units and partners, and its manager's permissions, recording the
-// project as registered by its manager (ProjectsEndpoints.AddWithManager, redix-api #193 R12).
-func addWithManager(ctx context.Context, q *store.Queries, project store.Project, units, partnerNames []string, managerID uuid.UUID, now moment.Moment) error {
+// addWithManager keeps a new project waiting for the admin, its first column set, its units and its manager's permissions, recording the project
+// as registered by its manager (ProjectsEndpoints.AddWithManager, redix-api #193 R12, R34).
+func addWithManager(ctx context.Context, q *store.Queries, project store.Project, units []string, managerID uuid.UUID, now moment.Moment) error {
 	err := q.AddProject(ctx, store.AddProjectParams{ID: project.ID, Name: project.Name, StartDate: project.StartDate, Status: project.Status, Description: project.Description})
 	if err != nil {
 		return err
@@ -72,14 +66,8 @@ func addWithManager(ctx context.Context, q *store.Queries, project store.Project
 			return err
 		}
 	}
-	declaring := changes.Change{Ctx: ctx, Q: q, ProjectID: project.ID, Actor: managerID, Now: now}
-	if err := structure.Start(declaring); err != nil {
+	if err := structure.Start(changes.Change{Ctx: ctx, Q: q, ProjectID: project.ID, Actor: managerID, Now: now}); err != nil {
 		return err
-	}
-	for place, name := range partnerNames {
-		if _, err := partners.Declare(declaring, name, int64(place+1)); err != nil {
-			return err
-		}
 	}
 	return users.TickStarter(ctx, q, project.ID, managerID, now)
 }

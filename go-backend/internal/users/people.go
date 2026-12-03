@@ -30,7 +30,7 @@ type ProjectView struct {
 	Permissions []access.Permission `json:"permissions"`
 	RoleName    string              `json:"roleName"`
 	IsInactive  bool                `json:"isInactive"`
-	// UnseenTables are the tables the person does not see: the groups, contracts and partners unticked for them (#106, #184).
+	// UnseenTables are the tables the person does not see, those unticked for them (#106, #184).
 	UnseenTables []uuid.UUID `json:"unseenTables"`
 }
 
@@ -182,7 +182,7 @@ type NewPerson struct {
 }
 
 // Create adds the person whose email is typed to the change's project, an account made for an email none holds (redix-api #190 D11), with
-// ReadProject and the permissions ticked, the tables - groups, contracts and partners (#184) - unticked and a role name (FR-02), as create does:
+// ReadProject and the permissions ticked, the tables unticked (#184) and a role name (FR-02), as create does:
 // the rule both doors call, the app's route and the web's New user (redix-api #173). Refused with invalidRoleName, invalidPermission, unknownTable,
 // New's refusals, or alreadyInProject or adminNotAdded (409); it is the person's id.
 func Create(c changes.Change, typed NewPerson) (uuid.UUID, error) {

@@ -71,8 +71,8 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `invalidReason` (400) | an entry rejected with a reason over 500 characters (#107 R4, 27 Nov), where `reasonRequired` answered before | «السبب أطول من 500 حرف» (`approvals.invalidReason`) | `projects/rules.go:45`, `users/requests.go:374`, `entries/decisions.go:144` | approvals/approvals.dart, `refusalOfReason` (`approvalReasonMaxLength`) | entries.templ (`maxlength` from `entries.ApprovalReasonMaxLength`) | AC-19.1 |
 | `entryNotPending` (409; 200 in `failed`) | an entry nobody waits on | «قرر أحدهم هذا القيد من قبل.» (`approvals.entryNotPending`) | `entries/decisions.go:57`, `entries/decisions.go:147` | - | - | AC-19.1, FR-19, AC-19.2 |
 | `unknownEntry` (200 in `failed`) | an id not the project's, or not seen | «هذا القيد لم يعد هنا.» (`approvals.unknownEntry`) | `entries/decisions.go:53`, `entries/list.go:95`, `entries/list.go:99` | - | - | FR-19, AC-19.2 |
-| `invalidFileType` (400) | a file neither a picture nor a PDF | «يمكن حفظ صورة أو ملف PDF فقط.» (`attachments.invalidFileType`)<br>«اختر صورة أو ملف PDF.» (`capital.invalidFileType`) | `attachments/attachments.go:228` | partial | partial (`accept`) | NFR-06 |
-| `imageTooLarge` (400) | a picture of 1 MB or more | «يجب أن تكون الصورة أقل من 1 ميجابايت.» (`attachments.imageTooLarge`)<br>«الصورة كبيرة جداً؛ يجب أن تكون أصغر من 1 ميغابايت.» (`capital.imageTooLarge`) | `attachments/attachments.go:230` | picture_compression.dart:17 | no | NFR-06 |
+| `invalidFileType` (400) | a file neither a picture nor a PDF | «يمكن حفظ صورة أو ملف PDF فقط.» (`attachments.invalidFileType`) | `attachments/attachments.go:228` | partial | partial (`accept`) | NFR-06 |
+| `imageTooLarge` (400) | a picture of 1 MB or more | «يجب أن تكون الصورة أقل من 1 ميجابايت.» (`attachments.imageTooLarge`) | `attachments/attachments.go:230` | picture_compression.dart:17 | no | NFR-06 |
 
 ## Accounts (accounts, transfers, checks, history)
 
@@ -91,17 +91,6 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `invalidNotes` (400) | notes over 1,000 characters | «الملاحظات 1000 حرف على الأكثر.» (`contracts.invalidNotes`)<br>«الملاحظات 1000 حرف على الأكثر.» (`transfers.invalidNotes`) | `accounts/routes.go:388`, `contracts/contracts.go:221` | accounts/transfer_dialog.dart:85 (`transferNotesMaxLength` from `GET /config`) | accounts.templ:276 (`maxlength` from `accounts.NotesMaxLength`) | FR-23 |
 | `insufficientBalance` (400) | more than the source account holds | «المبلغ أكبر من رصيد الحساب الآن.» (`transfers.insufficientBalance`) | `accounts/routes.go:390` | no (the balance shown) | no (a hint) | FR-23 |
 
-## Partners
-
-| Code | Refuses | The words a person reads | API today | App | Web | Rule |
-| --- | --- | --- | --- | --- | --- | --- |
-| `invalidName` (400) | the naming rule | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:114`, `naming/naming.go:18`, `users/rules.go:47` | partners/partners.dart, `isNamed` | partners.templ (`required`, `maxlength` from `naming.MaxLength`) | - |
-| `itemNotOffered` (400) | no active capital item | «اختر بنداً يقبل دفعات المقاولين.» (`contracts.itemNotOffered`)<br>«بند رأس المال في هذا المشروع معطّل أو غير موجود، فلا يُضاف شريك.» (`partners.itemNotOffered`) | `contracts/contracts.go:244`, `partners/partners.go:210` | - | - | #109 |
-| `unknownUser` (400) | a login not in the project | «هذا الشخص ليس في هذا المشروع.» (`partners.unknownUser`)<br>«لا يوجد مستخدم بهذا الاسم.» (`users.unknownUser`) | `partners/partners.go:169`, `users/routes.go:404` | picker / no | picker / no | - |
-| `userTaken` (400) | a login already another partner's | «حساب الدخول هذا لشريك آخر في هذا المشروع.» (`partners.userTaken`) | `partners/partners.go:173` | picker / no | picker / no | - |
-| `partnerNotDeletable` (409) | a partner with a balance, or with pending, rejected or other people's draft movements | «لا يُحذف الشريك إلا ورأس ماله صفر ولا ينتظر له قيد.» (`partners.partnerNotDeletable`) | `partners/partners.go:341` | - | - | #100 |
-| `unknownPartner` (400) | a partner the caller does not see | «هذا الشريك ليس في هذا المشروع.» (`history.unknownPartner`)<br>«هذا الشريك ليس في هذا المشروع.» (`users.unknownPartner`) | `entries/histories.go:317` | picker | picker | redix-app #101, BR-31 |
-
 ## Users (people, membership, permission requests)
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
@@ -115,9 +104,8 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `adminNotAdded` (409) | adding the admin to a project | «لا يُضاف مسؤول النظام إلى مشروع.» (`users.adminNotAdded`) | `users/people.go:242` | no | no | #190 G1, BR-29 |
 | `emailTaken` (409) | an email another account holds | «هذا البريد لحساب آخر.» (`users.emailTaken`) | `users/rules.go:81` | no | no | #127 |
 | `invalidRoleName` (400) | a role name over 50 characters | «المسمى الوظيفي 50 حرفاً على الأكثر.» (`users.invalidRoleName`) | `users/routes.go:325`, `users/routes.go:519` | users/person_rules.dart:48, through `Users` | users.templ:126, :205 (`maxlength` from `users.RoleNameMaxLength`) | the owner, 9 Nov 2026 |
-| `invalidPermission` (400) | ApproveProjects, both capital ticks, an unknown name, or ReadProject in a request | «هذه الصلاحية لا تُطلب» (`permissionRequests.invalidPermission`)<br>«لا تُمنح هذه الصلاحية داخل مشروع.» (`users.invalidPermission`) | `users/requests.go:357`, `users/routes.go:328`, `users/routes.go:426` and 1 more | new_user_screen.dart:100; permission_request_screen.dart:57 | users.go:224; requests.go:139 | FR-02, #112 R10 |
+| `invalidPermission` (400) | ApproveProjects, a retired capital permission, an unknown name, or ReadProject in a request | «هذه الصلاحية لا تُطلب» (`permissionRequests.invalidPermission`)<br>«لا تُمنح هذه الصلاحية داخل مشروع.» (`users.invalidPermission`) | `users/requests.go:357`, `users/routes.go:328`, `users/routes.go:426` and 1 more | new_user_screen.dart:100; permission_request_screen.dart:57 | users.go:224; requests.go:139 | FR-02, #112 R10 |
 | `unknownTable` (400) | an unseen table not the project's | «اختر جدولاً متاحاً لك.» (`expenses.unknownTable`)<br>«جدول ليس من جداول المشروع» (`users.unknownTable`) | `users/routes.go:336`, `entries/recording.go:80`, `entries/recording.go:251` | picker entries/table_sheet.dart:41 | picker addentry.templ:52 | #106 |
-| `unknownUser` (404) | a partner's user who is not in the project | «هذا الشخص ليس في هذا المشروع.» (`partners.unknownUser`) | `partners/partners.go:169` | picker | picker | UC-016 |
 | `lastManager` (409) | removing the last active ManageUsers | «لا يُزال آخر من يدير المستخدمين في المشروع» (`permissionRequests.lastManager`)<br>«يحتاج المشروع إلى شخص واحد على الأقل يدير مستخدميه.» (`users.lastManager`) | `users/membership.go:75`, `users/routes.go:540` | - | - | BR-29, #126, #112 R4 |
 | `nothingAsked` (400) | a request that gives and takes nothing | «لم تطلب تغيير شيء» (`permissionRequests.nothingAsked`) | `users/requests.go:171` | new_user_screen.dart:100; permission_request_screen.dart:57 | users.go:224; requests.go:139 | #112 R10 |
 | `alreadyHeld` (400) | asking for a permission already held | «تطلب صلاحية تملكها» (`permissionRequests.alreadyHeld`) | `users/requests.go:166` | new_user_screen.dart:100; permission_request_screen.dart:57 | users.go:224; requests.go:139 | #112 R10 |
@@ -142,7 +130,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `invalidName` (400) | the naming rule (a project, a unit or a declared partner) | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:114`, `naming/naming.go:18`, `users/rules.go:47` | naming.dart, `isNamed`, through `Projects` and projects/project_rules.dart | register.templ, projectinfo.templ (`required`, `maxlength` from `naming.MaxLength`, units and partners too) | UC-004, UC-066, UC-006 |
+| `invalidName` (400) | the naming rule (a project or a unit) | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:114`, `naming/naming.go:18`, `users/rules.go:47` | naming.dart, `isNamed`, through `Projects` and projects/project_rules.dart | register.templ, projectinfo.templ (`required`, `maxlength` from `naming.MaxLength`, units too) | UC-004, UC-066, UC-006 |
 | `invalidDescription` (400) | over 2,000 characters | «الوصف طويل جداً.» (`expenses.invalidDescription`)<br>«اكتب 2000 حرف على الأكثر.» (`projects.invalidDescription`) | `projects/rules.go:40`, `entries/recording.go:393`, `entries/routes.go:108` | the fields' `maxLength` from `projectDescriptionMaxLength`; projects/project_rules.dart and `Projects.describe` | register.templ, projectinfo.templ (`maxlength` from `projects.DescriptionMaxLength`) | UC-004, UC-006 |
 | `unitNameTaken` (400 at create, 409 on P/units) | two units with one name | «توجد وحدة بهذا الاسم في هذا المشروع.» (`projects.unitNameTaken`) | `projects/rules.go:41` | projects/project_rules.dart, at create and registration (two typed units of one name); a unit another holds, the API's alone | no (HTML cannot compare two items of a list; the API answers in the same request) | UC-006 |
 | `notPending` (409) | a project already decided | «سبق البت في هذا المشروع.» (`registered.notPending`) | `projects/rules.go:43` | - | - | BR-34, FR-05, UC-017, AC-52.2 |
@@ -150,7 +138,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `reasonRequired` (400) | a registered project rejected with no reason (#107 R4, 27 Nov), where `invalidReason` answered before | «اذكر سبب الرفض.» (`registered.reasonRequired`) | `projects/rules.go:44`, `users/requests.go:372`, `entries/decisions.go:141` | projects/registered_projects.dart, `refusalOfReason` | registered.templ (`required`) | AC-52.2 |
 | `unknownTimeZone` (400) | a time zone not on the list | «هذه المنطقة الزمنية غير متاحة» (`projects.unknownTimeZone`) | `projects/routes.go:508` | picker | picker | redix-app #107 D1, D3 |
 | `projectFinished` (409) | a finished project (these routes use `Needs`, not the gate's check) | «هذا المشروع منتهٍ، فلا يتغير فيه شيء.» (`accounts.projectFinished`)<br>«هذا المشروع منتهٍ، ولا يمكن تغيير شيء فيه.» (`attachments.projectFinished`)<br>«هذا المشروع منتهٍ، فلا يتغير فيه شيء.» (`categories.projectFinished`) | `access/gate.go:88`, `projects/rules.go:38`, `entries/recording.go:74` | - | - | AC-04.1 |
-| `pendingEntries` (409) | an entry still waiting for approval | «توجد قيود بانتظار الاعتماد. اعتمدها أو ارفضها أولاً.» (`capital.pendingEntries`)<br>«في هذا المشروع قيود بانتظار الاعتماد. اعتمدها أو ارفضها أولاً.» (`projects.pendingEntries`) | `projects/rules.go:42` | - | - | AC-04.1 |
+| `pendingEntries` (409) | an entry still waiting for approval | «في هذا المشروع قيود بانتظار الاعتماد. اعتمدها أو ارفضها أولاً.» (`projects.pendingEntries`) | `projects/rules.go:42` | - | - | AC-04.1 |
 
 ## Projects: their files (archive, retrieve, import)
 
@@ -179,13 +167,10 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | --- | --- | --- | --- | --- | --- | --- |
 | `invalidName` (400) | the naming rule | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:114`, `naming/naming.go:18`, `users/rules.go:47` | structure/categories.dart, item_tables.dart, columns.dart, `isNamed` | structure.templ, itemtables.templ, columns.templ (`required`, `maxlength` from `naming.MaxLength`) | UC-012 |
 | `invalidOrder` (400) | a list that is not exactly the rows | «تغيّرت القائمة. حاول مرة أخرى.» (`categories.invalidOrder`)<br>«تغيّرت القائمة. حاول مرة أخرى.» (`columns.invalidOrder`)<br>«تغيّرت القائمة. حاول مرة أخرى.» (`lists.invalidOrder`) | `structure/refusals.go:11` | - | - | AC-39.1, AC-46.8, BR-20, AC-41.3, #193 R19 |
-| `capitalItemExists` (409) | a second capital item | «لهذا المشروع بند رأس المال بالفعل.» (`categories.capitalItemExists`) | `structure/refusals.go:17` | - | - | BR-31, #109 |
-| `itemHasEntries` (409) | an item entries name (except widening to Both) | «هذا البند عليه قيود، فلا يتغير نوعه.» (`categories.itemHasEntries`) | `structure/refusals.go:14` | - | - | FR-38 |
-| `itemHasContract` (409) | an item with contracts | «عقد يذكر هذا البند، فلا يتغيّر نوعه.» (`categories.itemHasContract`) | `structure/refusals.go:15` | - | - | FR-38 |
-| `itemHasPartners` (409) | an item whose tables are partners | «الشركاء جداول هذا البند، فلا يتغيّر نوعه.» (`categories.itemHasPartners`) | `structure/refusals.go:16` | - | - | FR-38, #109 |
-| `itemTakesNoPurchases` (400) | a subgroup on an item that takes no purchases | «الجدول الفرعي للمشتريات، فلا يكون إلا لبند يأخذ مشتريات.» (`categories.itemTakesNoPurchases`) | `structure/refusals.go:18` | - | - | UC-012, the owner, 7 Nov |
-| `generalSubgroup` (409) | the General group | «المجموعة العامة للبند لا يُعدَّل اسمها ولا تُحذف.» (`categories.generalSubgroup`)<br>«عام» (`reports.generalSubgroup`) | `structure/refusals.go:12` | - | - | UC-012 |
-| `subgroupInUse` (409) | a subgroup an entry uses | «هذه المجموعة الفرعية عليها قيود، فلا تُحذف.» (`categories.subgroupInUse`) | `structure/refusals.go:13` | - | - | FR-05 |
+| `tableNameTaken` (409) | a table named as another of its item, or a second one without a name | «يوجد جدول بهذا الاسم.» (`categories.tableNameTaken`) | `structure/tables.go` | no | no | #193 R22 |
+| `tableHasEntries` (409) | a table deleted, or turned into a contract or back, while an entry is in it, one removed since among them | «في هذا الجدول قيود، فلا يُحذف ولا يتحوّل إلى عقد أو العكس.» (`categories.tableHasEntries`) | `structure/tables.go` | - | - | #193 G16, D30 |
+| `itemHasEntries` (409) | an item's side changed while an entry is in it | «هذا البند عليه قيود، فلا يتغيّر جانبه.» (`categories.itemHasEntries`) | `structure/items.go` | - | - | FR-38 |
+| `itemHasContract` (409) | an item's side changed while a contract is in it | «في هذا البند عقد، فلا يتغيّر جانبه.» (`categories.itemHasContract`) | `structure/items.go` | - | - | FR-38 |
 | `itemOfOtherSide` (409) | an item into a main category of the other side | «تصنيف المصروفات لبنود المصروفات، وتصنيف الإيرادات لبنود الإيرادات.» (`categories.itemOfOtherSide`) | `structure/refusals.go:19` | picker | picker | #193 R19 |
 | `categoryHasItems` (409) | a main category deleted while it holds items | «انقل بنوده منه أولًا.» (`categories.categoryHasItems`) | `structure/refusals.go:20` | - | - | #193 R19 |
 | `invalidHolds` (400) | a column holding nothing offered, or a list that is not the project's | «اختر مما هو معروض.» (`columns.invalidHolds`) | `structure/refusals.go:21` | picker | picker | #193 R8, R9 |
@@ -194,7 +179,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `holdsTaken` (409) | a second column of a set holding the same fact of the entry | «في المجموعة عمود يحمله.» (`columns.holdsTaken`) | `structure/refusals.go:24` | picker | picker | #193 R8 |
 | `signedListExists` (400) | a second list of one set whose choices give the amount a sign | «في هذه المجموعة عمود يعطي المبلغ إشارة، والمجموعة تأخذ عمودًا واحدًا.» (`columns.signedListExists`)<br>«في المجموعة «{0}» قائمة تعطي خياراتها المبلغ إشارة، والمجموعة تأخذ قائمة واحدة.» (`lists.signedListExists`) | `structure/refusals.go:25` | - | - | #129, #193 R9 |
 | `setNameTaken` (409) | a set named as another of the project | «توجد مجموعة بهذا الاسم.» (`columnSets.setNameTaken`) | `structure/refusals.go:26` | no | no | #193 R11 |
-| `setInUse` (409) | a set deleted while items use it | «تستخدمها بنود. اختر لها مجموعة أخرى أولًا.» (`columnSets.setInUse`) | `structure/refusals.go:27` | - | - | #193 R11 |
+| `setInUse` (409) | a set deleted while tables use it | «تستخدمها جداول. اختر لها مجموعة أخرى أولًا.» (`columnSets.setInUse`) | `structure/sets.go` | - | - | #193 R11 |
 | `listNameTaken` (409) | a list named as another of the project | «توجد قائمة بهذا الاسم.» (`lists.listNameTaken`) | `structure/refusals.go:28` | no | no | #193 R9 |
 | `choiceNameTaken` (409) | a choice named as another of its list | «يوجد خيار بهذا الاسم.» (`lists.choiceNameTaken`) | `structure/refusals.go:29` | no | no | #193 R9 |
 | `listInUse` (409) | a list deleted while a column offers it | «يستخدمها عمود.» (`lists.listInUse`) | `structure/refusals.go:30` | - | - | #193 R9 |
@@ -213,7 +198,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
 | `unknownSupplier` (400) | a contractor that is not an active supplier | «اختر مقاولاً من الموردين.» (`contracts.unknownSupplier`)<br>«اختر مورداً من القائمة.» (`expenses.unknownSupplier`) | `contracts/contracts.go:240`, `entries/recording.go:387` | picker | picker | UC-020 |
-| `itemNotOffered` (400) | an item that takes no contractor payments | «اختر بنداً يقبل دفعات المقاولين.» (`contracts.itemNotOffered`)<br>«بند رأس المال في هذا المشروع معطّل أو غير موجود، فلا يُضاف شريك.» (`partners.itemNotOffered`) | `contracts/contracts.go:244`, `partners/partners.go:210` | picker | picker | UC-020 |
+| `itemNotOffered` (400) | a contract in an item that is disabled or not of expenses | «اختر بند مصروفات غير معطّل.» (`contracts.itemNotOffered`) | `contracts/contracts.go` | picker | picker | UC-020, #193 G25 |
 | `invalidValue` (400) | a value of zero or less (unless open), or more than 2 decimals | «أدخل قيمة عقد أكبر من صفر، بخانتين عشريتين على الأكثر.» (`contracts.invalidValue`) | `contracts/contracts.go:202`, `contracts/contracts.go:215` | contracts/contract_dialog.dart (`isMoney`, above zero unless open) | contracts.templ (`moneyField(false)`); zero, the API's alone | - |
 | `invalidUnitPrice` (400) | a unit price below zero, or more than 2 decimals | «أدخل سعر الوحدة بالأرقام، بخانتين عشريتين على الأكثر.» (`contracts.invalidUnitPrice`) | `contracts/contracts.go:204`, `contracts/contracts.go:217` | contracts/contract_dialog.dart (`isMoney`, not below zero) | contracts.templ (`moneyField(false)`) | - |
 | `invalidQuantity` (400) | a quantity below zero, or more than 2 decimals | «أدخل الكمية بالأرقام، بخانتين عشريتين على الأكثر.» (`contracts.invalidQuantity`) | `contracts/contracts.go:205`, `contracts/contracts.go:219` | contracts/contract_dialog.dart (`isMoney`, not below zero) | contracts.templ (`moneyField(false)`) | - |
@@ -253,6 +238,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `vatNumberTaken` | 24 Nov 2026, #107 D1 | two suppliers may share a VAT number |
 | `documentAlreadyKept` | 24 Nov 2026, #107 D1 | one file may be kept as two documents |
 | `accountMissing` | 24 Nov 2026, #107 D1 | a count may leave accounts out |
-| `unknownPartner` on Users | 24 Nov 2026, #184 D1 | partners are ticked among the tables, so none is chosen; a table not the project's is `unknownTable` |
+| `unknownPartner` on Users | 24 Nov 2026, #184 D1 | tables are ticked, so none is chosen; a table not the project's is `unknownTable` |
 
 138 checks listed.
+| `capitalItemExists`, `itemHasPartners`, `itemTakesNoPurchases`, `generalSubgroup`, `subgroupInUse`, and Partners' `itemNotOffered`, `unknownUser`, `userTaken`, `partnerNotDeletable` and `unknownPartner` | 3 Dec 2026, #193 R21 to R35 | a sheet holds tables and nothing else decides what is recorded in it; partners are tables |

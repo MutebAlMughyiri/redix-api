@@ -19,7 +19,7 @@ func parts(values ...string) string {
 // money is an amount as the app and the report files write it (BR-13): 1,234.56, a negative in brackets.
 func money(total fixed.Total) string { return statement.Money(total.Number()) }
 
-// share is part's share of whole as a whole percent, for a category's bar.
+// share is part's share of whole as a whole percent, for its bar.
 func share(part, whole fixed.Total) int {
 	if whole.Number() == 0 {
 		return 0

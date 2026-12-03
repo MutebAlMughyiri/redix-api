@@ -40,9 +40,9 @@ func (s site) periodicFile(w http.ResponseWriter, r *http.Request) {
 	var found bool
 	var err error
 	if isPdf {
-		file, found, err = reports.PeriodicPdfOf(r.Context(), s.Database.Queries(), s.Typst, p.project.ID, number, p.caller)
+		file, found, err = reports.PeriodicPdfOf(r.Context(), s.Database.Queries(), s.Typst, p.project.ID, number)
 	} else {
-		file, found, err = reports.PeriodicWorkbookOf(r, s.Database.Queries(), s.Links, p.project.ID, number, p.caller)
+		file, found, err = reports.PeriodicWorkbookOf(r, s.Database.Queries(), s.Links, p.project.ID, number)
 	}
 	switch {
 	case err != nil:

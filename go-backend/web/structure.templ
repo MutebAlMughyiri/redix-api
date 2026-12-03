@@ -152,17 +152,16 @@ templ categoryPanel(p page, category structure.LineView, answer said) {
 	}
 }
 
-// itemPanel is an item in the details panel: its type or that it is disabled, its main category, the column sets of its tables and its contracts,
-// each opening its columns, why its change was refused; for whoever may shape the structure, Rename, Tables, Change type, Main category, Column
-// sets, the table percentages ticked as the item keeps them, and Disable or Enable, as the app's row menu offers them.
-templ itemPanel(p page, shown structureShown, item structure.ItemView, line structure.LineView, answer said) {
+// itemPanel is an item in the details panel: how many tables it has or that it is disabled, its side, its main category, why its change was refused;
+// for whoever may shape the structure, Rename, Tables, Change side, Main category, the table percentages ticked as the item keeps them, and Disable or
+// Enable, as the app's row menu offers them.
+templ itemPanel(p page, item structure.ItemView, line structure.LineView, answer said) {
 	@panelHead(p, "item", item.Name) {
 		if p.mayShape() {
 			@itemMenu(p, item, "rename", "categories.rename")
 			<button id="categories.tables" class="quiet-button" type="button" hx-get={ "/tab/itemTables?item=" + item.ID.String() } hx-target="[id='web.content']">{ p.words.Of("categories.tables") }</button>
-			@itemMenu(p, item, "type", "categories.changeType")
+			@itemMenu(p, item, "side", "categories.changeSide")
 			@itemMenu(p, item, "category", "categories.mainCategory")
-			@itemMenu(p, item, "sets", "columnSets.title")
 			if item.IsActive {
 				<button id="categories.disableItem" class="quiet-button" type="button" hx-post={ "/structure/item/" + item.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("categories.disable") }</button>
 			} else {
@@ -171,8 +170,10 @@ templ itemPanel(p page, shown structureShown, item structure.ItemView, line stru
 		}
 	}
 	<dl id="item.facts" class="facts">
-		<dt id="item.type.label">{ p.words.Of("categories.itemType") }</dt>
-		<dd id="item.type">{ itemLine(p, item) }</dd>
+		<dt id="item.tables.label">{ p.words.Of("categories.tables") }</dt>
+		<dd id="item.tables">{ itemLine(p, item) }</dd>
+		<dt id="item.side.label">{ p.words.Of("categories.side") }</dt>
+		<dd id="item.side">{ p.words.Of(sideWord(item.Type.IsRevenue())) }</dd>
 		<dt id="item.category.label">{ p.words.Of("categories.mainCategory") }</dt>
 		<dd id="item.category">
 			if line.StandsAlone {
@@ -181,8 +182,6 @@ templ itemPanel(p page, shown structureShown, item structure.ItemView, line stru
 				{ line.Name }
 			}
 		</dd>
-		@itemSet(p, shown, item, item.SetID, "tables", "columnSets.ofTables")
-		@itemSet(p, shown, item, item.ContractsSetID, "contracts", "columnSets.ofContracts")
 	</dl>
 	@saidRefused(p, "item", answer)
 	if p.mayShape() {
@@ -198,20 +197,6 @@ templ itemMenu(p page, item structure.ItemView, asking, word string) {
 	<button id={ "categories.item." + asking } class="quiet-button" type="button" hx-get={ "/details/structure/item/" + item.ID.String() + "?asking=" + asking } hx-target="[id='web.details']">{ p.words.Of(word) }</button>
 }
 
-// itemSet is the column set an item points at, for its tables or its contracts, opening its columns; and its own columns, a copy of the set under
-// the item's name (AC-41.3), for whoever may shape the structure.
-templ itemSet(p page, shown structureShown, item structure.ItemView, setID uuid.UUID, of, word string) {
-	if setID != uuid.Nil {
-		<dt id={ "item.set." + of + ".label" }>{ p.words.Of(word) }</dt>
-		<dd id={ "item.set." + of }>
-			<button id={ "item.set." + of + ".open" } class="quiet-button" type="button" hx-get={ "/tab/setColumns?set=" + setID.String() } hx-target="[id='web.content']">{ shown.setName(setID) }</button>
-			if p.mayShape() {
-				<button id={ "item.set." + of + ".own" } class="quiet-button" type="button" hx-post={ "/structure/item/" + item.ID.String() + "/ownColumns" } hx-vals={ `{"of":"` + of + `"}` } hx-target="[id='web.details']">{ p.words.Of("columnSets.own") }</button>
-			}
-		</dd>
-	}
-}
-
 // categoryForm is New category or a category's Rename in the details panel, as the app's dialog asks it: the name and, for a new one, its side,
 // which never changes (D19); why it could not be kept.
 templ categoryForm(p page, category structure.LineView, answer said) {
@@ -220,7 +205,7 @@ templ categoryForm(p page, category structure.LineView, answer said) {
 		@nameField("category", p.words.Of("categories.categoryName"), category.Name)
 		if category.ID == uuid.Nil {
 			<fieldset id="categories.categorySide" class="type-choice">
-				@sideOptions(p, "categories.categorySide", category.IsRevenue)
+				@sideOptions(p, "categories.categorySide", category.IsRevenue, templ.Attributes{})
 			</fieldset>
 		}
 		@saidRefused(p, "category", answer)
@@ -230,31 +215,38 @@ templ categoryForm(p page, category structure.LineView, answer said) {
 	</form>
 }
 
-// sideOptions is the choice of a side, expenses or revenue.
-templ sideOptions(p page, id string, isRevenue bool) {
+// sideOptions is the choice of a side, expenses or revenue; follows is what else changes once another is chosen.
+templ sideOptions(p page, id string, isRevenue bool, follows templ.Attributes) {
 	<p id={ id + ".heading" } class="section-title">{ p.words.Of("categories.side") }</p>
 	for _, side := range sides {
 		<label id={ id + "." + sideName(side) } class="tick">
-			<input id={ id + "." + sideName(side) + ".input" } type="radio" name="side" value={ sideName(side) } checked?={ side == isRevenue }/>
+			<input id={ id + "." + sideName(side) + ".input" } type="radio" name="side" value={ sideName(side) } checked?={ side == isRevenue } { follows... }/>
 			<span id={ id + "." + sideName(side) + ".label" }>{ p.words.Of(sideWord(side)) }</span>
 		</label>
 	}
 }
 
-// itemForm is an item's form in the details panel, as the app's dialogs ask it (itemAskings): Add item the name, the type and its sets; Rename the name;
-// Change type the type and the sets it needs and has not; the types of its category's side alone for an item in one (R19); Main category the categories of
-// its side, and none; Column sets its sets; why it could not be kept.
-templ itemForm(p page, shown structureShown, category structure.LineView, item structure.ItemView, asking string, answer said) {
+// itemForm is an item's form in the details panel, as the app's dialogs ask it (itemAskings): Add item the name, the side - its category's for an item in
+// one (R19) - and its tables; Rename the name; Change side the side; Main category the categories of its side, and none; why it could not be kept.
+templ itemForm(p page, shown structureShown, category structure.LineView, item structure.ItemView, asking string, tables tableForm, answer said) {
 	@panelHead(p, "item", p.words.Of(itemAskings[asking].title))
-	<form id="item.form" class="details-form item-form" hx-post={ itemFormPath(item, asking) } hx-target="[id='web.details']">
+	<form id="item.form" class="details-form" hx-post={ itemFormPath(item, asking) } hx-target="[id='web.details']">
 		if itemAskings[asking].name {
 			@nameField("item", p.words.Of("categories.itemName"), item.Name)
 		}
 		if asking == "add" {
 			<input id="categories.itemCategory" type="hidden" name="category" value={ category.ID.String() }/>
 		}
-		if itemAskings[asking].itemType {
-			@typeChoice(p, shown, item.Type, category.ID != uuid.Nil && !category.StandsAlone)
+		if asking == "add" && category.ID != uuid.Nil {
+			<input id="categories.itemSide" type="hidden" name="side" value={ item.Type.Name() }/>
+		} else if itemAskings[asking].side {
+			<fieldset id="categories.itemSide" class="type-choice">
+				if itemAskings[asking].tables {
+					@sideOptions(p, "categories.side", item.Type.IsRevenue(), tables.draws("side", 0))
+				} else {
+					@sideOptions(p, "categories.side", item.Type.IsRevenue(), templ.Attributes{})
+				}
+			</fieldset>
 		}
 		if itemAskings[asking].category {
 			<div class="field">
@@ -267,50 +259,15 @@ templ itemForm(p page, shown structureShown, category structure.LineView, item s
 				</select>
 			</div>
 		}
-		if itemAskings[asking].setting {
-			if asking == "add" || (asking == "sets" && item.SetID != uuid.Nil) || (asking == "type" && item.SetID == uuid.Nil) {
-				@setChoice(p, shown, "set", "columnSets.ofTables", item.SetID)
-			}
-			if asking == "add" || (asking == "sets" && item.ContractsSetID != uuid.Nil) || (asking == "type" && item.ContractsSetID == uuid.Nil) {
-				@setChoice(p, shown, "contractsSet", "columnSets.ofContracts", item.ContractsSetID)
-			}
+		if itemAskings[asking].tables {
+			<p id="categories.tablesHeading" class="section-title">{ p.words.Of("reports.tables") }</p>
+			@tableFields(p, tables)
 		}
 		@saidRefused(p, "item", answer)
 		<span id="item.formActions" class="details-actions">
 			<button id="item.save" class="primary small" type="submit">{ p.words.Of(itemAskings[asking].save) }</button>
 		</span>
 	</form>
-}
-
-// setChoice is the choice of a column set, for an item's tables or its contracts; hidden while the type chosen beside it needs none.
-templ setChoice(p page, shown structureShown, field, word string, chosen uuid.UUID) {
-	<div class={ "field", field }>
-		<label id={ "item." + field + ".label" } for={ "item." + field }>{ p.words.Of(word) }</label>
-		<select id={ "item." + field } name={ field }>
-			for _, set := range shown.sets {
-				<option id={ "item." + field + "Option." + set.ID.String() } value={ set.ID.String() } selected?={ set.ID == chosen }>{ set.Name }</option>
-			}
-		</select>
-	</div>
-}
-
-// typeChoice is an item's type as the app's ItemTypeChoice asks it: its side, expenses or revenue, then the types of that side; of chosen's side
-// alone when ofOneSide. Each type carries the sets it is offered first, which choosing it chooses (G11).
-templ typeChoice(p page, shown structureShown, chosen structure.ItemType, ofOneSide bool) {
-	<fieldset id="categories.sideChoice" class="type-choice" hx-on:change={ templ.JSUnsafeFuncCall(sideChoice) }>
-		if !ofOneSide {
-			@sideOptions(p, "categories.side", chosen.IsRevenue())
-		}
-		<p id="categories.typeHeading" class="section-title">{ p.words.Of("categories.itemType") }</p>
-		for _, itemType := range structure.ItemTypes {
-			if !ofOneSide || itemType.IsRevenue() == chosen.IsRevenue() {
-				<label id={ "categories.itemType." + itemType.Name() } class={ "tick", sideName(itemType.IsRevenue()) }>
-					<input id={ "categories.itemType." + itemType.Name() + ".input" } type="radio" name="type" value={ itemType.Name() } data-side={ sideName(itemType.IsRevenue()) } checked?={ itemType == chosen } { shown.firstSetsOf(itemType)... }/>
-					<span id={ "categories.itemType." + itemType.Name() + ".label" }>{ p.words.Of(itemTypeWord(itemType)) }</span>
-				</label>
-			}
-		}
-	</fieldset>
 }
 
 // itemOptions is the project's items as a choice of one lists them: each main category's together under its name, one standing alone by itself.

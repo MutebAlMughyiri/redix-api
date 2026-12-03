@@ -47,7 +47,6 @@ func (w working) gates(draft, sent, approved string) []gate {
 		gate{access.ManageProject, "/tab/projectInfo", "projectInfo.rename"},
 		gate{access.ManageProject, "/tab/documents", "documents.add"},
 		gate{access.ManageSettings, "/tab/accounts", "accounts.add"},
-		gate{access.ManageSettings, "/tab/partners", "partners.add"},
 		gate{access.ManageSettings, "/tab/suppliers", "suppliers.add"},
 		gate{access.ManageSettings, "/tab/contracts", "contracts.add"},
 		gate{access.MoveMoney, "/tab/accounts", "accounts.transfer"},
@@ -96,8 +95,8 @@ func TestWeb_FR03_EveryControlAPermissionGatesIsUsableWithItAndNotWithout(t *tes
 }
 
 // FR-03, as the app's findings row 134: every permission grays or leaves out a control of the web, but reading the project, which is
-// membership itself, charging any account, which only widens the accounts offered, and the two capital ticks, which narrow or widen what the
-// API answers.
+// membership itself, charging any account, which only widens the accounts offered, and the two retired capital permissions,
+// which only the History still names (redix-api #193 R35).
 func TestWeb_FR03_EveryPermissionGatesAControl(t *testing.T) {
 	gated := map[access.Permission]bool{}
 	for _, gate := range (working{}).gates("", "", "") {

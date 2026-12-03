@@ -35,7 +35,7 @@ func TestR10_FR28_RevenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount(
 		testapi.Field(answer, "code") != "requiredColumnMissing" {
 		t.Errorf("on an expense table with no method: %d %v", code, answer)
 	}
-	item, table := a.itemOf(structure.OtherRevenue)
+	item, table := a.itemOf(structure.Revenue)
 	id := uuid.NewString()
 	if code, answer := a.AskEachCallFailing("POST", a.path+"/entries", a.entryBody(id, item, table, 70, true, map[string]any{"description": "إيجار"}), a.token); code != 201 ||
 		testapi.Field(answer, "status") != "pendingApproval" {
@@ -61,7 +61,7 @@ func TestR10_FR28_RevenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount(
 // unknownTable.
 func TestOnlyWhoeverMovesMoneyRecordsRevenueOnAnItemTheListOffers(t *testing.T) {
 	a := approved(t, started)
-	item, table := a.itemOf(structure.OtherRevenue)
+	item, table := a.itemOf(structure.Revenue)
 	_, field := a.member("C", "ReadProject", "AddSupplier", "RecordEntries", "DeleteEntries", "AttachFiles", "SeeReports")
 	if code, answer := a.Ask("POST", a.path+"/entries", a.entryBody(uuid.NewString(), item, table, 70, true, nil), field); code != 400 ||
 		testapi.Field(answer, "code") != "unknownTable" {
@@ -93,19 +93,19 @@ func TestARejectedRevenueEntryIsSentAgainAndWaitsOnceMore(t *testing.T) {
 // D23, AC-28.1: a VAT refund is plain revenue, raising revenue and the surplus.
 func TestD23_AC28_1_ARefundIsPlainRevenueThatRaisesRevenueAndSurplus(t *testing.T) {
 	a := approved(t, started)
-	item, table := a.itemOf(structure.VatRefund)
+	item, table := a.itemOf(structure.Revenue)
 	a.approve(a.revenue(item, table, 140, ""))
 	if summary := a.summary(a.token); testapi.Field(summary, "revenue") != 140.0 || testapi.Field(summary, "surplus") != 140.0 {
 		t.Errorf("the summary: %v", summary)
 	}
 }
 
-// AC-46.7, BR-06: the summary keeps revenue categories apart from expense ones, رأس المال first as the structure orders it, and for every
+// AC-46.7, BR-06: the summary keeps revenue categories apart from expense ones, رأس المال where the structure orders it, and for every
 // reader their totals add up to the revenue.
 func TestAC46_7_BR06_TheSummarysRevenueCategoriesAddUpToTheRevenueForEveryReader(t *testing.T) {
 	a := approved(t, started)
-	a.moved(a.partnerNamed("B", ""), 500, false)
-	item, table := a.itemOf(structure.OtherRevenue)
+	a.moved(a.capitalTable("B"), 500, false)
+	item, table := a.itemOf(structure.Revenue)
 	a.approve(a.revenue(item, table, 70, ""))
 	_, reader := a.member("R", "ReadProject", "SeeReports")
 	summary := a.summary(reader)
@@ -114,7 +114,7 @@ func TestAC46_7_BR06_TheSummarysRevenueCategoriesAddUpToTheRevenueForEveryReader
 	for _, category := range revenueSide {
 		total += testapi.Field(category, "total").(float64)
 	}
-	if testapi.Field(summary, "revenue") != 570.0 || total != 570.0 || testapi.Field(revenueSide[0], "name") != "رأس المال" {
+	if testapi.Field(summary, "revenue") != 570.0 || total != 570.0 || testapi.Field(revenueSide[len(revenueSide)-1], "name") != "رأس المال" {
 		t.Errorf("the revenue side: %v of %v", revenueSide, testapi.Field(summary, "revenue"))
 	}
 	for _, category := range testapi.Field(summary, "categories").([]any) {
@@ -124,22 +124,21 @@ func TestAC46_7_BR06_TheSummarysRevenueCategoriesAddUpToTheRevenueForEveryReader
 	}
 }
 
-// BR-31, #184: the entries list holds revenue and partners' money with their status; a partner's money, listed or read by its id, is only for
-// whoever sees that partner.
-func TestBR31_OneListHoldsRevenueAndPartnersMoneyAndAPartnersOnlyForWhoeverSeesIt(t *testing.T) {
+// BR-31, #184: the entries list holds revenue with its status; an entry, listed or read by its id, is only for whoever sees its table.
+func TestBR31_OneListHoldsRevenueAndAnEntryOnlyForWhoeverSeesItsTable(t *testing.T) {
 	a := approved(t, started)
 	sale, table := a.sale()
 	revenue := a.revenue(sale, table, 70, "")
 	a.approve(revenue)
-	partner := a.partnerNamed("B", "")
-	capital := a.movement(partner, 500, false, true, a.token)
-	if listed := a.listedRows("", a.token); listed[revenue]["status"] != "approved" || listed[capital]["kind"] != "capitalIn" ||
-		listed[capital]["status"] != "pendingApproval" || listed[capital]["partnerName"] != "B" {
+	table = a.capitalTable("B")
+	capital := a.movement(table, 500, false, true, a.token)
+	if listed := a.listedRows("", a.token); listed[revenue]["status"] != "approved" || listed[capital]["kind"] != "revenue" ||
+		listed[capital]["status"] != "pendingApproval" || listed[capital]["tableName"] != "B (رأس المال)" {
 		t.Errorf("the list: %v", listed)
 	}
 	narrowed, narrowedToken := a.member("N", "ReadProject")
 	_, seeing := a.member("S", "ReadProject")
-	a.Ask("POST", a.path+"/users/"+narrowed.String()+"/tables", `{"seen":false,"tableIds":["`+partner+`"]}`, a.token)
+	a.unticked(narrowed, table)
 	if listed := a.listedRows("", narrowedToken); listed[capital] != nil || listed[revenue] == nil {
 		t.Errorf("someone who does not see B lists: %v", listed)
 	}
@@ -151,12 +150,12 @@ func TestBR31_OneListHoldsRevenueAndPartnersMoneyAndAPartnersOnlyForWhoeverSeesI
 	}
 }
 
-// A waiting revenue or partner entry is deleted with everything it holds, leaving only its History.
-func TestAWaitingRevenueOrPartnerEntryIsDeletedWithEverythingItHolds(t *testing.T) {
+// A waiting revenue entry is deleted with everything it holds, leaving only its History.
+func TestAWaitingRevenueEntryIsDeletedWithEverythingItHolds(t *testing.T) {
 	a := approved(t, started)
 	sale, table := a.sale()
 	revenue := a.revenue(sale, table, 70, "")
-	capital := a.movement(a.partnerNamed("B", ""), 500, false, true, a.token)
+	capital := a.movement(a.capitalTable("B"), 500, false, true, a.token)
 	for _, id := range []string{revenue, capital} {
 		if code, answer := a.AskEachCallFailing("DELETE", a.path+"/entries/"+id, ``, a.token); code != 200 {
 			t.Fatalf("delete: %d %v", code, answer)

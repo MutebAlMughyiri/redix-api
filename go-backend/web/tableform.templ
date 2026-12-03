@@ -1,0 +1,93 @@
+package web
+
+import (
+	"strconv"
+
+	"github.com/google/uuid"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
+)
+
+// tableFields is a form's tables, each as every form of one asks it (redix-api #193 R21 to R24, D23): its columns and its name, or,
+// ticked a contract by whoever keeps the settings (D29), its contractor and value. Add item's are numbered, each taken away with ✕, and
+// Add table asks another.
+templ tableFields(p page, form tableForm) {
+	<div id={ form.id + ".all" } class="table-fields">
+		<input type="hidden" name="typed" value="on"/>
+		for at, table := range form.tables {
+			<fieldset id={ form.idOf(at, "fields") } class="table-field">
+				<input type="hidden" name="table" value={ strconv.Itoa(at) }/>
+				if form.isList {
+					<legend id={ form.idOf(at, "title") }>
+						<span id={ form.idOf(at, "number") }>{ p.words.Of("tables.numbered", strconv.Itoa(at+1)) }</span>
+						<button id={ form.idOf(at, "remove") } class="remove" type="button" aria-label={ p.words.Of("swipe.remove") } { form.draws("remove", at)... }>✕</button>
+					</legend>
+				}
+				if form.asksContract() {
+					<label id={ form.idOf(at, "contract") } class="tick">
+						<input id={ form.idOf(at, "contract.input") } type="checkbox" name={ "contract." + strconv.Itoa(at) } value="on" checked?={ table.isContract } disabled?={ !p.mayKeepContracts() } title={ p.words.Of("permissions.manageSettings") } { form.draws("tick", at)... }/>
+						<span id={ form.idOf(at, "contract.label") }>{ p.words.Of("tables.isContract") }</span>
+					</label>
+				}
+				if table.isContract {
+					@contractorField(p, form.idOf(at, "contractor"), "."+strconv.Itoa(at), form.contractor, table.contractorText, table.contractor, table.contractors, form.redraws("search", at, form.idOf(at, "contractor")))
+					<label id={ form.idOf(at, "openValue") } class="pick"><input id={ form.idOf(at, "openValue.input") } type="checkbox" name={ "openValue." + strconv.Itoa(at) } value="on" checked?={ table.isOpenValue }/>{ p.words.Of("contracts.openValue") }</label>
+					<div class="field">
+						<label id={ form.idOf(at, "value.label") } for={ form.idOf(at, "value") }>{ p.words.Of("contracts.contractValue") }</label>
+						<input id={ form.idOf(at, "value") } name={ "value." + strconv.Itoa(at) } { moneyField(false)... } value={ table.value }/>
+					</div>
+				} else {
+					<div class="field">
+						<label id={ form.idOf(at, "name.label") } for={ form.idOf(at, "name") }>{ p.words.Of("tables.name") }</label>
+						<input id={ form.idOf(at, "name") } name={ "name." + strconv.Itoa(at) } maxlength={ strconv.Itoa(naming.MaxLength) } value={ table.name } placeholder={ form.itemName }/>
+					</div>
+				}
+				@setField(p, form.idOf(at, "set"), "set."+strconv.Itoa(at), form.sets, table.setID)
+			</fieldset>
+		}
+		if form.isList {
+			<button id={ form.id + ".add" } class="quiet-button" type="button" { form.draws("add", 0)... }>{ p.words.Of("tables.add") }</button>
+		}
+	</div>
+}
+
+// setField is the choice of a table's columns among the project's column sets (R23).
+templ setField(p page, id, name string, sets []structure.Set, chosen uuid.UUID) {
+	<div class="field">
+		<label id={ id + ".label" } for={ id }>{ p.words.Of("columns.title") }</label>
+		<select id={ id } name={ name }>
+			for _, set := range sets {
+				<option id={ id + ".option." + set.ID.String() } value={ set.ID.String() } selected?={ set.ID == chosen }>{ set.Name }</option>
+			}
+		</select>
+	</div>
+}
+
+// contractorField is the choice of a contract's contractor among the suppliers its search finds, its fields named with ending last; own is the
+// contract's, which an empty choice keeps.
+templ contractorField(p page, id, ending, own, text string, chosen uuid.UUID, contractors []suppliers.View, search templ.Attributes) {
+	<div class="field">
+		<label id={ id + ".label" } for={ id }>{ p.words.Of("contracts.contractor") }</label>
+		<span id={ id + "Choice" } class="pair">
+			<input
+				id={ id + "Search" }
+				class="search"
+				type="search"
+				name={ "contractorText" + ending }
+				value={ text }
+				placeholder={ p.words.Of("common.search") }
+				aria-label={ p.words.Of("common.search") }
+				hx-trigger="input changed delay:400ms"
+				{ search... }
+			/>
+			<select id={ id } name={ "contractor" + ending }>
+				<option id={ id + ".option.none" } value="">{ own }</option>
+				for _, contractor := range contractors {
+					<option id={ id + ".option." + contractor.ID.String() } value={ contractor.ID.String() } selected?={ contractor.ID == chosen }>{ contractor.Name }</option>
+				}
+			</select>
+		</span>
+	</div>
+}

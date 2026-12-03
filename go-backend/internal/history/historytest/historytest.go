@@ -36,24 +36,22 @@ type owner struct {
 }
 
 // recordedWithTheirOwner are the tables whose rows .NET recorded, as they were added or removed, only through the line of a record owning them:
-// the units and partners a project is started with, under its RegisterProject line (Project.New, PartnersEndpoints.DeclaredWith), and an account's
+// the units a project is started with, under its RegisterProject line (Project.New), and an account's
 // custodian, under the account's line (AccountsEndpoints.Add, Delete); and what each account held at a reconciliation, under its line
 // (ReconciliationsEndpoints.EnterAsync); and the accounts a payment method pays from, under the line of the method or of the account added or
 // removed with them, or the method's own line when what it pays from changes (redix-app #109). A row of one added or removed passes when the same
 // write recorded one of its owners; a row changed still needs its own line.
 var recordedWithTheirOwner = map[string][]owner{
 	"units":                   {{"Projects", "project_id"}},
-	"partners":                {{"Projects", "project_id"}},
 	"account_custodians":      {{"Accounts", "account_id"}},
 	"reconciliation_balances": {{"Reconciliations", "reconciliation_id"}},
 	"entry_decisions":         {{"Entries", "entry_id"}},
-	"partner_users":           {{"Partners", "partner_id"}},
 	"payment_method_accounts": {{"PaymentMethods", "payment_method_id"}, {"Accounts", "account_id"}},
 }
 
-// partOf are the tables whose row is part of another table's record, kept in that record's own line: the category an item is in and the column sets
-// it points at, and the list a column offers (redix-api #193).
-var partOf = map[string]string{"item_categories": "Items", "item_column_sets": "Items", "column_lists": "SetColumns"}
+// partOf are the tables whose row is part of another table's record, kept in that record's own line: the category an item is in, the list a column
+// offers and the table an entry is in (redix-api #193).
+var partOf = map[string]string{"item_categories": "Items", "column_lists": "SetColumns", "entry_tables": "Entries"}
 
 // counters are the columns that move with no History line of their own: a project's last entry number, which each entry's own line carries
 // (Entry.Number, FR-54).
@@ -106,7 +104,9 @@ func Check(t testing.TB, database db.DB, write func()) {
 			if !kept {
 				record = was.record
 			}
-			if !lines[historyName(table)+" "+record] && !withItsOwner && !cash && !retrieved {
+			// A contract is its table, so its line is the table's too (redix-api #193 D24).
+			theirs := table == "item_tables" && lines["Contracts "+record]
+			if !lines[historyName(table)+" "+record] && !withItsOwner && !cash && !theirs && !retrieved {
 				t.Errorf("History net: %s %s changed with no History line", table, id)
 			}
 		}

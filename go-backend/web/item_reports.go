@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"net/url"
@@ -74,7 +75,7 @@ func (s site) expensesTab(r *http.Request, p page) (templ.Component, error) {
 	return s.itemReportsIn(expensesSide, r, p)
 }
 
-// revenueTab is the revenue's item reports, by category, the capital among them.
+// revenueTab is the revenue's item reports, by category.
 func (s site) revenueTab(r *http.Request, p page) (templ.Component, error) {
 	return s.itemReportsIn(revenueSide, r, p)
 }
@@ -88,22 +89,14 @@ type itemReportShown struct {
 	text   string
 }
 
-// table is the table ?table= names, when the item holds it: the one the page shows alone.
+// table is the table ?table= names, or the contract ?contract= does, when the item holds it: the one the page shows alone.
 func (shown itemReportShown) table() (entries.TableReport, bool) {
-	id, _ := uuid.Parse(shown.query.Get("table"))
-	at := slices.IndexFunc(shown.report.Subgroups, func(table entries.TableReport) bool { return table.ID == id })
-	if id == uuid.Nil || at < 0 {
+	id, _ := uuid.Parse(cmp.Or(shown.query.Get("table"), shown.query.Get("contract")))
+	at := slices.IndexFunc(shown.report.Tables, func(table entries.TableReport) bool { return table.ID == id })
+	if at < 0 {
 		return entries.TableReport{}, false
 	}
-	return shown.report.Subgroups[at], true
-}
-
-// contract is the contract a contract's report holds, ?contract= having asked for it: the one the page shows alone.
-func (shown itemReportShown) contract() (entries.ContractReport, bool) {
-	if shown.query.Get("contract") == "" || len(shown.report.Contracts) != 1 {
-		return entries.ContractReport{}, false
-	}
-	return shown.report.Contracts[0], true
+	return shown.report.Tables[at], true
 }
 
 // recordQuery is what the page was opened for, its item, contract and table, as the search toggle asks for the page again.
@@ -111,7 +104,7 @@ func (shown itemReportShown) recordQuery() string {
 	return url.Values{"item": {shown.query.Get("item")}, "contract": {shown.query.Get("contract")}, "table": {shown.query.Get("table")}}.Encode()
 }
 
-// side is the side the item is on, Expenses or Revenue - the capital among the revenue -, which the way back opens.
+// side is the side the item is on, Expenses or Revenue, which the way back opens.
 func (shown itemReportShown) side() reportSide {
 	if shown.report.Type.IsRevenue() {
 		return revenueSide
@@ -119,16 +112,18 @@ func (shown itemReportShown) side() reportSide {
 	return expensesSide
 }
 
-// entryCount is how many entries the item's tables and contracts hold.
+// entryCount is how many entries the item's tables hold.
 func (shown itemReportShown) entryCount() int {
 	count := 0
-	for _, table := range shown.report.Subgroups {
+	for _, table := range shown.report.Tables {
 		count += len(table.Rows)
 	}
-	for _, contract := range shown.report.Contracts {
-		count += len(contract.Payments)
-	}
 	return count
+}
+
+// hasContracts says whether a table of the item's is a contract's, whose value, paid and remaining the list shows (redix-api #193 R32).
+func (shown itemReportShown) hasContracts() bool {
+	return slices.ContainsFunc(shown.report.Tables, func(table entries.TableReport) bool { return table.Kind == structure.ContractTable })
 }
 
 // kept is what the search keeps of one table's rows.
@@ -136,9 +131,11 @@ func (shown itemReportShown) kept(rows []entries.ReportRow) []entries.ReportRow 
 	return slices.DeleteFunc(slices.Clone(rows), func(row entries.ReportRow) bool { return !searchHolds(shown.text, reportRowText(row)) })
 }
 
-// lastDate is the day of the latest of rows, which are never none: a report keeps only the tables that hold some, and the search only the tables
-// it finds something in (entries.ItemReportIn, itemReportShown.rowsOf).
+// lastDate is the day of the latest of rows; nothing for a contract not paid yet.
 func lastDate(rows []entries.ReportRow) string {
+	if len(rows) == 0 {
+		return ""
+	}
 	return dateText(slices.MaxFunc(rows, func(a, b entries.ReportRow) int { return a.Date.Compare(b.Date.Time) }).Date.Time)
 }
 
@@ -183,36 +180,42 @@ func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 	return itemReportPage(p, shown), err
 }
 
-// subgroupName is a report table's name, the item's general table called general, as the app's report names it.
-func subgroupName(p page, table entries.TableReport) string {
-	if table.Name == "" {
-		return p.words.Of("reports.generalSubgroup")
-	}
-	return table.Name
-}
-
-// contractReportLine is what a contract's report says under its contractor: its value, or that it is open, what was paid and, but for an
-// open-value contract, what remains.
-func contractReportLine(p page, contract entries.ContractReport) string {
+// contractLine is what a contract's report says beside its total: its value, or that it is open, what was paid and, but for an open-value contract, what
+// remains.
+func contractLine(p page, table entries.TableReport) string {
 	remaining := ""
-	if !contract.IsOpenValue {
-		remaining = p.words.Of("reports.remaining") + ": " + contractRemainingOf(contract)
+	if !table.IsOpenValue {
+		remaining = p.words.Of("reports.remaining") + ": " + money(table.Remaining)
 	}
-	return parts(p.words.Of("reports.contractValue")+": "+contractValueOf(p, contract), p.words.Of("reports.paid")+": "+money(contract.Paid), remaining)
+	return parts(p.words.Of("reports.contractValue")+": "+valueOf(p, table), p.words.Of("reports.paid")+": "+money(table.Paid), remaining)
 }
 
-// contractValueOf is a contract's value, or that it is open.
-func contractValueOf(p page, contract entries.ContractReport) string {
-	if contract.IsOpenValue {
+// valueOf is a contract's value, or that it is open; nothing for a table that is no contract's.
+func valueOf(p page, table entries.TableReport) string {
+	switch {
+	case table.Kind != structure.ContractTable:
+		return ""
+	case table.IsOpenValue:
 		return p.words.Of("reports.openValue")
 	}
-	return statement.Money(contract.Value)
+	return statement.Money(table.Value)
 }
 
-// contractRemainingOf is what remains of a contract, in brackets once overrun, or a dash for an open-value contract.
-func contractRemainingOf(contract entries.ContractReport) string {
-	if contract.IsOpenValue {
+// paidOf is what was paid of a contract; nothing for a table that is no contract's.
+func paidOf(table entries.TableReport) string {
+	if table.Kind != structure.ContractTable {
+		return ""
+	}
+	return money(table.Paid)
+}
+
+// remainingOf is what remains of a contract, in brackets once overrun, or a dash for an open-value contract; nothing for a table that is no contract's.
+func remainingOf(table entries.TableReport) string {
+	switch {
+	case table.Kind != structure.ContractTable:
+		return ""
+	case table.IsOpenValue:
 		return "—"
 	}
-	return money(contract.Remaining)
+	return money(table.Remaining)
 }

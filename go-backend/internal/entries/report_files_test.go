@@ -148,7 +148,7 @@ func TestAC29_2_BR26_BR09_AnEntryApprovedLaterLeavesTheIssuedReportAndIsNewInThe
 			t.Errorf("%s: %v, want %v", want.path, got, want.figures)
 		}
 		var isNew []any
-		for _, row := range testapi.Field(testapi.Field(testapi.Field(report, "items").([]any)[0], "subgroups").([]any)[0], "rows").([]any) {
+		for _, row := range testapi.Field(testapi.Field(testapi.Field(report, "items").([]any)[0], "tables").([]any)[0], "rows").([]any) {
 			isNew = append(isNew, testapi.Field(row, "isNew"))
 		}
 		if !slices.Equal(isNew, want.isNew) {
@@ -161,12 +161,12 @@ func TestAC29_2_BR26_BR09_AnEntryApprovedLaterLeavesTheIssuedReportAndIsNewInThe
 // categories', and what waits is in neither.
 func TestBR03_FR34_AReportsSummaryAddsUpAsTheStatementDoes(t *testing.T) {
 	a := approved(t, started)
-	a.moved(a.partnerNamed("شريك", ""), 1000, false)
+	a.moved(a.capitalTable("شريك"), 1000, false)
 	a.bought(300, nil)
 	a.sent(a.item, a.table, 5)
 	report := a.answered(a.issued())
-	if got := figures(report, "capital", "revenue", "expenses", "surplus", "pendingCount", "pendingAmount"); !slices.Equal(got,
-		[]any{1000.0, 1000.0, 300.0, 700.0, 1.0, 5.0}) {
+	if got := figures(report, "revenue", "expenses", "surplus", "pendingCount", "pendingAmount"); !slices.Equal(got,
+		[]any{1000.0, 300.0, 700.0, 1.0, 5.0}) {
 		t.Errorf("the figures: %v", got)
 	}
 	if got := categoryTotal(report, "الحديد"); got != 300.0 {
@@ -174,26 +174,26 @@ func TestBR03_FR34_AReportsSummaryAddsUpAsTheStatementDoes(t *testing.T) {
 	}
 }
 
-// AC-29.1, AC-45.2, FR-29: the issued report holds every figure as worked out by hand - the purchases less the credit note, each partner's share of
-// the capital, the other revenue - in its summary and in its sheets, each figure of the summary reading its sheet.
+// AC-29.1, AC-45.2, FR-29: the issued report holds every figure as worked out by hand - the purchases less the credit note, each table's share of
+// رأس المال, the other revenue - in its summary and in its sheets, each figure of the summary reading its sheet.
 func TestAC29_1_AC45_2_TheIssuedReportHoldsEveryFigureAsWorkedOutByHand(t *testing.T) {
 	a := approved(t, started)
 	_, _, credit := a.entryType()
 	a.bought(1250.5, nil)
 	a.bought(749.5, nil)
 	a.bought(200, map[string]any{"columnValues": map[string]string{a.keyOf("نوع القيد"): credit}})
-	item, table := a.itemOf(structure.OtherRevenue)
+	item, table := a.itemOf(structure.Revenue)
 	a.approve(a.revenue(item, table, 300, ""))
-	salem, khaled := a.partnerNamed("سالم", ""), a.partnerNamed("خالد", "")
+	salem, khaled := a.capitalTable("سالم"), a.capitalTable("خالد")
 	a.moved(salem, 6000, false)
 	a.moved(khaled, 4000, false)
 	a.moved(salem, 1000, true)
 	path := a.issued()
-	if got := figures(a.answered(path), "expenses", "capital", "otherRevenue", "revenue", "surplus"); !slices.Equal(got, []any{1800.0, 9000.0, 300.0, 9300.0, 7500.0}) {
+	if got := figures(a.answered(path), "expenses", "revenue", "surplus"); !slices.Equal(got, []any{1800.0, 9300.0, 7500.0}) {
 		t.Errorf("the report: %v", got)
 	}
 	book := a.Workbook(path+"/xlsx", a.token)
-	for label, want := range map[string]string{"رأس المال": "9000", "إيرادات أخرى": "300", "مجموع الايرادات": "9300", "مجموع المصروفات": "1800", "مصروفات التقرير الحالي": "1800",
+	for label, want := range map[string]string{"رأس المال": "9000", "استرجاع ضرائب": "300", "مجموع الايرادات": "9300", "مجموع المصروفات": "1800", "مصروفات التقرير الحالي": "1800",
 		"فرق المصروفات": "1800", "الفائض\n( المبلغ المفروض بالحساب)": "7500"} {
 		cell := book.Beside("الخلاصة", label)
 		if got := book.Value("الخلاصة", cell); got != want || book.Formula("الخلاصة", cell) == "" {
@@ -213,10 +213,10 @@ func TestAC29_1_AC45_2_TheIssuedReportHoldsEveryFigureAsWorkedOutByHand(t *testi
 }
 
 // AC-46.1, redix-api #129: the workbook is laid out as the statement - the project, the report's number and its day, the account beside them, the
-// revenue on the one side and the expenses on the other - and every total is live; a partner's movement names its «نوع الحركة».
+// revenue on the one side and the expenses on the other - and every total is live; a movement names its «نوع الحركة».
 func TestAC46_1_R129_TheWorkbookIsLaidOutAsTheStatementAndEveryTotalIsLive(t *testing.T) {
 	a := approved(t, started)
-	a.moved(a.partnerNamed("شريك", ""), 1000, false)
+	a.moved(a.capitalTable("شريك"), 1000, false)
 	a.bought(115, map[string]any{"description": "P1"})
 	book := a.Workbook(a.issued()+"/xlsx", a.token)
 	if got := book.Sheets(); !slices.Equal(got, []string{"الخلاصة", "رأس المال", "التسليح", "القوائم"}) {
@@ -273,16 +273,16 @@ func TestRow147_WhatWaitsIsExpensesAndRevenueWithPartnersMoneyApartAndTheSummary
 	}
 }
 
-// waiting is an expense of 5 and revenue of 270 waiting for approval: 300 a partner puts in, 100 they take out and 70 of other revenue.
+// waiting is an expense of 5 and revenue of 270 waiting for approval: 300 put into رأس المال, 100 taken out of it and 70 of other revenue.
 func (a project) waiting() {
 	a.t.Helper()
-	partner := a.partnerNamed("شريك", "")
-	a.moved(partner, 1000, false)
+	table := a.capitalTable("شريك")
+	a.moved(table, 1000, false)
 	a.sent(a.item, a.table, 5)
-	a.movement(partner, 300, false, true, a.token)
-	a.movement(partner, 100, true, true, a.token)
-	item, table := a.itemOf(structure.OtherRevenue)
-	a.revenue(item, table, 70, "")
+	a.movement(table, 300, false, true, a.token)
+	a.movement(table, 100, true, true, a.token)
+	item, other := a.itemOf(structure.Revenue)
+	a.revenue(item, other, 70, "")
 }
 
 // Findings row 147: the workbook shows the expenses that wait beside their difference and the revenue that waits under the surplus.
@@ -293,7 +293,7 @@ func TestRow147_TheWorkbookShowsWaitingExpensesBesideTheirDifferenceAndWaitingRe
 	if label, amount := book.Value("الخلاصة", "A8"), book.Value("الخلاصة", "B8"); label != "مصروفات بانتظار الاعتماد (1)" || amount != "5" {
 		t.Errorf("the expenses that wait: %s %s", label, amount)
 	}
-	if label, amount := book.Value("الخلاصة", "A19"), book.Value("الخلاصة", "B19"); !strings.HasSuffix(label, "(3)") || amount != "270" {
+	if label, amount := book.Value("الخلاصة", "A17"), book.Value("الخلاصة", "B17"); !strings.HasSuffix(label, "(3)") || amount != "270" {
 		t.Errorf("the revenue that waits: %s %s", label, amount)
 	}
 }
@@ -342,7 +342,7 @@ func TestAC54_6_EveryRowOfAnItemsTableShowsItsEntrysNumberUnderRaqmAlQaydAndADra
 // رأس المال's tables, «نوع الحركة», too; an empty supplier is allowed and an empty account is not.
 func TestR129_EveryListCellReadsItsBlockOnTheHiddenListsSheetTheSupplierLeftEmptyIfNone(t *testing.T) {
 	a := approved(t, started)
-	a.moved(a.partnerNamed("شريك", ""), 1000, false)
+	a.moved(a.capitalTable("شريك"), 1000, false)
 	a.bought(320, nil)
 	book := a.Workbook(a.issued()+"/xlsx", a.token)
 	titles := book.Column("القوائم", "A")
@@ -409,31 +409,29 @@ func TestR131_D2_FR33_AC33_1_IssuingAndEveryFileNeedGenerateReportsAndMoveMoneyN
 	}
 }
 
-// BR-31, redix-api #131 D1, #106 R7: رأس المال's file holds only the partners its reader sees, its total theirs; the periodic report and its files, one document for
-// everyone, are refused to whoever is unticked from a partner.
-func TestBR31_R131_D1_ACapitalFileHoldsOnlyThePartnersItsReaderSees(t *testing.T) {
+// BR-31, redix-api #131 D1, #106 R7, #193 R40: a sheet's file holds only the tables its reader sees, its total theirs; the periodic report and its files, one
+// document for everyone, are refused to whoever is unticked from a table.
+func TestBR31_R131_D1_R193_R40_ASheetsFileHoldsOnlyTheTablesItsReaderSees(t *testing.T) {
 	a := approved(t, started)
-	salem, khaled := a.partnerNamed("سالم", ""), a.partnerNamed("خالد", "")
+	salem, khaled := a.capitalTable("سالم"), a.capitalTable("خالد")
 	a.moved(salem, 300, false)
 	a.moved(khaled, 100, false)
 	a.issued()
 	narrowed, token := a.member("B", "ReadProject", "SeeReports", "GenerateReports")
-	if code, answer := a.Ask("POST", a.path+"/users/"+narrowed.String()+"/tables", `{"seen":false,"tableIds":["`+salem+`"]}`, a.token); code != 200 {
-		t.Fatalf("unticking the partner: %d %v", code, answer)
-	}
+	a.unticked(narrowed, salem)
 	for reader, want := range map[string][]bool{a.token: {true, true}, token: {false, true}} {
 		book := a.Workbook(a.path+"/reports/items/"+a.capitalItem()+"/xlsx", reader)
 		titles := book.Column("رأس المال", "A")
 		if total := book.Value("رأس المال", "G4"); reader == token && total != "100" {
-			t.Errorf("the total of the partners seen: %s", total)
+			t.Errorf("the total of the tables seen: %s", total)
 		}
 		if got := []bool{slices.Contains(titles, "سالم"), slices.Contains(titles, "خالد")}; !slices.Equal(got, want) {
-			t.Errorf("the partners: %q", titles)
+			t.Errorf("the tables: %q", titles)
 		}
 	}
 	for _, route := range []string{"/periodic-reports/1", "/periodic-reports/1/xlsx", "/periodic-reports/1/pdf"} {
 		if code, _ := a.Ask("GET", a.path+route, ``, token); code != 403 {
-			t.Errorf("%s for whoever is unticked from a partner: %d", route, code)
+			t.Errorf("%s for whoever is unticked from a table: %d", route, code)
 		}
 	}
 }

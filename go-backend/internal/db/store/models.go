@@ -35,11 +35,6 @@ type Attachment struct {
 	UploadedAt       moment.Moment
 }
 
-type CapitalMovementDetail struct {
-	EntryID   uuid.UUID
-	PartnerID uuid.UUID
-}
-
 type Category struct {
 	ID        uuid.UUID
 	ProjectID uuid.UUID
@@ -59,8 +54,6 @@ type ColumnSet struct {
 type Contract struct {
 	ID          uuid.UUID
 	ProjectID   uuid.UUID
-	ItemID      uuid.UUID
-	SortOrder   int64
 	SupplierID  uuid.UUID
 	Value       fixed.Number
 	IsOpenValue bool
@@ -68,12 +61,6 @@ type Contract struct {
 	Quantity    fixed.Number
 	Notes       string
 	IsActive    bool
-}
-
-type ContractorPaymentDetail struct {
-	EntryID           uuid.UUID
-	ContractID        uuid.UUID
-	IsOutsideContract bool
 }
 
 type Device struct {
@@ -150,14 +137,9 @@ type EntrySupplier struct {
 }
 
 type EntryTable struct {
-	EntryID uuid.UUID
-	TableID uuid.UUID
-}
-
-type ExpenseDetail struct {
-	EntryID    uuid.UUID
-	ItemID     uuid.UUID
-	SubgroupID uuid.UUID
+	EntryID           uuid.UUID
+	TableID           uuid.UUID
+	IsOutsideContract bool
 }
 
 type History struct {
@@ -194,10 +176,12 @@ type ItemCategory struct {
 	CategoryID uuid.UUID
 }
 
-type ItemColumnSet struct {
-	ItemID      uuid.UUID
-	IsContracts bool
-	SetID       uuid.UUID
+type ItemTable struct {
+	ID        uuid.UUID
+	ItemID    uuid.UUID
+	Name      string
+	SetID     uuid.UUID
+	SortOrder int64
 }
 
 type List struct {
@@ -214,20 +198,6 @@ type ListChoice struct {
 	Sign      int64
 	SortOrder int64
 	IsOffered bool
-}
-
-type Partner struct {
-	ID        uuid.UUID
-	ProjectID uuid.UUID
-	Name      string
-	SortOrder int64
-	IsDeleted bool
-}
-
-type PartnerUser struct {
-	PartnerID uuid.UUID
-	ProjectID uuid.UUID
-	UserID    uuid.UUID
 }
 
 type PaymentMethod struct {
@@ -297,12 +267,6 @@ type ReconciliationBalance struct {
 	ActualBalance    fixed.Number
 }
 
-type RevenueDetail struct {
-	EntryID    uuid.UUID
-	ItemID     uuid.UUID
-	SubgroupID uuid.UUID
-}
-
 type SetColumn struct {
 	ID            uuid.UUID
 	SetID         uuid.UUID
@@ -312,13 +276,6 @@ type SetColumn struct {
 	IsRequired    bool
 	ShowInReports bool
 	SortOrder     int64
-}
-
-type Subgroup struct {
-	ID        uuid.UUID
-	ItemID    uuid.UUID
-	Name      string
-	SortOrder int64
 }
 
 type Supplier struct {
@@ -358,25 +315,11 @@ type Unit struct {
 	SortOrder int64
 }
 
-type UnseenContract struct {
-	ID         uuid.UUID
-	ProjectID  uuid.UUID
-	UserID     uuid.UUID
-	ContractID uuid.UUID
-}
-
-type UnseenGroup struct {
-	ID         uuid.UUID
-	ProjectID  uuid.UUID
-	UserID     uuid.UUID
-	SubgroupID uuid.UUID
-}
-
-type UnseenPartner struct {
+type UntickedTable struct {
 	ID        uuid.UUID
 	ProjectID uuid.UUID
 	UserID    uuid.UUID
-	PartnerID uuid.UUID
+	TableID   uuid.UUID
 }
 
 type User struct {

@@ -216,7 +216,7 @@ func (item menuItem) built() bool {
 // Reports screen (findings row 316).
 var (
 	dailyMenu = []menuItem{
-		{"home", "web.home"}, {"entries", "entries.title"}, {"approvals", "approvals.title"}, {"accounts", "accounts.title"}, {"partners", "partners.title"},
+		{"home", "web.home"}, {"entries", "entries.title"}, {"approvals", "approvals.title"}, {"accounts", "accounts.title"},
 		{"suppliers", "suppliers.title"}, {"contracts", "contracts.title"}, {"reports", "reports.title"}, {"expenses", "summary.expenses"},
 		{"revenue", "summary.revenue"}, {"projectHistory", "history.projectTitle"}, {"users", "users.title"},
 	}
@@ -256,12 +256,12 @@ func (p page) offers(name string) bool {
 
 // pageTabs are the tabs a page opens that the side menu does not list: Add entry, from Entries' button, and an entry's Change, from the
 // details panel (redix-api #166); the approval history, from Approvals (#167); Register new project, from the project menu (#164); the count
-// of the actual balances and the account history, from Accounts (#168); the partner history, from Partners (#169); an item's or a contract's
+// of the actual balances and the account history, from Accounts (#168); an item's or a contract's
 // report, from a side's item reports, and a periodic report, from Reports (#171); My history, from My account in the status bar (#172,
 // findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); an item's Tables,
 // from its panel (#174); a column set's columns and a list's choices, from their panels (#193); Notifications, from the top bar, and Registered
 // projects, from Settings' list in My account (#175, findings row 321).
-var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"partnerHistory", "partners.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"setColumns", "columns.title"}, {"listChoices", "columns.choices"}, {"itemTables", "categories.tables"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}}
+var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"setColumns", "columns.title"}, {"listChoices", "columns.choices"}, {"itemTables", "categories.tables"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}}
 
 // contents are what each built feature's tab shows, by its item's name; an item with none stands gray until its feature is built (#161 R15).
 var contents = map[string]tab{
@@ -270,7 +270,6 @@ var contents = map[string]tab{
 	"addEntry":          site.addEntryTab,
 	"approvals":         site.approvalsTab,
 	"accounts":          site.accountsTab,
-	"partners":          site.partnersTab,
 	"suppliers":         site.suppliersTab,
 	"contracts":         site.contractsTab,
 	"reports":           site.reportsTab,
@@ -296,7 +295,6 @@ var contents = map[string]tab{
 	"registered":        site.registeredTab,
 	"permissionRequest": site.askTab,
 	"requests":          site.requestsTab,
-	"partnerHistory":    site.partnerHistoryTab,
 	"reconcile":         site.countTab,
 	"accountHistory":    site.accountHistoryTab,
 	"approvalHistory":   site.approvalHistoryTab,
@@ -327,7 +325,7 @@ func (s site) recordTitlesOf(ctx context.Context, p page) (map[string]string, er
 		if err != nil {
 			return nil, ignoreMissing(err)
 		}
-		itemID = contract.ItemID
+		itemID = contract.ItemTable.ItemID
 	}
 	if itemID == uuid.Nil {
 		return nil, nil

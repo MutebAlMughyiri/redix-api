@@ -14,13 +14,16 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
-// BR-10: capital in and revenue bring money into their account, a purchase, a contractor's payment and capital out take it out.
+// BR-10, redix-api #193 R36: revenue brings money into its account, a purchase and a contractor's payment take it out, and an amount below zero moves
+// it the other way.
 func TestBR10_EachKindMovesItsAccountsMoneyItsWay(t *testing.T) {
 	amount := fixed.Counted(fixed.Number(250000))
-	for kind, in := range map[int64]bool{ledger.Purchase: false, ledger.ContractorPayment: false, ledger.CapitalIn: true, ledger.CapitalOut: false,
-		ledger.Revenue: true} {
+	for kind, in := range map[int64]bool{ledger.Purchase: false, ledger.ContractorPayment: false, ledger.Revenue: true} {
 		if got := ledger.Signed(kind, amount); (got.Number() > 0) != in || got.Number() != map[bool]fixed.Number{true: 250000, false: -250000}[in] {
 			t.Errorf("%s: %d", ledger.Kinds[kind], got.Number())
+		}
+		if back := ledger.Signed(kind, fixed.Total{}.Minus(amount)); back.Number() != -ledger.Signed(kind, amount).Number() {
+			t.Errorf("%s below zero: %d", ledger.Kinds[kind], back.Number())
 		}
 	}
 }

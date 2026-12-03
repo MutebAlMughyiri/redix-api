@@ -21,6 +21,6 @@ SELECT EXISTS (SELECT 1 FROM devices WHERE id = sqlc.arg(device_id) AND user_id 
 SELECT EXISTS (SELECT 1 FROM projects WHERE id = sqlc.arg(project_id) AND status = 1) AS is_finished;
 
 -- name: UnseenTables :many
--- The tables a person does not see, in each project: the groups, the contracts and the partners unticked for them, as unseen_tables rules it
+-- The tables a person does not see, in each project: the tables unticked for them, as unseen_tables rules it
 -- (#106, #184 D2, D3).
 SELECT project_id, table_id FROM unseen_tables WHERE user_id = sqlc.arg(user_id);

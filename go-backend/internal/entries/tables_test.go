@@ -22,6 +22,24 @@ func (a project) changed(method, path, body string) {
 	}
 }
 
+// refused asks for method on path with body as token's holder, and fails the test unless it answers code and, when said is not "", the refusal said.
+func (a project) refused(method, path, body, token string, code int, said string) {
+	a.t.Helper()
+	got, answer := a.Ask(method, path, body, token)
+	if got != code || said != "" && testapi.Field(answer, "code") != said {
+		a.t.Errorf("%s %s %s: %d %v, want %d %s", method, path, body, got, answer, code, said)
+	}
+}
+
+// names is the name of each row of rows.
+func names(rows any) []any {
+	var named []any
+	for _, row := range rows.([]any) {
+		named = append(named, testapi.Field(row, "name"))
+	}
+	return named
+}
+
 // tablesOf is item's tables as token's holder reads them, in their order: each its kind, its name and how many approved entries it holds; and their ids.
 func (a project) tablesOf(item, token string) (tables, ids []string) {
 	a.t.Helper()
@@ -36,29 +54,30 @@ func (a project) tablesOf(item, token string) (tables, ids []string) {
 	return tables, ids
 }
 
-// groupOf adds a group called name to the item; its id.
-func (a project) groupOf(name string) string {
+// tableNamed adds a table called name to the item, asking the purchases' set; its id.
+func (a project) tableNamed(name string) string {
 	a.t.Helper()
-	a.changed("POST", "/items/"+a.item+"/subgroups", `{"name":"`+name+`"}`)
-	var group string
-	if err := a.Database.Read.QueryRow("SELECT id FROM subgroups WHERE item_id = ? AND name = ?", a.item, name).Scan(&group); err != nil {
-		a.t.Fatal(err)
+	code, answer := a.Ask("POST", a.path+"/items/"+a.item+"/tables", `{"name":"`+name+`","setId":"`+a.SetID(a.token, a.path, testapi.PurchasesSet)+`"}`, a.token)
+	if code >= 300 {
+		a.t.Fatalf("the table %s: %d %v", name, code, answer)
 	}
-	return group
+	_, tables := a.Ask("GET", a.path+"/items/"+a.item+"/tables", ``, a.token)
+	at := slices.IndexFunc(tables.([]any), func(table any) bool { return testapi.Field(table, "name") == name })
+	return testapi.Field(tables.([]any)[at], "id").(string)
 }
 
 // order is the request that puts ids in their order.
 func order(ids []string) string { return `{"ids":["` + strings.Join(ids, `","`) + `"]}` }
 
-// AC-46.8, UC-012 R10, R7: an item lists its general table, named after it, each group and each contract, with what each holds approved, a new one last,
+// AC-46.8, UC-012 R10, R7: an item lists its tables, one with no name under the item's (redix-api #193 R30), with what each holds approved, a new one last,
 // and one order puts them all; an expense is offered them in that order, a disabled contract left out, and a disabled item or category, or an item with
 // no table, not at all.
 func TestAC46_8_R10_R7_AnItemsTablesAreOneOrderedListAndAnExpenseIsOfferedTheActiveOnes(t *testing.T) {
 	a := approved(t, started)
-	contract, group, ended := a.contractOf("مؤسسة الإتقان", 34000), a.groupOf("مواد"), a.contractOf("شركة النخيل", 5000)
+	contract, group, ended := a.contractOf("مؤسسة الإتقان", 34000), a.tableNamed("مواد"), a.contractOf("شركة النخيل", 5000)
 	a.approve(a.sent(a.item, group, 70))
 	tables, ids := a.tablesOf(a.item, a.token)
-	if !slices.Equal(tables, []string{"general التسليح 0", "contract مؤسسة الإتقان 0", "subgroup مواد 1", "contract شركة النخيل 0"}) {
+	if !slices.Equal(tables, []string{"table التسليح 0", "contract مؤسسة الإتقان 0", "table مواد 1", "contract شركة النخيل 0"}) {
 		t.Errorf("its tables: %q", tables)
 	}
 	route := "/items/" + a.item + "/tables/reorder"
@@ -79,7 +98,7 @@ func TestAC46_8_R10_R7_AnItemsTablesAreOneOrderedListAndAnExpenseIsOfferedTheAct
 	_, answer := a.Ask("GET", a.path+"/entry-tables", ``, a.token)
 	for _, category := range answer.([]any) {
 		if slices.Contains(names(testapi.Field(category, "items")), any("دفعات العظم")) {
-			t.Error("an item of contractor payments with no contract is offered")
+			t.Error("an item with no table is offered (redix-api #193 G13)")
 		}
 	}
 	var category string
@@ -97,63 +116,53 @@ func TestAC46_8_R10_R7_AnItemsTablesAreOneOrderedListAndAnExpenseIsOfferedTheAct
 	a.refused("GET", another.path+"/items/"+a.item+"/tables", ``, a.token, 404, "")
 }
 
-// UC-012: an item with an entry, or that a contract names, keeps its type, or what is kept on it would be refused, but one of purchases or of contractor
-// payments may become both; a group an expense or revenue is kept on is not removed.
-func TestUC012_WhatIsKeptOnAnItemOrAGroupHoldsItsTypeAndTheGroup(t *testing.T) {
+// UC-012, redix-api #193 FR-38, G16, D30: an item with an entry, or holding a contract, keeps its side, and a table an entry is in is neither removed nor
+// turned into a contract.
+func TestUC012_R193_FR38_G16_D30_WhatIsKeptInAnItemsTablesHoldsItsSideAndItsTables(t *testing.T) {
 	a := approved(t, started)
-	group := a.groupOf("مواد")
-	a.sent(a.item, group, 70)
-	typed := "/items/" + a.item + "/type"
-	a.refused("PUT", a.path+typed, `{"type":"contractorPayments"}`, a.token, 409, "itemHasEntries")
-	a.changed("PUT", typed, `{"type":"both","contractsSetId":"`+a.SetID(a.token, a.path, testapi.PaymentsSet)+`"}`)
-	a.refused("DELETE", a.path+"/items/"+a.item+"/subgroups/"+group, ``, a.token, 409, "subgroupInUse")
+	table := a.tableNamed("مواد")
+	a.sent(a.item, table, 70)
+	route := a.path + "/items/" + a.item
+	a.refused("PUT", route+"/side", `{"type":"revenue"}`, a.token, 409, "itemHasEntries")
+	a.refused("DELETE", route+"/tables/"+table, ``, a.token, 409, "tableHasEntries")
+	supplier, set := a.suppliedBy("مؤسسة الإتقان", a.token), a.SetID(a.token, a.path, testapi.PaymentsSet)
+	a.refused("PUT", route+"/tables/"+table, `{"setId":"`+set+`","isContract":true,"supplierId":"`+supplier+`","value":1000}`, a.token, 409, "tableHasEntries")
 	revenue := a
-	revenue.item = a.itemIn("", "إيجار المعدات", "both")
-	rent := revenue.groupOf("إيجار")
-	revenue.changed("PUT", "/items/"+revenue.item+"/type", `{"type":"otherRevenue"}`)
+	revenue.item = a.itemIn("", "إيجار المعدات", "expenses")
+	revenue.changed("PUT", "/items/"+revenue.item+"/side", `{"type":"revenue"}`)
+	rent := revenue.tableNamed("إيجار")
 	a.revenue(revenue.item, rent, 70, "")
-	a.refused("DELETE", a.path+"/items/"+revenue.item+"/subgroups/"+rent, ``, a.token, 409, "subgroupInUse")
+	a.refused("DELETE", a.path+"/items/"+revenue.item+"/tables/"+rent, ``, a.token, 409, "tableHasEntries")
+	a.refused("PUT", a.path+"/items/"+revenue.item+"/side", `{"type":"expenses"}`, a.token, 409, "itemHasEntries")
 	paid := a
-	paid.item = a.itemIn("", "دفعات", "contractorPayments")
-	paid.contractOf("مؤسسة الإتقان", 34000)
-	a.refused("PUT", a.path+"/items/"+paid.item+"/type", `{"type":"purchases"}`, a.token, 409, "itemHasContract")
-	a.refused("PUT", a.path+"/items/"+paid.item+"/type", `{"type":"contractorPayments"}`, a.token, 409, "itemHasContract")
+	paid.item = a.itemIn("", "دفعات", "expenses")
+	contract := paid.contractOf("شركة النخيل", 34000)
+	a.refused("PUT", a.path+"/items/"+paid.item+"/side", `{"type":"revenue"}`, a.token, 409, "itemHasContract")
+	a.sent(paid.item, contract, 70)
+	a.refused("DELETE", a.path+"/items/"+paid.item+"/tables/"+contract, ``, a.token, 409, "tableHasEntries")
+	a.refused("PUT", a.path+"/items/"+paid.item+"/tables/"+contract, `{"name":"مواد","setId":"`+set+`"}`, a.token, 409, "tableHasEntries")
 }
 
-// redix-api #109, #101 R3, R5, R13, #184: a partner is a table of رأس المال, last among its tables, which are put in order as any item's and offered in it
-// to whoever moves money; رأس المال stays itself while partners are its tables, takes no revenue, and its tables are shown to each reader as they are
-// ticked.
-func TestR109_R101_R184_PartnersAreTheTablesOfRasAlMalInTheirOrderForWhoeverTheyAreTickedFor(t *testing.T) {
+// redix-api #193 R33, #101 R3, R5, R13, #184: رأس المال is a sheet as any other: its tables are put in order as any item's and offered in it to whoever
+// moves money, and shown to each reader as they are ticked.
+func TestR193_R33_R101_R184_TheTablesOfRasAlMalAreInTheirOrderForWhoeverTheyAreTickedFor(t *testing.T) {
 	a := approved(t, started)
+	first, second := a.capitalTable("B"), a.capitalTable("ريم")
 	capital := a.capitalItem()
-	first, second := a.partnerNamed("B", ""), a.partnerNamed("ريم", "")
-	if tables, ids := a.tablesOf(capital, a.token); !slices.Equal(tables, []string{"partner B 0", "partner ريم 0"}) || !slices.Equal(ids, []string{first, second}) {
+	if tables, ids := a.tablesOf(capital, a.token); !slices.Equal(tables, []string{"table B 0", "table ريم 0"}) || !slices.Equal(ids, []string{first, second}) {
 		t.Errorf("its tables: %q", tables)
 	}
-	a.refused("PUT", a.path+"/items/"+capital+"/type", `{"type":"otherRevenue"}`, a.token, 409, "itemHasPartners")
 	a.changed("POST", "/items/"+capital+"/tables/reorder", order([]string{second, first}))
 	offered := slices.DeleteFunc(a.tablesOffered(a.token), func(id string) bool { return id != first && id != second })
 	if !slices.Equal(offered, []string{second, first}) {
 		t.Errorf("offered: %q", offered)
 	}
-	general := a.itemGroup(capital)
-	a.refused("POST", a.path+"/entries", a.entryBody(uuid.NewString(), capital, general, 100, true, nil), a.token, 400, "unknownTable")
-	if _, sale := a.itemOf(structure.Sale); !slices.Contains(a.tablesOffered(a.token), sale) || slices.Contains(a.tablesOffered(a.token), general) {
-		t.Error("revenue goes into every revenue item but رأس المال")
+	if _, sale := a.itemOf(structure.Revenue); !slices.Contains(a.tablesOffered(a.token), sale) {
+		t.Error("revenue goes into every revenue item")
 	}
 	readerID, reader := a.member("C", "ReadProject", "SeeReports")
-	a.Ask("POST", a.path+"/users/"+readerID.String()+"/tables", `{"seen":false,"tableIds":["`+first+`"]}`, a.token)
+	a.unticked(readerID, first)
 	if _, ids := a.tablesOf(capital, reader); !slices.Equal(ids, []string{second}) {
 		t.Errorf("a reader ticked for the second alone: %q", ids)
 	}
-}
-
-// itemGroup is item's general group.
-func (a project) itemGroup(item string) string {
-	a.t.Helper()
-	var group string
-	if err := a.Database.Read.QueryRow("SELECT id FROM subgroups WHERE item_id = ?", item).Scan(&group); err != nil {
-		a.t.Fatal(err)
-	}
-	return group
 }

@@ -9,7 +9,7 @@ import (
 )
 
 // myPermissionsPage is My permissions as the app's screen shows it (redix-api #112): Ask for permissions, a finished project's too; the search;
-// the hint; the latest request, Withdraw while it waits; the permissions held, read only, the partners whose capital they see; and the tables,
+// the hint; the latest request, Withdraw while it waits; the permissions held, read only; and the tables,
 // saying when some are not theirs.
 templ myPermissionsPage(p page, shown myPermissionsShown) {
 	<div class="view-head">
@@ -49,7 +49,7 @@ templ myPermissionsPage(p page, shown myPermissionsShown) {
 }
 
 // askPage is Ask for permissions as the app's screen asks it (redix-api #112): the hint, every project permission ticked as the caller holds it,
-// Read project fixed, one of the capital pair at most; Send, gray until a tick changes, asks the reason in the details panel.
+// Read project fixed; Send, gray until a tick changes, asks the reason in the details panel.
 templ askPage(p page) {
 	<div class="view-head">
 		<h2 id="permissionRequest.title">{ p.words.Of("permissionRequests.title") }</h2>

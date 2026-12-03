@@ -137,7 +137,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 		<dt id="entry.enteredAt.label">{ p.words.Of("entries.enteredAt") }</dt>
 		<dd id="entry.enteredAt">{ momentText(row.EnteredAt, p.location()) }</dd>
 		<dt id="entry.item.label">{ p.words.Of("contracts.item") }</dt>
-		<dd id="entry.item">{ entryTitle(row) }</dd>
+		<dd id="entry.item">{ row.TableName }</dd>
 		if row.SupplierName != "" {
 			<dt id="entry.supplier.label">{ p.words.Of("expenses.supplier") }</dt>
 			<dd id="entry.supplier">{ row.SupplierName }</dd>
@@ -240,7 +240,7 @@ templ entriesCountLine(p page, counted entries.Count) {
 	{ p.words.Of("entries.countOf", strconv.Itoa(counted.Shown), strconv.Itoa(counted.Seen)) }
 }
 
-// entryRows are entries as the app's lists show them: number, date, the item or the partner, the supplier, the status and the amount; a click or
+// entryRows are entries as the app's lists show them: number, date, the table, the supplier, the status and the amount; a click or
 // Enter shows one in the details panel, and the list's keys move along them (redix-api #166).
 templ entryRows(p page, rows []entries.Row) {
 	<div class="grid-wrap">
@@ -280,7 +280,7 @@ templ entryRow(p page, row entries.Row, outOfBand bool) {
 			<td id={ "entries.enteredAt." + row.ID.String() }>{ momentText(row.EnteredAt, p.location()) }</td>
 		}
 		if p.view.shows("entries", "item") {
-			<td id={ "entries.item." + row.ID.String() }>{ entryTitle(row) }</td>
+			<td id={ "entries.item." + row.ID.String() }>{ row.TableName }</td>
 		}
 		if p.view.shows("entries", "supplier") {
 			<td id={ "entries.supplier." + row.ID.String() }>{ row.SupplierName }</td>

@@ -11,7 +11,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 )
 
@@ -41,12 +40,4 @@ func (p page) mayEnterExpenses() bool { return !p.finished() && p.may(access.Rec
 // summary card shows it.
 func (p page) waitsForMe(summary reports.Summary) bool {
 	return summary.Waiting.Count() > 0 && p.may(access.ApproveEntries)
-}
-
-// entryTitle is what an entry is about on a list: its partner for capital, its item otherwise, as the app titles its cards.
-func entryTitle(row entries.Row) string {
-	if row.PartnerName != "" {
-		return row.PartnerName
-	}
-	return row.ItemName
 }

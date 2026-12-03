@@ -67,7 +67,7 @@ templ approvalsList(p page, shown approvals) {
 									<td id={ "approvals.number." + entry.ID.String() }>{ strconv.FormatInt(entry.Number, 10) }</td>
 									<td id={ "approvals.date." + entry.ID.String() }>{ dateText(entry.EntryDate.Time) }</td>
 									<td id={ "approvals.entry." + entry.ID.String() }>
-										<span id={ "approvals.item." + entry.ID.String() }>{ entry.ItemName }</span>
+										<span id={ "approvals.item." + entry.ID.String() }>{ entry.TableName }</span>
 										if entry.SupplierName != "" {
 											<small id={ "approvals.supplier." + entry.ID.String() } class="hint">{ entry.SupplierName }</small>
 										}

@@ -143,7 +143,7 @@ func (s site) approvalHistoryOf(ctx context.Context, p page, query url.Values) (
 		if line.Kind.Name() == "rejected" {
 			key = "history.entryRejected"
 		}
-		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: line.Kind.Name(), what: p.words.Of(key, parts(line.Item, line.Party, statement.Money(line.Amount)), line.Reason),
+		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: line.Kind.Name(), what: p.words.Of(key, parts(line.Table, line.Party, statement.Money(line.Amount)), line.Reason),
 			who: shown.when(p, line.By, line.Kind.Name() == "approved", line.At)})
 	}
 	return shown, nil
@@ -194,50 +194,10 @@ func accountLineValues(p page, line entries.AccountLine) []string {
 	return []string{line.Account}
 }
 
-// partnerHistoryOf is the page of the partner history query asks, through the rule the app's route answers (entries.PartnerHistoryOf): each line
-// as the app's says it, an approved movement's saying who approved it. A partner hidden from the caller lists nothing. The error is the
-// database's.
-func (s site) partnerHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
-	shown, err := s.historyOf(ctx, p, "partnerHistory", "/partner-history", query)
-	if err != nil {
-		return history{}, err
-	}
-	lines, err := entries.PartnerHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
-	if _, isRefusal := errors.AsType[changes.Refusal](err); !isRefusal && err != nil {
-		return history{}, err
-	}
-	shown.full = len(lines) == entries.PageSize
-	for _, line := range lines {
-		kind := line.Kind.Name()
-		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: kind, what: p.words.Of("history."+kind, partnerLineValues(p, line)...),
-			who: shown.when(p, line.By, kind == "capitalIn" || kind == "capitalOut", line.At)})
-	}
-	return shown, nil
-}
-
-// partnerLineValues are what fills a partner history line's word, as the app's PartnerHistoryKind fills it.
-func partnerLineValues(p page, line entries.PartnerLine) []string {
-	switch line.Kind.Name() {
-	case "partnerChanged":
-		if line.NameWas == "" {
-			return []string{line.Partner, ""}
-		}
-		return []string{line.Partner, p.words.Of("history.nameWas", line.NameWas)}
-	case "partnerAccount":
-		if line.Login == "" {
-			return []string{line.Partner, p.words.Of("partners.noLogin")}
-		}
-		return []string{line.Partner, line.Login}
-	case "capitalIn", "capitalOut":
-		return []string{statement.Money(line.Amount.Number()), line.Partner, line.Account}
-	}
-	return []string{line.Partner}
-}
-
 // projectAreas and loginAreas are the kinds of line the project history and My history narrow to, in the app's order (HistoryArea.inAProject,
 // HistoryArea.ofALogin).
 var (
-	projectAreas = []string{"entries", "accounts", "partners", "suppliers", "structure", "project", "people"}
+	projectAreas = []string{"entries", "accounts", "suppliers", "structure", "project", "people"}
 	loginAreas   = []string{"signIn", "password", "biometrics", "details"}
 )
 

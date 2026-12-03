@@ -5,7 +5,6 @@ package projectfile
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -15,7 +14,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
@@ -192,7 +190,6 @@ func (i *importing) addItems() ([]placed, error) {
 		return nil, err
 	}
 	var items []placed
-	hasCapital := false
 	for _, wanted := range i.file.Categories {
 		line, found, err := i.lineOf(lines, wanted)
 		if err != nil {
@@ -200,17 +197,11 @@ func (i *importing) addItems() ([]placed, error) {
 		}
 		for _, one := range wanted.Items {
 			where := Refusal{Category: wanted.Name, Item: one.Name, Owner: OwnerStructure}
-			if one.Type == structure.Capital && hasCapital {
-				where.Code = "capitalItemExists"
-				i.refused = append(i.refused, where)
-				continue
-			}
-			hasCapital = hasCapital || one.Type == structure.Capital
 			name, ok := i.named(one.Name, where)
 			if !found || !ok {
 				continue
 			}
-			item, held := heldItem(lines, line, name, one.Type)
+			item, held := heldItem(lines, line, name)
 			if !held {
 				if item, held, err = i.addItem(line, name, one, where); err != nil {
 					return nil, err
@@ -251,14 +242,12 @@ func (i *importing) lineOf(lines []structure.LineView, wanted fileCategory) (lin
 	return structure.LineView{ID: category.ID, Name: name}, found, err
 }
 
-// heldItem is the item of the project the file's item named name is: the capital item wherever it stands, for there is one (BR-31); any other by
-// its name, in line or, for a line with no id, among those standing alone.
-func heldItem(lines []structure.LineView, line structure.LineView, name string, itemType structure.ItemType) (structure.ItemView, bool) {
+// heldItem is the item of the project the file's item named name is: in line or, for a line with no id, among those standing alone.
+func heldItem(lines []structure.LineView, line structure.LineView, name string) (structure.ItemView, bool) {
 	for _, held := range lines {
 		for _, item := range held.Items {
 			isInLine := held.ID == line.ID || held.StandsAlone && line.ID == uuid.Nil && held.IsRevenue == line.IsRevenue
-			isCapital := itemType == structure.Capital && item.Type == structure.Capital
-			if isCapital || isInLine && item.Name == name {
+			if isInLine && item.Name == name {
 				return item, true
 			}
 		}
@@ -266,23 +255,14 @@ func heldItem(lines []structure.LineView, line structure.LineView, name string, 
 	return structure.ItemView{}, false
 }
 
-// addItem adds wanted, named name, to line, pointing at the sets the file names: unknownSet is listed for one neither the file nor the project
-// holds.
-//
-//apidoc:gathers
+// addItem adds wanted, named name, to line.
 func (i *importing) addItem(line structure.LineView, name string, wanted fileItem, where Refusal) (structure.ItemView, bool, error) {
-	typed := structure.NewItem{Name: name, Type: wanted.Type, CategoryID: line.ID, SetID: i.sets[wanted.ColumnSet], ContractsSetID: i.sets[wanted.ContractsColumnSet]}
-	item, general, err := structure.AddItem(i.c, typed, wanted.ShowsTablePercentages)
+	item, err := structure.AddItem(i.c, structure.NewItem{Name: name, Type: wanted.Side, CategoryID: line.ID}, wanted.ShowsTablePercentages)
 	if err == nil && wanted.IsDisabled {
 		err = structure.ActivateItem(i.c, item.ID, false)
 	}
-	if errors.Is(err, changes.NotFound) {
-		where.Owner, where.Code = OwnerFile, "unknownSet"
-		i.refused = append(i.refused, where)
-		return structure.ItemView{}, false, nil
-	}
 	took, err := i.took("items", where, err)
-	return structure.ItemView{ID: item.ID, Name: name, Type: wanted.Type, Subgroups: []structure.SubgroupView{{ID: general.ID}}}, took, err
+	return structure.ItemViewOf(item), took, err
 }
 
 // addAccounts adds the bank accounts of the file the project lacks; a cash custody is never added, for the person holding it is not in the file
@@ -411,8 +391,14 @@ func (i *importing) addSupplier(typed suppliers.Request, isDisabled bool) error 
 	return err
 }
 
-// addTables adds the tables of items the project lacks, each through its owner - a subgroup, a contract with the contractor it is named for, or a
-// partner (D6) -, and is every table of the file with the project's. One its owner refuses is listed, and its rows with it.
+// unknownSet is the refusal of a table asked with a column set neither the file nor the project holds.
+const unknownSet = "unknownSet"
+
+// tableOwners is who takes a table of each kind.
+var tableOwners = map[structure.TableKind]Owner{structure.NamedTable: OwnerStructure, structure.ContractTable: OwnerContract}
+
+// addTables adds the tables of items the project lacks, each through its owner - a named table, or a contract with the contractor it is named for (D6)
+// -, and is every table of the file with the project's. One its owner refuses is listed, and its rows with it.
 //
 //apidoc:gathers
 func (i *importing) addTables(items []placed) ([]place, error) {
@@ -420,13 +406,17 @@ func (i *importing) addTables(items []placed) ([]place, error) {
 	for _, one := range items {
 		for _, table := range one.wanted.Tables {
 			at := place{placed: one, table: table}
-			owner, added, err := i.tableOf(&at)
+			added, err := i.tableOf(&at)
 			code, err := codeOf(err)
 			switch {
 			case err != nil:
 				return nil, err
 			case code != "":
-				i.refused = append(i.refused, at.refusal(0, owner, code))
+				refused := at.refusal(0, tableOwners[table.Kind], code)
+				if code == unknownSet {
+					refused.Owner, refused.Value = OwnerFile, table.ColumnSet
+				}
+				i.refused = append(i.refused, refused)
 				continue
 			case added:
 				i.adds["tables"]++
@@ -437,69 +427,42 @@ func (i *importing) addTables(items []placed) ([]place, error) {
 	return places, nil
 }
 
-// tableOf finds the table of the project at is, or adds it through its owner: the owner, whether it was added, and its refusal.
-func (i *importing) tableOf(at *place) (owner Owner, added bool, err error) {
+// tableOf finds the table of the project at is, or adds it through its owner, asking the column set the file names - unknownSet for one neither the
+// file nor the project holds -, and says whether it was added. A contract's contractor is added as a supplier when the project lacks one of that name,
+// the contract for the value agreed, an open value when the file holds none (D6).
+//
+//apidoc:gathers
+func (i *importing) tableOf(at *place) (added bool, err error) {
 	name, ok := naming.Named(at.table.Name)
 	if !ok {
-		return OwnerStructure, false, changes.Refuse(http.StatusBadRequest, naming.Invalid)
+		return false, changes.Refuse(http.StatusBadRequest, naming.Invalid)
 	}
-	switch at.table.Kind {
-	case structure.ContractorPayments:
-		added, err = i.contractOf(at, name)
-		return OwnerContract, added, err
-	case structure.Capital:
-		added, err = i.partnerOf(at, name)
-		return OwnerPartner, added, err
-	}
-	if name == at.item.Name {
-		name = ""
-	}
-	held := slices.IndexFunc(at.item.Subgroups, func(subgroup structure.SubgroupView) bool { return subgroup.Name == name })
+	held := slices.IndexFunc(at.item.Tables, func(table structure.TableView) bool { return table.Kind == at.table.Kind && table.Name == name })
 	if held >= 0 {
-		at.tableID = at.item.Subgroups[held].ID
-		return OwnerStructure, false, nil
+		at.tableID = at.item.Tables[held].ID
+		return false, nil
 	}
-	at.tableID, err = structure.CreateSubgroup(i.c, at.item.ID, name)
-	return OwnerStructure, true, err
-}
-
-// contractOf finds the item's contract with contractor, or adds one for the value agreed, an open value when the file holds none (D6); the
-// contractor is added as a supplier when the project lacks one of that name.
-func (i *importing) contractOf(at *place, contractor string) (added bool, err error) {
-	if err := i.addSupplier(suppliers.Request{Name: contractor}, false); err != nil {
-		return false, err
+	setID, known := i.sets[at.table.ColumnSet]
+	if !known {
+		return false, changes.Refuse(http.StatusBadRequest, unknownSet)
 	}
-	held, err := i.c.Q.ContractsOfItem(i.c.Ctx, at.item.ID)
+	if at.table.Kind == structure.ContractTable {
+		if err := i.addSupplier(suppliers.Request{Name: name}, false); err != nil {
+			return false, err
+		}
+		var terms contracts.Terms
+		if json.Unmarshal(at.table.ContractAmount, &terms.Value) != nil {
+			terms.IsOpenValue, terms.Value = true, 0
+		}
+		at.tableID, err = contracts.Add(i.c, i.suppliers[name], at.item.ID, setID, terms)
+		return true, err
+	}
+	item, err := structure.ItemIn(i.c, at.item.ID)
 	if err != nil {
 		return false, err
 	}
-	for _, contract := range held {
-		if contract.SupplierID == i.suppliers[contractor] {
-			at.tableID = contract.ID
-			return false, nil
-		}
-	}
-	var terms contracts.Terms
-	if json.Unmarshal(at.table.ContractAmount, &terms.Value) != nil {
-		terms.IsOpenValue, terms.Value = true, 0
-	}
-	at.tableID, err = contracts.Add(i.c, i.suppliers[contractor], at.item.ID, terms)
-	return true, err
-}
-
-// partnerOf finds the project's partner named name, or adds one with no login (D6).
-func (i *importing) partnerOf(at *place, name string) (added bool, err error) {
-	held, err := i.c.Q.PartnersOf(i.c.Ctx, i.c.ProjectID)
-	if err != nil {
-		return false, err
-	}
-	for _, partner := range held {
-		if partner.Name == name && !partner.IsDeleted {
-			at.tableID = partner.ID
-			return false, nil
-		}
-	}
-	at.tableID, err = partners.Add(i.c, name, uuid.Nil)
+	table, err := structure.AddTable(i.c, item, name, setID)
+	at.tableID = table.ID
 	return true, err
 }
 

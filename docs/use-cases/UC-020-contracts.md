@@ -8,19 +8,19 @@
 
 ## How it fits together
 
-A contractor is a supplier of the project (the database design's decision 2), so a contractor payment's tax invoice has the contractor's VAT number. A contract is for one item that takes contractor payments, and one unit, which may be the shared one.
+A contractor is a supplier of the project (the database design's decision 2), so a contractor payment's tax invoice has the contractor's VAT number. A contract is a table ticked «عقد» of an expense item (redix-api #193 R24): its row of `contracts` has its table's id, and its item, its place and its columns are its table's. It is added here, or as a table of its item ([UC-012](UC-012-categories-and-items.md)), through the one rule.
 
 The remaining lives on the contract: `Contract.RemainingAfter(paid)` and `IsOverrunBy(paid)`. What was paid comes from the ledger through `ContractMoney`, since UC-027 "Record a contractor payment".
 
-An amendment is an edit of the terms: the value, open value, unit price, quantity and notes. The contractor and item change too while no payment names the contract, whatever became of that payment; once one does they stay, because a payment's VAT follows the contractor and its row holds the item and the unit.
+An amendment is an edit of the terms: the value, open value, unit price, quantity and notes. The contractor and item change too while no payment names the contract, whatever became of that payment; once one does they stay, because a payment's VAT follows the contractor and its row holds the table.
 
 ## Endpoints
 
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
-| `GET /projects/{projectId}/contracts` | `ReadProject` | `200` in the order added, disabled ones included, as `{ id, supplierName, itemName, unitName, value, isOpenValue, unitPrice, quantity, notes, paid, remaining, remainingAfterApproval, isOverrun, standingWordKey, isActive }` |
-| `POST /projects/{projectId}/contracts` with `{ supplierId, itemId, unitId, value, isOpenValue, unitPrice, quantity, notes }` | `ManageSettings` | `200`; `400` `unknownSupplier`, `itemNotOffered`, `unknownUnit`, `invalidValue`, `invalidUnitPrice`, `invalidQuantity` or `invalidNotes` |
-| `PUT /projects/{projectId}/contracts/{id}` with `{ value, isOpenValue, unitPrice, quantity, notes }`, and `{ supplierId, itemId, unitId }` for any that is to change | `ManageSettings` | `200`; `400` for the terms and the parties, as above; `404`; `409` `contractHasPayments`, changing nothing |
+| `GET /projects/{projectId}/contracts` | `ReadProject` | `200` in the order added, disabled ones included, as `{ id, supplierName, itemName, setId, value, isOpenValue, unitPrice, quantity, notes, paid, remaining, remainingAfterApproval, isOverrun, standingWordKey, isActive }` |
+| `POST /projects/{projectId}/contracts` with `{ supplierId, itemId, setId, value, isOpenValue, unitPrice, quantity, notes }` | `ManageSettings` | `200`, `setId` its columns; `404` for a set the project does not hold; `400` `unknownSupplier`, `itemNotOffered`, `invalidValue`, `invalidUnitPrice`, `invalidQuantity` or `invalidNotes` |
+| `PUT /projects/{projectId}/contracts/{id}` with `{ setId, value, isOpenValue, unitPrice, quantity, notes }`, and `{ supplierId, itemId }` for any that is to change | `ManageSettings` | `200`; `400` for the terms and the parties, as above; `404`; `409` `contractHasPayments`, changing nothing |
 | `POST /projects/{projectId}/contracts/{id}/disable`, `.../enable` | `ManageSettings` | `200`; `404` |
 
 `unitPrice`, `quantity` and `notes` may be left out. Every change also answers `409` `projectFinished` in a finished project.
@@ -44,8 +44,8 @@ An amendment is an edit of the terms: the value, open value, unit price, quantit
 | A value is above zero, with at most two decimals (NFR-04) | `contracts.Terms.refusal`, `Money` | `TestNFR04_AContractsFiguresAndNotesAreChecked` |
 | A unit price and a quantity are not below zero, with at most two decimals | `contracts.Terms.refusal`, `Money` | `TestNFR04_AContractsFiguresAndNotesAreChecked` |
 | Notes have at most 1000 characters | `contracts.Terms.refusal` | `TestNFR04_AContractsFiguresAndNotesAreChecked` |
-| The contractor is an active supplier of the project (BR-15, BR-33) | `contracts.refusalOfParties` | `TestBR15_TheContractorIsAnActiveSupplierAndTheItemTakesContractorPayments` |
-| The item takes contractor payments (the issue's precondition) | `structure.Offers` | `TestBR15_TheContractorIsAnActiveSupplierAndTheItemTakesContractorPayments` |
+| The contractor is an active supplier of the project (BR-15, BR-33) | `contracts.refusalOfParties` | `TestBR15_R193_R24_TheContractorIsAnActiveSupplierTheItemAnActiveExpenseOneAndTheColumnsTheProjects` |
+| The item is an active one of expenses (redix-api #193 R24, G25), and its columns the project's | `structure.Offers` | `TestBR15_R193_R24_TheContractorIsAnActiveSupplierTheItemAnActiveExpenseOneAndTheColumnsTheProjects` |
 | An amendment changes the terms and keeps the contractor | `contracts.Routes.amend` | `TestUC020_AnAmendmentChangesTheTermsAndKeepsTheContractor` |
 | A contract answers what will remain once its waiting payments are approved, and the word of how it stands - disabled, overrun, open value, not started, running - which the app and the web show and no longer work out (findings row 297) | `contracts.List`, `standingWordKeyOf`, `StandingOf` | `TestR297_AContractSaysHowItStands`, `TestR297_WhatRemainsOnceApprovedCountsWhatWaits` |
 | A contract answers its parties, and whether any payment names it | `ContractView`, `contracts.Routes.list` | `TestFR07_FinanceAddsAContractWithItsContractorItemAndValue` |

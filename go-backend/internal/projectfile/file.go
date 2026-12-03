@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package projectfile brings a project's file into REDIX and writes one (UC-071, FR-57, BR-43, redix-api #193 R13): a project's tables - its
-// categories, items, sub-tables, column sets, lists, payment methods, suppliers and bank accounts - leave one project in a file and enter another,
+// categories, items, tables, column sets, lists, payment methods, suppliers and bank accounts - leave one project in a file and enter another,
 // which gains what it lacks and loses nothing; and a project that lived in Excel comes in at once, its rows too. Every part goes through the owner
 // that takes it by hand, inside one change. An import holds no rule of its own: it reads the file, finds or adds each part, and asks the owners;
 // one refusal anywhere saves nothing.
@@ -26,10 +26,10 @@ import (
 // What a REDIX project file says it is, and the one version of it this API reads and writes (D14).
 const (
 	formatName = "redix.project"
-	version    = 2
+	version    = 3
 )
 
-// file is a project's file (redix-api #130, #132, #193): the lists and the column sets its items ask with, its lines with their items and tables,
+// file is a project's file (redix-api #130, #132, #193): the lists and the column sets its tables ask with, its lines with their items and tables,
 // its bank accounts, payment methods and suppliers; and, for a project that lived elsewhere, its tables' rows, what each account really held and
 // the report they were written from. Every part names another by its name. What is worked out is not in it.
 type file struct {
@@ -97,24 +97,23 @@ type fileCategory struct {
 	Items      []fileItem `json:"items"`
 }
 
-// fileItem is an item: its type, the column sets its type needs, and its tables but its general one, unless that one has rows.
+// fileItem is an item: the side it is on, and its tables (redix-api #193 G20).
 type fileItem struct {
 	Name                  string             `json:"name"`
-	Type                  structure.ItemType `json:"type"`
+	Side                  structure.ItemType `json:"side"`
 	IsDisabled            bool               `json:"isDisabled,omitzero"`
-	ColumnSet             string             `json:"columnSet,omitzero"`
-	ContractsColumnSet    string             `json:"contractsColumnSet,omitzero"`
 	ShowsTablePercentages bool               `json:"showsTablePercentages,omitzero"`
 	Tables                []fileTable        `json:"tables"`
 }
 
-// fileTable is a table of an item: its name - the item's own for its general table, a contractor's for a contract's payments, a partner's for a
-// partner's capital -, what its entries are, and its rows; a contract's payments carry what was agreed, a number, or nothing for an open value.
+// fileTable is a table of an item: its kind, its name - a contract's contractor's -, its column set and its rows; a contract carries
+// what was agreed, a number, or nothing for an open value.
 type fileTable struct {
-	Name           string             `json:"name"`
-	Kind           structure.ItemType `json:"kind,omitzero"`
-	ContractAmount json.RawMessage    `json:"contractAmount,omitzero"`
-	Rows           []fileRow          `json:"rows,omitzero"`
+	Name           string              `json:"name"`
+	Kind           structure.TableKind `json:"kind,omitzero"`
+	ColumnSet      string              `json:"columnSet"`
+	ContractAmount json.RawMessage     `json:"contractAmount,omitzero"`
+	Rows           []fileRow           `json:"rows,omitzero"`
 }
 
 // fileRow is a row of a table: a value under each column's name - of a list, its choice's name.
@@ -151,14 +150,14 @@ type fileDefaultItem struct {
 	Name     string `json:"name"`
 }
 
-// records says whether the file brings money in, not tables alone: a row, a contract, a partner, what an account held, or a report. Such a file
+// records says whether the file brings money in, not tables alone: a row, a contract, what an account held, or a report. Such a file
 // comes into a project holding no entry, by whoever may do all that by hand (D10).
 func (f file) records() bool {
 	return f.Report.Number > 0 || slices.ContainsFunc(f.Accounts, func(account fileAccount) bool { return len(account.ActualBalance) > 0 }) ||
 		slices.ContainsFunc(f.Categories, func(category fileCategory) bool {
 			return slices.ContainsFunc(category.Items, func(item fileItem) bool {
 				return slices.ContainsFunc(item.Tables, func(table fileTable) bool {
-					return len(table.Rows) > 0 || table.Kind == structure.ContractorPayments || table.Kind == structure.Capital
+					return len(table.Rows) > 0 || table.Kind != structure.NamedTable
 				})
 			})
 		})

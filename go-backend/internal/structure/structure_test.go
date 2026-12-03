@@ -6,6 +6,7 @@ package structure_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"testing"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
@@ -97,7 +98,7 @@ func (a api) category(name string, isRevenue bool) string {
 	return testapi.Field(a.ask("POST", "/categories", request(map[string]any{"name": name, "isRevenue": isRevenue}), 201), "id").(string)
 }
 
-// item adds an item called name of type kind to the category called categoryID, or standing alone for ""; its id.
+// item adds an item called name on side kind to the category called categoryID, or standing alone for ""; its id.
 func (a api) item(categoryID, name, kind string) string {
 	a.t.Helper()
 	code, item := a.NewItem(a.token, a.project, categoryID, name, kind)
@@ -107,12 +108,19 @@ func (a api) item(categoryID, name, kind string) string {
 	return testapi.Field(item, "id").(string)
 }
 
-// itemOf adds an item of type kind in a category of its own; its id.
+// itemOf adds an item on side kind in a category of its own; its id.
 func (a api) itemOf(kind string) string {
 	a.t.Helper()
 	name := fmt.Sprintf("بند %d", a.Count("SELECT count(*) FROM items"))
-	isRevenue := kind != "purchases" && kind != "contractorPayments" && kind != "both"
-	return a.item(a.category(name, isRevenue), name, kind)
+	return a.item(a.category(name, kind != "expenses"), name, kind)
+}
+
+// table is the body of a table called name, asking the purchases' set, with what extra changes.
+func (a api) table(name string, extra map[string]any) string {
+	a.t.Helper()
+	body := map[string]any{"name": name, "setId": a.SetID(a.token, a.project, testapi.PurchasesSet)}
+	maps.Copy(body, extra)
+	return request(body)
 }
 
 func (a api) lines(table, action string) int {
@@ -126,15 +134,15 @@ func TestUC069_EveryChangeToTheStructureIsInTheHistory(t *testing.T) {
 	changes := []struct {
 		table, action string
 		count         int
-	}{{"Categories", "Create", 1}, {"Categories", "Update", 1}, {"Items", "Create", 1}, {"Items", "Update", 2}, {"Subgroups", "Create", 2},
+	}{{"Categories", "Create", 1}, {"Categories", "Update", 1}, {"Items", "Create", 1}, {"Items", "Update", 1}, {"ItemTables", "Create", 2}, {"ItemTables", "Update", 1},
 		{"ColumnSets", "Create", 1}, {"SetColumns", "Create", 3}, {"SetColumns", "Update", 1}, {"SetColumns", "Delete", 1}, {"Lists", "Create", 1},
 		{"ListChoices", "Create", 1}, {"ListChoices", "Update", 1}}
 	for _, one := range changes {
 		before[one.table+one.action] = a.lines(one.table, one.action)
 	}
 	category := a.category("الحديد", false)
-	item := a.item(category, "التسليح", "purchases")
-	a.ask("POST", "/items/"+item+"/subgroups", `{"name":"مواد"}`, 200)
+	item := a.item(category, "التسليح", "expenses")
+	table := testapi.Field(a.ask("POST", "/items/"+item+"/tables", a.table("مواد", nil), 201), "id").(string)
 	a.ask("PUT", "/categories/"+category, `{"name":"الحديد والتسليح"}`, 200)
 	a.ask("POST", "/items/"+item+"/disable", ``, 200)
 	set := testapi.Field(a.ask("POST", "/column-sets", `{"name":"أعمدة الحديد"}`, 201), "id").(string)
@@ -142,7 +150,8 @@ func TestUC069_EveryChangeToTheStructureIsInTheHistory(t *testing.T) {
 	a.ask("POST", columns, column("المقاس", "text", ""), 200)
 	a.ask("PUT", columns+"/"+a.named(columns, "المقاس")["id"].(string), `{"name":"القطر","isRequired":false,"showInReports":true}`, 200)
 	a.ask("DELETE", columns+"/"+a.named(columns, "القطر")["id"].(string), ``, 200)
-	a.ask("PUT", "/items/"+item+"/column-sets", request(map[string]any{"setId": set}), 200)
+	a.ask("PUT", "/items/"+item+"/tables/"+table, a.table("مواد", map[string]any{"setId": set}), 200)
+	a.ask("PUT", "/items/"+item+"/tables/"+table, a.table("مواد", map[string]any{"setId": set}), 200)
 	list := testapi.Field(a.ask("POST", "/lists", `{"name":"اللون"}`, 201), "id").(string)
 	a.ask("POST", "/lists/"+list+"/choices", `{"name":"أحمر"}`, 200)
 	a.ask("PUT", "/lists/"+list+"/choices/"+a.choice("اللون", "أحمر")["id"].(string), `{"name":"أزرق","isOffered":true}`, 200)
@@ -152,7 +161,7 @@ func TestUC069_EveryChangeToTheStructureIsInTheHistory(t *testing.T) {
 		}
 	}
 	a.ask("POST", "/items/"+item+"/disable", ``, 200)
-	if got := a.lines("Items", "Update") - before["ItemsUpdate"]; got != 2 {
-		t.Errorf("disabling twice wrote %d update lines, want 2: what did not change is not recorded", got)
+	if got := a.lines("Items", "Update") - before["ItemsUpdate"]; got != 1 {
+		t.Errorf("disabling twice wrote %d update lines, want 1: what did not change is not recorded", got)
 	}
 }

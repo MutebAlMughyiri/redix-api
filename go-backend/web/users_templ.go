@@ -1414,7 +1414,7 @@ func newUserPage(p page, shown newUserShown) templ.Component {
 
 // permissionTickList are a project's permissions to tick as the app's PermissionTicks lists them, for New user, a person's Permissions, My
 // permissions and Ask for permissions alike: in the app's order, the reports group headed. shown are those it lists; tick is what a
-// permission's tick does on the screen drawing it. A partner is ticked among the tables (#184).
+// permission's tick does on the screen drawing it.
 func permissionTickList(p page, prefix string, shown []access.Permission, holds func(access.Permission) bool, tick func(access.Permission) templ.Attributes) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -1937,7 +1937,7 @@ func itemTicks(line entries.OfferedLine, sees func(uuid.UUID) bool, tick func(ta
 	})
 }
 
-// userPermissionsPage is a person's Permissions as the app's screen shows them (UC-008): their name and the hint, the permissions, partners and
+// userPermissionsPage is a person's Permissions as the app's screen shows them (UC-008): their name and the hint, the permissions and
 // tables ticked as they hold them, each tick kept at once, as the app keeps it; why one could not be kept stands at its top. Someone no longer
 // in the project, Read project taken from them, leaves the page with its title only, as the app's screen empties.
 func userPermissionsPage(p page, shown userPermissionsShown) templ.Component {

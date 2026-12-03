@@ -31,7 +31,7 @@ import (
 // PageSize is how many lines a page of a history holds (HistoryPage.Size): a full page is where the web's Show more asks for the next.
 const PageSize = 50
 
-// The history screens beside one another (redix-app #101): the accounts', the partners' and the approvals', each read from the History table by
+// The history screens beside one another (redix-app #101): the accounts' and the approvals', each read from the History table by
 // its project alone (D11), newest first and a page at a time.
 
 // historyLine is a line of a history, which knows what a search finds it by (IHistoryLine).
@@ -41,7 +41,7 @@ type historyLine interface {
 
 // historyBatch is the most History lines a screen reads at a time, newest first, until its page is full (#87): a page reads the batches it needs
 // where it read every line of the project (the project history on a project ten times qa's size: 1.6 s to 0.5 s), its first batch as many lines
-// as the page holds and each after it twice the one before, so a page reads about what it shows, and one whose lines are rare, as a partner's,
+// as the page holds and each after it twice the one before, so a page reads about what it shows, and one whose lines are rare
 // reads the project's History in few batches.
 const historyBatch = 4000
 
@@ -52,14 +52,6 @@ type historyLines func(before, take int64) ([]store.History, error)
 func projectLines(c changes.Change) historyLines {
 	return func(before, take int64) ([]store.History, error) {
 		return c.Q.HistoryBefore(c.Ctx, store.HistoryBeforeParams{ProjectID: c.ProjectID, Before: before, Take: take})
-	}
-}
-
-// recordLines are the project's History lines about records, [table, id] pairs, a batch at a time (#87).
-func recordLines(c changes.Change, records [][2]string) historyLines {
-	named := recordList(records)
-	return func(before, take int64) ([]store.History, error) {
-		return c.Q.HistoryOfRecordsBefore(c.Ctx, store.HistoryOfRecordsBeforeParams{Records: named, ProjectID: c.ProjectID, Before: before, Take: take})
 	}
 }
 
@@ -277,98 +269,6 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	}))
 }
 
-// What a line of the partner history says was done (PartnerHistoryKind).
-var partnerKinds = web.Enum{"partnerCreated", "partnerChanged", "partnerAccount", "partnerDeleted", "capitalIn", "capitalOut"}
-
-// PartnerLine is a line of the partner history, as the app's and the web's list it (redix-api #169).
-type PartnerLine struct {
-	ID      int64         `json:"id"`
-	At      moment.Moment `json:"at"`
-	By      string        `json:"by"`
-	Kind    named         `json:"kind"`
-	Partner string        `json:"partner"`
-	Account string        `json:"account"`
-	Amount  fixed.Total   `json:"amount"`
-	NameWas string        `json:"nameWas"`
-	Login   string        `json:"login"`
-}
-
-func (l PartnerLine) holds(text string) bool {
-	return spelling.Holds(text, l.Amount.Number(), l.By, l.Partner, l.Account, l.NameWas, l.Login)
-}
-
-// PartnerHistoryOf is a page of projectID's partner history as caller sees it, as partnerHistory answers it, paged and narrowed by query's
-// partner, by, before and text: the rule both doors call, the app's route and the web's (redix-api #169). unknownPartner (400) for a partner not
-// in the project or not seen; otherwise the error is the database's.
-func PartnerHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) ([]PartnerLine, error) {
-	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID}
-	partners, err := c.Q.PartnersOf(c.Ctx, c.ProjectID)
-	if err != nil {
-		return nil, err
-	}
-	var shown []uuid.UUID
-	for _, partner := range partners {
-		if caller.Access.Sees(c.ProjectID, partner.ID) {
-			shown = append(shown, partner.ID)
-		}
-	}
-	if partnerID, _ := uuid.Parse(query.Get("partner")); partnerID != uuid.Nil {
-		if !slices.Contains(shown, partnerID) {
-			return nil, changes.Refuse(http.StatusBadRequest, "unknownPartner")
-		}
-		shown = []uuid.UUID{partnerID}
-	}
-	known, err := namesOf(c)
-	movements, movementsErr := c.Q.CapitalEntriesOf(c.Ctx, db.IDList(shown))
-	if err := errors.Join(err, movementsErr); err != nil {
-		return nil, err
-	}
-	var records [][2]string
-	for _, partner := range shown {
-		records = append(records, [2]string{"Partners", partner.String()}, [2]string{"PartnerUsers", partner.String()})
-	}
-	for _, entryID := range movements {
-		records = append(records, [2]string{"Entries", entryID.String()})
-	}
-	entryOf := map[uuid.UUID]store.Entry{}
-	movementsOf := func(about []store.Entry) error {
-		for _, entry := range about {
-			if partner, isCapital := known.capital[entry.ID]; isCapital && slices.Contains(shown, partner) {
-				entryOf[entry.ID] = entry
-			}
-		}
-		return nil
-	}
-	keep := func(row store.History) bool {
-		_, isMovement := entryOf[row.RecordID]
-		partnerRow := (row.TableName == "Partners" || (row.TableName == "PartnerUsers" && row.Action == "Update")) && slices.Contains(shown, row.RecordID)
-		return partnerRow || (row.TableName == "Entries" && (row.Action == string(history.Approve) || row.Action == string(history.Reverse)) && isMovement)
-	}
-	return page(query, recordLines(c, records), eachAbout(c, known, movementsOf, keep, func(row store.History) PartnerLine {
-		line := PartnerLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], Kind: named{0, partnerKinds}}
-		if row.TableName != "Entries" {
-			switch {
-			case row.Action == "Create":
-			case row.Action == "Delete":
-				line.Kind.value = 3
-			case textIn(row.Before, "Name") != "":
-				line.Kind.value = 1
-			default:
-				line.Kind.value = 2
-			}
-			line.Partner, line.NameWas, line.Login = known.partners[row.RecordID], textIn(row.Before, "Name"), known.authors[idIn(row.After, "UserId")]
-			return line
-		}
-		entry := entryOf[row.RecordID]
-		line.Kind.value = 4
-		if entry.Kind == ledger.CapitalOut {
-			line.Kind.value = 5
-		}
-		line.Partner, line.Account, line.Amount = known.partners[known.capital[entry.ID]], known.accounts[known.accountOf[entry.ID]], fixed.Counted(entry.Amount)
-		return line
-	}))
-}
-
 // What a line of the approval history says was decided (ApprovalHistoryKind).
 var approvalKinds = web.Enum{"approved", "rejected"}
 
@@ -378,14 +278,14 @@ type ApprovalLine struct {
 	At     moment.Moment `json:"at"`
 	By     string        `json:"by"`
 	Kind   named         `json:"kind"`
-	Item   string        `json:"item"`
+	Table  string        `json:"table"`
 	Party  string        `json:"party"`
 	Amount fixed.Number  `json:"amount"`
 	Reason string        `json:"reason"`
 }
 
 func (l ApprovalLine) holds(text string) bool {
-	return spelling.Holds(text, l.Amount, l.By, l.Item, l.Party, l.Reason)
+	return spelling.Holds(text, l.Amount, l.By, l.Table, l.Party, l.Reason)
 }
 
 // ApprovalHistoryOf is a page of projectID's approval history as caller sees it, as approvalHistory answers it, paged and narrowed by query's
@@ -415,11 +315,8 @@ func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.
 	}
 	return page(query, projectLines(c), eachAbout(c, known, decidedOf, keep, func(row store.History) ApprovalLine {
 		entry := entryOf[row.RecordID]
-		line := ApprovalLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], Kind: named{0, approvalKinds}, Item: known.itemNameOf(entry),
+		line := ApprovalLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], Kind: named{0, approvalKinds}, Table: known.tableNameOf(entry),
 			Party: known.supplierOf(entry).Name, Amount: entry.Amount}
-		if line.Item == "" {
-			line.Item = known.partners[known.capital[entry.ID]]
-		}
 		if row.Action == "Reject" {
 			line.Kind.value, line.Reason = 1, reasonOf(decisions, entry.ID, row.At)
 		}

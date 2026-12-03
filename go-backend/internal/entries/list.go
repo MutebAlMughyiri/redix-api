@@ -9,7 +9,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"slices"
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -36,17 +35,17 @@ func seenEntry(c changes.Change, caller access.Caller, entryID uuid.UUID) (store
 	return entry, err
 }
 
-// seen is NotFound for an entry of a table held does not see (#106 R9); an entry with no table, a capital movement, is the capital ticks'.
+// seen is NotFound for an entry of a table held does not see (#106 R9, BR-31).
 func seen(ctx context.Context, q *store.Queries, held access.Access, entry store.Entry) error {
-	tables, err := q.TableOfEntry(ctx, entry.ID)
-	if err == nil && slices.ContainsFunc(tables, func(table uuid.UUID) bool { return !held.Sees(entry.ProjectID, table) }) {
+	table, err := q.TableOfEntry(ctx, entry.ID)
+	if err == nil && !held.Sees(entry.ProjectID, table) {
 		return changes.NotFound
 	}
 	return err
 }
 
 // seenAmong is those of entries caller may see, in their order (EntriesEndpoints.SeenByAsync): a draft only for who entered it (BR-42), and
-// any other only in a table they see, a partner's money in its partner's (BR-31, #184).
+// any other only in a table they see (BR-31, #184).
 func (f facts) seenAmong(caller access.Caller, projectID uuid.UUID, entries []store.Entry) []store.Entry {
 	var seen []store.Entry
 	for _, entry := range entries {

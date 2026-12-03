@@ -10,6 +10,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
 // home is the project's home in the content area (UC-049, redix-api #165): the project's name and the caller's role, the summary, always open,
@@ -72,7 +73,7 @@ templ summarySide(p page, side string, total fixed.Total, categories []reports.C
 		<ul id={ "summary." + side + ".shares" } class="shares">
 			for _, category := range categories {
 				<li id={ "summary.category." + category.ID.String() }>
-					<span id={ "summary.category." + category.ID.String() + ".name" }>{ category.Name } <bdi id={ "summary.category." + category.ID.String() + ".percent" } class="percent" dir="ltr">{ strconv.Itoa(share(category.Total, total)) }%</bdi></span>
+					<span id={ "summary.category." + category.ID.String() + ".name" }>{ category.Name } <bdi id={ "summary.category." + category.ID.String() + ".percent" } class="percent" dir="ltr">{ statement.Percent(category.Total.Number(), total.Number()) }</bdi></span>
 					<span id={ "summary.category." + category.ID.String() + ".figure" } class="figure">{ money(category.Total) }</span>
 					<progress id={ "summary.category." + category.ID.String() + ".share" } class="bar" max="100" value={ strconv.Itoa(share(category.Total, total)) }></progress>
 				</li>
@@ -158,7 +159,7 @@ templ projectChoice(p page, project projects.View, idPrefix string) {
 
 // riyal is the Saudi Riyal sign, U+20C1 (Unicode 17.0), where the app writes ر.س: the character a keyboard types, drawn by the device's own font,
 // with the app's word for a screen reader (the owner, 23 Nov 2026, findings row 318). Every headline figure asks it - the home's surplus, a
-// custody's balance, a report's total, the partners' capital and a partner's balance -, an amount in a list or a table staying a bare number
+// custody's balance and a report's total -, an amount in a list or a table staying a bare number
 // (the owner, 24 Nov 2026, findings row 392); id names this
 // one.
 templ riyal(p page, id string) {

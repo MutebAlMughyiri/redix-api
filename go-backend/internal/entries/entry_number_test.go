@@ -58,8 +58,8 @@ func TestAC54_1_R5_EachProjectCountsItsOwnAndTakesNoneOfAnotherProjectsNumbers(t
 	if err := a.Database.Read.QueryRow("SELECT id FROM accounts WHERE project_id = ?", other).Scan(&account); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Database.Read.QueryRow(`SELECT items.id, subgroups.id FROM items JOIN subgroups ON subgroups.item_id = items.id
-		WHERE items.project_id = ? AND items.type = 3`, other).Scan(&item, &table); err != nil {
+	if err := a.Database.Read.QueryRow(`SELECT items.id, item_tables.id FROM items JOIN item_tables ON item_tables.item_id = items.id
+		WHERE items.project_id = ? AND items.type = 1`, other).Scan(&item, &table); err != nil {
 		t.Fatal(err)
 	}
 	revenue := uuid.NewString()

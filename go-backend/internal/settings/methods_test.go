@@ -123,7 +123,7 @@ func TestUC014_AMethodIsDeletedUnlessAnExpenseWasPaidWithIt(t *testing.T) {
 		t.Fatalf("delete: %d %v", code, answer)
 	}
 	var item, table string
-	if err := a.Database.Read.QueryRow(`SELECT items.id, subgroups.id FROM items JOIN subgroups ON subgroups.item_id = items.id
+	if err := a.Database.Read.QueryRow(`SELECT items.id, item_tables.id FROM items JOIN item_tables ON item_tables.item_id = items.id
 		WHERE items.project_id = ? AND items.type = 0 LIMIT 1`, strings.TrimPrefix(a.project, "/projects/")).Scan(&item, &table); err != nil {
 		t.Fatal(err)
 	}

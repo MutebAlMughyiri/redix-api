@@ -39,7 +39,7 @@ Every change also answers `409` `projectFinished` in a finished project.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A project starts with no payment method (redix-api #111 G7, #193 R12) | `projects.Create` adds none | `TestUC012_R193_R12_R14_AProjectHoldsItsCapitalItemAloneFromItsRegistration` |
+| A project starts with no payment method (redix-api #111 G7, #193 R12) | `projects.Create` adds none | `TestUC012_R193_R12_R14_R34_AProjectHoldsItsFirstColumnSetAndNoSheetFromItsRegistration` |
 | A method is added at the end, and renamed | `settings.Routes.add`, `Rename` | `TestUC014_AMethodIsAddedAtTheEndAndRenamedInItsPlace` |
 | A method needs a name of 1 to 100 characters | `settings.CreatePaymentMethod`, `settings.RenamePaymentMethod`, `projects.newProject` | `TestUC014_AMethodNeedsANameOfAtMost100Characters` |
 | A disabled method leaves entry and stays on the list (AC-40.1) | `settings.Routes.list`, `List` | `TestAC40_1_ADisabledMethodLeavesEntryAndStaysOnTheListAndEnablingBringsItBack` |

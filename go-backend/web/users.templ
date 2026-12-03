@@ -178,7 +178,7 @@ templ newUserPage(p page, shown newUserShown) {
 
 // permissionTickList are a project's permissions to tick as the app's PermissionTicks lists them, for New user, a person's Permissions, My
 // permissions and Ask for permissions alike: in the app's order, the reports group headed. shown are those it lists; tick is what a
-// permission's tick does on the screen drawing it. A partner is ticked among the tables (#184).
+// permission's tick does on the screen drawing it.
 templ permissionTickList(p page, prefix string, shown []access.Permission, holds func(access.Permission) bool, tick func(access.Permission) templ.Attributes) {
 	for _, permission := range shown {
 		if opensGroup(shown, permission) {
@@ -240,7 +240,7 @@ templ itemTicks(line entries.OfferedLine, sees func(uuid.UUID) bool, tick func(t
 	}
 }
 
-// userPermissionsPage is a person's Permissions as the app's screen shows them (UC-008): their name and the hint, the permissions, partners and
+// userPermissionsPage is a person's Permissions as the app's screen shows them (UC-008): their name and the hint, the permissions and
 // tables ticked as they hold them, each tick kept at once, as the app keeps it; why one could not be kept stands at its top. Someone no longer
 // in the project, Read project taken from them, leaves the page with its title only, as the app's screen empties.
 templ userPermissionsPage(p page, shown userPermissionsShown) {

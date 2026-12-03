@@ -22,7 +22,7 @@ import (
 )
 
 // Parts are what a preview counts, now and after, each a table of tables (D8).
-var Parts = []string{"entries", "contracts", "accounts", "suppliers", "partners", "items", "attachments"}
+var Parts = []string{"entries", "contracts", "accounts", "suppliers", "items", "attachments"}
 
 // Retrieval is what a retrieve answers: when the archive was taken, and how many of each part the project holds after it; a preview also says
 // by whom it was taken and how many it holds now (AC-58.2).
@@ -122,7 +122,8 @@ func broughtUp(ctx context.Context, archived file) (map[string][]row, error) {
 // notAnArchive is a file whose tables, columns or values its release does not hold.
 var notAnArchive = changes.Refuse(http.StatusBadRequest, "notAnArchive")
 
-// filled puts every row of the archive into scratch, or refuses it as notAnArchive.
+// filled puts every row of the archive into scratch, in the tables of its own release, or refuses it as notAnArchive: a table that release does not
+// hold, or a shared one.
 func filled(ctx context.Context, scratch db.Scratch, archived file) error {
 	tx, err := scratch.BeginTx(ctx, nil)
 	if err != nil {
@@ -130,12 +131,12 @@ func filled(ctx context.Context, scratch db.Scratch, archived file) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	for name, rows := range archived.Tables {
-		if _, known := tableNamed(name); !known {
-			return notAnArchive
-		}
 		columns, err := columnsOf(ctx, tx, name)
 		if err != nil {
 			return err
+		}
+		if _, isShared := shared[name]; isShared || len(columns) == 0 {
+			return notAnArchive
 		}
 		for _, r := range rows {
 			if put(ctx, tx, name, r, columns) != nil {

@@ -7,10 +7,10 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 )
 
-// What a new project holds (FR-05, redix-api #193 R12): its capital item, رأس المال, standing alone, with the column set and the list it asks a
-// movement with, all of which the project may change but the date and the amount (D17, D21). Nothing is copied from another project.
+// What a new project holds (FR-05, redix-api #193 R12, R34, D31): no sheet, and a column set with the list money in and out is told apart by, so a
+// first table has columns to choose; the project may change all of it but the date and the amount (D17, D21). Nothing is copied from another project.
 
-// Start gives the change's project, just made, its capital item, whose sheet calculates each partner's share (AC-46.9), and the set it points at.
+// Start gives the change's project, just made, its first column set.
 func Start(c changes.Change) error {
 	const movements = "نوع الحركة"
 	list, err := AddList(c, movements)
@@ -27,11 +27,7 @@ func Start(c changes.Change) error {
 		{Key: NewKey(), Name: "الوصف", Holds: Description, ShowInReports: true}, fixed[0],
 		{Key: NewKey(), Name: "الحساب", Holds: Account, IsRequired: true, ShowInReports: true},
 		{Key: NewKey(), Name: "المرفق", Holds: File, ShowInReports: true}, fixed[1]}
-	set, err := AddSet(c, nil, "أعمدة رأس المال", columns)
-	if err != nil {
-		return err
-	}
-	_, _, err = AddItem(c, NewItem{Name: "رأس المال", Type: Capital, SetID: set}, true)
+	_, err = AddSet(c, nil, "أعمدة رأس المال", columns)
 	return err
 }
 

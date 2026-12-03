@@ -41,57 +41,57 @@ func (a project) tablesOffered(token string) []string {
 	return tables
 }
 
-// BR-30, redix-app #110 R11: Add entry offers a partner and a revenue table only to whoever holds MoveMoney, and an expense table to whoever holds
+// BR-30, redix-app #110 R11: Add entry offers a revenue table only to whoever holds MoveMoney, and an expense table to whoever holds
 // RecordEntries; the route answers unknownTable for any other, so the picker and the route offer the same tables.
 func TestBR30_R11_ThePickerAndTheRouteOfferTheSameTables(t *testing.T) {
 	a := approved(t, started)
-	partner := a.partnerNamed("شريك", "")
+	capital := a.capitalTable("شريك")
 	_, sale := a.sale()
 	_, recorder := a.member("B", "ReadProject", "AddSupplier", "RecordEntries", "DeleteEntries", "AttachFiles", "SeeReports")
 	_, reader := a.member("C", "ReadProject", "SeeReports")
-	if offered := a.tablesOffered(a.token); !slices.Contains(offered, partner) || !slices.Contains(offered, sale) || !slices.Contains(offered, a.table) {
+	if offered := a.tablesOffered(a.token); !slices.Contains(offered, capital) || !slices.Contains(offered, sale) || !slices.Contains(offered, a.table) {
 		t.Errorf("whoever holds both: %v", offered)
 	}
-	if offered := a.tablesOffered(recorder); slices.Contains(offered, partner) || slices.Contains(offered, sale) || !slices.Contains(offered, a.table) {
+	if offered := a.tablesOffered(recorder); slices.Contains(offered, capital) || slices.Contains(offered, sale) || !slices.Contains(offered, a.table) {
 		t.Errorf("whoever records entries but moves no money: %v", offered)
 	}
-	body := a.entryBody(uuid.NewString(), a.capitalItem(), partner, 100, true, nil)
+	body := a.entryBody(uuid.NewString(), a.capitalItem(), capital, 100, true, nil)
 	if code, answer := a.Ask("POST", a.path+"/entries", body, recorder); code != 400 || testapi.Field(answer, "code") != "unknownTable" {
-		t.Errorf("a partner's money without MoveMoney: %d %v", code, answer)
+		t.Errorf("revenue without MoveMoney: %d %v", code, answer)
 	}
 	if offered := a.tablesOffered(reader); len(offered) != 0 {
 		t.Errorf("whoever only reads: %v", offered)
 	}
 }
 
-// redix-app #110 R13, R14: a partner's money sent for approval waits as an expense does; rejected, it is fixed and sent again.
-func TestR110_R13_R14_ARejectedPartnerEntryIsFixedAndSentAgain(t *testing.T) {
+// redix-app #110 R13, R14: revenue sent for approval waits as an expense does; rejected, it is fixed and sent again.
+func TestR110_R13_R14_ARejectedRevenueEntryIsFixedAndSentAgain(t *testing.T) {
 	a := approved(t, started)
-	partner := a.partnerNamed("شريك", "")
-	id := a.movement(partner, 500, false, true, a.token)
+	capital := a.capitalTable("شريك")
+	id := a.movement(capital, 500, false, true, a.token)
 	if code, answer := a.Ask("GET", a.path+"/entries/"+id, ``, a.token); code != 200 || testapi.Field(testapi.Field(answer, "entry"), "status") != "pendingApproval" {
 		t.Fatalf("sent: %d %v", code, answer)
 	}
 	if code, answer := a.Ask("POST", a.path+"/entries/"+id+"/reject", `{"reason":"أرفق إيصال التحويل"}`, a.token); code != 200 {
 		t.Fatalf("reject: %d %v", code, answer)
 	}
-	code, answer := a.AskEachCallFailing("PUT", a.path+"/entries/"+id, a.entryBody(id, a.capitalItem(), partner, 600, true, nil), a.token)
+	code, answer := a.AskEachCallFailing("PUT", a.path+"/entries/"+id, a.entryBody(id, a.capitalItem(), capital, 600, true, nil), a.token)
 	if code != 200 || testapi.Field(answer, "status") != "pendingApproval" || testapi.Field(answer, "amount") != 600.0 {
 		t.Errorf("fixed and sent again: %d %v", code, answer)
 	}
 }
 
-// redix-app #110 R14: an entry read to be changed names its table, whatever its kind: a partner's money, revenue, a purchase's draft.
+// redix-app #110 R14: an entry read to be changed names its table, whatever its kind: revenue, a movement of رأس المال, a purchase's draft.
 func TestR110_R14_AnEntryReadToBeChangedNamesItsTableWhateverItsKind(t *testing.T) {
 	a := approved(t, started)
-	partner := a.partnerNamed("شريك", "")
+	capital := a.capitalTable("شريك")
 	sale, saleTable := a.sale()
 	draft := uuid.NewString()
 	if code, answer := a.Ask("POST", a.path+"/entries", a.entryBody(draft, a.item, a.table, 1150, false, map[string]any{"paymentMethodId": a.method}), a.token); code != 201 {
 		t.Fatalf("draft: %d %v", code, answer)
 	}
 	for id, want := range map[string][2]string{
-		a.movement(partner, 500, false, true, a.token): {"capitalIn", partner},
+		a.movement(capital, 500, false, true, a.token): {"revenue", capital},
 		a.sent(sale, saleTable, 70):                    {"revenue", saleTable},
 		draft:                                          {"purchase", a.table},
 	} {
@@ -102,12 +102,12 @@ func TestR110_R14_AnEntryReadToBeChangedNamesItsTableWhateverItsKind(t *testing.
 	}
 }
 
-// redix-app #110 R15: a partner's money posted twice is one entry: the second answers the first.
-func TestR110_R15_APartnerEntryPostedTwiceIsOneEntry(t *testing.T) {
+// redix-app #110 R15: revenue posted twice is one entry: the second answers the first.
+func TestR110_R15_ARevenueEntryPostedTwiceIsOneEntry(t *testing.T) {
 	a := approved(t, started)
-	partner := a.partnerNamed("شريك", "")
+	capital := a.capitalTable("شريك")
 	id := uuid.NewString()
-	body := a.entryBody(id, a.capitalItem(), partner, 500, true, nil)
+	body := a.entryBody(id, a.capitalItem(), capital, 500, true, nil)
 	if code, answer := a.Ask("POST", a.path+"/entries", body, a.token); code != 201 {
 		t.Fatalf("first: %d %v", code, answer)
 	}
@@ -120,13 +120,13 @@ func TestR110_R15_APartnerEntryPostedTwiceIsOneEntry(t *testing.T) {
 	}
 }
 
-// redix-app #110 R8, R13: a partner's money and revenue kept as drafts tell nobody.
-func TestR110_R8_R13_APartnerEntryAndARevenueEntryAreKeptAsDraftsThatTellNobody(t *testing.T) {
+// redix-app #110 R8, R13: revenue kept as a draft tells nobody.
+func TestR110_R8_R13_RevenueEntriesAreKeptAsDraftsThatTellNobody(t *testing.T) {
 	a := approved(t, started)
-	partner := a.partnerNamed("شريك", "")
+	capital := a.capitalTable("شريك")
 	sale, saleTable := a.sale()
 	before := a.Count("SELECT count(*) FROM notifications")
-	for _, body := range []string{a.entryBody(uuid.NewString(), a.capitalItem(), partner, 500, false, nil), a.entryBody(uuid.NewString(), sale, saleTable, 70, false, nil)} {
+	for _, body := range []string{a.entryBody(uuid.NewString(), a.capitalItem(), capital, 500, false, nil), a.entryBody(uuid.NewString(), sale, saleTable, 70, false, nil)} {
 		if code, answer := a.Ask("POST", a.path+"/entries", body, a.token); code != 201 || testapi.Field(answer, "status") != "draft" {
 			t.Errorf("a draft: %d %v", code, answer)
 		}
@@ -136,38 +136,38 @@ func TestR110_R8_R13_APartnerEntryAndARevenueEntryAreKeptAsDraftsThatTellNobody(
 	}
 }
 
-// redix-app #110 G3: a draft moved to another kind of table becomes that kind and keeps nothing of the old: a purchase moved to a partner is
-// their money, with no expense left.
+// redix-app #110 G3: a draft moved to another kind of table becomes that kind and keeps nothing of the old: a purchase moved to a revenue
+// table is revenue, with no expense left.
 func TestR110_G3_ADraftMovedToAnotherKindOfTableBecomesThatKindAndKeepsNothingOfTheOld(t *testing.T) {
 	a := approved(t, started)
-	partner := a.partnerNamed("شريك", "")
+	capital := a.capitalTable("شريك")
 	id := uuid.NewString()
 	if code, answer := a.Ask("POST", a.path+"/entries", a.entryBody(id, a.item, a.table, 200, false, map[string]any{"paymentMethodId": a.method, "description": "بلاط"}),
 		a.token); code != 201 {
 		t.Fatalf("draft: %d %v", code, answer)
 	}
-	if code, answer := a.AskEachCallFailing("PUT", a.path+"/entries/"+id, a.entryBody(id, a.capitalItem(), partner, 200, false, nil), a.token); code != 200 {
+	if code, answer := a.AskEachCallFailing("PUT", a.path+"/entries/"+id, a.entryBody(id, a.capitalItem(), capital, 200, false, nil), a.token); code != 200 {
 		t.Fatalf("moved: %d %v", code, answer)
 	}
 	_, answer := a.Ask("GET", a.path+"/entries/"+id, ``, a.token)
-	if testapi.Field(testapi.Field(answer, "entry"), "kind") != "capitalIn" || testapi.Field(answer, "tableId") != partner ||
+	if testapi.Field(testapi.Field(answer, "entry"), "kind") != "revenue" || testapi.Field(answer, "tableId") != capital ||
 		testapi.Field(testapi.Field(answer, "entry"), "description") != "" || testapi.Field(testapi.Field(answer, "entry"), "supplierId") != nil {
-		t.Errorf("moved to the partner: %v", answer)
+		t.Errorf("moved to the revenue table: %v", answer)
 	}
-	if got := a.Count("SELECT count(*) FROM expense_details WHERE entry_id = ?", id); got != 0 {
-		t.Errorf("the purchase's details stayed: %d", got)
+	if got := a.Count("SELECT count(*) FROM entry_tables WHERE entry_id = ?", id); got != 1 {
+		t.Errorf("tables of the entry: %d", got)
 	}
 }
 
-// redix-app #110 D7, redix-api #193: revenue and a partner's money are above zero, and their columns ask no payment method; a method named that the
+// redix-app #110 D7, redix-api #193: revenue is above zero, and its columns ask no payment method; a method named that the
 // project does not offer is refused, and none named is taken while its column is not required.
-func TestR110_D7_R193_RevenueAndAPartnersMoneyAreAboveZeroAndAskNoPaymentMethod(t *testing.T) {
+func TestR110_D7_R193_RevenueIsAboveZeroAndAsksNoPaymentMethod(t *testing.T) {
 	a := approved(t, started)
-	partner := a.partnerNamed("شريك", "")
+	capital := a.capitalTable("شريك")
 	sale, saleTable := a.sale()
 	for _, refused := range []struct{ body, code string }{
 		{a.entryBody(uuid.NewString(), sale, saleTable, -70, true, map[string]any{"description": "خصم"}), "invalidAmount"},
-		{a.entryBody(uuid.NewString(), a.capitalItem(), partner, -70, true, map[string]any{"description": "خصم"}), "invalidAmount"},
+		{a.entryBody(uuid.NewString(), a.capitalItem(), capital, -70, true, map[string]any{"description": "خصم"}), "invalidAmount"},
 		{a.entryBody(uuid.NewString(), a.item, a.table, 1150, false, map[string]any{"paymentMethodId": uuid.NewString()}), "unknownPaymentMethod"},
 		{a.entryBody(uuid.NewString(), sale, saleTable, 70, false, map[string]any{"paymentMethodId": a.method}), "unknownColumn"},
 	} {

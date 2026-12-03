@@ -25,12 +25,7 @@ type sighted struct {
 
 func newSighted(t *testing.T) sighted {
 	a := sighted{project: approved(t, started)}
-	if code, answer := a.Ask("POST", a.path+"/items/"+a.item+"/subgroups", `{"name":"الأعمدة"}`, a.token); code >= 300 {
-		t.Fatalf("the group: %d %v", code, answer)
-	}
-	if err := a.Database.Read.QueryRow("SELECT id FROM subgroups WHERE name = 'الأعمدة'").Scan(&a.group); err != nil {
-		t.Fatal(err)
-	}
+	a.group = a.tableNamed("الأعمدة")
 	a.sara, a.saraToken = a.member("سارة", "RecordEntries", "ApproveEntries", "SeeReports", "ReadProject")
 	a.seenEntry, a.unseenEntry = a.sent(a.table, 100, a.token), a.sent(a.group, 200, a.token)
 	if code, answer := a.Ask("POST", a.path+"/entries/approve", `{"entryIds":["`+a.seenEntry+`","`+a.unseenEntry+`"]}`, a.saraToken); code != 200 {
@@ -122,7 +117,7 @@ func TestR106_R6_TheSummaryTheBalancesAndTheItemReportCountOnlyTheSeenTables(t *
 		}
 	}
 	_, report := a.Ask("GET", a.path+"/reports/items/"+a.item, ``, a.saraToken)
-	for _, table := range testapi.Field(report, "subgroups").([]any) {
+	for _, table := range testapi.Field(report, "tables").([]any) {
 		if testapi.Field(table, "id") == a.group {
 			t.Errorf("Sara's item report holds the unseen group: %v", report)
 		}
@@ -306,16 +301,7 @@ func TestR106_EveryRouteTheSightReachesAnswersAFailingDatabase(t *testing.T) {
 // the contract's report, nor finds it on «الجداول»; ticked again, both are back.
 func TestR106_G1_AContractorsPaymentIsItsContractsToSee(t *testing.T) {
 	a := newSighted(t)
-	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"مؤسسة الإتقان"}`, a.token)
-	a.takesContracts()
-	if code, answer := a.Ask("POST", a.path+"/contracts", `{"supplierId":"`+testapi.Field(supplier, "id").(string)+`","itemId":"`+a.item+`","value":1000,"isOpenValue":false}`,
-		a.token); code >= 300 {
-		t.Fatalf("the contract: %d %v", code, answer)
-	}
-	var contract string
-	if err := a.Database.Read.QueryRow("SELECT id FROM contracts").Scan(&contract); err != nil {
-		t.Fatal(err)
-	}
+	contract := a.contractOf("مؤسسة الإتقان", 1000)
 	payment := a.sent(contract, 300, a.token)
 	a.Ask("POST", a.path+"/entries/approve", `{"entryIds":["`+payment+`"]}`, a.saraToken)
 	if code := a.tick(false, contract); code != 200 {
@@ -337,7 +323,7 @@ func TestR106_G1_AContractorsPaymentIsItsContractsToSee(t *testing.T) {
 		t.Errorf("ticked again, Sara does not list the payment")
 	}
 	_, report := a.Ask("GET", a.path+"/reports/contracts/"+contract, ``, a.saraToken)
-	if contracts := testapi.Field(report, "contracts").([]any); len(contracts) != 1 {
+	if tables := testapi.Field(report, "tables").([]any); len(tables) != 1 {
 		t.Errorf("ticked again, the contract's report for Sara: %v", report)
 	}
 }

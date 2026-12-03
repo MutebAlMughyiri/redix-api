@@ -28,13 +28,13 @@ func MoneyOf(ctx context.Context, q *store.Queries, projectID, leftOut uuid.UUID
 	rows, err := q.ContractMoney(ctx, store.ContractMoneyParams{ProjectID: projectID, LeftOut: leftOut})
 	money := map[uuid.UUID]Money{}
 	for _, row := range rows {
-		held := money[row.ContractID]
+		held := money[row.TableID]
 		if row.Status == ledger.Approved {
 			held.Paid = held.Paid.Plus(fixed.Counted(fixed.Number(row.Total)))
 		} else {
 			held.Pending = held.Pending.Plus(fixed.Counted(fixed.Number(row.Total)))
 		}
-		money[row.ContractID] = held
+		money[row.TableID] = held
 	}
 	return money, err
 }
@@ -88,5 +88,5 @@ func StandingOf(contract store.Contract, held Money, payment fixed.Total) Standi
 func StandingIn(ctx context.Context, q *store.Queries, projectID, contractID, leftOut uuid.UUID, payment fixed.Total) (store.Contract, Standing, error) {
 	contract, err := q.ContractOf(ctx, store.ContractOfParams{ID: contractID, ProjectID: projectID})
 	money, moneyErr := MoneyOf(ctx, q, projectID, leftOut)
-	return contract, StandingOf(contract, money[contractID], payment), errors.Join(err, moneyErr)
+	return contract.Contract, StandingOf(contract.Contract, money[contractID], payment), errors.Join(err, moneyErr)
 }

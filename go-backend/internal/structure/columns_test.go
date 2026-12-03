@@ -83,8 +83,8 @@ func (a api) chosen(name string) []string {
 	return lines
 }
 
-// R7, R11, D3: a new set holds the date and the amount, required and printed; a set is renamed and, while no item uses it, deleted with its columns.
-func TestR193_R7_R11_ANewSetHoldsTheDateAndTheAmountAndIsRenamedAndDeletedWhileNoItemUsesIt(t *testing.T) {
+// R7, R11, D3: a new set holds the date and the amount, required and printed; a set is renamed and, while no table uses it, deleted with its columns.
+func TestR193_R7_R11_ANewSetHoldsTheDateAndTheAmountAndIsRenamedAndDeletedWhileNoTableUsesIt(t *testing.T) {
 	a := approved(t)
 	set := "/column-sets/" + testapi.Field(a.changed("POST", "/column-sets", `{"name":" أعمدة الحديد "}`, 201), "id").(string)
 	for at, want := range []string{"entryDate", "entryAmount"} {
@@ -93,7 +93,7 @@ func TestR193_R7_R11_ANewSetHoldsTheDateAndTheAmountAndIsRenamedAndDeletedWhileN
 			t.Errorf("column %d: %v", at, column)
 		}
 	}
-	if got := a.named("/column-sets", "أعمدة الحديد"); got["columns"] != 2.0 || got["items"] != 0.0 {
+	if got := a.named("/column-sets", "أعمدة الحديد"); got["columns"] != 2.0 || got["tables"] != 0.0 {
 		t.Errorf("the set: %v", got)
 	}
 	a.changed("PUT", set, `{"name":"أعمدة التسليح"}`, 200)
@@ -113,15 +113,15 @@ func TestR193_R7_R11_ANewSetHoldsTheDateAndTheAmountAndIsRenamedAndDeletedWhileN
 	a.refused("PUT", set, `{"name":"x"}`, a.token, 404, "")
 }
 
-// R11, G11, AC-41.1: a column added to a set is asked in every item using it, and in none of another set's; the set says which types of item it is
-// offered first.
-func TestR193_R11_AChangeToASetReachesEveryItemUsingItAndNoOther(t *testing.T) {
+// R11, R23, G11, D25, AC-41.1: a column added to a set is asked in every table using it, and in none of another set's; the set says where a new table is
+// offered it first: on the side whose last table was given it, or for a contract when the last contract was.
+func TestR193_R11_R23_AChangeToASetReachesEveryTableUsingItAndNoOther(t *testing.T) {
 	a := approved(t)
-	steel := a.itemOf("purchases")
+	steel := "/items/" + a.itemOf("expenses") + "/tables"
 	set := a.newSet("أعمدة الحديد")
 	columns := set + "/columns"
 	before := len(a.rows(a.set(testapi.PurchasesSet) + "/columns"))
-	a.changed("PUT", "/items/"+steel+"/column-sets", request(map[string]any{"setId": idOf(set)}), 200)
+	a.changed("POST", steel, a.table("حديد", map[string]any{"setId": idOf(set)}), 201)
 	a.changed("POST", columns, column(" الوزن ", "number", ""), 200)
 	if got := each(a.rows(columns), "name"); !slices.Equal(got, []string{"التاريخ", "المبلغ", "الوزن"}) {
 		t.Errorf("the set's columns: %q", got)
@@ -129,34 +129,36 @@ func TestR193_R11_AChangeToASetReachesEveryItemUsingItAndNoOther(t *testing.T) {
 	if got := len(a.rows(a.set(testapi.PurchasesSet) + "/columns")); got != before {
 		t.Errorf("another set has %d columns, want %d", got, before)
 	}
-	if got := a.named("/column-sets", "أعمدة الحديد"); got["items"] != 1.0 || len(got["forTables"].([]any)) != 1 || got["forTables"].([]any)[0] != "purchases" {
+	if got := a.named("/column-sets", "أعمدة الحديد"); got["tables"] != 1.0 || !slices.Equal(got["forTables"].([]any), []any{"expenses"}) || got["forContracts"] != false {
 		t.Errorf("the set: %v", got)
 	}
-	a.refused("PUT", "/items/"+steel+"/column-sets", request(map[string]any{"setId": uuid.NewString()}), a.token, 404, "")
-	a.refused("PUT", "/items/"+steel+"/column-sets", `{}`, a.token, 404, "")
-	a.refused("PUT", "/items/"+uuid.NewString()+"/column-sets", request(map[string]any{"setId": idOf(set)}), a.token, 404, "")
+	_, supplier := a.Ask("POST", a.project+"/suppliers", `{"name":"مؤسسة الإتقان"}`, a.token)
+	a.ask("POST", steel, a.table("", map[string]any{"setId": idOf(set), "isContract": true, "supplierId": testapi.Field(supplier, "id"), "isOpenValue": true}), 201)
+	a.ask("POST", steel, a.table("مواد", nil), 201)
+	if got := a.named("/column-sets", "أعمدة الحديد"); got["tables"] != 2.0 || len(got["forTables"].([]any)) != 0 || got["forContracts"] != true {
+		t.Errorf("the set, its contract the last one: %v", got)
+	}
+	a.refused("DELETE", set, ``, a.token, 409, "setInUse")
 }
 
-// AC-41.3, R11: an item given its own columns points at a copy of its set under its own name, which changes alone; it has none of what its type needs
-// none of.
-func TestAC41_3_R193_R11_AnItemGivenItsOwnColumnsChangesAlone(t *testing.T) {
+// AC-41.3, R23: a table given its own columns points at a copy of its set under its own name, which changes alone.
+func TestAC41_3_R193_R23_ATableGivenItsOwnColumnsChangesAlone(t *testing.T) {
 	a := approved(t)
-	item, other := a.itemOf("both"), a.itemOf("both")
+	item, other := a.itemOf("expenses"), a.itemOf("expenses")
 	name := a.itemNamed(item)
-	a.changed("POST", "/items/"+item+"/own-columns", `{}`, 200)
+	own := "/items/" + item + "/tables/" + testapi.Field(a.tablesOf(item)[0], "id").(string) + "/own-columns"
+	a.changed("POST", own, ``, 200)
 	if got, want := each(a.rows(a.set(name)+"/columns"), "name"), each(a.rows(a.set(testapi.PurchasesSet)+"/columns"), "name"); !slices.Equal(got, want) {
 		t.Errorf("its own columns: %q, want %q", got, want)
 	}
 	a.ask("POST", a.set(name)+"/columns", column("الوزن", "number", ""), 200)
-	if slices.Contains(each(a.rows(a.set(testapi.PurchasesSet)+"/columns"), "name"), "الوزن") || a.named("/column-sets", name)["items"] != 1.0 {
+	if slices.Contains(each(a.rows(a.set(testapi.PurchasesSet)+"/columns"), "name"), "الوزن") || a.named("/column-sets", name)["tables"] != 1.0 {
 		t.Error("the column added to its own set is in the others' too")
 	}
-	a.ask("POST", "/items/"+item+"/own-columns", `{"ofContracts":true}`, 200)
-	if got := a.Count("SELECT count(DISTINCT set_id) FROM item_column_sets WHERE item_id IN (?, ?)", item, other); got != 4 {
-		t.Errorf("the two items point at %d sets, want each its own", got)
+	if got := a.Count("SELECT count(DISTINCT set_id) FROM item_tables WHERE item_id IN (?, ?)", item, other); got != 2 {
+		t.Errorf("the two tables point at %d sets, want each its own", got)
 	}
-	a.refused("POST", "/items/"+a.itemOf("purchases")+"/own-columns", `{"ofContracts":true}`, a.token, 404, "")
-	a.refused("POST", "/items/"+uuid.NewString()+"/own-columns", `{}`, a.token, 404, "")
+	a.refused("POST", "/items/"+other+"/tables/"+uuid.NewString()+"/own-columns", ``, a.token, 404, "")
 }
 
 // R7, R8, BR-20: every column is removed - the supplier's, the account's, the method's, the description's, the file's too - but the date and the amount,
@@ -183,13 +185,13 @@ func TestR193_R7_R8_BR20_EveryColumnIsRemovedButTheDateAndTheAmount(t *testing.T
 	a.refused("DELETE", "/column-sets/"+uuid.NewString()+"/columns/"+uuid.NewString(), ``, a.token, 404, "")
 }
 
-// R7, AC-41.3, D2: before a column goes, the owner is told how many items ask it and how many entries hold it; a column no entry holds says none.
-func TestR193_R7_AColumnSaysHowManyItemsAskItAndHowManyEntriesHoldIt(t *testing.T) {
+// R7, AC-41.3, D2: before a column goes, the owner is told how many tables ask it and how many entries hold it; a column no entry holds says none.
+func TestR193_R7_AColumnSaysHowManyTablesAskItAndHowManyEntriesHoldIt(t *testing.T) {
 	a := approved(t)
 	set := a.newSet("أعمدة الحديد")
 	a.ask("POST", set+"/columns", column("الوزن", "number", ""), 200)
-	a.ask("PUT", "/items/"+a.itemOf("purchases")+"/column-sets", request(map[string]any{"setId": idOf(set)}), 200)
-	if got := a.changed("GET", a.at(set+"/columns", "الوزن")+"/use", ``, 200); testapi.Field(got, "items") != 1.0 || testapi.Field(got, "entries") != 0.0 {
+	a.ask("POST", "/items/"+a.itemOf("expenses")+"/tables", a.table("حديد", map[string]any{"setId": idOf(set)}), 201)
+	if got := a.changed("GET", a.at(set+"/columns", "الوزن")+"/use", ``, 200); testapi.Field(got, "tables") != 1.0 || testapi.Field(got, "entries") != 0.0 {
 		t.Errorf("its use: %v", got)
 	}
 	a.refused("GET", set+"/columns/"+uuid.NewString()+"/use", ``, a.token, 404, "")

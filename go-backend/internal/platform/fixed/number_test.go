@@ -74,15 +74,12 @@ func TestANumberPastWhatIsKeptIsNoAcceptableAmount(t *testing.T) {
 func TestAPercentIsWrittenAsDotNetsDecimalReckonedIt(t *testing.T) {
 	for _, c := range []struct {
 		part, whole Number
-		places      int
-		away        bool
 		want        Written
 	}{
-		{1000000, 4000000, 10, true, "25.00"}, {3000000, 3000000, 10, true, "100"}, {20000000, 30000000, 10, true, "66.6666666667"},
-		{10000000, 30000000, 10, true, "33.3333333333"}, {0, 30000000, 10, true, "0"}, {5, 0, 10, true, "0"}, {10000, 80000, 2, false, "12.50"},
-		{1, 3, 2, false, "33.33"},
+		{1000000, 4000000, "25.00"}, {3000000, 3000000, "100"}, {20000000, 30000000, "66.67"}, {0, 30000000, "0"}, {5, 0, "0"}, {10000, 80000, "12.50"},
+		{1, 3, "33.33"}, {1, 80000, "0.00"}, {12345, 20000, "61.72"}, {12355, 20000, "61.78"},
 	} {
-		if got := Percent(c.part, c.whole, c.places, c.away); got != c.want {
+		if got := Percent(c.part, c.whole); got != c.want {
 			t.Errorf("Percent(%d, %d) = %s, want %s", c.part, c.whole, got, c.want)
 		}
 	}
@@ -97,15 +94,5 @@ func TestBR26_AKeptTotalIsReadBackWithTheScaleItWasWrittenWith(t *testing.T) {
 		if written, _ := json.Marshal(total); string(written) != kept {
 			t.Errorf("%s was read back as %s", kept, written)
 		}
-	}
-}
-
-func TestBR26_AKeptShareIsReadBackAsItWasWritten(t *testing.T) {
-	var share Written
-	if err := json.Unmarshal([]byte("33.3333333333"), &share); err != nil {
-		t.Fatal(err)
-	}
-	if written, _ := json.Marshal(share); string(written) != "33.3333333333" {
-		t.Errorf("the share was read back as %s", written)
 	}
 }

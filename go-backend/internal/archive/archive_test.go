@@ -241,7 +241,7 @@ func TestAC58_1_AnArchiveHoldsEveryRowOfTheProjectAndNamesItsFilesAndWhoTookIt(t
 		project["id"] != a.id || project["name"] != "مشروع الاختبار" || by["name"] != "محمد" || described["archivedAt"] != "2026-11-18T10:00:00Z" {
 		t.Errorf("the archive: %v", described)
 	}
-	if tables := described["tables"].(map[string]any); len(tables) != archive.Archived() || len(tables) < 43 {
+	if tables := described["tables"].(map[string]any); len(tables) != archive.Archived() || len(tables) < 41 {
 		t.Errorf("%d tables", len(tables))
 	}
 	if !slices.Equal(rowsIn(described)["entries"], a.rowsNow()["entries"]) || len(rowsIn(described)["entries"]) == 0 {
@@ -325,7 +325,7 @@ func TestAC58_2_APreviewCountsNowAndAfterAndChangesNothing(t *testing.T) {
 
 	code, answer := a.retrieved(archived, true, a.token)
 	now, after := answer["now"].(map[string]any), answer["after"].(map[string]any)
-	if code != 200 || answer["archivedBy"] != "محمد" || answer["archivedAt"] != "2026-11-18T10:00:00Z" || len(now) != 7 || len(after) != 7 ||
+	if code != 200 || answer["archivedBy"] != "محمد" || answer["archivedAt"] != "2026-11-18T10:00:00Z" || len(now) != 6 || len(after) != 6 ||
 		now["attachments"] != float64(2) || after["attachments"] != float64(1) || now["entries"] != after["entries"] || after["entries"] == float64(0) {
 		t.Fatalf("preview: %d %v", code, answer)
 	}
@@ -333,14 +333,15 @@ func TestAC58_2_APreviewCountsNowAndAfterAndChangesNothing(t *testing.T) {
 }
 
 // UC-073 AC-58.6, redix-api #193 D16: an archive taken before the release whose columns became the project's own is refused, since nothing of it is
-// converted; one of that release is brought to the server's by its own migrations, and retrieves.
-func TestAC58_6_R193_D16_AnArchiveOfAReleaseBeforeColumnSetsIsRefusedAndOneSinceIsBroughtUp(t *testing.T) {
+// converted; one of that release is brought to the server's by its own migrations, and retrieves: its named tables and contracts, its sheets
+// and every entry where it was (R28, R29).
+func TestAC58_6_R193_D16_AnArchiveOfAReleaseBeforeColumnSetsIsRefusedAndOneSinceIsBroughtUpWithEveryTableAsItWas(t *testing.T) {
 	a := loaded(t)
 	ofRelease := func(release int) []byte {
 		return redescribed(t, a.taken(), func(described map[string]any) { described["release"] = release })
 	}
 	taken := a.rowsNow()
-	older, since := ofRelease(40), ofRelease(41)
+	older, since := ofRelease(40), redescribed(t, a.taken(), beforeSheetTables)
 	a.Ask("POST", a.path()+"/categories", `{"name":"الحديد","isRevenue":false}`, a.token)
 	if code, answer := a.retrieved(older, false, a.token); code != 409 || answer["code"] != "archiveDoesNotFit" {
 		t.Errorf("an archive of release 40: %d %v", code, answer)
@@ -351,8 +352,68 @@ func TestAC58_6_R193_D16_AnArchiveOfAReleaseBeforeColumnSetsIsRefusedAndOneSince
 	if code, answer := a.retrieved(since, false, a.token); code != 200 {
 		t.Fatalf("an archive of release 41: %d %v", code, answer)
 	}
-	if !slices.Equal(a.rowsNow()["categories"], taken["categories"]) || !slices.Equal(a.rowsNow()["entries"], taken["entries"]) {
-		t.Error("the project is not its archive")
+	brought := a.rowsNow()
+	for table, rows := range taken {
+		if !slices.Equal(brought[table], rows) {
+			t.Errorf("%s: %q, want %q", table, brought[table], rows)
+		}
+	}
+}
+
+// beforeSheetTables makes described an archive of release 41, whose items had seven types and whose named tables and contracts were two lists,
+// each item's column sets its own (redix-api #193 R21 to R23).
+func beforeSheetTables(described map[string]any) {
+	tables := described["tables"].(map[string]any)
+	described["release"] = 41
+	kept := map[string]map[string]any{}
+	was := func(table string) []any { rows, _ := tables[table].([]any); return rows }
+	for _, table := range []string{"item_tables", "contracts"} {
+		for _, kind := range was(table) {
+			kept[table+testapi.Field(kind, "id").(string)] = kind.(map[string]any)
+		}
+	}
+	added := map[string][]any{}
+	add := func(table string, row map[string]any) { added[table] = append(added[table], row) }
+	sets := map[string]bool{}
+	setOf := func(table map[string]any, isContracts int) {
+		if key := fmt.Sprint(table["item_id"], isContracts); !sets[key] {
+			sets[key] = true
+			add("item_column_sets", map[string]any{"item_id": table["item_id"], "is_contracts": isContracts, "set_id": table["set_id"]})
+		}
+	}
+	for _, row := range was("item_tables") {
+		table := row.(map[string]any)
+		id := table["id"].(string)
+		if contract, is := kept["contracts"+id]; is {
+			contract["item_id"], contract["sort_order"] = table["item_id"], table["sort_order"]
+			setOf(table, 1)
+		} else {
+			add("subgroups", map[string]any{"id": id, "item_id": table["item_id"], "name": table["name"], "sort_order": table["sort_order"]})
+			setOf(table, 0)
+		}
+	}
+	types := map[string]int{"0": 2, "1": 5}
+	isRevenue := map[any]bool{}
+	for _, row := range was("items") {
+		item := row.(map[string]any)
+		side := fmt.Sprint(item["type"])
+		isRevenue[item["id"]], item["type"] = side == "1", types[side]
+	}
+	for _, row := range was("entry_tables") {
+		entry, id := testapi.Field(row, "entry_id"), testapi.Field(row, "table_id").(string)
+		if _, is := kept["contracts"+id]; is {
+			add("contractor_payment_details", map[string]any{"entry_id": entry, "contract_id": id, "is_outside_contract": testapi.Field(row, "is_outside_contract")})
+		} else if item := kept["item_tables"+id]["item_id"]; isRevenue[item] {
+			add("revenue_details", map[string]any{"entry_id": entry, "item_id": item, "subgroup_id": id})
+		} else {
+			add("expense_details", map[string]any{"entry_id": entry, "item_id": item, "subgroup_id": id})
+		}
+	}
+	for _, gone := range []string{"item_tables", "entry_tables", "unticked_tables"} {
+		delete(tables, gone)
+	}
+	for table, rows := range added {
+		tables[table] = rows
 	}
 }
 
@@ -374,6 +435,7 @@ func TestAC58_5_AnArchiveThatCannotRetrieveIsRefusedAndNothingIsSaved(t *testing
 		{"JSON that is no archive", []byte(`{"name": "not an archive"}`), 400, "notAnArchive"},
 		{"another format", redescribed(t, archived, func(d map[string]any) { d["format"] = "redix.project" }), 400, "notAnArchive"},
 		{"a table no release holds", redescribed(t, archived, func(d map[string]any) { d["tables"].(map[string]any)["nonsense"] = []any{} }), 400, "notAnArchive"},
+		{"a table every project shares", redescribed(t, archived, func(d map[string]any) { d["tables"].(map[string]any)["config_values"] = []any{} }), 400, "notAnArchive"},
 		{"a column no release holds", firstEntry(func(entry map[string]any) { entry["nonsense"] = 1 }), 400, "notAnArchive"},
 		{"text where a whole number goes", firstEntry(func(entry map[string]any) { entry["amount"] = "much" }), 400, "notAnArchive"},
 		{"a fraction where a whole number goes", firstEntry(func(entry map[string]any) { entry["amount"] = 1.5 }), 400, "notAnArchive"},

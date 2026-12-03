@@ -23,7 +23,7 @@ Beside the rows, `GET /config` answers the fixed limits the API's checks hold to
 | Key | Is | Means |
 | --- | --- | --- |
 | `entryDescriptionMaxLength` | `2000`, `entries.DescriptionMaxLength` | The longest description an entry keeps, counted in characters once trimmed (`invalidDescription`) |
-| `nameMaxLength` | `100`, `naming.MaxLength` | The longest name anything of a project may have: an account, a unit, an item, a partner (`invalidName`) |
+| `nameMaxLength` | `100`, `naming.MaxLength` | The longest name anything of a project may have: an account, a unit, an item, a table (`invalidName`) |
 | `transferNotesMaxLength` | `1000`, `accounts.NotesMaxLength` | The longest notes a transfer keeps (`invalidNotes`) |
 | `personNameMaxLength`, `mobileMaxLength`, `emailMaxLength` | `100`, `20`, `254`, `users.NameMaxLength` and the like | The longest name, mobile and email a person keeps (`invalidName`, `invalidMobile`, `emailInvalid`) |
 | `roleNameMaxLength` | `50`, `users.RoleNameMaxLength` | The longest role name a person has in a project (`invalidRoleName`) |

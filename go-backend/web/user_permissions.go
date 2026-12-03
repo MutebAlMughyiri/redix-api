@@ -16,20 +16,18 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/partners"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
 // A person's Permissions: what they hold and the tables they see, each tick kept as it is ticked (UC-008, redix-api #184, #148).
 
-// userPermissionsShown is a person's Permissions as the app's screen shows them (UC-008): the person, found while in the project, the partner
-// they sign in as, uuid.Nil for none, the project's tables to tick, partners among them (#184), and why a tick could not be kept.
+// userPermissionsShown is a person's Permissions as the app's screen shows them (UC-008): the person, found while in the project, the
+// project's tables to tick (#184), and why a tick could not be kept.
 type userPermissionsShown struct {
-	person     users.View
-	found      bool
-	ownPartner uuid.UUID
-	tables     []entries.OfferedLine
-	refusal    string
+	person  users.View
+	found   bool
+	tables  []entries.OfferedLine
+	refusal string
 }
 
 // holds says whether the person holds permission here.
@@ -47,28 +45,19 @@ func (s userPermissionsShown) tick(permission access.Permission) templ.Attribute
 	return s.keptAt("/permission/" + string(permission))
 }
 
-// alwaysSees says whether the person sees tableID whatever is ticked: every table where they manage the users, and the partner they sign in
-// as (#184 D2, D3), whose ticks stand gray.
-func (s userPermissionsShown) alwaysSees(tableID uuid.UUID) bool {
-	return s.holds(access.ManageUsers) || (tableID == s.ownPartner && tableID != uuid.Nil)
-}
-
-// tablesHint is what the tables' heading says under it: what ticking does, and why a gray tick cannot change (#184 D2, D3).
+// tablesHint is what the tables' heading says under it: what ticking does, and why a gray tick cannot change (#184 D2).
 func (s userPermissionsShown) tablesHint(p page) string {
 	hint := p.words.Of("users.tablesHint")
 	if s.holds(access.ManageUsers) {
 		hint = parts(hint, p.words.Of("permissions.managerSeesEveryTable"))
 	}
-	if s.ownPartner != uuid.Nil {
-		hint = parts(hint, p.words.Of("permissions.partnerSeesOwnTable"))
-	}
 	return hint
 }
 
 // tickTables is what an item's or a table's tick does on Permissions: its tables kept at once, all an item's in one request, as the app sends
-// them; gray when the person always sees every one of them.
+// them; gray for someone who manages the users, who sees every table whatever is ticked (#184 D2).
 func (s userPermissionsShown) tickTables(tableIDs []uuid.UUID, _ bool) templ.Attributes {
-	if !slices.ContainsFunc(tableIDs, func(id uuid.UUID) bool { return !s.alwaysSees(id) }) {
+	if s.holds(access.ManageUsers) {
 		return templ.Attributes{"disabled": true}
 	}
 	query := url.Values{}
@@ -83,15 +72,11 @@ func (s userPermissionsShown) keptAt(path string) templ.Attributes {
 	return templ.Attributes{"name": "held", "value": "on", "hx-post": "/user/" + s.person.ID.String() + path, "hx-target": "[id='web.content']"}
 }
 
-// userPermissionsOf is userID's Permissions with refusal, the person, the partner they sign in as and the tables read through the rules the
-// app's routes answer (users.ListOf, partners.ListOf, entries.SightTablesOf). The error is the database's.
+// userPermissionsOf is userID's Permissions with refusal, the person and the tables read through the rules the app's routes
+// answer (users.ListOf, entries.SightTablesOf). The error is the database's.
 func (s site) userPermissionsOf(ctx context.Context, p page, userID uuid.UUID, refusal string) (userPermissionsShown, error) {
 	read := s.Database.Queries()
 	listed, err := s.usersOf(ctx, p, "")
-	if err != nil {
-		return userPermissionsShown{}, err
-	}
-	known, err := partners.ListOf(ctx, read, p.project.ID, p.caller)
 	if err != nil {
 		return userPermissionsShown{}, err
 	}
@@ -100,13 +85,7 @@ func (s site) userPermissionsOf(ctx context.Context, p page, userID uuid.UUID, r
 		return userPermissionsShown{}, err
 	}
 	person, found := listed.personOf(userID)
-	shown := userPermissionsShown{person: person, found: found, tables: tables, refusal: refusal}
-	for _, partner := range known {
-		if partner.UserID == userID.String() {
-			shown.ownPartner = partner.ID
-		}
-	}
-	return shown, nil
+	return userPermissionsShown{person: person, found: found, tables: tables, refusal: refusal}, nil
 }
 
 // userPermissionsTab is a person's Permissions in its tab (UC-008, redix-api #173), opened from their panel in Users.

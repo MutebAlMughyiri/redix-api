@@ -48,7 +48,7 @@ func askedIn(p page, request users.RequestView, location *time.Location) string 
 }
 
 // myPermissionsShown is My permissions as the app's screen shows it (redix-api #112): the search typed, the caller's latest request, asked while
-// there is one, the tables they see - partners among them (#184) -, the project's time, and what the last change said.
+// there is one, the tables they see (#184), the project's time, and what the last change said.
 type myPermissionsShown struct {
 	text     string
 	request  users.RequestView

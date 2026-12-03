@@ -5,7 +5,6 @@ package structure
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -100,8 +99,8 @@ func (c Column) Choice(value string) Choice {
 	return c.Choices[at]
 }
 
-// ChosenIn is what an entry's values chose in the one column of columns whose list gives a sign: what decides the direction of its amount, and
-// what a capital movement's screen names it; an empty choice for none.
+// ChosenIn is what an entry's values chose in the one column of columns whose list gives a sign: what decides the direction of its amount; an
+// empty choice for none.
 func ChosenIn(columns []Column, values map[string]string) Choice {
 	for _, column := range columns {
 		if column.isSigned() {
@@ -109,13 +108,6 @@ func ChosenIn(columns []Column, values map[string]string) Choice {
 		}
 	}
 	return Choice{}
-}
-
-// ChosenInKept is ChosenIn of an entry's values as the database keeps them. The error is of values that are not JSON.
-func ChosenInKept(columns []Column, kept string) (Choice, error) {
-	values := map[string]string{}
-	err := json.Unmarshal([]byte(kept), &values)
-	return ChosenIn(columns, values), err
 }
 
 // ValueMaxLength is the longest value an entry may give a column (Column.ValueMaxLength): the API's check, and the number the web's field holds

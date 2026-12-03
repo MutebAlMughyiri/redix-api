@@ -427,6 +427,64 @@
         ],
         "type": "object"
       },
+      "contracts.NewSheet": {
+        "properties": {
+          "categoryId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/contracts.NewTable"
+            },
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "expenses",
+              "revenue"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "contracts.NewTable": {
+        "properties": {
+          "isContract": {
+            "type": "boolean"
+          },
+          "isOpenValue": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "setId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "supplierId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "value": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "setId"
+        ],
+        "type": "object"
+      },
       "contracts.View": {
         "properties": {
           "documents": {
@@ -481,6 +539,10 @@
             "description": "A sum kept to four decimals.",
             "type": "number"
           },
+          "setId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "standingWordKey": {
             "type": "string"
           },
@@ -515,6 +577,7 @@
           "quantity",
           "remaining",
           "remainingAfterApproval",
+          "setId",
           "standingWordKey",
           "supplierId",
           "supplierName",
@@ -546,6 +609,10 @@
             "description": "A figure kept to four decimals.",
             "type": "number"
           },
+          "setId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "supplierId": {
             "format": "uuid",
             "type": "string"
@@ -562,6 +629,7 @@
         "required": [
           "isOpenValue",
           "itemId",
+          "setId",
           "supplierId",
           "value"
         ],
@@ -589,6 +657,10 @@
           "quantity": {
             "description": "A figure kept to four decimals.",
             "type": "number"
+          },
+          "setId": {
+            "format": "uuid",
+            "type": "string"
           },
           "supplierId": {
             "format": "uuid",
@@ -764,9 +836,6 @@
           "id": {
             "type": "integer"
           },
-          "item": {
-            "type": "string"
-          },
           "kind": {
             "type": "string"
           },
@@ -775,6 +844,9 @@
           },
           "reason": {
             "type": "string"
+          },
+          "table": {
+            "type": "string"
           }
         },
         "required": [
@@ -782,10 +854,10 @@
           "at",
           "by",
           "id",
-          "item",
           "kind",
           "party",
-          "reason"
+          "reason",
+          "table"
         ],
         "type": "object"
       },
@@ -794,79 +866,13 @@
           "entries": {
             "type": "integer"
           },
-          "items": {
+          "tables": {
             "type": "integer"
           }
         },
         "required": [
           "entries",
-          "items"
-        ],
-        "type": "object"
-      },
-      "entries.ContractReport": {
-        "properties": {
-          "amountName": {
-            "type": "string"
-          },
-          "columns": {
-            "items": {
-              "$ref": "#/components/schemas/entries.ReportColumn"
-            },
-            "type": "array"
-          },
-          "contractorName": {
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "isOpenValue": {
-            "type": "boolean"
-          },
-          "isOverrun": {
-            "type": "boolean"
-          },
-          "paid": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
-          "payments": {
-            "items": {
-              "$ref": "#/components/schemas/entries.ReportRow"
-            },
-            "type": "array"
-          },
-          "paymentsTotal": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
-          "remaining": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
-          "sortOrder": {
-            "type": "integer"
-          },
-          "value": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          }
-        },
-        "required": [
-          "amountName",
-          "columns",
-          "contractorName",
-          "id",
-          "isOpenValue",
-          "isOverrun",
-          "paid",
-          "payments",
-          "paymentsTotal",
-          "remaining",
-          "sortOrder",
-          "value"
+          "tables"
         ],
         "type": "object"
       },
@@ -890,12 +896,6 @@
           "categoryName": {
             "type": "string"
           },
-          "contracts": {
-            "items": {
-              "$ref": "#/components/schemas/entries.ContractReport"
-            },
-            "type": "array"
-          },
           "itemId": {
             "format": "uuid",
             "type": "string"
@@ -903,13 +903,10 @@
           "itemName": {
             "type": "string"
           },
-          "showsEveryTable": {
-            "type": "boolean"
-          },
           "showsTablePercentages": {
             "type": "boolean"
           },
-          "subgroups": {
+          "tables": {
             "items": {
               "$ref": "#/components/schemas/entries.TableReport"
             },
@@ -921,25 +918,18 @@
           },
           "type": {
             "enum": [
-              "purchases",
-              "contractorPayments",
-              "both",
-              "sale",
-              "vatRefund",
-              "otherRevenue",
-              "capital"
+              "expenses",
+              "revenue"
             ],
             "type": "string"
           }
         },
         "required": [
           "categoryName",
-          "contracts",
           "itemId",
           "itemName",
-          "showsEveryTable",
           "showsTablePercentages",
-          "subgroups",
+          "tables",
           "total",
           "type"
         ],
@@ -947,6 +937,9 @@
       },
       "entries.ItemTableView": {
         "properties": {
+          "contract": {
+            "$ref": "#/components/schemas/contracts.View"
+          },
           "count": {
             "type": "integer"
           },
@@ -955,9 +948,17 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "table",
+              "contract"
+            ],
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "setId": {
+            "format": "uuid",
             "type": "string"
           }
         },
@@ -965,7 +966,8 @@
           "count",
           "id",
           "kind",
-          "name"
+          "name",
+          "setId"
         ],
         "type": "object"
       },
@@ -1068,6 +1070,10 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "table",
+              "contract"
+            ],
             "type": "string"
           },
           "name": {
@@ -1082,52 +1088,8 @@
           "columnKeys",
           "id",
           "kind",
-          "name"
-        ],
-        "type": "object"
-      },
-      "entries.PartnerLine": {
-        "properties": {
-          "account": {
-            "type": "string"
-          },
-          "amount": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
-          "at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "by": {
-            "type": "string"
-          },
-          "id": {
-            "type": "integer"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "login": {
-            "type": "string"
-          },
-          "nameWas": {
-            "type": "string"
-          },
-          "partner": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "account",
-          "amount",
-          "at",
-          "by",
-          "id",
-          "kind",
-          "login",
-          "nameWas",
-          "partner"
+          "name",
+          "setId"
         ],
         "type": "object"
       },
@@ -1175,19 +1137,16 @@
             "format": "uuid",
             "type": "string"
           },
-          "itemName": {
-            "type": "string"
-          },
           "kind": {
             "type": "string"
           },
           "number": {
             "type": "integer"
           },
-          "partnerName": {
+          "supplierName": {
             "type": "string"
           },
-          "supplierName": {
+          "tableName": {
             "type": "string"
           }
         },
@@ -1204,11 +1163,10 @@
           "entryDate",
           "fileName",
           "id",
-          "itemName",
           "kind",
           "number",
-          "partnerName",
-          "supplierName"
+          "supplierName",
+          "tableName"
         ],
         "type": "object"
       },
@@ -1468,17 +1426,11 @@
           "isMine": {
             "type": "boolean"
           },
-          "itemName": {
-            "type": "string"
-          },
           "kind": {
             "type": "string"
           },
           "number": {
             "type": "integer"
-          },
-          "partnerName": {
-            "type": "string"
           },
           "paymentMethodName": {
             "type": "string"
@@ -1490,6 +1442,9 @@
             "type": "string"
           },
           "supplierName": {
+            "type": "string"
+          },
+          "tableName": {
             "type": "string"
           }
         },
@@ -1504,14 +1459,13 @@
           "entryDate",
           "id",
           "isMine",
-          "itemName",
           "kind",
           "number",
-          "partnerName",
           "paymentMethodName",
           "rejectionReason",
           "status",
-          "supplierName"
+          "supplierName",
+          "tableName"
         ],
         "type": "object"
       },
@@ -1530,8 +1484,29 @@
             "format": "uuid",
             "type": "string"
           },
+          "isOpenValue": {
+            "type": "boolean"
+          },
+          "isOverrun": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "table",
+              "contract"
+            ],
+            "type": "string"
+          },
           "name": {
             "type": "string"
+          },
+          "paid": {
+            "description": "A sum kept to four decimals.",
+            "type": "number"
+          },
+          "remaining": {
+            "description": "A sum kept to four decimals.",
+            "type": "number"
           },
           "rows": {
             "items": {
@@ -1539,11 +1514,12 @@
             },
             "type": "array"
           },
-          "sortOrder": {
-            "type": "integer"
-          },
           "total": {
             "description": "A sum kept to four decimals.",
+            "type": "number"
+          },
+          "value": {
+            "description": "A figure kept to four decimals.",
             "type": "number"
           }
         },
@@ -1551,10 +1527,15 @@
           "amountName",
           "columns",
           "id",
+          "isOpenValue",
+          "isOverrun",
+          "kind",
           "name",
+          "paid",
+          "remaining",
           "rows",
-          "sortOrder",
-          "total"
+          "total",
+          "value"
         ],
         "type": "object"
       },
@@ -1625,27 +1606,6 @@
               "$ref": "#/components/schemas/entries.fileView"
             },
             "type": "array"
-          },
-          "contractorPayment": {
-            "properties": {
-              "contractId": {
-                "format": "uuid",
-                "type": "string"
-              },
-              "entryId": {
-                "format": "uuid",
-                "type": "string"
-              },
-              "isOutsideContract": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "contractId",
-              "entryId",
-              "isOutsideContract"
-            ],
-            "type": "object"
           },
           "entry": {
             "properties": {
@@ -1721,27 +1681,12 @@
             ],
             "type": "object"
           },
-          "expense": {
-            "properties": {
-              "entryId": {
-                "format": "uuid",
-                "type": "string"
-              },
-              "itemId": {
-                "format": "uuid",
-                "type": "string"
-              },
-              "subgroupId": {
-                "format": "uuid",
-                "type": "string"
-              }
-            },
-            "required": [
-              "entryId",
-              "itemId",
-              "subgroupId"
-            ],
-            "type": "object"
+          "isOutsideContract": {
+            "type": "boolean"
+          },
+          "itemId": {
+            "format": "uuid",
+            "type": "string"
           },
           "tableId": {
             "format": "uuid",
@@ -1750,9 +1695,9 @@
         },
         "required": [
           "attachments",
-          "contractorPayment",
           "entry",
-          "expense",
+          "isOutsideContract",
+          "itemId",
           "tableId"
         ],
         "type": "object"
@@ -1867,171 +1812,6 @@
           "kind",
           "projectId",
           "projectName"
-        ],
-        "type": "object"
-      },
-      "partners.CapitalLine": {
-        "properties": {
-          "balance": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "sharePercent": {
-            "description": "A figure as it was written.",
-            "type": "number"
-          }
-        },
-        "required": [
-          "balance",
-          "id",
-          "name",
-          "sharePercent"
-        ],
-        "type": "object"
-      },
-      "partners.Draft": {
-        "properties": {
-          "amount": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          },
-          "entryDate": {
-            "format": "date",
-            "type": "string"
-          }
-        },
-        "required": [
-          "amount",
-          "entryDate"
-        ],
-        "type": "object"
-      },
-      "partners.Movement": {
-        "properties": {
-          "accountName": {
-            "type": "string"
-          },
-          "amount": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
-          "attachmentId": {
-            "type": "string"
-          },
-          "contentType": {
-            "type": "string"
-          },
-          "date": {
-            "format": "date",
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "fileName": {
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "movementName": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "accountName",
-          "amount",
-          "attachmentId",
-          "contentType",
-          "date",
-          "description",
-          "fileName",
-          "id",
-          "movementName"
-        ],
-        "type": "object"
-      },
-      "partners.View": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "mayDelete": {
-            "type": "boolean"
-          },
-          "myDrafts": {
-            "items": {
-              "$ref": "#/components/schemas/partners.Draft"
-            },
-            "type": "array"
-          },
-          "name": {
-            "type": "string"
-          },
-          "othersDrafts": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "userId": {
-            "type": "string"
-          },
-          "userName": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "mayDelete",
-          "myDrafts",
-          "name",
-          "othersDrafts",
-          "userId",
-          "userName"
-        ],
-        "type": "object"
-      },
-      "partners.capitalView": {
-        "properties": {
-          "partners": {
-            "items": {
-              "$ref": "#/components/schemas/partners.CapitalLine"
-            },
-            "type": "array"
-          },
-          "total": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          }
-        },
-        "required": [
-          "partners",
-          "total"
-        ],
-        "type": "object"
-      },
-      "partners.partnerRequest": {
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "userId": {
-            "format": "uuid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
         ],
         "type": "object"
       },
@@ -2154,12 +1934,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "partners": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
           },
           "startDate": {
             "format": "date",
@@ -2418,13 +2192,8 @@
           },
           "type": {
             "enum": [
-              "purchases",
-              "contractorPayments",
-              "both",
-              "sale",
-              "vatRefund",
-              "otherRevenue",
-              "capital"
+              "expenses",
+              "revenue"
             ],
             "type": "string"
           }
@@ -2485,14 +2254,6 @@
             "description": "A sum kept to four decimals.",
             "type": "number"
           },
-          "capital": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
-          "capitalTotal": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
           "categories": {
             "items": {
               "$ref": "#/components/schemas/reports.CategoryTotal"
@@ -2519,16 +2280,6 @@
           },
           "number": {
             "type": "integer"
-          },
-          "otherRevenue": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
-          "partners": {
-            "items": {
-              "$ref": "#/components/schemas/reports.reportPartner"
-            },
-            "type": "array"
           },
           "pendingAmount": {
             "description": "A sum kept to four decimals.",
@@ -2565,15 +2316,7 @@
             },
             "type": "array"
           },
-          "sales": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
           "surplus": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
-          "vatRefunds": {
             "description": "A sum kept to four decimals.",
             "type": "number"
           }
@@ -2581,16 +2324,12 @@
         "required": [
           "accounts",
           "accountsTotal",
-          "capital",
-          "capitalTotal",
           "categories",
           "expenses",
           "expensesDifference",
           "issuedAt",
           "items",
           "number",
-          "otherRevenue",
-          "partners",
           "pendingAmount",
           "pendingCount",
           "pendingRevenueAmount",
@@ -2600,9 +2339,7 @@
           "reconciliationDifference",
           "revenue",
           "revenueCategories",
-          "sales",
-          "surplus",
-          "vatRefunds"
+          "surplus"
         ],
         "type": "object"
       },
@@ -2706,32 +2443,6 @@
           "balance",
           "name",
           "type"
-        ],
-        "type": "object"
-      },
-      "reports.reportPartner": {
-        "properties": {
-          "balance": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "sharePercent": {
-            "description": "A figure as it was written.",
-            "type": "number"
-          }
-        },
-        "required": [
-          "balance",
-          "id",
-          "name",
-          "sharePercent"
         ],
         "type": "object"
       },
@@ -2954,10 +2665,6 @@
       },
       "structure.ItemView": {
         "properties": {
-          "contractsSetId": {
-            "format": "uuid",
-            "type": "string"
-          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -2968,28 +2675,19 @@
           "name": {
             "type": "string"
           },
-          "setId": {
-            "format": "uuid",
-            "type": "string"
-          },
           "showsTablePercentages": {
             "type": "boolean"
           },
-          "subgroups": {
+          "tables": {
             "items": {
-              "$ref": "#/components/schemas/structure.SubgroupView"
+              "$ref": "#/components/schemas/structure.TableView"
             },
             "type": "array"
           },
           "type": {
             "enum": [
-              "purchases",
-              "contractorPayments",
-              "both",
-              "sale",
-              "vatRefund",
-              "otherRevenue",
-              "capital"
+              "expenses",
+              "revenue"
             ],
             "type": "string"
           }
@@ -2999,7 +2697,7 @@
           "isActive",
           "name",
           "showsTablePercentages",
-          "subgroups",
+          "tables",
           "type"
         ],
         "type": "object"
@@ -3039,70 +2737,6 @@
         ],
         "type": "object"
       },
-      "structure.NewItem": {
-        "properties": {
-          "categoryId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "contractsSetId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "setId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "purchases",
-              "contractorPayments",
-              "both",
-              "sale",
-              "vatRefund",
-              "otherRevenue",
-              "capital"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "type"
-        ],
-        "type": "object"
-      },
-      "structure.NewType": {
-        "properties": {
-          "contractsSetId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "setId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "purchases",
-              "contractorPayments",
-              "both",
-              "sale",
-              "vatRefund",
-              "otherRevenue",
-              "capital"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "type"
-        ],
-        "type": "object"
-      },
       "structure.ProjectList": {
         "properties": {
           "choices": {
@@ -3132,30 +2766,13 @@
             "type": "integer"
           },
           "forContracts": {
-            "items": {
-              "enum": [
-                "purchases",
-                "contractorPayments",
-                "both",
-                "sale",
-                "vatRefund",
-                "otherRevenue",
-                "capital"
-              ],
-              "type": "string"
-            },
-            "type": "array"
+            "type": "boolean"
           },
           "forTables": {
             "items": {
               "enum": [
-                "purchases",
-                "contractorPayments",
-                "both",
-                "sale",
-                "vatRefund",
-                "otherRevenue",
-                "capital"
+                "expenses",
+                "revenue"
               ],
               "type": "string"
             },
@@ -3165,11 +2782,11 @@
             "format": "uuid",
             "type": "string"
           },
-          "items": {
-            "type": "integer"
-          },
           "name": {
             "type": "string"
+          },
+          "tables": {
+            "type": "integer"
           }
         },
         "required": [
@@ -3177,24 +2794,37 @@
           "forContracts",
           "forTables",
           "id",
-          "items",
-          "name"
+          "name",
+          "tables"
         ],
         "type": "object"
       },
-      "structure.SubgroupView": {
+      "structure.TableView": {
         "properties": {
           "id": {
             "format": "uuid",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "table",
+              "contract"
+            ],
+            "type": "string"
+          },
           "name": {
+            "type": "string"
+          },
+          "setId": {
+            "format": "uuid",
             "type": "string"
           }
         },
         "required": [
           "id",
-          "name"
+          "kind",
+          "name",
+          "setId"
         ],
         "type": "object"
       },
@@ -3211,20 +2841,6 @@
           "isRevenue",
           "name"
         ],
-        "type": "object"
-      },
-      "structure.chooseSetsRequest": {
-        "properties": {
-          "contractsSetId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "setId": {
-            "format": "uuid",
-            "type": "string"
-          }
-        },
-        "required": [],
         "type": "object"
       },
       "structure.moveItemRequest": {
@@ -3248,15 +2864,6 @@
         ],
         "type": "object"
       },
-      "structure.ownColumnsRequest": {
-        "properties": {
-          "ofContracts": {
-            "type": "boolean"
-          }
-        },
-        "required": [],
-        "type": "object"
-      },
       "structure.reorderRequest": {
         "properties": {
           "ids": {
@@ -3269,6 +2876,21 @@
         },
         "required": [
           "ids"
+        ],
+        "type": "object"
+      },
+      "structure.sideRequest": {
+        "properties": {
+          "type": {
+            "enum": [
+              "expenses",
+              "revenue"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
         ],
         "type": "object"
       },
@@ -4559,26 +4181,6 @@
             },
             "description": "Refused: invalidDescription, invalidName, unitNameTaken."
           },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: itemOfOtherSide."
-          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -5586,48 +5188,6 @@
         ]
       }
     },
-    "/projects/{projectId}/capital": {
-      "get": {
-        "description": "capital is the capital screen: everyone who reads the project sees the total, each line whoever sees that partner (BR-31).\n\nAccess: needs the ReadProject permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/partners.capitalView"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "capital is the capital screen: everyone who reads the project sees the total, each line whoever sees that partner (BR-31).",
-        "tags": [
-          "partners"
-        ]
-      }
-    },
     "/projects/{projectId}/categories": {
       "get": {
         "description": "list is every line and item of the project, disabled ones included.\n\nAccess: needs the ReadProject permission.",
@@ -5735,7 +5295,7 @@
     },
     "/projects/{projectId}/categories/offered": {
       "get": {
-        "description": "offered is what an entry of itemType may choose from: active items of that type in active categories, a category with nothing to offer left out (AC-05.1, AC-05.3, AC-38.1).\n\nAccess: needs the ReadProject permission.",
+        "description": "offered is the active items of itemType in active lines, a line with nothing to offer left out (AC-05.1, AC-05.3, AC-38.1).\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -5789,7 +5349,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "offered is what an entry of itemType may choose from: active items of that type in active categories, a category with nothing to offer left out (AC-05.1, AC-05.3, AC-38.1).",
+        "summary": "offered is the active items of itemType in active lines, a line with nothing to offer left out (AC-05.1, AC-05.3, AC-38.1).",
         "tags": [
           "structure"
         ]
@@ -6242,7 +5802,7 @@
     },
     "/projects/{projectId}/column-sets": {
       "get": {
-        "description": "sets is the project's column sets, in order, each with how many columns it has and how many items use it.\n\nAccess: needs the ReadProject permission.",
+        "description": "sets is the project's column sets, in order, each with how many columns it has and how many tables use it.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -6279,7 +5839,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "sets is the project's column sets, in order, each with how many columns it has and how many items use it.",
+        "summary": "sets is the project's column sets, in order, each with how many columns it has and how many tables use it.",
         "tags": [
           "structure"
         ]
@@ -6341,7 +5901,7 @@
     },
     "/projects/{projectId}/column-sets/{setId}": {
       "delete": {
-        "description": "deleteSet removes a set no item uses: 404 for one the project does not hold, setInUse (409) for one an item uses.\n\nAccess: needs the ManageStructure permission.",
+        "description": "deleteSet removes a set no table uses: 404 for one the project does not hold, setInUse (409) for one a table uses.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -6397,7 +5957,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "deleteSet removes a set no item uses: 404 for one the project does not hold, setInUse (409) for one an item uses.",
+        "summary": "deleteSet removes a set no table uses: 404 for one the project does not hold, setInUse (409) for one a table uses.",
         "tags": [
           "structure"
         ]
@@ -6549,7 +6109,7 @@
         ]
       },
       "post": {
-        "description": "addColumn adds a column at the end of a set, asked in every item using it (AC-41.1): 404 for a set the project does not hold; invalidName, invalidHolds and signedListExists (400); columnNameTaken and holdsTaken (409).\n\nAccess: needs the ManageStructure permission.",
+        "description": "addColumn adds a column at the end of a set, asked in every table using it (AC-41.1): 404 for a set the project does not hold; invalidName, invalidHolds and signedListExists (400); columnNameTaken and holdsTaken (409).\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -6625,7 +6185,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "addColumn adds a column at the end of a set, asked in every item using it (AC-41.1): 404 for a set the project does not hold; invalidName, invalidHolds and signedListExists (400); columnNameTaken and holdsTaken (409).",
+        "summary": "addColumn adds a column at the end of a set, asked in every table using it (AC-41.1): 404 for a set the project does not hold; invalidName, invalidHolds and signedListExists (400); columnNameTaken and holdsTaken (409).",
         "tags": [
           "structure"
         ]
@@ -6871,7 +6431,7 @@
     },
     "/projects/{projectId}/column-sets/{setId}/columns/{columnId}/use": {
       "get": {
-        "description": "columnUse answers GET .../column-sets/{setId}/columns/{columnId}/use with how many items use the column's set and how many entries hold it.\n\nAccess: needs the ManageStructure permission.",
+        "description": "columnUse answers GET .../column-sets/{setId}/columns/{columnId}/use with how many tables use the column's set and how many entries hold it.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -6933,7 +6493,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "columnUse answers GET .../column-sets/{setId}/columns/{columnId}/use with how many items use the column's set and how many entries hold it.",
+        "summary": "columnUse answers GET .../column-sets/{setId}/columns/{columnId}/use with how many tables use the column's set and how many entries hold it.",
         "tags": [
           "entries"
         ]
@@ -6984,7 +6544,7 @@
         ]
       },
       "post": {
-        "description": "add adds a contract last among its item's tables, refused as refusalOfParties, Terms.refusal and refusalOfDocuments say (400).\n\nAccess: needs the ManageSettings permission.",
+        "description": "add adds a contract last among its item's tables, refused as refusalOfParties, Terms.refusal and refusalOfDocuments say (400), 404 for a column set the project does not hold.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -7020,6 +6580,16 @@
             },
             "description": "Refused: invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownSupplier."
           },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -7031,7 +6601,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "add adds a contract last among its item's tables, refused as refusalOfParties, Terms.refusal and refusalOfDocuments say (400).",
+        "summary": "add adds a contract last among its item's tables, refused as refusalOfParties, Terms.refusal and refusalOfDocuments say (400), 404 for a column set the project does not hold.",
         "tags": [
           "contracts"
         ]
@@ -7039,7 +6609,7 @@
     },
     "/projects/{projectId}/contracts/{contractId}": {
       "put": {
-        "description": "amend amends a contract's Terms and adds to its documents, and changes its contractor or item while no payment names it, or answers contractHasPayments (409); its other refusals are those of adding.\n\nAccess: needs the ManageSettings permission.",
+        "description": "amend amends a contract's Terms and its columns and adds to its documents, and changes its contractor or item while no payment names it, or answers contractHasPayments (409); its other refusals are those of adding.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -7115,7 +6685,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "amend amends a contract's Terms and adds to its documents, and changes its contractor or item while no payment names it, or answers contractHasPayments (409); its other refusals are those of adding.",
+        "summary": "amend amends a contract's Terms and its columns and adds to its documents, and changes its contractor or item while no payment names it, or answers contractHasPayments (409); its other refusals are those of adding.",
         "tags": [
           "contracts"
         ]
@@ -8879,7 +8449,7 @@
     },
     "/projects/{projectId}/items": {
       "post": {
-        "description": "addItem adds an item of its type, in a category of its side or standing alone, with its general group and pointing at its sets (FR-05, FR-38, redix-api #193 R18): 404 for a category or a set the project does not hold, itemOfOtherSide (409) for a category of the other side, capitalItemExists (409) for a second capital item (BR-31); 201 with it.\n\nAccess: needs the ManageStructure permission.",
+        "description": "addSheet adds an item of its side, in a category of it or standing alone, with its tables, a contract's among them (FR-05, FR-38, redix-api #193 R21): invalidName (400), 404 for a category or a set the project does not hold, itemOfOtherSide (409) for a category of the other side, tableNameTaken (409) for two tables of one name, and a contract's own refusals; 201 with it.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -8895,7 +8465,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/structure.NewItem"
+                "$ref": "#/components/schemas/contracts.NewSheet"
               }
             }
           },
@@ -8920,7 +8490,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownSupplier."
           },
           "404": {
             "content": {
@@ -8940,7 +8510,7 @@
                 }
               }
             },
-            "description": "Refused: capitalItemExists, itemOfOtherSide."
+            "description": "Refused: itemOfOtherSide."
           },
           "default": {
             "content": {
@@ -8953,9 +8523,9 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "addItem adds an item of its type, in a category of its side or standing alone, with its general group and pointing at its sets (FR-05, FR-38, redix-api #193 R18): 404 for a category or a set the project does not hold, itemOfOtherSide (409) for a category of the other side, capitalItemExists (409) for a second capital item (BR-31); 201 with it.",
+        "summary": "addSheet adds an item of its side, in a category of it or standing alone, with its tables, a contract's among them (FR-05, FR-38, redix-api #193 R21): invalidName (400), 404 for a category or a set the project does not hold, itemOfOtherSide (409) for a category of the other side, tableNameTaken (409) for two tables of one name, and a contract's own refusals; 201 with it.",
         "tags": [
-          "structure"
+          "contracts"
         ]
       }
     },
@@ -9107,70 +8677,6 @@
         ]
       }
     },
-    "/projects/{projectId}/items/{itemId}/column-sets": {
-      "put": {
-        "description": "chooseSets points an item at the sets it asks its tables and its contracts with (redix-api #193 R11): 404 for an item, or a set its type needs, that the project does not hold.\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/structure.chooseSetsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "chooseSets points an item at the sets it asks its tables and its contracts with (redix-api #193 R11): 404 for an item, or a set its type needs, that the project does not hold.",
-        "tags": [
-          "structure"
-        ]
-      }
-    },
     "/projects/{projectId}/items/{itemId}/disable": {
       "post": {
         "description": "activateItem disables an item, so it leaves entry and stays in the reports (BR-15), or brings it back, as ActivateItem does.\n\nAccess: needs the ManageStructure permission.",
@@ -9279,228 +8785,9 @@
         ]
       }
     },
-    "/projects/{projectId}/items/{itemId}/own-columns": {
-      "post": {
-        "description": "giveOwnColumns gives an item a copy of the set it points at under its own name (AC-41.3): 404 for an item the project does not hold, or one that points at no such set.\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/structure.ownColumnsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: setNameTaken."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "giveOwnColumns gives an item a copy of the set it points at under its own name (AC-41.3): 404 for an item the project does not hold, or one that points at no such set.",
-        "tags": [
-          "structure"
-        ]
-      }
-    },
-    "/projects/{projectId}/items/{itemId}/subgroups": {
-      "post": {
-        "description": "addSubgroup adds a named subgroup last among the item's tables (UC-012): 404 for an item the project does not hold, itemTakesNoPurchases (400) for an item that takes no purchases, since a sub-table holds purchases (the owner, 7 Nov 2026).\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/structure.nameRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidName, itemTakesNoPurchases."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "addSubgroup adds a named subgroup last among the item's tables (UC-012): 404 for an item the project does not hold, itemTakesNoPurchases (400) for an item that takes no purchases, since a sub-table holds purchases (the owner, 7 Nov 2026).",
-        "tags": [
-          "structure"
-        ]
-      }
-    },
-    "/projects/{projectId}/items/{itemId}/subgroups/{subgroupId}": {
-      "delete": {
-        "description": "deleteSubgroup removes a subgroup no entry uses: subgroupInUse (409) for one an entry uses (FR-05).\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "subgroupId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: generalSubgroup, subgroupInUse."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "deleteSubgroup removes a subgroup no entry uses: subgroupInUse (409) for one an entry uses (FR-05).",
-        "tags": [
-          "structure"
-        ]
-      },
+    "/projects/{projectId}/items/{itemId}/side": {
       "put": {
-        "description": "renameSubgroup renames a subgroup other than General, refusing a name the naming rule refuses as invalidName (UC-012).\n\nAccess: needs the ManageStructure permission.",
+        "description": "changeItemSide puts an item on the other side (FR-38, redix-api #193): while no entry is in its tables, or itemHasEntries, and it holds no contract, or itemHasContract; and never the other side of the category it is in, itemOfOtherSide.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -9519,22 +8806,13 @@
               "format": "uuid",
               "type": "string"
             }
-          },
-          {
-            "in": "path",
-            "name": "subgroupId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/structure.nameRequest"
+                "$ref": "#/components/schemas/structure.sideRequest"
               }
             }
           },
@@ -9543,16 +8821,6 @@
         "responses": {
           "200": {
             "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidName."
           },
           "404": {
             "content": {
@@ -9572,7 +8840,7 @@
                 }
               }
             },
-            "description": "Refused: generalSubgroup."
+            "description": "Refused: itemHasContract, itemHasEntries, itemOfOtherSide."
           },
           "default": {
             "content": {
@@ -9585,7 +8853,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "renameSubgroup renames a subgroup other than General, refusing a name the naming rule refuses as invalidName (UC-012).",
+        "summary": "changeItemSide puts an item on the other side (FR-38, redix-api #193): while no entry is in its tables, or itemHasEntries, and it holds no contract, or itemHasContract; and never the other side of the category it is in, itemOfOtherSide.",
         "tags": [
           "structure"
         ]
@@ -9657,7 +8925,7 @@
     },
     "/projects/{projectId}/items/{itemId}/tables": {
       "get": {
-        "description": "itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8): its general table named after the item, each named subgroup, each contract's payments named after its contractor, and a capital item's partners the caller sees (BR-31), each with how many approved entries it holds. 404 for an item the project does not hold.\n\nAccess: needs the ReadProject permission.",
+        "description": "itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with its column set and how many approved entries it holds. 404 for an item the project does not hold.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -9713,15 +8981,108 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8): its general table named after the item, each named subgroup, each contract's payments named after its contractor, and a capital item's partners the caller sees (BR-31), each with how many approved entries it holds.",
+        "summary": "itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with its column set and how many approved entries it holds.",
         "tags": [
           "entries"
+        ]
+      },
+      "post": {
+        "description": "addTable adds a table, or a contract, last among an item's (UC-012, redix-api #193 R22): 404 for an item or a set the project does not hold, invalidName (400), tableNameTaken (409); a contract's own refusals, 403 without ManageSettings among them; 201 with its id.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/contracts.NewTable"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownSupplier."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: tableNameTaken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "addTable adds a table, or a contract, last among an item's (UC-012, redix-api #193 R22): 404 for an item or a set the project does not hold, invalidName (400), tableNameTaken (409); a contract's own refusals, 403 without ManageSettings among them; 201 with its id.",
+        "tags": [
+          "contracts"
         ]
       }
     },
     "/projects/{projectId}/items/{itemId}/tables/reorder": {
       "post": {
-        "description": "reorderTables puts all the item's tables - its subgroups, contracts and partners alike - in the order given, the order of its sheet (AC-46.8): invalidOrder (400) for a list that is not exactly them.\n\nAccess: needs the ManageStructure permission.",
+        "description": "reorderTables puts all the item's tables - named and contracts' alike - in the order given, the order of its sheet (AC-46.8): invalidOrder (400) for a list that is not exactly them.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -9787,15 +9148,15 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "reorderTables puts all the item's tables - its subgroups, contracts and partners alike - in the order given, the order of its sheet (AC-46.8): invalidOrder (400) for a list that is not exactly them.",
+        "summary": "reorderTables puts all the item's tables - named and contracts' alike - in the order given, the order of its sheet (AC-46.8): invalidOrder (400) for a list that is not exactly them.",
         "tags": [
           "structure"
         ]
       }
     },
-    "/projects/{projectId}/items/{itemId}/type": {
-      "put": {
-        "description": "changeItemType changes what an item is for (FR-38): while no entry names it, or itemHasEntries, and no contract, or itemHasContract - though an item of purchases or of contractor payments may always become both (the owner, 7 Nov 2026); never an item whose tables are partners, itemHasPartners; never a second capital item, capitalItemExists; and never the other side of the category it is in, itemOfOtherSide. It keeps its sets, and takes those given for what its new type needs: 404 for a set needed and not given.\n\nAccess: needs the ManageStructure permission.",
+    "/projects/{projectId}/items/{itemId}/tables/{tableId}": {
+      "delete": {
+        "description": "deleteTable removes a table no entry is in: 404 for one the project does not hold, tableHasEntries (409) for one holding entries, 403 for a contract's without ManageSettings.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -9814,18 +9175,17 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "in": "path",
+            "name": "tableId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/structure.NewType"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "description": "OK."
@@ -9848,7 +9208,7 @@
                 }
               }
             },
-            "description": "Refused: capitalItemExists, itemHasContract, itemHasEntries, itemHasPartners, itemOfOtherSide."
+            "description": "Refused: tableHasEntries."
           },
           "default": {
             "content": {
@@ -9861,7 +9221,171 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "changeItemType changes what an item is for (FR-38): while no entry names it, or itemHasEntries, and no contract, or itemHasContract - though an item of purchases or of contractor payments may always become both (the owner, 7 Nov 2026); never an item whose tables are partners, itemHasPartners; never a second capital item, capitalItemExists; and never the other side of the category it is in, itemOfOtherSide.",
+        "summary": "deleteTable removes a table no entry is in: 404 for one the project does not hold, tableHasEntries (409) for one holding entries, 403 for a contract's without ManageSettings.",
+        "tags": [
+          "contracts"
+        ]
+      },
+      "put": {
+        "description": "editTable gives a table its name, its columns and, ticked a contract, its contractor and value (redix-api #193 R22 to R24): 404 for a table or a set the project does not hold, invalidName (400), tableNameTaken (409), tableHasEntries (409) for a table holding entries turned into a contract or back; a contract's own refusals, 403 without ManageSettings among them.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tableId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/contracts.NewTable"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownSupplier."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: contractHasPayments, tableHasEntries, tableNameTaken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "editTable gives a table its name, its columns and, ticked a contract, its contractor and value (redix-api #193 R22 to R24): 404 for a table or a set the project does not hold, invalidName (400), tableNameTaken (409), tableHasEntries (409) for a table holding entries turned into a contract or back; a contract's own refusals, 403 without ManageSettings among them.",
+        "tags": [
+          "contracts"
+        ]
+      }
+    },
+    "/projects/{projectId}/items/{itemId}/tables/{tableId}/own-columns": {
+      "post": {
+        "description": "giveOwnColumns gives a table a copy of its columns under its own name (AC-41.3): 404 for a table the project does not hold.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tableId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: setNameTaken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "giveOwnColumns gives a table a copy of its columns under its own name (AC-41.3): 404 for a table the project does not hold.",
         "tags": [
           "structure"
         ]
@@ -10408,387 +9932,6 @@
         ]
       }
     },
-    "/projects/{projectId}/partners": {
-      "get": {
-        "description": "list is the project's partners the caller sees, in their tables' order, each with the name of their own login, whether it may be deleted now, whose drafts hold it - for whoever keeps the settings - and the caller's own drafts naming it; a deleted partner is not among them.\n\nAccess: needs the ReadProject permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/partners.View"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "list is the project's partners the caller sees, in their tables' order, each with the name of their own login, whether it may be deleted now, whose drafts hold it - for whoever keeps the settings - and the caller's own drafts naming it; a deleted partner is not among them.",
-        "tags": [
-          "partners"
-        ]
-      },
-      "post": {
-        "description": "add adds a partner, with their own login if they have one, as the last table of the project's capital item (redix-api #109): invalidName, itemNotOffered for a capital item disabled or gone, unknownUser, userTaken (400).\n\nAccess: needs the ManageSettings permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/partners.partnerRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidName, itemNotOffered, unknownUser, userTaken."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "add adds a partner, with their own login if they have one, as the last table of the project's capital item (redix-api #109): invalidName, itemNotOffered for a capital item disabled or gone, unknownUser, userTaken (400).",
-        "tags": [
-          "partners"
-        ]
-      }
-    },
-    "/projects/{projectId}/partners/history": {
-      "get": {
-        "description": "partnerHistory is a page of the project's partner history (PartnerHistory, redix-app #101): partners added, changed and deleted, and capital movements once approved or reversed, for the partners the caller sees (BR-31); partner keeps one partner's lines, unknownPartner (400) for one not in the project or not seen.\n\nAccess: needs the ReadProject permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "partner",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "by",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "before",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "text",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/entries.PartnerLine"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: unknownPartner."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "partnerHistory is a page of the project's partner history (PartnerHistory, redix-app #101): partners added, changed and deleted, and capital movements once approved or reversed, for the partners the caller sees (BR-31); partner keeps one partner's lines, unknownPartner (400) for one not in the project or not seen.",
-        "tags": [
-          "entries"
-        ]
-      }
-    },
-    "/projects/{projectId}/partners/{partnerId}": {
-      "delete": {
-        "description": "delete deletes a partner softly (redix-api #100): they leave every place a new movement starts, their movements staying in the books and their login theirs no more; only as deletable says, otherwise partnerNotDeletable (409). The caller's own drafts naming them go with them.\n\nAccess: needs the ManageSettings permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "partnerId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: partnerNotDeletable."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "delete deletes a partner softly (redix-api #100): they leave every place a new movement starts, their movements staying in the books and their login theirs no more; only as deletable says, otherwise partnerNotDeletable (409).",
-        "tags": [
-          "partners"
-        ]
-      },
-      "put": {
-        "description": "edit renames a partner and sets their own login, answering as add does; each change in History as .NET's AddHistoryOfChanges wrote it.\n\nAccess: needs the ManageSettings permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "partnerId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/partners.partnerRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidName, unknownUser, userTaken."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "edit renames a partner and sets their own login, answering as add does; each change in History as .NET's AddHistoryOfChanges wrote it.",
-        "tags": [
-          "partners"
-        ]
-      }
-    },
-    "/projects/{projectId}/partners/{partnerId}/movements": {
-      "get": {
-        "description": "movements is one partner's approved movements, newest first, for whoever may see their capital (BR-31): 404 for anyone else, so a partner's existence does not show.\n\nAccess: needs the ReadProject permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "partnerId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/partners.Movement"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "movements is one partner's approved movements, newest first, for whoever may see their capital (BR-31): 404 for anyone else, so a partner's existence does not show.",
-        "tags": [
-          "partners"
-        ]
-      }
-    },
     "/projects/{projectId}/payment-methods": {
       "get": {
         "description": "list is the project's payment methods in order: every one, or only the active ones an entry may choose from (AC-40.1).\n\nAccess: needs the ReadProject permission.",
@@ -11315,7 +10458,7 @@
     },
     "/projects/{projectId}/periodic-reports/{number}": {
       "get": {
-        "description": "periodicReport is a report as it was issued: every partner for whoever sees all capital, otherwise the total and only the lines of the partners the caller sees, and no item's report (BR-31); 404 for a number not issued.\n\nAccess: needs the SeeReports permission.",
+        "description": "periodicReport is a report as it was issued; 404 for a number not issued.\n\nAccess: needs the SeeReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -11367,7 +10510,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "periodicReport is a report as it was issued: every partner for whoever sees all capital, otherwise the total and only the lines of the partners the caller sees, and no item's report (BR-31); 404 for a number not issued.",
+        "summary": "periodicReport is a report as it was issued; 404 for a number not issued.",
         "tags": [
           "reports"
         ]
@@ -11375,7 +10518,7 @@
     },
     "/projects/{projectId}/periodic-reports/{number}/pdf": {
       "get": {
-        "description": "periodicPdf is the report as a PDF laid out as report 23 (UC-054), its capital showing only the partners the caller may see (redix-api #131 D1, BR-31); 404 for a number not issued.\n\nAccess: needs the GenerateReports permission.",
+        "description": "periodicPdf is the report as a PDF laid out as report 23 (UC-054); 404 for a number not issued.\n\nAccess: needs the GenerateReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -11420,7 +10563,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "periodicPdf is the report as a PDF laid out as report 23 (UC-054), its capital showing only the partners the caller may see (redix-api #131 D1, BR-31); 404 for a number not issued.",
+        "summary": "periodicPdf is the report as a PDF laid out as report 23 (UC-054); 404 for a number not issued.",
         "tags": [
           "reports"
         ]
@@ -11428,7 +10571,7 @@
     },
     "/projects/{projectId}/periodic-reports/{number}/xlsx": {
       "get": {
-        "description": "periodicWorkbook is the report as a workbook with live totals (UC-055), its capital showing only the partners the caller may see (redix-api #131 D1, BR-31); 404 for a number not issued.\n\nAccess: needs the GenerateReports permission.",
+        "description": "periodicWorkbook is the report as a workbook with live totals (UC-055); 404 for a number not issued.\n\nAccess: needs the GenerateReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -11473,7 +10616,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "periodicWorkbook is the report as a workbook with live totals (UC-055), its capital showing only the partners the caller may see (redix-api #131 D1, BR-31); 404 for a number not issued.",
+        "summary": "periodicWorkbook is the report as a workbook with live totals (UC-055); 404 for a number not issued.",
         "tags": [
           "reports"
         ]
@@ -12300,7 +11443,7 @@
     },
     "/projects/{projectId}/reports/items/{itemId}": {
       "get": {
-        "description": "itemReportRoute is the report of an item of the project (ItemReportEndpoints.Report): a capital item shows the caller only the partners they see (BR-31), its total the whole capital; 404 for an item of another project.\n\nAccess: needs the SeeReports permission.",
+        "description": "itemReportRoute is the report of an item of the project (ItemReportEndpoints.Report): 404 for an item of another project.\n\nAccess: needs the SeeReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -12353,7 +11496,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "itemReportRoute is the report of an item of the project (ItemReportEndpoints.Report): a capital item shows the caller only the partners they see (BR-31), its total the whole capital; 404 for an item of another project.",
+        "summary": "itemReportRoute is the report of an item of the project (ItemReportEndpoints.Report): 404 for an item of another project.",
         "tags": [
           "entries"
         ]
@@ -12361,7 +11504,7 @@
     },
     "/projects/{projectId}/reports/items/{itemId}/pdf": {
       "get": {
-        "description": "itemFile is an item's report as a PDF, or as a workbook; رأس المال's holds only the partners the caller may see, its total the whole capital (BR-31).\n\nAccess: needs the GenerateReports permission.",
+        "description": "itemFile is an item's report as a PDF, or as a workbook.\n\nAccess: needs the GenerateReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -12407,7 +11550,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "itemFile is an item's report as a PDF, or as a workbook; رأس المال's holds only the partners the caller may see, its total the whole capital (BR-31).",
+        "summary": "itemFile is an item's report as a PDF, or as a workbook.",
         "tags": [
           "reports"
         ]
@@ -12415,7 +11558,7 @@
     },
     "/projects/{projectId}/reports/items/{itemId}/xlsx": {
       "get": {
-        "description": "itemFile is an item's report as a PDF, or as a workbook; رأس المال's holds only the partners the caller may see, its total the whole capital (BR-31).\n\nAccess: needs the GenerateReports permission.",
+        "description": "itemFile is an item's report as a PDF, or as a workbook.\n\nAccess: needs the GenerateReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -12461,7 +11604,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "itemFile is an item's report as a PDF, or as a workbook; رأس المال's holds only the partners the caller may see, its total the whole capital (BR-31).",
+        "summary": "itemFile is an item's report as a PDF, or as a workbook.",
         "tags": [
           "reports"
         ]
@@ -12554,7 +11697,7 @@
     },
     "/projects/{projectId}/summary": {
       "get": {
-        "description": "summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items' - the capital among the revenue (redix-api #109) - and the completion (UC-049, UC-063), read on every request so an approval shows at once (AC-34.1).\n\nAccess: needs the ReadProject permission.",
+        "description": "summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items' and the completion (UC-049, UC-063), read on every request so an approval shows at once (AC-34.1).\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -12588,7 +11731,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items' - the capital among the revenue (redix-api #109) - and the completion (UC-049, UC-063), read on every request so an approval shows at once (AC-34.1).",
+        "summary": "summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items' and the completion (UC-049, UC-063), read on every request so an approval shows at once (AC-34.1).",
         "tags": [
           "reports"
         ]
@@ -13004,7 +12147,7 @@
     },
     "/projects/{projectId}/tables": {
       "get": {
-        "description": "sightTables is the project's tables as «الجداول» ticks them (#106 R4, D8, D9): every group and contract by category and item, in the order of the report, each item's in the order its sheet prints them, finished ones included; one the caller does not see is listed only to someone who manages the people, who can then tick it back (G2). A partner is the capital ticks' (R14).\n\nAccess: needs the ReadProject permission.",
+        "description": "sightTables is the project's tables as «الجداول» ticks them (#106 R4, D8, D9), by category and item, in the order of the report, each item's in the order its sheet prints them, finished ones included; one the caller does not see is listed only to someone who manages the people, who can then tick it back (G2).\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -13041,7 +12184,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "sightTables is the project's tables as «الجداول» ticks them (#106 R4, D8, D9): every group and contract by category and item, in the order of the report, each item's in the order its sheet prints them, finished ones included; one the caller does not see is listed only to someone who manages the people, who can then tick it back (G2).",
+        "summary": "sightTables is the project's tables as «الجداول» ticks them (#106 R4, D8, D9), by category and item, in the order of the report, each item's in the order its sheet prints them, finished ones included; one the caller does not see is listed only to someone who manages the people, who can then tick it back (G2).",
         "tags": [
           "entries"
         ]
@@ -13922,7 +13065,7 @@
     },
     "/projects/{projectId}/users/{userId}/tables": {
       "post": {
-        "description": "seeTables ticks the tables tableIds for someone in the project when seen, or unticks them, so they no longer see their entries nor count them (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table that is no group, contract or partner of the project (#184), or for someone not in it, and then nothing changes.\n\nAccess: needs the ManageUsers permission.",
+        "description": "seeTables ticks the tables tableIds for someone in the project when seen, or unticks them, so they no longer see their entries nor count them (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table the project does not hold (#184), or for someone not in it, and then nothing changes.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -13985,7 +13128,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "seeTables ticks the tables tableIds for someone in the project when seen, or unticks them, so they no longer see their entries nor count them (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table that is no group, contract or partner of the project (#184), or for someone not in it, and then nothing changes.",
+        "summary": "seeTables ticks the tables tableIds for someone in the project when seen, or unticks them, so they no longer see their entries nor count them (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table the project does not hold (#184), or for someone not in it, and then nothing changes.",
         "tags": [
           "users"
         ]

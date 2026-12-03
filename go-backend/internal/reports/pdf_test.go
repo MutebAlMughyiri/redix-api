@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
@@ -51,8 +50,8 @@ func pagesOf(t *testing.T, document statement.Document) []string {
 
 // FR-45: the periodic report's PDF keeps the statement's layout, its summary first and then a page per item.
 func TestAC_45_1_ThePdfHasThePeriodicSummaryThenAPagePerItem(t *testing.T) {
-	capital := capitalOf(partnerMoney{"سالم", 500})
-	report := reportOf(capital, item("الرسوم", "الرسوم والفواتير", subgroup("", row(100, "R1"))), item("بلاط", "التشطيب", subgroup("", row(30, "B1"))))
+	capital := capitalOf(tableMoney{"سالم", 500})
+	report := reportOf(capital, item("الرسوم", "الرسوم والفواتير", namedTable("", row(100, "R1"))), item("بلاط", "التشطيب", namedTable("", row(30, "B1"))))
 	pages := pagesOf(t, periodicDocumentOf(report, waitingWords{}, zones.Riyadh))
 	if len(pages) != 4 {
 		t.Errorf("the PDF has %d pages, want the summary and three items", len(pages))
@@ -60,9 +59,9 @@ func TestAC_45_1_ThePdfHasThePeriodicSummaryThenAPagePerItem(t *testing.T) {
 }
 
 func TestRow_130_EveryFigureOfTheWorkbooksItemSheetsRasAlMalAmongThemIsOnThePeriodicReportsPdf(t *testing.T) {
-	capital := capitalOf(partnerMoney{"سالم", 1500.25}, partnerMoney{"خالد", 499.75})
-	tiles := item("بلاط", "التشطيب", subgroup("", row(1234.5, "B1"), newRow(70, "B2")), subgroup("الفلة الجنوبية", row(310, "B3")))
-	tiles.Contracts = []entries.ContractReport{payments("مؤسسة الدهان", 1000, false, row(400, ""), outsideRow(90))}
+	capital := capitalOf(tableMoney{"سالم", 1500.25}, tableMoney{"خالد", 499.75})
+	tiles := item("بلاط", "التشطيب", namedTable("", row(1234.5, "B1"), newRow(70, "B2")), namedTable("الفلة الجنوبية", row(310, "B3")),
+		payments("مؤسسة الدهان", 1000, false, row(400, ""), outsideRow(90)))
 	report := reportOf(capital, tiles)
 	pages := pagesOf(t, periodicDocumentOf(report, waitingWords{}, zones.Riyadh))
 	for index, sheetItem := range report.Items {
@@ -76,7 +75,7 @@ func TestRow_130_EveryFigureOfTheWorkbooksItemSheetsRasAlMalAmongThemIsOnThePeri
 			}
 		}
 	}
-	for _, figure := range []string{"1,500.25", "499.75", "2,000.00", "75.01%", "24.99%", "100.00%", "1,304.50", "490.00", "600.00", "2,104.50"} {
+	for _, figure := range []string{"1,500.25", "499.75", "2,000.00", "75.01%", "24.99%", "100.00%", "1,304.50", "490.00", "1,000.00", "600.00", "2,104.50"} {
 		if !slices.ContainsFunc(pages, func(page string) bool { return strings.Contains(page, figure) }) {
 			t.Errorf("the PDF lacks %s", figure)
 		}
@@ -84,7 +83,7 @@ func TestRow_130_EveryFigureOfTheWorkbooksItemSheetsRasAlMalAmongThemIsOnThePeri
 }
 
 func TestR129_R4_ThePdfPrintsTheColumnsTheSheetPrints(t *testing.T) {
-	tiles := item("بلاط", "التشطيب", subgroup("", row(100, "B1")))
+	tiles := item("بلاط", "التشطيب", namedTable("", row(100, "B1")))
 	sheet := sheetOf(tiles, nil)
 	page := statement.PdfPage(sheet)
 	var printed []string
@@ -106,15 +105,15 @@ func TestR129_R4_ThePdfPrintsTheColumnsTheSheetPrints(t *testing.T) {
 func TestAC_54_6_G6_ThePdfShowsTheEntrysNumber(t *testing.T) {
 	numbered := row(100, "بلاط")
 	numbered.Number = 312
-	pages := pagesOf(t, statement.Document{Pages: []statement.Page{statement.PdfPage(sheetOf(item("البلاط", "التشطيب", subgroup("", numbered)), nil))}})
+	pages := pagesOf(t, statement.Document{Pages: []statement.Page{statement.PdfPage(sheetOf(item("البلاط", "التشطيب", namedTable("", numbered)), nil))}})
 	if !strings.Contains(pages[0], "312") {
 		t.Errorf("the PDF lacks the entry's number: %s", pages[0])
 	}
 }
 
 func TestAC_45_2_TheSummaryPageCarriesTheReportsFigures(t *testing.T) {
-	report := reportOf(item("بلاط", "التشطيب", subgroup("", row(115, "B1"))))
-	report.Categories = []CategoryTotal{category("التشطيب", structure.Both, report.Items[0])}
+	report := reportOf(item("بلاط", "التشطيب", namedTable("", row(115, "B1"))), item("بوية", "التشطيب"))
+	report.Categories = []CategoryTotal{category("التشطيب", structure.Expenses, report.Items...)}
 	report.Accounts = []reportAccount{{Name: "حساب المؤسسة", Balance: countedOf(885)}}
 	report.AccountsTotal, report.PreviousExpenses, report.ExpensesDifference = countedOf(885), countedOf(15), countedOf(100)
 	report.PendingCount, report.PendingAmount = 2, countedOf(7.5)
@@ -129,5 +128,10 @@ func TestAC_45_2_TheSummaryPageCarriesTheReportsFigures(t *testing.T) {
 		return block.Text == "قيود بانتظار الاعتماد (2)" && block.Figure == "7.50"
 	}) {
 		t.Error("the summary does not say how many entries wait, and for how much")
+	}
+	if slices.ContainsFunc(document.Pages[0].Blocks, func(block statement.Block) bool {
+		return block.Text == "بلاط" || block.Text == "بوية" || strings.HasPrefix(block.Text, "تفاصيل")
+	}) {
+		t.Error("the summary lists the sheets of a main category (redix-api #193 R25)")
 	}
 }

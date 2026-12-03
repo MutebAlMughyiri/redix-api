@@ -89,28 +89,19 @@ func TestUC063_CompletionIsExpensesAsAPercentageOfRevenueEveryoneSeesItAndNobody
 	}
 }
 
-// AC-30.1, FR-30: an item's report holds its purchases and its payments, a table per subgroup and each contract, adding up to its total.
-func TestAC30_1_AnItemsSubgroupsAndContractPaymentsAddUpToItsTotal(t *testing.T) {
+// AC-30.1, FR-30, redix-api #193 R32: an item's report holds its tables, a contract's among them with what remains of it, adding up to its total.
+func TestAC30_1_R193_R32_AnItemsTablesItsContractsAmongThemAddUpToItsTotal(t *testing.T) {
 	a := approved(t, started)
-	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"شركة النخيل"}`, a.token)
-	a.takesContracts()
-	if code, answer := a.Ask("POST", a.path+"/contracts", `{"supplierId":"`+testapi.Field(supplier, "id").(string)+`","itemId":"`+a.item+`","value":1000,"isOpenValue":false}`,
-		a.token); code >= 300 {
-		t.Fatalf("the contract: %d %v", code, answer)
-	}
-	var contract string
-	if err := a.Database.Read.QueryRow("SELECT id FROM contracts").Scan(&contract); err != nil {
-		t.Fatal(err)
-	}
+	contract := a.contractOf("شركة النخيل", 1000)
 	a.approve(a.sent(a.item, a.table, 115), a.sent(a.item, a.table, 50), a.sent(a.item, contract, 300))
 	code, report := a.Ask("GET", a.path+"/reports/items/"+a.item, ``, a.token)
 	if code != 200 || testapi.Field(report, "total") != 465.0 {
 		t.Fatalf("the item's report: %d %v", code, report)
 	}
-	subgroups, contracts := testapi.Field(report, "subgroups").([]any), testapi.Field(report, "contracts").([]any)
-	if len(subgroups) != 1 || testapi.Field(subgroups[0], "total") != 165.0 || len(contracts) != 1 || testapi.Field(contracts[0], "paymentsTotal") != 300.0 ||
-		testapi.Field(contracts[0], "remaining") != 700.0 {
-		t.Errorf("its tables and contract: %v %v", subgroups, contracts)
+	tables := testapi.Field(report, "tables").([]any)
+	if len(tables) != 2 || !slices.Equal(figures(tables[0], "kind", "name", "total"), []any{"table", "التسليح", 165.0}) ||
+		!slices.Equal(figures(tables[1], "kind", "name", "total", "value", "paid", "remaining"), []any{"contract", "شركة النخيل", 300.0, 1000.0, 300.0, 700.0}) {
+		t.Errorf("its tables: %v", tables)
 	}
 }
 
@@ -135,7 +126,7 @@ func TestFR41_AnItemsOwnColumnsPrintWhenTheyShowInReports(t *testing.T) {
 	}
 	a.approve(id)
 	_, report := a.Ask("GET", a.path+"/reports/items/"+a.item, ``, a.token)
-	table := testapi.Field(report, "subgroups").([]any)[0]
+	table := testapi.Field(report, "tables").([]any)[0]
 	var names []any
 	for _, column := range testapi.Field(table, "columns").([]any) {
 		names = append(names, testapi.Field(column, "name"))

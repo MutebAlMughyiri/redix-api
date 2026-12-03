@@ -10,6 +10,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
 // reportsPage is Reports as the app's screen shows it (UC-053): Issue report N, asked first, gray with its reason for whoever may not issue;
@@ -117,7 +118,7 @@ templ itemReportsPage(p page, shown itemReports) {
 								</td>
 								<td id={ "itemReports.category." + category.ID.String() + ".figure" } class="num">{ money(category.Total) }</td>
 								<td id={ "itemReports.category." + category.ID.String() + ".shareCell" } class="share">
-									@shareCell("itemReports.category."+category.ID.String()+".share", share(category.Total, shown.total))
+									@shareCell("itemReports.category."+category.ID.String()+".share", category.Total, shown.total)
 								</td>
 								<td id={ "itemReports.category." + category.ID.String() + ".go" } class="go"></td>
 							</tr>
@@ -145,54 +146,49 @@ templ itemReportRows(p page, shown itemReports, items []reports.ItemTotal, class
 			<td id={ "itemReports.item." + item.ID.String() + ".name" }>{ item.Name } <span id={ "itemReports.item." + item.ID.String() + ".count" } class="hint count">{ parts(p.words.Of("reports.tablesCount", strconv.Itoa(item.TableCount)), p.words.Of("reports.entriesCount", strconv.Itoa(item.EntryCount))) }</span></td>
 			<td id={ "itemReports.item." + item.ID.String() + ".total" } class="num">{ money(item.Total) }</td>
 			<td id={ "itemReports.item." + item.ID.String() + ".shareCell" } class="share">
-				@shareCell("itemReports.item."+item.ID.String()+".share", share(item.Total, shown.total))
+				@shareCell("itemReports.item."+item.ID.String()+".share", item.Total, shown.total)
 			</td>
 			<td id={ "itemReports.item." + item.ID.String() + ".go" } class="go"><span id={ "itemReports.item." + item.ID.String() + ".arrow" } class="arrow" aria-hidden="true">{ arrow }</span></td>
 		</tr>
 	}
 }
 
-// shareCell is a part's share of a whole: a bar and the percent beside it.
-templ shareCell(id string, percent int) {
+// shareCell is a part's share of a whole: a bar and the percent beside it, as the report files print it (redix-api #193 D34).
+templ shareCell(id string, part, whole fixed.Total) {
 	<div id={ id } class="share-cell">
-		<progress id={ id + ".bar" } class="bar" max="100" value={ strconv.Itoa(percent) }></progress>
-		<span id={ id + ".percent" }>{ strconv.Itoa(percent) }%</span>
+		<progress id={ id + ".bar" } class="bar" max="100" value={ strconv.Itoa(share(part, whole)) }></progress>
+		<span id={ id + ".percent" }>{ statement.Percent(part.Number(), whole.Number()) }</span>
 	</div>
 }
 
-// itemReportPage is an item's report (UC-050), as the owner approved its redesign on 23 Nov 2026: the way back, the item and its total, then its
-// tables - a subgroup's purchases or revenue, a partner's money in and out - and its contracts, each opening alone; or the one table ?table=
-// names, or the one contract a contract's report holds.
+// itemReportPage is an item's report (UC-050), as the owner approved its redesign on 23 Nov 2026: the way back, the item and its total, then its tables
+// in their order - what was spent or came in, or a contract's payments with its value, paid and remaining (redix-api #193 R32) -, each
+// opening alone; or the one table the page was asked for.
 templ itemReportPage(p page, shown itemReportShown) {
 	if !shown.found {
 		<p id="itemReport.notFound" class="empty">{ p.words.Of("reports.refused") }</p>
 	} else if table, one := shown.table(); one {
-		@reportPath(p, shown, subgroupName(p, table))
-		@reportHead(p, shown, subgroupName(p, table))
+		@reportPath(p, shown, table.Name)
+		@reportHead(p, shown, table.Name)
 		<p id="itemReport.sum" class="sum">
 			<b id="itemReport.total" class="big">{ money(table.Total) } @riyal(p, "itemReport.total.riyal")</b>
-			<span id="itemReport.count" class="hint">{ p.words.Of("reports.entriesCount", strconv.Itoa(len(shown.kept(table.Rows)))) }</span>
+			if table.Kind == structure.ContractTable {
+				<span id={ "itemReport.contract." + table.ID.String() } class="hint">{ contractLine(p, table) }</span>
+			} else {
+				<span id="itemReport.count" class="hint">{ p.words.Of("reports.entriesCount", strconv.Itoa(len(shown.kept(table.Rows)))) }</span>
+			}
 		</p>
-		@reportSearch(p, shown)
-		@reportGrid(p, "itemReport.rows."+table.ID.String(), shown.kept(table.Rows), table.Columns, table.AmountName, table.Total)
-	} else if contract, one := shown.contract(); one {
-		@reportPath(p, shown, contract.ContractorName)
-		@reportHead(p, shown, contract.ContractorName)
-		<p id="itemReport.sum" class="sum">
-			<b id="itemReport.total" class="big">{ money(contract.PaymentsTotal) } @riyal(p, "itemReport.total.riyal")</b>
-			<span id={ "itemReport.contract." + contract.ID.String() } class="hint">{ contractReportLine(p, contract) }</span>
-		</p>
-		if contract.IsOverrun {
-			<p id={ "itemReport.overrun." + contract.ID.String() } class="refusal">{ p.words.Of("reports.overrun") }</p>
+		if table.IsOverrun {
+			<p id={ "itemReport.overrun." + table.ID.String() } class="refusal">{ p.words.Of("reports.overrun") }</p>
 		}
 		@reportSearch(p, shown)
-		@reportGrid(p, "itemReport.payments."+contract.ID.String(), shown.kept(contract.Payments), contract.Columns, contract.AmountName, contract.PaymentsTotal)
+		@reportGrid(p, "itemReport.rows."+table.ID.String(), shown.kept(table.Rows), table.Columns, table.AmountName, table.Total)
 	} else {
 		@reportPath(p, shown, "")
 		@reportHead(p, shown, shown.report.ItemName)
 		<p id="itemReport.sum" class="sum">
 			<b id="itemReport.total" class="big">{ money(shown.report.Total) } @riyal(p, "itemReport.total.riyal")</b>
-			<span id="itemReport.count" class="hint">{ parts(p.words.Of("reports.entriesCount", strconv.Itoa(shown.entryCount())), p.words.Of("reports.tablesCount", strconv.Itoa(len(shown.report.Subgroups)))) }</span>
+			<span id="itemReport.count" class="hint">{ parts(p.words.Of("reports.entriesCount", strconv.Itoa(shown.entryCount())), p.words.Of("reports.tablesCount", strconv.Itoa(len(shown.report.Tables)))) }</span>
 		</p>
 		@reportSearch(p, shown)
 		<h3 id="itemReport.tablesTitle" class="section-title">{ p.words.Of("reports.tables") }</h3>
@@ -204,6 +200,11 @@ templ itemReportPage(p page, shown itemReportShown) {
 						<th id="itemReport.tables.head.count" class="num">{ p.words.Of("entries.title") }</th>
 						<th id="itemReport.tables.head.last" class="num">{ p.words.Of("reports.lastEntry") }</th>
 						<th id="itemReport.tables.head.total" class="num">{ p.words.Of("reports.total") }</th>
+						if shown.hasContracts() {
+							<th id="itemReport.tables.head.value" class="num">{ p.words.Of("contracts.contractValue") }</th>
+							<th id="itemReport.tables.head.paid" class="num">{ p.words.Of("contracts.paid") }</th>
+							<th id="itemReport.tables.head.remaining" class="num">{ p.words.Of("contracts.remaining") }</th>
+						}
 						if shown.report.ShowsTablePercentages {
 							<th id="itemReport.tables.head.share" class="share">{ p.words.Of("reports.ofItem") }</th>
 						}
@@ -211,16 +212,21 @@ templ itemReportPage(p page, shown itemReportShown) {
 					</tr>
 				</thead>
 				<tbody>
-					for _, table := range shown.report.Subgroups {
-						if rows, shows := shown.rowsOf(subgroupName(p, table), table.Rows); shows {
+					for _, table := range shown.report.Tables {
+						if rows, shows := shown.rowsOf(table.Name, table.Rows); shows {
 							<tr id={ "itemReport.table." + table.ID.String() } tabindex="0" aria-selected="false" hx-get={ "/tab/itemReport?item=" + shown.report.ItemID.String() + "&table=" + table.ID.String() } hx-target="[id='web.content']">
-								<td id={ "itemReport.table." + table.ID.String() + ".name" }>{ subgroupName(p, table) }</td>
+								<td id={ "itemReport.table." + table.ID.String() + ".name" }>{ table.Name }</td>
 								<td id={ "itemReport.table." + table.ID.String() + ".count" } class="num">{ strconv.Itoa(len(rows)) }</td>
 								<td id={ "itemReport.table." + table.ID.String() + ".last" } class="num">{ lastDate(rows) }</td>
 								<td id={ "itemReport.table." + table.ID.String() + ".total" } class="num">{ money(table.Total) }</td>
+								if shown.hasContracts() {
+									<td id={ "itemReport.table." + table.ID.String() + ".value" } class="num">{ valueOf(p, table) }</td>
+									<td id={ "itemReport.table." + table.ID.String() + ".paid" } class="num">{ paidOf(table) }</td>
+									<td id={ "itemReport.table." + table.ID.String() + ".remaining" } class={ "num", templ.KV("refusal", table.IsOverrun) }>{ remainingOf(table) }</td>
+								}
 								if shown.report.ShowsTablePercentages {
 									<td id={ "itemReport.table." + table.ID.String() + ".shareCell" } class="share">
-										@shareCell("itemReport.table."+table.ID.String()+".share", share(table.Total, shown.report.Total))
+										@shareCell("itemReport.table."+table.ID.String()+".share", table.Total, shown.report.Total)
 									</td>
 								}
 								<td id={ "itemReport.table." + table.ID.String() + ".go" } class="go"><span id={ "itemReport.table." + table.ID.String() + ".arrow" } class="arrow" aria-hidden="true">{ arrow }</span></td>
@@ -230,37 +236,6 @@ templ itemReportPage(p page, shown itemReportShown) {
 				</tbody>
 			</table>
 		</div>
-		if len(shown.report.Contracts) > 0 {
-			<h3 id="itemReport.contractsTitle" class="section-title">{ p.words.Of("contracts.title") }</h3>
-			<div class="table-wrap">
-				<table id="itemReport.contracts" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
-					<thead>
-						<tr>
-							<th id="itemReport.contracts.head.name">{ p.words.Of("contracts.contractor") }</th>
-							<th id="itemReport.contracts.head.payments" class="num">{ p.words.Of("reports.payments") }</th>
-							<th id="itemReport.contracts.head.value" class="num">{ p.words.Of("contracts.contractValue") }</th>
-							<th id="itemReport.contracts.head.paid" class="num">{ p.words.Of("contracts.paid") }</th>
-							<th id="itemReport.contracts.head.remaining" class="num">{ p.words.Of("contracts.remaining") }</th>
-							<th id="itemReport.contracts.head.go" class="go"></th>
-						</tr>
-					</thead>
-					<tbody>
-						for _, contract := range shown.report.Contracts {
-							if rows, shows := shown.rowsOf(contract.ContractorName, contract.Payments); shows {
-								<tr id={ "itemReport.contractCard." + contract.ID.String() } tabindex="0" aria-selected="false" hx-get={ "/tab/itemReport?contract=" + contract.ID.String() } hx-target="[id='web.content']">
-									<td id={ "itemReport.contractor." + contract.ID.String() }>{ contract.ContractorName }</td>
-									<td id={ "itemReport.contractCard." + contract.ID.String() + ".payments" } class="num">{ strconv.Itoa(len(rows)) }</td>
-									<td id={ "itemReport.contractCard." + contract.ID.String() + ".value" } class="num">{ contractValueOf(p, contract) }</td>
-									<td id={ "itemReport.contractCard." + contract.ID.String() + ".paid" } class="num">{ money(contract.Paid) }</td>
-									<td id={ "itemReport.contractCard." + contract.ID.String() + ".remaining" } class={ "num", templ.KV("refusal", contract.IsOverrun) }>{ contractRemainingOf(contract) }</td>
-									<td id={ "itemReport.contractCard." + contract.ID.String() + ".go" } class="go"><span id={ "itemReport.contractCard." + contract.ID.String() + ".arrow" } class="arrow" aria-hidden="true">{ arrow }</span></td>
-								</tr>
-							}
-						}
-					</tbody>
-				</table>
-			</div>
-		}
 	}
 }
 

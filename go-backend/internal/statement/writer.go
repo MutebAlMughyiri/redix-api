@@ -11,25 +11,22 @@ import (
 )
 
 // Sheet is what a statement sheet other than the summary holds (StatementSheet, FR-46): its tables one under another, and the label of each
-// table's percentage, "" when it calculates none. When it shows only the tables its reader may see - رأس المال's partners (BR-31, redix-api
-// #131 D1) - its اجمالي الكل is Whole, what every table comes to, not their sum.
+// table's percentage, "" when it calculates none.
 type Sheet struct {
-	Name            string
-	Tables          []Table
-	PercentLabel    string
-	ShowsEveryTable bool
-	Whole           float64
+	Name         string
+	Tables       []Table
+	PercentLabel string
 }
 
-// Table is one table of a sheet: its title, its columns, its amount, its rows, and what was agreed for it; NumberHeader heads its first column,
-// each row's Number, «رقم القيد» on a table of entries (AC-54.6).
+// Table is one table of a sheet: its title, its columns, its amount, its rows, and its contract's value, 0 for none; NumberHeader heads its first
+// column, each row's Number, «رقم القيد» on a table of entries (AC-54.6).
 type Table struct {
-	Title        string
-	Columns      []Column
-	Amount       Column
-	Rows         []Row
-	AgreedAmount float64
-	NumberHeader string
+	Title         string
+	Columns       []Column
+	Amount        Column
+	Rows          []Row
+	ContractValue float64
+	NumberHeader  string
 }
 
 // CellKind is how a column's cells are written: as they are, centered, as a day, or as an amount centered, the price of one.
@@ -56,12 +53,12 @@ type Column struct {
 // Row is a row of a table; Number is nil for none, and each of Cells nil when nothing was given. FileLink is the signed link to its entry's own
 // file, "" for none (the owner, 16 Nov 2026).
 type Row struct {
-	Number                 any
-	Cells                  []any
-	Amount                 float64
-	IsNew                  bool
-	CountsAgainstAgreement bool
-	FileLink               string
+	Number           any
+	Cells            []any
+	Amount           float64
+	IsNew            bool
+	IsInsideContract bool
+	FileLink         string
 }
 
 // Placed is a sheet as its workbook placed it: its name, which a link opens, and the address of its last total, which the summary's line reads.
@@ -69,19 +66,19 @@ type Placed struct {
 	Name, Total string
 }
 
-// NotPlaced is no sheet: what an item without one reads, its total nothing.
-var NotPlaced = Placed{Total: "0"}
-
 const (
 	numberWidth = 4.25
 	// landscapeWidth is how many columns wide, its number and its amount counted, a table prints across the page (redix-api #129).
 	landscapeWidth = 8
 	backToSummary  = "← الخلاصة"
+	// contractValueLabel and remainingLabel are the lines under a contract's table, in this order after الاجمالي (R32).
+	contractValueLabel = "قيمة العقد"
+	remainingLabel     = "المبلغ المتبقي"
 )
 
 // Add writes content as a sheet of the book, its name unique among the book's, and answers its name and the address of its last total as another
 // sheet's formula names it: اجمالي الكل, or its one table's الاجمالي (StatementWriter.Add). Tables go one under another with a blank row between;
-// each has a title, a header and its numbered rows, then its lines: الاجمالي; المتبقي and مبلغ الاتفاق when an agreed amount was filled in; its
+// each has a title, a header and its numbered rows, then its lines: الاجمالي; قيمة العقد and المبلغ المتبقي for a contract of a value (R32); its
 // percentage when the sheet calculates one. With more than one table come اجمالي الكل and, with percentages, نسبة الكل. Every amount sits in the
 // last column; each list column's cells read their choices from the book's «القوائم»; the sheet prints its tables alone, across the page from
 // eight columns, «← الخلاصة» two columns after them, outside what prints.
@@ -92,15 +89,15 @@ func (b *Book) Add(content Sheet) Placed {
 	}
 	sheet := b.AddSheet(content.Name, numberWidth)
 	last := widest + 2
-	hasWhole := len(content.Tables) > 1 || !content.ShowsEveryTable
+	hasWhole := len(content.Tables) > 1
 	var totals []string
 	var percents []*Cell
 	row := 1
 	for _, table := range content.Tables {
 		total, first := b.table(sheet, &row, last, table)
-		if table.AgreedAmount != 0 {
-			agreed := line(sheet, row+1, last, "مبلغ الاتفاق").Money(table.AgreedAmount).Address()
-			line(sheet, row, last, "المتبقي").MoneyFormula(agreed + "-" + insideOf(table, total, first, last))
+		if table.ContractValue != 0 {
+			value := line(sheet, row, last, contractValueLabel).Money(table.ContractValue).Address()
+			line(sheet, row+1, last, remainingLabel).MoneyFormula(value + "-" + insideOf(table, total, first, last))
 			row += 2
 		}
 		if hasWhole && content.PercentLabel != "" {
@@ -112,12 +109,7 @@ func (b *Book) Add(content Sheet) Placed {
 	}
 	lastTotal := totals[0]
 	if hasWhole {
-		whole := line(sheet, row, last, "اجمالي الكل")
-		if content.ShowsEveryTable {
-			whole.MoneyFormula(strings.Join(totals, "+"))
-		} else {
-			whole.Money(content.Whole)
-		}
+		whole := line(sheet, row, last, "اجمالي الكل").MoneyFormula(strings.Join(totals, "+"))
 		lastTotal = whole.Address()
 		for index, percent := range percents {
 			percent.PercentFormula(fmt.Sprintf("IF(%s=0,0,%s/%s)", lastTotal, totals[index], lastTotal))
@@ -191,11 +183,11 @@ func (b *Book) table(sheet *Worksheet, row *int, last int, table Table) (string,
 	return total, first
 }
 
-// insideOf is the payments that count against the agreed amount: the total less those outside the contract (BR-04), whose rows start at first.
+// insideOf is the payments inside the contract: the total less those outside the contract (BR-04), whose rows start at first.
 func insideOf(table Table, total string, first, last int) string {
 	var outside []string
 	for index, entry := range table.Rows {
-		if !entry.CountsAgainstAgreement {
+		if !entry.IsInsideContract {
 			outside = append(outside, fmt.Sprintf("%s%d", ColumnLetter(last), first+index))
 		}
 	}

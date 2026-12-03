@@ -18,7 +18,7 @@ import (
 )
 
 // myPermissionsPage is My permissions as the app's screen shows it (redix-api #112): Ask for permissions, a finished project's too; the search;
-// the hint; the latest request, Withdraw while it waits; the permissions held, read only, the partners whose capital they see; and the tables,
+// the hint; the latest request, Withdraw while it waits; the permissions held, read only; and the tables,
 // saying when some are not theirs.
 func myPermissionsPage(p page, shown myPermissionsShown) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -256,7 +256,7 @@ func myPermissionsPage(p page, shown myPermissionsShown) templ.Component {
 }
 
 // askPage is Ask for permissions as the app's screen asks it (redix-api #112): the hint, every project permission ticked as the caller holds it,
-// Read project fixed, one of the capital pair at most; Send, gray until a tick changes, asks the reason in the details panel.
+// Read project fixed; Send, gray until a tick changes, asks the reason in the details panel.
 func askPage(p page) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

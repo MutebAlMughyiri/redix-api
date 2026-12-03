@@ -39,7 +39,7 @@ func TestR193_R15_R20_NothingOfATemplateIsWrittenInTheCode(t *testing.T) {
 		})
 	}
 	a := testapi.New(t)
-	for _, table := range []string{"categories", "items", "column_sets", "set_columns", "lists", "list_choices"} {
+	for _, table := range []string{"categories", "items", "item_tables", "column_sets", "set_columns", "lists", "list_choices"} {
 		if got := a.Count("SELECT count(*) FROM " + table); got != 0 {
 			t.Errorf("a new database holds %d %s", got, table)
 		}

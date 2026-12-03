@@ -39,9 +39,9 @@ func (a project) another() project {
 	a.ImportTables(a.token, a.path)
 	a.Ask("POST", a.path+"/accounts", `{"name":"حساب المؤسسة","type":"bank"}`, a.token)
 	_, category := a.Ask("POST", a.path+"/categories", `{"name":"الحديد","isRevenue":false}`, a.token)
-	a.item = a.itemIn(testapi.Field(category, "id").(string), "التسليح", "purchases")
+	a.item = a.itemIn(testapi.Field(category, "id").(string), "التسليح", "expenses")
 	read := a.Database.Read
-	if err := read.QueryRow("SELECT id FROM subgroups WHERE item_id = ?", a.item).Scan(&a.table); err != nil {
+	if err := read.QueryRow("SELECT id FROM item_tables WHERE item_id = ?", a.item).Scan(&a.table); err != nil {
 		a.t.Fatal(err)
 	}
 	if err := read.QueryRow("SELECT id FROM accounts WHERE project_id = ?", id).Scan(&a.account); err != nil {
@@ -105,7 +105,7 @@ func TestD6_AFigureThatIsNoNumberAnswersItsFieldsWord(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"مؤسسة الإتقان"}`, a.token)
-	contract := `{"supplierId":"` + testapi.Field(supplier, "id").(string) + `","itemId":"` + a.item + `","isOpenValue":false,`
+	contract := `{"supplierId":"` + testapi.Field(supplier, "id").(string) + `","itemId":"` + a.item + `","setId":"` + a.SetID(a.token, a.path, testapi.PaymentsSet) + `","isOpenValue":false,`
 	for _, refused := range []struct{ path, body, want string }{
 		{"/entries", `{"id":"` + uuid.NewString() + `","itemId":"` + a.item + `","tableId":"` + a.table + `","date":"2026-11-16","amount":"كثير","accountId":"` + a.account +
 			`","paymentMethodId":"` + a.method + `","description":"","columnValues":{},"submit":false}`, "invalidAmount"},

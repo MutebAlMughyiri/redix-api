@@ -32,7 +32,7 @@ func (a api) person(name string, admin bool) (uuid.UUID, string) {
 // started is a project the token's person starts, approved straight in the database when approved is true.
 func (a api) started(token string, approved bool) string {
 	a.t.Helper()
-	code, answer := a.Ask("POST", "/projects", `{"name":"مشروع A","startDate":"2026-11-01","units":["أ","ب"],"partners":["شريك"]}`, token)
+	code, answer := a.Ask("POST", "/projects", `{"name":"مشروع A","startDate":"2026-11-01","units":["أ","ب"]}`, token)
 	if code != 201 {
 		a.t.Fatalf("start: %d %v", code, answer)
 	}
@@ -46,7 +46,7 @@ func (a api) started(token string, approved bool) string {
 func TestUC004_StartingAProjectMakesItsStarterItsManagerWaitingForTheAdmin(t *testing.T) {
 	a := newAPI(t)
 	starter, token := a.person("starter", false)
-	answered := a.Send("POST", "/projects", `{"name":" مشروع A ","startDate":"2026-11-01","units":[" أ ","ب"],"description":" وصف ","partners":["شريك"]}`,
+	answered := a.Send("POST", "/projects", `{"name":" مشروع A ","startDate":"2026-11-01","units":[" أ ","ب"],"description":" وصف "}`,
 		"Authorization", "Bearer "+token)
 	if answered.Code != 201 || !strings.HasPrefix(answered.Header().Get("Location"), "/projects/") {
 		t.Fatalf("%d %s", answered.Code, answered.Body)
@@ -60,9 +60,6 @@ func TestUC004_StartingAProjectMakesItsStarterItsManagerWaitingForTheAdmin(t *te
 	if got := a.Count("SELECT count(*) FROM project_permissions WHERE user_id = ?", starter); got != 17 {
 		t.Errorf("the starter holds %d permissions, want 17, SeeProjectHistory and ManageProjectFiles among them and no capital permission, retired (UC-069 D7, redix-api #130 D8, #184)", got)
 	}
-	if got := a.Count("SELECT count(*) FROM partners"); got != 1 {
-		t.Errorf("partners: %d", got)
-	}
 }
 
 func TestUC004_AProjectIsRefusedForEachReason(t *testing.T) {
@@ -73,7 +70,6 @@ func TestUC004_AProjectIsRefusedForEachReason(t *testing.T) {
 		`{"name":"","startDate":"2026-11-01","units":[]}`:                                                          "invalidName",
 		`{"name":"مشروع A","startDate":"2026-11-01","units":["أ"," أ "]}`:                                          "unitNameTaken",
 		`{"name":"مشروع A","startDate":"2026-11-01","units":[""]}`:                                                 "invalidName",
-		`{"name":"مشروع A","startDate":"2026-11-01","units":[],"partners":[""]}`:                                   "invalidName",
 		`{"name":"مشروع A","startDate":"2026-11-01","units":[],"description":"` + strings.Repeat("و", 2001) + `"}`: "invalidDescription",
 	} {
 		if code, answer := a.Ask("POST", "/projects", body, token); code != 400 || testapi.Field(answer, "code") != want {
@@ -146,7 +142,7 @@ func (a api) structureOf(project string) map[string]int {
 	return map[string]int{
 		"categories":      a.Count("SELECT count(*) FROM categories WHERE project_id = ?", project),
 		"items":           a.Count("SELECT count(*) FROM ("+items+")", project),
-		"subgroups":       a.Count("SELECT count(*) FROM subgroups WHERE item_id IN ("+items+")", project),
+		"tables":          a.Count("SELECT count(*) FROM item_tables WHERE item_id IN ("+items+")", project),
 		"column sets":     a.Count("SELECT count(*) FROM ("+sets+")", project),
 		"columns":         a.Count("SELECT count(*) FROM set_columns WHERE set_id IN ("+sets+")", project),
 		"lists":           a.Count("SELECT count(*) FROM lists WHERE project_id = ?", project),
@@ -155,9 +151,9 @@ func (a api) structureOf(project string) map[string]int {
 	}
 }
 
-// startsWith is what a new project holds (redix-api #193 R12): its capital item, with the column set and the list it asks a movement with, and its
-// general cash supplier.
-var startsWith = map[string]int{"categories": 0, "items": 1, "subgroups": 1, "column sets": 1, "columns": 6, "lists": 1, "payment methods": 0, "general cash": 1}
+// startsWith is what a new project holds (redix-api #193 R12, R34): no sheet, the column set and the list money in and out is asked with, and its general cash
+// supplier.
+var startsWith = map[string]int{"categories": 0, "items": 0, "tables": 0, "column sets": 1, "columns": 6, "lists": 1, "payment methods": 0, "general cash": 1}
 
 func TestBR34_ApprovingAddsTheGeneralCashSupplierTellsTheManagerAndOpensThePermissions(t *testing.T) {
 	a := newAPI(t)
@@ -193,9 +189,9 @@ func TestBR34_ApprovingAddsTheGeneralCashSupplierTellsTheManagerAndOpensThePermi
 	}
 }
 
-// UC-012, redix-api #193 R12, R14: a project holds its capital item alone from its registration, whatever other projects hold - a registration names
+// UC-012, redix-api #193 R12, R14, R34: a project holds its first column set and list, and no sheet, from its registration, whatever other projects hold - a registration names
 // no project to copy -; only its approval adds its general cash supplier.
-func TestUC012_R193_R12_R14_AProjectHoldsItsCapitalItemAloneFromItsRegistration(t *testing.T) {
+func TestUC012_R193_R12_R14_R34_AProjectHoldsItsFirstColumnSetAndNoSheetFromItsRegistration(t *testing.T) {
 	a := newAPI(t)
 	_, token := a.person("starter", false)
 	_, admin := a.person("admin", true)
@@ -248,23 +244,5 @@ func TestAC52_2_TheAdminRejectsAProjectSayingWhy(t *testing.T) {
 	}
 	if code, answer := a.Ask("POST", "/projects/"+project+"/reject", `{"reason":"مرة ثانية"}`, admin); code != 409 || testapi.Field(answer, "code") != "notPending" {
 		t.Errorf("rejected twice: %d %v", code, answer)
-	}
-}
-
-// Findings row 294: the partners a new project declares are added with their Create line, as partners.Add records one, so the partner history
-// shows when every partner was added; the registration's request stays one line of the project history.
-func TestUC066_D294_ARegisteredProjectsPartnersEachHaveTheirCreateLine(t *testing.T) {
-	a := newAPI(t)
-	_, token := a.person("starter", false)
-	code, answer := a.Ask("POST", "/projects", `{"name":"مشروع","startDate":"2026-11-05","units":["أ"],"partners":["شريك أ","شريك ب"]}`, token)
-	if code != 201 {
-		t.Fatalf("%d %v", code, answer)
-	}
-	project := testapi.Field(answer, "id").(string)
-	if got := a.Count("SELECT count(*) FROM history WHERE project_id = ? AND table_name = 'Partners' AND action = 'Create'", project); got != 2 {
-		t.Errorf("the declared partners have %d Create lines, want 2", got)
-	}
-	if got := a.Count("SELECT count(DISTINCT trace_id) FROM history WHERE project_id = ?", project); got != 1 {
-		t.Errorf("the registration wrote %d requests' lines, want one", got)
 	}
 }

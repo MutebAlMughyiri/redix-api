@@ -73,12 +73,12 @@ var namedKinds = map[string]namedKind{
 	"lists":      {"/tab/listChoices?list=", listRows, structure.CreateList, structure.RenameList, structure.DeleteList},
 }
 
-// setRows is the project's column sets, each with how many columns it has and how many items use it.
+// setRows is the project's column sets, each with how many columns it has and how many tables use it.
 func setRows(ctx context.Context, p page, s site) ([]shapeRow, error) {
 	sets, err := structure.SetsOf(ctx, s.Database.Queries(), p.project.ID)
 	var rows []shapeRow
 	for _, set := range sets {
-		rows = append(rows, shapeRow{id: set.ID, name: set.Name, line: p.words.Of("columnSets.counts", strconv.Itoa(set.Columns), strconv.Itoa(set.Items)),
+		rows = append(rows, shapeRow{id: set.ID, name: set.Name, line: p.words.Of("columnSets.counts", strconv.Itoa(set.Columns), strconv.Itoa(set.Tables)),
 			detailsAt: "/details/named/columnSets/" + set.ID.String()})
 	}
 	return rows, err

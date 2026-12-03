@@ -199,11 +199,11 @@ func TestAContractCarriesItsDocumentsAndKeepingAndLinkingAreInTheHistory(t *test
 	if err := a.Database.Read.QueryRow("SELECT id FROM suppliers WHERE project_id = ? AND is_general_cash = 1", project).Scan(&supplier); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Database.Read.QueryRow("SELECT id FROM items WHERE project_id = ? AND type = 2",
-		project).Scan(&item); err != nil {
+	if err := a.Database.Read.QueryRow("SELECT id FROM items WHERE project_id = ? AND type = 0 LIMIT 1", project).Scan(&item); err != nil {
 		t.Fatal(err)
 	}
-	contract := `{"supplierId":"` + supplier + `","itemId":"` + item + `","value":34000,"isOpenValue":false,"attachmentIds":["%s"]}`
+	set := `"setId":"` + a.SetID(token, path, testapi.PaymentsSet) + `",`
+	contract := `{` + set + `"supplierId":"` + supplier + `","itemId":"` + item + `","value":34000,"isOpenValue":false,"attachmentIds":["%s"]}`
 	otherToken, otherPath := a.ApprovedProject()
 	_, foreign := kept(a, otherPath, "theirs.pdf", sized(pdf, 33), otherToken)
 	if code, answer := a.Ask("POST", path+"/contracts", strings.Replace(contract, "%s", foreign["id"].(string), 1), token); code != 400 ||
@@ -229,8 +229,8 @@ func TestAContractCarriesItsDocumentsAndKeepingAndLinkingAreInTheHistory(t *test
 	}
 	_, contracts := a.Ask("GET", path+"/contracts", ``, token)
 	id := testapi.Field(contracts.([]any)[0], "id").(string)
-	a.Ask("PUT", path+"/contracts/"+id, `{"value":34000,"isOpenValue":false,"attachmentIds":["`+first["id"].(string)+`","`+second["id"].(string)+`"]}`, token)
-	a.Ask("PUT", path+"/contracts/"+id, `{"value":35000,"isOpenValue":false,"attachmentIds":[]}`, token)
+	a.Ask("PUT", path+"/contracts/"+id, `{`+set+`"value":34000,"isOpenValue":false,"attachmentIds":["`+first["id"].(string)+`","`+second["id"].(string)+`"]}`, token)
+	a.Ask("PUT", path+"/contracts/"+id, `{`+set+`"value":35000,"isOpenValue":false,"attachmentIds":[]}`, token)
 	if got := documents(); len(got) != 2 || !slices.Contains(got, second["id"]) {
 		t.Errorf("after the amendments: %v", got)
 	}

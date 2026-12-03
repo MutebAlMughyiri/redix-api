@@ -28,8 +28,8 @@ func (s Routes) export(w http.ResponseWriter, r *http.Request, _ access.Caller) 
 	}
 }
 
-// Export is projectID's tables as a project file, and the project's name (R13): its lists, column sets, lines with their items and sub-tables, its
-// bank accounts, payment methods and approved suppliers, the disabled ones too, each saying so (T19). No entry, contract, partner, person,
+// Export is projectID's tables as a project file, and the project's name (R13): its lists, column sets, lines with their items and tables, its
+// bank accounts, payment methods and approved suppliers, the disabled ones too, each saying so (T19). No entry, contract, person,
 // permission, balance or report is in it (D11). The rule both doors call.
 func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]byte, string, error) {
 	project, projectErr := read.ProjectWithID(ctx, projectID)
@@ -103,13 +103,12 @@ func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]by
 	return content, project.Name, err
 }
 
-// fileItemOf is item as a file writes it, its sets named as names says; its tables are its subgroups but the general one, which every item has.
+// fileItemOf is item as a file writes it, its named tables alone (D11), their sets named as names says.
 func fileItemOf(item structure.ItemView, names map[uuid.UUID]string) fileItem {
-	one := fileItem{Name: item.Name, Type: item.Type, IsDisabled: !item.IsActive, ColumnSet: names[item.SetID], ContractsColumnSet: names[item.ContractsSetID],
-		ShowsTablePercentages: item.ShowsTablePercentages}
-	for _, subgroup := range item.Subgroups {
-		if subgroup.Name != "" {
-			one.Tables = append(one.Tables, fileTable{Name: subgroup.Name})
+	one := fileItem{Name: item.Name, Side: item.Type, IsDisabled: !item.IsActive, ShowsTablePercentages: item.ShowsTablePercentages}
+	for _, table := range item.Tables {
+		if table.Kind == structure.NamedTable {
+			one.Tables = append(one.Tables, fileTable{Name: table.Name, ColumnSet: names[table.SetID]})
 		}
 	}
 	return one

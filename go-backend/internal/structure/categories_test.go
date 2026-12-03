@@ -46,9 +46,9 @@ func (a api) itemNamed(itemID string) string {
 	return testapi.Field(a.itemOfID(itemID), "name").(string)
 }
 
-// subgroupsOf is the subgroups of the item itemID, in their order.
-func (a api) subgroupsOf(itemID string) []any {
-	return testapi.Field(a.itemOfID(itemID), "subgroups").([]any)
+// tablesOf is the tables of the item itemID, in their order.
+func (a api) tablesOf(itemID string) []any {
+	return testapi.Field(a.itemOfID(itemID), "tables").([]any)
 }
 
 // side is the names of the lines of expenses, or of revenue, an item standing alone in brackets.
@@ -67,19 +67,16 @@ func (a api) side(isRevenue bool) []string {
 	return names
 }
 
-// R12, R20, D17: a new project holds رأس المال alone, standing alone on the revenue side, its sheet calculating each table's share, and the set its
-// movements are asked with: the date, the amount and what the project may change - a list of its own among them, which gives the amount its sign.
-func TestR193_R12_R20_ANewProjectHoldsItsCapitalAloneWithAListAndASetOfItsOwn(t *testing.T) {
+// R12, R20, R34, D31: a new project holds no sheet, and the set money in and out is asked with: the date, the amount and what the project may change - a list of its own among them, which gives the amount its sign.
+func TestR193_R12_R20_R34_ANewProjectHoldsNoSheetAndAListAndASetOfItsOwn(t *testing.T) {
 	a := api{API: testapi.New(t), t: t}
 	a.token, a.project = a.NewProject()
-	if expenses, revenue := a.side(false), a.side(true); len(expenses) != 0 || !slices.Equal(revenue, []string{"(رأس المال)"}) {
+	if expenses, revenue := a.side(false), a.side(true); len(expenses) != 0 || len(revenue) != 0 {
 		t.Errorf("it holds %q and %q", expenses, revenue)
 	}
-	capital := a.itemsIn("رأس المال")[0]
 	sets, lists := a.rows("/column-sets"), a.rows("/lists")
-	if len(sets) != 1 || len(lists) != 1 || testapi.Field(capital, "setId") != testapi.Field(sets[0], "id") || testapi.Field(capital, "type") != "capital" ||
-		testapi.Field(capital, "showsTablePercentages") != true {
-		t.Errorf("the capital item: %v; sets %v, lists %v", capital, sets, lists)
+	if len(sets) != 1 || len(lists) != 1 || testapi.Field(sets[0], "name") != testapi.CapitalSet {
+		t.Errorf("sets %v, lists %v", sets, lists)
 	}
 	if got := a.chosen("نوع الحركة"); !slices.Equal(got, []string{"إضافة مبلغ:plus", "سحب مبلغ:minus"}) {
 		t.Errorf("its list: %q", got)
@@ -94,39 +91,37 @@ func TestR193_R12_R20_ANewProjectHoldsItsCapitalAloneWithAListAndASetOfItsOwn(t 
 	a.ask("DELETE", "/lists/"+testapi.Field(lists[0], "id").(string), ``, 200)
 }
 
-// R18: an item is of expenses or of revenue by its type, and shows on its side at once, in a category or standing alone after the side's lines, with
-// its general group; a category of the other side, of another project, or a set not the project's takes none.
+// R18: an item is of expenses or of revenue, and shows on its side at once, in a category or standing alone after the side's lines; a category of the
+// other side or of another project takes none, and nothing is of any other side (R21, R27).
 func TestR193_R18_ANewItemShowsOnItsSideByItself(t *testing.T) {
 	a := approved(t)
 	expenses, revenue := a.category("الملاحق", false), a.category("دخل آخر", true)
-	set := a.SetID(a.token, a.project, testapi.PurchasesSet)
-	body := func(name, kind, category string) string {
-		fields := map[string]any{"name": name, "type": kind, "setId": set, "contractsSetId": set}
+	body := func(name, side, category string) string {
+		fields := map[string]any{"name": name, "type": side}
 		if category != "" {
 			fields["categoryId"] = category
 		}
 		return request(fields)
 	}
-	added := a.changed("POST", "/items", body(" المظلة ", "both", expenses), 201)
-	if groups := testapi.Field(added, "subgroups").([]any); len(groups) != 1 || testapi.Field(groups[0], "name") != "" || testapi.Field(added, "name") != "المظلة" {
+	added := a.changed("POST", "/items", body(" المظلة ", "expenses", expenses), 201)
+	if testapi.Field(added, "name") != "المظلة" || testapi.Field(added, "type") != "expenses" {
 		t.Errorf("the item added: %v", added)
 	}
-	a.ask("POST", "/items", body("إيجار", "otherRevenue", revenue), 201)
-	a.changed("POST", "/items", body("الحراسة", "purchases", ""), 201)
-	a.ask("POST", "/items", body("تعويضات", "otherRevenue", ""), 201)
+	a.ask("POST", "/items", body("إيجار", "revenue", revenue), 201)
+	a.changed("POST", "/items", body("الحراسة", "expenses", ""), 201)
+	a.ask("POST", "/items", body("تعويضات", "revenue", ""), 201)
 	if got := a.side(false); !slices.Equal(got[len(got)-2:], []string{"الملاحق", "(الحراسة)"}) {
 		t.Errorf("expenses: %q", got)
 	}
 	if got := a.side(true); !slices.Equal(got[len(got)-2:], []string{"دخل آخر", "(تعويضات)"}) {
 		t.Errorf("revenue: %q", got)
 	}
-	a.refused("POST", "/items", body("x", "both", revenue), a.token, 409, "itemOfOtherSide")
-	a.refused("POST", "/items", body("x", "sale", expenses), a.token, 409, "itemOfOtherSide")
-	a.refused("POST", "/items", body("x", "both", uuid.NewString()), a.token, 404, "")
-	set = uuid.NewString()
-	a.refused("POST", "/items", body("x", "purchases", ""), a.token, 404, "")
-	a.refused("POST", "/items", body("x", "contractorPayments", ""), a.token, 404, "")
-	a.refused("POST", "/items", request(map[string]any{"name": "x", "type": "other"}), a.token, 400, "")
+	a.refused("POST", "/items", body("x", "expenses", revenue), a.token, 409, "itemOfOtherSide")
+	a.refused("POST", "/items", body("x", "revenue", expenses), a.token, 409, "itemOfOtherSide")
+	a.refused("POST", "/items", body("x", "expenses", uuid.NewString()), a.token, 404, "")
+	for _, gone := range []string{"other", "purchases", "contractorPayments", "both", "sale", "vatRefund", "otherRevenue"} {
+		a.refused("POST", "/items", body("x", gone, ""), a.token, 400, "")
+	}
 }
 
 // R19: a main category is of expenses or of revenue, added last on its side, renamed, stopped and brought back, and deleted while it holds no item.
@@ -141,7 +136,7 @@ func TestR193_R19_AMainCategoryIsAddedRenamedAndDeletedWhileItHoldsNoItem(t *tes
 	if got := a.side(true); got[len(got)-1] != "إيجارات" {
 		t.Errorf("revenue: %q", got)
 	}
-	item := a.item(idOf(category), "المظلة", "both")
+	item := a.item(idOf(category), "المظلة", "expenses")
 	a.changed("PUT", category, `{"name":"الهيكل"}`, 200)
 	a.refused("DELETE", category, ``, a.token, 409, "categoryHasItems")
 	a.ask("PUT", "/items/"+item+"/category", `{}`, 200)
@@ -159,7 +154,7 @@ func TestR193_R19_AMainCategoryIsAddedRenamedAndDeletedWhileItHoldsNoItem(t *tes
 func TestR193_R19_AnItemMovesIntoAndOutOfACategoryOfItsSideAtAnyTime(t *testing.T) {
 	a := approved(t)
 	first, second := a.category("الأول", false), a.category("الثاني", false)
-	item, other := a.item(first, "المظلة", "both"), a.item(second, "السور", "both")
+	item, other := a.item(first, "المظلة", "expenses"), a.item(second, "السور", "expenses")
 	move := "/items/" + item + "/category"
 	a.changed("PUT", move, request(map[string]any{"categoryId": second}), 200)
 	if got := each(a.itemsIn("الثاني"), "id"); !slices.Equal(got, []string{other, item}) || len(a.itemsIn("الأول")) != 0 {
@@ -180,59 +175,57 @@ func TestR193_R19_AnItemMovesIntoAndOutOfACategoryOfItsSideAtAnyTime(t *testing.
 	a.refused("PUT", "/items/"+uuid.NewString()+"/category", `{}`, a.token, 404, "")
 }
 
-// UC-012: an item and a group are renamed in their place, without the spaces around the name; the general group is neither renamed nor removed, and a
-// group added after a removal still goes last.
-func TestUC012_AnItemAndAGroupAreAddedLastAndRenamedInTheirPlace(t *testing.T) {
+// UC-012: an item is renamed in its place, without the spaces around the name, its table without a name taking the new one (R30), and a table added after
+// a removal still goes last.
+func TestUC012_R193_R30_AnItemAndItsTablesAreAddedLastAndRenamedInTheirPlace(t *testing.T) {
 	a := approved(t)
 	category := a.category("الملاحق", false)
-	a.item(category, "المظلة", "both")
-	item := a.item(category, "بند الدرج", "both")
-	groups := "/items/" + item + "/subgroups"
+	a.item(category, "المظلة", "expenses")
+	item := a.item(category, "بند الدرج", "expenses")
+	tables := "/items/" + item + "/tables"
 	for _, name := range []string{" مواد ", "دفان"} {
-		a.changed("POST", groups, `{"name":"`+name+`"}`, 200)
+		a.changed("POST", tables, a.table(name, nil), 201)
 	}
-	kept := a.subgroupsOf(item)
-	if got := each(kept, "name"); !slices.Equal(got, []string{"", "مواد", "دفان"}) {
-		t.Errorf("the item's groups: %q", got)
+	kept := a.tablesOf(item)
+	if got := each(kept, "name"); !slices.Equal(got, []string{"بند الدرج", "مواد", "دفان"}) {
+		t.Errorf("the item's tables: %q", got)
 	}
-	general, first := groups+"/"+testapi.Field(kept[0], "id").(string), groups+"/"+testapi.Field(kept[1], "id").(string)
-	a.refused("PUT", general, `{"name":"عام"}`, a.token, 409, "generalSubgroup")
-	a.refused("DELETE", general, ``, a.token, 409, "generalSubgroup")
+	first := tables + "/" + testapi.Field(kept[1], "id").(string)
 	a.changed("PUT", "/items/"+item, `{"name":"بند الحفر"}`, 200)
-	a.changed("PUT", first, `{"name":"أسمنت"}`, 200)
+	a.changed("PUT", first, a.table("أسمنت", nil), 200)
 	if got := each(a.itemsIn("الملاحق"), "name"); !slices.Equal(got, []string{"المظلة", "بند الحفر"}) {
 		t.Errorf("renamed: %q", got)
 	}
 	a.changed("DELETE", first, ``, 200)
-	a.ask("POST", groups, `{"name":"حديد"}`, 200)
-	if got := each(a.subgroupsOf(item), "name"); !slices.Equal(got, []string{"", "دفان", "حديد"}) {
+	a.ask("POST", tables, a.table("حديد", nil), 201)
+	if got := each(a.tablesOf(item), "name"); !slices.Equal(got, []string{"بند الحفر", "دفان", "حديد"}) {
 		t.Errorf("added after a removal: %q", got)
 	}
 }
 
-// UC-012: a category, an item or a group needs a name of 1 to 100 characters, and no item is deleted (BR-15).
+// UC-012: a category or an item needs a name of 1 to 100 characters, a table's has at most 100, and no item is deleted (BR-15).
 func TestUC012_BR15_ANameHasAtMost100CharactersAndNoItemIsDeleted(t *testing.T) {
 	a := approved(t)
-	item := a.itemOf("both")
-	a.ask("POST", "/items/"+item+"/subgroups", `{"name":"مواد"}`, 200)
-	group := testapi.Field(a.subgroupsOf(item)[1], "id").(string)
-	category := a.category("الملاحق", false)
+	item, category := a.itemOf("expenses"), a.category("الملاحق", false)
 	for _, name := range []string{"   ", strings.Repeat("ن", 101)} {
-		for _, change := range [][2]string{{"POST", "/categories"}, {"PUT", "/categories/" + category}, {"POST", "/items"}, {"PUT", "/items/" + item},
-			{"POST", "/items/" + item + "/subgroups"}, {"PUT", "/items/" + item + "/subgroups/" + group}} {
-			a.refused(change[0], change[1], `{"name":"`+name+`","type":"both","isRevenue":false}`, a.token, 400, "invalidName")
+		for _, change := range [][2]string{{"POST", "/categories"}, {"PUT", "/categories/" + category}, {"POST", "/items"}, {"PUT", "/items/" + item}} {
+			a.refused(change[0], change[1], `{"name":"`+name+`","type":"expenses","isRevenue":false}`, a.token, 400, "invalidName")
 		}
+	}
+	tables := "/items/" + item + "/tables"
+	for _, change := range [][2]string{{"POST", tables}, {"PUT", tables + "/" + testapi.Field(a.tablesOf(item)[0], "id").(string)}} {
+		a.refused(change[0], change[1], a.table(strings.Repeat("ن", 101), nil), a.token, 400, "invalidName")
 	}
 	a.refused("DELETE", "/items/"+item, ``, a.token, 405, "")
 }
 
-// AC-39.1, AC-46.8: the order set for a side's lines - its categories and the items standing alone -, a category's items and an item's tables, its
-// general one too, is the order they are listed and printed in; an order names every row exactly once, and a side's order none of the other's.
+// AC-39.1, AC-46.8: the order set for a side's lines - its categories and the items standing alone -, a category's items and an item's tables
+// is the order they are listed and printed in; an order names every row exactly once, and a side's order none of the other's.
 func TestAC39_1_AC46_8_TheOrderSetIsTheReportsAndNamesEveryRowExactlyOnce(t *testing.T) {
 	a := approved(t)
-	item := a.item("", "الحراسة", "both")
+	item := a.item("", "الحراسة", "expenses")
 	for _, name := range []string{"مواد", "دفان"} {
-		a.ask("POST", "/items/"+item+"/subgroups", `{"name":"`+name+`"}`, 200)
+		a.ask("POST", "/items/"+item+"/tables", a.table(name, nil), 201)
 	}
 	ofSide := func(isRevenue bool) []any {
 		return slices.DeleteFunc(a.rows("/categories"), func(line any) bool { return testapi.Field(line, "isRevenue") != isRevenue })
@@ -245,7 +238,7 @@ func TestAC39_1_AC46_8_TheOrderSetIsTheReportsAndNamesEveryRowExactlyOnce(t *tes
 		{"/categories/reorder", func() []any { return ofSide(false) }},
 		{"/categories/reorder", func() []any { return ofSide(true) }},
 		{"/categories/" + fees + "/items/reorder", func() []any { return a.itemsIn("الرسوم والفواتير") }},
-		{"/items/" + item + "/tables/reorder", func() []any { return a.subgroupsOf(item) }},
+		{"/items/" + item + "/tables/reorder", func() []any { return a.tablesOf(item) }},
 	} {
 		ids := each(ordered.rows(), "id")
 		for _, wrong := range [][]string{{}, ids[1:], append(slices.Clone(ids), ids[0]), append(slices.Clone(ids[1:]), ids[1]), append(slices.Clone(ids[1:]), uuid.NewString())} {
@@ -261,105 +254,83 @@ func TestAC39_1_AC46_8_TheOrderSetIsTheReportsAndNamesEveryRowExactlyOnce(t *tes
 	a.refused("POST", "/categories/"+uuid.NewString()+"/items/reorder", order([]string{}), a.token, 404, "")
 }
 
-// AC-05.1, AC-05.3, AC-38.1, BR-15, FR-38: entry offers at once every active item of an active line for what its type allows, revenue every revenue
-// item but رأس المال, رأس المال for a partner's money alone, and no line with nothing to offer; what is disabled stays listed and comes back once
-// enabled.
-func TestAC05_1_AC05_3_AC38_1_EntryOffersTheActiveItemsOfItsTypeAlone(t *testing.T) {
+// AC-05.1, AC-05.3, AC-38.1, BR-15, FR-38: each side offers at once every active item of it in an active line, and
+// no line with nothing to offer; what is disabled stays listed and comes back once enabled.
+func TestAC05_1_AC05_3_AC38_1_EachSideOffersItsActiveItemsAlone(t *testing.T) {
 	a := approved(t)
 	category, revenue := a.category("الملاحق", false), a.category("دخل آخر", true)
-	added := map[string]string{"otherRevenue": a.item(revenue, "بند otherRevenue", "otherRevenue")}
-	for _, kind := range []string{"purchases", "contractorPayments", "both"} {
-		added[kind] = a.item(category, "بند "+kind, kind)
-	}
-	alone := a.item("", "بند الحراسة", "purchases")
-	for _, want := range []struct{ kind, offers, hides string }{
-		{"purchases", "بند purchases, بند both, بند الحراسة, الحديد", "بند contractorPayments, بند otherRevenue, دفعات العظم, البيع, رأس المال"},
-		{"contractorPayments", "بند contractorPayments, بند both, دفعات العظم", "بند purchases, بند الحراسة, بند otherRevenue, الحديد, البيع, رأس المال"},
-		{"otherRevenue", "بند otherRevenue, البيع, استرجاع الضرائب, إيرادات أخرى", "بند purchases, بند both, رأس المال"},
-		{"sale", "بند otherRevenue, البيع, استرجاع الضرائب, إيرادات أخرى", "بند purchases, بند both, رأس المال"},
-		{"capital", "رأس المال", "بند otherRevenue, البيع, بند both"},
+	expense := a.item(category, "بند الدرج", "expenses")
+	a.item(revenue, "بند الإيجار", "revenue")
+	alone := a.item("", "بند الحراسة", "expenses")
+	for _, want := range []struct{ side, offers, hides string }{
+		{"expenses", "بند الدرج, بند الحراسة, الحديد, دفعات العظم", "بند الإيجار, البيع"},
+		{"revenue", "بند الإيجار, البيع, استرجاع الضرائب, إيرادات أخرى", "بند الدرج, بند الحراسة"},
 	} {
-		offered := a.offered(want.kind)
+		offered := a.offered(want.side)
 		for _, name := range strings.Split(want.offers, ", ") {
 			if !slices.Contains(offered, name) {
-				t.Errorf("%s does not offer %s: %q", want.kind, name, offered)
+				t.Errorf("%s does not offer %s: %q", want.side, name, offered)
 			}
 		}
 		for _, name := range strings.Split(want.hides, ", ") {
 			if slices.Contains(offered, name) {
-				t.Errorf("%s offers %s", want.kind, name)
+				t.Errorf("%s offers %s", want.side, name)
 			}
 		}
 	}
-	a.refused("GET", "/categories/offered?itemType=أخرى", ``, a.token, 400, "")
+	a.refused("GET", "/categories/offered?itemType=purchases", ``, a.token, 400, "")
 	a.category("فارغة", false)
-	if got := each(a.changed("GET", "/categories/offered?itemType=both", ``, 200).([]any), "name"); slices.Contains(got, "فارغة") {
+	if got := each(a.changed("GET", "/categories/offered?itemType=expenses", ``, 200).([]any), "name"); slices.Contains(got, "فارغة") {
 		t.Errorf("a category with nothing to offer: %q", got)
 	}
-	for path, hidden := range map[string]string{"/items/" + added["both"]: "بند both", "/categories/" + category: "بند both", "/items/" + alone: "بند الحراسة"} {
+	for path, hidden := range map[string]string{"/items/" + expense: "بند الدرج", "/categories/" + category: "بند الدرج", "/items/" + alone: "بند الحراسة"} {
 		a.changed("POST", path+"/disable", ``, 200)
-		if slices.Contains(a.offered("purchases"), hidden) || len(a.itemsIn("الملاحق")) != 3 || len(a.itemsIn("بند الحراسة")) != 1 {
+		if slices.Contains(a.offered("expenses"), hidden) || len(a.itemsIn("الملاحق")) != 1 || len(a.itemsIn("بند الحراسة")) != 1 {
 			t.Errorf("%s disabled: offered, or no longer listed", path)
 		}
 		a.changed("POST", path+"/enable", ``, 200)
-		if !slices.Contains(a.offered("purchases"), hidden) {
+		if !slices.Contains(a.offered("expenses"), hidden) {
 			t.Errorf("%s enabled: not offered", path)
 		}
 	}
 	a.changed("GET", "/categories", ``, 200)
 }
 
-// UC-012, FR-38, T13: an item's type changes while nothing is kept on it, with one History line of the old and the new, and it is offered as its new
-// type is; it keeps the set it points at and takes one for what its new type needs, and never goes to the other side while in a category.
-func TestUC012_FR38_AnItemsTypeChangesAndItIsOfferedAsItsNewTypeIs(t *testing.T) {
+// UC-012, FR-38, R21: an item's side changes while nothing is kept on it, with one History line of the old and the new, and it is offered on its new side;
+// its tables stay as they are, and it never goes to the other side while in a category; there is no other side.
+func TestUC012_FR38_R193_R21_AnItemsSideChangesAndItIsOfferedOnItsNewSide(t *testing.T) {
 	a := approved(t)
-	item := a.itemOf("purchases")
-	name := a.itemNamed(item)
-	purchases, payments := a.SetID(a.token, a.project, testapi.PurchasesSet), a.SetID(a.token, a.project, testapi.PaymentsSet)
-	a.refused("PUT", "/items/"+item+"/type", `{"type":"contractorPayments"}`, a.token, 404, "")
-	a.changed("PUT", "/items/"+item+"/type", request(map[string]any{"type": "contractorPayments", "contractsSetId": payments}), 200)
-	if slices.Contains(a.offered("purchases"), name) || !slices.Contains(a.offered("contractorPayments"), name) {
+	item := a.itemOf("expenses")
+	name, side := a.itemNamed(item), "/items/"+item+"/side"
+	tables := a.tablesOf(item)
+	a.refused("PUT", side, `{"type":"revenue"}`, a.token, 409, "itemOfOtherSide")
+	a.ask("PUT", "/items/"+item+"/category", `{}`, 200)
+	a.changed("PUT", side, `{"type":"revenue"}`, 200)
+	if slices.Contains(a.offered("expenses"), name) || !slices.Contains(a.offered("revenue"), name) {
 		t.Error("offered as it was")
 	}
-	if got := a.itemOfID(item).(map[string]any); got["contractsSetId"] != payments || got["setId"] != nil {
-		t.Errorf("its sets: %v", got)
-	}
-	if got := a.Count(`SELECT count(*) FROM history WHERE table_name = 'Items' AND record_id = ? AND action = 'Update' AND before LIKE '%"Type":0%'
-		AND after LIKE '%"Type":1%'`, item); got != 1 {
-		t.Errorf("%d History lines of the type", got)
-	}
-	a.ask("PUT", "/items/"+item+"/type", request(map[string]any{"type": "both", "setId": purchases}), 200)
-	if got := a.itemOfID(item).(map[string]any); got["contractsSetId"] != payments || got["setId"] != purchases {
-		t.Errorf("both: %v", got)
-	}
-	a.refused("PUT", "/items/"+item+"/type", request(map[string]any{"type": "sale", "setId": purchases}), a.token, 409, "itemOfOtherSide")
-	a.ask("PUT", "/items/"+item+"/category", `{}`, 200)
-	a.changed("PUT", "/items/"+item+"/type", `{"type":"sale"}`, 200)
 	if got := a.side(true); got[len(got)-1] != "("+name+")" {
 		t.Errorf("on the revenue side: %q", got)
 	}
-	a.ask("PUT", "/items/"+item+"/type", `{"type":"sale"}`, 200)
-	a.refused("PUT", "/items/"+item+"/type", `{"type":"capital"}`, a.token, 409, "capitalItemExists")
-	a.refused("PUT", "/items/"+uuid.NewString()+"/type", `{"type":"both"}`, a.token, 404, "")
-}
-
-// The owner, 7 Nov 2026, BR-31, redix-api #109: a sub-table holds purchases, so an item of contractor payments, revenue or رأس المال has none; a project
-// has one رأس المال, no second added.
-func TestOwner7Nov_BR31_R109_AnItemWithNoPurchasesHasNoSubTableAndAProjectHasOneRasAlMal(t *testing.T) {
-	a := approved(t)
-	capital := testapi.Field(a.itemsIn("رأس المال")[0], "id").(string)
-	for _, item := range []string{a.itemOf("contractorPayments"), a.itemOf("otherRevenue"), capital} {
-		a.refused("POST", "/items/"+item+"/subgroups", `{"name":"الجلي"}`, a.token, 400, "itemTakesNoPurchases")
+	if got := a.tablesOf(item); !slices.Equal(each(got, "id"), each(tables, "id")) || !slices.Equal(each(got, "setId"), each(tables, "setId")) {
+		t.Errorf("its tables: %v, want %v", got, tables)
 	}
-	if code, answer := a.NewItem(a.token, a.project, "", "رأس مال أحمد", "capital"); code != 409 || testapi.Field(answer, "code") != "capitalItemExists" {
-		t.Errorf("a second capital item: %d %v", code, answer)
+	a.ask("PUT", side, `{"type":"revenue"}`, 200)
+	if got := a.Count(`SELECT count(*) FROM history WHERE table_name = 'Items' AND record_id = ? AND action = 'Update' AND before LIKE '%"Type":0%'
+		AND after LIKE '%"Type":1%'`, item); got != 1 {
+		t.Errorf("%d History lines of the side", got)
+	}
+	a.refused("PUT", side, `{"type":"capital"}`, a.token, 400, "")
+	a.refused("PUT", "/items/"+uuid.NewString()+"/side", `{"type":"revenue"}`, a.token, 404, "")
+	if code, _ := a.NewItem(a.token, a.project, "", "رأس مال أحمد", "capital"); code != 400 {
+		t.Errorf("an item of no side: %d", code)
 	}
 }
 
 // AC-46.9: an item's choice to calculate each table's share of its total is kept, with its History line, and taken back.
 func TestAC46_9_AnItemsChoiceOfItsTablesSharesIsKeptWithItsHistoryLine(t *testing.T) {
 	a := approved(t)
-	item := a.itemOf("both")
+	item := a.itemOf("expenses")
 	for at, on := range []string{"true", "false"} {
 		a.changed("PUT", "/items/"+item+"/table-percentages", `{"isOn":`+on+`}`, 200)
 		if got := a.Count("SELECT count(*) FROM items WHERE id = ? AND shows_table_percentages = ?", item, at == 0); got != 1 {
@@ -375,20 +346,19 @@ func TestAC46_9_AnItemsChoiceOfItsTablesSharesIsKeptWithItsHistoryLine(t *testin
 // project waits or once it is finished.
 func TestBR33_AC03_1_AC04_1_WhoReadsAndChangesTheStructureOfTheirProjectAlone(t *testing.T) {
 	a := approved(t)
-	item := a.itemOf("both")
-	a.ask("POST", "/items/"+item+"/subgroups", `{"name":"مواد"}`, 200)
-	group := testapi.Field(a.subgroupsOf(item)[1], "id").(string)
+	item := a.itemOf("expenses")
+	tables := "/items/" + item + "/tables"
+	table := tables + "/" + testapi.Field(a.tablesOf(item)[0], "id").(string)
 	first := a.line("الرسوم والفواتير")
-	category, set := "/categories/"+first["id"].(string), a.SetID(a.token, a.project, testapi.PurchasesSet)
+	category := "/categories/" + first["id"].(string)
 	every := [][3]string{{"POST", "/categories", `{"name":"x","isRevenue":false}`}, {"POST", "/categories/reorder", order(each(a.rows("/categories"), "id"))},
-		{"POST", "/items", request(map[string]any{"name": "x", "type": "purchases", "setId": set})}}
+		{"POST", "/items", request(map[string]any{"name": "x", "type": "expenses"})}}
 	ofRows := [][3]string{{"PUT", category, `{"name":"x"}`}, {"POST", category + "/disable", ``}, {"POST", category + "/enable", ``}, {"DELETE", category, ``},
 		{"POST", category + "/items/reorder", order(each(first["items"].([]any), "id"))}, {"PUT", "/items/" + item, `{"name":"x"}`},
-		{"POST", "/items/" + item + "/disable", ``}, {"POST", "/items/" + item + "/enable", ``}, {"PUT", "/items/" + item + "/type", `{"type":"both"}`},
-		{"PUT", "/items/" + item + "/category", `{}`}, {"PUT", "/items/" + item + "/column-sets", request(map[string]any{"setId": set, "contractsSetId": set})},
-		{"POST", "/items/" + item + "/own-columns", `{}`}, {"PUT", "/items/" + item + "/table-percentages", `{"isOn":true}`},
-		{"POST", "/items/" + item + "/subgroups", `{"name":"x"}`}, {"PUT", "/items/" + item + "/subgroups/" + group, `{"name":"x"}`},
-		{"DELETE", "/items/" + item + "/subgroups/" + group, ``}, {"POST", "/items/" + item + "/tables/reorder", order(each(a.subgroupsOf(item), "id"))}}
+		{"POST", "/items/" + item + "/disable", ``}, {"POST", "/items/" + item + "/enable", ``}, {"PUT", "/items/" + item + "/side", `{"type":"expenses"}`},
+		{"PUT", "/items/" + item + "/category", `{}`}, {"PUT", "/items/" + item + "/table-percentages", `{"isOn":true}`},
+		{"POST", tables, a.table("x", nil)}, {"PUT", table, a.table("x", nil)}, {"POST", table + "/own-columns", ``}, {"DELETE", table, ``},
+		{"POST", tables + "/reorder", order(each(a.tablesOf(item), "id"))}}
 	every = append(every, ofRows...)
 	another := a
 	another.token, another.project = a.ApprovedProject()

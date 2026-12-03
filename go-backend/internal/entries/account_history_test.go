@@ -215,16 +215,14 @@ func TestR22_R104_APageHoldsFiftyLinesAndASearchReadsArabicAlike(t *testing.T) {
 	}
 }
 
-// BR-31, #184: a partner's money is a line only for whoever sees that partner.
-func TestBR31_APartnersMoneyIsALineOnlyForWhoeverSeesThePartner(t *testing.T) {
+// BR-31, #184: an entry's money is a line only for whoever sees its table.
+func TestBR31_AnEntrysMoneyIsALineOnlyForWhoeverSeesItsTable(t *testing.T) {
 	a := approved(t, started)
-	partner := a.partnerNamed("خالد", "")
-	a.moved(partner, 5000, false)
+	table := a.capitalTable("خالد")
+	a.moved(table, 5000, false)
 	narrowed, narrowedToken := a.member("B", "ReadProject")
 	_, seeing := a.member("C", "ReadProject")
-	if code, answer := a.Ask("POST", a.path+"/users/"+narrowed.String()+"/tables", `{"seen":false,"tableIds":["`+partner+`"]}`, a.token); code != 200 {
-		t.Fatalf("unticking خالد: %d %v", code, answer)
-	}
+	a.unticked(narrowed, table)
 	if got := a.accountLines("", narrowedToken); slices.Contains(got, "entryIn حساب المؤسسة 5000") {
 		t.Errorf("someone who does not see خالد: %q", got)
 	}

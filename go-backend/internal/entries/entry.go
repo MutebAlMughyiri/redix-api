@@ -1,8 +1,8 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package entries keeps the ledger: every movement of a project's money, of any kind - a purchase, a contractor payment, a partner's capital in
-// or out, revenue - recorded once per id, sent for approval, decided, and read back (Entries, EntryRecording, EntryChanges, ApprovalsEndpoints;
+// Package entries keeps the ledger: every movement of a project's money, of any kind - a purchase, a contractor payment or
+// revenue - recorded once per id, sent for approval, decided, and read back (Entries, EntryRecording, EntryChanges, ApprovalsEndpoints;
 // redix-api #140).
 package entries
 
@@ -20,7 +20,7 @@ import (
 )
 
 // What a file is to its entry (EntryAttachmentRole).
-var roles = web.Enum{"invoice", "receipt", "bankReceipt", "other"}
+var roles = web.Enum{"invoice", "receipt", "other"}
 
 // What a step of approval was (EntryDecisionAction).
 const (
@@ -56,10 +56,8 @@ func fileRole(kind int64) int64 {
 		return 0
 	case ledger.ContractorPayment:
 		return 1
-	case ledger.CapitalIn, ledger.CapitalOut:
-		return 2
 	default:
-		return 3
+		return 2
 	}
 }
 

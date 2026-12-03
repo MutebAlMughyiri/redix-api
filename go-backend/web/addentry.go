@@ -83,7 +83,7 @@ func (f entryForm) action() string {
 }
 
 // asksContract says whether the chosen table is a contract's, which asks whether a payment is inside it (FR-13).
-func (f entryForm) asksContract() bool { return f.table.Kind.Name() == "contract" }
+func (f entryForm) asksContract() bool { return f.table.Kind == structure.ContractTable }
 
 // asked is the column of the form that holds what, and whether one does (redix-api #193 R15).
 func (f entryForm) asked(what structure.Holds) (structure.Column, bool) {
@@ -105,13 +105,9 @@ func (f entryForm) requires(what structure.Holds) bool {
 // tableValue is how a table is named in the form: its item's id and its own (findings row 386).
 func tableValue(itemID, tableID uuid.UUID) string { return itemID.String() + ":" + tableID.String() }
 
-// tableLabel is a table as the app's picker names it (EntryTable.label): the item's own table its item's name, any other its name with its
-// item's in brackets, as الجلاي (دفعات العظم).
+// tableLabel is a table as the app's picker names it (EntryTable.label), as every list does (redix-api #193 R38).
 func tableLabel(item entries.OfferedItem, table entries.OfferedTable) string {
-	if table.Kind.Name() == "general" {
-		return item.Name
-	}
-	return table.Name + " (" + item.Name + ")"
+	return structure.TableName(table.Name, item.Name)
 }
 
 // entryFormOf is Add entry for p's caller in their project with what typed holds, the first table offered when it names none: the tables, columns,

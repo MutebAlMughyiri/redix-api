@@ -146,10 +146,10 @@ templ contractPanel(p page, contract contracts.View, refusal string) {
 	}
 }
 
-// contractForm is New contract or Edit in the details panel, as the app's contract dialog asks it: the contractor among the suppliers its search
-// finds and the item among those taking contractor payments - for a contract a payment names, only said -, whether it is of open value, its
-// value, unit price, quantity and notes; and why it could not be kept. On Edit, an empty contractor or item keeps the contract's own.
-templ contractForm(p page, editing contracts.View, typed contractTyped, contractors []suppliers.View, items []structure.LineView, refusal string) {
+// contractForm is New contract or Edit in the details panel, as the app's contract dialog asks it: the item among the expense items and the contractor
+// among the suppliers its search finds - for a contract a payment names, only said -, whether it is of open value, its value, its table's columns
+// (redix-api #193 R24), unit price, quantity and notes; and why it could not be kept. On Edit, an empty contractor or item keeps the contract's own.
+templ contractForm(p page, editing contracts.View, typed contractTyped, contractors []suppliers.View, items []structure.LineView, sets []structure.Set, refusal string) {
 	@panelHead(p, "contract", formTitle(p, editing.ID == uuid.Nil, "contracts.new", "contracts.edit"))
 	<form
 		id="contract.form"
@@ -166,48 +166,20 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, contract
 			<p id="contracts.parties" class="hint">{ parts(editing.SupplierName, editing.ItemName) }</p>
 		} else {
 			<div class="field">
-				<label id="contracts.contractor.label" for="contracts.contractor">{ p.words.Of("contracts.contractor") }</label>
-				<span id="contracts.contractorChoice" class="pair">
-					<input
-						id="contracts.contractorSearch"
-						class="search"
-						type="search"
-						name="contractorText"
-						value={ typed.contractorText }
-						placeholder={ p.words.Of("common.search") }
-						aria-label={ p.words.Of("common.search") }
-						if editing.ID == uuid.Nil {
-							hx-get="/details/contract/new"
-						} else {
-							hx-get={ "/details/contract/" + editing.ID.String() + "?asking=edit" }
-						}
-						hx-include="closest form"
-						hx-target="[id='contracts.contractor']"
-						hx-select="[id='contracts.contractor']"
-						hx-swap="outerHTML"
-						hx-trigger="input changed delay:400ms"
-					/>
-					<select id="contracts.contractor" name="contractor">
-						<option id="contracts.contractor.option.none" value="">{ editing.SupplierName }</option>
-						for _, contractor := range contractors {
-							<option id={ "contracts.contractor.option." + contractor.ID.String() } value={ contractor.ID.String() } selected?={ contractor.ID == typed.contractor }>{ contractor.Name }</option>
-						}
-					</select>
-				</span>
-			</div>
-			<div class="field">
 				<label id="contracts.item.label" for="contracts.item">{ p.words.Of("contracts.item") }</label>
 				<select id="contracts.item" name="item">
 					<option id="contracts.item.option.none" value="">{ editing.ItemName }</option>
 					@itemOptions("contracts.item", items, typed.item)
 				</select>
 			</div>
+			@contractorField(p, "contracts.contractor", "", editing.SupplierName, typed.contractorText, typed.contractor, contractors, contractorSearch(editing))
 		}
 		<label id="contracts.openValue" class="pick"><input id="contracts.openValue.input" type="checkbox" name="openValue" value="true" checked?={ typed.openValue }/>{ p.words.Of("contracts.openValue") }</label>
 		<div class="field">
 			<label id="contracts.value.label" for="contracts.value">{ p.words.Of("contracts.contractValue") }</label>
 			<input id="contracts.value" name="value" { moneyField(false)... } value={ typed.value }/>
 		</div>
+		@setField(p, "contracts.set", "set", sets, typed.set)
 		<div class="field">
 			<label id="contracts.unitPrice.label" for="contracts.unitPrice">{ p.words.Of("contracts.unitPrice") }</label>
 			<input id="contracts.unitPrice" name="unitPrice" { moneyField(false)... } value={ typed.unitPrice }/>

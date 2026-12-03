@@ -13,36 +13,35 @@
 | `GET /projects/{id}/history?area=&by=&before=&text=` | `SeeProjectHistory` | A page of the project's actions, newest first, 50 at a time |
 | `GET /me/history?area=&by=&before=&text=` | Any session | A page of the caller's own login's lines |
 
-`area` keeps one kind (any other text, every kind), `by` one person's lines, `before` the lines older than the one named, `text` those holding what was typed. The accounts', partners' and approvals' histories take the same `by`, `before` and `text`.
+`area` keeps one kind (any other text, every kind), `by` one person's lines, `before` the lines older than the one named, `text` those holding what was typed. The accounts' and approvals' histories take the same `by`, `before` and `text`.
 
 A line of the project history is what was done (`action`), to what (`thing`), the record's `name`, what else it names (`about`), its old name after a rename (`nameWas`), the accounts money went `from` and `to`, and its `amount` (0 for none). A line of «سجلي» is what happened to the login (`kind`), and the name, mobile and email a change of it gave (`about`).
 
 ## One request is one line
 
-A request often writes several History lines: an expense its entry, its details and its file; an item its subgroup and columns. Each line keeps the request's trace id (UC-005), and the project history shows a request once, through the line of the record it acted on:
+A request often writes several History lines: an expense its entry, its details and its file; an item its tables. Each line keeps the request's trace id (UC-005), and the project history shows a request once, through the line of the record it acted on:
 
 | Record (History's table) | Thing | Kind (`area`) | Shown through, when the same request wrote it | Seen by |
 | --- | --- | --- | --- | --- |
-| Entries | `entry` القيد | `entries` | - | Whoever the entries screens show the entry to: never someone else's draft, capital only for a partner one sees (BR-31); one deleted since, whoever recorded it |
-| ExpenseDetails, PurchaseDetails, ContractorPaymentDetails, RevenueDetails, CapitalMovementDetails | `entry` | `entries` | Entries | As its entry |
+| Entries | `entry` القيد | `entries` | - | Whoever the entries screens show the entry to: never someone else's draft, an entry only of a table one sees (BR-31); one deleted since, whoever recorded it |
+| EntryTables, EntryAccounts, EntryPaymentMethods, EntrySuppliers | `entry` | `entries` | Entries | As its entry |
 | Invoices | `invoice` الفاتورة | `entries` | Entries | As its entry |
 | EntryAttachments | `file` الملف | `entries` | Entries | As its entry |
 | Attachments | `file` | `entries` | Always: a file shows through what it is attached to | - |
 | Accounts, Transfers, Reconciliations, PaymentMethods | `account`, `transfer`, `reconciliation`, `paymentMethod` | `accounts` | - | Everyone holding the permission |
 | AccountCustodians | `custody` العهدة | `accounts` | Accounts | Everyone holding the permission |
-| Partners | `partner` الشريك | `partners` | - | Whoever sees that partner's capital (BR-31) |
-| PartnerUsers | `partnerLogin` | `partners` | Partners | As its partner |
+| Partners, lines from before 3 Dec 2026 | `table` الجدول | `structure` | - | Whoever sees that table (redix-api #193 D33): a partner is a table of «رأس المال» since |
 | Suppliers, Contracts | `supplier`, `contract` | `suppliers` | - | Everyone holding the permission |
 | SupplierDefaultItems | `supplier`, always `changed` | `suppliers` | Suppliers | Everyone holding the permission |
 | ContractAttachments | `contractDocument` | `suppliers` | Contracts | Everyone holding the permission |
-| Categories, Items, DefaultColumns | `category`, `item`, `defaultColumn` | `structure` | - | Everyone holding the permission |
-| Subgroups | `subgroup` | `structure` | Items | Everyone holding the permission |
-| ItemColumns | `column` | `structure` | Items or DefaultColumns | Everyone holding the permission |
+| Categories, ColumnSets, Lists | `category`, `columnSet`, `list` | `structure` | Projects, a set's and a list's | Everyone holding the permission |
+| Items | `item` | `structure` | Projects | Everyone holding the permission |
+| ItemTables | `table` الجدول | `structure` | Items | Whoever sees the table (BR-31) |
+| SetColumns, ListChoices | `column`, `listChoice` | `structure` | ColumnSets, Lists | Everyone holding the permission |
 | Projects, Units, ProjectTimeZones, Documents | `project`, `unit`, `timeZone`, `document` | `project` | - | Everyone holding the permission |
-| ProjectStructureSources | `project` | `project` | Projects | Everyone holding the permission |
 | PeriodicReports | `periodicReport`, created as `issued` | `project` | - | `SeeReports` |
 | ProjectPermissions | `permission` الصلاحية | `people` | Projects | `ManageUsers` |
-| InactiveMembers, ProjectRoleNames, ChosenPartners | `person`, `roleName`, `partnerSight` | `people` | ProjectPermissions | `ManageUsers` |
+| InactiveMembers, ProjectRoleNames, UntickedTables, and ChosenPartners' lines from before 24 Nov 2026 | `person`, `roleName`, `tableSight` | `people` | ProjectPermissions | `ManageUsers` |
 | Users | - | - | Never in a project's history: «سجلي» reads them | The person whose login it is |
 
 An entry's Create is said as `drafted`; every other action as `actionOf` says it: `created`, `changed`, `deleted`, `disabled`, `enabled`, `sent`, `approved` (an entry's, a project's, and an old reversal's), `rejected`, `restored`, `registered`, `closed`, `attached`, `given`, `taken`, and a project's `archived` and `retrieved`, the archive's moment under `about` (UC-073).

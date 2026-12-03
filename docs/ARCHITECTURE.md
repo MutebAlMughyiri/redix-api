@@ -15,11 +15,10 @@ go-backend/
   internal/auth/          sign-in by a code sent to the email, the codes' rations, sessions and devices, and the first admin
   internal/users/         people: their names, mobiles and emails, their role names, who is inactive in which project
   internal/projects/      projects and their units, registration and approval, each person's default project
-  internal/structure/     what entries are recorded against: categories, items and subgroups, the column sets and lists they ask with, Add entry's tables
+  internal/structure/     what entries are recorded against: categories, items and their tables, the column sets and lists they ask with, Add entry's tables
   internal/settings/      what a project keeps besides its structure: its payment methods
   internal/config/        the configurable values (UC-070): request and file timeouts, the VAT rate
   internal/accounts/      where a project's money sits: its accounts and who holds them, transfers, the reconciliation
-  internal/partners/      a project's partners, their capital movements and shares
   internal/suppliers/     the supplier register, its search, and the rule of a VAT number
   internal/contracts/     what a project's contractors were promised, what the ledger holds inside each, and what remains
   internal/ledger/        what an entry is and where it stands, by number and name, and how each kind moves money (BR-10): the one owner every
@@ -54,11 +53,11 @@ docs/                     these pages
 1. `net/http` receives it. `problem.Traced` turns any failure into RFC 7807 problem details with a `code` the app translates.
 2. The route's gate, `access.Gate`, checks the access token (`credentials`, JWT) and that its device is still open, then the permission the route needs. A web page makes the same check, `Gate.Check`, with the token from its cookie. What a person holds is kept in the access book, which every committed write refreshes (`db.AfterEveryWrite`).
 3. A read goes through `db.Queries()`, the read pool. A change goes through `db.InTx`, inside `changes.Change`: one IMMEDIATE transaction on the one writer, with a History line for every row it adds, changes or removes. Nothing inside it waits on the network or a file.
-4. The rule a request depends on lives with the owner of the data (`entries.Record`, `accounts.Enter`, `contracts.Add`, `partners.Add`), so the route only coordinates.
+4. The rule a request depends on lives with the owner of the data (`entries.Record`, `accounts.Enter`, `contracts.Add`), so the route only coordinates.
 
 ## Recording an entry
 
-Every entry, whatever its table, is recorded by `entries.Record` through one route, `POST /projects/{id}/entries`, and changed through `PUT /projects/{id}/entries/{entryId}` (redix-api #110). The phone names the entry's id, so a second post of the same entry answers the first. The recorder finds the entry's table among the tables the caller is offered, the same list the picker shows, checks what every entry shares by its item's side, then the checks and rows of the table's own kind: a purchase, a contract payment, revenue or a partner's capital.
+Every entry, whatever its table, is recorded by `entries.Record` through one route, `POST /projects/{id}/entries`, and changed through `PUT /projects/{id}/entries/{entryId}` (redix-api #110). The phone names the entry's id, so a second post of the same entry answers the first. The recorder finds the entry's table among the tables the caller is offered, the same list the picker shows, checks what every entry shares by its item's side, then the checks and rows of the table's own kind: a purchase, a contract's payment or revenue.
 
 ## Rules every part follows
 

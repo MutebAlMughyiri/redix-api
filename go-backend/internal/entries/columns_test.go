@@ -91,7 +91,7 @@ func (a project) valuesOf(entry string) string {
 	return kept
 }
 
-// redix-api #193 R7, D2, BR-21, AC-41.2: the question before removing a column names how many items use its set and how many of their entries hold a
+// redix-api #193 R7, D2, BR-21, AC-41.2: the question before removing a column names how many tables use its set and how many of their entries hold a
 // value of it; removing it takes the column away and its value off each of those entries, of every item using the set, each with a History line
 // keeping the value as it was, and leaves the other columns' values; the date and the amount are never removed, and a removed column is not found.
 func TestR193_R7_D2_RemovingAColumnTakesItsValuesOffTheEntriesOfEveryItemUsingItsSet(t *testing.T) {
@@ -100,12 +100,12 @@ func TestR193_R7_D2_RemovingAColumnTakesItsValuesOffTheEntriesOfEveryItemUsingIt
 	_, color := a.column("اللون")
 	first := a.holding(size, "12")
 	other := a
-	other.item, other.table = a.itemOf(structure.Both)
+	other.item, other.table = a.itemOf(structure.Expenses)
 	second := other.holding(size, "12")
 	a.holding(color, "أحمر")
 	path := a.columns(testapi.PurchasesSet) + "/" + sizeID
 	if code, answer := a.AskEachCallFailing("GET", path+"/use", ``, a.token); code != 200 || testapi.Field(answer, "entries") != 2.0 ||
-		testapi.Field(answer, "items").(float64) < 2 {
+		testapi.Field(answer, "tables").(float64) < 2 {
 		t.Errorf("its use: %d %v", code, answer)
 	}
 	if code, answer := a.AskEachCallFailing("DELETE", path, ``, a.token); code != 200 {

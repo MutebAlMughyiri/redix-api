@@ -101,8 +101,8 @@ type Access struct {
 	unseen     map[uuid.UUID][]uuid.UUID
 }
 
-// Sees says whether the person sees tableID in projectID - an item's group, a contract or a partner, whose capital it holds (#184 D1): every
-// table but those unticked for them (#106 D1, R8), none in a project whose users they manage and never their own partner (unseen_tables, D2, D3).
+// Sees says whether the person sees tableID in projectID: every table but those unticked for them (#106 D1, R8), none in a project whose users they
+// manage (unseen_tables, D2).
 func (a Access) Sees(projectID, tableID uuid.UUID) bool {
 	return !slices.Contains(a.unseen[projectID], tableID)
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// project is an approved project with a supplier and an item that takes contractor payments, and its manager's token.
+// project is an approved project with a supplier and an expense item, and its manager's token.
 type project struct {
 	*testapi.API
 	t                           *testing.T
@@ -24,7 +24,7 @@ func approved(t *testing.T) project {
 	a := project{API: testapi.New(t), t: t}
 	a.token, a.path = a.ApprovedProject()
 	a.supplier = a.supplierNamed("مؤسسة الإتقان")
-	a.item = a.itemOf("both")
+	a.item = a.itemOf("العظم", "expenses")
 	return a
 }
 
@@ -38,20 +38,22 @@ func (a project) supplierNamed(name string) string {
 	return testapi.Field(answer, "id").(string)
 }
 
-// itemOf adds an item of type kind; its id.
-func (a project) itemOf(kind string) string {
+// itemOf adds an item called name on side, standing alone; its id.
+func (a project) itemOf(name, side string) string {
 	a.t.Helper()
-	_, category := a.Ask("POST", a.path+"/categories", `{"name":"العظم `+kind+`","isRevenue":false}`, a.token)
-	code, item := a.NewItem(a.token, a.path, testapi.Field(category, "id").(string), "بند "+kind, kind)
+	code, item := a.NewItem(a.token, a.path, "", name, side)
 	if code != 201 {
 		a.t.Fatalf("item: %d %v", code, item)
 	}
 	return testapi.Field(item, "id").(string)
 }
 
-// terms is a contract's body: its parties and the fields extra sets.
+// set is the id of the project's column set called name.
+func (a project) set(name string) string { return a.SetID(a.token, a.path, name) }
+
+// terms is a contract's body: its parties, its columns and the fields extra sets.
 func (a project) terms(extra map[string]any) string {
-	body := map[string]any{"supplierId": a.supplier, "itemId": a.item, "value": 1000, "isOpenValue": false}
+	body := map[string]any{"supplierId": a.supplier, "itemId": a.item, "setId": a.set(testapi.PaymentsSet), "value": 1000, "isOpenValue": false}
 	for name, value := range extra {
 		body[name] = value
 	}
@@ -104,7 +106,7 @@ func (a project) refused(method, path, body string, status int, code string) {
 func TestFR07_FinanceAddsAContractWithItsContractorItemAndValue(t *testing.T) {
 	a := approved(t)
 	contract := a.one(a.added(a.terms(nil)))
-	if contract["supplierName"] != "مؤسسة الإتقان" || contract["itemName"] != "بند both" || contract["value"] != 1000.0 || contract["remaining"] != 1000.0 ||
+	if contract["supplierName"] != "مؤسسة الإتقان" || contract["itemName"] != "العظم" || contract["setId"] != a.set(testapi.PaymentsSet) || contract["value"] != 1000.0 || contract["remaining"] != 1000.0 ||
 		contract["paid"] != 0.0 || contract["supplierId"] != a.supplier || contract["itemId"] != a.item || contract["hasPayments"] != false {
 		t.Errorf("the contract: %v", contract)
 	}
@@ -124,7 +126,7 @@ func TestFR07_UC021_AContractHoldsItsDocumentsEachOnceAndGoesLastOnAnItemItIsMov
 	}
 	id := a.added(a.terms(map[string]any{"attachmentIds": files[:1]}))
 	a.refused("PUT", "/contracts/"+id, a.terms(map[string]any{"attachmentIds": []string{uuid.NewString()}}), 400, "unknownAttachment")
-	other := a.itemOf("contractorPayments")
+	other := a.itemOf("اللياسة", "expenses")
 	if code, answer := a.AskEachCallFailing("PUT", a.path+"/contracts/"+id, a.terms(map[string]any{"attachmentIds": files, "itemId": other}), a.token); code != 200 {
 		t.Fatalf("amending: %d %v", code, answer)
 	}
@@ -163,8 +165,9 @@ func TestNFR04_AContractsFiguresAndNotesAreChecked(t *testing.T) {
 	a.added(a.terms(map[string]any{"value": 1.25, "unitPrice": 0, "quantity": 2.5, "notes": strings.Repeat("ن", 1000)}))
 }
 
-// BR-15, BR-33: the contractor is an active supplier of the project, and the item one that takes contractor payments and is not disabled.
-func TestBR15_TheContractorIsAnActiveSupplierAndTheItemTakesContractorPayments(t *testing.T) {
+// BR-15, BR-33, redix-api #193 R24: the contractor is an active supplier of the project, the item an expense one that is not disabled, and the columns a
+// set of the project's.
+func TestBR15_R193_R24_TheContractorIsAnActiveSupplierTheItemAnActiveExpenseOneAndTheColumnsTheProjects(t *testing.T) {
 	a := approved(t)
 	disabled := a.supplierNamed("مورد معطل")
 	a.Ask("POST", a.path+"/suppliers/"+disabled+"/disable", ``, a.token)
@@ -173,11 +176,14 @@ func TestBR15_TheContractorIsAnActiveSupplierAndTheItemTakesContractorPayments(t
 	for _, supplier := range []string{uuid.NewString(), disabled, testapi.Field(theirs, "id").(string)} {
 		a.refused("POST", "/contracts", a.terms(map[string]any{"supplierId": supplier}), 400, "unknownSupplier")
 	}
-	purchases := a.itemOf("purchases")
-	idle := a.itemOf("contractorPayments")
+	revenue, idle := a.itemOf("الإيجار", "revenue"), a.itemOf("الحراسة", "expenses")
 	a.Ask("POST", a.path+"/items/"+idle+"/disable", ``, a.token)
-	for _, item := range []string{purchases, idle} {
+	for _, item := range []string{revenue, idle} {
 		a.refused("POST", "/contracts", a.terms(map[string]any{"itemId": item}), 400, "itemNotOffered")
+	}
+	theirSet := a.SetID(otherToken, other, testapi.PaymentsSet)
+	if code, answer := a.Ask("POST", a.path+"/contracts", a.terms(map[string]any{"setId": theirSet}), a.token); code != 404 {
+		t.Errorf("another project's columns: %d %v", code, answer)
 	}
 }
 

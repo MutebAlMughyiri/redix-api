@@ -31,8 +31,8 @@ func Map(router *web.Router, gate *access.Gate) {
 	router.Handle("GET", "/projects/{projectId:guid}/sync", gate.Needs(access.ReadProject, func(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 		project := "/projects/" + web.ID(r, "projectId").String()
 		lists := map[string]json.RawMessage{}
-		for _, address := range []string{"/categories/offered?itemType=purchases", "/categories/offered?itemType=contractorPayments", "/entry-tables",
-			"/column-sets", "/suppliers", "/suppliers/search?text=", "/contracts", "/accounts", "/accounts/offered", "/payment-methods", "/payment-methods/offered", "/entries/mine"} {
+		for _, address := range []string{"/categories/offered?itemType=expenses", "/entry-tables", "/column-sets", "/suppliers", "/suppliers/search?text=",
+			"/contracts", "/accounts", "/accounts/offered", "/payment-methods", "/payment-methods/offered", "/entries/mine"} {
 			answer, ok := read(router, r, project+address)
 			if !ok {
 				problem.Status(w, r, http.StatusInternalServerError)

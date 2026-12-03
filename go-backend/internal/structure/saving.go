@@ -21,11 +21,10 @@ func (c change) saveCategory(before, after store.Category) error {
 		func() error { return c.Q.SaveCategory(c.Ctx, store.SaveCategoryParams(after)) })
 }
 
-// saveItem saves the item with the category it is in and the sets it points at, which are the item's own to History.
+// saveItem saves the item with the category it is in, which is the item's own to History.
 func (c change) saveItem(before, after Item) error {
 	return c.Save("Items", after.ID, before.ID == uuid.Nil, itemFields(before), itemFields(after), func() error {
-		err := c.Q.SaveItem(c.Ctx, store.SaveItemParams(after.Item))
-		return errors.Join(err, c.placeItem(after), c.pointItem(after.ID, false, after.SetID), c.pointItem(after.ID, true, after.ContractsSetID))
+		return errors.Join(c.Q.SaveItem(c.Ctx, store.SaveItemParams(after.Item)), c.placeItem(after))
 	})
 }
 
@@ -37,17 +36,10 @@ func (c change) placeItem(item Item) error {
 	return c.Q.SaveItemCategory(c.Ctx, store.SaveItemCategoryParams{ItemID: item.ID, CategoryID: item.CategoryID})
 }
 
-// pointItem points itemID at setID, for its contracts or its tables; uuid.Nil at none.
-func (c change) pointItem(itemID uuid.UUID, ofContracts bool, setID uuid.UUID) error {
-	if setID == uuid.Nil {
-		return c.Q.RemoveItemColumnSet(c.Ctx, store.RemoveItemColumnSetParams{ItemID: itemID, IsContracts: ofContracts})
-	}
-	return c.Q.SaveItemColumnSet(c.Ctx, store.SaveItemColumnSetParams{ItemID: itemID, IsContracts: ofContracts, SetID: setID})
-}
-
-func (c change) saveSubgroup(before, after store.Subgroup) error {
-	return c.Save("Subgroups", after.ID, before.ID == uuid.Nil, subgroupFields(before), subgroupFields(after),
-		func() error { return c.Q.SaveSubgroup(c.Ctx, store.SaveSubgroupParams(after)) })
+// saveTable saves the table's row, which is a contract's own to History, but as it is turned into a contract or back.
+func (c change) saveTable(before, after Table) error {
+	return c.Save([]string{"ItemTables", "Contracts"}[min(before.Kind, after.Kind)], after.ID, before.ID == uuid.Nil, tableFields(before), tableFields(after),
+		func() error { return c.Q.SaveTable(c.Ctx, store.SaveTableParams(after.ItemTable)) })
 }
 
 func (c change) saveSet(before, after store.ColumnSet) error {
@@ -90,12 +82,12 @@ func categoryFields(row store.Category) map[string]any {
 }
 
 func itemFields(row Item) map[string]any {
-	return map[string]any{"ProjectId": row.ProjectID, "CategoryId": row.CategoryID, "SetId": row.SetID, "ContractsSetId": row.ContractsSetID, "Name": row.Name,
+	return map[string]any{"ProjectId": row.ProjectID, "CategoryId": row.CategoryID, "Name": row.Name,
 		"Type": row.Type, "SortOrder": row.SortOrder, "IsActive": row.IsActive, "ShowsTablePercentages": row.ShowsTablePercentages}
 }
 
-func subgroupFields(row store.Subgroup) map[string]any {
-	return map[string]any{"ItemId": row.ItemID, "Name": row.Name, "SortOrder": row.SortOrder}
+func tableFields(row Table) map[string]any {
+	return map[string]any{"ItemId": row.ItemID, "Name": row.Name, "SetId": row.SetID, "SortOrder": row.SortOrder}
 }
 
 func setFields(row store.ColumnSet) map[string]any {

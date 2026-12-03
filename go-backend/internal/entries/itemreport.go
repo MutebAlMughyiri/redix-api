@@ -21,8 +21,8 @@ import (
 // attachmentWord is what a file's cell says when the entry carries one, as the approved workbook writes it (ReportColumns.AttachmentWord).
 const attachmentWord = "فتح المرفق"
 
-// Everything spent on one item (UC-050, FR-30): its purchases by subgroup, then each contract's payments; for a revenue item, its revenue by
-// subgroup; for a capital item, each partner's money in and out, a table each (ItemReportEndpoints, redix-api #109).
+// Everything in one item (UC-050, FR-30), a table each in its sheet's order: what was spent or came in, or a contract's payments
+// (ItemReportEndpoints, redix-api #109, #193).
 
 // ReportChoice is a choice of a list column in a report, with the sign it gives the amount (ReportChoiceView).
 type ReportChoice struct {
@@ -49,44 +49,31 @@ type ReportRow struct {
 	Number            int64        `json:"number"`
 }
 
-// TableReport is one table's rows: a subgroup's purchases or revenue, or a partner's money in and out (SubgroupReportView).
+// TableReport is one table's rows: what was spent or came in, or a contract's payments (SubgroupReportView, ContractReportView). A contract's has its value, what is paid inside it and what remains (R32); open when it has none.
 type TableReport struct {
-	ID         uuid.UUID      `json:"id"`
-	Name       string         `json:"name"`
-	Total      fixed.Total    `json:"total"`
-	Rows       []ReportRow    `json:"rows"`
-	SortOrder  int64          `json:"sortOrder"`
-	Columns    []ReportColumn `json:"columns"`
-	AmountName string         `json:"amountName"`
+	ID          uuid.UUID           `json:"id"`
+	Kind        structure.TableKind `json:"kind"`
+	Name        string              `json:"name"`
+	Columns     []ReportColumn      `json:"columns"`
+	AmountName  string              `json:"amountName"`
+	Rows        []ReportRow         `json:"rows"`
+	Total       fixed.Total         `json:"total"`
+	Value       fixed.Number        `json:"value"`
+	IsOpenValue bool                `json:"isOpenValue"`
+	Paid        fixed.Total         `json:"paid"`
+	Remaining   fixed.Total         `json:"remaining"`
+	IsOverrun   bool                `json:"isOverrun"`
 }
 
-// ContractReport is one contract with its payments (ContractReportView).
-type ContractReport struct {
-	ID             uuid.UUID      `json:"id"`
-	ContractorName string         `json:"contractorName"`
-	Value          fixed.Number   `json:"value"`
-	IsOpenValue    bool           `json:"isOpenValue"`
-	Paid           fixed.Total    `json:"paid"`
-	Remaining      fixed.Total    `json:"remaining"`
-	IsOverrun      bool           `json:"isOverrun"`
-	PaymentsTotal  fixed.Total    `json:"paymentsTotal"`
-	Payments       []ReportRow    `json:"payments"`
-	SortOrder      int64          `json:"sortOrder"`
-	Columns        []ReportColumn `json:"columns"`
-	AmountName     string         `json:"amountName"`
-}
-
-// ItemReport is everything spent on one item, as its screen, its files and a periodic report show it (ItemReportView).
+// ItemReport is everything in one item, as its screen, its files and a periodic report show it (ItemReportView).
 type ItemReport struct {
 	ItemID                uuid.UUID          `json:"itemId"`
 	ItemName              string             `json:"itemName"`
 	CategoryName          string             `json:"categoryName"`
 	Total                 fixed.Total        `json:"total"`
-	Subgroups             []TableReport      `json:"subgroups"`
-	Contracts             []ContractReport   `json:"contracts"`
+	Tables                []TableReport      `json:"tables"`
 	ShowsTablePercentages bool               `json:"showsTablePercentages"`
 	Type                  structure.ItemType `json:"type"`
-	ShowsEveryTable       bool               `json:"showsEveryTable"`
 }
 
 // printedOf is those of columns a table prints, in their order (ReportColumns.PrintedOf, R1): those that print in the reports, but its amount, the
@@ -166,17 +153,6 @@ func (g registers) valueOf(column structure.Column, entry store.Entry, known fac
 	}
 }
 
-// itemReportOf is the report of the item, from what is approved, in date order, what was approved since the latest periodic report marked new
-// (BR-26); of a capital item's partners only those shows keeps have their table, its total staying the whole capital (BR-31). Only the tables
-// c.Access sees are in it, and only their entries count (#106 R6).
-func itemReportOf(c changes.Change, itemID uuid.UUID, shows func(uuid.UUID) bool) (ItemReport, error) {
-	reports, err := ItemReportsOf(c)
-	if err != nil {
-		return ItemReport{}, err
-	}
-	return reports.Of(itemID, shows)
-}
-
 // ItemReports is what every item report of a project reads alike: the entries the reader sees with their facts, oldest first, what was approved
 // since the latest periodic report, the contracts, the registers' names and the contracts' money. It is read once for as many items as a periodic
 // report issues, rather than once each (findings row 347).
@@ -187,7 +163,7 @@ type ItemReports struct {
 	newSince            moment.Moment
 	lines               []structure.Line
 	columns             structure.Columns
-	contractRows        []store.ContractsOfRow
+	contracts           map[uuid.UUID]store.Contract
 	g                   registers
 	money               map[uuid.UUID]contracts.Money
 }
@@ -203,7 +179,9 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	if err != nil {
 		return ItemReports{}, err
 	}
-	all = slices.DeleteFunc(all, func(entry store.Entry) bool { return !known.tableSeen(c.Access, projectID, entry.ID) })
+	all = slices.DeleteFunc(all, func(entry store.Entry) bool {
+		return entry.Status != ledger.Approved || !known.tableSeen(c.Access, projectID, entry.ID)
+	})
 	latest, err := q.LatestPeriodicReport(ctx, projectID)
 	if err != nil {
 		return ItemReports{}, err
@@ -226,142 +204,75 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	for _, row := range names {
 		g.names[structure.Holds(row.Register)] = append(g.names[structure.Holds(row.Register)], row.Name)
 	}
-	approvedOldestFirst := slices.Clone(all)
-	slices.SortStableFunc(approvedOldestFirst, func(a, b store.Entry) int {
+	slices.SortStableFunc(all, func(a, b store.Entry) int {
 		if !a.EntryDate.Equal(b.EntryDate.Time) {
 			return a.EntryDate.Compare(b.EntryDate.Time)
 		}
 		return int(a.Number - b.Number)
 	})
-	return ItemReports{c: c, known: known, approvedOldestFirst: approvedOldestFirst, newSince: newSince, lines: lines, columns: columns,
-		contractRows: contractRows, g: g, money: money}, nil
+	contractOf := map[uuid.UUID]store.Contract{}
+	for _, row := range contractRows {
+		contractOf[row.Contract.ID] = row.Contract
+	}
+	return ItemReports{c: c, known: known, approvedOldestFirst: all, newSince: newSince, lines: lines, columns: columns, contracts: contractOf, g: g,
+		money: money}, nil
 }
 
-// Of is the report of itemID from what r read, as itemReportOf says it: changes.NotFound for an item the project does not hold.
-func (r ItemReports) Of(itemID uuid.UUID, shows func(uuid.UUID) bool) (ItemReport, error) {
+// Of is the report of itemID from what r read, what was approved since the latest periodic report marked new (BR-26): changes.NotFound for an item the
+// project does not hold.
+func (r ItemReports) Of(itemID uuid.UUID) (ItemReport, error) {
 	_, item, found := structure.LineOfItem(r.lines, itemID)
 	if !found {
 		return ItemReport{}, changes.NotFound
 	}
-	c, known, g, money, contractRows, approvedOldestFirst, newSince := r.c, r.known, r.g, r.money, r.contractRows, r.approvedOldestFirst, r.newSince
-	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
-	subgroups, err := q.SubgroupsOfItem(ctx, item.ID)
-	partners, partnersErr := q.PartnersInItem(ctx, item.ID)
-	if err := errors.Join(err, partnersErr); err != nil {
-		return ItemReport{}, err
-	}
-	rowOf := func(entry store.Entry, printed []structure.Column, amount fixed.Number) (ReportRow, error) {
-		values, err := g.valuesOf(printed, entry, known)
-		return ReportRow{EntryID: entry.ID, Date: entry.EntryDate, Amount: amount, IsOutsideContract: known.payments[entry.ID].IsOutsideContract, Values: values,
-			IsNew: entry.ApprovedAt.After(newSince.Time), Number: entry.Number}, err
-	}
 	report := ItemReport{ItemID: item.ID, ItemName: item.Name, CategoryName: structure.CategoryName(r.lines, item.ID),
-		ShowsTablePercentages: item.ShowsTablePercentages, Type: structure.ItemType(item.Type), ShowsEveryTable: true}
-	for _, entry := range approvedOldestFirst {
-		if entry.Status != ledger.Approved {
-			continue
+		ShowsTablePercentages: item.ShowsTablePercentages, Type: structure.ItemType(item.Type)}
+	for _, table := range item.Tables {
+		one, err := r.tableOf(table)
+		if err != nil {
+			return ItemReport{}, err
 		}
-		expense, isExpense := known.expenses[entry.ID]
-		revenueRow, isRevenue := known.revenues[entry.ID]
-		partner, isCapital := known.capital[entry.ID]
-		inItem := (isExpense && expense.ItemID == item.ID) || (isRevenue && revenueRow.ItemID == item.ID) ||
-			(isCapital && slices.ContainsFunc(partners, func(row store.Partner) bool { return row.ID == partner }))
-		if inItem {
-			report.Total = report.Total.Plus(signedFor(entry))
+		report.Total = report.Total.Plus(one.Total)
+		if r.c.Access.Sees(r.c.ProjectID, table.ID) && (len(one.Rows) > 0 || one.Value > 0) {
+			report.Tables = append(report.Tables, one)
 		}
 	}
-	ofTables, ofContracts := shownIn(r.columns, item, ledger.Purchase), shownIn(r.columns, item, ledger.ContractorPayment)
-	tableColumns, paymentColumns := printedOf(ofTables), printedOf(ofContracts)
-	for _, subgroup := range subgroups {
-		table := TableReport{ID: subgroup.ID, Name: subgroup.Name, SortOrder: subgroup.SortOrder, Columns: g.viewsOf(tableColumns), AmountName: amountNameOf(ofTables)}
-		for _, entry := range approvedOldestFirst {
-			expense, isExpense := known.expenses[entry.ID]
-			revenueRow, isRevenue := known.revenues[entry.ID]
-			ofGroup := (isExpense && entry.Kind == ledger.Purchase && expense.ItemID == item.ID && expense.SubgroupID == subgroup.ID) ||
-				(isRevenue && revenueRow.ItemID == item.ID && revenueRow.SubgroupID == subgroup.ID)
-			if entry.Status == ledger.Approved && ofGroup {
-				row, err := rowOf(entry, tableColumns, entry.Amount)
-				if err != nil {
-					return ItemReport{}, err
-				}
-				table.Rows = append(table.Rows, row)
-				table.Total = table.Total.Plus(fixed.Counted(entry.Amount))
-			}
-		}
-		if len(table.Rows) > 0 {
-			report.Subgroups = append(report.Subgroups, table)
-		}
-	}
-	var itemContracts []store.ContractsOfRow
-	for _, row := range contractRows {
-		if row.ItemID == item.ID {
-			itemContracts = append(itemContracts, row)
-		}
-	}
-	slices.SortStableFunc(itemContracts, func(a, b store.ContractsOfRow) int { return int(a.SortOrder - b.SortOrder) })
-	for _, row := range itemContracts {
-		contract := store.Contract{ID: row.ID, Value: row.Value, IsOpenValue: row.IsOpenValue}
-		paid := money[row.ID].Paid
-		view := ContractReport{ID: row.ID, ContractorName: row.SupplierName, Value: row.Value, IsOpenValue: row.IsOpenValue, Paid: paid,
-			Remaining: contracts.Remaining(contract, paid), IsOverrun: contracts.Overrun(contract, paid), SortOrder: row.SortOrder,
-			Columns: g.viewsOf(paymentColumns), AmountName: amountNameOf(ofContracts)}
-		for _, entry := range approvedOldestFirst {
-			payment, isPayment := known.payments[entry.ID]
-			if entry.Status == ledger.Approved && entry.Kind == ledger.ContractorPayment && isPayment && payment.ContractID == row.ID && known.expenses[entry.ID].ItemID == item.ID {
-				payment, err := rowOf(entry, paymentColumns, entry.Amount)
-				if err != nil {
-					return ItemReport{}, err
-				}
-				view.Payments = append(view.Payments, payment)
-				view.PaymentsTotal = view.PaymentsTotal.Plus(fixed.Counted(entry.Amount))
-			}
-		}
-		if len(view.Payments) > 0 || row.Value > 0 {
-			report.Contracts = append(report.Contracts, view)
-		}
-	}
-	slices.SortStableFunc(partners, func(a, b store.Partner) int { return int(a.SortOrder - b.SortOrder) })
-	shown := 0
-	for _, partner := range partners {
-		if !shows(partner.ID) {
-			continue
-		}
-		shown++
-		table := TableReport{ID: partner.ID, Name: partner.Name, SortOrder: partner.SortOrder, Columns: g.viewsOf(tableColumns), AmountName: amountNameOf(ofTables)}
-		for _, entry := range approvedOldestFirst {
-			if mover, isCapital := known.capital[entry.ID]; entry.Status == ledger.Approved && isCapital && mover == partner.ID {
-				amount := signedFor(entry)
-				row, err := rowOf(entry, tableColumns, amount.Number())
-				if err != nil {
-					return ItemReport{}, err
-				}
-				table.Rows = append(table.Rows, row)
-				table.Total = table.Total.Plus(amount)
-			}
-		}
-		if len(table.Rows) > 0 {
-			report.Subgroups = append(report.Subgroups, table)
-		}
-	}
-	report.ShowsEveryTable = shown == len(partners)
-	report.Subgroups = slices.DeleteFunc(report.Subgroups, func(table TableReport) bool { return !c.Access.Sees(projectID, table.ID) })
-	report.Contracts = slices.DeleteFunc(report.Contracts, func(contract ContractReport) bool { return !c.Access.Sees(projectID, contract.ID) })
 	return report, nil
 }
 
-// signedFor is what an entry adds to its item's total: its amount, taken away for capital taken out.
-func signedFor(entry store.Entry) fixed.Total {
-	if entry.Kind == ledger.CapitalOut {
-		return fixed.Total{}.Minus(fixed.Counted(entry.Amount))
+// tableOf is table with what is approved in it.
+func (r ItemReports) tableOf(table structure.Table) (TableReport, error) {
+	columns := shownIn(r.columns, table)
+	printed := printedOf(columns)
+	contract, paid := r.contracts[table.ID], r.money[table.ID].Paid
+	report := TableReport{ID: table.ID, Kind: table.Kind, Name: table.Title, Columns: r.g.viewsOf(printed), AmountName: amountNameOf(columns),
+		Value: contract.Value, IsOpenValue: contract.IsOpenValue, Paid: paid, Remaining: contracts.Remaining(contract, paid),
+		IsOverrun: contracts.Overrun(contract, paid)}
+	for _, entry := range r.approvedOldestFirst {
+		if r.known.tableOf(entry).ID != table.ID {
+			continue
+		}
+		values, err := r.g.valuesOf(printed, entry, r.known)
+		if err != nil {
+			return TableReport{}, err
+		}
+		amount := fixed.Counted(entry.Amount)
+		report.Rows = append(report.Rows, ReportRow{EntryID: entry.ID, Date: entry.EntryDate, Amount: amount.Number(),
+			IsOutsideContract: r.known.places[entry.ID].IsOutsideContract, Values: values, IsNew: entry.ApprovedAt.After(r.newSince.Time), Number: entry.Number})
+		report.Total = report.Total.Plus(amount)
 	}
-	return fixed.Counted(entry.Amount)
+	return report, nil
 }
 
-// ItemReportIn is the report of the item itemID of c's project as c.Access sees it, each partner's table for whoever sees that partner's
-// capital, as itemReportRoute answers it: the rule both doors call, the app's route and the web's item report (redix-api #171). NotFound for an
-// item of another project.
+// ItemReportIn is the report of the item itemID of c's project, from what is approved, in date order, only the tables c.Access sees in it and only their
+// entries counting (#106 R6), as itemReportRoute answers it: the rule both doors call, the app's route and the web's item report (redix-api #171).
+// NotFound for an item of another project.
 func ItemReportIn(c changes.Change, itemID uuid.UUID) (ItemReport, error) {
-	return itemReportOf(c, itemID, func(partnerID uuid.UUID) bool { return c.Access.Sees(c.ProjectID, partnerID) })
+	reports, err := ItemReportsOf(c)
+	if err != nil {
+		return ItemReport{}, err
+	}
+	return reports.Of(itemID)
 }
 
 // ContractReportOf is the report of the contract contractID (ItemReportEndpoints.OfContractAsync), for its screen and its files: its item's report
@@ -374,45 +285,16 @@ func ContractReportOf(c changes.Change, contractID uuid.UUID) (ItemReport, error
 	if err != nil {
 		return ItemReport{}, err
 	}
-	report, err := itemReportOf(c, contract.ItemID, func(uuid.UUID) bool { return false })
-	if err != nil {
-		return ItemReport{}, err
-	}
-	report.Subgroups = nil
-	var kept []ContractReport
-	for _, one := range report.Contracts {
-		if one.ID == contract.ID {
-			kept = append(kept, one)
-		}
-	}
-	report.Contracts = kept
-	return report, nil
+	report, err := ItemReportIn(c, contract.ItemTable.ItemID)
+	report.Tables = slices.DeleteFunc(report.Tables, func(table TableReport) bool { return table.ID != contractID })
+	return report, err
 }
 
-// WithTablesOf is the same report holding only the tables shows keeps, the partners' of رأس المال a reader may see; its total stays the whole (BR-31).
-func (r ItemReport) WithTablesOf(shows func(uuid.UUID) bool) ItemReport {
-	var kept []TableReport
-	for _, table := range r.Subgroups {
-		if shows(table.ID) {
-			kept = append(kept, table)
-		}
-	}
-	if len(kept) < len(r.Subgroups) {
-		r.Subgroups, r.ShowsEveryTable = kept, false
-	}
-	return r
-}
-
-// EntryIDs is the entries the report's tables show, every row and payment.
+// EntryIDs is the entries the report's tables show.
 func (r ItemReport) EntryIDs() []uuid.UUID {
 	var ids []uuid.UUID
-	for _, table := range r.Subgroups {
+	for _, table := range r.Tables {
 		for _, row := range table.Rows {
-			ids = append(ids, row.EntryID)
-		}
-	}
-	for _, table := range r.Contracts {
-		for _, row := range table.Payments {
 			ids = append(ids, row.EntryID)
 		}
 	}

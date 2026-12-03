@@ -8,7 +8,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -17,18 +16,18 @@ import (
 	"github.com/google/uuid"
 )
 
-// A project's named column sets: each item points at one for its tables and one for its contracts, so a change to a set reaches every item using
-// it (UC-013, FR-41, redix-api #193 R11).
+// A project's named column sets: each table of an item points at one, so a change to a set reaches every table using it (UC-013, FR-41, redix-api
+// #193 R11, R23).
 
-// Set is a column set as its list shows it: how many columns it has and how many items use it, and the types a new item of which is offered it
-// first, for its tables and for its contracts (G11).
+// Set is a column set as its list shows it: how many columns it has and how many tables use it, the types of item a new table of which is offered it
+// first, and whether a new contract is: the set their last one was given (G11, D25).
 type Set struct {
 	ID           uuid.UUID  `json:"id"`
 	Name         string     `json:"name"`
 	Columns      int        `json:"columns"`
-	Items        int        `json:"items"`
+	Tables       int        `json:"tables"`
 	ForTables    []ItemType `json:"forTables"`
-	ForContracts []ItemType `json:"forContracts"`
+	ForContracts bool       `json:"forContracts"`
 }
 
 // SetsOf is projectID's column sets in order, as the app's Column sets lists them and the web's. The error is the database's.
@@ -36,27 +35,38 @@ func SetsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Se
 	rows, err := read.ColumnSetsOf(ctx, projectID)
 	columns, columnsErr := ColumnsOf(ctx, read, projectID)
 	items, itemsErr := ItemsOf(ctx, read, projectID)
-	slices.SortFunc(items, func(a, b Item) int { return strings.Compare(b.ID.String(), a.ID.String()) })
-	var sets []Set
-	for _, row := range rows {
-		set := Set{ID: row.ID, Name: row.Name, Columns: len(columns[row.ID])}
-		for _, item := range items {
-			if item.SetID == row.ID || item.ContractsSetID == row.ID {
-				set.Items++
+	last := map[ItemType]Table{}
+	lastContract := Table{}
+	used := map[uuid.UUID]int{}
+	for _, item := range items {
+		for _, table := range item.Tables {
+			used[table.SetID]++
+			if table.Kind == ContractTable {
+				lastContract = later(lastContract, table)
+			} else {
+				last[ItemType(item.Type)] = later(last[ItemType(item.Type)], table)
 			}
 		}
+	}
+	var sets []Set
+	for _, row := range rows {
+		set := Set{ID: row.ID, Name: row.Name, Columns: len(columns[row.ID]), Tables: used[row.ID], ForContracts: lastContract.SetID == row.ID}
 		for _, itemType := range ItemTypes {
-			at := slices.IndexFunc(items, func(item Item) bool { return ItemType(item.Type) == itemType })
-			if at >= 0 && items[at].SetID == row.ID {
+			if last[itemType].SetID == row.ID {
 				set.ForTables = append(set.ForTables, itemType)
-			}
-			if at >= 0 && items[at].ContractsSetID == row.ID {
-				set.ForContracts = append(set.ForContracts, itemType)
 			}
 		}
 		sets = append(sets, set)
 	}
 	return sets, errors.Join(err, columnsErr, itemsErr)
+}
+
+// later is whichever of the two tables was added last, by its id, which is the time it was made.
+func later(a, b Table) Table {
+	if strings.Compare(a.ID.String(), b.ID.String()) > 0 {
+		return a
+	}
+	return b
 }
 
 // setIn is setID of the change's project, with every set of it: changes.NotFound for one the project does not hold.
@@ -132,7 +142,7 @@ func RenameSet(c changes.Change, setID uuid.UUID, name string) error {
 	return change{c}.saveSet(before, after)
 }
 
-// DeleteSet removes setID with its columns while no item uses it, as deleteSet does: the rule both doors call. NotFound for a set the project does
+// DeleteSet removes setID with its columns while no table uses it, as deleteSet does: the rule both doors call. NotFound for a set the project does
 // not hold; setInUse (409).
 func DeleteSet(c changes.Change, setID uuid.UUID) error {
 	set, _, err := setIn(c, setID)
@@ -144,8 +154,10 @@ func DeleteSet(c changes.Change, setID uuid.UUID) error {
 	if err := errors.Join(err, columnsErr); err != nil {
 		return err
 	}
-	if slices.ContainsFunc(items, func(item Item) bool { return item.SetID == setID || item.ContractsSetID == setID }) {
-		return changes.Refuse(http.StatusConflict, setInUse)
+	for _, item := range items {
+		if slices.ContainsFunc(item.Tables, func(table Table) bool { return table.SetID == setID }) {
+			return changes.Refuse(http.StatusConflict, setInUse)
+		}
 	}
 	for _, column := range columns[setID] {
 		if err := (change{c}).removeColumn(column); err != nil {
@@ -153,67 +165,4 @@ func DeleteSet(c changes.Change, setID uuid.UUID) error {
 		}
 	}
 	return c.Remove("ColumnSets", setID, setFields(set), func() error { return c.Q.RemoveColumnSet(c.Ctx, setID) })
-}
-
-// GiveOwnColumns gives itemID a copy of the set it points at, for its contracts when ofContracts and for its tables otherwise, named as the item is
-// - with a number when a set has the name -, and points it at the copy, so a change to it reaches no other item (G2, AC-41.3): the rule both doors
-// call. NotFound for an item the project does not hold, or one that has no such set.
-func GiveOwnColumns(c changes.Change, itemID uuid.UUID, ofContracts bool) error {
-	before, err := itemIn(c, itemID)
-	if err != nil {
-		return err
-	}
-	after := before
-	pointed := &after.SetID
-	if ofContracts {
-		pointed = &after.ContractsSetID
-	}
-	_, sets, err := setIn(c, *pointed)
-	if err != nil {
-		return err
-	}
-	columns, err := ColumnsOf(c.Ctx, c.Q, c.ProjectID)
-	if err != nil {
-		return err
-	}
-	name := before.Name
-	for copies := 2; refuseTaken(sets, uuid.Nil, name, setNameTaken, nameOfSet) != nil; copies++ {
-		name = before.Name + " " + strconv.Itoa(copies)
-	}
-	if *pointed, err = AddSet(c, sets, name, columns[*pointed]); err != nil {
-		return err
-	}
-	return change{c}.saveItem(before, after)
-}
-
-// ChooseSets points itemID at setID for its tables and contractsSetID for its contracts, as chooseSets does: the rule both doors call. Its entries
-// keep every value (G3). NotFound for an item, or a set its type needs, that the project does not hold.
-func ChooseSets(c changes.Change, itemID, setID, contractsSetID uuid.UUID) error {
-	before, err := itemIn(c, itemID)
-	if err != nil {
-		return err
-	}
-	after := before
-	after.SetID, after.ContractsSetID = setID, contractsSetID
-	if after, err = withSetsOf(c, after); err != nil {
-		return err
-	}
-	return change{c}.saveItem(before, after)
-}
-
-// withSetsOf is item pointing at the sets its type needs alone - one for its tables, unless it holds contracts only, and one for its contracts,
-// when it holds them -, each a set of the change's project: changes.NotFound for another.
-func withSetsOf(c changes.Change, item Item) (Item, error) {
-	itemType := ItemType(item.Type)
-	if itemType == ContractorPayments {
-		item.SetID = uuid.Nil
-	} else if _, _, err := setIn(c, item.SetID); err != nil {
-		return item, err
-	}
-	if !itemType.takesContracts() {
-		item.ContractsSetID = uuid.Nil
-	} else if _, _, err := setIn(c, item.ContractsSetID); err != nil {
-		return item, err
-	}
-	return item, nil
 }

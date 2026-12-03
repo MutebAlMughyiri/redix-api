@@ -10,7 +10,7 @@
 | `DELETE /projects/{id}/entries/{entryId}` | `DeleteEntries` before approval, `RemoveApprovedEntries` after it | Removes one never approved: one's own draft or rejected entry, or with `ManageAnyEntry` anyone's or one waiting. Removes an approved one softly: marked `Removed`, it leaves every list and figure, and stays in the database with its history. Without the permission the entry asks for, `403` |
 | `PUT /projects/{id}/entries/{entryId}/description` | `RecordEntries` | Changes its description, «الوصف», even once approved (redix-api #129) |
 
-**Removing an approved entry** (redix-api #119, D1): `RemoveApprovedEntries` is ticked per person per project, and nobody holds it until it is ticked, not even whoever starts the project. A removed entry is `entries.removed`: no list shows it, reading it by its id answers `404`, and since every figure counts only approved entries (BR-10), it leaves the summary, its account, its item, its contract's paid amount and a partner's capital as if never approved. A periodic report issued before keeps it as issued (BR-26), so the next report shows the difference (D2). Entries reversed before redix-api #119 stay as two ordinary approved entries, the entry and its opposite, so no figure moved (D5); the History line their opposite wrote stays, since History never changes (AC-21.1), and the histories read it as an approval.
+**Removing an approved entry** (redix-api #119, D1): `RemoveApprovedEntries` is ticked per person per project, and nobody holds it until it is ticked, not even whoever starts the project. A removed entry is `entries.removed`: no list shows it, reading it by its id answers `404`, and since every figure counts only approved entries (BR-10), it leaves the summary, its account, its item, its table and its contract's paid amount as if never approved; it stays in its table, which is not deleted while it holds it (redix-api #193 G16). A periodic report issued before keeps it as issued (BR-26), so the next report shows the difference (D2). Entries reversed before redix-api #119 stay as two ordinary approved entries, the entry and its opposite, so no figure moved (D5); the History line their opposite wrote stays, since History never changes (AC-21.1), and the histories read it as an approval.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
@@ -36,12 +36,12 @@
 | D1: a removed entry is not removed, changed or noted again | `entries.Routes.entry` | `TestD1_ARemovedEntryLeavesEveryListAndIsChangedNoMore` |
 | D1: a removed entry leaves the summary, its account and its item | BR-10, approved entries only | `TestD1_ARemovedEntryLeavesTheSummaryItsAccountAndItsItem` |
 | D1: a removed payment leaves what its contract paid | `ContractMoney` | `TestD1_ARemovedPaymentLeavesWhatItsContractPaid` |
-| D1: a removed movement leaves its partner's capital and no longer holds the partner | `partners.balances`, `partners.deletable` | `TestD1_ARemovedMovementLeavesItsPartnersCapitalAndNoLongerHoldsThePartner` |
+| D1, redix-api #193 G16: a removed movement leaves its table's total and keeps its table | `entries.ItemReportsOf`, `structure.RemoveTable` | `TestD1_R193_G16_ARemovedMovementLeavesItsTablesTotalAndKeepsItsTable` |
 | D1: the histories leave the removed entry's approval | `ApprovalHistory`, `AccountHistory` | `TestD1_TheHistoriesLeaveTheRemovedEntrysApproval` |
 | D1: a removed entry is not offered to take an invoice | `entries.attachableBy` | `TestAC49_7_D1_ADeductionACreditNoteAndARemovedEntryAreNotListedAndCannotTakeOne` |
 | D2: a report issued before keeps the removed entry, and the next shows the difference | BR-26 | `TestD2_AReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference` |
 | D3: nothing is reversed any more | No route | `TestD3_NothingIsReversedAnyMore` |
-| D5: an entry reversed before reads as an ordinary approved entry | `AccountHistory`, `PartnerHistory` | `TestD5_AnEntryReversedBeforeReadsAsAnOrdinaryApprovedEntry` |
+| D5: an entry reversed before reads as an ordinary approved entry | `entries.AccountHistoryOf` | `TestD5_AnEntryReversedBeforeReadsAsAnOrdinaryApprovedEntry` |
 | A description longer than 2,000 characters answers `invalidDescription`; one of 2,000 is kept (redix-api #129) | `entries.Routes.describe`, `entries.descriptionMaxLength` | `TestAC50_2_NotesChangeOnAnyEntryAndAnApprovedEntryStaysAsTheServerKeepsIt` |
 
 ## On the web: Change and Fix (redix-api #166)

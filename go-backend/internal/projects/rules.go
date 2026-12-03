@@ -72,19 +72,6 @@ func newProject(name, description string, units []string) (string, string, []str
 	return kept, trimmed, names, refusal
 }
 
-// declaredPartners are the partners named when a project is started, trimmed, each a name Named keeps (PartnersEndpoints.DeclaredWith).
-func declaredPartners(names []string) ([]string, bool) {
-	var kept []string
-	for _, typed := range names {
-		name, ok := naming.Named(typed)
-		if !ok {
-			return nil, false
-		}
-		kept = append(kept, name)
-	}
-	return kept, true
-}
-
 // projectFields is a project as History keeps it, under the C# property names.
 func projectFields(project store.Project) map[string]any {
 	return map[string]any{

@@ -43,9 +43,8 @@ func (a project) rolesOf(entry string) []string {
 func (a project) contractOf(contractor string, value int) string {
 	a.t.Helper()
 	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"`+contractor+`"}`, a.token)
-	a.takesContracts()
-	if code, answer := a.Ask("POST", a.path+"/contracts", fmt.Sprintf(`{"supplierId":"%v","itemId":"%s","value":%d,"isOpenValue":%t}`, testapi.Field(supplier, "id"), a.item,
-		value, value == 0), a.token); code != 200 {
+	if code, answer := a.Ask("POST", a.path+"/contracts", fmt.Sprintf(`{"supplierId":"%v","itemId":"%s","setId":"%s","value":%d,"isOpenValue":%t}`,
+		testapi.Field(supplier, "id"), a.item, a.SetID(a.token, a.path, testapi.PaymentsSet), value, value == 0), a.token); code != 200 {
 		a.t.Fatalf("the contract: %d %v", code, answer)
 	}
 	var contract string
@@ -53,12 +52,6 @@ func (a project) contractOf(contractor string, value int) string {
 		a.t.Fatal(err)
 	}
 	return contract
-}
-
-// takesContracts makes the item one of purchases and contracts, its contracts asked the payments' set.
-func (a project) takesContracts() {
-	a.t.Helper()
-	a.Ask("PUT", a.path+"/items/"+a.item+"/type", `{"type":"both","contractsSetId":"`+a.SetID(a.token, a.path, testapi.PaymentsSet)+`"}`, a.token)
 }
 
 // paymentBody is the request of a payment of amount on contract, sent for approval when submit, with what extra adds.
@@ -80,7 +73,7 @@ func (a project) contractPayment(amount float64, receipt string) (string, string
 }
 
 // AC-49.7, D5: every kind that pays something is listed, with or without a file, and each file takes its table's role: a purchase's an invoice,
-// a contractor's payment a receipt, even on a contract disabled since, a partner's money a bank receipt, anything else another file.
+// a contractor's payment a receipt, even on a contract disabled since, anything else another file.
 func TestAC49_7_D5_EveryKindThatPaysSomethingIsListedAndEachFileTakesItsTablesRole(t *testing.T) {
 	a := approved(t, started)
 	withFile, draft := uuid.NewString(), uuid.NewString()
@@ -89,14 +82,14 @@ func TestAC49_7_D5_EveryKindThatPaysSomethingIsListedAndEachFileTakesItsTablesRo
 	payment, contract := a.contractPayment(3000, a.kept("receipt.pdf"))
 	sale, table := a.sale()
 	revenue := a.sent(sale, table, 70)
-	capital := a.movement(a.partnerNamed("C", ""), 500, false, true, a.token)
+	capital := a.movement(a.capitalTable("C"), 500, false, true, a.token)
 	if listed := a.entryIDs("/entries?attachable=true", a.token); len(listed) != 5 {
 		t.Errorf("the entries a file may go on: %v", listed)
 	}
 	if code, answer := a.Ask("POST", a.path+"/contracts/"+contract+"/disable", ``, a.token); code != 200 {
 		t.Fatalf("disable the contract: %d %v", code, answer)
 	}
-	for entry, roles := range map[string][]string{draft: {"invoice"}, payment: {"receipt", "receipt"}, capital: {"bankReceipt"}, revenue: {"other"}} {
+	for entry, roles := range map[string][]string{draft: {"invoice"}, payment: {"receipt", "receipt"}, capital: {"other"}, revenue: {"other"}} {
 		if code, answer := a.AskEachCallFailing("POST", a.path+"/entries/"+entry+"/invoice", `{"attachmentId":"`+a.kept(entry+".pdf")+`"}`, a.token); code != 200 {
 			t.Fatalf("share onto %s: %d %v", entry, code, answer)
 		}

@@ -46,7 +46,6 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", project+"/reports/items/{itemId:guid}", gate.Needs(access.SeeReports, s.itemReportRoute))
 	router.Handle("GET", project+"/reports/contracts/{contractId:guid}", gate.Needs(access.SeeReports, s.contractReportRoute))
 	router.Handle("GET", project+"/accounts/history", reads(s.accountHistory))
-	router.Handle("GET", project+"/partners/history", reads(s.partnerHistory))
 	router.Handle("GET", project+"/approvals/history", gate.Needs(access.ApproveEntries, s.approvalHistory))
 	router.Handle("GET", project+"/history", gate.Needs(access.SeeProjectHistory, s.projectHistory))
 	router.Handle("GET", "/me/history", gate.SignedIn(s.myHistory))
@@ -300,9 +299,8 @@ func (s Routes) entryTables(w http.ResponseWriter, r *http.Request, caller acces
 	web.JSON(w, r, http.StatusOK, views)
 }
 
-// itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8): its general table named after the
-// item, each named subgroup, each contract's payments named after its contractor, and a capital item's partners the caller sees (BR-31), each
-// with how many approved entries it holds. 404 for an item the project does not hold.
+// itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with its
+// column set and how many approved entries it holds. 404 for an item the project does not hold.
 func (s Routes) itemTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}
 	views, err := ItemTablesOf(c, web.ID(r, "itemId"), caller.Access)
@@ -311,9 +309,9 @@ func (s Routes) itemTables(w http.ResponseWriter, r *http.Request, caller access
 	}
 }
 
-// sightTables is the project's tables as «الجداول» ticks them (#106 R4, D8, D9): every group and contract by category and item, in the order of the
-// report, each item's in the order its sheet prints them, finished ones included; one the caller does not see is listed only to someone who manages
-// the people, who can then tick it back (G2). A partner is the capital ticks' (R14).
+// sightTables is the project's tables as «الجداول» ticks them (#106 R4, D8, D9), by category and item, in the order of the report, each item's in the
+// order its sheet prints them, finished ones included; one the caller does not see is listed only to someone who manages the people, who can then tick
+// it back (G2).
 func (s Routes) sightTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := SightTablesOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller.Access)
 	if err != nil {
@@ -356,17 +354,6 @@ func (s Routes) accountHistory(w http.ResponseWriter, r *http.Request, caller ac
 	web.JSON(w, r, http.StatusOK, lines)
 }
 
-// partnerHistory is a page of the project's partner history (PartnerHistory, redix-app #101): partners added, changed and deleted, and capital
-// movements once approved or reversed, for the partners the caller sees (BR-31); partner keeps one partner's lines, unknownPartner (400) for one
-// not in the project or not seen.
-func (s Routes) partnerHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	lines, err := PartnerHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
-	if changes.Answered(w, r, err) {
-		return
-	}
-	web.JSON(w, r, http.StatusOK, lines)
-}
-
 // approvalHistory is a page of the project's approval history (ApprovalHistory, the owner 12 Nov 2026): every entry approved or rejected, by whom and
 // when, a rejection with its reason; kind keeps the decisions on entries of one kind, any other text every kind.
 func (s Routes) approvalHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
@@ -378,8 +365,7 @@ func (s Routes) approvalHistory(w http.ResponseWriter, r *http.Request, caller a
 	web.JSON(w, r, http.StatusOK, lines)
 }
 
-// itemReportRoute is the report of an item of the project (ItemReportEndpoints.Report): a capital item shows the caller only the partners they see
-// (BR-31), its total the whole capital; 404 for an item of another project.
+// itemReportRoute is the report of an item of the project (ItemReportEndpoints.Report): 404 for an item of another project.
 func (s Routes) itemReportRoute(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
 	report, err := ItemReportIn(c, web.ID(r, "itemId"))

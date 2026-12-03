@@ -1,6 +1,6 @@
 # REDIX API documentation
 
-The server of REDIX (Real Estate Development Intelligence): it keeps every project's expenses, approvals, partners' capital and reports for the mobile app.
+The server of REDIX (Real Estate Development Intelligence): it keeps every project's expenses, approvals, capital and reports for the mobile app.
 
 | Page | Read it to |
 | --- | --- |
@@ -32,11 +32,11 @@ Numbered in build order; the same number in the app's documentation is the same 
 | [UC-009](use-cases/UC-009-permissions.md) | Keep what each person may do in the database, keep projects separate, and enforce both on the server | Every request |
 | [UC-010](use-cases/UC-010-default-project.md) | Keep each person's default project, and open it at sign-in; and their own name, mobile and email, the email changed with a code | Everyone, for themselves |
 | [UC-011](use-cases/UC-011-biometrics.md) | Keep a phone with fingerprint or face signed in | Everyone, for this phone |
-| [UC-012](use-cases/UC-012-categories-and-items.md) | Shape a project's main categories, items and subgroups; a new project starts with رأس المال alone | Finance changes; everyone with access reads |
+| [UC-012](use-cases/UC-012-categories-and-items.md) | Shape a project's main categories, items and their tables; a new project starts with no item | Finance changes; everyone with access reads |
 | [UC-013](use-cases/UC-013-item-columns.md) | Manage a project's column sets, their columns and its lists | Finance changes; everyone with access reads |
 | [UC-014](use-cases/UC-014-payment-methods-and-vat.md) | Keep a project's payment methods | Finance changes; everyone with access reads |
 | [UC-015](use-cases/UC-015-accounts-and-custodies.md) | Define a project's bank accounts and cash custodies, and who may spend from them | Finance changes; everyone with access reads |
-| [UC-016](use-cases/UC-016-partners.md) | Keep a project's partners, each linked to their login, so their capital is theirs to see | Finance changes; each person reads the partners ticked for them (#184) |
+| [UC-016](use-cases/UC-016-partners.md) | **Retired 3 Dec 2026:** partners are the tables of «رأس المال», an ordinary sheet (redix-api #193 R33) | |
 | [UC-017](use-cases/UC-017-suppliers.md) | Keep a project's supplier register, with one VAT number to one supplier | Finance changes; everyone with access reads |
 | [UC-018](use-cases/UC-018-search-suppliers.md) | Find a supplier by name or VAT number while entering an expense | Everyone with access |
 | [UC-019](use-cases/UC-019-quick-add-supplier.md) | Add a missing supplier from the field, pending approval | Finance and Field |
@@ -57,10 +57,10 @@ Numbered in build order; the same number in the app's documentation is the same 
 | [UC-039](use-cases/UC-039-attach-invoice.md) | Attach an invoice to an expense entered without one | Whoever enters expenses |
 | [UC-061](use-cases/UC-061-liquidation.md) | Retired 8 Nov 2026: liquidation and closing removed | — |
 | [UC-064](use-cases/UC-064-documents.md) | Keep a project's documents, any file, in optional groups | The manager keeps them; everyone reads |
-| [UC-053 to UC-058](use-cases/UC-053-reports.md) | The numbered periodic report, and every report as PDF and workbook; the VAT statement as a workbook | Finance issues; everyone reads; whoever sees all capital exports |
+| [UC-053 to UC-058](use-cases/UC-053-reports.md) | The numbered periodic report, and every report as PDF and workbook; the VAT statement as a workbook | Finance issues; everyone reads; whoever holds `GenerateReports` exports |
 | [UC-049, UC-050, UC-051, UC-063](use-cases/UC-049-summary-and-reports.md) | The summary, an item's report, the contracts, completion and cost | Everyone in the project |
 | [UC-047, UC-056](use-cases/UC-047-revenue-and-vat.md) | Revenue, and the VAT statement's workbook for any period, its VAT worked out and never stored | Whoever does the project's finance; everyone reads |
-| [UC-040 to UC-044](use-cases/UC-040-money-movements.md) | Reconciliation, capital movements, and shares | Whoever does the project's finance; everyone reads |
+| [UC-040 to UC-044](use-cases/UC-040-money-movements.md) | Reconciliation, transfers between accounts, and money put in and taken out | Whoever does the project's finance; everyone reads |
 | [UC-066](use-cases/UC-066-register-a-project.md) | Register a project, and approve it | Anyone signed in registers; only the admin approves |
 | [UC-069](use-cases/UC-069-history.md) | Read the history: «سجل المشروع» of every action in a project, one line per request, and «سجلي» of one's own login | Whoever holds `SeeProjectHistory`; everyone for «سجلي» |
 | [UC-070](use-cases/UC-070-config.md) | Keep configurable values in one table, starting with how long the app waits for an answer | The app, before sign-in |

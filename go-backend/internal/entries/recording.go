@@ -83,7 +83,7 @@ func changeRefusal(entry store.Entry, caller access.Caller, finished bool) strin
 }
 
 // recordedWith is the permission an entry of kind is recorded with, which offers its tables (offered): RecordEntries for a purchase or a
-// contractor payment, MoveMoney for revenue and a partner's capital.
+// contractor payment, MoveMoney for revenue.
 func recordedWith(kind int64) access.Permission {
 	if kind == ledger.Purchase || kind == ledger.ContractorPayment {
 		return access.RecordEntries
@@ -116,7 +116,7 @@ func kept(c changes.Change, typed Request, existing store.Entry) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return t.form.answer(c, typed, entry, amount)
+	return t.answer(c, typed, entry, amount)
 }
 
 // Typed is the entry entryID of c's project as caller would type it again: the request that records it as it stands, its amount as typed - a
@@ -131,31 +131,15 @@ func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, 
 	if err != nil {
 		return Request{}, err
 	}
-	item, columns, err := askedOf(c, entry, known)
-	if err != nil {
-		return Request{}, err
-	}
-	typed, err := known.given(entry)
-	if err != nil {
-		return Request{}, err
-	}
-	typed.ItemID = item.ID
-	return typed.askedFor(columns), nil
+	columns, err := askedOf(c, entry, known)
+	typed, givenErr := known.given(entry)
+	return typed.askedFor(columns), errors.Join(err, givenErr)
 }
 
-// askedOf is the item entry went into and the columns an entry of its kind is asked there now: an expense's or a revenue's item, or the project's
-// capital item for a partner's money.
-func askedOf(c changes.Change, entry store.Entry, known facts) (structure.Item, []structure.Column, error) {
-	items, err := structure.ItemsOf(c.Ctx, c.Q, entry.ProjectID)
-	columns, columnsErr := structure.ColumnsOf(c.Ctx, c.Q, entry.ProjectID)
-	if err := errors.Join(err, columnsErr); err != nil {
-		return structure.Item{}, nil, err
-	}
-	at := slices.IndexFunc(items, func(item structure.Item) bool { return known.isIn(entry, item) })
-	if at < 0 {
-		return structure.Item{}, nil, nil
-	}
-	return items[at], askedIn(columns, items[at], entry.Kind), nil
+// askedOf is the columns an entry of the table entry is in is asked now.
+func askedOf(c changes.Change, entry store.Entry, known facts) ([]structure.Column, error) {
+	columns, err := structure.ColumnsOf(c.Ctx, c.Q, entry.ProjectID)
+	return askedIn(columns, known.tableOf(entry)), err
 }
 
 // askedFor is the entry holding only what columns ask, its amount as typed: a credit note's without the minus, as Add entry shows it. What a column
@@ -246,7 +230,7 @@ func tableOf(c changes.Change, typed Request) (table, error) {
 
 // tableAmong is the table of tables typed goes into: unknownTable (400) for one tables do not hold.
 func tableAmong(tables []table, typed Request) (table, error) {
-	at := slices.IndexFunc(tables, func(t table) bool { return t.item.ID == typed.ItemID && t.id == typed.TableID })
+	at := slices.IndexFunc(tables, func(t table) bool { return t.item.ID == typed.ItemID && t.ID == typed.TableID })
 	if at < 0 {
 		return table{}, changes.Refuse(http.StatusBadRequest, "unknownTable")
 	}
@@ -259,8 +243,8 @@ func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store
 		return store.Entry{}, fixed.Total{}, err
 	}
 	sign := t.sign(typed)
-	amount := t.form.amount(typed, sign)
-	entry := store.Entry{ID: typed.ID, ProjectID: c.ProjectID, Kind: t.form.entryKind(sign), Status: ledger.Draft, EntryDate: typed.Date, Amount: amount.Number(),
+	amount := t.amount(typed, sign)
+	entry := store.Entry{ID: typed.ID, ProjectID: c.ProjectID, Kind: t.entryKind(), Status: ledger.Draft, EntryDate: typed.Date, Amount: amount.Number(),
 		Description: typed.description(), ColumnValues: typed.kept().KeptText(), CreatedByUserID: c.Actor, CreatedAt: typed.enteredAt(c.Now),
 		ApprovedAt: notApproved}
 	if typed.Submit {
@@ -471,9 +455,9 @@ func add(c changes.Change, entry store.Entry, typed Request, t table, tellDecide
 	return sendOff(c, entry, tellDeciders)
 }
 
-// keepRows writes what the entry's table adds to it, the account, payment method and supplier it names, each a row of its own (R8), and its file.
+// keepRows writes the table the entry is in, the account, payment method and supplier it names, each a row of its own (R8), and its file.
 func keepRows(c changes.Change, typed Request, entry store.Entry, t table) error {
-	if err := t.form.keep(c, typed, entry, t); err != nil {
+	if err := t.keep(c, typed, entry); err != nil {
 		return err
 	}
 	for _, link := range linksOf(c, entry.ID, typed.AccountID, typed.PaymentMethodID, typed.SupplierID) {
@@ -591,13 +575,12 @@ func filesOf(c changes.Change, entryID uuid.UUID) ([]store.EntryFilesOfRow, erro
 
 // removeRows removes what the entry holds - of its files only files - each with its Delete line (EntryChanges.RemoveDetailsAsync).
 func removeRows(c changes.Change, entryID uuid.UUID, files []store.EntryFilesOfRow) error {
-	expenses, err := c.Q.ExpenseDetailsOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
+	places, err := c.Q.EntryTablesOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
 	if err != nil {
 		return err
 	}
-	for _, row := range expenses {
-		if err := c.Remove("ExpenseDetails", entryID, map[string]any{"ItemId": row.ItemID, "SubgroupId": row.SubgroupID},
-			func() error { return c.Q.RemoveExpenseDetails(c.Ctx, entryID) }); err != nil {
+	for _, row := range places {
+		if err := c.Remove("EntryTables", entryID, placeFields(row), func() error { return c.Q.RemoveEntryTable(c.Ctx, entryID) }); err != nil {
 			return err
 		}
 	}
@@ -613,40 +596,11 @@ func removeRows(c changes.Change, entryID uuid.UUID, files []store.EntryFilesOfR
 			return err
 		}
 	}
-	payments, err := c.Q.PaymentDetailsOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
-	if err != nil {
-		return err
-	}
-	for _, row := range payments {
-		if err := c.Remove("ContractorPaymentDetails", entryID, map[string]any{"ContractId": row.ContractID, "IsOutsideContract": row.IsOutsideContract},
-			func() error { return c.Q.RemovePaymentDetails(c.Ctx, entryID) }); err != nil {
-			return err
-		}
-	}
 	for _, file := range files {
 		if err := c.Remove("EntryAttachments", entryID, map[string]any{"AttachmentId": file.AttachmentID, "Role": file.Role},
 			func() error {
 				return c.Q.RemoveEntryFile(c.Ctx, store.RemoveEntryFileParams{EntryID: entryID, AttachmentID: file.AttachmentID})
 			}); err != nil {
-			return err
-		}
-	}
-	revenues, err := c.Q.RevenueDetailsOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
-	if err != nil {
-		return err
-	}
-	for _, row := range revenues {
-		if err := c.Remove("RevenueDetails", entryID, map[string]any{"ItemId": row.ItemID, "SubgroupId": row.SubgroupID},
-			func() error { return c.Q.RemoveRevenueDetails(c.Ctx, entryID) }); err != nil {
-			return err
-		}
-	}
-	capital, err := c.Q.CapitalDetailsOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
-	if err != nil {
-		return err
-	}
-	for _, row := range capital {
-		if err := c.Remove("CapitalMovementDetails", entryID, map[string]any{"PartnerId": row.PartnerID}, func() error { return c.Q.RemoveCapitalDetails(c.Ctx, entryID) }); err != nil {
 			return err
 		}
 	}

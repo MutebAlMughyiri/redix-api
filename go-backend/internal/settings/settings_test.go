@@ -156,13 +156,13 @@ func TestR5_AnExpenseGoesOnlyThroughAnAccountItsMethodPaysFrom(t *testing.T) {
 	a := approved(t)
 	bank, custody := a.account("حساب المؤسسة"), a.account("عهدة A")
 	category := testapi.Field(a.ask("POST", "/categories", `{"name":"الحديد","isRevenue":false}`, 201), "id").(string)
-	code, added := a.NewItem(a.token, a.project, category, "التسليح", "purchases")
+	code, added := a.NewItem(a.token, a.project, category, "التسليح", "expenses")
 	if code != 201 {
 		t.Fatalf("the item: %d %v", code, added)
 	}
 	item := testapi.Field(added, "id").(string)
 	var table string
-	if err := a.Database.Read.QueryRow("SELECT id FROM subgroups WHERE item_id = ?", item).Scan(&table); err != nil {
+	if err := a.Database.Read.QueryRow("SELECT id FROM item_tables WHERE item_id = ?", item).Scan(&table); err != nil {
 		t.Fatal(err)
 	}
 	method := a.added(body("نقداً", custody), "نقداً")

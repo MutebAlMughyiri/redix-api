@@ -60,7 +60,7 @@ func VatQuarters(c changes.Change, first, last time.Time) ([]VatQuarter, error) 
 			}
 			supplier, description := known.supplierOf(entry), entry.Description
 			if description == "" {
-				description = known.itemNameOf(entry)
+				description = known.itemOf(entry).Name
 			}
 			quarter.Purchases = append(quarter.Purchases, VatRow{Date: entry.EntryDate, Party: supplier.Name, VatNumber: supplier.VatNumber, Description: description,
 				Total: entry.Amount})

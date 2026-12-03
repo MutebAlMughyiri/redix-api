@@ -114,7 +114,7 @@ func TestR5_EveryRouteOfAProjectSomeoneIsInactiveInRefusesThemAndTheirOtherProje
 	person := a.person("b", "B", project, fieldWork...)
 	a.alsoIn(person, other)
 	token := a.as(person)
-	reads := [][2]string{{"GET", "/members"}, {"GET", "/accounts"}, {"GET", "/partners"}, {"GET", "/entries"}}
+	reads := [][2]string{{"GET", "/members"}, {"GET", "/accounts"}, {"GET", "/entries"}}
 	for _, route := range reads {
 		if code, _ := a.ask(route[0], "/projects/"+project.String()+route[1], ``, token); code != 200 {
 			t.Errorf("active, %v: %d", route, code)

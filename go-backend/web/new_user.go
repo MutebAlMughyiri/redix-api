@@ -19,8 +19,8 @@ import (
 
 // New user: the form, its ticks and creating the person (UC-007, redix-api #173, #148).
 
-// newUserShown is New user as the app's screen asks it (UC-008): the person typed, the permissions and tables ticked - partners among them
-// (#184) -, the project's tables to tick, and why it could not be kept.
+// newUserShown is New user as the app's screen asks it (UC-008): the person typed, the permissions and tables ticked (#184), the project's
+// tables to tick, and why it could not be kept.
 type newUserShown struct {
 	typed   users.NewPerson
 	tables  []entries.OfferedLine
@@ -51,7 +51,7 @@ func (s site) newUserTab(r *http.Request, p page) (templ.Component, error) {
 }
 
 // createUser adds the person New user typed through users.Create, the rule the app's route runs: ReadProject and the permissions ticked, the
-// tables left unticked unseen, partners among them (#184), an account made for an email none holds (#190 D11). Kept, the form starts again and the
+// tables left unticked unseen (#184), an account made for an email none holds (#190 D11). Kept, the form starts again and the
 // person shows in the details panel; refused, the form says why in the app's words. 403 without ManageUsers.
 func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)

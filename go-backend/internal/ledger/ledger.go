@@ -14,13 +14,11 @@ import (
 const (
 	Purchase int64 = iota
 	ContractorPayment
-	CapitalIn
-	CapitalOut
 	Revenue
 )
 
 // Kinds names the kinds as the API writes and reads them.
-var Kinds = web.Enum{"purchase", "contractorPayment", "capitalIn", "capitalOut", "revenue"}
+var Kinds = web.Enum{"purchase", "contractorPayment", "revenue"}
 
 // Where an entry stands (EntryStatus).
 const (
@@ -34,9 +32,10 @@ const (
 // Statuses names the statuses as the API writes and reads them.
 var Statuses = web.Enum{"draft", "pendingApproval", "approved", "rejected", "removed"}
 
-// Signed is an amount of kind as it moves its account: capital in and revenue bring money in, the rest take it out (EntryKinds.Signed, BR-10).
+// Signed is an amount of kind as it moves its account: revenue brings money in, the rest take it out, and an amount below zero the other way
+// (EntryKinds.Signed, BR-10, redix-api #193 R36).
 func Signed(kind int64, amount fixed.Total) fixed.Total {
-	if kind == CapitalIn || kind == Revenue {
+	if kind == Revenue {
 		return amount
 	}
 	return fixed.Total{}.Minus(amount)

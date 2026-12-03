@@ -33,7 +33,8 @@ func (s Routes) done(w http.ResponseWriter, r *http.Request, caller access.Calle
 }
 
 // Map routes the structure: reading it for whoever reads the project, changing it for whoever holds ManageStructure in a project not finished
-// (AC-04.1). What is no longer wanted is disabled (BR-15); only a subgroup no entry uses is removed.
+// (AC-04.1). What is no longer wanted is disabled (BR-15); only a table no entry is in is removed. An item and its
+// tables are added and edited in contracts, since a table may be a contract (redix-api #193 R24).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	reads := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ReadProject, handler) }
@@ -48,19 +49,14 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", project+"/categories/{categoryId:guid}/enable", manage(s.activateCategory(true)))
 	router.Handle("DELETE", project+"/categories/{categoryId:guid}", manage(s.deleteCategory))
 	router.Handle("POST", project+"/categories/{categoryId:guid}/items/reorder", manage(s.reorderItems))
-	router.Handle("POST", project+"/items", manage(s.addItem))
 	router.Handle("PUT", project+"/items/{itemId:guid}", manage(s.renameItem))
 	router.Handle("POST", project+"/items/{itemId:guid}/disable", manage(s.activateItem(false)))
 	router.Handle("POST", project+"/items/{itemId:guid}/enable", manage(s.activateItem(true)))
-	router.Handle("POST", project+"/items/{itemId:guid}/subgroups", manage(s.addSubgroup))
-	router.Handle("PUT", project+"/items/{itemId:guid}/type", manage(s.changeItemType))
+	router.Handle("PUT", project+"/items/{itemId:guid}/side", manage(s.changeItemSide))
 	router.Handle("PUT", project+"/items/{itemId:guid}/category", manage(s.moveItem))
-	router.Handle("PUT", project+"/items/{itemId:guid}/column-sets", manage(s.chooseSets))
-	router.Handle("POST", project+"/items/{itemId:guid}/own-columns", manage(s.giveOwnColumns))
+	router.Handle("POST", project+"/items/{itemId:guid}/tables/{tableId:guid}/own-columns", manage(s.giveOwnColumns))
 	router.Handle("PUT", project+"/items/{itemId:guid}/table-percentages", manage(s.setTablePercentages))
 	router.Handle("POST", project+"/items/{itemId:guid}/tables/reorder", manage(s.reorderTables))
-	router.Handle("PUT", project+"/items/{itemId:guid}/subgroups/{subgroupId:guid}", manage(s.renameSubgroup))
-	router.Handle("DELETE", project+"/items/{itemId:guid}/subgroups/{subgroupId:guid}", manage(s.deleteSubgroup))
 	router.Handle("GET", project+"/column-sets", reads(s.sets))
 	router.Handle("POST", project+"/column-sets", manage(s.addSet))
 	router.Handle("PUT", project+"/column-sets/{setId:guid}", manage(s.renameSet))
@@ -82,7 +78,7 @@ type reorderRequest struct {
 	IDs []uuid.UUID `json:"ids"`
 }
 
-// nameRequest is the body that names a category, an item or a subgroup.
+// nameRequest is the body that names a category, an item, a column set or a list.
 type nameRequest struct {
 	Name string `json:"name"`
 }
@@ -95,8 +91,7 @@ func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	}
 }
 
-// offered is what an entry of itemType may choose from: active items of that type in active categories, a category with nothing to offer left out
-// (AC-05.1, AC-05.3, AC-38.1).
+// offered is the active items of itemType in active lines, a line with nothing to offer left out (AC-05.1, AC-05.3, AC-38.1).
 func (s Routes) offered(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	kind, err := itemTypes.Parse(r.URL.Query().Get("itemType"))
 	if err != nil {
@@ -162,26 +157,6 @@ func (s Routes) activateCategory(active bool) access.Handler {
 	}
 }
 
-// addItem adds an item of its type, in a category of its side or standing alone, with its general group and pointing at its sets (FR-05, FR-38,
-// redix-api #193 R18): 404 for a category or a set the project does not hold, itemOfOtherSide (409) for a category of the other side,
-// capitalItemExists (409) for a second capital item (BR-31); 201 with it.
-func (s Routes) addItem(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request NewItem
-	if !web.Read(w, r, &request) {
-		return
-	}
-	var item Item
-	var general store.Subgroup
-	added := s.write(w, r, caller, func(c changes.Change) (err error) {
-		item, general, err = CreateItem(c, request)
-		return err
-	})
-	if added {
-		w.Header().Set("Location", "/projects/"+web.ID(r, "projectId").String()+"/items/"+item.ID.String())
-		web.JSON(w, r, http.StatusCreated, itemViewOf(item, []store.Subgroup{general}))
-	}
-}
-
 // moveItemRequest is the body PUT /projects/{projectId}/items/{itemId}/category (UC-012) reads; no category for an item to stand alone.
 type moveItemRequest struct {
 	CategoryID uuid.UUID `json:"categoryId,omitzero"`
@@ -193,37 +168,6 @@ func (s Routes) moveItem(w http.ResponseWriter, r *http.Request, caller access.C
 	var request moveItemRequest
 	if web.Read(w, r, &request) {
 		s.done(w, r, caller, func(c changes.Change) error { return MoveItem(c, web.ID(r, "itemId"), request.CategoryID) })
-	}
-}
-
-// chooseSetsRequest is the body PUT /projects/{projectId}/items/{itemId}/column-sets (UC-013) reads.
-type chooseSetsRequest struct {
-	SetID          uuid.UUID `json:"setId,omitzero"`
-	ContractsSetID uuid.UUID `json:"contractsSetId,omitzero"`
-}
-
-// chooseSets points an item at the sets it asks its tables and its contracts with (redix-api #193 R11): 404 for an item, or a set its type needs,
-// that the project does not hold.
-func (s Routes) chooseSets(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request chooseSetsRequest
-	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error {
-			return ChooseSets(c, web.ID(r, "itemId"), request.SetID, request.ContractsSetID)
-		})
-	}
-}
-
-// ownColumnsRequest is the body POST /projects/{projectId}/items/{itemId}/own-columns (UC-013) reads.
-type ownColumnsRequest struct {
-	OfContracts bool `json:"ofContracts,omitzero"`
-}
-
-// giveOwnColumns gives an item a copy of the set it points at under its own name (AC-41.3): 404 for an item the project does not hold, or one that
-// points at no such set.
-func (s Routes) giveOwnColumns(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request ownColumnsRequest
-	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return GiveOwnColumns(c, web.ID(r, "itemId"), request.OfContracts) })
 	}
 }
 
@@ -265,30 +209,26 @@ func (s Routes) setTablePercentages(w http.ResponseWriter, r *http.Request, call
 	}
 }
 
-// addSubgroup adds a named subgroup last among the item's tables (UC-012): 404 for an item the project does not hold, itemTakesNoPurchases (400)
-// for an item that takes no purchases, since a sub-table holds purchases (the owner, 7 Nov 2026).
-func (s Routes) addSubgroup(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request nameRequest
+// sideRequest is the body PUT /projects/{projectId}/items/{itemId}/side (UC-012) reads.
+type sideRequest struct {
+	Type ItemType `json:"type"`
+}
+
+// changeItemSide puts an item on the other side (FR-38, redix-api #193): while no entry is in its tables, or itemHasEntries, and it holds no contract,
+// or itemHasContract; and never the other side of the category it is in, itemOfOtherSide.
+func (s Routes) changeItemSide(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	var request sideRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error {
-			_, err := CreateSubgroup(c, web.ID(r, "itemId"), request.Name)
-			return err
-		})
+		s.done(w, r, caller, func(c changes.Change) error { return ChangeItemSide(c, web.ID(r, "itemId"), request.Type) })
 	}
 }
 
-// changeItemType changes what an item is for (FR-38): while no entry names it, or itemHasEntries, and no contract, or itemHasContract - though an
-// item of purchases or of contractor payments may always become both (the owner, 7 Nov 2026); never an item whose tables are partners,
-// itemHasPartners; never a second capital item, capitalItemExists; and never the other side of the category it is in, itemOfOtherSide. It keeps its
-// sets, and takes those given for what its new type needs: 404 for a set needed and not given.
-func (s Routes) changeItemType(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request NewType
-	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return ChangeItemType(c, web.ID(r, "itemId"), request) })
-	}
+// giveOwnColumns gives a table a copy of its columns under its own name (AC-41.3): 404 for a table the project does not hold.
+func (s Routes) giveOwnColumns(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	s.done(w, r, caller, func(c changes.Change) error { return GiveOwnColumns(c, web.ID(r, "itemId"), web.ID(r, "tableId")) })
 }
 
-// reorderTables puts all the item's tables - its subgroups, contracts and partners alike - in the order given, the order of its sheet (AC-46.8):
+// reorderTables puts all the item's tables - named and contracts' alike - in the order given, the order of its sheet (AC-46.8):
 // invalidOrder (400) for a list that is not exactly them.
 func (s Routes) reorderTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request reorderRequest
@@ -297,22 +237,7 @@ func (s Routes) reorderTables(w http.ResponseWriter, r *http.Request, caller acc
 	}
 }
 
-// renameSubgroup renames a subgroup other than General, refusing a name the naming rule refuses as invalidName (UC-012).
-func (s Routes) renameSubgroup(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request nameRequest
-	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error {
-			return RenameSubgroup(c, web.ID(r, "itemId"), web.ID(r, "subgroupId"), request.Name)
-		})
-	}
-}
-
-// deleteSubgroup removes a subgroup no entry uses: subgroupInUse (409) for one an entry uses (FR-05).
-func (s Routes) deleteSubgroup(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	s.done(w, r, caller, func(c changes.Change) error { return DeleteSubgroup(c, web.ID(r, "itemId"), web.ID(r, "subgroupId")) })
-}
-
-// sets is the project's column sets, in order, each with how many columns it has and how many items use it.
+// sets is the project's column sets, in order, each with how many columns it has and how many tables use it.
 func (s Routes) sets(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := SetsOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
 	if !changes.Answered(w, r, err) {
@@ -349,7 +274,7 @@ func (s Routes) renameSet(w http.ResponseWriter, r *http.Request, caller access.
 	}
 }
 
-// deleteSet removes a set no item uses: 404 for one the project does not hold, setInUse (409) for one an item uses.
+// deleteSet removes a set no table uses: 404 for one the project does not hold, setInUse (409) for one a table uses.
 func (s Routes) deleteSet(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	s.done(w, r, caller, func(c changes.Change) error { return DeleteSet(c, web.ID(r, "setId")) })
 }
@@ -362,7 +287,7 @@ func (s Routes) columns(w http.ResponseWriter, r *http.Request, _ access.Caller)
 	}
 }
 
-// addColumn adds a column at the end of a set, asked in every item using it (AC-41.1): 404 for a set the project does not hold; invalidName,
+// addColumn adds a column at the end of a set, asked in every table using it (AC-41.1): 404 for a set the project does not hold; invalidName,
 // invalidHolds and signedListExists (400); columnNameTaken and holdsTaken (409).
 func (s Routes) addColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request ColumnRequest

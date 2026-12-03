@@ -142,7 +142,7 @@ func (s site) setOf(ctx context.Context, p page, setID uuid.UUID) (shown setShow
 	return setShown{set: sets[at], columns: columns[setID], lists: lists}, true, nil
 }
 
-// columnsTab is a set's Columns in its tab (UC-013, redix-api #174, #193), opened from the set's panel or an item's. A set the project does not
+// columnsTab is a set's Columns in its tab (UC-013, redix-api #174, #193), opened from the set's panel or a table's. A set the project does not
 // hold leaves the tab empty.
 func (s site) columnsTab(r *http.Request, p page) (templ.Component, error) {
 	setID, _ := uuid.Parse(r.URL.Query().Get("set"))
@@ -188,12 +188,12 @@ func (s site) columnDetails(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// removeQuestion is what removing column asks, as the app's question does (R7, G1): values it keeps go, from so many items and entries; what an
+// removeQuestion is what removing column asks, as the app's question does (R7, G1): values it keeps go, from so many tables and entries; what an
 // entry keeps in its own place stays; and an account's says that new entries will move none.
 func (s site) removeQuestion(ctx context.Context, p page, shown setShown, column structure.Column) ([]string, error) {
 	use, err := entries.UseOf(changes.Change{Ctx: ctx, Q: s.Database.Queries(), ProjectID: p.project.ID}, shown.set.ID, column.ID)
 	if column.Holds.IsValue() {
-		return []string{p.words.Of("columns.removeValues", column.Name, strconv.Itoa(use.Items), strconv.Itoa(use.Entries))}, err
+		return []string{p.words.Of("columns.removeValues", column.Name, strconv.Itoa(use.Tables), strconv.Itoa(use.Entries))}, err
 	}
 	question := []string{p.words.Of("columns.removeFact", column.Name, strconv.Itoa(use.Entries))}
 	if column.Holds == structure.Account {

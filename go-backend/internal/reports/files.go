@@ -6,7 +6,6 @@ package reports
 import (
 	"errors"
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -22,8 +21,7 @@ import (
 )
 
 // The report files besides the periodic report's (FR-33, UC-057, UC-058, ReportFilesEndpoints): an item's report and one contract's, each as a
-// PDF or a workbook, for whoever holds GenerateReports; a file's رأس المال holds only the partners its reader may see (redix-api #131 D1, D2,
-// BR-31).
+// PDF or a workbook, for whoever holds GenerateReports; a file holds only the tables its reader sees (BR-31).
 
 const (
 	excelType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -31,37 +29,16 @@ const (
 	contractTitlePrefix = "دفعات "
 )
 
-// sheetOf is an item's sheet (ItemReportFiles.SheetOf, FR-46): a table per subgroup that has entries, titled with its name or, for the general
-// one, the item's; a table of payments per contract, its agreed amount under it (AC-46.2); for رأس المال a table per partner; all in the order the
-// item's tables were put in (AC-46.8). Every table prints its own columns (redix-api #129, R1), its amount column last; the item's choice says
-// whether each table's percentage is calculated (AC-46.9). A row's «المرفق» opens its entry's file by its link in fileLinks; none in a PDF.
+// sheetOf is an item's sheet (ItemReportFiles.SheetOf, FR-46): its tables in order (AC-46.8), a contract's titled as its payments, with its value and
+// what remains under it (AC-46.2, R32). Every table prints its own columns (redix-api #129, R1), its amount column last; the item's choice says whether
+// each table's percentage is calculated (AC-46.9). A row's «المرفق» opens its entry's file by its link in fileLinks; none in a PDF.
 func sheetOf(item entries.ItemReport, fileLinks map[uuid.UUID]string) statement.Sheet {
-	type placed struct {
-		sortOrder int64
-		table     statement.Table
-	}
-	var tables []placed
-	for _, subgroup := range item.Subgroups {
-		title := subgroup.Name
-		if title == "" {
-			title = item.ItemName
-		}
-		tables = append(tables, placed{subgroup.SortOrder, tableOf(title, subgroup.Columns, subgroup.AmountName, subgroup.Rows, 0, fileLinks)})
-	}
-	for _, contract := range item.Contracts {
-		agreed := contract.Value.Float()
-		if contract.IsOpenValue {
-			agreed = 0
-		}
-		tables = append(tables, placed{contract.SortOrder, tableOf(contractTitlePrefix+contract.ContractorName, contract.Columns, contract.AmountName, contract.Payments, agreed, fileLinks)})
-	}
-	slices.SortStableFunc(tables, func(a, b placed) int { return int(a.sortOrder - b.sortOrder) })
-	sheet := statement.Sheet{Name: item.ItemName, ShowsEveryTable: item.ShowsEveryTable, Whole: item.Total.Number().Float()}
-	for _, table := range tables {
-		sheet.Tables = append(sheet.Tables, table.table)
+	sheet := statement.Sheet{Name: item.ItemName}
+	for _, table := range item.Tables {
+		sheet.Tables = append(sheet.Tables, tableOf(table, fileLinks))
 	}
 	if len(sheet.Tables) == 0 {
-		sheet.Tables = []statement.Table{tableOf(item.ItemName, nil, "", nil, 0, fileLinks)}
+		sheet.Tables = []statement.Table{tableOf(entries.TableReport{Name: item.ItemName}, fileLinks)}
 	}
 	if item.ShowsTablePercentages {
 		sheet.PercentLabel = "النسبة"
@@ -69,17 +46,23 @@ func sheetOf(item entries.ItemReport, fileLinks map[uuid.UUID]string) statement.
 	return sheet
 }
 
-func tableOf(title string, columns []entries.ReportColumn, amountName string, rows []entries.ReportRow, agreed float64, fileLinks map[uuid.UUID]string) statement.Table {
-	table := statement.Table{Title: title, Amount: statement.Column{Header: amountName}, AgreedAmount: agreed, NumberHeader: "رقم القيد"}
-	for _, column := range columns {
+func tableOf(report entries.TableReport, fileLinks map[uuid.UUID]string) statement.Table {
+	table := statement.Table{Title: report.Name, Amount: statement.Column{Header: report.AmountName}, NumberHeader: "رقم القيد"}
+	if report.Kind == structure.ContractTable {
+		table.Title = contractTitlePrefix + report.Name
+	}
+	if !report.IsOpenValue {
+		table.ContractValue = report.Value.Float()
+	}
+	for _, column := range report.Columns {
 		table.Columns = append(table.Columns, columnOf(column))
 	}
-	for _, row := range rows {
-		line := statement.Row{Amount: row.Amount.Float(), IsNew: row.IsNew, CountsAgainstAgreement: !row.IsOutsideContract, FileLink: fileLinks[row.EntryID]}
+	for _, row := range report.Rows {
+		line := statement.Row{Amount: row.Amount.Float(), IsNew: row.IsNew, IsInsideContract: !row.IsOutsideContract, FileLink: fileLinks[row.EntryID]}
 		if row.Number > 0 {
 			line.Number = row.Number
 		}
-		for index, column := range columns {
+		for index, column := range report.Columns {
 			value := ""
 			if index < len(row.Values) {
 				value = row.Values[index]
@@ -147,8 +130,7 @@ func workbookOf(projectName string, item entries.ItemReport, fileLinks map[uuid.
 	return book.Bytes()
 }
 
-// itemFile is an item's report as a PDF, or as a workbook; رأس المال's holds only the partners the caller may see, its total the whole capital
-// (BR-31).
+// itemFile is an item's report as a PDF, or as a workbook.
 func (s Routes) itemFile(isPdf bool) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}

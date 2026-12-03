@@ -75,15 +75,14 @@ func TestBR33_AC04_1_AnEntryOfAnotherProjectIsNotFoundSomeoneOutsideIsRefusedAnd
 	}
 }
 
-// UC-028: a draft read back answers what its columns hold, its supplier among them, and an empty part for every other kind: a purchase's draft has
-// its expense, and no contractor payment.
-func TestUC028_ReadingADraftAnswersWhatItsKindHasAndEmptyForTheRest(t *testing.T) {
+// UC-028, redix-api #193 R22: a draft read back answers the table it is in and what its columns hold, its supplier among them.
+func TestUC028_R193_R22_ReadingADraftAnswersItsTableAndWhatItsColumnsHold(t *testing.T) {
 	a := approved(t, started)
 	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"شركة النخيل"}`, a.token)
 	id := a.draftOf(a.token, 1150, map[string]any{"description": "أسمنت", "supplierId": testapi.Field(supplier, "id")})
 	_, read := a.Ask("GET", a.path+"/entries/"+id, ``, a.token)
-	if testapi.Field(testapi.Field(read, "expense"), "itemId") != a.item || testapi.Field(testapi.Field(read, "entry"), "supplierId") != testapi.Field(supplier, "id") ||
-		testapi.Field(testapi.Field(read, "contractorPayment"), "contractId") != uuid.Nil.String() {
+	if testapi.Field(read, "itemId") != a.item || testapi.Field(read, "tableId") != a.table || testapi.Field(read, "isOutsideContract") != false ||
+		testapi.Field(testapi.Field(read, "entry"), "supplierId") != testapi.Field(supplier, "id") {
 		t.Errorf("the draft read back: %v", read)
 	}
 }

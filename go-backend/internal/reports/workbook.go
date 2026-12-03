@@ -4,13 +4,13 @@
 package reports
 
 import (
-	"context"
-	"encoding/json"
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -22,15 +22,15 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/google/uuid"
 )
 
 // The periodic report as a workbook laid out as the project's own statement (UC-055, FR-46, PeriodicReportWorkbook): الخلاصة with the revenue on
-// one side and the expenses on the other, then a sheet per item - expense, revenue or capital, رأس المال's tables its partners (redix-api #109) -
-// in the order the summary reads them, and the hidden «القوائم» last (redix-api #129). Every line of the summary points at its own sheets, and no
-// sheet serves two lines (AC-46.10); each line's name opens its sheet, and each sheet has «← الخلاصة» back. Every total is a live formula, new rows
+// one side and the expenses on the other, then a sheet per item (redix-api #109) in the
+// order the summary reads them, and the hidden «القوائم» last (redix-api #129). Every line of the summary, a main category's or a sheet's
+// standing alone, points at its own sheets, and no sheet serves two lines (AC-46.10); each line's name opens its first sheet, and each sheet has
+// «← الخلاصة» back. Every total is a live formula, new rows
 // are green (BR-26), and every sheet prints with the project and the report's number at its foot.
 
 const (
@@ -88,9 +88,8 @@ func inReadingOrder(report Snapshot) []entries.ItemReport {
 	return ordered
 }
 
-// fillSummary fills الخلاصة in the statement's layout. Each side lists its categories in order (AC-46.7): the revenue side every category of
-// revenue items, رأس المال first as the structure orders it; the expense side every category of expense items. A category of one item points at
-// that item's sheet, one of more at its detail block (AC-46.10).
+// fillSummary fills الخلاصة in the statement's layout. Each side lists its lines in order (AC-46.7). A category is one line, the sheets
+// in it not listed (redix-api #193 R25).
 func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UUID]statement.Placed, words waitingWords, zone string) {
 	title := sheet.Range(1, 1, 1, 5).Merge()
 	title.First().Set(report.ProjectName)
@@ -121,33 +120,16 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	expensesTotal := top + 1 + len(report.Categories)
 	revenue := top + 1 + len(report.RevenueCategories)
 	surplus := revenue + 2
-	details := detailsOf(sheet, append(slices.Clone(report.Categories), report.RevenueCategories...), sheets, [2]int{surplus, expensesTotal})
-	valueOf := func(category CategoryTotal) string {
-		if len(category.Items) > 1 {
-			return details[category.ID]
-		}
-		for _, item := range category.Items {
-			return totalOf(sheets, item.ID)
-		}
-		return "0"
-	}
-	categoryLine := func(row, column int, category CategoryTotal) statement.Range {
-		line := figured(sheet, row, column, category.Name, valueOf(category))
-		if len(category.Items) == 1 {
-			linkToSheetOf(line, category.Items[0].ID, sheets)
-		}
-		return line
-	}
 	row := top + 1
 	for _, category := range report.RevenueCategories {
-		categoryLine(row, revenueSide, category).AsBody()
+		categoryLine(sheet, row, revenueSide, category, sheets)
 		row++
 	}
 	figured(sheet, revenue, revenueSide, "مجموع الايرادات", sumOf("B", top+1, revenue-1)).AsTotal()
 	figured(sheet, surplus, revenueSide, "الفائض\n( المبلغ المفروض بالحساب)", fmt.Sprintf("B%d-E%d", revenue, expensesTotal)).AsTotal().Wrap()
 	row = top + 1
 	for _, category := range report.Categories {
-		categoryLine(row, expensesSide, category).AsBody()
+		categoryLine(sheet, row, expensesSide, category, sheets)
 		row++
 	}
 	figured(sheet, expensesTotal, expensesSide, "مجموع المصروفات", sumOf("E", top+1, expensesTotal-1)).AsTotal()
@@ -167,42 +149,19 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	sheet.Cell(7, 6).MoneyFormula(fmt.Sprintf("F4-B%d", surplus)).Align("center")
 }
 
-// detailsOf writes a block per category of more than one item among categories, each item pointing at its sheet's total and its name opening the
-// sheet, under whichever side of the summary ends higher, starting from bottoms: the last row of the revenue side, then of the expenses side. It
-// answers the address of each block's total.
-func detailsOf(sheet *statement.Worksheet, categories []CategoryTotal, sheets map[uuid.UUID]statement.Placed, bottoms [2]int) map[uuid.UUID]string {
-	totals := map[uuid.UUID]string{}
-	for _, category := range categories {
-		if len(category.Items) <= 1 {
-			continue
+// categoryLine is category's line in column, what its sheets come to and its name opening the first of them (R25, D27).
+func categoryLine(sheet *statement.Worksheet, row, column int, category CategoryTotal, sheets map[uuid.UUID]statement.Placed) {
+	var totals []string
+	first := ""
+	for _, item := range category.Items {
+		if placed, found := sheets[item.ID]; found {
+			totals, first = append(totals, placed.Total), cmp.Or(first, placed.Name)
 		}
-		side, column := 0, revenueSide
-		if bottoms[0] > bottoms[1] {
-			side, column = 1, expensesSide
-		}
-		start := bottoms[side] + 3
-		head := sheet.Range(start, column, start, column+1).Merge()
-		head.First().Set("تفاصيل " + category.Name + ":")
-		head.AsTotal().UnderlineHair()
-		row := start + 1
-		for _, item := range category.Items {
-			linkToSheetOf(figured(sheet, row, column, item.Name, totalOf(sheets, item.ID)).AsBody(), item.ID, sheets)
-			row++
-		}
-		letter := statement.ColumnLetter(column + 1)
-		figured(sheet, row, column, "الاجمالي", sumOf(letter, start+1, row-1)).AsTotal()
-		totals[category.ID] = fmt.Sprintf("%s%d", letter, row)
-		bottoms[side] = row
 	}
-	return totals
-}
-
-// totalOf is the address of the item's sheet's last total; "0" for an item with no sheet.
-func totalOf(sheets map[uuid.UUID]statement.Placed, itemID uuid.UUID) string {
-	if placed, found := sheets[itemID]; found {
-		return placed.Total
+	line := figured(sheet, row, column, category.Name, cmp.Or(strings.Join(totals, "+"), "0")).AsBody()
+	if first != "" {
+		line.First().LinkTo(first)
 	}
-	return statement.NotPlaced.Total
 }
 
 // sumOf is the sum of the column's rows from first to last; 0 when there are none.
@@ -211,13 +170,6 @@ func sumOf(letter string, first, last int) string {
 		return "0"
 	}
 	return fmt.Sprintf("SUM(%s%d:%s%d)", letter, first, letter, last)
-}
-
-// linkToSheetOf makes the label of line open the sheet of the item, when it has one (redix-api #129).
-func linkToSheetOf(line statement.Range, itemID uuid.UUID, sheets map[uuid.UUID]statement.Placed) {
-	if placed, found := sheets[itemID]; found {
-		line.First().LinkTo(placed.Name)
-	}
 }
 
 // labeled is a label in column with nothing beside it yet; it answers the two cells.
@@ -245,32 +197,10 @@ func heading(sheet *statement.Worksheet, row int, label string) *statement.Cell 
 	return sheet.Cell(row, 2)
 }
 
-// forFilesOf is the report as the files of caller give it (redix-api #131 D1, BR-31): رأس المال's tables and the partners' lines only of the
-// partners they see, as the capital screen shows them; whoever sees every partner gets every one (#184).
-func forFilesOf(report Snapshot, caller access.Caller, projectID uuid.UUID) Snapshot {
-	sees := func(partnerID uuid.UUID) bool { return caller.Access.Sees(projectID, partnerID) }
-	var partners []reportPartner
-	for _, partner := range report.Partners {
-		if sees(partner.ID) {
-			partners = append(partners, partner)
-		}
-	}
-	var items []entries.ItemReport
-	for _, item := range report.Items {
-		if item.Type == structure.Capital {
-			item = item.WithTablesOf(sees)
-		}
-		items = append(items, item)
-	}
-	report.Partners, report.Items = partners, items
-	return report
-}
-
-// periodicWorkbook is the report as a workbook with live totals (UC-055), its capital showing only the partners the caller may see (redix-api #131
-// D1, BR-31); 404 for a number not issued.
-func (s Routes) periodicWorkbook(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+// periodicWorkbook is the report as a workbook with live totals (UC-055); 404 for a number not issued.
+func (s Routes) periodicWorkbook(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	number := web.Int(r, "number")
-	file, found, err := PeriodicWorkbookOf(r, s.database.Queries(), s.links, web.ID(r, "projectId"), number, caller)
+	file, found, err := PeriodicWorkbookOf(r, s.database.Queries(), s.links, web.ID(r, "projectId"), number)
 	if err == nil && !found {
 		problem.Status(w, r, http.StatusNotFound)
 		return
@@ -278,17 +208,15 @@ func (s Routes) periodicWorkbook(w http.ResponseWriter, r *http.Request, caller 
 	s.sendFile(w, r, file, excelType, PeriodicFileName(number, false), err)
 }
 
-// PeriodicWorkbookOf is projectID's report that number names, as a workbook with live totals (UC-055), its capital showing only the partners caller
-// may see (redix-api #131 D1, BR-31), each receipt linked on the address r came to, as periodicWorkbook answers it: the rule both doors call, the
+// PeriodicWorkbookOf is projectID's report that number names, as a workbook with live totals (UC-055), each receipt linked on the address r came to, as periodicWorkbook answers it: the rule both doors call, the
 // app's route and the web's (redix-api #171). found is false for a number not issued; the error is the database's or the workbook's.
-func PeriodicWorkbookOf(r *http.Request, read *store.Queries, links attachments.Links, projectID uuid.UUID, number int64, caller access.Caller) ([]byte, bool, error) {
-	report, found, err := issuedOf(r.Context(), read, projectID, number)
+func PeriodicWorkbookOf(r *http.Request, read *store.Queries, links attachments.Links, projectID uuid.UUID, number int64) ([]byte, bool, error) {
+	report, found, err := PeriodicReportOf(r.Context(), read, projectID, number)
 	if err != nil || !found {
 		return nil, found, err
 	}
-	seen := forFilesOf(report, caller, projectID)
 	var ids []uuid.UUID
-	for _, item := range seen.Items {
+	for _, item := range report.Items {
 		ids = append(ids, item.EntryIDs()...)
 	}
 	fileLinks, linksErr := links.OfEntries(r.Context(), read, ids, r)
@@ -297,16 +225,6 @@ func PeriodicWorkbookOf(r *http.Request, read *store.Queries, links attachments.
 	if err := errors.Join(linksErr, wordsErr, zoneErr); err != nil {
 		return nil, true, err
 	}
-	file, err := periodicWorkbookOf(seen, fileLinks, words, zone)
+	file, err := periodicWorkbookOf(report, fileLinks, words, zone)
 	return file, true, err
-}
-
-// issued is the report that number names, as it was issued; not found for a number not issued.
-func issuedOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, number int64) (Snapshot, bool, error) {
-	kept, err := read.PeriodicReportSnapshot(ctx, store.PeriodicReportSnapshotParams{ProjectID: projectID, Number: number})
-	if err != nil || len(kept) == 0 {
-		return Snapshot{}, false, err
-	}
-	var report Snapshot
-	return report, true, json.Unmarshal([]byte(kept[0]), &report)
 }

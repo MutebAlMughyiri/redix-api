@@ -136,13 +136,7 @@ func TestD1_ARemovedEntryLeavesTheSummaryItsAccountAndItsItem(t *testing.T) {
 func TestD1_ARemovedPaymentLeavesWhatItsContractPaid(t *testing.T) {
 	a := approved(t, started)
 	_, removing := a.remover()
-	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"شركة النخيل"}`, a.token)
-	a.takesContracts()
-	a.Ask("POST", a.path+"/contracts", `{"supplierId":"`+testapi.Field(supplier, "id").(string)+`","itemId":"`+a.item+`","value":34000,"isOpenValue":false}`, a.token)
-	var contract string
-	if err := a.Database.Read.QueryRow("SELECT id FROM contracts").Scan(&contract); err != nil {
-		t.Fatal(err)
-	}
+	contract := a.contractOf("شركة النخيل", 34000)
 	payment := a.sent(a.item, contract, 3000)
 	a.approve(payment)
 	paid := func() any {
@@ -158,23 +152,23 @@ func TestD1_ARemovedPaymentLeavesWhatItsContractPaid(t *testing.T) {
 	}
 }
 
-// D1: a removed movement leaves its partner's capital and no longer holds the partner, who may then be deleted.
-func TestD1_ARemovedMovementLeavesItsPartnersCapitalAndNoLongerHoldsThePartner(t *testing.T) {
+// D1, redix-api #193 G16: a removed movement leaves its table's total, and stays in its table, which is not deleted.
+func TestD1_R193_G16_ARemovedMovementLeavesItsTablesTotalAndKeepsItsTable(t *testing.T) {
 	a := approved(t, started)
 	_, removing := a.remover()
-	partner := a.partnerNamed("خالد", "")
-	movement := a.movement(partner, 300, false, true, a.token)
+	table := a.capitalTable("خالد")
+	a.capitalTable("سعد")
+	movement := a.movement(table, 300, false, true, a.token)
 	a.approve(movement)
-	if _, capital := a.Ask("GET", a.path+"/capital", ``, a.token); testapi.Field(capital, "total") != 300.0 {
-		t.Fatalf("capital before: %v", capital)
+	if total, _ := a.capital(a.token); total != 300.0 {
+		t.Fatalf("the capital before: %v", total)
 	}
+	a.refused("DELETE", a.path+"/items/"+a.capitalItem()+"/tables/"+table, ``, a.token, 409, "tableHasEntries")
 	a.removed(movement, removing)
-	if _, capital := a.Ask("GET", a.path+"/capital", ``, a.token); testapi.Field(capital, "total") != 0.0 {
-		t.Errorf("capital after: %v", capital)
+	if total, _ := a.capital(a.token); total != 0.0 {
+		t.Errorf("the capital after: %v", total)
 	}
-	if code, answer := a.Ask("DELETE", a.path+"/partners/"+partner, ``, a.token); code != 200 {
-		t.Errorf("the partner, held no more: %d %v", code, answer)
-	}
+	a.refused("DELETE", a.path+"/items/"+a.capitalItem()+"/tables/"+table, ``, a.token, 409, "tableHasEntries")
 }
 
 // D1: the approvals' and the accounts' histories leave the removed entry's approval.
