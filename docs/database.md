@@ -286,6 +286,8 @@ erDiagram
     lk_account_type ||--o{ accounts : "type"
     lk_history_action ||--o{ history : "action"
     lk_notification_kind ||--o{ notifications : "kind"
+    lk_permission_request_status ||--o{ permission_requests : "status"
+    lk_time_zone ||--o{ project_time_zones : "time_zone"
 ```
 
 ## People and projects
@@ -305,6 +307,9 @@ erDiagram
     users ||--o{ user_default_projects : "user_id"
     projects ||--o{ inactive_members : "project_id"
     users ||--o{ inactive_members : "user_id"
+    projects ||--o| project_time_zones : "project_id"
+    projects ||--o{ permission_requests : "project_id"
+    users ||--o{ permission_requests : "user_id"
 ```
 
 ### users
@@ -546,6 +551,11 @@ erDiagram
     items ||--o{ item_column_sets : "item_id"
     column_sets ||--o{ item_column_sets : "set_id"
     projects ||--o{ payment_methods : "project_id"
+    payment_methods ||--o{ payment_method_accounts : "payment_method_id"
+    accounts ||--o{ payment_method_accounts : "account_id"
+    projects ||--o{ unseen_groups : "project_id"
+    subgroups ||--o{ unseen_groups : "subgroup_id"
+    users ||--o{ unseen_groups : "user_id"
 ```
 
 ### categories
@@ -747,6 +757,9 @@ erDiagram
     attachments ||--o{ documents : "attachment_id"
     projects ||--o{ documents : "project_id"
     users ||--o{ documents : "uploaded_by_user_id"
+    projects ||--o{ unseen_contracts : "project_id"
+    contracts ||--o{ unseen_contracts : "contract_id"
+    users ||--o{ unseen_contracts : "user_id"
 ```
 
 ### suppliers
