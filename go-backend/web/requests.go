@@ -53,7 +53,7 @@ type myPermissionsShown struct {
 	text     string
 	request  users.RequestView
 	asked    bool
-	tables   []entries.OfferedCategory
+	tables   []entries.OfferedLine
 	location *time.Location
 	said     said
 }

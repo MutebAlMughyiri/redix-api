@@ -89,8 +89,9 @@ func TestR129_TheMovementTypeDecidesInOrOutAndAMovementNamesItsChoice(t *testing
 		t.Errorf("the movements: %v", said)
 	}
 	_, purchase, _ := a.entryType()
+	movement := a.movementType()["key"].(string)
 	if code, answer := a.Ask("POST", a.path+"/entries", a.movementBody(uuid.NewString(), partner, 100, false, true, map[string]any{"columnValues": map[string]string{
-		"movementType": purchase}}), a.token); code != 400 || testapi.Field(answer, "code") != "invalidColumnValue" || testapi.Field(answer, "columnKey") != "movementType" {
+		movement: purchase}}), a.token); code != 400 || testapi.Field(answer, "code") != "invalidColumnValue" || testapi.Field(answer, "columnKey") != movement {
 		t.Errorf("a choice of another list: %d %v", code, answer)
 	}
 }

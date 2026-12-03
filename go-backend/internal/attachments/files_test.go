@@ -199,7 +199,7 @@ func TestAContractCarriesItsDocumentsAndKeepingAndLinkingAreInTheHistory(t *test
 	if err := a.Database.Read.QueryRow("SELECT id FROM suppliers WHERE project_id = ? AND is_general_cash = 1", project).Scan(&supplier); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Database.Read.QueryRow("SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ? AND items.type = 2",
+	if err := a.Database.Read.QueryRow("SELECT id FROM items WHERE project_id = ? AND type = 2",
 		project).Scan(&item); err != nil {
 		t.Fatal(err)
 	}

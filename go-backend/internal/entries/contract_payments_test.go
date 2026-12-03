@@ -240,17 +240,28 @@ func TestUC027_NFR04_AC38_1_AC04_1_APaymentThatCannotBeKeptIsRefusedSayingWhy(t 
 	a.refused("POST", route, a.paymentBody(uuid.NewString(), contract, 3000, false, nil), a.token, 409, "projectFinished")
 }
 
+// keysOf is the keys of the columns of set, in their order.
+func (a project) keysOf(set string) []any {
+	a.t.Helper()
+	_, columns := a.Ask("GET", a.columns(set), ``, a.token)
+	var keys []any
+	for _, column := range columns.([]any) {
+		keys = append(keys, testapi.Field(column, "key"))
+	}
+	return keys
+}
+
 // FR-41, FR-38, redix-api #129 R3: a payment is asked its item's required columns when sent, and nothing only a purchase has, a purchase nothing only a
 // payment has; the tables Add entry offers name the columns each asks.
 func TestFR41_R129_R3_APaymentIsAskedItsColumnsAndNothingOnlyAPurchaseHasAndAPurchaseNothingOnlyAPaymentHas(t *testing.T) {
 	a := approved(t, started)
 	contract := a.contractOf("مؤسسة الإتقان", 34000)
-	for _, column := range []string{"unitPrice", "supplier"} {
-		a.Exec("UPDATE item_columns SET is_required = 1 WHERE item_id = ? AND key = ?", a.item, column)
+	for _, column := range []string{"سعر الحبة", "المورد"} {
+		a.requires(testapi.PurchasesSet, column, true)
 	}
 	a.paid(contract, 3000, true, nil)
-	_, key := a.column("المرحلة")
-	a.Exec("UPDATE item_columns SET is_required = 1 WHERE item_id = ? AND key = ?", a.item, key)
+	a.asked("POST", strings.TrimPrefix(a.columns(testapi.PaymentsSet), a.path), map[string]any{"name": "المرحلة", "holds": "text", "isRequired": true, "showInReports": true})
+	key := a.Column(a.token, a.path, testapi.PaymentsSet, "المرحلة")["key"].(string)
 	a.refused("POST", a.path+"/entries", a.paymentBody(uuid.NewString(), contract, 3000, true, nil), a.token, 400, "requiredColumnMissing")
 	a.paid(contract, 3000, true, map[string]any{"columnValues": map[string]string{key: "الدور الأرضي"}})
 	_, categories := a.Ask("GET", a.path+"/entry-tables", ``, a.token)
@@ -263,9 +274,9 @@ func TestFR41_R129_R3_APaymentIsAskedItsColumnsAndNothingOnlyAPurchaseHasAndAPur
 		}
 	}
 	for table, want := range map[string][]any{
-		a.table:  {"description", "supplier", "date", "unitPrice", "quantity", "entryType", "account", "paymentMethod", "attachment", "total", key},
-		contract: {"description", "date", "outsideContract", "account", "paymentMethod", "attachment", "contract", "amount", key}} {
-		if got := asked[table]; !slices.Equal(got, want) {
+		a.table:  a.keysOf(testapi.PurchasesSet),
+		contract: a.keysOf(testapi.PaymentsSet)} {
+		if got := asked[table]; !slices.Equal(got, want) || slices.Contains(got, any(key)) != (table == contract) {
 			t.Errorf("%s asks %v, want %v", table, got, want)
 		}
 	}

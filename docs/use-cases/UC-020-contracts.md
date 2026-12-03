@@ -56,7 +56,7 @@ An amendment is an edit of the terms: the value, open value, unit price, quantit
 | Contracts show in the order added | `contracts.Routes.list` | `TestUC020_EveryChangeIsInTheHistoryADisabledContractStaysListedAndTheOrderIsTheAddingOrder` |
 | Everyone with access reads them; only Finance changes them (BR-31) | `access.ReadProject`, `ManageSettings` | `TestBR31_BR33_AC04_1_WhoReadsAndChangesContracts` |
 | One project's contracts are never another's (BR-33) | `access.Gate.Needs`, the `ContractOf` query, by id and project | `TestBR31_BR33_AC04_1_WhoReadsAndChangesContracts` |
-| A copied project starts with no contracts (AC-05.2) | `structure.Copy` copies only structure | `TestR111_R10_ATemplateHoldsTheTablesAndColumnsAlone` |
+| A project's exported tables carry no contract (redix-api #193 R13) | `projectfile.Export` | `TestR193_R13_R16_ExportedTablesImportedElsewhereAreTheSameAndAddNothingTheSecondTime` |
 | A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `TestBR31_BR33_AC04_1_WhoReadsAndChangesContracts` |
 | FR-31: the contracts show each contract's value, what is paid and what is left, and an overrun, on the Contracts list the app and the web show; a contract's own report has its PDF and workbook, and the all-contracts files went (findings row 285, the owner, 1 Dec 2026) | `contracts.List`, `contracts.Remaining`, `contracts.Overrun` | `contracts.TestFR31_AContractAnswersWhatIsLeftOfItsValueAndAnOverrun` |
 

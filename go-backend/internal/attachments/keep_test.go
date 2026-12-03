@@ -24,8 +24,8 @@ func TestR341_AFileKeptByAChangeNotKeptLeavesNothingOnDisk(t *testing.T) {
 	a := testapi.New(t)
 	person, _ := a.Person("A")
 	project := uuid.Must(uuid.NewV7())
-	a.Exec(`INSERT INTO projects (id, name, start_date, status, rejection_reason, description, is_template, last_entry_number)
-		VALUES (?, 'مشروع A', '2026-11-01', 0, '', '', 0, 0)`, project)
+	a.Exec(`INSERT INTO projects (id, name, start_date, status, rejection_reason, description, last_entry_number)
+		VALUES (?, 'مشروع A', '2026-11-01', 0, '', '', 0)`, project)
 	writer := changes.Writer{Database: a.Database, Clock: a.Clock}
 	files := func() []string {
 		var found []string

@@ -35,9 +35,9 @@ One JSON file. The app names it «{project} - أرشيف {yyyy-MM-dd HH.mm}.json
 
 | Group | Tables | Retrieve |
 | --- | --- | --- |
-| The project's own | `units`, `categories`, `items`, `subgroups`, `item_columns`, `default_columns`, `accounts`, `account_custodians`, `payment_methods`, `payment_method_accounts`, `suppliers`, `supplier_default_items`, `partners`, `partner_users`, `contracts`, `unseen_groups`, `unseen_contracts`, `unseen_partners`, `attachments`, `contract_attachments`, `documents`, `entries`, `expense_details`, `purchase_details`, `revenue_details`, `contractor_payment_details`, `capital_movement_details`, `entry_attachments`, `entry_decisions`, `transfers`, `reconciliations`, `reconciliation_balances`, `notifications`, `notification_entries`: 35 | Replaced, each row as it was |
+| The project's own | `units`, `categories`, `items`, `item_categories`, `subgroups`, `lists`, `list_choices`, `column_sets`, `set_columns`, `column_lists`, `item_column_sets`, `accounts`, `account_custodians`, `payment_methods`, `payment_method_accounts`, `suppliers`, `supplier_default_items`, `partners`, `partner_users`, `contracts`, `unseen_groups`, `unseen_contracts`, `unseen_partners`, `attachments`, `contract_attachments`, `documents`, `entries`, `expense_details`, `entry_accounts`, `entry_payment_methods`, `entry_suppliers`, `revenue_details`, `contractor_payment_details`, `capital_movement_details`, `entry_attachments`, `entry_decisions`, `transfers`, `reconciliations`, `reconciliation_balances`, `notifications`, `notification_entries`: 41 | Replaced, each row as it was |
 | What happened | `history`, `periodic_reports` | Stay: History is never deleted (AC-21.1), an issued report is on paper |
-| The project and who belongs | `projects` with its entry counter, `project_time_zones`, `project_structure_sources`, `project_permissions`, `project_role_names`, `inactive_members`, `permission_requests` | Stay: a removed member is never let back in, the person retrieving keeps their access, no entry number is given twice |
+| The project and who belongs | `projects` with its entry counter, `project_time_zones`, `project_permissions`, `project_role_names`, `inactive_members`, `permission_requests` | Stay: a removed member is never let back in, the person retrieving keeps their access, no entry number is given twice |
 | Shared | `users`, `devices`, `email_codes`, `blocked_installs`, `emails_sent`, `google_codes`, `system_permissions`, `user_default_projects`, `config_values`, `translation_keys`, `translations`, `goose_db_version`, `sqlite_sequence`, the lookups | Never in an archive |
 
 ## How it retrieves
@@ -45,7 +45,7 @@ One JSON file. The app names it «{project} - أرشيف {yyyy-MM-dd HH.mm}.json
 1. The file is read: one that is not JSON, or names another format or version, is `notAnArchive`; an archive of another project is `archiveOfAnotherProject`; one of a newer release than the server's is `newerArchive`.
 2. A scratch database in memory is made at the archive's release by the server's own migrations, checking no foreign key, and filled with the archive's rows; a table, a column or a value its release does not hold is `notAnArchive`. The migrations still to run then bring it, rows and all, to the server's release; rows they cannot bring up are `archiveDoesNotFit` (D7).
 3. A preview answers here.
-4. One transaction empties the 35 tables of the project's rows and fills them with the archive's, only names the schema gives reaching a statement; a row naming what this server lacks, such as a person, is `archiveDoesNotFit`, and nothing is saved. A History line, Retrieve, names when the archive was taken and by whom (`ArchivedAt`, `ArchivedByUserId`). The History net lets the rows of a retrieve pass under it (D9).
+4. One transaction empties the 41 tables of the project's rows and fills them with the archive's, only names the schema gives reaching a statement; a row naming what this server lacks, such as a person, is `archiveDoesNotFit`, and nothing is saved. A History line, Retrieve, names when the archive was taken and by whom (`ArchivedAt`, `ArchivedByUserId`). The History net lets the rows of a retrieve pass under it (D9).
 5. No file is written or removed: the storage keeps every file an archive may name.
 
 «سجل المشروع» shows the two lines under «المشروع»: `archived`, and `retrieved` with the archive's moment under `about`.
@@ -54,15 +54,15 @@ One JSON file. The app names it «{project} - أرشيف {yyyy-MM-dd HH.mm}.json
 
 | Rule | Where | Proven by |
 | --- | --- | --- |
-| AC-58.1: an archive is one JSON file of every row of the project's 44 tables as stored, a bill or a PDF as its attachment's row; taking it writes an Archive line in the taker's name | `archive.Routes.archive` | `TestAC58_1_AnArchiveHoldsEveryRowOfTheProjectAndNamesItsFilesAndWhoTookIt` |
+| AC-58.1: an archive is one JSON file of every row of the project's 49 tables as stored, a bill or a PDF as its attachment's row; taking it writes an Archive line in the taker's name | `archive.Routes.archive` | `TestAC58_1_AnArchiveHoldsEveryRowOfTheProjectAndNamesItsFilesAndWhoTookIt` |
 | AC-58.2: a preview answers when and by whom the archive was taken and seven counts now and after, and changes nothing | `archive.Routes.retrieve` | `TestAC58_2_APreviewCountsNowAndAfterAndChangesNothing` |
-| AC-58.3, AC-58.4, AC-58.9: a retrieve makes the 35 tables the archive's again, and keeps History, the issued reports, the entry counter and the members; «سجل المشروع» says it was retrieved | `archive.override`, `archive.tables` | `TestAC58_9_RetrievedTheProjectIsItsArchiveAgainWhileHistoryReportsAndMembersStay` |
+| AC-58.3, AC-58.4, AC-58.9: a retrieve makes the 41 tables the archive's again, and keeps History, the issued reports, the entry counter and the members; «سجل المشروع» says it was retrieved | `archive.override`, `archive.tables` | `TestAC58_9_RetrievedTheProjectIsItsArchiveAgainWhileHistoryReportsAndMembersStay` |
 | AC-58.5: a file that is no archive, of a newer release, or naming a person the server lacks is refused, and nothing is saved | `archive.opened`, `archive.broughtUp`, `archive.override` | `TestAC58_5_AnArchiveThatCannotRetrieveIsRefusedAndNothingIsSaved` |
 | AC-58.5, R12: another project's archive is refused, naming that project | `archive.Routes.retrieve` | `TestAC58_5_AnotherProjectsArchiveIsRefusedNamingIt` |
 | AC-58.5, R17: a finished project is archived, never retrieved | `archive.Map` | `TestAC58_5_AFinishedProjectIsArchivedNeverRetrieved` |
-| AC-58.6: an archive of an earlier release is brought up by the server's migrations, and retrieves | `db.OpenScratch`, `archive.broughtUp` | `TestAC58_6_AnArchiveOfAnEarlierReleaseIsBroughtUp` |
+| AC-58.6: an archive of an earlier release is brought up by the server's migrations, and retrieves; one of a release before column sets is refused `archiveDoesNotFit` (redix-api #193 D16) | `db.OpenScratch`, `archive.broughtUp` | `TestAC58_6_R193_D16_AnArchiveOfAReleaseBeforeColumnSetsIsRefusedAndOneSinceIsBroughtUp` |
 | AC-58.7: every table of the database is the project's own, kept, or shared with its reason | `archive.tables`, `archive.shared` | `TestAC58_7_EveryTableOfTheDatabaseIsTheProjectsKeptOrShared` |
-| AC-58.8: without `ManageProjectFiles` neither the archive, the retrieve nor UC-071's load answers | `archive.Map`, `projectfile.Map` | `TestAC58_8_WithoutManageProjectFilesNoRouteOfTheProjectsFilesAnswers` |
+| AC-58.8: without `ManageProjectFiles` neither the archive, the retrieve nor UC-071's export and import answers | `archive.Map`, `projectfile.Map` | `TestAC58_8_WithoutManageProjectFilesNoRouteOfTheProjectsFilesAnswers` |
 | redix-api #141 D1: the database failing at any call of the archive or the retrieve answers 500 and changes nothing | `archive` | `TestAFailingDatabaseAtAnyCallOfTheArchiveOrTheRetrieveAnswers500AndChangesNothing` |
 
 ## On the web: Archive and Retrieve (redix-api #175 D3)

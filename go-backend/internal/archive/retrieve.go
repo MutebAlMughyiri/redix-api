@@ -66,6 +66,8 @@ func Retrieve(ctx context.Context, writer changes.Writer, projectID uuid.UUID, c
 		return Retrieval{}, changes.RefuseOver(http.StatusConflict, "archiveOfAnotherProject", "project", archived.Project.Name)
 	case archived.Release > release:
 		return Retrieval{}, changes.Refuse(http.StatusBadRequest, "newerArchive")
+	case archived.Release < firstRelease:
+		return Retrieval{}, changes.Refuse(http.StatusConflict, "archiveDoesNotFit")
 	}
 	rows, err := broughtUp(ctx, archived)
 	if err != nil {
@@ -88,6 +90,10 @@ func Retrieve(ctx context.Context, writer changes.Writer, projectID uuid.UUID, c
 	})
 	return Retrieval{ArchivedAt: archived.ArchivedAt, After: after}, err
 }
+
+// firstRelease is the release whose columns became the project's own (redix-api #193): nothing of an earlier one is converted, so an archive of one
+// is archiveDoesNotFit (D16).
+const firstRelease = 41
 
 // broughtUp is the archive's rows of the tables a retrieve replaces, as the server's release keeps them (D7): put into a scratch database at the
 // archive's release, which the server's own migrations then bring up, its data migrations reaching the archive's rows too. A table, a column or a

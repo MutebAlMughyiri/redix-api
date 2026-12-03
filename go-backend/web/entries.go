@@ -139,7 +139,7 @@ func (s site) entryDetails(w http.ResponseWriter, r *http.Request) {
 // question, "reject" its reason.
 type said struct {
 	notice, refusal, asking string
-	// values fill the notice's places, such as a saved template's name.
+	// values fill the refusal's places, such as the name of the set it is over.
 	values []string
 }
 

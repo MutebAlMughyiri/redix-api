@@ -5,6 +5,7 @@ package projects_test
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 
@@ -51,7 +52,7 @@ func TestUC004_StartingAProjectMakesItsStarterItsManagerWaitingForTheAdmin(t *te
 		t.Fatalf("%d %s", answered.Code, answered.Body)
 	}
 	body := answered.Body.String()
-	for _, want := range []string{`"name":"مشروع A"`, `"status":"pendingApproval"`, `"description":"وصف"`, `"permissions":[]`, `"holdsEntries":false`, `"name":"أ"`} {
+	for _, want := range []string{`"name":"مشروع A"`, `"status":"pendingApproval"`, `"description":"وصف"`, `"permissions":[]`, `"name":"أ"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("%s not in %s", want, body)
 		}
@@ -74,7 +75,6 @@ func TestUC004_AProjectIsRefusedForEachReason(t *testing.T) {
 		`{"name":"مشروع A","startDate":"2026-11-01","units":[""]}`:                                                 "invalidName",
 		`{"name":"مشروع A","startDate":"2026-11-01","units":[],"partners":[""]}`:                                   "invalidName",
 		`{"name":"مشروع A","startDate":"2026-11-01","units":[],"description":"` + strings.Repeat("و", 2001) + `"}`: "invalidDescription",
-		`{"name":"مشروع A","startDate":"2026-11-01","units":[],"structureSourceId":"` + uuid.NewString() + `"}`:    "unknownSource",
 	} {
 		if code, answer := a.Ask("POST", "/projects", body, token); code != 400 || testapi.Field(answer, "code") != want {
 			t.Errorf("%.60s: %d %v, want %s", body, code, answer, want)
@@ -86,7 +86,7 @@ func TestUC004_AProjectIsRefusedForEachReason(t *testing.T) {
 			t.Errorf("%s: %d %v", missing, code, answer)
 		}
 	}
-	if got := a.Count("SELECT count(*) FROM projects WHERE id <> ?", template); got != 0 {
+	if got := a.Count("SELECT count(*) FROM projects"); got != 0 {
 		t.Errorf("%d projects saved", got)
 	}
 }
@@ -140,24 +140,26 @@ func TestUC004_TheListHoldsWhatTheyMayReadAndWhatTheyStarted(t *testing.T) {
 	}
 }
 
-// template is the project a structure is copied from when none was chosen (migration 00004_template).
-const template = "f11ea9ed-0623-ebf7-abff-3f4e8714248a"
-
 // structureOf counts what project holds of each part of a structure, and its general cash supplier.
 func (a api) structureOf(project string) map[string]int {
-	items := "SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ?"
+	items, sets := "SELECT id FROM items WHERE project_id = ?", "SELECT id FROM column_sets WHERE project_id = ?"
 	return map[string]int{
-		"default columns": a.Count("SELECT count(*) FROM default_columns WHERE project_id = ?", project),
 		"categories":      a.Count("SELECT count(*) FROM categories WHERE project_id = ?", project),
 		"items":           a.Count("SELECT count(*) FROM ("+items+")", project),
 		"subgroups":       a.Count("SELECT count(*) FROM subgroups WHERE item_id IN ("+items+")", project),
-		"item columns":    a.Count("SELECT count(*) FROM item_columns WHERE item_id IN ("+items+")", project),
+		"column sets":     a.Count("SELECT count(*) FROM ("+sets+")", project),
+		"columns":         a.Count("SELECT count(*) FROM set_columns WHERE set_id IN ("+sets+")", project),
+		"lists":           a.Count("SELECT count(*) FROM lists WHERE project_id = ?", project),
 		"payment methods": a.Count("SELECT count(*) FROM payment_methods WHERE project_id = ?", project),
 		"general cash":    a.Count("SELECT count(*) FROM suppliers WHERE project_id = ? AND is_general_cash = 1 AND name = 'مورد نقدي عام'", project),
 	}
 }
 
-func TestBR34_ApprovingCopiesTheTemplateTellsTheManagerAndOpensThePermissions(t *testing.T) {
+// startsWith is what a new project holds (redix-api #193 R12): its capital item, with the column set and the list it asks a movement with, and its
+// general cash supplier.
+var startsWith = map[string]int{"categories": 0, "items": 1, "subgroups": 1, "column sets": 1, "columns": 6, "lists": 1, "payment methods": 0, "general cash": 1}
+
+func TestBR34_ApprovingAddsTheGeneralCashSupplierTellsTheManagerAndOpensThePermissions(t *testing.T) {
 	a := newAPI(t)
 	starter, token := a.person("starter", false)
 	adminID, admin := a.person("admin", true)
@@ -173,11 +175,8 @@ func TestBR34_ApprovingCopiesTheTemplateTellsTheManagerAndOpensThePermissions(t 
 	if answered.Code != 200 || answered.Body.Len() != 0 {
 		t.Fatalf("approve: %d %s", answered.Code, answered.Body)
 	}
-	inheritedColumns := a.Count(`SELECT count(*) FROM items JOIN categories ON categories.id = items.category_id
-		JOIN default_columns ON default_columns.project_id = categories.project_id AND default_columns.item_type = items.type WHERE categories.project_id = ?`, template)
-	want := map[string]int{"default columns": 53, "categories": 9, "items": 36, "subgroups": 36, "item columns": inheritedColumns, "payment methods": 0, "general cash": 1}
-	if got := a.structureOf(project); fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Errorf("copied %v, want %v", got, want)
+	if got := a.structureOf(project); fmt.Sprint(got) != fmt.Sprint(startsWith) {
+		t.Errorf("approved, it holds %v, want %v", got, startsWith)
 	}
 	if got := a.Count("SELECT count(*) FROM suppliers WHERE project_id = ? AND created_by_user_id = ?", project, adminID); got != 1 {
 		t.Errorf("the general cash supplier is not in the admin's name")
@@ -194,60 +193,30 @@ func TestBR34_ApprovingCopiesTheTemplateTellsTheManagerAndOpensThePermissions(t 
 	}
 }
 
-// UC-012: a project waiting or rejected has no structure, and starts with the template's once approved.
-func TestUC012_AWaitingOrRejectedProjectHasNoStructureAndAnApprovedOneTheTemplates(t *testing.T) {
+// UC-012, redix-api #193 R12, R14: a project holds its capital item alone from its registration, whatever other projects hold - a registration names
+// no project to copy -; only its approval adds its general cash supplier.
+func TestUC012_R193_R12_R14_AProjectHoldsItsCapitalItemAloneFromItsRegistration(t *testing.T) {
 	a := newAPI(t)
 	_, token := a.person("starter", false)
 	_, admin := a.person("admin", true)
-	none := fmt.Sprint(map[string]int{"default columns": 0, "categories": 0, "items": 0, "subgroups": 0, "item columns": 0, "payment methods": 0, "general cash": 0})
+	waits := maps.Clone(startsWith)
+	waits["general cash"] = 0
 	rejected := a.started(token, false)
-	if got := a.structureOf(rejected); fmt.Sprint(got) != none {
+	if got := a.structureOf(rejected); fmt.Sprint(got) != fmt.Sprint(waits) {
 		t.Errorf("waiting: %v", got)
 	}
-	if code, answer := a.Ask("POST", "/projects/"+rejected+"/reject", `{"reason":"مكرر"}`, admin); code != 200 || fmt.Sprint(a.structureOf(rejected)) != none {
+	if code, answer := a.Ask("POST", "/projects/"+rejected+"/reject", `{"reason":"مكرر"}`, admin); code != 200 || fmt.Sprint(a.structureOf(rejected)) != fmt.Sprint(waits) {
 		t.Errorf("rejected: %d %v, %v", code, answer, a.structureOf(rejected))
 	}
-	waiting := a.started(token, false)
-	if code, answer := a.Ask("POST", "/projects/"+waiting+"/approve", ``, admin); code != 200 || a.structureOf(waiting)["categories"] != 9 {
-		t.Errorf("approved: %d %v, %v", code, answer, a.structureOf(waiting))
-	}
-}
-
-// FR-05, AC-05.2, redix-api #111 R10: a template saved from a project keeps its active categories, their active items and their columns,
-// and a project started from it copies those and nothing else: no payment method, and only the general cash supplier its approval adds.
-func TestFR05_R111_ATemplateGivesItsActiveTablesAndColumnsAndNoPaymentMethod(t *testing.T) {
-	a := newAPI(t)
-	_, token := a.person("starter", false)
-	_, admin := a.person("admin", true)
-	source := a.started(token, false)
-	a.Ask("POST", "/projects/"+source+"/approve", ``, admin)
-	a.Exec("UPDATE categories SET is_active = 0 WHERE id = (SELECT id FROM categories WHERE project_id = ? ORDER BY sort_order LIMIT 1)", source)
-	a.Exec(`UPDATE items SET is_active = 0 WHERE id = (SELECT items.id FROM items JOIN categories ON categories.id = items.category_id
-		WHERE categories.project_id = ? AND categories.is_active = 1 ORDER BY items.id LIMIT 1)`, source)
-	activeItems := `SELECT items.id FROM items JOIN categories ON categories.id = items.category_id
-		WHERE categories.project_id = ? AND categories.is_active = 1 AND items.is_active = 1`
-	want := map[string]int{
-		"default columns": 53,
-		"categories":      a.Count("SELECT count(*) FROM categories WHERE project_id = ? AND is_active = 1", source),
-		"items":           a.Count("SELECT count(*) FROM ("+activeItems+")", source),
-		"subgroups":       a.Count("SELECT count(*) FROM subgroups WHERE item_id IN ("+activeItems+")", source),
-		"item columns":    a.Count("SELECT count(*) FROM item_columns WHERE item_id IN ("+activeItems+")", source),
-		"payment methods": 0,
-		"general cash":    1,
-	}
-	code, answer := a.Ask("POST", "/projects/"+source+"/save-as-template", `{"name":"قالب A"}`, token)
+	source := a.started(token, true)
+	a.ImportTables(token, "/projects/"+source)
+	code, answer := a.Ask("POST", "/projects", `{"name":"مشروع B","startDate":"2026-11-10","units":[],"structureSourceId":"`+source+`"}`, token)
 	if code != 201 {
-		t.Fatalf("save as template: %d %v", code, answer)
+		t.Fatalf("register: %d %v", code, answer)
 	}
-	template := testapi.Field(answer, "id").(string)
-	code, answer = a.Ask("POST", "/projects", `{"name":"مشروع B","startDate":"2026-11-10","units":[],"structureSourceId":"`+template+`"}`, token)
-	if code != 201 {
-		t.Fatalf("start from a source: %d %v", code, answer)
-	}
-	copied := testapi.Field(answer, "id").(string)
-	a.Ask("POST", "/projects/"+copied+"/approve", ``, admin)
-	if got := a.structureOf(copied); fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Errorf("copied %v, want %v", got, want)
+	second := testapi.Field(answer, "id").(string)
+	if code, answer := a.Ask("POST", "/projects/"+second+"/approve", ``, admin); code != 200 || fmt.Sprint(a.structureOf(second)) != fmt.Sprint(startsWith) {
+		t.Errorf("approved: %d %v, %v", code, answer, a.structureOf(second))
 	}
 }
 
@@ -274,8 +243,8 @@ func TestAC52_2_TheAdminRejectsAProjectSayingWhy(t *testing.T) {
 	if got := a.Count("SELECT count(*) FROM notifications WHERE user_id = ? AND kind = 4", starter); got != 1 {
 		t.Errorf("the manager was told %d times", got)
 	}
-	if got := a.structureOf(project)["categories"]; got != 0 {
-		t.Errorf("a rejected project got %d categories", got)
+	if got := a.structureOf(project)["general cash"]; got != 0 {
+		t.Errorf("a rejected project got %d general cash suppliers", got)
 	}
 	if code, answer := a.Ask("POST", "/projects/"+project+"/reject", `{"reason":"مرة ثانية"}`, admin); code != 409 || testapi.Field(answer, "code") != "notPending" {
 		t.Errorf("rejected twice: %d %v", code, answer)

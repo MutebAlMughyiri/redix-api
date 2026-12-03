@@ -29,13 +29,14 @@ type project struct {
 
 func (a *project) path() string { return "/projects/" + a.id }
 
-// started is a new approved project called name, by the same manager, holding the account the sample file names.
+// started is a new approved project called name, by the same manager, holding the account and the supplier the sample file names.
 func (a *project) started(name string) string {
 	a.t.Helper()
 	_, answer := a.Ask("POST", "/projects", `{"name":"`+name+`","startDate":"2026-11-01","units":[]}`, a.token)
 	id := testapi.Field(answer, "id").(string)
 	a.Ask("POST", "/projects/"+id+"/approve", ``, a.admin)
 	a.Ask("POST", "/projects/"+id+"/accounts", `{"name":"حساب المؤسسة","type":"bank"}`, a.token)
+	a.Ask("POST", "/projects/"+id+"/suppliers", `{"name":"شركة النخيل","vatNumber":"388107183989343","mobile":""}`, a.token)
 	return id
 }
 
@@ -48,7 +49,7 @@ func loaded(t *testing.T) *project {
 	a.Exec(`INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, 'ApproveProjects')`, uuid.NewString(), adminID)
 	a.admin = admin
 	a.id = a.started("مشروع الاختبار")
-	sample, err := os.ReadFile("testdata/project.json")
+	sample, err := os.ReadFile("../projectfile/testdata/project.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +271,7 @@ func TestAC58_9_RetrievedTheProjectIsItsArchiveAgainWhileHistoryReportsAndMember
 		t.Fatal("the archive does not hold the project's entries")
 	}
 
-	a.Ask("POST", a.path()+"/categories", `{"name":"الحديد"}`, a.token)
+	a.Ask("POST", a.path()+"/categories", `{"name":"الحديد","isRevenue":false}`, a.token)
 	_, listed := a.Ask("GET", a.path()+"/documents", ``, a.token)
 	document := testapi.Field(listed.([]any)[0], "id").(string)
 	a.Ask("DELETE", a.path()+"/documents/"+document, ``, a.token)
@@ -331,29 +332,24 @@ func TestAC58_2_APreviewCountsNowAndAfterAndChangesNothing(t *testing.T) {
 	a.unchanged(t, rows, lines)
 }
 
-// UC-073 AC-58.6, D7: an archive taken on an earlier release is brought to the server's by its own migrations, and retrieves.
-func TestAC58_6_AnArchiveOfAnEarlierReleaseIsBroughtUp(t *testing.T) {
+// UC-073 AC-58.6, redix-api #193 D16: an archive taken before the release whose columns became the project's own is refused, since nothing of it is
+// converted; one of that release is brought to the server's by its own migrations, and retrieves.
+func TestAC58_6_R193_D16_AnArchiveOfAReleaseBeforeColumnSetsIsRefusedAndOneSinceIsBroughtUp(t *testing.T) {
 	a := loaded(t)
-	archived := redescribed(t, a.taken(), func(described map[string]any) {
-		described["release"] = 8
-		tables := described["tables"].(map[string]any)
-		var held []any
-		for _, permission := range tables["project_permissions"].([]any) {
-			if permission.(map[string]any)["permission"] != "ManageProjectFiles" {
-				held = append(held, permission)
-			}
-		}
-		tables["project_permissions"] = held
-		// Release 8 kept whether an item's column was hidden, which 00039 dropped (redix-api #111 D7): an archive of then holds it.
-		for _, column := range tables["item_columns"].([]any) {
-			column.(map[string]any)["is_hidden"] = 0
-		}
-	})
+	ofRelease := func(release int) []byte {
+		return redescribed(t, a.taken(), func(described map[string]any) { described["release"] = release })
+	}
 	taken := a.rowsNow()
-	a.Ask("POST", a.path()+"/categories", `{"name":"الحديد"}`, a.token)
-
-	if code, answer := a.retrieved(archived, false, a.token); code != 200 {
-		t.Fatalf("retrieve: %d %v", code, answer)
+	older, since := ofRelease(40), ofRelease(41)
+	a.Ask("POST", a.path()+"/categories", `{"name":"الحديد","isRevenue":false}`, a.token)
+	if code, answer := a.retrieved(older, false, a.token); code != 409 || answer["code"] != "archiveDoesNotFit" {
+		t.Errorf("an archive of release 40: %d %v", code, answer)
+	}
+	if slices.Equal(a.rowsNow()["categories"], taken["categories"]) {
+		t.Error("the refused archive replaced the categories")
+	}
+	if code, answer := a.retrieved(since, false, a.token); code != 200 {
+		t.Fatalf("an archive of release 41: %d %v", code, answer)
 	}
 	if !slices.Equal(a.rowsNow()["categories"], taken["categories"]) || !slices.Equal(a.rowsNow()["entries"], taken["entries"]) {
 		t.Error("the project is not its archive")
@@ -450,8 +446,8 @@ func lean(t *testing.T) *project {
 	a := &project{API: testapi.New(t), t: t}
 	manager, token := a.Person("محمد")
 	a.token, a.id = token, uuid.Must(uuid.NewV7()).String()
-	a.Exec(`INSERT INTO projects (id, name, start_date, status, rejection_reason, description, is_template, last_entry_number)
-		VALUES (?, 'مشروع صغير', '2026-11-01', 0, '', '', 0, 0)`, a.id)
+	a.Exec(`INSERT INTO projects (id, name, start_date, status, rejection_reason, description, last_entry_number)
+		VALUES (?, 'مشروع صغير', '2026-11-01', 0, '', '', 0)`, a.id)
 	a.Exec(`INSERT INTO project_permissions (id, project_id, user_id, permission) VALUES (?, ?, ?, 'ManageProjectFiles')`, uuid.NewString(), a.id, manager)
 	a.Exec(`INSERT INTO categories (id, project_id, name, sort_order, is_active) VALUES (?, ?, 'الأرض', 0, 1)`, uuid.NewString(), a.id)
 	return a

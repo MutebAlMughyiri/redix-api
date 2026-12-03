@@ -34,10 +34,10 @@ SELECT * FROM entries WHERE project_id = ? AND status = 1 ORDER BY created_at, n
 UPDATE projects SET last_entry_number = last_entry_number + 1 WHERE id = ? RETURNING last_entry_number;
 
 -- name: SaveEntry :exec
-INSERT INTO entries (id, project_id, kind, status, entry_date, amount, account_id, description, created_by_user_id, created_at, approved_at, column_values, number)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO entries (id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, status = excluded.status, entry_date = excluded.entry_date, amount = excluded.amount,
-    account_id = excluded.account_id, description = excluded.description, approved_at = excluded.approved_at, column_values = excluded.column_values;
+    description = excluded.description, approved_at = excluded.approved_at, column_values = excluded.column_values;
 
 -- name: RemoveEntry :exec
 DELETE FROM entries WHERE id = ?;
@@ -46,9 +46,18 @@ DELETE FROM entries WHERE id = ?;
 -- The expense details of the entries named, a JSON list of the project's own ids (#87).
 SELECT expense_details.* FROM json_each(sqlc.arg(entries)) AS named CROSS JOIN expense_details ON expense_details.entry_id = named.value;
 
--- name: PurchaseDetailsOf :many
--- The purchase details of the entries named, a JSON list of the project's own ids (#87).
-SELECT purchase_details.* FROM json_each(sqlc.arg(entries)) AS named CROSS JOIN purchase_details ON purchase_details.entry_id = named.value;
+-- name: EntryAccountsOf :many
+-- The accounts of the entries named, a JSON list of the project's own ids; an entry with none has no row (redix-api #193 R8).
+SELECT entry_accounts.* FROM json_each(sqlc.arg(entries)) AS named CROSS JOIN entry_accounts ON entry_accounts.entry_id = named.value;
+
+-- name: EntryPaymentMethodsOf :many
+-- The payment methods of the entries named, a JSON list of the project's own ids; an entry with none has no row (redix-api #193 R8).
+SELECT entry_payment_methods.* FROM json_each(sqlc.arg(entries)) AS named
+CROSS JOIN entry_payment_methods ON entry_payment_methods.entry_id = named.value;
+
+-- name: EntrySuppliersOf :many
+-- The suppliers of the entries named, a JSON list of the project's own ids; an entry with none has no row (redix-api #193 R8).
+SELECT entry_suppliers.* FROM json_each(sqlc.arg(entries)) AS named CROSS JOIN entry_suppliers ON entry_suppliers.entry_id = named.value;
 
 -- name: PaymentDetailsOf :many
 -- The contractor payment details of the entries named, a JSON list of the project's own ids (#87).
@@ -80,10 +89,16 @@ SELECT EXISTS (SELECT 1 FROM entry_attachments JOIN attachments ON attachments.i
 SELECT * FROM attachments WHERE id = sqlc.arg(id) AND project_id = sqlc.arg(project_id);
 
 -- name: AddExpenseDetails :exec
-INSERT INTO expense_details (entry_id, item_id, subgroup_id, payment_method_id) VALUES (?, ?, ?, ?);
+INSERT INTO expense_details (entry_id, item_id, subgroup_id) VALUES (?, ?, ?);
 
--- name: AddPurchaseDetails :exec
-INSERT INTO purchase_details (entry_id, supplier_id) VALUES (?, ?);
+-- name: AddEntryAccount :exec
+INSERT INTO entry_accounts (entry_id, account_id) VALUES (?, ?);
+
+-- name: AddEntryPaymentMethod :exec
+INSERT INTO entry_payment_methods (entry_id, payment_method_id) VALUES (?, ?);
+
+-- name: AddEntrySupplier :exec
+INSERT INTO entry_suppliers (entry_id, supplier_id) VALUES (?, ?);
 
 -- name: AddPaymentDetails :exec
 INSERT INTO contractor_payment_details (entry_id, contract_id, is_outside_contract) VALUES (?, ?, ?);
@@ -100,8 +115,14 @@ INSERT INTO entry_attachments (entry_id, attachment_id, role) VALUES (?, ?, ?);
 -- name: RemoveExpenseDetails :exec
 DELETE FROM expense_details WHERE entry_id = ?;
 
--- name: RemovePurchaseDetails :exec
-DELETE FROM purchase_details WHERE entry_id = ?;
+-- name: RemoveEntryAccount :exec
+DELETE FROM entry_accounts WHERE entry_id = ?;
+
+-- name: RemoveEntryPaymentMethod :exec
+DELETE FROM entry_payment_methods WHERE entry_id = ?;
+
+-- name: RemoveEntrySupplier :exec
+DELETE FROM entry_suppliers WHERE entry_id = ?;
 
 -- name: RemovePaymentDetails :exec
 DELETE FROM contractor_payment_details WHERE entry_id = ?;
@@ -223,10 +244,11 @@ SELECT translations.value FROM translations JOIN translation_keys ON translation
 WHERE translation_keys.key = ? AND translations.language = 'ar';
 
 -- name: RegisterNames :many
--- The names a report's list columns choose from: the project's suppliers and accounts by name, its payment methods in their order.
-SELECT 'supplier' AS register, suppliers.name, 0 AS place FROM suppliers WHERE suppliers.project_id = sqlc.arg(project_id)
-UNION ALL SELECT 'account', accounts.name, 0 FROM accounts WHERE accounts.project_id = sqlc.arg(project_id)
-UNION ALL SELECT 'paymentMethod', payment_methods.name, payment_methods.sort_order FROM payment_methods WHERE payment_methods.project_id = sqlc.arg(project_id)
+-- The names a report's list columns choose from, each under what a column holding it holds (lk_column_holds): the project's suppliers and accounts
+-- by name, its payment methods in their order.
+SELECT 8 AS register, suppliers.name, 0 AS place FROM suppliers WHERE suppliers.project_id = sqlc.arg(project_id)
+UNION ALL SELECT 9, accounts.name, 0 FROM accounts WHERE accounts.project_id = sqlc.arg(project_id)
+UNION ALL SELECT 10, payment_methods.name, payment_methods.sort_order FROM payment_methods WHERE payment_methods.project_id = sqlc.arg(project_id)
 ORDER BY 1, 3, 2 COLLATE names;
 
 -- name: EntryTablesOf :many
@@ -243,11 +265,18 @@ SELECT table_id FROM entry_tables WHERE entry_id = sqlc.arg(entry_id);
 SELECT EXISTS (SELECT 1 FROM entry_tables WHERE entry_tables.entry_id = sqlc.arg(entry_id) AND entry_tables.table_id IN (
     SELECT table_id FROM unseen_tables WHERE unseen_tables.user_id = sqlc.arg(user_id) AND unseen_tables.project_id = sqlc.arg(project_id))) AS hidden;
 
--- name: EntriesHoldingColumn :many
--- The entries of an item - its expenses and purchases, and its contracts' payments - holding a value of the column key: what deleting that column
--- takes the value off (redix-api #111 R6).
+-- name: EntriesOfSet :many
+-- The entries in the tables whose item points at the set - its groups' expenses and revenue, its contracts' payments, the capital item's partners'
+-- movements -: what removing a column of the set takes its value off, or leaves as it was (redix-api #193 R7, D2).
 SELECT entries.* FROM entries WHERE entries.id IN (
-    SELECT expense_details.entry_id FROM expense_details WHERE expense_details.item_id = sqlc.arg(item_id)
+    SELECT expense_details.entry_id FROM expense_details JOIN item_column_sets ON item_column_sets.item_id = expense_details.item_id
+    WHERE item_column_sets.set_id = sqlc.arg(set_id) AND item_column_sets.is_contracts = 0
+        AND expense_details.entry_id NOT IN (SELECT contractor_payment_details.entry_id FROM contractor_payment_details)
     UNION SELECT contractor_payment_details.entry_id FROM contractor_payment_details JOIN contracts ON contracts.id = contractor_payment_details.contract_id
-    WHERE contracts.item_id = sqlc.arg(item_id))
-AND json_type(entries.column_values, '$."' || CAST(sqlc.arg(key) AS TEXT) || '"') IS NOT NULL ORDER BY entries.id;
+        JOIN item_column_sets ON item_column_sets.item_id = contracts.item_id WHERE item_column_sets.set_id = sqlc.arg(set_id) AND item_column_sets.is_contracts = 1
+    UNION SELECT revenue_details.entry_id FROM revenue_details JOIN item_column_sets ON item_column_sets.item_id = revenue_details.item_id
+    WHERE item_column_sets.set_id = sqlc.arg(set_id)
+    UNION SELECT capital_movement_details.entry_id FROM capital_movement_details JOIN partners ON partners.id = capital_movement_details.partner_id
+        JOIN items ON items.project_id = partners.project_id AND items.type = 6 JOIN item_column_sets ON item_column_sets.item_id = items.id
+    WHERE item_column_sets.set_id = sqlc.arg(set_id))
+ORDER BY entries.id;

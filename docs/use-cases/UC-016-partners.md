@@ -10,7 +10,7 @@
 
 A partner belongs to one project (BR-33), so someone who is a partner in two projects has two rows. A row of `partner_users` is the login whose capital this is, and no row means a partner with no login, as partner C who withdrew; the answer's `userId` is empty then. The row points at the login, so the database refuses one that names nobody (findings row 214), and a unique index holds one login to one partner in a project. A deleted partner's row goes with the delete, so the login may be another partner's.
 
-Who sees a partner is their table's tick on each person's Permissions (redix-api #184), a partner always seeing their own by this link, so an accountant who sees the figures is never taken for a partner. Partners are not copied from an earlier project, because only the structure is (AC-05.2).
+Who sees a partner is their table's tick on each person's Permissions (redix-api #184), a partner always seeing their own by this link, so an accountant who sees the figures is never taken for a partner.
 
 ## Endpoints
 
@@ -57,7 +57,7 @@ Who sees a partner is their table's tick on each person's Permissions (redix-api
 | Findings row 214: a login given, changed or taken in an edit is a line of its own, read from `partner_users`; the login given when a partner is added is part of the partner's added line, which names no login, as `entries.partnerLine.Login` says; rows written before keep reading as they did | `entries.Routes.partnerHistory`, `partners.Routes.add`, `Edit` | `TestR214_APartnerAddedWithALoginIsOneLineAndTakingTheLoginAwayIsALineWithNone`, `TestUC101_EachPartnerActionAndApprovedCapitalMovementIsALineNewestFirst` |
 | Only Finance changes partners | `access.ManageSettings` | `TestUC016_BR33_AC04_1_OnlyFinanceChangesTheProjectsOwnPartnersWhileItIsNotFinished` |
 | One project's partners are never another's (BR-33) | `access.Gate.Needs`, `partners.kept` | `TestUC016_BR33_AC04_1_OnlyFinanceChangesTheProjectsOwnPartnersWhileItIsNotFinished` |
-| A project takes no partner from its template, only those it was registered with (AC-05.2, redix-api #111 R10) | `structure.CopyInto` copies only tables and columns | `TestR111_R10_ATemplateHoldsTheTablesAndColumnsAlone` |
+| A project starts with the partners it was registered with, and no other (redix-api #193 R12) | `projects.declaredPartners` | `TestUC109_PartnersDeclaredWithANewProjectBecomeTablesOfItsRasAlMalInTheirOrderOnceApproved` |
 | A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `TestUC016_BR33_AC04_1_OnlyFinanceChangesTheProjectsOwnPartnersWhileItIsNotFinished` |
 | Findings row 199: someone else's draft keeps a partner from being deleted and says whose; the caller's own drafts are deleted with them | `partners.deletable`, `partners.Routes.delete` | `TestRow199_SomeoneElsesDraftHoldsThePartnerAndSaysWhoseWhileTheCallersOwnDraftsGoWithThem` |
 | Findings row 202: a delete that would take the caller's own drafts needs `DeleteEntries` too | `partners.deletable` | `TestRow202_ADeleteThatTakesTheCallersOwnDraftsNeedsDeleteEntriesTooWhileOneWithNoDraftOfTheirsDoesNot` |

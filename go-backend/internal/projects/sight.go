@@ -36,7 +36,6 @@ type View struct {
 	Permissions     []access.Permission `json:"permissions"`
 	RoleName        string              `json:"roleName"`
 	IsInactive      bool                `json:"isInactive"`
-	HoldsEntries    bool                `json:"holdsEntries"`
 	TimeZone        string              `json:"timeZone"`
 	UTCOffset       int                 `json:"utcOffsetMinutes"`
 	// UnseenTables are the tables unticked for the person, the groups and contracts they do not see (#106 D9).
@@ -54,7 +53,6 @@ type sight struct {
 	access    access.Access
 	roleNames map[uuid.UUID]string
 	inactive  map[uuid.UUID]bool
-	holding   map[uuid.UUID]bool
 	zones     map[uuid.UUID]string
 	now       time.Time
 }
@@ -81,16 +79,11 @@ func sightOf(ctx context.Context, read *store.Queries, book *access.Book, now ti
 	if err != nil {
 		return sight{}, err
 	}
-	holding, err := read.ProjectsHoldingEntries(ctx)
-	if err != nil {
-		return sight{}, err
-	}
 	chosen, err := read.ChosenTimeZones(ctx)
 	if err != nil {
 		return sight{}, err
 	}
-	s := sight{access: held, roleNames: map[uuid.UUID]string{}, inactive: map[uuid.UUID]bool{}, holding: map[uuid.UUID]bool{}, zones: map[uuid.UUID]string{},
-		now: now}
+	s := sight{access: held, roleNames: map[uuid.UUID]string{}, inactive: map[uuid.UUID]bool{}, zones: map[uuid.UUID]string{}, now: now}
 	for _, row := range chosen {
 		s.zones[row.ProjectID] = row.TimeZone
 	}
@@ -99,9 +92,6 @@ func sightOf(ctx context.Context, read *store.Queries, book *access.Book, now ti
 	}
 	for _, id := range inactive {
 		s.inactive[id] = true
-	}
-	for _, id := range holding {
-		s.holding[id] = true
 	}
 	return s, nil
 }
@@ -117,7 +107,7 @@ func (s sight) view(project store.Project, units []store.Unit) View {
 	}
 	return View{ID: project.ID, Name: project.Name, StartDate: project.StartDate, Status: statusNames[project.Status], RejectionReason: project.RejectionReason,
 		Description: project.Description, Units: views, Permissions: permissions, RoleName: s.roleNames[project.ID], IsInactive: s.inactive[project.ID],
-		HoldsEntries: s.holding[project.ID], TimeZone: s.zoneOf(project.ID), UTCOffset: zones.OffsetMinutes(s.zoneOf(project.ID), s.now),
+		TimeZone: s.zoneOf(project.ID), UTCOffset: zones.OffsetMinutes(s.zoneOf(project.ID), s.now),
 		UnseenTables: s.access.UnseenIn(project.ID)}
 }
 
@@ -141,9 +131,6 @@ func List(ctx context.Context, read *store.Queries, book *access.Book, now time.
 	}
 	var views []View
 	for _, project := range projects {
-		if project.IsTemplate {
-			continue
-		}
 		approved := project.Status == active || project.Status == finished
 		if seen.access.Holds(project.ID, access.ReadProject) || (isTheirs[project.ID] && (!approved || seen.inactive[project.ID])) {
 			views = append(views, seen.view(project, unitsOf[project.ID]))

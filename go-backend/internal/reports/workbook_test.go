@@ -25,16 +25,16 @@ import (
 // formulas worked out.
 
 // descriptionColumn is «الوصف», the first column of a table here, as of every table but رأس المال's (redix-api #129).
-var descriptionColumn = entries.ReportColumn{Key: "description", Name: "الوصف", DataType: structure.Text, Choices: []entries.ReportChoice{}}
+var descriptionColumn = entries.ReportColumn{Name: "الوصف", Holds: structure.Description, Choices: []entries.ReportChoice{}}
 
 // purchaseColumns are five columns of a purchase table, as an item's own: the description, the date, the supplier, the unit price and the
 // quantity.
-var purchaseColumns = []entries.ReportColumn{descriptionColumn, {Key: "date", Name: "التاريخ", DataType: structure.Date, IsRequired: true},
-	{Key: "supplier", Name: "المورد", DataType: structure.List, Choices: []entries.ReportChoice{{Name: "شركة النخيل"}}},
-	{Key: "unitPrice", Name: "سعر الحبة", DataType: structure.Amount}, {Key: "quantity", Name: "العدد", DataType: structure.Number}}
+var purchaseColumns = []entries.ReportColumn{descriptionColumn, {Name: "التاريخ", Holds: structure.EntryDate, IsRequired: true},
+	{Name: "المورد", Holds: structure.Supplier, Choices: []entries.ReportChoice{{Name: "شركة النخيل"}}},
+	{Name: "سعر الحبة", Holds: structure.Money}, {Name: "العدد", Holds: structure.Number}}
 
 // dateColumns are the two columns revenue, a payment or a partner's money prints here: its description and its date.
-var dateColumns = []entries.ReportColumn{descriptionColumn, {Key: "date", Name: "التاريخ", DataType: structure.Date, IsRequired: true}}
+var dateColumns = []entries.ReportColumn{descriptionColumn, {Name: "التاريخ", Holds: structure.EntryDate, IsRequired: true}}
 
 func amountOf(amount float64) fixed.Number { return fixed.Number(math.Round(amount * 10000)) }
 
@@ -304,7 +304,7 @@ func TestAC_46_7_UC_109_TheRevenueSideIsEachRevenueCategoryInTheStructuresOrderR
 	sales.Type = structure.Sale
 	report := reportOf(capital, refunds, sales)
 	report.RevenueCategories = []CategoryTotal{category("رأس المال", structure.Capital, capital), category("استرجاع ضرائب", structure.VatRefund, refunds),
-		category("فلوس البيع المودعة بالحساب", structure.Sale, sales)}
+		category("فلوس البيع المودعة بالحساب", structure.Sale, sales), category("إيجارات", structure.OtherRevenue)}
 	book := periodicWorkbook(t, report)
 	book.want(book.text("استرجاع الضرائب", "D2"), "المبلغ", "the refunds' amount")
 	book.want(book.number("استرجاع الضرائب", "D5"), 300.0, "the refunds' total")
@@ -317,9 +317,11 @@ func TestAC_46_7_UC_109_TheRevenueSideIsEachRevenueCategoryInTheStructuresOrderR
 	book.want(book.number(summaryName, "B11"), 300.0, "B11")
 	book.want(book.text(summaryName, "A12"), "فلوس البيع المودعة بالحساب", "A12")
 	book.want(strings.ToUpper(book.style(summaryName, "A12").Font.Color), "B7B7B7", "the sales are muted")
-	book.want(book.text(summaryName, "A13"), "مجموع الايرادات", "A13")
-	book.want(book.number(summaryName, "B13"), 1800.0, "B13")
-	book.want(book.number(summaryName, "B15"), 800.0, "the revenue without the sales")
+	book.want(book.text(summaryName, "A13"), "إيجارات", "A13")
+	book.want(strings.ToUpper(book.style(summaryName, "A13").Font.Color) == "B7B7B7", false, "a category with no item yet is muted")
+	book.want(book.text(summaryName, "A14"), "مجموع الايرادات", "A14")
+	book.want(book.number(summaryName, "B14"), 1800.0, "B14")
+	book.want(book.number(summaryName, "B16"), 800.0, "the revenue without the sales")
 }
 
 func TestR129_TheSheetsFollowTheSummarysReadingOrderAndTheHiddenListsSheetIsLast(t *testing.T) {
@@ -364,7 +366,7 @@ func printAreaOf(book opened, sheet string) string {
 }
 
 func TestR129_EverySheetPrintsOnA4OneWideWithTheProjectAndReportNumberAtItsFootAndAcrossThePageFromEightColumns(t *testing.T) {
-	wide := append(slices.Clone(purchaseColumns), entries.ReportColumn{Key: "account", Name: "الحساب", DataType: structure.List, IsRequired: true,
+	wide := append(slices.Clone(purchaseColumns), entries.ReportColumn{Name: "الحساب", Holds: structure.Account, IsRequired: true,
 		Choices: []entries.ReportChoice{{Name: "حساب المؤسسة"}}})
 	narrow := item("الرسوم", "الرسوم والفواتير", subgroup("", row(100, "R1")))
 	line := row(30, "B1")

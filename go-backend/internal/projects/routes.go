@@ -58,7 +58,7 @@ func (p Routes) list(w http.ResponseWriter, r *http.Request, caller access.Calle
 }
 
 // create starts a project, which waits for the admin, with the one starting it as its manager (UC-004): invalidName, invalidDescription or
-// unitNameTaken (400) for what was typed, unknownSource (400) for a structure source they may not read; 201 with it.
+// unitNameTaken (400) for what was typed; 201 with it.
 func (p Routes) create(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request Start
 	if !web.Read(w, r, &request) {

@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
 )
 
@@ -103,10 +104,44 @@ func (r Request) kept() web.Ordered {
 
 func (r Request) description() string { return strings.TrimSpace(r.Description) }
 
+// gives says whether the entry gives column something: the fact it holds, or a value under its key. The date, the amount and inside or outside the
+// contract are always given.
+func (r Request) gives(column structure.Column) bool {
+	switch column.Holds {
+	case structure.EntryDate, structure.EntryAmount, structure.Agreement:
+		return true
+	case structure.Description:
+		return r.description() != ""
+	case structure.Supplier:
+		return r.SupplierID != uuid.Nil
+	case structure.Account:
+		return r.AccountID != uuid.Nil
+	case structure.PaymentMethod:
+		return r.PaymentMethodID != uuid.Nil
+	case structure.File:
+		return r.AttachmentID != uuid.Nil
+	default:
+		return strings.TrimSpace(r.ColumnValues.Values[column.Key]) != ""
+	}
+}
+
+// givesMoreThan says whether the entry gives a fact none of columns, those it is asked, holds.
+func (r Request) givesMoreThan(columns []structure.Column) bool {
+	facts := map[structure.Holds]bool{structure.Description: r.description() != "", structure.Supplier: r.SupplierID != uuid.Nil,
+		structure.Account: r.AccountID != uuid.Nil, structure.PaymentMethod: r.PaymentMethodID != uuid.Nil, structure.File: r.AttachmentID != uuid.Nil,
+		structure.Agreement: r.IsOutsideContract}
+	for what, given := range facts {
+		if _, asked := structure.Held(columns, what); given && !asked {
+			return true
+		}
+	}
+	return false
+}
+
 // fields is an entry as History keeps it, under the C# property names.
 func fields(entry store.Entry) map[string]any {
 	return map[string]any{"ProjectId": entry.ProjectID, "Number": entry.Number, "Kind": entry.Kind, "Status": entry.Status, "EntryDate": entry.EntryDate,
-		"Amount": entry.Amount, "AccountId": entry.AccountID, "Description": entry.Description, "ColumnValues": entry.ColumnValues,
+		"Amount": entry.Amount, "Description": entry.Description, "ColumnValues": entry.ColumnValues,
 		"CreatedByUserId": entry.CreatedByUserID, "CreatedAt": entry.CreatedAt, "ApprovedAt": entry.ApprovedAt}
 }
 

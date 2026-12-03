@@ -20,7 +20,7 @@ import (
 // what it was done to with no table read.
 func TestR4_EveryThingNamesItsRecordFromHistorysOwnValues(t *testing.T) {
 	account, other, partner, supplier, item, entry, file, contract := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	sara := uuid.New()
+	sara, set, list := uuid.New(), uuid.New(), uuid.New()
 	line := func(table string, id uuid.UUID, after string) store.History {
 		return store.History{TableName: table, RecordID: id, Action: "Create", Before: `{}`, After: after}
 	}
@@ -33,6 +33,8 @@ func TestR4_EveryThingNamesItsRecordFromHistorysOwnValues(t *testing.T) {
 		line("Items", item, `{"Name":"التسليح"}`),
 		line("Entries", entry, `{"Number":312,"Description":"خرسانة","Amount":4250.0000}`),
 		line("Attachments", file, `{"FileName":"invoice.jpg"}`),
+		line("ColumnSets", set, `{"Name":"أعمدة الحديد"}`),
+		line("Lists", list, `{"Name":"اللون"}`),
 		line("Contracts", contract, `{"SupplierId":`+of(supplier)+`,"ItemId":`+of(item)+`,"Value":10000.0000}`),
 	}, map[uuid.UUID]string{sara: "سارة"})
 	money := func(text string) fixed.Number {
@@ -63,7 +65,11 @@ func TestR4_EveryThingNamesItsRecordFromHistorysOwnValues(t *testing.T) {
 		{line("ProjectRoleNames", uuid.New(), `{"UserId":`+of(sara)+`,"RoleName":"محاسب"}`), described{name: "محاسب", about: "سارة"}},
 		{line("ChosenPartners", uuid.New(), `{"UserId":`+of(sara)+`,"PartnerId":`+of(partner)+`}`), described{name: "زيد", about: "سارة"}},
 		{line("ProjectTimeZones", uuid.New(), `{"TimeZone":"Asia/Dubai"}`), described{name: "Asia/Dubai"}},
-		{line("ProjectStructureSources", uuid.New(), `{"SourceProjectId":`+of(uuid.New())+`}`), described{}},
+		{line("ColumnSets", set, `{}`), described{name: "أعمدة الحديد"}},
+		{line("SetColumns", uuid.New(), `{"Name":"الوزن","SetId":`+of(set)+`}`), described{name: "الوزن", about: "أعمدة الحديد"}},
+		{line("Lists", list, `{}`), described{name: "اللون"}},
+		{line("ListChoices", uuid.New(), `{"Name":"أحمر","ListId":`+of(list)+`}`), described{name: "أحمر", about: "اللون"}},
+		{line("EntryAccounts", entry, `{"AccountId":`+of(account)+`}`), described{name: "312", about: "خرسانة", amount: money("4250")}},
 	} {
 		var got described
 		things[c.line.TableName].describe(&got, known.ownValues(c.line), known)

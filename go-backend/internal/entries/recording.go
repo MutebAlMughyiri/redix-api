@@ -18,8 +18,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/google/uuid"
 )
@@ -131,27 +131,61 @@ func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, 
 	if err != nil {
 		return Request{}, err
 	}
-	itemID, err := itemOf(c, entry, known)
+	item, columns, err := askedOf(c, entry, known)
 	if err != nil {
 		return Request{}, err
 	}
-	values := web.Ordered{}
-	if err := values.UnmarshalJSON([]byte(entry.ColumnValues)); err != nil {
+	typed, err := known.given(entry)
+	if err != nil {
 		return Request{}, err
 	}
-	amount, _ := fixed.TypedIn(entry.Amount.String())
-	typed := Request{ID: entry.ID, ItemID: itemID, TableID: known.tableOf(entry), Date: entry.EntryDate, Amount: amount, AccountID: entry.AccountID,
-		PaymentMethodID: known.expenses[entry.ID].PaymentMethodID, Description: entry.Description, ColumnValues: values,
-		SupplierID: known.purchases[entry.ID].SupplierID, IsOutsideContract: known.payments[entry.ID].IsOutsideContract}
-	t, err := tableOf(c, typed)
-	var refused changes.Refusal
-	if err != nil && !errors.As(err, &refused) {
-		return Request{}, err
+	typed.ItemID = item.ID
+	return typed.askedFor(columns), nil
+}
+
+// askedOf is the item entry went into and the columns an entry of its kind is asked there now: an expense's or a revenue's item, or the project's
+// capital item for a partner's money.
+func askedOf(c changes.Change, entry store.Entry, known facts) (structure.Item, []structure.Column, error) {
+	items, err := structure.ItemsOf(c.Ctx, c.Q, entry.ProjectID)
+	columns, columnsErr := structure.ColumnsOf(c.Ctx, c.Q, entry.ProjectID)
+	if err := errors.Join(err, columnsErr); err != nil {
+		return structure.Item{}, nil, err
 	}
-	if err == nil && t.sign(typed) == structure.Minus && entry.Amount < 0 {
-		typed.Amount, _ = fixed.TypedIn((-entry.Amount).String())
+	at := slices.IndexFunc(items, func(item structure.Item) bool { return known.isIn(entry, item) })
+	if at < 0 {
+		return structure.Item{}, nil, nil
 	}
-	return typed, nil
+	return items[at], askedIn(columns, items[at], entry.Kind), nil
+}
+
+// askedFor is the entry holding only what columns ask, its amount as typed: a credit note's without the minus, as Add entry shows it. What a column
+// removed since held stays on the entry kept, not on the one typed again (D2).
+func (r Request) askedFor(columns []structure.Column) Request {
+	asked := Request{ID: r.ID, ItemID: r.ItemID, TableID: r.TableID, Date: r.Date, Amount: r.Amount}
+	for _, column := range columns {
+		switch column.Holds {
+		case structure.Description:
+			asked.Description = r.Description
+		case structure.Supplier:
+			asked.SupplierID = r.SupplierID
+		case structure.Account:
+			asked.AccountID = r.AccountID
+		case structure.PaymentMethod:
+			asked.PaymentMethodID = r.PaymentMethodID
+		case structure.Agreement:
+			asked.IsOutsideContract = r.IsOutsideContract
+		case structure.File:
+			asked.AttachmentID = r.AttachmentID
+		default:
+			if value, has := r.ColumnValues.Values[column.Key]; has {
+				asked.ColumnValues.Set(column.Key, value)
+			}
+		}
+	}
+	if structure.ChosenIn(columns, r.ColumnValues.Values).Sign == structure.Minus && r.Amount.Number < 0 {
+		asked.Amount, _ = fixed.TypedIn((-r.Amount.Number).String())
+	}
+	return asked
 }
 
 // Record records typed as a new entry of the change's project through every check Add entry passes, sent for approval when typed.Submit
@@ -193,7 +227,7 @@ func (r Recorder) Record(typed Request, tellDeciders bool) (store.Entry, error) 
 
 // AskedColumns is the columns the table tableID of the item asks an entry, when the actor is offered it (EntryTable.OfferedAsync): unknownTable
 // (400) for a table they are not offered.
-func AskedColumns(c changes.Change, itemID, tableID uuid.UUID) ([]store.ItemColumn, error) {
+func AskedColumns(c changes.Change, itemID, tableID uuid.UUID) ([]structure.Column, error) {
 	t, err := tableOf(c, Request{ItemID: itemID, TableID: tableID})
 	if err != nil {
 		return nil, err
@@ -227,7 +261,7 @@ func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store
 	sign := t.sign(typed)
 	amount := t.form.amount(typed, sign)
 	entry := store.Entry{ID: typed.ID, ProjectID: c.ProjectID, Kind: t.form.entryKind(sign), Status: ledger.Draft, EntryDate: typed.Date, Amount: amount.Number(),
-		AccountID: typed.AccountID, Description: typed.description(), ColumnValues: typed.kept().KeptText(), CreatedByUserID: c.Actor, CreatedAt: typed.enteredAt(c.Now),
+		Description: typed.description(), ColumnValues: typed.kept().KeptText(), CreatedByUserID: c.Actor, CreatedAt: typed.enteredAt(c.Now),
 		ApprovedAt: notApproved}
 	if typed.Submit {
 		entry.Status = ledger.PendingApproval
@@ -235,10 +269,10 @@ func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store
 	return entry, amount, nil
 }
 
-// refusal is why typed cannot go into t (EntryRecording.RefusalOfAsync), in .NET's order: the payment - unknownPaymentMethod for an expense,
-// accountNotOffered, unknownAttachment; what was typed - invalidDescription, deductionNeedsDescription, the table's own typing, invalidAmount; the
-// date, invalidDate (BR-12); the table's own checks; the columns - unknownColumn, invalidColumnValue, requiredColumnMissing on sending (FR-41); and
-// invoiceAlreadyAttached (409) for a file on another entry (BR-22). Each names its column, "" for none.
+// refusal is why typed cannot go into t (EntryRecording.RefusalOfAsync): the facts - unknownColumn for one its columns do not ask (R8, G10),
+// unknownPaymentMethod, accountNotOffered, accountNotForMethod, unknownAttachment; what was typed - invalidDescription, deductionNeedsDescription,
+// invalidAmount; the date, invalidDate (BR-12); unknownSupplier; the columns - unknownColumn, invalidColumnValue, requiredColumnMissing on sending
+// (FR-41); and invoiceAlreadyAttached (409) for a file on another entry (BR-22). Each names its column, "" for none.
 func refusal(c changes.Change, typed Request, t table, held access.Access, editing uuid.UUID) error {
 	code, err := refusalOfPayment(c, typed, t, held)
 	if err != nil {
@@ -257,7 +291,7 @@ func refusal(c changes.Change, typed Request, t table, held access.Access, editi
 		}
 	}
 	if code == "" {
-		if code, err = t.form.refusal(c, typed, held); err != nil {
+		if code, err = refusalOfSupplier(c, typed, held); err != nil {
 			return err
 		}
 	}
@@ -278,14 +312,44 @@ func refusal(c changes.Change, typed Request, t table, held access.Access, editi
 }
 
 func refusalOfPayment(c changes.Change, typed Request, t table, held access.Access) (string, error) {
-	if !t.isRevenue() {
-		methods, err := c.Q.PaymentMethodsOf(c.Ctx, c.ProjectID)
-		if err != nil {
-			return "", err
+	if typed.givesMoreThan(t.columns) {
+		return "unknownColumn", nil
+	}
+	if code, err := refusalOfMethod(c, typed); code != "" || err != nil {
+		return code, err
+	}
+	if code, err := refusalOfAccount(c, typed, t, held); code != "" || err != nil {
+		return code, err
+	}
+	if typed.AttachmentID == uuid.Nil {
+		return "", nil
+	}
+	if _, err := c.Q.AttachmentOf(c.Ctx, store.AttachmentOfParams{ID: typed.AttachmentID, ProjectID: c.ProjectID}); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "unknownAttachment", nil
 		}
-		if !slices.ContainsFunc(methods, func(method store.PaymentMethod) bool { return method.ID == typed.PaymentMethodID && method.IsActive }) {
-			return "unknownPaymentMethod", nil
-		}
+		return "", err
+	}
+	return "", nil
+}
+
+// refusalOfMethod is unknownPaymentMethod for a method named that is not one the project offers; naming none is no refusal (R8).
+func refusalOfMethod(c changes.Change, typed Request) (string, error) {
+	if typed.PaymentMethodID == uuid.Nil {
+		return "", nil
+	}
+	methods, err := c.Q.PaymentMethodsOf(c.Ctx, c.ProjectID)
+	if err != nil || slices.ContainsFunc(methods, func(method store.PaymentMethod) bool { return method.ID == typed.PaymentMethodID && method.IsActive }) {
+		return "", err
+	}
+	return "unknownPaymentMethod", nil
+}
+
+// refusalOfAccount is accountNotOffered for an account named that the actor may not move money in, and accountNotForMethod for one the method named
+// does not pay from; naming none is no refusal (R8).
+func refusalOfAccount(c changes.Change, typed Request, t table, held access.Access) (string, error) {
+	if typed.AccountID == uuid.Nil {
+		return "", nil
 	}
 	listed, err := c.Q.AccountsOf(c.Ctx, c.ProjectID)
 	if err != nil {
@@ -300,34 +364,35 @@ func refusalOfPayment(c changes.Change, typed Request, t table, held access.Acce
 	}) {
 		return "accountNotOffered", nil
 	}
-	if !t.isRevenue() {
-		paysFrom, err := c.Q.MethodPaysFrom(c.Ctx, store.MethodPaysFromParams{PaymentMethodID: typed.PaymentMethodID, AccountID: typed.AccountID})
-		if err != nil {
-			return "", err
-		}
-		if !paysFrom {
-			return "accountNotForMethod", nil
-		}
-	}
-	if typed.AttachmentID == uuid.Nil {
+	if typed.PaymentMethodID == uuid.Nil {
 		return "", nil
 	}
-	if _, err := c.Q.AttachmentOf(c.Ctx, store.AttachmentOfParams{ID: typed.AttachmentID, ProjectID: c.ProjectID}); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return "unknownAttachment", nil
-		}
+	paysFrom, err := c.Q.MethodPaysFrom(c.Ctx, store.MethodPaysFromParams{PaymentMethodID: typed.PaymentMethodID, AccountID: typed.AccountID})
+	if err != nil || paysFrom {
 		return "", err
 	}
-	return "", nil
+	return "accountNotForMethod", nil
+}
+
+// refusalOfSupplier is unknownSupplier for a supplier named that the caller may not use, as the suppliers' own rule says (suppliers.MayName, BR-19,
+// findings row 356); naming none is no refusal (redix-api #129).
+func refusalOfSupplier(c changes.Change, typed Request, held access.Access) (string, error) {
+	if typed.SupplierID == uuid.Nil {
+		return "", nil
+	}
+	mayName, err := suppliers.MayName(c.Ctx, c.Q, c.ProjectID, typed.SupplierID, c.Actor, held)
+	if err != nil || mayName {
+		return "", err
+	}
+	return "unknownSupplier", nil
 }
 
 func refusalOfTyped(typed Request, t table) string {
-	description := typed.description()
+	description, total := typed.description(), typed.Amount.Total()
 	if tooLong(description, DescriptionMaxLength) {
 		return "invalidDescription"
 	}
-	total := t.form.total(typed)
-	if !t.isRevenue() && total.Number() < 0 && description == "" {
+	if _, asksReason := structure.Held(t.columns, structure.Description); asksReason && !t.isRevenue() && total.Number() < 0 && description == "" {
 		return "deductionNeedsDescription"
 	}
 	if t.sign(typed) == structure.Minus && total.Number() < 0 {
@@ -341,34 +406,31 @@ func refusalOfTyped(typed Request, t table) string {
 
 // refusalOfColumns is why typed's column values do not fit columns, the ones its table asks, or, when sending, a required one is empty (FR-41), and
 // the column's key; "" when they fit. Every column whose value the entry keeps is checked the same way, whatever it is (redix-api #129, R5).
-func refusalOfColumns(typed Request, columns []store.ItemColumn) (string, string) {
+func refusalOfColumns(typed Request, columns []structure.Column) (string, string) {
 	values := typed.kept()
 	for _, key := range values.Keys {
-		at := slices.IndexFunc(columns, func(column store.ItemColumn) bool { return column.Key == key && !structure.IsEntryField(column.Key) })
-		if at < 0 {
+		column, asked := structure.Keyed(columns, key)
+		if !asked {
 			return "unknownColumn", key
 		}
-		if !structure.Accepts(columns[at], values.Values[key]) {
+		if !column.Accepts(values.Values[key]) {
 			return "invalidColumnValue", key
 		}
 	}
 	if !typed.Submit {
 		return "", ""
 	}
-	if missing := missingOf(typed.description(), values.Values, columns); len(missing) > 0 {
+	if missing := missingOf(typed, columns); len(missing) > 0 {
 		return "requiredColumnMissing", missing[0]
 	}
 	return "", ""
 }
 
-// missingOf is the keys of the required columns the entry gives no value, in their order (EntryAnswers.MissingOf): a field of the entry's own counts
-// as given, the description but for an empty one.
-func missingOf(description string, values map[string]string, columns []store.ItemColumn) []string {
+// missingOf is the keys of the required columns typed gives nothing, in their order (EntryAnswers.MissingOf).
+func missingOf(typed Request, columns []structure.Column) []string {
 	var missing []string
 	for _, column := range columns {
-		_, has := values[column.Key]
-		gives := has || (structure.IsEntryField(column.Key) && column.Key != "description") || (column.Key == "description" && description != "")
-		if column.IsRequired && !gives {
+		if column.IsRequired && !typed.gives(column) {
 			missing = append(missing, column.Key)
 		}
 	}
@@ -409,10 +471,18 @@ func add(c changes.Change, entry store.Entry, typed Request, t table, tellDecide
 	return sendOff(c, entry, tellDeciders)
 }
 
-// keepRows writes what the entry's table adds to it, and its own file.
+// keepRows writes what the entry's table adds to it, the account, payment method and supplier it names, each a row of its own (R8), and its file.
 func keepRows(c changes.Change, typed Request, entry store.Entry, t table) error {
 	if err := t.form.keep(c, typed, entry, t); err != nil {
 		return err
+	}
+	for _, link := range linksOf(c, entry.ID, typed.AccountID, typed.PaymentMethodID, typed.SupplierID) {
+		if link.id == uuid.Nil {
+			continue
+		}
+		if err := addDetail(c, link.table, entry.ID, map[string]any{link.field: link.id}, link.add); err != nil {
+			return err
+		}
 	}
 	if typed.AttachmentID == uuid.Nil {
 		return nil
@@ -422,6 +492,28 @@ func keepRows(c changes.Change, typed Request, entry store.Entry, t table) error
 		func() error {
 			return c.Q.AddEntryFile(c.Ctx, store.AddEntryFileParams{EntryID: entry.ID, AttachmentID: typed.AttachmentID, Role: role})
 		})
+}
+
+// link is a row naming something of the project an entry's column holds: the History table it is in, the field and id it names, and its writes.
+type link struct {
+	table, field string
+	id           uuid.UUID
+	add, remove  func() error
+}
+
+// linksOf is the links of the entry entryID to the account, the payment method and the supplier named, uuid.Nil for none.
+func linksOf(c changes.Change, entryID, accountID, methodID, supplierID uuid.UUID) []link {
+	return []link{
+		{"EntryAccounts", "AccountId", accountID, func() error {
+			return c.Q.AddEntryAccount(c.Ctx, store.AddEntryAccountParams{EntryID: entryID, AccountID: accountID})
+		}, func() error { return c.Q.RemoveEntryAccount(c.Ctx, entryID) }},
+		{"EntryPaymentMethods", "PaymentMethodId", methodID, func() error {
+			return c.Q.AddEntryPaymentMethod(c.Ctx, store.AddEntryPaymentMethodParams{EntryID: entryID, PaymentMethodID: methodID})
+		}, func() error { return c.Q.RemoveEntryPaymentMethod(c.Ctx, entryID) }},
+		{"EntrySuppliers", "SupplierId", supplierID, func() error {
+			return c.Q.AddEntrySupplier(c.Ctx, store.AddEntrySupplierParams{EntryID: entryID, SupplierID: supplierID})
+		}, func() error { return c.Q.RemoveEntrySupplier(c.Ctx, entryID) }},
+	}
 }
 
 // sendOff records that entry was sent for approval and, when tellDeciders, tells whoever decides entries in its project, but the sender
@@ -470,8 +562,8 @@ func replace(c changes.Change, existing, edited store.Entry, typed Request, t ta
 	}
 	sending := edited.Status == ledger.PendingApproval && existing.Status != ledger.PendingApproval
 	after := existing
-	after.Kind, after.EntryDate, after.Amount, after.AccountID, after.Description, after.ColumnValues = edited.Kind, edited.EntryDate, edited.Amount,
-		edited.AccountID, edited.Description, edited.ColumnValues
+	after.Kind, after.EntryDate, after.Amount, after.Description, after.ColumnValues = edited.Kind, edited.EntryDate, edited.Amount, edited.Description,
+		edited.ColumnValues
 	if edited.Status == ledger.PendingApproval {
 		after.Status = ledger.PendingApproval
 	}
@@ -504,17 +596,20 @@ func removeRows(c changes.Change, entryID uuid.UUID, files []store.EntryFilesOfR
 		return err
 	}
 	for _, row := range expenses {
-		if err := c.Remove("ExpenseDetails", entryID, map[string]any{"ItemId": row.ItemID, "SubgroupId": row.SubgroupID, "PaymentMethodId": row.PaymentMethodID},
+		if err := c.Remove("ExpenseDetails", entryID, map[string]any{"ItemId": row.ItemID, "SubgroupId": row.SubgroupID},
 			func() error { return c.Q.RemoveExpenseDetails(c.Ctx, entryID) }); err != nil {
 			return err
 		}
 	}
-	purchases, err := c.Q.PurchaseDetailsOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
-	if err != nil {
+	known := linkedFacts()
+	if err := known.readLinks(c, db.IDList([]uuid.UUID{entryID})); err != nil {
 		return err
 	}
-	for _, row := range purchases {
-		if err := c.Remove("PurchaseDetails", entryID, map[string]any{"SupplierId": row.SupplierID}, func() error { return c.Q.RemovePurchaseDetails(c.Ctx, entryID) }); err != nil {
+	for _, link := range linksOf(c, entryID, known.accountOf[entryID], known.methodOf[entryID], known.supplierIDs[entryID]) {
+		if link.id == uuid.Nil {
+			continue
+		}
+		if err := c.Remove(link.table, entryID, map[string]any{link.field: link.id}, link.remove); err != nil {
 			return err
 		}
 	}

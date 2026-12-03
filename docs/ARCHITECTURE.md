@@ -15,7 +15,7 @@ go-backend/
   internal/auth/          sign-in by a code sent to the email, the codes' rations, sessions and devices, and the first admin
   internal/users/         people: their names, mobiles and emails, their role names, who is inactive in which project
   internal/projects/      projects and their units, registration and approval, each person's default project
-  internal/structure/     what entries are recorded against: categories, items, subgroups and columns, the default template, Add entry's tables
+  internal/structure/     what entries are recorded against: categories, items and subgroups, the column sets and lists they ask with, Add entry's tables
   internal/settings/      what a project keeps besides its structure: its payment methods
   internal/config/        the configurable values (UC-070): request and file timeouts, the VAT rate
   internal/accounts/      where a project's money sits: its accounts and who holds them, transfers, the reconciliation
@@ -31,7 +31,7 @@ go-backend/
   internal/reports/       the summary, the contracts and the numbered periodic report, their workbooks and PDFs
   internal/statement/     the workbook every report file shares (excelize), and the report PDFs' pages, laid out by Typst
   internal/sync/          what a phone keeps so it can work with no network (UC-030)
-  internal/projectfile/   a project's file (UC-071): a project that lived in Excel, loaded through the owner of each part
+  internal/projectfile/   a project's file (UC-071): its tables exported, and a file imported through the owner of each part
   internal/history/       the History table, and historytest, the net every test request runs under
   internal/translations/  the words the app shows, by language, with an ETag
   internal/legal/         the privacy policy and the terms, served at /privacy and /terms, and the copyright notice every source file opens with

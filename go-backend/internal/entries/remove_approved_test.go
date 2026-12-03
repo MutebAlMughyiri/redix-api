@@ -137,7 +137,7 @@ func TestD1_ARemovedPaymentLeavesWhatItsContractPaid(t *testing.T) {
 	a := approved(t, started)
 	_, removing := a.remover()
 	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"شركة النخيل"}`, a.token)
-	a.Ask("PUT", a.path+"/items/"+a.item+"/type", `{"type":"both"}`, a.token)
+	a.takesContracts()
 	a.Ask("POST", a.path+"/contracts", `{"supplierId":"`+testapi.Field(supplier, "id").(string)+`","itemId":"`+a.item+`","value":34000,"isOpenValue":false}`, a.token)
 	var contract string
 	if err := a.Database.Read.QueryRow("SELECT id FROM contracts").Scan(&contract); err != nil {

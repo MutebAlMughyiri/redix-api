@@ -147,7 +147,7 @@ func reportValue(row entries.ReportRow, at int, column entries.ReportColumn) str
 	if at >= len(row.Values) {
 		return ""
 	}
-	if number, err := fixed.Parse(row.Values[at]); err == nil && column.DataType == structure.Amount {
+	if number, err := fixed.Parse(row.Values[at]); err == nil && column.Holds == structure.Money {
 		return statement.Money(number)
 	}
 	return row.Values[at]

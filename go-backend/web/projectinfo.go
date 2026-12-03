@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
@@ -15,7 +14,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/templates"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
@@ -61,8 +59,8 @@ func (s site) projectInfoTab(_ *http.Request, p page) (templ.Component, error) {
 }
 
 // projectInfoDetails is one of More info's forms in the details panel, as the app's dialogs ask them: Rename (rename), the time zones
-// (timeZone), Add unit (unit), a unit's Rename (unit and its id) and Delete asked first (deleteUnit), Close the project asked first (close), and
-// Save as template (saveAsTemplate, redix-api #111 Q2). 404 without the permission it needs (neededFor), or for a form or a unit there is none of.
+// (timeZone), Add unit (unit), a unit's Rename (unit and its id) and Delete asked first (deleteUnit), and Close the project asked first (close).
+// 404 without ManageProject, or for a form or a unit there is none of.
 func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -71,8 +69,8 @@ func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request) {
 	asking := r.PathValue("asking")
 	unitID, _ := uuid.Parse(r.URL.Query().Get("unit"))
 	unit, unitFound := unitOf(p.project, unitID)
-	known := slices.Contains([]string{"rename", "timeZone", "unit", "close", "saveAsTemplate"}, asking) || (asking == "deleteUnit" && unitFound)
-	if !p.inProject() || !p.may(neededFor(asking)) || !known || (r.URL.Query().Get("unit") != "" && !unitFound) {
+	known := slices.Contains([]string{"rename", "timeZone", "unit", "close"}, asking) || (asking == "deleteUnit" && unitFound)
+	if !p.inProject() || !p.may(access.ManageProject) || !known || (r.URL.Query().Get("unit") != "" && !unitFound) {
 		http.NotFound(w, r)
 		return
 	}
@@ -80,11 +78,10 @@ func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request) {
 }
 
 // keepProjectInfo keeps what one of More info's forms asks, through the rule the app's route runs: the name (rename), the time zone (timeZone),
-// a unit added (unit), renamed (unit with its id) or deleted (deleteUnit), the description (describe), the project closed (close), and the
-// project saved as a template of the caller's own (saveAsTemplate, redix-api #111 Q2), a change of the new template's. Kept, the details panel
-// closes and More info is drawn again beside it with the project's name wherever the shell shows it, a saved template named; the description,
-// kept from More info itself, answers it in place saying it was saved, as the app does, or why not. 403 without the permission it needs; 404
-// for a form or a unit there is none of.
+// a unit added (unit), renamed (unit with its id) or deleted (deleteUnit), the description (describe), or the project closed (close).
+// Kept, the details panel closes and More info is drawn again beside it with the project's name wherever the shell shows it; the description,
+// kept from More info itself, answers it in place saying it was saved, as the app does, or why not. 403 without ManageProject; 404 for a form or
+// a unit there is none of.
 func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -93,20 +90,16 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request) {
 	asking := r.PathValue("asking")
 	unitID, _ := uuid.Parse(r.PostFormValue("unit"))
 	unit, unitFound := unitOf(p.project, unitID)
-	known := slices.Contains([]string{"rename", "timeZone", "unit", "describe", "close", "saveAsTemplate"}, asking) || (asking == "deleteUnit" && unitFound)
+	known := slices.Contains([]string{"rename", "timeZone", "unit", "describe", "close"}, asking) || (asking == "deleteUnit" && unitFound)
 	if !p.inProject() || r.ParseForm() != nil || !known || (r.PostFormValue("unit") != "" && !unitFound) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(neededFor(asking)) {
+	if !p.may(access.ManageProject) {
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 		return
 	}
 	typed := r.PostFormValue("value")
-	if asking == "saveAsTemplate" {
-		s.saveAsTemplate(w, r, p, typed)
-		return
-	}
 	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
 		switch {
 		case asking == "rename":
@@ -148,37 +141,6 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request) {
 	draw(w, r, http.StatusOK, projectInfoBeside(p, said{}), detailsPanel(true))
 }
 
-// saveAsTemplate keeps the project's tables and columns as a template of the caller's own named typed, through the rule the app's route runs
-// (templates.Make), in a change of the new template's: More info again saying so, or the form saying why not in the app's words.
-func (s site) saveAsTemplate(w http.ResponseWriter, r *http.Request, p page, typed string) {
-	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), uuid.Must(uuid.NewV7()), p.caller, func(c changes.Change) error {
-		return templates.Make(c, p.project.ID, typed)
-	})
-	refusal, err := refusalOf("templates", err)
-	if err != nil {
-		failed(w)
-		return
-	}
-	if refusal != "" {
-		draw(w, r, http.StatusOK, projectInfoForm(p, "saveAsTemplate", projects.Unit{}, typed, refusal, s.Clock.Now()))
-		return
-	}
-	if p, err = s.open(r, p, p.caller); err != nil {
-		failed(w)
-		return
-	}
-	draw(w, r, http.StatusOK, projectInfoBeside(p, said{notice: "templates.saved", values: []string{strings.TrimSpace(typed)}}), detailsPanel(true))
-}
-
-// neededFor is the permission More info's form asking needs: Shape the structure to save the project as a template, Manage the project for
-// every other.
-func neededFor(asking string) access.Permission {
-	if asking == "saveAsTemplate" {
-		return access.ManageStructure
-	}
-	return access.ManageProject
-}
-
 // startLine is the line under the project's name, as the app's says it: its start date, and that it reads only once finished.
 func startLine(p page) string {
 	line := p.words.Of("projects.startDate") + " " + dateText(p.project.StartDate.Time)
@@ -201,18 +163,13 @@ func projectInfoTitle(asking string, unit projects.Unit) string {
 		return "swipe.remove"
 	case asking == "close":
 		return "projects.close"
-	case asking == "saveAsTemplate":
-		return "templates.saveAs"
 	}
 	return "projects.rename"
 }
 
 func projectInfoLabel(asking string) string {
-	switch asking {
-	case "unit":
+	if asking == "unit" {
 		return "projects.unitName"
-	case "saveAsTemplate":
-		return "templates.name"
 	}
 	return "projects.name"
 }
@@ -225,8 +182,6 @@ func projectInfoSave(asking string, unit projects.Unit) string {
 		return "swipe.remove"
 	case asking == "close":
 		return "projects.close"
-	case asking == "saveAsTemplate":
-		return "templates.saveAs"
 	}
 	return "projects.save"
 }

@@ -31,8 +31,8 @@ type api struct {
 func newAPI(t *testing.T) api {
 	t.Helper()
 	a := api{API: testapi.New(t), t: t}
-	a.Exec(`INSERT INTO projects (id, name, start_date, status, rejection_reason, description, is_template) VALUES (?, 'مشروع A', '2026-11-01', 0, '', '', 0)`, project)
-	a.Exec(`INSERT INTO projects (id, name, start_date, status, rejection_reason, description, is_template) VALUES (?, 'أخرى', '2026-11-01', 0, '', '', 0)`, other)
+	a.Exec(`INSERT INTO projects (id, name, start_date, status, rejection_reason, description) VALUES (?, 'مشروع A', '2026-11-01', 0, '', '')`, project)
+	a.Exec(`INSERT INTO projects (id, name, start_date, status, rejection_reason, description) VALUES (?, 'أخرى', '2026-11-01', 0, '', '')`, other)
 	a.Exec(`INSERT INTO partners (id, project_id, name, sort_order, is_deleted) VALUES (?, ?, 'شريك', 0, 0)`, partner, project)
 	a.manager = a.person("manager", "Manager", project, access.ReadProject, access.ManageUsers)
 	return a

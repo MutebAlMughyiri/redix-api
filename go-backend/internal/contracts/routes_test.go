@@ -41,8 +41,8 @@ func (a project) supplierNamed(name string) string {
 // itemOf adds an item of type kind; its id.
 func (a project) itemOf(kind string) string {
 	a.t.Helper()
-	_, category := a.Ask("POST", a.path+"/categories", `{"name":"العظم `+kind+`"}`, a.token)
-	code, item := a.Ask("POST", a.path+"/categories/"+testapi.Field(category, "id").(string)+"/items", `{"name":"بند `+kind+`","type":"`+kind+`"}`, a.token)
+	_, category := a.Ask("POST", a.path+"/categories", `{"name":"العظم `+kind+`","isRevenue":false}`, a.token)
+	code, item := a.NewItem(a.token, a.path, testapi.Field(category, "id").(string), "بند "+kind, kind)
 	if code != 201 {
 		a.t.Fatalf("item: %d %v", code, item)
 	}

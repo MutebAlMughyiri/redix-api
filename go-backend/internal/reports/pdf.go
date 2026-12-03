@@ -73,7 +73,7 @@ func summaryPage(report Snapshot, words waitingWords, zone string) statement.Pag
 				lines = append(lines, statement.AmountLine(item.Name, item.Total.Number(), false))
 			}
 		}
-		if len(lines) > 0 {
+		if len(lines) > 0 && !category.StandsAlone {
 			add(statement.Heading("تفاصيل "+category.Name, 6))
 			add(lines...)
 		}

@@ -22,7 +22,7 @@ SELECT moved.item_id, CAST(SUM(moved.amount) AS INTEGER) AS total, COUNT(*) AS e
     WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(sqlc.arg(unseen)) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
     UNION ALL SELECT items.id, CASE WHEN entries.kind = 3 THEN -entries.amount ELSE entries.amount END, capital_movement_details.partner_id
     FROM capital_movement_details JOIN entries ON entries.id = capital_movement_details.entry_id
-        JOIN categories ON categories.project_id = entries.project_id JOIN items ON items.category_id = categories.id AND items.type = 6
+        JOIN items ON items.project_id = entries.project_id AND items.type = 6
     WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(sqlc.arg(unseen)) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
 ) AS moved GROUP BY moved.item_id;
 

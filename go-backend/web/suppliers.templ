@@ -101,7 +101,7 @@ templ supplierPanel(p page, supplier suppliers.View, refusal string) {
 
 // supplierForm is New supplier or Edit in the details panel, as the app's supplier dialog asks it: the name, the VAT number - naming the
 // supplier that already holds it -, the mobile, and the purchase item its expenses usually go to, or none; and why it could not be kept.
-templ supplierForm(p page, editing suppliers.View, typed supplierTyped, items []structure.CategoryView, refusal string) {
+templ supplierForm(p page, editing suppliers.View, typed supplierTyped, items []structure.LineView, refusal string) {
 	@panelHead(p, "supplier", formTitle(p, editing.ID == uuid.Nil, "suppliers.new", "suppliers.edit"))
 	<form
 		id="supplier.form"
@@ -132,13 +132,7 @@ templ supplierForm(p page, editing suppliers.View, typed supplierTyped, items []
 				if keepsUnoffered(items, editing, typed) {
 					<option id={ "suppliers.defaultItem.option." + editing.DefaultItemID } value={ editing.DefaultItemID } selected>{ editing.DefaultItemName }</option>
 				}
-				for _, category := range items {
-					<optgroup id={ "suppliers.defaultItem.category." + category.ID.String() } label={ category.Name }>
-						for _, item := range category.Items {
-							<option id={ "suppliers.defaultItem.option." + item.ID.String() } value={ item.ID.String() } selected?={ item.ID == typed.defaultItem }>{ item.Name }</option>
-						}
-					</optgroup>
-				}
+				@itemOptions("suppliers.defaultItem", items, typed.defaultItem)
 			</select>
 		</div>
 		if refusal != "" {

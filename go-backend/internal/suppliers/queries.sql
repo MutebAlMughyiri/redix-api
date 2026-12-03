@@ -2,11 +2,11 @@
 -- Use of this file is governed by the LICENSE file at the root of this repository.
 
 -- name: SuppliersOf :many
--- A project's suppliers by name, disabled ones included, each with the item its expenses usually go to and how many of user_id's purchases name
+-- A project's suppliers by name, disabled ones included, each with the item its expenses usually go to and how many of user_id's entries name
 -- it.
 SELECT suppliers.*, COALESCE(supplier_default_items.item_id, '') AS default_item_id, COALESCE(items.name, '') AS default_item_name,
-    (SELECT count(*) FROM purchase_details JOIN entries ON entries.id = purchase_details.entry_id
-     WHERE purchase_details.supplier_id = suppliers.id AND entries.created_by_user_id = sqlc.arg(user_id)) AS times_used
+    (SELECT count(*) FROM entry_suppliers JOIN entries ON entries.id = entry_suppliers.entry_id
+     WHERE entry_suppliers.supplier_id = suppliers.id AND entries.created_by_user_id = sqlc.arg(user_id)) AS times_used
 FROM suppliers LEFT JOIN supplier_default_items ON supplier_default_items.supplier_id = suppliers.id
     LEFT JOIN items ON items.id = supplier_default_items.item_id
 WHERE suppliers.project_id = sqlc.arg(project_id)

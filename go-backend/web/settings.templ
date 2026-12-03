@@ -4,7 +4,7 @@ import "strconv"
 
 // settingsMenu is Settings as My account opens it, a list beside its menu on hover or focus, where the app has a screen (the owner, 23 Nov
 // 2026, findings row 321): the language and the appearance, switched at once; My name and mobile, and My email, with what the account holds, in the details
-// panel; Templates and, for whoever approves them, Registered projects, in their tabs; the privacy policy and the terms of use, each an
+// panel; Registered projects, for whoever approves them, in their tab; the privacy policy and the terms of use, each an
 // item of its own; and the version - switching project and the default are the top bar's project list's (findings row 323). Who is signed in, My history and Sign out are My account's own. No
 // fingerprint row (D1); no count of the home's entries (findings row 306).
 templ settingsMenu(p page) {
@@ -34,7 +34,6 @@ templ settingsMenu(p page) {
 				{ p.words.Of("settings.myEmail") }
 				@myEmailLine(p, false)
 			</button>
-			<button id="sharedSettings.templates" class="choice" type="button" hx-get="/tab/templates" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("templates.title") }</button>
 			if p.mayApproveProjects() {
 				<button id="sharedSettings.registered" class="choice" type="button" hx-get="/tab/registered" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("registered.title") }</button>
 			}

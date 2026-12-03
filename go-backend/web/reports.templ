@@ -8,6 +8,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
@@ -102,30 +103,27 @@ templ itemReportsPage(p page, shown itemReports) {
 			</thead>
 			for _, category := range shown.categories {
 				if items, shows := shown.itemsOf(category); shows {
-					<tbody id={ "itemReports.category." + category.ID.String() } class="fold-group" data-open?={ shown.text != "" }>
-						<tr id={ "itemReports.category." + category.ID.String() + ".body" } class="fold-head" tabindex="0" aria-expanded={ strconv.FormatBool(shown.text != "") } hx-on:click={ templ.JSUnsafeFuncCall(foldGroup) } hx-on:keydown={ templ.JSUnsafeFuncCall(foldKeys) }>
-							<td id={ "itemReports.category." + category.ID.String() + ".title" }>
-								<span id={ "itemReports.category." + category.ID.String() + ".arrow" } class="arrow" aria-hidden="true">{ arrow }</span>
-								<span id={ "itemReports.category." + category.ID.String() + ".name" }>{ category.Name }</span>
-								<span id={ "itemReports.category." + category.ID.String() + ".count" } class="hint count">{ parts(p.words.Of("reports.itemsCount", strconv.Itoa(len(items))), p.words.Of("reports.entriesCount", strconv.Itoa(category.EntryCount))) }</span>
-							</td>
-							<td id={ "itemReports.category." + category.ID.String() + ".figure" } class="num">{ money(category.Total) }</td>
-							<td id={ "itemReports.category." + category.ID.String() + ".shareCell" } class="share">
-								@shareCell("itemReports.category."+category.ID.String()+".share", share(category.Total, shown.total))
-							</td>
-							<td id={ "itemReports.category." + category.ID.String() + ".go" } class="go"></td>
-						</tr>
-						for _, item := range items {
-							<tr id={ "itemReports.item." + item.ID.String() } class="fold-item" tabindex="0" aria-selected="false" hx-get={ "/tab/itemReport?item=" + item.ID.String() } hx-target="[id='web.content']">
-								<td id={ "itemReports.item." + item.ID.String() + ".name" }>{ item.Name } <span id={ "itemReports.item." + item.ID.String() + ".count" } class="hint count">{ parts(p.words.Of("reports.tablesCount", strconv.Itoa(item.TableCount)), p.words.Of("reports.entriesCount", strconv.Itoa(item.EntryCount))) }</span></td>
-								<td id={ "itemReports.item." + item.ID.String() + ".total" } class="num">{ money(item.Total) }</td>
-								<td id={ "itemReports.item." + item.ID.String() + ".shareCell" } class="share">
-									@shareCell("itemReports.item."+item.ID.String()+".share", share(item.Total, shown.total))
+					if category.StandsAlone {
+						<tbody id={ "itemReports.category." + category.ID.String() }>
+							@itemReportRows(p, shown, items, "")
+						</tbody>
+					} else {
+						<tbody id={ "itemReports.category." + category.ID.String() } class="fold-group" data-open?={ shown.text != "" }>
+							<tr id={ "itemReports.category." + category.ID.String() + ".body" } class="fold-head" tabindex="0" aria-expanded={ strconv.FormatBool(shown.text != "") } hx-on:click={ templ.JSUnsafeFuncCall(foldGroup) } hx-on:keydown={ templ.JSUnsafeFuncCall(foldKeys) }>
+								<td id={ "itemReports.category." + category.ID.String() + ".title" }>
+									<span id={ "itemReports.category." + category.ID.String() + ".arrow" } class="arrow" aria-hidden="true">{ arrow }</span>
+									<span id={ "itemReports.category." + category.ID.String() + ".name" }>{ category.Name }</span>
+									<span id={ "itemReports.category." + category.ID.String() + ".count" } class="hint count">{ parts(p.words.Of("reports.itemsCount", strconv.Itoa(len(items))), p.words.Of("reports.entriesCount", strconv.Itoa(category.EntryCount))) }</span>
 								</td>
-								<td id={ "itemReports.item." + item.ID.String() + ".go" } class="go"><span id={ "itemReports.item." + item.ID.String() + ".arrow" } class="arrow" aria-hidden="true">{ arrow }</span></td>
+								<td id={ "itemReports.category." + category.ID.String() + ".figure" } class="num">{ money(category.Total) }</td>
+								<td id={ "itemReports.category." + category.ID.String() + ".shareCell" } class="share">
+									@shareCell("itemReports.category."+category.ID.String()+".share", share(category.Total, shown.total))
+								</td>
+								<td id={ "itemReports.category." + category.ID.String() + ".go" } class="go"></td>
 							</tr>
-						}
-					</tbody>
+							@itemReportRows(p, shown, items, "fold-item")
+						</tbody>
+					}
 				}
 			}
 			<tfoot>
@@ -138,6 +136,20 @@ templ itemReportsPage(p page, shown itemReports) {
 			</tfoot>
 		</table>
 	</div>
+}
+
+// itemReportRows are the items of a side's item reports, each opening its report; class is fold-item for those a category folds.
+templ itemReportRows(p page, shown itemReports, items []reports.ItemTotal, class string) {
+	for _, item := range items {
+		<tr id={ "itemReports.item." + item.ID.String() } class={ class } tabindex="0" aria-selected="false" hx-get={ "/tab/itemReport?item=" + item.ID.String() } hx-target="[id='web.content']">
+			<td id={ "itemReports.item." + item.ID.String() + ".name" }>{ item.Name } <span id={ "itemReports.item." + item.ID.String() + ".count" } class="hint count">{ parts(p.words.Of("reports.tablesCount", strconv.Itoa(item.TableCount)), p.words.Of("reports.entriesCount", strconv.Itoa(item.EntryCount))) }</span></td>
+			<td id={ "itemReports.item." + item.ID.String() + ".total" } class="num">{ money(item.Total) }</td>
+			<td id={ "itemReports.item." + item.ID.String() + ".shareCell" } class="share">
+				@shareCell("itemReports.item."+item.ID.String()+".share", share(item.Total, shown.total))
+			</td>
+			<td id={ "itemReports.item." + item.ID.String() + ".go" } class="go"><span id={ "itemReports.item." + item.ID.String() + ".arrow" } class="arrow" aria-hidden="true">{ arrow }</span></td>
+		</tr>
+	}
 }
 
 // shareCell is a part's share of a whole: a bar and the percent beside it.
@@ -301,8 +313,8 @@ templ reportGrid(p page, id string, rows []entries.ReportRow, columns []entries.
 			<thead>
 				<tr>
 					<th id={ id + ".head.number" } class="num">{ p.words.Of("entries.number") }</th>
-					for _, column := range columns {
-						<th id={ id + ".head." + column.Key }>{ column.Name }</th>
+					for at, column := range columns {
+						<th id={ id + ".head." + strconv.Itoa(at) }>{ column.Name }</th>
 					}
 					<th id={ id + ".head.amount" } class="num">{ amountName }</th>
 				</tr>
@@ -312,7 +324,7 @@ templ reportGrid(p page, id string, rows []entries.ReportRow, columns []entries.
 					<tr id={ "itemReport.row." + row.EntryID.String() } tabindex="0" aria-selected="false" hx-get={ "/details/entry/" + row.EntryID.String() } hx-target="[id='web.details']">
 						<td id={ "itemReport.row." + row.EntryID.String() + ".number" } class="num">{ strconv.FormatInt(row.Number, 10) }</td>
 						for at, column := range columns {
-							<td id={ "itemReport.row." + row.EntryID.String() + "." + column.Key }>{ reportValue(row, at, column) }</td>
+							<td id={ "itemReport.row." + row.EntryID.String() + "." + strconv.Itoa(at) }>{ reportValue(row, at, column) }</td>
 						}
 						<td id={ "itemReport.row." + row.EntryID.String() + ".amount" } class="num">{ statement.Money(row.Amount) }</td>
 					</tr>

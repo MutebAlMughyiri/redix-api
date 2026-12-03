@@ -49,7 +49,7 @@ func (a project) moved(partner string, amount int, out bool) {
 func (a project) capitalItem() string {
 	a.t.Helper()
 	var item string
-	if err := a.Database.Read.QueryRow(`SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ? AND items.type = 6`,
+	if err := a.Database.Read.QueryRow(`SELECT items.id FROM items  WHERE items.project_id = ? AND items.type = 6`,
 		strings.TrimPrefix(a.path, "/projects/")).Scan(&item); err != nil {
 		a.t.Fatal(err)
 	}
@@ -67,27 +67,23 @@ func (a project) movement(partner string, amount int, out, submit bool, token st
 	return id
 }
 
+// movementType is «نوع الحركة», the column of رأس المال's set that says whether a partner puts money in or takes it out.
+func (a project) movementType() map[string]any {
+	a.t.Helper()
+	return a.Column(a.token, a.path, "أعمدة رأس المال", "نوع الحركة")
+}
+
 // movementBody is capital movement id of amount for partner as Add entry sends it, put in, or taken out when out, by the choice of its
 // movement type whose sign says so, with extra's fields.
 func (a project) movementBody(id, partner string, amount int, out, submit bool, extra map[string]any) string {
 	a.t.Helper()
 	item := a.capitalItem()
-	var key, choices string
-	if err := a.Database.Read.QueryRow(`SELECT key, choices FROM item_columns WHERE item_id = ? AND choices LIKE '%sign%'`, item).Scan(&key, &choices); err != nil {
-		a.t.Fatal(err)
-	}
-	var listed []struct {
-		ID   string `json:"id"`
-		Sign any    `json:"sign"`
-	}
-	if err := json.Unmarshal([]byte(choices), &listed); err != nil {
-		a.t.Fatal(err)
-	}
-	sign := map[bool][2]any{false: {"plus", 1.0}, true: {"minus", 2.0}}[out]
+	movement := a.movementType()
+	sign := map[bool]string{false: "plus", true: "minus"}[out]
 	values := map[string]string{}
-	for _, choice := range listed {
-		if choice.Sign == sign[0] || choice.Sign == sign[1] {
-			values[key] = choice.ID
+	for _, choice := range movement["choices"].([]any) {
+		if testapi.Field(choice, "sign") == sign {
+			values[movement["key"].(string)] = testapi.Field(choice, "id").(string)
 		}
 	}
 	body := map[string]any{"id": id, "itemId": item, "tableId": partner, "date": a.Clock.Now().Format("2006-01-02"), "amount": amount, "accountId": a.account,

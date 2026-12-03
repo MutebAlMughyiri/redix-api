@@ -61,36 +61,27 @@ func TestUC022_D10_FR21_AnExpenseIsItsTotalOnItsOneDateWithTheIdThePhoneMadeAndT
 	}
 }
 
-// BR-01, FR-08, redix-api #129 R2, R5, D1: a purchase's total is the amount typed, or, left out, its unit price times its quantity, both kept with
-// the entry as typed; a table without the unit price is refused one, and takes its amount.
-func TestBR01_FR08_R129_R2_R5_D1_APurchasesTotalIsTheAmountTypedOrElseThePriceTimesTheQuantityBothKept(t *testing.T) {
+// BR-01, FR-08, redix-api #193 R17: a purchase's total is the amount typed; a unit price and a quantity are two columns kept with the entry as typed, and
+// never multiplied into the total; a set without the unit price is refused one, and takes its amount.
+func TestBR01_FR08_R193_R17_APurchasesTotalIsTheAmountTypedAndThePriceAndTheQuantityAreKeptAsTyped(t *testing.T) {
 	a := approved(t, started)
-	for _, typed := range []struct {
-		amount float64
-		price  string
-		total  float64
-	}{{0, "230", 1150}, {1150, "999", 1150}} {
-		id := uuid.NewString()
-		body := a.expense(id, typed.amount, false, map[string]any{"description": " مواد لياسة ", "columnValues": map[string]string{"unitPrice": typed.price, "quantity": "5"}})
-		if code, answer := a.Ask("POST", a.path+"/entries", body, a.token); code != 201 || testapi.Field(answer, "amount") != typed.total {
-			t.Errorf("%v typed, %s by 5: %d %v", typed.amount, typed.price, code, answer)
-		}
-		if got := a.valuesOf(id); !strings.Contains(got, `"`+typed.price+`"`) || !strings.Contains(got, `"5"`) {
-			t.Errorf("kept with the entry: %s", got)
-		}
-		if got := a.Count("SELECT count(*) FROM entries WHERE id = ? AND description = 'مواد لياسة'", id); got != 1 {
-			t.Errorf("the description was not kept")
-		}
+	price, quantity := a.keyOf("سعر الحبة"), a.keyOf("العدد")
+	values := map[string]string{price: "230", quantity: "5"}
+	id := uuid.NewString()
+	body := a.expense(id, 1150, false, map[string]any{"description": " مواد لياسة ", "columnValues": values})
+	if code, answer := a.Ask("POST", a.path+"/entries", body, a.token); code != 201 || testapi.Field(answer, "amount") != 1150.0 {
+		t.Errorf("typed: %d %v", code, answer)
 	}
-	var price string
-	if err := a.Database.Read.QueryRow("SELECT id FROM item_columns WHERE item_id = ? AND key = 'unitPrice'", a.item).Scan(&price); err != nil {
-		t.Fatal(err)
+	if got := a.valuesOf(id); !strings.Contains(got, `"`+price+`":"230"`) || !strings.Contains(got, `"`+quantity+`":"5"`) {
+		t.Errorf("kept with the entry: %s", got)
 	}
-	if code, answer := a.Ask("DELETE", a.path+"/items/"+a.item+"/columns/"+price, ``, a.token); code != 200 {
-		t.Fatalf("deleting the unit price: %d %v", code, answer)
+	if got := a.Count("SELECT count(*) FROM entries WHERE id = ? AND description = 'مواد لياسة'", id); got != 1 {
+		t.Errorf("the description was not kept")
 	}
-	a.refusesExpense(a.token, false, map[string]any{"columnValues": map[string]string{"unitPrice": "230", "quantity": "5"}}, "unknownColumn")
-	if code, answer := a.Ask("POST", a.path+"/entries", a.expense(uuid.NewString(), 900, false, map[string]any{"columnValues": map[string]string{"quantity": "5"}}),
+	a.refused("POST", a.path+"/entries", a.expense(uuid.NewString(), 0, false, map[string]any{"columnValues": values}), a.token, 400, "invalidAmount")
+	a.removesColumn(testapi.PurchasesSet, "سعر الحبة")
+	a.refusesExpense(a.token, false, map[string]any{"columnValues": values}, "unknownColumn")
+	if code, answer := a.Ask("POST", a.path+"/entries", a.expense(uuid.NewString(), 900, false, map[string]any{"columnValues": map[string]string{quantity: "5"}}),
 		a.token); code != 201 || testapi.Field(answer, "amount") != 900.0 {
 		t.Errorf("with its amount typed: %d %v", code, answer)
 	}
@@ -118,7 +109,7 @@ func TestBR19_FR44_R129_TheSupplierIsOptionalAndOfTheRegisterAndAWaitingOneIsIts
 		if code, answer := a.AskEachCallFailing("POST", a.path+"/entries", a.expense(id, 6000, true, extra), kept.token); code != 201 {
 			t.Errorf("with the supplier %v: %d %v", kept.supplier, code, answer)
 		}
-		if got := a.Count("SELECT count(*) FROM purchase_details WHERE entry_id = ?", id); got != kept.rows {
+		if got := a.Count("SELECT count(*) FROM entry_suppliers WHERE entry_id = ?", id); got != kept.rows {
 			t.Errorf("supplier rows: %d, want %d", got, kept.rows)
 		}
 	}
@@ -165,11 +156,10 @@ func TestUC022_BR12_WhatWasTypedIsRefusedWhenItCannotBeKeptSayingWhy(t *testing.
 	for amount, said := range map[float64]string{0: "invalidAmount", -5: "deductionNeedsDescription", 1.234: "invalidAmount", 1000000000000000.99: "invalidAmount"} {
 		a.refused("POST", route, a.expense(uuid.NewString(), amount, false, nil), a.token, 400, said)
 	}
-	a.refused("POST", route, a.expense(uuid.NewString(), 0, false, map[string]any{"columnValues": map[string]string{"unitPrice": "999999999999999.99",
-		"quantity": "999999999999999.99"}}), a.token, 400, "invalidAmount")
-	for _, typed := range [][3]string{{"product", "أسمنت", "unknownColumn"}, {"custom.nothing", "1", "unknownColumn"}, {"unitPrice", "1.234", "invalidColumnValue"},
-		{"unitPrice", "-5", "invalidColumnValue"}, {"quantity", "كثير", "invalidColumnValue"}, {"quantity", "-2", "invalidColumnValue"},
-		{"quantity", "2.125", "invalidColumnValue"}} {
+	price, quantity := a.keyOf("سعر الحبة"), a.keyOf("العدد")
+	for _, typed := range [][3]string{{"product", "أسمنت", "unknownColumn"}, {"column.nothing", "1", "unknownColumn"}, {price, "1.234", "invalidColumnValue"},
+		{price, "-5", "invalidColumnValue"}, {quantity, "كثير", "invalidColumnValue"}, {quantity, "-2", "invalidColumnValue"},
+		{quantity, "2.125", "invalidColumnValue"}} {
 		a.refusesExpense(a.token, false, map[string]any{"columnValues": map[string]string{typed[0]: typed[1]}}, typed[2])
 	}
 	a.refusesExpense(a.token, false, map[string]any{"description": strings.Repeat("م", 2001)}, "invalidDescription")
@@ -228,13 +218,13 @@ func TestAC38_1_AC40_1_BR33_AC04_1_AnExpenseGoesOnATableOfItsProjectThatTakesPur
 	a.refused("POST", a.path+"/entries", a.expense(uuid.NewString(), 6000, false, nil), a.token, 409, "projectFinished")
 }
 
-// FR-41, AC-41.1, BR-21: a required column, built in or added, is asked of its item alone, and only when sending, a draft waiting for it; a blank
-// value is none, and one typed is kept with its spaces cut off; a deleted column is asked no more, and its value refused.
-func TestFR41_AC41_1_BR21_ARequiredColumnIsAskedOfItsItemAloneWhenSendingUntilItIsDeleted(t *testing.T) {
+// FR-41, AC-41.1, BR-21, redix-api #193: a required column is asked of the items of its set alone, and only when sending, a draft waiting for it; a
+// blank value is none, and one typed is kept with its spaces cut off; a removed column is asked no more, and its value refused.
+func TestFR41_AC41_1_BR21_R193_ARequiredColumnIsAskedOfTheItemsOfItsSetWhenSendingUntilItIsRemoved(t *testing.T) {
 	a := approved(t, started)
-	id, key := a.columnOf("المساحة م²", "number", true)
-	other, otherTable := a.itemOf(structure.Both)
-	onOther := map[string]any{"itemId": other, "tableId": otherTable}
+	_, key := a.columnOf("المساحة م²", "number", true)
+	other, otherTable := a.itemOf(structure.OtherRevenue)
+	onOther := map[string]any{"itemId": other, "tableId": otherTable, "paymentMethodId": uuid.Nil}
 	if code, answer := a.Ask("POST", a.path+"/entries", a.expense(uuid.NewString(), 6000, true, onOther), a.token); code != 201 {
 		t.Errorf("another item's: %d %v", code, answer)
 	}
@@ -249,20 +239,18 @@ func TestFR41_AC41_1_BR21_ARequiredColumnIsAskedOfItsItemAloneWhenSendingUntilIt
 	if got := a.valuesOf(entry); got != `{"`+key+`":"125.5"}` {
 		t.Errorf("kept: %s", got)
 	}
-	if code, answer := a.Ask("DELETE", a.path+"/items/"+a.item+"/columns/"+id, ``, a.token); code != 200 {
-		t.Fatalf("deleting the column: %d %v", code, answer)
-	}
+	a.removesColumn(testapi.PurchasesSet, "المساحة م²")
 	if code, answer := a.Ask("POST", a.path+"/entries", a.expense(uuid.NewString(), 6000, true, nil), a.token); code != 201 {
 		t.Errorf("with the column deleted: %d %v", code, answer)
 	}
 	a.refusesExpense(a.token, false, map[string]any{"columnValues": map[string]string{key: "1"}}, "unknownColumn")
-	for _, builtIn := range []string{"unitPrice", "quantity", "description"} {
-		a.Exec("UPDATE item_columns SET is_required = 1 WHERE item_id = ? AND key = ?", a.item, builtIn)
+	for _, name := range []string{"سعر الحبة", "العدد", "الوصف", "المورد", "المرفق"} {
+		a.requires(testapi.PurchasesSet, name, true)
 		code, answer := a.Ask("POST", a.path+"/entries", a.expense(uuid.NewString(), 6000, true, nil), a.token)
-		if code != 400 || testapi.Field(answer, "code") != "requiredColumnMissing" || testapi.Field(answer, "columnKey") != builtIn {
-			t.Errorf("%s required: %d %v", builtIn, code, answer)
+		if code != 400 || testapi.Field(answer, "code") != "requiredColumnMissing" || testapi.Field(answer, "columnKey") != a.keyOf(name) {
+			t.Errorf("%s required: %d %v", name, code, answer)
 		}
-		a.Exec("UPDATE item_columns SET is_required = 0 WHERE item_id = ? AND key = ?", a.item, builtIn)
+		a.requires(testapi.PurchasesSet, name, false)
 	}
 }
 
@@ -270,29 +258,23 @@ func TestFR41_AC41_1_BR21_ARequiredColumnIsAskedOfItsItemAloneWhenSendingUntilIt
 // refused naming the column.
 func TestFR41_R129_R5_AValueFitsItsColumnOrIsRefusedNamingIt(t *testing.T) {
 	a := approved(t, started)
-	for dataType, values := range map[string][2]string{"number": {"125.5", "كثير"}, "amount": {"1234.56", "1.234"}, "date": {"2026-11-05", "05.11.2026"},
+	for holds, values := range map[string][2]string{"number": {"125.5", "كثير"}, "money": {"1234.56", "1.234"}, "date": {"2026-11-05", "05.11.2026"},
 		"text": {"نص حر", ""}, "list": {"", "أحمر"}} {
-		id, key := a.columnOf("عمود "+dataType, dataType, false, "أحمر")
+		_, key := a.columnOf("عمود "+holds, holds, false, "أحمر")
 		fits := values[0]
-		if dataType == "list" {
-			if code, answer := a.Ask("PUT", a.path+"/items/"+a.item+"/columns/"+id,
-				`{"name":"عمود list","isRequired":false,"showInReports":true,"newChoices":[{"name":"أزرق","sign":"none"}]}`, a.token); code != 200 {
-				t.Fatalf("gaining a choice: %d %v", code, answer)
-			}
-			if err := a.Database.Read.QueryRow("SELECT json_extract(choices, '$[1].Id') FROM item_columns WHERE key = ?", key).Scan(&fits); err != nil {
-				t.Fatal(err)
-			}
+		if holds == "list" {
+			fits = testapi.Field(a.Column(a.token, a.path, testapi.PurchasesSet, "عمود list")["choices"].([]any)[0], "id").(string)
 		}
 		entry := a.draftOf(a.token, 6000, map[string]any{"columnValues": map[string]string{key: fits}})
 		if got := a.valuesOf(entry); got != fmt.Sprintf(`{"%s":"%s"}`, key, fits) {
-			t.Errorf("%s: kept %s", dataType, got)
+			t.Errorf("%s: kept %s", holds, got)
 		}
 		if values[1] == "" {
 			continue
 		}
 		code, answer := a.Ask("POST", a.path+"/entries", a.expense(uuid.NewString(), 6000, false, map[string]any{"columnValues": map[string]string{key: values[1]}}), a.token)
 		if code != 400 || testapi.Field(answer, "code") != "invalidColumnValue" || testapi.Field(answer, "columnKey") != key {
-			t.Errorf("%s holding %s: %d %v", dataType, values[1], code, answer)
+			t.Errorf("%s holding %s: %d %v", holds, values[1], code, answer)
 		}
 	}
 }

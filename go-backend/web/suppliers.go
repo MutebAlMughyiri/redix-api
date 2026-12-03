@@ -218,11 +218,11 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 
 // keepsUnoffered says whether the form must offer the default item the supplier being edited has though entry no longer offers it - a disabled
 // item -, so that saving keeps it, as the app's dialog keeps an item not picked again.
-func keepsUnoffered(items []structure.CategoryView, editing suppliers.View, typed supplierTyped) bool {
+func keepsUnoffered(items []structure.LineView, editing suppliers.View, typed supplierTyped) bool {
 	if editing.DefaultItemID == "" || editing.DefaultItemID != typed.defaultItem.String() {
 		return false
 	}
-	return !slices.ContainsFunc(items, func(category structure.CategoryView) bool {
-		return slices.ContainsFunc(category.Items, func(item structure.ItemView) bool { return item.ID == typed.defaultItem })
+	return !slices.ContainsFunc(items, func(line structure.LineView) bool {
+		return slices.ContainsFunc(line.Items, func(item structure.ItemView) bool { return item.ID == typed.defaultItem })
 	})
 }

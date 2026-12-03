@@ -10,9 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/templates"
 	"github.com/a-h/templ"
-	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
@@ -43,9 +41,8 @@ func (s site) registeringOf(r *http.Request) registering {
 }
 
 // registerTab is Register new project in its tab, opened from the project menu (redix-api #164, #190 R15).
-func (s site) registerTab(r *http.Request, p page) (templ.Component, error) {
-	sources, err := templates.ListOf(r.Context(), s.Database.Queries(), p.caller)
-	return registerProject(p, "", s.freshRegistering(), sources), err
+func (s site) registerTab(_ *http.Request, p page) (templ.Component, error) {
+	return registerProject(p, "", s.freshRegistering()), nil
 }
 
 // freshRegistering is the form before anything is typed: today its start date, as the app's form starts.
@@ -90,20 +87,14 @@ func (s site) register(w http.ResponseWriter, r *http.Request) {
 	}
 	typed := s.registeringOf(r)
 	startDate, _ := time.Parse(time.DateOnly, typed.startDate)
-	source, _ := uuid.Parse(r.PostFormValue("structureSource"))
 	_, refusal, err := projects.Create(r.Context(), s.Database, s.Clock.Now(), p.caller, projects.Start{Name: typed.name, StartDate: moment.Date{Time: startDate},
-		Units: typed.units, Description: typed.description, Partners: typed.partners, StructureSourceID: source})
-	if err != nil {
-		failed(w)
-		return
-	}
-	sources, err := templates.ListOf(r.Context(), s.Database.Queries(), p.caller)
+		Units: typed.units, Description: typed.description, Partners: typed.partners})
 	if err != nil {
 		failed(w)
 		return
 	}
 	if refusal != "" {
-		draw(w, r, http.StatusOK, registerProject(p, "projects."+refusal, typed, sources))
+		draw(w, r, http.StatusOK, registerProject(p, "projects."+refusal, typed))
 		return
 	}
 	if p, err = s.identify(r, p, p.caller); err != nil {
@@ -111,5 +102,5 @@ func (s site) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.notice = typed.name + " · " + p.words.Of("projects.pending")
-	draw(w, r, http.StatusOK, registerProject(p, "", s.freshRegistering(), sources), projectMenuBeside(p))
+	draw(w, r, http.StatusOK, registerProject(p, "", s.freshRegistering()), projectMenuBeside(p))
 }

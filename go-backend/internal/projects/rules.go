@@ -89,7 +89,7 @@ func declaredPartners(names []string) ([]string, bool) {
 func projectFields(project store.Project) map[string]any {
 	return map[string]any{
 		"Name": project.Name, "StartDate": project.StartDate, "Status": project.Status, "RejectionReason": project.RejectionReason,
-		"Description": project.Description, "IsTemplate": project.IsTemplate, "LastEntryNumber": project.LastEntryNumber,
+		"Description": project.Description, "LastEntryNumber": project.LastEntryNumber,
 	}
 }
 

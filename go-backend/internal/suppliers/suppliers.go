@@ -261,6 +261,9 @@ func defaultTo(c changes.Change, supplierID, itemID uuid.UUID) error {
 		})
 }
 
+// IsApproved says whether a supplier of status is in its project's register, approved.
+func IsApproved(status int64) bool { return status == approved }
+
 // Add adds a supplier to the change's project, approved for whoever keeps the settings and otherwise waiting for approval (FR-44,
 // SuppliersEndpoints.AddAsync), refused as refusalOf says: the one way a supplier is added, by hand or by a project file's load.
 func Add(c changes.Change, request Request) (store.Supplier, error) {

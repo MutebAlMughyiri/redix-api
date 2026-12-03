@@ -18,31 +18,14 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
 )
 
-// mayLoadFile says whether p's caller may load a project file: what loading does (access.Access.LoadsProjectFiles, findings row 342), in a project
-// not finished that holds no entry yet, as the app's Project.mayLoadFile (AC-57.3).
-func (p page) mayLoadFile() bool { return p.loadFileGray() == "" }
-
-// mayRetrieve says whether p's caller may retrieve an archive: ManageProjectFiles, in a project not finished, as the app's Project.mayRetrieve
-// (UC-073 R17).
-func (p page) mayRetrieve() bool { return !p.finished() && p.may(access.ManageProjectFiles) }
-
-// loadFileGray is why Load file stands gray, in the words the API refuses it with; "" while it may load.
-func (p page) loadFileGray() string {
-	switch {
-	case p.finished():
-		return "projects.loadFile.projectFinished"
-	case p.project.HoldsEntries:
-		return "projects.loadFile.projectHasEntries"
-	case !p.caller.Access.LoadsProjectFiles(p.project.ID):
-		return "projects.loadFile.needsWhatLoadingDoes"
-	}
-	return ""
-}
+// mayBringIn says whether p's caller may import a project file or retrieve an archive: ManageProjectFiles, in a project not finished, as the app's
+// Project.mayBringIn (UC-071, UC-073 R17).
+func (p page) mayBringIn() bool { return !p.finished() && p.may(access.ManageProjectFiles) }
 
 // ownerWords are where each owner's words start, so a refused row says why in the words of the rule that refused it, as the app's
 // ProjectFileOwner does (D14).
 var ownerWords = map[projectfile.Owner]string{projectfile.OwnerFile: "projects.loadFile", projectfile.OwnerEntry: "expenses",
-	projectfile.OwnerStructure: "categories", projectfile.OwnerContract: "contracts", projectfile.OwnerPartner: "partners",
+	projectfile.OwnerStructure: "categories", projectfile.OwnerColumn: "columns", projectfile.OwnerList: "lists", projectfile.OwnerAccount: "accounts", projectfile.OwnerContract: "contracts", projectfile.OwnerPartner: "partners",
 	projectfile.OwnerSupplier: "suppliers", projectfile.OwnerPaymentMethod: "paymentMethods", projectfile.OwnerReconciliation: "reconciliations"}
 
 // placeOf is where a refused row is, as the file and its workbook name it: the item, the table and «#» with the row's place.
@@ -51,7 +34,7 @@ func placeOf(refused projectfile.Refusal) string {
 	if refused.Row > 0 {
 		row = "#" + strconv.Itoa(refused.Row)
 	}
-	return parts(refused.Item, refused.Table, row)
+	return parts(refused.Category, refused.Item, refused.Table, row)
 }
 
 // reasonOf is why a row was refused, in p's words: its owner's word for its code, with the value and the column it names in its places.
@@ -59,65 +42,104 @@ func reasonOf(p page, refused projectfile.Refusal) string {
 	return p.words.Of(ownerWords[refused.Owner]+"."+refused.Code, refused.Value, refused.Column)
 }
 
-// loaded is what Load file says once it answered: what it loaded, why it refused, and every refused row.
+// loaded is what Import a file says once it answered: what the file would add, asked first, or what it brought; why it refused, and every refused
+// row.
 type loaded struct {
 	said
+	asks bool
 	rows []projectfile.Refusal
 }
 
-// loadFileTab is Load file in its tab (UC-071, redix-api #175 D3), for whoever handles the project's files.
+// loadFileTab is Import a file in its tab (UC-071, redix-api #175 D3, #193 R13), for whoever handles the project's files.
 func (s site) loadFileTab(_ *http.Request, p page) (templ.Component, error) {
 	return loadFileView(p, loaded{}), nil
 }
 
-// loadFile loads the project file the form sent (POST /load-file) through the rule the app's route runs, and answers Load file again saying
-// what it loaded, or why not in the app's words. Every refused row is listed as the app's Refused screen lists them. 403 without
-// ManageProjectFiles; 404 with no project open.
+// loadFile answers the project file the form sent through the rule the app's route runs: what it would add (POST /load-file/preview), asking to
+// import it, as the app's question asks; or the import itself (POST /load-file/import), saying what it brought. Refused, it says why in the app's
+// words, every refused row listed as the app's Refused screen lists them. 403 without ManageProjectFiles; 404 with no project open; a finished
+// project imports nothing (AC-04.1).
 func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
+	p, step, ok := s.bringsIn(w, r, "preview", "import")
 	if !ok {
 		return
 	}
-	if !p.inProject() {
-		http.NotFound(w, r)
-		return
-	}
-	if !p.caller.Access.LoadsProjectFiles(p.project.ID) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
-		return
-	}
 	content, _, err := attachments.FormFile(r)
-	answer := loaded{refusal: p.loadFileGray()}
+	answer := loaded{said: said{refusal: "projects.loadFile.projectFinished"}, asks: step == "preview"}
 	switch {
 	case err != nil:
 		answer.refusal = "documents.fileRequired"
-	case answer.refusal == "":
+	case !p.finished():
 		var done projectfile.Loaded
-		err = s.change(r, p, func(c changes.Change) (err error) {
-			done, err = projectfile.Load(c, content)
-			return err
-		})
+		done, err = projectfile.Import(r.Context(), changes.Writer{Database: s.Database, Clock: s.Clock}, p.project.ID, p.caller, content, answer.asks)
 		refused, _ := errors.AsType[changes.Refusal](err)
 		if answer.refusal, err = refusalOf("projects.loadFile", err); err != nil {
 			failed(w)
 			return
 		}
 		answer.rows, _ = refused.Detail.([]projectfile.Refusal)
-		answer.notice = p.loadedWords(done, answer.refusal)
+		if answer.refusal == "" {
+			answer.notice = p.loadedWords(done)
+		}
 	}
-	draw(w, r, http.StatusOK, loadFileView(p, answer))
+	draw(w, r, http.StatusOK, loadFileAnswer(p, answer))
 }
 
-// loadedWords is what Load file says it loaded, as the app's bar says it: the entries and tables, and the report when the file issued one; ""
-// once refused.
-func (p page) loadedWords(done projectfile.Loaded, refusal string) string {
-	switch {
-	case refusal != "":
-		return ""
-	case done.Report > 0:
-		return p.words.Of("projects.loadFileDone", strconv.Itoa(done.Entries), strconv.Itoa(done.Tables), strconv.FormatInt(done.Report, 10))
+// bringsIn is the page and the step, one of two, of a file r brings into the project, ok false once the answer says why not: 404 with no project
+// open or for another step, 403 without ManageProjectFiles.
+func (s site) bringsIn(w http.ResponseWriter, r *http.Request, preview, brings string) (p page, step string, ok bool) {
+	if p, ok = s.working(w, r); !ok {
+		return p, "", false
 	}
-	return p.words.Of("projects.loadFileDoneNoReport", strconv.Itoa(done.Entries), strconv.Itoa(done.Tables))
+	if step = r.PathValue("step"); !p.inProject() || (step != preview && step != brings) {
+		http.NotFound(w, r)
+		return p, step, false
+	}
+	if !p.may(access.ManageProjectFiles) {
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		return p, step, false
+	}
+	return p, step, true
+}
+
+// loadedWords is what an import brings, as the app says it: what it adds to the project's tables, or that they hold everything already; and the
+// entries it records, in how many tables, and the report when the file issued one.
+func (p page) loadedWords(done projectfile.Loaded) string {
+	var adds []string
+	for _, added := range done.Adds {
+		adds = append(adds, p.words.Of("projects.importPart."+added.Part, strconv.Itoa(added.Count)))
+	}
+	said := p.words.Of("projects.importNothing")
+	if len(adds) > 0 {
+		said = p.words.Of("projects.importAdds", p.project.Name, parts(adds...))
+	}
+	records := ""
+	switch {
+	case done.Report > 0:
+		records = p.words.Of("projects.loadFileDone", strconv.Itoa(done.Entries), strconv.Itoa(done.Tables), strconv.FormatInt(done.Report, 10))
+	case done.Entries > 0:
+		records = p.words.Of("projects.loadFileDoneNoReport", strconv.Itoa(done.Entries), strconv.Itoa(done.Tables))
+	}
+	return parts(said, records)
+}
+
+// tablesFile hands over the project's tables as a project file (GET /project-file/tables, redix-api #193 R13) through the rule the app's route runs,
+// named as the app names it. 404 without ManageProjectFiles, as the side menu leaves Export tables out.
+func (s site) tablesFile(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.working(w, r)
+	if !ok {
+		return
+	}
+	if !p.inProject() || !p.may(access.ManageProjectFiles) {
+		http.NotFound(w, r)
+		return
+	}
+	content, projectName, err := projectfile.Export(r.Context(), s.Database.Queries(), p.project.ID)
+	if err != nil {
+		failed(w)
+		return
+	}
+	web.SendFile(w, "application/json", p.words.Of("projects.tablesFileName", projectName)+".json", content)
 }
 
 // archiveFile hands over the project's archive (GET /project-file/archive, AC-58.1) through the rule the app's route runs, named as the app names
@@ -159,17 +181,8 @@ func (s site) retrieveTab(_ *http.Request, p page) (templ.Component, error) {
 // retrieve itself (POST /retrieve/archive), answering Retrieve again saying what it retrieved. Refused, it says why in the app's words, naming another
 // project's archive. 403 without ManageProjectFiles; 404 with no project open; a finished project retrieves nothing (R17).
 func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
+	p, step, ok := s.bringsIn(w, r, "preview", "archive")
 	if !ok {
-		return
-	}
-	step := r.PathValue("step")
-	if !p.inProject() || (step != "preview" && step != "archive") {
-		http.NotFound(w, r)
-		return
-	}
-	if !p.may(access.ManageProjectFiles) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 		return
 	}
 	preview := step == "preview"

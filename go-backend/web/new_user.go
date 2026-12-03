@@ -23,7 +23,7 @@ import (
 // (#184) -, the project's tables to tick, and why it could not be kept.
 type newUserShown struct {
 	typed   users.NewPerson
-	tables  []entries.OfferedCategory
+	tables  []entries.OfferedLine
 	refusal string
 }
 
@@ -78,8 +78,8 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 			typed.Permissions = append(typed.Permissions, permission)
 		}
 	}
-	for _, category := range shown.tables {
-		for _, item := range category.Items {
+	for _, line := range shown.tables {
+		for _, item := range line.Items {
 			for _, table := range item.Tables {
 				if !slices.Contains(form["seen"], table.ID.String()) {
 					typed.UnseenTableIDs = append(typed.UnseenTableIDs, table.ID)

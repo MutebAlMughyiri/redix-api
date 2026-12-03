@@ -181,7 +181,7 @@ func TestAC29_1_AC45_2_TheIssuedReportHoldsEveryFigureAsWorkedOutByHand(t *testi
 	_, _, credit := a.entryType()
 	a.bought(1250.5, nil)
 	a.bought(749.5, nil)
-	a.bought(200, map[string]any{"columnValues": map[string]string{"entryType": credit}})
+	a.bought(200, map[string]any{"columnValues": map[string]string{a.keyOf("نوع القيد"): credit}})
 	item, table := a.itemOf(structure.OtherRevenue)
 	a.approve(a.revenue(item, table, 300, ""))
 	salem, khaled := a.partnerNamed("سالم", ""), a.partnerNamed("خالد", "")
@@ -250,7 +250,7 @@ func TestApp119_D4_ACreditNotePrintsAsItsOwnMinusRowInTheStatementsFormat(t *tes
 	a := approved(t, started)
 	_, _, credit := a.entryType()
 	a.bought(1150, nil)
-	a.bought(320, map[string]any{"columnValues": map[string]string{"entryType": credit}})
+	a.bought(320, map[string]any{"columnValues": map[string]string{a.keyOf("نوع القيد"): credit}})
 	book := a.Workbook(a.issued()+"/xlsx", a.token)
 	if got := book.Row("التسليح", 4); got[0] != "2" || got[6] != "مرتجع" || got[10] != "-320" || book.Value("التسليح", "K5") != "830" {
 		t.Errorf("the credit note: %q, the total %s", got, book.Value("التسليح", "K5"))
@@ -303,8 +303,8 @@ func TestRow147_TheWorkbookShowsWaitingExpensesBesideTheirDifferenceAndWaitingRe
 func TestR129_R1_AC33_1_APurchaseTablePrintsItsItemsColumnsInTheirOrderEachUnderItsOwnNameAndNoInvoiceNumber(t *testing.T) {
 	a := approved(t, started)
 	_, _, credit := a.entryType()
-	a.bought(320, map[string]any{"description": "بلاط", "attachmentId": a.kept("invoice.pdf"), "columnValues": map[string]string{"entryType": credit,
-		"unitPrice": "64", "quantity": "5"}})
+	a.bought(320, map[string]any{"description": "بلاط", "attachmentId": a.kept("invoice.pdf"), "columnValues": map[string]string{a.keyOf("نوع القيد"): credit,
+		a.keyOf("سعر الحبة"): "64", a.keyOf("العدد"): "5"}})
 	book := a.Workbook(a.path+"/reports/items/"+a.item+"/xlsx", a.token)
 	for row, want := range map[int][]string{1: {"التسليح"}, 2: {"رقم القيد", "الوصف", "المورد", "التاريخ", "سعر الحبة", "العدد", "نوع القيد", "الحساب", "طريقة الدفع", "المرفق", "التكلفة"},
 		3: {"1", "بلاط", "شركة النخيل", "46342", "64", "5", "مرتجع", "حساب المؤسسة", "شبكة", "فتح المرفق", "-320"}} {
@@ -317,14 +317,8 @@ func TestR129_R1_AC33_1_APurchaseTablePrintsItsItemsColumnsInTheirOrderEachUnder
 // redix-api #129 R2: a table whose item has neither the unit price nor the quantity prints neither.
 func TestR129_R2_ATableWithoutTheUnitPriceAndTheQuantityPrintsNeither(t *testing.T) {
 	a := approved(t, started)
-	for _, key := range []string{"unitPrice", "quantity"} {
-		var column string
-		if err := a.Database.Read.QueryRow("SELECT id FROM item_columns WHERE item_id = ? AND key = ?", a.item, key).Scan(&column); err != nil {
-			t.Fatal(err)
-		}
-		if code, answer := a.Ask("DELETE", a.path+"/items/"+a.item+"/columns/"+column, ``, a.token); code != 200 {
-			t.Fatalf("deleting %s: %d %v", key, code, answer)
-		}
+	for _, name := range []string{"سعر الحبة", "العدد"} {
+		a.removesColumn(testapi.PurchasesSet, name)
 	}
 	a.bought(115, nil)
 	if got := a.Workbook(a.path+"/reports/items/"+a.item+"/xlsx", a.token).Row("التسليح", 2); !slices.Equal(got, []string{"رقم القيد", "الوصف", "المورد", "التاريخ", "نوع القيد",

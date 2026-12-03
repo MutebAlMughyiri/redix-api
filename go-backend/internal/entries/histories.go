@@ -239,7 +239,7 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 		transfer, isTransfer := transferOf[row.RecordID]
 		entry, isEntry := entryOf[row.RecordID]
 		return row.RecordID == accountID || (isTransfer && (transfer.FromAccountID == accountID || transfer.ToAccountID == accountID)) ||
-			(isEntry && entry.AccountID == accountID) || slices.Contains(checks[row.RecordID], accountID)
+			(isEntry && known.accountOf[entry.ID] == accountID) || slices.Contains(checks[row.RecordID], accountID)
 	}
 	return page(query, projectLines(c), eachAbout(c, known, seenOf, keep, func(row store.History) AccountLine {
 		line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], Kind: named{1, accountKinds}, EntryKind: kindOf(ledger.Purchase)}
@@ -271,7 +271,7 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 			if amount < 0 {
 				amount = -amount
 			}
-			line.Account, line.Amount, line.EntryKind = names[entry.AccountID], fixed.Counted(amount), kindOf(entry.Kind)
+			line.Account, line.Amount, line.EntryKind = names[known.accountOf[entry.ID]], fixed.Counted(amount), kindOf(entry.Kind)
 		}
 		return line
 	}))
@@ -364,7 +364,7 @@ func PartnerHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 		if entry.Kind == ledger.CapitalOut {
 			line.Kind.value = 5
 		}
-		line.Partner, line.Account, line.Amount = known.partners[known.capital[entry.ID]], known.accounts[entry.AccountID], fixed.Counted(entry.Amount)
+		line.Partner, line.Account, line.Amount = known.partners[known.capital[entry.ID]], known.accounts[known.accountOf[entry.ID]], fixed.Counted(entry.Amount)
 		return line
 	}))
 }

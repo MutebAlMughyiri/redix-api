@@ -8,7 +8,7 @@
 
 ## How it fits together
 
-A project's payment methods are its own from the start: an approved project starts with none, and its manager adds the ones it pays with before recording an expense (the owner, 1 Dec 2026, redix-api #111 R10, G7). Until then the seeded template held three, شبكة, تحويل and كاش, which every approved project took; migration 00038 deleted them. So one project's change touches no other (BR-33).
+A project's payment methods are its own from the start: it starts with none, and its manager adds the ones it pays with, by hand or from another project's file (redix-api #111 R10, G7; #193 R13). So one project's change touches no other (BR-33).
 
 Each method pays from the accounts its dialog ticks (redix-app #109): a method kept before that change, or added naming none, pays from every account of its project, and an account added later is paid from by every method of its project, until someone unticks it (D1b, the owner 17 Nov 2026). Add entry asks the method first and offers only the accounts it pays from.
 
@@ -32,20 +32,20 @@ Every change also answers `409` `projectFinished` in a finished project.
 
 | Table | Holds |
 | --- | --- |
-| `PaymentMethods` | Each project's methods, and the template's seed |
+| `payment_methods` | Each project's methods |
 | `payment_method_accounts` | The accounts each method pays from, one row a pair (redix-app #109) |
 
 ## Rules and where they live
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| An approved project starts with no payment method (redix-api #111 G7) | `structure.CopyInto` copies none | `TestBR34_ApprovingCopiesTheTemplateTellsTheManagerAndOpensThePermissions`, `TestR111_D1_R4_ANewProjectStartsFromTheDefaultOrTheMakersTemplateOnly` |
+| A project starts with no payment method (redix-api #111 G7, #193 R12) | `projects.Create` adds none | `TestUC012_R193_R12_R14_AProjectHoldsItsCapitalItemAloneFromItsRegistration` |
 | A method is added at the end, and renamed | `settings.Routes.add`, `Rename` | `TestUC014_AMethodIsAddedAtTheEndAndRenamedInItsPlace` |
 | A method needs a name of 1 to 100 characters | `settings.CreatePaymentMethod`, `settings.RenamePaymentMethod`, `projects.newProject` | `TestUC014_AMethodNeedsANameOfAtMost100Characters` |
 | A disabled method leaves entry and stays on the list (AC-40.1) | `settings.Routes.list`, `List` | `TestAC40_1_ADisabledMethodLeavesEntryAndStaysOnTheListAndEnablingBringsItBack` |
 | Enabling brings it back | `settings.Routes.activate` | `TestAC40_1_ADisabledMethodLeavesEntryAndStaysOnTheListAndEnablingBringsItBack` |
 | A method no expense was paid with is deleted; one an expense was paid with is refused and stays, to be disabled instead | `settings.Routes.delete` | `TestUC014_AMethodIsDeletedUnlessAnExpenseWasPaidWithIt` |
-| One project's methods change no other, nor the template (BR-33) | `access.Gate.Needs` | `TestBR33_OneProjectsMethodsChangeNoOtherAndItsRouteNeverReachesAnothers` |
+| One project's methods change no other (BR-33) | `access.Gate.Needs` | `TestBR33_OneProjectsMethodsChangeNoOtherAndItsRouteNeverReachesAnothers` |
 | One project's route never reaches another's methods (BR-33) | `settings.Routes.change`, `PermissionHandler` | `TestBR33_OneProjectsMethodsChangeNoOtherAndItsRouteNeverReachesAnothers` |
 | Everyone with access reads; only Finance changes | `access.ManageSettings` | `TestUC014_EveryoneWithAccessReadsMethodsAndOnlyFinanceChangesThem` |
 | A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `TestAC04_1_AFinishedProjectRefusesEveryMethodChangeAndStaysReadable` |

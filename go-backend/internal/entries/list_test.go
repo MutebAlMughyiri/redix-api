@@ -23,10 +23,11 @@ func (a project) manyEntries() {
 		a.t.Fatal(err)
 	}
 	a.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1200)
-		INSERT INTO entries (id, project_id, kind, status, entry_date, amount, account_id, description, created_by_user_id, created_at, approved_at,
+		INSERT INTO entries (id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at,
 			column_values, number)
-		SELECT lower(hex(randomblob(4))) || '-0000-7000-8000-' || lower(hex(randomblob(6))), ?, 0, 2, '2026-11-16', 10000, ?, '', ?,
-			'2026-11-16T10:0' || (i % 3) || ':00.0000000Z', '2026-11-16T10:00:00.0000000Z', '{}', 1000 + i FROM n`, project, a.account, manager)
+		SELECT lower(hex(randomblob(4))) || '-0000-7000-8000-' || lower(hex(randomblob(6))), ?, 0, 2, '2026-11-16', 10000, '', ?,
+			'2026-11-16T10:0' || (i % 3) || ':00.0000000Z', '2026-11-16T10:00:00.0000000Z', '{}', 1000 + i FROM n`, project, manager)
+	a.Exec("INSERT INTO entry_accounts (entry_id, account_id) SELECT id, ? FROM entries WHERE number > 1000", a.account)
 }
 
 // redix-api #87 R6, R7: the entries list reads 500 entries at a time with that batch's facts, and answers as it did when it read every entry: every

@@ -29,10 +29,10 @@ import (
 func balances(movements []store.CapitalMovementsRow) map[uuid.UUID]fixed.Total {
 	held := map[uuid.UUID]fixed.Total{}
 	for _, row := range movements {
-		if row.Status != ledger.Approved {
+		if row.Entry.Status != ledger.Approved {
 			continue
 		}
-		held[row.PartnerID] = held[row.PartnerID].Plus(ledger.Signed(row.Kind, fixed.Counted(row.Amount)))
+		held[row.PartnerID] = held[row.PartnerID].Plus(ledger.Signed(row.Entry.Kind, fixed.Counted(row.Entry.Amount)))
 	}
 	return held
 }
@@ -43,8 +43,8 @@ func deletable(partners []store.Partner, movements []store.CapitalMovementsRow, 
 	held := balances(movements)
 	blocked := map[uuid.UUID]bool{}
 	for _, row := range movements {
-		othersDraft := row.Status == ledger.Draft && (row.CreatedByUserID != caller.UserID || !caller.Access.Holds(projectID, access.DeleteEntries))
-		if row.Status == ledger.PendingApproval || row.Status == ledger.Rejected || othersDraft {
+		othersDraft := row.Entry.Status == ledger.Draft && (row.Entry.CreatedByUserID != caller.UserID || !caller.Access.Holds(projectID, access.DeleteEntries))
+		if row.Entry.Status == ledger.PendingApproval || row.Entry.Status == ledger.Rejected || othersDraft {
 			blocked[row.PartnerID] = true
 		}
 	}
@@ -99,12 +99,12 @@ func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 			}
 		}
 		for _, row := range movements {
-			if row.PartnerID != partner.ID || row.Status != ledger.Draft {
+			if row.PartnerID != partner.ID || row.Entry.Status != ledger.Draft {
 				continue
 			}
-			if row.CreatedByUserID == caller.UserID {
-				one.MyDrafts = append(one.MyDrafts, Draft{EntryDate: row.EntryDate, Amount: row.Amount})
-			} else if author := nameOf[row.CreatedByUserID]; caller.Access.Holds(projectID, access.ManageSettings) && !slices.Contains(one.OthersDrafts, author) {
+			if row.Entry.CreatedByUserID == caller.UserID {
+				one.MyDrafts = append(one.MyDrafts, Draft{EntryDate: row.Entry.EntryDate, Amount: row.Entry.Amount})
+			} else if author := nameOf[row.Entry.CreatedByUserID]; caller.Access.Holds(projectID, access.ManageSettings) && !slices.Contains(one.OthersDrafts, author) {
 				one.OthersDrafts = append(one.OthersDrafts, author)
 			}
 		}
@@ -270,11 +270,8 @@ func Delete(c changes.Change, caller access.Caller, partnerID uuid.UUID) error {
 		return changes.Refuse(http.StatusConflict, "partnerNotDeletable")
 	}
 	for _, row := range movements {
-		if row.PartnerID == partner.ID && row.Status == ledger.Draft {
-			entry := store.Entry{ID: row.ID, ProjectID: row.ProjectID, Kind: row.Kind, Status: row.Status, EntryDate: row.EntryDate, Amount: row.Amount,
-				AccountID: row.AccountID, Description: row.Description, CreatedByUserID: row.CreatedByUserID, CreatedAt: row.CreatedAt, ApprovedAt: row.ApprovedAt,
-				ColumnValues: row.ColumnValues, Number: row.Number}
-			if err := entries.Delete(c, entry); err != nil {
+		if row.PartnerID == partner.ID && row.Entry.Status == ledger.Draft {
+			if err := entries.Delete(c, row.Entry); err != nil {
 				return err
 			}
 		}

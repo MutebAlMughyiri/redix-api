@@ -10,7 +10,7 @@
 
 A payment is a row in `Entries` of kind `ContractorPayment`, one in `ExpenseDetails` and one in `ContractorPaymentDetails`. The contract says the item and the contractor. It goes under the item's general subgroup: its contract is its table on the item's sheet, so it names no subgroup (redix-app #84, R11).
 
-Both kinds of expense share `EntryRequest` and `EntryRecording`: the payment method, the account (`ChargeAnyAccount` and `AccountCustodians`, BRS open question 4), the file, the custom columns, and how an entry reaches the ledger with its history rows. `EntryAnswers` owns which column a kind of entry answers, so what only a purchase holds is never asked of a payment.
+Both kinds of expense share `EntryRequest` and `EntryRecording`: the payment method, the account (`ChargeAnyAccount` and `AccountCustodians`, BRS open question 4), the file, the columns of its set, and how an entry reaches the ledger with its history rows. A payment is asked the columns of its item's contracts' set, and a purchase those of its tables' set (redix-api #193 R11); a payment is never asked the supplier, which is its contract's contractor.
 
 **`ContractMoney` is the one owner of what a contract holds.** `Paid` is the approved payments inside it, and `Pending` the ones waiting, each by `Entries.Amount`, so a deduction takes away (AC-14.1). A payment outside the contract is neither (AC-13.1), and a draft or a rejected one is neither. BR-10 says only the approved counts, so that is what `Paid`, `Remaining` and the contract's overrun read.
 
@@ -24,7 +24,7 @@ Both kinds of expense share `EntryRequest` and `EntryRecording`: the payment met
 
 | Route | Who | Does |
 | --- | --- | --- |
-| `POST /projects/{id}/entries` | `RecordEntries`, through the contract's table on offer (redix-api #110) | Records a payment as a draft, or sent, from `{ id, itemId, tableId, isOutsideContract, amount, date, accountId, paymentMethodId, notes, columnValues, attachmentId, submit }`, the table being the contract. Answers what the contract stands at with it |
+| `POST /projects/{id}/entries` | `RecordEntries`, through the contract's table on offer (redix-api #110) | Records a payment as a draft, or sent, from `{ id, itemId, tableId, isOutsideContract, amount, date, accountId, paymentMethodId, description, columnValues, attachmentId, submit }`, the table being the contract. Answers what the contract stands at with it |
 | `GET /projects/{id}/contracts` | `ReadProject` | Answers real `paid`, `pending`, `remaining` and `isOverrun`, and `itemId` for the entry form |
 
 ## Tables
@@ -49,7 +49,7 @@ The tests are Go's, in `internal/entries/contract_payments_test.go`.
 | A receipt is linked as a receipt; a file already on an entry is refused | `EntryRecording` | `TestUC027_R11_D16_APaymentGoesUnderItsItemsGeneralTableAndItsFileIfAnyIsAReceiptOfItsOwn` |
 | AC-38.1: an item that takes no contractor payments | `structure.Offers` | `TestUC027_NFR04_AC38_1_AC04_1_APaymentThatCannotBeKeptIsRefusedSayingWhy` |
 | Open question 4: only what the user may charge | `entries.refusal` | `TestUC027_NFR04_AC38_1_AC04_1_APaymentThatCannotBeKeptIsRefusedSayingWhy` |
-| FR-41: its columns, and never a purchase's | `EntryAnswers` | `TestFR41_R129_R3_APaymentIsAskedItsColumnsAndNothingOnlyAPurchaseHasAndAPurchaseNothingOnlyAPaymentHas` |
+| FR-41: its contracts' set's columns, and never a purchase's | `entries.askedIn` | `TestFR41_R129_R3_APaymentIsAskedItsColumnsAndNothingOnlyAPurchaseHasAndAPurchaseNothingOnlyAPaymentHas` |
 | What was typed; a disabled contract; a finished project; the History table; an id sent twice | `EntryRecording`, `ProjectChanges` | `TestUC027_NFR04_AC38_1_AC04_1_APaymentThatCannotBeKeptIsRefusedSayingWhy`, `TestAC07_1_BR10_FR12_FR21_APaymentIsPaidOnceApprovedAndOneThatOverrunsIsSavedWithAnAlertCountingWhatWaits`, `TestAC16_3_APaymentSentAgainLandsOnce` |
 | Editing a waiting payment counts it once, keeps the contract's other waiting payments, and answers 200 | `contracts.MoneyOf` (`leftOut`), `entries.contractForm.answer` | `TestUC027_EditingAWaitingPaymentCountsItOnceKeepsTheOthersAndAnswersOk` |
 | FR-12: a contractor payment goes on its contract, which answers what is paid and what remains with it, an overrun alerted and still saved; its receipt is optional (redix-api #96 D16) | `contracts.StandingOf` | `TestAC07_1_BR10_FR12_FR21_APaymentIsPaidOnceApprovedAndOneThatOverrunsIsSavedWithAnAlertCountingWhatWaits`, `TestUC027_R11_D16_APaymentGoesUnderItsItemsGeneralTableAndItsFileIfAnyIsAReceiptOfItsOwn` |

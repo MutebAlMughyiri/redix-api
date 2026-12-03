@@ -23,7 +23,7 @@ type view struct {
 	Tabs                []string
 	Active              string
 	Project             uuid.UUID
-	// Records are the record each tab opened for one keeps, as its page's query: whose Permissions, which item's Columns or Tables, which entry
+	// Records are the record each tab opened for one keeps, as its page's query: whose Permissions, which item's Tables, which set's columns, which entry
 	// Change opened.
 	Records map[string]string
 	// Hidden are the columns the person hid, by list (listColumns).
@@ -34,7 +34,7 @@ type view struct {
 // pressed or the page opens anew, as the app's screen stays on what it opened (redix-api #174); an item's report is opened for an item or for a
 // contract, and it and a periodic report are record tabs too (findings row 327). Only the record is kept, never what a form typed beside it, so
 // Change entry opens again on its entry as it stands, never on an edit not saved (findings row 301).
-var recordTabs = map[string][]string{"userPermissions": {"user"}, "itemColumns": {"item"}, "itemTables": {"item"}, "changeEntry": {"entry"},
+var recordTabs = map[string][]string{"userPermissions": {"user"}, "setColumns": {"set"}, "listChoices": {"list"}, "itemTables": {"item"}, "changeEntry": {"entry"},
 	"itemReport": {"item", "contract", "table"}, "periodicReport": {"number"}}
 
 const (

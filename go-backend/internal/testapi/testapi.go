@@ -393,22 +393,6 @@ func (a *API) AskWithFile(path, name string, content []byte, token string, field
 	return answered.Code, answer
 }
 
-// ApprovedProject is a project a new manager started and a new admin approved, its structure and payment methods copied from the template:
-// the manager's token and the project's path.
-func (a *API) ApprovedProject() (token, path string) {
-	a.t.Helper()
-	_, token = a.Person("x")
-	code, answer := a.Ask("POST", "/projects", `{"name":"مشروع A","startDate":"2026-11-01","units":[]}`, token)
-	if code != 201 {
-		a.t.Fatalf("start: %d %v", code, answer)
-	}
-	path = "/projects/" + Field(answer, "id").(string)
-	if code, _ := a.Ask("POST", path+"/approve", ``, a.Admin()); code != 200 {
-		a.t.Fatalf("approve: %d", code)
-	}
-	return token, path
-}
-
 // Exec writes straight into the database, as a test sets up what it needs.
 func (a *API) Exec(statement string, args ...any) {
 	a.t.Helper()

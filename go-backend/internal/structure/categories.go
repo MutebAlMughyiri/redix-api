@@ -4,7 +4,9 @@
 package structure
 
 import (
+	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -12,38 +14,27 @@ import (
 	"github.com/google/uuid"
 )
 
-// A project's categories: adding, ordering, renaming and enabling them (UC-012, redix-api #148).
+// A project's main categories: adding, renaming, enabling and deleting them (UC-012, redix-api #148, #193 R19).
 
-// AddCategory adds the category named name at the end of the change's project's list (FR-39, CategoriesEndpoints.AddCategoryAsync): the one way
-// a category is added, by hand or by a project file's load.
-func AddCategory(c changes.Change, name string) (store.Category, error) {
-	categories, err := c.Q.CategoriesOf(c.Ctx, c.ProjectID)
+// AddCategory adds the category named name after the lines of its side, expenses or revenue, which never changes (FR-39, D19): the one way a
+// category is added, by hand or by a project file's import.
+func AddCategory(c changes.Change, name string, isRevenue bool) (store.Category, error) {
+	place, err := nextLinePlace(c, isRevenue)
 	if err != nil {
 		return store.Category{}, err
 	}
-	category := store.Category{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Name: name, SortOrder: int64(len(categories)), IsActive: true}
+	category := store.Category{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Name: name, SortOrder: place, IsActive: true, IsRevenue: isRevenue}
 	return category, change{c}.saveCategory(store.Category{}, category)
 }
 
-// CreateCategory adds the category typed as name at the end of the change's project's list, as addCategory does: invalidName for a name not 1 to
-// 100 letters. The rule both doors call, the app's route and the web's New category (redix-api #174).
-func CreateCategory(c changes.Change, name string) (store.Category, error) {
+// CreateCategory adds the category typed as name after the lines of its side, as addCategory does: invalidName for a name not 1 to 100 letters.
+// The rule both doors call, the app's route and the web's New category (redix-api #174).
+func CreateCategory(c changes.Change, name string, isRevenue bool) (store.Category, error) {
 	named, ok := naming.Named(name)
 	if !ok {
 		return store.Category{}, changes.Refuse(http.StatusBadRequest, naming.Invalid)
 	}
-	return AddCategory(c, named)
-}
-
-// ReorderCategories puts the change's project's categories in the order ids gives, as reorderCategories does: the rule both doors call, the app's
-// route and the web's Categories and items (redix-api #174). invalidOrder (400) for ids that are not exactly the project's categories.
-func ReorderCategories(c changes.Change, ids []uuid.UUID) error {
-	categories, err := c.Q.CategoriesOf(c.Ctx, c.ProjectID)
-	if err != nil {
-		return err
-	}
-	return reorder(categories, ids, func(row store.Category) uuid.UUID { return row.ID },
-		func(row store.Category, place int64) store.Category { row.SortOrder = place; return row }, change{c}.saveCategory)
+	return AddCategory(c, named, isRevenue)
 }
 
 // changeCategory runs apply on categoryID in the change's project: NotFound for one the project does not hold.
@@ -71,4 +62,24 @@ func RenameCategory(c changes.Change, categoryID uuid.UUID, name string) error {
 // both doors call, the app's route and the web's Categories and items (redix-api #174). NotFound for a category the project does not hold.
 func ActivateCategory(c changes.Change, categoryID uuid.UUID, active bool) error {
 	return changeCategory(c, categoryID, func(category *store.Category) { category.IsActive = active })
+}
+
+// DeleteCategory removes categoryID while it holds no item, as deleteCategory does: the rule both doors call (R19). NotFound for a category the
+// project does not hold; categoryHasItems (409).
+func DeleteCategory(c changes.Change, categoryID uuid.UUID) error {
+	category, err := changes.Found(c.Q.CategoryOf(c.Ctx, store.CategoryOfParams{ID: categoryID, ProjectID: c.ProjectID}))
+	if err != nil {
+		return err
+	}
+	items, err := itemsIn(c, categoryID)
+	if err != nil || len(items) > 0 {
+		return errors.Join(err, conflictIf(len(items) > 0, categoryHasItems))
+	}
+	return c.Remove("Categories", categoryID, categoryFields(category), func() error { return c.Q.RemoveCategory(c.Ctx, categoryID) })
+}
+
+// itemsIn is the items of categoryID, in order.
+func itemsIn(c changes.Change, categoryID uuid.UUID) ([]Item, error) {
+	items, err := ItemsOf(c.Ctx, c.Q, c.ProjectID)
+	return slices.DeleteFunc(items, func(item Item) bool { return item.CategoryID != categoryID }), err
 }

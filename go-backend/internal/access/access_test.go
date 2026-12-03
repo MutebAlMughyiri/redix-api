@@ -40,7 +40,7 @@ func world(t *testing.T) (db.DB, *Book) {
 }
 
 func project(id uuid.UUID, status int) string {
-	return `INSERT INTO projects (id, name, start_date, status, rejection_reason, description, is_template) VALUES ('` + id.String() + `', 'P ` + id.String()[34:] + `', '2026-11-01', ` + string(rune('0'+status)) + `, '', '', 0)`
+	return `INSERT INTO projects (id, name, start_date, status, rejection_reason, description) VALUES ('` + id.String() + `', 'P ` + id.String()[34:] + `', '2026-11-01', ` + string(rune('0'+status)) + `, '', '')`
 }
 
 func permission(projectID uuid.UUID, name string) string {

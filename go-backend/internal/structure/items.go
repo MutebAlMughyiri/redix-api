@@ -4,8 +4,10 @@
 package structure
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -13,42 +15,86 @@ import (
 	"github.com/google/uuid"
 )
 
-// A category's items: adding, ordering, renaming and enabling them, and changing an item's type (UC-012, redix-api #148).
+// A project's items: adding, ordering, renaming and enabling them, moving them between the main categories, and changing an item's type (UC-012,
+// redix-api #148, #193).
 
-// CreateItem adds the item typed as name of itemType at the end of categoryID, as addItem does: invalidName for a name not 1 to 100 letters, then
-// the refusals of AddItem. The rule both doors call, the app's route and the web's Add item (redix-api #174).
-func CreateItem(c changes.Change, categoryID uuid.UUID, name string, itemType ItemType) (store.Item, store.Subgroup, error) {
-	named, ok := naming.Named(name)
-	if !ok {
-		return store.Item{}, store.Subgroup{}, changes.Refuse(http.StatusBadRequest, naming.Invalid)
-	}
-	return AddItem(c, categoryID, named, itemType)
+// NewItem is a new item as the app sends it: its name, its type, which says its side, the main category it goes into, uuid.Nil to stand alone, and
+// the sets it points at, each when its type needs it.
+type NewItem struct {
+	Name           string    `json:"name"`
+	Type           ItemType  `json:"type"`
+	CategoryID     uuid.UUID `json:"categoryId,omitzero"`
+	SetID          uuid.UUID `json:"setId,omitzero"`
+	ContractsSetID uuid.UUID `json:"contractsSetId,omitzero"`
 }
 
-// AddItem adds the item named name of its type at the end of the category, with its general group and the default columns of its type (FR-05,
-// FR-38, CategoriesEndpoints.AddItemAsync): 404 for a category the project does not hold, capitalItemExists (409) for a second capital item
-// (BR-31). The one way an item is added, by hand or by a project file's load.
-func AddItem(c changes.Change, categoryID uuid.UUID, name string, itemType ItemType) (store.Item, store.Subgroup, error) {
-	one := change{c}
-	if _, err := changes.Found(c.Q.CategoryOf(c.Ctx, store.CategoryOfParams{ID: categoryID, ProjectID: c.ProjectID})); err != nil {
-		return store.Item{}, store.Subgroup{}, err
+// CreateItem adds the item typed, as addItem does: invalidName for a name not 1 to 100 letters, then the refusals of AddItem. The rule both doors
+// call, the app's route and the web's Add item (redix-api #174).
+func CreateItem(c changes.Change, typed NewItem) (Item, store.Subgroup, error) {
+	named, ok := naming.Named(typed.Name)
+	if !ok {
+		return Item{}, store.Subgroup{}, changes.Refuse(http.StatusBadRequest, naming.Invalid)
 	}
-	if err := one.refuseASecondCapital(itemType); err != nil {
-		return store.Item{}, store.Subgroup{}, err
+	typed.Name = named
+	return AddItem(c, typed, false)
+}
+
+// AddItem adds the item typed at the end of its category, or after the lines of its side to stand alone, with its general group (FR-05, FR-38,
+// R18): 404 for a category or a set the project does not hold, itemOfOtherSide (409) for a category of the other side, capitalItemExists (409) for
+// a second capital item (BR-31). Its sheet shows its tables' percentages when showsPercentages (AC-46.9). The one way an item is added, by hand, by
+// a project file's import or with a new project.
+func AddItem(c changes.Change, typed NewItem, showsPercentages bool) (Item, store.Subgroup, error) {
+	if err := (change{c}).refuseASecondCapital(typed.Type); err != nil {
+		return Item{}, store.Subgroup{}, err
 	}
-	items, err := c.Q.ItemsOfCategory(c.Ctx, categoryID)
+	item := Item{Item: store.Item{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Name: typed.Name, Type: int64(typed.Type), IsActive: true,
+		ShowsTablePercentages: showsPercentages},
+		SetID: typed.SetID, ContractsSetID: typed.ContractsSetID}
+	item, err := withSetsOf(c, item)
 	if err != nil {
-		return store.Item{}, store.Subgroup{}, err
+		return Item{}, store.Subgroup{}, err
 	}
-	item := store.Item{ID: uuid.Must(uuid.NewV7()), CategoryID: categoryID, Name: name, Type: int64(itemType), SortOrder: int64(len(items)), IsActive: true}
+	if item, err = placed(c, item, typed.CategoryID); err != nil {
+		return Item{}, store.Subgroup{}, err
+	}
 	general := store.Subgroup{ID: uuid.Must(uuid.NewV7()), ItemID: item.ID, Name: generalName}
-	if err := one.saveItem(store.Item{}, item); err != nil {
-		return store.Item{}, store.Subgroup{}, err
+	return item, general, errors.Join(change{c}.saveItem(Item{}, item), change{c}.saveSubgroup(store.Subgroup{}, general))
+}
+
+// placed is item at the end of categoryID, or standing alone after the lines of its side for uuid.Nil: NotFound for a category the project does not
+// hold; itemOfOtherSide (409) for one of the other side (D19).
+func placed(c changes.Change, item Item, categoryID uuid.UUID) (Item, error) {
+	isRevenue := ItemType(item.Type).IsRevenue()
+	item.CategoryID = categoryID
+	if categoryID == uuid.Nil {
+		place, err := nextLinePlace(c, isRevenue)
+		item.SortOrder = place
+		return item, err
 	}
-	if err := one.saveSubgroup(store.Subgroup{}, general); err != nil {
-		return store.Item{}, store.Subgroup{}, err
+	category, err := changes.Found(c.Q.CategoryOf(c.Ctx, store.CategoryOfParams{ID: categoryID, ProjectID: c.ProjectID}))
+	if err != nil {
+		return item, err
 	}
-	return item, general, one.addTemplateColumns(item, false)
+	if category.IsRevenue != isRevenue {
+		return item, changes.Refuse(http.StatusConflict, itemOfOtherSide)
+	}
+	items, err := itemsIn(c, categoryID)
+	item.SortOrder = nextPlace(items, func(one Item) int64 { return one.SortOrder })
+	return item, err
+}
+
+// MoveItem moves itemID into categoryID, or out to stand alone for uuid.Nil, at its end, as moveItem does: the rule both doors call (R19). An item
+// already there stays in its place. NotFound and itemOfOtherSide as placed says.
+func MoveItem(c changes.Change, itemID, categoryID uuid.UUID) error {
+	before, err := itemIn(c, itemID)
+	if err != nil || before.CategoryID == categoryID {
+		return err
+	}
+	after, err := placed(c, before, categoryID)
+	if err != nil {
+		return err
+	}
+	return change{c}.saveItem(before, after)
 }
 
 // refuseASecondCapital refuses capitalItemExists when itemType is the capital and the project has its capital item already: one project, one
@@ -57,30 +103,8 @@ func (c change) refuseASecondCapital(itemType ItemType) error {
 	if itemType != Capital {
 		return nil
 	}
-	exists, err := c.Q.CapitalItemExists(c.Ctx, c.ProjectID)
-	if err == nil && exists {
-		return changes.Refuse(http.StatusConflict, capitalItemExists)
-	}
-	return err
-}
-
-// addTemplateColumns gives item the project's default columns of its type: each at its place in the template for a new item (Item.New), or
-// renumbered from the first place when the item's type changes (FR-38).
-func (c change) addTemplateColumns(item store.Item, renumbered bool) error {
-	defaults, err := c.Q.DefaultColumnsOfType(c.Ctx, store.DefaultColumnsOfTypeParams{ProjectID: c.ProjectID, ItemType: item.Type})
-	if err != nil {
-		return err
-	}
-	for i, row := range defaults {
-		one := ofDefaultColumn(row)
-		if renumbered {
-			one.SortOrder = int64(i)
-		}
-		if err := c.saveItemColumn(store.ItemColumn{}, one.onItem(uuid.Must(uuid.NewV7()), item.ID)); err != nil {
-			return err
-		}
-	}
-	return nil
+	existing, err := CapitalItemOf(c.Ctx, c.Q, c.ProjectID)
+	return errors.Join(err, conflictIf(existing != uuid.Nil, capitalItemExists))
 }
 
 // ReorderItems puts categoryID's items in the order ids gives, as reorderItems does: the rule both doors call, the app's route and the web's
@@ -90,21 +114,29 @@ func ReorderItems(c changes.Change, categoryID uuid.UUID, ids []uuid.UUID) error
 	if _, err := changes.Found(c.Q.CategoryOf(c.Ctx, store.CategoryOfParams{ID: categoryID, ProjectID: c.ProjectID})); err != nil {
 		return err
 	}
-	items, err := c.Q.ItemsOfCategory(c.Ctx, categoryID)
+	items, err := itemsIn(c, categoryID)
 	if err != nil {
 		return err
 	}
-	return reorder(items, ids, func(row store.Item) uuid.UUID { return row.ID },
-		func(row store.Item, place int64) store.Item { row.SortOrder = place; return row }, change{c}.saveItem)
+	return reorder(items, ids, func(item Item) uuid.UUID { return item.ID },
+		func(item Item, place int64) Item { item.SortOrder = place; return item }, change{c}.saveItem)
 }
 
 // itemIn is itemID in the change's project, or changes.NotFound for one it does not hold (ProjectStructure.ItemOfAsync, BR-33).
-func itemIn(c changes.Change, itemID uuid.UUID) (store.Item, error) {
-	return changes.Found(c.Q.ItemOf(c.Ctx, store.ItemOfParams{ID: itemID, ProjectID: c.ProjectID}))
+func itemIn(c changes.Change, itemID uuid.UUID) (Item, error) {
+	items, err := ItemsOf(c.Ctx, c.Q, c.ProjectID)
+	if err != nil {
+		return Item{}, err
+	}
+	at := slices.IndexFunc(items, func(item Item) bool { return item.ID == itemID })
+	if at < 0 {
+		return Item{}, changes.NotFound
+	}
+	return items[at], nil
 }
 
 // changeItem runs apply on itemID in the change's project: NotFound for one the project does not hold.
-func changeItem(c changes.Change, itemID uuid.UUID, apply func(*store.Item)) error {
+func changeItem(c changes.Change, itemID uuid.UUID, apply func(*Item)) error {
 	before, err := itemIn(c, itemID)
 	if err != nil {
 		return err
@@ -121,35 +153,47 @@ func RenameItem(c changes.Change, itemID uuid.UUID, name string) error {
 	if !ok {
 		return changes.Refuse(http.StatusBadRequest, naming.Invalid)
 	}
-	return changeItem(c, itemID, func(item *store.Item) { item.Name = named })
+	return changeItem(c, itemID, func(item *Item) { item.Name = named })
 }
 
 // ActivateItem disables itemID, so it leaves entry and stays in the reports (BR-15), or brings it back when active: the rule both doors call,
 // the app's route and the web's Categories and items (redix-api #174). NotFound for an item the project does not hold.
 func ActivateItem(c changes.Change, itemID uuid.UUID, active bool) error {
-	return changeItem(c, itemID, func(item *store.Item) { item.IsActive = active })
+	return changeItem(c, itemID, func(item *Item) { item.IsActive = active })
 }
 
-// ChangeItemType makes itemID for to, as changeItemType does: the rule both doors call, the app's route and the web's Change type (redix-api
-// #174). NotFound for an item the project does not hold, then refuseTypeChange's refusals.
-func ChangeItemType(c changes.Change, itemID uuid.UUID, to ItemType) error {
-	one := change{c}
+// NewType is what an item becomes: its type, and the sets a type that needs one the item has not chooses, each uuid.Nil to keep the item's own.
+type NewType struct {
+	Type           ItemType  `json:"type"`
+	SetID          uuid.UUID `json:"setId,omitzero"`
+	ContractsSetID uuid.UUID `json:"contractsSetId,omitzero"`
+}
+
+// ChangeItemType makes itemID for typed.Type, keeping the sets it points at and taking those typed for the rest (FR-38, T13), as changeItemType
+// does: the rule both doors call, the app's route and the web's Change type (redix-api #174). NotFound for an item the project does not hold, or a
+// set its type needs and neither holds; then refuseTypeChange's refusals; itemOfOtherSide (409) while it is in a category of the other side.
+func ChangeItemType(c changes.Change, itemID uuid.UUID, typed NewType) error {
 	before, err := itemIn(c, itemID)
 	if err != nil {
 		return err
 	}
-	if err := one.refuseTypeChange(before, to); err != nil {
+	if err := (change{c}).refuseTypeChange(before, typed.Type); err != nil {
 		return err
 	}
 	after := before
-	after.Type = int64(to)
-	if err := one.saveItem(before, after); err != nil {
+	after.Type, after.SetID, after.ContractsSetID = int64(typed.Type), cmp.Or(before.SetID, typed.SetID), cmp.Or(before.ContractsSetID, typed.ContractsSetID)
+	if after, err = withSetsOf(c, after); err != nil {
 		return err
 	}
-	return one.rebuildColumns(after)
+	if typed.Type.IsRevenue() != ItemType(before.Type).IsRevenue() {
+		if after, err = placed(c, after, before.CategoryID); err != nil {
+			return err
+		}
+	}
+	return change{c}.saveItem(before, after)
 }
 
-func (c change) refuseTypeChange(item store.Item, to ItemType) error {
+func (c change) refuseTypeChange(item Item, to ItemType) error {
 	from := ItemType(item.Type)
 	widens := to == Both && (from == Purchases || from == ContractorPayments)
 	if !widens {
@@ -176,44 +220,6 @@ func (c change) refuseTypeChange(item store.Item, to ItemType) error {
 func conflictIf(holds bool, code string) error {
 	if holds {
 		return changes.Refuse(http.StatusConflict, code)
-	}
-	return nil
-}
-
-// rebuildColumns gives item the default columns of its type in place of its built-in ones, keeping after them the columns a person added that the
-// template does not hold.
-func (c change) rebuildColumns(item store.Item) error {
-	defaults, err := c.Q.DefaultColumnsOfType(c.Ctx, store.DefaultColumnsOfTypeParams{ProjectID: c.ProjectID, ItemType: item.Type})
-	if err != nil {
-		return err
-	}
-	columns, err := c.Q.ColumnsOfItem(c.Ctx, item.ID)
-	if err != nil {
-		return err
-	}
-	var kept []store.ItemColumn
-	for _, row := range columns {
-		inTemplate := false
-		for _, template := range defaults {
-			inTemplate = inTemplate || template.Key == row.Key
-		}
-		if ofItemColumn(row).isCustom() && !inTemplate {
-			kept = append(kept, row)
-			continue
-		}
-		if err := c.Remove("ItemColumns", row.ID, itemColumnFields(row), func() error { return c.Q.RemoveItemColumn(c.Ctx, row.ID) }); err != nil {
-			return err
-		}
-	}
-	if err := c.addTemplateColumns(item, true); err != nil {
-		return err
-	}
-	for place, before := range kept {
-		after := before
-		after.SortOrder = int64(len(defaults) + place)
-		if err := c.saveItemColumn(before, after); err != nil {
-			return err
-		}
 	}
 	return nil
 }

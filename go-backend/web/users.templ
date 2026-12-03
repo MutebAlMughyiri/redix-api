@@ -192,43 +192,52 @@ templ permissionTickList(p page, prefix string, shown []access.Permission, holds
 	}
 }
 
-// tableTicks are the project's tables as the app's TableTicks ticks them: by category, each item's tick over its tables', ticked while every one
+// tableTicks are the project's tables as the app's TableTicks ticks them: by line, each item's tick over its tables', ticked while every one
 // is seen, between while some are, under heading and its hint, when there is one. tick is what an item's or a table's tick does on the screen
 // drawing them, given the tables it ticks.
-templ tableTicks(p page, heading, hint string, categories []entries.OfferedCategory, sees func(uuid.UUID) bool, tick func(tableIDs []uuid.UUID, table bool) templ.Attributes) {
+templ tableTicks(p page, heading, hint string, lines []entries.OfferedLine, sees func(uuid.UUID) bool, tick func(tableIDs []uuid.UUID, table bool) templ.Attributes) {
 	<h3 id="tables.heading" class="section-title">{ heading }</h3>
 	if hint != "" {
 		<p id="tables.heading.hint" class="hint">{ hint }</p>
 	}
 	<div id="tables.ticks" class="table-ticks">
-		for _, category := range categories {
-			<details id={ "tables.category." + category.ID.String() } open>
-				<summary id={ "tables.category." + category.ID.String() + ".title" }>{ category.Name }</summary>
-				for _, item := range category.Items {
-					<div id={ "tables.item." + item.ID.String() } class="tick-item">
-						<label id={ "tables.item." + item.ID.String() + ".tick" } class="tick">
-							<input
-								id={ "tables.item." + item.ID.String() + ".input" }
-								type="checkbox"
-								checked?={ seenOf(item, sees) == len(item.Tables) }
-								if seenOf(item, sees) > 0 && seenOf(item, sees) < len(item.Tables) {
-									data-partial
-								}
-								{ tick(tableIDsOf(item), false)... }
-							/>
-							<span id={ "tables.item." + item.ID.String() + ".title" }>{ item.Name }</span>
-						</label>
-						for _, table := range item.Tables {
-							<label id={ "tables.table." + table.ID.String() } class="tick sub">
-								<input id={ "tables.table." + table.ID.String() + ".input" } type="checkbox" checked?={ sees(table.ID) } { tick([]uuid.UUID{table.ID}, true)... }/>
-								<span id={ "tables.table." + table.ID.String() + ".title" }>{ table.Name }</span>
-							</label>
-						}
-					</div>
-				}
-			</details>
+		for _, line := range lines {
+			if line.StandsAlone {
+				@itemTicks(line, sees, tick)
+			} else {
+				<details id={ "tables.category." + line.ID.String() } open>
+					<summary id={ "tables.category." + line.ID.String() + ".title" }>{ line.Name }</summary>
+					@itemTicks(line, sees, tick)
+				</details>
+			}
 		}
 	</div>
+}
+
+// itemTicks are a line's items, each with its tick over its tables'.
+templ itemTicks(line entries.OfferedLine, sees func(uuid.UUID) bool, tick func(tableIDs []uuid.UUID, table bool) templ.Attributes) {
+	for _, item := range line.Items {
+		<div id={ "tables.item." + item.ID.String() } class="tick-item">
+			<label id={ "tables.item." + item.ID.String() + ".tick" } class="tick">
+				<input
+					id={ "tables.item." + item.ID.String() + ".input" }
+					type="checkbox"
+					checked?={ seenOf(item, sees) == len(item.Tables) }
+					if seenOf(item, sees) > 0 && seenOf(item, sees) < len(item.Tables) {
+						data-partial
+					}
+					{ tick(tableIDsOf(item), false)... }
+				/>
+				<span id={ "tables.item." + item.ID.String() + ".title" }>{ item.Name }</span>
+			</label>
+			for _, table := range item.Tables {
+				<label id={ "tables.table." + table.ID.String() } class="tick sub">
+					<input id={ "tables.table." + table.ID.String() + ".input" } type="checkbox" checked?={ sees(table.ID) } { tick([]uuid.UUID{table.ID}, true)... }/>
+					<span id={ "tables.table." + table.ID.String() + ".title" }>{ table.Name }</span>
+				</label>
+			}
+		</div>
+	}
 }
 
 // userPermissionsPage is a person's Permissions as the app's screen shows them (UC-008): their name and the hint, the permissions, partners and

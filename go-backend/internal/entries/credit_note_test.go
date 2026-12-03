@@ -5,24 +5,17 @@ package entries_test
 
 import (
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
 	"github.com/google/uuid"
 )
 
-// entryType is the item's «نوع القيد» column, and the ids of its choices «شراء» and «مرتجع».
+// entryType is the purchases' «نوع القيد» column, and the ids of its choices «شراء» and «مرتجع».
 func (a project) entryType() (column map[string]any, purchase, credit string) {
 	a.t.Helper()
-	_, columns := a.Ask("GET", a.path+"/items/"+a.item+"/columns", ``, a.token)
-	for _, one := range columns.([]any) {
-		if testapi.Field(one, "key") == "entryType" {
-			column = one.(map[string]any)
-		}
-	}
-	if column == nil {
-		a.t.Fatalf("no «نوع القيد»: %v", columns)
-	}
+	column = a.Column(a.token, a.path, testapi.PurchasesSet, "نوع القيد")
 	for _, choice := range column["choices"].([]any) {
 		switch testapi.Field(choice, "name") {
 		case "شراء":
@@ -38,18 +31,18 @@ func (a project) entryType() (column map[string]any, purchase, credit string) {
 func (a project) typed(id string, amount float64, choice string, submit bool, extra map[string]any) string {
 	values := map[string]string{}
 	if choice != "" {
-		values["entryType"] = choice
+		values[a.keyOf("نوع القيد")] = choice
 	}
 	fields := map[string]any{"paymentMethodId": a.method, "columnValues": values}
 	maps.Copy(fields, extra)
 	return a.entryBody(id, a.item, a.table, amount, submit, fields)
 }
 
-// redix-api #129: a purchase's «نوع القيد» is a core list of «شراء» (+) and «مرتجع» (−).
-func TestR129_APurchasesNawAlQaydIsAListOfShiraPlusAndMurtajaMinus(t *testing.T) {
+// redix-api #193 R9: «نوع القيد» is a column of a list like any other, its choices «شراء» (+) and «مرتجع» (−).
+func TestR193_R9_NawAlQaydIsAColumnOfAListOfShiraPlusAndMurtajaMinus(t *testing.T) {
 	a := approved(t, started)
 	column, purchase, credit := a.entryType()
-	if column["isCore"] != true || column["dataType"] != "list" || len(column["choices"].([]any)) != 2 || purchase == "" || credit == "" {
+	if column["holds"] != "list" || column["isRequired"] != false || len(column["choices"].([]any)) != 2 || purchase == "" || credit == "" {
 		t.Fatalf("«نوع القيد»: %v", column)
 	}
 	for _, choice := range column["choices"].([]any) {
@@ -57,6 +50,43 @@ func TestR129_APurchasesNawAlQaydIsAListOfShiraPlusAndMurtajaMinus(t *testing.T)
 			t.Errorf("%v", choice)
 		}
 	}
+}
+
+// redix-api #193 R9, R4: a list the project made itself decides the direction of an entry's amount in every total, as «نوع القيد» does; a choice
+// given another sign later moves no figure already recorded, and one stopped is refused a new entry.
+func TestR193_R9_R4_AListOfTheProjectsOwnDecidesTheDirectionOfAnAmount(t *testing.T) {
+	a := approved(t, started)
+	a.removesColumn(testapi.PurchasesSet, "نوع القيد")
+	made := a.asked("POST", "/lists", map[string]any{"name": "حركة المبلغ"})
+	list := "/lists/" + testapi.Field(made, "id").(string)
+	for name, sign := range map[string]string{"إضافة مبلغ": "plus", "سحب مبلغ": "minus"} {
+		a.asked("POST", list+"/choices", map[string]any{"name": name, "sign": sign, "isOffered": true})
+	}
+	a.asked("POST", strings.TrimPrefix(a.columns(testapi.PurchasesSet), a.path), map[string]any{"name": "الحركة", "holds": "list", "listId": testapi.Field(made, "id"), "isRequired": false, "showInReports": true})
+	column, choices := a.Column(a.token, a.path, testapi.PurchasesSet, "الحركة"), map[string]string{}
+	for _, choice := range column["choices"].([]any) {
+		choices[testapi.Field(choice, "name").(string)] = testapi.Field(choice, "id").(string)
+	}
+	added, taken := uuid.NewString(), uuid.NewString()
+	for id, choice := range map[string]string{added: "إضافة مبلغ", taken: "سحب مبلغ"} {
+		amount := map[string]float64{added: 1000, taken: 300}[id]
+		a.Ask("POST", a.path+"/entries", a.expense(id, amount, true, map[string]any{"columnValues": map[string]string{column["key"].(string): choices[choice]}}), a.token)
+	}
+	a.approve(added, taken)
+	total := func() any {
+		_, report := a.Ask("GET", a.path+"/reports/items/"+a.item, ``, a.token)
+		return testapi.Field(report, "total")
+	}
+	if total() != 700.0 {
+		t.Errorf("1000 added and 300 taken: %v", total())
+	}
+	taking := list + "/choices/" + choices["سحب مبلغ"]
+	a.asked("PUT", taking, map[string]any{"name": "سحب مبلغ", "sign": "none", "isOffered": false})
+	if total() != 700.0 {
+		t.Errorf("a sign changed later moved what is recorded: %v", total())
+	}
+	a.refused("POST", a.path+"/entries", a.expense(uuid.NewString(), 50, false, map[string]any{"columnValues": map[string]string{column["key"].(string): choices["سحب مبلغ"]}}),
+		a.token, 400, "invalidColumnValue")
 }
 
 // redix-api #129: the sign of the choice taken decides the total's direction, no choice counts it as typed, and a choice not of the list is
@@ -70,7 +100,7 @@ func TestR129_TheSignOfTheChoiceDecidesTheTotalsDirectionAndAChoiceNotOfTheListI
 		}
 	}
 	code, answer := a.Ask("POST", a.path+"/entries", a.typed(uuid.NewString(), 1150, uuid.NewString(), false, nil), a.token)
-	if code != 400 || testapi.Field(answer, "code") != "invalidColumnValue" || testapi.Field(answer, "columnKey") != "entryType" {
+	if code != 400 || testapi.Field(answer, "code") != "invalidColumnValue" || testapi.Field(answer, "columnKey") != a.keyOf("نوع القيد") {
 		t.Errorf("a choice not of the list: %d %v", code, answer)
 	}
 }

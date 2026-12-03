@@ -21,7 +21,7 @@ func (a project) sale() (item, table string) { return a.itemOf(structure.Sale) }
 func (a project) itemOf(itemType structure.ItemType) (item, table string) {
 	a.t.Helper()
 	project := strings.TrimPrefix(a.path, "/projects/")
-	if err := a.Database.Read.QueryRow(`SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ? AND items.type = ?`,
+	if err := a.Database.Read.QueryRow(`SELECT items.id FROM items  WHERE items.project_id = ? AND items.type = ?`,
 		project, int64(itemType)).Scan(&item); err != nil {
 		a.t.Fatal(err)
 	}

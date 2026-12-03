@@ -113,8 +113,8 @@ func TestAC05_1_AnItemFinanceAddedReachesTheFieldAtTheNextSync(t *testing.T) {
 	a := approved(t)
 	_, field := a.field("B")
 	stamp, _ := a.synced("", field)
-	_, category := a.Ask("POST", a.path+"/categories", `{"name":"الدرج"}`, a.token)
-	code, item := a.Ask("POST", a.path+"/categories/"+testapi.Field(category, "id").(string)+"/items", `{"name":"بند الدرج","type":"purchases"}`, a.token)
+	_, category := a.Ask("POST", a.path+"/categories", `{"name":"الدرج","isRevenue":false}`, a.token)
+	code, item := a.NewItem(a.token, a.path, testapi.Field(category, "id").(string), "بند الدرج", "purchases")
 	if code != 201 {
 		t.Fatalf("the item: %d %v", code, item)
 	}
@@ -128,8 +128,8 @@ func TestAC05_1_AnItemFinanceAddedReachesTheFieldAtTheNextSync(t *testing.T) {
 			t.Errorf("%s does not hold the new item: %s", address, lists[a.path+address])
 		}
 	}
-	if _, held := lists[a.path+"/items/"+id+"/columns"]; !held {
-		t.Error("the new item's columns are not answered")
+	if _, held := lists[a.path+"/column-sets/"+a.SetID(a.token, a.path, testapi.PurchasesSet)+"/columns"]; !held {
+		t.Error("the columns of the new item's set are not answered")
 	}
 }
 
@@ -173,8 +173,9 @@ func TestUC030_EachPersonKeepsOnlyTheStatusOfTheirOwnEntries(t *testing.T) {
 	_, field := a.field("B")
 	var item, table, account, method string
 	read := a.Database.Read
-	if err := read.QueryRow(`SELECT items.id, subgroups.id FROM items JOIN subgroups ON subgroups.item_id = items.id JOIN categories ON categories.id = items.category_id
-		WHERE categories.project_id = ? AND items.type = 0 LIMIT 1`, strings.TrimPrefix(a.path, "/projects/")).Scan(&item, &table); err != nil {
+	if err := read.QueryRow(`SELECT items.id, subgroups.id FROM items JOIN subgroups ON subgroups.item_id = items.id
+		WHERE items.project_id = ? AND items.type = 0
+		LIMIT 1`, strings.TrimPrefix(a.path, "/projects/")).Scan(&item, &table); err != nil {
 		t.Fatal(err)
 	}
 	if err := read.QueryRow("SELECT id FROM accounts").Scan(&account); err != nil {

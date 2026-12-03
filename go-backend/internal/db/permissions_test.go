@@ -18,8 +18,8 @@ func TestBR32_TheDatabaseRefusesAPermissionTheCodeDoesNotKnowAndTheAdminsInAProj
 	for _, statement := range []string{
 		`INSERT INTO users (id, display_name, mobile, created_at, email)
 			VALUES ('` + user + `', 'x', '', '2026-11-01T10:00:00.0000000Z', 'manager@example.test')`,
-		`INSERT INTO projects (id, name, start_date, status, rejection_reason, description, is_template, last_entry_number)
-			VALUES ('` + project + `', 'مشروع A', '2026-11-01', 1, '', '', 0, 0)`,
+		`INSERT INTO projects (id, name, start_date, status, rejection_reason, description, last_entry_number)
+			VALUES ('` + project + `', 'مشروع A', '2026-11-01', 1, '', '', 0)`,
 	} {
 		if _, err := db.write.Exec(statement); err != nil {
 			t.Fatal(err)

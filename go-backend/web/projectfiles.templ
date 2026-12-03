@@ -9,27 +9,36 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/archive"
 )
 
-// loadFileView is Load file, as the app's question asks it (UC-071): what loading does, the project file to choose, and Load, gray with its
-// reason in a finished project or one holding entries; then what it loaded, or why not, with every refused row - its place and why - as the
-// app's Refused screen lists them.
+// loadFileView is Import a file, as the app's question asks it (UC-071, redix-api #193 R13): what importing does, and the project file to choose, gray
+// with its reason in a finished project; choosing one asks the API what importing it would add, which the answer below shows.
 templ loadFileView(p page, answer loaded) {
 	<div class="view-head">
-		<h2 id="loadFile.title">{ p.words.Of("projects.loadFile") }</h2>
+		<h2 id="loadFile.title">{ p.words.Of("projects.importFile") }</h2>
 	</div>
-	<form id="loadFile.form" class="page-form" hx-post="/load-file" hx-encoding="multipart/form-data" hx-target="[id='web.content']">
+	<form id="loadFile.form" class="page-form" hx-post="/load-file/preview" hx-encoding="multipart/form-data" hx-target="[id='loadFile.answer']" hx-trigger="change">
 		<p id="loadFile.what" class="hint">{ p.words.Of("projects.loadFileWhat") }</p>
 		<div class="field">
 			<label id="loadFile.file.label" for="loadFile.file">{ p.words.Of("documents.file") }</label>
-			<input id="loadFile.file" name="file" type="file" accept=".json" disabled?={ !p.mayLoadFile() }/>
+			<input id="loadFile.file" name="file" type="file" accept=".json" disabled?={ !p.mayBringIn() }/>
 		</div>
-		if gray := p.loadFileGray(); gray != "" {
-			<p id="loadFile.gray" class="hint">{ p.words.Of(gray) }</p>
+		if p.finished() {
+			<p id="loadFile.gray" class="hint">{ p.words.Of("projects.loadFile.projectFinished") }</p>
 		}
-		<span id="loadFile.actions" class="head-actions">
-			<button id="loadFile.load" class="primary small" type="submit" disabled?={ !p.mayLoadFile() }>{ p.words.Of("projects.loadFile") }</button>
-		</span>
+		<div id="loadFile.answer">
+			@loadFileAnswer(p, answer)
+		</div>
 	</form>
-	if answer.notice != "" {
+}
+
+// loadFileAnswer is what Import a file says under its file: what importing it would add, and Import, sending the same file again; what it brought;
+// or why it was refused, with every refused row - its place and why - as the app's Refused screen lists them.
+templ loadFileAnswer(p page, answer loaded) {
+	if answer.notice != "" && answer.asks {
+		<p id="loadFile.question" class="section-title">{ answer.notice }</p>
+		<span id="loadFile.actions" class="head-actions">
+			<button id="loadFile.confirm" class="primary small" type="button" hx-post="/load-file/import" hx-encoding="multipart/form-data" hx-target="[id='loadFile.answer']">{ p.words.Of("projects.importFile") }</button>
+		</span>
+	} else if answer.notice != "" {
 		<p id="loadFile.done" class="notice" role="status">{ answer.notice }</p>
 	}
 	if answer.refusal != "" {
@@ -62,7 +71,7 @@ templ retrieveView(p page, answer retrieved) {
 	<form id="retrieve.form" class="page-form" hx-post="/retrieve/preview" hx-encoding="multipart/form-data" hx-target="[id='retrieve.answer']" hx-trigger="change">
 		<div class="field">
 			<label id="retrieve.file.label" for="retrieve.file">{ p.words.Of("documents.file") }</label>
-			<input id="retrieve.file" name="file" type="file" accept=".json" disabled?={ !p.mayRetrieve() }/>
+			<input id="retrieve.file" name="file" type="file" accept=".json" disabled?={ !p.mayBringIn() }/>
 		</div>
 		if p.finished() {
 			<p id="retrieve.gray" class="hint">{ p.words.Of("projects.retrieve.projectFinished") }</p>

@@ -33,14 +33,15 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
-// entryForm is Add entry as the app's screen offers it (UC-022, redix-api #166): the tables the caller may enter into and the one chosen, its
-// columns, the payment methods, the accounts and the suppliers it may use, what was typed, and what the last save said.
+// entryForm is Add entry as the app's screen offers it (UC-022, redix-api #166): the tables the caller may enter into and the one chosen, the
+// columns it asks in order (redix-api #193 D7), the payment methods, the accounts and the suppliers it may use, what was typed, and what the last
+// save said.
 type entryForm struct {
 	editing   entries.Row
-	tables    []entries.OfferedCategory
+	tables    []entries.OfferedLine
 	item      entries.OfferedItem
 	table     entries.OfferedTable
-	columns   []structure.ColumnView
+	columns   []structure.Column
 	methods   []settings.PaymentMethod
 	method    uuid.UUID
 	accounts  []accounts.View
@@ -84,21 +85,21 @@ func (f entryForm) action() string {
 // asksContract says whether the chosen table is a contract's, which asks whether a payment is inside it (FR-13).
 func (f entryForm) asksContract() bool { return f.table.Kind.Name() == "contract" }
 
-// asksSupplier says whether the chosen table is a purchase's, which may name its supplier (redix-api #129).
-func (f entryForm) asksSupplier() bool { return !f.item.IsRevenue && !f.asksContract() }
+// asked is the column of the form that holds what, and whether one does (redix-api #193 R15).
+func (f entryForm) asked(what structure.Holds) (structure.Column, bool) {
+	return structure.Held(f.columns, what)
+}
 
-// fileWord is what the form's file is, as the app's section says it until there is one (EntryTable.fileWordKey): a partner's receipt, a
-// revenue's file, a contractor's receipt, or an expense's invoice.
-func (f entryForm) fileWord() string {
-	switch {
-	case f.table.Kind.Name() == "partner":
-		return "capital.receiptHint"
-	case f.item.IsRevenue:
-		return "revenue.file"
-	case f.asksContract():
-		return "contractorPayments.receipt"
-	}
-	return "attachments.invoicePhoto"
+// asks says whether a column of the form holds what.
+func (f entryForm) asks(what structure.Holds) bool {
+	_, asks := f.asked(what)
+	return asks
+}
+
+// requires says whether a column of the form holds what and must be given.
+func (f entryForm) requires(what structure.Holds) bool {
+	column, asks := f.asked(what)
+	return asks && column.IsRequired
 }
 
 // tableValue is how a table is named in the form: its item's id and its own (findings row 386).
@@ -130,8 +131,8 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	if form.tables, err = entries.Offered(c, p.caller.Access); err != nil {
 		return form, err
 	}
-	for _, category := range form.tables {
-		for _, item := range category.Items {
+	for _, line := range form.tables {
+		for _, item := range line.Items {
 			for _, table := range item.Tables {
 				if form.table.ID == uuid.Nil || tableValue(item.ID, table.ID) == typed.Get("table") {
 					form.item, form.table = item, table
@@ -142,14 +143,8 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	if form.table.ID == uuid.Nil {
 		return form, nil
 	}
-	rows, err := entries.AskedColumns(c, form.item.ID, form.table.ID)
-	if err != nil {
+	if form.columns, err = entries.AskedColumns(c, form.item.ID, form.table.ID); err != nil {
 		return form, err
-	}
-	for _, row := range rows {
-		if !structure.IsEntryField(row.Key) && structure.DataType(row.DataType) != structure.File {
-			form.columns = append(form.columns, structure.ColumnOf(row))
-		}
 	}
 	offering := accounts.ForExpense
 	if form.item.IsRevenue {
@@ -159,26 +154,24 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	if err != nil {
 		return form, err
 	}
-	paysFrom := func(accounts.View) bool { return true }
-	if !form.item.IsRevenue {
+	chosen := settings.PaymentMethod{}
+	if form.asks(structure.PaymentMethod) {
 		if form.methods, err = settings.MethodsOf(ctx, read, p.project.ID, true); err != nil {
 			return form, err
 		}
-		chosen := settings.PaymentMethod{}
 		for _, method := range form.methods {
-			if chosen.ID == uuid.Nil || method.ID.String() == typed.Get("method") {
+			if method.ID.String() == typed.Get("method") || (chosen.ID == uuid.Nil && form.requires(structure.PaymentMethod)) {
 				chosen = method
 			}
 		}
 		form.method = chosen.ID
-		paysFrom = func(account accounts.View) bool { return slices.Contains(chosen.AccountIDs, account.ID) }
 	}
 	for _, account := range held {
-		if paysFrom(account) {
+		if chosen.ID == uuid.Nil || slices.Contains(chosen.AccountIDs, account.ID) {
 			form.accounts = append(form.accounts, account)
 		}
 	}
-	if form.asksSupplier() {
+	if form.asks(structure.Supplier) {
 		form.suppliers, err = suppliers.Search(ctx, read, p.project.ID, p.caller, typed.Get("supplierText"))
 	}
 	if form.asksContract() && err == nil {
@@ -225,55 +218,62 @@ func (s site) entryFigures(w http.ResponseWriter, r *http.Request) {
 	draw(w, r, http.StatusOK, contractFigures(p, form))
 }
 
-// account is the account the form pays from: the one typed when the form still offers it, the first offered otherwise.
+// account is the account the form pays from: the one typed when the form still offers it; otherwise the first offered where its column must be
+// given, and none where it may be left.
 func (f entryForm) account() uuid.UUID {
 	for _, account := range f.accounts {
 		if account.ID.String() == f.typed.Get("account") {
 			return account.ID
 		}
 	}
-	if len(f.accounts) == 0 {
+	if len(f.accounts) == 0 || !f.requires(structure.Account) {
 		return uuid.Nil
 	}
 	return f.accounts[0].ID
 }
 
-// request is what the form's typed values ask the API to record as entryID, as the app's screen sends it (AddEntryScreen._body): its table,
-// date, amount, account, payment method for an expense, description, column values in the item's order, supplier for a purchase, and inside
-// or outside the contract for a contract's payment; sent for approval when send is true.
+// request is what the form's typed values ask the API to record as entryID, as the app's screen sends it (AddEntryScreen._body): its table, and
+// what each column of the form holds, in the set's order; sent for approval when send is true.
 func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 	typed := f.typed
 	date, _ := time.Parse(time.DateOnly, typed.Get("date"))
 	amount, _ := typedIn(typed.Get("amount"))
 	values := web.Ordered{Values: map[string]string{}}
+	request := entries.Request{ID: entryID, ItemID: f.item.ID, TableID: f.table.ID, Date: moment.Date{Time: date}, Amount: amount, Submit: send}
 	for _, column := range f.columns {
-		values.Keys = append(values.Keys, column.Key)
-		values.Values[column.Key] = typed.Get("column." + column.Key)
-		if column.DataType == structure.Number || column.DataType == structure.Amount {
-			values.Values[column.Key] = westernDigits(values.Values[column.Key])
+		value := typed.Get("column." + column.Key)
+		switch column.Holds {
+		case structure.Description:
+			request.Description = typed.Get("description")
+		case structure.Account:
+			request.AccountID = f.account()
+		case structure.PaymentMethod:
+			request.PaymentMethodID = f.method
+		case structure.Supplier:
+			request.SupplierID, _ = uuid.Parse(typed.Get("supplier"))
+		case structure.Agreement:
+			request.IsOutsideContract = typed.Get("outside") == "true"
+		case structure.File:
+			request.AttachmentID = f.file.ID
+		case structure.Number, structure.Money:
+			values.Set(column.Key, westernDigits(value))
+		case structure.Text, structure.Date, structure.List:
+			values.Set(column.Key, value)
 		}
 	}
-	request := entries.Request{ID: entryID, ItemID: f.item.ID, TableID: f.table.ID, Date: moment.Date{Time: date}, Amount: amount, AccountID: f.account(),
-		Description: typed.Get("description"), ColumnValues: values, Submit: send, IsOutsideContract: f.asksContract() && typed.Get("outside") == "true",
-		AttachmentID: f.file.ID}
-	if !f.item.IsRevenue {
-		request.PaymentMethodID = f.method
-	}
-	if f.asksSupplier() {
-		request.SupplierID, _ = uuid.Parse(typed.Get("supplier"))
-	}
+	request.ColumnValues = values
 	return request
 }
 
 // whatIsWrong is the word of what stops the form being saved before it reaches the API, as the app's screen checks it (_whatIsWrong): an amount
-// that is no number, or a method that pays from no account the caller may use; "" when nothing does.
+// that is no number, or an account that must be given where none is offered; "" when nothing does.
 func (f entryForm) whatIsWrong() string {
 	if typed := strings.TrimSpace(f.typed.Get("amount")); typed != "" {
 		if _, isNumber := typedIn(typed); !isNumber {
 			return "expenses.invalidAmount"
 		}
 	}
-	if !f.item.IsRevenue && f.method != uuid.Nil && len(f.accounts) == 0 {
+	if f.requires(structure.Account) && len(f.accounts) == 0 {
 		return "expenses.accountNotOffered"
 	}
 	return ""

@@ -8,13 +8,12 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/templates"
 )
 
-// registerProject is Register new project in its tab (UC-004, redix-api #164, #190 R15): the project, its units and partners, and where its
-// structure comes from, one of sources: the default template or one of the caller's own (redix-api #111 D1); the cursor waits in the project's name.
+// registerProject is Register new project in its tab (UC-004, redix-api #164, #190 R15): the project, its units and partners; the cursor
+// waits in the project's name.
 // message is the word key of a refusal, or "".
-templ registerProject(p page, message string, typed registering, sources []templates.View) {
+templ registerProject(p page, message string, typed registering) {
 	<div class="register-tab">
 		<form
 			id="newProject.form"
@@ -42,18 +41,6 @@ templ registerProject(p page, message string, typed registering, sources []templ
 			</div>
 			@registerList(p, "units", typed.units, false)
 			@registerList(p, "partners", typed.partners, false)
-			<div class="field">
-				<label id="newProject.structureSource.label" for="newProject.structureSource">{ p.words.Of("projects.structureSource") }</label>
-				<select id="newProject.structureSource" name="structureSource">
-					for _, source := range sources {
-						if source.IsDefault {
-							<option id="newProject.structureSource.option.none" value="">{ p.words.Of("projects.defaultTemplate") }</option>
-						} else {
-							<option id={ "newProject.structureSource.option." + source.ID.String() } value={ source.ID.String() }>{ source.Name }</option>
-						}
-					}
-				</select>
-			</div>
 			<button id="newProject.submit" class="primary" type="submit">{ p.words.Of("projects.create") }</button>
 			<div class="form-links">
 				<a id="newProject.cancel" href="#" hx-delete="/tab/registerProject" hx-target="[id='web.content']">{ p.words.Of("common.cancel") }</a>

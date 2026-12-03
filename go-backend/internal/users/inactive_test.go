@@ -95,7 +95,7 @@ func TestR2_D2_TheProjectListKeepsAProjectSomeoneIsInactiveInHoldingNothingUntil
 	a.alsoIn(person, other)
 	a.ask("POST", a.users()+"/"+person.String()+"/disable", ``, a.as(a.manager))
 	listed := a.projectsOf(person)
-	if got := listed[project.String()]; got["isInactive"] != true || len(got["permissions"].([]any)) != 0 || got["holdsEntries"] != false {
+	if got := listed[project.String()]; got["isInactive"] != true || len(got["permissions"].([]any)) != 0 {
 		t.Errorf("the project they are inactive in: %v", got)
 	}
 	if got := listed[other.String()]; got["isInactive"] != false || len(got["permissions"].([]any)) != 1 {

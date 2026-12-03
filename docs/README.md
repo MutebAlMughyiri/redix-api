@@ -32,8 +32,8 @@ Numbered in build order; the same number in the app's documentation is the same 
 | [UC-009](use-cases/UC-009-permissions.md) | Keep what each person may do in the database, keep projects separate, and enforce both on the server | Every request |
 | [UC-010](use-cases/UC-010-default-project.md) | Keep each person's default project, and open it at sign-in; and their own name, mobile and email, the email changed with a code | Everyone, for themselves |
 | [UC-011](use-cases/UC-011-biometrics.md) | Keep a phone with fingerprint or face signed in | Everyone, for this phone |
-| [UC-012](use-cases/UC-012-categories-and-items.md) | Shape a project's categories, items and subgroups, and start each approved project with a copy | Finance changes; everyone with access reads |
-| [UC-013](use-cases/UC-013-item-columns.md) | Change the fields an item asks for, on one item or on the project's default template | Finance changes; everyone with access reads |
+| [UC-012](use-cases/UC-012-categories-and-items.md) | Shape a project's main categories, items and subgroups; a new project starts with رأس المال alone | Finance changes; everyone with access reads |
+| [UC-013](use-cases/UC-013-item-columns.md) | Manage a project's column sets, their columns and its lists | Finance changes; everyone with access reads |
 | [UC-014](use-cases/UC-014-payment-methods-and-vat.md) | Keep a project's payment methods | Finance changes; everyone with access reads |
 | [UC-015](use-cases/UC-015-accounts-and-custodies.md) | Define a project's bank accounts and cash custodies, and who may spend from them | Finance changes; everyone with access reads |
 | [UC-016](use-cases/UC-016-partners.md) | Keep a project's partners, each linked to their login, so their capital is theirs to see | Finance changes; each person reads the partners ticked for them (#184) |
@@ -64,7 +64,7 @@ Numbered in build order; the same number in the app's documentation is the same 
 | [UC-066](use-cases/UC-066-register-a-project.md) | Register a project, and approve it | Anyone signed in registers; only the admin approves |
 | [UC-069](use-cases/UC-069-history.md) | Read the history: «سجل المشروع» of every action in a project, one line per request, and «سجلي» of one's own login | Whoever holds `SeeProjectHistory`; everyone for «سجلي» |
 | [UC-070](use-cases/UC-070-config.md) | Keep configurable values in one table, starting with how long the app waits for an answer | The app, before sign-in |
-| [UC-071](use-cases/UC-071-load-a-project-file.md) | Load a project's JSON file: its structure, entries, actual balances and last report | Whoever holds `ManageProjectFiles` |
+| [UC-071](use-cases/UC-071-load-a-project-file.md) | Export a project's tables to a file, and import one, which only adds | Whoever holds `ManageProjectFiles` |
 | [UC-073](use-cases/UC-073-archive-and-retrieve.md) | Archive a project to one file, every row with its files, and retrieve it over the project | Whoever holds `ManageProjectFiles` |
-| [UC-074](use-cases/UC-074-templates.md) | Templates, each manager's own: made from the default or saved from a project, shaped, and started from | Anyone signed in; saving a project needs `ManageStructure` |
+| [UC-074](use-cases/UC-074-templates.md) | Retired: templates, replaced by export and import (UC-071) | - |
 | [UC-062](use-cases/UC-062-sign-out.md) | Sign out of one device | Every signed-in user |

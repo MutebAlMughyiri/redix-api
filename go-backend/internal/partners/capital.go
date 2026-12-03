@@ -89,40 +89,33 @@ func MovementsOf(ctx context.Context, read *store.Queries, projectID, partnerID 
 	movements, err := read.CapitalMovements(ctx, projectID)
 	moved := make([]uuid.UUID, 0, len(movements))
 	for _, row := range movements {
-		moved = append(moved, row.ID)
+		moved = append(moved, row.Entry.ID)
 	}
-	accounts, accountsErr := read.AccountsOf(ctx, projectID)
 	files, filesErr := read.EntryFilesOf(ctx, db.IDList(moved))
-	items, itemsErr := read.ItemsOf(ctx, projectID)
-	columns, columnsErr := read.ColumnsOf(ctx, projectID)
-	if err := errors.Join(err, accountsErr, filesErr, itemsErr, columnsErr); err != nil {
+	items, itemsErr := structure.ItemsOf(ctx, read, projectID)
+	columns, columnsErr := structure.ColumnsOf(ctx, read, projectID)
+	if err := errors.Join(err, filesErr, itemsErr, columnsErr); err != nil {
 		return nil, err
 	}
-	accountName := map[uuid.UUID]string{}
-	for _, account := range accounts {
-		accountName[account.ID] = account.Name
-	}
-	var capitalColumns []store.ItemColumn
+	var capitalColumns []structure.Column
 	for _, item := range items {
-		for _, column := range columns {
-			if item.Type == int64(structure.Capital) && column.ItemID == item.ID {
-				capitalColumns = append(capitalColumns, column)
-			}
+		if item.Type == int64(structure.Capital) {
+			capitalColumns = columns[item.SetID]
 		}
 	}
 	var views []Movement
 	for _, row := range movements {
-		if row.PartnerID != partnerID || row.Status != ledger.Approved {
+		if row.PartnerID != partnerID || row.Entry.Status != ledger.Approved {
 			continue
 		}
-		movementName, err := structure.ChoiceNameIn(capitalColumns, row.ColumnValues)
+		chosen, err := structure.ChosenInKept(capitalColumns, row.Entry.ColumnValues)
 		if err != nil {
 			return nil, err
 		}
-		one := Movement{ID: row.ID, MovementName: movementName, Date: row.EntryDate, Amount: ledger.Signed(row.Kind, fixed.Counted(row.Amount)),
-			Description: row.Description, AccountName: accountName[row.AccountID]}
+		one := Movement{ID: row.Entry.ID, MovementName: chosen.Name, Date: row.Entry.EntryDate, Amount: ledger.Signed(row.Entry.Kind, fixed.Counted(row.Entry.Amount)),
+			Description: row.Entry.Description, AccountName: row.AccountName}
 		for _, file := range files {
-			if file.EntryID == row.ID {
+			if file.EntryID == row.Entry.ID {
 				one.AttachmentID, one.ContentType, one.FileName = file.AttachmentID.String(), file.ContentType, file.FileName
 				break
 			}

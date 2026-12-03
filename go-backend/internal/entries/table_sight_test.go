@@ -307,7 +307,7 @@ func TestR106_EveryRouteTheSightReachesAnswersAFailingDatabase(t *testing.T) {
 func TestR106_G1_AContractorsPaymentIsItsContractsToSee(t *testing.T) {
 	a := newSighted(t)
 	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"مؤسسة الإتقان"}`, a.token)
-	a.Ask("PUT", a.path+"/items/"+a.item+"/type", `{"type":"both"}`, a.token)
+	a.takesContracts()
 	if code, answer := a.Ask("POST", a.path+"/contracts", `{"supplierId":"`+testapi.Field(supplier, "id").(string)+`","itemId":"`+a.item+`","value":1000,"isOpenValue":false}`,
 		a.token); code >= 300 {
 		t.Fatalf("the contract: %d %v", code, answer)

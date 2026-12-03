@@ -5,6 +5,7 @@ package projectfile_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
@@ -13,20 +14,15 @@ import (
 
 // fileWithBalance is a project file holding no rows and one actual balance, of the account called "حساب A", written as balance.
 func fileWithBalance(balance string) []byte {
-	return fmt.Appendf(nil, `{"format":"redix.project","version":1,"project":"مشروع A","report":{"number":0},
-		"accounts":[{"name":"حساب A","actualBalance":%s}],"lists":[],"categories":[]}`, balance)
+	return fmt.Appendf(nil, `{"format":"redix.project","version":2,"project":"مشروع A","report":{"number":0},
+		"accounts":[{"name":"حساب A","type":"bank","actualBalance":%s}]}`, balance)
 }
 
 // approvedProject is a new approved project holding the account "حساب A", and its manager's token.
 func approvedProject(a *testapi.API) (string, string) {
-	_, manager := a.Person("A")
-	adminID, admin := a.Person("B")
-	a.Exec(`INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, 'ApproveProjects')`, uuid.NewString(), adminID)
-	_, answer := a.Ask("POST", "/projects", `{"name":"مشروع A","startDate":"2026-11-01","units":[]}`, manager)
-	id := testapi.Field(answer, "id").(string)
-	a.Ask("POST", "/projects/"+id+"/approve", ``, admin)
-	a.Ask("POST", "/projects/"+id+"/accounts", `{"name":"حساب A","type":"bank"}`, manager)
-	return id, manager
+	manager, path := a.NewProject()
+	a.Ask("POST", path+"/accounts", `{"name":"حساب A","type":"bank"}`, manager)
+	return strings.TrimPrefix(path, "/projects/"), manager
 }
 
 // #125: an actual balance that is not an amount was read as 0; it is refused under the reconciliation's words, naming its account, and nothing
@@ -79,8 +75,7 @@ func TestR342_LoadingNeedsEveryTableAndThePermissionsOfWhatItDoes(t *testing.T) 
 	}
 	grant("RecordEntries", "ChargeAnyAccount")
 	var table string
-	if err := a.Database.Read.QueryRow(`SELECT subgroups.id FROM subgroups JOIN items ON items.id = subgroups.item_id JOIN categories ON categories.id = items.category_id
-		WHERE categories.project_id = ? LIMIT 1`, id).Scan(&table); err != nil {
+	if err := a.Database.Read.QueryRow(`SELECT subgroups.id FROM subgroups JOIN items ON items.id = subgroups.item_id WHERE items.project_id = ? LIMIT 1`, id).Scan(&table); err != nil {
 		t.Fatal(err)
 	}
 	a.Exec(`INSERT INTO unseen_groups (id, project_id, user_id, subgroup_id) VALUES (?, ?, ?, ?)`, uuid.NewString(), id, loaderID, table)

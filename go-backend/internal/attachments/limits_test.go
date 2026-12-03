@@ -23,8 +23,8 @@ func TestR97_TheFileLimitsAreTheConfigsAndTheWordsSayThem(t *testing.T) {
 	a := testapi.New(t)
 	person, _ := a.Person("A")
 	project := uuid.Must(uuid.NewV7())
-	a.Exec(`INSERT INTO projects (id, name, start_date, status, rejection_reason, description, is_template, last_entry_number)
-		VALUES (?, 'مشروع A', '2026-11-01', 0, '', '', 0, 0)`, project)
+	a.Exec(`INSERT INTO projects (id, name, start_date, status, rejection_reason, description, last_entry_number)
+		VALUES (?, 'مشروع A', '2026-11-01', 0, '', '', 0)`, project)
 	a.Exec("UPDATE config_values SET value = '2500000' WHERE key = 'fileLimitBytes'")
 	a.Exec("UPDATE config_values SET value = '500' WHERE key = 'pictureLimitBytes'")
 	writer := changes.Writer{Database: a.Database, Clock: a.Clock}

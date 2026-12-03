@@ -49,21 +49,15 @@ var recordedWithTheirOwner = map[string][]owner{
 	"entry_decisions":         {{"Entries", "entry_id"}},
 	"partner_users":           {{"Partners", "partner_id"}},
 	"payment_method_accounts": {{"PaymentMethods", "payment_method_id"}, {"Accounts", "account_id"}},
-	// A template's permissions, under the template's own line, and a registration's choice of template, spent under the decision's (redix-api #111).
-	"project_permissions":       {{"Templates", "project_id"}},
-	"project_structure_sources": {{"Projects", "project_id"}},
 }
+
+// partOf are the tables whose row is part of another table's record, kept in that record's own line: the category an item is in and the column sets
+// it points at, and the list a column offers (redix-api #193).
+var partOf = map[string]string{"item_categories": "Items", "item_column_sets": "Items", "column_lists": "SetColumns"}
 
 // counters are the columns that move with no History line of their own: a project's last entry number, which each entry's own line carries
 // (Entry.Number, FR-54).
 var counters = map[string]string{"projects": "last_entry_number"}
-
-// copiedOnApproval are the tables whose new rows .NET recorded only through the ApproveProject line of the project they were copied into: its
-// structure, its payment methods and its general cash supplier (ProjectStructure.ApproveAsync). A new row of one passes when the same write
-// approved a project, or made a template, whose Create line stands for the tables copied into it; a row of one removed passes when the same
-// write deleted a template, whose Delete line stands for the tables erased with it (redix-api #111).
-var copiedOnApproval = map[string]bool{"default_columns": true, "categories": true, "items": true, "subgroups": true, "item_columns": true,
-	"payment_methods": true, "suppliers": true}
 
 // Check runs write, then fails t for each row of a table not exempt that write added, changed or removed with no new History line naming it.
 func Check(t testing.TB, database db.DB, write func()) {
@@ -80,7 +74,7 @@ func Check(t testing.TB, database db.DB, write func()) {
 
 	write()
 
-	lines, approved, retrieved, madeTemplate, deletedTemplate := map[string]bool{}, false, false, false, false
+	lines, approved, retrieved := map[string]bool{}, false, false
 	found, err := database.Read.Query("SELECT table_name, record_id, action FROM history WHERE id > ?", lastLine)
 	if err != nil {
 		t.Fatal(err)
@@ -92,8 +86,6 @@ func Check(t testing.TB, database db.DB, write func()) {
 		}
 		lines[table+" "+record] = true
 		approved = approved || (table == "Projects" && action == "ApproveProject")
-		madeTemplate = madeTemplate || (table == "Templates" && action == "Create")
-		deletedTemplate = deletedTemplate || (table == "Templates" && action == "Delete")
 		// A retrieve puts back thousands of rows under one Retrieve line on the project: the archive it puts back is each row's record, so a row
 		// added, changed or removed passes when the same write recorded one (UC-073 D9).
 		retrieved = retrieved || (table == "Projects" && action == "Retrieve")
@@ -108,14 +100,13 @@ func Check(t testing.TB, database db.DB, write func()) {
 			for _, owned := range recordedWithTheirOwner[table] {
 				withItsOwner = withItsOwner || !existed && lines[owned.table+" "+now.values[owned.column]] || !kept && lines[owned.table+" "+was.values[owned.column]]
 			}
-			copied := copiedOnApproval[table] && (!existed && (approved || madeTemplate) || !kept && deletedTemplate)
+			// A new project's general cash supplier is added under the line approving the project.
+			cash := table == "suppliers" && !existed && approved
 			record := now.record
 			if !kept {
 				record = was.record
 			}
-			// A template's hidden project is added, renamed and removed under the template's own line (redix-api #111).
-			asTemplate := table == "projects" && lines["Templates "+record]
-			if !lines[historyName(table)+" "+record] && !withItsOwner && !copied && !retrieved && !asTemplate {
+			if !lines[historyName(table)+" "+record] && !withItsOwner && !cash && !retrieved {
 				t.Errorf("History net: %s %s changed with no History line", table, id)
 			}
 		}
@@ -224,8 +215,11 @@ func changed(before, after map[string]row) []string {
 	return ids
 }
 
-// historyName is a table's name as History keeps it, the name .NET gave it: project_permissions is ProjectPermissions.
+// historyName is a table's name as History keeps it, the name .NET gave it: project_permissions is ProjectPermissions; a part's is its record's.
 func historyName(table string) string {
+	if record, part := partOf[table]; part {
+		return record
+	}
 	parts := strings.Split(table, "_")
 	for i, part := range parts {
 		parts[i] = strings.ToUpper(part[:1]) + part[1:]

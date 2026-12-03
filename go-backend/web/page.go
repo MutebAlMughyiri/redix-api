@@ -42,9 +42,6 @@ type page struct {
 	projects []projects.View
 	// project is the project the caller works in, the one the top bar names; the zero view while they choose one.
 	project projects.View
-	// inTemplate says project is one of the caller's templates, opened from Templates, where the shell offers its structure's pages alone
-	// (redix-api #111 D2).
-	inTemplate bool
 	// defaultProject is the project the caller's sign-in opens straight into, starred in their list; uuid.Nil when none is (AC-37.1).
 	defaultProject uuid.UUID
 	// in shows the side menu and the tabs: someone is signed in.
@@ -141,7 +138,7 @@ func (s site) front(r *http.Request, p page) (page, error) {
 
 // projectFree are the tabs that show while no project is chosen: the person's own. Every other one shows the project list until one is
 // chosen, as the phone opens no project's screen before (findings row 374).
-var projectFree = []string{"myHistory", "notifications", "registered", "registerProject", "templates"}
+var projectFree = []string{"myHistory", "notifications", "registered", "registerProject"}
 
 // identify is p for caller: who they are, their projects and the one they work in. Every action starts from it and reads only what it answers
 // itself (findings row 300). The error is the database's.
@@ -158,9 +155,6 @@ func (s site) identify(r *http.Request, p page, caller access.Caller) (page, err
 		return p, err
 	}
 	p.project = p.projectOf()
-	if p.view.Project != uuid.Nil && p.project.ID != p.view.Project {
-		return s.inTemplateOf(r.Context(), p, p.view.Project)
-	}
 	return p, nil
 }
 
@@ -227,8 +221,8 @@ var (
 		{"revenue", "summary.revenue"}, {"projectHistory", "history.projectTitle"}, {"users", "users.title"},
 	}
 	foldedMenu = []menuItem{
-		{"requests", "permissionRequests.listTitle"}, {"categories", "categories.title"}, {"paymentMethods", "paymentMethods.title"},
-		{"loadFile", "projects.loadFile"}, {"archive", "projects.archive"}, {"retrieve", "projects.retrieve"}, {"projectInfo", "projectInfo.title"},
+		{"requests", "permissionRequests.listTitle"}, {"categories", "categories.title"}, {"columnSets", "columnSets.title"}, {"lists", "lists.title"},
+		{"paymentMethods", "paymentMethods.title"}, {"exportTables", "projects.exportTables"}, {"loadFile", "projects.importFile"}, {"archive", "projects.archive"}, {"retrieve", "projects.retrieve"}, {"projectInfo", "projectInfo.title"},
 		{"myPermissions", "permissions.mine"}, {"documents", "documents.title"}, {"vat", "vat.title"},
 	}
 	sideMenu = slices.Concat(dailyMenu, foldedMenu)
@@ -244,20 +238,18 @@ func (p page) foldedOpen() bool {
 var menuNeeds = map[string]access.Permission{"addEntry": access.RecordEntries, "approvals": access.ApproveEntries, "approvalHistory": access.ApproveEntries, "reports": access.SeeReports,
 	"expenses": access.SeeReports, "revenue": access.SeeReports, "itemReport": access.SeeReports, "vat": access.SeeReports,
 	"periodicReport": access.SeeReports,
-	"projectHistory": access.SeeProjectHistory, "users": access.ManageUsers, "newUser": access.ManageUsers, "userPermissions": access.ManageUsers, "requests": access.ManageUsers, "categories": access.ManageStructure, "itemColumns": access.ManageStructure, "itemTables": access.ManageStructure,
-	"paymentMethods": access.ManageSettings, "loadFile": access.ManageProjectFiles, "archive": access.ManageProjectFiles,
+	"projectHistory": access.SeeProjectHistory, "users": access.ManageUsers, "newUser": access.ManageUsers, "userPermissions": access.ManageUsers, "requests": access.ManageUsers, "categories": access.ManageStructure, "itemTables": access.ManageStructure,
+	"columnSets": access.ManageStructure, "setColumns": access.ManageStructure, "lists": access.ManageStructure, "listChoices": access.ManageStructure,
+	"paymentMethods": access.ManageSettings, "exportTables": access.ManageProjectFiles, "loadFile": access.ManageProjectFiles, "archive": access.ManageProjectFiles,
 	"retrieve": access.ManageProjectFiles}
 
-// handsOver are the side menu's items that hand a file over rather than open a tab, by the path that hands it: Archive, as the app's button
-// hands the project's archive to the phone (AC-58.1).
-var handsOver = map[string]string{"archive": "/project-file/archive"}
+// handsOver are the side menu's items that hand a file over rather than open a tab, by the path that hands it: Export tables and Archive, as the
+// app's buttons hand the project's files to the phone (AC-58.1, redix-api #193 R13).
+var handsOver = map[string]string{"exportTables": "/project-file/tables", "archive": "/project-file/archive"}
 
 // offers says whether p's caller may use the tab named name: the side menu and the open tabs leave out one they may not, and its content is not
 // drawn, even asked for by its address, as the app hides its screen (REDIX rule of 7 Nov).
 func (p page) offers(name string) bool {
-	if p.inTemplate && !slices.Contains(templateTabs, name) && !slices.Contains(projectFree, name) {
-		return false
-	}
 	needs, guarded := menuNeeds[name]
 	return !guarded || p.may(needs)
 }
@@ -266,10 +258,10 @@ func (p page) offers(name string) bool {
 // details panel (redix-api #166); the approval history, from Approvals (#167); Register new project, from the project menu (#164); the count
 // of the actual balances and the account history, from Accounts (#168); the partner history, from Partners (#169); an item's or a contract's
 // report, from a side's item reports, and a periodic report, from Reports (#171); My history, from My account in the status bar (#172,
-// findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); an item's Columns
-// and Tables, from its panel (#174); Notifications, from the top bar, and Registered projects and Templates, from Settings' list in My
-// account (#175, findings row 321).
-var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"partnerHistory", "partners.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"itemColumns", "columns.title"}, {"itemTables", "categories.tables"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}, {"templates", "templates.title"}}
+// findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); an item's Tables,
+// from its panel (#174); a column set's columns and a list's choices, from their panels (#193); Notifications, from the top bar, and Registered
+// projects, from Settings' list in My account (#175, findings row 321).
+var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"partnerHistory", "partners.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"setColumns", "columns.title"}, {"listChoices", "columns.choices"}, {"itemTables", "categories.tables"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}}
 
 // contents are what each built feature's tab shows, by its item's name; an item with none stands gray until its feature is built (#161 R15).
 var contents = map[string]tab{
@@ -293,13 +285,15 @@ var contents = map[string]tab{
 	"userPermissions":   site.userPermissionsTab,
 	"myPermissions":     site.myPermissionsTab,
 	"categories":        site.categoriesTab,
-	"itemColumns":       site.columnsTab,
+	"columnSets":        site.columnSetsTab,
+	"setColumns":        site.columnsTab,
+	"lists":             site.listsTab,
+	"listChoices":       site.choicesTab,
 	"itemTables":        site.itemTablesTab,
 	"paymentMethods":    site.paymentMethodsTab,
 	"projectInfo":       site.projectInfoTab,
 	"notifications":     site.notificationsTab,
 	"registered":        site.registeredTab,
-	"templates":         site.templatesTab,
 	"permissionRequest": site.askTab,
 	"requests":          site.requestsTab,
 	"partnerHistory":    site.partnerHistoryTab,

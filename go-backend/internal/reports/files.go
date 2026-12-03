@@ -95,17 +95,17 @@ func tableOf(title string, columns []entries.ReportColumn, amountName string, ro
 // the choices its cells take (redix-api #129).
 func columnOf(column entries.ReportColumn) statement.Column {
 	var kind statement.CellKind
-	switch column.DataType {
-	case structure.Date:
+	switch column.Holds {
+	case structure.Date, structure.EntryDate:
 		kind = statement.Day
-	case structure.Amount:
+	case structure.Money:
 		kind = statement.Price
-	case structure.Text:
+	case structure.Text, structure.Description:
 		kind = statement.Text
 	default:
 		kind = statement.Centered
 	}
-	printed := statement.Column{Header: column.Name, Kind: kind, AllowsBlank: !column.IsRequired, IsFile: column.Key == "attachment"}
+	printed := statement.Column{Header: column.Name, Kind: kind, AllowsBlank: !column.IsRequired, IsFile: column.Holds == structure.File}
 	for _, choice := range column.Choices {
 		printed.Choices = append(printed.Choices, statement.Choice{Name: choice.Name, Sign: signText(choice.Sign)})
 	}
@@ -129,10 +129,10 @@ func cellOf(column entries.ReportColumn, value string) any {
 	if value == "" {
 		return nil
 	}
-	if day, err := time.Parse(time.DateOnly, value); err == nil && column.DataType == structure.Date {
+	if day, err := time.Parse(time.DateOnly, value); err == nil && (column.Holds == structure.Date || column.Holds == structure.EntryDate) {
 		return day
 	}
-	if typed, ok := fixed.TypedIn(value); ok && (column.DataType == structure.Number || column.DataType == structure.Amount) {
+	if typed, ok := fixed.TypedIn(value); ok && (column.Holds == structure.Number || column.Holds == structure.Money) {
 		return typed.Number.Float()
 	}
 	return value

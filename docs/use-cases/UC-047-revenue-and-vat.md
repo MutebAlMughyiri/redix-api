@@ -20,7 +20,7 @@
 **A VAT refund is plain revenue** (D23): it has no quarter and no statement to compare with.
 
 
-**Revenue items (UC-068, FR-28, FR-38).** Revenue is recorded on items, as expenses are: an item of type `Sale`, `VatRefund` or `OtherRevenue` (`RevenueDetails.ItemId`, `SubgroupId`). The type lives only on the item. The template and every project hold three revenue categories of one item each: استرجاع ضرائب, إيرادات أخرى, and فلوس البيع المودعة بالحساب holding البيع.
+**Revenue items (UC-068, FR-28, FR-38).** Revenue is recorded on items, as expenses are: an item of type `Sale`, `VatRefund` or `OtherRevenue` (`RevenueDetails.ItemId`, `SubgroupId`). The type lives only on the item. A project's revenue items are its own, in a main category or standing alone (UC-012, redix-api #193 R18); رأس المال is the only one a new project starts with. What a revenue entry is asked comes from its item's set, like any entry.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |

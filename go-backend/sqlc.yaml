@@ -67,7 +67,6 @@ sql:
       - internal/users/queries.sql
       - internal/projects/queries.sql
       - internal/structure/queries.sql
-      - internal/templates/queries.sql
       - internal/settings/queries.sql
       - internal/suppliers/queries.sql
       - internal/accounts/queries.sql

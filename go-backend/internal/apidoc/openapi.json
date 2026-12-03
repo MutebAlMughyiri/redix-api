@@ -789,6 +789,21 @@
         ],
         "type": "object"
       },
+      "entries.ColumnUse": {
+        "properties": {
+          "entries": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entries",
+          "items"
+        ],
+        "type": "object"
+      },
       "entries.ContractReport": {
         "properties": {
           "amountName": {
@@ -986,29 +1001,6 @@
         ],
         "type": "object"
       },
-      "entries.OfferedCategory": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/entries.OfferedItem"
-            },
-            "type": "array"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "items",
-          "name"
-        ],
-        "type": "object"
-      },
       "entries.OfferedItem": {
         "properties": {
           "id": {
@@ -1036,6 +1028,33 @@
         ],
         "type": "object"
       },
+      "entries.OfferedLine": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/entries.OfferedItem"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "standsAlone": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "items",
+          "name",
+          "standsAlone"
+        ],
+        "type": "object"
+      },
       "entries.OfferedTable": {
         "properties": {
           "columnKeys": {
@@ -1052,6 +1071,10 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "setId": {
+            "format": "uuid",
             "type": "string"
           }
         },
@@ -1274,13 +1297,20 @@
             },
             "type": "array"
           },
-          "dataType": {
+          "holds": {
             "enum": [
               "text",
               "number",
-              "amount",
+              "money",
               "date",
               "list",
+              "entryDate",
+              "entryAmount",
+              "description",
+              "supplier",
+              "account",
+              "paymentMethod",
+              "agreement",
               "file"
             ],
             "type": "string"
@@ -1288,18 +1318,14 @@
           "isRequired": {
             "type": "boolean"
           },
-          "key": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           }
         },
         "required": [
           "choices",
-          "dataType",
+          "holds",
           "isRequired",
-          "key",
           "name"
         ],
         "type": "object"
@@ -1663,16 +1689,23 @@
               "number": {
                 "type": "integer"
               },
+              "paymentMethodId": {
+                "format": "uuid",
+                "type": "string"
+              },
               "projectId": {
                 "format": "uuid",
                 "type": "string"
               },
               "status": {
                 "type": "string"
+              },
+              "supplierId": {
+                "format": "uuid",
+                "type": "string"
               }
             },
             "required": [
-              "accountId",
               "amount",
               "approvedAt",
               "columnValues",
@@ -1698,10 +1731,6 @@
                 "format": "uuid",
                 "type": "string"
               },
-              "paymentMethodId": {
-                "format": "uuid",
-                "type": "string"
-              },
               "subgroupId": {
                 "format": "uuid",
                 "type": "string"
@@ -1710,25 +1739,7 @@
             "required": [
               "entryId",
               "itemId",
-              "paymentMethodId",
               "subgroupId"
-            ],
-            "type": "object"
-          },
-          "purchase": {
-            "properties": {
-              "entryId": {
-                "format": "uuid",
-                "type": "string"
-              },
-              "supplierId": {
-                "format": "uuid",
-                "type": "string"
-              }
-            },
-            "required": [
-              "entryId",
-              "supplierId"
             ],
             "type": "object"
           },
@@ -1742,7 +1753,6 @@
           "contractorPayment",
           "entry",
           "expense",
-          "purchase",
           "tableId"
         ],
         "type": "object"
@@ -2052,8 +2062,29 @@
         ],
         "type": "object"
       },
+      "projectfile.Added": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "part": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "part"
+        ],
+        "type": "object"
+      },
       "projectfile.Loaded": {
         "properties": {
+          "adds": {
+            "items": {
+              "$ref": "#/components/schemas/projectfile.Added"
+            },
+            "type": "array"
+          },
           "entries": {
             "type": "integer"
           },
@@ -2065,6 +2096,7 @@
           }
         },
         "required": [
+          "adds",
           "entries",
           "report",
           "tables"
@@ -2133,10 +2165,6 @@
             "format": "date",
             "type": "string"
           },
-          "structureSourceId": {
-            "format": "uuid",
-            "type": "string"
-          },
           "units": {
             "items": {
               "type": "string"
@@ -2171,9 +2199,6 @@
         "properties": {
           "description": {
             "type": "string"
-          },
-          "holdsEntries": {
-            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -2226,7 +2251,6 @@
         },
         "required": [
           "description",
-          "holdsEntries",
           "id",
           "isInactive",
           "name",
@@ -2356,6 +2380,9 @@
           "name": {
             "type": "string"
           },
+          "standsAlone": {
+            "type": "boolean"
+          },
           "total": {
             "description": "A sum kept to four decimals.",
             "type": "number"
@@ -2365,6 +2392,7 @@
           "id",
           "items",
           "name",
+          "standsAlone",
           "total"
         ],
         "type": "object"
@@ -2764,58 +2792,15 @@
         ],
         "type": "object"
       },
-      "structure.CategoryView": {
+      "structure.Choice": {
         "properties": {
           "id": {
             "format": "uuid",
             "type": "string"
           },
-          "isActive": {
+          "isOffered": {
             "type": "boolean"
           },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/structure.ItemView"
-            },
-            "type": "array"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "isActive",
-          "items",
-          "name"
-        ],
-        "type": "object"
-      },
-      "structure.ChoiceRequest": {
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "sign": {
-            "enum": [
-              "none",
-              "plus",
-              "minus"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
-      "structure.ChoiceView": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -2830,64 +2815,56 @@
         },
         "required": [
           "id",
+          "isOffered",
           "name",
           "sign"
         ],
         "type": "object"
       },
-      "structure.ColumnRequest": {
+      "structure.ChoiceRequest": {
         "properties": {
-          "choices": {
-            "items": {
-              "$ref": "#/components/schemas/structure.ChoiceRequest"
-            },
-            "type": "array"
-          },
-          "dataType": {
-            "enum": [
-              "text",
-              "number",
-              "amount",
-              "date",
-              "list",
-              "file"
-            ],
-            "type": "string"
-          },
-          "isRequired": {
+          "isOffered": {
             "type": "boolean"
           },
           "name": {
             "type": "string"
           },
-          "showInReports": {
-            "type": "boolean"
+          "sign": {
+            "enum": [
+              "none",
+              "plus",
+              "minus"
+            ],
+            "type": "string"
           }
         },
         "required": [
-          "choices",
-          "dataType",
-          "isRequired",
-          "name",
-          "showInReports"
+          "name"
         ],
         "type": "object"
       },
-      "structure.ColumnView": {
+      "structure.Column": {
         "properties": {
           "choices": {
             "items": {
-              "$ref": "#/components/schemas/structure.ChoiceView"
+              "$ref": "#/components/schemas/structure.Choice"
             },
             "type": "array"
           },
-          "dataType": {
+          "holds": {
             "enum": [
               "text",
               "number",
-              "amount",
+              "money",
               "date",
               "list",
+              "entryDate",
+              "entryAmount",
+              "description",
+              "supplier",
+              "account",
+              "paymentMethod",
+              "agreement",
               "file"
             ],
             "type": "string"
@@ -2895,15 +2872,6 @@
           "id": {
             "format": "uuid",
             "type": "string"
-          },
-          "isCore": {
-            "type": "boolean"
-          },
-          "isCustom": {
-            "type": "boolean"
-          },
-          "isEntryField": {
-            "type": "boolean"
           },
           "isRequired": {
             "type": "boolean"
@@ -2911,6 +2879,10 @@
           "key": {
             "type": "string"
           },
+          "listId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -2920,13 +2892,52 @@
         },
         "required": [
           "choices",
-          "dataType",
+          "holds",
           "id",
-          "isCore",
-          "isCustom",
-          "isEntryField",
           "isRequired",
           "key",
+          "name",
+          "showInReports"
+        ],
+        "type": "object"
+      },
+      "structure.ColumnRequest": {
+        "properties": {
+          "holds": {
+            "enum": [
+              "text",
+              "number",
+              "money",
+              "date",
+              "list",
+              "entryDate",
+              "entryAmount",
+              "description",
+              "supplier",
+              "account",
+              "paymentMethod",
+              "agreement",
+              "file"
+            ],
+            "type": "string"
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "listId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "showInReports": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "holds",
+          "isRequired",
           "name",
           "showInReports"
         ],
@@ -2939,12 +2950,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "newChoices": {
-            "items": {
-              "$ref": "#/components/schemas/structure.ChoiceRequest"
-            },
-            "type": "array"
           },
           "showInReports": {
             "type": "boolean"
@@ -2959,6 +2964,10 @@
       },
       "structure.ItemView": {
         "properties": {
+          "contractsSetId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -2967,6 +2976,10 @@
             "type": "boolean"
           },
           "name": {
+            "type": "string"
+          },
+          "setId": {
+            "format": "uuid",
             "type": "string"
           },
           "showsTablePercentages": {
@@ -3001,6 +3014,184 @@
         ],
         "type": "object"
       },
+      "structure.LineView": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "isRevenue": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/structure.ItemView"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "standsAlone": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "isActive",
+          "isRevenue",
+          "items",
+          "name",
+          "standsAlone"
+        ],
+        "type": "object"
+      },
+      "structure.NewItem": {
+        "properties": {
+          "categoryId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "contractsSetId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "setId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "purchases",
+              "contractorPayments",
+              "both",
+              "sale",
+              "vatRefund",
+              "otherRevenue",
+              "capital"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "structure.NewType": {
+        "properties": {
+          "contractsSetId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "setId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "purchases",
+              "contractorPayments",
+              "both",
+              "sale",
+              "vatRefund",
+              "otherRevenue",
+              "capital"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
+      "structure.ProjectList": {
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/structure.Choice"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "choices",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "structure.Set": {
+        "properties": {
+          "columns": {
+            "type": "integer"
+          },
+          "forContracts": {
+            "items": {
+              "enum": [
+                "purchases",
+                "contractorPayments",
+                "both",
+                "sale",
+                "vatRefund",
+                "otherRevenue",
+                "capital"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "forTables": {
+            "items": {
+              "enum": [
+                "purchases",
+                "contractorPayments",
+                "both",
+                "sale",
+                "vatRefund",
+                "otherRevenue",
+                "capital"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "columns",
+          "forContracts",
+          "forTables",
+          "id",
+          "items",
+          "name"
+        ],
+        "type": "object"
+      },
       "structure.SubgroupView": {
         "properties": {
           "id": {
@@ -3017,119 +3208,43 @@
         ],
         "type": "object"
       },
-      "structure.addItemRequest": {
+      "structure.addCategoryRequest": {
         "properties": {
-          "name": {
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "purchases",
-              "contractorPayments",
-              "both",
-              "sale",
-              "vatRefund",
-              "otherRevenue",
-              "capital"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "type"
-        ],
-        "type": "object"
-      },
-      "structure.addTemplateColumnRequest": {
-        "properties": {
-          "applyToAllItems": {
-            "type": "boolean"
-          },
-          "choices": {
-            "items": {
-              "$ref": "#/components/schemas/structure.ChoiceRequest"
-            },
-            "type": "array"
-          },
-          "dataType": {
-            "enum": [
-              "text",
-              "number",
-              "amount",
-              "date",
-              "list",
-              "file"
-            ],
-            "type": "string"
-          },
-          "isRequired": {
+          "isRevenue": {
             "type": "boolean"
           },
           "name": {
             "type": "string"
-          },
-          "showInReports": {
-            "type": "boolean"
           }
         },
         "required": [
-          "applyToAllItems",
-          "choices",
-          "dataType",
-          "isRequired",
-          "name",
-          "showInReports"
+          "isRevenue",
+          "name"
         ],
         "type": "object"
       },
-      "structure.editTemplateColumnRequest": {
+      "structure.chooseSetsRequest": {
         "properties": {
-          "applyToAllItems": {
-            "type": "boolean"
-          },
-          "isRequired": {
-            "type": "boolean"
-          },
-          "name": {
+          "contractsSetId": {
+            "format": "uuid",
             "type": "string"
           },
-          "newChoices": {
-            "items": {
-              "$ref": "#/components/schemas/structure.ChoiceRequest"
-            },
-            "type": "array"
-          },
-          "showInReports": {
-            "type": "boolean"
+          "setId": {
+            "format": "uuid",
+            "type": "string"
           }
         },
-        "required": [
-          "applyToAllItems",
-          "isRequired",
-          "name",
-          "showInReports"
-        ],
+        "required": [],
         "type": "object"
       },
-      "structure.itemTypeRequest": {
+      "structure.moveItemRequest": {
         "properties": {
-          "type": {
-            "enum": [
-              "purchases",
-              "contractorPayments",
-              "both",
-              "sale",
-              "vatRefund",
-              "otherRevenue",
-              "capital"
-            ],
+          "categoryId": {
+            "format": "uuid",
             "type": "string"
           }
         },
-        "required": [
-          "type"
-        ],
+        "required": [],
         "type": "object"
       },
       "structure.nameRequest": {
@@ -3143,6 +3258,15 @@
         ],
         "type": "object"
       },
+      "structure.ownColumnsRequest": {
+        "properties": {
+          "ofContracts": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
       "structure.reorderRequest": {
         "properties": {
           "ids": {
@@ -3154,25 +3278,6 @@
           }
         },
         "required": [
-          "ids"
-        ],
-        "type": "object"
-      },
-      "structure.reorderTemplateColumnsRequest": {
-        "properties": {
-          "applyToAllItems": {
-            "type": "boolean"
-          },
-          "ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "applyToAllItems",
           "ids"
         ],
         "type": "object"
@@ -3272,49 +3377,6 @@
         "required": [
           "lists",
           "stamp"
-        ],
-        "type": "object"
-      },
-      "templates.View": {
-        "properties": {
-          "categories": {
-            "type": "integer"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "isDefault": {
-            "type": "boolean"
-          },
-          "items": {
-            "type": "integer"
-          },
-          "mayShape": {
-            "type": "boolean"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "categories",
-          "id",
-          "isDefault",
-          "items",
-          "mayShape",
-          "name"
-        ],
-        "type": "object"
-      },
-      "templates.nameRequest": {
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
         ],
         "type": "object"
       },
@@ -4475,7 +4537,7 @@
         ]
       },
       "post": {
-        "description": "create starts a project, which waits for the admin, with the one starting it as its manager (UC-004): invalidName, invalidDescription or unitNameTaken (400) for what was typed, unknownSource (400) for a structure source they may not read; 201 with it.\n\nAccess: any session.",
+        "description": "create starts a project, which waits for the admin, with the one starting it as its manager (UC-004): invalidName, invalidDescription or unitNameTaken (400) for what was typed; 201 with it.\n\nAccess: any session.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4505,7 +4567,27 @@
                 }
               }
             },
-            "description": "Refused: invalidDescription, invalidName, unitNameTaken, unknownSource."
+            "description": "Refused: invalidDescription, invalidName, unitNameTaken."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: itemOfOtherSide."
           },
           "default": {
             "content": {
@@ -4518,7 +4600,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "create starts a project, which waits for the admin, with the one starting it as its manager (UC-004): invalidName, invalidDescription or unitNameTaken (400) for what was typed, unknownSource (400) for a structure source they may not read; 201 with it.",
+        "summary": "create starts a project, which waits for the admin, with the one starting it as its manager (UC-004): invalidName, invalidDescription or unitNameTaken (400) for what was typed; 201 with it.",
         "tags": [
           "projects"
         ]
@@ -5558,7 +5640,7 @@
     },
     "/projects/{projectId}/categories": {
       "get": {
-        "description": "list is every category and item of the project, disabled ones included.\n\nAccess: needs the ReadProject permission.",
+        "description": "list is every line and item of the project, disabled ones included.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -5576,7 +5658,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/structure.CategoryView"
+                    "$ref": "#/components/schemas/structure.LineView"
                   },
                   "type": "array"
                 }
@@ -5595,13 +5677,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is every category and item of the project, disabled ones included.",
+        "summary": "list is every line and item of the project, disabled ones included.",
         "tags": [
           "structure"
         ]
       },
       "post": {
-        "description": "addCategory adds a category as CreateCategory does: 201 with it.\n\nAccess: needs the ManageStructure permission.",
+        "description": "addCategory adds a category for expenses or revenue as CreateCategory does: 201 with it.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -5617,7 +5699,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/structure.nameRequest"
+                "$ref": "#/components/schemas/structure.addCategoryRequest"
               }
             }
           },
@@ -5628,7 +5710,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/structure.CategoryView"
+                  "$ref": "#/components/schemas/structure.LineView"
                 }
               }
             },
@@ -5655,7 +5737,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "addCategory adds a category as CreateCategory does: 201 with it.",
+        "summary": "addCategory adds a category for expenses or revenue as CreateCategory does: 201 with it.",
         "tags": [
           "structure"
         ]
@@ -5688,7 +5770,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/structure.CategoryView"
+                    "$ref": "#/components/schemas/structure.LineView"
                   },
                   "type": "array"
                 }
@@ -5725,7 +5807,7 @@
     },
     "/projects/{projectId}/categories/reorder": {
       "post": {
-        "description": "reorderCategories puts the project's categories in the order given, their order in the periodic report (AC-39.1): invalidOrder (400) for a list that is not exactly the project's categories.\n\nAccess: needs the ManageStructure permission.",
+        "description": "reorderLines puts the lines of one side, its categories and the items standing alone, in the order given, their order in the summary and the periodic report (AC-39.1): invalidOrder (400) for a list that is not exactly the lines of one side.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -5761,6 +5843,16 @@
             },
             "description": "Refused: invalidOrder."
           },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -5772,13 +5864,75 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "reorderCategories puts the project's categories in the order given, their order in the periodic report (AC-39.1): invalidOrder (400) for a list that is not exactly the project's categories.",
+        "summary": "reorderLines puts the lines of one side, its categories and the items standing alone, in the order given, their order in the summary and the periodic report (AC-39.1): invalidOrder (400) for a list that is not exactly the lines of one side.",
         "tags": [
           "structure"
         ]
       }
     },
     "/projects/{projectId}/categories/{categoryId}": {
+      "delete": {
+        "description": "deleteCategory removes a category that holds no item: 404 for one the project does not hold, categoryHasItems (409) for one still holding an item (redix-api #193 R19).\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: categoryHasItems."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "deleteCategory removes a category that holds no item: 404 for one the project does not hold, categoryHasItems (409) for one still holding an item (redix-api #193 R19).",
+        "tags": [
+          "structure"
+        ]
+      },
       "put": {
         "description": "renameCategory renames a category, refusing a name the naming rule refuses as invalidName (UC-012), as RenameCategory does.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
@@ -5960,97 +6114,6 @@
         ]
       }
     },
-    "/projects/{projectId}/categories/{categoryId}/items": {
-      "post": {
-        "description": "addItem adds an item of its type at the end of a category, with its general group and the default columns of its type (FR-05, FR-38): 404 for a category the project does not hold, capitalItemExists (409) for a second capital item (BR-31); 201 with it.\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "categoryId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/structure.addItemRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/structure.ItemView"
-                }
-              }
-            },
-            "description": "Created."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidName."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: capitalItemExists."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "addItem adds an item of its type at the end of a category, with its general group and the default columns of its type (FR-05, FR-38): 404 for a category the project does not hold, capitalItemExists (409) for a second capital item (BR-31); 201 with it.",
-        "tags": [
-          "structure"
-        ]
-      }
-    },
     "/projects/{projectId}/categories/{categoryId}/items/reorder": {
       "post": {
         "description": "reorderItems puts a category's items in the order given, their order in the periodic report: 404 for a category the project does not hold, invalidOrder (400) for a list that is not exactly its items.\n\nAccess: needs the ManageStructure permission.",
@@ -6184,6 +6247,705 @@
         "summary": "close finishes the project, which then only reads (AC-04.1): pendingEntries (409) while an entry waits for approval.",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/projects/{projectId}/column-sets": {
+      "get": {
+        "description": "sets is the project's column sets, in order, each with how many columns it has and how many items use it.\n\nAccess: needs the ReadProject permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/structure.Set"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "sets is the project's column sets, in order, each with how many columns it has and how many items use it.",
+        "tags": [
+          "structure"
+        ]
+      },
+      "post": {
+        "description": "addSet adds a column set with its date and its amount (redix-api #193 R11): invalidName (400), setNameTaken (409); 201 with its id.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.nameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "addSet adds a column set with its date and its amount (redix-api #193 R11): invalidName (400), setNameTaken (409); 201 with its id.",
+        "tags": [
+          "structure"
+        ]
+      }
+    },
+    "/projects/{projectId}/column-sets/{setId}": {
+      "delete": {
+        "description": "deleteSet removes a set no item uses: 404 for one the project does not hold, setInUse (409) for one an item uses.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "setId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: setInUse."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "deleteSet removes a set no item uses: 404 for one the project does not hold, setInUse (409) for one an item uses.",
+        "tags": [
+          "structure"
+        ]
+      },
+      "put": {
+        "description": "renameSet names a set: 404 for one the project does not hold, invalidName (400), setNameTaken (409).\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "setId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.nameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidName."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: setNameTaken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "renameSet names a set: 404 for one the project does not hold, invalidName (400), setNameTaken (409).",
+        "tags": [
+          "structure"
+        ]
+      }
+    },
+    "/projects/{projectId}/column-sets/{setId}/columns": {
+      "get": {
+        "description": "columns is a set's columns, in order: 404 for a set the project does not hold.\n\nAccess: needs the ReadProject permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "setId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/structure.Column"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "columns is a set's columns, in order: 404 for a set the project does not hold.",
+        "tags": [
+          "structure"
+        ]
+      },
+      "post": {
+        "description": "addColumn adds a column at the end of a set, asked in every item using it (AC-41.1): 404 for a set the project does not hold; invalidName, invalidHolds and signedListExists (400); columnNameTaken and holdsTaken (409).\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "setId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.ColumnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidHolds, invalidName, signedListExists."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: columnNameTaken, holdsTaken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "addColumn adds a column at the end of a set, asked in every item using it (AC-41.1): 404 for a set the project does not hold; invalidName, invalidHolds and signedListExists (400); columnNameTaken and holdsTaken (409).",
+        "tags": [
+          "structure"
+        ]
+      }
+    },
+    "/projects/{projectId}/column-sets/{setId}/columns/reorder": {
+      "post": {
+        "description": "reorderColumns puts a set's columns in the order given, the date and the amount too (BR-20): invalidOrder (400) for a list that is not exactly its columns.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "setId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.reorderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidOrder."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "reorderColumns puts a set's columns in the order given, the date and the amount too (BR-20): invalidOrder (400) for a list that is not exactly its columns.",
+        "tags": [
+          "structure"
+        ]
+      }
+    },
+    "/projects/{projectId}/column-sets/{setId}/columns/{columnId}": {
+      "delete": {
+        "description": "deleteColumn deletes a column of a set and its values on the entries of every item using it (R7). fixedColumn (409) for the date or the amount, which every set keeps (BR-20).\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "setId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "columnId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: fixedColumn."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "deleteColumn deletes a column of a set and its values on the entries of every item using it (R7).",
+        "tags": [
+          "entries"
+        ]
+      },
+      "put": {
+        "description": "editColumn changes a column's name, and whether it is required and prints; what it holds never changes (BR-20, BR-21): 404 for a column not the project's; invalidName (400); columnNameTaken, and fixedColumn for more than a new name on the date or the amount (409).\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "setId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "columnId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.EditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidName."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: columnNameTaken, fixedColumn."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "editColumn changes a column's name, and whether it is required and prints; what it holds never changes (BR-20, BR-21): 404 for a column not the project's; invalidName (400); columnNameTaken, and fixedColumn for more than a new name on the date or the amount (409).",
+        "tags": [
+          "structure"
+        ]
+      }
+    },
+    "/projects/{projectId}/column-sets/{setId}/columns/{columnId}/use": {
+      "get": {
+        "description": "columnUse answers GET .../column-sets/{setId}/columns/{columnId}/use with how many items use the column's set and how many entries hold it.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "setId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "columnId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/entries.ColumnUse"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "columnUse answers GET .../column-sets/{setId}/columns/{columnId}/use with how many items use the column's set and how many entries hold it.",
+        "tags": [
+          "entries"
         ]
       }
     },
@@ -6526,372 +7288,6 @@
         "summary": "setDefault makes the project the one sign-in opens straight into (AC-37.1).",
         "tags": [
           "projects"
-        ]
-      }
-    },
-    "/projects/{projectId}/default-columns/{itemType}": {
-      "get": {
-        "description": "columnsOfTemplate is the project's default template for one type of item, in order.\n\nAccess: needs the ReadProject permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemType",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/structure.ColumnView"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "columnsOfTemplate is the project's default template for one type of item, in order.",
-        "tags": [
-          "structure"
-        ]
-      },
-      "post": {
-        "description": "addToTemplate adds a column to the default template, so new items of this type start with it, and to every existing one with applyToAllItems (AC-41.3); refused as on an item.\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemType",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/structure.addTemplateColumnRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidDataType, invalidName, invalidOptions, revenueTakesNoColumns, signedListExists."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "addToTemplate adds a column to the default template, so new items of this type start with it, and to every existing one with applyToAllItems (AC-41.3); refused as on an item.",
-        "tags": [
-          "structure"
-        ]
-      }
-    },
-    "/projects/{projectId}/default-columns/{itemType}/reorder": {
-      "post": {
-        "description": "reorderOfTemplate puts the default template in the order given, and with applyToAllItems every existing item of this type follows it, what only that item has after the rest (AC-41.3): invalidOrder (400) for a list that is not exactly its columns.\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemType",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/structure.reorderTemplateColumnsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidOrder."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "reorderOfTemplate puts the default template in the order given, and with applyToAllItems every existing item of this type follows it, what only that item has after the rest (AC-41.3): invalidOrder (400) for a list that is not exactly its columns.",
-        "tags": [
-          "structure"
-        ]
-      }
-    },
-    "/projects/{projectId}/default-columns/{itemType}/{columnId}": {
-      "delete": {
-        "description": "deleteOfTemplate deletes a column of the default template, so new items no longer start with it. With applyToAllItems - sent in the query, since a DELETE carries no content (redix-api #98) - it deletes it on every existing item of this type too, with its values (AC-41.3). coreColumn (409) for a core column.\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemType",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "columnId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "applyToAllItems",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: coreColumn."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "deleteOfTemplate deletes a column of the default template, so new items no longer start with it.",
-        "tags": [
-          "entries"
-        ]
-      },
-      "put": {
-        "description": "editOfTemplate changes a column of the default template, and with applyToAllItems the same column on every existing item of this type (AC-41.3); refused as on an item.\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemType",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "columnId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/structure.editTemplateColumnRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidName, invalidOptions, signedListExists."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: coreColumn."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "editOfTemplate changes a column of the default template, and with applyToAllItems the same column on every existing item of this type (AC-41.3); refused as on an item.",
-        "tags": [
-          "structure"
         ]
       }
     },
@@ -7330,7 +7726,7 @@
                 }
               }
             },
-            "description": "Refused: accountNotForMethod, accountNotOffered, deductionNeedsDescription, invalidAmount, invalidColumnValue, invalidDate, invalidDescription, invalidEntryId, requiredColumnMissing, unknownAttachment, unknownColumn, unknownPaymentMethod, unknownTable."
+            "description": "Refused: accountNotForMethod, accountNotOffered, deductionNeedsDescription, invalidAmount, invalidColumnValue, invalidDate, invalidDescription, invalidEntryId, requiredColumnMissing, unknownAttachment, unknownColumn, unknownPaymentMethod, unknownSupplier, unknownTable."
           },
           "409": {
             "content": {
@@ -7829,7 +8225,7 @@
                 }
               }
             },
-            "description": "Refused: accountNotForMethod, accountNotOffered, deductionNeedsDescription, invalidAmount, invalidColumnValue, invalidDate, invalidDescription, requiredColumnMissing, unknownAttachment, unknownColumn, unknownPaymentMethod, unknownTable."
+            "description": "Refused: accountNotForMethod, accountNotOffered, deductionNeedsDescription, invalidAmount, invalidColumnValue, invalidDate, invalidDescription, requiredColumnMissing, unknownAttachment, unknownColumn, unknownPaymentMethod, unknownSupplier, unknownTable."
           },
           "403": {
             "content": {
@@ -8375,7 +8771,7 @@
     },
     "/projects/{projectId}/entry-tables": {
       "get": {
-        "description": "entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by category and item in the order of the report, each with the keys of the columns its entry is asked.\n\nAccess: needs the ReadProject permission.",
+        "description": "entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report, each with its column set and the keys of the columns its entry is asked.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -8393,7 +8789,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/entries.OfferedCategory"
+                    "$ref": "#/components/schemas/entries.OfferedLine"
                   },
                   "type": "array"
                 }
@@ -8412,7 +8808,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by category and item in the order of the report, each with the keys of the columns its entry is asked.",
+        "summary": "entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report, each with its column set and the keys of the columns its entry is asked.",
         "tags": [
           "entries"
         ]
@@ -8491,6 +8887,88 @@
         ]
       }
     },
+    "/projects/{projectId}/items": {
+      "post": {
+        "description": "addItem adds an item of its type, in a category of its side or standing alone, with its general group and pointing at its sets (FR-05, FR-38, redix-api #193 R18): 404 for a category or a set the project does not hold, itemOfOtherSide (409) for a category of the other side, capitalItemExists (409) for a second capital item (BR-31); 201 with it.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.NewItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/structure.ItemView"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidName."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: capitalItemExists, itemOfOtherSide."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "addItem adds an item of its type, in a category of its side or standing alone, with its general group and pointing at its sets (FR-05, FR-38, redix-api #193 R18): 404 for a category or a set the project does not hold, itemOfOtherSide (409) for a category of the other side, capitalItemExists (409) for a second capital item (BR-31); 201 with it.",
+        "tags": [
+          "structure"
+        ]
+      }
+    },
     "/projects/{projectId}/items/{itemId}": {
       "put": {
         "description": "renameItem renames an item, refusing a name the naming rule refuses as invalidName (UC-012), as RenameItem does.\n\nAccess: needs the ManageStructure permission.",
@@ -8565,290 +9043,9 @@
         ]
       }
     },
-    "/projects/{projectId}/items/{itemId}/columns": {
-      "get": {
-        "description": "columnsOfItem is the columns an item asks for, in order; a deleted one is not among them. 404 for an item the project does not hold.\n\nAccess: needs the ReadProject permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/structure.ColumnView"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "columnsOfItem is the columns an item asks for, in order; a deleted one is not among them.",
-        "tags": [
-          "structure"
-        ]
-      },
-      "post": {
-        "description": "addToItem adds a column to one item, at the end (AC-41.1): invalidName, invalidDataType or invalidOptions (400) for what was typed; 404 for an item the project does not hold; revenueTakesNoColumns (400) on a revenue item, which asks only what its template gives it; signedListExists (400) for a second list whose choices give a sign (redix-api #129).\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/structure.ColumnRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidDataType, invalidName, invalidOptions, revenueTakesNoColumns, signedListExists."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "addToItem adds a column to one item, at the end (AC-41.1): invalidName, invalidDataType or invalidOptions (400) for what was typed; 404 for an item the project does not hold; revenueTakesNoColumns (400) on a revenue item, which asks only what its template gives it; signedListExists (400) for a second list whose choices give a sign (redix-api #129).",
-        "tags": [
-          "structure"
-        ]
-      }
-    },
-    "/projects/{projectId}/items/{itemId}/columns/reorder": {
-      "post": {
-        "description": "reorderOfItem puts an item's columns in the order given, a core one too (BR-20): invalidOrder (400) for a list that is not exactly its columns.\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/structure.reorderRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidOrder."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "reorderOfItem puts an item's columns in the order given, a core one too (BR-20): invalidOrder (400) for a list that is not exactly its columns.",
-        "tags": [
-          "structure"
-        ]
-      }
-    },
-    "/projects/{projectId}/items/{itemId}/columns/{columnId}": {
-      "delete": {
-        "description": "deleteOfItem deletes a column of one item and its values on the item's entries (redix-api #111 R6). coreColumn (409) for a core column, which is never deleted (BR-20).\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "columnId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: coreColumn."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "deleteOfItem deletes a column of one item and its values on the item's entries (redix-api #111 R6).",
-        "tags": [
-          "entries"
-        ]
-      },
+    "/projects/{projectId}/items/{itemId}/category": {
       "put": {
-        "description": "editOfItem changes a column of one item (BR-20, BR-21): its type never changes, and a list's choices are only added to; signedListExists (400) for a sign on a second list of the item (redix-api #129).\n\nAccess: needs the ManageStructure permission.",
+        "description": "moveItem moves an item into a category of its side, or out to stand alone (redix-api #193 R19): 404 for an item or a category the project does not hold, itemOfOtherSide (409) for a category of the other side.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -8867,22 +9064,13 @@
               "format": "uuid",
               "type": "string"
             }
-          },
-          {
-            "in": "path",
-            "name": "columnId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/structure.EditRequest"
+                "$ref": "#/components/schemas/structure.moveItemRequest"
               }
             }
           },
@@ -8891,16 +9079,6 @@
         "responses": {
           "200": {
             "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidName, invalidOptions, signedListExists."
           },
           "404": {
             "content": {
@@ -8920,7 +9098,7 @@
                 }
               }
             },
-            "description": "Refused: coreColumn."
+            "description": "Refused: itemOfOtherSide."
           },
           "default": {
             "content": {
@@ -8933,15 +9111,15 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "editOfItem changes a column of one item (BR-20, BR-21): its type never changes, and a list's choices are only added to; signedListExists (400) for a sign on a second list of the item (redix-api #129).",
+        "summary": "moveItem moves an item into a category of its side, or out to stand alone (redix-api #193 R19): 404 for an item or a category the project does not hold, itemOfOtherSide (409) for a category of the other side.",
         "tags": [
           "structure"
         ]
       }
     },
-    "/projects/{projectId}/items/{itemId}/columns/{columnId}/values-count": {
-      "get": {
-        "description": "valuesCount answers GET .../items/{itemId}/columns/{columnId}/values-count with how many entries hold a value of the column: {\"entries\": n}.\n\nAccess: needs the ManageStructure permission.",
+    "/projects/{projectId}/items/{itemId}/column-sets": {
+      "put": {
+        "description": "chooseSets points an item at the sets it asks its tables and its contracts with (redix-api #193 R11): 404 for an item, or a set its type needs, that the project does not hold.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -8960,29 +9138,20 @@
               "format": "uuid",
               "type": "string"
             }
-          },
-          {
-            "in": "path",
-            "name": "columnId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.chooseSetsRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "integer"
-                  },
-                  "type": "object"
-                }
-              }
-            },
             "description": "OK."
           },
           "404": {
@@ -9006,9 +9175,9 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "valuesCount answers GET .../items/{itemId}/columns/{columnId}/values-count with how many entries hold a value of the column: {\"entries\": n}.",
+        "summary": "chooseSets points an item at the sets it asks its tables and its contracts with (redix-api #193 R11): 404 for an item, or a set its type needs, that the project does not hold.",
         "tags": [
-          "entries"
+          "structure"
         ]
       }
     },
@@ -9115,6 +9284,80 @@
           }
         },
         "summary": "activateItem disables an item, so it leaves entry and stays in the reports (BR-15), or brings it back, as ActivateItem does.",
+        "tags": [
+          "structure"
+        ]
+      }
+    },
+    "/projects/{projectId}/items/{itemId}/own-columns": {
+      "post": {
+        "description": "giveOwnColumns gives an item a copy of the set it points at under its own name (AC-41.3): 404 for an item the project does not hold, or one that points at no such set.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.ownColumnsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: setNameTaken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "giveOwnColumns gives an item a copy of the set it points at under its own name (AC-41.3): 404 for an item the project does not hold, or one that points at no such set.",
         "tags": [
           "structure"
         ]
@@ -9562,7 +9805,7 @@
     },
     "/projects/{projectId}/items/{itemId}/type": {
       "put": {
-        "description": "changeItemType changes what an item is for (FR-38): while no entry names it, or itemHasEntries, and no contract, or itemHasContract - though an item of purchases or of contractor payments may always become both (the owner, 7 Nov 2026); never an item whose tables are partners, itemHasPartners; never a second capital item, capitalItemExists. Its built-in columns become the project's default columns of the new type, and the columns a person added stay, after them.\n\nAccess: needs the ManageStructure permission.",
+        "description": "changeItemType changes what an item is for (FR-38): while no entry names it, or itemHasEntries, and no contract, or itemHasContract - though an item of purchases or of contractor payments may always become both (the owner, 7 Nov 2026); never an item whose tables are partners, itemHasPartners; never a second capital item, capitalItemExists; and never the other side of the category it is in, itemOfOtherSide. It keeps its sets, and takes those given for what its new type needs: 404 for a set needed and not given.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -9587,7 +9830,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/structure.itemTypeRequest"
+                "$ref": "#/components/schemas/structure.NewType"
               }
             }
           },
@@ -9615,7 +9858,7 @@
                 }
               }
             },
-            "description": "Refused: capitalItemExists, itemHasContract, itemHasEntries, itemHasPartners."
+            "description": "Refused: capitalItemExists, itemHasContract, itemHasEntries, itemHasPartners, itemOfOtherSide."
           },
           "default": {
             "content": {
@@ -9628,7 +9871,503 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "changeItemType changes what an item is for (FR-38): while no entry names it, or itemHasEntries, and no contract, or itemHasContract - though an item of purchases or of contractor payments may always become both (the owner, 7 Nov 2026); never an item whose tables are partners, itemHasPartners; never a second capital item, capitalItemExists.",
+        "summary": "changeItemType changes what an item is for (FR-38): while no entry names it, or itemHasEntries, and no contract, or itemHasContract - though an item of purchases or of contractor payments may always become both (the owner, 7 Nov 2026); never an item whose tables are partners, itemHasPartners; never a second capital item, capitalItemExists; and never the other side of the category it is in, itemOfOtherSide.",
+        "tags": [
+          "structure"
+        ]
+      }
+    },
+    "/projects/{projectId}/lists": {
+      "get": {
+        "description": "lists is the project's lists, in order, each with its choices.\n\nAccess: needs the ReadProject permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/structure.ProjectList"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "lists is the project's lists, in order, each with its choices.",
+        "tags": [
+          "structure"
+        ]
+      },
+      "post": {
+        "description": "addList adds a list, with no choices yet (redix-api #193 R9): invalidName (400), listNameTaken (409); 201 with its id.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.nameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "addList adds a list, with no choices yet (redix-api #193 R9): invalidName (400), listNameTaken (409); 201 with its id.",
+        "tags": [
+          "structure"
+        ]
+      }
+    },
+    "/projects/{projectId}/lists/{listId}": {
+      "delete": {
+        "description": "deleteList removes a list no column offers, with its choices: 404 for one the project does not hold, listInUse (409) for one a column offers.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "listId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: listInUse."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "deleteList removes a list no column offers, with its choices: 404 for one the project does not hold, listInUse (409) for one a column offers.",
+        "tags": [
+          "structure"
+        ]
+      },
+      "put": {
+        "description": "renameList names a list: 404 for one the project does not hold, invalidName (400), listNameTaken (409).\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "listId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.nameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidName."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: listNameTaken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "renameList names a list: 404 for one the project does not hold, invalidName (400), listNameTaken (409).",
+        "tags": [
+          "structure"
+        ]
+      }
+    },
+    "/projects/{projectId}/lists/{listId}/choices": {
+      "post": {
+        "description": "addChoice adds a choice at the end of a list: 404 for a list the project does not hold; invalidName, and signedListExists over the name of a set that would hold two signed lists (400); choiceNameTaken (409).\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "listId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.ChoiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidName, signedListExists."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: choiceNameTaken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "addChoice adds a choice at the end of a list: 404 for a list the project does not hold; invalidName, and signedListExists over the name of a set that would hold two signed lists (400); choiceNameTaken (409).",
+        "tags": [
+          "structure"
+        ]
+      }
+    },
+    "/projects/{projectId}/lists/{listId}/choices/reorder": {
+      "post": {
+        "description": "reorderChoices puts a list's choices in the order given: invalidOrder (400) for a list that is not exactly its choices.\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "listId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.reorderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidOrder."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "reorderChoices puts a list's choices in the order given: invalidOrder (400) for a list that is not exactly its choices.",
+        "tags": [
+          "structure"
+        ]
+      }
+    },
+    "/projects/{projectId}/lists/{listId}/choices/{choiceId}": {
+      "put": {
+        "description": "editChoice changes a choice's name, its sign and whether a new entry is offered it (D4): 404 for a choice not the project's; invalidName, and signedListExists over the name of a set that would hold two signed lists (400); choiceNameTaken (409).\n\nAccess: needs the ManageStructure permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "listId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "choiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/structure.ChoiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidName, signedListExists."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: choiceNameTaken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "editChoice changes a choice's name, its sign and whether a new entry is offered it (D4): 404 for a choice not the project's; invalidName, and signedListExists over the name of a set that would hold two signed lists (400); choiceNameTaken (409).",
         "tags": [
           "structure"
         ]
@@ -11083,7 +11822,7 @@
     },
     "/projects/{projectId}/project-file": {
       "post": {
-        "description": "load loads a project file into an approved project that holds no entry yet (FR-57, D4). A file that is not a project file answers notAProjectFile, a newer one newerVersion (AC-57.9), and a project holding an entry projectHasEntries (409, AC-57.3), each before anything changes. Then its missing categories, items, tables, contracts, partners, suppliers and payment methods are added (D5, D6, D13), every row is recorded through Add entry's own checks and approved in the caller's name (D7, AC-57.4), counting from the file's report time (D12), what each account really held becomes one reconciliation (D8, AC-57.8), and the file's report is issued with its number and time (D9, AC-57.7); a number the project already issued is reportAlreadyIssued. Whoever may not do all that by hand is refused 403 first (findings row 342). Any refusal, a row's or a part's, answers rowsRefused with every one of them under rows, and nothing is saved (D3, D14, AC-57.5).\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "load imports a project file as Import says; ?preview=true answers what it would add, changing nothing.\n\nAccess: needs the ManageProjectFiles permission.",
         "parameters": [
           {
             "in": "path",
@@ -11091,6 +11830,13 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preview",
+            "schema": {
               "type": "string"
             }
           }
@@ -11140,7 +11886,7 @@
                 }
               }
             },
-            "description": "Refused, with problem details."
+            "description": "Refused: needsWhatLoadingDoes."
           },
           "404": {
             "content": {
@@ -11173,7 +11919,42 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "load loads a project file into an approved project that holds no entry yet (FR-57, D4).",
+        "summary": "load imports a project file as Import says; ?preview=true answers what it would add, changing nothing.",
+        "tags": [
+          "projectfile"
+        ]
+      }
+    },
+    "/projects/{projectId}/project-file/json": {
+      "get": {
+        "description": "export hands over the project's tables as Export writes them.\n\nAccess: needs the ManageProjectFiles permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "export hands over the project's tables as Export writes them.",
         "tags": [
           "projectfile"
         ]
@@ -11781,78 +12562,6 @@
         ]
       }
     },
-    "/projects/{projectId}/save-as-template": {
-      "post": {
-        "description": "saveAs makes a template of the caller's holding the route project's tables, unlinked from it (redix-api #111 Q2, R12): 201 with it; invalidName (400) or templateNameTaken (409).\n\nAccess: needs the ManageStructure permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/templates.nameRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/templates.View"
-                }
-              }
-            },
-            "description": "Created."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidName."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: templateNameTaken."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "saveAs makes a template of the caller's holding the route project's tables, unlinked from it (redix-api #111 Q2, R12): 201 with it; invalidName (400) or templateNameTaken (409).",
-        "tags": [
-          "templates"
-        ]
-      }
-    },
     "/projects/{projectId}/summary": {
       "get": {
         "description": "summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items' - the capital among the revenue (redix-api #109) - and the completion (UC-049, UC-063), read on every request so an approval shows at once (AC-34.1).\n\nAccess: needs the ReadProject permission.",
@@ -12323,7 +13032,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/entries.OfferedCategory"
+                    "$ref": "#/components/schemas/entries.OfferedLine"
                   },
                   "type": "array"
                 }
@@ -13381,227 +14090,6 @@
         "summary": "Swagger UI on the document, to read every route and try it with a session's access token (redix-api #142 R2).",
         "tags": [
           "apidoc"
-        ]
-      }
-    },
-    "/templates": {
-      "get": {
-        "description": "list answers the default template, then the caller's own by name (redix-api #111 R2, R3, R8).\n\nAccess: any session.",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/templates.View"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "list answers the default template, then the caller's own by name (redix-api #111 R2, R3, R8).",
-        "tags": [
-          "templates"
-        ]
-      },
-      "post": {
-        "description": "create makes a template of the caller's holding the default template's tables (redix-api #111 R5): 201 with it; invalidName (400) or templateNameTaken (409).\n\nAccess: any session.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/templates.nameRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/templates.View"
-                }
-              }
-            },
-            "description": "Created."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidName."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: templateNameTaken."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "create makes a template of the caller's holding the default template's tables (redix-api #111 R5): 201 with it; invalidName (400) or templateNameTaken (409).",
-        "tags": [
-          "templates"
-        ]
-      }
-    },
-    "/templates/{templateId}": {
-      "delete": {
-        "description": "delete takes a template of the caller's away (redix-api #111 R5): 200; 404 for a template not theirs.\n\nAccess: any session.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "templateId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: templateInUse."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "delete takes a template of the caller's away (redix-api #111 R5): 200; 404 for a template not theirs.",
-        "tags": [
-          "templates"
-        ]
-      },
-      "put": {
-        "description": "rename names a template of the caller's (redix-api #111 R5): 200; 404 for a template not theirs; invalidName (400) or templateNameTaken (409).\n\nAccess: any session.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "templateId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/templates.nameRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: invalidName."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: templateNameTaken."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "rename names a template of the caller's (redix-api #111 R5): 200; 404 for a template not theirs; invalidName (400) or templateNameTaken (409).",
-        "tags": [
-          "templates"
         ]
       }
     },

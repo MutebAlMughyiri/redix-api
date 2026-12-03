@@ -16,10 +16,10 @@ import (
 
 const accountMovements = `-- name: AccountMovements :many
 SELECT moved.account_id, CAST(SUM(moved.amount) AS INTEGER) AS total FROM (
-    SELECT entries.account_id, SUM(CASE WHEN entries.kind IN (2, 4) THEN entries.amount ELSE -entries.amount END) AS amount
-    FROM entries WHERE entries.project_id = ?1 AND entries.status = 2
+    SELECT entry_accounts.account_id, SUM(CASE WHEN entries.kind IN (2, 4) THEN entries.amount ELSE -entries.amount END) AS amount
+    FROM entries JOIN entry_accounts ON entry_accounts.entry_id = entries.id WHERE entries.project_id = ?1 AND entries.status = 2
         AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
-    GROUP BY entries.account_id
+    GROUP BY entry_accounts.account_id
     UNION ALL SELECT transfers.to_account_id, transfers.amount FROM transfers WHERE transfers.project_id = ?1
     UNION ALL SELECT transfers.from_account_id, -transfers.amount FROM transfers WHERE transfers.project_id = ?1
 ) AS moved GROUP BY moved.account_id
@@ -37,8 +37,8 @@ type AccountMovementsRow struct {
 
 // What each account of the project that anything moved holds (AccountMoney): its approved entries by their kind's sign (BR-10) - capital in and
 // revenue bring money in, the rest take it out - plus the transfers it received, less those it sent. The entries of the tables in unseen, a JSON
-// list, are left out, for someone who does not see them (#106 D6). The entries are summed per account first, from the index holding what a balance
-// sums, and a hidden table's entries are looked up from the tables hidden, so none is looked up when none is (#87).
+// list, are left out, for someone who does not see them (#106 D6). An entry with no account moves none (redix-api #193 R8). The entries are summed per
+// account first, and a hidden table's entries are looked up from the tables hidden, so none is looked up when none is (#87).
 func (q *Queries) AccountMovements(ctx context.Context, arg AccountMovementsParams) ([]AccountMovementsRow, error) {
 	rows, err := q.query(ctx, q.accountMovementsStmt, accountMovements, arg.ProjectID, arg.Unseen)
 	if err != nil {
@@ -136,7 +136,7 @@ func (q *Queries) AccountsOf(ctx context.Context, projectID uuid.UUID) ([]Accoun
 }
 
 const accountsUsed = `-- name: AccountsUsed :many
-SELECT entries.account_id FROM entries WHERE entries.project_id = ?1
+SELECT entry_accounts.account_id FROM entry_accounts JOIN entries ON entries.id = entry_accounts.entry_id WHERE entries.project_id = ?1
 UNION SELECT reconciliation_balances.account_id FROM reconciliation_balances
     JOIN reconciliations ON reconciliations.id = reconciliation_balances.reconciliation_id WHERE reconciliations.project_id = ?1
 UNION SELECT transfers.from_account_id FROM transfers WHERE transfers.project_id = ?1
@@ -261,6 +261,20 @@ func (q *Queries) AddCode(ctx context.Context, arg AddCodeParams) error {
 	return err
 }
 
+const addColumnList = `-- name: AddColumnList :exec
+INSERT INTO column_lists (column_id, list_id) VALUES (?, ?)
+`
+
+type AddColumnListParams struct {
+	ColumnID uuid.UUID
+	ListID   uuid.UUID
+}
+
+func (q *Queries) AddColumnList(ctx context.Context, arg AddColumnListParams) error {
+	_, err := q.exec(ctx, q.addColumnListStmt, addColumnList, arg.ColumnID, arg.ListID)
+	return err
+}
+
 const addContractDocument = `-- name: AddContractDocument :exec
 INSERT INTO contract_attachments (contract_id, attachment_id) VALUES (?, ?)
 `
@@ -351,6 +365,20 @@ func (q *Queries) AddDocument(ctx context.Context, arg AddDocumentParams) error 
 	return err
 }
 
+const addEntryAccount = `-- name: AddEntryAccount :exec
+INSERT INTO entry_accounts (entry_id, account_id) VALUES (?, ?)
+`
+
+type AddEntryAccountParams struct {
+	EntryID   uuid.UUID
+	AccountID uuid.UUID
+}
+
+func (q *Queries) AddEntryAccount(ctx context.Context, arg AddEntryAccountParams) error {
+	_, err := q.exec(ctx, q.addEntryAccountStmt, addEntryAccount, arg.EntryID, arg.AccountID)
+	return err
+}
+
 const addEntryFile = `-- name: AddEntryFile :exec
 INSERT INTO entry_attachments (entry_id, attachment_id, role) VALUES (?, ?, ?)
 `
@@ -366,24 +394,46 @@ func (q *Queries) AddEntryFile(ctx context.Context, arg AddEntryFileParams) erro
 	return err
 }
 
-const addExpenseDetails = `-- name: AddExpenseDetails :exec
-INSERT INTO expense_details (entry_id, item_id, subgroup_id, payment_method_id) VALUES (?, ?, ?, ?)
+const addEntryPaymentMethod = `-- name: AddEntryPaymentMethod :exec
+INSERT INTO entry_payment_methods (entry_id, payment_method_id) VALUES (?, ?)
 `
 
-type AddExpenseDetailsParams struct {
+type AddEntryPaymentMethodParams struct {
 	EntryID         uuid.UUID
-	ItemID          uuid.UUID
-	SubgroupID      uuid.UUID
 	PaymentMethodID uuid.UUID
 }
 
+func (q *Queries) AddEntryPaymentMethod(ctx context.Context, arg AddEntryPaymentMethodParams) error {
+	_, err := q.exec(ctx, q.addEntryPaymentMethodStmt, addEntryPaymentMethod, arg.EntryID, arg.PaymentMethodID)
+	return err
+}
+
+const addEntrySupplier = `-- name: AddEntrySupplier :exec
+INSERT INTO entry_suppliers (entry_id, supplier_id) VALUES (?, ?)
+`
+
+type AddEntrySupplierParams struct {
+	EntryID    uuid.UUID
+	SupplierID uuid.UUID
+}
+
+func (q *Queries) AddEntrySupplier(ctx context.Context, arg AddEntrySupplierParams) error {
+	_, err := q.exec(ctx, q.addEntrySupplierStmt, addEntrySupplier, arg.EntryID, arg.SupplierID)
+	return err
+}
+
+const addExpenseDetails = `-- name: AddExpenseDetails :exec
+INSERT INTO expense_details (entry_id, item_id, subgroup_id) VALUES (?, ?, ?)
+`
+
+type AddExpenseDetailsParams struct {
+	EntryID    uuid.UUID
+	ItemID     uuid.UUID
+	SubgroupID uuid.UUID
+}
+
 func (q *Queries) AddExpenseDetails(ctx context.Context, arg AddExpenseDetailsParams) error {
-	_, err := q.exec(ctx, q.addExpenseDetailsStmt, addExpenseDetails,
-		arg.EntryID,
-		arg.ItemID,
-		arg.SubgroupID,
-		arg.PaymentMethodID,
-	)
+	_, err := q.exec(ctx, q.addExpenseDetailsStmt, addExpenseDetails, arg.EntryID, arg.ItemID, arg.SubgroupID)
 	return err
 }
 
@@ -600,7 +650,7 @@ func (q *Queries) AddPermissionRequest(ctx context.Context, arg AddPermissionReq
 }
 
 const addProject = `-- name: AddProject :exec
-INSERT INTO projects (id, name, start_date, status, rejection_reason, description, is_template, last_entry_number) VALUES (?, ?, ?, ?, '', ?, 0, 0)
+INSERT INTO projects (id, name, start_date, status, rejection_reason, description, last_entry_number) VALUES (?, ?, ?, ?, '', ?, 0)
 `
 
 type AddProjectParams struct {
@@ -619,20 +669,6 @@ func (q *Queries) AddProject(ctx context.Context, arg AddProjectParams) error {
 		arg.Status,
 		arg.Description,
 	)
-	return err
-}
-
-const addPurchaseDetails = `-- name: AddPurchaseDetails :exec
-INSERT INTO purchase_details (entry_id, supplier_id) VALUES (?, ?)
-`
-
-type AddPurchaseDetailsParams struct {
-	EntryID    uuid.UUID
-	SupplierID uuid.UUID
-}
-
-func (q *Queries) AddPurchaseDetails(ctx context.Context, arg AddPurchaseDetailsParams) error {
-	_, err := q.exec(ctx, q.addPurchaseDetailsStmt, addPurchaseDetails, arg.EntryID, arg.SupplierID)
 	return err
 }
 
@@ -708,20 +744,6 @@ func (q *Queries) AddRoleName(ctx context.Context, arg AddRoleNameParams) error 
 	return err
 }
 
-const addStructureSource = `-- name: AddStructureSource :exec
-INSERT INTO project_structure_sources (project_id, structure_source_id) VALUES (?, ?)
-`
-
-type AddStructureSourceParams struct {
-	ProjectID         uuid.UUID
-	StructureSourceID uuid.UUID
-}
-
-func (q *Queries) AddStructureSource(ctx context.Context, arg AddStructureSourceParams) error {
-	_, err := q.exec(ctx, q.addStructureSourceStmt, addStructureSource, arg.ProjectID, arg.StructureSourceID)
-	return err
-}
-
 const addSystemPermission = `-- name: AddSystemPermission :exec
 INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, ?)
 `
@@ -734,40 +756,6 @@ type AddSystemPermissionParams struct {
 
 func (q *Queries) AddSystemPermission(ctx context.Context, arg AddSystemPermissionParams) error {
 	_, err := q.exec(ctx, q.addSystemPermissionStmt, addSystemPermission, arg.ID, arg.UserID, arg.Permission)
-	return err
-}
-
-const addTemplate = `-- name: AddTemplate :exec
-INSERT INTO templates (project_id, owner_id, created_at) VALUES (?1, ?2, ?3)
-`
-
-type AddTemplateParams struct {
-	ProjectID uuid.UUID
-	OwnerID   uuid.UUID
-	CreatedAt moment.Moment
-}
-
-func (q *Queries) AddTemplate(ctx context.Context, arg AddTemplateParams) error {
-	_, err := q.exec(ctx, q.addTemplateStmt, addTemplate, arg.ProjectID, arg.OwnerID, arg.CreatedAt)
-	return err
-}
-
-const addTemplateProject = `-- name: AddTemplateProject :exec
-
-INSERT INTO projects (id, name, start_date, status, rejection_reason, description, is_template, last_entry_number)
-VALUES (?1, ?2, '1900-01-01', 0, '', '', 1, 0)
-`
-
-type AddTemplateProjectParams struct {
-	ID   uuid.UUID
-	Name string
-}
-
-// Copyright 2026 Tech Details. All rights reserved.
-// Use of this file is governed by the LICENSE file at the root of this repository.
-// A template's hidden project (redix-api #111 D2): marked a template, so no list shows it, and active, so its maker may shape it.
-func (q *Queries) AddTemplateProject(ctx context.Context, arg AddTemplateProjectParams) error {
-	_, err := q.exec(ctx, q.addTemplateProjectStmt, addTemplateProject, arg.ID, arg.Name)
 	return err
 }
 
@@ -911,7 +899,7 @@ func (q *Queries) AddUser(ctx context.Context, arg AddUserParams) error {
 }
 
 const allProjects = `-- name: AllProjects :many
-SELECT id, name, start_date, status, rejection_reason, description, is_template, last_entry_number FROM projects ORDER BY status, start_date DESC, name COLLATE names, id
+SELECT id, name, start_date, status, rejection_reason, description, last_entry_number FROM projects ORDER BY status, start_date DESC, name COLLATE names, id
 `
 
 // Every project, the active first, then the finished, the pending and the rejected, the latest start first (ProjectsEndpoints.List); projects of
@@ -932,7 +920,6 @@ func (q *Queries) AllProjects(ctx context.Context) ([]Project, error) {
 			&i.Status,
 			&i.RejectionReason,
 			&i.Description,
-			&i.IsTemplate,
 			&i.LastEntryNumber,
 		); err != nil {
 			return nil, err
@@ -1323,42 +1310,20 @@ func (q *Queries) CapitalEntriesOf(ctx context.Context, partners interface{}) ([
 	return items, nil
 }
 
-const capitalItemExists = `-- name: CapitalItemExists :one
-SELECT EXISTS (SELECT 1 FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ? AND items.type = 6)
-`
-
-// Whether the project has its one capital item, the capital (BR-31, redix-api #109).
-func (q *Queries) CapitalItemExists(ctx context.Context, projectID uuid.UUID) (bool, error) {
-	row := q.queryRow(ctx, q.capitalItemExistsStmt, capitalItemExists, projectID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const capitalMovements = `-- name: CapitalMovements :many
-SELECT capital_movement_details.partner_id, entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.account_id, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number
+SELECT capital_movement_details.partner_id, entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number, COALESCE(accounts.name, '') AS account_name
 FROM capital_movement_details CROSS JOIN entries ON entries.id = capital_movement_details.entry_id
+LEFT JOIN entry_accounts ON entry_accounts.entry_id = entries.id LEFT JOIN accounts ON accounts.id = entry_accounts.account_id
 WHERE entries.project_id = ? ORDER BY entries.entry_date DESC, entries.number DESC
 `
 
 type CapitalMovementsRow struct {
-	PartnerID       uuid.UUID
-	ID              uuid.UUID
-	ProjectID       uuid.UUID
-	Kind            int64
-	Status          int64
-	EntryDate       moment.Date
-	Amount          fixed.Number
-	AccountID       uuid.UUID
-	Description     string
-	CreatedByUserID uuid.UUID
-	CreatedAt       moment.Moment
-	ApprovedAt      moment.Moment
-	ColumnValues    string
-	Number          int64
+	PartnerID   uuid.UUID
+	Entry       Entry
+	AccountName string
 }
 
-// Every capital movement of the project, by its entry's status, with its partner: read from the movements, few as they are, each entry through its
+// Every capital movement of the project, by its entry's status, with its partner and its account's name, ” for one that moves none: read from the movements, few as they are, each entry through its
 // key, where SQLite walked every entry of the project in order since migration 14 (#87; a project ten times qa's size: 17 ms to 3.7 ms).
 func (q *Queries) CapitalMovements(ctx context.Context, projectID uuid.UUID) ([]CapitalMovementsRow, error) {
 	rows, err := q.query(ctx, q.capitalMovementsStmt, capitalMovements, projectID)
@@ -1371,19 +1336,19 @@ func (q *Queries) CapitalMovements(ctx context.Context, projectID uuid.UUID) ([]
 		var i CapitalMovementsRow
 		if err := rows.Scan(
 			&i.PartnerID,
-			&i.ID,
-			&i.ProjectID,
-			&i.Kind,
-			&i.Status,
-			&i.EntryDate,
-			&i.Amount,
-			&i.AccountID,
-			&i.Description,
-			&i.CreatedByUserID,
-			&i.CreatedAt,
-			&i.ApprovedAt,
-			&i.ColumnValues,
-			&i.Number,
+			&i.Entry.ID,
+			&i.Entry.ProjectID,
+			&i.Entry.Kind,
+			&i.Entry.Status,
+			&i.Entry.EntryDate,
+			&i.Entry.Amount,
+			&i.Entry.Description,
+			&i.Entry.CreatedByUserID,
+			&i.Entry.CreatedAt,
+			&i.Entry.ApprovedAt,
+			&i.Entry.ColumnValues,
+			&i.Entry.Number,
+			&i.AccountName,
 		); err != nil {
 			return nil, err
 		}
@@ -1399,10 +1364,13 @@ func (q *Queries) CapitalMovements(ctx context.Context, projectID uuid.UUID) ([]
 }
 
 const categoriesOf = `-- name: CategoriesOf :many
-SELECT id, project_id, name, sort_order, is_active FROM categories WHERE project_id = ? ORDER BY sort_order, id
+
+SELECT id, project_id, name, sort_order, is_active, is_revenue FROM categories WHERE project_id = ? ORDER BY sort_order, id
 `
 
-// A project's categories, disabled ones included, in the order of the periodic report (AC-39.1).
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+// A project's main categories, disabled ones included, in order (AC-39.1).
 func (q *Queries) CategoriesOf(ctx context.Context, projectID uuid.UUID) ([]Category, error) {
 	rows, err := q.query(ctx, q.categoriesOfStmt, categoriesOf, projectID)
 	if err != nil {
@@ -1418,6 +1386,7 @@ func (q *Queries) CategoriesOf(ctx context.Context, projectID uuid.UUID) ([]Cate
 			&i.Name,
 			&i.SortOrder,
 			&i.IsActive,
+			&i.IsRevenue,
 		); err != nil {
 			return nil, err
 		}
@@ -1433,7 +1402,7 @@ func (q *Queries) CategoriesOf(ctx context.Context, projectID uuid.UUID) ([]Cate
 }
 
 const categoryOf = `-- name: CategoryOf :one
-SELECT id, project_id, name, sort_order, is_active FROM categories WHERE id = ?1 AND project_id = ?2
+SELECT id, project_id, name, sort_order, is_active, is_revenue FROM categories WHERE id = ?1 AND project_id = ?2
 `
 
 type CategoryOfParams struct {
@@ -1450,6 +1419,7 @@ func (q *Queries) CategoryOf(ctx context.Context, arg CategoryOfParams) (Categor
 		&i.Name,
 		&i.SortOrder,
 		&i.IsActive,
+		&i.IsRevenue,
 	)
 	return i, err
 }
@@ -1499,72 +1469,25 @@ func (q *Queries) CodesSince(ctx context.Context, arg CodesSinceParams) (int64, 
 	return count, err
 }
 
-const columnsOf = `-- name: ColumnsOf :many
-SELECT id, item_id, "key", name, data_type, is_core, is_required, show_in_reports, sort_order, choices FROM item_columns
-WHERE item_id IN (SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ?)
-ORDER BY sort_order, id
+const columnSetsOf = `-- name: ColumnSetsOf :many
+SELECT id, project_id, name, sort_order FROM column_sets WHERE project_id = ? ORDER BY sort_order, id
 `
 
-// The columns of every item of a project, the deleted ones - hidden (BR-21) - included.
-func (q *Queries) ColumnsOf(ctx context.Context, projectID uuid.UUID) ([]ItemColumn, error) {
-	rows, err := q.query(ctx, q.columnsOfStmt, columnsOf, projectID)
+// A project's column sets, in order (redix-api #193 R11).
+func (q *Queries) ColumnSetsOf(ctx context.Context, projectID uuid.UUID) ([]ColumnSet, error) {
+	rows, err := q.query(ctx, q.columnSetsOfStmt, columnSetsOf, projectID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ItemColumn
+	var items []ColumnSet
 	for rows.Next() {
-		var i ItemColumn
+		var i ColumnSet
 		if err := rows.Scan(
 			&i.ID,
-			&i.ItemID,
-			&i.Key,
+			&i.ProjectID,
 			&i.Name,
-			&i.DataType,
-			&i.IsCore,
-			&i.IsRequired,
-			&i.ShowInReports,
 			&i.SortOrder,
-			&i.Choices,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const columnsOfItem = `-- name: ColumnsOfItem :many
-SELECT id, item_id, "key", name, data_type, is_core, is_required, show_in_reports, sort_order, choices FROM item_columns WHERE item_id = ? ORDER BY sort_order, id
-`
-
-// An item's columns, the deleted ones included.
-func (q *Queries) ColumnsOfItem(ctx context.Context, itemID uuid.UUID) ([]ItemColumn, error) {
-	rows, err := q.query(ctx, q.columnsOfItemStmt, columnsOfItem, itemID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ItemColumn
-	for rows.Next() {
-		var i ItemColumn
-		if err := rows.Scan(
-			&i.ID,
-			&i.ItemID,
-			&i.Key,
-			&i.Name,
-			&i.DataType,
-			&i.IsCore,
-			&i.IsRequired,
-			&i.ShowInReports,
-			&i.SortOrder,
-			&i.Choices,
 		); err != nil {
 			return nil, err
 		}
@@ -1979,90 +1902,6 @@ func (q *Queries) DecisionsOf(ctx context.Context, arg DecisionsOfParams) ([]Ent
 	return items, nil
 }
 
-const defaultColumnsOf = `-- name: DefaultColumnsOf :many
-SELECT id, project_id, item_type, "key", name, data_type, is_core, is_required, show_in_reports, sort_order, choices FROM default_columns WHERE project_id = ? ORDER BY sort_order, id
-`
-
-// A project's default columns, the ones a new item of each type takes.
-func (q *Queries) DefaultColumnsOf(ctx context.Context, projectID uuid.UUID) ([]DefaultColumn, error) {
-	rows, err := q.query(ctx, q.defaultColumnsOfStmt, defaultColumnsOf, projectID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []DefaultColumn
-	for rows.Next() {
-		var i DefaultColumn
-		if err := rows.Scan(
-			&i.ID,
-			&i.ProjectID,
-			&i.ItemType,
-			&i.Key,
-			&i.Name,
-			&i.DataType,
-			&i.IsCore,
-			&i.IsRequired,
-			&i.ShowInReports,
-			&i.SortOrder,
-			&i.Choices,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const defaultColumnsOfType = `-- name: DefaultColumnsOfType :many
-SELECT id, project_id, item_type, "key", name, data_type, is_core, is_required, show_in_reports, sort_order, choices FROM default_columns WHERE project_id = ?1 AND item_type = ?2 ORDER BY sort_order, id
-`
-
-type DefaultColumnsOfTypeParams struct {
-	ProjectID uuid.UUID
-	ItemType  int64
-}
-
-func (q *Queries) DefaultColumnsOfType(ctx context.Context, arg DefaultColumnsOfTypeParams) ([]DefaultColumn, error) {
-	rows, err := q.query(ctx, q.defaultColumnsOfTypeStmt, defaultColumnsOfType, arg.ProjectID, arg.ItemType)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []DefaultColumn
-	for rows.Next() {
-		var i DefaultColumn
-		if err := rows.Scan(
-			&i.ID,
-			&i.ProjectID,
-			&i.ItemType,
-			&i.Key,
-			&i.Name,
-			&i.DataType,
-			&i.IsCore,
-			&i.IsRequired,
-			&i.ShowInReports,
-			&i.SortOrder,
-			&i.Choices,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const defaultItemOf = `-- name: DefaultItemOf :many
 SELECT supplier_id, item_id FROM supplier_default_items WHERE supplier_id = ?
 `
@@ -2134,25 +1973,6 @@ DELETE FROM google_codes WHERE expires_at <= ?1
 // The codes that ended before a moment.
 func (q *Queries) DeleteGoogleCodesBefore(ctx context.Context, beforeAt moment.Moment) error {
 	_, err := q.exec(ctx, q.deleteGoogleCodesBeforeStmt, deleteGoogleCodesBefore, beforeAt)
-	return err
-}
-
-const deleteTemplatePermissions = `-- name: DeleteTemplatePermissions :exec
-DELETE FROM project_permissions WHERE project_id = ?1
-`
-
-func (q *Queries) DeleteTemplatePermissions(ctx context.Context, projectID uuid.UUID) error {
-	_, err := q.exec(ctx, q.deleteTemplatePermissionsStmt, deleteTemplatePermissions, projectID)
-	return err
-}
-
-const deleteTemplateProject = `-- name: DeleteTemplateProject :exec
-DELETE FROM projects WHERE id = ?1 AND is_template = 1
-`
-
-// The template's hidden project, its templates row going with it (ON DELETE CASCADE).
-func (q *Queries) DeleteTemplateProject(ctx context.Context, id uuid.UUID) error {
-	_, err := q.exec(ctx, q.deleteTemplateProjectStmt, deleteTemplateProject, id)
 	return err
 }
 
@@ -2355,16 +2175,6 @@ func (q *Queries) DocumentsOfContract(ctx context.Context, contractID uuid.UUID)
 	return items, nil
 }
 
-const dropStructureSource = `-- name: DropStructureSource :exec
-DELETE FROM project_structure_sources WHERE project_id = ?
-`
-
-// A decided registration's choice of template is spent: approved, its tables are copied; rejected, it is never approved (redix-api #111 D5).
-func (q *Queries) DropStructureSource(ctx context.Context, projectID uuid.UUID) error {
-	_, err := q.exec(ctx, q.dropStructureSourceStmt, dropStructureSource, projectID)
-	return err
-}
-
 const emailTaken = `-- name: EmailTaken :one
 SELECT EXISTS (SELECT 1 FROM users WHERE email = ?1 AND id <> ?2) AS taken
 `
@@ -2410,7 +2220,7 @@ func (q *Queries) EmailsSentOn(ctx context.Context, day string) ([]int64, error)
 }
 
 const entriesBefore = `-- name: EntriesBefore :many
-SELECT id, project_id, kind, status, entry_date, amount, account_id, description, created_by_user_id, created_at, approved_at, column_values, number FROM entries WHERE project_id = ?1 AND status <> 4 AND (created_at, number) < (?2, CAST(?3 AS INTEGER))
+SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number FROM entries WHERE project_id = ?1 AND status <> 4 AND (created_at, number) < (?2, CAST(?3 AS INTEGER))
 ORDER BY created_at DESC, number DESC LIMIT ?4
 `
 
@@ -2444,59 +2254,6 @@ func (q *Queries) EntriesBefore(ctx context.Context, arg EntriesBeforeParams) ([
 			&i.Status,
 			&i.EntryDate,
 			&i.Amount,
-			&i.AccountID,
-			&i.Description,
-			&i.CreatedByUserID,
-			&i.CreatedAt,
-			&i.ApprovedAt,
-			&i.ColumnValues,
-			&i.Number,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const entriesHoldingColumn = `-- name: EntriesHoldingColumn :many
-SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.account_id, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number FROM entries WHERE entries.id IN (
-    SELECT expense_details.entry_id FROM expense_details WHERE expense_details.item_id = ?1
-    UNION SELECT contractor_payment_details.entry_id FROM contractor_payment_details JOIN contracts ON contracts.id = contractor_payment_details.contract_id
-    WHERE contracts.item_id = ?1)
-AND json_type(entries.column_values, '$."' || CAST(?2 AS TEXT) || '"') IS NOT NULL ORDER BY entries.id
-`
-
-type EntriesHoldingColumnParams struct {
-	ItemID uuid.UUID
-	Key    string
-}
-
-// The entries of an item - its expenses and purchases, and its contracts' payments - holding a value of the column key: what deleting that column
-// takes the value off (redix-api #111 R6).
-func (q *Queries) EntriesHoldingColumn(ctx context.Context, arg EntriesHoldingColumnParams) ([]Entry, error) {
-	rows, err := q.query(ctx, q.entriesHoldingColumnStmt, entriesHoldingColumn, arg.ItemID, arg.Key)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Entry
-	for rows.Next() {
-		var i Entry
-		if err := rows.Scan(
-			&i.ID,
-			&i.ProjectID,
-			&i.Kind,
-			&i.Status,
-			&i.EntryDate,
-			&i.Amount,
-			&i.AccountID,
 			&i.Description,
 			&i.CreatedByUserID,
 			&i.CreatedAt,
@@ -2518,7 +2275,7 @@ func (q *Queries) EntriesHoldingColumn(ctx context.Context, arg EntriesHoldingCo
 }
 
 const entriesNamed = `-- name: EntriesNamed :many
-SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.account_id, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number FROM json_each(?1) AS named CROSS JOIN entries ON entries.id = named.value
+SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number FROM json_each(?1) AS named CROSS JOIN entries ON entries.id = named.value
 WHERE entries.project_id = ?2 AND entries.status <> 4
 `
 
@@ -2545,7 +2302,6 @@ func (q *Queries) EntriesNamed(ctx context.Context, arg EntriesNamedParams) ([]E
 			&i.Status,
 			&i.EntryDate,
 			&i.Amount,
-			&i.AccountID,
 			&i.Description,
 			&i.CreatedByUserID,
 			&i.CreatedAt,
@@ -2567,7 +2323,7 @@ func (q *Queries) EntriesNamed(ctx context.Context, arg EntriesNamedParams) ([]E
 }
 
 const entriesOf = `-- name: EntriesOf :many
-SELECT id, project_id, kind, status, entry_date, amount, account_id, description, created_by_user_id, created_at, approved_at, column_values, number FROM entries WHERE project_id = ? AND status <> 4 ORDER BY created_at DESC, number DESC
+SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number FROM entries WHERE project_id = ? AND status <> 4 ORDER BY created_at DESC, number DESC
 `
 
 // A project's entries but those removed (redix-api #119), newest first.
@@ -2587,7 +2343,6 @@ func (q *Queries) EntriesOf(ctx context.Context, projectID uuid.UUID) ([]Entry, 
 			&i.Status,
 			&i.EntryDate,
 			&i.Amount,
-			&i.AccountID,
 			&i.Description,
 			&i.CreatedByUserID,
 			&i.CreatedAt,
@@ -2595,6 +2350,87 @@ func (q *Queries) EntriesOf(ctx context.Context, projectID uuid.UUID) ([]Entry, 
 			&i.ColumnValues,
 			&i.Number,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const entriesOfSet = `-- name: EntriesOfSet :many
+SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number FROM entries WHERE entries.id IN (
+    SELECT expense_details.entry_id FROM expense_details JOIN item_column_sets ON item_column_sets.item_id = expense_details.item_id
+    WHERE item_column_sets.set_id = ?1 AND item_column_sets.is_contracts = 0
+        AND expense_details.entry_id NOT IN (SELECT contractor_payment_details.entry_id FROM contractor_payment_details)
+    UNION SELECT contractor_payment_details.entry_id FROM contractor_payment_details JOIN contracts ON contracts.id = contractor_payment_details.contract_id
+        JOIN item_column_sets ON item_column_sets.item_id = contracts.item_id WHERE item_column_sets.set_id = ?1 AND item_column_sets.is_contracts = 1
+    UNION SELECT revenue_details.entry_id FROM revenue_details JOIN item_column_sets ON item_column_sets.item_id = revenue_details.item_id
+    WHERE item_column_sets.set_id = ?1
+    UNION SELECT capital_movement_details.entry_id FROM capital_movement_details JOIN partners ON partners.id = capital_movement_details.partner_id
+        JOIN items ON items.project_id = partners.project_id AND items.type = 6 JOIN item_column_sets ON item_column_sets.item_id = items.id
+    WHERE item_column_sets.set_id = ?1)
+ORDER BY entries.id
+`
+
+// The entries in the tables whose item points at the set - its groups' expenses and revenue, its contracts' payments, the capital item's partners'
+// movements -: what removing a column of the set takes its value off, or leaves as it was (redix-api #193 R7, D2).
+func (q *Queries) EntriesOfSet(ctx context.Context, setID uuid.UUID) ([]Entry, error) {
+	rows, err := q.query(ctx, q.entriesOfSetStmt, entriesOfSet, setID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Entry
+	for rows.Next() {
+		var i Entry
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Kind,
+			&i.Status,
+			&i.EntryDate,
+			&i.Amount,
+			&i.Description,
+			&i.CreatedByUserID,
+			&i.CreatedAt,
+			&i.ApprovedAt,
+			&i.ColumnValues,
+			&i.Number,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const entryAccountsOf = `-- name: EntryAccountsOf :many
+SELECT entry_accounts.entry_id, entry_accounts.account_id FROM json_each(?1) AS named CROSS JOIN entry_accounts ON entry_accounts.entry_id = named.value
+`
+
+// The accounts of the entries named, a JSON list of the project's own ids; an entry with none has no row (redix-api #193 R8).
+func (q *Queries) EntryAccountsOf(ctx context.Context, entries interface{}) ([]EntryAccount, error) {
+	rows, err := q.query(ctx, q.entryAccountsOfStmt, entryAccountsOf, entries)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EntryAccount
+	for rows.Next() {
+		var i EntryAccount
+		if err := rows.Scan(&i.EntryID, &i.AccountID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2689,7 +2525,7 @@ func (q *Queries) EntryHiddenFrom(ctx context.Context, arg EntryHiddenFromParams
 
 const entryOf = `-- name: EntryOf :one
 
-SELECT id, project_id, kind, status, entry_date, amount, account_id, description, created_by_user_id, created_at, approved_at, column_values, number FROM entries WHERE id = ?1 AND project_id = ?2
+SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number FROM entries WHERE id = ?1 AND project_id = ?2
 `
 
 type EntryOfParams struct {
@@ -2709,7 +2545,6 @@ func (q *Queries) EntryOf(ctx context.Context, arg EntryOfParams) (Entry, error)
 		&i.Status,
 		&i.EntryDate,
 		&i.Amount,
-		&i.AccountID,
 		&i.Description,
 		&i.CreatedByUserID,
 		&i.CreatedAt,
@@ -2718,6 +2553,63 @@ func (q *Queries) EntryOf(ctx context.Context, arg EntryOfParams) (Entry, error)
 		&i.Number,
 	)
 	return i, err
+}
+
+const entryPaymentMethodsOf = `-- name: EntryPaymentMethodsOf :many
+SELECT entry_payment_methods.entry_id, entry_payment_methods.payment_method_id FROM json_each(?1) AS named
+CROSS JOIN entry_payment_methods ON entry_payment_methods.entry_id = named.value
+`
+
+// The payment methods of the entries named, a JSON list of the project's own ids; an entry with none has no row (redix-api #193 R8).
+func (q *Queries) EntryPaymentMethodsOf(ctx context.Context, entries interface{}) ([]EntryPaymentMethod, error) {
+	rows, err := q.query(ctx, q.entryPaymentMethodsOfStmt, entryPaymentMethodsOf, entries)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EntryPaymentMethod
+	for rows.Next() {
+		var i EntryPaymentMethod
+		if err := rows.Scan(&i.EntryID, &i.PaymentMethodID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const entrySuppliersOf = `-- name: EntrySuppliersOf :many
+SELECT entry_suppliers.entry_id, entry_suppliers.supplier_id FROM json_each(?1) AS named CROSS JOIN entry_suppliers ON entry_suppliers.entry_id = named.value
+`
+
+// The suppliers of the entries named, a JSON list of the project's own ids; an entry with none has no row (redix-api #193 R8).
+func (q *Queries) EntrySuppliersOf(ctx context.Context, entries interface{}) ([]EntrySupplier, error) {
+	rows, err := q.query(ctx, q.entrySuppliersOfStmt, entrySuppliersOf, entries)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EntrySupplier
+	for rows.Next() {
+		var i EntrySupplier
+		if err := rows.Scan(&i.EntryID, &i.SupplierID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const entryTablesOf = `-- name: EntryTablesOf :many
@@ -2749,54 +2641,8 @@ func (q *Queries) EntryTablesOf(ctx context.Context, entries interface{}) ([]Ent
 	return items, nil
 }
 
-const eraseCategories = `-- name: EraseCategories :exec
-DELETE FROM categories WHERE project_id = ?
-`
-
-func (q *Queries) EraseCategories(ctx context.Context, projectID uuid.UUID) error {
-	_, err := q.exec(ctx, q.eraseCategoriesStmt, eraseCategories, projectID)
-	return err
-}
-
-const eraseDefaultColumns = `-- name: EraseDefaultColumns :exec
-DELETE FROM default_columns WHERE project_id = ?
-`
-
-func (q *Queries) EraseDefaultColumns(ctx context.Context, projectID uuid.UUID) error {
-	_, err := q.exec(ctx, q.eraseDefaultColumnsStmt, eraseDefaultColumns, projectID)
-	return err
-}
-
-const eraseItemColumns = `-- name: EraseItemColumns :exec
-DELETE FROM item_columns WHERE item_id IN (SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ?)
-`
-
-// Erase: a deleted template's tables and columns, each table after the ones naming it (redix-api #111 R5).
-func (q *Queries) EraseItemColumns(ctx context.Context, projectID uuid.UUID) error {
-	_, err := q.exec(ctx, q.eraseItemColumnsStmt, eraseItemColumns, projectID)
-	return err
-}
-
-const eraseItems = `-- name: EraseItems :exec
-DELETE FROM items WHERE category_id IN (SELECT id FROM categories WHERE project_id = ?)
-`
-
-func (q *Queries) EraseItems(ctx context.Context, projectID uuid.UUID) error {
-	_, err := q.exec(ctx, q.eraseItemsStmt, eraseItems, projectID)
-	return err
-}
-
-const eraseSubgroups = `-- name: EraseSubgroups :exec
-DELETE FROM subgroups WHERE item_id IN (SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ?)
-`
-
-func (q *Queries) EraseSubgroups(ctx context.Context, projectID uuid.UUID) error {
-	_, err := q.exec(ctx, q.eraseSubgroupsStmt, eraseSubgroups, projectID)
-	return err
-}
-
 const expenseDetailsOf = `-- name: ExpenseDetailsOf :many
-SELECT expense_details.entry_id, expense_details.item_id, expense_details.subgroup_id, expense_details.payment_method_id FROM json_each(?1) AS named CROSS JOIN expense_details ON expense_details.entry_id = named.value
+SELECT expense_details.entry_id, expense_details.item_id, expense_details.subgroup_id FROM json_each(?1) AS named CROSS JOIN expense_details ON expense_details.entry_id = named.value
 `
 
 // The expense details of the entries named, a JSON list of the project's own ids (#87).
@@ -2809,12 +2655,7 @@ func (q *Queries) ExpenseDetailsOf(ctx context.Context, entries interface{}) ([]
 	var items []ExpenseDetail
 	for rows.Next() {
 		var i ExpenseDetail
-		if err := rows.Scan(
-			&i.EntryID,
-			&i.ItemID,
-			&i.SubgroupID,
-			&i.PaymentMethodID,
-		); err != nil {
+		if err := rows.Scan(&i.EntryID, &i.ItemID, &i.SubgroupID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2848,8 +2689,8 @@ func (q *Queries) FileOnAnotherEntry(ctx context.Context, arg FileOnAnotherEntry
 }
 
 const groupInProject = `-- name: GroupInProject :many
-SELECT subgroups.id FROM subgroups JOIN items ON items.id = subgroups.item_id JOIN categories ON categories.id = items.category_id
-WHERE subgroups.id = ?1 AND categories.project_id = ?2
+SELECT subgroups.id FROM subgroups JOIN items ON items.id = subgroups.item_id
+WHERE subgroups.id = ?1 AND items.project_id = ?2
 `
 
 type GroupInProjectParams struct {
@@ -3344,6 +3185,62 @@ func (q *Queries) IsMember(ctx context.Context, arg IsMemberParams) (bool, error
 	return exists, err
 }
 
+const itemCategoriesOf = `-- name: ItemCategoriesOf :many
+SELECT item_categories.item_id, item_categories.category_id FROM item_categories JOIN items ON items.id = item_categories.item_id WHERE items.project_id = ?
+`
+
+// Which main category each of a project's items is in; an item standing alone has no row (redix-api #193 R19).
+func (q *Queries) ItemCategoriesOf(ctx context.Context, projectID uuid.UUID) ([]ItemCategory, error) {
+	rows, err := q.query(ctx, q.itemCategoriesOfStmt, itemCategoriesOf, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ItemCategory
+	for rows.Next() {
+		var i ItemCategory
+		if err := rows.Scan(&i.ItemID, &i.CategoryID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const itemColumnSetsOf = `-- name: ItemColumnSetsOf :many
+SELECT item_column_sets.item_id, item_column_sets.is_contracts, item_column_sets.set_id FROM item_column_sets JOIN items ON items.id = item_column_sets.item_id WHERE items.project_id = ?
+`
+
+// The sets a project's items point at, one for their tables and one for their contracts.
+func (q *Queries) ItemColumnSetsOf(ctx context.Context, projectID uuid.UUID) ([]ItemColumnSet, error) {
+	rows, err := q.query(ctx, q.itemColumnSetsOfStmt, itemColumnSetsOf, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ItemColumnSet
+	for rows.Next() {
+		var i ItemColumnSet
+		if err := rows.Scan(&i.ItemID, &i.IsContracts, &i.SetID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const itemHasEntries = `-- name: ItemHasEntries :one
 SELECT EXISTS (SELECT 1 FROM expense_details WHERE expense_details.item_id = ?1
     UNION ALL SELECT 1 FROM revenue_details WHERE revenue_details.item_id = ?1)
@@ -3358,7 +3255,7 @@ func (q *Queries) ItemHasEntries(ctx context.Context, itemID uuid.UUID) (bool, e
 }
 
 const itemOf = `-- name: ItemOf :one
-SELECT id, category_id, name, type, sort_order, is_active, shows_table_percentages FROM items WHERE items.id = ?1 AND items.category_id IN (SELECT categories.id FROM categories WHERE categories.project_id = ?2)
+SELECT id, project_id, name, type, sort_order, is_active, shows_table_percentages FROM items WHERE id = ?1 AND project_id = ?2
 `
 
 type ItemOfParams struct {
@@ -3372,7 +3269,7 @@ func (q *Queries) ItemOf(ctx context.Context, arg ItemOfParams) (Item, error) {
 	var i Item
 	err := row.Scan(
 		&i.ID,
-		&i.CategoryID,
+		&i.ProjectID,
 		&i.Name,
 		&i.Type,
 		&i.SortOrder,
@@ -3391,7 +3288,7 @@ SELECT moved.item_id, CAST(SUM(moved.amount) AS INTEGER) AS total, COUNT(*) AS e
     WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
     UNION ALL SELECT items.id, CASE WHEN entries.kind = 3 THEN -entries.amount ELSE entries.amount END, capital_movement_details.partner_id
     FROM capital_movement_details JOIN entries ON entries.id = capital_movement_details.entry_id
-        JOIN categories ON categories.project_id = entries.project_id JOIN items ON items.category_id = categories.id AND items.type = 6
+        JOIN items ON items.project_id = entries.project_id AND items.type = 6
     WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
 ) AS moved GROUP BY moved.item_id
 `
@@ -3442,10 +3339,10 @@ func (q *Queries) ItemTotalsOf(ctx context.Context, arg ItemTotalsOfParams) ([]I
 }
 
 const itemsOf = `-- name: ItemsOf :many
-SELECT id, category_id, name, type, sort_order, is_active, shows_table_percentages FROM items WHERE category_id IN (SELECT categories.id FROM categories WHERE categories.project_id = ?) ORDER BY sort_order, id
+SELECT id, project_id, name, type, sort_order, is_active, shows_table_percentages FROM items WHERE project_id = ? ORDER BY sort_order, id
 `
 
-// Every item of a project's categories, disabled ones included.
+// Every item of a project, disabled ones included.
 func (q *Queries) ItemsOf(ctx context.Context, projectID uuid.UUID) ([]Item, error) {
 	rows, err := q.query(ctx, q.itemsOfStmt, itemsOf, projectID)
 	if err != nil {
@@ -3457,42 +3354,7 @@ func (q *Queries) ItemsOf(ctx context.Context, projectID uuid.UUID) ([]Item, err
 		var i Item
 		if err := rows.Scan(
 			&i.ID,
-			&i.CategoryID,
-			&i.Name,
-			&i.Type,
-			&i.SortOrder,
-			&i.IsActive,
-			&i.ShowsTablePercentages,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const itemsOfCategory = `-- name: ItemsOfCategory :many
-SELECT id, category_id, name, type, sort_order, is_active, shows_table_percentages FROM items WHERE category_id = ? ORDER BY sort_order, id
-`
-
-func (q *Queries) ItemsOfCategory(ctx context.Context, categoryID uuid.UUID) ([]Item, error) {
-	rows, err := q.query(ctx, q.itemsOfCategoryStmt, itemsOfCategory, categoryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Item
-	for rows.Next() {
-		var i Item
-		if err := rows.Scan(
-			&i.ID,
-			&i.CategoryID,
+			&i.ProjectID,
 			&i.Name,
 			&i.Type,
 			&i.SortOrder,
@@ -3737,6 +3599,74 @@ func (q *Queries) LatestReconciliation(ctx context.Context, projectID uuid.UUID)
 			&i.ProjectID,
 			&i.At,
 			&i.UserID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listChoicesOf = `-- name: ListChoicesOf :many
+SELECT list_choices.id, list_choices.list_id, list_choices.name, list_choices.sign, list_choices.sort_order, list_choices.is_offered FROM list_choices JOIN lists ON lists.id = list_choices.list_id WHERE lists.project_id = ? ORDER BY list_choices.sort_order, list_choices.id
+`
+
+// The choices of every list of a project, the stopped ones included, in order.
+func (q *Queries) ListChoicesOf(ctx context.Context, projectID uuid.UUID) ([]ListChoice, error) {
+	rows, err := q.query(ctx, q.listChoicesOfStmt, listChoicesOf, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListChoice
+	for rows.Next() {
+		var i ListChoice
+		if err := rows.Scan(
+			&i.ID,
+			&i.ListID,
+			&i.Name,
+			&i.Sign,
+			&i.SortOrder,
+			&i.IsOffered,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listsOf = `-- name: ListsOf :many
+SELECT id, project_id, name, sort_order FROM lists WHERE project_id = ? ORDER BY sort_order, id
+`
+
+// A project's own lists, in order (redix-api #193 R9).
+func (q *Queries) ListsOf(ctx context.Context, projectID uuid.UUID) ([]List, error) {
+	rows, err := q.query(ctx, q.listsOfStmt, listsOf, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []List
+	for rows.Next() {
+		var i List
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Name,
+			&i.SortOrder,
 		); err != nil {
 			return nil, err
 		}
@@ -4146,7 +4076,7 @@ func (q *Queries) PartnerLogins(ctx context.Context, projectID uuid.UUID) ([]Par
 }
 
 const partnersInItem = `-- name: PartnersInItem :many
-SELECT partners.id, partners.project_id, partners.name, partners.sort_order, partners.is_deleted FROM partners JOIN categories ON categories.project_id = partners.project_id JOIN items ON items.category_id = categories.id
+SELECT partners.id, partners.project_id, partners.name, partners.sort_order, partners.is_deleted FROM partners JOIN items ON items.project_id = partners.project_id
 WHERE items.id = ? AND items.type = 6 ORDER BY partners.sort_order, partners.id
 `
 
@@ -4296,10 +4226,10 @@ func (q *Queries) PaymentMethodOf(ctx context.Context, arg PaymentMethodOfParams
 }
 
 const paymentMethodUsed = `-- name: PaymentMethodUsed :one
-SELECT EXISTS (SELECT 1 FROM expense_details WHERE payment_method_id = ?)
+SELECT EXISTS (SELECT 1 FROM entry_payment_methods WHERE payment_method_id = ?)
 `
 
-// Whether an expense was paid with the payment method, which then keeps it.
+// Whether an entry was paid with the payment method, which then keeps it.
 func (q *Queries) PaymentMethodUsed(ctx context.Context, paymentMethodID uuid.UUID) (bool, error) {
 	row := q.queryRow(ctx, q.paymentMethodUsedStmt, paymentMethodUsed, paymentMethodID)
 	var exists bool
@@ -4345,7 +4275,7 @@ func (q *Queries) PaymentMethodsOf(ctx context.Context, projectID uuid.UUID) ([]
 }
 
 const pendingEntriesOf = `-- name: PendingEntriesOf :many
-SELECT id, project_id, kind, status, entry_date, amount, account_id, description, created_by_user_id, created_at, approved_at, column_values, number FROM entries WHERE project_id = ? AND status = 1 ORDER BY created_at, number
+SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number FROM entries WHERE project_id = ? AND status = 1 ORDER BY created_at, number
 `
 
 func (q *Queries) PendingEntriesOf(ctx context.Context, projectID uuid.UUID) ([]Entry, error) {
@@ -4364,7 +4294,6 @@ func (q *Queries) PendingEntriesOf(ctx context.Context, projectID uuid.UUID) ([]
 			&i.Status,
 			&i.EntryDate,
 			&i.Amount,
-			&i.AccountID,
 			&i.Description,
 			&i.CreatedByUserID,
 			&i.CreatedAt,
@@ -4386,7 +4315,7 @@ func (q *Queries) PendingEntriesOf(ctx context.Context, projectID uuid.UUID) ([]
 }
 
 const pendingProjects = `-- name: PendingProjects :many
-SELECT id, name, start_date, status, rejection_reason, description, is_template, last_entry_number FROM projects WHERE status = 2 ORDER BY start_date, name COLLATE names
+SELECT id, name, start_date, status, rejection_reason, description, last_entry_number FROM projects WHERE status = 2 ORDER BY start_date, name COLLATE names
 `
 
 // The projects waiting for the admin, the earliest start first, by name (D7).
@@ -4406,7 +4335,6 @@ func (q *Queries) PendingProjects(ctx context.Context) ([]Project, error) {
 			&i.Status,
 			&i.RejectionReason,
 			&i.Description,
-			&i.IsTemplate,
 			&i.LastEntryNumber,
 		); err != nil {
 			return nil, err
@@ -4695,7 +4623,7 @@ func (q *Queries) ProjectTimeZone(ctx context.Context, projectID uuid.UUID) (str
 
 const projectWithID = `-- name: ProjectWithID :one
 
-SELECT id, name, start_date, status, rejection_reason, description, is_template, last_entry_number FROM projects WHERE id = ?1
+SELECT id, name, start_date, status, rejection_reason, description, last_entry_number FROM projects WHERE id = ?1
 `
 
 // Copyright 2026 Tech Details. All rights reserved.
@@ -4710,39 +4638,9 @@ func (q *Queries) ProjectWithID(ctx context.Context, id uuid.UUID) (Project, err
 		&i.Status,
 		&i.RejectionReason,
 		&i.Description,
-		&i.IsTemplate,
 		&i.LastEntryNumber,
 	)
 	return i, err
-}
-
-const projectsHoldingEntries = `-- name: ProjectsHoldingEntries :many
-SELECT projects.id FROM projects WHERE EXISTS (SELECT 1 FROM entries WHERE entries.project_id = projects.id)
-`
-
-// The projects that hold an entry, whatever it is and wherever it stands: one look into the entries' project index for each project, never a
-// walk over every entry (findings row 352).
-func (q *Queries) ProjectsHoldingEntries(ctx context.Context) ([]uuid.UUID, error) {
-	rows, err := q.query(ctx, q.projectsHoldingEntriesStmt, projectsHoldingEntries)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []uuid.UUID
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const projectsOfUser = `-- name: ProjectsOfUser :many
@@ -4845,34 +4743,6 @@ func (q *Queries) PublicValues(ctx context.Context) ([]PublicValuesRow, error) {
 	return items, nil
 }
 
-const purchaseDetailsOf = `-- name: PurchaseDetailsOf :many
-SELECT purchase_details.entry_id, purchase_details.supplier_id FROM json_each(?1) AS named CROSS JOIN purchase_details ON purchase_details.entry_id = named.value
-`
-
-// The purchase details of the entries named, a JSON list of the project's own ids (#87).
-func (q *Queries) PurchaseDetailsOf(ctx context.Context, entries interface{}) ([]PurchaseDetail, error) {
-	rows, err := q.query(ctx, q.purchaseDetailsOfStmt, purchaseDetailsOf, entries)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []PurchaseDetail
-	for rows.Next() {
-		var i PurchaseDetail
-		if err := rows.Scan(&i.EntryID, &i.SupplierID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const reconciliationBalancesOf = `-- name: ReconciliationBalancesOf :many
 SELECT reconciliation_balances.reconciliation_id, reconciliation_balances.account_id, reconciliation_balances.actual_balance FROM reconciliation_balances JOIN reconciliations ON reconciliations.id = reconciliation_balances.reconciliation_id
 WHERE reconciliations.project_id = ?
@@ -4902,19 +4772,20 @@ func (q *Queries) ReconciliationBalancesOf(ctx context.Context, projectID uuid.U
 }
 
 const registerNames = `-- name: RegisterNames :many
-SELECT 'supplier' AS register, suppliers.name, 0 AS place FROM suppliers WHERE suppliers.project_id = ?1
-UNION ALL SELECT 'account', accounts.name, 0 FROM accounts WHERE accounts.project_id = ?1
-UNION ALL SELECT 'paymentMethod', payment_methods.name, payment_methods.sort_order FROM payment_methods WHERE payment_methods.project_id = ?1
+SELECT 8 AS register, suppliers.name, 0 AS place FROM suppliers WHERE suppliers.project_id = ?1
+UNION ALL SELECT 9, accounts.name, 0 FROM accounts WHERE accounts.project_id = ?1
+UNION ALL SELECT 10, payment_methods.name, payment_methods.sort_order FROM payment_methods WHERE payment_methods.project_id = ?1
 ORDER BY 1, 3, 2 COLLATE names
 `
 
 type RegisterNamesRow struct {
-	Register string
+	Register int64
 	Name     string
 	Place    int64
 }
 
-// The names a report's list columns choose from: the project's suppliers and accounts by name, its payment methods in their order.
+// The names a report's list columns choose from, each under what a column holding it holds (lk_column_holds): the project's suppliers and accounts
+// by name, its payment methods in their order.
 func (q *Queries) RegisterNames(ctx context.Context, projectID uuid.UUID) ([]RegisterNamesRow, error) {
 	rows, err := q.query(ctx, q.registerNamesStmt, registerNames, projectID)
 	if err != nil {
@@ -5000,6 +4871,33 @@ func (q *Queries) RemoveCapitalDetails(ctx context.Context, entryID uuid.UUID) e
 	return err
 }
 
+const removeCategory = `-- name: RemoveCategory :exec
+DELETE FROM categories WHERE id = ?
+`
+
+func (q *Queries) RemoveCategory(ctx context.Context, id uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeCategoryStmt, removeCategory, id)
+	return err
+}
+
+const removeColumnList = `-- name: RemoveColumnList :exec
+DELETE FROM column_lists WHERE column_id = ?
+`
+
+func (q *Queries) RemoveColumnList(ctx context.Context, columnID uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeColumnListStmt, removeColumnList, columnID)
+	return err
+}
+
+const removeColumnSet = `-- name: RemoveColumnSet :exec
+DELETE FROM column_sets WHERE id = ?
+`
+
+func (q *Queries) RemoveColumnSet(ctx context.Context, id uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeColumnSetStmt, removeColumnSet, id)
+	return err
+}
+
 const removeCustodian = `-- name: RemoveCustodian :exec
 DELETE FROM account_custodians WHERE account_id = ?
 `
@@ -5015,15 +4913,6 @@ DELETE FROM entry_decisions WHERE entry_id = ?
 
 func (q *Queries) RemoveDecisions(ctx context.Context, entryID uuid.UUID) error {
 	_, err := q.exec(ctx, q.removeDecisionsStmt, removeDecisions, entryID)
-	return err
-}
-
-const removeDefaultColumn = `-- name: RemoveDefaultColumn :exec
-DELETE FROM default_columns WHERE id = ?
-`
-
-func (q *Queries) RemoveDefaultColumn(ctx context.Context, id uuid.UUID) error {
-	_, err := q.exec(ctx, q.removeDefaultColumnStmt, removeDefaultColumn, id)
 	return err
 }
 
@@ -5063,6 +4952,15 @@ func (q *Queries) RemoveEntry(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const removeEntryAccount = `-- name: RemoveEntryAccount :exec
+DELETE FROM entry_accounts WHERE entry_id = ?
+`
+
+func (q *Queries) RemoveEntryAccount(ctx context.Context, entryID uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeEntryAccountStmt, removeEntryAccount, entryID)
+	return err
+}
+
 const removeEntryFile = `-- name: RemoveEntryFile :exec
 DELETE FROM entry_attachments WHERE entry_id = ?1 AND attachment_id = ?2
 `
@@ -5074,6 +4972,24 @@ type RemoveEntryFileParams struct {
 
 func (q *Queries) RemoveEntryFile(ctx context.Context, arg RemoveEntryFileParams) error {
 	_, err := q.exec(ctx, q.removeEntryFileStmt, removeEntryFile, arg.EntryID, arg.AttachmentID)
+	return err
+}
+
+const removeEntryPaymentMethod = `-- name: RemoveEntryPaymentMethod :exec
+DELETE FROM entry_payment_methods WHERE entry_id = ?
+`
+
+func (q *Queries) RemoveEntryPaymentMethod(ctx context.Context, entryID uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeEntryPaymentMethodStmt, removeEntryPaymentMethod, entryID)
+	return err
+}
+
+const removeEntrySupplier = `-- name: RemoveEntrySupplier :exec
+DELETE FROM entry_suppliers WHERE entry_id = ?
+`
+
+func (q *Queries) RemoveEntrySupplier(ctx context.Context, entryID uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeEntrySupplierStmt, removeEntrySupplier, entryID)
 	return err
 }
 
@@ -5095,12 +5011,44 @@ func (q *Queries) RemoveInactive(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-const removeItemColumn = `-- name: RemoveItemColumn :exec
-DELETE FROM item_columns WHERE id = ?
+const removeItemCategory = `-- name: RemoveItemCategory :exec
+DELETE FROM item_categories WHERE item_id = ?
 `
 
-func (q *Queries) RemoveItemColumn(ctx context.Context, id uuid.UUID) error {
-	_, err := q.exec(ctx, q.removeItemColumnStmt, removeItemColumn, id)
+func (q *Queries) RemoveItemCategory(ctx context.Context, itemID uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeItemCategoryStmt, removeItemCategory, itemID)
+	return err
+}
+
+const removeItemColumnSet = `-- name: RemoveItemColumnSet :exec
+DELETE FROM item_column_sets WHERE item_id = ?1 AND is_contracts = ?2
+`
+
+type RemoveItemColumnSetParams struct {
+	ItemID      uuid.UUID
+	IsContracts bool
+}
+
+func (q *Queries) RemoveItemColumnSet(ctx context.Context, arg RemoveItemColumnSetParams) error {
+	_, err := q.exec(ctx, q.removeItemColumnSetStmt, removeItemColumnSet, arg.ItemID, arg.IsContracts)
+	return err
+}
+
+const removeList = `-- name: RemoveList :exec
+DELETE FROM lists WHERE id = ?
+`
+
+func (q *Queries) RemoveList(ctx context.Context, id uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeListStmt, removeList, id)
+	return err
+}
+
+const removeListChoice = `-- name: RemoveListChoice :exec
+DELETE FROM list_choices WHERE id = ?
+`
+
+func (q *Queries) RemoveListChoice(ctx context.Context, id uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeListChoiceStmt, removeListChoice, id)
 	return err
 }
 
@@ -5191,15 +5139,6 @@ func (q *Queries) RemovePermissionRequest(ctx context.Context, id uuid.UUID) err
 	return err
 }
 
-const removePurchaseDetails = `-- name: RemovePurchaseDetails :exec
-DELETE FROM purchase_details WHERE entry_id = ?
-`
-
-func (q *Queries) RemovePurchaseDetails(ctx context.Context, entryID uuid.UUID) error {
-	_, err := q.exec(ctx, q.removePurchaseDetailsStmt, removePurchaseDetails, entryID)
-	return err
-}
-
 const removeRevenueDetails = `-- name: RemoveRevenueDetails :exec
 DELETE FROM revenue_details WHERE entry_id = ?
 `
@@ -5215,6 +5154,15 @@ DELETE FROM project_role_names WHERE id = ?1
 
 func (q *Queries) RemoveRoleName(ctx context.Context, id uuid.UUID) error {
 	_, err := q.exec(ctx, q.removeRoleNameStmt, removeRoleName, id)
+	return err
+}
+
+const removeSetColumn = `-- name: RemoveSetColumn :exec
+DELETE FROM set_columns WHERE id = ?
+`
+
+func (q *Queries) RemoveSetColumn(ctx context.Context, id uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeSetColumnStmt, removeSetColumn, id)
 	return err
 }
 
@@ -5260,20 +5208,6 @@ DELETE FROM unseen_partners WHERE id = ?
 
 func (q *Queries) RemoveUnseenPartner(ctx context.Context, id uuid.UUID) error {
 	_, err := q.exec(ctx, q.removeUnseenPartnerStmt, removeUnseenPartner, id)
-	return err
-}
-
-const renameTemplate = `-- name: RenameTemplate :exec
-UPDATE projects SET name = ?1 WHERE id = ?2 AND is_template = 1
-`
-
-type RenameTemplateParams struct {
-	Name string
-	ID   uuid.UUID
-}
-
-func (q *Queries) RenameTemplate(ctx context.Context, arg RenameTemplateParams) error {
-	_, err := q.exec(ctx, q.renameTemplateStmt, renameTemplate, arg.Name, arg.ID)
 	return err
 }
 
@@ -5432,7 +5366,7 @@ func (q *Queries) SaveAccount(ctx context.Context, arg SaveAccountParams) error 
 }
 
 const saveCategory = `-- name: SaveCategory :exec
-INSERT INTO categories (id, project_id, name, sort_order, is_active) VALUES (?, ?, ?, ?, ?)
+INSERT INTO categories (id, project_id, name, sort_order, is_active, is_revenue) VALUES (?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_order, is_active = excluded.is_active
 `
 
@@ -5442,6 +5376,7 @@ type SaveCategoryParams struct {
 	Name      string
 	SortOrder int64
 	IsActive  bool
+	IsRevenue bool
 }
 
 func (q *Queries) SaveCategory(ctx context.Context, arg SaveCategoryParams) error {
@@ -5451,6 +5386,29 @@ func (q *Queries) SaveCategory(ctx context.Context, arg SaveCategoryParams) erro
 		arg.Name,
 		arg.SortOrder,
 		arg.IsActive,
+		arg.IsRevenue,
+	)
+	return err
+}
+
+const saveColumnSet = `-- name: SaveColumnSet :exec
+INSERT INTO column_sets (id, project_id, name, sort_order) VALUES (?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_order
+`
+
+type SaveColumnSetParams struct {
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	Name      string
+	SortOrder int64
+}
+
+func (q *Queries) SaveColumnSet(ctx context.Context, arg SaveColumnSetParams) error {
+	_, err := q.exec(ctx, q.saveColumnSetStmt, saveColumnSet,
+		arg.ID,
+		arg.ProjectID,
+		arg.Name,
+		arg.SortOrder,
 	)
 	return err
 }
@@ -5508,44 +5466,6 @@ func (q *Queries) SaveCustodian(ctx context.Context, arg SaveCustodianParams) er
 	return err
 }
 
-const saveDefaultColumn = `-- name: SaveDefaultColumn :exec
-INSERT INTO default_columns (id, project_id, item_type, key, name, data_type, is_core, is_required, show_in_reports, sort_order, choices)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, is_required = excluded.is_required, show_in_reports = excluded.show_in_reports,
-    sort_order = excluded.sort_order, choices = excluded.choices
-`
-
-type SaveDefaultColumnParams struct {
-	ID            uuid.UUID
-	ProjectID     uuid.UUID
-	ItemType      int64
-	Key           string
-	Name          string
-	DataType      int64
-	IsCore        bool
-	IsRequired    bool
-	ShowInReports bool
-	SortOrder     int64
-	Choices       string
-}
-
-func (q *Queries) SaveDefaultColumn(ctx context.Context, arg SaveDefaultColumnParams) error {
-	_, err := q.exec(ctx, q.saveDefaultColumnStmt, saveDefaultColumn,
-		arg.ID,
-		arg.ProjectID,
-		arg.ItemType,
-		arg.Key,
-		arg.Name,
-		arg.DataType,
-		arg.IsCore,
-		arg.IsRequired,
-		arg.ShowInReports,
-		arg.SortOrder,
-		arg.Choices,
-	)
-	return err
-}
-
 const saveDefaultItem = `-- name: SaveDefaultItem :exec
 INSERT INTO supplier_default_items (supplier_id, item_id) VALUES (?, ?) ON CONFLICT (supplier_id) DO UPDATE SET item_id = excluded.item_id
 `
@@ -5561,10 +5481,10 @@ func (q *Queries) SaveDefaultItem(ctx context.Context, arg SaveDefaultItemParams
 }
 
 const saveEntry = `-- name: SaveEntry :exec
-INSERT INTO entries (id, project_id, kind, status, entry_date, amount, account_id, description, created_by_user_id, created_at, approved_at, column_values, number)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO entries (id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, status = excluded.status, entry_date = excluded.entry_date, amount = excluded.amount,
-    account_id = excluded.account_id, description = excluded.description, approved_at = excluded.approved_at, column_values = excluded.column_values
+    description = excluded.description, approved_at = excluded.approved_at, column_values = excluded.column_values
 `
 
 type SaveEntryParams struct {
@@ -5574,7 +5494,6 @@ type SaveEntryParams struct {
 	Status          int64
 	EntryDate       moment.Date
 	Amount          fixed.Number
-	AccountID       uuid.UUID
 	Description     string
 	CreatedByUserID uuid.UUID
 	CreatedAt       moment.Moment
@@ -5591,7 +5510,6 @@ func (q *Queries) SaveEntry(ctx context.Context, arg SaveEntryParams) error {
 		arg.Status,
 		arg.EntryDate,
 		arg.Amount,
-		arg.AccountID,
 		arg.Description,
 		arg.CreatedByUserID,
 		arg.CreatedAt,
@@ -5603,14 +5521,14 @@ func (q *Queries) SaveEntry(ctx context.Context, arg SaveEntryParams) error {
 }
 
 const saveItem = `-- name: SaveItem :exec
-INSERT INTO items (id, category_id, name, type, sort_order, is_active, shows_table_percentages) VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO items (id, project_id, name, type, sort_order, is_active, shows_table_percentages) VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET name = excluded.name, type = excluded.type, sort_order = excluded.sort_order, is_active = excluded.is_active,
     shows_table_percentages = excluded.shows_table_percentages
 `
 
 type SaveItemParams struct {
 	ID                    uuid.UUID
-	CategoryID            uuid.UUID
+	ProjectID             uuid.UUID
 	Name                  string
 	Type                  int64
 	SortOrder             int64
@@ -5621,7 +5539,7 @@ type SaveItemParams struct {
 func (q *Queries) SaveItem(ctx context.Context, arg SaveItemParams) error {
 	_, err := q.exec(ctx, q.saveItemStmt, saveItem,
 		arg.ID,
-		arg.CategoryID,
+		arg.ProjectID,
 		arg.Name,
 		arg.Type,
 		arg.SortOrder,
@@ -5631,38 +5549,79 @@ func (q *Queries) SaveItem(ctx context.Context, arg SaveItemParams) error {
 	return err
 }
 
-const saveItemColumn = `-- name: SaveItemColumn :exec
-INSERT INTO item_columns (id, item_id, key, name, data_type, is_core, is_required, show_in_reports, sort_order, choices)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, is_required = excluded.is_required,
-    show_in_reports = excluded.show_in_reports, sort_order = excluded.sort_order, choices = excluded.choices
+const saveItemCategory = `-- name: SaveItemCategory :exec
+INSERT INTO item_categories (item_id, category_id) VALUES (?, ?) ON CONFLICT (item_id) DO UPDATE SET category_id = excluded.category_id
 `
 
-type SaveItemColumnParams struct {
-	ID            uuid.UUID
-	ItemID        uuid.UUID
-	Key           string
-	Name          string
-	DataType      int64
-	IsCore        bool
-	IsRequired    bool
-	ShowInReports bool
-	SortOrder     int64
-	Choices       string
+type SaveItemCategoryParams struct {
+	ItemID     uuid.UUID
+	CategoryID uuid.UUID
 }
 
-func (q *Queries) SaveItemColumn(ctx context.Context, arg SaveItemColumnParams) error {
-	_, err := q.exec(ctx, q.saveItemColumnStmt, saveItemColumn,
+func (q *Queries) SaveItemCategory(ctx context.Context, arg SaveItemCategoryParams) error {
+	_, err := q.exec(ctx, q.saveItemCategoryStmt, saveItemCategory, arg.ItemID, arg.CategoryID)
+	return err
+}
+
+const saveItemColumnSet = `-- name: SaveItemColumnSet :exec
+INSERT INTO item_column_sets (item_id, is_contracts, set_id) VALUES (?, ?, ?) ON CONFLICT (item_id, is_contracts) DO UPDATE SET set_id = excluded.set_id
+`
+
+type SaveItemColumnSetParams struct {
+	ItemID      uuid.UUID
+	IsContracts bool
+	SetID       uuid.UUID
+}
+
+func (q *Queries) SaveItemColumnSet(ctx context.Context, arg SaveItemColumnSetParams) error {
+	_, err := q.exec(ctx, q.saveItemColumnSetStmt, saveItemColumnSet, arg.ItemID, arg.IsContracts, arg.SetID)
+	return err
+}
+
+const saveList = `-- name: SaveList :exec
+INSERT INTO lists (id, project_id, name, sort_order) VALUES (?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_order
+`
+
+type SaveListParams struct {
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	Name      string
+	SortOrder int64
+}
+
+func (q *Queries) SaveList(ctx context.Context, arg SaveListParams) error {
+	_, err := q.exec(ctx, q.saveListStmt, saveList,
 		arg.ID,
-		arg.ItemID,
-		arg.Key,
+		arg.ProjectID,
 		arg.Name,
-		arg.DataType,
-		arg.IsCore,
-		arg.IsRequired,
-		arg.ShowInReports,
 		arg.SortOrder,
-		arg.Choices,
+	)
+	return err
+}
+
+const saveListChoice = `-- name: SaveListChoice :exec
+INSERT INTO list_choices (id, list_id, name, sign, sort_order, is_offered) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, sign = excluded.sign, sort_order = excluded.sort_order, is_offered = excluded.is_offered
+`
+
+type SaveListChoiceParams struct {
+	ID        uuid.UUID
+	ListID    uuid.UUID
+	Name      string
+	Sign      int64
+	SortOrder int64
+	IsOffered bool
+}
+
+func (q *Queries) SaveListChoice(ctx context.Context, arg SaveListChoiceParams) error {
+	_, err := q.exec(ctx, q.saveListChoiceStmt, saveListChoice,
+		arg.ID,
+		arg.ListID,
+		arg.Name,
+		arg.Sign,
+		arg.SortOrder,
+		arg.IsOffered,
 	)
 	return err
 }
@@ -5726,6 +5685,37 @@ func (q *Queries) SavePaymentMethod(ctx context.Context, arg SavePaymentMethodPa
 		arg.Name,
 		arg.SortOrder,
 		arg.IsActive,
+	)
+	return err
+}
+
+const saveSetColumn = `-- name: SaveSetColumn :exec
+INSERT INTO set_columns (id, set_id, key, name, holds, is_required, show_in_reports, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, is_required = excluded.is_required, show_in_reports = excluded.show_in_reports,
+    sort_order = excluded.sort_order
+`
+
+type SaveSetColumnParams struct {
+	ID            uuid.UUID
+	SetID         uuid.UUID
+	Key           string
+	Name          string
+	Holds         int64
+	IsRequired    bool
+	ShowInReports bool
+	SortOrder     int64
+}
+
+func (q *Queries) SaveSetColumn(ctx context.Context, arg SaveSetColumnParams) error {
+	_, err := q.exec(ctx, q.saveSetColumnStmt, saveSetColumn,
+		arg.ID,
+		arg.SetID,
+		arg.Key,
+		arg.Name,
+		arg.Holds,
+		arg.IsRequired,
+		arg.ShowInReports,
+		arg.SortOrder,
 	)
 	return err
 }
@@ -5803,6 +5793,51 @@ type SaveValueParams struct {
 func (q *Queries) SaveValue(ctx context.Context, arg SaveValueParams) error {
 	_, err := q.exec(ctx, q.saveValueStmt, saveValue, arg.ID, arg.Key, arg.Value)
 	return err
+}
+
+const setColumnsOf = `-- name: SetColumnsOf :many
+SELECT set_columns.id, set_columns.set_id, set_columns."key", set_columns.name, set_columns.holds, set_columns.is_required, set_columns.show_in_reports, set_columns.sort_order, COALESCE(column_lists.list_id, '') AS list_id
+FROM set_columns JOIN column_sets ON column_sets.id = set_columns.set_id LEFT JOIN column_lists ON column_lists.column_id = set_columns.id
+WHERE column_sets.project_id = ? ORDER BY set_columns.sort_order, set_columns.id
+`
+
+type SetColumnsOfRow struct {
+	SetColumn SetColumn
+	ListID    uuid.UUID
+}
+
+// The columns of every set of a project, each with the list it offers, ” for none.
+func (q *Queries) SetColumnsOf(ctx context.Context, projectID uuid.UUID) ([]SetColumnsOfRow, error) {
+	rows, err := q.query(ctx, q.setColumnsOfStmt, setColumnsOf, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SetColumnsOfRow
+	for rows.Next() {
+		var i SetColumnsOfRow
+		if err := rows.Scan(
+			&i.SetColumn.ID,
+			&i.SetColumn.SetID,
+			&i.SetColumn.Key,
+			&i.SetColumn.Name,
+			&i.SetColumn.Holds,
+			&i.SetColumn.IsRequired,
+			&i.SetColumn.ShowInReports,
+			&i.SetColumn.SortOrder,
+			&i.ListID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setContractPlace = `-- name: SetContractPlace :exec
@@ -5989,37 +6024,6 @@ func (q *Queries) StartEmailsDay(ctx context.Context, day string) error {
 	return err
 }
 
-const structureSourceOf = `-- name: StructureSourceOf :many
-
-SELECT structure_source_id FROM project_structure_sources WHERE project_id = ?
-`
-
-// Copyright 2026 Tech Details. All rights reserved.
-// Use of this file is governed by the LICENSE file at the root of this repository.
-// The template a waiting registration chose to copy its tables from; none is the default template (redix-api #111 D1).
-func (q *Queries) StructureSourceOf(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.query(ctx, q.structureSourceOfStmt, structureSourceOf, projectID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []uuid.UUID
-	for rows.Next() {
-		var structure_source_id uuid.UUID
-		if err := rows.Scan(&structure_source_id); err != nil {
-			return nil, err
-		}
-		items = append(items, structure_source_id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const subgroupHasEntries = `-- name: SubgroupHasEntries :one
 SELECT EXISTS (SELECT 1 FROM expense_details WHERE expense_details.subgroup_id = ?1
     UNION ALL SELECT 1 FROM revenue_details WHERE revenue_details.subgroup_id = ?1)
@@ -6033,9 +6037,7 @@ func (q *Queries) SubgroupHasEntries(ctx context.Context, subgroupID uuid.UUID) 
 }
 
 const subgroupsOf = `-- name: SubgroupsOf :many
-SELECT id, item_id, name, sort_order FROM subgroups
-WHERE item_id IN (SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = ?)
-ORDER BY sort_order, id
+SELECT subgroups.id, subgroups.item_id, subgroups.name, subgroups.sort_order FROM subgroups JOIN items ON items.id = subgroups.item_id WHERE items.project_id = ? ORDER BY subgroups.sort_order, subgroups.id
 `
 
 // The subgroups of every item of a project.
@@ -6129,8 +6131,8 @@ func (q *Queries) SupplierOf(ctx context.Context, arg SupplierOfParams) (Supplie
 const suppliersOf = `-- name: SuppliersOf :many
 
 SELECT suppliers.id, suppliers.project_id, suppliers.name, suppliers.normalized_name, suppliers.vat_number, suppliers.mobile, suppliers.status, suppliers.is_active, suppliers.is_general_cash, suppliers.created_by_user_id, COALESCE(supplier_default_items.item_id, '') AS default_item_id, COALESCE(items.name, '') AS default_item_name,
-    (SELECT count(*) FROM purchase_details JOIN entries ON entries.id = purchase_details.entry_id
-     WHERE purchase_details.supplier_id = suppliers.id AND entries.created_by_user_id = ?1) AS times_used
+    (SELECT count(*) FROM entry_suppliers JOIN entries ON entries.id = entry_suppliers.entry_id
+     WHERE entry_suppliers.supplier_id = suppliers.id AND entries.created_by_user_id = ?1) AS times_used
 FROM suppliers LEFT JOIN supplier_default_items ON supplier_default_items.supplier_id = suppliers.id
     LEFT JOIN items ON items.id = supplier_default_items.item_id
 WHERE suppliers.project_id = ?2
@@ -6160,7 +6162,7 @@ type SuppliersOfRow struct {
 
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
-// A project's suppliers by name, disabled ones included, each with the item its expenses usually go to and how many of user_id's purchases name
+// A project's suppliers by name, disabled ones included, each with the item its expenses usually go to and how many of user_id's entries name
 // it.
 func (q *Queries) SuppliersOf(ctx context.Context, arg SuppliersOfParams) ([]SuppliersOfRow, error) {
 	rows, err := q.query(ctx, q.suppliersOfStmt, suppliersOf, arg.UserID, arg.ProjectID)
@@ -6242,80 +6244,6 @@ func (q *Queries) TakeGoogleCode(ctx context.Context, arg TakeGoogleCodeParams) 
 	var address string
 	err := row.Scan(&address)
 	return address, err
-}
-
-const templateInUse = `-- name: TemplateInUse :one
-SELECT EXISTS (SELECT 1 FROM project_structure_sources WHERE structure_source_id = ?1)
-`
-
-// Whether a registration waiting for the admin starts from the template projectID (redix-api #111 D5): only a waiting one keeps its choice.
-func (q *Queries) TemplateInUse(ctx context.Context, projectID uuid.UUID) (bool, error) {
-	row := q.queryRow(ctx, q.templateInUseStmt, templateInUse, projectID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
-const templateOwnersOf = `-- name: TemplateOwnersOf :many
-SELECT owner_id FROM templates WHERE project_id = ?1
-`
-
-// Who made the template projectID; none for a project that is no one's template.
-func (q *Queries) TemplateOwnersOf(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.query(ctx, q.templateOwnersOfStmt, templateOwnersOf, projectID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []uuid.UUID
-	for rows.Next() {
-		var owner_id uuid.UUID
-		if err := rows.Scan(&owner_id); err != nil {
-			return nil, err
-		}
-		items = append(items, owner_id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const templatesOwnedBy = `-- name: TemplatesOwnedBy :many
-SELECT projects.id, projects.name FROM templates JOIN projects ON projects.id = templates.project_id
-WHERE templates.owner_id = ?1 ORDER BY projects.name COLLATE names, projects.id
-`
-
-type TemplatesOwnedByRow struct {
-	ID   uuid.UUID
-	Name string
-}
-
-// The templates owner made, by name in Arabic dictionary order (redix-api #111 R2).
-func (q *Queries) TemplatesOwnedBy(ctx context.Context, ownerID uuid.UUID) ([]TemplatesOwnedByRow, error) {
-	rows, err := q.query(ctx, q.templatesOwnedByStmt, templatesOwnedBy, ownerID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []TemplatesOwnedByRow
-	for rows.Next() {
-		var i TemplatesOwnedByRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const transfersOf = `-- name: TransfersOf :many

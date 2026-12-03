@@ -20,7 +20,7 @@ import (
 // SetTablePercentages sets whether itemID's sheet calculates each table's percentage of the whole (AC-46.9): the rule both doors call, the app's
 // route and the web's Categories and items (redix-api #174). NotFound for an item the project does not hold.
 func SetTablePercentages(c changes.Change, itemID uuid.UUID, isOn bool) error {
-	return changeItem(c, itemID, func(item *store.Item) { item.ShowsTablePercentages = isOn })
+	return changeItem(c, itemID, func(item *Item) { item.ShowsTablePercentages = isOn })
 }
 
 // CreateSubgroup adds the subgroup typed as name last among itemID's tables, as addSubgroup does: invalidName for a name not 1 to 100 letters,
@@ -40,7 +40,7 @@ func CreateSubgroup(c changes.Change, itemID uuid.UUID, name string) (uuid.UUID,
 
 // AddSubgroup adds the subgroup named name last among the item's tables (UC-012, CategoriesEndpoints.AddSubgroupAsync): itemTakesNoPurchases
 // (400) for an item that takes no purchases. The one way a subgroup is added, by hand or by a project file's load.
-func AddSubgroup(c changes.Change, item store.Item, name string) (uuid.UUID, error) {
+func AddSubgroup(c changes.Change, item Item, name string) (uuid.UUID, error) {
 	if !ItemType(item.Type).takesPurchases() {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, itemTakesNoPurchases)
 	}

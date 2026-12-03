@@ -121,11 +121,7 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 			if total.Total.Number() == 0 {
 				continue
 			}
-			item, err := c.Q.ItemOf(c.Ctx, store.ItemOfParams{ID: total.ID, ProjectID: c.ProjectID})
-			if err != nil {
-				return Snapshot{}, err
-			}
-			itemReport, err := itemReports.Of(item, func(uuid.UUID) bool { return true })
+			itemReport, err := itemReports.Of(total.ID, func(uuid.UUID) bool { return true })
 			if err != nil {
 				return Snapshot{}, err
 			}

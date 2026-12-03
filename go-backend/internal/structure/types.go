@@ -7,7 +7,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
-// The structure's fixed words: an item's type, a column's data type and a list choice's sign, written and read by name (R11 of
+// The structure's fixed words: an item's type, what a column holds and a list choice's sign, written and read by name (R11 of
 // redix-api #111, redix-api #148).
 
 // ItemType is what an item is for (ItemType, FR-38), which also says its side: an expense or revenue.
@@ -67,43 +67,61 @@ func (t ItemType) hasSubgroupTables() bool { return t != Capital }
 // takesPurchases says whether an item of this type holds purchases, so a sub-table (the owner, 7 Nov 2026).
 func (t ItemType) takesPurchases() bool { return t == Purchases || t == Both }
 
-// DataType is what a column holds (ColumnDataType, FR-41); a person chooses among the first five, and a file is the attachment's alone.
-type DataType int64
+// takesContracts says whether an item of this type holds contracts and their payments.
+func (t ItemType) takesContracts() bool { return t == ContractorPayments || t == Both }
 
-// The data types, in the order dataTypes names them.
+// Holds is what a column holds (redix-api #193): values of its own, the entry's date or amount, or another fact of the entry. Everything about an
+// entry asks which column holds it, never what the column is called.
+type Holds int64
+
+// What a column may hold, as the database keeps it: the first five are kept under the column's key, any number of them in a set; each of the rest
+// is one fact of the entry, kept in its own place, and one column of a set holds it (D3).
 const (
-	Text DataType = iota
+	Text Holds = iota
 	Number
-	Amount
+	Money
 	Date
 	List
+	EntryDate
+	EntryAmount
+	Description
+	Supplier
+	Account
+	PaymentMethod
+	Agreement
 	File
 )
 
-var dataTypes = web.Enum{"text", "number", "amount", "date", "list", "file"}
+var holds = web.Enum{"text", "number", "money", "date", "list", "entryDate", "entryAmount", "description", "supplier", "account", "paymentMethod", "agreement", "file"}
 
-// OfferedDataTypes are the data types a person chooses for a new column, in the order the app's choice lists them (ColumnDataType.offered): a
-// file is the attachment's alone.
-var OfferedDataTypes = []DataType{Text, Number, Amount, Date, List}
+// OfferedHolds are what a person chooses a new column to hold, in the order the choice lists them: all but the date and the amount, which every
+// set has (R7).
+var OfferedHolds = []Holds{Text, Number, Money, Date, List, Description, Supplier, Account, PaymentMethod, Agreement, File}
 
-// Name is the data type's name, as the API writes it and the app's words key it.
-func (d DataType) Name() string { return dataTypes[d] }
+// Name is what it holds by its name, as the API writes it and the app's words key it.
+func (h Holds) Name() string { return holds[h] }
 
-// DataTypeNamed is the data type name names, and whether one does.
-func DataTypeNamed(name string) (DataType, bool) {
-	value, err := dataTypes.Parse(name)
-	return DataType(value), err == nil
+// HoldsNamed is what name names, and whether it names one.
+func HoldsNamed(name string) (Holds, bool) {
+	value, err := holds.Parse(name)
+	return Holds(value), err == nil
 }
 
-// MarshalJSON writes the data type by its name.
-func (d DataType) MarshalJSON() ([]byte, error) { return dataTypes.Write(int64(d)) }
+// MarshalJSON writes what a column holds by its name.
+func (h Holds) MarshalJSON() ([]byte, error) { return holds.Write(int64(h)) }
 
-// UnmarshalJSON reads the data type by its name or its number.
-func (d *DataType) UnmarshalJSON(data []byte) error {
-	value, err := dataTypes.Read(data)
-	*d = DataType(value)
+// UnmarshalJSON reads what a column holds by its name or its number.
+func (h *Holds) UnmarshalJSON(data []byte) error {
+	value, err := holds.Read(data)
+	*h = Holds(value)
 	return err
 }
+
+// IsValue says whether an entry keeps the column's value under its key, so removing the column takes the value off the entry (D2).
+func (h Holds) IsValue() bool { return h <= List }
+
+// IsFixed says whether every set has a column holding it, renamed and moved and never removed: the entry's date and amount (R7, BR-20).
+func (h Holds) IsFixed() bool { return h == EntryDate || h == EntryAmount }
 
 // Sign is the sign a list's choice gives the amount of the entry that chooses it (ChoiceSign, redix-api #129).
 type Sign int64

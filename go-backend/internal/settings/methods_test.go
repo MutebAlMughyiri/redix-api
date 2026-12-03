@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
 	"github.com/google/uuid"
 )
@@ -124,8 +123,8 @@ func TestUC014_AMethodIsDeletedUnlessAnExpenseWasPaidWithIt(t *testing.T) {
 		t.Fatalf("delete: %d %v", code, answer)
 	}
 	var item, table string
-	if err := a.Database.Read.QueryRow(`SELECT items.id, subgroups.id FROM items JOIN subgroups ON subgroups.item_id = items.id JOIN categories ON categories.id = items.category_id
-		WHERE categories.project_id = ? AND items.type = 0 LIMIT 1`, strings.TrimPrefix(a.project, "/projects/")).Scan(&item, &table); err != nil {
+	if err := a.Database.Read.QueryRow(`SELECT items.id, subgroups.id FROM items JOIN subgroups ON subgroups.item_id = items.id
+		WHERE items.project_id = ? AND items.type = 0 LIMIT 1`, strings.TrimPrefix(a.project, "/projects/")).Scan(&item, &table); err != nil {
 		t.Fatal(err)
 	}
 	used := a.idOf("شبكة")
@@ -164,9 +163,6 @@ func TestBR33_OneProjectsMethodsChangeNoOtherAndItsRouteNeverReachesAnothers(t *
 	if _, listed := a.Ask("GET", other+"/payment-methods", ``, otherToken); len(listed.([]any)) != 1 || testapi.Field(listed.([]any)[0], "name") != "شبكة" ||
 		testapi.Field(listed.([]any)[0], "isActive") != true {
 		t.Errorf("the other project's methods: %v", listed)
-	}
-	if got := a.Count("SELECT count(*) FROM payment_methods WHERE project_id = ?", access.DefaultTemplate); got != 0 {
-		t.Errorf("the default template's methods: %d", got)
 	}
 }
 

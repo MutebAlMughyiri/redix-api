@@ -28,7 +28,7 @@ type userPermissionsShown struct {
 	person     users.View
 	found      bool
 	ownPartner uuid.UUID
-	tables     []entries.OfferedCategory
+	tables     []entries.OfferedLine
 	refusal    string
 }
 

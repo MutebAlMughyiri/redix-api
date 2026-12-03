@@ -46,6 +46,14 @@ type Category struct {
 	Name      string
 	SortOrder int64
 	IsActive  bool
+	IsRevenue bool
+}
+
+type ColumnSet struct {
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	Name      string
+	SortOrder int64
 }
 
 type Contract struct {
@@ -66,20 +74,6 @@ type ContractorPaymentDetail struct {
 	EntryID           uuid.UUID
 	ContractID        uuid.UUID
 	IsOutsideContract bool
-}
-
-type DefaultColumn struct {
-	ID            uuid.UUID
-	ProjectID     uuid.UUID
-	ItemType      int64
-	Key           string
-	Name          string
-	DataType      int64
-	IsCore        bool
-	IsRequired    bool
-	ShowInReports bool
-	SortOrder     int64
-	Choices       string
 }
 
 type Device struct {
@@ -123,13 +117,17 @@ type Entry struct {
 	Status          int64
 	EntryDate       moment.Date
 	Amount          fixed.Number
-	AccountID       uuid.UUID
 	Description     string
 	CreatedByUserID uuid.UUID
 	CreatedAt       moment.Moment
 	ApprovedAt      moment.Moment
 	ColumnValues    string
 	Number          int64
+}
+
+type EntryAccount struct {
+	EntryID   uuid.UUID
+	AccountID uuid.UUID
 }
 
 type EntryDecision struct {
@@ -141,16 +139,25 @@ type EntryDecision struct {
 	Reason  string
 }
 
+type EntryPaymentMethod struct {
+	EntryID         uuid.UUID
+	PaymentMethodID uuid.UUID
+}
+
+type EntrySupplier struct {
+	EntryID    uuid.UUID
+	SupplierID uuid.UUID
+}
+
 type EntryTable struct {
 	EntryID uuid.UUID
 	TableID uuid.UUID
 }
 
 type ExpenseDetail struct {
-	EntryID         uuid.UUID
-	ItemID          uuid.UUID
-	SubgroupID      uuid.UUID
-	PaymentMethodID uuid.UUID
+	EntryID    uuid.UUID
+	ItemID     uuid.UUID
+	SubgroupID uuid.UUID
 }
 
 type History struct {
@@ -174,7 +181,7 @@ type InactiveMember struct {
 
 type Item struct {
 	ID                    uuid.UUID
-	CategoryID            uuid.UUID
+	ProjectID             uuid.UUID
 	Name                  string
 	Type                  int64
 	SortOrder             int64
@@ -182,17 +189,31 @@ type Item struct {
 	ShowsTablePercentages bool
 }
 
-type ItemColumn struct {
-	ID            uuid.UUID
-	ItemID        uuid.UUID
-	Key           string
-	Name          string
-	DataType      int64
-	IsCore        bool
-	IsRequired    bool
-	ShowInReports bool
-	SortOrder     int64
-	Choices       string
+type ItemCategory struct {
+	ItemID     uuid.UUID
+	CategoryID uuid.UUID
+}
+
+type ItemColumnSet struct {
+	ItemID      uuid.UUID
+	IsContracts bool
+	SetID       uuid.UUID
+}
+
+type List struct {
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	Name      string
+	SortOrder int64
+}
+
+type ListChoice struct {
+	ID        uuid.UUID
+	ListID    uuid.UUID
+	Name      string
+	Sign      int64
+	SortOrder int64
+	IsOffered bool
 }
 
 type Partner struct {
@@ -241,7 +262,6 @@ type Project struct {
 	Status          int64
 	RejectionReason string
 	Description     string
-	IsTemplate      bool
 	LastEntryNumber int64
 }
 
@@ -264,11 +284,6 @@ type ProjectTimeZone struct {
 	TimeZone  string
 }
 
-type PurchaseDetail struct {
-	EntryID    uuid.UUID
-	SupplierID uuid.UUID
-}
-
 type Reconciliation struct {
 	ID        uuid.UUID
 	ProjectID uuid.UUID
@@ -286,6 +301,17 @@ type RevenueDetail struct {
 	EntryID    uuid.UUID
 	ItemID     uuid.UUID
 	SubgroupID uuid.UUID
+}
+
+type SetColumn struct {
+	ID            uuid.UUID
+	SetID         uuid.UUID
+	Key           string
+	Name          string
+	Holds         int64
+	IsRequired    bool
+	ShowInReports bool
+	SortOrder     int64
 }
 
 type Subgroup struct {

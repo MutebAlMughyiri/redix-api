@@ -32,6 +32,9 @@ var shownNowhere = map[string]string{
 	"PaymentMethodAccounts":  "recorded only through its method's or account's line",
 	"ReconciliationBalances": "recorded only through its reconciliation's line",
 	"ConfigValues":           "the configured values, which migrations alone change",
+	"ItemCategories":         "recorded only through its item's line",
+	"ItemColumnSets":         "recorded only through its item's line",
+	"ColumnLists":            "recorded only through its column's line",
 	"TranslationKeys":        "the words, which migrations alone change",
 	"Translations":           "the words, which migrations alone change",
 }

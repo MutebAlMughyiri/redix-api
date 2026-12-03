@@ -83,7 +83,7 @@ func TestAC46_8_R10_R7_AnItemsTablesAreOneOrderedListAndAnExpenseIsOfferedTheAct
 		}
 	}
 	var category string
-	if err := a.Database.Read.QueryRow("SELECT category_id FROM items WHERE id = ?", a.item).Scan(&category); err != nil {
+	if err := a.Database.Read.QueryRow("SELECT category_id FROM item_categories WHERE item_id = ?", a.item).Scan(&category); err != nil {
 		t.Fatal(err)
 	}
 	for _, disabled := range []string{"/items/" + a.item, "/categories/" + category} {
@@ -105,20 +105,16 @@ func TestUC012_WhatIsKeptOnAnItemOrAGroupHoldsItsTypeAndTheGroup(t *testing.T) {
 	a.sent(a.item, group, 70)
 	typed := "/items/" + a.item + "/type"
 	a.refused("PUT", a.path+typed, `{"type":"contractorPayments"}`, a.token, 409, "itemHasEntries")
-	a.changed("PUT", typed, `{"type":"both"}`)
+	a.changed("PUT", typed, `{"type":"both","contractsSetId":"`+a.SetID(a.token, a.path, testapi.PaymentsSet)+`"}`)
 	a.refused("DELETE", a.path+"/items/"+a.item+"/subgroups/"+group, ``, a.token, 409, "subgroupInUse")
-	_, rentals := a.Ask("POST", a.path+"/categories", `{"name":"إيجارات"}`, a.token)
-	items := a.path + "/categories/" + testapi.Field(rentals, "id").(string) + "/items"
-	_, rental := a.Ask("POST", items, `{"name":"إيجار المعدات","type":"both"}`, a.token)
 	revenue := a
-	revenue.item = testapi.Field(rental, "id").(string)
+	revenue.item = a.itemIn("", "إيجار المعدات", "both")
 	rent := revenue.groupOf("إيجار")
 	revenue.changed("PUT", "/items/"+revenue.item+"/type", `{"type":"otherRevenue"}`)
 	a.revenue(revenue.item, rent, 70, "")
 	a.refused("DELETE", a.path+"/items/"+revenue.item+"/subgroups/"+rent, ``, a.token, 409, "subgroupInUse")
-	_, contracted := a.Ask("POST", items, `{"name":"دفعات","type":"contractorPayments"}`, a.token)
 	paid := a
-	paid.item = testapi.Field(contracted, "id").(string)
+	paid.item = a.itemIn("", "دفعات", "contractorPayments")
 	paid.contractOf("مؤسسة الإتقان", 34000)
 	a.refused("PUT", a.path+"/items/"+paid.item+"/type", `{"type":"purchases"}`, a.token, 409, "itemHasContract")
 	a.refused("PUT", a.path+"/items/"+paid.item+"/type", `{"type":"contractorPayments"}`, a.token, 409, "itemHasContract")

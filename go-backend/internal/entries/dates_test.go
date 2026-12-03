@@ -36,10 +36,10 @@ func (a project) another() project {
 	id := testapi.Field(answer, "id").(string)
 	a.path = "/projects/" + id
 	a.Ask("POST", a.path+"/approve", ``, a.admin)
+	a.ImportTables(a.token, a.path)
 	a.Ask("POST", a.path+"/accounts", `{"name":"حساب المؤسسة","type":"bank"}`, a.token)
-	_, category := a.Ask("POST", a.path+"/categories", `{"name":"الحديد"}`, a.token)
-	_, item := a.Ask("POST", a.path+"/categories/"+testapi.Field(category, "id").(string)+"/items", `{"name":"التسليح","type":"purchases"}`, a.token)
-	a.item = testapi.Field(item, "id").(string)
+	_, category := a.Ask("POST", a.path+"/categories", `{"name":"الحديد","isRevenue":false}`, a.token)
+	a.item = a.itemIn(testapi.Field(category, "id").(string), "التسليح", "purchases")
 	read := a.Database.Read
 	if err := read.QueryRow("SELECT id FROM subgroups WHERE item_id = ?", a.item).Scan(&a.table); err != nil {
 		a.t.Fatal(err)
@@ -54,6 +54,16 @@ func (a project) another() project {
 		a.t.Fatal(err)
 	}
 	return a
+}
+
+// itemIn adds an item called name of itemType to the category categoryID, standing alone for ""; its id.
+func (a project) itemIn(categoryID, name, itemType string) string {
+	a.t.Helper()
+	code, item := a.NewItem(a.token, a.path, categoryID, name, itemType)
+	if code != 201 {
+		a.t.Fatalf("item %s: %d %v", name, code, item)
+	}
+	return testapi.Field(item, "id").(string)
 }
 
 // dated records an expense on the day date, and is the status and code the API answered.

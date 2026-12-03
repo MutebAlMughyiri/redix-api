@@ -28,10 +28,8 @@ func (a project) submitted(id, token string) (int, any) {
 	return a.Ask("POST", a.path+"/entries/"+id+"/submit", ``, token)
 }
 
-// descriptionRequired makes the item's «الوصف» required, as a manager's edit of the item's columns would have before core columns were held.
-func (a project) descriptionRequired() {
-	a.Exec(`UPDATE item_columns SET is_required = 1 WHERE item_id = ? AND key = 'description'`, a.item)
-}
+// descriptionRequired makes the purchases' «الوصف» required, as their manager does.
+func (a project) descriptionRequired() { a.requires(testapi.PurchasesSet, "الوصف", true) }
 
 // UC-028, D3: a draft with its file is sent and waits for approval.
 func TestUC028_ADraftWithItsFileIsSentAndIsPending(t *testing.T) {
@@ -77,14 +75,14 @@ func TestBR33_AC04_1_AnEntryOfAnotherProjectIsNotFoundSomeoneOutsideIsRefusedAnd
 	}
 }
 
-// UC-028: a draft read back answers what its kind holds, and an empty part for every other kind: a purchase's draft has its expense and its
-// supplier, and no contractor payment.
+// UC-028: a draft read back answers what its columns hold, its supplier among them, and an empty part for every other kind: a purchase's draft has
+// its expense, and no contractor payment.
 func TestUC028_ReadingADraftAnswersWhatItsKindHasAndEmptyForTheRest(t *testing.T) {
 	a := approved(t, started)
 	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"شركة النخيل"}`, a.token)
 	id := a.draftOf(a.token, 1150, map[string]any{"description": "أسمنت", "supplierId": testapi.Field(supplier, "id")})
 	_, read := a.Ask("GET", a.path+"/entries/"+id, ``, a.token)
-	if testapi.Field(testapi.Field(read, "expense"), "itemId") != a.item || testapi.Field(testapi.Field(read, "purchase"), "supplierId") != testapi.Field(supplier, "id") ||
+	if testapi.Field(testapi.Field(read, "expense"), "itemId") != a.item || testapi.Field(testapi.Field(read, "entry"), "supplierId") != testapi.Field(supplier, "id") ||
 		testapi.Field(testapi.Field(read, "contractorPayment"), "contractId") != uuid.Nil.String() {
 		t.Errorf("the draft read back: %v", read)
 	}
@@ -93,19 +91,12 @@ func TestUC028_ReadingADraftAnswersWhatItsKindHasAndEmptyForTheRest(t *testing.T
 // FR-41: sending names every required column left empty, as entryIncomplete; what a draft holds is what answers its columns.
 func TestFR41_EveryRequiredColumnLeftEmptyIsNamedAndWhatADraftHoldsAnswersIt(t *testing.T) {
 	a := approved(t, started)
-	if code, answer := a.Ask("POST", a.path+"/items/"+a.item+"/columns", `{"name":"اللون","dataType":"text","isRequired":true,"showInReports":true,"choices":[]}`,
-		a.token); code != 200 {
-		t.Fatalf("column: %d %v", code, answer)
-	}
-	var key string
-	if err := a.Database.Read.QueryRow("SELECT key FROM item_columns WHERE item_id = ? AND name = 'اللون'", a.item).Scan(&key); err != nil {
-		t.Fatal(err)
-	}
+	_, key := a.columnOf("اللون", "text", true)
 	a.descriptionRequired()
 	empty := a.draftOf(a.token, 200, nil)
 	code, answer := a.AskEachCallFailing("POST", a.path+"/entries/"+empty+"/submit", ``, a.token)
 	missing := testapi.Field(answer, "missing")
-	if code != 400 || testapi.Field(answer, "code") != "entryIncomplete" || missing == nil || !slices.Contains(missing.([]any), any("description")) ||
+	if code != 400 || testapi.Field(answer, "code") != "entryIncomplete" || missing == nil || !slices.Contains(missing.([]any), any(a.keyOf("الوصف"))) ||
 		!slices.Contains(missing.([]any), any(key)) {
 		t.Errorf("an empty draft: %d %v", code, answer)
 	}

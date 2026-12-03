@@ -39,9 +39,8 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", project+"/entry-tables", reads(s.entryTables))
 	router.Handle("GET", project+"/items/{itemId:guid}/tables", reads(s.itemTables))
 	manage := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageStructure, handler) }
-	router.Handle("GET", project+"/items/{itemId:guid}/columns/{columnId:guid}/values-count", gate.Needs(access.ManageStructure, s.valuesCount))
-	router.Handle("DELETE", project+"/items/{itemId:guid}/columns/{columnId:guid}", manage(s.deleteOfItem))
-	router.Handle("DELETE", project+"/default-columns/{itemType}/{columnId:guid}", manage(s.deleteOfTemplate))
+	router.Handle("GET", project+"/column-sets/{setId:guid}/columns/{columnId:guid}/use", gate.Needs(access.ManageStructure, s.columnUse))
+	router.Handle("DELETE", project+"/column-sets/{setId:guid}/columns/{columnId:guid}", manage(s.deleteColumn))
 	router.Handle("GET", project+"/tables", reads(s.sightTables))
 	router.Handle("POST", project+"/entries/{entryId:guid}/invoice", gate.Changes(access.RecordEntries, s.attach))
 	router.Handle("GET", project+"/reports/items/{itemId:guid}", gate.Needs(access.SeeReports, s.itemReportRoute))
@@ -290,8 +289,8 @@ func (s Routes) pending(w http.ResponseWriter, r *http.Request, caller access.Ca
 	web.JSON(w, r, http.StatusOK, views)
 }
 
-// entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by category and item in the order of the report,
-// each with the keys of the columns its entry is asked.
+// entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report,
+// each with its column set and the keys of the columns its entry is asked.
 func (s Routes) entryTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := Offered(changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}, caller.Access)
 	if err != nil {

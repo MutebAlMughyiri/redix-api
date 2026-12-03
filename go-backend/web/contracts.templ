@@ -149,7 +149,7 @@ templ contractPanel(p page, contract contracts.View, refusal string) {
 // contractForm is New contract or Edit in the details panel, as the app's contract dialog asks it: the contractor among the suppliers its search
 // finds and the item among those taking contractor payments - for a contract a payment names, only said -, whether it is of open value, its
 // value, unit price, quantity and notes; and why it could not be kept. On Edit, an empty contractor or item keeps the contract's own.
-templ contractForm(p page, editing contracts.View, typed contractTyped, contractors []suppliers.View, items []structure.CategoryView, refusal string) {
+templ contractForm(p page, editing contracts.View, typed contractTyped, contractors []suppliers.View, items []structure.LineView, refusal string) {
 	@panelHead(p, "contract", formTitle(p, editing.ID == uuid.Nil, "contracts.new", "contracts.edit"))
 	<form
 		id="contract.form"
@@ -199,13 +199,7 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, contract
 				<label id="contracts.item.label" for="contracts.item">{ p.words.Of("contracts.item") }</label>
 				<select id="contracts.item" name="item">
 					<option id="contracts.item.option.none" value="">{ editing.ItemName }</option>
-					for _, category := range items {
-						<optgroup id={ "contracts.item.category." + category.ID.String() } label={ category.Name }>
-							for _, item := range category.Items {
-								<option id={ "contracts.item.option." + item.ID.String() } value={ item.ID.String() } selected?={ item.ID == typed.item }>{ item.Name }</option>
-							}
-						</optgroup>
-					}
+					@itemOptions("contracts.item", items, typed.item)
 				</select>
 			</div>
 		}

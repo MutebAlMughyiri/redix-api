@@ -113,8 +113,8 @@ SELECT * FROM permission_requests WHERE id = ?;
 UPDATE permission_requests SET status = ?, rejection_reason = ? WHERE id = ?;
 
 -- name: GroupInProject :many
-SELECT subgroups.id FROM subgroups JOIN items ON items.id = subgroups.item_id JOIN categories ON categories.id = items.category_id
-WHERE subgroups.id = sqlc.arg(table_id) AND categories.project_id = sqlc.arg(project_id);
+SELECT subgroups.id FROM subgroups JOIN items ON items.id = subgroups.item_id
+WHERE subgroups.id = sqlc.arg(table_id) AND items.project_id = sqlc.arg(project_id);
 
 -- name: ContractInProject :many
 SELECT id FROM contracts WHERE id = sqlc.arg(table_id) AND project_id = sqlc.arg(project_id);

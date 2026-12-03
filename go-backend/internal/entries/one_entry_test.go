@@ -151,7 +151,7 @@ func TestR110_G3_ADraftMovedToAnotherKindOfTableBecomesThatKindAndKeepsNothingOf
 	}
 	_, answer := a.Ask("GET", a.path+"/entries/"+id, ``, a.token)
 	if testapi.Field(testapi.Field(answer, "entry"), "kind") != "capitalIn" || testapi.Field(answer, "tableId") != partner ||
-		testapi.Field(testapi.Field(answer, "entry"), "description") != "" {
+		testapi.Field(testapi.Field(answer, "entry"), "description") != "" || testapi.Field(testapi.Field(answer, "entry"), "supplierId") != nil {
 		t.Errorf("moved to the partner: %v", answer)
 	}
 	if got := a.Count("SELECT count(*) FROM expense_details WHERE entry_id = ?", id); got != 0 {
@@ -159,15 +159,17 @@ func TestR110_G3_ADraftMovedToAnotherKindOfTableBecomesThatKindAndKeepsNothingOf
 	}
 }
 
-// redix-app #110 D7: revenue and a partner's money are above zero and ask no payment method; an expense asks one.
-func TestR110_D7_RevenueAndAPartnersMoneyAreAboveZeroAndAskNoPaymentMethod(t *testing.T) {
+// redix-app #110 D7, redix-api #193: revenue and a partner's money are above zero, and their columns ask no payment method; a method named that the
+// project does not offer is refused, and none named is taken while its column is not required.
+func TestR110_D7_R193_RevenueAndAPartnersMoneyAreAboveZeroAndAskNoPaymentMethod(t *testing.T) {
 	a := approved(t, started)
 	partner := a.partnerNamed("شريك", "")
 	sale, saleTable := a.sale()
 	for _, refused := range []struct{ body, code string }{
 		{a.entryBody(uuid.NewString(), sale, saleTable, -70, true, map[string]any{"description": "خصم"}), "invalidAmount"},
 		{a.entryBody(uuid.NewString(), a.capitalItem(), partner, -70, true, map[string]any{"description": "خصم"}), "invalidAmount"},
-		{a.entryBody(uuid.NewString(), a.item, a.table, 1150, false, nil), "unknownPaymentMethod"},
+		{a.entryBody(uuid.NewString(), a.item, a.table, 1150, false, map[string]any{"paymentMethodId": uuid.NewString()}), "unknownPaymentMethod"},
+		{a.entryBody(uuid.NewString(), sale, saleTable, 70, false, map[string]any{"paymentMethodId": a.method}), "unknownColumn"},
 	} {
 		if code, answer := a.Ask("POST", a.path+"/entries", refused.body, a.token); code != 400 || testapi.Field(answer, "code") != refused.code {
 			t.Errorf("%s: %d %v", refused.body, code, answer)

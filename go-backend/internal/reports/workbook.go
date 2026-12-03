@@ -57,7 +57,7 @@ func periodicWorkbookOf(report Snapshot, fileLinks map[uuid.UUID]string, words w
 	sheets := map[uuid.UUID]statement.Placed{}
 	for _, item := range inReadingOrder(report) {
 		sheet := sheetOf(item, fileLinks)
-		if named[item.ItemName] > 1 {
+		if named[item.ItemName] > 1 && item.CategoryName != "" {
 			sheet.Name = item.ItemName + " · " + item.CategoryName
 		}
 		sheets[item.ItemID] = book.Add(sheet)
@@ -145,7 +145,8 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	for _, category := range report.RevenueCategories {
 		line := categoryLine(row, revenueSide, category)
 		row++
-		if !slices.ContainsFunc(category.Items, func(item ItemTotal) bool { return item.Type != structure.Sale }) {
+		holdsMore := slices.ContainsFunc(category.Items, func(item ItemTotal) bool { return item.Type != structure.Sale })
+		if len(category.Items) > 0 && !holdsMore {
 			line.AsMutedTotal()
 		} else {
 			line.AsBody()

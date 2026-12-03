@@ -25,7 +25,8 @@ type table struct {
 // The conditions finding a project's rows, :project being its id.
 const (
 	ofProject = "project_id = :project"
-	ofItem    = "item_id IN (SELECT items.id FROM items JOIN categories ON categories.id = items.category_id WHERE categories.project_id = :project)"
+	ofItem    = "item_id IN (SELECT id FROM items WHERE project_id = :project)"
+	ofSet     = "set_id IN (SELECT id FROM column_sets WHERE project_id = :project)"
 	ofEntry   = "entry_id IN (SELECT id FROM entries WHERE project_id = :project)"
 )
 
@@ -36,17 +37,21 @@ const (
 var tables = []table{
 	{name: "projects", scope: "id = :project"},
 	{name: "project_time_zones", scope: ofProject},
-	{name: "project_structure_sources", scope: ofProject},
 	{name: "project_permissions", scope: ofProject},
 	{name: "project_role_names", scope: ofProject},
 	{name: "inactive_members", scope: ofProject},
 	{name: "permission_requests", scope: ofProject},
 	{name: "units", scope: ofProject, retrieved: true},
 	{name: "categories", scope: ofProject, retrieved: true},
-	{name: "items", scope: "category_id IN (SELECT id FROM categories WHERE project_id = :project)", retrieved: true},
+	{name: "items", scope: ofProject, retrieved: true},
+	{name: "item_categories", scope: ofItem, retrieved: true},
 	{name: "subgroups", scope: ofItem, retrieved: true},
-	{name: "item_columns", scope: ofItem, retrieved: true},
-	{name: "default_columns", scope: ofProject, retrieved: true},
+	{name: "lists", scope: ofProject, retrieved: true},
+	{name: "list_choices", scope: "list_id IN (SELECT id FROM lists WHERE project_id = :project)", retrieved: true},
+	{name: "column_sets", scope: ofProject, retrieved: true},
+	{name: "set_columns", scope: ofSet, retrieved: true},
+	{name: "column_lists", scope: "column_id IN (SELECT set_columns.id FROM set_columns WHERE " + ofSet + ")", retrieved: true},
+	{name: "item_column_sets", scope: ofItem, retrieved: true},
 	{name: "accounts", scope: ofProject, retrieved: true},
 	{name: "account_custodians", scope: "account_id IN (SELECT id FROM accounts WHERE project_id = :project)", retrieved: true},
 	{name: "payment_methods", scope: ofProject, retrieved: true},
@@ -64,7 +69,9 @@ var tables = []table{
 	{name: "documents", scope: ofProject, retrieved: true},
 	{name: "entries", scope: ofProject, retrieved: true},
 	{name: "expense_details", scope: ofEntry, retrieved: true},
-	{name: "purchase_details", scope: ofEntry, retrieved: true},
+	{name: "entry_accounts", scope: ofEntry, retrieved: true},
+	{name: "entry_payment_methods", scope: ofEntry, retrieved: true},
+	{name: "entry_suppliers", scope: ofEntry, retrieved: true},
 	{name: "revenue_details", scope: ofEntry, retrieved: true},
 	{name: "contractor_payment_details", scope: ofEntry, retrieved: true},
 	{name: "capital_movement_details", scope: ofEntry, retrieved: true},
@@ -91,7 +98,6 @@ var shared = map[string]string{
 	"system_permissions":    "what a person holds everywhere",
 	"user_default_projects": "the project a person opens straight into, their own choice",
 	"config_values":         "the server's settings",
-	"templates":             "a manager's own templates, each a hidden project of its own (redix-api #111)",
 	"translation_keys":      "the words",
 	"translations":          "the words",
 	"goose_db_version":      "the schema's own version",

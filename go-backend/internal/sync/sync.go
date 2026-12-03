@@ -32,7 +32,7 @@ func Map(router *web.Router, gate *access.Gate) {
 		project := "/projects/" + web.ID(r, "projectId").String()
 		lists := map[string]json.RawMessage{}
 		for _, address := range []string{"/categories/offered?itemType=purchases", "/categories/offered?itemType=contractorPayments", "/entry-tables",
-			"/suppliers", "/suppliers/search?text=", "/contracts", "/accounts", "/accounts/offered", "/payment-methods", "/payment-methods/offered", "/entries/mine"} {
+			"/column-sets", "/suppliers", "/suppliers/search?text=", "/contracts", "/accounts", "/accounts/offered", "/payment-methods", "/payment-methods/offered", "/entries/mine"} {
 			answer, ok := read(router, r, project+address)
 			if !ok {
 				problem.Status(w, r, http.StatusInternalServerError)
@@ -40,32 +40,19 @@ func Map(router *web.Router, gate *access.Gate) {
 			}
 			lists[project+address] = answer
 		}
-		var categories []struct {
-			Items []struct {
-				ID string `json:"id"`
-			} `json:"items"`
+		var sets []struct {
+			ID string `json:"id"`
 		}
-		var paying []struct {
-			Items []struct {
-				ID string `json:"id"`
-			} `json:"items"`
-		}
-		// Both are the API's own answers, read above, so they read without fail.
-		_ = json.Unmarshal(lists[project+"/categories/offered?itemType=purchases"], &categories)
-		_ = json.Unmarshal(lists[project+"/categories/offered?itemType=contractorPayments"], &paying)
-		for _, category := range append(categories, paying...) {
-			for _, item := range category.Items {
-				address := project + "/items/" + item.ID + "/columns"
-				if _, seen := lists[address]; seen {
-					continue
-				}
-				answer, ok := read(router, r, address)
-				if !ok {
-					problem.Status(w, r, http.StatusInternalServerError)
-					return
-				}
-				lists[address] = answer
+		// It is the API's own answer, read above, so it reads without fail.
+		_ = json.Unmarshal(lists[project+"/column-sets"], &sets)
+		for _, set := range sets {
+			address := project + "/column-sets/" + set.ID + "/columns"
+			answer, ok := read(router, r, address)
+			if !ok {
+				problem.Status(w, r, http.StatusInternalServerError)
+				return
 			}
+			lists[address] = answer
 		}
 		written, _ := encode.JSON(lists)
 		hash := sha256.Sum256(written)

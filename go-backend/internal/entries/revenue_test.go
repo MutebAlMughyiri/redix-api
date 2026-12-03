@@ -27,11 +27,12 @@ func (a project) revenue(item, table string, amount float64, description string)
 }
 
 // R10, FR-28: revenue goes on a revenue item's table, waits for approval and counts only once approved, reaching its account; an entry on an
-// expense table is an expense, which needs its payment method.
+// expense table is an expense, which is asked its payment method while its column is required.
 func TestR10_FR28_RevenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount(t *testing.T) {
 	a := approved(t, started)
+	a.requires(testapi.PurchasesSet, "طريقة الدفع", true)
 	if code, answer := a.Ask("POST", a.path+"/entries", a.entryBody(uuid.NewString(), a.item, a.table, 70, true, nil), a.token); code != 400 ||
-		testapi.Field(answer, "code") != "unknownPaymentMethod" {
+		testapi.Field(answer, "code") != "requiredColumnMissing" {
 		t.Errorf("on an expense table with no method: %d %v", code, answer)
 	}
 	item, table := a.itemOf(structure.OtherRevenue)
@@ -67,7 +68,7 @@ func TestOnlyWhoeverMovesMoneyRecordsRevenueOnAnItemTheListOffers(t *testing.T) 
 		t.Errorf("without MoveMoney: %d %v", code, answer)
 	}
 	var category string
-	if err := a.Database.Read.QueryRow("SELECT category_id FROM items WHERE id = ?", item).Scan(&category); err != nil {
+	if err := a.Database.Read.QueryRow("SELECT category_id FROM item_categories WHERE item_id = ?", item).Scan(&category); err != nil {
 		t.Fatal(err)
 	}
 	a.revenue(item, table, 70, "")

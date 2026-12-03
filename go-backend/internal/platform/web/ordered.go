@@ -42,6 +42,17 @@ func (o *Ordered) UnmarshalJSON(data []byte) error {
 	return err
 }
 
+// Set gives key value, after the keys it has.
+func (o *Ordered) Set(key, value string) {
+	if o.Values == nil {
+		o.Values = map[string]string{}
+	}
+	if _, has := o.Values[key]; !has {
+		o.Keys = append(o.Keys, key)
+	}
+	o.Values[key] = value
+}
+
 // KeptText is the object as SQL Server's JSON column gives it back, the form .NET read and answered (Entries.ColumnValues is JSON): its keys in
 // order, no spaces, and every character as it is but a quote, a backslash and a control character - \b \f \n \r \t short, any other as
 // \u00XX in upper case.

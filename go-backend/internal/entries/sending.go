@@ -11,8 +11,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
 )
 
@@ -51,36 +49,16 @@ func Submit(c changes.Change, caller access.Caller, entryID uuid.UUID) error {
 	return sendOff(c, after, true)
 }
 
-// itemOf is the item entry went into, as known holds it: an expense's or a revenue's, or the project's capital item for a partner's money.
-func itemOf(c changes.Change, entry store.Entry, known facts) (uuid.UUID, error) {
-	itemID := known.expenses[entry.ID].ItemID
-	if row, isRevenue := known.revenues[entry.ID]; isRevenue {
-		itemID = row.ItemID
-	}
-	if entry.Kind != ledger.CapitalIn && entry.Kind != ledger.CapitalOut {
-		return itemID, nil
-	}
-	return structure.CapitalItemOf(c.Ctx, c.Q, entry.ProjectID)
-}
-
-// missingOfEntry is the required columns the entry gives no value, among those of its item its kind is asked (EntriesEndpoints.MissingOfAsync): an
-// expense's or revenue's item, or the project's capital item for a partner's money.
+// missingOfEntry is the required columns the entry gives nothing, among those its kind is asked in its item now (EntriesEndpoints.MissingOfAsync).
 func missingOfEntry(c changes.Change, entry store.Entry) ([]string, error) {
 	known, err := factsOf(c, []store.Entry{entry})
 	if err != nil {
 		return nil, err
 	}
-	itemID, err := itemOf(c, entry, known)
+	_, columns, err := askedOf(c, entry, known)
 	if err != nil {
 		return nil, err
 	}
-	columns, err := c.Q.ColumnsOfItem(c.Ctx, itemID)
-	if err != nil {
-		return nil, err
-	}
-	values := web.Ordered{}
-	if err := values.UnmarshalJSON([]byte(entry.ColumnValues)); err != nil {
-		return nil, err
-	}
-	return missingOf(entry.Description, values.Values, asked(columns, itemID, asksOf(entry.Kind))), nil
+	typed, err := known.given(entry)
+	return missingOf(typed, columns), err
 }

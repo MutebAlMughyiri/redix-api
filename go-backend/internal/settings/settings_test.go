@@ -155,8 +155,12 @@ func TestR10_AMethodPaysFromAtLeastOneOfTheProjectsAccounts(t *testing.T) {
 func TestR5_AnExpenseGoesOnlyThroughAnAccountItsMethodPaysFrom(t *testing.T) {
 	a := approved(t)
 	bank, custody := a.account("حساب المؤسسة"), a.account("عهدة A")
-	category := testapi.Field(a.ask("POST", "/categories", `{"name":"الحديد"}`, 201), "id").(string)
-	item := testapi.Field(a.ask("POST", "/categories/"+category+"/items", `{"name":"التسليح","type":"purchases"}`, 201), "id").(string)
+	category := testapi.Field(a.ask("POST", "/categories", `{"name":"الحديد","isRevenue":false}`, 201), "id").(string)
+	code, added := a.NewItem(a.token, a.project, category, "التسليح", "purchases")
+	if code != 201 {
+		t.Fatalf("the item: %d %v", code, added)
+	}
+	item := testapi.Field(added, "id").(string)
 	var table string
 	if err := a.Database.Read.QueryRow("SELECT id FROM subgroups WHERE item_id = ?", item).Scan(&table); err != nil {
 		t.Fatal(err)

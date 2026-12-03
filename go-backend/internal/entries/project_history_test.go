@@ -71,11 +71,15 @@ func TestR1_TheProjectHistoryOpensBySeeProjectHistoryWhichAProjectsStarterHolds(
 func TestR2_OneRequestIsOneLineOfTheRecordItActedOn(t *testing.T) {
 	a := approved(t, started)
 	a.dated("2026-11-16")
-	a.Ask("POST", a.path+"/items/"+a.item+"/columns", `{"name":"المقاس","dataType":"text","isRequired":false,"showInReports":true,"choices":[]}`, a.token)
+	a.column("المقاس")
 	want := []string{"created column المقاس", "drafted entry 1", "created paymentMethod شبكة", "created item التسليح", "created category الحديد",
-		"created account حساب المؤسسة", "approved project مشروع A", "registered project مشروع A"}
-	if got := a.said(a.path+"/history", a.token); !slices.Equal(got, want) {
+		"created account حساب المؤسسة"}
+	if got := a.said(a.path+"/history", a.token); !slices.Equal(got[:len(want)], want) {
 		t.Errorf("the project's history:\n got %q\nwant %q", got, want)
+	}
+	starter, started := a.NewProject()
+	if got := a.said(started+"/history", starter); !slices.Equal(got, []string{"approved project مشروع A", "registered project مشروع A"}) {
+		t.Errorf("a project just started: %q", got)
 	}
 }
 
@@ -161,10 +165,10 @@ func TestR5_AHistoryIsFilteredByKindAndPersonAndSearched(t *testing.T) {
 	if got := a.said(a.path+"/history?by="+saraID.String(), a.token); !slices.Equal(got, []string{"created unit B5"}) {
 		t.Errorf("Sara's alone: %q", got)
 	}
-	if got := a.said(a.path+"/history?text=الحديد", a.token); !slices.Equal(got, []string{"created category الحديد"}) {
+	if got := a.said(a.path+"/history?text=التسليح", a.token); !slices.Equal(got, []string{"created item التسليح"}) {
 		t.Errorf("what holds the typed word: %q", got)
 	}
-	if got := a.said(a.path+"/history?area=anything", a.token); len(got) != 7 {
+	if got := a.said(a.path+"/history?area=anything", a.token); !slices.Equal(got, a.said(a.path+"/history", a.token)) {
 		t.Errorf("any other kind keeps every kind: %q", got)
 	}
 }

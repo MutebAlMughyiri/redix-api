@@ -38,7 +38,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/sync"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/templates"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	site "github.com/MutebAlMughyiri/redix-api/go-backend/web"
@@ -106,7 +105,6 @@ func Routes(parts Parts) Doors {
 	users.Map(router, gate, database, now)
 	projects.Map(router, gate, database, book, now)
 	structure.Map(router, gate, database, now)
-	templates.Map(router, gate, database, now)
 	settings.Map(router, gate, database, now)
 	suppliers.Map(router, gate, database, now)
 	accounts.Map(router, gate, database, now)

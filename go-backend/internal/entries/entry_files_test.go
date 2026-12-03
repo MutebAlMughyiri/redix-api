@@ -43,7 +43,7 @@ func (a project) rolesOf(entry string) []string {
 func (a project) contractOf(contractor string, value int) string {
 	a.t.Helper()
 	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"`+contractor+`"}`, a.token)
-	a.Ask("PUT", a.path+"/items/"+a.item+"/type", `{"type":"both"}`, a.token)
+	a.takesContracts()
 	if code, answer := a.Ask("POST", a.path+"/contracts", fmt.Sprintf(`{"supplierId":"%v","itemId":"%s","value":%d,"isOpenValue":%t}`, testapi.Field(supplier, "id"), a.item,
 		value, value == 0), a.token); code != 200 {
 		a.t.Fatalf("the contract: %d %v", code, answer)
@@ -53,6 +53,12 @@ func (a project) contractOf(contractor string, value int) string {
 		a.t.Fatal(err)
 	}
 	return contract
+}
+
+// takesContracts makes the item one of purchases and contracts, its contracts asked the payments' set.
+func (a project) takesContracts() {
+	a.t.Helper()
+	a.Ask("PUT", a.path+"/items/"+a.item+"/type", `{"type":"both","contractsSetId":"`+a.SetID(a.token, a.path, testapi.PaymentsSet)+`"}`, a.token)
 }
 
 // paymentBody is the request of a payment of amount on contract, sent for approval when submit, with what extra adds.

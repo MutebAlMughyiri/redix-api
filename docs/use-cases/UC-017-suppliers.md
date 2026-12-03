@@ -14,7 +14,7 @@ A VAT number is optional and, when given, any number of at most 20 digits (BR-16
 
 `SupplierDefaultItems` holds the item a supplier's expenses usually go to, one row at most. Its row has a foreign key to the item, which an empty value in a column could not have.
 
-The register starts with the general cash supplier (`Supplier.GeneralCashSupplier`, مورد نقدي عام), for expenses with no supplier: `ProjectStructure.ApproveAsync` adds it when the admin approves the project, in the admin's name. It is an ordinary row, and only it comes along: a project copied from an earlier one takes none of that project's suppliers (AC-05.2).
+The register starts with the general cash supplier (`Supplier.GeneralCashSupplier`, مورد نقدي عام), for expenses with no supplier: `projects.ApproveProject` adds it when the admin approves the project, in the admin's name. It is an ordinary row.
 
 ## Endpoints
 

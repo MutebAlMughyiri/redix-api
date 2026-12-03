@@ -113,44 +113,40 @@ type ItemTotal struct {
 	TableCount int `json:"tableCount,omitzero"`
 }
 
-// CategoryTotal is what a category came to, with its items'.
+// CategoryTotal is what a line of the summary came to, a main category or an item standing alone, with its items' (redix-api #193 R18, R19).
 type CategoryTotal struct {
-	ID    uuid.UUID   `json:"id"`
-	Name  string      `json:"name"`
-	Total fixed.Total `json:"total"`
-	Items []ItemTotal `json:"items"`
+	ID          uuid.UUID   `json:"id"`
+	Name        string      `json:"name"`
+	Total       fixed.Total `json:"total"`
+	Items       []ItemTotal `json:"items"`
+	StandsAlone bool        `json:"standsAlone"`
 	// EntryCount is how many approved entries its items hold (findings row 328), left out while 0 as an item's is.
 	EntryCount int `json:"entryCount,omitzero"`
 }
 
-// categoriesOf is each category's total with its items', the expenses' side and the revenue's, the capital among the revenue (redix-api #109): the
-// one owner of the categories the summary and a periodic report show.
+// categoriesOf is each line's total with its items', the expenses' side and the revenue's, the capital among the revenue (redix-api #109), but a
+// stopped category holding no item (D19): the one owner of the lines the summary and a periodic report show.
 func categoriesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) ([]CategoryTotal, []CategoryTotal, error) {
 	totals, err := ItemTotals(ctx, q, projectID, unseen)
-	categories, categoriesErr := q.CategoriesOf(ctx, projectID)
-	items, itemsErr := q.ItemsOf(ctx, projectID)
-	if err := errors.Join(err, categoriesErr, itemsErr); err != nil {
+	lines, linesErr := structure.Lines(ctx, q, projectID)
+	if err := errors.Join(err, linesErr); err != nil {
 		return nil, nil, err
 	}
-	side := func(isRevenue bool) []CategoryTotal {
-		var lines []CategoryTotal
-		for _, category := range categories {
-			line := CategoryTotal{ID: category.ID, Name: category.Name}
-			for _, item := range items {
-				if item.CategoryID == category.ID && structure.ItemType(item.Type).IsRevenue() == isRevenue {
-					counted := totals[item.ID]
-					line.Items = append(line.Items, ItemTotal{ID: item.ID, Name: item.Name, Total: counted.Total, Type: structure.ItemType(item.Type),
-						EntryCount: counted.EntryCount, TableCount: counted.TableCount})
-					line.Total, line.EntryCount = line.Total.Plus(counted.Total), line.EntryCount+counted.EntryCount
-				}
-			}
-			if len(line.Items) > 0 {
-				lines = append(lines, line)
-			}
+	sides := map[bool][]CategoryTotal{}
+	for _, line := range lines {
+		if len(line.Items) == 0 && !line.IsActive {
+			continue
 		}
-		return lines
+		total := CategoryTotal{ID: line.ID, Name: line.Name, StandsAlone: line.StandsAlone}
+		for _, item := range line.Items {
+			counted := totals[item.ID]
+			total.Items = append(total.Items, ItemTotal{ID: item.ID, Name: item.Name, Total: counted.Total, Type: structure.ItemType(item.Type),
+				EntryCount: counted.EntryCount, TableCount: counted.TableCount})
+			total.Total, total.EntryCount = total.Total.Plus(counted.Total), total.EntryCount+counted.EntryCount
+		}
+		sides[line.IsRevenue] = append(sides[line.IsRevenue], total)
 	}
-	return side(false), side(true), nil
+	return sides[false], sides[true], nil
 }
 
 // Summary is a project's figures at a glance, what GET /projects/{projectId}/summary answers and the web's home shows (UC-049).
