@@ -3874,6 +3874,7 @@ func TestWeb_R174_UC012_CategoriesAndItemsChangeAsTheAppsDialogs(t *testing.T) {
 	has(t, typing, `<input id="categories.itemType.purchases.input" type="radio" name="type" value="purchases" data-side="expenses" checked data-`)
 	has(t, typing, `<select id="item.contractsSet" name="contractsSet">`)
 	lacks(t, typing, `<select id="item.set" name="set">`)
+	lacks(t, typing, `id="categories.itemType.sale.input"`)
 	has(t, w.browser.Send("POST", "/structure/item/"+poured+"/type", url.Values{"type": {"contractorPayments"}, "contractsSet": {w.SetID(w.token, w.path, testapi.PaymentsSet)}}).Body.String(),
 		`<dd id="item.type">دفعات مقاولين</dd>`)
 	w.sent(100)

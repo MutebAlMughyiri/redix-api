@@ -1966,8 +1966,8 @@ func sideOptions(p page, id string, isRevenue bool) templ.Component {
 	})
 }
 
-// itemForm is an item's form in the details panel, as the app's dialogs ask it (itemAskings): Add item the name, the type - of its category's side,
-// when it is added in one - and its sets; Rename the name; Change type the type and the sets it needs and has not; Main category the categories of
+// itemForm is an item's form in the details panel, as the app's dialogs ask it (itemAskings): Add item the name, the type and its sets; Rename the name;
+// Change type the type and the sets it needs and has not; the types of its category's side alone for an item in one (R19); Main category the categories of
 // its side, and none; Column sets its sets; why it could not be kept.
 func itemForm(p page, shown structureShown, category structure.LineView, item structure.ItemView, asking string, answer said) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -2033,7 +2033,7 @@ func itemForm(p page, shown structureShown, category structure.LineView, item st
 			}
 		}
 		if itemAskings[asking].itemType {
-			templ_7745c5c3_Err = typeChoice(p, shown, item.Type, asking == "add" && category.ID != uuid.Nil).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = typeChoice(p, shown, item.Type, category.ID != uuid.Nil && !category.StandsAlone).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

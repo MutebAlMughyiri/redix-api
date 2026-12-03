@@ -241,8 +241,8 @@ templ sideOptions(p page, id string, isRevenue bool) {
 	}
 }
 
-// itemForm is an item's form in the details panel, as the app's dialogs ask it (itemAskings): Add item the name, the type - of its category's side,
-// when it is added in one - and its sets; Rename the name; Change type the type and the sets it needs and has not; Main category the categories of
+// itemForm is an item's form in the details panel, as the app's dialogs ask it (itemAskings): Add item the name, the type and its sets; Rename the name;
+// Change type the type and the sets it needs and has not; the types of its category's side alone for an item in one (R19); Main category the categories of
 // its side, and none; Column sets its sets; why it could not be kept.
 templ itemForm(p page, shown structureShown, category structure.LineView, item structure.ItemView, asking string, answer said) {
 	@panelHead(p, "item", p.words.Of(itemAskings[asking].title))
@@ -254,7 +254,7 @@ templ itemForm(p page, shown structureShown, category structure.LineView, item s
 			<input id="categories.itemCategory" type="hidden" name="category" value={ category.ID.String() }/>
 		}
 		if itemAskings[asking].itemType {
-			@typeChoice(p, shown, item.Type, asking == "add" && category.ID != uuid.Nil)
+			@typeChoice(p, shown, item.Type, category.ID != uuid.Nil && !category.StandsAlone)
 		}
 		if itemAskings[asking].category {
 			<div class="field">

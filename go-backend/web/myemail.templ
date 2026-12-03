@@ -17,7 +17,7 @@ templ myEmailForm(p page, typed, refusal string) {
 		if refusal != "" {
 			<p id="myEmail.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
 		}
-		<span id="myEmail.actions" class="details-actions">
+		<span id="myEmail.formActions" class="details-actions">
 			<button id="myEmail.send" class="primary small" type="submit">{ p.words.Of("auth.sendCode") }</button>
 		</span>
 	</form>
