@@ -296,7 +296,7 @@ func TestAC_46_3_ItemsOfOneNameInTwoCategoriesEachNameTheirCategoryOnTheirSheet(
 	book.want(strings.Join(sheets[1:3], "|"), "السباكة · العظم|السباكة · التشطيب", "the sheets")
 }
 
-func TestAC_46_7_UC_109_TheRevenueSideIsEachRevenueCategoryInTheStructuresOrderRasAlMalFirstEachOnItsOwnSheetAndSalesAreMuted(t *testing.T) {
+func TestAC_46_7_UC_109_TheRevenueSideIsEachRevenueCategoryInTheStructuresOrderRasAlMalFirstEachOnItsOwnSheet(t *testing.T) {
 	capital := capitalOf(partnerMoney{"سالم", 500})
 	refunds := item("استرجاع الضرائب", "استرجاع ضرائب", revenueGroup("", row(200, ""), newRow(100, "")))
 	refunds.Type = structure.VatRefund
@@ -316,12 +316,11 @@ func TestAC_46_7_UC_109_TheRevenueSideIsEachRevenueCategoryInTheStructuresOrderR
 	book.want(book.formula(summaryName, "B11"), "'استرجاع الضرائب'!D5", "B11")
 	book.want(book.number(summaryName, "B11"), 300.0, "B11")
 	book.want(book.text(summaryName, "A12"), "فلوس البيع المودعة بالحساب", "A12")
-	book.want(strings.ToUpper(book.style(summaryName, "A12").Font.Color), "B7B7B7", "the sales are muted")
 	book.want(book.text(summaryName, "A13"), "إيجارات", "A13")
-	book.want(strings.ToUpper(book.style(summaryName, "A13").Font.Color) == "B7B7B7", false, "a category with no item yet is muted")
 	book.want(book.text(summaryName, "A14"), "مجموع الايرادات", "A14")
 	book.want(book.number(summaryName, "B14"), 1800.0, "B14")
-	book.want(book.number(summaryName, "B16"), 800.0, "the revenue without the sales")
+	book.want(book.text(summaryName, "A16"), "الفائض\n( المبلغ المفروض بالحساب)", "A16")
+	book.want(book.number(summaryName, "B16"), 1800.0, "B16")
 }
 
 func TestR129_TheSheetsFollowTheSummarysReadingOrderAndTheHiddenListsSheetIsLast(t *testing.T) {

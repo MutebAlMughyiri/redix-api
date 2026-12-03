@@ -165,8 +165,8 @@ func TestBR03_FR34_AReportsSummaryAddsUpAsTheStatementDoes(t *testing.T) {
 	a.bought(300, nil)
 	a.sent(a.item, a.table, 5)
 	report := a.answered(a.issued())
-	if got := figures(report, "capital", "revenue", "expenses", "surplus", "surplusWithoutSales", "pendingCount", "pendingAmount"); !slices.Equal(got,
-		[]any{1000.0, 1000.0, 300.0, 700.0, 700.0, 1.0, 5.0}) {
+	if got := figures(report, "capital", "revenue", "expenses", "surplus", "pendingCount", "pendingAmount"); !slices.Equal(got,
+		[]any{1000.0, 1000.0, 300.0, 700.0, 1.0, 5.0}) {
 		t.Errorf("the figures: %v", got)
 	}
 	if got := categoryTotal(report, "الحديد"); got != 300.0 {
@@ -194,7 +194,7 @@ func TestAC29_1_AC45_2_TheIssuedReportHoldsEveryFigureAsWorkedOutByHand(t *testi
 	}
 	book := a.Workbook(path+"/xlsx", a.token)
 	for label, want := range map[string]string{"رأس المال": "9000", "إيرادات أخرى": "300", "مجموع الايرادات": "9300", "مجموع المصروفات": "1800", "مصروفات التقرير الحالي": "1800",
-		"فرق المصروفات": "1800", "الفائض بدون البيع": "7500", "الفائض\n( المبلغ المفروض بالحساب)": "7500"} {
+		"فرق المصروفات": "1800", "الفائض\n( المبلغ المفروض بالحساب)": "7500"} {
 		cell := book.Beside("الخلاصة", label)
 		if got := book.Value("الخلاصة", cell); got != want || book.Formula("الخلاصة", cell) == "" {
 			t.Errorf("%s, %s: %s by %q, want %s by a formula", label, cell, got, book.Formula("الخلاصة", cell), want)

@@ -47,8 +47,7 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 	for at, category := range report.RevenueCategories {
 		revenue.lines = append(revenue.lines, line("revenue", strconv.Itoa(at), category.Name, category.Total))
 	}
-	revenue.lines = append(revenue.lines, strong("periodicReport.line.revenue.total", p.words.Of("summary.revenue"), report.Revenue),
-		line("revenue", "withoutSales", p.words.Of("summary.surplusWithoutSales"), report.RevenueWithoutSales))
+	revenue.lines = append(revenue.lines, strong("periodicReport.line.revenue.total", p.words.Of("summary.revenue"), report.Revenue))
 	categories := reportSection{name: "categories", title: p.words.Of("summary.byCategory")}
 	for at, category := range report.Categories {
 		categories.lines = append(categories.lines, line("categories", strconv.Itoa(at), category.Name, category.Total))
@@ -56,7 +55,6 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 	categories.lines = append(categories.lines, strong("periodicReport.line.categories.total", p.words.Of("summary.expenses"), report.Expenses))
 	surplus := reportSection{name: "surplus", title: p.words.Of("reports.surplus"), lines: []reportLine{
 		strong("periodicReport.surplus", p.words.Of("reports.surplus"), report.Surplus),
-		line("surplus", "withoutSales", p.words.Of("summary.surplusWithoutSales"), report.SurplusWithoutSales),
 		line("surplus", "reconciliation", p.words.Of("reconciliations.difference"), report.ReconciliationDifference),
 	}}
 	if report.PendingCount > 0 {

@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -91,8 +90,7 @@ func inReadingOrder(report Snapshot) []entries.ItemReport {
 
 // fillSummary fills الخلاصة in the statement's layout. Each side lists its categories in order (AC-46.7): the revenue side every category of
 // revenue items, رأس المال first as the structure orders it; the expense side every category of expense items. A category of one item points at
-// that item's sheet, one of more at its detail block (AC-46.10). A line holding only sale items is muted and left out of مجموع الايرادات بدون
-// البيع.
+// that item's sheet, one of more at its detail block (AC-46.10).
 func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UUID]statement.Placed, words waitingWords, zone string) {
 	title := sheet.Range(1, 1, 1, 5).Merge()
 	title.First().Set(report.ProjectName)
@@ -122,8 +120,7 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	labeled(sheet, top, expensesSide, "مصروفات").AsTotal()
 	expensesTotal := top + 1 + len(report.Categories)
 	revenue := top + 1 + len(report.RevenueCategories)
-	withoutSales := revenue + 2
-	surplus := withoutSales + 2
+	surplus := revenue + 2
 	details := detailsOf(sheet, append(slices.Clone(report.Categories), report.RevenueCategories...), sheets, [2]int{surplus, expensesTotal})
 	valueOf := func(category CategoryTotal) string {
 		if len(category.Items) > 1 {
@@ -143,30 +140,10 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	}
 	row := top + 1
 	for _, category := range report.RevenueCategories {
-		line := categoryLine(row, revenueSide, category)
+		categoryLine(row, revenueSide, category).AsBody()
 		row++
-		holdsMore := slices.ContainsFunc(category.Items, func(item ItemTotal) bool { return item.Type != structure.Sale })
-		if len(category.Items) > 0 && !holdsMore {
-			line.AsMutedTotal()
-		} else {
-			line.AsBody()
-		}
 	}
 	figured(sheet, revenue, revenueSide, "مجموع الايرادات", sumOf("B", top+1, revenue-1)).AsTotal()
-	var sales []string
-	for _, category := range report.RevenueCategories {
-		for _, item := range category.Items {
-			if item.Type == structure.Sale {
-				sales = append(sales, totalOf(sheets, item.ID))
-			}
-		}
-	}
-	withoutSalesFormula := fmt.Sprintf("B%d", revenue)
-	if len(sales) > 0 {
-		withoutSalesFormula = fmt.Sprintf("B%d-(%s)", revenue, strings.Join(sales, "+"))
-	}
-	figured(sheet, withoutSales, revenueSide, "مجموع الايرادات بدون البيع", withoutSalesFormula).AsMutedTotal()
-	figured(sheet, withoutSales+1, revenueSide, "الفائض بدون البيع", fmt.Sprintf("B%d-E%d", withoutSales, expensesTotal)).AsMutedTotal()
 	figured(sheet, surplus, revenueSide, "الفائض\n( المبلغ المفروض بالحساب)", fmt.Sprintf("B%d-E%d", revenue, expensesTotal)).AsTotal().Wrap()
 	row = top + 1
 	for _, category := range report.Categories {

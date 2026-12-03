@@ -12,7 +12,7 @@ import (
 // keptReport is a report as periodic_reports keeps it, its kinds written as numbers - an item type, an account type, what a column holds, a choice's
 // sign - and its figures in the scales they were computed with.
 const keptReport = `{"projectName":"p","number":2,"issuedAt":"2026-11-16T13:32:44.03815Z","previousExpenses":100.0000,"expenses":140.0000,` +
-	`"capital":0,"vatRefunds":0,"sales":0,"otherRevenue":0,"surplus":-140.0000,"surplusWithoutSales":-140.0000,` +
+	`"capital":0,"vatRefunds":0,"sales":0,"otherRevenue":0,"surplus":-140.0000,` +
 	`"categories":[{"id":"01a1e48f-2bd8-71de-8fdf-642e5c13804e","name":"c","total":140.0000,"items":[{"id":"01a1e48f-2bd8-7228-8e25-1d181a1e4551","name":"i","total":140.0000,"type":2}],"standsAlone":false}],` +
 	`"accounts":[{"name":"a","type":1,"balance":12.50}],"accountsTotal":12.50,"reconciliationDifference":152.5000,"pendingCount":0,"pendingAmount":0,` +
 	`"capitalTotal":0,"partners":[{"name":"s","id":"01a1e48f-53c6-7a6d-b736-6cec2bd34406","balance":1000.0000,"sharePercent":100}],` +
@@ -20,7 +20,7 @@ const keptReport = `{"projectName":"p","number":2,"issuedAt":"2026-11-16T13:32:4
 	`"name":"","total":140.0000,"rows":[{"entryId":"01a1e48f-2cba-7804-a3d3-861cc3963894","date":"2026-11-16","amount":100.0000,"isOutsideContract":false,` +
 	`"values":["x"],"isNew":false,"number":1}],"sortOrder":0,"columns":[{"name":"t","holds":4,"isRequired":false,` +
 	`"choices":[{"name":"r","sign":2}]}],"amountName":"n"}],"contracts":[],"showsTablePercentages":false,"type":2,"showsEveryTable":true}],` +
-	`"revenueCategories":[],"pendingRevenueCount":0,"pendingRevenueAmount":0,"expensesDifference":40.0000,"revenue":0,"revenueWithoutSales":0}`
+	`"revenueCategories":[],"pendingRevenueCount":0,"pendingRevenueAmount":0,"expensesDifference":40.0000,"revenue":0}`
 
 func TestBR26_R193_R4_AKeptReportIsAnsweredAsItWasIssuedWithItsOwnCopyOfItsColumns(t *testing.T) {
 	var report Snapshot

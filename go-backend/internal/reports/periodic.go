@@ -52,7 +52,6 @@ type Snapshot struct {
 	Sales                    fixed.Total          `json:"sales"`
 	OtherRevenue             fixed.Total          `json:"otherRevenue"`
 	Surplus                  fixed.Total          `json:"surplus"`
-	SurplusWithoutSales      fixed.Total          `json:"surplusWithoutSales"`
 	Categories               []CategoryTotal      `json:"categories"`
 	Accounts                 []reportAccount      `json:"accounts"`
 	AccountsTotal            fixed.Total          `json:"accountsTotal"`
@@ -67,7 +66,6 @@ type Snapshot struct {
 	PendingRevenueAmount     fixed.Total          `json:"pendingRevenueAmount"`
 	ExpensesDifference       fixed.Total          `json:"expensesDifference"`
 	Revenue                  fixed.Total          `json:"revenue"`
-	RevenueWithoutSales      fixed.Total          `json:"revenueWithoutSales"`
 }
 
 // Report is a report issued (PeriodicReportRowView).
@@ -101,11 +99,11 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 	}
 	report := Snapshot{ProjectName: project.Name, Number: number, IssuedAt: at, PreviousExpenses: previous, Expenses: figures.Expenses,
 		Capital: figures.Capital, VatRefunds: figures.VatRefunds, Sales: figures.Sales, OtherRevenue: figures.OtherRevenue, Surplus: figures.Surplus(),
-		SurplusWithoutSales: figures.SurplusWithoutSales(), Categories: expenses, AccountsTotal: reconciliation.ActualTotal,
+		Categories: expenses, AccountsTotal: reconciliation.ActualTotal,
 		ReconciliationDifference: reconciliation.Difference, PendingCount: waiting.ExpensesCount, PendingAmount: waiting.ExpensesAmount,
 		CapitalTotal: capital, RevenueCategories: revenue,
 		PendingRevenueCount: waiting.RevenueCount, PendingRevenueAmount: waiting.RevenueAmount,
-		ExpensesDifference: figures.Expenses.Minus(previous), Revenue: figures.Revenue(), RevenueWithoutSales: figures.Revenue().Minus(figures.Sales)}
+		ExpensesDifference: figures.Expenses.Minus(previous), Revenue: figures.Revenue()}
 	for _, balance := range reconciliation.Balances {
 		report.Accounts = append(report.Accounts, reportAccount{Name: balance.AccountName, Type: balance.Type, Balance: balance.ActualBalance})
 	}

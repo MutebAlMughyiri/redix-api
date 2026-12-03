@@ -2565,19 +2565,11 @@
             },
             "type": "array"
           },
-          "revenueWithoutSales": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
           "sales": {
             "description": "A sum kept to four decimals.",
             "type": "number"
           },
           "surplus": {
-            "description": "A sum kept to four decimals.",
-            "type": "number"
-          },
-          "surplusWithoutSales": {
             "description": "A sum kept to four decimals.",
             "type": "number"
           },
@@ -2608,10 +2600,8 @@
           "reconciliationDifference",
           "revenue",
           "revenueCategories",
-          "revenueWithoutSales",
           "sales",
           "surplus",
-          "surplusWithoutSales",
           "vatRefunds"
         ],
         "type": "object"

@@ -40,19 +40,13 @@ type Figures struct {
 	Capital, VatRefunds, Sales, OtherRevenue, Expenses fixed.Total
 }
 
-// RevenueWithoutSales is capital, VAT refunds and other revenue.
-func (f Figures) RevenueWithoutSales() fixed.Total {
-	return f.Capital.Plus(f.VatRefunds).Plus(f.OtherRevenue)
+// Revenue is every revenue (BR-06).
+func (f Figures) Revenue() fixed.Total {
+	return f.Capital.Plus(f.VatRefunds).Plus(f.Sales).Plus(f.OtherRevenue)
 }
-
-// Revenue is every revenue, sales too (BR-06).
-func (f Figures) Revenue() fixed.Total { return f.RevenueWithoutSales().Plus(f.Sales) }
 
 // Surplus is revenue less expenses (BR-07): what the accounts should hold.
 func (f Figures) Surplus() fixed.Total { return f.Revenue().Minus(f.Expenses) }
-
-// SurplusWithoutSales is the surplus as the statement reckons it, without sales (BR-07).
-func (f Figures) SurplusWithoutSales() fixed.Total { return f.RevenueWithoutSales().Minus(f.Expenses) }
 
 // FiguresOf is the project's figures now, but the entries of the tables in unseen (#106 R6); access.Everything leaves nothing out.
 func FiguresOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (Figures, error) {

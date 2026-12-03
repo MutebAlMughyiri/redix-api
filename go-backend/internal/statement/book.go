@@ -18,12 +18,11 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-// The statement's colors: the gray of header rows and totals, the green of cash a person holds, of the accounts' total and of a row new since
-// the last report (BR-26), and the gray text of a line kept for reference, the sales and what leaves them out.
+// The statement's colors: the gray of header rows and totals, and the green of cash a person holds, of the accounts' total and of a row new since
+// the last report (BR-26).
 const (
 	Gray  = "D9D9D9"
 	Green = "B6D7A8"
-	Muted = "B7B7B7"
 )
 
 // How a number and a date are written in a workbook (ReportFormats, NFR-13): an amount with separators, two decimals and a negative in brackets;
@@ -527,11 +526,6 @@ func (r Range) AsBody() Range {
 
 // AsTotal is a total: bold on gray.
 func (r Range) AsTotal() Range { return r.Bold().Fill(Gray) }
-
-// AsMutedTotal is a total kept for reference: bold gray text on gray.
-func (r Range) AsMutedTotal() Range {
-	return r.AsTotal().each(func(cell *Cell, _, _ int) { cell.look.color = Muted })
-}
 
 // AsNew marks a row new since the last report: green (BR-26).
 func (r Range) AsNew() Range { return r.Fill(Green) }

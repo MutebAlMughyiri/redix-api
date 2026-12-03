@@ -51,14 +51,13 @@ func summaryPage(report Snapshot, words waitingWords, zone string) statement.Pag
 	for _, category := range report.RevenueCategories {
 		add(statement.AmountLine(category.Name, category.Total.Number(), false))
 	}
-	add(statement.AmountLine("مجموع الإيرادات", report.Revenue.Number(), true), statement.AmountLine("المجموع بدون البيع", report.RevenueWithoutSales.Number(), false))
+	add(statement.AmountLine("مجموع الإيرادات", report.Revenue.Number(), true))
 	add(statement.Heading("المصروفات حسب التصنيف", 6))
 	for _, category := range report.Categories {
 		add(statement.AmountLine(category.Name, category.Total.Number(), false))
 	}
 	add(statement.AmountLine("مجموع المصروفات", report.Expenses.Number(), true))
 	add(statement.Heading("الفائض", 6), statement.AmountLine("الفائض", report.Surplus.Number(), true),
-		statement.AmountLine("الفائض بدون البيع", report.SurplusWithoutSales.Number(), false),
 		statement.AmountLine("فرق المطابقة", report.ReconciliationDifference.Number(), true))
 	if report.PendingCount > 0 {
 		add(statement.AmountLine(fmt.Sprintf("%s (%d)", words.expenses, report.PendingCount), report.PendingAmount.Number(), false))
