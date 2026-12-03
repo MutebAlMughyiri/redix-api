@@ -251,18 +251,18 @@ templ itemForm(p page, shown structureShown, category structure.LineView, item s
 			@nameField("item", p.words.Of("categories.itemName"), item.Name)
 		}
 		if asking == "add" {
-			<input id="item.category" type="hidden" name="category" value={ category.ID.String() }/>
+			<input id="categories.itemCategory" type="hidden" name="category" value={ category.ID.String() }/>
 		}
 		if itemAskings[asking].itemType {
 			@typeChoice(p, shown, item.Type, asking == "add" && category.ID != uuid.Nil)
 		}
 		if itemAskings[asking].category {
 			<div class="field">
-				<label id="item.category.label" for="item.category">{ p.words.Of("categories.mainCategory") }</label>
-				<select id="item.category" name="category">
-					<option id="item.categoryOption.none" value="">{ p.words.Of("categories.standsAlone") }</option>
+				<label id="categories.itemCategory.label" for="categories.itemCategory">{ p.words.Of("categories.mainCategory") }</label>
+				<select id="categories.itemCategory" name="category">
+					<option id="categories.itemCategoryOption.none" value="">{ p.words.Of("categories.standsAlone") }</option>
 					for _, one := range shown.categoriesFor(item.Type.IsRevenue()) {
-						<option id={ "item.categoryOption." + one.ID.String() } value={ one.ID.String() } selected?={ one.ID == category.ID }>{ one.Name }</option>
+						<option id={ "categories.itemCategoryOption." + one.ID.String() } value={ one.ID.String() } selected?={ one.ID == category.ID }>{ one.Name }</option>
 					}
 				</select>
 			</div>
