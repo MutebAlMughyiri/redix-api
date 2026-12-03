@@ -22,7 +22,7 @@ A column's key is drawn at random when the column is made, and no code names one
 
 **A list** is named and belongs to the project (R9). Each choice has an id, a name and a sign, `none`, `plus` or `minus`. An entry keeps the id of the choice it chose, so a choice keeps its entries whatever it is called. A sign decides the direction of the amount of the entry that chooses it, so a set holds at most one column whose list has signs (redix-api #129). A choice is stopped and offered again, never deleted (D4), so no entry points at nothing.
 
-A new project starts with one list, «نوع الحركة», and one set, «أعمدة رأس المال» ([UC-012](UC-012-categories-and-items.md), R12, D31). Everything else is added by hand, or imported from another project's file ([UC-071](UC-071-load-a-project-file.md)).
+A new project starts with no set and no list ([UC-012](UC-012-categories-and-items.md), R43): each is added by hand, or imported from another project's file ([UC-071](UC-071-load-a-project-file.md)).
 
 ## Endpoints
 

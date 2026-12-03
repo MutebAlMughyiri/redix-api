@@ -19,7 +19,7 @@
 | A contract | A table of an expense item ticked «عقد», which names its contractor and its value too ([UC-020](UC-020-contracts.md), R24). The tick turns a table into a contract, and back, while no entry is in it (D30). It stands gray for whoever lacks `ManageSettings` (D29) |
 | A line | What the summary, the reports, Add entry and the permission ticks list: a main category with its items, or an item standing alone |
 
-«رأس المال» is a revenue item as any other, its tables the people whose money it is: money coming in adds to a table, and a choice marked (−) takes out of it (R33, R36). A new project holds no item (R34): it starts with one column set and one list, and everything else is added by hand, or imported from another project's file ([UC-071](UC-071-load-a-project-file.md)). An item added shows on its side of the summary from then on, by itself.
+«رأس المال» is a revenue item as any other, its tables the people whose money it is: money coming in adds to a table, and a choice marked (−) takes out of it (R33, R36). A new project holds no item, no column set and no list (R34, R43): everything is added by hand, or imported from another project's file ([UC-071](UC-071-load-a-project-file.md)). An item added shows on its side of the summary from then on, by itself.
 
 ## Endpoints
 
@@ -32,14 +32,14 @@
 | `PUT /projects/{projectId}/categories/{categoryId}` with `{ name }` | `ManageStructure` | `200`; `400` `invalidName`; `404` |
 | `POST /projects/{projectId}/categories/{categoryId}/disable`, `/enable` | `ManageStructure` | `200`; `404` |
 | `DELETE /projects/{projectId}/categories/{categoryId}` | `ManageStructure` | `200`; `404`; `409` `categoryHasItems` while it holds an item |
-| `POST /projects/{projectId}/items` with `{ name, type, categoryId, tables: [{ name, setId, isContract, supplierId, value, isOpenValue }] }`, no `categoryId` for one standing alone | `ManageStructure`, and `ManageSettings` for a contract among them | `201` the item with its tables, at the end, all of it or nothing (R21); `400` `invalidName`, or a contract's refusals; `403` a contract without `ManageSettings`; `404` for a category or a set the project does not hold; `409` `itemOfOtherSide` or `tableNameTaken` |
+| `POST /projects/{projectId}/items` with `{ name, type, categoryId, tables: [{ name, setId, isContract, supplierId, value, isOpenValue }] }`, no `categoryId` for one standing alone | `ManageStructure`, and `ManageSettings` for a contract among them | `201` the item with its tables, at the end, all of it or nothing (R21); `400` `invalidName`, `setNeeded` for a table without columns (R44), or a contract's refusals; `403` a contract without `ManageSettings`; `404` for a category or a set the project does not hold; `409` `itemOfOtherSide` or `tableNameTaken` |
 | `PUT /projects/{projectId}/items/{itemId}/category` with `{ categoryId }`, none to stand alone | `ManageStructure` | `200`; `404`; `409` `itemOfOtherSide` |
 | `POST /projects/{projectId}/categories/{categoryId}/items/reorder` with `{ ids }` | `ManageStructure` | `200`; `400` `invalidOrder`; `404` |
 | `PUT /projects/{projectId}/items/{itemId}` with `{ name }` | `ManageStructure` | `200`; `400` `invalidName`; `404` |
 | `POST /projects/{projectId}/items/{itemId}/disable`, `/enable` | `ManageStructure` | `200`; `404` |
 | `GET /projects/{projectId}/items/{itemId}/tables` | `ReadProject` | `200` the item's tables the caller may see, in the order its sheet prints them: `{ id, name, kind, setId, count, contract }`, `kind` `table` or `contract`, `count` how many approved entries it holds; `404` |
-| `POST /projects/{projectId}/items/{itemId}/tables` with a table as above | `ManageStructure`, and `ManageSettings` for a contract | `201` its id, the table last; `400` `invalidName`, or a contract's refusals; `403`; `404` for an item or a set; `409` `tableNameTaken` |
-| `PUT /projects/{projectId}/items/{itemId}/tables/{tableId}` with a table as above | The same | `200`, its name and columns as typed, and ticked a contract its contractor and value; `409` `tableHasEntries` for a tick put on or taken off while an entry is in it (D30) |
+| `POST /projects/{projectId}/items/{itemId}/tables` with a table as above | `ManageStructure`, and `ManageSettings` for a contract | `201` its id, the table last; `400` `invalidName`, `setNeeded`, or a contract's refusals; `403`; `404` for an item or a set; `409` `tableNameTaken` |
+| `PUT /projects/{projectId}/items/{itemId}/tables/{tableId}` with a table as above | The same | `200`, its name and columns as typed, and ticked a contract its contractor and value; `400` `setNeeded`; `409` `tableHasEntries` for a tick put on or taken off while an entry is in it (D30) |
 | `DELETE /projects/{projectId}/items/{itemId}/tables/{tableId}` | The same | `200`; `404`; `409` `tableHasEntries`, an entry removed since among them (G16) |
 | `POST /projects/{projectId}/items/{itemId}/tables/{tableId}/own-columns` | `ManageStructure` | `200`, the table pointing at a copy of its set under its own name (AC-41.3); `404` |
 | `POST /projects/{projectId}/items/{itemId}/tables/reorder` with `{ ids }`, every table of the item | `ManageStructure` | `200`; `400` `invalidOrder`; `404` |
@@ -64,7 +64,8 @@ The tests are Go's: the structure's in `internal/structure`, those that need ent
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| R12, R14, R20, R34: a project starts with one column set and one list and no item; nothing is copied and nothing else is written in the code | `structure.Start` | `TestR193_R12_R20_R34_ANewProjectHoldsNoSheetAndAListAndASetOfItsOwn`, `TestUC012_R193_R12_R14_R34_AProjectHoldsItsFirstColumnSetAndNoSheetFromItsRegistration` |
+| R14, R20, R34, R43: a project starts with no item, no column set and no list; nothing is copied and none is written in the code | `projects.addWithManager` adds none | `TestR193_R34_R43_R44_ANewProjectHoldsNothingAndATableNeedsColumns`, `TestUC012_R193_R14_R34_R43_AProjectHoldsNoSheetColumnSetOrListFromItsRegistration` |
+| R44: a table, named or a contract, typed without a column set is refused `setNeeded` | `structure.refuseSet` | `TestR193_R34_R43_R44_ANewProjectHoldsNothingAndATableNeedsColumns`, `TestWeb_R193_R43_R44_ATableIsRefusedWhileTheProjectHasNoColumnSet` |
 | R18: an item is added to its side, in a category or standing alone, and shows in that side's summary by itself | `structure.AddItem`, `structure.Lines` | `TestR193_R18_ANewItemShowsOnItsSideByItself` |
 | R19: a main category is added to a side, renamed, ordered, stopped, and deleted while it holds no item; its line is its items' total | `structure.CreateCategory`, `structure.DeleteCategory` | `TestR193_R19_AMainCategoryIsAddedRenamedAndDeletedWhileItHoldsNoItem` |
 | R19: an item moves into or out of a category of its side at any time, and never into one of the other | `structure.MoveItem` | `TestR193_R19_AnItemMovesIntoAndOutOfACategoryOfItsSideAtAnyTime` |
@@ -80,7 +81,7 @@ The tests are Go's: the structure's in `internal/structure`, those that need ent
 | FR-38, R21: an item's side changes while no entry is in it, in the History table, old and new, and it is offered on its new side | `structure.ChangeItemSide` | `TestUC012_FR38_R193_R21_AnItemsSideChangesAndItIsOfferedOnItsNewSide`, `TestUC012_R193_FR38_G16_D30_WhatIsKeptInAnItemsTablesHoldsItsSideAndItsTables`, `TestBR33_AC03_1_AC04_1_WhoReadsAndChangesTheStructureOfTheirProjectAlone` |
 | AC-46.9: whether an item's tables show their percentages is kept with its History line | `structure.SetTablePercentages` | `TestAC46_9_AnItemsChoiceOfItsTablesSharesIsKeptWithItsHistoryLine` |
 | An item and its tables are added last and renamed in their place | `structure.AddItem`, `structure.AddTable` | `TestUC012_R193_R30_AnItemAndItsTablesAreAddedLastAndRenamedInTheirPlace` |
-| FR-05 as it copied a template, AC-05.2, redix-api #111: **retired** (redix-api #193 R12, R14), nothing is copied; read R12 above | | |
+| FR-05 as it copied a template, AC-05.2, redix-api #111: **retired** (redix-api #193 R14), nothing is copied; read R43 above | | |
 | The item types purchases, contractor payments, both, sale, VAT refund, other revenue and capital (FR-38, UC-068, #109): **retired** 3 Dec 2026 (redix-api #193 R21, R27, R33); read "How it fits together" | | |
 | A change in one project touches nothing else (BR-33) | Each project's own rows | `TestBR33_AC03_1_AC04_1_WhoReadsAndChangesTheStructureOfTheirProjectAlone` |
 | One project's route never reaches another's rows (BR-33) | `structure.ItemIn`, `structure.changeCategory` | `TestBR33_AC03_1_AC04_1_WhoReadsAndChangesTheStructureOfTheirProjectAlone` |

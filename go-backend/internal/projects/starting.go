@@ -8,12 +8,10 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/google/uuid"
 )
@@ -50,8 +48,8 @@ func started(request Start) (store.Project, []string, string) {
 	return store.Project{ID: uuid.Must(uuid.NewV7()), Name: name, StartDate: request.StartDate, Status: pendingApproval, Description: description}, units, ""
 }
 
-// addWithManager keeps a new project waiting for the admin, its first column set, its units and its manager's permissions, recording the project
-// as registered by its manager (ProjectsEndpoints.AddWithManager, redix-api #193 R12, R34).
+// addWithManager keeps a new project waiting for the admin, its units and its manager's permissions, recording the project as registered by its
+// manager (ProjectsEndpoints.AddWithManager). It holds no item, no column set and no list (redix-api #193 R34, R43).
 func addWithManager(ctx context.Context, q *store.Queries, project store.Project, units []string, managerID uuid.UUID, now moment.Moment) error {
 	err := q.AddProject(ctx, store.AddProjectParams{ID: project.ID, Name: project.Name, StartDate: project.StartDate, Status: project.Status, Description: project.Description})
 	if err != nil {
@@ -65,9 +63,6 @@ func addWithManager(ctx context.Context, q *store.Queries, project store.Project
 		if err := q.AddUnit(ctx, store.AddUnitParams{ID: uuid.Must(uuid.NewV7()), ProjectID: project.ID, Name: name, SortOrder: int64(place)}); err != nil {
 			return err
 		}
-	}
-	if err := structure.Start(changes.Change{Ctx: ctx, Q: q, ProjectID: project.ID, Actor: managerID, Now: now}); err != nil {
-		return err
 	}
 	return users.TickStarter(ctx, q, project.ID, managerID, now)
 }

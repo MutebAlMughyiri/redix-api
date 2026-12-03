@@ -3821,6 +3821,30 @@ func TestWeb_R193_R21_R24_R30_AnItemIsAddedWithItsTablesAContractsAmongThem(t *t
 	lacks(t, category, `id="item.table.0.contract"`)
 }
 
+// redix-api #193 R43, R44: in a new project, which has no column set, Add item offers none and refuses a table, named or a contract, keeping nothing; an
+// item without tables is added.
+func TestWeb_R193_R43_R44_ATableIsRefusedWhileTheProjectHasNoColumnSet(t *testing.T) {
+	w := newWorking(t)
+	_, answer := w.Ask("POST", "/projects", `{"name":"مشروع B","startDate":"2026-11-01","units":[]}`, w.token)
+	w.id = testapi.Field(answer, "id").(string)
+	w.path = "/projects/" + w.id
+	w.Ask("POST", w.path+"/approve", ``, w.Admin())
+	builder := w.supplier(`{"name":"مقاول أ"}`)
+	w.home()
+	form := w.browser.Send("GET", "/details/structure/item/new", nil).Body.String()
+	has(t, form, `<select id="item.table.0.set" name="set.0"></select>`)
+	for _, table := range []url.Values{{"name.0": {"مواد"}}, {"contract.0": {"on"}, "contractor.0": {builder}, "value.0": {"1000"}}} {
+		table["typed"], table["name"], table["side"], table["table"] = []string{"on"}, []string{"الحديد"}, []string{"expenses"}, []string{"0"}
+		refused := w.browser.Send("POST", "/structure/item/new/add", table).Body.String()
+		has(t, refused, `<p id="item.refusal" class="refusal" role="alert">لا توجد أعمدة لهذا الجدول. أضف مجموعة أعمدة أولًا، ثم اخترها.</p>`)
+	}
+	if kept := w.Count("SELECT count(*) FROM items WHERE project_id = ?", w.id); kept != 0 {
+		t.Errorf("a refused item was kept: %d", kept)
+	}
+	added := w.browser.Send("POST", "/structure/item/new/add", url.Values{"typed": {"on"}, "name": {"الحديد"}, "side": {"expenses"}}).Body.String()
+	has(t, added, `<dd id="item.tables">الجداول: 0</dd>`)
+}
+
 // redix-api #193 D29: a contract's tick is gray for whoever may not keep the settings, and so are Edit and Delete of a contract's table.
 func TestWeb_R193_D29_AContractsTickIsGrayForWhoeverMayNotKeepTheSettings(t *testing.T) {
 	w := newWorking(t)

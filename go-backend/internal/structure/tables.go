@@ -26,12 +26,21 @@ func SetTablePercentages(c changes.Change, itemID uuid.UUID, isOn bool) error {
 	return changeItem(c, itemID, func(item *Item) { item.ShowsTablePercentages = isOn })
 }
 
-// NextTable is a table of item named name with the columns of setID, after the item's tables (AC-46.8), not kept yet: NotFound for a set the project
-// does not hold. Where a named table and a contract each begin.
+// NextTable is a table of item named name with the columns of setID, after the item's tables (AC-46.8), not kept yet: refused as refuseSet says. Where a
+// named table and a contract each begin.
 func NextTable(c changes.Change, item Item, name string, setID uuid.UUID) (store.ItemTable, error) {
-	_, _, err := setIn(c, setID)
 	return store.ItemTable{ID: uuid.Must(uuid.NewV7()), ItemID: item.ID, Name: name, SetID: setID,
-		SortOrder: nextPlace(item.Tables, func(table Table) int64 { return table.SortOrder })}, err
+		SortOrder: nextPlace(item.Tables, func(table Table) int64 { return table.SortOrder })}, refuseSet(c, setID)
+}
+
+// refuseSet refuses setID as a table's columns: setNeeded (400) when none is chosen, as in a project that has no column set yet (R44); NotFound for a
+// set the project does not hold.
+func refuseSet(c changes.Change, setID uuid.UUID) error {
+	if setID == uuid.Nil {
+		return changes.Refuse(http.StatusBadRequest, setNeeded)
+	}
+	_, _, err := setIn(c, setID)
+	return err
 }
 
 // tableName is the name kept for tableID of item when name is typed: none for the item's own, which a table without a name shows, whatever the item is
@@ -70,9 +79,9 @@ func AddTable(c changes.Change, item Item, name string, setID uuid.UUID) (Table,
 
 // EditTable gives the table before of item the columns of setID, its entries keeping every value (R22, R23, G15), and the name typed when it is a
 // named one from now on: a contract shows its contractor's name. A table turned into a contract, or back, is given its new kind,
-// which tableHasEntries (409) refuses once an entry is in it (D30). Refused as tableName says; NotFound for a set the project does not hold.
+// which tableHasEntries (409) refuses once an entry is in it (D30). Refused as tableName and refuseSet say.
 func EditTable(c changes.Change, item Item, before Table, kind TableKind, name string, setID uuid.UUID) error {
-	if _, _, err := setIn(c, setID); err != nil {
+	if err := refuseSet(c, setID); err != nil {
 		return err
 	}
 	after := before

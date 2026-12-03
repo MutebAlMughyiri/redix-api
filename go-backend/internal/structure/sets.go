@@ -90,6 +90,12 @@ func refuseTaken[T any](rows []T, id uuid.UUID, name, code string, of func(T) (u
 
 func nameOfSet(row store.ColumnSet) (uuid.UUID, string) { return row.ID, row.Name }
 
+// FixedColumns is the two columns every set has, the entry's date and its amount (R7).
+func FixedColumns() []Column {
+	return []Column{{Key: NewKey(), Name: "التاريخ", Holds: EntryDate, IsRequired: true, ShowInReports: true},
+		{Key: NewKey(), Name: "المبلغ", Holds: EntryAmount, IsRequired: true, ShowInReports: true}}
+}
+
 // CreateSet adds the column set typed as name, with its two fixed columns, the entry's date and its amount (R7), as addSet does: the rule both
 // doors call. invalidName (400); setNameTaken (409).
 func CreateSet(c changes.Change, name string) (uuid.UUID, error) {
@@ -105,7 +111,7 @@ func CreateSet(c changes.Change, name string) (uuid.UUID, error) {
 }
 
 // AddSet adds the column set named name with columns, each in its order, after sets, the project's own: setNameTaken (409). The one way a set is
-// added, by hand, by a project file's import or with a new project.
+// added, by hand or by a project file's import.
 func AddSet(c changes.Change, sets []store.ColumnSet, name string, columns []Column) (uuid.UUID, error) {
 	if err := refuseTaken(sets, uuid.Nil, name, setNameTaken, nameOfSet); err != nil {
 		return uuid.Nil, err

@@ -6578,7 +6578,7 @@
                 }
               }
             },
-            "description": "Refused: invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownSupplier."
+            "description": "Refused: invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, setNeeded, unknownAttachment, unknownSupplier."
           },
           "404": {
             "content": {
@@ -6652,7 +6652,7 @@
                 }
               }
             },
-            "description": "Refused: invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownSupplier."
+            "description": "Refused: invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, setNeeded, unknownAttachment, unknownSupplier."
           },
           "404": {
             "content": {
@@ -8490,7 +8490,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownSupplier."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, setNeeded, unknownSupplier."
           },
           "404": {
             "content": {
@@ -9041,7 +9041,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownSupplier."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, setNeeded, unknownAttachment, unknownSupplier."
           },
           "404": {
             "content": {
@@ -9279,7 +9279,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownSupplier."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, setNeeded, unknownAttachment, unknownSupplier."
           },
           "404": {
             "content": {

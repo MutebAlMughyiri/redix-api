@@ -19,7 +19,7 @@ An amendment is an edit of the terms: the value, open value, unit price, quantit
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
 | `GET /projects/{projectId}/contracts` | `ReadProject` | `200` in the order added, disabled ones included, as `{ id, supplierName, itemName, setId, value, isOpenValue, unitPrice, quantity, notes, paid, remaining, remainingAfterApproval, isOverrun, standingWordKey, isActive }` |
-| `POST /projects/{projectId}/contracts` with `{ supplierId, itemId, setId, value, isOpenValue, unitPrice, quantity, notes }` | `ManageSettings` | `200`, `setId` its columns; `404` for a set the project does not hold; `400` `unknownSupplier`, `itemNotOffered`, `invalidValue`, `invalidUnitPrice`, `invalidQuantity` or `invalidNotes` |
+| `POST /projects/{projectId}/contracts` with `{ supplierId, itemId, setId, value, isOpenValue, unitPrice, quantity, notes }` | `ManageSettings` | `200`, `setId` its columns; `404` for a set the project does not hold; `400` `setNeeded` (redix-api #193 R44), `unknownSupplier`, `itemNotOffered`, `invalidValue`, `invalidUnitPrice`, `invalidQuantity` or `invalidNotes` |
 | `PUT /projects/{projectId}/contracts/{id}` with `{ setId, value, isOpenValue, unitPrice, quantity, notes }`, and `{ supplierId, itemId }` for any that is to change | `ManageSettings` | `200`; `400` for the terms and the parties, as above; `404`; `409` `contractHasPayments`, changing nothing |
 | `POST /projects/{projectId}/contracts/{id}/disable`, `.../enable` | `ManageSettings` | `200`; `404` |
 

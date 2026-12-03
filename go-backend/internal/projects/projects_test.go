@@ -151,9 +151,8 @@ func (a api) structureOf(project string) map[string]int {
 	}
 }
 
-// startsWith is what a new project holds (redix-api #193 R12, R34): no sheet, the column set and the list money in and out is asked with, and its general cash
-// supplier.
-var startsWith = map[string]int{"categories": 0, "items": 0, "tables": 0, "column sets": 1, "columns": 6, "lists": 1, "payment methods": 0, "general cash": 1}
+// startsWith is what a new project holds (redix-api #193 R34, R43): its general cash supplier alone.
+var startsWith = map[string]int{"categories": 0, "items": 0, "tables": 0, "column sets": 0, "columns": 0, "lists": 0, "payment methods": 0, "general cash": 1}
 
 func TestBR34_ApprovingAddsTheGeneralCashSupplierTellsTheManagerAndOpensThePermissions(t *testing.T) {
 	a := newAPI(t)
@@ -189,9 +188,9 @@ func TestBR34_ApprovingAddsTheGeneralCashSupplierTellsTheManagerAndOpensThePermi
 	}
 }
 
-// UC-012, redix-api #193 R12, R14, R34: a project holds its first column set and list, and no sheet, from its registration, whatever other projects hold - a registration names
-// no project to copy -; only its approval adds its general cash supplier.
-func TestUC012_R193_R12_R14_R34_AProjectHoldsItsFirstColumnSetAndNoSheetFromItsRegistration(t *testing.T) {
+// UC-012, redix-api #193 R14, R34, R43: a project holds no sheet, no column set and no list from its registration, whatever other projects hold - a registration names no project
+// to copy -; only its approval adds its general cash supplier.
+func TestUC012_R193_R14_R34_R43_AProjectHoldsNoSheetColumnSetOrListFromItsRegistration(t *testing.T) {
 	a := newAPI(t)
 	_, token := a.person("starter", false)
 	_, admin := a.person("admin", true)

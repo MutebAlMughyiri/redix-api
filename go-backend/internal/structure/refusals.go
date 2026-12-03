@@ -22,6 +22,7 @@ const (
 	signedListExists = "signedListExists"
 	setNameTaken     = "setNameTaken"
 	setInUse         = "setInUse"
+	setNeeded        = "setNeeded"
 	listNameTaken    = "listNameTaken"
 	choiceNameTaken  = "choiceNameTaken"
 	listInUse        = "listInUse"

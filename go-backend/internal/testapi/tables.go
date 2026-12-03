@@ -8,13 +8,13 @@ import (
 	"net/http"
 )
 
-// tables is the project file the tests' projects import (redix-api #193 R13): three column sets, one list, and main categories of both sides with
+// tables is the project file the tests' projects import (redix-api #193 R13): four column sets, two lists, and main categories of both sides with
 // their items, each of one table but for the contractors' payments (R12).
 //
 //go:embed tables.json
 var tables []byte
 
-// The column sets of a project the tests record in: of purchases, of a contract's payments, of revenue, and the capital's, which a new project has.
+// The column sets of a project the tests record in: of purchases, of a contract's payments, of revenue, and of the capital.
 const (
 	PurchasesSet = "أعمدة المشتريات"
 	PaymentsSet  = "أعمدة العقود"
@@ -31,7 +31,7 @@ func (a *API) ApprovedProject() (token, path string) {
 	return token, path
 }
 
-// NewProject is a project a new manager started and a new admin approved, holding what every new one does (R12): the manager's token and the
+// NewProject is a project a new manager started and a new admin approved, holding no item, set or list yet (R34, R43): the manager's token and the
 // project's path.
 func (a *API) NewProject() (token, path string) {
 	a.t.Helper()

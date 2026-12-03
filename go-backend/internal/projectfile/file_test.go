@@ -165,8 +165,8 @@ func TestAC57_1_R193_R13_AFileBringsItsMissingPartsAndEveryRowApprovedInTheManag
 	_, decider := allowed(a, id, "D", "ReadProject", "ApproveEntries")
 	body, contentType := a.Form("project.json", content(t), nil)
 	answered := a.EachCallFails("POST", "/projects/"+id+"/project-file", body, "Content-Type", contentType, "Authorization", "Bearer "+manager)
-	want := `{"adds":[{"part":"categories","count":3},{"part":"items","count":4},{"part":"tables","count":6},{"part":"columnSets","count":3},` +
-		`{"part":"columns","count":22},{"part":"lists","count":1},{"part":"choices","count":2},{"part":"paymentMethods","count":2},{"part":"suppliers","count":2},{"part":"actualBalances","count":1}],` +
+	want := `{"adds":[{"part":"categories","count":3},{"part":"items","count":4},{"part":"tables","count":6},{"part":"columnSets","count":4},` +
+		`{"part":"columns","count":28},{"part":"lists","count":2},{"part":"choices","count":4},{"part":"paymentMethods","count":2},{"part":"suppliers","count":2},{"part":"actualBalances","count":1}],` +
 		`"entries":8,"tables":6,"report":7}`
 	if answered.Code != 200 || strings.TrimSpace(answered.Body.String()) != want {
 		t.Fatalf("load: %d %s\nwant %s", answered.Code, answered.Body, want)

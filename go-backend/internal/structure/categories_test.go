@@ -67,28 +67,32 @@ func (a api) side(isRevenue bool) []string {
 	return names
 }
 
-// R12, R20, R34, D31: a new project holds no sheet, and the set money in and out is asked with: the date, the amount and what the project may change - a list of its own among them, which gives the amount its sign.
-func TestR193_R12_R20_R34_ANewProjectHoldsNoSheetAndAListAndASetOfItsOwn(t *testing.T) {
+// R20, R34, R43: a new project holds no sheet, no column set and no list. R44: a table typed without columns is refused, by itself, with its sheet and as a contract; a set the
+// project adds has the date and the amount alone, and its first table takes it.
+func TestR193_R34_R43_R44_ANewProjectHoldsNothingAndATableNeedsColumns(t *testing.T) {
 	a := api{API: testapi.New(t), t: t}
 	a.token, a.project = a.NewProject()
 	if expenses, revenue := a.side(false), a.side(true); len(expenses) != 0 || len(revenue) != 0 {
 		t.Errorf("it holds %q and %q", expenses, revenue)
 	}
-	sets, lists := a.rows("/column-sets"), a.rows("/lists")
-	if len(sets) != 1 || len(lists) != 1 || testapi.Field(sets[0], "name") != testapi.CapitalSet {
+	if sets, lists := a.rows("/column-sets"), a.rows("/lists"); len(sets) != 0 || len(lists) != 0 {
 		t.Errorf("sets %v, lists %v", sets, lists)
 	}
-	if got := a.chosen("نوع الحركة"); !slices.Equal(got, []string{"إضافة مبلغ:plus", "سحب مبلغ:minus"}) {
-		t.Errorf("its list: %q", got)
+	a.refused("POST", "/items", request(map[string]any{"name": "الحديد", "type": "expenses", "tables": []any{map[string]any{"name": "", "setId": uuid.Nil}}}), a.token, 400, "setNeeded")
+	if expenses := a.side(false); len(expenses) != 0 {
+		t.Errorf("a refused sheet was kept: %q", expenses)
 	}
-	columns := "/column-sets/" + testapi.Field(sets[0], "id").(string) + "/columns"
-	if got := each(a.rows(columns), "holds"); !slices.Equal(got, []string{"list", "description", "entryDate", "account", "file", "entryAmount"}) {
+	item := testapi.Field(a.changed("POST", "/items", `{"name":"الحديد","type":"expenses"}`, 201), "id").(string)
+	tables := "/items/" + item + "/tables"
+	none := request(map[string]any{"name": "مستودع", "setId": uuid.Nil})
+	a.refused("POST", tables, none, a.token, 400, "setNeeded")
+	set := testapi.Field(a.changed("POST", "/column-sets", `{"name":"أعمدتي"}`, 201), "id").(string)
+	if got := each(a.rows("/column-sets/"+set+"/columns"), "holds"); !slices.Equal(got, []string{"entryDate", "entryAmount"}) {
 		t.Errorf("its columns hold %q", got)
 	}
-	for _, removed := range []string{"نوع الحركة", "الوصف", "الحساب", "المرفق"} {
-		a.ask("DELETE", a.at(columns, removed), ``, 200)
-	}
-	a.ask("DELETE", "/lists/"+testapi.Field(lists[0], "id").(string), ``, 200)
+	a.ask("POST", tables, request(map[string]any{"name": "مستودع", "setId": set}), 201)
+	table := testapi.Field(a.rows(tables)[0], "id").(string)
+	a.refused("PUT", tables+"/"+table, none, a.token, 400, "setNeeded")
 }
 
 // R18: an item is of expenses or of revenue, and shows on its side at once, in a category or standing alone after the side's lines; a category of the
