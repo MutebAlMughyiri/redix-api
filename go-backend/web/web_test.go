@@ -3733,7 +3733,7 @@ func TestWeb_R174_UC012_CategoriesAndItemsChangeAsTheAppsDialogs(t *testing.T) {
 	w.browser.Send("POST", "/structure/item/"+poured+"/category", url.Values{"category": {""}})
 	has(t, w.browser.Send("POST", "/structure/item/"+poured+"/side", url.Values{"side": {"revenue"}}).Body.String(), `<dd id="item.side">إيرادات</dd>`)
 	w.sent(100)
-	has(t, w.browser.Send("POST", "/structure/item/"+w.item+"/side", url.Values{"side": {"revenue"}}).Body.String(), "هذا البند عليه قيود، فلا يتغيّر جانبه.")
+	has(t, w.browser.Send("POST", "/structure/item/"+w.item+"/side", url.Values{"side": {"revenue"}}).Body.String(), "هذا البند عليه قيود، أو قيود حُذفت بعد اعتمادها، فلا يتغيّر جانبه.")
 	has(t, w.browser.Send("POST", "/structure/item/"+poured+"/percentages", url.Values{"held": {"on"}}).Body.String(),
 		`<input id="categories.tablePercentages.input" type="checkbox" name="held" value="on" checked`)
 	if on := w.Count(`SELECT count(*) FROM items WHERE id = '` + poured + `' AND shows_table_percentages = 1`); on != 1 {
@@ -4400,7 +4400,7 @@ func TestWeb_R193_R22_R23_R24_ATableIsAddedChangedMovedAndRemovedAsTheAppsDialog
 	has(t, w.browser.Send("POST", one+"/edit", typed("name.0", "الدور الثاني")).Body.String(), `<h3 id="table.title">الدور الثاني</h3>`)
 	w.sent(100)
 	has(t, w.browser.Send("POST", page+"/"+w.table+"/edit", typed("contract.0", "on", "contractor.0", builder, "value.0", "1000")).Body.String(), "في هذا الجدول قيود")
-	has(t, w.browser.Send("POST", page+"/"+w.table+"/delete", nil).Body.String(), `<p id="table.refusal" class="refusal" role="alert">في هذا الجدول قيود`)
+	has(t, w.browser.Send("POST", page+"/"+w.table+"/delete", nil).Body.String(), `<p id="table.refusal" class="refusal" role="alert">في هذا الجدول قيود، أو قيود حُذفت بعد اعتمادها، فلا يُحذف ولا يتحوّل إلى عقد أو العكس.`)
 	order := w.idsIn("SELECT id FROM item_tables WHERE item_id = ? ORDER BY sort_order", w.item)
 	slices.Reverse(order)
 	w.browser.Send("POST", page+"/reorder", url.Values{"ids": {strings.Join(order, ",")}})
