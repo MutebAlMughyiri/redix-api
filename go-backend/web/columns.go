@@ -40,9 +40,8 @@ type columnsAsking struct {
 	refused          said
 }
 
-// path is the page that keeps the set's columns, and shownAt the one that draws them.
-func (s setShown) path() string    { return "/column-set/" + s.set.ID.String() }
-func (s setShown) shownAt() string { return "/tab/setColumns?set=" + s.set.ID.String() }
+// path is the page that keeps the set's columns, and draws them asking.
+func (s setShown) path() string { return "/column-set/" + s.set.ID.String() }
 
 // columnOf is the column with columnID, and whether the set has one.
 func (s setShown) columnOf(columnID uuid.UUID) (structure.Column, bool) {
@@ -141,23 +140,33 @@ func (s site) setOf(ctx context.Context, p page, setID uuid.UUID) (shown setShow
 	return setShown{set: sets[at], columns: columns[setID], lists: lists, today: s.today(p)}, true, nil
 }
 
-// columnsTab is a set's Columns in its tab (UC-013, redix-api #193 R45), opened from the set's panel, a table's or the form a table is asked in, asking
-// what its query says. A set the project does not hold leaves the tab empty.
+// columnsTab is a set's Columns in its tab (UC-013, redix-api #193 R45), opened from the set's panel or a table's. A set the project does not hold leaves
+// the tab empty.
 func (s site) columnsTab(r *http.Request, p page) (templ.Component, error) {
-	query := r.URL.Query()
-	setID, _ := uuid.Parse(query.Get("set"))
+	setID, _ := uuid.Parse(r.URL.Query().Get("set"))
 	shown, _, err := s.setOf(r.Context(), p, setID)
-	if err != nil || !p.mayShape() {
-		return columnsList(p, shown), err
+	return columnsList(p, shown), err
+}
+
+// askColumns draws a set's Columns again, asking what its query says (GET /column-set/{set}), and nothing beside them: the form a table is asked in, open
+// in the details panel, keeps what is typed (R57).
+func (s site) askColumns(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.shaper(w, r)
+	if !ok {
+		return
 	}
-	shown.asking.adding = query.Get("adding")
-	shown.asking.naming, _ = uuid.Parse(query.Get("naming"))
-	deleting, _ := uuid.Parse(query.Get("deleting"))
-	if column, found := shown.columnOf(deleting); found {
+	setID, _ := uuid.Parse(r.PathValue("set"))
+	shown, found, err := s.setOf(r.Context(), p, setID)
+	shown.asking.adding = r.Form.Get("adding")
+	shown.asking.naming, _ = uuid.Parse(r.Form.Get("naming"))
+	deleting, _ := uuid.Parse(r.Form.Get("deleting"))
+	if column, isOne := shown.columnOf(deleting); isOne && err == nil {
 		shown.asking.deleting = deleting
 		shown.asking.question, err = s.removeQuestion(r.Context(), p, shown, column)
 	}
-	return columnsList(p, shown), err
+	if answeredFound(w, r, found, err) {
+		draw(w, r, http.StatusOK, columnsList(p, shown))
+	}
 }
 
 // columnAsked is the set a column's page is about and the column its path names, an empty one for a new one; ok false once answered 404 for a set

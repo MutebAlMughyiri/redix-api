@@ -43,7 +43,7 @@ templ tableFields(p page, form tableForm) {
 						<input id={ form.idOf(at, "name") } name={ "name." + strconv.Itoa(at) } maxlength={ strconv.Itoa(naming.MaxLength) } value={ table.name } placeholder={ form.itemName }/>
 					</div>
 				}
-				@setField(p, setChoice{id: form.idOf(at, "set"), name: "set." + strconv.Itoa(at), offeredName: form.itemName, sets: form.sets, chosen: table.setID})
+				@setField(p, setChoice{id: form.idOf(at, "set"), name: "set." + strconv.Itoa(at), itemName: form.itemName, sets: form.sets, chosen: table.setID})
 			</fieldset>
 		}
 		if form.isList {
@@ -66,7 +66,7 @@ templ setField(p page, f setChoice) {
 		}
 		if f.isNaming {
 			<span id={ f.id + ".newSet" } class="pair">
-				<input id={ f.id + ".newName" } name="newSet" maxlength={ strconv.Itoa(naming.MaxLength) } value={ f.offeredName } aria-label={ p.words.Of("columnSets.name") } autofocus hx-on:keydown="if (event.key === 'Enter') { event.preventDefault(); this.nextElementSibling.click() }"/>
+				<input id={ f.id + ".newName" } name="newSet" maxlength={ strconv.Itoa(naming.MaxLength) } value={ f.newName } aria-label={ p.words.Of("columnSets.name") } autofocus hx-on:keydown="if (event.key === 'Enter') { event.preventDefault(); this.nextElementSibling.click() }"/>
 				<button id={ f.id + ".newSave" } class="primary small" type="button" hx-post="/set-field" hx-encoding="application/x-www-form-urlencoded" hx-params={ "field,of,offered,newSet," + f.name } { f.asks()... }>{ p.words.Of("columns.save") }</button>
 				<button id={ f.id + ".newCancel" } class="quiet-button" type="button" hx-get="/set-field" hx-include="closest div" { f.asks()... }>{ p.words.Of("common.cancel") }</button>
 			</span>

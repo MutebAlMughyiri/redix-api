@@ -148,14 +148,14 @@ func (s site) tableFormOf(ctx context.Context, p page, asked tableForm, form url
 	return asked, err
 }
 
-// setChoice is a form's choice of a table's columns: its id, the name of its field, the name a new set is offered, the project's sets, the one
-// chosen, whether a new one's name is being asked, and why it was refused.
+// setChoice is a form's choice of a table's columns: its id, the name of its field, its item's name, which a new set is offered when nothing else names
+// it, the project's sets, the one chosen, whether a new one's name is being asked, what that name begins as, and why it was refused.
 type setChoice struct {
-	id, name, offeredName string
-	sets                  []structure.Set
-	chosen                uuid.UUID
-	isNaming              bool
-	refusal               string
+	id, name, itemName, newName string
+	sets                        []structure.Set
+	chosen                      uuid.UUID
+	isNaming                    bool
+	refusal                     string
 }
 
 // newWord is the word of the button a new set is made with: the first one the project has, or another.
@@ -168,7 +168,7 @@ func (f setChoice) newWord() string {
 
 // asks is what each of the choice's buttons sends of it.
 func (f setChoice) asks() templ.Attributes {
-	asked, _ := json.Marshal(map[string]string{"field": f.id, "of": f.name, "offered": f.offeredName})
+	asked, _ := json.Marshal(map[string]string{"field": f.id, "of": f.name, "offered": f.itemName})
 	return templ.Attributes{"hx-vals": string(asked)}
 }
 
@@ -188,7 +188,8 @@ func (s site) setField(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 		return
 	}
-	f.offeredName = cmp.Or(strings.TrimSpace(r.Form.Get(strings.Replace(f.name, "set", "name", 1))), strings.TrimSpace(r.Form.Get("name")), item.Name, r.Form.Get("offered"))
+	f.itemName = cmp.Or(item.Name, r.Form.Get("offered"))
+	f.newName = cmp.Or(strings.TrimSpace(r.Form.Get(strings.Replace(f.name, "set", "name", 1))), strings.TrimSpace(r.Form.Get("name")), f.itemName)
 	if r.Method == http.MethodPost {
 		var answer said
 		answer, err = s.shape(r, p, "columnSets", func(c changes.Change) error {
@@ -199,7 +200,7 @@ func (s site) setField(w http.ResponseWriter, r *http.Request) {
 			return err
 		})
 		if f.refusal, f.isNaming = answer.refusal, answer.refusal != ""; f.isNaming {
-			f.offeredName = r.PostFormValue("newSet")
+			f.newName = r.PostFormValue("newSet")
 		}
 	}
 	sets, setsErr := structure.SetsOf(r.Context(), s.Database.Queries(), p.project.ID)

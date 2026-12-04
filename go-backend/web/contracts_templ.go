@@ -1380,7 +1380,7 @@ func contractForm(p page, editing contracts.View, typed contractTyped, contracto
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = setField(p, setChoice{id: "contracts.set", name: "set", offeredName: editing.ItemName, sets: sets, chosen: typed.set}).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = setField(p, setChoice{id: "contracts.set", name: "set", itemName: editing.ItemName, sets: sets, chosen: typed.set}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

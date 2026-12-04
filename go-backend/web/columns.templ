@@ -70,7 +70,7 @@ templ columnRows(p page, shown setShown) {
 							if shown.asking.naming == column.ID {
 								@columnNameForm(p, shown, column)
 							} else {
-								<button id={ "columns.name." + column.ID.String() } class="name-button" type="button" title={ p.words.Of("categories.rename") } hx-get={ shown.shownAt() + "&naming=" + column.ID.String() } disabled?={ !p.mayShape() }>{ column.Name }</button>
+								<button id={ "columns.name." + column.ID.String() } class="name-button" type="button" title={ p.words.Of("categories.rename") } hx-get={ shown.path() + "?naming=" + column.ID.String() } disabled?={ !p.mayShape() }>{ column.Name }</button>
 							}
 							if column.Holds.IsFixed() {
 								<span id={ "columns.chip." + column.ID.String() } class="chip" title={ p.words.Of("columns.fixedColumn") }>{ p.words.Of("columns.fixed") }</span>
@@ -82,14 +82,14 @@ templ columnRows(p page, shown setShown) {
 								<input type="hidden" name="name" value={ column.Name }/>
 								@columnSwitch(p, shown, column, "required", column.IsRequired, p.words.Of("columns.required"))
 								@columnSwitch(p, shown, column, "reports", column.ShowInReports, p.words.Of("columns.inReports"))
-								<button id={ "columns.delete." + column.ID.String() } class="remove" type="button" aria-label={ p.words.Of("swipe.remove") } hx-get={ shown.shownAt() + "&deleting=" + column.ID.String() } disabled?={ !p.mayShape() }>✕</button>
+								<button id={ "columns.delete." + column.ID.String() } class="remove" type="button" aria-label={ p.words.Of("swipe.remove") } hx-get={ shown.path() + "?deleting=" + column.ID.String() } disabled?={ !p.mayShape() }>✕</button>
 							}
 						</td>
 					</tr>
 					if shown.asking.deleting == column.ID {
 						<tr id="columns.question">
 							<td id="columns.questionCell" colspan="2">
-								@askedFirst(p, "column", "[id='web.content']", shown.path()+"/"+column.ID.String()+"/delete", shown.shownAt(), shown.asking.question...)
+								@askedFirst(p, "column", "[id='web.content']", shown.path()+"/"+column.ID.String()+"/delete", shown.path(), shown.asking.question...)
 							</td>
 						</tr>
 					}
@@ -118,7 +118,7 @@ templ columnNameForm(p page, shown setShown, column structure.Column) {
 			<input type="hidden" name="reports" value="on"/>
 		}
 		<button id="columns.nameSave" class="primary small" type="submit">{ p.words.Of("columns.save") }</button>
-		<button id="columns.nameCancel" class="quiet-button" type="button" hx-get={ shown.shownAt() }>{ p.words.Of("common.cancel") }</button>
+		<button id="columns.nameCancel" class="quiet-button" type="button" hx-get={ shown.path() }>{ p.words.Of("common.cancel") }</button>
 	</form>
 }
 
@@ -136,7 +136,7 @@ templ columnAdders(p page, shown setShown) {
 		<p id="columns.values.label" class="hint">{ p.words.Of("columns.holdsValues") }</p>
 		<span id="columns.values" class="adds">
 			for _, holds := range columnValues {
-				<button id={ "columns.add." + holds.Name() } class="quiet-button" type="button" hx-get={ shown.shownAt() + "&adding=" + holds.Name() } disabled?={ !p.mayShape() }>{ p.words.Of(holdsWord(holds)) }</button>
+				<button id={ "columns.add." + holds.Name() } class="quiet-button" type="button" hx-get={ shown.path() + "?adding=" + holds.Name() } disabled?={ !p.mayShape() }>{ p.words.Of(holdsWord(holds)) }</button>
 			}
 		</span>
 		for _, holds := range columnValues {
@@ -146,7 +146,7 @@ templ columnAdders(p page, shown setShown) {
 					<input type="hidden" name="reports" value="on"/>
 					<input id="columns.newName" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ shown.asking.name } placeholder={ p.words.Of("columns.name") } aria-label={ p.words.Of("columns.name") } autofocus/>
 					<button id="columns.addSave" class="primary small" type="submit">{ p.words.Of("columns.new") }</button>
-					<button id="columns.addCancel" class="quiet-button" type="button" hx-get={ shown.shownAt() }>{ p.words.Of("common.cancel") }</button>
+					<button id="columns.addCancel" class="quiet-button" type="button" hx-get={ shown.path() }>{ p.words.Of("common.cancel") }</button>
 				</form>
 			}
 		}
@@ -155,14 +155,14 @@ templ columnAdders(p page, shown setShown) {
 			for _, list := range shown.lists {
 				@columnAdd(p, shown, list.ID.String(), list.Name, shown.offers(list))
 			}
-			<button id="columns.add.list" class="quiet-button" type="button" hx-get={ shown.shownAt() + "&adding=" + structure.List.Name() } disabled?={ !p.mayShape() }>{ "＋ " + p.words.Of("lists.new") }</button>
+			<button id="columns.add.list" class="quiet-button" type="button" hx-get={ shown.path() + "?adding=" + structure.List.Name() } disabled?={ !p.mayShape() }>{ "＋ " + p.words.Of("lists.new") }</button>
 		</span>
 		if shown.asking.adding == structure.List.Name() {
 			<form id="columns.listForm" class="details-form" hx-post={ shown.path() + "/list" }>
 				@listFields(p, "columns.list", shown.asking.name, shown.asking.choices)
 				<span id="columns.listActions" class="details-actions">
 					<button id="columns.listSave" class="primary small" type="submit">{ p.words.Of("lists.new") }</button>
-					<button id="columns.listCancel" class="quiet-button" type="button" hx-get={ shown.shownAt() }>{ p.words.Of("common.cancel") }</button>
+					<button id="columns.listCancel" class="quiet-button" type="button" hx-get={ shown.path() }>{ p.words.Of("common.cancel") }</button>
 				</span>
 			</form>
 		}

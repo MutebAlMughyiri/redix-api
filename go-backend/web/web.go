@@ -168,6 +168,7 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("GET /set-field", s.setField)
 	mux.HandleFunc("POST /set-field", s.setField)
 	mux.HandleFunc("GET /list-choice", s.choiceField)
+	mux.HandleFunc("GET /column-set/{set}", s.askColumns)
 	mux.HandleFunc("POST /column-set/{set}/list", s.addListColumn)
 	mux.HandleFunc("POST /column-set/{set}/{id}/{action}", s.keepColumn)
 	mux.HandleFunc("POST /column-set/{set}/reorder", s.reorderColumns)

@@ -4057,7 +4057,7 @@ func TestWeb_R174_UC013_R193_R45_ColumnsListAsTheAppsPage(t *testing.T) {
 	has(t, list, `<tbody id="columns.rows" data-reorder="/column-set/`+set+`/reorder">`)
 	for name, line := range map[string]string{"الوصف": "الوصف", "المورد": "الموردون", "سعر الحبة": "مبلغ", "نوع القيد": "قائمة اختيار: نوع القيد", "طريقة الدفع": "طرق الدفع"} {
 		id := w.Column(w.token, w.path, testapi.PurchasesSet, name)["id"].(string)
-		has(t, list, `<button id="columns.name.`+id+`" class="name-button" type="button" title="إعادة تسمية" hx-get="/tab/setColumns?set=`+set+`&amp;naming=`+id+`">`+name+`</button>`)
+		has(t, list, `<button id="columns.name.`+id+`" class="name-button" type="button" title="إعادة تسمية" hx-get="/column-set/`+set+`?naming=`+id+`">`+name+`</button>`)
 		has(t, list, `<small id="columns.details.`+id+`" class="hint">`+line+`</small>`)
 		has(t, list, `<input id="columns.required.`+id+`.input" type="checkbox" name="required" value="on" hx-post="/column-set/`+set+`/`+id+`/edit" hx-trigger="change">`)
 		has(t, list, `<input id="columns.reports.`+id+`.input" type="checkbox" name="reports" value="on" checked hx-post="/column-set/`+set+`/`+id+`/edit" hx-trigger="change">`)
@@ -4098,9 +4098,13 @@ func TestWeb_R174_UC013_R193_R51_R52_R56_AColumnIsAddedRenamedSwitchedAndDeleted
 	_, list := w.Ask("POST", w.path+"/lists", `{"name":"الدرجة","choices":["أولى"]}`, w.token)
 	grades := testapi.Field(list, "id").(string)
 	has(t, w.browser.Send("GET", tab, nil).Body.String(), `<button id="columns.add.`+grades+`" class="quiet-button" type="submit">الدرجة</button>`)
-	asking := w.browser.Send("GET", tab+"&adding=text", nil).Body.String()
+	asking := w.browser.Send("GET", page+"?adding=text", nil).Body.String()
 	has(t, asking, `<form id="columns.addForm" class="pair" hx-post="`+page+`/new/add">`)
 	has(t, asking, `<input type="hidden" name="holds" value="text">`)
+	lacks(t, asking, `id="web.details"`)
+	if code := w.browser.Send("GET", "/column-set/"+uuid.NewString()+"?adding=text", nil).Code; code != http.StatusNotFound {
+		t.Errorf("a set the project does not hold: %d", code)
+	}
 	refused := w.browser.Send("POST", page+"/new/add", url.Values{"name": {" "}, "holds": {"number"}}).Body.String()
 	has(t, refused, `<p id="columns.refusal" class="refusal" role="alert">أدخل اسماً من 1 إلى 100 حرف.</p>`)
 	has(t, refused, `<input type="hidden" name="holds" value="number">`)
@@ -4114,7 +4118,7 @@ func TestWeb_R174_UC013_R193_R51_R52_R56_AColumnIsAddedRenamedSwitchedAndDeleted
 	if at, last := strings.Index(added, `id="columns.row.`+note+`"`), strings.Index(added, `id="columns.row.`+amount+`"`); at < 0 || at > last {
 		t.Errorf("the new column goes before the amount, the last: %d, %d", at, last)
 	}
-	naming := w.browser.Send("GET", tab+"&naming="+note, nil).Body.String()
+	naming := w.browser.Send("GET", page+"?naming="+note, nil).Body.String()
 	has(t, naming, `<input id="columns.name" name="name" required maxlength="100" value="الملاحظة" aria-label="اسم العمود" autofocus>`)
 	renamed := w.browser.Send("POST", page+"/"+note+"/edit", url.Values{"name": {"ملاحظة"}, "required": {"on"}}).Body.String()
 	has(t, renamed, `>ملاحظة</button>`)
@@ -4126,12 +4130,12 @@ func TestWeb_R174_UC013_R193_R51_R52_R56_AColumnIsAddedRenamedSwitchedAndDeleted
 	if linked := w.Column(w.token, w.path, testapi.PurchasesSet, "الدرجة"); linked["listId"] != grades {
 		t.Errorf("the list's column: %v", linked)
 	}
-	question := w.browser.Send("GET", tab+"&deleting="+note, nil).Body.String()
+	question := w.browser.Send("GET", page+"?deleting="+note, nil).Body.String()
 	has(t, question, `<p id="column.deleteQuestion.0" class="section-title">حذف «ملاحظة»؟ يُحذف من الجداول (`+strconv.Itoa(w.Count("SELECT count(*) FROM item_tables WHERE set_id = ?", set))+`)، وتُحذف قيمته من القيود (0). يبقى ما كان في السجل.</p>`)
-	has(t, question, `<button id="column.deleteCancel" class="quiet-button" type="button" hx-get="`+tab+`" hx-target="[id=&#39;web.content&#39;]">`)
+	has(t, question, `<button id="column.deleteCancel" class="quiet-button" type="button" hx-get="`+page+`" hx-target="[id=&#39;web.content&#39;]">`)
 	lacks(t, w.browser.Send("POST", page+"/"+note+"/delete", nil).Body.String(), `id="columns.row.`+note+`"`)
 	supplier := w.Column(w.token, w.path, testapi.PurchasesSet, "المورد")["id"].(string)
-	has(t, w.browser.Send("GET", tab+"&deleting="+supplier, nil).Body.String(),
+	has(t, w.browser.Send("GET", page+"?deleting="+supplier, nil).Body.String(),
 		`<p id="column.deleteQuestion.0" class="section-title">حذف «المورد»؟ لن يُسأل عنه ولن يُطبع. القيود المسجلة (0) تبقى على حالها.</p>`)
 	for _, name := range []string{"التاريخ", "نوع الحركة", "الحساب", "التكلفة"} {
 		fixed := w.Column(w.token, w.path, testapi.PurchasesSet, name)["id"].(string)
@@ -4164,7 +4168,7 @@ func TestWeb_R193_R53_AListIsMadeWithItsChoicesWhereItsColumnIsAdded(t *testing.
 	w.home()
 	set := w.SetID(w.token, w.path, testapi.PurchasesSet)
 	path := "/column-set/" + set + "/list"
-	form := w.browser.Send("GET", "/tab/setColumns?set="+set+"&adding=list", nil).Body.String()
+	form := w.browser.Send("GET", "/column-set/"+set+"?adding=list", nil).Body.String()
 	has(t, form, `<form id="columns.listForm" class="details-form" hx-post="`+path+`">`)
 	has(t, form, `<input id="columns.list.choice.1" name="choice" maxlength="100" value="" aria-label="اسم الخيار">`)
 	lacks(t, form, `id="columns.list.choice.2"`)
@@ -4212,6 +4216,10 @@ func TestWeb_R193_R46_R57_R58_ASetIsAddedWhereATableIsAskedItsColumns(t *testing
 	back := w.browser.Send("GET", "/set-field?"+typed.Encode(), nil).Body.String()
 	has(t, back, `<button id="item.table.0.set.new"`)
 	has(t, back, `value="`+typed.Get("set.0")+`" selected>`)
+	unnamed := url.Values{"field": {"table.0.set"}, "of": {"set.0"}, "offered": {"التسليح"}, "name.0": {"مستودع"}}
+	has(t, w.browser.Send("GET", "/set-field?"+unnamed.Encode(), nil).Body.String(), `&#34;offered&#34;:&#34;التسليح&#34;`)
+	unnamed.Set("name.0", "")
+	has(t, w.browser.Send("GET", "/set-field?naming=on&"+unnamed.Encode(), nil).Body.String(), `value="التسليح" aria-label="`)
 	typed.Set("newSet", testapi.PurchasesSet)
 	refused := w.browser.Send("POST", "/set-field", typed).Body.String()
 	has(t, refused, `<p id="item.table.0.set.refusal" class="refusal" role="alert">توجد مجموعة بهذا الاسم.</p>`)
@@ -4309,7 +4317,7 @@ func TestWeb_R174_UC013_ColumnsAreForWhoeverShapesTheStructure(t *testing.T) {
 		}
 	}
 	w.home()
-	w.eachCallFails(url.Values{"name": {"الملاحظة"}, "holds": {"text"}, "ids": {w.item}}, "GET /tab/setColumns?set="+set, "GET /tab/setColumns?set="+set+"&deleting="+column,
+	w.eachCallFails(url.Values{"name": {"الملاحظة"}, "holds": {"text"}, "ids": {w.item}}, "GET /tab/setColumns?set="+set, "GET /column-set/"+set+"?deleting="+column,
 		"POST /column-set/"+set+"/new/add", "POST /column-set/"+set+"/reorder", "POST /column-set/"+set+"/"+column+"/delete")
 	if code, answer := w.Ask("POST", w.path+"/close", ``, w.token); code >= 300 {
 		t.Fatalf("closing: %d %v", code, answer)
