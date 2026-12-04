@@ -100,8 +100,8 @@ var neverKept = []string{"Database__Path"}
 // Dev, which Patrol signs in on without end, the codes' rations lifted. Dev and QA each keep their own
 // database file, Redix{Environment}.db, as each had its own database; Prod is the published server, answering HTTPS on its domain itself
 // (#145 D1) and keeping its database and files under /var/lib/redix/prod and its certificate in /var/lib/redix/certificates, which the server's
-// qa and dev instances share (#145 D-R25), as deploy/setup.sh lays them out; its ports are its server's own, REDIX_Urls in /etc/redix/prod.env,
-// where the firewall reads them too. Its secrets are the server's own, in /etc/redix/prod.env (deploy/prod.env.example).
+// qa and dev instances share (#145 D-R25), as deploy/setup.sh lays them out; its ports are its server's own, REDIX_Urls in its database (#186),
+// where the firewall reads them too. Its secrets are the server's own, in its database too (deploy/prod.env.example).
 // A variable set in the environment wins over all of it.
 var named = map[string]map[string]string{
 	"Dev": {"Urls": "http://127.0.0.1:5010", "Web__Urls": "http://127.0.0.1:5020", "EmailCodes__PermitsPerHour": "100000", "EmailCodes__PerAddressAnHour": "100000",
