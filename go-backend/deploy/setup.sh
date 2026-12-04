@@ -66,14 +66,11 @@ for instance in "${instances[@]}"; do
   install -d -m 750 -o redix -g redix "/var/lib/redix/$instance" "/var/lib/redix/$instance/attachments"
   printf 'REDIX_Environment=%s\nREDIX_Database__Path=/var/lib/redix/%s/redix.db\n' "${environment_of[$instance]}" "$instance" > "$work/$instance.start"
   mapfile -t start < "$work/$instance.start"
-  # What the instance's settings file held before #186, then a filled one beside deploy/ (a new server, or a value to change), each kept in
-  # the database (D4); the filled one is deleted once kept.
-  for file in "/etc/redix/$instance.env" "$here/$instance.env"; do
-    if [[ -s $file ]]; then
-      tr -d '\r' < "$file" | runuser -u redix -- env "${start[@]}" "$(program "$instance")" settings import
-      restarts[$instance]=true
-    fi
-  done
+  # A filled settings file beside deploy/ (a new server, or a value to change) is kept in the database (D4), then deleted.
+  if [[ -s $here/$instance.env ]]; then
+    tr -d '\r' < "$here/$instance.env" | runuser -u redix -- env "${start[@]}" "$(program "$instance")" settings import
+    restarts[$instance]=true
+  fi
   rm -f "$here/$instance.env"
   installs "$work/$instance.start" "/etc/redix/$instance.env" 600 && restarts[$instance]=true
   runuser -u redix -- env "${start[@]}" "$(program "$instance")" settings export > "$work/$instance.env"
