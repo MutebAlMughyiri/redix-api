@@ -90,21 +90,9 @@ func columnOf(column entries.ReportColumn) statement.Column {
 	}
 	printed := statement.Column{Header: column.Name, Kind: kind, AllowsBlank: !column.IsRequired, IsFile: column.Holds == structure.File}
 	for _, choice := range column.Choices {
-		printed.Choices = append(printed.Choices, statement.Choice{Name: choice.Name, Sign: signText(choice.Sign)})
+		printed.Choices = append(printed.Choices, choice.Name)
 	}
 	return printed
-}
-
-// signText is a choice's sign as the workbook writes it: + or −, nothing for none.
-func signText(sign structure.Sign) string {
-	switch sign {
-	case structure.Plus:
-		return "+"
-	case structure.Minus:
-		return "−"
-	default:
-		return ""
-	}
 }
 
 // cellOf is a value as its cell holds it: a day, a number, or the text kept; nil when none was given.

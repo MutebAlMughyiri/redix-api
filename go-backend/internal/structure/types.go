@@ -7,8 +7,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
-// The structure's fixed words: an item's type, a table's kind, what a column holds and a list choice's sign, written and read by name (R11 of
-// redix-api #111, redix-api #148).
+// The structure's fixed words: an item's type, a table's kind and what a column holds, written and read by name (R11 of redix-api #111,
+// redix-api #148).
 
 // ItemType is the side of the summary an item is on, expenses or revenue (ItemType, FR-38, redix-api #193 R21, R33). What can be recorded in an item
 // is its tables' to say.
@@ -91,13 +91,14 @@ const (
 	PaymentMethod
 	Agreement
 	File
+	Movement
 )
 
-var holds = web.Enum{"text", "number", "money", "date", "list", "entryDate", "entryAmount", "description", "supplier", "account", "paymentMethod", "agreement", "file"}
+var holds = web.Enum{"text", "number", "money", "date", "list", "entryDate", "entryAmount", "description", "supplier", "account", "paymentMethod", "agreement", "file", "movement"}
 
-// OfferedHolds are what a person chooses a new column to hold, in the order the choice lists them: all but the date and the amount, which every
-// set has (R7).
-var OfferedHolds = []Holds{Text, Number, Money, Date, List, Description, Supplier, Account, PaymentMethod, Agreement, File}
+// OfferedHolds are what a person chooses a new column to hold, in the order the choice lists them: all but the fixed
+// ones, which every set has (R7, R47, R60).
+var OfferedHolds = []Holds{Text, Number, Money, Date, List, Description, Supplier, PaymentMethod, Agreement, File}
 
 // Name is what it holds by its name, as the API writes it and the app's words key it.
 func (h Holds) Name() string { return holds[h] }
@@ -121,30 +122,8 @@ func (h *Holds) UnmarshalJSON(data []byte) error {
 // IsValue says whether an entry keeps the column's value under its key, so removing the column takes the value off the entry (D2).
 func (h Holds) IsValue() bool { return h <= List }
 
-// IsFixed says whether every set has a column holding it, renamed and moved and never removed: the entry's date and amount (R7, BR-20).
-func (h Holds) IsFixed() bool { return h == EntryDate || h == EntryAmount }
-
-// Sign is the sign a list's choice gives the amount of the entry that chooses it (ChoiceSign, redix-api #129).
-type Sign int64
-
-// The signs a choice gives its entry: none, plus and minus.
-const (
-	Unsigned Sign = iota
-	Plus
-	Minus
-)
-
-var signs = web.Enum{"none", "plus", "minus"}
-
-// Name is the sign's name, as the API writes it and the app's words key it.
-func (s Sign) Name() string { return signs[s] }
-
-// MarshalJSON writes the sign by its name.
-func (s Sign) MarshalJSON() ([]byte, error) { return signs.Write(int64(s)) }
-
-// UnmarshalJSON reads the sign by its name or its number.
-func (s *Sign) UnmarshalJSON(data []byte) error {
-	value, err := signs.Read(data)
-	*s = Sign(value)
-	return err
+// IsFixed says whether every set has a column holding it, renamed and moved and never removed: the entry's date, its movement type, its
+// account and its amount (R7, R47, R60, BR-20).
+func (h Holds) IsFixed() bool {
+	return h == EntryDate || h == Movement || h == Account || h == EntryAmount
 }

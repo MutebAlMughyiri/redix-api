@@ -32,7 +32,7 @@ func (a project) itemOf(itemType structure.ItemType) (item, table string) {
 // is the entry's id.
 func (a project) sent(item, table string, amount int) string {
 	a.t.Helper()
-	body := map[string]any{"id": uuid.Must(uuid.NewV7()), "itemId": item, "tableId": table, "date": a.Clock.Now().Format("2006-01-02"), "amount": amount,
+	body := map[string]any{"id": uuid.Must(uuid.NewV7()), "itemId": item, "tableId": table, "date": a.Clock.Now().Format("2006-01-02"), "movement": "plus", "amount": amount,
 		"accountId": a.account, "description": "", "columnValues": map[string]string{}, "submit": true}
 	if item == a.item {
 		body["paymentMethodId"] = a.method
@@ -180,7 +180,7 @@ func TestAC44_1_R348_ApprovingAPurchaseApprovesTheWaitingSupplierItNames(t *test
 		t.Fatalf("the field's supplier: %v, status %d, want waiting", err, status)
 	}
 	body, _ := json.Marshal(map[string]any{"id": uuid.Must(uuid.NewV7()), "itemId": a.item, "tableId": a.table, "date": a.Clock.Now().Format("2006-01-02"),
-		"amount": 120, "accountId": a.account, "paymentMethodId": a.method, "supplierId": supplier, "description": "", "columnValues": map[string]string{}, "submit": true})
+		"movement": "plus", "amount": 120, "accountId": a.account, "paymentMethodId": a.method, "supplierId": supplier, "description": "", "columnValues": map[string]string{}, "submit": true})
 	code, answer := a.Ask("POST", a.path+"/entries", string(body), field)
 	if code != 201 {
 		t.Fatalf("the purchase: %d %v", code, answer)

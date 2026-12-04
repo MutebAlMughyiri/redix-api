@@ -15,7 +15,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// A project's own lists, which its columns offer: each choice named, with the sign it gives the amount, and stopped rather than deleted, so an
+// A project's own lists, which its columns offer: each choice named, and stopped rather than deleted, so an
 // entry never points at nothing (UC-013, FR-41, redix-api #193 R9, D4).
 
 // ProjectList is one of a project's lists with its choices in order, as the app's Lists shows it and the web's.
@@ -28,7 +28,6 @@ type ProjectList struct {
 // ChoiceRequest is a choice as the app sends it, new or edited; a new one is offered whatever IsOffered says.
 type ChoiceRequest struct {
 	Name      string `json:"name"`
-	Sign      Sign   `json:"sign,omitzero"`
 	IsOffered bool   `json:"isOffered,omitzero"`
 }
 
@@ -58,13 +57,20 @@ func listIn(c changes.Change, listID uuid.UUID) (store.List, []store.List, error
 
 func nameOfList(row store.List) (uuid.UUID, string) { return row.ID, row.Name }
 
-// CreateList adds the list typed as name, with no choices yet, as addList does: the rule both doors call. invalidName (400); listNameTaken (409).
-func CreateList(c changes.Change, name string) (uuid.UUID, error) {
+// CreateList adds the list typed as name with its choices, in order, all of it or nothing (R53), as addList does: the rule both doors call. The
+// refusals of AddList and AddChoice.
+func CreateList(c changes.Change, name string, choices []string) (uuid.UUID, error) {
 	named, ok := naming.Named(name)
 	if !ok {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, naming.Invalid)
 	}
-	return AddList(c, named)
+	id, err := AddList(c, named)
+	for _, choice := range choices {
+		if err == nil {
+			err = CreateChoice(c, id, ChoiceRequest{Name: choice})
+		}
+	}
+	return id, err
 }
 
 // AddList adds the list named name after the project's own: listNameTaken (409). The one way a list is added, by hand, by a project file's import
@@ -146,8 +152,8 @@ func CreateChoice(c changes.Change, listID uuid.UUID, typed ChoiceRequest) error
 	return AddChoice(c, listID, typed)
 }
 
-// AddChoice adds the choice typed at the end of listID: NotFound for a list the project does not hold; invalidName and signedListExists (400);
-// choiceNameTaken (409). The one way a choice is added, by hand, by a project file's import or with a new project.
+// AddChoice adds the choice typed at the end of listID: NotFound for a list the project does not hold; invalidName (400); choiceNameTaken (409).
+// The one way a choice is added, by hand, by a project file's import or with a new project.
 func AddChoice(c changes.Change, listID uuid.UUID, typed ChoiceRequest) error {
 	choices, err := choicesIn(c, listID)
 	if err != nil {
@@ -157,9 +163,8 @@ func AddChoice(c changes.Change, listID uuid.UUID, typed ChoiceRequest) error {
 	return keepChoice(c, choices, store.ListChoice{}, after, typed)
 }
 
-// EditChoice makes choiceID of listID as typed - its name, its sign, and whether a new entry is offered it -, as editChoice does: the rule both
-// doors call. What entries already chose keeps its amount (R4). NotFound for a choice not the project's; invalidName and signedListExists (400);
-// choiceNameTaken (409).
+// EditChoice makes choiceID of listID as typed - its name, and whether a new entry is offered it -, as editChoice does: the rule both doors call.
+// NotFound for a choice not the project's; invalidName (400); choiceNameTaken (409).
 func EditChoice(c changes.Change, listID, choiceID uuid.UUID, typed ChoiceRequest) error {
 	choices, err := choicesIn(c, listID)
 	if err != nil {
@@ -181,26 +186,8 @@ func keepChoice(c changes.Change, choices []store.ListChoice, before, after stor
 	if err := refuseTaken(choices, after.ID, name, choiceNameTaken, nameOfChoice); err != nil {
 		return err
 	}
-	after.Name, after.Sign, after.IsOffered = name, int64(typed.Sign), typed.IsOffered
-	if err := (change{c}).saveChoice(before, after); err != nil {
-		return err
-	}
-	return refuseASecondSigned(c)
-}
-
-// refuseASecondSigned refuses signedListExists over the name of a set that now holds two lists whose choices give a sign (G4).
-func refuseASecondSigned(c changes.Change) error {
-	sets, err := c.Q.ColumnSetsOf(c.Ctx, c.ProjectID)
-	columns, columnsErr := ColumnsOf(c.Ctx, c.Q, c.ProjectID)
-	if err := errors.Join(err, columnsErr); err != nil {
-		return err
-	}
-	for _, set := range sets {
-		if refuseTwoSigned(columns[set.ID]) != nil {
-			return changes.RefuseOver(http.StatusBadRequest, signedListExists, "set", set.Name)
-		}
-	}
-	return nil
+	after.Name, after.IsOffered = name, typed.IsOffered
+	return change{c}.saveChoice(before, after)
 }
 
 // ReorderChoices puts listID's choices in the order ids gives, as reorderChoices does: the rule both doors call. NotFound for a list the project

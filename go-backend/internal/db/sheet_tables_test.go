@@ -72,7 +72,7 @@ func TestR193_R28_R29_R30_R39_R41_R42_TheMigrationKeepsEveryTableAndEntryWhereIt
 			t.Fatalf("%s: %v", statement, err)
 		}
 	}
-	if err := scratch.Up(ctx); err != nil {
+	if err := scratch.UpTo(ctx, 42); err != nil {
 		t.Fatal(err)
 	}
 	for query, want := range map[string][]string{

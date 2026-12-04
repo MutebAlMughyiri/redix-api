@@ -4,7 +4,6 @@
 package structure_test
 
 import (
-	"cmp"
 	"slices"
 	"strings"
 	"testing"
@@ -45,15 +44,10 @@ func (a api) at(columns, name string) string {
 	return columns + "/" + a.named(columns, name)["id"].(string)
 }
 
-// newList adds a list called name with choices, each written name:sign; its path.
+// newList adds a list called name with choices; its path.
 func (a api) newList(name string, choices ...string) string {
 	a.t.Helper()
-	path := "/lists/" + testapi.Field(a.ask("POST", "/lists", request(map[string]any{"name": name}), 201), "id").(string)
-	for _, one := range choices {
-		choice, sign, _ := strings.Cut(one, ":")
-		a.ask("POST", path+"/choices", request(map[string]any{"name": choice, "sign": cmp.Or(sign, "none")}), 200)
-	}
-	return path
+	return "/lists/" + testapi.Field(a.ask("POST", "/lists", request(map[string]any{"name": name, "choices": choices}), 201), "id").(string)
 }
 
 func idOf(path string) string { return path[strings.LastIndex(path, "/")+1:] }
@@ -70,11 +64,11 @@ func (a api) choice(list, name string) map[string]any {
 	return nil
 }
 
-// chosen is each choice of the list called name, as name:sign, a stopped one in brackets.
+// chosen is each choice of the list called name, a stopped one in brackets.
 func (a api) chosen(name string) []string {
 	var lines []string
 	for _, choice := range a.named("/lists", name)["choices"].([]any) {
-		line := testapi.Field(choice, "name").(string) + ":" + testapi.Field(choice, "sign").(string)
+		line := testapi.Field(choice, "name").(string)
 		if testapi.Field(choice, "isOffered") == false {
 			line = "(" + line + ")"
 		}
@@ -83,17 +77,17 @@ func (a api) chosen(name string) []string {
 	return lines
 }
 
-// R7, R11, D3: a new set holds the date and the amount, required and printed; a set is renamed and, while no table uses it, deleted with its columns.
-func TestR193_R7_R11_ANewSetHoldsTheDateAndTheAmountAndIsRenamedAndDeletedWhileNoTableUsesIt(t *testing.T) {
+// R7, R11, R47, R60: a new set holds the date, the movement type, the account and the amount, required and printed; a set is renamed and, while no table uses it, deleted with its columns.
+func TestR193_R7_R11_R47_R60_ANewSetHoldsTheFourFixedColumnsAndIsRenamedAndDeletedWhileNoTableUsesIt(t *testing.T) {
 	a := approved(t)
 	set := "/column-sets/" + testapi.Field(a.changed("POST", "/column-sets", `{"name":" أعمدة الحديد "}`, 201), "id").(string)
-	for at, want := range []string{"entryDate", "entryAmount"} {
+	for at, want := range []string{"entryDate", "movement", "account", "entryAmount"} {
 		column := a.rows(set + "/columns")[at]
 		if testapi.Field(column, "holds") != want || testapi.Field(column, "isRequired") != true || testapi.Field(column, "showInReports") != true {
 			t.Errorf("column %d: %v", at, column)
 		}
 	}
-	if got := a.named("/column-sets", "أعمدة الحديد"); got["columns"] != 2.0 || got["tables"] != 0.0 {
+	if got := a.named("/column-sets", "أعمدة الحديد"); got["columns"] != 4.0 || got["tables"] != 0.0 {
 		t.Errorf("the set: %v", got)
 	}
 	a.changed("PUT", set, `{"name":"أعمدة التسليح"}`, 200)
@@ -113,7 +107,8 @@ func TestR193_R7_R11_ANewSetHoldsTheDateAndTheAmountAndIsRenamedAndDeletedWhileN
 	a.refused("PUT", set, `{"name":"x"}`, a.token, 404, "")
 }
 
-// R11, R23, G11, D25, AC-41.1: a column added to a set is asked in every table using it, and in none of another set's; the set says where a new table is
+// R11, R23, R54, G11, D25, AC-41.1: a column added to a set goes before its amount, the last, and is asked in every table using it and in none of
+// another set's; the set says where a new table is
 // offered it first: on the side whose last table was given it, or for a contract when the last contract was.
 func TestR193_R11_R23_AChangeToASetReachesEveryTableUsingItAndNoOther(t *testing.T) {
 	a := approved(t)
@@ -123,7 +118,7 @@ func TestR193_R11_R23_AChangeToASetReachesEveryTableUsingItAndNoOther(t *testing
 	before := len(a.rows(a.set(testapi.PurchasesSet) + "/columns"))
 	a.changed("POST", steel, a.table("حديد", map[string]any{"setId": idOf(set)}), 201)
 	a.changed("POST", columns, column(" الوزن ", "number", ""), 200)
-	if got := each(a.rows(columns), "name"); !slices.Equal(got, []string{"التاريخ", "المبلغ", "الوزن"}) {
+	if got := each(a.rows(columns), "name"); !slices.Equal(got, []string{"التاريخ", "نوع الحركة", "الحساب", "الوزن", "المبلغ"}) {
 		t.Errorf("the set's columns: %q", got)
 	}
 	if got := len(a.rows(a.set(testapi.PurchasesSet) + "/columns")); got != before {
@@ -161,23 +156,24 @@ func TestAC41_3_R193_R23_ATableGivenItsOwnColumnsChangesAlone(t *testing.T) {
 	a.refused("POST", "/items/"+other+"/tables/"+uuid.NewString()+"/own-columns", ``, a.token, 404, "")
 }
 
-// R7, R8, BR-20: every column is removed - the supplier's, the account's, the method's, the description's, the file's too - but the date and the amount,
-// which are renamed and moved and nothing else.
-func TestR193_R7_R8_BR20_EveryColumnIsRemovedButTheDateAndTheAmount(t *testing.T) {
+// R7, R8, R47, R60, BR-20: every column is removed - the supplier's, the method's, the description's, the file's too - but the date, the movement type,
+// the account and the amount, which are renamed and moved and nothing else.
+func TestR193_R7_R8_R47_R60_BR20_EveryColumnIsRemovedButTheFourFixedOnes(t *testing.T) {
 	a := approved(t)
 	columns := a.set(testapi.PurchasesSet) + "/columns"
-	for _, fixed := range []string{"التاريخ", "التكلفة"} {
+	fixedNames := []string{"التاريخ", "نوع الحركة", "الحساب", "التكلفة"}
+	for _, fixed := range fixedNames {
 		a.refused("DELETE", a.at(columns, fixed), ``, a.token, 409, "fixedColumn")
 		a.refused("PUT", a.at(columns, fixed), edited(fixed, false, true), a.token, 409, "fixedColumn")
 		a.refused("PUT", a.at(columns, fixed), edited(fixed, true, false), a.token, 409, "fixedColumn")
 		a.changed("PUT", a.at(columns, fixed), edited(" "+fixed+" ٢ ", true, true), 200)
 	}
 	for _, one := range a.rows(columns) {
-		if holds := testapi.Field(one, "holds"); holds != "entryDate" && holds != "entryAmount" {
+		if name := testapi.Field(one, "name").(string); !strings.HasSuffix(name, " ٢") {
 			a.changed("DELETE", columns+"/"+testapi.Field(one, "id").(string), ``, 200)
 		}
 	}
-	if got := each(a.rows(columns), "name"); !slices.Equal(got, []string{"التاريخ ٢", "التكلفة ٢"}) {
+	if got := each(a.rows(columns), "name"); !slices.Equal(got, []string{"التاريخ ٢", "نوع الحركة ٢", "الحساب ٢", "التكلفة ٢"}) {
 		t.Errorf("left: %q", got)
 	}
 	a.refused("DELETE", columns+"/"+uuid.NewString(), ``, a.token, 404, "")
@@ -197,7 +193,7 @@ func TestR193_R7_AColumnSaysHowManyTablesAskItAndHowManyEntriesHoldIt(t *testing
 	a.refused("GET", set+"/columns/"+uuid.NewString()+"/use", ``, a.token, 404, "")
 }
 
-// R8, R10, G2: a set takes as many columns of values and of the project's own lists as it needs, and one of each fact of the entry.
+// R8, R10, G2: a set takes as many columns of values and of the project's own lists as it needs, and one of each part of the entry.
 func TestR193_R8_R10_ASetTakesOneColumnOfEachFactOfTheEntryAndAnyNumberOfValues(t *testing.T) {
 	a := approved(t)
 	columns := a.newSet("أعمدة الحديد") + "/columns"
@@ -208,11 +204,11 @@ func TestR193_R8_R10_ASetTakesOneColumnOfEachFactOfTheEntryAndAnyNumberOfValues(
 	}
 	a.changed("POST", columns, column("اللون", "list", idOf(list)), 200)
 	a.ask("POST", columns, column("لون ثان", "list", idOf(list)), 200)
-	for _, holds := range []string{"description", "supplier", "account", "paymentMethod", "agreement", "file"} {
+	for _, holds := range []string{"description", "supplier", "paymentMethod", "agreement", "file"} {
 		a.changed("POST", columns, column(holds, holds, ""), 200)
 		a.refused("POST", columns, column(holds+" 2", holds, ""), a.token, 409, "holdsTaken")
 	}
-	for _, fixed := range []string{"entryDate", "entryAmount"} {
+	for _, fixed := range []string{"entryDate", "movement", "account", "entryAmount"} {
 		a.refused("POST", columns, column("x", fixed, ""), a.token, 409, "holdsTaken")
 	}
 	if choices := a.named(columns, "اللون")["choices"].([]any); len(choices) != 2 || a.named(columns, "اللون")["listId"] != idOf(list) {
@@ -261,32 +257,36 @@ func TestBR20_AC41_2_AnOrderNamesEveryColumnOfTheSetExactlyOnce(t *testing.T) {
 	}
 }
 
-// R9, D4: a project's list is added, renamed and, while no column offers it, deleted; its choices are added last, offered, each with its sign, renamed,
-// re-signed, ordered, and stopped rather than deleted.
-func TestR193_R9_AProjectsListAndItsChoicesAreTheProjects(t *testing.T) {
+// R9, R49, R53, D4: a project's list is added, with the choices it starts with or none, renamed and, while no column offers it, deleted; a choice is added
+// last, offered, renamed, ordered, and stopped rather than deleted. A list whose choices are refused is not added.
+func TestR193_R9_R49_R53_AProjectsListAndItsChoicesAreTheProjects(t *testing.T) {
 	a := approved(t)
-	list := "/lists/" + testapi.Field(a.changed("POST", "/lists", `{"name":" الحركة "}`, 201), "id").(string)
-	a.changed("POST", list+"/choices", `{"name":" إيداع ","sign":"plus"}`, 200)
-	a.ask("POST", list+"/choices", `{"name":"سحب","sign":"minus"}`, 200)
-	a.ask("POST", list+"/choices", `{"name":"تسوية"}`, 200)
-	if got := a.chosen("الحركة"); !slices.Equal(got, []string{"إيداع:plus", "سحب:minus", "تسوية:none"}) {
+	list := "/lists/" + testapi.Field(a.changed("POST", "/lists", `{"name":" الحركة ","choices":[" إيداع ","سحب"]}`, 201), "id").(string)
+	a.changed("POST", list+"/choices", `{"name":" تسوية "}`, 200)
+	if got := a.chosen("الحركة"); !slices.Equal(got, []string{"إيداع", "سحب", "تسوية"}) {
 		t.Errorf("the choices: %q", got)
 	}
 	a.changed("PUT", list, `{"name":"نوع السحب"}`, 200)
-	a.changed("PUT", list+"/choices/"+a.choice("نوع السحب", "تسوية")["id"].(string), `{"name":"خصم","sign":"minus","isOffered":false}`, 200)
+	a.changed("PUT", list+"/choices/"+a.choice("نوع السحب", "تسوية")["id"].(string), `{"name":"خصم","isOffered":false}`, 200)
 	ids := each(a.named("/lists", "نوع السحب")["choices"].([]any), "id")
 	for _, wrong := range [][]string{ids[1:], append(slices.Clone(ids[1:]), uuid.NewString())} {
 		a.refused("POST", list+"/choices/reorder", order(wrong), a.token, 400, "invalidOrder")
 	}
 	slices.Reverse(ids)
 	a.changed("POST", list+"/choices/reorder", order(ids), 200)
-	if got := a.chosen("نوع السحب"); !slices.Equal(got, []string{"(خصم:minus)", "سحب:minus", "إيداع:plus"}) {
+	if got := a.chosen("نوع السحب"); !slices.Equal(got, []string{"(خصم)", "سحب", "إيداع"}) {
 		t.Errorf("edited and ordered: %q", got)
 	}
 	for _, name := range []string{"   ", strings.Repeat("ن", 101)} {
 		a.refused("POST", "/lists", request(map[string]any{"name": name}), a.token, 400, "invalidName")
 		a.refused("PUT", list, request(map[string]any{"name": name}), a.token, 400, "invalidName")
 		a.refused("POST", list+"/choices", request(map[string]any{"name": name}), a.token, 400, "invalidName")
+	}
+	kept := len(a.rows("/lists"))
+	a.refused("POST", "/lists", `{"name":"ناقصة","choices":["أول","  "]}`, a.token, 400, "invalidName")
+	a.refused("POST", "/lists", `{"name":"مكررة","choices":["أول","أول"]}`, a.token, 409, "choiceNameTaken")
+	if got := len(a.rows("/lists")); got != kept {
+		t.Errorf("a list refused over its choices: %d lists, want %d", got, kept)
 	}
 	a.refused("POST", "/lists", `{"name":"نوع السحب"}`, a.token, 409, "listNameTaken")
 	a.newList("أخرى")
@@ -307,21 +307,26 @@ func TestR193_R9_AProjectsListAndItsChoicesAreTheProjects(t *testing.T) {
 	a.refused("DELETE", "/lists/"+a.named("/lists", "نوع القيد")["id"].(string), ``, a.token, 409, "listInUse")
 }
 
-// redix-api #129, R9, G4: a set takes one list whose choices give the amount a sign, so a second is refused as a column, and giving a sign to a choice of
-// a list the set already offers is refused over the set's name.
-func TestR129_R193_R9_ASetTakesOneListWhoseChoicesGiveASign(t *testing.T) {
+// redix-api #193 R53: a list is made with its choices where its column is added, the column named as it, or nothing of them is kept.
+func TestR193_R53_AListIsMadeWithItsChoicesWhereItsColumnIsAddedOrNothingIs(t *testing.T) {
 	a := approved(t)
-	columns := a.set(testapi.PurchasesSet) + "/columns"
-	signed, plain := a.newList("اتجاه", "له:plus", "عليه:minus"), a.newList("اللون", "أحمر")
-	a.refused("POST", columns, column("اتجاه", "list", idOf(signed)), a.token, 400, "signedListExists")
-	a.ask("POST", columns, column("اللون", "list", idOf(plain)), 200)
-	code, answer := a.Ask("POST", a.project+plain+"/choices", `{"name":"أزرق","sign":"minus"}`, a.token)
-	if code != 400 || testapi.Field(answer, "code") != "signedListExists" || testapi.Field(answer, "set") != testapi.PurchasesSet {
-		t.Errorf("a signed choice in a second list of the set: %d %v", code, answer)
+	columns := a.newSet("أعمدة الحديد") + "/columns"
+	a.changed("POST", columns+"/list", `{"name":" اللون ","choices":["أحمر","أزرق"]}`, 200)
+
+	if got := a.chosen("اللون"); !slices.Equal(got, []string{"أحمر", "أزرق"}) {
+		t.Errorf("the choices: %q", got)
 	}
-	a.refused("PUT", plain+"/choices/"+a.choice("اللون", "أحمر")["id"].(string), `{"name":"أحمر","sign":"plus","isOffered":true}`, a.token, 400, "signedListExists")
-	if got := a.chosen("اللون"); !slices.Equal(got, []string{"أحمر:none"}) {
-		t.Errorf("after the refusals: %q", got)
+	if got := a.named(columns, "اللون"); got["holds"] != "list" || got["listId"] != a.named("/lists", "اللون")["id"] || got["isRequired"] != false || got["showInReports"] != true {
+		t.Errorf("its column: %v", got)
+	}
+	kept, lists := len(a.rows(columns)), len(a.rows("/lists"))
+	a.refused("POST", columns+"/list", `{"name":"  ","choices":["أول"]}`, a.token, 400, "invalidName")
+	a.refused("POST", columns+"/list", `{"name":"المقاس","choices":["أول","أول"]}`, a.token, 409, "choiceNameTaken")
+	a.refused("POST", columns+"/list", `{"name":"اللون","choices":["أول"]}`, a.token, 409, "listNameTaken")
+	a.refused("POST", columns+"/list", `{"name":"التاريخ","choices":["أول"]}`, a.token, 409, "columnNameTaken")
+	a.refused("POST", "/column-sets/"+uuid.NewString()+"/columns/list", `{"name":"المقاس"}`, a.token, 404, "")
+	if len(a.rows(columns)) != kept || len(a.rows("/lists")) != lists {
+		t.Error("a refused list or its column was kept")
 	}
 }
 
@@ -333,7 +338,7 @@ func TestBR33_AC04_1_WhoReadsAndChangesSetsAndListsOfTheirProjectAloneWhileItIsN
 	columns := set + "/columns"
 	a.ask("POST", columns, column("الوزن", "number", ""), 200)
 	weight, choice := a.at(columns, "الوزن"), list+"/choices/"+a.choice("اللون", "أحمر")["id"].(string)
-	ofRows := [][3]string{{"PUT", set, `{"name":"x"}`}, {"POST", columns, column("x", "text", "")}, {"POST", columns + "/reorder", order(each(a.rows(columns), "id"))},
+	ofRows := [][3]string{{"PUT", set, `{"name":"x"}`}, {"POST", columns, column("x", "text", "")}, {"POST", columns + "/list", `{"name":"x"}`}, {"POST", columns + "/reorder", order(each(a.rows(columns), "id"))},
 		{"PUT", weight, edited("x", false, false)}, {"DELETE", weight, ``}, {"DELETE", set, ``}, {"PUT", list, `{"name":"x"}`}, {"POST", list + "/choices", `{"name":"x"}`},
 		{"POST", list + "/choices/reorder", order([]string{idOf(choice)})}, {"PUT", choice, `{"name":"x","isOffered":true}`}, {"DELETE", list, ``}}
 	every := append([][3]string{{"POST", "/column-sets", `{"name":"x"}`}, {"POST", "/lists", `{"name":"x"}`}}, ofRows...)

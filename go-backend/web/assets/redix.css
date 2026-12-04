@@ -369,6 +369,11 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .segmented { display: inline-flex; border: 1px solid var(--chrome-line); border-radius: 999px; overflow: hidden; margin-block: 4px 8px; } .segmented button { border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; padding: 4px 12px; cursor: pointer; } .segmented button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
 /* More info (redix-api #175): a fact and the action beside it on one line; a unit a row of its own. */
 .info-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; } .info-row.unit { padding-block: 4px; border-bottom: 1px solid var(--chrome-line); }
+/* A set's columns (redix-api #193 R45): the rows, what a tap adds, and the table as a report prints it. */
+.columns-page, .adders, .choice-fields { display: grid; gap: 10px; justify-items: start; min-width: 0; } .columns-page > .grid-wrap, .adders > .grid-wrap { width: 100%; } .adders > p { margin: 0; }
+.choice-fields { border: 0; padding: 0; margin: 0; } .adds, .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .row-actions .remove { font: inherit; border: 0; background: transparent; color: var(--quiet); cursor: pointer; padding: 4px 8px; }
+.name-button { font: inherit; border: 0; background: transparent; color: inherit; padding: 0; cursor: pointer; } .name-button:disabled, .row-actions .remove:disabled { cursor: default; }
+
 /* Notifications (redix-api #175): the top bar's count, gone while nothing is unread - a chip's own display would keep it - and an unread row bold. */
 .chip[hidden] { display: none; } .grid tr.unread td > span { font-weight: 700; }
 /* Settings (redix-api #175): a section a row of buttons and links that wrap; the segments as a choice of links. */

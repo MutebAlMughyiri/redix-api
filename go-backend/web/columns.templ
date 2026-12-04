@@ -1,114 +1,215 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
 package web
 
 import (
+	"strconv"
+
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
-// columnsList is a set's Columns as the app's screen shows them (UC-013, redix-api #193): New column, gray in a finished project; the hint, for
-// whoever may shape the structure; then each column, what it holds, required or optional, in reports, the date and the amount marked fixed. A set
+// columnsList is a set's Columns as the app's page shows them (UC-013, redix-api #193 R45 to R60): how many tables use the set, why the last change
+// was refused, the columns, what a tap adds, and the table as a report prints it; all of it gray for whoever may not shape the structure. A set
 // the project does not hold shows its title only.
-templ columnsList(p page, shown setShown, refusal string) {
+templ columnsList(p page, shown setShown) {
 	<div class="view-head">
 		<h2 id="columns.title">{ parts(p.words.Of("columns.title"), shown.set.Name) }</h2>
-		<span id="columns.actions" class="head-actions">
-			<button id="columns.add" class="primary small" type="button" hx-get={ "/details" + shown.path() + "/new" } hx-target="[id='web.details']" disabled?={ !p.mayShape() || shown.set.ID == uuid.Nil }>{ p.words.Of("columns.new") }</button>
-		</span>
 	</div>
-	if p.mayShape() {
+	if shown.set.ID != uuid.Nil {
 		<p id="columns.hint" class="hint wide">{ p.words.Of("columns.hint") }</p>
-		@shapeRows(p, "columns", shown.path()+"/reorder", shown.rows(p), refusal)
-	} else {
-		@shapeRows(p, "columns", "", shown.rows(p), refusal)
+		if shown.set.Tables > 0 {
+			<p id="columns.usedBy" class="hint wide">{ p.words.Of("columns.usedBy", strconv.Itoa(shown.set.Tables)) }</p>
+		}
+		@saidRefused(p, "columns", shown.asking.refused)
+		<div id="columns.page" class="columns-page" hx-target="[id='web.content']">
+			@columnRows(p, shown)
+			@columnAdders(p, shown)
+			@columnsPrinted(p, shown)
+		</div>
 	}
 }
 
-// columnsBeside is Columns again, carried out of band beside the panel, once a column was added, changed or deleted.
+// columnsBeside is Columns again, carried out of band beside the form a set was added in.
 templ columnsBeside(p page, shown setShown) {
 	@contentBeside() {
-		@columnsList(p, shown, "")
+		@columnsList(p, shown)
 	}
 }
 
-// columnPanel is a column in the details panel: what its row says, a list's choices, why its change was refused; Edit, and Delete for one not
-// fixed, as the app's row and its swipe offer them to whoever may shape the structure, asked first when question says so.
-templ columnPanel(p page, shown setShown, column structure.Column, answer said, question ...string) {
-	@panelHead(p, "column", column.Name) {
-		if p.mayShape() {
-			<button id="columns.edit" class="quiet-button" type="button" hx-get={ shown.detailsAt(column) + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("columns.edit") }</button>
-			if !column.Holds.IsFixed() {
-				<button id="columns.delete" class="quiet-button" type="button" hx-get={ shown.detailsAt(column) + "?asking=delete" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
+// columnRows is the set's columns, moved by dragging or with Alt+Up and Alt+Down: each its name, a tap renaming it, what it holds, and, but for a fixed
+// one, its two switches and ✕ (R56), asked first in place.
+templ columnRows(p page, shown setShown) {
+	<div class="grid-wrap">
+		<table
+			id="columns.table"
+			class="grid structure"
+			hx-on:keydown={ templ.JSUnsafeFuncCall(reorderRows) }
+			hx-on:dragstart={ templ.JSUnsafeFuncCall(reorderRows) }
+			hx-on:dragover={ templ.JSUnsafeFuncCall(reorderRows) }
+			hx-on:drop={ templ.JSUnsafeFuncCall(reorderRows) }
+			hx-on:dragend={ templ.JSUnsafeFuncCall(reorderRows) }
+		>
+			<tbody id="columns.rows" data-reorder={ shown.path() + "/reorder" }>
+				for _, column := range shown.columns {
+					<tr
+						id={ "columns.row." + column.ID.String() }
+						data-id={ column.ID.String() }
+						if p.mayShape() && shown.asking.naming != column.ID {
+							draggable="true"
+						}
+						tabindex="0"
+					>
+						<td id={ "columns.cell." + column.ID.String() }>
+							if p.mayShape() {
+								<span id={ "columns.handle." + column.ID.String() } class="handle" title={ p.words.Of("columns.hint") } aria-hidden="true">⋮⋮</span>
+							}
+							if shown.asking.naming == column.ID {
+								@columnNameForm(p, shown, column)
+							} else {
+								<button id={ "columns.name." + column.ID.String() } class="name-button" type="button" title={ p.words.Of("categories.rename") } hx-get={ shown.shownAt() + "&naming=" + column.ID.String() } disabled?={ !p.mayShape() }>{ column.Name }</button>
+							}
+							if column.Holds.IsFixed() {
+								<span id={ "columns.chip." + column.ID.String() } class="chip" title={ p.words.Of("columns.fixedColumn") }>{ p.words.Of("columns.fixed") }</span>
+							}
+							<small id={ "columns.details." + column.ID.String() } class="hint">{ shown.held(p, column) }</small>
+						</td>
+						<td id={ "columns.switches." + column.ID.String() } class="row-actions" hx-include="this">
+							if !column.Holds.IsFixed() {
+								<input type="hidden" name="name" value={ column.Name }/>
+								@columnSwitch(p, shown, column, "required", column.IsRequired, p.words.Of("columns.required"))
+								@columnSwitch(p, shown, column, "reports", column.ShowInReports, p.words.Of("columns.inReports"))
+								<button id={ "columns.delete." + column.ID.String() } class="remove" type="button" aria-label={ p.words.Of("swipe.remove") } hx-get={ shown.shownAt() + "&deleting=" + column.ID.String() } disabled?={ !p.mayShape() }>✕</button>
+							}
+						</td>
+					</tr>
+					if shown.asking.deleting == column.ID {
+						<tr id="columns.question">
+							<td id="columns.questionCell" colspan="2">
+								@askedFirst(p, "column", "[id='web.content']", shown.path()+"/"+column.ID.String()+"/delete", shown.shownAt(), shown.asking.question...)
+							</td>
+						</tr>
+					}
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+// columnSwitch is one of a column's two switches, kept as it is ticked.
+templ columnSwitch(p page, shown setShown, column structure.Column, name string, isOn bool, label string) {
+	<label id={ "columns." + name + "." + column.ID.String() } class="pick">
+		<input id={ "columns." + name + "." + column.ID.String() + ".input" } type="checkbox" name={ name } value="on" checked?={ isOn } disabled?={ !p.mayShape() } hx-post={ shown.path() + "/" + column.ID.String() + "/edit" } hx-trigger="change"/>
+		{ label }
+	</label>
+}
+
+// columnNameForm is a column's new name, asked in its row.
+templ columnNameForm(p page, shown setShown, column structure.Column) {
+	<form id="columns.nameForm" class="pair" hx-post={ shown.path() + "/" + column.ID.String() + "/edit" }>
+		<input id="columns.name" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ column.Name } aria-label={ p.words.Of("columns.name") } autofocus/>
+		if column.IsRequired {
+			<input type="hidden" name="required" value="on"/>
+		}
+		if column.ShowInReports {
+			<input type="hidden" name="reports" value="on"/>
+		}
+		<button id="columns.nameSave" class="primary small" type="submit">{ p.words.Of("columns.save") }</button>
+		<button id="columns.nameCancel" class="quiet-button" type="button" hx-get={ shown.shownAt() }>{ p.words.Of("common.cancel") }</button>
+	</form>
+}
+
+// columnAdders is what a tap adds (R51 to R53): a part of the entry, its name ready, gray once the set holds it; a value, asking its name; one of the
+// project's lists, gray once the set offers it, or a new one, asking its choices.
+templ columnAdders(p page, shown setShown) {
+	<section id="columns.adders" class="adders">
+		<h3 id="columns.addersTitle" class="section-title">{ p.words.Of("columns.new") }</h3>
+		<p id="columns.ofEntry.label" class="hint">{ p.words.Of("columns.holdsEntry") }</p>
+		<span id="columns.ofEntry" class="adds">
+			for _, holds := range entryFacts {
+				@columnAdd(p, shown, holds.Name(), p.words.Of(factName(holds)), shown.holds(holds))
+			}
+		</span>
+		<p id="columns.values.label" class="hint">{ p.words.Of("columns.holdsValues") }</p>
+		<span id="columns.values" class="adds">
+			for _, holds := range columnValues {
+				<button id={ "columns.add." + holds.Name() } class="quiet-button" type="button" hx-get={ shown.shownAt() + "&adding=" + holds.Name() } disabled?={ !p.mayShape() }>{ p.words.Of(holdsWord(holds)) }</button>
+			}
+		</span>
+		for _, holds := range columnValues {
+			if shown.asking.adding == holds.Name() {
+				<form id="columns.addForm" class="pair" hx-post={ shown.path() + "/new/add" }>
+					<input type="hidden" name="holds" value={ holds.Name() }/>
+					<input type="hidden" name="reports" value="on"/>
+					<input id="columns.newName" name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ shown.asking.name } placeholder={ p.words.Of("columns.name") } aria-label={ p.words.Of("columns.name") } autofocus/>
+					<button id="columns.addSave" class="primary small" type="submit">{ p.words.Of("columns.new") }</button>
+					<button id="columns.addCancel" class="quiet-button" type="button" hx-get={ shown.shownAt() }>{ p.words.Of("common.cancel") }</button>
+				</form>
 			}
 		}
-	}
-	<dl id="column.facts" class="facts">
-		<dt id="column.holds.label">{ p.words.Of("columns.holds") }</dt>
-		<dd id="column.holds">{ shown.columnLine(p, column) }</dd>
-		if len(column.Choices) > 0 {
-			<dt id="column.choices.label">{ p.words.Of("columns.choices") }</dt>
-			<dd id="column.choices">{ choicesLine(p, column.Choices) }</dd>
+		<p id="columns.lists.label" class="hint">{ p.words.Of("columns.holdsLists") }</p>
+		<span id="columns.lists" class="adds">
+			for _, list := range shown.lists {
+				@columnAdd(p, shown, list.ID.String(), list.Name, shown.offers(list))
+			}
+			<button id="columns.add.list" class="quiet-button" type="button" hx-get={ shown.shownAt() + "&adding=" + structure.List.Name() } disabled?={ !p.mayShape() }>{ "＋ " + p.words.Of("lists.new") }</button>
+		</span>
+		if shown.asking.adding == structure.List.Name() {
+			<form id="columns.listForm" class="details-form" hx-post={ shown.path() + "/list" }>
+				@listFields(p, "columns.list", shown.asking.name, shown.asking.choices)
+				<span id="columns.listActions" class="details-actions">
+					<button id="columns.listSave" class="primary small" type="submit">{ p.words.Of("lists.new") }</button>
+					<button id="columns.listCancel" class="quiet-button" type="button" hx-get={ shown.shownAt() }>{ p.words.Of("common.cancel") }</button>
+				</span>
+			</form>
 		}
-	</dl>
-	if column.Holds.IsFixed() {
-		<p id="column.fixed" class="hint">{ p.words.Of("columns.fixedColumn") }</p>
-	}
-	@saidRefused(p, "column", answer)
-	if len(question) > 0 {
-		@askedFirst(p, "column", shown.path()+"/"+column.ID.String()+"/delete", shown.detailsAt(column), question...)
-	}
+	</section>
 }
 
-// columnForm is New column or Edit column in the details panel, as the app's dialogs ask them: the name; for a new one what it holds, what the set
-// holds already gray with the reason; required and in reports, fixed for the date and the amount; why it could not be kept. held is what was
-// chosen, for a form drawn again.
-templ columnForm(p page, shown setShown, column structure.Column, held string, answer said) {
-	@panelHead(p, "column", formTitle(p, column.ID == uuid.Nil, "columns.new", "columns.edit"))
-	<form
-		id="column.form"
-		class="details-form"
-		if column.ID == uuid.Nil {
-			hx-post={ shown.path() + "/new/add" }
-		} else {
-			hx-post={ shown.path() + "/" + column.ID.String() + "/edit" }
-		}
-		hx-target="[id='web.details']"
-	>
-		@nameField("column", p.words.Of("columns.name"), column.Name)
-		if column.ID == uuid.Nil {
-			<div class="field">
-				<label id="columns.holds.label" for="columns.holds">{ p.words.Of("columns.holds") }</label>
-				<select id="columns.holds" name="holds">
-					for _, group := range shown.holdsGroups(p) {
-						<optgroup id={ "columns.holdsGroup." + group.word } label={ p.words.Of(group.word) }>
-							for _, choice := range group.choices {
-								<option
-									id={ "columns.holdsOption." + choice.value }
-									value={ choice.value }
-									selected?={ choice.value == held }
-									disabled?={ choice.taken }
-									if choice.taken {
-										title={ p.words.Of("columns.holdsTaken") }
-									}
-								>{ choice.name }</option>
-							}
-						</optgroup>
-					}
-				</select>
-				<small id="columns.holdsTaken" class="hint">{ p.words.Of("columns.holdsTaken") }</small>
-			</div>
-		}
-		<label id="columns.required" class="tick">
-			<input id="columns.required.input" type="checkbox" name="required" value="on" checked?={ column.IsRequired } disabled?={ column.Holds.IsFixed() }/>
-			<span id="columns.required.title">{ p.words.Of("columns.required") }</span>
-		</label>
-		<label id="columns.showInReports" class="tick">
-			<input id="columns.showInReports.input" type="checkbox" name="reports" value="on" checked?={ column.ShowInReports } disabled?={ column.Holds.IsFixed() }/>
-			<span id="columns.showInReports.title">{ p.words.Of("columns.showInReports") }</span>
-		</label>
-		@saidRefused(p, "column", answer)
-		<span id="column.formActions" class="details-actions">
-			<button id="column.save" class="primary small" type="submit">{ formTitle(p, column.ID == uuid.Nil, "columns.new", "columns.save") }</button>
-		</span>
+// columnAdd adds a column holding holds, named name, with one tap; gray, with the reason, once isHeld.
+templ columnAdd(p page, shown setShown, holds, name string, isHeld bool) {
+	<form id={ "columns.add." + holds + ".form" } hx-post={ shown.path() + "/new/add" }>
+		<input type="hidden" name="holds" value={ holds }/>
+		<input type="hidden" name="name" value={ name }/>
+		<input type="hidden" name="reports" value="on"/>
+		<button
+			id={ "columns.add." + holds }
+			class="quiet-button"
+			type="submit"
+			disabled?={ isHeld || !p.mayShape() }
+			if isHeld {
+				title={ p.words.Of("columns.holdsTaken") }
+			}
+		>{ name }</button>
 	</form>
+}
+
+// columnsPrinted is the table as a report prints it (R55): an amount added and one taken out.
+templ columnsPrinted(p page, shown setShown) {
+	<section id="columns.printed" class="adders">
+		<h3 id="columns.printedTitle" class="section-title">{ p.words.Of("columns.asPrinted") }</h3>
+		<div class="grid-wrap">
+			<table id="columns.printedTable" class="grid">
+				<thead>
+					<tr id="columns.printedHead">
+						for _, column := range shown.printed() {
+							<th id={ "columns.printedHead." + column.ID.String() } scope="col">{ column.Name }</th>
+						}
+					</tr>
+				</thead>
+				<tbody id="columns.printedRows">
+					for _, movement := range structure.MovementTypes {
+						<tr id={ "columns.printedRow." + movement.Name() }>
+							for _, column := range shown.printed() {
+								<td id={ "columns.printedCell." + movement.Name() + "." + column.ID.String() }>{ sample(p, column, movement, shown.today) }</td>
+							}
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	</section>
 }

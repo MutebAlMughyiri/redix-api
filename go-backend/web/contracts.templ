@@ -179,7 +179,7 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, contract
 			<label id="contracts.value.label" for="contracts.value">{ p.words.Of("contracts.contractValue") }</label>
 			<input id="contracts.value" name="value" { moneyField(false)... } value={ typed.value }/>
 		</div>
-		@setField(p, "contracts.set", "set", sets, typed.set)
+		@setField(p, setChoice{id: "contracts.set", name: "set", offeredName: editing.ItemName, sets: sets, chosen: typed.set})
 		<div class="field">
 			<label id="contracts.unitPrice.label" for="contracts.unitPrice">{ p.words.Of("contracts.unitPrice") }</label>
 			<input id="contracts.unitPrice" name="unitPrice" { moneyField(false)... } value={ typed.unitPrice }/>

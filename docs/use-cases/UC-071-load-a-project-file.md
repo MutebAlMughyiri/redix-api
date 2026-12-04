@@ -41,9 +41,9 @@ One change, `changes.Writer.Run`, holds everything in one transaction; a refusal
 Every part names another by its name, so a file fits any project. What is worked out is not in it.
 
 ```
-{ format: "redix.project", version: 3, project: "<name>",
+{ format: "redix.project", version: 4, project: "<name>",
   report?: { number, date: "yyyy-MM-dd", time: "HH:mm" },
-  lists: [ { name, choices: [ { name, sign?, isDisabled? } ] } ],
+  lists: [ { name, choices: [ { name, isDisabled? } ] } ],
   columnSets: [ { name, columns: [ { name, holds, list?, isRequired, showInReports } ] } ],
   categories: [ { name, isRevenue, isDisabled?, items: [ { name, side, showsTablePercentages?, isDisabled?,
       tables: [ { name, kind?, columnSet, contractAmount?, rows?: [ { <column name>: value } ] } ] } ] } ],
@@ -55,11 +55,12 @@ Every part names another by its name, so a file fits any project. What is worked
 | Part | How it is read |
 | --- | --- |
 | `categories` | A main category with its items; with no name, an item standing alone (R19) |
-| `rows` | A value under each column's name; of a list, its choice's name |
+| `columnSets` | Every set has its date, its movement type, its account and its amount (redix-api #193 R47, R60) |
+| `rows` | A value under each column's name; of a list, its choice's name; of «نوع الحركة», «إضافة مبلغ» or «سحب مبلغ», and the amount above zero (redix-api #193 R47, R48) |
 | `report` | Its number, and its date and time in the project's zone; a file with none, or numbered 0, issues no report (D9) |
 | `project` | Not read: the project is the one the manager chose (G1) |
 
-An export writes the project's lists, sets, lines, tables, bank accounts, payment methods and approved suppliers, the disabled ones too, each saying so. It writes no entry, contract, person, custody or balance. A file of version 1 or 2 is not read (D14, redix-api #193 R23).
+An export writes the project's lists, sets, lines, tables, bank accounts, payment methods and approved suppliers, the disabled ones too, each saying so. It writes no entry, contract, person, custody or balance. A file of version 1, 2 or 3 is not read (D14, redix-api #193 R23, R49).
 
 ## Rules and where they live
 

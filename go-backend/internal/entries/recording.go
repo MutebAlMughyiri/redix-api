@@ -119,8 +119,8 @@ func kept(c changes.Change, typed Request, existing store.Entry) (any, error) {
 	return t.answer(c, typed, entry, amount)
 }
 
-// Typed is the entry entryID of c's project as caller would type it again: the request that records it as it stands, its amount as typed - a
-// credit note's without the minus, as Add entry shows it - which the web's Change fills Add entry with (redix-api #166). changes.NotFound for an
+// Typed is the entry entryID of c's project as caller would type it again: the request that records it as it stands, its amount and its
+// movement type as typed, which the web's Change fills Add entry with (redix-api #166, #193 R48). changes.NotFound for an
 // entry caller does not see; otherwise the error is the database's.
 func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, error) {
 	entry, err := seenEntry(c, caller, entryID)
@@ -142,18 +142,15 @@ func askedOf(c changes.Change, entry store.Entry, known facts) ([]structure.Colu
 	return askedIn(columns, known.tableOf(entry)), err
 }
 
-// askedFor is the entry holding only what columns ask, its amount as typed: a credit note's without the minus, as Add entry shows it. What a column
-// removed since held stays on the entry kept, not on the one typed again (D2).
+// askedFor is the entry holding only what columns ask. What a column removed since held stays on the entry kept, not on the one typed again (D2).
 func (r Request) askedFor(columns []structure.Column) Request {
-	asked := Request{ID: r.ID, ItemID: r.ItemID, TableID: r.TableID, Date: r.Date, Amount: r.Amount}
+	asked := Request{ID: r.ID, ItemID: r.ItemID, TableID: r.TableID, Date: r.Date, Amount: r.Amount, Movement: r.Movement, AccountID: r.AccountID}
 	for _, column := range columns {
 		switch column.Holds {
 		case structure.Description:
 			asked.Description = r.Description
 		case structure.Supplier:
 			asked.SupplierID = r.SupplierID
-		case structure.Account:
-			asked.AccountID = r.AccountID
 		case structure.PaymentMethod:
 			asked.PaymentMethodID = r.PaymentMethodID
 		case structure.Agreement:
@@ -165,9 +162,6 @@ func (r Request) askedFor(columns []structure.Column) Request {
 				asked.ColumnValues.Set(column.Key, value)
 			}
 		}
-	}
-	if structure.ChosenIn(columns, r.ColumnValues.Values).Sign == structure.Minus && r.Amount.Number < 0 {
-		asked.Amount, _ = fixed.TypedIn((-r.Amount.Number).String())
 	}
 	return asked
 }
@@ -242,8 +236,7 @@ func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store
 	if err := refusal(c, typed, t, c.Access, editing); err != nil {
 		return store.Entry{}, fixed.Total{}, err
 	}
-	sign := t.sign(typed)
-	amount := t.amount(typed, sign)
+	amount := typed.Movement.Kept(typed.Amount.Total())
 	entry := store.Entry{ID: typed.ID, ProjectID: c.ProjectID, Kind: t.entryKind(), Status: ledger.Draft, EntryDate: typed.Date, Amount: amount.Number(),
 		Description: typed.description(), ColumnValues: typed.kept().KeptText(), CreatedByUserID: c.Actor, CreatedAt: typed.enteredAt(c.Now),
 		ApprovedAt: notApproved}
@@ -254,8 +247,8 @@ func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store
 }
 
 // refusal is why typed cannot go into t (EntryRecording.RefusalOfAsync): the facts - unknownColumn for one its columns do not ask (R8, G10),
-// unknownPaymentMethod, accountNotOffered, accountNotForMethod, unknownAttachment; what was typed - invalidDescription, deductionNeedsDescription,
-// invalidAmount; the date, invalidDate (BR-12); unknownSupplier; the columns - unknownColumn, invalidColumnValue, requiredColumnMissing on sending
+// unknownPaymentMethod, accountNotOffered, accountNotForMethod, unknownAttachment; what was typed - invalidDescription, movementNeeded (R47),
+// deductionNeedsDescription, invalidAmount for one not above zero (R48); the date, invalidDate (BR-12); unknownSupplier; the columns - unknownColumn, invalidColumnValue, requiredColumnMissing on sending
 // (FR-41); and invoiceAlreadyAttached (409) for a file on another entry (BR-22). Each names its column, "" for none.
 func refusal(c changes.Change, typed Request, t table, held access.Access, editing uuid.UUID) error {
 	code, err := refusalOfPayment(c, typed, t, held)
@@ -372,17 +365,17 @@ func refusalOfSupplier(c changes.Change, typed Request, held access.Access) (str
 }
 
 func refusalOfTyped(typed Request, t table) string {
-	description, total := typed.description(), typed.Amount.Total()
+	description := typed.description()
 	if tooLong(description, DescriptionMaxLength) {
 		return "invalidDescription"
 	}
-	if _, asksReason := structure.Held(t.columns, structure.Description); asksReason && !t.isRevenue() && total.Number() < 0 && description == "" {
+	if typed.Movement == structure.NotChosen {
+		return "movementNeeded"
+	}
+	if _, asksReason := structure.Held(t.columns, structure.Description); asksReason && !t.isRevenue() && typed.Movement == structure.Minus && description == "" {
 		return "deductionNeedsDescription"
 	}
-	if t.sign(typed) == structure.Minus && total.Number() < 0 {
-		return "invalidAmount"
-	}
-	if !typed.Amount.IsAcceptableMoney() || total.Number() == 0 || (t.isRevenue() && total.Number() < 0) {
+	if !typed.Amount.IsAcceptableMoney() || typed.Amount.Total().Number() <= 0 {
 		return "invalidAmount"
 	}
 	return ""

@@ -195,7 +195,6 @@ type ListChoice struct {
 	ID        uuid.UUID
 	ListID    uuid.UUID
 	Name      string
-	Sign      int64
 	SortOrder int64
 	IsOffered bool
 }

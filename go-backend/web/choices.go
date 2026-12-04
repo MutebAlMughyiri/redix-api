@@ -7,7 +7,9 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
@@ -16,32 +18,31 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
-// choiceSigns are the signs a choice may give its entry's amount, in the order its form lists them.
-var choiceSigns = []structure.Sign{structure.Unsigned, structure.Plus, structure.Minus}
-
-// signWord is the word of a choice's sign: plus is lists.plus.
-func signWord(sign structure.Sign) string { return "lists." + sign.Name() }
-
-// choicesLine is a list's choices as a column's panel says them, each with its sign when it gives one.
-func choicesLine(p page, choices []structure.Choice) string {
-	names := make([]string, 0, len(choices))
-	for _, choice := range choices {
-		name := choice.Name
-		if choice.Sign != structure.Unsigned {
-			name += " (" + p.words.Of(signWord(choice.Sign)) + ")"
-		}
-		names = append(names, name)
+// choiceLine is what a choice's row says under its name: that it is stopped, when it is.
+func choiceLine(p page, choice structure.Choice) string {
+	if choice.IsOffered {
+		return ""
 	}
-	return parts(names...)
+	return p.words.Of("lists.stopped")
 }
 
-// choiceLine is what a choice's row says under its name: that it is stopped, and its sign.
-func choiceLine(p page, choice structure.Choice) string {
-	stopped := ""
-	if !choice.IsOffered {
-		stopped = p.words.Of("lists.stopped")
+// typedChoices are the choices a new list's form typed, the empty ones left out.
+func typedChoices(form url.Values) []string {
+	var choices []string
+	for _, choice := range form["choice"] {
+		if strings.TrimSpace(choice) != "" {
+			choices = append(choices, choice)
+		}
 	}
-	return parts(stopped, p.words.Of(signWord(choice.Sign)))
+	return choices
+}
+
+// choiceField draws one more choice of a new list's form, after those it has (GET /list-choice, redix-api #193 R53).
+func (s site) choiceField(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.shaper(w, r)
+	if ok {
+		draw(w, r, http.StatusOK, choiceInput(p, r.Form.Get("form"), len(r.Form["choice"]), ""))
+	}
 }
 
 // listPath is the page that keeps a list's choices, and choiceAt the page that draws one in the details panel.
@@ -131,10 +132,9 @@ func (s site) keepChoice(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	typed := structure.ChoiceRequest{Name: choice.Name, Sign: choice.Sign, IsOffered: action == "offer"}
+	typed := structure.ChoiceRequest{Name: choice.Name, IsOffered: action == "offer"}
 	if action == "add" || action == "edit" {
-		at := slices.IndexFunc(choiceSigns, func(sign structure.Sign) bool { return sign.Name() == r.PostFormValue("sign") })
-		typed = structure.ChoiceRequest{Name: r.PostFormValue("name"), Sign: choiceSigns[max(at, 0)], IsOffered: choice.IsOffered}
+		typed = structure.ChoiceRequest{Name: r.PostFormValue("name"), IsOffered: choice.IsOffered}
 	}
 	answer, err := s.shape(r, p, "lists", func(c changes.Change) error {
 		if action == "add" {
@@ -149,7 +149,7 @@ func (s site) keepChoice(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		failed(w)
 	case answer.refusal != "" && (action == "add" || action == "edit"):
-		choice.Name, choice.Sign = typed.Name, typed.Sign
+		choice.Name = typed.Name
 		draw(w, r, http.StatusOK, choiceForm(p, list, choice, answer))
 	case answer.refusal != "":
 		draw(w, r, http.StatusOK, choicePanel(p, list, choice, answer))

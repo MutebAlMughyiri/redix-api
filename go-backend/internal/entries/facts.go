@@ -190,8 +190,8 @@ func (f facts) readLinks(c changes.Change, named string) error {
 
 // given is entry as the request that would record it as it stands: every fact and value it keeps. The error is of values that are not JSON.
 func (f facts) given(entry store.Entry) (Request, error) {
-	amount, _ := fixed.TypedIn(entry.Amount.String())
-	given := Request{ID: entry.ID, ItemID: f.itemOf(entry).ID, TableID: f.tableOf(entry).ID, Date: entry.EntryDate, Amount: amount, AccountID: f.accountOf[entry.ID],
+	amount, _ := fixed.TypedIn(max(entry.Amount, -entry.Amount).String())
+	given := Request{ID: entry.ID, ItemID: f.itemOf(entry).ID, TableID: f.tableOf(entry).ID, Date: entry.EntryDate, Amount: amount, Movement: structure.MovementOf(entry.Amount), AccountID: f.accountOf[entry.ID],
 		PaymentMethodID: f.methodOf[entry.ID], Description: entry.Description, AttachmentID: f.firstFile(entry).AttachmentID,
 		SupplierID: f.supplierIDs[entry.ID], IsOutsideContract: f.places[entry.ID].IsOutsideContract}
 	return given, given.ColumnValues.UnmarshalJSON([]byte(entry.ColumnValues))

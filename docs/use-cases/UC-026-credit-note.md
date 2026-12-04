@@ -8,15 +8,15 @@
 
 ## How it fits together
 
-**A credit note**, a مرتجع (BR-18), is a purchase whose choice carries −, such as «مرتجع» of «نوع القيد» (redix-api #129): a column of its item's set offers one of the project's lists, whose choices have signs, and the sign of the choice taken decides the total's direction (redix-api #193 R9). It is typed as a plain amount and kept as a negative `Entries.Amount`: its own row, as in the owner's statement, so anything that adds up totals, an item total or the VAT statement, takes it away by itself. It names no bill (the owner, 12 Nov 2026, redix-api #119 D4), so nothing caps it by what a bill counted, and it is approved like any entry, alone, whatever its supplier's bills stand at. The workbook prints its row negative in `#,##0.00;(#,##0.00)`, as his original statement does.
+**A credit note**, a مرتجع (BR-18), is a purchase whose movement type is «سحب مبلغ» (redix-api #193 R47). It is typed as a plain amount and kept as a negative `entries.amount`: its own row, as in the owner's statement, so anything that adds up totals, an item total or the VAT statement, takes it away by itself. It names no bill (the owner, 12 Nov 2026, redix-api #119 D4), so nothing caps it by what a bill counted, and it is approved like any entry, alone, whatever its supplier's bills stand at. The workbook prints its row negative in `#,##0.00;(#,##0.00)`, as his original statement does.
 
-**A deduction** (FR-14) is a negative amount typed as it is. It says why in its description (D14), and `Entries.Amount` carries the negative, which reduces the item total.
+**A deduction** (FR-14) is the same: money taken out of an expense's table. It says why in its description, where its table's set holds one (D14), and its negative amount reduces the item total.
 
 ## Endpoints
 
 | Route | Who | Does |
 | --- | --- | --- |
-| `POST /projects/{id}/entries` | `RecordEntries` | Takes the id of «مرتجع» in `columnValues`, under its column's key, and a plain `amount`, or a negative `amount` for a deduction. Answers `invalidAmount` for a credit note typed negative, `invalidColumnValue` for a choice not of the list, and `deductionNeedsNotes` |
+| `POST /projects/{id}/entries` | `RecordEntries` | Takes `movement` `minus` and a plain `amount`. Answers `movementNeeded` for none, `invalidAmount` for an amount not above zero, and `deductionNeedsDescription` |
 
 ## Rules
 
@@ -25,8 +25,9 @@ Tests are in `internal/entries/credit_note_test.go`, beside `simple_expense_test
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | AC-14.2, D4: a credit note is a negative total of its own that takes from the item | `entries.amountOf` | `TestAC14_2_D4_ACreditNoteIsANegativeTotalOfItsOwnThatTakesFromTheItem` |
-| «نوع القيد» is a column like any other, offering a list of the project's own, «شراء» (+) and «مرتجع» (−) (redix-api #129, #193 R9) | `structure.ChosenIn` | `TestR193_R9_NawAlQaydIsAColumnOfAListOfShiraPlusAndMurtajaMinus` |
-| The sign of the choice taken decides the total's direction; no choice counts it as typed; a choice not of the list is refused (redix-api #129) | `structure.ChosenIn`, `structure.Column.Accepts` | `TestR129_TheSignOfTheChoiceDecidesTheTotalsDirectionAndAChoiceNotOfTheListIsRefused` |
+| A purchase's movement type decides its total's direction, and every entry says it (redix-api #193 R47, R48) | `entries.amountOf` | `TestR193_R47_R48_TheMovementTypeDecidesTheTotalsDirectionAndEveryEntrySaysIt` |
+| A list's choice, as «مرتجع» of «نوع القيد», moves no amount (redix-api #193 R49) | `structure.Column.Accepts` | `TestR193_R49_R4_AListsChoiceMovesNoAmountAndOneNotOfferedIsRefused` |
+| The sign of the choice taken decides the total's direction. **Retired by redix-api #193 R49**, read the two rows above | | |
 | D4: a credit note needs no bill and is held to no bill's total | `entries.refusalOfTyped` | `TestD4_ACreditNoteNeedsNoBillIsHeldToNoneAndIsApprovedAlone` |
 | D4: a credit note is approved alone, wherever its bill stands | `entries.Routes.approve` | `TestD4_ACreditNoteNeedsNoBillIsHeldToNoneAndIsApprovedAlone` |
 | D4: what a credit note could return is no longer asked | No route | `TestD4_ACreditNoteNeedsNoBillIsHeldToNoneAndIsApprovedAlone` |

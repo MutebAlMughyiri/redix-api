@@ -178,10 +178,9 @@ func TestBR03_FR34_AReportsSummaryAddsUpAsTheStatementDoes(t *testing.T) {
 // رأس المال, the other revenue - in its summary and in its sheets, each figure of the summary reading its sheet.
 func TestAC29_1_AC45_2_TheIssuedReportHoldsEveryFigureAsWorkedOutByHand(t *testing.T) {
 	a := approved(t, started)
-	_, _, credit := a.entryType()
 	a.bought(1250.5, nil)
 	a.bought(749.5, nil)
-	a.bought(200, map[string]any{"columnValues": map[string]string{a.keyOf("نوع القيد"): credit}})
+	a.bought(200, map[string]any{"movement": "minus", "description": "مرتجع"})
 	item, table := a.itemOf(structure.Revenue)
 	a.approve(a.revenue(item, table, 300, ""))
 	salem, khaled := a.capitalTable("سالم"), a.capitalTable("خالد")
@@ -205,7 +204,7 @@ func TestAC29_1_AC45_2_TheIssuedReportHoldsEveryFigureAsWorkedOutByHand(t *testi
 			t.Errorf("رأس المال %s: %s, want %s", cell, got, want)
 		}
 	}
-	for cell, want := range map[string]string{"K3": "1250.5", "K4": "749.5", "K5": "-200", "K6": "1800"} {
+	for cell, want := range map[string]string{"L3": "1250.5", "L4": "749.5", "L5": "-200", "L6": "1800"} {
 		if got := book.Value("التسليح", cell); got != want {
 			t.Errorf("التسليح %s: %s, want %s", cell, got, want)
 		}
@@ -234,13 +233,13 @@ func TestAC46_1_R129_TheWorkbookIsLaidOutAsTheStatementAndEveryTotalIsLive(t *te
 			t.Errorf("%s, %s: %s, want %s", label, cell, got, want)
 		}
 	}
-	if label, total := book.Value("الخلاصة", "D15"), book.Formula("الخلاصة", "E15"); label != "الحديد" || total != "'التسليح'!K4" {
+	if label, total := book.Value("الخلاصة", "D15"), book.Formula("الخلاصة", "E15"); label != "الحديد" || total != "'التسليح'!L4" {
 		t.Errorf("the category: %s %s", label, total)
 	}
 	if got := book.Row("رأس المال", 3); !slices.Equal(got, []string{"1", "إضافة مبلغ", "", "46342", "حساب المؤسسة", "", "1000"}) {
 		t.Errorf("the movement: %q", got)
 	}
-	if got := book.Row("التسليح", 3); got[1] != "P1" || book.Formula("التسليح", "K4") != "SUM(K3:K3)" {
+	if got := book.Row("التسليح", 3); got[1] != "P1" || book.Formula("التسليح", "L4") != "SUM(L3:L3)" {
 		t.Errorf("the purchase: %q", got)
 	}
 }
@@ -248,12 +247,11 @@ func TestAC46_1_R129_TheWorkbookIsLaidOutAsTheStatementAndEveryTotalIsLive(t *te
 // redix-app #119 D4: a credit note prints as a row of its own, its amount taken away, in the table its purchase prints in.
 func TestApp119_D4_ACreditNotePrintsAsItsOwnMinusRowInTheStatementsFormat(t *testing.T) {
 	a := approved(t, started)
-	_, _, credit := a.entryType()
 	a.bought(1150, nil)
-	a.bought(320, map[string]any{"columnValues": map[string]string{a.keyOf("نوع القيد"): credit}})
+	a.bought(320, map[string]any{"movement": "minus", "description": "مرتجع"})
 	book := a.Workbook(a.issued()+"/xlsx", a.token)
-	if got := book.Row("التسليح", 4); got[0] != "2" || got[6] != "مرتجع" || got[10] != "-320" || book.Value("التسليح", "K5") != "830" {
-		t.Errorf("the credit note: %q, the total %s", got, book.Value("التسليح", "K5"))
+	if got := book.Row("التسليح", 4); got[0] != "2" || got[4] != "سحب مبلغ" || got[11] != "-320" || book.Value("التسليح", "L5") != "830" {
+		t.Errorf("the credit note: %q, the total %s", got, book.Value("التسليح", "L5"))
 	}
 }
 
@@ -302,12 +300,11 @@ func TestRow147_TheWorkbookShowsWaitingExpensesBesideTheirDifferenceAndWaitingRe
 // a list's cell holds its choice and the file's says «فتح المرفق».
 func TestR129_R1_AC33_1_APurchaseTablePrintsItsItemsColumnsInTheirOrderEachUnderItsOwnNameAndNoInvoiceNumber(t *testing.T) {
 	a := approved(t, started)
-	_, _, credit := a.entryType()
-	a.bought(320, map[string]any{"description": "بلاط", "attachmentId": a.kept("invoice.pdf"), "columnValues": map[string]string{a.keyOf("نوع القيد"): credit,
-		a.keyOf("سعر الحبة"): "64", a.keyOf("العدد"): "5"}})
+	a.bought(320, map[string]any{"movement": "minus", "description": "بلاط", "attachmentId": a.kept("invoice.pdf"), "columnValues": map[string]string{
+		a.keyOf("نوع القيد"): a.choiceOf("نوع القيد", "مرتجع"), a.keyOf("سعر الحبة"): "64", a.keyOf("العدد"): "5"}})
 	book := a.Workbook(a.path+"/reports/items/"+a.item+"/xlsx", a.token)
-	for row, want := range map[int][]string{1: {"التسليح"}, 2: {"رقم القيد", "الوصف", "المورد", "التاريخ", "سعر الحبة", "العدد", "نوع القيد", "الحساب", "طريقة الدفع", "المرفق", "التكلفة"},
-		3: {"1", "بلاط", "شركة النخيل", "46342", "64", "5", "مرتجع", "حساب المؤسسة", "شبكة", "فتح المرفق", "-320"}} {
+	for row, want := range map[int][]string{1: {"التسليح"}, 2: {"رقم القيد", "الوصف", "المورد", "التاريخ", "نوع الحركة", "سعر الحبة", "العدد", "نوع القيد", "الحساب", "طريقة الدفع", "المرفق", "التكلفة"},
+		3: {"1", "بلاط", "شركة النخيل", "46342", "سحب مبلغ", "64", "5", "مرتجع", "حساب المؤسسة", "شبكة", "فتح المرفق", "-320"}} {
 		if got := book.Row("التسليح", row); !slices.Equal(got, want) {
 			t.Errorf("row %d: %q, want %q", row, got, want)
 		}
@@ -321,7 +318,7 @@ func TestR129_R2_ATableWithoutTheUnitPriceAndTheQuantityPrintsNeither(t *testing
 		a.removesColumn(testapi.PurchasesSet, name)
 	}
 	a.bought(115, nil)
-	if got := a.Workbook(a.path+"/reports/items/"+a.item+"/xlsx", a.token).Row("التسليح", 2); !slices.Equal(got, []string{"رقم القيد", "الوصف", "المورد", "التاريخ", "نوع القيد",
+	if got := a.Workbook(a.path+"/reports/items/"+a.item+"/xlsx", a.token).Row("التسليح", 2); !slices.Equal(got, []string{"رقم القيد", "الوصف", "المورد", "التاريخ", "نوع الحركة", "نوع القيد",
 		"الحساب", "طريقة الدفع", "المرفق", "التكلفة"}) {
 		t.Errorf("the columns: %q", got)
 	}
@@ -338,8 +335,7 @@ func TestAC54_6_EveryRowOfAnItemsTableShowsItsEntrysNumberUnderRaqmAlQaydAndADra
 	}
 }
 
-// redix-api #129: every list cell chooses from its block on the hidden «القوائم», the signs beside the choices, the first column of
-// رأس المال's tables, «نوع الحركة», too; an empty supplier is allowed and an empty account is not.
+// redix-api #129: every list cell chooses from its block on the hidden «القوائم», a movement type too; an empty supplier is allowed and an empty account is not.
 func TestR129_EveryListCellReadsItsBlockOnTheHiddenListsSheetTheSupplierLeftEmptyIfNone(t *testing.T) {
 	a := approved(t, started)
 	a.moved(a.capitalTable("شريك"), 1000, false)
@@ -349,15 +345,15 @@ func TestR129_EveryListCellReadsItsBlockOnTheHiddenListsSheetTheSupplierLeftEmpt
 	for _, list := range []struct {
 		sheet, cell, title string
 		allowsBlank        bool
-		signs              []string
-	}{{"رأس المال", "B3", "نوع الحركة", true, []string{"إضافة مبلغ +", "سحب مبلغ −"}}, {"التسليح", "C3", "المورد", true, nil}, {"التسليح", "H3", "الحساب", false, nil},
-		{"التسليح", "I3", "طريقة الدفع", true, nil}, {"التسليح", "G3", "نوع القيد", true, []string{"شراء +", "مرتجع −"}}} {
+		choices            []string
+	}{{"رأس المال", "B3", "نوع الحركة", false, []string{"إضافة مبلغ", "سحب مبلغ"}}, {"التسليح", "C3", "المورد", true, nil}, {"التسليح", "I3", "الحساب", false, nil},
+		{"التسليح", "J3", "طريقة الدفع", true, nil}, {"التسليح", "H3", "نوع القيد", true, []string{"شراء", "مرتجع"}}} {
 		first := slices.Index(titles, list.title) + 3
 		source, allowsBlank := book.Choices(list.sheet, list.cell)
 		if !strings.HasPrefix(source, fmt.Sprintf("'القوائم'!$A$%d:", first)) || allowsBlank != list.allowsBlank {
 			t.Errorf("%s!%s chooses from %s, empty allowed %v; «%s» starts at %d", list.sheet, list.cell, source, allowsBlank, list.title, first)
 		}
-		for i, want := range list.signs {
+		for i, want := range list.choices {
 			if got := strings.Join(book.Row("القوائم", first+i), " "); got != want {
 				t.Errorf("«%s»'s choice: %s, want %s", list.title, got, want)
 			}

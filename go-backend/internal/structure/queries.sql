@@ -108,8 +108,8 @@ ON CONFLICT (id) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_
 DELETE FROM lists WHERE id = ?;
 
 -- name: SaveListChoice :exec
-INSERT INTO list_choices (id, list_id, name, sign, sort_order, is_offered) VALUES (?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, sign = excluded.sign, sort_order = excluded.sort_order, is_offered = excluded.is_offered;
+INSERT INTO list_choices (id, list_id, name, sort_order, is_offered) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_order, is_offered = excluded.is_offered;
 
 -- name: RemoveListChoice :exec
 DELETE FROM list_choices WHERE id = ?;

@@ -135,7 +135,7 @@ func TestUC069_EveryChangeToTheStructureIsInTheHistory(t *testing.T) {
 		table, action string
 		count         int
 	}{{"Categories", "Create", 1}, {"Categories", "Update", 1}, {"Items", "Create", 1}, {"Items", "Update", 1}, {"ItemTables", "Create", 2}, {"ItemTables", "Update", 1},
-		{"ColumnSets", "Create", 1}, {"SetColumns", "Create", 3}, {"SetColumns", "Update", 1}, {"SetColumns", "Delete", 1}, {"Lists", "Create", 1},
+		{"ColumnSets", "Create", 1}, {"SetColumns", "Create", 5}, {"SetColumns", "Update", 2}, {"SetColumns", "Delete", 1}, {"Lists", "Create", 1},
 		{"ListChoices", "Create", 1}, {"ListChoices", "Update", 1}}
 	for _, one := range changes {
 		before[one.table+one.action] = a.lines(one.table, one.action)

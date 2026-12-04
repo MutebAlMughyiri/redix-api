@@ -68,7 +68,7 @@ func (a project) itemIn(categoryID, name, itemType string) string {
 
 // dated records an expense on the day date, and is the status and code the API answered.
 func (a project) dated(date string) (int, any) {
-	sent, _ := json.Marshal(map[string]any{"id": uuid.Must(uuid.NewV7()), "itemId": a.item, "tableId": a.table, "date": date, "amount": 100,
+	sent, _ := json.Marshal(map[string]any{"id": uuid.Must(uuid.NewV7()), "itemId": a.item, "tableId": a.table, "date": date, "movement": "plus", "amount": 100,
 		"accountId": a.account, "paymentMethodId": a.method, "description": "", "columnValues": map[string]string{}})
 	code, answer := a.Ask("POST", a.path+"/entries", string(sent), a.token)
 	return code, testapi.Field(answer, "code")
@@ -107,7 +107,7 @@ func TestD6_AFigureThatIsNoNumberAnswersItsFieldsWord(t *testing.T) {
 	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"مؤسسة الإتقان"}`, a.token)
 	contract := `{"supplierId":"` + testapi.Field(supplier, "id").(string) + `","itemId":"` + a.item + `","setId":"` + a.SetID(a.token, a.path, testapi.PaymentsSet) + `","isOpenValue":false,`
 	for _, refused := range []struct{ path, body, want string }{
-		{"/entries", `{"id":"` + uuid.NewString() + `","itemId":"` + a.item + `","tableId":"` + a.table + `","date":"2026-11-16","amount":"كثير","accountId":"` + a.account +
+		{"/entries", `{"id":"` + uuid.NewString() + `","itemId":"` + a.item + `","tableId":"` + a.table + `","date":"2026-11-16","movement":"plus","amount":"كثير","accountId":"` + a.account +
 			`","paymentMethodId":"` + a.method + `","description":"","columnValues":{},"submit":false}`, "invalidAmount"},
 		{"/transfers", `{"fromAccountId":"` + a.account + `","toAccountId":"` + spare + `","amount":"abc","date":"2026-11-16","notes":""}`, "invalidAmount"},
 		{"/reconciliations", `{"balances":[{"accountId":"` + a.account + `","actualBalance":"x"}]}`, "invalidAmount"},

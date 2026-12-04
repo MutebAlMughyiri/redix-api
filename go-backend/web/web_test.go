@@ -601,7 +601,7 @@ func TestWeb_UC019_QuickAddAddsTheSupplierAndPicksItAndAVatNumberMayBeShared(t *
 	lacks(t, byName, `id="addEntry.quickAddPendingHint"`)
 	lacks(t, byName, `id="addEntry.quickAddOpen"`)
 	has(t, w.browser.Send("GET", "/tab/addEntry?quickAdd=1&supplierText=3001", nil).Body.String(), `name="quickAddVatNumber" value="3001"`)
-	typed := url.Values{"table": {w.item + ":" + w.table}, "amount": {"150"}, "description": {"حديد"}, "quickAdd": {"1"}, "quickAddName": {"مورد ب"},
+	typed := url.Values{"table": {w.item + ":" + w.table}, "movement": {"plus"}, "amount": {"150"}, "description": {"حديد"}, "quickAdd": {"1"}, "quickAddName": {"مورد ب"},
 		"quickAddVatNumber": {"300000000000003"}}
 	added := w.browser.Send("POST", "/entry/supplier", typed)
 	var supplier string
@@ -812,7 +812,7 @@ func TestWeb_R416_EntriesShowWhenTheyWereEnteredAndTheColumnsChosen(t *testing.T
 func (w working) sent(amount int) string {
 	w.t.Helper()
 	id := uuid.Must(uuid.NewV7()).String()
-	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","amount":` + strconv.Itoa(amount) + `,"accountId":"` +
+	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","movement":"plus","amount":` + strconv.Itoa(amount) + `,"accountId":"` +
 		w.account + `","paymentMethodId":"` + w.method + `","description":"","columnValues":{},"submit":true}`
 	if code, answer := w.Ask("POST", w.path+"/entries", body, w.token); code != http.StatusCreated {
 		w.t.Fatalf("recording: %d %v", code, answer)
@@ -1290,7 +1290,7 @@ func TestWeb_R166_NewContentIsSettledAtOnceSoItsTriggersHearTheFirstKey(t *testi
 func (w working) drafted(amount int) string {
 	w.t.Helper()
 	id := uuid.Must(uuid.NewV7()).String()
-	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","amount":` + strconv.Itoa(amount) + `,"accountId":"` +
+	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","movement":"plus","amount":` + strconv.Itoa(amount) + `,"accountId":"` +
 		w.account + `","paymentMethodId":"` + w.method + `","description":"","columnValues":{},"submit":false}`
 	if code, answer := w.Ask("POST", w.path+"/entries", body, w.token); code != http.StatusCreated {
 		w.t.Fatalf("drafting: %d %v", code, answer)
@@ -1404,7 +1404,7 @@ func (w working) typedEntry(amount string, send bool) url.Values {
 	if send {
 		submit = "send"
 	}
-	return url.Values{"table": {w.item + ":" + w.table}, "description": {"دفعة"}, "date": {"2026-11-10"}, "amount": {amount}, "method": {w.method},
+	return url.Values{"table": {w.item + ":" + w.table}, "description": {"دفعة"}, "date": {"2026-11-10"}, "movement": {"plus"}, "amount": {amount}, "method": {w.method},
 		"account": {w.account}, "submit": {submit}}
 }
 
@@ -1511,13 +1511,43 @@ func TestWeb_R166_UC033_ChangeFillsTheFormAndSavesThroughTheAppsRule(t *testing.
 	form := w.browser.Send("GET", "/tab/changeEntry?entry="+draft, nil).Body.String()
 	has(t, form, `<h2 id="addEntry.title">تعديل</h2>`)
 	has(t, form, `value="`+w.item+":"+w.table+`" selected>التسليح</option>`)
-	has(t, form, `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="-?[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" value="30">`)
+	has(t, form, `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" value="30">`)
 	has(t, form, `hx-post="/entry/`+draft+`"`)
+	has(t, form, `type="radio" name="movement" value="plus" checked`)
+	lacks(t, form, `type="radio" name="movement" value="minus" checked`)
 	changed := w.browser.Send("POST", "/entry/"+draft, w.typedEntry("45", true)).Body.String()
 	has(t, changed, "أُرسل للاعتماد.")
 	if w.statusOf(draft) != 1 || !strings.HasPrefix(w.amountOf(draft), "45") {
 		t.Errorf("the draft is changed and sent: status %d, amount %s", w.statusOf(draft), w.amountOf(draft))
 	}
+}
+
+// redix-api #193 R47, R48: a new entry's movement type starts empty and is needed, though the amount is typed; what is taken out is kept below zero, and opened to
+// change it shows the amount as typed and «سحب مبلغ».
+func TestWeb_R193_R47_R48_AddEntryAsksTheMovementTypeAndChangeEntryShowsIt(t *testing.T) {
+	w := newWorking(t)
+	w.home()
+	form := w.browser.Send("GET", "/tab/addEntry?table="+w.item+":"+w.table, nil).Body.String()
+	for _, movement := range []string{"plus", "minus"} {
+		has(t, form, `<input id="addEntry.movement.`+movement+`.input" type="radio" name="movement" value="`+movement+`"`)
+		lacks(t, form, `name="movement" value="`+movement+`" checked`)
+	}
+	typed := w.typedEntry("45", false)
+	typed.Del("movement")
+	before := w.Count("SELECT count(*) FROM entries")
+	refused := w.browser.Send("POST", "/entry", typed).Body.String()
+	has(t, refused, "اختر نوع الحركة: إضافة مبلغ أو سحب مبلغ.")
+	has(t, refused, `<fieldset id="addEntry.movement" class="picks wide" aria-invalid="true">`)
+	if after := w.Count("SELECT count(*) FROM entries"); after != before {
+		t.Errorf("an entry that says no movement was kept: %d", after-before)
+	}
+	typed.Set("movement", "minus")
+	typed.Set("description", "إرجاع حديد")
+	has(t, w.browser.Send("POST", "/entry", typed).Body.String(), "حُفظ كمسودة.")
+	draft := w.one("SELECT id FROM entries WHERE amount < 0")
+	opened := w.browser.Send("GET", "/tab/changeEntry?entry="+draft, nil).Body.String()
+	has(t, opened, `value="45"`)
+	has(t, opened, `type="radio" name="movement" value="minus" checked`)
 }
 
 // Change entry keeps only its entry: pressed again, or after a reload, it opens on the entry as it stands, never on what its form had typed
@@ -1528,11 +1558,11 @@ func TestWeb_R301_ChangeEntryOpensAgainOnItsEntryAsItStands(t *testing.T) {
 	w.home()
 	typed := w.typedEntry("99", false)
 	typed.Set("entry", draft)
-	has(t, w.browser.Send("GET", "/tab/changeEntry?"+typed.Encode(), nil).Body.String(), `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="-?[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" value="99">`)
+	has(t, w.browser.Send("GET", "/tab/changeEntry?"+typed.Encode(), nil).Body.String(), `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" value="99">`)
 	w.browser.Send("GET", "/tab/home", nil)
 	again := w.browser.Send("GET", "/tab/changeEntry", nil).Body.String()
 	has(t, again, `<h2 id="addEntry.title">تعديل</h2>`)
-	has(t, again, `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="-?[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" value="30">`)
+	has(t, again, `<input id="addEntry.amount" name="amount" inputmode="decimal" pattern="[0-9٠-٩,٬]+([.٫][0-9٠-٩]{1,2}[0٠]*)?" value="30">`)
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `id="web.tab.changeEntry"`)
 }
 
@@ -1611,7 +1641,7 @@ func TestWeb_R166_ChangeAnswersAFailingDatabaseWith500(t *testing.T) {
 func TestWeb_R166_UC033_FixFillsARejectedEntryWithItsColumns(t *testing.T) {
 	w := newWorking(t)
 	id, quantity := uuid.Must(uuid.NewV7()).String(), w.Column(w.token, w.path, testapi.PurchasesSet, "العدد")["key"].(string)
-	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","amount":60,"accountId":"` + w.account +
+	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","movement":"plus","amount":60,"accountId":"` + w.account +
 		`","paymentMethodId":"` + w.method + `","description":"","columnValues":{"` + quantity + `":"3"},"submit":true}`
 	if code, answer := w.Ask("POST", w.path+"/entries", body, w.token); code != http.StatusCreated {
 		t.Fatalf("recording: %d %v", code, answer)
@@ -1644,17 +1674,19 @@ func TestWeb_R166_BR04_AContractPaymentShowsTheContractsFiguresAsTheAmountChange
 	has(t, form, `<dd id="addEntry.value" class="money">1,000.00</dd>`)
 	has(t, form, `<dd id="addEntry.remaining" class="money">1,000.00</dd>`)
 	has(t, form, `hx-get="/entry-figures"`)
-	over := w.browser.Send("GET", "/entry-figures?table="+table+"&amount=1200", nil).Body.String()
+	over := w.browser.Send("GET", "/entry-figures?table="+table+"&movement=plus&amount=1200", nil).Body.String()
 	has(t, over, `id="addEntry.overrun"`)
 	has(t, over, `<dd id="addEntry.remaining" class="money refused">(200.00)</dd>`)
 	has(t, over, `<progress id="addEntry.progress" class="bar" max="100" value="100">`)
-	outside := w.browser.Send("GET", "/entry-figures?table="+table+"&amount=1200&outside=true", nil).Body.String()
+	outside := w.browser.Send("GET", "/entry-figures?table="+table+"&movement=plus&amount=1200&outside=true", nil).Body.String()
 	has(t, outside, `<dd id="addEntry.remaining" class="money">1,000.00</dd>`)
 	lacks(t, outside, `id="addEntry.overrun"`)
-	half := w.browser.Send("GET", "/entry-figures?table="+table+"&amount=500", nil).Body.String()
+	half := w.browser.Send("GET", "/entry-figures?table="+table+"&movement=plus&amount=500", nil).Body.String()
 	has(t, half, `<dd id="addEntry.remaining" class="money">500.00</dd>`)
 	has(t, half, `value="50"`)
-	typed := url.Values{"table": {table}, "date": {"2026-11-10"}, "amount": {"1200"}, "method": {w.method}, "account": {w.account}, "submit": {"send"}}
+	taken := w.browser.Send("GET", "/entry-figures?table="+table+"&movement=minus&amount=500", nil).Body.String()
+	has(t, taken, `<dd id="addEntry.remaining" class="money">1,500.00</dd>`)
+	typed := url.Values{"table": {table}, "date": {"2026-11-10"}, "movement": {"plus"}, "amount": {"1200"}, "method": {w.method}, "account": {w.account}, "submit": {"send"}}
 	has(t, w.browser.Send("POST", "/entry", typed).Body.String(), "حُفظت، والعقد متجاوَز.")
 }
 
@@ -1877,7 +1909,7 @@ func TestWeb_R175_D3_AnEntrysFileIsHandedOverFromItsPanel(t *testing.T) {
 		t.Fatalf("uploading: %d %v", code, uploaded)
 	}
 	id := uuid.Must(uuid.NewV7()).String()
-	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","amount":60,"accountId":"` + w.account +
+	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","movement":"plus","amount":60,"accountId":"` + w.account +
 		`","paymentMethodId":"` + w.method + `","description":"","columnValues":{},"attachmentId":"` + uploaded["id"].(string) + `","submit":true}`
 	if code, answer := w.Ask("POST", w.path+"/entries", body, w.token); code != http.StatusCreated {
 		t.Fatalf("recording: %d %v", code, answer)
@@ -2100,7 +2132,7 @@ func (w working) funded(amount int) {
 		w.t.Fatal(err)
 	}
 	id := uuid.Must(uuid.NewV7()).String()
-	body := `{"id":"` + id + `","itemId":"` + itemID + `","tableId":"` + table + `","date":"2026-11-10","amount":` + strconv.Itoa(amount) + `,"accountId":"` +
+	body := `{"id":"` + id + `","itemId":"` + itemID + `","tableId":"` + table + `","date":"2026-11-10","movement":"plus","amount":` + strconv.Itoa(amount) + `,"accountId":"` +
 		w.account + `","description":"","columnValues":{},"submit":true}`
 	if code, answer := w.Ask("POST", w.path+"/entries", body, w.token); code != http.StatusCreated {
 		w.t.Fatalf("the revenue: %d %v", code, answer)
@@ -2341,7 +2373,7 @@ func (w working) capitalTable(name string) string {
 func (w working) capitalIn(table string, amount int, description string) {
 	w.t.Helper()
 	id := uuid.Must(uuid.NewV7()).String()
-	body := `{"id":"` + id + `","itemId":"` + w.capitalItem() + `","tableId":"` + table + `","date":"2026-11-10","amount":` + strconv.Itoa(amount) + `,"accountId":"` + w.account +
+	body := `{"id":"` + id + `","itemId":"` + w.capitalItem() + `","tableId":"` + table + `","date":"2026-11-10","movement":"plus","amount":` + strconv.Itoa(amount) + `,"accountId":"` + w.account +
 		`","description":"` + description + `","columnValues":{},"submit":true}`
 	if code, answer := w.Ask("POST", w.path+"/entries", body, w.token); code != http.StatusCreated {
 		w.t.Fatalf("the movement: %d %v", code, answer)
@@ -2520,7 +2552,7 @@ func (w working) contract(contractor, terms string) string {
 func (w working) paid(contract string, amount int, approve bool) string {
 	w.t.Helper()
 	id := uuid.Must(uuid.NewV7()).String()
-	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + contract + `","date":"2026-11-10","amount":` + strconv.Itoa(amount) + `,"accountId":"` +
+	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + contract + `","date":"2026-11-10","movement":"plus","amount":` + strconv.Itoa(amount) + `,"accountId":"` +
 		w.account + `","paymentMethodId":"` + w.method + `","description":"","columnValues":{},"submit":true}`
 	if code, answer := w.Ask("POST", w.path+"/entries", body, w.token); code != http.StatusCreated {
 		w.t.Fatalf("the payment: %d %v", code, answer)
@@ -2745,7 +2777,7 @@ func TestWeb_R171_R193_R32_UC050_EachSidesItemReportsAndAnItemsOrAContractsRepor
 	w := newWorking(t)
 	w.funded(5000)
 	purchase := uuid.NewString()
-	if code, answer := w.Ask("POST", w.path+"/entries", `{"id":"`+purchase+`","itemId":"`+w.item+`","tableId":"`+w.table+`","date":"2026-11-10","amount":300,"accountId":"`+
+	if code, answer := w.Ask("POST", w.path+"/entries", `{"id":"`+purchase+`","itemId":"`+w.item+`","tableId":"`+w.table+`","date":"2026-11-10","movement":"plus","amount":300,"accountId":"`+
 		w.account+`","paymentMethodId":"`+w.method+`","description":"حديد 16 مم","columnValues":{},"submit":true}`, w.token); code != http.StatusCreated {
 		t.Fatalf("the purchase: %d %v", code, answer)
 	}
@@ -2850,7 +2882,7 @@ func TestWeb_R171_UC050_AReportRowSaysItsValuesByColumnAndANamedTableByName(t *t
 		}
 	}
 	purchase := uuid.NewString()
-	if code, answer := w.Ask("POST", w.path+"/entries", `{"id":"`+purchase+`","itemId":"`+w.item+`","tableId":"`+floor+`","date":"2026-11-10","amount":400,"accountId":"`+
+	if code, answer := w.Ask("POST", w.path+"/entries", `{"id":"`+purchase+`","itemId":"`+w.item+`","tableId":"`+floor+`","date":"2026-11-10","movement":"plus","amount":400,"accountId":"`+
 		w.account+`","paymentMethodId":"`+w.method+`","description":"","columnValues":{"`+size+`":"16 مم","`+discount+`":"1250"},"submit":true}`, w.token); code != http.StatusCreated {
 		t.Fatalf("the purchase: %d %v", code, answer)
 	}
@@ -2859,7 +2891,7 @@ func TestWeb_R171_UC050_AReportRowSaysItsValuesByColumnAndANamedTableByName(t *t
 	has(t, w.browser.Send("GET", "/tab/itemReport?item="+w.item, nil).Body.String(), `>الدور الأول</td>`)
 	table := w.browser.Send("GET", "/tab/itemReport?item="+w.item+"&table="+floor, nil).Body.String()
 	for _, part := range []string{`<h2 id="itemReport.title">الدور الأول</h2>`, `">2026-11-10</td>`, `">حساب المؤسسة</td>`, `">شبكة</td>`,
-		`<td id="itemReport.row.` + purchase + `.9">16 مم</td>`, `<td id="itemReport.row.` + purchase + `.10">1,250.00</td>`, `.head.9">المقاس</th>`} {
+		`<td id="itemReport.row.` + purchase + `.10">16 مم</td>`, `<td id="itemReport.row.` + purchase + `.11">1,250.00</td>`, `.head.10">المقاس</th>`} {
 		has(t, table, part)
 	}
 	stranger, _ := signedIn(t, w.API, "User C")
@@ -2981,7 +3013,7 @@ func TestWeb_R171_UC055_EachReportsWorkbookAndItsReceiptLinkOpenFromTheWeb(t *te
 		t.Fatalf("uploading: %d %v", code, uploaded)
 	}
 	id := uuid.Must(uuid.NewV7()).String()
-	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","amount":60,"accountId":"` + w.account +
+	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","movement":"plus","amount":60,"accountId":"` + w.account +
 		`","paymentMethodId":"` + w.method + `","description":"","columnValues":{},"attachmentId":"` + uploaded["id"].(string) + `","submit":true}`
 	if code, answer := w.Ask("POST", w.path+"/entries", body, w.token); code != http.StatusCreated {
 		t.Fatalf("recording: %d %v", code, answer)
@@ -3832,11 +3864,12 @@ func TestWeb_R193_R43_R44_ATableIsRefusedWhileTheProjectHasNoColumnSet(t *testin
 	builder := w.supplier(`{"name":"مقاول أ"}`)
 	w.home()
 	form := w.browser.Send("GET", "/details/structure/item/new", nil).Body.String()
-	has(t, form, `<select id="item.table.0.set" name="set.0"></select>`)
+	has(t, form, "＋ أضف الأعمدة")
+	lacks(t, form, `name="set.0"`)
 	for _, table := range []url.Values{{"name.0": {"مواد"}}, {"contract.0": {"on"}, "contractor.0": {builder}, "value.0": {"1000"}}} {
 		table["typed"], table["name"], table["side"], table["table"] = []string{"on"}, []string{"الحديد"}, []string{"expenses"}, []string{"0"}
 		refused := w.browser.Send("POST", "/structure/item/new/add", table).Body.String()
-		has(t, refused, `<p id="item.refusal" class="refusal" role="alert">لا توجد أعمدة لهذا الجدول. أضف مجموعة أعمدة أولًا، ثم اخترها.</p>`)
+		has(t, refused, `<p id="item.refusal" class="refusal" role="alert">أضف أعمدة هذا الجدول أولًا.</p>`)
 	}
 	if kept := w.Count("SELECT count(*) FROM items WHERE project_id = ?", w.id); kept != 0 {
 		t.Errorf("a refused item was kept: %d", kept)
@@ -3966,8 +3999,8 @@ func TestWeb_R193_R11_R9_ColumnSetsAndListsAreMadeRenamedAndDeleted(t *testing.T
 	frame := w.browser.Send("GET", "/", nil).Body.String()
 	for kind, said := range map[string]struct{ title, tab, opens, used, usedSaid, takenSaid, line string }{
 		"columnSets": {"مجموعات الأعمدة", "/tab/columnSets", "/tab/setColumns?set=", testapi.PurchasesSet, "تستخدمها جداول. اختر لها مجموعة أخرى أولًا.", "توجد مجموعة بهذا الاسم.",
-			"الأعمدة: 2 · الجداول: 0"},
-		"lists": {"القوائم", "/tab/lists", "/tab/listChoices?list=", "نوع القيد", "يستخدمها عمود.", "توجد قائمة بهذا الاسم.", ""},
+			"الأعمدة: 4 · الجداول: 0"},
+		"lists": {"القوائم", "/tab/lists", "/tab/listChoices?list=", "نوع القيد", "يستخدمها عمود.", "توجد قائمة بهذا الاسم.", "أول · ثان"},
 	} {
 		has(t, frame, `hx-get="`+said.tab+`"`)
 		list := w.browser.Send("GET", said.tab, nil).Body.String()
@@ -3977,13 +4010,16 @@ func TestWeb_R193_R11_R9_ColumnSetsAndListsAreMadeRenamedAndDeleted(t *testing.T
 		has(t, w.browser.Send("GET", "/details/named/"+kind+"/new", nil).Body.String(), `<form id="`+kind+`.form" class="details-form" hx-post="/named/`+kind+`/new/add"`)
 		has(t, w.browser.Send("POST", "/named/"+kind+"/new/add", url.Values{"name": {" "}}).Body.String(),
 			`<p id="`+kind+`.form.refusal" class="refusal" role="alert">أدخل اسماً من 1 إلى 100 حرف.</p>`)
-		made := w.browser.Send("POST", "/named/"+kind+"/new/add", url.Values{"name": {"جديد أ"}}).Body.String()
+		made := w.browser.Send("POST", "/named/"+kind+"/new/add", url.Values{"name": {"جديد أ"}, "choice": {"أول", "", "ثان"}}).Body.String()
 		has(t, made, `<h3 id="`+kind+`.panel.title">جديد أ</h3>`)
 		has(t, made, `<p id="`+kind+`.line" class="hint">`+said.line+`</p>`)
 		has(t, made, `<div id="web.content" hx-swap-oob="innerHTML">`)
 		has(t, w.browser.Send("POST", "/named/"+kind+"/new/add", url.Values{"name": {"جديد أ"}}).Body.String(), said.takenSaid)
 		table := map[string]string{"columnSets": "column_sets", "lists": "lists"}[kind]
 		id := w.one("SELECT id FROM " + table + " WHERE name = 'جديد أ'")
+		if choices := w.Count("SELECT count(*) FROM list_choices WHERE list_id = ?", id); choices != map[string]int{"columnSets": 0, "lists": 2}[kind] {
+			t.Errorf("%s starts with %d choices", kind, choices)
+		}
 		has(t, made, `<button id="`+kind+`.open" class="primary small" type="button" hx-get="`+said.opens+id+`"`)
 		has(t, w.browser.Send("GET", "/details/named/"+kind+"/"+id+"?asking=rename", nil).Body.String(), `value="جديد أ" autofocus>`)
 		has(t, w.browser.Send("POST", "/named/"+kind+"/"+id+"/rename", url.Values{"name": {"جديد ب"}}).Body.String(), `<h3 id="`+kind+`.panel.title">جديد ب</h3>`)
@@ -4007,9 +4043,9 @@ func TestWeb_R193_R11_R9_ColumnSetsAndListsAreMadeRenamedAndDeleted(t *testing.T
 	}
 }
 
-// UC-013 AC-41.1, redix-api #193 R7: a set's columns list as the app's screen does, in their order, each with what it holds, the date and the
-// amount marked fixed.
-func TestWeb_R174_UC013_ColumnsListAsTheAppsScreen(t *testing.T) {
+// UC-013 AC-41.1, redix-api #193 R45, R51, R55, R56, R59: a set's columns list as the app's page does, in their order, each with what it holds; the four
+// fixed ones say so and have no switch and no ✕; what the set holds already is gray among what a tap adds; the table stands as a report prints it.
+func TestWeb_R174_UC013_R193_R45_ColumnsListAsTheAppsPage(t *testing.T) {
 	w := newWorking(t)
 	w.home()
 	set := w.SetID(w.token, w.path, testapi.PurchasesSet)
@@ -4017,74 +4053,94 @@ func TestWeb_R174_UC013_ColumnsListAsTheAppsScreen(t *testing.T) {
 	list := w.browser.Send("GET", "/tab/setColumns?set="+set, nil).Body.String()
 	has(t, list, `<h2 id="columns.title">الأعمدة · `+testapi.PurchasesSet+`</h2>`)
 	has(t, list, `<p id="columns.hint" class="hint wide">اسحب لتغيير الترتيب.</p>`)
+	has(t, list, `<p id="columns.usedBy" class="hint wide">الجداول التي تستخدمها: `+strconv.Itoa(w.Count("SELECT count(*) FROM item_tables WHERE set_id = ?", set))+`. أي تغيير هنا يغيّرها.</p>`)
 	has(t, list, `<tbody id="columns.rows" data-reorder="/column-set/`+set+`/reorder">`)
-	for name, line := range map[string]string{"الوصف": "الوصف · اختياري · في التقارير", "المورد": "الموردون · اختياري · في التقارير", "سعر الحبة": "مبلغ · اختياري · في التقارير",
-		"نوع القيد": "قائمة اختيار: نوع القيد · اختياري · في التقارير", "الحساب": "الحسابات · إلزامي عند الإدخال · في التقارير", "طريقة الدفع": "طرق الدفع · اختياري · في التقارير"} {
+	for name, line := range map[string]string{"الوصف": "الوصف", "المورد": "الموردون", "سعر الحبة": "مبلغ", "نوع القيد": "قائمة اختيار: نوع القيد", "طريقة الدفع": "طرق الدفع"} {
 		id := w.Column(w.token, w.path, testapi.PurchasesSet, name)["id"].(string)
-		has(t, list, `<span id="columns.name.`+id+`">`+name+`</span>`)
+		has(t, list, `<button id="columns.name.`+id+`" class="name-button" type="button" title="إعادة تسمية" hx-get="/tab/setColumns?set=`+set+`&amp;naming=`+id+`">`+name+`</button>`)
 		has(t, list, `<small id="columns.details.`+id+`" class="hint">`+line+`</small>`)
+		has(t, list, `<input id="columns.required.`+id+`.input" type="checkbox" name="required" value="on" hx-post="/column-set/`+set+`/`+id+`/edit" hx-trigger="change">`)
+		has(t, list, `<input id="columns.reports.`+id+`.input" type="checkbox" name="reports" value="on" checked hx-post="/column-set/`+set+`/`+id+`/edit" hx-trigger="change">`)
+		has(t, list, `<button id="columns.delete.`+id+`" class="remove" type="button"`)
 		lacks(t, list, `id="columns.chip.`+id+`"`)
 	}
-	for _, fixed := range []string{"التاريخ", "التكلفة"} {
-		has(t, list, `<span id="columns.chip.`+w.Column(w.token, w.path, testapi.PurchasesSet, fixed)["id"].(string)+`" class="chip">ثابت</span>`)
+	for _, name := range []string{"التاريخ", "نوع الحركة", "الحساب", "التكلفة"} {
+		id := w.Column(w.token, w.path, testapi.PurchasesSet, name)["id"].(string)
+		has(t, list, `<span id="columns.chip.`+id+`" class="chip" title="التاريخ ونوع الحركة والحساب والمبلغ لا تُحذف.">ثابت</span>`)
+		lacks(t, list, `id="columns.required.`+id+`"`)
+		lacks(t, list, `id="columns.delete.`+id+`"`)
+	}
+	has(t, list, `<button id="columns.add.supplier" class="quiet-button" type="submit" disabled title="في المجموعة عمود يحمله.">المورد</button>`)
+	has(t, list, `<button id="columns.add.agreement" class="quiet-button" type="submit">`)
+	lacks(t, list, `id="columns.add.account"`)
+	kinds := w.one("SELECT id FROM lists WHERE name = 'نوع القيد'")
+	has(t, list, `<button id="columns.add.`+kinds+`" class="quiet-button" type="submit" disabled title="في المجموعة عمود يحمله.">نوع القيد</button>`)
+	for movement, amount := range map[string]string{"plus": "100.00", "minus": "(100.00)"} {
+		row := list[strings.Index(list, `id="columns.printedRow.`+movement+`"`):]
+		row = row[:strings.Index(row, "</tr>")]
+		has(t, row, map[string]string{"plus": "إضافة مبلغ", "minus": "سحب مبلغ"}[movement])
+		if !strings.HasSuffix(row, `>`+amount+`</td>`) {
+			t.Errorf("the printed %s: %s", movement, row)
+		}
 	}
 	missing := w.browser.Send("GET", "/tab/setColumns?set="+uuid.NewString(), nil).Body.String()
-	has(t, missing, `<p id="columns.empty" class="empty">`)
-	has(t, missing, `hx-target="[id='web.details']" disabled>`)
+	has(t, missing, `<h2 id="columns.title">`)
+	lacks(t, missing, `id="columns.page"`)
 }
 
-// UC-013 AC-41.1, AC-41.2, BR-20, redix-api #193 R3, R7: New column, Edit and Delete as the app's dialogs: a column holds a value, a list of the
-// project's or what the project keeps, once each but the values and lists; any is deleted but the date and the amount.
-func TestWeb_R174_UC013_NewEditAndDeleteAColumnAsTheAppsDialogs(t *testing.T) {
+// UC-013 AC-41.1, AC-41.2, BR-20, redix-api #193 R7, R51, R52, R54, R56: one tap adds a part of the entry under its own name or one of the project's lists; a
+// value asks its name alone; a name and the two switches change in the row; a column is deleted once asked, but a fixed one; each is refused saying why.
+func TestWeb_R174_UC013_R193_R51_R52_R56_AColumnIsAddedRenamedSwitchedAndDeletedInItsPage(t *testing.T) {
 	w := newWorking(t)
 	w.home()
 	set := w.SetID(w.token, w.path, testapi.PurchasesSet)
-	page := "/column-set/" + set
-	_, list := w.Ask("POST", w.path+"/lists", `{"name":"الدرجة"}`, w.token)
+	tab, page := "/tab/setColumns?set="+set, "/column-set/"+set
+	_, list := w.Ask("POST", w.path+"/lists", `{"name":"الدرجة","choices":["أولى"]}`, w.token)
 	grades := testapi.Field(list, "id").(string)
-	w.Ask("POST", w.path+"/lists/"+grades+"/choices", `{"name":"أولى","sign":"none","isOffered":true}`, w.token)
-	asking := w.browser.Send("GET", "/details"+page+"/new", nil).Body.String()
-	has(t, asking, `<optgroup id="columns.holdsGroup.columns.holdsValues" label="قيم">`)
-	has(t, asking, `<option id="columns.holdsOption.text" value="text">نص</option>`)
-	has(t, asking, `<option id="columns.holdsOption.`+grades+`" value="`+grades+`">الدرجة</option>`)
-	has(t, asking, `<option id="columns.holdsOption.supplier" value="supplier" disabled title="في المجموعة عمود يحمله.">الموردون</option>`)
-	has(t, asking, `<input id="columns.showInReports.input" type="checkbox" name="reports" value="on" checked>`)
-	lacks(t, asking, `value="entryDate"`)
+	has(t, w.browser.Send("GET", tab, nil).Body.String(), `<button id="columns.add.`+grades+`" class="quiet-button" type="submit">الدرجة</button>`)
+	asking := w.browser.Send("GET", tab+"&adding=text", nil).Body.String()
+	has(t, asking, `<form id="columns.addForm" class="pair" hx-post="`+page+`/new/add">`)
+	has(t, asking, `<input type="hidden" name="holds" value="text">`)
 	refused := w.browser.Send("POST", page+"/new/add", url.Values{"name": {" "}, "holds": {"number"}}).Body.String()
-	has(t, refused, `<p id="column.refusal" class="refusal" role="alert">أدخل اسماً من 1 إلى 100 حرف.</p>`)
-	has(t, refused, `<option id="columns.holdsOption.number" value="number" selected>`)
+	has(t, refused, `<p id="columns.refusal" class="refusal" role="alert">أدخل اسماً من 1 إلى 100 حرف.</p>`)
+	has(t, refused, `<input type="hidden" name="holds" value="number">`)
 	has(t, w.browser.Send("POST", page+"/new/add", url.Values{"name": {"مورد ثانٍ"}, "holds": {"supplier"}}).Body.String(), "في المجموعة عمود يحمله.")
-	has(t, w.browser.Send("POST", page+"/new/add", url.Values{"name": {"المورد"}, "holds": {"text"}}).Body.String(), "يوجد عمود بهذا الاسم.")
-	added := w.browser.Send("POST", page+"/new/add", url.Values{"name": {"الملاحظة"}, "holds": {"text"}, "required": {"on"}, "reports": {"on"}}).Body.String()
-	has(t, added, `<h3 id="column.title">الملاحظة</h3>`)
-	has(t, added, `<dd id="column.holds">نص · إلزامي عند الإدخال · في التقارير</dd>`)
-	has(t, added, `<div id="web.content" hx-swap-oob="innerHTML">`)
-	note := w.Column(w.token, w.path, testapi.PurchasesSet, "الملاحظة")["id"].(string)
-	editing := w.browser.Send("GET", "/details"+page+"/"+note+"?asking=edit", nil).Body.String()
-	has(t, editing, `<input id="column.name" name="name" required maxlength="100" value="الملاحظة" autofocus>`)
-	lacks(t, editing, `id="columns.holds"`)
-	has(t, w.browser.Send("POST", page+"/"+note+"/edit", url.Values{"name": {"ملاحظة"}}).Body.String(), `<dd id="column.holds">نص · اختياري</dd>`)
-	linked := w.browser.Send("POST", page+"/new/add", url.Values{"name": {"الدرجة"}, "holds": {grades}, "reports": {"on"}}).Body.String()
-	has(t, linked, `<dd id="column.holds">قائمة اختيار: الدرجة · اختياري · في التقارير</dd>`)
-	has(t, linked, `<dd id="column.choices">أولى</dd>`)
-	kind := w.browser.Send("GET", "/details"+page+"/"+w.Column(w.token, w.path, testapi.PurchasesSet, "نوع القيد")["id"].(string), nil).Body.String()
-	has(t, kind, `<dd id="column.choices">شراء (يضيف إلى المبلغ (+)) · مرتجع (يطرح من المبلغ (−))</dd>`)
-	has(t, w.browser.Send("GET", "/details"+page+"/"+note+"?asking=delete", nil).Body.String(),
-		`<p id="column.deleteQuestion.0" class="section-title">حذف «ملاحظة»؟ يُحذف من الجداول (`+strconv.Itoa(w.Count("SELECT count(*) FROM item_tables WHERE set_id = ?", set))+`)، وتُحذف قيمته من القيود (0). يبقى ما كان في السجل.</p>`)
-	lacks(t, w.browser.Send("POST", page+"/"+note+"/delete", nil).Body.String(), `id="columns.row.`+note+`"`)
-	if left := w.Count("SELECT count(*) FROM set_columns WHERE id = ?", note); left != 0 {
-		t.Errorf("a deleted column is gone: %d left", left)
+	taken := w.browser.Send("POST", page+"/new/add", url.Values{"name": {"المورد"}, "holds": {"text"}}).Body.String()
+	has(t, taken, "يوجد عمود بهذا الاسم.")
+	has(t, taken, `<input id="columns.newName" name="name" required maxlength="100" value="المورد"`)
+	added := w.browser.Send("POST", page+"/new/add", url.Values{"name": {"الملاحظة"}, "holds": {"text"}, "reports": {"on"}}).Body.String()
+	lacks(t, added, `id="columns.addForm"`)
+	note, amount := w.Column(w.token, w.path, testapi.PurchasesSet, "الملاحظة")["id"].(string), w.Column(w.token, w.path, testapi.PurchasesSet, "التكلفة")["id"].(string)
+	if at, last := strings.Index(added, `id="columns.row.`+note+`"`), strings.Index(added, `id="columns.row.`+amount+`"`); at < 0 || at > last {
+		t.Errorf("the new column goes before the amount, the last: %d, %d", at, last)
 	}
-	account := w.Column(w.token, w.path, testapi.PurchasesSet, "الحساب")["id"].(string)
-	question := w.browser.Send("GET", "/details"+page+"/"+account+"?asking=delete", nil).Body.String()
-	has(t, question, `<p id="column.deleteQuestion.0" class="section-title">حذف «الحساب»؟ لن يُسأل عنه ولن يُطبع. القيود المسجلة (0) تبقى على حالها.</p>`)
-	has(t, question, `<p id="column.deleteQuestion.1" class="section-title">القيود الجديدة لن تحرّك أي حساب، وقد لا يطابق الفائضُ الحسابات.</p>`)
-	date := w.Column(w.token, w.path, testapi.PurchasesSet, "التاريخ")["id"].(string)
-	fixed := w.browser.Send("GET", "/details"+page+"/"+date, nil).Body.String()
-	has(t, fixed, `<p id="column.fixed" class="hint">التاريخ والمبلغ لا يُحذفان.</p>`)
-	lacks(t, fixed, `id="columns.delete"`)
-	has(t, w.browser.Send("POST", page+"/"+date+"/delete", nil).Body.String(), `<p id="column.refusal" class="refusal" role="alert">التاريخ والمبلغ لا يُحذفان.</p>`)
-	has(t, w.browser.Send("POST", page+"/"+date+"/edit", url.Values{"name": {"يوم القيد"}}).Body.String(), `<h3 id="column.title">يوم القيد</h3>`)
+	naming := w.browser.Send("GET", tab+"&naming="+note, nil).Body.String()
+	has(t, naming, `<input id="columns.name" name="name" required maxlength="100" value="الملاحظة" aria-label="اسم العمود" autofocus>`)
+	renamed := w.browser.Send("POST", page+"/"+note+"/edit", url.Values{"name": {"ملاحظة"}, "required": {"on"}}).Body.String()
+	has(t, renamed, `>ملاحظة</button>`)
+	has(t, renamed, `<input id="columns.required.`+note+`.input" type="checkbox" name="required" value="on" checked hx-post`)
+	has(t, renamed, `<input id="columns.reports.`+note+`.input" type="checkbox" name="reports" value="on" hx-post`)
+	lacks(t, renamed, `id="columns.printedHead.`+note+`"`)
+	has(t, w.browser.Send("POST", page+"/"+note+"/edit", url.Values{"name": {"المورد"}}).Body.String(), `<p id="columns.refusal" class="refusal" role="alert">يوجد عمود بهذا الاسم.</p>`)
+	w.browser.Send("POST", page+"/new/add", url.Values{"name": {"الدرجة"}, "holds": {grades}, "reports": {"on"}})
+	if linked := w.Column(w.token, w.path, testapi.PurchasesSet, "الدرجة"); linked["listId"] != grades {
+		t.Errorf("the list's column: %v", linked)
+	}
+	question := w.browser.Send("GET", tab+"&deleting="+note, nil).Body.String()
+	has(t, question, `<p id="column.deleteQuestion.0" class="section-title">حذف «ملاحظة»؟ يُحذف من الجداول (`+strconv.Itoa(w.Count("SELECT count(*) FROM item_tables WHERE set_id = ?", set))+`)، وتُحذف قيمته من القيود (0). يبقى ما كان في السجل.</p>`)
+	has(t, question, `<button id="column.deleteCancel" class="quiet-button" type="button" hx-get="`+tab+`" hx-target="[id=&#39;web.content&#39;]">`)
+	lacks(t, w.browser.Send("POST", page+"/"+note+"/delete", nil).Body.String(), `id="columns.row.`+note+`"`)
+	supplier := w.Column(w.token, w.path, testapi.PurchasesSet, "المورد")["id"].(string)
+	has(t, w.browser.Send("GET", tab+"&deleting="+supplier, nil).Body.String(),
+		`<p id="column.deleteQuestion.0" class="section-title">حذف «المورد»؟ لن يُسأل عنه ولن يُطبع. القيود المسجلة (0) تبقى على حالها.</p>`)
+	for _, name := range []string{"التاريخ", "نوع الحركة", "الحساب", "التكلفة"} {
+		fixed := w.Column(w.token, w.path, testapi.PurchasesSet, name)["id"].(string)
+		has(t, w.browser.Send("POST", page+"/"+fixed+"/delete", nil).Body.String(), `<p id="columns.refusal" class="refusal" role="alert">التاريخ ونوع الحركة والحساب والمبلغ لا تُحذف.</p>`)
+		has(t, w.browser.Send("POST", page+"/"+fixed+"/edit", url.Values{"name": {name + " ٢"}}).Body.String(), `>`+name+` ٢</button>`)
+	}
+	if kept := w.Count("SELECT count(*) FROM set_columns WHERE set_id = ? AND holds IN (5, 6, 9, 13) AND is_required = 1 AND show_in_reports = 1", set); kept != 4 {
+		t.Errorf("the fixed columns, renamed, still asked and printed: %d", kept)
+	}
 	inOrder := "SELECT id FROM set_columns WHERE set_id = ? ORDER BY sort_order"
 	columns := w.idsIn(inOrder, set)
 	slices.Reverse(columns)
@@ -4092,22 +4148,100 @@ func TestWeb_R174_UC013_NewEditAndDeleteAColumnAsTheAppsDialogs(t *testing.T) {
 	if again := w.idsIn(inOrder, set); !slices.Equal(again, columns) {
 		t.Errorf("the set's columns keep their new order: %v", again)
 	}
-	has(t, w.browser.Send("POST", page+"/reorder", url.Values{"ids": {columns[0]}}).Body.String(), `<p id="columns.refusal" class="refusal wide" role="alert">تغيّرت القائمة. حاول مرة أخرى.</p>`)
-	for _, path := range []string{page + "/" + date + "/archive", page + "/" + uuid.NewString() + "/edit", "/column-set/" + uuid.NewString() + "/new/add",
-		"/column-set/x/new/add", page + "/new/edit", page + "/" + date + "/add", "/column-set/" + uuid.NewString() + "/reorder"} {
+	has(t, w.browser.Send("POST", page+"/reorder", url.Values{"ids": {columns[0]}}).Body.String(), `<p id="columns.refusal" class="refusal" role="alert">تغيّرت القائمة. حاول مرة أخرى.</p>`)
+	for _, path := range []string{page + "/" + supplier + "/archive", page + "/" + uuid.NewString() + "/edit", "/column-set/" + uuid.NewString() + "/new/add",
+		"/column-set/x/new/add", page + "/new/edit", page + "/" + supplier + "/add", "/column-set/" + uuid.NewString() + "/reorder", "/column-set/" + uuid.NewString() + "/list"} {
 		if code := w.browser.Send("POST", path, url.Values{"name": {"x"}}).Code; code != http.StatusNotFound {
-			t.Errorf("%s: %d", path, code)
-		}
-	}
-	for _, path := range []string{"/details" + page + "/" + uuid.NewString(), "/details/column-set/" + uuid.NewString() + "/new"} {
-		if code := w.browser.Send("GET", path, nil).Code; code != http.StatusNotFound {
 			t.Errorf("%s: %d", path, code)
 		}
 	}
 }
 
-// redix-api #193 R9, D4, G8: a list's choices are named, renamed, given a sign, stopped and offered again, never deleted, and keep their order; a
-// list whose choices have a sign joins a set once.
+// redix-api #193 R53: a list is made where its column is added, with its choices, the list and the column kept together or neither; its form adds one
+// more choice and keeps what was typed when refused.
+func TestWeb_R193_R53_AListIsMadeWithItsChoicesWhereItsColumnIsAdded(t *testing.T) {
+	w := newWorking(t)
+	w.home()
+	set := w.SetID(w.token, w.path, testapi.PurchasesSet)
+	path := "/column-set/" + set + "/list"
+	form := w.browser.Send("GET", "/tab/setColumns?set="+set+"&adding=list", nil).Body.String()
+	has(t, form, `<form id="columns.listForm" class="details-form" hx-post="`+path+`">`)
+	has(t, form, `<input id="columns.list.choice.1" name="choice" maxlength="100" value="" aria-label="اسم الخيار">`)
+	lacks(t, form, `id="columns.list.choice.2"`)
+	more := w.browser.Send("GET", "/list-choice?form=columns.list&choice=a&choice=b", nil).Body.String()
+	has(t, more, `<input id="columns.list.choice.2" name="choice" maxlength="100" value="" aria-label="اسم الخيار">`)
+	lists, columns := w.Count("SELECT count(*) FROM lists"), w.Count("SELECT count(*) FROM set_columns")
+	for _, refused := range []struct {
+		typed url.Values
+		said  string
+	}{{url.Values{"name": {" "}, "choice": {"أولى"}}, "أدخل اسماً من 1 إلى 100 حرف."}, {url.Values{"name": {"نوع القيد"}, "choice": {"أولى"}}, "توجد قائمة بهذا الاسم."},
+		{url.Values{"name": {"الدرجة"}, "choice": {"أولى", "أولى"}}, "يوجد خيار بهذا الاسم."}, {url.Values{"name": {"المورد"}, "choice": {"أولى"}}, "يوجد عمود بهذا الاسم."}} {
+		answer := w.browser.Send("POST", path, refused.typed).Body.String()
+		has(t, answer, `<p id="columns.refusal" class="refusal" role="alert">`+refused.said+`</p>`)
+		has(t, answer, `<input id="columns.list.choice.0" name="choice" maxlength="100" value="أولى" aria-label="اسم الخيار">`)
+	}
+	if w.Count("SELECT count(*) FROM lists") != lists || w.Count("SELECT count(*) FROM set_columns") != columns {
+		t.Error("a refused list or column was kept")
+	}
+	added := w.browser.Send("POST", path, url.Values{"name": {"الدرجة"}, "choice": {"أولى", "  ", "ثانية"}}).Body.String()
+	lacks(t, added, `id="columns.listForm"`)
+	list := w.one("SELECT id FROM lists WHERE name = 'الدرجة'")
+	if column := w.Column(w.token, w.path, testapi.PurchasesSet, "الدرجة"); column["listId"] != list || column["showInReports"] != true || column["isRequired"] != false {
+		t.Errorf("its column: %v", column)
+	}
+	if got := w.idsIn("SELECT name FROM list_choices WHERE list_id = ? ORDER BY sort_order", list); !slices.Equal(got, []string{"أولى", "ثانية"}) {
+		t.Errorf("its choices: %q", got)
+	}
+	w.eachCallFails(url.Values{"name": {"لون"}, "choice": {"أحمر"}}, "POST "+path)
+}
+
+// redix-api #193 R46, R57, R58: where a table is asked its columns a set is added in place, its name offered - the table's, else its item's -, the set
+// chosen and its Columns open beside the form; with no set at all the button says so, and a refused name says why and stays typed.
+func TestWeb_R193_R46_R57_R58_ASetIsAddedWhereATableIsAskedItsColumns(t *testing.T) {
+	w := newWorking(t)
+	w.home()
+	form := w.browser.Send("GET", "/details/structure/item/new", nil).Body.String()
+	has(t, form, `<button id="item.table.0.set.new" class="quiet-button" type="button" hx-get="/set-field?naming=on" hx-include="closest form"`)
+	has(t, form, "＋ أعمدة جديدة")
+	typed := url.Values{"field": {"item.table.0.set"}, "of": {"set.0"}, "offered": {""}, "name": {"الحديد"}, "name.0": {""}, "set.0": {w.SetID(w.token, w.path, testapi.RevenueSet)}}
+	naming := w.browser.Send("GET", "/set-field?naming=on&"+typed.Encode(), nil).Body.String()
+	has(t, naming, `<input id="item.table.0.set.newName" name="newSet" maxlength="100" value="الحديد" aria-label="`)
+	has(t, naming, `value="`+typed.Get("set.0")+`" selected>`)
+	typed.Set("name.0", "مستودع")
+	has(t, w.browser.Send("GET", "/set-field?naming=on&"+typed.Encode(), nil).Body.String(), `value="مستودع" aria-label="`)
+	back := w.browser.Send("GET", "/set-field?"+typed.Encode(), nil).Body.String()
+	has(t, back, `<button id="item.table.0.set.new"`)
+	has(t, back, `value="`+typed.Get("set.0")+`" selected>`)
+	typed.Set("newSet", testapi.PurchasesSet)
+	refused := w.browser.Send("POST", "/set-field", typed).Body.String()
+	has(t, refused, `<p id="item.table.0.set.refusal" class="refusal" role="alert">توجد مجموعة بهذا الاسم.</p>`)
+	has(t, refused, `value="`+testapi.PurchasesSet+`" aria-label="`)
+	typed.Set("newSet", "أعمدة الحديد")
+	added := w.browser.Send("POST", "/set-field", typed).Body.String()
+	set := w.SetID(w.token, w.path, "أعمدة الحديد")
+	has(t, added, `value="`+set+`" selected>أعمدة الحديد</option>`)
+	has(t, added, `<div id="web.content" hx-swap-oob="innerHTML">`)
+	has(t, added, `<h2 id="columns.title">الأعمدة · أعمدة الحديد</h2>`)
+	for _, name := range []string{"التاريخ", "نوع الحركة", "الحساب", "المبلغ"} {
+		has(t, added, `>`+name+`</button>`)
+	}
+	lacks(t, added, `id="columns.usedBy"`)
+	w.eachCallFails(url.Values{"field": {"item.table.0.set"}, "of": {"set.0"}, "newSet": {"أخرى"}}, "POST /set-field")
+	w.eachCallFails(nil, "GET /set-field?field=item.table.0.set&of=set.0")
+	contract := w.browser.Send("GET", "/details/contract/new", nil).Body.String()
+	has(t, contract, `<button id="contracts.set.new" class="quiet-button" type="button"`)
+	chosen := url.Values{"field": {"contracts.set"}, "of": {"set"}, "item": {w.item}}
+	has(t, w.browser.Send("GET", "/set-field?naming=on&"+chosen.Encode(), nil).Body.String(), `name="newSet" maxlength="100" value="التسليح"`)
+	settings := w.member("User B", "")
+	w.Ask("POST", w.path+"/users/"+settings.String()+"/permissions/ManageSettings", ``, w.token)
+	reader := w.memberBrowser(settings)
+	has(t, reader.Send("GET", "/details/contract/new", nil).Body.String(), `<button id="contracts.set.new" class="quiet-button" type="button" hx-get="/set-field?naming=on" hx-include="closest form" disabled`)
+	if code := reader.Send("POST", "/set-field", typed).Code; code != http.StatusForbidden {
+		t.Errorf("a set added without ManageStructure: %d", code)
+	}
+}
+
+// redix-api #193 R9, R49, D4: a list's choices are named, renamed, stopped and offered again, never deleted, and keep their order.
 func TestWeb_R193_R9_AListsChoicesAreAddedChangedStoppedAndOffered(t *testing.T) {
 	w := newWorking(t)
 	w.home()
@@ -4117,27 +4251,24 @@ func TestWeb_R193_R9_AListsChoicesAreAddedChangedStoppedAndOffered(t *testing.T)
 	empty := w.browser.Send("GET", "/tab/listChoices?list="+list, nil).Body.String()
 	has(t, empty, `<h2 id="choices.title">القوائم · نوع الحركة ٢</h2>`)
 	has(t, empty, `<p id="choices.empty" class="empty">`)
-	form := w.browser.Send("GET", "/details"+page+"/new", nil).Body.String()
-	has(t, form, `<input id="choices.sign.none.input" type="radio" name="sign" value="none" checked>`)
-	refused := w.browser.Send("POST", page+"/new/add", url.Values{"name": {""}, "sign": {"minus"}}).Body.String()
+	lacks(t, w.browser.Send("GET", "/details"+page+"/new", nil).Body.String(), `name="sign"`)
+	refused := w.browser.Send("POST", page+"/new/add", url.Values{"name": {""}}).Body.String()
 	has(t, refused, `<p id="choice.refusal" class="refusal" role="alert">أدخل اسماً من 1 إلى 100 حرف.</p>`)
-	has(t, refused, `<input id="choices.sign.minus.input" type="radio" name="sign" value="minus" checked>`)
-	added := w.browser.Send("POST", page+"/new/add", url.Values{"name": {"سحب مبلغ"}, "sign": {"minus"}}).Body.String()
+	added := w.browser.Send("POST", page+"/new/add", url.Values{"name": {"سحب مبلغ"}}).Body.String()
 	has(t, added, `<h3 id="choice.title">سحب مبلغ</h3>`)
-	has(t, added, `<p id="choice.line" class="hint">يطرح من المبلغ (−)</p>`)
+	has(t, added, `<p id="choice.line" class="hint"></p>`)
 	has(t, added, `<div id="web.content" hx-swap-oob="innerHTML">`)
-	w.browser.Send("POST", page+"/new/add", url.Values{"name": {"إضافة مبلغ"}, "sign": {"plus"}})
-	has(t, w.browser.Send("POST", page+"/new/add", url.Values{"name": {"إضافة مبلغ"}, "sign": {"plus"}}).Body.String(), "يوجد خيار بهذا الاسم.")
+	w.browser.Send("POST", page+"/new/add", url.Values{"name": {"إضافة مبلغ"}})
+	has(t, w.browser.Send("POST", page+"/new/add", url.Values{"name": {"إضافة مبلغ"}}).Body.String(), "يوجد خيار بهذا الاسم.")
 	choices := w.idsIn("SELECT id FROM list_choices WHERE list_id = ? ORDER BY sort_order", list)
 	out := choices[0]
 	has(t, w.browser.Send("GET", "/details"+page+"/"+out+"?asking=edit", nil).Body.String(), `<input id="choice.name" name="name" required maxlength="100" value="سحب مبلغ" autofocus>`)
-	has(t, w.browser.Send("POST", page+"/"+out+"/edit", url.Values{"name": {"سحب"}, "sign": {"none"}}).Body.String(), `<p id="choice.line" class="hint">بلا إشارة</p>`)
-	w.browser.Send("POST", page+"/"+out+"/edit", url.Values{"name": {"سحب"}, "sign": {"minus"}})
+	has(t, w.browser.Send("POST", page+"/"+out+"/edit", url.Values{"name": {"سحب"}}).Body.String(), `<h3 id="choice.title">سحب</h3>`)
 	stopped := w.browser.Send("POST", page+"/"+out+"/stop", nil).Body.String()
-	has(t, stopped, `<p id="choice.line" class="hint">موقوف · يطرح من المبلغ (−)</p>`)
+	has(t, stopped, `<p id="choice.line" class="hint">موقوف</p>`)
 	has(t, stopped, `<button id="choices.offer"`)
 	offered := w.browser.Send("POST", page+"/"+out+"/offer", nil).Body.String()
-	has(t, offered, `<p id="choice.line" class="hint">يطرح من المبلغ (−)</p>`)
+	has(t, offered, `<p id="choice.line" class="hint"></p>`)
 	has(t, offered, `<button id="choices.stop"`)
 	lacks(t, offered, `hx-post="`+page+`/`+out+`/delete"`)
 	slices.Reverse(choices)
@@ -4146,14 +4277,6 @@ func TestWeb_R193_R9_AListsChoicesAreAddedChangedStoppedAndOffered(t *testing.T)
 		t.Errorf("the choices keep their new order: %v", again)
 	}
 	has(t, w.browser.Send("POST", page+"/reorder", url.Values{"ids": {choices[0]}}).Body.String(), `<p id="choices.refusal" class="refusal wide" role="alert">تغيّرت القائمة. حاول مرة أخرى.</p>`)
-	purchases := "/column-set/" + w.SetID(w.token, w.path, testapi.PurchasesSet)
-	has(t, w.browser.Send("POST", purchases+"/new/add", url.Values{"name": {"حركة"}, "holds": {list}}).Body.String(), "في هذه المجموعة عمود يعطي المبلغ إشارة، والمجموعة تأخذ عمودًا واحدًا.")
-	_, plain := w.Ask("POST", w.path+"/lists", `{"name":"الدرجة"}`, w.token)
-	plainID := testapi.Field(plain, "id").(string)
-	w.browser.Send("POST", "/list/"+plainID+"/new/add", url.Values{"name": {"أولى"}, "sign": {"none"}})
-	w.browser.Send("POST", purchases+"/new/add", url.Values{"name": {"الدرجة"}, "holds": {plainID}})
-	has(t, w.browser.Send("POST", "/list/"+plainID+"/"+w.one("SELECT id FROM list_choices WHERE list_id = ?", plainID)+"/edit", url.Values{"name": {"أولى"}, "sign": {"plus"}}).Body.String(),
-		`<p id="choice.refusal" class="refusal" role="alert">في المجموعة «`+testapi.PurchasesSet+`» قائمة تعطي خياراتها المبلغ إشارة`)
 	for _, path := range []string{page + "/" + out + "/delete", page + "/new/edit", page + "/" + out + "/add", page + "/" + uuid.NewString() + "/edit",
 		"/list/" + uuid.NewString() + "/new/add", "/list/" + uuid.NewString() + "/reorder"} {
 		if code := w.browser.Send("POST", path, url.Values{"name": {"x"}}).Code; code != http.StatusNotFound {
@@ -4174,28 +4297,27 @@ func TestWeb_R174_UC013_ColumnsAreForWhoeverShapesTheStructure(t *testing.T) {
 	browser := w.memberBrowser(builder)
 	set, list := w.SetID(w.token, w.path, testapi.PurchasesSet), w.one("SELECT id FROM lists WHERE name = 'نوع القيد'")
 	column, choice := w.Column(w.token, w.path, testapi.PurchasesSet, "المورد")["id"].(string), w.one("SELECT id FROM list_choices WHERE name = 'شراء'")
-	changes := []string{"/column-set/" + set + "/new/add", "/column-set/" + set + "/reorder", "/list/" + list + "/new/add", "/list/" + list + "/reorder", "/named/lists/new/add"}
+	changes := []string{"/column-set/" + set + "/new/add", "/column-set/" + set + "/list", "/column-set/" + set + "/reorder", "/set-field", "/list/" + list + "/new/add", "/list/" + list + "/reorder", "/named/lists/new/add"}
 	for _, path := range changes {
 		if code := browser.Send("POST", path, url.Values{"name": {"x"}}).Code; code != http.StatusForbidden {
 			t.Errorf("%s without ManageStructure: %d", path, code)
 		}
 	}
-	for _, path := range []string{"/details/column-set/" + set + "/new", "/details/list/" + list + "/new", "/details/named/lists/new"} {
+	for _, path := range []string{"/set-field", "/list-choice", "/details/list/" + list + "/new", "/details/named/lists/new"} {
 		if code := browser.Send("GET", path, nil).Code; code != http.StatusNotFound {
 			t.Errorf("%s without ManageStructure: %d", path, code)
 		}
 	}
 	w.home()
-	w.eachCallFails(url.Values{"name": {"الملاحظة"}, "holds": {"text"}, "ids": {w.item}}, "GET /tab/setColumns?set="+set, "GET /details/column-set/"+set+"/new",
-		"GET /details/column-set/"+set+"/"+column+"?asking=delete", "POST /column-set/"+set+"/new/add", "POST /column-set/"+set+"/reorder", "POST /column-set/"+set+"/"+column+"/delete")
+	w.eachCallFails(url.Values{"name": {"الملاحظة"}, "holds": {"text"}, "ids": {w.item}}, "GET /tab/setColumns?set="+set, "GET /tab/setColumns?set="+set+"&deleting="+column,
+		"POST /column-set/"+set+"/new/add", "POST /column-set/"+set+"/reorder", "POST /column-set/"+set+"/"+column+"/delete")
 	if code, answer := w.Ask("POST", w.path+"/close", ``, w.token); code >= 300 {
 		t.Fatalf("closing: %d %v", code, answer)
 	}
 	for _, page := range []string{"/tab/setColumns?set=" + set, "/tab/listChoices?list=" + list, "/tab/columnSets", "/tab/lists"} {
 		finished := w.browser.Send("GET", page, nil).Body.String()
 		lacks(t, finished, `draggable="true"`)
-		lacks(t, finished, `id="columns.hint"`)
-		has(t, finished, `hx-target="[id='web.details']" disabled>`)
+		has(t, finished, ` disabled>`)
 	}
 	lacks(t, w.browser.Send("GET", "/details/list/"+list+"/"+choice, nil).Body.String(), `id="choices.edit"`)
 	lacks(t, w.browser.Send("GET", "/details/named/lists/"+list, nil).Body.String(), `id="lists.rename"`)
@@ -4573,7 +4695,7 @@ func TestWeb_R175_UC036_AnEntrysNotificationOpensItBesideEntries(t *testing.T) {
 		w.Ask("POST", w.path+"/users/"+builder.String()+"/permissions/"+permission, ``, w.token)
 	}
 	id := uuid.Must(uuid.NewV7()).String()
-	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","amount":100,"accountId":"` + w.account +
+	body := `{"id":"` + id + `","itemId":"` + w.item + `","tableId":"` + w.table + `","date":"2026-11-10","movement":"plus","amount":100,"accountId":"` + w.account +
 		`","paymentMethodId":"` + w.method + `","description":"","columnValues":{},"submit":true}`
 	if code, answer := w.Ask("POST", w.path+"/entries", body, w.Token(builder)); code != http.StatusCreated {
 		t.Fatalf("recording: %d %v", code, answer)
@@ -4943,7 +5065,7 @@ func TestWeb_R175_UC064_DocumentsNeedASessionAndAnswerAFailingDatabase(t *testin
 
 // projectFile is a project file adding one column set, and holding one actual balance of the working project's account, written as balance.
 func projectFile(balance string) []byte {
-	return fmt.Appendf(nil, `{"format":"redix.project","version":3,"project":"مشروع A","report":{"number":0},
+	return fmt.Appendf(nil, `{"format":"redix.project","version":4,"project":"مشروع A","report":{"number":0},
 		"columnSets":[{"name":"أعمدة الموقع","columns":[{"name":"التاريخ","holds":"entryDate"},{"name":"المبلغ","holds":"entryAmount"}]}],
 		"accounts":[{"name":"حساب المؤسسة","type":"bank","actualBalance":%s}]}`, balance)
 }
@@ -4989,7 +5111,7 @@ func TestWeb_R193_UC071_ImportAsksWhatItAddsThenAddsItAndListsEveryRefusedRowAsT
 	refused := w.browser.SendFile("/load-file/preview", "project.json", projectFile(`"ten"`), nil).Body.String()
 	has(t, refused, "لم يُحفظ شيء. صحّح هذه الأسطر في الملف ثم حمّله مرة أخرى:")
 	has(t, refused, `<small id="loadFile.reason.0" class="hint">اكتب كل رصيد رقماً بخانتين عشريتين كحد أقصى.</small>`)
-	adds := "يضيف إلى «مشروع A»: مجموعات الأعمدة 1 · الأعمدة 2 · الأرصدة الفعلية 1. لا يُحذف شيء ولا يتغيّر."
+	adds := "يضيف إلى «مشروع A»: مجموعات الأعمدة 1 · الأعمدة 4 · الأرصدة الفعلية 1. لا يُحذف شيء ولا يتغيّر."
 	asked := w.browser.SendFile("/load-file/preview", "project.json", projectFile(`10.5`), nil).Body.String()
 	has(t, asked, `<p id="loadFile.question" class="section-title">`+adds+`</p>`)
 	has(t, asked, `<button id="loadFile.confirm" class="primary small" type="button" hx-post="/load-file/import"`)
@@ -5125,7 +5247,7 @@ func TestWeb_R175_D3_AContractsDocumentsAndAMovementsReceiptAreHandedOverFromThe
 	}
 	other := w.capitalTable("B")
 	movement := uuid.Must(uuid.NewV7()).String()
-	body := `{"id":"` + movement + `","itemId":"` + w.capitalItem() + `","tableId":"` + other + `","date":"2026-11-10","amount":500,"accountId":"` + w.account +
+	body := `{"id":"` + movement + `","itemId":"` + w.capitalItem() + `","tableId":"` + other + `","date":"2026-11-10","movement":"plus","amount":500,"accountId":"` + w.account +
 		`","description":"","columnValues":{},"attachmentId":"` + receipt["id"].(string) + `","submit":true}`
 	if code, answer := w.Ask("POST", w.path+"/entries", body, w.token); code != http.StatusCreated {
 		t.Fatalf("the movement: %d %v", code, answer)

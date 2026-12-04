@@ -45,7 +45,7 @@ func (a sighted) sent(table string, amount int, token string) string {
 }
 
 func (a sighted) typed(id, table string, amount int) string {
-	typed, _ := json.Marshal(map[string]any{"id": id, "itemId": a.item, "tableId": table, "date": "2026-11-10", "amount": amount, "accountId": a.account,
+	typed, _ := json.Marshal(map[string]any{"id": id, "itemId": a.item, "tableId": table, "date": "2026-11-10", "movement": "plus", "amount": amount, "accountId": a.account,
 		"paymentMethodId": a.method, "description": "", "columnValues": map[string]string{}, "submit": true})
 	return string(typed)
 }

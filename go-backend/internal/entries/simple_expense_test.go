@@ -43,17 +43,15 @@ func TestD11_ADraftWithNoFileIsSentLaterWithNone(t *testing.T) {
 	}
 }
 
-// D14: a deduction, an expense below zero, says why in its description; a blank one is refused deductionNeedsDescription.
+// D14: a deduction, an expense that takes money out, says why in its description; a blank one is refused deductionNeedsDescription.
 func TestD14_ADeductionSaysWhyInItsDescription(t *testing.T) {
 	a := approved(t, started)
 	for _, description := range []string{"", "   "} {
-		body := a.entryBody(uuid.NewString(), a.item, a.table, -136, false, map[string]any{"paymentMethodId": a.method, "description": description})
-		if code, answer := a.Ask("POST", a.path+"/entries", body, a.token); code != 400 || testapi.Field(answer, "code") != "deductionNeedsDescription" {
+		if code, answer := a.Ask("POST", a.path+"/entries", a.takenOut(uuid.NewString(), 136, false, description), a.token); code != 400 || testapi.Field(answer, "code") != "deductionNeedsDescription" {
 			t.Errorf("a deduction described %q: %d %v", description, code, answer)
 		}
 	}
-	body := a.entryBody(uuid.NewString(), a.item, a.table, -136, false, map[string]any{"paymentMethodId": a.method, "description": "خصم من المورد"})
-	if code, answer := a.Ask("POST", a.path+"/entries", body, a.token); code != 201 || testapi.Field(answer, "amount") != -136.0 {
+	if code, answer := a.Ask("POST", a.path+"/entries", a.takenOut(uuid.NewString(), 136, false, "خصم من المورد"), a.token); code != 201 || testapi.Field(answer, "amount") != -136.0 {
 		t.Errorf("a deduction that says why: %d %v", code, answer)
 	}
 }

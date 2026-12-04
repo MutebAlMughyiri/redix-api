@@ -104,5 +104,5 @@ func listFields(row store.List) map[string]any {
 }
 
 func choiceFields(row store.ListChoice) map[string]any {
-	return map[string]any{"ListId": row.ListID, "Name": row.Name, "Sign": row.Sign, "SortOrder": row.SortOrder, "IsOffered": row.IsOffered}
+	return map[string]any{"ListId": row.ListID, "Name": row.Name, "SortOrder": row.SortOrder, "IsOffered": row.IsOffered}
 }

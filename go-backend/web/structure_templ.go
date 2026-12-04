@@ -1228,7 +1228,7 @@ func categoryPanel(p page, category structure.LineView, answer said) templ.Compo
 			return templ_7745c5c3_Err
 		}
 		if answer.asking == "delete" {
-			templ_7745c5c3_Err = askedFirst(p, "category", "/structure/category/"+category.ID.String()+"/delete", "/details/structure/category/"+category.ID.String(), p.words.Of("swipe.question")).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = askedFirst(p, "category", panelTarget, "/structure/category/"+category.ID.String()+"/delete", "/details/structure/category/"+category.ID.String(), p.words.Of("swipe.question")).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

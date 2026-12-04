@@ -185,7 +185,7 @@ func TestUC030_EachPersonKeepsOnlyTheStatusOfTheirOwnEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	draft := uuid.NewString()
-	body, _ := json.Marshal(map[string]any{"id": draft, "itemId": item, "tableId": table, "date": "2026-11-16", "amount": 1150, "accountId": account,
+	body, _ := json.Marshal(map[string]any{"id": draft, "itemId": item, "tableId": table, "date": "2026-11-16", "movement": "plus", "amount": 1150, "accountId": account,
 		"paymentMethodId": method, "description": "", "columnValues": map[string]string{}})
 	if code, answer := a.Ask("POST", a.path+"/entries", string(body), a.token); code != 201 {
 		t.Fatalf("draft: %d %v", code, answer)

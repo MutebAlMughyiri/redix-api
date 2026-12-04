@@ -16,7 +16,7 @@ import (
 // entryBody is an entry id of amount on item's table today, as Add entry sends it, sent for approval when submit, with what extra adds or
 // changes.
 func (a project) entryBody(id, item, table string, amount float64, submit bool, extra map[string]any) string {
-	body := map[string]any{"id": id, "itemId": item, "tableId": table, "date": a.Clock.Now().Format("2006-01-02"), "amount": amount, "accountId": a.account,
+	body := map[string]any{"id": id, "itemId": item, "tableId": table, "date": a.Clock.Now().Format("2006-01-02"), "movement": "plus", "amount": amount, "accountId": a.account,
 		"description": "", "columnValues": map[string]string{}, "submit": submit}
 	maps.Copy(body, extra)
 	sent, _ := json.Marshal(body)

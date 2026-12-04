@@ -27,7 +27,7 @@ func TestRow345_AnEditSendingBackAFileTheEntryHoldsKeepsItOnce(t *testing.T) {
 	own, shared := a.kept("own.pdf"), a.kept("shared.pdf")
 	id := uuid.Must(uuid.NewV7()).String()
 	entry := func(file string) string {
-		body, _ := json.Marshal(map[string]any{"id": id, "itemId": a.item, "tableId": a.table, "date": "2026-11-16", "amount": 100, "accountId": a.account,
+		body, _ := json.Marshal(map[string]any{"id": id, "itemId": a.item, "tableId": a.table, "date": "2026-11-16", "movement": "plus", "amount": 100, "accountId": a.account,
 			"paymentMethodId": a.method, "description": "", "columnValues": map[string]string{}, "attachmentId": file})
 		return string(body)
 	}
@@ -52,7 +52,7 @@ func TestRow350_EachTableCountsItsApprovedEntries(t *testing.T) {
 	var ids []string
 	for _, amount := range []int{100, 200, 300} {
 		id := uuid.Must(uuid.NewV7()).String()
-		body, _ := json.Marshal(map[string]any{"id": id, "itemId": a.item, "tableId": a.table, "date": "2026-11-16", "amount": amount, "accountId": a.account,
+		body, _ := json.Marshal(map[string]any{"id": id, "itemId": a.item, "tableId": a.table, "date": "2026-11-16", "movement": "plus", "amount": amount, "accountId": a.account,
 			"paymentMethodId": a.method, "description": "", "columnValues": map[string]string{}, "submit": amount != 300})
 		if code, answer := a.Ask("POST", a.path+"/entries", string(body), a.token); code != 201 {
 			t.Fatalf("recording %d: %d %v", amount, code, answer)

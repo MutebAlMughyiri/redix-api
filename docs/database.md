@@ -97,10 +97,11 @@ What a column of a set holds: the first five are values kept under its key, the 
 | 6 | EntryAmount | The entry's amount, which every set has |
 | 7 | Description | The entry's description |
 | 8 | Supplier | The entry's supplier |
-| 9 | Account | The account it moves |
+| 9 | Account | The account it moves, which every set has (redix-api #193 R60) |
 | 10 | PaymentMethod | The method it was paid by |
 | 11 | Agreement | Inside or outside its contract |
 | 12 | File | The entry's file |
+| 13 | Movement | Its movement type, added or taken out, which every set has (redix-api #193 R47) |
 
 ### lk_entry_attachment_role
 
@@ -645,14 +646,13 @@ Unique: the key; `project_id, name`.
 
 ### list_choices
 
-A list's choices, each with the sign it gives its entry's amount - 0 none, 1 plus, 2 minus - and whether a new entry is offered it; stopped, never deleted (D4).
+A list's choices, each with whether a new entry is offered it; stopped, never deleted (D4).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | list_id | TEXT (UUID) | not null | FK | `lists.id` |
 | name | TEXT (at most 100) | not null |  |  |
-| sign | INTEGER | not null |  |  |
 | sort_order | INTEGER | not null |  |  |
 | is_offered | INTEGER (0 or 1) | not null |  |  |
 

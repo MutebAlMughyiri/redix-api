@@ -28,6 +28,9 @@ type shapeRow struct {
 	name, chip, line, detailsAt string
 }
 
+// panelTarget is the details panel, as htmx is told to draw in it.
+const panelTarget = "[id='web.details']"
+
 // shaper is r's page for whoever shapes the project open in it, ok false once the answer says why not: 404 with no project open or a form that
 // cannot be read, and without ManageStructure 404 to a page asked for and 403 to a change.
 func (s site) shaper(w http.ResponseWriter, r *http.Request) (p page, ok bool) {
@@ -63,14 +66,16 @@ func (s site) shape(r *http.Request, p page, screen string, work func(changes.Ch
 type namedKind struct {
 	opens  string
 	read   func(ctx context.Context, p page, s site) ([]shapeRow, error)
-	add    func(changes.Change, string) (uuid.UUID, error)
+	add    func(c changes.Change, name string, choices []string) (uuid.UUID, error)
 	rename func(changes.Change, uuid.UUID, string) error
 	remove func(changes.Change, uuid.UUID) error
 }
 
 var namedKinds = map[string]namedKind{
-	"columnSets": {"/tab/setColumns?set=", setRows, structure.CreateSet, structure.RenameSet, structure.DeleteSet},
-	"lists":      {"/tab/listChoices?list=", listRows, structure.CreateList, structure.RenameList, structure.DeleteList},
+	"columnSets": {"/tab/setColumns?set=", setRows, func(c changes.Change, name string, _ []string) (uuid.UUID, error) {
+		return structure.CreateSet(c, name)
+	}, structure.RenameSet, structure.DeleteSet},
+	"lists": {"/tab/listChoices?list=", listRows, structure.CreateList, structure.RenameList, structure.DeleteList},
 }
 
 // setRows is the project's column sets, each with how many columns it has and how many tables use it.
@@ -160,7 +165,7 @@ func (s site) namedDetails(w http.ResponseWriter, r *http.Request) {
 	}
 	kind, asking := r.PathValue("kind"), r.URL.Query().Get("asking")
 	if row.id == uuid.Nil || asking == "rename" {
-		draw(w, r, http.StatusOK, namedForm(p, kind, row, row.name, said{}))
+		draw(w, r, http.StatusOK, namedForm(p, kind, row, row.name, nil, said{}))
 		return
 	}
 	draw(w, r, http.StatusOK, namedPanel(p, kind, row, said{asking: asking}))
@@ -178,7 +183,7 @@ func (s site) keepNamed(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	kind, action, name := r.PathValue("kind"), r.PathValue("action"), r.PostFormValue("name")
+	kind, action, name, choices := r.PathValue("kind"), r.PathValue("action"), r.PostFormValue("name"), typedChoices(r.PostForm)
 	if (row.id == uuid.Nil) != (action == "add") || !slices.Contains([]string{"add", "rename", "delete"}, action) {
 		http.NotFound(w, r)
 		return
@@ -187,7 +192,7 @@ func (s site) keepNamed(w http.ResponseWriter, r *http.Request) {
 	answer, err := s.shape(r, p, kind, func(c changes.Change) (err error) {
 		switch action {
 		case "add":
-			id, err = keeps.add(c, name)
+			id, err = keeps.add(c, name, choices)
 		case "rename":
 			err = keeps.rename(c, id, name)
 		default:
@@ -205,7 +210,7 @@ func (s site) keepNamed(w http.ResponseWriter, r *http.Request) {
 	case answer.refusal != "" && action == "delete":
 		draw(w, r, http.StatusOK, namedPanel(p, kind, row, answer))
 	case answer.refusal != "":
-		draw(w, r, http.StatusOK, namedForm(p, kind, row, name, answer))
+		draw(w, r, http.StatusOK, namedForm(p, kind, row, name, choices, answer))
 	case action == "delete":
 		draw(w, r, http.StatusOK, namedBeside(p, kind, rows))
 	default:

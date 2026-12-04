@@ -90,13 +90,15 @@ func refuseTaken[T any](rows []T, id uuid.UUID, name, code string, of func(T) (u
 
 func nameOfSet(row store.ColumnSet) (uuid.UUID, string) { return row.ID, row.Name }
 
-// FixedColumns is the two columns every set has, the entry's date and its amount (R7).
+// FixedColumns is the four columns every set has, the entry's date, its movement type, its account and its amount (R7, R47, R60).
 func FixedColumns() []Column {
 	return []Column{{Key: NewKey(), Name: "التاريخ", Holds: EntryDate, IsRequired: true, ShowInReports: true},
+		{Key: NewKey(), Name: "نوع الحركة", Holds: Movement, IsRequired: true, ShowInReports: true},
+		{Key: NewKey(), Name: "الحساب", Holds: Account, IsRequired: true, ShowInReports: true},
 		{Key: NewKey(), Name: "المبلغ", Holds: EntryAmount, IsRequired: true, ShowInReports: true}}
 }
 
-// CreateSet adds the column set typed as name, with its two fixed columns, the entry's date and its amount (R7), as addSet does: the rule both
+// CreateSet adds the column set typed as name, with its four fixed columns (R7, R47, R60), as addSet does: the rule both
 // doors call. invalidName (400); setNameTaken (409).
 func CreateSet(c changes.Change, name string) (uuid.UUID, error) {
 	named, ok := naming.Named(name)

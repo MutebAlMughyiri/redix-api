@@ -19,15 +19,15 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
 )
 
-// redix-api #193 R15, R20: nothing of a template is written in the code. No main category, item, column set, column or list is named by it, but what
-// a new project starts with, in start.go alone (R12); a column's key is nobody's literal; and a database just made holds none of them.
+// redix-api #193 R15, R20: nothing of a template is written in the code. No main category, item, column set, column or list is named by it, but the
+// four fixed columns; a column's key is nobody's literal; and a database just made holds none of them.
 func TestR193_R15_R20_NothingOfATemplateIsWrittenInTheCode(t *testing.T) {
 	names := namesOfTheTables(t)
 	for path, file := range sources(t) {
 		ast.Inspect(file, func(node ast.Node) bool {
 			switch node := node.(type) {
 			case *ast.BasicLit:
-				if text, _ := strconv.Unquote(node.Value); node.Kind == token.STRING && slices.Contains(names, text) && !strings.HasSuffix(path, "/structure/start.go") {
+				if text, _ := strconv.Unquote(node.Value); node.Kind == token.STRING && slices.Contains(names, text) {
 					t.Errorf("%s names %s", path, text)
 				}
 			case *ast.BinaryExpr:
@@ -46,8 +46,8 @@ func TestR193_R15_R20_NothingOfATemplateIsWrittenInTheCode(t *testing.T) {
 	}
 }
 
-// namesOfTheTables are the main categories, items, column sets, columns, lists and choices of a project's tables, but the names of the date and the
-// amount, which are fixed (R7).
+// namesOfTheTables are the main categories, items, column sets, columns, lists and choices of a project's tables, but the names of the
+// four fixed columns (R7, R47, R60).
 func namesOfTheTables(t *testing.T) []string {
 	t.Helper()
 	written, err := os.ReadFile("../testapi/tables.json")
@@ -76,7 +76,7 @@ func namesOfTheTables(t *testing.T) []string {
 	keep := func(name string, rows []named) {
 		names = append(names, name)
 		for _, row := range rows {
-			if row.Holds != "entryDate" && row.Holds != "entryAmount" {
+			if !slices.Contains([]string{"entryDate", "movement", "account", "entryAmount"}, row.Holds) {
 				names = append(names, row.Name)
 			}
 		}

@@ -10,11 +10,11 @@
 
 Every movement of money is one row in `Entries`, with a `Kind`; the table it is in is its row of `entry_tables` (redix-api #193 R23). A purchase is a row in `entries`, one in `entry_tables`, one in `entry_attachments` for its file when it has one, and one each in `entry_accounts`, `entry_payment_methods` and `entry_suppliers` for what it names of them (redix-api #193 R8). The later entries build on these tables.
 
-An expense is its total on its one date (redix-api #96, D10, D11). `entries.amount` is the total, `entries.entry_date` its date, and both are what every report goes by. The total is the amount typed, and is never worked out from other columns (BR-01, redix-api #193 R17). What else it is asked comes from the columns of its table's set ([UC-013](UC-013-item-columns.md), R15): the description, the supplier, the account, the payment method and the file when the set has a column holding them, each kept in its own place, and any other value under its column's key in `entries.column_values`. The date and the amount are always asked; every other column is required only when the set says so, and only on sending.
+An expense is its total on its one date (redix-api #96, D10, D11). `entries.amount` is the total, `entries.entry_date` its date, and both are what every report goes by. The total is the amount typed, and is never worked out from other columns (BR-01, redix-api #193 R17). What else it is asked comes from the columns of its table's set ([UC-013](UC-013-item-columns.md), R15): the description, the supplier, the payment method and the file when the set has a column holding them, each kept in its own place, and any other value under its column's key in `entries.column_values`. The date, the movement type, the account and the amount are always asked (R47, R60); every other column is required only when the set says so, and only on sending.
 
 A new expense writes no `Invoices` row (D11). That table keeps only the number of a bill entered before 7 November 2026, which the credit note's list of bills still shows (UC-026).
 
-The file is optional, for a draft and a sent expense alike (D3, D16). A file can be put on later, and only the file changes (UC-039, D15). A negative amount is a deduction and says why in its description (D14).
+The file is optional, for a draft and a sent expense alike (D3, D16). A file can be put on later, and only the file changes (UC-039, D15). An expense's «سحب مبلغ» is a deduction and says why in its description, where its table's set holds one (D14, redix-api #193 R48).
 
 The id is made on the phone (the database design's principle 4, AC-16.3), so an offline entry has one before it reaches the server. An id already used saves nothing new. UC-029 "Accept offline uploads exactly once" builds on that.
 
@@ -22,7 +22,7 @@ The id is made on the phone (the database design's principle 4, AC-16.3), so an 
 
 | Route | Who | Does |
 | --- | --- | --- |
-| `POST /projects/{id}/entries` | `RecordEntries`, through the table on offer (redix-api #110) | Records a draft, or with `submit` one pending approval, from `{ id, itemId, tableId, supplierId, date, amount, accountId, paymentMethodId, description, columnValues, attachmentId, submit }`; `supplierId`, `accountId` and `paymentMethodId` left out name none, and `columnValues` holds the set's other values, each under its column's key |
+| `POST /projects/{id}/entries` | `RecordEntries`, through the table on offer (redix-api #110) | Records a draft, or with `submit` one pending approval, from `{ id, itemId, tableId, supplierId, date, movement, amount, accountId, paymentMethodId, description, columnValues, attachmentId, submit }`; `movement` is `plus` or `minus`, and `amount` above zero (redix-api #193 R47, R48); `supplierId`, `accountId` and `paymentMethodId` left out name none, and `columnValues` holds the set's other values, each under its column's key |
 | `GET /projects/{id}/suppliers/search` | `ReadProject` | Puts what the caller used most first, and answers `timesUsed` |
 
 Its refusals are in the endpoint's Swagger summary. Each names a word the app shows.

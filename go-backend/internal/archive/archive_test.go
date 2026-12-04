@@ -361,7 +361,7 @@ func TestAC58_6_R193_D16_AnArchiveOfAReleaseBeforeColumnSetsIsRefusedAndOneSince
 }
 
 // beforeSheetTables makes described an archive of release 41, whose items had seven types and whose named tables and contracts were two lists,
-// each item's column sets its own (redix-api #193 R21 to R23).
+// each item's column sets its own (redix-api #193 R21 to R23), and whose movement type was a list of the project's (R47).
 func beforeSheetTables(described map[string]any) {
 	tables := described["tables"].(map[string]any)
 	described["release"] = 41
@@ -409,6 +409,21 @@ func beforeSheetTables(described map[string]any) {
 			add("expense_details", map[string]any{"entry_id": entry, "item_id": item, "subgroup_id": id})
 		}
 	}
+	list := map[string]any{"id": uuid.NewString(), "name": "نوع الحركة", "sort_order": 9}
+	for _, row := range was("lists") {
+		list["project_id"] = testapi.Field(row, "project_id")
+	}
+	tables["lists"] = append(was("lists"), list)
+	for _, choice := range was("list_choices") {
+		choice.(map[string]any)["sign"] = 0
+	}
+	for _, row := range was("set_columns") {
+		if column := row.(map[string]any); fmt.Sprint(column["holds"]) == "13" {
+			column["holds"] = 4
+			added["column_lists"] = append(added["column_lists"], map[string]any{"column_id": column["id"], "list_id": list["id"]})
+		}
+	}
+	added["column_lists"] = append(added["column_lists"], was("column_lists")...)
 	for _, gone := range []string{"item_tables", "entry_tables", "unticked_tables"} {
 		delete(tables, gone)
 	}

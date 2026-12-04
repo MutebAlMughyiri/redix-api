@@ -19,7 +19,6 @@ const (
 	fixedColumn      = "fixedColumn"
 	columnNameTaken  = "columnNameTaken"
 	holdsTaken       = "holdsTaken"
-	signedListExists = "signedListExists"
 	setNameTaken     = "setNameTaken"
 	setInUse         = "setInUse"
 	setNeeded        = "setNeeded"

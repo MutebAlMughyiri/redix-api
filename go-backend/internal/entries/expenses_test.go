@@ -146,16 +146,17 @@ func TestOpenQuestion4_BR33_TheFieldChargesWhatTheyHoldAndFinanceAnyActiveAccoun
 	a.refusesExpense(a.token, false, map[string]any{"accountId": custody}, "accountNotOffered")
 }
 
-// UC-022, BR-12, NFR-04: what was typed is refused when it cannot be kept, saying why: a figure that is none, is nothing or has more than two
-// decimals, a deduction with no reason, a column there is none of, too long a description, no id, and a day outside the project's, whose first day
+// UC-022, BR-12, NFR-04: what was typed is refused when it cannot be kept, saying why: a figure that is none, is nothing, is below zero or has more
+// than two decimals, a deduction with no reason, a column there is none of, too long a description, no id, and a day outside the project's, whose first day
 // and today are taken.
 func TestUC022_BR12_WhatWasTypedIsRefusedWhenItCannotBeKeptSayingWhy(t *testing.T) {
 	a := approved(t, started)
 	route := a.path + "/entries"
 	a.refused("POST", route, a.expense(uuid.Nil.String(), 6000, false, nil), a.token, 400, "invalidEntryId")
-	for amount, said := range map[float64]string{0: "invalidAmount", -5: "deductionNeedsDescription", 1.234: "invalidAmount", 1000000000000000.99: "invalidAmount"} {
+	for amount, said := range map[float64]string{0: "invalidAmount", -5: "invalidAmount", 1.234: "invalidAmount", 1000000000000000.99: "invalidAmount"} {
 		a.refused("POST", route, a.expense(uuid.NewString(), amount, false, nil), a.token, 400, said)
 	}
+	a.refused("POST", route, a.takenOut(uuid.NewString(), 5, false, ""), a.token, 400, "deductionNeedsDescription")
 	price, quantity := a.keyOf("سعر الحبة"), a.keyOf("العدد")
 	for _, typed := range [][3]string{{"product", "أسمنت", "unknownColumn"}, {"column.nothing", "1", "unknownColumn"}, {price, "1.234", "invalidColumnValue"},
 		{price, "-5", "invalidColumnValue"}, {quantity, "كثير", "invalidColumnValue"}, {quantity, "-2", "invalidColumnValue"},

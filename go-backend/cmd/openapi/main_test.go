@@ -177,7 +177,7 @@ func TestR299_EveryRefusalOfTheStructureIsToldUnderItsStatus(t *testing.T) {
 	}
 	conflicts := []string{"tableNameTaken", "tableHasEntries", "itemHasEntries", "itemHasContract",
 		"fixedColumn", "columnNameTaken", "holdsTaken", "setNameTaken", "setInUse", "listNameTaken", "listInUse", "choiceNameTaken", "itemOfOtherSide", "categoryHasItems"}
-	badRequests := []string{"invalidOrder", "invalidHolds", "signedListExists", "itemNotOffered"}
+	badRequests := []string{"invalidOrder", "invalidHolds", "setNeeded", "movementNeeded", "itemNotOffered"}
 	for status, codes := range map[string][]string{"409": conflicts, "400": badRequests} {
 		for _, code := range codes {
 			if !strings.Contains(told[status], code) {

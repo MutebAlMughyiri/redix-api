@@ -28,11 +28,7 @@ func (a project) columnOf(name, holds string, required bool, choices ...string) 
 	a.t.Helper()
 	fields := map[string]any{"name": name, "holds": holds, "isRequired": required, "showInReports": true}
 	if holds == "list" {
-		list := testapi.Field(a.asked("POST", "/lists", map[string]any{"name": name}), "id").(string)
-		for _, choice := range choices {
-			a.asked("POST", "/lists/"+list+"/choices", map[string]any{"name": choice, "sign": "none"})
-		}
-		fields["listId"] = list
+		fields["listId"] = testapi.Field(a.asked("POST", "/lists", map[string]any{"name": name, "choices": choices}), "id")
 	}
 	a.asked("POST", strings.TrimPrefix(a.columns(testapi.PurchasesSet), a.path), fields)
 	column := a.Column(a.token, a.path, testapi.PurchasesSet, name)
@@ -56,6 +52,18 @@ func (a project) keyOf(name string) string {
 	return a.Column(a.token, a.path, testapi.PurchasesSet, name)["key"].(string)
 }
 
+// choiceOf is the id of the choice called choice of the purchases' column called name.
+func (a project) choiceOf(name, choice string) string {
+	a.t.Helper()
+	for _, offered := range a.Column(a.token, a.path, testapi.PurchasesSet, name)["choices"].([]any) {
+		if testapi.Field(offered, "name") == choice {
+			return testapi.Field(offered, "id").(string)
+		}
+	}
+	a.t.Fatalf("«%s» offers no «%s»", name, choice)
+	return ""
+}
+
 // requires makes the column called name of set required of every entry, or no longer.
 func (a project) requires(set, name string, required bool) {
 	a.t.Helper()
@@ -73,7 +81,7 @@ func (a project) removesColumn(set, name string) {
 func (a project) holding(key, value string) string {
 	a.t.Helper()
 	id := uuid.Must(uuid.NewV7())
-	sent, _ := json.Marshal(map[string]any{"id": id, "itemId": a.item, "tableId": a.table, "date": "2026-11-16", "amount": 100, "accountId": a.account,
+	sent, _ := json.Marshal(map[string]any{"id": id, "itemId": a.item, "tableId": a.table, "date": "2026-11-16", "movement": "plus", "amount": 100, "accountId": a.account,
 		"paymentMethodId": a.method, "description": "", "columnValues": map[string]string{key: value}})
 	if code, answer := a.Ask("POST", a.path+"/entries", string(sent), a.token); code != 201 {
 		a.t.Fatalf("entry: %d %v", code, answer)
@@ -152,27 +160,16 @@ func TestR193_D2_WhatAnEntryKeepsInItsOwnPlaceStaysOnItWhenItsColumnIsRemoved(t 
 	a.refusesExpense(a.token, false, map[string]any{"supplierId": a.suppliedBy("مؤسسة الواحة", a.token)}, "unknownColumn")
 }
 
-// redix-api #193 R8: the account is a column like any other: a set without it records expenses that touch no account, and one whose account is not
-// required sends them without it; while required, sending names it.
-func TestR193_R8_TheAccountIsOptionalLikeAnyOtherColumn(t *testing.T) {
+// redix-api #193 R60: the account and the movement type are in every set as the date and the amount are: each is kept required and is not removed, and
+// an entry is not sent without an account.
+func TestR193_R60_EverySetAsksTheAccountAndAnEntryIsNotSentWithoutIt(t *testing.T) {
 	a := approved(t, started)
-	none := map[string]any{"accountId": uuid.Nil}
-	a.refused("POST", a.path+"/entries", a.expense(uuid.NewString(), 100, true, none), a.token, 400, "requiredColumnMissing")
-	a.requires(testapi.PurchasesSet, "الحساب", false)
-	entry := uuid.NewString()
-	if code, answer := a.AskEachCallFailing("POST", a.path+"/entries", a.expense(entry, 100, true, none), a.token); code != 201 {
-		t.Fatalf("with no account: %d %v", code, answer)
-	}
-	a.approve(entry)
-	if got := a.balances()[a.account]; got != 0.0 {
-		t.Errorf("the account's balance: %v", got)
-	}
-	if got := testapi.Field(a.summary(a.token), "expenses"); got != 100.0 {
-		t.Errorf("the expenses: %v", got)
-	}
-	a.removesColumn(testapi.PurchasesSet, "الحساب")
-	a.refused("POST", a.path+"/entries", a.expense(uuid.NewString(), 100, false, nil), a.token, 400, "unknownColumn")
-	if code, answer := a.Ask("POST", a.path+"/entries", a.expense(uuid.NewString(), 100, true, none), a.token); code != 201 {
-		t.Errorf("a set without the account: %d %v", code, answer)
+	a.refused("POST", a.path+"/entries", a.expense(uuid.NewString(), 100, true, map[string]any{"accountId": uuid.Nil}), a.token, 400, "requiredColumnMissing")
+	for _, set := range []string{testapi.PurchasesSet, testapi.CapitalSet} {
+		for _, name := range []string{"الحساب", "نوع الحركة"} {
+			column := a.columns(set) + "/" + a.Column(a.token, a.path, set, name)["id"].(string)
+			a.refused("PUT", column, `{"name":"`+name+`","isRequired":false,"showInReports":true}`, a.token, 409, "fixedColumn")
+			a.refused("DELETE", column, ``, a.token, 409, "fixedColumn")
+		}
 	}
 }

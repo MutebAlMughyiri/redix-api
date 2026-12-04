@@ -104,13 +104,11 @@ func TestAC49_7_D5_EveryKindThatPaysSomethingIsListedAndEachFileTakesItsTablesRo
 func TestAC49_7_D1_ADeductionACreditNoteAndARemovedEntryAreNotListedAndCannotTakeOne(t *testing.T) {
 	a := approved(t, started)
 	deduction := uuid.NewString()
-	if code, answer := a.Ask("POST", a.path+"/entries", a.entryBody(deduction, a.item, a.table, -50, false, map[string]any{"paymentMethodId": a.method,
-		"description": "خصم من المورد"}), a.token); code != 201 {
+	if code, answer := a.Ask("POST", a.path+"/entries", a.takenOut(deduction, 50, false, "خصم من المورد"), a.token); code != 201 {
 		t.Fatalf("the deduction: %d %v", code, answer)
 	}
-	_, _, credit := a.entryType()
 	creditNote := uuid.NewString()
-	if code, answer := a.Ask("POST", a.path+"/entries", a.typed(creditNote, 30, credit, false, nil), a.token); code != 201 {
+	if code, answer := a.Ask("POST", a.path+"/entries", a.takenOut(creditNote, 30, false, "مرتجع"), a.token); code != 201 {
 		t.Fatalf("the credit note: %d %v", code, answer)
 	}
 	removed := a.approvedExpense(200)

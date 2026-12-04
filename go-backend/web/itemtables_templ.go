@@ -827,7 +827,7 @@ func tablePanel(p page, shown tablesShown, table entries.ItemTableView, answer s
 			return templ_7745c5c3_Err
 		}
 		if answer.asking == "delete" {
-			templ_7745c5c3_Err = askedFirst(p, "table", shown.path(table)+"/delete", "/details"+shown.path(table), p.words.Of("swipe.question")).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = askedFirst(p, "table", panelTarget, shown.path(table)+"/delete", "/details"+shown.path(table), p.words.Of("swipe.question")).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

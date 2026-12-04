@@ -115,8 +115,8 @@ func TestAC14_1_D14_ADeductionTakesFromThePaidAndTheItemsTotalAndSaysWhyInItsNot
 	a := approved(t, started)
 	contract := a.contractOf("مؤسسة الإتقان", 34000)
 	payment, _ := a.paid(contract, 1000, true, nil)
-	a.refused("POST", a.path+"/entries", a.paymentBody(uuid.NewString(), contract, -136, true, nil), a.token, 400, "deductionNeedsDescription")
-	deduction, answer := a.paid(contract, -136, true, map[string]any{"description": "خصم من المبلط"})
+	a.refused("POST", a.path+"/entries", a.paymentBody(uuid.NewString(), contract, 136, true, map[string]any{"movement": "minus"}), a.token, 400, "deductionNeedsDescription")
+	deduction, answer := a.paid(contract, 136, true, map[string]any{"movement": "minus", "description": "خصم من المبلط"})
 	a.stands(answer, "remainingAfter", 0.0, 1000.0, 33136.0, false)
 	a.approve(payment, deduction)
 	a.stands(a.contract(contract), "remaining", 864.0, 0.0, 33136.0, false)
@@ -140,8 +140,8 @@ func TestAC13_1_R129_R1_APaymentOutsideTheContractEntersTheItemsTotalLeavesTheRe
 		t.Errorf("the item's report: %v", report)
 	}
 	book := a.Workbook(a.path+"/reports/items/"+a.item+"/xlsx", a.token)
-	for row, want := range map[int][]string{1: {"دفعات مؤسسة الإتقان"}, 2: {"رقم القيد", "الوصف", "التاريخ", "الاتفاق", "الحساب", "طريقة الدفع", "المرفق", "الدفعة"},
-		3: {"1", "", "46342", "داخل الاتفاق", "حساب المؤسسة", "شبكة", "", "1000"}, 4: {"2", "", "46342", "خارج الاتفاق", "حساب المؤسسة", "شبكة", "", "2000"}} {
+	for row, want := range map[int][]string{1: {"دفعات مؤسسة الإتقان"}, 2: {"رقم القيد", "الوصف", "التاريخ", "نوع الحركة", "الاتفاق", "الحساب", "طريقة الدفع", "المرفق", "الدفعة"},
+		3: {"1", "", "46342", "إضافة مبلغ", "داخل الاتفاق", "حساب المؤسسة", "شبكة", "", "1000"}, 4: {"2", "", "46342", "إضافة مبلغ", "خارج الاتفاق", "حساب المؤسسة", "شبكة", "", "2000"}} {
 		if got := book.Row("التسليح", row); !slices.Equal(got, want) {
 			t.Errorf("row %d: %q, want %q", row, got, want)
 		}
@@ -298,7 +298,7 @@ func TestOwner12Nov_AContractsReportAndFilesHoldItsOwnPaymentsAloneAndAnotherPro
 	if got := book.Column("التسليح", "A"); !slices.Equal(got, []string{"دفعات مؤسسة الإتقان", "رقم القيد", "1", "الاجمالي", "قيمة العقد", "المبلغ المتبقي"}) {
 		t.Errorf("the workbook: %q", got)
 	}
-	for cell, want := range map[string]string{"H3": "3000", "H4": "3000", "H5": "34000", "H6": "31000"} {
+	for cell, want := range map[string]string{"I3": "3000", "I4": "3000", "I5": "34000", "I6": "31000"} {
 		if got := book.Value("التسليح", cell); got != want {
 			t.Errorf("%s: %s, want %s", cell, got, want)
 		}

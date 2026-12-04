@@ -3077,7 +3077,7 @@ func (q *Queries) LatestReconciliation(ctx context.Context, projectID uuid.UUID)
 }
 
 const listChoicesOf = `-- name: ListChoicesOf :many
-SELECT list_choices.id, list_choices.list_id, list_choices.name, list_choices.sign, list_choices.sort_order, list_choices.is_offered FROM list_choices JOIN lists ON lists.id = list_choices.list_id WHERE lists.project_id = ? ORDER BY list_choices.sort_order, list_choices.id
+SELECT list_choices.id, list_choices.list_id, list_choices.name, list_choices.sort_order, list_choices.is_offered FROM list_choices JOIN lists ON lists.id = list_choices.list_id WHERE lists.project_id = ? ORDER BY list_choices.sort_order, list_choices.id
 `
 
 // The choices of every list of a project, the stopped ones included, in order.
@@ -3094,7 +3094,6 @@ func (q *Queries) ListChoicesOf(ctx context.Context, projectID uuid.UUID) ([]Lis
 			&i.ID,
 			&i.ListID,
 			&i.Name,
-			&i.Sign,
 			&i.SortOrder,
 			&i.IsOffered,
 		); err != nil {
@@ -4776,15 +4775,14 @@ func (q *Queries) SaveList(ctx context.Context, arg SaveListParams) error {
 }
 
 const saveListChoice = `-- name: SaveListChoice :exec
-INSERT INTO list_choices (id, list_id, name, sign, sort_order, is_offered) VALUES (?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, sign = excluded.sign, sort_order = excluded.sort_order, is_offered = excluded.is_offered
+INSERT INTO list_choices (id, list_id, name, sort_order, is_offered) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_order, is_offered = excluded.is_offered
 `
 
 type SaveListChoiceParams struct {
 	ID        uuid.UUID
 	ListID    uuid.UUID
 	Name      string
-	Sign      int64
 	SortOrder int64
 	IsOffered bool
 }
@@ -4794,7 +4792,6 @@ func (q *Queries) SaveListChoice(ctx context.Context, arg SaveListChoiceParams) 
 		arg.ID,
 		arg.ListID,
 		arg.Name,
-		arg.Sign,
 		arg.SortOrder,
 		arg.IsOffered,
 	)

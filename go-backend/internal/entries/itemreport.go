@@ -24,10 +24,9 @@ const attachmentWord = "فتح المرفق"
 // Everything in one item (UC-050, FR-30), a table each in its sheet's order: what was spent or came in, or a contract's payments
 // (ItemReportEndpoints, redix-api #109, #193).
 
-// ReportChoice is a choice of a list column in a report, with the sign it gives the amount (ReportChoiceView).
+// ReportChoice is a choice of a list column in a report (ReportChoiceView).
 type ReportChoice struct {
-	Name string         `json:"name"`
-	Sign structure.Sign `json:"sign"`
+	Name string `json:"name"`
 }
 
 // ReportColumn is a column of a table in a report, as the report keeps it (ReportColumnView, redix-api #129).
@@ -88,11 +87,12 @@ func amountNameOf(columns []structure.Column) string {
 	return amount.Name
 }
 
-// registers is what a report's list columns choose from (ReportColumns): the project's suppliers, accounts and payment methods, and a contract's
-// two places.
+// registers is what a report's list columns choose from (ReportColumns): the project's suppliers, accounts and payment methods, a contract's two
+// places, and the two movement types by their own names.
 type registers struct {
-	names  map[structure.Holds][]string
-	places [2]string
+	names     map[structure.Holds][]string
+	places    [2]string
+	movements map[structure.MovementType]string
 }
 
 func (g registers) viewsOf(columns []structure.Column) []ReportColumn {
@@ -103,7 +103,7 @@ func (g registers) viewsOf(columns []structure.Column) []ReportColumn {
 			view.Choices = append(view.Choices, ReportChoice{Name: name})
 		}
 		for _, choice := range column.Choices {
-			view.Choices = append(view.Choices, ReportChoice{Name: choice.Name, Sign: choice.Sign})
+			view.Choices = append(view.Choices, ReportChoice{Name: choice.Name})
 		}
 		views = append(views, view)
 	}
@@ -141,6 +141,8 @@ func (g registers) valueOf(column structure.Column, entry store.Entry, known fac
 			return g.places[1]
 		}
 		return g.places[0]
+	case structure.Movement:
+		return g.movements[given.Movement]
 	case structure.File:
 		if given.AttachmentID != uuid.Nil {
 			return attachmentWord
@@ -197,10 +199,13 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	inside, insideErr := q.ArabicWord(ctx, "contractorPayments.inside")
 	outside, outsideErr := q.ArabicWord(ctx, "contractorPayments.outside")
 	money, moneyErr := contracts.MoneyOf(ctx, q, projectID, uuid.Nil)
-	if err := errors.Join(err, linesErr, columnsErr, namesErr, insideErr, outsideErr, moneyErr); err != nil {
+	plus, plusErr := q.ArabicWord(ctx, structure.Plus.Word())
+	minus, minusErr := q.ArabicWord(ctx, structure.Minus.Word())
+	if err := errors.Join(err, linesErr, columnsErr, namesErr, insideErr, outsideErr, moneyErr, plusErr, minusErr); err != nil {
 		return ItemReports{}, err
 	}
-	g := registers{names: map[structure.Holds][]string{structure.Agreement: {inside, outside}}, places: [2]string{inside, outside}}
+	g := registers{names: map[structure.Holds][]string{structure.Agreement: {inside, outside}, structure.Movement: {plus, minus}},
+		places: [2]string{inside, outside}, movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}}
 	for _, row := range names {
 		g.names[structure.Holds(row.Register)] = append(g.names[structure.Holds(row.Register)], row.Name)
 	}

@@ -108,7 +108,7 @@ templ tablePanel(p page, shown tablesShown, table entries.ItemTableView, answer 
 	</dl>
 	@saidRefused(p, "table", answer)
 	if answer.asking == "delete" {
-		@askedFirst(p, "table", shown.path(table)+"/delete", "/details"+shown.path(table), p.words.Of("swipe.question"))
+		@askedFirst(p, "table", panelTarget, shown.path(table)+"/delete", "/details"+shown.path(table), p.words.Of("swipe.question"))
 	}
 }
 

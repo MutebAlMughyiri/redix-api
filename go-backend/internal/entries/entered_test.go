@@ -28,7 +28,7 @@ func TestRow417_AnEntryKeptOfflineIsEnteredWhenItWasTypedAndTheHistorySaysWhenIt
 		{"sent as it was typed", "", arrived},
 	} {
 		id := uuid.Must(uuid.NewV7())
-		body := map[string]any{"id": id, "itemId": a.item, "tableId": a.table, "date": "2026-11-24", "amount": 100, "accountId": a.account,
+		body := map[string]any{"id": id, "itemId": a.item, "tableId": a.table, "date": "2026-11-24", "movement": "plus", "amount": 100, "accountId": a.account,
 			"paymentMethodId": a.method, "description": "", "columnValues": map[string]string{}}
 		if sending.enteredAt != "" {
 			body["enteredAt"] = sending.enteredAt

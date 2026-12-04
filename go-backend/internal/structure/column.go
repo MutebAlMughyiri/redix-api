@@ -18,12 +18,10 @@ import (
 
 // A column of a set: what it holds, the choices it offers and the values it accepts (UC-013, FR-41, redix-api #193).
 
-// Choice is one choice of a project's list: its id, what an entry keeps once it chooses it, its name, the sign it gives the entry's amount, and
-// whether a new entry is offered it (R9, D4).
+// Choice is one choice of a project's list: its id, what an entry keeps once it chooses it, its name, and whether a new entry is offered it (R9, D4).
 type Choice struct {
 	ID        uuid.UUID `json:"id"`
 	Name      string    `json:"name"`
-	Sign      Sign      `json:"sign"`
 	IsOffered bool      `json:"isOffered"`
 }
 
@@ -62,7 +60,7 @@ func choicesOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (m
 	rows, err := read.ListChoicesOf(ctx, projectID)
 	choices := map[uuid.UUID][]Choice{}
 	for _, row := range rows {
-		choices[row.ListID] = append(choices[row.ListID], Choice{ID: row.ID, Name: row.Name, Sign: Sign(row.Sign), IsOffered: row.IsOffered})
+		choices[row.ListID] = append(choices[row.ListID], Choice{ID: row.ID, Name: row.Name, IsOffered: row.IsOffered})
 	}
 	return choices, err
 }
@@ -85,29 +83,13 @@ func Keyed(columns []Column, key string) (Column, bool) {
 	return columns[at], true
 }
 
-// isSigned says whether the column's list gives the amount a sign: a set has at most one such column (redix-api #129).
-func (c Column) isSigned() bool {
-	return slices.ContainsFunc(c.Choices, func(one Choice) bool { return one.Sign != Unsigned })
-}
-
-// Choice is the column's choice whose id value holds; an empty one, which gives no sign, when it names none of its list's.
+// Choice is the column's choice whose id value holds; an empty one when it names none of its list's.
 func (c Column) Choice(value string) Choice {
 	at := slices.IndexFunc(c.Choices, func(one Choice) bool { return one.ID.String() == strings.ToLower(value) })
 	if at < 0 {
 		return Choice{}
 	}
 	return c.Choices[at]
-}
-
-// ChosenIn is what an entry's values chose in the one column of columns whose list gives a sign: what decides the direction of its amount; an
-// empty choice for none.
-func ChosenIn(columns []Column, values map[string]string) Choice {
-	for _, column := range columns {
-		if column.isSigned() {
-			return column.Choice(values[column.Key])
-		}
-	}
-	return Choice{}
 }
 
 // ValueMaxLength is the longest value an entry may give a column (Column.ValueMaxLength): the API's check, and the number the web's field holds

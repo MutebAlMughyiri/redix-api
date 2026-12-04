@@ -166,7 +166,7 @@ func TestAC57_1_R193_R13_AFileBringsItsMissingPartsAndEveryRowApprovedInTheManag
 	body, contentType := a.Form("project.json", content(t), nil)
 	answered := a.EachCallFails("POST", "/projects/"+id+"/project-file", body, "Content-Type", contentType, "Authorization", "Bearer "+manager)
 	want := `{"adds":[{"part":"categories","count":3},{"part":"items","count":4},{"part":"tables","count":6},{"part":"columnSets","count":4},` +
-		`{"part":"columns","count":28},{"part":"lists","count":2},{"part":"choices","count":4},{"part":"paymentMethods","count":2},{"part":"suppliers","count":2},{"part":"actualBalances","count":1}],` +
+		`{"part":"columns","count":31},{"part":"lists","count":1},{"part":"choices","count":2},{"part":"paymentMethods","count":2},{"part":"suppliers","count":2},{"part":"actualBalances","count":1}],` +
 		`"entries":8,"tables":6,"report":7}`
 	if answered.Code != 200 || strings.TrimSpace(answered.Body.String()) != want {
 		t.Fatalf("load: %d %s\nwant %s", answered.Code, answered.Body, want)
@@ -193,7 +193,7 @@ func TestAC57_1_R193_R13_AFileBringsItsMissingPartsAndEveryRowApprovedInTheManag
 		t.Fatal(err)
 	}
 	added := uuid.NewString()
-	sent, _ := json.Marshal(map[string]any{"id": added, "itemId": tiles, "tableId": table, "date": a.Clock.Now().Format("2006-01-02"), "amount": 75,
+	sent, _ := json.Marshal(map[string]any{"id": added, "itemId": tiles, "tableId": table, "date": a.Clock.Now().Format("2006-01-02"), "movement": "plus", "amount": 75,
 		"accountId": idOf(t, a, "accounts", id, "حساب المؤسسة"), "paymentMethodId": idOf(t, a, "payment_methods", id, "شبكة"), "description": "", "columnValues": map[string]string{},
 		"submit": true})
 	if code, answer := a.Ask("POST", "/projects/"+id+"/entries", string(sent), manager); code != 201 {
@@ -313,11 +313,11 @@ func TestAC57_2_AC57_3_AC57_9_R193_D14_TheRouteRefusesAndNothingIsSaved(t *testi
 	}{
 		{content(t), field, 403, "forbidden"},
 		{[]byte(`not a file`), manager, 400, "notAProjectFile"},
-		{[]byte(`{"format":"another.app","version":3}`), manager, 400, "notAProjectFile"},
-		{[]byte(`{"format":"redix.project","version":2}`), manager, 400, "notAProjectFile"},
-		{[]byte(`{"format":"redix.project","version":3,"lists":5}`), manager, 400, "notAProjectFile"},
-		{[]byte(`{"format":"redix.project","version":3,"report":{"number":7,"date":"2026-11-10","time":"9"}}`), manager, 400, "notAProjectFile"},
-		{[]byte(`{"format":"redix.project","version":4}`), manager, 400, "newerVersion"},
+		{[]byte(`{"format":"another.app","version":4}`), manager, 400, "notAProjectFile"},
+		{[]byte(`{"format":"redix.project","version":3}`), manager, 400, "notAProjectFile"},
+		{[]byte(`{"format":"redix.project","version":4,"lists":5}`), manager, 400, "notAProjectFile"},
+		{[]byte(`{"format":"redix.project","version":4,"report":{"number":7,"date":"2026-11-10","time":"9"}}`), manager, 400, "notAProjectFile"},
+		{[]byte(`{"format":"redix.project","version":5}`), manager, 400, "newerVersion"},
 	} {
 		if code, answer := load(a, id, refused.content, refused.token); code != refused.code || answer["code"] != refused.named {
 			t.Errorf("%s: %d %v", refused.content[:min(60, len(refused.content))], code, answer)
@@ -335,7 +335,7 @@ func TestAC57_2_AC57_3_AC57_9_R193_D14_TheRouteRefusesAndNothingIsSaved(t *testi
 		WHERE items.project_id = ? AND items.name = 'البيع'`, id).Scan(&sale, &table); err != nil {
 		t.Fatal(err)
 	}
-	draft, _ := json.Marshal(map[string]any{"id": uuid.NewString(), "itemId": sale, "tableId": table, "date": a.Clock.Now().Format("2006-01-02"), "amount": 10,
+	draft, _ := json.Marshal(map[string]any{"id": uuid.NewString(), "itemId": sale, "tableId": table, "date": a.Clock.Now().Format("2006-01-02"), "movement": "plus", "amount": 10,
 		"accountId": idOf(t, a, "accounts", id, "حساب المؤسسة"), "description": "", "columnValues": map[string]string{}})
 	if code, answer := a.Ask("POST", "/projects/"+id+"/entries", string(draft), manager); code != 201 {
 		t.Fatalf("a draft: %d %v", code, answer)
@@ -374,7 +374,7 @@ func TestR193_R13_R16_ExportedTablesImportedElsewhereAreTheSameAndAddNothingTheS
 	asked("POST", "/categories/"+idOf(t, a, "categories", from, "فئة الاختبار")+"/disable", ``)
 	lists := asked("GET", "/lists", ``).([]any)
 	returned := named(list(named(lists, "نوع القيد"), "choices"), "مرتجع")
-	asked("PUT", "/lists/"+named(lists, "نوع القيد")["id"].(string)+"/choices/"+returned["id"].(string), `{"name":"مرتجع","sign":"minus","isOffered":false}`)
+	asked("PUT", "/lists/"+named(lists, "نوع القيد")["id"].(string)+"/choices/"+returned["id"].(string), `{"name":"مرتجع","isOffered":false}`)
 	account := idOf(t, a, "accounts", from, "حساب المؤسسة")
 	asked("POST", "/payment-methods", `{"name":"تحويل","accountIds":["`+account+`"]}`)
 	asked("POST", "/payment-methods/"+idOf(t, a, "payment_methods", from, "شبكة")+"/disable", ``)
@@ -427,8 +427,8 @@ func TestR193_R16_AnImportOnlyAddsToWhatTheProjectHolds(t *testing.T) {
 	manager, path := a.ApprovedProject()
 	id := strings.TrimPrefix(path, "/projects/")
 	before := export(t, a, id, manager)
-	added := []byte(`{"format":"redix.project","version":3,"project":"x",
-		"lists":[{"name":"نوع القيد","choices":[{"name":"شراء","sign":"minus"},{"name":"تسوية"}]}],
+	added := []byte(`{"format":"redix.project","version":4,"project":"x",
+		"lists":[{"name":"نوع القيد","choices":[{"name":"شراء"},{"name":"تسوية"}]}],
 		"columnSets":[{"name":" أعمدة المشتريات ","columns":[{"name":"التكلفة الكلية","holds":"entryAmount","isRequired":true,"showInReports":true},
 			{"name":"المورد","holds":"supplier","isRequired":true,"showInReports":false},{"name":"الوزن","holds":"number","isRequired":true,"showInReports":true}]}],
 		"categories":[{"name":"العظم","isRevenue":false,"isDisabled":true,"items":[{"name":"الحديد","side":"expenses","isDisabled":true,"tables":[{"name":"الحديد","columnSet":"غائبة"},{"name":"مستودع","columnSet":"أعمدة المشتريات"}]},
@@ -505,13 +505,14 @@ func TestAC57_4_AC57_5_AC57_8_R193_R16_EveryRefusalIsListedAndNothingIsSaved(t *
 			row(file, "شريك الاختبار", 0)["المرفق"] = "فتح المرفق"
 		}, []string{"التشطيب/بلاط/بلاط 2 entry invalidDate  ", "فئة الاختبار/بند الاختبار/بند الاختبار 1 file accountNotInProject الحساب حساب غير موجود",
 			"/رأس المال/شريك الاختبار 1 file attachmentNotInFile المرفق فتح المرفق"}},
-		{"R17, D3: no amount, a wrong one, a column nobody has, a number that is not one", func(file map[string]any) {
+		{"R17, D3, R47: no amount, a wrong one, no movement type, a column nobody has, a number that is not one", func(file map[string]any) {
 			delete(row(file, "بلاط", 0), "التكلفة")
 			row(file, "بلاط", 1)["التكلفة"] = "كثير"
 			row(file, "مواد الاختبار", 0)["العدد"] = "كثير"
 			row(file, "بند الاختبار", 0)["اللون"] = "أحمر"
+			delete(row(file, "استرجاع الضرائب", 0), "نوع الحركة")
 		}, []string{"التشطيب/بلاط/بلاط 1 entry invalidAmount  ", "التشطيب/بلاط/بلاط 2 entry invalidAmount  ", "التشطيب/بلاط/مواد الاختبار 1 entry invalidColumnValue العدد ",
-			"فئة الاختبار/بند الاختبار/بند الاختبار 1 entry unknownColumn اللون "}},
+			"فئة الاختبار/بند الاختبار/بند الاختبار 1 entry unknownColumn اللون ", "استرجاع ضرائب/استرجاع الضرائب/استرجاع الضرائب 1 entry movementNeeded  "}},
 		{"AC-57.8, D12: an account the project lacks, a custody of nobody", func(file map[string]any) {
 			file["accounts"] = []any{map[string]any{"name": "حساب المؤسسة", "type": "bank", "actualBalance": 300},
 				map[string]any{"name": "عهدة غائبة", "type": "cashCustody", "actualBalance": 45.25}}
@@ -524,16 +525,15 @@ func TestAC57_4_AC57_5_AC57_8_R193_R16_EveryRefusalIsListedAndNothingIsSaved(t *
 				map[string]any{"name": strings.Repeat("ن", 101), "isRevenue": false, "items": []any{}})
 		}, []string{"مختلط/حديد/ 0 structure itemOfOtherSide  ", "مختلط// 0 structure invalidName  ", strings.Repeat("ن", 101) + "// 0 structure invalidName  ",
 			"مختلط/بيع/بيع 0 file unknownSet  أعمدة غائبة"}},
-		{"G7, G4: a column the set holds as something else, one a set holds already, a list nobody has, two lists with a sign", func(file map[string]any) {
+		{"G7, G4: a column the set holds as something else, one a set holds already, a list nobody has", func(file map[string]any) {
 			column(file, testapi.PurchasesSet, map[string]any{"name": "العدد", "holds": "text"}, map[string]any{"name": "مورد ثان", "holds": "supplier"},
 				map[string]any{"name": "اللون", "holds": "list", "list": "الألوان"}, map[string]any{"name": " ", "holds": "text"})
-			file["lists"] = append(list(file, "lists"), map[string]any{"name": "اتجاه", "choices": []any{map[string]any{"name": "له", "sign": "plus"}, map[string]any{"name": ""}}},
+			file["lists"] = append(list(file, "lists"), map[string]any{"name": "اتجاه", "choices": []any{map[string]any{"name": "له"}, map[string]any{"name": ""}}},
 				map[string]any{"name": "", "choices": []any{}})
-			column(file, testapi.PurchasesSet, map[string]any{"name": "اتجاه", "holds": "list", "list": "اتجاه"})
 			file["columnSets"] = append(list(file, "columnSets"), map[string]any{"name": "", "columns": []any{}})
 		}, []string{"//اتجاه 0 list invalidName  ", "// 0 list invalidName  ", "//أعمدة المشتريات 0 file columnHoldsOther العدد العدد",
 			"//أعمدة المشتريات 0 column holdsTaken مورد ثان ", "//أعمدة المشتريات 0 column invalidHolds اللون ", "//أعمدة المشتريات 0 column invalidName   ",
-			"//أعمدة المشتريات 0 column signedListExists اتجاه ", "// 0 column invalidName  "}},
+			"// 0 column invalidName  "}},
 		{"an account, a method, a supplier and tables their owners refuse", func(file map[string]any) {
 			file["accounts"] = append(list(file, "accounts"), map[string]any{"name": "", "type": "bank"})
 			file["paymentMethods"] = append(list(file, "paymentMethods"), map[string]any{"name": "", "paysFrom": []any{}})

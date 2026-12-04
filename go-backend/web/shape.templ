@@ -75,15 +75,15 @@ templ saidRefused(p page, id string, answer said) {
 	}
 }
 
-// askedFirst is a deletion asked first in the details panel, in question's words: Delete posts it to path, Cancel draws the panel at back again.
-templ askedFirst(p page, id, path, back string, question ...string) {
-	<form id={ id + ".deleteForm" } class="details-form" hx-post={ path } hx-target="[id='web.details']">
+// askedFirst is a deletion asked first in target, the details panel or the page, in question's words: Delete posts it to path, Cancel draws back again.
+templ askedFirst(p page, id, target, path, back string, question ...string) {
+	<form id={ id + ".deleteForm" } class="details-form" hx-post={ path } hx-target={ target }>
 		for at, line := range question {
 			<p id={ id + ".deleteQuestion." + strconv.Itoa(at) } class="section-title">{ line }</p>
 		}
 		<span id={ id + ".deleteActions" } class="details-actions">
 			<button id={ id + ".deleteConfirm" } class="primary small" type="submit">{ p.words.Of("swipe.remove") }</button>
-			<button id={ id + ".deleteCancel" } class="quiet-button" type="button" hx-get={ back } hx-target="[id='web.details']">{ p.words.Of("common.cancel") }</button>
+			<button id={ id + ".deleteCancel" } class="quiet-button" type="button" hx-get={ back } hx-target={ target }>{ p.words.Of("common.cancel") }</button>
 		</span>
 	</form>
 }
@@ -122,12 +122,12 @@ templ namedPanel(p page, kind string, row shapeRow, answer said) {
 	</span>
 	@saidRefused(p, kind+".panel", answer)
 	if answer.asking == "delete" {
-		@askedFirst(p, kind, "/named/"+kind+"/"+row.id.String()+"/delete", row.detailsAt, p.words.Of("swipe.question"))
+		@askedFirst(p, kind, panelTarget, "/named/"+kind+"/"+row.id.String()+"/delete", row.detailsAt, p.words.Of("swipe.question"))
 	}
 }
 
-// namedForm is a new column set or list, or its Rename, in the details panel: its name; why it could not be kept.
-templ namedForm(p page, kind string, row shapeRow, name string, answer said) {
+// namedForm is a new column set or list, or its Rename, in the details panel: its name, and a new list's choices (R53); why it could not be kept.
+templ namedForm(p page, kind string, row shapeRow, name string, choices []string, answer said) {
 	@panelHead(p, kind+".panel", formTitle(p, row.id == uuid.Nil, kind+".new", "categories.rename"))
 	<form
 		id={ kind + ".form" }
@@ -139,7 +139,11 @@ templ namedForm(p page, kind string, row shapeRow, name string, answer said) {
 		}
 		hx-target="[id='web.details']"
 	>
-		@nameField(kind+".form", p.words.Of(kind+".name"), name)
+		if row.id == uuid.Nil && kind == "lists" {
+			@listFields(p, kind+".form", name, choices)
+		} else {
+			@nameField(kind+".form", p.words.Of(kind+".name"), name)
+		}
 		@saidRefused(p, kind+".form", answer)
 		<span id={ kind + ".formActions" } class="details-actions">
 			<button id={ kind + ".save" } class="primary small" type="submit">{ formTitle(p, row.id == uuid.Nil, kind+".new", "categories.save") }</button>

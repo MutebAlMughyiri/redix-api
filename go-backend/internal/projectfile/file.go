@@ -26,7 +26,7 @@ import (
 // What a REDIX project file says it is, and the one version of it this API reads and writes (D14).
 const (
 	formatName = "redix.project"
-	version    = 3
+	version    = 4
 )
 
 // file is a project's file (redix-api #130, #132, #193): the lists and the column sets its tables ask with, its lines with their items and tables,
@@ -69,9 +69,8 @@ type fileList struct {
 }
 
 type fileChoice struct {
-	Name       string         `json:"name"`
-	Sign       structure.Sign `json:"sign,omitzero"`
-	IsDisabled bool           `json:"isDisabled,omitzero"`
+	Name       string `json:"name"`
+	IsDisabled bool   `json:"isDisabled,omitzero"`
 }
 
 // fileSet is one of the project's column sets with its columns in order.

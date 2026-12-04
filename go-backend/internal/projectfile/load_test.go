@@ -14,7 +14,7 @@ import (
 
 // fileWithBalance is a project file holding no rows and one actual balance, of the account called "حساب A", written as balance.
 func fileWithBalance(balance string) []byte {
-	return fmt.Appendf(nil, `{"format":"redix.project","version":3,"project":"مشروع A","report":{"number":0},
+	return fmt.Appendf(nil, `{"format":"redix.project","version":4,"project":"مشروع A","report":{"number":0},
 		"accounts":[{"name":"حساب A","type":"bank","actualBalance":%s}]}`, balance)
 }
 

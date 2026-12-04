@@ -15,19 +15,34 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
-// setShown is a set's Columns as the app's screen shows them (UC-013): the set, its columns in order, and the project's lists, which a new column
-// may hold.
+// setShown is a set's Columns as the app's page shows them (UC-013, redix-api #193 R45): the set, its columns in order, the project's lists, which a new
+// column may offer, the project's today, which the printed table shows, and what the page is asking.
 type setShown struct {
 	set     structure.Set
 	columns []structure.Column
 	lists   []structure.ProjectList
+	today   string
+	asking  columnsAsking
 }
 
-// path is the page that keeps the set's columns.
-func (s setShown) path() string { return "/column-set/" + s.set.ID.String() }
+// columnsAsking is what a set's Columns asks beside its columns: the name of a new column of a value, or a new list's name and choices, adding naming
+// which; a new name of the column naming; whether to delete the column deleting, in question's words. What was typed and refused is drawn again.
+type columnsAsking struct {
+	adding, name     string
+	choices          []string
+	naming, deleting uuid.UUID
+	question         []string
+	refused          said
+}
+
+// path is the page that keeps the set's columns, and shownAt the one that draws them.
+func (s setShown) path() string    { return "/column-set/" + s.set.ID.String() }
+func (s setShown) shownAt() string { return "/tab/setColumns?set=" + s.set.ID.String() }
 
 // columnOf is the column with columnID, and whether the set has one.
 func (s setShown) columnOf(columnID uuid.UUID) (structure.Column, bool) {
@@ -36,36 +51,6 @@ func (s setShown) columnOf(columnID uuid.UUID) (structure.Column, bool) {
 		return structure.Column{}, false
 	}
 	return s.columns[at], true
-}
-
-// detailsAt is the page that draws column in the details panel.
-func (s setShown) detailsAt(column structure.Column) string {
-	return "/details/column-set/" + s.set.ID.String() + "/" + column.ID.String()
-}
-
-// rows is the set's columns, the date and the amount marked fixed.
-func (s setShown) rows(p page) []shapeRow {
-	var rows []shapeRow
-	for _, column := range s.columns {
-		fixed := ""
-		if column.Holds.IsFixed() {
-			fixed = p.words.Of("columns.fixed")
-		}
-		rows = append(rows, shapeRow{id: column.ID, name: column.Name, chip: fixed, line: s.columnLine(p, column), detailsAt: s.detailsAt(column)})
-	}
-	return rows
-}
-
-// columnLine is what a column's row says under its name: what it holds, a list by its name, required or optional, in reports.
-func (s setShown) columnLine(p page, column structure.Column) string {
-	required, inReports := p.words.Of("columns.optional"), ""
-	if column.IsRequired {
-		required = p.words.Of("columns.required")
-	}
-	if column.ShowInReports {
-		inReports = p.words.Of("columns.inReports")
-	}
-	return parts(s.held(p, column), required, inReports)
 }
 
 // held says what a column holds, a list of the project's by its name.
@@ -79,45 +64,59 @@ func (s setShown) held(p page, column structure.Column) string {
 	return said
 }
 
+// offers says whether a column of the set offers list already.
+func (s setShown) offers(list structure.ProjectList) bool {
+	return slices.ContainsFunc(s.columns, func(column structure.Column) bool { return column.ListID == list.ID })
+}
+
+// holds says whether a column of the set holds what already.
+func (s setShown) holds(what structure.Holds) bool {
+	_, held := structure.Held(s.columns, what)
+	return held
+}
+
+// printed is the columns a table of the set prints, in its order, its amount last, as the reports print it (R55).
+func (s setShown) printed() []structure.Column {
+	printed := slices.DeleteFunc(slices.Clone(s.columns), func(column structure.Column) bool {
+		return !column.ShowInReports || column.Holds == structure.EntryAmount
+	})
+	amount, _ := structure.Held(s.columns, structure.EntryAmount)
+	return append(printed, amount)
+}
+
+// sample is what the printed table shows of column for an entry of movement: its date, its movement type and its amount; anything else is yet to come.
+func sample(p page, column structure.Column, movement structure.MovementType, today string) string {
+	switch column.Holds {
+	case structure.EntryDate:
+		return today
+	case structure.Movement:
+		return p.words.Of(movement.Word())
+	case structure.EntryAmount:
+		return statement.Money(movement.Kept(fixed.Counted(sampleAmount)).Number())
+	}
+	return "…"
+}
+
+// sampleAmount is the amount of each entry the printed table shows.
+const sampleAmount = fixed.Number(1000000)
+
+// entryFacts are the parts of an entry a column is added for with one tap, in their order (R51), and factName the word of the name each starts with.
+var entryFacts = []structure.Holds{structure.Description, structure.Supplier, structure.PaymentMethod, structure.File, structure.Agreement}
+
+func factName(holds structure.Holds) string {
+	if holds == structure.Description || holds == structure.Agreement {
+		return holdsWord(holds)
+	}
+	return wordOf("columns.name", holds.Name())
+}
+
+// columnValues are the values a column is added for with its name alone, in their order (R52).
+var columnValues = []structure.Holds{structure.Text, structure.Number, structure.Money, structure.Date}
+
 // holdsWord is the word of what a column holds: text is columns.typeText.
 func holdsWord(holds structure.Holds) string { return wordOf("columns.type", holds.Name()) }
 
-// holdsGroup is a group of New column's choice of what it holds: its word and what it offers.
-type holdsGroup struct {
-	word    string
-	choices []holdsChoice
-}
-
-// holdsChoice is one thing a new column may hold: what it sends, its name, and whether a column of the set holds it already, which a set does once.
-type holdsChoice struct {
-	value, name string
-	taken       bool
-}
-
-// holdsGroups is what a new column may hold, grouped as the app's choice groups it (redix-api #193 R3): values, lists - the project's own, by
-// name, then what the project keeps -, and the rest of the entry.
-func (s setShown) holdsGroups(p page) []holdsGroup {
-	values, lists, entry := holdsGroup{word: "columns.holdsValues"}, holdsGroup{word: "columns.holdsLists"}, holdsGroup{word: "columns.holdsEntry"}
-	for _, list := range s.lists {
-		lists.choices = append(lists.choices, holdsChoice{value: list.ID.String(), name: list.Name})
-	}
-	for _, holds := range structure.OfferedHolds {
-		_, taken := structure.Held(s.columns, holds)
-		choice := holdsChoice{value: holds.Name(), name: p.words.Of(holdsWord(holds)), taken: taken && !holds.IsValue()}
-		switch {
-		case holds == structure.List:
-		case holds.IsValue():
-			values.choices = append(values.choices, choice)
-		case holds == structure.Description || holds == structure.File:
-			entry.choices = append(entry.choices, choice)
-		default:
-			lists.choices = append(lists.choices, choice)
-		}
-	}
-	return []holdsGroup{values, lists, entry}
-}
-
-// typedColumn is the column New column's form typed: what it holds is named, or is a list of the project's by its id.
+// typedColumn is the column a form or a tap typed: what it holds is named, or is a list of the project's by its id.
 func typedColumn(r *http.Request) structure.ColumnRequest {
 	typed := structure.ColumnRequest{Name: r.PostFormValue("name"), IsRequired: r.PostFormValue("required") == "on", ShowInReports: r.PostFormValue("reports") == "on"}
 	if listID, err := uuid.Parse(r.PostFormValue("holds")); err == nil {
@@ -139,15 +138,26 @@ func (s site) setOf(ctx context.Context, p page, setID uuid.UUID) (shown setShow
 	if err := errors.Join(err, columnsErr, listsErr); err != nil || at < 0 {
 		return setShown{}, false, err
 	}
-	return setShown{set: sets[at], columns: columns[setID], lists: lists}, true, nil
+	return setShown{set: sets[at], columns: columns[setID], lists: lists, today: s.today(p)}, true, nil
 }
 
-// columnsTab is a set's Columns in its tab (UC-013, redix-api #174, #193), opened from the set's panel or a table's. A set the project does not
-// hold leaves the tab empty.
+// columnsTab is a set's Columns in its tab (UC-013, redix-api #193 R45), opened from the set's panel, a table's or the form a table is asked in, asking
+// what its query says. A set the project does not hold leaves the tab empty.
 func (s site) columnsTab(r *http.Request, p page) (templ.Component, error) {
-	setID, _ := uuid.Parse(r.URL.Query().Get("set"))
+	query := r.URL.Query()
+	setID, _ := uuid.Parse(query.Get("set"))
 	shown, _, err := s.setOf(r.Context(), p, setID)
-	return columnsList(p, shown, ""), err
+	if err != nil || !p.mayShape() {
+		return columnsList(p, shown), err
+	}
+	shown.asking.adding = query.Get("adding")
+	shown.asking.naming, _ = uuid.Parse(query.Get("naming"))
+	deleting, _ := uuid.Parse(query.Get("deleting"))
+	if column, found := shown.columnOf(deleting); found {
+		shown.asking.deleting = deleting
+		shown.asking.question, err = s.removeQuestion(r.Context(), p, shown, column)
+	}
+	return columnsList(p, shown), err
 }
 
 // columnAsked is the set a column's page is about and the column its path names, an empty one for a new one; ok false once answered 404 for a set
@@ -160,51 +170,18 @@ func (s site) columnAsked(w http.ResponseWriter, r *http.Request, p page) (shown
 	return shown, column, answeredFound(w, r, found && (columnFound || r.PathValue("id") == "new"), err)
 }
 
-// columnDetails is a column in the details panel, or a form of it as the app's dialogs ask it: New column (id new), Edit (asking=edit), and Delete
-// asked first (asking=delete). 404 as shaper and columnAsked say.
-func (s site) columnDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r)
-	if !ok {
-		return
-	}
-	shown, column, ok := s.columnAsked(w, r, p)
-	if !ok {
-		return
-	}
-	switch asking := r.URL.Query().Get("asking"); {
-	case column.ID == uuid.Nil:
-		draw(w, r, http.StatusOK, columnForm(p, shown, structure.Column{ShowInReports: true}, "", said{}))
-	case asking == "edit":
-		draw(w, r, http.StatusOK, columnForm(p, shown, column, "", said{}))
-	case asking == "delete":
-		question, err := s.removeQuestion(r.Context(), p, shown, column)
-		if err != nil {
-			failed(w)
-			return
-		}
-		draw(w, r, http.StatusOK, columnPanel(p, shown, column, said{}, question...))
-	default:
-		draw(w, r, http.StatusOK, columnPanel(p, shown, column, said{}))
-	}
-}
-
 // removeQuestion is what removing column asks, as the app's question does (R7, G1): values it keeps go, from so many tables and entries; what an
-// entry keeps in its own place stays; and an account's says that new entries will move none.
+// entry keeps in its own place stays.
 func (s site) removeQuestion(ctx context.Context, p page, shown setShown, column structure.Column) ([]string, error) {
 	use, err := entries.UseOf(changes.Change{Ctx: ctx, Q: s.Database.Queries(), ProjectID: p.project.ID}, shown.set.ID, column.ID)
 	if column.Holds.IsValue() {
 		return []string{p.words.Of("columns.removeValues", column.Name, strconv.Itoa(use.Tables), strconv.Itoa(use.Entries))}, err
 	}
-	question := []string{p.words.Of("columns.removeFact", column.Name, strconv.Itoa(use.Entries))}
-	if column.Holds == structure.Account {
-		question = append(question, p.words.Of("columns.removeAccount"))
-	}
-	return question, err
+	return []string{p.words.Of("columns.removeFact", column.Name, strconv.Itoa(use.Entries))}, err
 }
 
-// keepColumn keeps New column (POST /column-set/{set}/new/add), Edit column (…/{id}/edit) or Delete (…/{id}/delete) through the rule the app's
-// route runs, and answers the column's panel, Columns beside it; refused, the form or the panel says why in the app's words. 404 for an action
-// there is none of.
+// keepColumn keeps a new column (POST /column-set/{set}/new/add), a column's name and switches (…/{id}/edit) or Delete (…/{id}/delete) through the
+// rule the app's route runs, and answers Columns; refused, it says why above the rows. 404 for an action there is none of.
 func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
 	if !ok {
@@ -231,44 +208,50 @@ func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
 		}
 		return entries.DeleteColumn(c, setID, column.ID)
 	})
-	if err == nil && answer.refusal == "" {
-		shown, _, err = s.setOf(r.Context(), p, setID)
+	asking := columnsAsking{refused: answer}
+	if answer.refusal != "" && action == "add" && slices.Contains(columnValues, typed.Holds) {
+		asking.adding, asking.name = typed.Holds.Name(), typed.Name
 	}
-	switch {
-	case err != nil:
-		failed(w)
-	case answer.refusal != "" && action == "delete":
-		draw(w, r, http.StatusOK, columnPanel(p, shown, column, answer))
-	case answer.refusal != "":
-		column.Name, column.IsRequired, column.ShowInReports = typed.Name, typed.IsRequired, typed.ShowInReports
-		draw(w, r, http.StatusOK, columnForm(p, shown, column, r.PostFormValue("holds"), answer))
-	case action == "delete":
-		draw(w, r, http.StatusOK, columnsBeside(p, shown))
-	default:
-		kept, found := shown.columnOf(column.ID)
-		if !found {
-			kept = shown.columns[len(shown.columns)-1]
-		}
-		draw(w, r, http.StatusOK, columnPanel(p, shown, kept, said{}), columnsBeside(p, shown))
+	s.drawColumns(w, r, p, setID, asking, err)
+}
+
+// addListColumn keeps a new list with its choices and a column of it, named as it, in one change (POST /column-set/{set}/list, R53), and answers
+// Columns; refused, the list's form says why, as typed.
+func (s site) addListColumn(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.shaper(w, r)
+	if !ok {
+		return
 	}
+	setID, _ := uuid.Parse(r.PathValue("set"))
+	name, choices := r.PostFormValue("name"), typedChoices(r.PostForm)
+	answer, err := s.shape(r, p, "lists", func(c changes.Change) error {
+		return structure.CreateListColumn(c, setID, name, choices)
+	})
+	asking := columnsAsking{refused: answer}
+	if answer.refusal != "" {
+		asking.adding, asking.name, asking.choices = structure.List.Name(), name, choices
+	}
+	s.drawColumns(w, r, p, setID, asking, err)
+}
+
+// drawColumns answers the Columns of setID as they are kept now, asking asking; err is what keeping them met.
+func (s site) drawColumns(w http.ResponseWriter, r *http.Request, p page, setID uuid.UUID, asking columnsAsking, err error) {
+	shown, found, readErr := s.setOf(r.Context(), p, setID)
+	if !answeredFound(w, r, found, errors.Join(err, readErr)) {
+		return
+	}
+	shown.asking = asking
+	draw(w, r, http.StatusOK, columnsList(p, shown))
 }
 
 // reorderColumns keeps the order a drag or Alt+Up and Alt+Down left a set's columns in, through structure.ReorderColumns (redix-api #174 D1), and
-// draws Columns again; refused, it says why above the list.
+// draws Columns again; refused, it says why above the rows.
 func (s site) reorderColumns(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
 	if !ok {
 		return
 	}
 	setID, _ := uuid.Parse(r.PathValue("set"))
-	if _, found, err := s.setOf(r.Context(), p, setID); !answeredFound(w, r, found, err) {
-		return
-	}
 	answer, err := s.shape(r, p, "columns", func(c changes.Change) error { return structure.ReorderColumns(c, setID, postedIDs(r)) })
-	shown, _, readErr := s.setOf(r.Context(), p, setID)
-	if errors.Join(err, readErr) != nil {
-		failed(w)
-		return
-	}
-	draw(w, r, http.StatusOK, columnsList(p, shown, answer.refusal))
+	s.drawColumns(w, r, p, setID, columnsAsking{refused: answer}, err)
 }

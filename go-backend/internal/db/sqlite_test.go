@@ -74,8 +74,8 @@ func TestR87_5_EveryForeignKeyLeadsAnIndexAndEveryEnumColumnKeysItsLookupTable(t
 
 func TestR31_ANewDatabaseStartsWithItsWordsAndLookups(t *testing.T) {
 	db := open(t)
-	if got := count(t, db, "SELECT count(*) FROM translations"); got != 1940 {
-		t.Errorf("words: %d, want 1940", got)
+	if got := count(t, db, "SELECT count(*) FROM translations"); got != 1948 {
+		t.Errorf("words: %d, want 1948", got)
 	}
 	if got := count(t, db, "SELECT count(*) FROM lk_entry_kind"); got != 3 {
 		t.Errorf("entry kinds: %d, want 3", got)

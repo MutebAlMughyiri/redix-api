@@ -171,12 +171,13 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 		form.suppliers, err = suppliers.Search(ctx, read, p.project.ID, p.caller, typed.Get("supplierText"))
 	}
 	if form.asksContract() && err == nil {
-		payment, _ := typedIn(typed.Get("amount"))
+		amount, _ := typedIn(typed.Get("amount"))
+		payment := structure.MovementNamed(typed.Get("movement")).Kept(amount.Total())
 		if typed.Get("outside") == "true" {
-			payment = fixed.Typed{}
+			payment = fixed.Total{}
 		}
 		leftOut, _ := uuid.Parse(typed.Get("entry"))
-		form.contract, form.standing, err = contracts.StandingIn(ctx, read, p.project.ID, form.table.ID, leftOut, payment.Total())
+		form.contract, form.standing, err = contracts.StandingIn(ctx, read, p.project.ID, form.table.ID, leftOut, payment)
 	}
 	return form, err
 }
@@ -214,15 +215,14 @@ func (s site) entryFigures(w http.ResponseWriter, r *http.Request) {
 	draw(w, r, http.StatusOK, contractFigures(p, form))
 }
 
-// account is the account the form pays from: the one typed when the form still offers it; otherwise the first offered where its column must be
-// given, and none where it may be left.
+// account is the account the form pays from: the one typed when the form still offers it; otherwise the first offered.
 func (f entryForm) account() uuid.UUID {
 	for _, account := range f.accounts {
 		if account.ID.String() == f.typed.Get("account") {
 			return account.ID
 		}
 	}
-	if len(f.accounts) == 0 || !f.requires(structure.Account) {
+	if len(f.accounts) == 0 {
 		return uuid.Nil
 	}
 	return f.accounts[0].ID
@@ -235,14 +235,13 @@ func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 	date, _ := time.Parse(time.DateOnly, typed.Get("date"))
 	amount, _ := typedIn(typed.Get("amount"))
 	values := web.Ordered{Values: map[string]string{}}
-	request := entries.Request{ID: entryID, ItemID: f.item.ID, TableID: f.table.ID, Date: moment.Date{Time: date}, Amount: amount, Submit: send}
+	request := entries.Request{ID: entryID, ItemID: f.item.ID, TableID: f.table.ID, Date: moment.Date{Time: date}, Amount: amount, Submit: send,
+		Movement: structure.MovementNamed(typed.Get("movement")), AccountID: f.account()}
 	for _, column := range f.columns {
 		value := typed.Get("column." + column.Key)
 		switch column.Holds {
 		case structure.Description:
 			request.Description = typed.Get("description")
-		case structure.Account:
-			request.AccountID = f.account()
 		case structure.PaymentMethod:
 			request.PaymentMethodID = f.method
 		case structure.Supplier:
@@ -262,14 +261,14 @@ func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 }
 
 // whatIsWrong is the word of what stops the form being saved before it reaches the API, as the app's screen checks it (_whatIsWrong): an amount
-// that is no number, or an account that must be given where none is offered; "" when nothing does.
+// that is no number, or no account offered; "" when nothing does.
 func (f entryForm) whatIsWrong() string {
 	if typed := strings.TrimSpace(f.typed.Get("amount")); typed != "" {
 		if _, isNumber := typedIn(typed); !isNumber {
 			return "expenses.invalidAmount"
 		}
 	}
-	if f.requires(structure.Account) && len(f.accounts) == 0 {
+	if len(f.accounts) == 0 {
 		return "expenses.accountNotOffered"
 	}
 	return ""
@@ -338,7 +337,7 @@ func (s site) changeEntryTab(r *http.Request, p page) (templ.Component, error) {
 // valuesOf is an entry's request as the form's fields hold it.
 func valuesOf(saved entries.Request) url.Values {
 	values := url.Values{"table": {tableValue(saved.ItemID, saved.TableID)}, "description": {saved.Description},
-		"date": {saved.Date.Format(time.DateOnly)}, "amount": {saved.Amount.Plain()}, "method": {saved.PaymentMethodID.String()}, "account": {saved.AccountID.String()},
+		"date": {saved.Date.Format(time.DateOnly)}, "amount": {saved.Amount.Plain()}, "movement": {saved.Movement.Name()}, "method": {saved.PaymentMethodID.String()}, "account": {saved.AccountID.String()},
 		"supplier": {saved.SupplierID.String()}, "outside": {strconv.FormatBool(saved.IsOutsideContract)}}
 	for _, key := range saved.ColumnValues.Keys {
 		values.Set("column."+key, saved.ColumnValues.Values[key])

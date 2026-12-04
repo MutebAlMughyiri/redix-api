@@ -6,7 +6,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 )
 
@@ -44,7 +43,7 @@ templ tableFields(p page, form tableForm) {
 						<input id={ form.idOf(at, "name") } name={ "name." + strconv.Itoa(at) } maxlength={ strconv.Itoa(naming.MaxLength) } value={ table.name } placeholder={ form.itemName }/>
 					</div>
 				}
-				@setField(p, form.idOf(at, "set"), "set."+strconv.Itoa(at), form.sets, table.setID)
+				@setField(p, setChoice{id: form.idOf(at, "set"), name: "set." + strconv.Itoa(at), offeredName: form.itemName, sets: form.sets, chosen: table.setID})
 			</fieldset>
 		}
 		if form.isList {
@@ -53,15 +52,30 @@ templ tableFields(p page, form tableForm) {
 	</div>
 }
 
-// setField is the choice of a table's columns among the project's column sets (R23).
-templ setField(p page, id, name string, sets []structure.Set, chosen uuid.UUID) {
-	<div class="field">
-		<label id={ id + ".label" } for={ id }>{ p.words.Of("columns.title") }</label>
-		<select id={ id } name={ name }>
-			for _, set := range sets {
-				<option id={ id + ".option." + set.ID.String() } value={ set.ID.String() } selected?={ set.ID == chosen }>{ set.Name }</option>
+// setField is the choice of a table's columns among the project's column sets (R23), and, for whoever shapes the structure, a new set made here, its
+// name offered (R46, R58); drawn again alone, so what the form around it holds stays typed (R57).
+templ setField(p page, f setChoice) {
+	<div id={ f.id + ".field" } class="field" hx-target="this" hx-swap="outerHTML">
+		<label id={ f.id + ".label" } for={ f.id }>{ p.words.Of("columns.title") }</label>
+		if len(f.sets) > 0 {
+			<select id={ f.id } name={ f.name }>
+				for _, set := range f.sets {
+					<option id={ f.id + ".option." + set.ID.String() } value={ set.ID.String() } selected?={ set.ID == f.chosen }>{ set.Name }</option>
+				}
+			</select>
+		}
+		if f.isNaming {
+			<span id={ f.id + ".newSet" } class="pair">
+				<input id={ f.id + ".newName" } name="newSet" maxlength={ strconv.Itoa(naming.MaxLength) } value={ f.offeredName } aria-label={ p.words.Of("columnSets.name") } autofocus hx-on:keydown="if (event.key === 'Enter') { event.preventDefault(); this.nextElementSibling.click() }"/>
+				<button id={ f.id + ".newSave" } class="primary small" type="button" hx-post="/set-field" hx-encoding="application/x-www-form-urlencoded" hx-params={ "field,of,offered,newSet," + f.name } { f.asks()... }>{ p.words.Of("columns.save") }</button>
+				<button id={ f.id + ".newCancel" } class="quiet-button" type="button" hx-get="/set-field" hx-include="closest div" { f.asks()... }>{ p.words.Of("common.cancel") }</button>
+			</span>
+			if f.refusal != "" {
+				<p id={ f.id + ".refusal" } class="refusal" role="alert">{ p.words.Of(f.refusal) }</p>
 			}
-		</select>
+		} else {
+			<button id={ f.id + ".new" } class="quiet-button" type="button" hx-get="/set-field?naming=on" hx-include="closest form" disabled?={ !p.mayShape() } { f.asks()... }>{ "＋ " + p.words.Of(f.newWord()) }</button>
+		}
 	</div>
 }
 

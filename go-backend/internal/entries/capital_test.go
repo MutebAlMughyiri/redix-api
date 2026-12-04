@@ -44,8 +44,7 @@ func (a project) capitalItem() string {
 	return item
 }
 
-// moved records an approved movement of amount in table: put in, or taken out when out, by the choice of its movement type that says minus (BR-05,
-// BR-06).
+// moved records an approved movement of amount in table: put in, or taken out when out (BR-05, BR-06).
 func (a project) moved(table string, amount int, out bool) {
 	a.t.Helper()
 	a.approve(a.movement(table, amount, out, true, a.token))
@@ -62,26 +61,11 @@ func (a project) movement(table string, amount int, out, submit bool, token stri
 	return id
 }
 
-// movementType is «نوع الحركة», the column of the capital's set that says whether money goes in or comes out.
-func (a project) movementType() map[string]any {
-	a.t.Helper()
-	return a.Column(a.token, a.path, testapi.CapitalSet, "نوع الحركة")
-}
-
-// movementBody is movement id of amount in table as Add entry sends it, put in, or taken out when out, by the choice of its movement type whose sign
-// says so, with extra's fields.
+// movementBody is movement id of amount in table as Add entry sends it, put in, or taken out when out, with extra's fields.
 func (a project) movementBody(id, table string, amount int, out, submit bool, extra map[string]any) string {
-	a.t.Helper()
-	movement := a.movementType()
-	sign := map[bool]string{false: "plus", true: "minus"}[out]
-	values := map[string]string{}
-	for _, choice := range movement["choices"].([]any) {
-		if testapi.Field(choice, "sign") == sign {
-			values[movement["key"].(string)] = testapi.Field(choice, "id").(string)
-		}
-	}
-	body := map[string]any{"id": id, "itemId": a.capitalItem(), "tableId": table, "date": a.Clock.Now().Format("2006-01-02"), "amount": amount, "accountId": a.account,
-		"description": "", "columnValues": values, "submit": submit}
+	body := map[string]any{"id": id, "itemId": a.capitalItem(), "tableId": table, "date": a.Clock.Now().Format("2006-01-02"),
+		"movement": map[bool]string{false: "plus", true: "minus"}[out], "amount": amount, "accountId": a.account, "description": "",
+		"columnValues": map[string]string{}, "submit": submit}
 	maps.Copy(body, extra)
 	sent, _ := json.Marshal(body)
 	return string(sent)
@@ -137,9 +121,9 @@ func TestR10_BR30_AMovementCountsOnlyOnceApprovedAndARejectedOneNever(t *testing
 	}
 }
 
-// FR-25, BR-05, redix-api #193 R33, R36, G23: a table of رأس المال adds what went in and takes away what came out, by the sign of «نوع الحركة» alone, and so
-// do the revenue and the account; what came out may be more than went in.
-func TestFR25_BR05_R193_R36_G23_AChoiceMarkedMinusTakesMoneyOutOfTheTableTheRevenueAndTheAccount(t *testing.T) {
+// FR-25, BR-05, redix-api #193 R33, R36, G23: a table of رأس المال adds what went in and takes away what came out, by «نوع الحركة» alone, and so do
+// the revenue and the account; what came out may be more than went in.
+func TestFR25_BR05_R193_R36_G23_AMovementOutTakesMoneyOutOfTheTableTheRevenueAndTheAccount(t *testing.T) {
 	a := approved(t, started)
 	first, second, third := a.capitalTable("الأول"), a.capitalTable("الثاني"), a.capitalTable("الثالث")
 	a.moved(first, 2000, false)
@@ -158,8 +142,8 @@ func TestFR25_BR05_R193_R36_G23_AChoiceMarkedMinusTakesMoneyOutOfTheTableTheReve
 	}
 }
 
-// redix-api #193 R36: a table of any revenue sheet whose columns hold a list with a sign takes money out by it, whatever the sheet is called.
-func TestR193_R36_ATableOfAnyRevenueSheetTakesMoneyOutByItsSign(t *testing.T) {
+// redix-api #193 R36: a table of any revenue sheet takes money out by its movement type, whatever the sheet is called.
+func TestR193_R36_ATableOfAnyRevenueSheetTakesMoneyOutByItsMovementType(t *testing.T) {
 	a := approved(t, started)
 	sale, _ := a.sale()
 	if code, answer := a.Ask("POST", a.path+"/items/"+sale+"/tables", `{"name":"عربون","setId":"`+a.SetID(a.token, a.path, testapi.CapitalSet)+`"}`, a.token); code >= 300 {
@@ -185,9 +169,8 @@ func TestR193_R36_ATableOfAnyRevenueSheetTakesMoneyOutByItsSign(t *testing.T) {
 	}
 }
 
-// redix-api #129: «نوع الحركة» decides whether money goes in or comes out, a movement answers the name of the choice it took, and a choice of another list is
-// invalidColumnValue.
-func TestR129_TheMovementTypeDecidesInOrOutAndAMovementNamesItsChoice(t *testing.T) {
+// redix-api #129, #193 R47: «نوع الحركة» decides whether money goes in or comes out, and a movement's row names it.
+func TestR129_R193_R47_TheMovementTypeDecidesInOrOutAndAMovementNamesIt(t *testing.T) {
 	a := approved(t, started)
 	table := a.capitalTable("شريك")
 	a.moved(table, 300, false)
@@ -199,12 +182,6 @@ func TestR129_TheMovementTypeDecidesInOrOutAndAMovementNamesItsChoice(t *testing
 		if row := a.movements()[at]; !slices.Contains(row["values"].([]any), any(want.choice)) || row["amount"] != want.amount {
 			t.Errorf("movement %d: %v", at+1, row)
 		}
-	}
-	_, purchase, _ := a.entryType()
-	movement := a.movementType()["key"].(string)
-	if code, answer := a.Ask("POST", a.path+"/entries", a.movementBody(uuid.NewString(), table, 100, false, true, map[string]any{"columnValues": map[string]string{
-		movement: purchase}}), a.token); code != 400 || testapi.Field(answer, "code") != "invalidColumnValue" || testapi.Field(answer, "columnKey") != movement {
-		t.Errorf("a choice of another list: %d %v", code, answer)
 	}
 }
 

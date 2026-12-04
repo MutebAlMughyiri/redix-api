@@ -167,7 +167,7 @@ func TestR5_AnExpenseGoesOnlyThroughAnAccountItsMethodPaysFrom(t *testing.T) {
 	}
 	method := a.added(body("نقداً", custody), "نقداً")
 	expense := func() string {
-		sent, _ := json.Marshal(map[string]any{"id": uuid.Must(uuid.NewV7()), "itemId": item, "tableId": table, "date": "2026-11-16", "amount": 100,
+		sent, _ := json.Marshal(map[string]any{"id": uuid.Must(uuid.NewV7()), "itemId": item, "tableId": table, "date": "2026-11-16", "movement": "plus", "amount": 100,
 			"accountId": bank, "paymentMethodId": method, "description": "", "columnValues": map[string]string{}})
 		return string(sent)
 	}

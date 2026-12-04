@@ -91,7 +91,7 @@ func (i *importing) addLists() error {
 				continue
 			}
 			where.Value = choice.Name
-			typed := structure.ChoiceRequest{Name: choice.Name, Sign: choice.Sign, IsOffered: !choice.IsDisabled}
+			typed := structure.ChoiceRequest{Name: choice.Name, IsOffered: !choice.IsDisabled}
 			if _, err := i.took("choices", where, structure.AddChoice(i.c, lists[at].ID, typed)); err != nil {
 				return err
 			}
@@ -138,7 +138,7 @@ func (i *importing) addSets() error {
 	return nil
 }
 
-// fixedColumns is the two columns every set has, as a file writes them: a set the file gives none gains them.
+// fixedColumns is the columns every set has, as a file writes them: a set the file gives none gains them.
 func fixedColumns() []fileColumn {
 	var columns []fileColumn
 	for _, column := range structure.FixedColumns() {
@@ -148,7 +148,7 @@ func fixedColumns() []fileColumn {
 }
 
 // addColumn adds wanted to setID at its end, unless it has a column of that name - one that holds something else is listed, columnHoldsOther (G7) -
-// or, for the date or the amount, the one it has under its own name.
+// or, for a fixed one, the one it has under its own name.
 //
 //apidoc:gathers
 func (i *importing) addColumn(setID uuid.UUID, wanted fileColumn, where Refusal) error {
@@ -166,7 +166,7 @@ func (i *importing) addColumn(setID uuid.UUID, wanted fileColumn, where Refusal)
 		}
 		return nil
 	}
-	_, err = i.took("columns", where, structure.CreateColumn(i.c, setID, structure.ColumnRequest{Name: wanted.Name, Holds: wanted.Holds,
+	_, err = i.took("columns", where, structure.AddColumn(i.c, setID, structure.ColumnRequest{Name: wanted.Name, Holds: wanted.Holds,
 		ListID: i.lists[wanted.List], IsRequired: wanted.IsRequired, ShowInReports: wanted.ShowInReports}))
 	return err
 }

@@ -203,9 +203,8 @@ func TestAC32_1_AC32_2_D19_UC026_TheStatementListsTheApprovedPurchasesPerQuarter
 		"supplierId": testapi.Field(supplier, "id"), "description": "بلاط"}), a.token)
 	plain := a.sent(a.item, a.table, 50)
 	a.sent(a.item, a.table, 30)
-	_, _, credit := a.entryType()
 	creditNote := uuid.NewString()
-	a.Ask("POST", a.path+"/entries", a.typed(creditNote, 15, credit, true, nil), a.token)
+	a.Ask("POST", a.path+"/entries", a.takenOut(creditNote, 15, true, "مرتجع"), a.token)
 	removed := a.sent(a.item, a.table, 70)
 	a.approve(described, plain, creditNote, removed)
 	_, remover := a.remover()
@@ -219,7 +218,7 @@ func TestAC32_1_AC32_2_D19_UC026_TheStatementListsTheApprovedPurchasesPerQuarter
 	for _, row := range quarters[1].Purchases {
 		said = append(said, row.Party+" "+row.VatNumber+" "+row.Description+" "+row.Total.String())
 	}
-	if want := []string{"شركة النخيل 325856719869553 بلاط 100.0100", "  التسليح 50.0000", "  التسليح -15.0000"}; !slices.Equal(said, want) {
+	if want := []string{"شركة النخيل 325856719869553 بلاط 100.0100", "  التسليح 50.0000", "  مرتجع -15.0000"}; !slices.Equal(said, want) {
 		t.Errorf("the purchases: %q, want %q", said, want)
 	}
 	if code, answer := a.Ask("GET", a.path+"/vat-statement/xlsx?from=2026-08-15&to=2026-08-14", ``, a.token); code != 400 || testapi.Field(answer, "code") != "invalidPeriod" {

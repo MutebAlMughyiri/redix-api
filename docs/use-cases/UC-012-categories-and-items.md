@@ -19,7 +19,7 @@
 | A contract | A table of an expense item ticked «عقد», which names its contractor and its value too ([UC-020](UC-020-contracts.md), R24). The tick turns a table into a contract, and back, while no entry is in it (D30). It stands gray for whoever lacks `ManageSettings` (D29) |
 | A line | What the summary, the reports, Add entry and the permission ticks list: a main category with its items, or an item standing alone |
 
-«رأس المال» is a revenue item as any other, its tables the people whose money it is: money coming in adds to a table, and a choice marked (−) takes out of it (R33, R36). A new project holds no item, no column set and no list (R34, R43): everything is added by hand, or imported from another project's file ([UC-071](UC-071-load-a-project-file.md)). An item added shows on its side of the summary from then on, by itself.
+«رأس المال» is a revenue item as any other, its tables the people whose money it is: money coming in adds to a table, and «سحب مبلغ» takes out of it (R33, R36, R47). A new project holds no item, no column set and no list (R34, R43): everything is added by hand, or imported from another project's file ([UC-071](UC-071-load-a-project-file.md)). An item added shows on its side of the summary from then on, by itself. Wherever a table is asked its columns, whoever shapes the structure makes a new set right there, named after the table or the item, and fills it on its columns page; the form stays as it was typed, with the new set chosen (R45, R46, R57, R58, [UC-013](UC-013-item-columns.md)).
 
 ## Endpoints
 

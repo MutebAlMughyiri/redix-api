@@ -35,6 +35,12 @@ type asked struct {
 	request        entries.Request
 }
 
+// words are what a row's words mean: inside or outside its contract, and its movement type.
+type words struct {
+	isOutside map[string]bool
+	movements map[string]structure.MovementType
+}
+
 // record records every row of every table through Add entry's own checks, telling no decider (D7): a table not offered to the caller is listed
 // once, and each row refused is listed with its table, its place counted from 1 as the sheet's «#» counts it, and its code, in the file's order.
 // The rows are recorded by their date, then in the file's order, so each «رقم القيد» follows the calendar (redix-api #128 D6).
@@ -43,9 +49,12 @@ type asked struct {
 func (i *importing) record(places []place) ([]kept, error) {
 	inside, err := i.c.Q.ArabicWord(i.c.Ctx, "contractorPayments.inside")
 	outside, outsideErr := i.c.Q.ArabicWord(i.c.Ctx, "contractorPayments.outside")
-	if err := errors.Join(err, outsideErr); err != nil {
+	plus, plusErr := i.c.Q.ArabicWord(i.c.Ctx, structure.Plus.Word())
+	minus, minusErr := i.c.Q.ArabicWord(i.c.Ctx, structure.Minus.Word())
+	if err := errors.Join(err, outsideErr, plusErr, minusErr); err != nil {
 		return nil, err
 	}
+	says := words{isOutside: map[string]bool{inside: false, outside: true}, movements: map[string]structure.MovementType{plus: structure.Plus, minus: structure.Minus}}
 	type found struct {
 		inFile  int
 		refusal Refusal
@@ -66,7 +75,7 @@ func (i *importing) record(places []place) ([]kept, error) {
 			continue
 		}
 		for index, row := range at.table.Rows {
-			request, refused := i.requestOf(row, at, columns, map[string]bool{inside: false, outside: true})
+			request, refused := i.requestOf(row, at, columns, says)
 			if refused.Code != "" {
 				refused.Category, refused.Item, refused.Table, refused.Row = at.category, at.item.Name, at.table.Name, index+1
 				refusals = append(refusals, found{inFile, refused})
@@ -112,7 +121,7 @@ func (i *importing) record(places []place) ([]kept, error) {
 // column's name, read as what the column holds. A name no column has answers unknownColumn; a value that names none of what its column offers
 // unknownChoice, naming the value and the column (G4); an account the project lacks accountNotInProject (D6); a file named attachmentNotInFile,
 // since a file carries none (G3). Everything else is Add entry's to check.
-func (i *importing) requestOf(row fileRow, at place, columns []structure.Column, isOutside map[string]bool) (entries.Request, Refusal) {
+func (i *importing) requestOf(row fileRow, at place, columns []structure.Column, says words) (entries.Request, Refusal) {
 	request := entries.Request{ID: uuid.Must(uuid.NewV7()), ItemID: at.item.ID, TableID: at.tableID, Submit: true, ColumnValues: web.Ordered{Values: map[string]string{}}}
 	for _, name := range slices.Sorted(maps.Keys(row)) {
 		column, found := columnNamed(columns, name)
@@ -144,7 +153,9 @@ func (i *importing) requestOf(row fileRow, at place, columns []structure.Column,
 		case structure.PaymentMethod:
 			request.PaymentMethodID, known = i.methods[value]
 		case structure.Agreement:
-			request.IsOutsideContract, known = isOutside[value]
+			request.IsOutsideContract, known = says.isOutside[value]
+		case structure.Movement:
+			request.Movement, known = says.movements[value]
 		case structure.File:
 			refused.Code, known = "attachmentNotInFile", false
 		case structure.List:

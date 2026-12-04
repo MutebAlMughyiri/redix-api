@@ -45,7 +45,7 @@ const (
 type Column struct {
 	Header      string
 	Kind        CellKind
-	Choices     []Choice
+	Choices     []string
 	AllowsBlank bool
 	IsFile      bool
 }
@@ -234,13 +234,8 @@ func line(sheet *Worksheet, row, last int, label string) *Cell {
 	return sheet.Cell(row, last)
 }
 
-// Choice is one of a list's choices with the sign it gives the amount, as a workbook writes it: "+", "−", or "" for none.
-type Choice struct {
-	Name, Sign string
-}
-
 // ChoiceLists is the sheet «القوائم», hidden and last in a workbook (redix-api #129): every list a table's cells choose from, a block each, titled
-// with the list's column, its choices under «الاختيار» with their signs under «الإشارة». Each list cell's validation reads its block, so the
+// with the list's column, its choices under «الاختيار». Each list cell's validation reads its block, so the
 // choices live in one place, as a column's definition keeps them.
 type ChoiceLists struct {
 	sheetName string
@@ -250,7 +245,7 @@ type ChoiceLists struct {
 
 type choiceBlock struct {
 	title   string
-	choices []Choice
+	choices []string
 	row     int
 }
 
@@ -260,7 +255,7 @@ func newChoiceLists(book *Book) *ChoiceLists {
 }
 
 // RangeOf is the cells of the block holding choices, the list of the column title, as a validation names them; one list shares one block.
-func (l *ChoiceLists) RangeOf(title string, choices []Choice) string {
+func (l *ChoiceLists) RangeOf(title string, choices []string) string {
 	index := slices.IndexFunc(l.blocks, func(block choiceBlock) bool { return block.title == title && slices.Equal(block.choices, choices) })
 	if index < 0 {
 		l.blocks = append(l.blocks, choiceBlock{title: title, choices: choices, row: l.nextRow})
@@ -276,17 +271,15 @@ func (l *ChoiceLists) AddTo(book *Book) {
 	if len(l.blocks) == 0 {
 		return
 	}
-	sheet := book.addNamed(l.sheetName, 18, 10)
+	sheet := book.addNamed(l.sheetName, 18)
 	for _, block := range l.blocks {
-		sheet.Range(block.row, 1, block.row, 2).Merge().AsTitle().First().Set(block.title)
-		sheet.Range(block.row+1, 1, block.row+1, 2).AsHeader()
+		sheet.Range(block.row, 1, block.row, 1).AsTitle().First().Set(block.title)
+		sheet.Range(block.row+1, 1, block.row+1, 1).AsHeader()
 		sheet.Cell(block.row+1, 1).Set("الاختيار")
-		sheet.Cell(block.row+1, 2).Set("الإشارة")
 		for place, choice := range block.choices {
-			sheet.Cell(block.row+2+place, 1).Set(choice.Name)
-			sheet.Cell(block.row+2+place, 2).Centered(choice.Sign)
+			sheet.Cell(block.row+2+place, 1).Set(choice)
 		}
-		sheet.Range(block.row+2, 1, block.row+1+len(block.choices), 2).AsBody()
+		sheet.Range(block.row+2, 1, block.row+1+len(block.choices), 1).AsBody()
 	}
 	sheet.Print(book.Footer)
 	sheet.Hide()

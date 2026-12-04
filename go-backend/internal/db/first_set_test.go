@@ -32,7 +32,7 @@ func TestR193_R43_TheMigrationTakesTheFirstSetAndListNothingUses(t *testing.T) {
 			t.Fatalf("%s: %v", statement, err)
 		}
 	}
-	if err := scratch.Up(ctx); err != nil {
+	if err := scratch.UpTo(ctx, 43); err != nil {
 		t.Fatal(err)
 	}
 	for query, want := range map[string]string{

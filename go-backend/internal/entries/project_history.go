@@ -308,7 +308,7 @@ func requestOf(row store.History) string {
 }
 
 // shown keeps of rows the lines that stand for an action (R2): a line goes when the request that wrote it also wrote a line of one of its
-// owners, which stands for it.
+// owners, which stands for it, or added the record of its table it was only moved for, as a set's amount is for a new column (redix-api #193 R54).
 func shown(rows []store.History) []store.History {
 	wrote := map[string]map[string]bool{}
 	for _, row := range rows {
@@ -317,15 +317,26 @@ func shown(rows []store.History) []store.History {
 			wrote[request] = map[string]bool{"": true}
 		}
 		wrote[request][row.TableName] = true
+		wrote[request][row.TableName+added] = wrote[request][row.TableName+added] || row.Action == "Create"
 	}
 	var kept []store.History
 	for _, row := range rows {
 		kind, isThing := things[row.TableName]
-		if isThing && !slices.ContainsFunc(kind.owners, func(owner string) bool { return wrote[requestOf(row)][owner] }) {
+		madeRoom := wrote[requestOf(row)][row.TableName+added] && isMoved(row)
+		if isThing && !madeRoom && !slices.ContainsFunc(kind.owners, func(owner string) bool { return wrote[requestOf(row)][owner] }) {
 			kept = append(kept, row)
 		}
 	}
 	return kept
+}
+
+// added marks, beside a table's name, that a request added a record of it.
+const added = " added"
+
+// isMoved says whether row changed the place of its record and nothing else.
+func isMoved(row store.History) bool {
+	changed := valuesIn(row.After)
+	return row.Action == "Update" && len(changed) == 1 && changed["SortOrder"] != nil
 }
 
 // ProjectLine is a line of «سجل المشروع», as the app's and the web's project history say it (UC-069, redix-api #172).

@@ -227,7 +227,7 @@ func TestUC020_AContractsPartiesChangeWhileItHasNoPaymentsAndAnyPaymentHoldsThem
 	if err := a.Database.Read.QueryRow("SELECT id FROM payment_methods WHERE project_id = ?", strings.TrimPrefix(a.path, "/projects/")).Scan(&method); err != nil {
 		t.Fatal(err)
 	}
-	draft, _ := json.Marshal(map[string]any{"id": uuid.NewString(), "itemId": a.item, "tableId": id, "date": "2026-11-16", "amount": 300, "accountId": account,
+	draft, _ := json.Marshal(map[string]any{"id": uuid.NewString(), "itemId": a.item, "tableId": id, "date": "2026-11-16", "movement": "plus", "amount": 300, "accountId": account,
 		"paymentMethodId": method, "description": "", "columnValues": map[string]string{}})
 	if code, answer := a.Ask("POST", a.path+"/entries", string(draft), a.token); code != 201 {
 		t.Fatalf("a draft payment: %d %v", code, answer)

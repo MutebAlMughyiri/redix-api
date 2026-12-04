@@ -34,15 +34,6 @@ func (t table) entryKind() int64 {
 	}
 }
 
-// amount is what r adds to the table: its total, taken away when the choice of the table's signed list is minus, as a credit note takes away what its
-// bill counted and a withdrawal what came in (EntryTable.AmountOf, redix-api #119 D4, #129, #193 R36).
-func (t table) amount(r Request, sign structure.Sign) fixed.Total {
-	if sign == structure.Minus {
-		return fixed.Total{}.Minus(r.Amount.Total())
-	}
-	return r.Amount.Total()
-}
-
 // keep keeps that entry is in the table, a contract's inside it or outside (FR-13).
 func (t table) keep(c changes.Change, r Request, entry store.Entry) error {
 	row := store.EntryTable{EntryID: entry.ID, TableID: t.ID, IsOutsideContract: t.Kind == structure.ContractTable && r.IsOutsideContract}
@@ -96,8 +87,3 @@ func (t table) answer(c changes.Change, r Request, entry store.Entry, amount fix
 // isRevenue says whether the table is on the revenue side (EntryTable.IsRevenue): entered by whoever moves money into any active account, with no
 // deduction.
 func (t table) isRevenue() bool { return structure.ItemType(t.item.Type).IsRevenue() }
-
-// sign is the sign of what r chose in the table's list whose choices carry one (redix-api #129); none when it has no such list or chose nothing.
-func (t table) sign(r Request) structure.Sign {
-	return structure.ChosenIn(t.columns, r.kept().Values).Sign
-}

@@ -70,19 +70,21 @@ var notApproved = moment.Never
 
 // Request is an entry as Add entry sends it, whatever its table (EntryRequest, redix-api #110).
 type Request struct {
-	ID                uuid.UUID   `json:"id"`
-	ItemID            uuid.UUID   `json:"itemId,omitzero"`
-	TableID           uuid.UUID   `json:"tableId,omitzero"`
-	Date              moment.Date `json:"date,omitzero"`
-	Amount            fixed.Typed `json:"amount,omitzero" refuse:"invalidAmount"`
-	AccountID         uuid.UUID   `json:"accountId,omitzero"`
-	PaymentMethodID   uuid.UUID   `json:"paymentMethodId,omitzero"`
-	Description       string      `json:"description,omitzero"`
-	ColumnValues      web.Ordered `json:"columnValues,omitzero"`
-	AttachmentID      uuid.UUID   `json:"attachmentId,omitzero"`
-	Submit            bool        `json:"submit,omitzero"`
-	SupplierID        uuid.UUID   `json:"supplierId,omitzero"`
-	IsOutsideContract bool        `json:"isOutsideContract,omitzero"`
+	ID      uuid.UUID   `json:"id"`
+	ItemID  uuid.UUID   `json:"itemId,omitzero"`
+	TableID uuid.UUID   `json:"tableId,omitzero"`
+	Date    moment.Date `json:"date,omitzero"`
+	Amount  fixed.Typed `json:"amount,omitzero" refuse:"invalidAmount"`
+	// Movement is whether Amount, typed above zero, is added to the table or taken out (redix-api #193 R47, R48).
+	Movement          structure.MovementType `json:"movement,omitzero" refuse:"movementNeeded"`
+	AccountID         uuid.UUID              `json:"accountId,omitzero"`
+	PaymentMethodID   uuid.UUID              `json:"paymentMethodId,omitzero"`
+	Description       string                 `json:"description,omitzero"`
+	ColumnValues      web.Ordered            `json:"columnValues,omitzero"`
+	AttachmentID      uuid.UUID              `json:"attachmentId,omitzero"`
+	Submit            bool                   `json:"submit,omitzero"`
+	SupplierID        uuid.UUID              `json:"supplierId,omitzero"`
+	IsOutsideContract bool                   `json:"isOutsideContract,omitzero"`
 	// EnteredAt is when an entry the phone kept with no connection was typed, by the server's clock as the phone knew it; zero for one sent as
 	// it was typed, entered when it arrives (findings row 417).
 	EnteredAt moment.Moment `json:"enteredAt,omitzero"`
@@ -102,11 +104,11 @@ func (r Request) kept() web.Ordered {
 
 func (r Request) description() string { return strings.TrimSpace(r.Description) }
 
-// gives says whether the entry gives column something: the fact it holds, or a value under its key. The date, the amount and inside or outside the
-// contract are always given.
+// gives says whether the entry gives column something: the fact it holds, or a value under its key. The date, the movement type, the amount and
+// inside or outside the contract are always given.
 func (r Request) gives(column structure.Column) bool {
 	switch column.Holds {
-	case structure.EntryDate, structure.EntryAmount, structure.Agreement:
+	case structure.EntryDate, structure.Movement, structure.EntryAmount, structure.Agreement:
 		return true
 	case structure.Description:
 		return r.description() != ""

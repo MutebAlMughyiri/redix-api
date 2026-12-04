@@ -128,7 +128,7 @@ func TestUC014_AMethodIsDeletedUnlessAnExpenseWasPaidWithIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	used := a.idOf("شبكة")
-	a.ask("POST", "/entries", `{"id":"`+uuid.NewString()+`","itemId":"`+item+`","tableId":"`+table+`","date":"2026-11-16","amount":100,"accountId":"`+bank+
+	a.ask("POST", "/entries", `{"id":"`+uuid.NewString()+`","itemId":"`+item+`","tableId":"`+table+`","date":"2026-11-16","movement":"plus","amount":100,"accountId":"`+bank+
 		`","paymentMethodId":"`+used+`","description":"","columnValues":{}}`, 201)
 	a.refused("DELETE", "/payment-methods/"+used, ``, a.token, 409, "paymentMethodUsed")
 	a.ask("POST", "/payment-methods/"+used+"/disable", ``, 200)

@@ -18,7 +18,7 @@ Both kinds of expense share `EntryRequest` and `EntryRecording`: the payment met
 
 **The receipt is optional** (D16), for a draft and a sent payment alike, and is linked as the payment's receipt when there is one. A payment has no tax invoice and writes no `Invoices` row.
 
-**A deduction** is a negative amount (FR-14). No money moved, so it has no receipt, and it says why in its notes (D14).
+**A deduction** is a payment whose movement type is «سحب مبلغ» (FR-14, redix-api #193 R48). No money moved, so it has no receipt, and it says why in its description, where its table's set holds one (D14).
 
 ## Endpoints
 

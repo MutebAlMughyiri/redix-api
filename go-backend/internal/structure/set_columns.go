@@ -69,19 +69,44 @@ func ColumnOf(c changes.Change, setID, columnID uuid.UUID) (Column, error) {
 
 func nameOfColumn(column Column) (uuid.UUID, string) { return column.ID, column.Name }
 
-// CreateColumn adds the column typed at the end of setID, as addColumn does, so every item using the set asks it (AC-41.1): the rule both doors
-// call, and a project file's import. NotFound for a set the project does not hold; invalidName, invalidHolds for a list that is not the project's,
-// and signedListExists (400); columnNameTaken, and holdsTaken for what a column of the set holds already, as one holds the date and the amount (409).
+// CreateColumn adds the column typed to setID as addColumn does, before the amount while the amount is last (R54), so the total keeps the end of the
+// row: the rule both doors call. The refusals of AddColumn.
 func CreateColumn(c changes.Change, setID uuid.UUID, typed ColumnRequest) error {
+	columns, err := columnsIn(c, setID)
+	if err != nil {
+		return err
+	}
+	if err := AddColumn(c, setID, typed); err != nil {
+		return err
+	}
+	last := len(columns) - 1
+	if last < 0 || columns[last].Holds != EntryAmount {
+		return nil
+	}
+	moved := columns[last] // the added column took the place after it
+	moved.sortOrder += 2
+	return change{c}.saveColumn(columns[last], moved)
+}
+
+// CreateListColumn adds a list named name with its choices and a column of it, named as it, to setID, all of it or nothing (R53), as addListColumn
+// does: the rule both doors call. The refusals of CreateList and CreateColumn.
+func CreateListColumn(c changes.Change, setID uuid.UUID, name string, choices []string) error {
+	listID, err := CreateList(c, name, choices)
+	if err != nil {
+		return err
+	}
+	return CreateColumn(c, setID, ColumnRequest{Name: name, Holds: List, ListID: listID, ShowInReports: true})
+}
+
+// AddColumn adds the column typed at the end of setID, so every item using the set asks it (AC-41.1): how a project file's import adds it too.
+// NotFound for a set the project does not hold; invalidName, and invalidHolds for a list that is not the project's (400); columnNameTaken, and
+// holdsTaken for what a column of the set holds already, as one holds each fixed column (409).
+func AddColumn(c changes.Change, setID uuid.UUID, typed ColumnRequest) error {
 	name, named := naming.Named(typed.Name)
 	if !named {
 		return changes.Refuse(http.StatusBadRequest, naming.Invalid)
 	}
 	columns, err := columnsIn(c, setID)
-	if err != nil {
-		return err
-	}
-	choices, err := choicesOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
 		return err
 	}
@@ -94,7 +119,7 @@ func CreateColumn(c changes.Change, setID uuid.UUID, typed ColumnRequest) error 
 		return changes.Refuse(http.StatusBadRequest, invalidHolds)
 	}
 	column := Column{ID: uuid.Must(uuid.NewV7()), Key: NewKey(), Name: name, Holds: typed.Holds, IsRequired: typed.IsRequired || typed.Holds.IsFixed(),
-		ShowInReports: typed.ShowInReports || typed.Holds.IsFixed(), ListID: typed.ListID, Choices: choices[typed.ListID], setID: setID,
+		ShowInReports: typed.ShowInReports || typed.Holds.IsFixed(), ListID: typed.ListID, setID: setID,
 		sortOrder: nextPlace(columns, func(one Column) int64 { return one.sortOrder })}
 	if err := refuseTaken(columns, uuid.Nil, column.Name, columnNameTaken, nameOfColumn); err != nil {
 		return err
@@ -102,31 +127,13 @@ func CreateColumn(c changes.Change, setID uuid.UUID, typed ColumnRequest) error 
 	if _, taken := Held(columns, column.Holds); taken && !column.Holds.IsValue() {
 		return changes.Refuse(http.StatusConflict, holdsTaken)
 	}
-	if err := refuseTwoSigned(append(slices.Clone(columns), column)); err != nil {
-		return err
-	}
 	return change{c}.saveColumn(Column{}, column)
 }
 
 // NewKey is the key of a new column, which an entry keeps the column's value under and which no code names (R15).
 func NewKey() string { return strings.ReplaceAll(uuid.Must(uuid.NewV7()).String(), "-", "") }
 
-// refuseTwoSigned refuses signedListExists (400) for columns holding two lists whose choices give a sign: the amount has one direction
-// (redix-api #129).
-func refuseTwoSigned(columns []Column) error {
-	signed := 0
-	for _, column := range columns {
-		if column.isSigned() {
-			signed++
-		}
-	}
-	if signed > 1 {
-		return changes.Refuse(http.StatusBadRequest, signedListExists)
-	}
-	return nil
-}
-
-// ReorderColumns puts setID's columns in the order ids gives, the date and the amount too (BR-20), as reorderColumns does: the rule both doors
+// ReorderColumns puts setID's columns in the order ids gives, the fixed ones too (BR-20), as reorderColumns does: the rule both doors
 // call. NotFound for a set the project does not hold; invalidOrder (400) for ids that are not exactly its columns.
 func ReorderColumns(c changes.Change, setID uuid.UUID, ids []uuid.UUID) error {
 	columns, err := columnsIn(c, setID)
@@ -138,7 +145,7 @@ func ReorderColumns(c changes.Change, setID uuid.UUID, ids []uuid.UUID) error {
 }
 
 // EditColumn makes columnID of setID as typed, as editColumn does: the rule both doors call. NotFound for a column not the project's; invalidName
-// (400); columnNameTaken, and fixedColumn for more than a new name on the date or the amount (409, BR-20).
+// (400); columnNameTaken, and fixedColumn for more than a new name on a fixed one (409, BR-20).
 func EditColumn(c changes.Change, setID, columnID uuid.UUID, typed EditRequest) error {
 	name, named := naming.Named(typed.Name)
 	if !named {
@@ -160,7 +167,7 @@ func EditColumn(c changes.Change, setID, columnID uuid.UUID, typed EditRequest) 
 }
 
 // RemoveColumn removes columnID of setID with its History line, and is the column removed, whose values entries.DeleteColumn then takes off the
-// entries (R7, D2). NotFound for a column not the project's; fixedColumn (409) for the date or the amount (BR-20).
+// entries (R7, D2). NotFound for a column not the project's; fixedColumn (409) for a fixed one (BR-20).
 func RemoveColumn(c changes.Change, setID, columnID uuid.UUID) (Column, error) {
 	column, _, err := columnIn(c, setID, columnID)
 	if err != nil {

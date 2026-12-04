@@ -49,7 +49,7 @@ func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]by
 		names[list.ID] = list.Name
 		one := fileList{Name: list.Name}
 		for _, choice := range list.Choices {
-			one.Choices = append(one.Choices, fileChoice{Name: choice.Name, Sign: choice.Sign, IsDisabled: !choice.IsOffered})
+			one.Choices = append(one.Choices, fileChoice{Name: choice.Name, IsDisabled: !choice.IsOffered})
 		}
 		exported.Lists = append(exported.Lists, one)
 	}

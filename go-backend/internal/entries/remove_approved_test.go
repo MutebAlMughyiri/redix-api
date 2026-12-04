@@ -226,7 +226,7 @@ func TestD5_AnEntryReversedBeforeReadsAsAnOrdinaryApprovedEntry(t *testing.T) {
 	a := approved(t, started)
 	a.approvedExpense(200)
 	reversal, project := uuid.NewString(), strings.TrimPrefix(a.path, "/projects/")
-	if code, answer := a.Ask("POST", a.path+"/entries", a.typed(reversal, -200, "", false, map[string]any{"description": "x"}), a.token); code != 201 {
+	if code, answer := a.Ask("POST", a.path+"/entries", a.takenOut(reversal, 200, false, "x"), a.token); code != 201 {
 		t.Fatalf("the draft: %d %v", code, answer)
 	}
 	a.Exec(`UPDATE entries SET status = 2 WHERE id = ?`, reversal)

@@ -119,7 +119,7 @@ func TestFR41_AnItemsOwnColumnsPrintWhenTheyShowInReports(t *testing.T) {
 	a := approved(t, started)
 	_, key := a.column("اللون")
 	id := uuid.Must(uuid.NewV7()).String()
-	sent, _ := json.Marshal(map[string]any{"id": id, "itemId": a.item, "tableId": a.table, "date": "2026-11-16", "amount": 50, "accountId": a.account,
+	sent, _ := json.Marshal(map[string]any{"id": id, "itemId": a.item, "tableId": a.table, "date": "2026-11-16", "movement": "plus", "amount": 50, "accountId": a.account,
 		"paymentMethodId": a.method, "description": "", "columnValues": map[string]string{key: "أبيض"}, "submit": true})
 	if code, answer := a.Ask("POST", a.path+"/entries", string(sent), a.token); code != 201 {
 		t.Fatalf("entry: %d %v", code, answer)

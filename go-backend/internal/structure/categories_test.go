@@ -68,7 +68,7 @@ func (a api) side(isRevenue bool) []string {
 }
 
 // R20, R34, R43: a new project holds no sheet, no column set and no list. R44: a table typed without columns is refused, by itself, with its sheet and as a contract; a set the
-// project adds has the date and the amount alone, and its first table takes it.
+// project adds has the four fixed columns alone, and its first table takes it.
 func TestR193_R34_R43_R44_ANewProjectHoldsNothingAndATableNeedsColumns(t *testing.T) {
 	a := api{API: testapi.New(t), t: t}
 	a.token, a.project = a.NewProject()
@@ -87,7 +87,7 @@ func TestR193_R34_R43_R44_ANewProjectHoldsNothingAndATableNeedsColumns(t *testin
 	none := request(map[string]any{"name": "مستودع", "setId": uuid.Nil})
 	a.refused("POST", tables, none, a.token, 400, "setNeeded")
 	set := testapi.Field(a.changed("POST", "/column-sets", `{"name":"أعمدتي"}`, 201), "id").(string)
-	if got := each(a.rows("/column-sets/"+set+"/columns"), "holds"); !slices.Equal(got, []string{"entryDate", "entryAmount"}) {
+	if got := each(a.rows("/column-sets/"+set+"/columns"), "holds"); !slices.Equal(got, []string{"entryDate", "movement", "account", "entryAmount"}) {
 		t.Errorf("its columns hold %q", got)
 	}
 	a.ask("POST", tables, request(map[string]any{"name": "مستودع", "setId": set}), 201)
