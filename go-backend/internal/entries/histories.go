@@ -222,7 +222,7 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	keep := func(row store.History) bool {
 		_, isSeen := entryOf[row.RecordID]
 		isAccounts := slices.Contains([]string{"Accounts", "AccountCustodians", "Transfers", "Reconciliations"}, row.TableName)
-		if !isAccounts && !(row.TableName == "Entries" && (row.Action == string(history.Approve) || row.Action == string(history.Reverse)) && isSeen) {
+		if !isAccounts && !(row.TableName == "Entries" && row.Action == string(history.Approve) && isSeen) {
 			return false
 		}
 		if accountID == uuid.Nil {

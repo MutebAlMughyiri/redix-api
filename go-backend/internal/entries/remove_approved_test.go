@@ -5,7 +5,6 @@ package entries_test
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
@@ -218,25 +217,6 @@ func TestD3_NothingIsReversedAnyMore(t *testing.T) {
 	id := a.approvedExpense(200)
 	if code, _ := a.Ask("POST", a.path+"/entries/"+id+"/reverse", ``, a.token); code != 404 {
 		t.Errorf("reverse: %d", code)
-	}
-}
-
-// D5: an entry reversed before reads as an ordinary approved entry: its line in the account history, and its money back in the account.
-func TestD5_AnEntryReversedBeforeReadsAsAnOrdinaryApprovedEntry(t *testing.T) {
-	a := approved(t, started)
-	a.approvedExpense(200)
-	reversal, project := uuid.NewString(), strings.TrimPrefix(a.path, "/projects/")
-	if code, answer := a.Ask("POST", a.path+"/entries", a.takenOut(reversal, 200, false, "x"), a.token); code != 201 {
-		t.Fatalf("the draft: %d %v", code, answer)
-	}
-	a.Exec(`UPDATE entries SET status = 2 WHERE id = ?`, reversal)
-	a.Exec(`INSERT INTO history (at, project_id, user_id, action, table_name, record_id, before, after)
-		SELECT created_at, ?, id, 'Reverse', 'Entries', ?, '{}', '{}' FROM users LIMIT 1`, project, reversal)
-	if got := a.accountLines("", a.token); len(got) < 2 || got[0] != "entryIn حساب المؤسسة 200" || got[1] != "entryOut حساب المؤسسة 200" {
-		t.Errorf("the account history: %q", got)
-	}
-	if got := a.balances()[a.account]; got != 0.0 {
-		t.Errorf("the balance: %v", got)
 	}
 }
 

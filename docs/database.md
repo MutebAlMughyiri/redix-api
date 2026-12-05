@@ -161,7 +161,6 @@ What a column of a set holds: the first five are values kept under its key, the 
 | 21 | CloseProject | A project was closed, which cannot be undone (UC-006). |
 | 22 | Delete | A unit, a document, an account nothing named or an entry was deleted (redix-api #96, redix-app #89), or an approved entry removed softly (redix-api #119). |
 | 23 | Restore | An approved entry removed softly was brought back, the undo of its removal (redix-api #119). |
-| 24 | Reverse | An entry approved at once as the opposite of another, written by reversing before it went (redix-api #119, D5). Nothing writes it now; it stays because History rows never change (AC-21.1), and the histories read it as the approval of an ordinary entry. |
 | 25 | Archive | A project's archive was taken, by whom (UC-073 R15). |
 | 26 | Retrieve | A project was retrieved from an archive: one line standing for every row it put back, naming when the archive was taken (UC-073 D9). |
 | 27 | SignInByFingerprint | A session that had ended unused was opened again by the phone's fingerprint or face (UC-011, redix-api #190 R8). |

@@ -41,7 +41,7 @@
 | D1: a removed entry is not offered to take an invoice | `entries.attachableBy` | `TestAC49_7_D1_ADeductionACreditNoteAndARemovedEntryAreNotListedAndCannotTakeOne` |
 | D2: a report issued before keeps the removed entry, and the next shows the difference | BR-26 | `TestD2_AReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference` |
 | D3: nothing is reversed any more | No route | `TestD3_NothingIsReversedAnyMore` |
-| D5: an entry reversed before reads as an ordinary approved entry | `entries.AccountHistoryOf` | `TestD5_AnEntryReversedBeforeReadsAsAnOrdinaryApprovedEntry` |
+| D5: an entry reversed before reads as an ordinary approved entry: migration 00047 made its History line an approval, and the action Reverse is gone (findings row 437) | `00047_no_reverse.sql` | `TestRow437_D5_TheMigrationMakesEveryReverseAnApprovalAndHistoryStaysAppendOnly` |
 | A description longer than 2,000 characters answers `invalidDescription`; one of 2,000 is kept (redix-api #129) | `entries.Routes.describe`, `entries.descriptionMaxLength` | `TestAC50_2_NotesChangeOnAnyEntryAndAnApprovedEntryStaysAsTheServerKeepsIt` |
 
 ## On the web: Change and Fix (redix-api #166)

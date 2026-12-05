@@ -41,7 +41,6 @@ const (
 	CloseProject      Action = "CloseProject"
 	Delete            Action = "Delete"
 	Restore           Action = "Restore"
-	Reverse           Action = "Reverse"
 	// SignInByFingerprint is a session a code began, opened again by the phone's fingerprint or face after it ended (redix-api #190 R8).
 	SignInByFingerprint Action = "SignInByFingerprint"
 	// SignInByGoogle is a session opened by the email a Google account proved (redix-api #190 R20).
