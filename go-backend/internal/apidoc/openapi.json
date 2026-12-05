@@ -2909,10 +2909,6 @@
       },
       "suppliers.Request": {
         "properties": {
-          "defaultItemId": {
-            "format": "uuid",
-            "type": "string"
-          },
           "mobile": {
             "type": "string"
           },
@@ -2930,12 +2926,6 @@
       },
       "suppliers.View": {
         "properties": {
-          "defaultItemId": {
-            "type": "string"
-          },
-          "defaultItemName": {
-            "type": "string"
-          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -2964,8 +2954,6 @@
           }
         },
         "required": [
-          "defaultItemId",
-          "defaultItemName",
           "id",
           "isActive",
           "mobile",
@@ -11939,7 +11927,7 @@
                 }
               }
             },
-            "description": "Refused: invalidMobile, invalidName, invalidVatNumber, unknownItem."
+            "description": "Refused: invalidMobile, invalidName, invalidVatNumber."
           },
           "default": {
             "content": {
@@ -12012,7 +12000,7 @@
     },
     "/projects/{projectId}/suppliers/{supplierId}": {
       "put": {
-        "description": "edit changes a supplier's name, VAT number, mobile and default item: 404 for one the project does not hold, refused as add is, a supplier keeping its own number.\n\nAccess: needs the ManageSettings permission.",
+        "description": "edit changes a supplier's name, VAT number and mobile: 404 for one the project does not hold, refused as add is, a supplier keeping its own number.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -12055,7 +12043,7 @@
                 }
               }
             },
-            "description": "Refused: invalidMobile, invalidName, invalidVatNumber, unknownItem."
+            "description": "Refused: invalidMobile, invalidName, invalidVatNumber."
           },
           "404": {
             "content": {
@@ -12078,7 +12066,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "edit changes a supplier's name, VAT number, mobile and default item: 404 for one the project does not hold, refused as add is, a supplier keeping its own number.",
+        "summary": "edit changes a supplier's name, VAT number and mobile: 404 for one the project does not hold, refused as add is, a supplier keeping its own number.",
         "tags": [
           "suppliers"
         ]
