@@ -40,8 +40,9 @@ const (
 	CodeDigits = 4
 	// InstallMaxLength is the longest id an app or a browser may name itself by (redix-api #190 D14).
 	InstallMaxLength = 64
-	// codeLifetime is how long a code may be typed, and triesAllowed how many times, right or wrong (redix-api #190 R6, B6).
-	codeLifetime = 15 * time.Minute
+	// CodeLifetime is how long a code may be typed (redix-api #190 R6), which the app reads to reopen at the code screen while its code may
+	// still be typed (findings row 445); triesAllowed is how many times, right or wrong (B6).
+	CodeLifetime = 15 * time.Minute
 	triesAllowed = 5
 	// blockLasts is how long an install that asked for too many logins is blocked (redix-api #190 B7).
 	blockLasts = time.Hour
@@ -303,7 +304,7 @@ func (c Codes) make(ctx context.Context, q *store.Queries, asked store.AddCodePa
 	code := fmt.Sprintf("%0*d", CodeDigits, number.Int64())
 	asked.ID = uuid.Must(uuid.NewV7())
 	asked.CodeHash = hashOf(asked.ID.String() + code)
-	asked.ExpiresAt, asked.UsedAt = moment.Of(asked.AskedAt.Add(codeLifetime)), moment.Never
+	asked.ExpiresAt, asked.UsedAt = moment.Of(asked.AskedAt.Add(CodeLifetime)), moment.Never
 	return code, errors.Join(q.DeleteCodesBefore(ctx, moment.Of(asked.AskedAt.Add(-24*time.Hour))), q.AddCode(ctx, asked))
 }
 

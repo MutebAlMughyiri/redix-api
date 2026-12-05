@@ -30,12 +30,12 @@ func TestUC070_TheAppReadsHowLongToWaitBeforeAnyoneSignsIn(t *testing.T) {
 }
 
 // redix-api #107 R8: each limit a check holds to, the API's own constant, is answered beside the configuration values, so the app checks the same
-// number before it sends; and a history's page, which the app pages by (#97 row 6).
+// number before it sends; a history's page, which the app pages by (#97 row 6); and the minutes a code may be typed (findings row 445).
 func TestR8_TheAppReadsTheFixedLimitsTheChecksHoldTo(t *testing.T) {
 	got := values(t, testapi.New(t))
 	want := map[string]string{"entryDescriptionMaxLength": "2000", "nameMaxLength": "100", "transferNotesMaxLength": "1000", "personNameMaxLength": "100",
 		"mobileMaxLength": "20", "emailMaxLength": "254", "roleNameMaxLength": "50", "permissionReasonMaxLength": "500",
-		"codeDigits": "4", "projectDescriptionMaxLength": "2000", "projectReasonMaxLength": "500",
+		"codeDigits": "4", "codeLifetimeMinutes": "15", "projectDescriptionMaxLength": "2000", "projectReasonMaxLength": "500",
 		"approvalReasonMaxLength": "500", "contractNotesMaxLength": "1000", "vatNumberMaxLength": "20", "documentNameMaxLength": "200",
 		"documentGroupMaxLength": "100", "columnValueMaxLength": "1000", "historyPageSize": "50"}
 	for key, limit := range want {

@@ -131,8 +131,8 @@ func Routes(parts Parts) Doors {
 
 // fixedLimits is every limit a check holds to that is no configuration value, by the key GET /config answers it under, so the app checks a
 // field against the API's own number before it sends (redix-api #107 R8); how many lines a history's page holds, so the app knows a full page
-// from the last (#97 row 6); and googleSignIn, 1 where the instance offers signing in with Google, so the app shows its button only there
-// (redix-api #188 R7).
+// from the last (#97 row 6); googleSignIn, 1 where the instance offers signing in with Google, so the app shows its button only there
+// (redix-api #188 R7); and how many minutes a code may be typed, so the app reopens at the code screen only while it may (findings row 445).
 func fixedLimits(google auth.Google) map[string]int {
 	googleSignIn := 0
 	if google.Ready() {
@@ -148,6 +148,7 @@ func fixedLimits(google auth.Google) map[string]int {
 		"roleNameMaxLength":           users.RoleNameMaxLength,
 		"permissionReasonMaxLength":   users.ReasonMaxLength,
 		"codeDigits":                  auth.CodeDigits,
+		"codeLifetimeMinutes":         int(auth.CodeLifetime / time.Minute),
 		"projectDescriptionMaxLength": projects.DescriptionMaxLength,
 		"projectReasonMaxLength":      projects.ReasonMaxLength,
 		"approvalReasonMaxLength":     entries.ApprovalReasonMaxLength,
