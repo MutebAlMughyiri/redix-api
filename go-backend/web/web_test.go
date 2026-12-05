@@ -5157,6 +5157,32 @@ func TestWeb_R193_UC071_ImportAsksWhatItAddsThenAddsItAndListsEveryRefusedRowAsT
 	}
 }
 
+// Findings row 447: a file that records entries says how many, in how many tables, and the report it issued; the actual balances are named only
+// among what it adds, so a file that enters none never mentions them.
+func TestWeb_R447_AFileOfEntriesWithNoBalanceSaysNothingOfBalances(t *testing.T) {
+	w := newWorking(t)
+	w.home()
+	w.Ask("POST", w.path+"/suppliers", `{"name":"شركة النخيل","vatNumber":"388107183989343","mobile":""}`, w.token)
+	written, err := os.ReadFile(filepath.Join("..", "internal", "projectfile", "testdata", "project.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file map[string]any
+	if err := json.Unmarshal(written, &file); err != nil {
+		t.Fatal(err)
+	}
+	for _, account := range file["accounts"].([]any) {
+		delete(account.(map[string]any), "actualBalance")
+	}
+	withoutBalances, err := json.Marshal(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := w.browser.SendFile("/load-file/import", "project.json", withoutBalances, nil).Body.String()
+	has(t, done, "حُمّل الملف: 8 قيدًا في 6 جدولًا، والتقرير 7.")
+	lacks(t, done, "الأرصدة الفعلية")
+}
+
 func TestWeb_R175_UC073_ArchiveHandsTheFileOverAndRetrievePreviewsThenRetrievesIt(t *testing.T) {
 	w := newWorking(t)
 	w.home()
