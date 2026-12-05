@@ -134,8 +134,9 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
 .notice { margin: 0; padding: 8px 10px; border-radius: 5px; background: var(--select); color: var(--text); font-size: 13px; }
 .form-links { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .form-links span { color: var(--faint); cursor: not-allowed; }
-.form-links a { color: var(--accent); text-decoration: none; }
-.form-links a:hover { text-decoration: underline; }
+.form-links a, .agreement a { color: var(--accent); text-decoration: none; }
+.form-links a:hover, .agreement a:hover { text-decoration: underline; }
+.signin .agreement { font-size: 12px; }
 .language { display: flex; gap: 10px; }
 .language a { color: var(--quiet); text-decoration: none; padding-block: 2px; border-block-end: 2px solid transparent; }
 .language a[aria-current="true"] { color: var(--text); border-block-end-color: var(--accent); }

@@ -97,6 +97,14 @@ func loginOf(r *http.Request) string {
 	return strings.TrimSpace(westernDigits(r.PostFormValue("login")))
 }
 
+// agreementParts is the agreement line's word cut at its two places, the terms of use in {0} and the privacy policy in {1}: the text before,
+// between and after them (findings row 441). A word without them is all before.
+func agreementParts(word string) (before, between, after string) {
+	before, rest, _ := strings.Cut(word, "{0}")
+	between, after, _ = strings.Cut(rest, "{1}")
+	return before, between, after
+}
+
 // askForCode mails a sign-in code through the rule the app's route uses (UC-002, #190 R1): the code's form in the sign-in's place, whoever the
 // login names; a refusal says why in the app's words, the form kept as typed. The code leaves once the answer is out, as the app's route sends it
 // after answering 202.

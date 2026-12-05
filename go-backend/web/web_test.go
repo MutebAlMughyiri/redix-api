@@ -208,8 +208,8 @@ func TestWeb_R190_B2_B5_B7_AnAskIsRefusedInTheAppsWords(t *testing.T) {
 	}
 }
 
-// redix-api #190 R2, R10, R12, R15, R16: the sign-in is one field for an email or a mobile and its button, with no password, no register link and no
-// line under the button.
+// redix-api #190 R2, R10, R12, R15, R16: the sign-in is one field for an email or a mobile and its button, with no password and no register link;
+// under the button, only the agreement line (findings row 441).
 func TestWeb_R2_TheSignInFormHasWhatTheAppsHas(t *testing.T) {
 	body := testapi.New(t).Browser().Send("GET", "/", nil).Body.String()
 	for _, key := range []string{"signIn.login", "signIn.sendCode", "signIn.message", "appVersion.line", "myAccount.arabic", "myAccount.english"} {
@@ -221,6 +221,18 @@ func TestWeb_R2_TheSignInFormHasWhatTheAppsHas(t *testing.T) {
 	lacks(t, body, `type="password"`)
 	lacks(t, body, `hx-get="/register"`)
 	lacks(t, body, `class="side"`)
+}
+
+// Findings row 441: one line under Send code, for everyone, says signing in agrees to the terms of use and the privacy policy, each name a link
+// to its page in a tab of its own, in either language; once signed in it is gone.
+func TestWeb_R441_TheSignInSaysItAgreesToTheTermsAndThePrivacyPolicy(t *testing.T) {
+	browser := testapi.New(t).Browser()
+	terms, privacy := `<a id="legal.terms" href="/terms" target="_blank" rel="noopener">`, `<a id="legal.privacy" href="/privacy" target="_blank" rel="noopener">`
+	has(t, browser.Send("GET", "/", nil).Body.String(), `<p id="signIn.agreement" class="hint agreement">بتسجيل الدخول فإنك توافق على `+terms+`شروط الاستخدام</a> و`+privacy+`سياسة الخصوصية</a>.</p>`)
+	browser.Send("GET", "/language/en", nil)
+	has(t, browser.Send("GET", "/", nil).Body.String(), `By signing in, you agree to the `+terms+`Terms of use</a> and the `+privacy+`Privacy policy</a>.</p>`)
+	signedInBrowser, _ := signedIn(t, testapi.New(t), "User A")
+	lacks(t, signedInBrowser.Send("GET", "/", nil).Body.String(), `id="signIn.agreement"`)
 }
 
 func TestWeb_R3_TheFirstOpenWeighsUnder100KBWithHtmxTheOneScript(t *testing.T) {

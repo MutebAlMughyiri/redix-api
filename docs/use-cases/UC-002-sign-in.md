@@ -107,6 +107,7 @@ The web signs a person in through the same rules, `auth.Codes.Ask`, `auth.Sessio
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | The right code opens the shell, its parts arriving once; a refusal answers the app's words under the form | `web.site.askForCode`, `web.site.signIn` | `TestWeb_R1_TheRightCodeOpensTheShellWithItsMotion`, `TestWeb_R190_R1_R6_R14_TheCodeSentToTheEmailSignsInOnTheWeb`, `TestWeb_R190_B2_B5_B7_AnAskIsRefusedInTheAppsWords` |
+| One line under Send code, for everyone, says signing in agrees to the terms of use and the privacy policy, each name a link to its page in a tab of its own, as on the app (findings row 441, the owner, 5 Dec 2026; the word `signIn.agreement`, migration 00049) | `web.signInAgreement`, `web.agreementParts` | `TestWeb_R441_TheSignInSaysItAgreesToTheTermsAndThePrivacyPolicy` |
 | Google signs in under the code's button, only where the instance is set up for it (R20, #188 R7) | `web.signInForm`, `web.site.googleCallback` | `TestWeb_R190_R20_R188_AGoogleAccountSignsInOnTheWeb` |
 | A mobile signs in, and another code is offered after a minute (R16, B1) | `web.site.askForCode` | `TestWeb_R190_R16_B1_AMobileSignsInAndAnotherCodeWaitsAMinute` |
 | A newcomer signs in to an empty list of projects, with Register new project (R15, R19) | `auth.Sessions.SignIn` | `TestWeb_R190_R15_R19_ANewcomerSignsInToAnEmptyListWithRegisterNewProject` |

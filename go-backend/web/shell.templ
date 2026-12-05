@@ -291,6 +291,7 @@ templ signInForm(p page, message string, login string) {
 			</div>
 			@signInMessage(p, message)
 			<button id="signIn.sendCode" class="primary" type="submit">{ p.words.Of("signIn.sendCode") }</button>
+			@signInAgreement(p)
 			if p.google {
 				<p id="signIn.or" class="or">{ p.words.Of("signIn.or") }</p>
 				<a id="signIn.google" class="google" href="/google/start">
@@ -303,6 +304,15 @@ templ signInForm(p page, message string, login string) {
 			</div>
 		</form>
 	</div>
+}
+
+// signInAgreement is the line under Send code, for everyone: signing in agrees to the terms of use and the privacy policy, each name a link to its
+// page, as on the app's sign-in (findings row 441).
+templ signInAgreement(p page) {
+	{{ before, between, after := agreementParts(p.words.Of("signIn.agreement")) }}
+	<p id="signIn.agreement" class="hint agreement">
+		{ before }<a id="legal.terms" href="/terms" target="_blank" rel="noopener">{ p.words.Of("legal.terms") }</a>{ between }<a id="legal.privacy" href="/privacy" target="_blank" rel="noopener">{ p.words.Of("legal.privacy") }</a>{ after }
+	</p>
 }
 
 // googleMark is Google's own G, which its sign-in button carries, in Google's colors in both themes (redix-api #188 D6).
