@@ -226,24 +226,6 @@ func (o opened) mergeOf(sheet, cell string) string {
 	return ""
 }
 
-// find is the one cell of the sheet that holds text.
-func (o opened) find(sheet, text string) string {
-	o.t.Helper()
-	rows, _ := o.file.GetRows(sheet)
-	var found []string
-	for row, cells := range rows {
-		for column, value := range cells {
-			if name, _ := excelize.CoordinatesToCellName(column+1, row+1); value == text && o.mergeOf(sheet, name) == "" {
-				found = append(found, name)
-			}
-		}
-	}
-	if len(found) != 1 {
-		o.t.Fatalf("%s holds %q in %v", sheet, text, found)
-	}
-	return found[0]
-}
-
 func (o opened) holds(sheet string, wanted func(string) bool) bool {
 	rows, _ := o.file.GetRows(sheet)
 	return slices.ContainsFunc(rows, func(cells []string) bool { return slices.ContainsFunc(cells, wanted) })

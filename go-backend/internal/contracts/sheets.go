@@ -27,14 +27,6 @@ type NewTable struct {
 	IsOpenValue bool         `json:"isOpenValue,omitzero"`
 }
 
-// kind is the kind of table it makes.
-func (t NewTable) kind() structure.TableKind {
-	if t.IsContract {
-		return structure.ContractTable
-	}
-	return structure.NamedTable
-}
-
 // NewSheet is a new item as the app sends it, with its tables in order, none for one that will hold only what is added later (G13).
 type NewSheet struct {
 	structure.NewItem
