@@ -56,7 +56,6 @@ var tables = []table{
 	{name: "payment_methods", scope: ofProject, retrieved: true},
 	{name: "payment_method_accounts", scope: "payment_method_id IN (SELECT id FROM payment_methods WHERE project_id = :project)", retrieved: true},
 	{name: "suppliers", scope: ofProject, retrieved: true},
-	{name: "supplier_default_items", scope: "supplier_id IN (SELECT id FROM suppliers WHERE project_id = :project)", retrieved: true},
 	{name: "contracts", scope: ofProject, retrieved: true},
 	{name: "unticked_tables", scope: ofProject, retrieved: true},
 	{name: "attachments", scope: ofProject, retrieved: true},

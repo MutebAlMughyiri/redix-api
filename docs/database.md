@@ -17,10 +17,10 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 | Money | `INTEGER` ten-thousandths (N6), so four decimals stay exact, rounded only in totals (BR-13) |
 | Free JSON | `TEXT` holding JSON: an entry's column values, a report's snapshot, a History row's before and after |
 | An enum column points at its lookup table | It stores the member's number, `INTEGER`, with a foreign key to `lk_{enum}.id`; `history.action` stores the name, with its foreign key to `lk_history_action.name`, so no History row changed |
-| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `notification_entries.notification_id`, `reconciliation_balances.reconciliation_id`, `supplier_default_items.supplier_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
+| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `notification_entries.notification_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
 | History is never changed | Triggers refuse an update or a delete of a `history` row (AC-21.1, `TestAC21_1_HistoryIsNeverChangedOrDeleted`) |
 
-52 tables hold the business, 13 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
+51 tables hold the business, 13 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
 
 ## Incidents, a file of their own
 
@@ -51,7 +51,7 @@ One SQLite file holds both sides (N9). A table whose rows belong to one project,
 | Side | Tables |
 | --- | --- |
 | Core (19, with the 13 lookup tables) | blocked_installs, config_values, devices, email_codes, emails_sent, google_codes, history, inactive_members, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, system_permissions, translation_keys, translations, user_default_projects, users |
-| A project's (33) | account_custodians, accounts, attachments, categories, column_lists, column_sets, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, item_categories, item_tables, items, list_choices, lists, payment_method_accounts, payment_methods, periodic_reports, project_time_zones, reconciliation_balances, reconciliations, set_columns, supplier_default_items, suppliers, transfers, units, unticked_tables |
+| A project's (32) | account_custodians, accounts, attachments, categories, column_lists, column_sets, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, item_categories, item_tables, items, list_choices, lists, payment_method_accounts, payment_methods, periodic_reports, project_time_zones, reconciliation_balances, reconciliations, set_columns, suppliers, transfers, units, unticked_tables |
 
 The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole until release 2, and the notifications stay core, since the bell spans projects (D6).
 
@@ -739,8 +739,6 @@ Who a project buys from, what its contractors were promised, and the files it ke
 erDiagram
     projects ||--o{ suppliers : "project_id"
     users ||--o{ suppliers : "created_by_user_id"
-    items ||--o{ supplier_default_items : "item_id"
-    suppliers ||--o| supplier_default_items : "supplier_id"
     item_tables ||--o| contracts : "id"
     projects ||--o{ contracts : "project_id"
     suppliers ||--o{ contracts : "supplier_id"
@@ -773,19 +771,6 @@ The supplier register of each project (FR-06).
 Unique: the key; `project_id, vat_number` where `vat_number<>''`.
 
 Other indexes: `created_by_user_id`; `project_id, name`; `status`.
-
-### supplier_default_items
-
-The item each supplier's expenses usually go to; one row at most per supplier.
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| supplier_id | TEXT (UUID) | not null | PK FK | `suppliers.id` (cascade delete) |
-| item_id | TEXT (UUID) | not null | FK | `items.id` |
-
-Unique: the key only.
-
-Other indexes: `item_id`.
 
 ### contracts
 

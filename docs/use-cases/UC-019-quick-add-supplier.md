@@ -31,7 +31,7 @@ The tests are Go's, in `internal/suppliers/suppliers_test.go`.
 | --- | --- | --- |
 | What Field adds waits for approval, and shows so (AC-44.1) | `suppliers.Add` | `TestFR44_AC44_1_BR19_BR31_WhatTheFieldAddsWaitsAndIsOfferedToItsAdderAndFinanceOnly` |
 | What Finance adds is approved at once | `suppliers.Add` | `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
-| What Field adds is validated as any supplier (BR-16) | `suppliers.refusalOf` | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberMobileOrItem` |
+| What Field adds is validated as any supplier (BR-16) | `suppliers.refusalOf` | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberOrMobile` |
 | A pending supplier already holds its number. **Retired 24 Nov 2026:** two suppliers may share a VAT number (the owner, redix-api #107 D1) | - | - |
 | A pending supplier is offered to who added it and to Finance only (step 3) | `suppliers.Routes.search` | `TestFR44_AC44_1_BR19_BR31_WhatTheFieldAddsWaitsAndIsOfferedToItsAdderAndFinanceOnly` |
 | Everyone with access sees it in the register, marked (BR-31) | `suppliers.Routes.list` | `TestFR44_AC44_1_BR19_BR31_WhatTheFieldAddsWaitsAndIsOfferedToItsAdderAndFinanceOnly` |

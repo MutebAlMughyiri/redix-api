@@ -290,11 +290,6 @@ type Supplier struct {
 	CreatedByUserID uuid.UUID
 }
 
-type SupplierDefaultItem struct {
-	SupplierID uuid.UUID
-	ItemID     uuid.UUID
-}
-
 type Transfer struct {
 	ID              uuid.UUID
 	ProjectID       uuid.UUID

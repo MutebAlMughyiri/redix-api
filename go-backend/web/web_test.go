@@ -2422,7 +2422,7 @@ func (w working) supplier(body string) string {
 
 func TestWeb_R170_UC017_SuppliersListsTheRegisterAsTheAppsScreen(t *testing.T) {
 	w := newWorking(t)
-	steel := w.supplier(`{"name":"مؤسسة الحديد","vatNumber":"300111","mobile":"0500000001","defaultItemId":"` + w.item + `"}`)
+	steel := w.supplier(`{"name":"مؤسسة الحديد","vatNumber":"300111","mobile":"0500000001"}`)
 	gone := w.supplier(`{"name":"مؤسسة قديمة"}`)
 	w.Ask("POST", w.path+"/suppliers/"+gone+"/disable", ``, w.token)
 	member, memberToken := w.Person("User B")
@@ -2432,7 +2432,7 @@ func TestWeb_R170_UC017_SuppliersListsTheRegisterAsTheAppsScreen(t *testing.T) {
 	w.home()
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `id="web.item.suppliers"`)
 	list := w.browser.Send("GET", "/tab/suppliers", nil).Body.String()
-	has(t, list, `<small id="suppliers.details.`+steel+`" class="hint">300111 · التسليح</small>`)
+	has(t, list, `<small id="suppliers.details.`+steel+`" class="hint">300111</small>`)
 	has(t, list, `<tr id="suppliers.row.`+gone+`" class="disabled"`)
 	has(t, list, `<small id="suppliers.details.`+gone+`" class="hint">معطّل</small>`)
 	has(t, list, "مورد نقدي عام")
@@ -2444,22 +2444,22 @@ func TestWeb_R170_UC017_SuppliersListsTheRegisterAsTheAppsScreen(t *testing.T) {
 	has(t, w.browser.Send("GET", "/tab/suppliers?text=لا+أحد", nil).Body.String(), `<p id="suppliers.empty" class="empty">لا يوجد موردون.</p>`)
 	panel := w.browser.Send("GET", "/details/supplier/"+steel, nil).Body.String()
 	for _, part := range []string{`<h3 id="supplier.title">مؤسسة الحديد</h3>`, `<dd id="supplier.vatNumber">300111</dd>`, `<dd id="supplier.mobile"><bdi>0500000001</bdi></dd>`,
-		`<dd id="supplier.defaultItem">التسليح</dd>`, `id="suppliers.edit"`, `id="suppliers.disable"`} {
+		`id="suppliers.edit"`, `id="suppliers.disable"`} {
 		has(t, panel, part)
 	}
-	has(t, w.browser.Send("GET", "/details/supplier/"+gone, nil).Body.String(), `<dd id="supplier.defaultItem">بدون بند افتراضي</dd>`)
+	lacks(t, panel, "defaultItem")
 	if code := w.browser.Send("GET", "/details/supplier/"+uuid.NewString(), nil).Code; code != http.StatusNotFound {
 		t.Errorf("a supplier not in the register: %d", code)
 	}
 }
 
-// UC-017 FR-06, redix-api #107 D1: a supplier is added, edited, disabled and enabled with its name, VAT number, mobile and default item, as
-// the app's dialog, and two suppliers may share a VAT number.
+// UC-017 FR-06, redix-api #107 D1: a supplier is added, edited, disabled and enabled with its name, VAT number and mobile, as the app's dialog,
+// and two suppliers may share a VAT number. It has no usual item (findings row 446): the form asks none, and one posted is not read.
 func TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog(t *testing.T) {
 	w := newWorking(t)
 	w.home()
 	form := w.browser.Send("GET", "/details/supplier/new", nil).Body.String()
-	has(t, form, `<option id="suppliers.defaultItem.option.`+w.item+`" value="`+w.item+`">التسليح</option>`)
+	lacks(t, form, "defaultItem")
 	has(t, form, `name="name" required maxlength="100"`)
 	has(t, form, `inputmode="numeric" maxlength="20" pattern="[0-9٠-٩]*"`)
 	has(t, form, `type="tel" maxlength="20" pattern="[+]?[0-9٠-٩]*"`)
@@ -2477,10 +2477,10 @@ func TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog(t *testin
 	has(t, w.browser.Send("GET", "/details/supplier/"+first+"?asking=edit", nil).Body.String(), `value="300222"`)
 	edited := w.browser.Send("POST", "/supplier/"+first+"/edit", url.Values{"name": {"مؤسسة أ الجديدة"}, "vatNumber": {"300222"}, "defaultItem": {w.item}}).Body.String()
 	has(t, edited, `<h3 id="supplier.title">مؤسسة أ الجديدة</h3>`)
-	has(t, edited, `<dd id="supplier.defaultItem">التسليح</dd>`)
+	lacks(t, edited, "التسليح")
 	has(t, w.browser.Send("POST", "/supplier/"+first+"/edit", url.Values{"name": {"مؤسسة أ"}, "mobile": {"x"}}).Body.String(), `<p id="supplier.refusal" class="refusal" role="alert">اكتب رقم الجوال`)
 	disabled := w.browser.Send("POST", "/supplier/"+first+"/disable", nil).Body.String()
-	has(t, disabled, `<p id="supplier.details" class="hint details-foot">معطّل · 300222 · التسليح</p>`)
+	has(t, disabled, `<p id="supplier.details" class="hint details-foot">معطّل · 300222</p>`)
 	has(t, disabled, `id="suppliers.enable"`)
 	has(t, w.browser.Send("POST", "/supplier/"+first+"/enable", nil).Body.String(), `id="suppliers.disable"`)
 	var cash string
@@ -2488,9 +2488,6 @@ func TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog(t *testin
 		t.Fatal(err)
 	}
 	has(t, w.browser.Send("POST", "/supplier/"+cash+"/disable", nil).Body.String(), `<p id="supplier.refusal" class="refusal details-say" role="alert">يبقى المورد النقدي العام`)
-	w.Ask("POST", w.path+"/items/"+w.item+"/disable", ``, w.token)
-	kept := w.browser.Send("GET", "/details/supplier/"+first+"?asking=edit", nil).Body.String()
-	has(t, kept, `<option id="suppliers.defaultItem.option.`+w.item+`" value="`+w.item+`" selected>التسليح</option>`)
 	for _, path := range []string{"/supplier/" + first + "/archive", "/supplier/" + uuid.NewString() + "/edit"} {
 		if code := w.browser.Send("POST", path, url.Values{"name": {"x"}}).Code; code != http.StatusNotFound {
 			t.Errorf("%s: %d", path, code)

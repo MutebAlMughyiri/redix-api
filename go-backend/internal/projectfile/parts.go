@@ -360,13 +360,7 @@ func (i *importing) addSuppliers(items []placed) error {
 		}
 	}
 	for _, wanted := range i.file.Suppliers {
-		typed := suppliers.Request{Name: wanted.Name, VatNumber: wanted.VatNumber, Mobile: wanted.Mobile}
-		for _, one := range items {
-			if one.category == wanted.DefaultItem.Category && one.item.Name == wanted.DefaultItem.Name {
-				typed.DefaultItemID = one.item.ID
-			}
-		}
-		if err := i.addSupplier(typed, wanted.IsDisabled); err != nil {
+		if err := i.addSupplier(suppliers.Request{Name: wanted.Name, VatNumber: wanted.VatNumber, Mobile: wanted.Mobile}, wanted.IsDisabled); err != nil {
 			return err
 		}
 	}

@@ -204,9 +204,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.decisionsOfStmt, err = db.PrepareContext(ctx, decisionsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query DecisionsOf: %w", err)
 	}
-	if q.defaultItemOfStmt, err = db.PrepareContext(ctx, defaultItemOf); err != nil {
-		return nil, fmt.Errorf("error preparing query DefaultItemOf: %w", err)
-	}
 	if q.defaultProjectOfStmt, err = db.PrepareContext(ctx, defaultProjectOf); err != nil {
 		return nil, fmt.Errorf("error preparing query DefaultProjectOf: %w", err)
 	}
@@ -495,9 +492,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.removeDecisionsStmt, err = db.PrepareContext(ctx, removeDecisions); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveDecisions: %w", err)
 	}
-	if q.removeDefaultItemStmt, err = db.PrepareContext(ctx, removeDefaultItem); err != nil {
-		return nil, fmt.Errorf("error preparing query RemoveDefaultItem: %w", err)
-	}
 	if q.removeDefaultProjectStmt, err = db.PrepareContext(ctx, removeDefaultProject); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveDefaultProject: %w", err)
 	}
@@ -596,9 +590,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.saveCustodianStmt, err = db.PrepareContext(ctx, saveCustodian); err != nil {
 		return nil, fmt.Errorf("error preparing query SaveCustodian: %w", err)
-	}
-	if q.saveDefaultItemStmt, err = db.PrepareContext(ctx, saveDefaultItem); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveDefaultItem: %w", err)
 	}
 	if q.saveEntryStmt, err = db.PrepareContext(ctx, saveEntry); err != nil {
 		return nil, fmt.Errorf("error preparing query SaveEntry: %w", err)
@@ -1047,11 +1038,6 @@ func (q *Queries) Close() error {
 	if q.decisionsOfStmt != nil {
 		if cerr := q.decisionsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing decisionsOfStmt: %w", cerr)
-		}
-	}
-	if q.defaultItemOfStmt != nil {
-		if cerr := q.defaultItemOfStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing defaultItemOfStmt: %w", cerr)
 		}
 	}
 	if q.defaultProjectOfStmt != nil {
@@ -1534,11 +1520,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing removeDecisionsStmt: %w", cerr)
 		}
 	}
-	if q.removeDefaultItemStmt != nil {
-		if cerr := q.removeDefaultItemStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing removeDefaultItemStmt: %w", cerr)
-		}
-	}
 	if q.removeDefaultProjectStmt != nil {
 		if cerr := q.removeDefaultProjectStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing removeDefaultProjectStmt: %w", cerr)
@@ -1702,11 +1683,6 @@ func (q *Queries) Close() error {
 	if q.saveCustodianStmt != nil {
 		if cerr := q.saveCustodianStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing saveCustodianStmt: %w", cerr)
-		}
-	}
-	if q.saveDefaultItemStmt != nil {
-		if cerr := q.saveDefaultItemStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveDefaultItemStmt: %w", cerr)
 		}
 	}
 	if q.saveEntryStmt != nil {
@@ -2048,7 +2024,6 @@ type Queries struct {
 	custodianOfStmt                     *sql.Stmt
 	decidePermissionRequestStmt         *sql.Stmt
 	decisionsOfStmt                     *sql.Stmt
-	defaultItemOfStmt                   *sql.Stmt
 	defaultProjectOfStmt                *sql.Stmt
 	deleteCodesBeforeStmt               *sql.Stmt
 	deleteGoogleCodesBeforeStmt         *sql.Stmt
@@ -2145,7 +2120,6 @@ type Queries struct {
 	removeContractDocumentStmt          *sql.Stmt
 	removeCustodianStmt                 *sql.Stmt
 	removeDecisionsStmt                 *sql.Stmt
-	removeDefaultItemStmt               *sql.Stmt
 	removeDefaultProjectStmt            *sql.Stmt
 	removeDocumentStmt                  *sql.Stmt
 	removeEntryStmt                     *sql.Stmt
@@ -2179,7 +2153,6 @@ type Queries struct {
 	saveColumnSetStmt                   *sql.Stmt
 	saveContractStmt                    *sql.Stmt
 	saveCustodianStmt                   *sql.Stmt
-	saveDefaultItemStmt                 *sql.Stmt
 	saveEntryStmt                       *sql.Stmt
 	saveItemStmt                        *sql.Stmt
 	saveItemCategoryStmt                *sql.Stmt
@@ -2294,7 +2267,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		custodianOfStmt:                     q.custodianOfStmt,
 		decidePermissionRequestStmt:         q.decidePermissionRequestStmt,
 		decisionsOfStmt:                     q.decisionsOfStmt,
-		defaultItemOfStmt:                   q.defaultItemOfStmt,
 		defaultProjectOfStmt:                q.defaultProjectOfStmt,
 		deleteCodesBeforeStmt:               q.deleteCodesBeforeStmt,
 		deleteGoogleCodesBeforeStmt:         q.deleteGoogleCodesBeforeStmt,
@@ -2391,7 +2363,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		removeContractDocumentStmt:          q.removeContractDocumentStmt,
 		removeCustodianStmt:                 q.removeCustodianStmt,
 		removeDecisionsStmt:                 q.removeDecisionsStmt,
-		removeDefaultItemStmt:               q.removeDefaultItemStmt,
 		removeDefaultProjectStmt:            q.removeDefaultProjectStmt,
 		removeDocumentStmt:                  q.removeDocumentStmt,
 		removeEntryStmt:                     q.removeEntryStmt,
@@ -2425,7 +2396,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		saveColumnSetStmt:                   q.saveColumnSetStmt,
 		saveContractStmt:                    q.saveContractStmt,
 		saveCustodianStmt:                   q.saveCustodianStmt,
-		saveDefaultItemStmt:                 q.saveDefaultItemStmt,
 		saveEntryStmt:                       q.saveEntryStmt,
 		saveItemStmt:                        q.saveItemStmt,
 		saveItemCategoryStmt:                q.saveItemCategoryStmt,

@@ -93,11 +93,7 @@ func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]by
 		if row.IsGeneralCash || !suppliers.IsApproved(row.Status) {
 			continue
 		}
-		one := fileSupplier{Name: row.Name, VatNumber: row.VatNumber, Mobile: row.Mobile, IsDisabled: !row.IsActive}
-		if row.DefaultItemID != uuid.Nil {
-			one.DefaultItem = fileDefaultItem{Category: categoryOf[row.DefaultItemID], Name: names[row.DefaultItemID]}
-		}
-		exported.Suppliers = append(exported.Suppliers, one)
+		exported.Suppliers = append(exported.Suppliers, fileSupplier{Name: row.Name, VatNumber: row.VatNumber, Mobile: row.Mobile, IsDisabled: !row.IsActive})
 	}
 	content, err := encode.Indented(exported, " ")
 	return content, project.Name, err

@@ -134,19 +134,12 @@ type filePaymentMethod struct {
 	PaysFrom   []string `json:"paysFrom"`
 }
 
-// fileSupplier is a supplier of the register, with the item it is usually paid for.
+// fileSupplier is a supplier of the register.
 type fileSupplier struct {
-	Name        string          `json:"name"`
-	VatNumber   string          `json:"vatNumber,omitzero"`
-	Mobile      string          `json:"mobile,omitzero"`
-	IsDisabled  bool            `json:"isDisabled,omitzero"`
-	DefaultItem fileDefaultItem `json:"defaultItem,omitzero"`
-}
-
-// fileDefaultItem is an item by its name and its main category's, "" for one standing alone.
-type fileDefaultItem struct {
-	Category string `json:"category"`
-	Name     string `json:"name"`
+	Name       string `json:"name"`
+	VatNumber  string `json:"vatNumber,omitzero"`
+	Mobile     string `json:"mobile,omitzero"`
+	IsDisabled bool   `json:"isDisabled,omitzero"`
 }
 
 // records says whether the file brings money in, not tables alone: a row, a contract, what an account held, or a report. Such a file

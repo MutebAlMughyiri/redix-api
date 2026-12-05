@@ -12,7 +12,7 @@ A supplier belongs to one project (BR-33), so the same company in two projects i
 
 A VAT number is optional and, when given, any number of at most 20 digits (BR-16; the owner, 7 Nov 2026: "just a number has max 20 digit numbers and not required and can keep it empty with remove toogle not vat registered"). Two suppliers of a project still cannot share one.
 
-`SupplierDefaultItems` holds the item a supplier's expenses usually go to, one row at most. Its row has a foreign key to the item, which an empty value in a column could not have.
+A supplier has no usual item: Add entry asks the table first and the supplier inside it, so nothing read one (findings row 446, the owner, 5 Dec 2026). Migration 00048 dropped `supplier_default_items` and its words; its History lines stay.
 
 The register starts with the general cash supplier (`Supplier.GeneralCashSupplier`, مورد نقدي عام), for expenses with no supplier: `projects.ApproveProject` adds it when the admin approves the project, in the admin's name. It is an ordinary row.
 
@@ -20,8 +20,8 @@ The register starts with the general cash supplier (`Supplier.GeneralCashSupplie
 
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
-| `GET /projects/{projectId}/suppliers` | `ReadProject` | `200` by name, disabled ones included, as `{ id, name, vatNumber, mobile, defaultItemId, defaultItemName, status, isActive }`. The empty string stands for no number, mobile or default item; `status` is `approved` or `pendingApproval` |
-| `POST /projects/{projectId}/suppliers` with `{ name, vatNumber, mobile, defaultItemId }` | `AddSupplier` (UC-019) | `201` with the supplier; `400` `invalidName`, `invalidVatNumber`, `invalidMobile` or `unknownItem`. Two suppliers may share a VAT number since 24 Nov 2026 (the owner, redix-api #107 D1: `vatNumberTaken` dropped) |
+| `GET /projects/{projectId}/suppliers` | `ReadProject` | `200` by name, disabled ones included, as `{ id, name, vatNumber, mobile, status, isActive }`. The empty string stands for no number or mobile; `status` is `approved` or `pendingApproval` |
+| `POST /projects/{projectId}/suppliers` with `{ name, vatNumber, mobile }` | `AddSupplier` (UC-019) | `201` with the supplier; `400` `invalidName`, `invalidVatNumber` or `invalidMobile`. Two suppliers may share a VAT number since 24 Nov 2026 (the owner, redix-api #107 D1: `vatNumberTaken` dropped) |
 | `PUT /projects/{projectId}/suppliers/{id}` with the same | `ManageSettings` | `200`; the same refusals, leaving a supplier its own number; `404` |
 | `POST /projects/{projectId}/suppliers/{id}/disable`, `.../enable` | `ManageSettings` | `200`; `404`; disabling the general cash supplier `409` `generalCashSupplier` |
 
@@ -32,7 +32,6 @@ Anything but `name` may be left out. Every change also answers `409` `projectFin
 | Table | Holds |
 | --- | --- |
 | `Suppliers` | Each project's register, with who added each supplier |
-| `SupplierDefaultItems` | The item each supplier's expenses usually go to |
 
 ## Rules and where they live
 
@@ -40,14 +39,13 @@ The tests are Go's, in `internal/suppliers/suppliers_test.go`.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Finance adds a supplier with its name, VAT number, mobile and default item (FR-06) | `suppliers.Add` | `TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog`, `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
+| Finance adds a supplier with its name, VAT number and mobile (FR-06) | `suppliers.Add` | `TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog`, `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
 | A number another supplier holds is refused, naming that supplier (AC-06.1). **Retired 24 Nov 2026:** two suppliers may share a VAT number (the owner, redix-api #107 D1) | - | `TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog` adds two of one number |
-| BR-16: a VAT number is none, or any number of at most 20 digits; anything else is refused (the owner, 7 Nov 2026) | `suppliers.refusalOf` | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberMobileOrItem`, `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
-| Any number of suppliers may have no number | `suppliers.refusalOf`, which compares no number with another | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberMobileOrItem` |
+| BR-16: a VAT number is none, or any number of at most 20 digits; anything else is refused (the owner, 7 Nov 2026) | `suppliers.refusalOf` | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberOrMobile`, `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
+| Any number of suppliers may have no number | `suppliers.refusalOf`, which compares no number with another | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberOrMobile` |
 | An edit changes a supplier and leaves it its own number | `suppliers.Routes.edit` | `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
-| An edit can take the default item and the number away | `suppliers.defaultTo`, `suppliers.typedInto` | `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
-| A name has 1 to 100 characters, a mobile at most 20, in ASCII digits with a leading `+` at most | `suppliers.refusalOf`, `users.IsAcceptableMobile` | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberMobileOrItem` |
-| A default item must be in the project (BR-33) | `structure.change.item` | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberMobileOrItem` |
+| An edit can take the number and the mobile away | `suppliers.typedInto` | `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
+| A name has 1 to 100 characters, a mobile at most 20, in ASCII digits with a leading `+` at most | `suppliers.refusalOf`, `users.IsAcceptableMobile` | `TestBR16_R107_D1_ASupplierIsRefusedForItsNameVatNumberOrMobile` |
 | Disabled, it stays in the register, never deleted (BR-15) | No delete route; `suppliers.Routes.activate` | `TestBR15_ADisabledSupplierStaysInTheRegisterOfferedNoMoreUntilEnabled` |
 | The register lists suppliers by name | `suppliers.Routes.list` | `TestFR06_ASupplierIsAddedWithAllItsDetailsWhichAnEditChangesOrTakesAway` |
 | An approved project starts with the general cash supplier | `projects.ApproveProject`, `suppliers.AddGeneralCash` | `TestUC017_AProjectStartsWithTheGeneralCashSupplierWhichIsRenamedAndNeverDisabled` |
@@ -59,18 +57,18 @@ The tests are Go's, in `internal/suppliers/suppliers_test.go`.
 
 ## On the web: Suppliers (redix-api #170)
 
-The web's Suppliers is the app's screen in the shell, its item in the side menu before Contracts: every supplier of the register, disabled ones included, by name, from `suppliers.ListOf`, the function `GET /projects/{id}/suppliers` calls too, everyone who reads the project seeing it. Each row says what the app's row says - its name, quiet once disabled, then that it is disabled or waits for approval, its VAT number and its default item -, and the search finds a name, a VAT number, a mobile or a default item, as the app's does. A row opens the supplier in the details panel with its VAT number, mobile and default item. Whoever manages the project's settings, in a project not finished, adds a supplier from the head - New supplier stands gray with its reason for anyone else - and edits, disables or enables one in the panel, as the app's dialog and row menu do: the name, the VAT number, the mobile, and the expense item its expenses usually go to, from `structure.OfferedOf`, the function `GET /projects/{id}/categories/offered` calls too; kept through `suppliers.Add`, `suppliers.Edit` and `suppliers.Activate`, the rules `POST`, `PUT …/{supplierId}` and `…/disable|enable` call too. A default item since disabled stays offered on Edit, so saving keeps it. Its pages are in `go-backend/web` (`suppliers.go`, `suppliers.templ`).
+The web's Suppliers is the app's screen in the shell, its item in the side menu before Contracts: every supplier of the register, disabled ones included, by name, from `suppliers.ListOf`, the function `GET /projects/{id}/suppliers` calls too, everyone who reads the project seeing it. Each row says what the app's row says - its name, quiet once disabled, then that it is disabled or waits for approval, and its VAT number -, and the search finds a name, a VAT number or a mobile, as the app's does. A row opens the supplier in the details panel with its VAT number and mobile. Whoever manages the project's settings, in a project not finished, adds a supplier from the head - New supplier stands gray with its reason for anyone else - and edits, disables or enables one in the panel, as the app's dialog and row menu do: the name, the VAT number and the mobile; kept through `suppliers.Add`, `suppliers.Edit` and `suppliers.Activate`, the rules `POST`, `PUT …/{supplierId}` and `…/disable|enable` call too. Its pages are in `go-backend/web` (`suppliers.go`, `suppliers.templ`).
 
 | Page | Purpose | Answers |
 | --- | --- | --- |
 | `GET /tab/suppliers?text=` | Suppliers, searched | `200` the tab's content |
 | `GET /details/supplier/{id}` | A supplier in the details panel; `?asking=edit` Edit's form | `200` the panel; `404` for a supplier the register does not hold |
 | `GET /details/supplier/new` | New supplier's form in the details panel | `200` the form; `404` without ManageSettings |
-| `POST /supplier`, `POST /supplier/{id}/edit`, `POST /supplier/{id}/disable`, `POST /supplier/{id}/enable` | Keeps the form (`name`, `vatNumber`, `mobile`, `defaultItem`), or disables or enables the supplier | `200` the panel showing the supplier, Suppliers beside it; or the form or the panel saying why not; `403` without ManageSettings; `404` for an action there is none of |
+| `POST /supplier`, `POST /supplier/{id}/edit`, `POST /supplier/{id}/disable`, `POST /supplier/{id}/enable` | Keeps the form (`name`, `vatNumber`, `mobile`), or disables or enables the supplier | `200` the panel showing the supplier, Suppliers beside it; or the form or the panel saying why not; `403` without ManageSettings; `404` for an action there is none of |
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Suppliers lists the register, disabled suppliers included, each row as the app's says it; the search finds a name, VAT number, mobile or default item | `suppliers.ListOf`, `web.supplierDetails`, `web.searchHolds` | `TestWeb_R170_UC017_SuppliersListsTheRegisterAsTheAppsScreen` |
+| Suppliers lists the register, disabled suppliers included, each row as the app's says it; the search finds a name, VAT number or mobile | `suppliers.ListOf`, `web.supplierDetails`, `web.searchHolds` | `TestWeb_R170_UC017_SuppliersListsTheRegisterAsTheAppsScreen` |
 | New supplier, Edit, Disable and Enable as the app's: a name 1 to 100 letters, a VAT number of at most 20 digits another supplier does not hold (BR-16), a mobile; the general cash supplier is never disabled (BR-15) | `suppliers.Add`, `suppliers.Edit`, `suppliers.Activate`, `structure.OfferedOf` | `TestWeb_R170_UC017_NewSupplierEditDisableAndEnableAsTheAppsDialog` |
 | A supplier's changes need ManageSettings; a finished project changes nothing (AC-04.1); a failing database answers 500 | `web.site.keepSupplier` | `TestWeb_R170_ASuppliersChangesAreGatedAsTheAppsRoutesAre` |
 

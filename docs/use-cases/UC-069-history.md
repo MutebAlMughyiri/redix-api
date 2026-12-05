@@ -32,7 +32,7 @@ A request often writes several History lines: an expense its entry, its details 
 | AccountCustodians | `custody` العهدة | `accounts` | Accounts | Everyone holding the permission |
 | Partners, lines from before 3 Dec 2026 | `table` الجدول | `structure` | - | Whoever sees that table (redix-api #193 D33): a partner is a table of «رأس المال» since |
 | Suppliers, Contracts | `supplier`, `contract` | `suppliers` | - | Everyone holding the permission |
-| SupplierDefaultItems | `supplier`, always `changed` | `suppliers` | Suppliers | Everyone holding the permission |
+| SupplierDefaultItems, old lines only: the usual item went on 5 Dec 2026 (findings row 446) | `supplier`, always `changed` | `suppliers` | Suppliers | Everyone holding the permission |
 | ContractAttachments | `contractDocument` | `suppliers` | Contracts | Everyone holding the permission |
 | Categories, ColumnSets, Lists | `category`, `columnSet`, `list` | `structure` | Projects, a set's and a list's | Everyone holding the permission |
 | Items | `item` | `structure` | Projects | Everyone holding the permission |

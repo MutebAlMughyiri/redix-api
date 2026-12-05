@@ -74,15 +74,13 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 
 // View is a supplier as the app shows it (SupplierView); timesUsed counts the caller's purchases naming it, in a search.
 type View struct {
-	ID              uuid.UUID `json:"id"`
-	Name            string    `json:"name"`
-	VatNumber       string    `json:"vatNumber"`
-	Mobile          string    `json:"mobile"`
-	DefaultItemID   string    `json:"defaultItemId"`
-	DefaultItemName string    `json:"defaultItemName"`
-	Status          status    `json:"status"`
-	IsActive        bool      `json:"isActive"`
-	TimesUsed       int64     `json:"timesUsed"`
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	VatNumber string    `json:"vatNumber"`
+	Mobile    string    `json:"mobile"`
+	Status    status    `json:"status"`
+	IsActive  bool      `json:"isActive"`
+	TimesUsed int64     `json:"timesUsed"`
 }
 
 type status int64
@@ -91,11 +89,7 @@ type status int64
 func (s status) MarshalJSON() ([]byte, error) { return statuses.Write(int64(s)) }
 
 func viewOf(row store.SuppliersOfRow, counted bool) View {
-	view := View{ID: row.ID, Name: row.Name, VatNumber: row.VatNumber, Mobile: row.Mobile, DefaultItemName: row.DefaultItemName,
-		Status: status(row.Status), IsActive: row.IsActive}
-	if row.DefaultItemID != uuid.Nil {
-		view.DefaultItemID = row.DefaultItemID.String()
-	}
+	view := View{ID: row.ID, Name: row.Name, VatNumber: row.VatNumber, Mobile: row.Mobile, Status: status(row.Status), IsActive: row.IsActive}
 	if counted {
 		view.TimesUsed = row.TimesUsed
 	}
@@ -190,16 +184,14 @@ func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 
 // Request is a supplier as a person types it (SupplierRequest).
 type Request struct {
-	Name          string    `json:"name"`
-	VatNumber     string    `json:"vatNumber,omitzero"`
-	Mobile        string    `json:"mobile,omitzero"`
-	DefaultItemID uuid.UUID `json:"defaultItemId,omitzero"`
+	Name      string `json:"name"`
+	VatNumber string `json:"vatNumber,omitzero"`
+	Mobile    string `json:"mobile,omitzero"`
 }
 
-// refusalOf is why typed cannot be a supplier of the change's project; nil when it can (Supplier.RefusalOf): invalidName, invalidVatNumber for
-// anything but at most twenty digits (BR-16), invalidMobile, unknownItem for a default item outside the project (400). Two suppliers may share a
-// VAT number (the owner, 24 Nov 2026, redix-api #107 D1).
-func refusalOf(c changes.Change, typed Request) error {
+// refusalOf is why typed cannot be a supplier; nil when it can (Supplier.RefusalOf): invalidName, invalidVatNumber for anything but at most
+// twenty digits (BR-16), and invalidMobile (400). Two suppliers may share a VAT number (the owner, 24 Nov 2026, redix-api #107 D1).
+func refusalOf(typed Request) error {
 	_, named := naming.Named(typed.Name)
 	vatNumber := strings.TrimSpace(typed.VatNumber)
 	switch {
@@ -209,10 +201,6 @@ func refusalOf(c changes.Change, typed Request) error {
 		return changes.Refuse(http.StatusBadRequest, "invalidVatNumber")
 	case !users.IsAcceptableMobile(strings.TrimSpace(typed.Mobile)):
 		return changes.Refuse(http.StatusBadRequest, "invalidMobile")
-	case typed.DefaultItemID != uuid.Nil:
-		if _, err := c.Q.ItemOf(c.Ctx, store.ItemOfParams{ID: typed.DefaultItemID, ProjectID: c.ProjectID}); err != nil {
-			return changes.Unknown(err, "unknownItem")
-		}
 	}
 	return nil
 }
@@ -235,39 +223,13 @@ func typedInto(supplier store.Supplier, typed Request) store.Supplier {
 	return supplier
 }
 
-// defaultTo makes itemID the item the supplier's expenses usually go to, uuid.Nil none (Supplier.DefaultTo), with its History line, whose
-// record is the supplier, the row's key.
-func defaultTo(c changes.Change, supplierID, itemID uuid.UUID) error {
-	kept, err := c.Q.DefaultItemOf(c.Ctx, supplierID)
-	if err != nil {
-		return err
-	}
-	if itemID == uuid.Nil {
-		for _, row := range kept {
-			if err := c.Remove("SupplierDefaultItems", supplierID, map[string]any{"ItemId": row.ItemID},
-				func() error { return c.Q.RemoveDefaultItem(c.Ctx, supplierID) }); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	before := map[string]any{"ItemId": uuid.Nil}
-	if len(kept) > 0 {
-		before["ItemId"] = kept[0].ItemID
-	}
-	return c.Save("SupplierDefaultItems", supplierID, len(kept) == 0, before, map[string]any{"ItemId": itemID},
-		func() error {
-			return c.Q.SaveDefaultItem(c.Ctx, store.SaveDefaultItemParams{SupplierID: supplierID, ItemID: itemID})
-		})
-}
-
 // IsApproved says whether a supplier of status is in its project's register, approved.
 func IsApproved(status int64) bool { return status == approved }
 
 // Add adds a supplier to the change's project, approved for whoever keeps the settings and otherwise waiting for approval (FR-44,
 // SuppliersEndpoints.AddAsync), refused as refusalOf says: the one way a supplier is added, by hand or by a project file's load.
 func Add(c changes.Change, request Request) (store.Supplier, error) {
-	if err := refusalOf(c, request); err != nil {
+	if err := refusalOf(request); err != nil {
 		return store.Supplier{}, err
 	}
 	supplier := store.Supplier{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Status: pendingApproval, IsActive: true, CreatedByUserID: c.Actor}
@@ -275,10 +237,7 @@ func Add(c changes.Change, request Request) (store.Supplier, error) {
 		supplier.Status = approved
 	}
 	supplier = typedInto(supplier, request)
-	if err := save(c, store.Supplier{}, supplier); err != nil {
-		return store.Supplier{}, err
-	}
-	return supplier, defaultTo(c, supplier.ID, request.DefaultItemID)
+	return supplier, save(c, store.Supplier{}, supplier)
 }
 
 // add adds a supplier as Add does; 201 with it.
@@ -305,7 +264,7 @@ func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller
 	web.JSON(w, r, http.StatusCreated, viewOf(rows[at], false))
 }
 
-// edit changes a supplier's name, VAT number, mobile and default item: 404 for one the project does not hold, refused as add is, a supplier
+// edit changes a supplier's name, VAT number and mobile: 404 for one the project does not hold, refused as add is, a supplier
 // keeping its own number.
 func (s Routes) edit(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request Request
@@ -322,13 +281,10 @@ func Edit(c changes.Change, supplierID uuid.UUID, request Request) error {
 	if err != nil {
 		return err
 	}
-	if err := refusalOf(c, request); err != nil {
+	if err := refusalOf(request); err != nil {
 		return err
 	}
-	if err := save(c, before, typedInto(before, request)); err != nil {
-		return err
-	}
-	return defaultTo(c, before.ID, request.DefaultItemID)
+	return save(c, before, typedInto(before, request))
 }
 
 // activate disables a supplier, so it leaves entry and stays in the reports (BR-15), or brings it back: generalCashSupplier (409) for disabling

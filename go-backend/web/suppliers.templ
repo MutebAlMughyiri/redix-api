@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 )
 
@@ -64,7 +63,7 @@ templ suppliersList(p page, shown suppliersShown) {
 	}
 }
 
-// supplierPanel is a supplier in the details panel: its VAT number, mobile and default item, what the register says about it, why its change
+// supplierPanel is a supplier in the details panel: its VAT number and mobile, what the register says about it, why its change
 // was refused, and - for whoever keeps the settings - Edit, and Disable or Enable, as the app's row menu offers them.
 templ supplierPanel(p page, supplier suppliers.View, refusal string) {
 	@panelHead(p, "supplier", supplier.Name) {
@@ -86,12 +85,6 @@ templ supplierPanel(p page, supplier suppliers.View, refusal string) {
 			<dt id="supplier.mobile.label">{ p.words.Of("suppliers.mobile") }</dt>
 			<dd id="supplier.mobile"><bdi>{ supplier.Mobile }</bdi></dd>
 		}
-		<dt id="supplier.defaultItem.label">{ p.words.Of("suppliers.defaultItem") }</dt>
-		if supplier.DefaultItemName != "" {
-			<dd id="supplier.defaultItem">{ supplier.DefaultItemName }</dd>
-		} else {
-			<dd id="supplier.defaultItem">{ p.words.Of("suppliers.noDefaultItem") }</dd>
-		}
 	</dl>
 	<p id="supplier.details" class="hint details-foot">{ supplierDetails(p, supplier) }</p>
 	if refusal != "" {
@@ -99,9 +92,9 @@ templ supplierPanel(p page, supplier suppliers.View, refusal string) {
 	}
 }
 
-// supplierForm is New supplier or Edit in the details panel, as the app's supplier dialog asks it: the name, the VAT number - naming the
-// supplier that already holds it -, the mobile, and the purchase item its expenses usually go to, or none; and why it could not be kept.
-templ supplierForm(p page, editing suppliers.View, typed supplierTyped, items []structure.LineView, refusal string) {
+// supplierForm is New supplier or Edit in the details panel, as the app's supplier dialog asks it: the name, the VAT number and the mobile;
+// and why it could not be kept.
+templ supplierForm(p page, editing suppliers.View, typed supplierTyped, refusal string) {
 	@panelHead(p, "supplier", formTitle(p, editing.ID == uuid.Nil, "suppliers.new", "suppliers.edit"))
 	<form
 		id="supplier.form"
@@ -124,16 +117,6 @@ templ supplierForm(p page, editing suppliers.View, typed supplierTyped, items []
 		<div class="field">
 			<label id="suppliers.mobile.label" for="suppliers.mobile">{ p.words.Of("suppliers.mobile") }</label>
 			<input id="suppliers.mobile" name="mobile" type="tel" { mobileField()... } value={ typed.mobile }/>
-		</div>
-		<div class="field">
-			<label id="suppliers.defaultItem.label" for="suppliers.defaultItem">{ p.words.Of("suppliers.defaultItem") }</label>
-			<select id="suppliers.defaultItem" name="defaultItem">
-				<option id="suppliers.defaultItem.option.none" value="">{ p.words.Of("suppliers.noDefaultItem") }</option>
-				if keepsUnoffered(items, editing, typed) {
-					<option id={ "suppliers.defaultItem.option." + editing.DefaultItemID } value={ editing.DefaultItemID } selected>{ editing.DefaultItemName }</option>
-				}
-				@itemOptions("suppliers.defaultItem", items, typed.defaultItem)
-			</select>
 		</div>
 		if refusal != "" {
 			<p id="supplier.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>

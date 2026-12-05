@@ -382,7 +382,7 @@ func TestR193_R13_R16_ExportedTablesImportedElsewhereAreTheSameAndAddNothingTheS
 	asked("POST", "/accounts/"+idOf(t, a, "accounts", from, "حساب قديم")+"/disable", ``)
 	holder, _ := allowed(a, from, "H", "ReadProject")
 	asked("POST", "/accounts", `{"name":"عهدة","type":"cashCustody","custodianId":"`+holder.String()+`"}`)
-	asked("POST", "/suppliers", `{"name":"مورد البلاط","vatNumber":"","mobile":"","defaultItemId":"`+idOf(t, a, "items", from, "بلاط")+`"}`)
+	asked("POST", "/suppliers", `{"name":"مورد البلاط","vatNumber":"","mobile":""}`)
 	asked("POST", "/suppliers/"+idOf(t, a, "suppliers", from, "مورد الاختبار")+"/disable", ``)
 	_, field := allowed(a, from, "F", "ReadProject", "AddSupplier")
 	if code, answer := a.Ask("POST", path+"/suppliers", `{"name":"مورد ينتظر","vatNumber":"","mobile":""}`, field); code != 201 {

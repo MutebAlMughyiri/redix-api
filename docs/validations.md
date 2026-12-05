@@ -98,7 +98,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | --- | --- | --- | --- | --- | --- | --- |
 | `otherProject` (403) | a person outside the caller's managed projects, or an admin | «يعمل هذا الشخص في مشروع آخر أيضاً، لذا لا يمكن تغيير ذلك من هنا.» (`users.otherProject`) | `people.go:98` | - | - | - |
 | `invalidName` (400) | a person's name over 100 characters | «اكتب اسماً من 100 حرف على الأكثر.» (`users.invalidName`) | `users/rules.go:46` | users/person_rules.dart, through `Users` and Settings | users.templ, myemail.templ (`maxlength` from `users.NameMaxLength`) | UC-007, #190 D12 |
-| `invalidMobile` (400) | anything but digits after one optional "+", at most 20 | «اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`suppliers.invalidMobile`)<br>«اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`users.invalidMobile`) | `suppliers/suppliers.go:211`, `users/rules.go:49` | users/person_rules.dart:18, through `Users` | users.templ:112, :164 (`maxlength` from `users.MobileMaxLength`, `pattern`) | - |
+| `invalidMobile` (400) | anything but digits after one optional "+", at most 20 | «اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`suppliers.invalidMobile`)<br>«اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`users.invalidMobile`) | `suppliers/suppliers.go:203`, `users/rules.go:49` | users/person_rules.dart:18, through `Users` | users.templ:112, :164 (`maxlength` from `users.MobileMaxLength`, `pattern`) | - |
 | `mobileTaken` (409) | a mobile another account holds | «رقم الجوال لشخص آخر.» (`users.mobileTaken`) | `users/rules.go:53` | no | no | #190 R17 |
 | `emailInvalid` (400) | not an email (an empty one too) | «البريد غير صحيح.» (`users.emailInvalid`); an empty one on New user «أدخل بريد الشخص.» (`users.emailRequired`) | `users/rules.go:77` | users/person_rules.dart, through `Users` | users.templ (`type=email`, `required`, `maxlength` from `users.EmailMaxLength`) | #127 |
 | `alreadyInProject` (409) | adding someone already in the project | «هذا الشخص في المشروع.» (`users.alreadyInProject`) | `users/people.go:245` | no | no | #190 D11 |
@@ -212,10 +212,9 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
 | `invalidName` (400) | the naming rule | «أدخل اسماً من 1 إلى 100 حرف.» (`accounts.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`categories.invalidName`)<br>«أدخل اسماً من 1 إلى 100 حرف.» (`columns.invalidName`) | `documents/documents.go:114`, `naming/naming.go:18`, `users/rules.go:46` | suppliers/suppliers.dart, `_refusalOf`, `isNamed` | suppliers.templ (`required`, `maxlength` from `naming.MaxLength`) | - |
-| `invalidVatNumber` (400) | anything but up to 20 digits | «الرقم الضريبي رقم من 20 خانة على الأكثر.» (`suppliers.invalidVatNumber`) | `suppliers/suppliers.go:209` | suppliers/suppliers.dart, `_refusalOf` (`vatNumberMaxLength`) | suppliers.templ (`maxlength` from `suppliers.VatNumberMaxLength`, `pattern` of digits) | BR-16 |
-| `invalidMobile` (400) | the mobile rule | «اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`suppliers.invalidMobile`)<br>«اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`users.invalidMobile`) | `suppliers/suppliers.go:211`, `users/rules.go:49` | suppliers/suppliers.dart, `isAcceptableMobile` | suppliers.templ (`mobileField`) | - |
-| `unknownItem` (400) | a default item outside the project | «هذا البند ليس في هذا المشروع.» (`suppliers.unknownItem`) | `suppliers/suppliers.go:214` | - | - | - |
-| `generalCashSupplier` (409) | disabling the general cash supplier | «يبقى المورد النقدي العام في القائمة لأن المصروفات التي بلا مورد تحتاجه. ويمكنك تغيير اسمه.» (`suppliers.generalCashSupplier`) | `suppliers/suppliers.go:351` | - | - | BR-15 |
+| `invalidVatNumber` (400) | anything but up to 20 digits | «الرقم الضريبي رقم من 20 خانة على الأكثر.» (`suppliers.invalidVatNumber`) | `suppliers/suppliers.go:201` | suppliers/suppliers.dart, `_refusalOf` (`vatNumberMaxLength`) | suppliers.templ (`maxlength` from `suppliers.VatNumberMaxLength`, `pattern` of digits) | BR-16 |
+| `invalidMobile` (400) | the mobile rule | «اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`suppliers.invalidMobile`)<br>«اكتب رقم الجوال بالأرقام، حتى 20 رقماً، وقد يبدأ بعلامة +.» (`users.invalidMobile`) | `suppliers/suppliers.go:203`, `users/rules.go:49` | suppliers/suppliers.dart, `isAcceptableMobile` | suppliers.templ (`mobileField`) | - |
+| `generalCashSupplier` (409) | disabling the general cash supplier | «يبقى المورد النقدي العام في القائمة لأن المصروفات التي بلا مورد تحتاجه. ويمكنك تغيير اسمه.» (`suppliers.generalCashSupplier`) | `suppliers/suppliers.go:307` | - | - | BR-15 |
 
 ## Documents
 
@@ -241,5 +240,5 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `accountMissing` | 24 Nov 2026, #107 D1 | a count may leave accounts out |
 | `unknownPartner` on Users | 24 Nov 2026, #184 D1 | tables are ticked, so none is chosen; a table not the project's is `unknownTable` |
 
-138 checks listed.
+137 checks listed.
 | `capitalItemExists`, `itemHasPartners`, `itemTakesNoPurchases`, `generalSubgroup`, `subgroupInUse`, and Partners' `itemNotOffered`, `unknownUser`, `userTaken`, `partnerNotDeletable` and `unknownPartner` | 3 Dec 2026, #193 R21 to R35 | a sheet holds tables and nothing else decides what is recorded in it; partners are tables |

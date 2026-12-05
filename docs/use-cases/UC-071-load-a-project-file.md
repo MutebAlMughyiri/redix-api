@@ -49,7 +49,7 @@ Every part names another by its name, so a file fits any project. What is worked
       tables: [ { name, kind?, columnSet, contractAmount?, rows?: [ { <column name>: value } ] } ] } ] } ],
   accounts: [ { name, type?, isDisabled?, actualBalance? } ],
   paymentMethods: [ { name, isDisabled?, paysFrom: [ <account name> ] } ],
-  suppliers: [ { name, vatNumber?, mobile?, isDisabled?, defaultItem? } ] }
+  suppliers: [ { name, vatNumber?, mobile?, isDisabled? } ] }
 ```
 
 | Part | How it is read |

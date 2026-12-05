@@ -15,7 +15,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 )
 
@@ -25,10 +24,10 @@ type suppliersShown struct {
 	text string
 }
 
-// shown is what the search keeps: as the app's, it finds a supplier's name, VAT number, mobile and default item.
+// shown is what the search keeps: as the app's, it finds a supplier's name, VAT number and mobile.
 func (s suppliersShown) shown() []suppliers.View {
 	return slices.DeleteFunc(slices.Clone(s.all), func(supplier suppliers.View) bool {
-		return !searchHolds(s.text, supplier.Name, supplier.VatNumber, supplier.Mobile, supplier.DefaultItemName)
+		return !searchHolds(s.text, supplier.Name, supplier.VatNumber, supplier.Mobile)
 	})
 }
 
@@ -42,7 +41,7 @@ func (s suppliersShown) supplierOf(supplierID uuid.UUID) (suppliers.View, bool) 
 }
 
 // supplierDetails is what the register says about supplier, as the app's row says it (Supplier.detailsIn): that it is disabled or waits for
-// approval, its VAT number, its default item.
+// approval, and its VAT number.
 func supplierDetails(p page, supplier suppliers.View) string {
 	standing := ""
 	switch {
@@ -51,7 +50,7 @@ func supplierDetails(p page, supplier suppliers.View) string {
 	case supplier.Pending():
 		standing = p.words.Of("suppliers.pendingApproval")
 	}
-	return parts(standing, supplier.VatNumber, supplier.DefaultItemName)
+	return parts(standing, supplier.VatNumber)
 }
 
 // suppliersOf is the register as Suppliers shows it to p's caller with the search query typed, through the rule the app's route answers
@@ -90,7 +89,7 @@ func (s site) supplierDetailsPanel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Query().Get("asking") == "edit" && p.mayKeepSuppliers() {
-		s.supplierFormOf(w, r, p, supplier, supplierTypedOf(supplier), "")
+		supplierFormOf(w, r, p, supplier, supplierTypedOf(supplier), "")
 		return
 	}
 	draw(w, r, http.StatusOK, supplierPanel(p, supplier, ""))
@@ -99,29 +98,21 @@ func (s site) supplierDetailsPanel(w http.ResponseWriter, r *http.Request) {
 // supplierTyped is a supplier as its form types it.
 type supplierTyped struct {
 	name, vatNumber, mobile string
-	defaultItem             uuid.UUID
 }
 
 // supplierTypedOf is supplier as its form starts, to change it.
 func supplierTypedOf(supplier suppliers.View) supplierTyped {
-	defaultItem, _ := uuid.Parse(supplier.DefaultItemID)
-	return supplierTyped{name: supplier.Name, vatNumber: supplier.VatNumber, mobile: supplier.Mobile, defaultItem: defaultItem}
+	return supplierTyped{name: supplier.Name, vatNumber: supplier.VatNumber, mobile: supplier.Mobile}
 }
 
 // request is what typed asks of the register.
 func (typed supplierTyped) request() suppliers.Request {
-	return suppliers.Request{Name: typed.name, VatNumber: typed.vatNumber, Mobile: typed.mobile, DefaultItemID: typed.defaultItem}
+	return suppliers.Request{Name: typed.name, VatNumber: typed.vatNumber, Mobile: typed.mobile}
 }
 
-// supplierFormOf answers the details panel with New supplier's form - or Edit's, for editing - as typed, the expense items it may default to,
-// why it could not be kept and, for a VAT number another supplier holds, that supplier's name.
-func (s site) supplierFormOf(w http.ResponseWriter, r *http.Request, p page, editing suppliers.View, typed supplierTyped, refusal string) {
-	items, err := structure.OfferedOf(r.Context(), s.Database.Queries(), p.project.ID, structure.Expenses)
-	if err != nil {
-		failed(w)
-		return
-	}
-	draw(w, r, http.StatusOK, supplierForm(p, editing, typed, items, refusal))
+// supplierFormOf answers the details panel with New supplier's form - or Edit's, for editing - as typed, and why it could not be kept.
+func supplierFormOf(w http.ResponseWriter, r *http.Request, p page, editing suppliers.View, typed supplierTyped, refusal string) {
+	draw(w, r, http.StatusOK, supplierForm(p, editing, typed, refusal))
 }
 
 // newSupplierForm is New supplier in the details panel, for whoever keeps the settings (UC-017, redix-api #170).
@@ -134,7 +125,7 @@ func (s site) newSupplierForm(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.supplierFormOf(w, r, p, suppliers.View{}, supplierTyped{}, "")
+	supplierFormOf(w, r, p, suppliers.View{}, supplierTyped{}, "")
 }
 
 // supplierChanges are what the details panel does to a supplier the path names, each the rule the app's route runs.
@@ -174,8 +165,7 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 		return
 	}
-	defaultItem, _ := uuid.Parse(r.PostFormValue("defaultItem"))
-	typed := supplierTyped{name: r.PostFormValue("name"), vatNumber: westernDigits(r.PostFormValue("vatNumber")), mobile: westernDigits(r.PostFormValue("mobile")), defaultItem: defaultItem}
+	typed := supplierTyped{name: r.PostFormValue("name"), vatNumber: westernDigits(r.PostFormValue("vatNumber")), mobile: westernDigits(r.PostFormValue("mobile"))}
 	supplier := suppliers.View{}
 	if action != "" {
 		supplierID, _ := uuid.Parse(r.PathValue("id"))
@@ -205,7 +195,7 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 		supplier.ID = supplierID
 	}
 	if refusal != "" && (action == "" || action == "edit") {
-		s.supplierFormOf(w, r, p, supplier, typed, refusal)
+		supplierFormOf(w, r, p, supplier, typed, refusal)
 		return
 	}
 	if shown, err = s.suppliersOf(r.Context(), p, nil); err != nil {
@@ -214,15 +204,4 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 	}
 	supplier, _ = shown.supplierOf(supplier.ID)
 	draw(w, r, http.StatusOK, supplierPanel(p, supplier, refusal), suppliersBeside(p, shown))
-}
-
-// keepsUnoffered says whether the form must offer the default item the supplier being edited has though entry no longer offers it - a disabled
-// item -, so that saving keeps it, as the app's dialog keeps an item not picked again.
-func keepsUnoffered(items []structure.LineView, editing suppliers.View, typed supplierTyped) bool {
-	if editing.DefaultItemID == "" || editing.DefaultItemID != typed.defaultItem.String() {
-		return false
-	}
-	return !slices.ContainsFunc(items, func(line structure.LineView) bool {
-		return slices.ContainsFunc(line.Items, func(item structure.ItemView) bool { return item.ID == typed.defaultItem })
-	})
 }

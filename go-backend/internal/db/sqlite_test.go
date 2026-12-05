@@ -32,11 +32,11 @@ func count(t *testing.T, db DB, query string) int {
 
 func TestR19_ANewDatabaseHoldsEveryTableIndexAndTrigger(t *testing.T) {
 	db := open(t)
-	if got := count(t, db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'goose_db_version'"); got != 65 {
-		t.Errorf("tables: %d, want 65", got)
+	if got := count(t, db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'goose_db_version'"); got != 64 {
+		t.Errorf("tables: %d, want 64", got)
 	}
-	if got := count(t, db, "SELECT count(*) FROM sqlite_schema WHERE type = 'index' AND sql IS NOT NULL"); got != 104 {
-		t.Errorf("indexes: %d, want 104", got)
+	if got := count(t, db, "SELECT count(*) FROM sqlite_schema WHERE type = 'index' AND sql IS NOT NULL"); got != 103 {
+		t.Errorf("indexes: %d, want 103", got)
 	}
 	if got := count(t, db, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'goose_db_version' AND sql NOT LIKE '%) STRICT'"); got != 0 {
 		t.Errorf("tables not STRICT: %d", got)
@@ -74,8 +74,8 @@ func TestR87_5_EveryForeignKeyLeadsAnIndexAndEveryEnumColumnKeysItsLookupTable(t
 
 func TestR31_ANewDatabaseStartsWithItsWordsAndLookups(t *testing.T) {
 	db := open(t)
-	if got := count(t, db, "SELECT count(*) FROM translations"); got != 1948 {
-		t.Errorf("words: %d, want 1948", got)
+	if got := count(t, db, "SELECT count(*) FROM translations"); got != 1942 {
+		t.Errorf("words: %d, want 1942", got)
 	}
 	if got := count(t, db, "SELECT count(*) FROM lk_entry_kind"); got != 3 {
 		t.Errorf("entry kinds: %d, want 3", got)

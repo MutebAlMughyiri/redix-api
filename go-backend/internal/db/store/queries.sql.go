@@ -1574,33 +1574,6 @@ func (q *Queries) DecisionsOf(ctx context.Context, arg DecisionsOfParams) ([]Ent
 	return items, nil
 }
 
-const defaultItemOf = `-- name: DefaultItemOf :many
-SELECT supplier_id, item_id FROM supplier_default_items WHERE supplier_id = ?
-`
-
-func (q *Queries) DefaultItemOf(ctx context.Context, supplierID uuid.UUID) ([]SupplierDefaultItem, error) {
-	rows, err := q.query(ctx, q.defaultItemOfStmt, defaultItemOf, supplierID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SupplierDefaultItem
-	for rows.Next() {
-		var i SupplierDefaultItem
-		if err := rows.Scan(&i.SupplierID, &i.ItemID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const defaultProjectOf = `-- name: DefaultProjectOf :many
 SELECT project_id FROM user_default_projects WHERE user_id = ?1
 `
@@ -4207,15 +4180,6 @@ func (q *Queries) RemoveDecisions(ctx context.Context, entryID uuid.UUID) error 
 	return err
 }
 
-const removeDefaultItem = `-- name: RemoveDefaultItem :exec
-DELETE FROM supplier_default_items WHERE supplier_id = ?
-`
-
-func (q *Queries) RemoveDefaultItem(ctx context.Context, supplierID uuid.UUID) error {
-	_, err := q.exec(ctx, q.removeDefaultItemStmt, removeDefaultItem, supplierID)
-	return err
-}
-
 const removeDefaultProject = `-- name: RemoveDefaultProject :exec
 DELETE FROM user_default_projects WHERE user_id = ?1
 `
@@ -4666,20 +4630,6 @@ type SaveCustodianParams struct {
 
 func (q *Queries) SaveCustodian(ctx context.Context, arg SaveCustodianParams) error {
 	_, err := q.exec(ctx, q.saveCustodianStmt, saveCustodian, arg.AccountID, arg.UserID)
-	return err
-}
-
-const saveDefaultItem = `-- name: SaveDefaultItem :exec
-INSERT INTO supplier_default_items (supplier_id, item_id) VALUES (?, ?) ON CONFLICT (supplier_id) DO UPDATE SET item_id = excluded.item_id
-`
-
-type SaveDefaultItemParams struct {
-	SupplierID uuid.UUID
-	ItemID     uuid.UUID
-}
-
-func (q *Queries) SaveDefaultItem(ctx context.Context, arg SaveDefaultItemParams) error {
-	_, err := q.exec(ctx, q.saveDefaultItemStmt, saveDefaultItem, arg.SupplierID, arg.ItemID)
 	return err
 }
 
@@ -5174,11 +5124,10 @@ func (q *Queries) SupplierOf(ctx context.Context, arg SupplierOfParams) (Supplie
 
 const suppliersOf = `-- name: SuppliersOf :many
 
-SELECT suppliers.id, suppliers.project_id, suppliers.name, suppliers.normalized_name, suppliers.vat_number, suppliers.mobile, suppliers.status, suppliers.is_active, suppliers.is_general_cash, suppliers.created_by_user_id, COALESCE(supplier_default_items.item_id, '') AS default_item_id, COALESCE(items.name, '') AS default_item_name,
+SELECT suppliers.id, suppliers.project_id, suppliers.name, suppliers.normalized_name, suppliers.vat_number, suppliers.mobile, suppliers.status, suppliers.is_active, suppliers.is_general_cash, suppliers.created_by_user_id,
     (SELECT count(*) FROM entry_suppliers JOIN entries ON entries.id = entry_suppliers.entry_id
      WHERE entry_suppliers.supplier_id = suppliers.id AND entries.created_by_user_id = ?1) AS times_used
-FROM suppliers LEFT JOIN supplier_default_items ON supplier_default_items.supplier_id = suppliers.id
-    LEFT JOIN items ON items.id = supplier_default_items.item_id
+FROM suppliers
 WHERE suppliers.project_id = ?2
 ORDER BY suppliers.name COLLATE names, suppliers.id
 `
@@ -5199,15 +5148,12 @@ type SuppliersOfRow struct {
 	IsActive        bool
 	IsGeneralCash   bool
 	CreatedByUserID uuid.UUID
-	DefaultItemID   uuid.UUID
-	DefaultItemName string
 	TimesUsed       int64
 }
 
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
-// A project's suppliers by name, disabled ones included, each with the item its expenses usually go to and how many of user_id's entries name
-// it.
+// A project's suppliers by name, disabled ones included, each with how many of user_id's entries name it.
 func (q *Queries) SuppliersOf(ctx context.Context, arg SuppliersOfParams) ([]SuppliersOfRow, error) {
 	rows, err := q.query(ctx, q.suppliersOfStmt, suppliersOf, arg.UserID, arg.ProjectID)
 	if err != nil {
@@ -5228,8 +5174,6 @@ func (q *Queries) SuppliersOf(ctx context.Context, arg SuppliersOfParams) ([]Sup
 			&i.IsActive,
 			&i.IsGeneralCash,
 			&i.CreatedByUserID,
-			&i.DefaultItemID,
-			&i.DefaultItemName,
 			&i.TimesUsed,
 		); err != nil {
 			return nil, err
