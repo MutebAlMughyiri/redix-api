@@ -50,6 +50,7 @@ A session answers `email`, `displayName` and `mobile`, which Settings shows. The
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | A new address holds only once its code is entered, and the old one until then; the change is in the History table, with the old and the new (AC-56.1, UC-005) | `auth.Codes.askToConfirm`, `auth.Codes.ConfirmEmail`, the `email_codes` table | `TestAC56_1_ANewEmailIsTheUsersOnceItsCodeIsTyped` |
+| A new address signs its person out of every other device; the one that typed the code stays signed in (findings row 440, the owner, 5 Dec 2026) | `users.ChangeEmail`, `RevokeOtherDevices` | `TestRow440_ANewEmailSignsItsPersonOutOfEveryOtherDevice` |
 | The new address is well formed and no other account holds it, when asked and when confirmed (R9) | `users.RefusalOfEmail` | `TestAC56_1_AnEmailThatIsNotOneOrIsTakenIsRefused` |
 | The code is in the language the phone asked in (AC-02.10) | `email.Send` | `TestR127_ACodeIsEmailedInTheAskersLanguage` |
 | A person keeps their own name and mobile, a mobile another account holds refused (redix-api #190 R2, R17, D12) | `users.EditMine` | `TestR190_D12_R17_APersonWithNoNameGoesByTheirEmailUntilTheyTypeOne` |

@@ -4467,6 +4467,20 @@ func (q *Queries) RevokeDevice(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const revokeOtherDevices = `-- name: RevokeOtherDevices :exec
+UPDATE devices SET is_revoked = 1 WHERE user_id = ?1 AND id <> ?2
+`
+
+type RevokeOtherDevicesParams struct {
+	UserID uuid.UUID
+	KeptID uuid.UUID
+}
+
+func (q *Queries) RevokeOtherDevices(ctx context.Context, arg RevokeOtherDevicesParams) error {
+	_, err := q.exec(ctx, q.revokeOtherDevicesStmt, revokeOtherDevices, arg.UserID, arg.KeptID)
+	return err
+}
+
 const roleNameOf = `-- name: RoleNameOf :many
 SELECT id, project_id, user_id, role_name FROM project_role_names WHERE project_id = ?1 AND user_id = ?2
 `

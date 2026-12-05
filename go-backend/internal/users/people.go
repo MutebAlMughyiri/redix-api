@@ -97,7 +97,7 @@ func EditDetails(c changes.Change, caller access.Caller, userID uuid.UUID, displ
 	if !mayChange {
 		return changes.Refuse(http.StatusForbidden, "otherProject")
 	}
-	return change{c}.details(user, displayName, mobile, strings.TrimSpace(email))
+	return change{c}.details(user, displayName, mobile, strings.TrimSpace(email), caller.DeviceID)
 }
 
 // EditMine changes the change's actor's own name and mobile (redix-api #190 R2, D12): the rule both doors call, the app's route and the web's
@@ -107,11 +107,12 @@ func EditMine(c changes.Change, displayName, mobile string) error {
 	if err != nil {
 		return err
 	}
-	return change{c}.details(user, displayName, mobile, user.Email)
+	return change{c}.details(user, displayName, mobile, user.Email, uuid.Nil)
 }
 
-// details keeps user's name, their email when none is typed (NameOf), mobile and email, and records them.
-func (c change) details(user store.User, displayName, mobile, email string) error {
+// details keeps user's name, their email when none is typed (NameOf), mobile and email, and records them; a new email signs user out of every
+// device but keep (ChangeEmail).
+func (c change) details(user store.User, displayName, mobile, email string, keep uuid.UUID) error {
 	name, phone := strings.TrimSpace(displayName), strings.TrimSpace(mobile)
 	if err := refusalOfDetails(c.Ctx, c.Q, name, phone, user.ID); err != nil {
 		return err
@@ -121,7 +122,7 @@ func (c change) details(user store.User, displayName, mobile, email string) erro
 	}
 	changed := user
 	changed.DisplayName, changed.Mobile = NameOf(name, email), phone
-	changed, err := ChangeEmail(c.Ctx, c.Q, changed, email)
+	changed, err := ChangeEmail(c.Ctx, c.Q, changed, email, keep)
 	if err != nil {
 		return err
 	}

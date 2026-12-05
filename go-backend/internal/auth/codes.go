@@ -25,6 +25,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/email"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/limits"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -245,36 +246,36 @@ func (c Codes) confirm(w http.ResponseWriter, r *http.Request, caller access.Cal
 	if !web.Read(w, r, &request) {
 		return
 	}
-	if !changes.Answered(w, r, c.ConfirmEmail(r.Context(), caller.UserID, request.Email, request.Code)) {
+	if !changes.Answered(w, r, c.ConfirmEmail(r.Context(), caller.Session, request.Email, request.Code)) {
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-// ConfirmEmail makes typedEmail userID's when typedCode is the one sent to it, as confirm does: the rule both doors call, the app's route and the
+// ConfirmEmail makes typedEmail the session's user's when typedCode is the one sent to it, as confirm does: the rule both doors call, the app's route and the
 // web's My email (redix-api #175). codeWrong (400) for a code that is not its latest, unused and unexpired with a try left; refused as
-// users.RefusalOfEmail refuses when another account took the email meanwhile.
-func (c Codes) ConfirmEmail(ctx context.Context, userID uuid.UUID, typedEmail, typedCode string) error {
+// users.RefusalOfEmail refuses when another account took the email meanwhile. Every other device of theirs is signed out (findings row 440).
+func (c Codes) ConfirmEmail(ctx context.Context, session credentials.Session, typedEmail, typedCode string) error {
 	address, now := strings.TrimSpace(typedEmail), moment.Of(c.clock.Now())
 	code, err := c.check(ctx, address, typedCode, now)
 	if err != nil {
 		return err
 	}
 	return c.database.InTx(ctx, func(q *store.Queries) error {
-		user, err := q.UserWithID(ctx, userID)
+		user, err := q.UserWithID(ctx, session.UserID)
 		if err != nil {
 			return err
 		}
-		if err := users.RefusalOfEmail(ctx, q, address, userID); err != nil {
+		if err := users.RefusalOfEmail(ctx, q, address, session.UserID); err != nil {
 			return err
 		}
 		if err := spend(ctx, q, code, now); err != nil {
 			return err
 		}
-		changed, err := users.ChangeEmail(ctx, q, user, address)
+		changed, err := users.ChangeEmail(ctx, q, user, address, session.DeviceID)
 		if err != nil {
 			return err
 		}
-		return history.Write(ctx, q, now, userID, history.Update, users.Change(user, changed))
+		return history.Write(ctx, q, now, session.UserID, history.Update, users.Change(user, changed))
 	})
 }
 

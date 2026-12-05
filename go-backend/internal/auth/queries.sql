@@ -24,6 +24,9 @@ UPDATE devices SET refresh_token_hash = sqlc.arg(refresh_token_hash), refresh_ex
 -- name: RevokeDevice :exec
 UPDATE devices SET is_revoked = 1 WHERE id = sqlc.arg(id);
 
+-- name: RevokeOtherDevices :exec
+UPDATE devices SET is_revoked = 1 WHERE user_id = sqlc.arg(user_id) AND id <> sqlc.arg(kept_id);
+
 -- name: DefaultProjectOf :many
 SELECT project_id FROM user_default_projects WHERE user_id = sqlc.arg(user_id);
 

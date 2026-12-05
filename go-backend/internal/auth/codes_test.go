@@ -297,6 +297,25 @@ func TestAC56_1_ANewEmailIsTheUsersOnceItsCodeIsTyped(t *testing.T) {
 	}
 }
 
+// Findings row 440: a new email signs its person out of every other device, since the email is the key to the account; the device that typed its
+// code stays signed in.
+func TestRow440_ANewEmailSignsItsPersonOutOfEveryOtherDevice(t *testing.T) {
+	a := newAPI(t)
+	token, other := a.Token(a.managerID), a.Token(a.managerID)
+	if code, _ := a.Ask("POST", "/me/email", `{"email":"new@example.test"}`, token); code != 202 {
+		t.Fatalf("ask: %d", code)
+	}
+	if status, answer := a.Ask("POST", "/me/email/confirm", `{"email":"new@example.test","code":"`+a.codeOf("new@example.test")+`"}`, token); status != 204 {
+		t.Fatalf("confirm: %d %v", status, answer)
+	}
+	if code, _ := a.Ask("GET", "/projects", ``, token); code != 200 {
+		t.Errorf("the device that changed it: %d", code)
+	}
+	if code, _ := a.Ask("GET", "/projects", ``, other); code != 401 {
+		t.Errorf("another device: %d", code)
+	}
+}
+
 // AC-56.1: an email that is not one, an empty one included, or that another account holds is refused, when its code is asked for and, taken
 // meanwhile, when it is typed.
 func TestAC56_1_AnEmailThatIsNotOneOrIsTakenIsRefused(t *testing.T) {

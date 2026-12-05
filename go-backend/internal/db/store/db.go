@@ -573,6 +573,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.revokeDeviceStmt, err = db.PrepareContext(ctx, revokeDevice); err != nil {
 		return nil, fmt.Errorf("error preparing query RevokeDevice: %w", err)
 	}
+	if q.revokeOtherDevicesStmt, err = db.PrepareContext(ctx, revokeOtherDevices); err != nil {
+		return nil, fmt.Errorf("error preparing query RevokeOtherDevices: %w", err)
+	}
 	if q.roleNameOfStmt, err = db.PrepareContext(ctx, roleNameOf); err != nil {
 		return nil, fmt.Errorf("error preparing query RoleNameOf: %w", err)
 	}
@@ -1661,6 +1664,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing revokeDeviceStmt: %w", cerr)
 		}
 	}
+	if q.revokeOtherDevicesStmt != nil {
+		if cerr := q.revokeOtherDevicesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing revokeOtherDevicesStmt: %w", cerr)
+		}
+	}
 	if q.roleNameOfStmt != nil {
 		if cerr := q.roleNameOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing roleNameOfStmt: %w", cerr)
@@ -2163,6 +2171,7 @@ type Queries struct {
 	removeUnitStmt                      *sql.Stmt
 	renewDeviceStmt                     *sql.Stmt
 	revokeDeviceStmt                    *sql.Stmt
+	revokeOtherDevicesStmt              *sql.Stmt
 	roleNameOfStmt                      *sql.Stmt
 	roleNamesOfUserStmt                 *sql.Stmt
 	saveAccountStmt                     *sql.Stmt
@@ -2408,6 +2417,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		removeUnitStmt:                      q.removeUnitStmt,
 		renewDeviceStmt:                     q.renewDeviceStmt,
 		revokeDeviceStmt:                    q.revokeDeviceStmt,
+		revokeOtherDevicesStmt:              q.revokeOtherDevicesStmt,
 		roleNameOfStmt:                      q.roleNameOfStmt,
 		roleNamesOfUserStmt:                 q.roleNamesOfUserStmt,
 		saveAccountStmt:                     q.saveAccountStmt,

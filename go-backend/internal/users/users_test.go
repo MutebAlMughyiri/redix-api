@@ -313,6 +313,31 @@ func TestUC007_R190_R7_WhoeverManagesUsersChangesAnothersEmailWhichIsHowALostMai
 	}
 }
 
+// Findings row 440: whoever manages users changing someone's email signs that person out of every device, and the manager stays signed in; a
+// change that keeps the email, written in other capitals or not, signs no one out.
+func TestRow440_AnEmailAManagerChangesSignsItsPersonOutOfEveryDevice(t *testing.T) {
+	a := newAPI(t)
+	person := a.person("b", "B", project, access.ReadProject)
+	phone, browser, manager := a.as(person), a.as(person), a.as(a.manager)
+	if code, answer := a.ask("PUT", "/users/"+person.String(), `{"displayName":"B2","mobile":"","email":"B@Example.com"}`, manager); code != 200 {
+		t.Fatalf("the same email: %d %v", code, answer)
+	}
+	if code, _ := a.ask("GET", "/projects", ``, phone); code != 200 {
+		t.Errorf("after the same email: %d", code)
+	}
+	if code, answer := a.ask("PUT", "/users/"+person.String(), `{"displayName":"B2","mobile":"","email":"b2@example.com"}`, manager); code != 200 {
+		t.Fatalf("a new email: %d %v", code, answer)
+	}
+	for name, token := range map[string]string{"the phone": phone, "the browser": browser} {
+		if code, _ := a.ask("GET", "/projects", ``, token); code != 401 {
+			t.Errorf("%s: %d", name, code)
+		}
+	}
+	if code, _ := a.ask("GET", "/projects", ``, manager); code != 200 {
+		t.Errorf("the manager: %d", code)
+	}
+}
+
 // redix-api #182: the users list says when each person was last seen - their latest sign-in or renewal, on any device -, the API's never before
 // their first; the answer to a change says it too.
 func TestIssue182_EachPersonSaysWhenTheyWereLastSeenOrNeverBeforeTheirFirstSignIn(t *testing.T) {

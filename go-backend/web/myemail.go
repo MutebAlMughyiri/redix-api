@@ -53,7 +53,7 @@ func (s site) confirmEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	typed := r.PostFormValue("email")
-	refusal, err := codeRefusalOf(s.Codes.ConfirmEmail(r.Context(), p.caller.UserID, typed, westernDigits(r.PostFormValue("code"))))
+	refusal, err := codeRefusalOf(s.Codes.ConfirmEmail(r.Context(), p.caller.Session, typed, westernDigits(r.PostFormValue("code"))))
 	if err != nil {
 		failed(w)
 		return

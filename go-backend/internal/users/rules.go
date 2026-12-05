@@ -83,15 +83,21 @@ func RefusalOfEmail(ctx context.Context, read *store.Queries, email string, user
 	return err
 }
 
-// ChangeEmail makes email the user's, and their name with it while they go by their email (NameOf), and returns the user as it leaves them. The
-// caller writes the History line.
-func ChangeEmail(ctx context.Context, q *store.Queries, user store.User, email string) (store.User, error) {
+// ChangeEmail makes email the user's, and their name with it while they go by their email (NameOf), and returns the user as it leaves them. A new
+// email signs the user out of every device but keep, the one that made the change, since the email is the key to the account (findings row 440).
+// The caller writes the History line.
+func ChangeEmail(ctx context.Context, q *store.Queries, user store.User, email string, keep uuid.UUID) (store.User, error) {
+	isNew := !strings.EqualFold(user.Email, email)
 	if user.DisplayName == NameOf("", user.Email) {
 		user.DisplayName = NameOf("", email)
 	}
 	user.Email = email
-	return user, errors.Join(q.SetEmail(ctx, store.SetEmailParams{ID: user.ID, Email: email}),
+	err := errors.Join(q.SetEmail(ctx, store.SetEmailParams{ID: user.ID, Email: email}),
 		q.SetDetails(ctx, store.SetDetailsParams{ID: user.ID, DisplayName: user.DisplayName, Mobile: user.Mobile}))
+	if isNew {
+		err = errors.Join(err, q.RevokeOtherDevices(ctx, store.RevokeOtherDevicesParams{UserID: user.ID, KeptID: keep}))
+	}
+	return user, err
 }
 
 // Change is what changed on a user, as History keeps it.

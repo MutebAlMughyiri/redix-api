@@ -4804,6 +4804,7 @@ func TestWeb_R190_R2_D12_MyNameAndMobileAreKeptFromSettings(t *testing.T) {
 func TestWeb_R175_UC010_MyEmailIsConfirmedWithTheEmailedCodeAsTheAppsDialogs(t *testing.T) {
 	w := newWorking(t)
 	w.home()
+	other := w.member("User B", "")
 	email := testapi.EmailOf(w.manager)
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `<small id="sharedSettings.myEmail.subtitle" class="hint">`+email+`</small>`)
 	has(t, w.browser.Send("GET", "/details/my-email", nil).Body.String(), `<input id="myEmail.email" name="email" type="email" required maxlength="254" value="" autofocus>`)
@@ -4814,7 +4815,6 @@ func TestWeb_R175_UC010_MyEmailIsConfirmedWithTheEmailedCodeAsTheAppsDialogs(t *
 	confirmed := w.browser.Send("POST", "/my-email/confirm", url.Values{"email": {"a.new@example.com"}, "code": {w.Emails.LastCodeTo("a.new@example.com")}}).Body.String()
 	has(t, confirmed, `<small id="sharedSettings.myEmail.subtitle" class="hint" hx-swap-oob="true">a.new@example.com</small>`)
 	has(t, w.browser.Send("GET", "/", nil).Body.String(), `<small id="sharedSettings.myEmail.subtitle" class="hint">a.new@example.com</small>`)
-	other := w.member("User B", "")
 	w.Exec(`UPDATE users SET email = 'b@example.com' WHERE id = ?`, other)
 	w.browser.Send("POST", "/my-email", url.Values{"email": {"c@example.com"}})
 	code := w.Emails.LastCodeTo("c@example.com")
