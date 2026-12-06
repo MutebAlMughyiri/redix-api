@@ -3,17 +3,24 @@
 
 package web
 
-// panelHead is a record's head in the details panel, the one every panel draws (the owner, 24 Nov 2026; findings row 385): its title, a ⋮
-// button opening the record's actions as a menu - none stand under the details -, and ✕ closing the panel. The menu closes once an action is
-// chosen, so one opening a tab leaves none standing over it, and the ⋮ stays out of sight while the record offers no action, its menu empty.
+// panelHead is a record's head in the details panel, the one every panel draws (the owner, 24 Nov 2026; findings row 385), its ✕ closing the panel.
 templ panelHead(p page, id, title string) {
+	@recordHead(p, id, title, closeDetails) {
+		{ children... }
+	}
+}
+
+// recordHead is a record's head, in the details panel or the popup (the owner, 7 Dec 2026): its title, a ⋮ button opening the record's actions as a
+// menu - none stand under the details -, and ✕, which runs close. The menu closes once an action is chosen, so one opening a tab leaves none standing
+// over it, and the ⋮ stays out of sight while the record offers no action, its menu empty.
+templ recordHead(p page, id, title, close string) {
 	<div class="details-head">
 		<h3 id={ id + ".title" }>{ title }</h3>
 		<button id={ id + ".actions" } class="x panel-actions" type="button" popovertarget={ id + ".actionsMenu" } aria-label={ p.words.Of("web.actions") } title={ p.words.Of("web.actions") } style={ templ.SafeCSS(anchored("anchor-name", id+".actions")) }>⋮</button>
 		<div id={ id + ".actionsMenu" } class="menu-pop panel-menu" popover hx-on:click="if (event.target.closest('button')) this.hidePopover()" style={ templ.SafeCSS(anchored("position-anchor", id+".actions")) }>
 			{ children... }
 		</div>
-		<button id={ id + ".close" } class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closeDetails) }>✕</button>
+		<button id={ id + ".close" } class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(close) }>✕</button>
 	</div>
 }
 

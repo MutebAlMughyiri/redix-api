@@ -59,7 +59,7 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 					}
 				</tbody>
 			</table>
-			<button id="table.missingColumn" class="link-button" type="button" hx-get="/tab/columns" hx-target="[id='web.content']" hx-on::after-request="this.closest('dialog').close()">{ p.words.Of("tables.missingColumn") }</button>
+			<button id="table.missingColumn" class="link-button" type="button" hx-get="/tab/columns" hx-target="[id='web.content']" hx-on::after-request={ templ.JSUnsafeFuncCall(closePopup) }>{ p.words.Of("tables.missingColumn") }</button>
 			for at, warning := range typed.warnings {
 				<p id={ "table.warning." + strconv.Itoa(at) } class="refusal" role="alert">{ warning }</p>
 			}
@@ -69,7 +69,7 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 			@saidRefused(p, "table.form", answer)
 			<span id="table.formActions" class="details-actions">
 				<button id="table.save" class="primary small" type="submit" disabled?={ !mayKeepTable(p, asked) }>{ p.words.Of("columns.save") }</button>
-				<button id="table.cancel" class="quiet-button" type="button" hx-on:click="this.closest('dialog').close()">{ p.words.Of("common.cancel") }</button>
+				<button id="table.cancel" class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(closePopup) }>{ p.words.Of("common.cancel") }</button>
 				if asked.table.ID != uuid.Nil {
 					<button id="table.delete" class="quiet-button" type="button" hx-get={ "/popup" + asked.path() + "?asking=delete" } hx-target={ popupTarget } disabled?={ !mayKeepTable(p, asked) }>{ p.words.Of("swipe.remove") }</button>
 				}

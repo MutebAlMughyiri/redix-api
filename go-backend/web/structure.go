@@ -138,7 +138,7 @@ func setupList(p page, shown structureShown, refusal string) templ.Component {
 	return categoriesList(p, shown, refusal)
 }
 
-// itemTables is itemID's tables as its panel lists them, through entries.ItemTablesOf, the rule the app's route answers. The error is the
+// itemTables is itemID's tables as its popup lists them, through entries.ItemTablesOf, the rule the app's route answers. The error is the
 // database's.
 func (s site) itemTables(ctx context.Context, p page, itemID uuid.UUID) ([]entries.ItemTableView, error) {
 	tables, err := entries.ItemTablesOf(changes.Change{Ctx: ctx, Q: s.Database.Queries(), ProjectID: p.project.ID}, itemID, p.caller.Access)
@@ -148,8 +148,9 @@ func (s site) itemTables(ctx context.Context, p page, itemID uuid.UUID) ([]entri
 	return tables, err
 }
 
-// structurePanel is the category or the item with id in the details panel, as shown holds it; found false for none of them. The error is the database's.
-func (s site) structurePanel(ctx context.Context, p page, shown structureShown, id uuid.UUID, answer said) (templ.Component, bool, error) {
+// structureRecord is what shows the category or the item with id, as shown holds it: a category's details panel, an item's popup (the owner,
+// 7 Dec 2026); found false for none of them. The error is the database's.
+func (s site) structureRecord(ctx context.Context, p page, shown structureShown, id uuid.UUID, answer said) (templ.Component, bool, error) {
 	if category, found := shown.categoryOf(id); found {
 		return categoryPanel(p, category, answer), true, nil
 	}
@@ -158,12 +159,12 @@ func (s site) structurePanel(ctx context.Context, p page, shown structureShown, 
 		return templ.NopComponent, false, nil
 	}
 	tables, err := s.itemTables(ctx, p, id)
-	return itemPanel(p, item, line, tables, answer), true, err
+	return itemPopup(p, item, line, tables, answer), true, err
 }
 
-// structureDetails is a category or an item in the details panel (GET /details/structure/{kind}/{id}): what it is, and, for whoever may shape the
-// structure, what may be done to it, each form in the popup (R10). Delete is asked first in the panel (asking=delete). 404 without ManageStructure, or
-// for one the project does not hold.
+// structureDetails is a category in the details panel (GET /details/structure/category/{id}): what it is, and, for whoever may shape the structure,
+// what may be done to it, each form in the popup (R10). Delete is asked first in the panel (asking=delete). 404 without ManageStructure, or for one
+// the project does not hold.
 func (s site) structureDetails(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
 	if !ok {
@@ -171,9 +172,9 @@ func (s site) structureDetails(w http.ResponseWriter, r *http.Request) {
 	}
 	shown, err := s.structureOf(r.Context(), p, "")
 	id, _ := uuid.Parse(r.PathValue("id"))
-	panel, found, panelErr := s.structurePanel(r.Context(), p, shown, id, said{asking: r.URL.Query().Get("asking")})
-	if answeredFound(w, r, found, errors.Join(err, panelErr)) {
-		draw(w, r, http.StatusOK, panel)
+	category, found := shown.categoryOf(id)
+	if answeredFound(w, r, found, err) {
+		draw(w, r, http.StatusOK, categoryPanel(p, category, said{asking: r.URL.Query().Get("asking")}))
 	}
 }
 
@@ -192,9 +193,10 @@ var itemAskings = map[string]itemAsking{
 	"category": {title: "categories.mainCategory", save: "categories.save", category: true},
 }
 
-// structurePopup is a form of a category's or an item's in the popup (GET /popup/structure/{kind}/{id}, R10): New main category (category/new) and a
-// category's Rename (asking=rename); New item (item/new), in a category when one is named, drawn again as its side changes, and an item's Rename,
-// Change side and Main category (asking). 404 without ManageStructure, or for one the project does not hold.
+// structurePopup is a category's or an item's popup (GET /popup/structure/{kind}/{id}, R10): New main category (category/new) and a category's
+// Rename (asking=rename); an item itself, as its row opens it (the owner, 7 Dec 2026), New item (item/new), in a category when one is named, drawn
+// again as its side changes, and an item's Rename, Change side and Main category (asking). 404 without ManageStructure, or for one the project does
+// not hold.
 func (s site) structurePopup(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
 	if !ok {
@@ -210,6 +212,10 @@ func (s site) structurePopup(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 	case kind == "category" && (isNew || (categoryFound && asking == "rename")):
 		draw(w, r, http.StatusOK, categoryForm(p, category, said{}))
+	case kind == "item" && itemFound && asking == "":
+		if record, _, err := s.structureRecord(r.Context(), p, shown, id, said{}); answeredFound(w, r, true, err) {
+			draw(w, r, http.StatusOK, record)
+		}
 	case kind == "item" && isNew:
 		draw(w, r, http.StatusOK, newItemForm(p, shown, r.Form, said{}))
 	case kind == "item" && itemFound && itemAskings[asking].save == "categories.save":
@@ -270,7 +276,7 @@ var itemActs = map[string]func(c changes.Change, itemID uuid.UUID, r *http.Reque
 	},
 }
 
-// popupForms are the actions a popup's form posts; the others are pressed in the details panel.
+// popupForms are the actions a popup's form posts; the others are pressed in a category's panel or an item's popup.
 var popupForms = []string{"add", "rename", "side", "category"}
 
 // typedItem is the item a form typed: its name, its side and the main category it goes into.
@@ -281,9 +287,8 @@ func typedItem(form url.Values) structure.NewItem {
 	return typed
 }
 
-// keepStructure keeps what a category's or an item's form or action asks, through the rule the app's route runs, in one change. A popup's form closes
-// its popup and the one it kept opens in the details panel, the page in front beside them; an action of the panel answers the panel, the page beside
-// it, or the page alone once a category is deleted. Refused, the form or the panel says why in the app's words. A new category is POST
+// keepStructure keeps what a category's or an item's form or action asks, through the rule the app's route runs, in one change, and answers as
+// drawKept says. Refused, the form, the panel or the item's popup says why in the app's words. A new category is POST
 // /structure/category/new/add, a new item POST /structure/item/new/add. 404 for an action there is none of, or for one the project does not hold.
 func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
@@ -328,28 +333,32 @@ func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
 	case answer.refusal != "" && inPopup:
 		draw(w, r, http.StatusOK, refusedForm(p, r, shown, category, item, line, answer))
 	case answer.refusal != "":
-		if panel, _, err := s.structurePanel(r.Context(), p, shown, id, answer); answeredFound(w, r, true, err) {
-			draw(w, r, http.StatusOK, panel)
+		if record, _, err := s.structureRecord(r.Context(), p, shown, id, answer); answeredFound(w, r, true, err) {
+			draw(w, r, http.StatusOK, record)
 		}
 	default:
 		s.drawKept(w, r, p, id, inPopup)
 	}
 }
 
-// drawKept answers a change kept to id, a category, an item or an item's table: the setup page in front beside the details panel showing what was
-// kept, which a popup's change draws out of band, its popup closing; the page alone once what was kept is gone.
+// drawKept answers a change kept to id, a category, an item or an item's table, with the setup page in front beside it: an item, or the item a table
+// is of, in the popup, the details panel emptied beside it so no category there shows its count from before (the owner, 7 Dec 2026); a category in
+// the details panel, a popup's change closing its popup; the page alone once what was kept is gone.
 func (s site) drawKept(w http.ResponseWriter, r *http.Request, p page, id uuid.UUID, fromPopup bool) {
 	shown, err := s.structureOf(r.Context(), p, "")
-	panel, found, panelErr := s.structurePanel(r.Context(), p, shown, id, said{})
+	record, found, recordErr := s.structureRecord(r.Context(), p, shown, id, said{})
+	_, _, isItem := shown.itemOf(id)
 	switch {
-	case errors.Join(err, panelErr) != nil:
+	case errors.Join(err, recordErr) != nil:
 		failed(w)
+	case isItem:
+		draw(w, r, http.StatusOK, record, setupBeside(p, shown), besidePanel(templ.NopComponent))
 	case fromPopup && found:
-		draw(w, r, http.StatusOK, popupClosed(), setupBeside(p, shown), besidePanel(panel))
+		draw(w, r, http.StatusOK, popupClosed(), setupBeside(p, shown), besidePanel(record))
 	case fromPopup:
 		draw(w, r, http.StatusOK, popupClosed(), setupBeside(p, shown))
 	case found:
-		draw(w, r, http.StatusOK, panel, setupBeside(p, shown))
+		draw(w, r, http.StatusOK, record, setupBeside(p, shown))
 	default:
 		draw(w, r, http.StatusOK, setupBeside(p, shown))
 	}

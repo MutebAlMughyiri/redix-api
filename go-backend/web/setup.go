@@ -24,6 +24,9 @@ const (
 // (redix-api #196 R12). A constant of our own, holding no person's data.
 const popupFollows = `if (event.detail.target !== this) return; if (!this.hasChildNodes()) { if (this.open) this.close() } else if (!this.open) this.showModal()`
 
+// closePopup closes the popup it is pressed in, as Escape does: its ✕ and Cancel. A constant of our own, holding no person's data.
+const closePopup = `this.closest('dialog').close()`
+
 // shaper is r's page for whoever shapes the project open in it, ok false once the answer says why not: 404 with no project open or a form that
 // cannot be read, and without ManageStructure 404 to a page asked for and 403 to a change.
 func (s site) shaper(w http.ResponseWriter, r *http.Request) (p page, ok bool) {

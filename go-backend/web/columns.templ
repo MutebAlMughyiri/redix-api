@@ -235,7 +235,7 @@ templ columnRemoval(p page, column structure.Column, question []string, answer s
 			@saidRefused(p, "column.removeForm", answer)
 			<span id="column.removeActions" class="details-actions">
 				<button id="column.removeConfirm" class="primary small" type="submit">{ p.words.Of("swipe.remove") }</button>
-				<button id="column.removeCancel" class="quiet-button" type="button" hx-on:click="this.closest('dialog').close()">{ p.words.Of("common.cancel") }</button>
+				<button id="column.removeCancel" class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(closePopup) }>{ p.words.Of("common.cancel") }</button>
 			</span>
 		</form>
 	}

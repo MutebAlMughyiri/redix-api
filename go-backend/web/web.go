@@ -159,7 +159,7 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("POST /user/{id}/permission/{permission}", s.keepPermission)
 	mux.HandleFunc("POST /user/{id}/tables", s.keepTables)
 	mux.HandleFunc("POST /permission-request/withdraw", s.withdrawRequest)
-	mux.HandleFunc("GET /details/structure/{kind}/{id}", s.structureDetails)
+	mux.HandleFunc("GET /details/structure/category/{id}", s.structureDetails)
 	mux.HandleFunc("GET /popup/structure/{kind}/{id}", s.structurePopup)
 	mux.HandleFunc("POST /structure/{kind}/{id}/{action}", s.keepStructure)
 	mux.HandleFunc("POST /structure/reorder", s.reorderStructure)

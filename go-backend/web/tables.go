@@ -162,7 +162,7 @@ func untickWarnings(c changes.Change, p page, asked tableAsked, typed tableTyped
 }
 
 // keepTable keeps New table (POST /table/{item}/new/add), its Edit (…/{id}/edit) or its deletion (…/{id}/delete) through the rule the app's route runs,
-// in one change, and closes the popup, the setup page and the item's panel beside it. An Edit unticking columns whose values some entries hold is
+// in one change, and draws the item's popup again in its place, the setup page beside it. An Edit unticking columns whose values some entries hold is
 // asked first, once, with what it takes (G1). Refused, the popup says why, as typed. 404 for an action there is none of.
 func (s site) keepTable(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
@@ -219,7 +219,7 @@ func (s site) keepTable(w http.ResponseWriter, r *http.Request) {
 // errAskedFirst rolls back an Edit that waits for its question to be answered (G1); it is never an answer.
 var errAskedFirst = errors.New("asked first")
 
-// reorderTables keeps the order a drag or Alt+Up and Alt+Down left an item's tables in, in its panel (POST /table/{item}/reorder), through
+// reorderTables keeps the order a drag or Alt+Up and Alt+Down left an item's tables in, in its popup (POST /table/{item}/reorder), through
 // structure.ReorderTables (redix-api #174 D1), and draws the setup page again, its chips in the new order; refused, it says why above the rows.
 func (s site) reorderTables(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)

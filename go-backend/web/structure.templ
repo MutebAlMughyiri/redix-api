@@ -51,8 +51,8 @@ templ categoriesList(p page, shown structureShown, refusal string) {
 	}
 }
 
-// lineRow is a line of Main categories: a main category, its name strong, with how many items it holds or that it is disabled; or an item standing
-// alone, said so (G12). Clicked, it opens in the details panel.
+// lineRow is a line of Main categories: a main category, its name strong, with how many items it holds or that it is disabled, opening in the
+// details panel; or an item standing alone, said so (G12), opening in the popup as on Items (the owner, 7 Dec 2026).
 templ lineRow(p page, line structure.LineView, moves bool) {
 	<tr
 		id={ "categories.line." + line.ID.String() }
@@ -64,11 +64,12 @@ templ lineRow(p page, line structure.LineView, moves bool) {
 		tabindex="0"
 		aria-selected="false"
 		if line.StandsAlone {
-			hx-get={ "/details/structure/item/" + line.ID.String() }
+			hx-get={ "/popup/structure/item/" + line.ID.String() }
+			hx-target={ popupTarget }
 		} else {
 			hx-get={ "/details/structure/category/" + line.ID.String() }
+			hx-target={ panelTarget }
 		}
-		hx-target={ panelTarget }
 	>
 		<td id={ "categories.cell." + line.ID.String() }>
 			if moves {
@@ -159,7 +160,7 @@ templ itemGroups(p page, shown structureShown, isRevenue bool) {
 	}
 }
 
-// itemRow is an item of Items: its name with how many tables it has or that it is disabled, opening in the details panel; then its tables, a chip
+// itemRow is an item of Items: its name with how many tables it has or that it is disabled, opening in the popup; then its tables, a chip
 // each opening its popup, and New table, for whoever may shape the structure (R3, R5).
 templ itemRow(p page, item structure.ItemView, moves bool) {
 	<tr
@@ -171,8 +172,8 @@ templ itemRow(p page, item structure.ItemView, moves bool) {
 		}
 		tabindex="0"
 		aria-selected="false"
-		hx-get={ "/details/structure/item/" + item.ID.String() }
-		hx-target={ panelTarget }
+		hx-get={ "/popup/structure/item/" + item.ID.String() }
+		hx-target={ popupTarget }
 	>
 		<td id={ "items.cell." + item.ID.String() }>
 			if moves {
@@ -233,70 +234,72 @@ templ categoryPanel(p page, category structure.LineView, answer said) {
 	}
 }
 
-// itemPanel is an item in the details panel: its side, its main category and its tables in the order its sheet prints them, each with whether it is a
-// contract and what remains of it and how many approved entries it holds, opening its popup and moving by dragging; why its change was refused; for
-// whoever may shape the structure, New table, Rename, Change side and Main category in the popup, the table percentages ticked as the item keeps them,
-// and Disable or Enable, as the app's row menu offers them.
-templ itemPanel(p page, item structure.ItemView, line structure.LineView, tables []entries.ItemTableView, answer said) {
-	@panelHead(p, "item", item.Name) {
-		if p.mayShape() {
-			<button id="categories.newTable" class="quiet-button" type="button" hx-get={ "/popup/table/" + item.ID.String() + "/new" } hx-target={ popupTarget }>{ p.words.Of("tables.new") }</button>
-			@itemMenu(p, item, "rename", "categories.rename")
-			@itemMenu(p, item, "side", "categories.changeSide")
-			@itemMenu(p, item, "category", "categories.mainCategory")
-			if item.IsActive {
-				<button id="categories.disableItem" class="quiet-button" type="button" hx-post={ "/structure/item/" + item.ID.String() + "/disable" } hx-target={ panelTarget }>{ p.words.Of("categories.disable") }</button>
-			} else {
-				<button id="categories.enableItem" class="quiet-button" type="button" hx-post={ "/structure/item/" + item.ID.String() + "/enable" } hx-target={ panelTarget }>{ p.words.Of("categories.enable") }</button>
-			}
-		}
-	}
-	<dl id="item.facts" class="facts">
-		<dt id="item.side.label">{ p.words.Of("categories.side") }</dt>
-		<dd id="item.side">{ p.words.Of(sideWord(item.Type.IsRevenue())) }</dd>
-		<dt id="item.category.label">{ p.words.Of("categories.mainCategory") }</dt>
-		<dd id="item.category">
-			if line.StandsAlone {
-				{ p.words.Of("categories.standsAlone") }
-			} else {
-				{ line.Name }
-			}
-		</dd>
-	</dl>
-	@saidRefused(p, "item", answer)
-	<p id="item.tables.heading" class="section-title">{ p.words.Of("categories.tables") }</p>
-	if p.mayShape() && len(tables) > 1 {
-		<p id="item.tables.hint" class="hint">{ p.words.Of("categories.tablesHint") }</p>
-	}
-	<ul
-		id="item.tables"
-		class="panel-list"
-		data-reorder={ "/table/" + item.ID.String() + "/reorder" }
-		hx-on:keydown={ templ.JSUnsafeFuncCall(reorderRows) }
-		hx-on:dragstart={ templ.JSUnsafeFuncCall(reorderRows) }
-		hx-on:dragover={ templ.JSUnsafeFuncCall(reorderRows) }
-		hx-on:drop={ templ.JSUnsafeFuncCall(reorderRows) }
-		hx-on:dragend={ templ.JSUnsafeFuncCall(reorderRows) }
-	>
-		for _, table := range tables {
-			<li
-				id={ "item.table." + table.ID.String() }
-				data-id={ table.ID.String() }
-				if p.mayShape() {
-					draggable="true"
+// itemPopup is an item in the popup, its name the title, never in the details panel, so Items keeps its whole width (the owner, 7 Dec 2026): its
+// side, its main category and its tables in the order its sheet prints them, each with whether it is a contract and what remains of it and how many
+// approved entries it holds, opening its own popup and moving by dragging; why its change was refused; for whoever may shape the structure, New
+// table, Rename, Change side and Main category in its ⋮, the table percentages ticked as the item keeps them, and Disable or Enable.
+templ itemPopup(p page, item structure.ItemView, line structure.LineView, tables []entries.ItemTableView, answer said) {
+	<div id="item.popup" class="popup-frame">
+		@recordHead(p, "item", item.Name, closePopup) {
+			if p.mayShape() {
+				<button id="categories.newTable" class="quiet-button" type="button" hx-get={ "/popup/table/" + item.ID.String() + "/new" } hx-target={ popupTarget }>{ p.words.Of("tables.new") }</button>
+				@itemMenu(p, item, "rename", "categories.rename")
+				@itemMenu(p, item, "side", "categories.changeSide")
+				@itemMenu(p, item, "category", "categories.mainCategory")
+				if item.IsActive {
+					<button id="categories.disableItem" class="quiet-button" type="button" hx-post={ "/structure/item/" + item.ID.String() + "/disable" } hx-target={ popupTarget }>{ p.words.Of("categories.disable") }</button>
+				} else {
+					<button id="categories.enableItem" class="quiet-button" type="button" hx-post={ "/structure/item/" + item.ID.String() + "/enable" } hx-target={ popupTarget }>{ p.words.Of("categories.enable") }</button>
 				}
-			>
-				<button id={ "item.table." + table.ID.String() + ".open" } class="quiet-button" type="button" hx-get={ "/popup/table/" + item.ID.String() + "/" + table.ID.String() } hx-target={ popupTarget } disabled?={ !p.mayShape() }>{ table.Name }</button>
-				<small id={ "item.table." + table.ID.String() + ".line" } class="hint">{ tableLine(p, table) }</small>
-			</li>
+			}
 		}
-	</ul>
-	if p.mayShape() {
-		<label id="categories.tablePercentages" class="tick">
-			<input id="categories.tablePercentages.input" type="checkbox" name="held" value="on" checked?={ item.ShowsTablePercentages } hx-post={ "/structure/item/" + item.ID.String() + "/percentages" } hx-target={ panelTarget }/>
-			<span id="categories.tablePercentages.label">{ p.words.Of("categories.tablePercentages") }</span>
-		</label>
-	}
+		<dl id="item.facts" class="facts">
+			<dt id="item.side.label">{ p.words.Of("categories.side") }</dt>
+			<dd id="item.side">{ p.words.Of(sideWord(item.Type.IsRevenue())) }</dd>
+			<dt id="item.category.label">{ p.words.Of("categories.mainCategory") }</dt>
+			<dd id="item.category">
+				if line.StandsAlone {
+					{ p.words.Of("categories.standsAlone") }
+				} else {
+					{ line.Name }
+				}
+			</dd>
+		</dl>
+		@saidRefused(p, "item", answer)
+		<p id="item.tables.heading" class="section-title">{ p.words.Of("categories.tables") }</p>
+		if p.mayShape() && len(tables) > 1 {
+			<p id="item.tables.hint" class="hint">{ p.words.Of("categories.tablesHint") }</p>
+		}
+		<ul
+			id="item.tables"
+			class="panel-list"
+			data-reorder={ "/table/" + item.ID.String() + "/reorder" }
+			hx-on:keydown={ templ.JSUnsafeFuncCall(reorderRows) }
+			hx-on:dragstart={ templ.JSUnsafeFuncCall(reorderRows) }
+			hx-on:dragover={ templ.JSUnsafeFuncCall(reorderRows) }
+			hx-on:drop={ templ.JSUnsafeFuncCall(reorderRows) }
+			hx-on:dragend={ templ.JSUnsafeFuncCall(reorderRows) }
+		>
+			for _, table := range tables {
+				<li
+					id={ "item.table." + table.ID.String() }
+					data-id={ table.ID.String() }
+					if p.mayShape() {
+						draggable="true"
+					}
+				>
+					<button id={ "item.table." + table.ID.String() + ".open" } class="quiet-button" type="button" hx-get={ "/popup/table/" + item.ID.String() + "/" + table.ID.String() } hx-target={ popupTarget } disabled?={ !p.mayShape() }>{ table.Name }</button>
+					<small id={ "item.table." + table.ID.String() + ".line" } class="hint">{ tableLine(p, table) }</small>
+				</li>
+			}
+		</ul>
+		if p.mayShape() {
+			<label id="categories.tablePercentages" class="tick">
+				<input id="categories.tablePercentages.input" type="checkbox" name="held" value="on" checked?={ item.ShowsTablePercentages } hx-post={ "/structure/item/" + item.ID.String() + "/percentages" } hx-target={ popupTarget }/>
+				<span id="categories.tablePercentages.label">{ p.words.Of("categories.tablePercentages") }</span>
+			</label>
+		}
+	</div>
 }
 
 // itemMenu is an item's action that opens a form of it in the popup.

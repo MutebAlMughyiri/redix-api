@@ -12,7 +12,7 @@ templ popup(p page, id, title string) {
 	<div id={ id + ".popup" } class="popup-frame">
 		<div class="details-head">
 			<h3 id={ id + ".popupTitle" }>{ title }</h3>
-			<button id={ id + ".popupClose" } class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click="this.closest('dialog').close()">✕</button>
+			<button id={ id + ".popupClose" } class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click={ templ.JSUnsafeFuncCall(closePopup) }>✕</button>
 		</div>
 		{ children... }
 	</div>
@@ -55,7 +55,7 @@ templ askedFirst(p page, id, target, path, back string, question ...string) {
 templ popupActions(p page, id, save string) {
 	<span id={ id + ".formActions" } class="details-actions">
 		<button id={ id + ".save" } class="primary small" type="submit">{ save }</button>
-		<button id={ id + ".cancel" } class="quiet-button" type="button" hx-on:click="this.closest('dialog').close()">{ p.words.Of("common.cancel") }</button>
+		<button id={ id + ".cancel" } class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(closePopup) }>{ p.words.Of("common.cancel") }</button>
 	</span>
 }
 
