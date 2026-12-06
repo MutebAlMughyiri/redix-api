@@ -53,15 +53,13 @@ type ColumnChoice struct {
 }
 
 type Contract struct {
-	ID          uuid.UUID
-	ProjectID   uuid.UUID
-	SupplierID  uuid.UUID
-	Value       fixed.Number
-	IsOpenValue bool
-	UnitPrice   fixed.Number
-	Quantity    fixed.Number
-	Notes       string
-	IsActive    bool
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	Value     fixed.Number
+	UnitPrice fixed.Number
+	Quantity  fixed.Number
+	Notes     string
+	IsActive  bool
 }
 
 type Device struct {

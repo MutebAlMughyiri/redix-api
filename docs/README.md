@@ -40,13 +40,13 @@ Numbered in build order; the same number in the app's documentation is the same 
 | [UC-017](use-cases/UC-017-suppliers.md) | Keep a project's supplier register, with one VAT number to one supplier | Finance changes; everyone with access reads |
 | [UC-018](use-cases/UC-018-search-suppliers.md) | Find a supplier by name or VAT number while entering an expense | Everyone with access |
 | [UC-019](use-cases/UC-019-quick-add-supplier.md) | Add a missing supplier from the field, pending approval | Finance and Field |
-| [UC-020](use-cases/UC-020-contracts.md) | Record what each contractor was promised, to follow paid and remaining | Finance changes; everyone with access reads |
+| [UC-020](use-cases/UC-020-contracts.md) | Record what each contract promises, to follow paid and remaining | Finance changes; everyone with access reads |
 | [UC-021](use-cases/UC-021-attachments.md) | Keep an invoice's picture or PDF, or a contract's document, and serve it only to people with access to the project | Finance and Field keep; everyone with access reads |
 | [UC-022](use-cases/UC-022-purchase-expense.md) | Record a purchase in the ledger, its figures computed as the accountant computes them | Finance and Field |
 | [UC-023](use-cases/UC-023-duplicate-invoice.md) | Retired: an expense has no bill number to repeat (redix-api #96) | Nobody |
 | [UC-025](use-cases/UC-025-expense-without-invoice.md) | Retired: every expense's file is optional, so none needs a reason (redix-api #96) | Nobody |
 | [UC-026](use-cases/UC-026-credit-note.md) | Record money coming back: a credit note, or a deduction | Finance and Field |
-| [UC-027](use-cases/UC-027-contractor-payment.md) | Pay a contractor against a contract, and keep its remaining right | Finance and Field |
+| [UC-027](use-cases/UC-027-contractor-payment.md) | Pay against a contract, and keep its remaining right | Finance and Field |
 | [UC-028](use-cases/UC-028-submit-entry.md) | Read an entry, and send a draft for approval | Finance and Field; everyone with access reads |
 | [UC-029](use-cases/UC-029-offline-uploads.md) | Take an entry sent from a phone exactly once, however often it is retried | The app, on its own |
 | [UC-030](use-cases/UC-030-sync.md) | Send a phone what it keeps to work without a network | The app, for anyone who reads the project |

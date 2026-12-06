@@ -88,7 +88,7 @@ func Approve(c changes.Change, entry store.Entry, approvedAt moment.Moment) erro
 	return approveItsSupplier(c, entry)
 }
 
-// approveItsSupplier approves the supplier of the entry - its own, or its contract's contractor - when it waits (AC-44.1).
+// approveItsSupplier approves the supplier of the entry when it waits (AC-44.1); a contract's payment names none (redix-api #197).
 func approveItsSupplier(c changes.Change, entry store.Entry) error {
 	supplierID, err := supplierIDOf(c, entry)
 	if err != nil || supplierID == uuid.Nil {
@@ -106,7 +106,7 @@ func approveItsSupplier(c changes.Change, entry store.Entry) error {
 	return c.Record(history.Update, "Suppliers", after.ID, map[string]any{"Status": before.Status}, map[string]any{"Status": after.Status})
 }
 
-// supplierIDOf is the supplier entry names - its own, or a contractor payment's contractor - read from the entry's own rows rather than
+// supplierIDOf is the supplier entry names, read from the entry's own rows rather than
 // every pending entry's facts, so approving many grows with them alone (findings row 348); uuid.Nil for an entry that names none.
 func supplierIDOf(c changes.Change, entry store.Entry) (uuid.UUID, error) {
 	suppliers, err := c.Q.SuppliersOfEntry(c.Ctx, entry.ID)

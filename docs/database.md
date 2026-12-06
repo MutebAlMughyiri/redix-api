@@ -598,7 +598,7 @@ Other indexes: `category_id`.
 
 ### item_tables
 
-The tables of each item, named ones and contracts in one list, in the order its sheet prints them (redix-api #193 R22); the columns each ticks are rows of `table_columns` (#196 R3). A table with no name shows its item's (R30); a contract's has none and shows its contractor's. An entry is in one table, so a table holding any is never deleted (G16).
+The tables of each item, named ones and contracts in one list, in the order its sheet prints them (redix-api #193 R22); the columns each ticks are rows of `table_columns` (#196 R3). A table with no name shows its item's (R30), a contract's too (redix-api #197 R4). An entry is in one table, so a table holding any is never deleted (G16).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
@@ -703,7 +703,7 @@ Other indexes: `account_id`.
 
 ## Suppliers, contracts and files
 
-Who a project buys from, what its contractors were promised, and the files it keeps.
+Who a project buys from, what its contracts promise, and the files it keeps.
 
 ```mermaid
 erDiagram
@@ -711,7 +711,6 @@ erDiagram
     users ||--o{ suppliers : "created_by_user_id"
     item_tables ||--o| contracts : "id"
     projects ||--o{ contracts : "project_id"
-    suppliers ||--o{ contracts : "supplier_id"
     attachments ||--o{ contract_attachments : "attachment_id"
     contracts ||--o{ contract_attachments : "contract_id"
     projects ||--o{ attachments : "project_id"
@@ -744,15 +743,13 @@ Other indexes: `created_by_user_id`; `project_id, name`; `status`.
 
 ### contracts
 
-What each project's contractors were promised (FR-07): a table ticked «عقد» (redix-api #193 R24), whose item, place and columns its row of `item_tables` holds.
+What each project's contracts promise (FR-07): a table ticked «عقد» (redix-api #193 R24), whose name, item, place and columns its row of `item_tables` holds. It names no contractor, and a value of 0 is one with no value set yet (redix-api #197 R5, migration 00052).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK FK | `item_tables.id` |
 | project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| supplier_id | TEXT (UUID) | not null | FK | `suppliers.id` |
 | value | INTEGER (money, in ten-thousandths) | not null |  |  |
-| is_open_value | INTEGER (0 or 1) | not null |  |  |
 | unit_price | INTEGER (money, in ten-thousandths) | not null |  |  |
 | quantity | INTEGER (money, in ten-thousandths) | not null |  |  |
 | notes | TEXT (at most 1000) | not null |  |  |
@@ -760,7 +757,7 @@ What each project's contractors were promised (FR-07): a table ticked «عقد»
 
 Unique: the key only.
 
-Other indexes: `project_id`; `supplier_id`.
+Other indexes: `project_id`.
 
 ### contract_attachments
 
@@ -905,7 +902,6 @@ The supplier of an entry, a row only when it names one.
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | entry_id | TEXT (UUID) | not null | PK FK | `entries.id` |
-| supplier_id | TEXT (UUID) | not null | FK | `suppliers.id` |
 
 Unique: the key only.
 

@@ -30,7 +30,7 @@ One change, `changes.Writer.Run`, holds everything in one transaction; a refusal
 | A bank account | `accounts.Add` | Added; a cash custody belongs to a person of one project and is never added (D12) |
 | A payment method | `settings.AddPaymentMethod`, paying from the accounts it names that the project has (D13) | Added |
 | A supplier | `suppliers.Add`, with the item it is usually paid for | Added |
-| A contract's payments | `contracts.CreateTable`; its contractor is the table's name, a supplier added when missing, its value `contractAmount`, an open value when empty | Added (D6) |
+| A contract's payments | `contracts.Add`, named by the table's name, its value `contractAmount`, none set when it holds no number; it adds no supplier (redix-api #197 R7) | Added (D6) |
 | A row | `entries.Record`, telling no decider, then `entries.Approve` in the caller's name; it counts as approved from the file's report time, while its History lines keep the moment of the import (D7, D12). The rows are recorded by their date, then in the file's order, so each takes its «رقم القيد» in the calendar's order (redix-api #128 D6) | - |
 | The actual balances | `accounts.Enter`: one reconciliation, a difference staying visible (D8) | An account the project lacks is `accountNotInProject` (D6); a balance that is not an amount is `invalidAmount` under the reconciliation's words, naming its account (#125) |
 | The report | `reports.Issue` with the file's number and time; none for a file with none (D9) | A number the project issued already is `reportAlreadyIssued`, found before anything is saved |

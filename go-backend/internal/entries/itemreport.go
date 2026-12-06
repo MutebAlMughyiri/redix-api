@@ -251,7 +251,7 @@ func (r ItemReports) tableOf(table structure.Table) (TableReport, error) {
 	printed := printedOf(columns)
 	contract, paid := r.contracts[table.ID], r.money[table.ID].Paid
 	report := TableReport{ID: table.ID, Kind: table.Kind, Name: table.Title, Columns: r.g.viewsOf(printed), AmountName: amountNameOf(columns),
-		Value: contract.Value, IsOpenValue: contract.IsOpenValue, Paid: paid, Remaining: contracts.Remaining(contract, paid),
+		Value: contract.Value, IsOpenValue: table.Kind == structure.ContractTable && contracts.IsOpen(contract), Paid: paid, Remaining: contracts.Remaining(contract, paid),
 		IsOverrun: contracts.Overrun(contract, paid)}
 	for _, entry := range r.approvedOldestFirst {
 		if r.known.tableOf(entry).ID != table.ID {

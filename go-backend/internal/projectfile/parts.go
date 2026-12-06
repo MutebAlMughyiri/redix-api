@@ -359,8 +359,8 @@ const unknownColumn = "unknownColumn"
 // tableOwners is who takes a table of each kind.
 var tableOwners = map[structure.TableKind]Owner{structure.NamedTable: OwnerStructure, structure.ContractTable: OwnerContract}
 
-// addTables adds the tables of items the project lacks, each through its owner - a named table, or a contract with the contractor it is named for (D6)
-// -, and is every table of the file with the project's. One its owner refuses is listed, and its rows with it.
+// addTables adds the tables of items the project lacks, each through its owner - a named table, or a contract (D6) -, and is every table of the file
+// with the project's. One its owner refuses is listed, and its rows with it.
 //
 //apidoc:gathers
 func (i *importing) addTables(items []placed) ([]place, error) {
@@ -390,8 +390,8 @@ func (i *importing) addTables(items []placed) ([]place, error) {
 }
 
 // tableOf finds the table of the project at is, or adds it through its owner, ticking the columns the file names - unknownColumn for one neither
-// the file nor the project holds -, and says whether it was added. A contract's contractor is added as a supplier when the project lacks one of that name,
-// the contract for the value agreed, an open value when the file holds none (D6).
+// the file nor the project holds -, and says whether it was added. A contract is added under its table's name for the value agreed, none set when the
+// file holds no number (D6, redix-api #197).
 //
 //apidoc:gathers
 func (i *importing) tableOf(at *place) (added bool, err error) {
@@ -409,14 +409,11 @@ func (i *importing) tableOf(at *place) (added bool, err error) {
 		return false, err
 	}
 	if at.table.Kind == structure.ContractTable {
-		if err := i.addSupplier(suppliers.Request{Name: name}, false); err != nil {
-			return false, err
-		}
-		var terms contracts.Terms
+		terms := contracts.Terms{Name: name}
 		if json.Unmarshal(at.table.ContractAmount, &terms.Value) != nil {
-			terms.IsOpenValue, terms.Value = true, 0
+			terms.Value = 0
 		}
-		at.tableID, err = contracts.Add(i.c, i.suppliers[name], at.item.ID, ticked, terms)
+		at.tableID, err = contracts.Add(i.c, at.item.ID, ticked, terms)
 		return true, err
 	}
 	item, err := structure.ItemIn(i.c, at.item.ID)

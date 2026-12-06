@@ -166,22 +166,6 @@ func (q *Queries) AccountsUsed(ctx context.Context, projectID uuid.UUID) ([]uuid
 	return items, nil
 }
 
-const activeSupplierExists = `-- name: ActiveSupplierExists :one
-SELECT EXISTS (SELECT 1 FROM suppliers WHERE id = ?1 AND project_id = ?2 AND is_active = 1)
-`
-
-type ActiveSupplierExistsParams struct {
-	ID        uuid.UUID
-	ProjectID uuid.UUID
-}
-
-func (q *Queries) ActiveSupplierExists(ctx context.Context, arg ActiveSupplierExistsParams) (bool, error) {
-	row := q.queryRow(ctx, q.activeSupplierExistsStmt, activeSupplierExists, arg.ID, arg.ProjectID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const addAttachment = `-- name: AddAttachment :exec
 INSERT INTO attachments (id, project_id, storage_path, file_name, content_type, size_bytes, sha256, uploaded_by_user_id, uploaded_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -1318,7 +1302,7 @@ func (q *Queries) ContractMoney(ctx context.Context, arg ContractMoneyParams) ([
 }
 
 const contractOf = `-- name: ContractOf :one
-SELECT contracts.id, contracts.project_id, contracts.supplier_id, contracts.value, contracts.is_open_value, contracts.unit_price, contracts.quantity, contracts.notes, contracts.is_active, item_tables.id, item_tables.item_id, item_tables.name, item_tables.sort_order FROM contracts JOIN item_tables ON item_tables.id = contracts.id
+SELECT contracts.id, contracts.project_id, contracts.value, contracts.unit_price, contracts.quantity, contracts.notes, contracts.is_active, item_tables.id, item_tables.item_id, item_tables.name, item_tables.sort_order FROM contracts JOIN item_tables ON item_tables.id = contracts.id
 WHERE contracts.id = ?1 AND contracts.project_id = ?2
 `
 
@@ -1339,9 +1323,7 @@ func (q *Queries) ContractOf(ctx context.Context, arg ContractOfParams) (Contrac
 	err := row.Scan(
 		&i.Contract.ID,
 		&i.Contract.ProjectID,
-		&i.Contract.SupplierID,
 		&i.Contract.Value,
-		&i.Contract.IsOpenValue,
 		&i.Contract.UnitPrice,
 		&i.Contract.Quantity,
 		&i.Contract.Notes,
@@ -1356,22 +1338,21 @@ func (q *Queries) ContractOf(ctx context.Context, arg ContractOfParams) (Contrac
 
 const contractsOf = `-- name: ContractsOf :many
 
-SELECT contracts.id, contracts.project_id, contracts.supplier_id, contracts.value, contracts.is_open_value, contracts.unit_price, contracts.quantity, contracts.notes, contracts.is_active, item_tables.id, item_tables.item_id, item_tables.name, item_tables.sort_order, suppliers.name AS supplier_name, items.name AS item_name
-FROM contracts JOIN item_tables ON item_tables.id = contracts.id JOIN suppliers ON suppliers.id = contracts.supplier_id
-    JOIN items ON items.id = item_tables.item_id
+SELECT contracts.id, contracts.project_id, contracts.value, contracts.unit_price, contracts.quantity, contracts.notes, contracts.is_active, item_tables.id, item_tables.item_id, item_tables.name, item_tables.sort_order, CAST(COALESCE(NULLIF(item_tables.name, ''), items.name) AS TEXT) AS name, items.name AS item_name
+FROM contracts JOIN item_tables ON item_tables.id = contracts.id JOIN items ON items.id = item_tables.item_id
 WHERE contracts.project_id = ? ORDER BY contracts.id
 `
 
 type ContractsOfRow struct {
-	Contract     Contract
-	ItemTable    ItemTable
-	SupplierName string
-	ItemName     string
+	Contract  Contract
+	ItemTable ItemTable
+	Name      string
+	ItemName  string
 }
 
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
-// A project's contracts, disabled ones included, each with its contractor's and its item's names and its table.
+// A project's contracts, disabled ones included, each with its table, the name it shows - its item's when it has none (R30) - and its item's.
 func (q *Queries) ContractsOf(ctx context.Context, projectID uuid.UUID) ([]ContractsOfRow, error) {
 	rows, err := q.query(ctx, q.contractsOfStmt, contractsOf, projectID)
 	if err != nil {
@@ -1384,9 +1365,7 @@ func (q *Queries) ContractsOf(ctx context.Context, projectID uuid.UUID) ([]Contr
 		if err := rows.Scan(
 			&i.Contract.ID,
 			&i.Contract.ProjectID,
-			&i.Contract.SupplierID,
 			&i.Contract.Value,
-			&i.Contract.IsOpenValue,
 			&i.Contract.UnitPrice,
 			&i.Contract.Quantity,
 			&i.Contract.Notes,
@@ -1395,7 +1374,7 @@ func (q *Queries) ContractsOf(ctx context.Context, projectID uuid.UUID) ([]Contr
 			&i.ItemTable.ItemID,
 			&i.ItemTable.Name,
 			&i.ItemTable.SortOrder,
-			&i.SupplierName,
+			&i.Name,
 			&i.ItemName,
 		); err != nil {
 			return nil, err
@@ -1415,7 +1394,7 @@ const contractsWithPayments = `-- name: ContractsWithPayments :many
 SELECT DISTINCT contracts.id FROM contracts JOIN entry_tables ON entry_tables.table_id = contracts.id WHERE contracts.project_id = ?
 `
 
-// The contracts any payment names, whatever became of it: their contractor and item then stay.
+// The contracts any payment names, whatever became of it: their item then stays.
 func (q *Queries) ContractsWithPayments(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.query(ctx, q.contractsWithPaymentsStmt, contractsWithPayments, projectID)
 	if err != nil {
@@ -4572,30 +4551,26 @@ func (q *Queries) SaveColumnChoice(ctx context.Context, arg SaveColumnChoicePara
 }
 
 const saveContract = `-- name: SaveContract :exec
-INSERT INTO contracts (id, project_id, supplier_id, value, is_open_value, unit_price, quantity, notes, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET supplier_id = excluded.supplier_id, value = excluded.value, is_open_value = excluded.is_open_value,
-    unit_price = excluded.unit_price, quantity = excluded.quantity, notes = excluded.notes, is_active = excluded.is_active
+INSERT INTO contracts (id, project_id, value, unit_price, quantity, notes, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET value = excluded.value, unit_price = excluded.unit_price, quantity = excluded.quantity, notes = excluded.notes,
+    is_active = excluded.is_active
 `
 
 type SaveContractParams struct {
-	ID          uuid.UUID
-	ProjectID   uuid.UUID
-	SupplierID  uuid.UUID
-	Value       fixed.Number
-	IsOpenValue bool
-	UnitPrice   fixed.Number
-	Quantity    fixed.Number
-	Notes       string
-	IsActive    bool
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	Value     fixed.Number
+	UnitPrice fixed.Number
+	Quantity  fixed.Number
+	Notes     string
+	IsActive  bool
 }
 
 func (q *Queries) SaveContract(ctx context.Context, arg SaveContractParams) error {
 	_, err := q.exec(ctx, q.saveContractStmt, saveContract,
 		arg.ID,
 		arg.ProjectID,
-		arg.SupplierID,
 		arg.Value,
-		arg.IsOpenValue,
 		arg.UnitPrice,
 		arg.Quantity,
 		arg.Notes,
@@ -5096,11 +5071,9 @@ func (q *Queries) SuppliersOf(ctx context.Context, arg SuppliersOfParams) ([]Sup
 
 const suppliersOfEntry = `-- name: SuppliersOfEntry :many
 SELECT entry_suppliers.supplier_id FROM entry_suppliers WHERE entry_suppliers.entry_id = ?1
-UNION ALL
-SELECT contracts.supplier_id FROM entry_tables JOIN contracts ON contracts.id = entry_tables.table_id WHERE entry_tables.entry_id = ?1
 `
 
-// The supplier an entry names - its own, or its contract's contractor -; none for an entry that names none.
+// The supplier an entry names; none for an entry that names none, as a contract's payment (redix-api #197).
 func (q *Queries) SuppliersOfEntry(ctx context.Context, entryID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.query(ctx, q.suppliersOfEntryStmt, suppliersOfEntry, entryID)
 	if err != nil {
@@ -5194,10 +5167,10 @@ func (q *Queries) TableOfEntry(ctx context.Context, entryID uuid.UUID) (uuid.UUI
 }
 
 const tablesOf = `-- name: TablesOf :many
-SELECT item_tables.id, item_tables.item_id, item_tables.name, item_tables.sort_order, CAST(COALESCE(suppliers.name, NULLIF(item_tables.name, ''), items.name) AS TEXT) AS title, CAST(contracts.id IS NOT NULL AS INTEGER) AS kind,
+SELECT item_tables.id, item_tables.item_id, item_tables.name, item_tables.sort_order, CAST(COALESCE(NULLIF(item_tables.name, ''), items.name) AS TEXT) AS title, CAST(contracts.id IS NOT NULL AS INTEGER) AS kind,
     CAST(COALESCE(contracts.is_active, 1) AS INTEGER) AS is_active
 FROM item_tables JOIN items ON items.id = item_tables.item_id
-    LEFT JOIN contracts ON contracts.id = item_tables.id LEFT JOIN suppliers ON suppliers.id = contracts.supplier_id
+    LEFT JOIN contracts ON contracts.id = item_tables.id
 WHERE items.project_id = ? ORDER BY item_tables.sort_order, item_tables.id
 `
 
@@ -5208,8 +5181,8 @@ type TablesOfRow struct {
 	IsActive  int64
 }
 
-// Every table of a project's items, in order (redix-api #193 R22), under the name it shows - a contract its contractor's -, with its kind - 0
-// named, 1 a contract - and whether it takes entries: a contract stopped takes none.
+// Every table of a project's items, in order (redix-api #193 R22), under the name it shows - its item's when it has none (R30) -, with its kind - 0
+// named, 1 a contract (redix-api #197) - and whether it takes entries: a contract stopped takes none.
 func (q *Queries) TablesOf(ctx context.Context, projectID uuid.UUID) ([]TablesOfRow, error) {
 	rows, err := q.query(ctx, q.tablesOfStmt, tablesOf, projectID)
 	if err != nil {

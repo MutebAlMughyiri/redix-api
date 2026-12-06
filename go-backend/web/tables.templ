@@ -7,7 +7,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 )
 
 // tableForm is New table or a table's Edit in the popup (redix-api #196 R3, R5, R7, R8): its name, the item's own when left empty (R30); for an
@@ -39,11 +38,6 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 					<span id="table.contract.label">{ p.words.Of("tables.isContract") }</span>
 				</label>
 				if typed.isContract {
-					@contractorField(p, "table.contractor", "", asked.table.Contract.SupplierName, typed.contractorText, typed.contractor, typed.contractors, redrawsPart("/popup"+asked.path(), "table.contractor"))
-					<label id="table.openValue" class="tick">
-						<input id="table.openValue.input" type="checkbox" name="openValue" value="on" checked?={ typed.isOpenValue }/>
-						<span id="table.openValue.label">{ p.words.Of("contracts.openValue") }</span>
-					</label>
 					<div class="field">
 						<label id="table.value.label" for="table.value">{ p.words.Of("contracts.contractValue") }</label>
 						<input id="table.value" name="value" { moneyField(false)... } value={ typed.value }/>
@@ -119,31 +113,4 @@ templ tableDeletion(p page, asked tableAsked, answer said) {
 			@popupActions(p, "table.deletion", p.words.Of("swipe.remove"))
 		</form>
 	}
-}
-
-// contractorField is the choice of a contract's contractor among the suppliers its search finds; own is what an empty choice keeps, the contract's own
-// contractor, and search what draws the choice again as the search changes.
-templ contractorField(p page, id, ending, own, text string, chosen uuid.UUID, contractors []suppliers.View, search templ.Attributes) {
-	<div class="field">
-		<label id={ id + ".label" } for={ id }>{ p.words.Of("contracts.contractor") }</label>
-		<span id={ id + "Choice" } class="pair">
-			<input
-				id={ id + "Search" }
-				class="search"
-				type="search"
-				name={ "contractorText" + ending }
-				value={ text }
-				placeholder={ p.words.Of("common.search") }
-				aria-label={ p.words.Of("common.search") }
-				hx-trigger="input changed delay:400ms"
-				{ search... }
-			/>
-			<select id={ id } name={ "contractor" + ending }>
-				<option id={ id + ".option.none" } value="">{ own }</option>
-				for _, contractor := range contractors {
-					<option id={ id + ".option." + contractor.ID.String() } value={ contractor.ID.String() } selected?={ contractor.ID == chosen }>{ contractor.Name }</option>
-				}
-			</select>
-		</span>
-	</div>
 }

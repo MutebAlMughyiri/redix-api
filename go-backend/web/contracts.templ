@@ -10,9 +10,9 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 )
 
 // contractsList is Contracts as the app's screen shows them (UC-020): New contract, gray with its reason for whoever may not keep the settings;
@@ -55,7 +55,7 @@ templ contractsList(p page, shown contractsShown) {
 			<table id="contracts.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 				<thead>
 					<tr>
-						<th id="contracts.head.contractor">{ p.words.Of("contracts.contractor") }</th>
+						<th id="contracts.head.name">{ p.words.Of("tables.name") }</th>
 						<th id="contracts.head.item">{ p.words.Of("contracts.item") }</th>
 						<th id="contracts.head.value" class="amount">{ p.words.Of("contracts.value") }</th>
 						<th id="contracts.head.paid" class="amount">{ p.words.Of("contracts.paid") }</th>
@@ -73,7 +73,7 @@ templ contractsList(p page, shown contractsShown) {
 							hx-get={ "/details/contract/" + contract.ID.String() }
 							hx-target="[id='web.details']"
 						>
-							<td id={ "contracts.name." + contract.ID.String() }>{ contract.SupplierName }</td>
+							<td id={ "contracts.name." + contract.ID.String() }>{ contract.Name }</td>
 							<td id={ "contracts.item." + contract.ID.String() }>{ contract.ItemName }</td>
 							<td id={ "contracts.valueOf." + contract.ID.String() } class="amount">{ contractValue(p, contract) }</td>
 							<td id={ "contracts.paid." + contract.ID.String() } class="amount">{ statement.Money(contract.Paid.Number()) }</td>
@@ -91,7 +91,7 @@ templ contractsList(p page, shown contractsShown) {
 // its notes and documents, each handed over (#175 D3), why its change was refused; for whoever keeps the settings, Edit, and Disable
 // or Enable, as the app's card menu offers them; and its report and files, gray until Reports (redix-api #171) opens them.
 templ contractPanel(p page, contract contracts.View, refusal string) {
-	@panelHead(p, "contract", contract.SupplierName) {
+	@panelHead(p, "contract", contract.Name) {
 		if p.mayKeepContracts() {
 			<button id="contracts.edit" class="quiet-button" type="button" hx-get={ "/details/contract/" + contract.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("contracts.edit") }</button>
 			if contract.IsActive {
@@ -146,11 +146,11 @@ templ contractPanel(p page, contract contracts.View, refusal string) {
 	}
 }
 
-// contractForm is New contract or Edit in the details panel, as the app's contract dialog asks it: the item among the expense items and the contractor
-// among the suppliers its search finds - for a contract a payment names, only said -, whether it is of open value, its value, unit price, quantity
-// and notes; and why it could not be kept. On Edit, an empty contractor or item keeps the contract's own. Its table's columns are ticked in the
-// table's popup on Items (redix-api #196 R3).
-templ contractForm(p page, editing contracts.View, typed contractTyped, contractors []suppliers.View, items []structure.LineView, refusal string) {
+// contractForm is New contract or Edit in the details panel, as the app's contract dialog asks it: its name, its table's, the item among the
+// expense items - for a contract a payment names, only said -, its value, empty while none is set, unit price, quantity and notes (redix-api #197);
+// and why it could not be kept. On Edit, an empty item keeps the contract's own. Its table's columns are ticked in the table's popup on Items
+// (redix-api #196 R3).
+templ contractForm(p page, editing contracts.View, typed contractTyped, items []structure.LineView, refusal string) {
 	@panelHead(p, "contract", formTitle(p, editing.ID == uuid.Nil, "contracts.new", "contracts.edit"))
 	<form
 		id="contract.form"
@@ -163,8 +163,12 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, contract
 		hx-encoding="multipart/form-data"
 		hx-target="[id='web.details']"
 	>
+		<div class="field">
+			<label id="contracts.tableName.label" for="contracts.tableName">{ p.words.Of("tables.name") }</label>
+			<input id="contracts.tableName" name="name" maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name }/>
+		</div>
 		if editing.HasPayments {
-			<p id="contracts.parties" class="hint">{ parts(editing.SupplierName, editing.ItemName) }</p>
+			<p id="contracts.parties" class="hint">{ editing.ItemName }</p>
 		} else {
 			<div class="field">
 				<label id="contracts.item.label" for="contracts.item">{ p.words.Of("contracts.item") }</label>
@@ -173,9 +177,7 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, contract
 					@itemOptions("contracts.item", items, typed.item)
 				</select>
 			</div>
-			@contractorField(p, "contracts.contractor", "", editing.SupplierName, typed.contractorText, typed.contractor, contractors, contractorSearch(editing))
 		}
-		<label id="contracts.openValue" class="pick"><input id="contracts.openValue.input" type="checkbox" name="openValue" value="true" checked?={ typed.openValue }/>{ p.words.Of("contracts.openValue") }</label>
 		<div class="field">
 			<label id="contracts.value.label" for="contracts.value">{ p.words.Of("contracts.contractValue") }</label>
 			<input id="contracts.value" name="value" { moneyField(false)... } value={ typed.value }/>

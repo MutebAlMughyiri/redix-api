@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
@@ -225,14 +226,14 @@ templ contractFigures(p page, form entryForm) {
 	<div id="addEntry.figures" class="figures wide">
 		<dl class="facts">
 			<dt id="addEntry.value.label">{ p.words.Of("contracts.value") }</dt>
-			if form.contract.IsOpenValue {
+			if contracts.IsOpen(form.contract) {
 				<dd id="addEntry.value">{ p.words.Of("contracts.open") }</dd>
 			} else {
 				<dd id="addEntry.value" class="money">{ statement.Money(form.contract.Value) }</dd>
 			}
 			<dt id="addEntry.paid.label">{ p.words.Of("contracts.paid") }</dt>
 			<dd id="addEntry.paid" class="money">{ statement.Money(form.standing.Paid.Number()) }</dd>
-			if !form.contract.IsOpenValue {
+			if !contracts.IsOpen(form.contract) {
 				<dt id="addEntry.remaining.label">{ p.words.Of("contractorPayments.remainingAfter") }</dt>
 				<dd id="addEntry.remaining" class={ "money", templ.KV("refused", form.standing.IsOverrun) }>{ statement.Money(form.standing.RemainingAfter.Number()) }</dd>
 			}
@@ -240,7 +241,7 @@ templ contractFigures(p page, form entryForm) {
 		if form.standing.Pending.Number() != 0 {
 			<p id="addEntry.pending" class="hint">{ p.words.Of("contracts.pending") + " " + statement.Money(form.standing.Pending.Number()) }</p>
 		}
-		if !form.contract.IsOpenValue {
+		if !contracts.IsOpen(form.contract) {
 			<progress id="addEntry.progress" class="bar" max="100" value={ form.progress() }></progress>
 		}
 		if form.standing.IsOverrun {

@@ -28,7 +28,7 @@ func shownIn(columns structure.Columns, t structure.Table) []structure.Column {
 	return without(columns[t.ID], structure.Agreement)
 }
 
-// askedIn is the columns of shownIn an entry is asked: all but a contractor payment's supplier, which is its contract's contractor (G9).
+// askedIn is the columns of shownIn an entry is asked: all but a contract payment's supplier, which it never carries (redix-api #197 D1).
 func askedIn(columns structure.Columns, t structure.Table) []structure.Column {
 	if t.Kind == structure.ContractTable {
 		return without(shownIn(columns, t), structure.Supplier)

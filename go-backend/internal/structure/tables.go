@@ -31,9 +31,21 @@ type Ticked struct {
 	IsRequired bool      `json:"isRequired"`
 }
 
-// NextTable is a table of item named name, after the item's tables (AC-46.8), not kept yet: where a named table and a contract each begin.
-func NextTable(item Item, name string) store.ItemTable {
-	return store.ItemTable{ID: uuid.Must(uuid.NewV7()), ItemID: item.ID, Name: name, SortOrder: nextPlace(item.Tables, func(table Table) int64 { return table.SortOrder })}
+// NextTable is a new table of item named name, after the item's tables (AC-46.8), not kept yet, refused as tableName says: where a named table and
+// a contract each begin, a contract named as any table is (redix-api #197).
+func NextTable(item Item, name string) (store.ItemTable, error) {
+	return Placed(item, store.ItemTable{ID: uuid.Must(uuid.NewV7())}, name)
+}
+
+// Placed is table named name in item, refused as tableName says, put after the item's tables when it is not one of them yet: where a table begins,
+// and where a contract amended goes (redix-api #197).
+func Placed(item Item, table store.ItemTable, name string) (store.ItemTable, error) {
+	named, err := tableName(item, table.ID, name)
+	if table.ItemID != item.ID {
+		table.ItemID, table.SortOrder = item.ID, nextPlace(item.Tables, func(table Table) int64 { return table.SortOrder })
+	}
+	table.Name = named
+	return table, err
 }
 
 // TableColumns is the columns of the change's project a table ticking ticked takes, in the project's order: every fixed one whether ticked or not
@@ -84,18 +96,14 @@ func later(a, b Table) Table {
 }
 
 // tableName is the name kept for tableID of item when name is typed: none for the item's own, which a table without a name shows, whatever the item is
-// called (R30); invalidName (400) for one past 100 letters, tableNameTaken (409) for another named table's of the item (G14).
+// called (R30); invalidName (400) for one past 100 letters, tableNameTaken (409) for another table's of the item, a contract's too (G14,
+// redix-api #197).
 func tableName(item Item, tableID uuid.UUID, name string) (string, error) {
 	named, ok := naming.Named(cmp.Or(strings.TrimSpace(name), item.Name))
 	if !ok {
 		return "", changes.Refuse(http.StatusBadRequest, naming.Invalid)
 	}
-	err := refuseTaken(item.Tables, tableID, named, tableNameTaken, func(table Table) (uuid.UUID, string) {
-		if table.Kind != NamedTable {
-			return table.ID, ""
-		}
-		return table.ID, table.Title
-	})
+	err := refuseTaken(item.Tables, tableID, named, tableNameTaken, func(table Table) (uuid.UUID, string) { return table.ID, table.Title })
 	if named == item.Name {
 		named = ""
 	}
@@ -105,7 +113,7 @@ func tableName(item Item, tableID uuid.UUID, name string) (string, error) {
 // AddTable adds the table typed as name, ticking ticked, last among item's tables (R22, redix-api #196 R3), refused as tableName and TableColumns
 // say. The one way a named table is added, by hand or by a project file's import.
 func AddTable(c changes.Change, item Item, name string, ticked []Ticked) (Table, error) {
-	named, err := tableName(item, uuid.Nil, name)
+	next, err := NextTable(item, name)
 	if err != nil {
 		return Table{}, err
 	}
@@ -113,7 +121,7 @@ func AddTable(c changes.Change, item Item, name string, ticked []Ticked) (Table,
 	if err != nil {
 		return Table{}, err
 	}
-	table := Table{ItemTable: NextTable(item, named), Title: cmp.Or(named, item.Name), Kind: NamedTable, IsActive: true, Columns: columns}
+	table := Table{ItemTable: next, Title: cmp.Or(next.Name, item.Name), Kind: NamedTable, IsActive: true, Columns: columns}
 	return table, change{c}.saveTable(Table{}, table)
 }
 
@@ -141,22 +149,17 @@ func TickColumns(c changes.Change, itemID, tableID uuid.UUID, ticked []Ticked) e
 }
 
 // EditTable gives the table before of item the columns ticked, a column unticked leaving the entries its value, which entries.EditTable takes
-// off (redix-api #196 G1), and the name typed when it is a named one from now on: a contract shows its contractor's name. A table turned into a
-// contract, or back, is given its new kind, which tableHasEntries (409) refuses once an entry is in it (D30). Refused as tableName and TableColumns
-// say.
+// off (redix-api #196 G1), and the name typed, a contract's as any table's (redix-api #197). A table turned into a contract, or back, is given its
+// new kind, which tableHasEntries (409) refuses once an entry is in it (D30). Refused as tableName and TableColumns say.
 func EditTable(c changes.Change, item Item, before Table, kind TableKind, name string, ticked []Ticked) error {
 	columns, err := TableColumns(c, ticked)
 	if err != nil {
 		return err
 	}
 	after := before
-	after.Kind, after.Name, after.Columns = kind, "", columns
-	if kind == NamedTable {
-		named, err := tableName(item, before.ID, name)
-		if err != nil {
-			return err
-		}
-		after.Name = named
+	after.Kind, after.Columns = kind, columns
+	if after.Name, err = tableName(item, before.ID, name); err != nil {
+		return err
 	}
 	if kind != before.Kind {
 		if err := refuseHoldingEntries(c, before.ID); err != nil {

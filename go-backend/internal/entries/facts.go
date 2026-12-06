@@ -35,7 +35,6 @@ type facts struct {
 	accounts       map[uuid.UUID]string
 	paymentMethods map[uuid.UUID]string
 	suppliers      map[uuid.UUID]store.Supplier
-	contractors    map[uuid.UUID]uuid.UUID
 	authors        map[uuid.UUID]string
 	balances       map[uuid.UUID]fixed.Total
 	waitingOut     map[uuid.UUID]fixed.Total
@@ -80,7 +79,7 @@ func sharedFactsOf(c changes.Change) (facts, error) {
 	return f, nil
 }
 
-// namesOf reads the names an entry's facts give - the project's items and tables, accounts, payment methods, suppliers and contracts' contractors,
+// namesOf reads the names an entry's facts give - the project's items and tables, accounts, payment methods and suppliers,
 // and every person's - with no money and no entry's own facts yet: what a history screen reads once, then the entries of each batch (#87).
 func namesOf(c changes.Change) (facts, error) {
 	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
@@ -88,7 +87,7 @@ func namesOf(c changes.Change) (facts, error) {
 	f.places, f.files = map[uuid.UUID]store.EntryTable{}, map[uuid.UUID][]store.EntryFilesOfRow{}
 	f.tables, f.items = map[uuid.UUID]structure.Table{}, map[uuid.UUID]structure.Item{}
 	f.accounts, f.paymentMethods, f.suppliers = map[uuid.UUID]string{}, map[uuid.UUID]string{}, map[uuid.UUID]store.Supplier{}
-	f.contractors, f.authors = map[uuid.UUID]uuid.UUID{}, map[uuid.UUID]string{}
+	f.authors = map[uuid.UUID]string{}
 	f.waitingOut = map[uuid.UUID]fixed.Total{}
 	items, err := structure.ItemsOf(ctx, q, projectID)
 	if err != nil {
@@ -120,13 +119,6 @@ func namesOf(c changes.Change) (facts, error) {
 	}
 	for _, row := range suppliers {
 		f.suppliers[row.ID] = row
-	}
-	contracts, err := q.ContractsOf(ctx, projectID)
-	if err != nil {
-		return f, err
-	}
-	for _, row := range contracts {
-		f.contractors[row.Contract.ID] = row.Contract.SupplierID
 	}
 	names, err := q.UserNames(ctx)
 	if err != nil {
@@ -218,11 +210,8 @@ func (f facts) tableNameOf(entry store.Entry) string {
 	return structure.TableName(f.tableOf(entry).Title, f.itemOf(entry).Name)
 }
 
-// supplierOf is the entry's supplier, or its contract's contractor; an empty one when it has none.
+// supplierOf is the entry's supplier; an empty one when it has none, as a contract's payment (redix-api #197).
 func (f facts) supplierOf(entry store.Entry) store.Supplier {
-	if contractor, paid := f.contractors[f.tableOf(entry).ID]; paid {
-		return f.suppliers[contractor]
-	}
 	return f.suppliers[f.supplierIDs[entry.ID]]
 }
 

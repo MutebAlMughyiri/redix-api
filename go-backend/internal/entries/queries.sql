@@ -198,10 +198,8 @@ SELECT entry_tables.* FROM json_each(sqlc.arg(entries)) AS named CROSS JOIN entr
 SELECT table_id FROM entry_tables WHERE entry_id = sqlc.arg(entry_id);
 
 -- name: SuppliersOfEntry :many
--- The supplier an entry names - its own, or its contract's contractor -; none for an entry that names none.
-SELECT entry_suppliers.supplier_id FROM entry_suppliers WHERE entry_suppliers.entry_id = sqlc.arg(entry_id)
-UNION ALL
-SELECT contracts.supplier_id FROM entry_tables JOIN contracts ON contracts.id = entry_tables.table_id WHERE entry_tables.entry_id = sqlc.arg(entry_id);
+-- The supplier an entry names; none for an entry that names none, as a contract's payment (redix-api #197).
+SELECT entry_suppliers.supplier_id FROM entry_suppliers WHERE entry_suppliers.entry_id = sqlc.arg(entry_id);
 
 -- name: EntryHiddenFrom :one
 -- Whether the entry's table is unticked for the person, so they are not told of it (#106 R11).

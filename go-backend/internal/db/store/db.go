@@ -36,9 +36,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.accountsUsedStmt, err = db.PrepareContext(ctx, accountsUsed); err != nil {
 		return nil, fmt.Errorf("error preparing query AccountsUsed: %w", err)
 	}
-	if q.activeSupplierExistsStmt, err = db.PrepareContext(ctx, activeSupplierExists); err != nil {
-		return nil, fmt.Errorf("error preparing query ActiveSupplierExists: %w", err)
-	}
 	if q.addAttachmentStmt, err = db.PrepareContext(ctx, addAttachment); err != nil {
 		return nil, fmt.Errorf("error preparing query AddAttachment: %w", err)
 	}
@@ -746,11 +743,6 @@ func (q *Queries) Close() error {
 	if q.accountsUsedStmt != nil {
 		if cerr := q.accountsUsedStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing accountsUsedStmt: %w", cerr)
-		}
-	}
-	if q.activeSupplierExistsStmt != nil {
-		if cerr := q.activeSupplierExistsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing activeSupplierExistsStmt: %w", cerr)
 		}
 	}
 	if q.addAttachmentStmt != nil {
@@ -1936,7 +1928,6 @@ type Queries struct {
 	accountOfStmt                       *sql.Stmt
 	accountsOfStmt                      *sql.Stmt
 	accountsUsedStmt                    *sql.Stmt
-	activeSupplierExistsStmt            *sql.Stmt
 	addAttachmentStmt                   *sql.Stmt
 	addCodeStmt                         *sql.Stmt
 	addContractDocumentStmt             *sql.Stmt
@@ -2175,7 +2166,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		accountOfStmt:                       q.accountOfStmt,
 		accountsOfStmt:                      q.accountsOfStmt,
 		accountsUsedStmt:                    q.accountsUsedStmt,
-		activeSupplierExistsStmt:            q.activeSupplierExistsStmt,
 		addAttachmentStmt:                   q.addAttachmentStmt,
 		addCodeStmt:                         q.addCodeStmt,
 		addContractDocumentStmt:             q.addContractDocumentStmt,

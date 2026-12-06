@@ -39,29 +39,33 @@ func MoneyOf(ctx context.Context, q *store.Queries, projectID, leftOut uuid.UUID
 	return money, err
 }
 
-// Remaining is the contract's value less what was paid, below zero once overrun; nothing for an open-value contract, which has no remaining
+// IsOpen says whether the contract has no value set yet, a value of 0 (redix-api #197): the one answer every reader asks, an open contract having no
+// remaining and never overrun.
+func IsOpen(contract store.Contract) bool { return contract.Value == 0 }
+
+// Remaining is the contract's value less what was paid, below zero once overrun; nothing for an open contract, which has no remaining
 // (Contract.RemainingAfter, BR-04).
 func Remaining(contract store.Contract, paid fixed.Total) fixed.Total {
-	if contract.IsOpenValue {
+	if IsOpen(contract) {
 		return fixed.Total{}
 	}
 	return fixed.Counted(contract.Value).Minus(paid)
 }
 
-// Overrun says whether paid goes beyond the contract's value, which shows an alert; never for an open-value contract (Contract.IsOverrunBy).
+// Overrun says whether paid goes beyond the contract's value, which shows an alert; never for an open contract (Contract.IsOverrunBy).
 func Overrun(contract store.Contract, paid fixed.Total) bool {
-	return !contract.IsOpenValue && paid.Number() > contract.Value
+	return !IsOpen(contract) && paid.Number() > contract.Value
 }
 
 // standingWordKeyOf is the word of how contract stands with paid inside it, which its chip shows (findings row 297): disabled, then overrun,
-// then open value, then not started while nothing was paid, else running.
+// then open, then not started while nothing was paid, else running.
 func standingWordKeyOf(contract store.Contract, paid fixed.Total) string {
 	switch {
 	case !contract.IsActive:
 		return "contracts.disabled"
 	case Overrun(contract, paid):
 		return "contracts.overrun"
-	case contract.IsOpenValue:
+	case IsOpen(contract):
 		return "contracts.openValue"
 	case paid.Number() == 0:
 		return "contracts.notStarted"

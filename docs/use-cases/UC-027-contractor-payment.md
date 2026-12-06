@@ -2,19 +2,19 @@
 
 # UC-027: Record a contractor payment
 
-**What it is for:** paying a contractor against a contract and keeping its remaining right.
+**What it is for:** paying against a contract and keeping its remaining right.
 **Who uses it:** whoever holds `RecordEntries` in the project, which is Finance and Field.
 **Issue:** redix-api #44; the app side is redix-app #45. Simplified by redix-api #96 "Simple expense".
 
 ## How it fits together
 
-A payment is a row in `entries` of kind `ContractorPayment` and one in `entry_tables`, whose table is the contract and which says whether the payment is outside it (redix-api #193 R24). The contract says the item and the contractor.
+A payment is a row in `entries` of kind `ContractorPayment` and one in `entry_tables`, whose table is the contract and which says whether the payment is outside it (redix-api #193 R24). The contract says the item; it names no contractor (redix-api #197).
 
-Both kinds of expense share `EntryRequest` and `EntryRecording`: the payment method, the account (`ChargeAnyAccount` and `AccountCustodians`, BRS open question 4), the file, the columns of its set, and how an entry reaches the ledger with its history rows. Each is asked the columns of its own table's set (redix-api #193 R23); a payment is never asked the supplier, which is its contract's contractor.
+Both kinds of expense share `EntryRequest` and `EntryRecording`: the payment method, the account (`ChargeAnyAccount` and `AccountCustodians`, BRS open question 4), the file, the columns of its set, and how an entry reaches the ledger with its history rows. Each is asked the columns of its own table's set (redix-api #193 R23); a payment is never asked the supplier, and carries none, even when its table ticks the supplier column (redix-api #197 D1): supplier statements and VAT do not count it.
 
 **`ContractMoney` is the one owner of what a contract holds.** `Paid` is the approved payments inside it, and `Pending` the ones waiting, each by `Entries.Amount`, so a deduction takes away (AC-14.1). A payment outside the contract is neither (AC-13.1), and a draft or a rejected one is neither. BR-10 says only the approved counts, so that is what `Paid`, `Remaining` and the contract's overrun read.
 
-**The alert while entering looks further.** `ContractorPaymentView` answers the remaining with everything paid or waiting, and this payment if inside. Otherwise two pending payments could overrun a contract with nobody told. Going beyond the value is saved, with the alert (AC-07.1). An open-value contract has no remaining and no alert (AC-07.2).
+**The alert while entering looks further.** `ContractorPaymentView` answers the remaining with everything paid or waiting, and this payment if inside. Otherwise two pending payments could overrun a contract with nobody told. Going beyond the value is saved, with the alert (AC-07.1). A contract with no value has no remaining and no alert (AC-07.2).
 
 **The receipt is optional** (D16), for a draft and a sent payment alike, and is linked as the payment's receipt when there is one. A payment has no tax invoice and writes no `Invoices` row.
 
@@ -39,7 +39,7 @@ The tests are in redix-api-automation, `redixapi.RecordAContractorPaymentTest` m
 | --- | --- | --- |
 | R24: a payment is in its contract's table, even when the item has others | `entries.Record` | `RecordAContractorPaymentTest.aPaymentGoesIntoItsContractsTableEvenWhenTheItemHasOthers`, `RecordAContractorPaymentTest.aPaymentIsSentWithNoReceipt`, `RecordAContractorPaymentTest.theReceiptIsLinkedAsAReceiptAndAFileAlreadyOnAnEntryIsRefused` |
 | AC-07.1: a real 30,000 leaves 4,000, and 5,000 more is saved with an alert and (1,000) | `ContractMoney`, `contracts.Remaining`, `IsOverrunBy` | `RecordAContractorPaymentTest.recordingAPaymentAnswersHowTheContractStandsOnceItIsCounted`, `RecordAContractorPaymentTest.thePaymentsOfA34000ContractLeaveItsRemainingAndOneMoreOverrunsItWithAnAlertAndIsSaved` |
-| AC-07.2: an open-value contract only adds up | `Contract` | `RecordAContractorPaymentTest.anOpenValueContractAddsUpWithNoRemainingAndNoAlert`, `ManageContractsTest.anOpenValueContractAddsUpWithNoRemainingAndNoAlert` |
+| AC-07.2: a contract with no value only adds up | `contracts.IsOpen` | `RecordAContractorPaymentTest.aContractWithNoValueAddsUpWithNoRemainingAndNoAlert`, `ManageContractsTest.aContractWithNoValueAddsUpWithNoRemainingAndNoAlert` |
 | BR-10: only an approved payment is paid; a pending one waits beside it | `ContractMoney` | `RecordAContractorPaymentTest.recordingAPaymentAnswersHowTheContractStandsOnceItIsCounted`, `RecordAContractorPaymentTest.thePaymentsOfA34000ContractLeaveItsRemainingAndOneMoreOverrunsItWithAnAlertAndIsSaved`, `RecordAContractorPaymentTest.aDraftAndARejectedPaymentCountForNothing` |
 | The alert counts what waits | `entries.contractForm.answer` | `RecordAContractorPaymentTest.recordingAPaymentAnswersHowTheContractStandsOnceItIsCounted`, `RecordAContractorPaymentTest.thePaymentsOfA34000ContractLeaveItsRemainingAndOneMoreOverrunsItWithAnAlertAndIsSaved` |
 | AC-13.1: outside the contract it enters the item total and leaves the remaining | `ContractMoney` | `RecordAContractorPaymentTest.theItemReportAndItsWorkbookPrintEachPaymentsPlaceInTheContract`, `RecordAContractorPaymentTest.aPaymentOutsideTheContractEntersTheItemTotalAndLeavesTheRemainingAlone` |

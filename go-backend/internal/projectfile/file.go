@@ -93,8 +93,8 @@ type fileItem struct {
 	Tables                []fileTable        `json:"tables"`
 }
 
-// fileTable is a table of an item: its kind, its name - a contract's contractor's -, the columns it ticks by name and its rows; a contract
-// carries what was agreed, a number, or nothing for an open value.
+// fileTable is a table of an item: its kind, its name, the columns it ticks by name and its rows; a contract carries what was agreed, a number, or
+// nothing while none is set (redix-api #197).
 type fileTable struct {
 	Name           string              `json:"name"`
 	Kind           structure.TableKind `json:"kind,omitzero"`

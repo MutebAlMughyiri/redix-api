@@ -467,14 +467,7 @@
           "isContract": {
             "type": "boolean"
           },
-          "isOpenValue": {
-            "type": "boolean"
-          },
           "name": {
-            "type": "string"
-          },
-          "supplierId": {
-            "format": "uuid",
             "type": "string"
           },
           "value": {
@@ -532,6 +525,9 @@
           "itemName": {
             "type": "string"
           },
+          "name": {
+            "type": "string"
+          },
           "notes": {
             "type": "string"
           },
@@ -558,13 +554,6 @@
           "standingWordKey": {
             "type": "string"
           },
-          "supplierId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "supplierName": {
-            "type": "string"
-          },
           "unitPrice": {
             "description": "A figure kept to four decimals.",
             "type": "number"
@@ -583,6 +572,7 @@
           "isOverrun",
           "itemId",
           "itemName",
+          "name",
           "notes",
           "paid",
           "pending",
@@ -590,8 +580,6 @@
           "remaining",
           "remainingAfterApproval",
           "standingWordKey",
-          "supplierId",
-          "supplierName",
           "unitPrice",
           "value"
         ],
@@ -606,11 +594,11 @@
             },
             "type": "array"
           },
-          "isOpenValue": {
-            "type": "boolean"
-          },
           "itemId": {
             "format": "uuid",
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           },
           "notes": {
@@ -619,10 +607,6 @@
           "quantity": {
             "description": "A figure kept to four decimals.",
             "type": "number"
-          },
-          "supplierId": {
-            "format": "uuid",
-            "type": "string"
           },
           "unitPrice": {
             "description": "A figure kept to four decimals.",
@@ -634,10 +618,7 @@
           }
         },
         "required": [
-          "isOpenValue",
-          "itemId",
-          "supplierId",
-          "value"
+          "itemId"
         ],
         "type": "object"
       },
@@ -650,11 +631,11 @@
             },
             "type": "array"
           },
-          "isOpenValue": {
-            "type": "boolean"
-          },
           "itemId": {
             "format": "uuid",
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           },
           "notes": {
@@ -663,10 +644,6 @@
           "quantity": {
             "description": "A figure kept to four decimals.",
             "type": "number"
-          },
-          "supplierId": {
-            "format": "uuid",
-            "type": "string"
           },
           "unitPrice": {
             "description": "A figure kept to four decimals.",
@@ -677,10 +654,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "isOpenValue",
-          "value"
-        ],
+        "required": [],
         "type": "object"
       },
       "contracts.documentView": {
@@ -6419,7 +6393,7 @@
         ]
       },
       "post": {
-        "description": "add adds a contract last among its item's tables, ticking the last contract's columns (redix-api #196 G10), refused as refusalOfParties, Terms.refusal and refusalOfDocuments say (400).\n\nAccess: needs the ManageSettings permission.",
+        "description": "add adds a contract last among its item's tables, named as its terms say and ticking the last contract's columns (redix-api #196 G10, #197), refused as Add says.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -6453,7 +6427,7 @@
                 }
               }
             },
-            "description": "Refused: invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownColumn, unknownSupplier."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownColumn."
           },
           "404": {
             "content": {
@@ -6476,7 +6450,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "add adds a contract last among its item's tables, ticking the last contract's columns (redix-api #196 G10), refused as refusalOfParties, Terms.refusal and refusalOfDocuments say (400).",
+        "summary": "add adds a contract last among its item's tables, named as its terms say and ticking the last contract's columns (redix-api #196 G10, #197), refused as Add says.",
         "tags": [
           "contracts"
         ]
@@ -6484,7 +6458,7 @@
     },
     "/projects/{projectId}/contracts/{contractId}": {
       "put": {
-        "description": "amend amends a contract's Terms and adds to its documents, and changes its contractor or item while no payment names it, or answers contractHasPayments (409); its other refusals are those of adding.\n\nAccess: needs the ManageSettings permission.",
+        "description": "amend amends a contract's Terms, its name among them, and adds to its documents, and changes its item while no payment names it, or answers contractHasPayments (409); its other refusals are those of adding.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -6527,7 +6501,7 @@
                 }
               }
             },
-            "description": "Refused: invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownSupplier."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment."
           },
           "404": {
             "content": {
@@ -6547,7 +6521,7 @@
                 }
               }
             },
-            "description": "Refused: contractHasPayments."
+            "description": "Refused: contractHasPayments, tableNameTaken."
           },
           "default": {
             "content": {
@@ -6560,7 +6534,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "amend amends a contract's Terms and adds to its documents, and changes its contractor or item while no payment names it, or answers contractHasPayments (409); its other refusals are those of adding.",
+        "summary": "amend amends a contract's Terms, its name among them, and adds to its documents, and changes its item while no payment names it, or answers contractHasPayments (409); its other refusals are those of adding.",
         "tags": [
           "contracts"
         ]
@@ -8365,7 +8339,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownColumn, unknownSupplier."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownColumn."
           },
           "404": {
             "content": {
@@ -8916,7 +8890,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownColumn, unknownSupplier."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownColumn."
           },
           "404": {
             "content": {
@@ -8927,16 +8901,6 @@
               }
             },
             "description": "Refused, with problem details."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: tableNameTaken."
           },
           "default": {
             "content": {
@@ -9215,7 +9179,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownColumn, unknownSupplier."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownColumn."
           },
           "404": {
             "content": {

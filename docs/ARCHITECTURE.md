@@ -20,7 +20,7 @@ go-backend/
   internal/config/        the configurable values (UC-070): request and file timeouts, the VAT rate
   internal/accounts/      where a project's money sits: its accounts and who holds them, transfers, the reconciliation
   internal/suppliers/     the supplier register, its search, and the rule of a VAT number
-  internal/contracts/     what a project's contractors were promised, what the ledger holds inside each, and what remains
+  internal/contracts/     what a project's contracts promise, what the ledger holds inside each, and what remains
   internal/ledger/        what an entry is and where it stands, by number and name, and how each kind moves money (BR-10): the one owner every
                           package that reads entries asks (redix-api #87)
   internal/entries/       the ledger: recording, approving, rejecting and removing entries, an item's report, the VAT statement

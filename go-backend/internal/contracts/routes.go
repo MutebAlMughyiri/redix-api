@@ -57,20 +57,19 @@ func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 
 // addContractRequest is the body POST /projects/{projectId}/contracts (UC-020) reads.
 type addContractRequest struct {
-	SupplierID uuid.UUID `json:"supplierId"`
-	ItemID     uuid.UUID `json:"itemId"`
+	ItemID uuid.UUID `json:"itemId"`
 	Terms
 }
 
-// add adds a contract last among its item's tables, ticking the last contract's columns (redix-api #196 G10), refused as refusalOfParties,
-// Terms.refusal and refusalOfDocuments say (400).
+// add adds a contract last among its item's tables, named as its terms say and ticking the last contract's columns (redix-api #196 G10, #197),
+// refused as Add says.
 func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request addContractRequest
 	if !web.Read(w, r, &request) {
 		return
 	}
 	s.writer.Done(w, r, caller, func(c changes.Change) error {
-		_, err := AddAsLast(c, request.SupplierID, request.ItemID, request.Terms)
+		_, err := AddAsLast(c, request.ItemID, request.Terms)
 		return err
 	})
 }
@@ -78,19 +77,18 @@ func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller
 // amendContractRequest is the body PUT /projects/{projectId}/contracts/{contractId} reads (UC-020).
 type amendContractRequest struct {
 	Terms
-	SupplierID uuid.UUID `json:"supplierId,omitzero"`
-	ItemID     uuid.UUID `json:"itemId,omitzero"`
+	ItemID uuid.UUID `json:"itemId,omitzero"`
 }
 
-// amend amends a contract's Terms and adds to its documents, and changes its contractor or item while no payment names it, or
-// answers contractHasPayments (409); its other refusals are those of adding.
+// amend amends a contract's Terms, its name among them, and adds to its documents, and changes its item while no payment names it, or answers
+// contractHasPayments (409); its other refusals are those of adding.
 func (s Routes) amend(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request amendContractRequest
 	if !web.Read(w, r, &request) {
 		return
 	}
 	s.writer.Done(w, r, caller, func(c changes.Change) error {
-		return Amend(c, web.ID(r, "contractId"), request.SupplierID, request.ItemID, request.Terms)
+		return Amend(c, web.ID(r, "contractId"), request.ItemID, request.Terms)
 	})
 }
 

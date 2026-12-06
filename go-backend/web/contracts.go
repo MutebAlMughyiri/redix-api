@@ -23,7 +23,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 )
 
 // contractFilter is one of Contracts' filters, as the app's ContractFilter keeps contracts.
@@ -58,10 +57,10 @@ type contractsShown struct {
 	text   string
 }
 
-// shown is what the filter and the search keep: as the app's, the search finds a contract's contractor, item, notes and value.
+// shown is what the filter and the search keep: as the app's, the search finds a contract's name, item, notes and value.
 func (s contractsShown) shown() []contracts.View {
 	return slices.DeleteFunc(slices.Clone(s.all), func(contract contracts.View) bool {
-		return !s.filter.keeps(contract) || !searchHolds(s.text, contract.SupplierName, contract.ItemName, contract.Notes, contract.Value.Plain(),
+		return !s.filter.keeps(contract) || !searchHolds(s.text, contract.Name, contract.ItemName, contract.Notes, contract.Value.Plain(),
 			statement.Money(contract.Value))
 	})
 }
@@ -147,24 +146,22 @@ func (s site) contractsTab(r *http.Request, p page) (templ.Component, error) {
 // contract and each card's menu.
 func (p page) mayKeepContracts() bool { return !p.finished() && p.may(access.ManageSettings) }
 
-// contractTyped is a contract as its form types it, with the documents it adds; an empty contractor or item keeps the contract's own.
+// contractTyped is a contract as its form types it, with the documents it adds; an empty item keeps the contract's own.
 type contractTyped struct {
-	contractor, item                                  uuid.UUID
-	contractorText, value, unitPrice, quantity, notes string
-	openValue                                         bool
-	documents                                         []store.Attachment
+	item                                    uuid.UUID
+	name, value, unitPrice, quantity, notes string
+	documents                               []store.Attachment
 }
 
 // contractTypedIn is the contract form's fields in form, or editing's own terms when the form was not drawn yet.
 func contractTypedIn(form url.Values, editing contracts.View) contractTyped {
 	if !form.Has("value") {
-		return contractTyped{openValue: editing.IsOpenValue, notes: editing.Notes, value: typedFigure(editing.Value), unitPrice: typedFigure(editing.UnitPrice),
+		return contractTyped{name: editing.Name, notes: editing.Notes, value: typedFigure(editing.Value), unitPrice: typedFigure(editing.UnitPrice),
 			quantity: typedFigure(editing.Quantity)}
 	}
-	contractor, _ := uuid.Parse(form.Get("contractor"))
 	item, _ := uuid.Parse(form.Get("item"))
-	return contractTyped{contractor: contractor, item: item, contractorText: form.Get("contractorText"), value: form.Get("value"),
-		unitPrice: form.Get("unitPrice"), quantity: form.Get("quantity"), notes: form.Get("notes"), openValue: form.Get("openValue") == "true"}
+	return contractTyped{item: item, name: form.Get("name"), value: form.Get("value"), unitPrice: form.Get("unitPrice"), quantity: form.Get("quantity"),
+		notes: form.Get("notes")}
 }
 
 // typedFigure is number as the app's dialog starts its field: blank for nothing.
@@ -175,24 +172,24 @@ func typedFigure(number fixed.Number) string {
 	return number.Plain()
 }
 
-// terms is what typed asks of the contract, or the refusal word of a figure that is no number, as the app's dialog refuses it before sending.
+// terms is what typed asks of the contract, or the refusal word of a figure that is no number, as the app's dialog refuses it before sending; an
+// empty value is none set yet (redix-api #197).
 func (typed contractTyped) terms() (contracts.Terms, string) {
-	terms := contracts.Terms{IsOpenValue: typed.openValue, Notes: typed.notes}
+	terms := contracts.Terms{Name: typed.name, Notes: typed.notes}
 	for _, document := range typed.documents {
 		terms.AttachmentIDs = append(terms.AttachmentIDs, document.ID)
 	}
 	figures := []struct {
 		text, refusal string
 		into          *fixed.Number
-		optional      bool
-	}{{typed.value, "contracts.invalidValue", &terms.Value, typed.openValue}, {typed.unitPrice, "contracts.invalidUnitPrice", &terms.UnitPrice, true},
-		{typed.quantity, "contracts.invalidQuantity", &terms.Quantity, true}}
+	}{{typed.value, "contracts.invalidValue", &terms.Value}, {typed.unitPrice, "contracts.invalidUnitPrice", &terms.UnitPrice},
+		{typed.quantity, "contracts.invalidQuantity", &terms.Quantity}}
 	for _, figure := range figures {
 		number, isNumber := typedIn(figure.text)
 		switch {
 		case isNumber:
 			*figure.into = number.Number
-		case !figure.optional || strings.TrimSpace(figure.text) != "":
+		case strings.TrimSpace(figure.text) != "":
 			return terms, figure.refusal
 		}
 	}
@@ -200,26 +197,14 @@ func (typed contractTyped) terms() (contracts.Terms, string) {
 }
 
 // contractFormOf answers the details panel with New contract's form - or Edit's, for editing - as typed: the expense items, which a contract is in
-// (redix-api #193 R24), the contractors the search finds, and why it could not be kept; a new one ticks the columns of the last contract's table
-// (redix-api #196 G10).
+// (redix-api #193 R24), and why it could not be kept; a new one ticks the columns of the last contract's table (redix-api #196 G10).
 func (s site) contractFormOf(w http.ResponseWriter, r *http.Request, p page, editing contracts.View, typed contractTyped, refusal string) {
-	read := s.Database.Queries()
-	contractors, err := suppliers.Search(r.Context(), read, p.project.ID, p.caller, typed.contractorText)
-	items, itemsErr := structure.OfferedOf(r.Context(), read, p.project.ID, structure.Expenses)
-	if errors.Join(err, itemsErr) != nil {
+	items, err := structure.OfferedOf(r.Context(), s.Database.Queries(), p.project.ID, structure.Expenses)
+	if err != nil {
 		failed(w)
 		return
 	}
-	draw(w, r, http.StatusOK, contractForm(p, editing, typed, contractors, items, refusal))
-}
-
-// contractorSearch is what draws the contractors of editing's form again, or of New contract's, as their search changes.
-func contractorSearch(editing contracts.View) templ.Attributes {
-	redraw := "/details/contract/new"
-	if editing.ID != uuid.Nil {
-		redraw = "/details/contract/" + editing.ID.String() + "?asking=edit"
-	}
-	return redrawsPart(redraw, "contracts.contractor")
+	draw(w, r, http.StatusOK, contractForm(p, editing, typed, items, refusal))
 }
 
 // contractDetails is a contract in the details panel, or Edit's form for ?asking=edit; 404 for one the project does not hold.
@@ -246,8 +231,7 @@ func (s site) contractDetails(w http.ResponseWriter, r *http.Request) {
 	draw(w, r, http.StatusOK, contractPanel(p, contract, ""))
 }
 
-// newContractForm is New contract in the details panel, for whoever keeps the settings (UC-020, redix-api #170), drawn again as the contractor
-// search changes.
+// newContractForm is New contract in the details panel, for whoever keeps the settings (UC-020, redix-api #170).
 func (s site) newContractForm(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -263,7 +247,7 @@ func (s site) newContractForm(w http.ResponseWriter, r *http.Request) {
 // contractChanges are what the details panel does to a contract the path names, each the rule the app's route runs.
 var contractChanges = map[string]func(c changes.Change, contractID uuid.UUID, typed contractTyped, terms contracts.Terms) error{
 	"edit": func(c changes.Change, contractID uuid.UUID, typed contractTyped, terms contracts.Terms) error {
-		return contracts.Amend(c, contractID, typed.contractor, typed.item, terms)
+		return contracts.Amend(c, contractID, typed.item, terms)
 	},
 	"disable": func(c changes.Change, contractID uuid.UUID, _ contractTyped, _ contracts.Terms) error {
 		return contracts.Activate(c, contractID, false)
@@ -331,7 +315,7 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request) {
 			if known {
 				return act(c, contractID, typed, terms)
 			}
-			added, err := contracts.AddAsLast(c, typed.contractor, typed.item, terms)
+			added, err := contracts.AddAsLast(c, typed.item, terms)
 			contractID = added
 			return err
 		})

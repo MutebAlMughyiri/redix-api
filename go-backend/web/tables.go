@@ -10,20 +10,19 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 
-	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 )
 
 // A table's popup (UC-012, UC-020, redix-api #196 R3, R5, R7, R8, G1, G11): New table on an item, and the same popup to edit one, asking its name,
-// whether it is a contract with its contractor and value, and the project's columns in their one order, each ticked in the table or not and
-// «إلزامي» or not; the five fixed ones always in it, the four besides the description always required.
+// whether it is a contract with its value, empty while none is set (redix-api #197), and the project's columns in their one order, each ticked in
+// the table or not and «إلزامي» or not; the five fixed ones always in it, the four besides the description always required.
 
 // tableAsked is what a table's popup is about: the item, its tables, the table the path names, an empty one for a new one, and the project's columns.
 type tableAsked struct {
@@ -47,14 +46,12 @@ func (a tableAsked) asksContract(p page) bool {
 	return a.item.Type == structure.Expenses && p.mayKeepContracts()
 }
 
-// tableTyped is a table as its popup typed it, the contractors its search found, and the warnings of the values unticking takes (G1).
+// tableTyped is a table as its popup typed it, and the warnings of the values unticking takes (G1).
 type tableTyped struct {
-	name, contractorText, value string
-	contractor                  uuid.UUID
-	isContract, isOpenValue     bool
-	ticked                      []structure.Ticked
-	contractors                 []suppliers.View
-	warnings                    []string
+	name, value string
+	isContract  bool
+	ticked      []structure.Ticked
+	warnings    []string
 }
 
 // ticks says whether the typed table ticks column, and whether it asks it.
@@ -70,9 +67,8 @@ func (t tableTyped) ticks(column structure.Column) (inTable, required bool) {
 func typedTableOf(form url.Values, asked tableAsked) tableTyped {
 	if form.Get("typed") != "on" {
 		table := asked.table
-		typed := tableTyped{isContract: table.Kind == structure.ContractTable, isOpenValue: table.Contract.IsOpenValue, value: typedFigure(table.Contract.Value),
-			ticked: table.Columns}
-		if table.Kind == structure.NamedTable && table.Name != asked.item.Name {
+		typed := tableTyped{isContract: table.Kind == structure.ContractTable, value: typedFigure(table.Contract.Value), ticked: table.Columns}
+		if table.Name != asked.item.Name {
 			typed.name = table.Name
 		}
 		if table.ID == uuid.Nil {
@@ -80,9 +76,7 @@ func typedTableOf(form url.Values, asked tableAsked) tableTyped {
 		}
 		return typed
 	}
-	typed := tableTyped{name: form.Get("name"), contractorText: form.Get("contractorText"), value: form.Get("value"),
-		isContract: form.Get("contract") == "on", isOpenValue: form.Get("openValue") == "on"}
-	typed.contractor, _ = uuid.Parse(form.Get("contractor"))
+	typed := tableTyped{name: form.Get("name"), value: form.Get("value"), isContract: form.Get("contract") == "on"}
 	for _, id := range form["column"] {
 		if columnID, err := uuid.Parse(id); err == nil {
 			typed.ticked = append(typed.ticked, structure.Ticked{ColumnID: columnID, IsRequired: slices.Contains(form["required"], id)})
@@ -91,13 +85,14 @@ func typedTableOf(form url.Values, asked tableAsked) tableTyped {
 	return typed
 }
 
-// newTable is the typed table as the rules take it: invalidValue (400) for a contract's value that is no number, as the app refuses it before sending.
+// newTable is the typed table as the rules take it: invalidValue (400) for a contract's value typed that is no number, as the app refuses it before
+// sending; an empty one is none set yet (redix-api #197).
 func (t tableTyped) newTable() (contracts.NewTable, error) {
 	value, isNumber := typedIn(t.value)
-	if t.isContract && !t.isOpenValue && !isNumber {
+	if t.isContract && !isNumber && strings.TrimSpace(t.value) != "" {
 		return contracts.NewTable{}, changes.Refuse(http.StatusBadRequest, "invalidValue")
 	}
-	return contracts.NewTable{Name: t.name, Columns: t.ticked, IsContract: t.isContract, SupplierID: t.contractor, Value: value.Number, IsOpenValue: t.isOpenValue}, nil
+	return contracts.NewTable{Name: t.name, Columns: t.ticked, IsContract: t.isContract, Value: value.Number}, nil
 }
 
 // tableOf is what the popup of itemID's table tableID is about, an empty table for uuid.Nil; found false for an item or a table the project does
@@ -128,18 +123,8 @@ func (s site) tableAskedOf(w http.ResponseWriter, r *http.Request, p page) (tabl
 	return asked, answeredFound(w, r, found && (tableID != uuid.Nil || r.PathValue("id") == "new"), err)
 }
 
-// withContractors is typed with the contractors its search finds, for a contract. The error is the database's.
-func (s site) withContractors(ctx context.Context, p page, typed tableTyped) (tableTyped, error) {
-	if !typed.isContract {
-		return typed, nil
-	}
-	found, err := suppliers.Search(ctx, s.Database.Queries(), p.project.ID, p.caller, typed.contractorText)
-	typed.contractors = found
-	return typed, err
-}
-
-// tablePopup is a table's popup (GET /popup/table/{item}/{id}): New table (id new) or its Edit, drawn again as typed once its contract tick or its
-// contractor's search changes; or, asking=delete, its deletion asked first. 404 as shaper and tableAskedOf say.
+// tablePopup is a table's popup (GET /popup/table/{item}/{id}): New table (id new) or its Edit, drawn again as typed once its contract tick changes;
+// or, asking=delete, its deletion asked first. 404 as shaper and tableAskedOf say.
 func (s site) tablePopup(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
 	if !ok {
@@ -153,10 +138,7 @@ func (s site) tablePopup(w http.ResponseWriter, r *http.Request) {
 		draw(w, r, http.StatusOK, tableDeletion(p, asked, said{}))
 		return
 	}
-	typed, err := s.withContractors(r.Context(), p, typedTableOf(r.Form, asked))
-	if answeredFound(w, r, true, err) {
-		draw(w, r, http.StatusOK, tableForm(p, asked, typed, said{}))
-	}
+	draw(w, r, http.StatusOK, tableForm(p, asked, typedTableOf(r.Form, asked), said{}))
 }
 
 // untickWarnings are the values the typed table's columns take from its entries once kept (G1): one line for each value column it no longer ticks
@@ -222,9 +204,8 @@ func (s site) keepTable(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, errAskedFirst) {
 		err = nil
 	}
-	typed, searchErr := s.withContractors(r.Context(), p, typed)
 	switch {
-	case errors.Join(err, searchErr) != nil:
+	case err != nil:
 		failed(w)
 	case answer.refusal != "" && action == "delete":
 		draw(w, r, http.StatusOK, tableDeletion(p, asked, answer))
@@ -270,10 +251,4 @@ func tableLine(p page, table entries.ItemTableView) string {
 		agreed = parts(p.words.Of("tables.isContract"), p.words.Of("contracts.remaining")+" "+contractRemaining(table.Contract))
 	}
 	return parts(agreed, p.words.Of("reports.entriesCount", strconv.FormatInt(table.Count, 10)))
-}
-
-// redrawsPart is what makes a field draw the part of its form with id again from path, as the form is typed: a contractor's search.
-func redrawsPart(path, id string) templ.Attributes {
-	part := "[id='" + id + "']"
-	return templ.Attributes{"hx-get": path, "hx-include": "closest form", "hx-target": part, "hx-select": part, "hx-swap": "outerHTML"}
 }
