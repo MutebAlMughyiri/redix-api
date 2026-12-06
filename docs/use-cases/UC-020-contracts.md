@@ -10,7 +10,7 @@
 
 A contract is a table ticked «عقد» of an expense item (redix-api #193 R24): its row of `contracts` has its table's id, and its name, its item, its place and its columns are its table's. It asks no contractor, and a payment into it carries no supplier (redix-api #197 R1, R3, D1). It is added here, or as a table of its item ([UC-012](UC-012-categories-and-items.md)), through the one rule. Its name is its table's, refused as any table's is: the item's own when left empty, and never one another table of the item has (#193 G14, #197 R4).
 
-A value left empty is 0, a contract with no value set yet: `contracts.IsOpen` answers it, and such a contract has no remaining and no alert (#197 R2, R5).
+A value left empty is 0, a contract with no value set yet: `contracts.HasNoValue` answers it, and such a contract has no remaining and no alert (#197 R2, R5).
 
 The remaining lives on the contract: `Contract.RemainingAfter(paid)` and `IsOverrunBy(paid)`. What was paid comes from the ledger through `ContractMoney`, since UC-027 "Record a contractor payment".
 
@@ -20,7 +20,7 @@ An amendment is an edit of the terms: the name, the value, unit price, quantity 
 
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
-| `GET /projects/{projectId}/contracts` | `ReadProject` | `200` in the order added, disabled ones included, as `{ id, itemId, name, itemName, value, isOpenValue, unitPrice, quantity, notes, paid, remaining, remainingAfterApproval, isOverrun, standingWordKey, isActive, hasPayments, documents }`, `isOpenValue` saying it has no value set |
+| `GET /projects/{projectId}/contracts` | `ReadProject` | `200` in the order added, disabled ones included, as `{ id, itemId, name, itemName, value, hasNoValue, unitPrice, quantity, notes, paid, remaining, remainingAfterApproval, isOverrun, standingWordKey, isActive, hasPayments, documents }`, `hasNoValue` saying it has no value set |
 | `POST /projects/{projectId}/contracts` with `{ itemId, name, value, unitPrice, quantity, notes }` | `ManageSettings` | `200`, its table named `name` and ticking what the newest contract's ticks, the fixed columns alone before the first (redix-api #196 G10); `400` `itemNotOffered`, `invalidName`, `invalidValue`, `invalidUnitPrice`, `invalidQuantity` or `invalidNotes`; `409` `tableNameTaken` |
 | `PUT /projects/{projectId}/contracts/{id}` with `{ name, value, unitPrice, quantity, notes }`, and `{ itemId }` when it is to change | `ManageSettings` | `200`; `400` and `409` `tableNameTaken` as above; `404`; `409` `contractHasPayments`, changing nothing |
 | `POST /projects/{projectId}/contracts/{id}/disable`, `.../enable` | `ManageSettings` | `200`; `404` |
@@ -41,8 +41,8 @@ An amendment is an edit of the terms: the name, the value, unit price, quantity 
 | A new contract has its whole value remaining | `contracts.Remaining` | `ManageContractsTest.aNewContractHasItsWholeValueRemaining` |
 | The remaining is the value less what was paid inside (AC-07.1, BR-04) | `contracts.Remaining` | `TheRemainingIsTheValueLessWhatWasPaidInsideTheContract` |
 | A payment beyond the value leaves a negative remaining, with an alert (AC-07.1) | `contracts.Overrun` | `APaymentBeyondTheValueLeavesANegativeRemainingWithAnAlert` |
-| A contract with no value adds up, with no remaining and no alert (AC-07.2, redix-api #197 R2) | `contracts.IsOpen`, `contracts.Remaining`, `contracts.Overrun` | `ManageContractsTest.aContractWithNoValueAddsUpWithNoRemainingAndNoAlert` |
-| A value left empty, or 0, is a contract with no value set yet, answered `isOpenValue` (redix-api #197 R2, R5) | `contracts.IsOpen`, `contracts.List` | `ManageContractsTest.aContractWhoseValueIsLeftEmptyOr0HasNoneSet`, `ManageContractsTest.anAmendmentWithTheValueLeftEmptyLeavesTheContractWithNone` |
+| A contract with no value adds up, with no remaining and no alert (AC-07.2, redix-api #197 R2) | `contracts.HasNoValue`, `contracts.Remaining`, `contracts.Overrun` | `ManageContractsTest.aContractWithNoValueAddsUpWithNoRemainingAndNoAlert` |
+| A value left empty, or 0, is a contract with no value set yet, answered `hasNoValue` (redix-api #197 R2, R5) | `contracts.HasNoValue`, `contracts.List` | `ManageContractsTest.aContractWhoseValueIsLeftEmptyOr0HasNoneSet`, `ManageContractsTest.anAmendmentWithTheValueLeftEmptyLeavesTheContractWithNone` |
 | A value typed is not below zero, with at most two decimals (NFR-04, redix-api #197 R6) | `contracts.Terms.refusal`, `Money` | `ManageContractsTest.aValueTypedIsNotBelowZeroWithAtMostTwoDecimals` |
 | A unit price and a quantity are not below zero, with at most two decimals | `contracts.Terms.refusal`, `Money` | `ManageContractsTest.aUnitPriceAndAQuantityAreNotBelowZeroWithAtMostTwoDecimals` |
 | Notes have at most 1000 characters | `contracts.Terms.refusal` | `ManageContractsTest.notesHaveAtMost1000Characters` |

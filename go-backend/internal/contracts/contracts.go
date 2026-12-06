@@ -44,7 +44,7 @@ type View struct {
 	Name                   string         `json:"name"`
 	ItemName               string         `json:"itemName"`
 	Value                  fixed.Number   `json:"value"`
-	IsOpenValue            bool           `json:"isOpenValue"`
+	HasNoValue             bool           `json:"hasNoValue"`
 	UnitPrice              fixed.Number   `json:"unitPrice"`
 	Quantity               fixed.Number   `json:"quantity"`
 	Notes                  string         `json:"notes"`
@@ -74,7 +74,7 @@ func List(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]View, e
 		contract := row.Contract
 		held := money[contract.ID]
 		view := View{ID: contract.ID, ItemID: row.ItemTable.ItemID, Name: row.Name, ItemName: row.ItemName,
-			Value: contract.Value, IsOpenValue: IsOpen(contract), UnitPrice: contract.UnitPrice, Quantity: contract.Quantity, Notes: contract.Notes, Paid: held.Paid, Pending: held.Pending, Remaining: Remaining(contract, held.Paid),
+			Value: contract.Value, HasNoValue: HasNoValue(contract), UnitPrice: contract.UnitPrice, Quantity: contract.Quantity, Notes: contract.Notes, Paid: held.Paid, Pending: held.Pending, Remaining: Remaining(contract, held.Paid),
 			RemainingAfterApproval: StandingOf(contract, held, fixed.Total{}).RemainingAfter, IsOverrun: Overrun(contract, held.Paid),
 			StandingWordKey: standingWordKeyOf(contract, held.Paid), IsActive: contract.IsActive,
 			HasPayments: slices.Contains(withPayments, contract.ID), Documents: []documentView{}}

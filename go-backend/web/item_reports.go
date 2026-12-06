@@ -180,11 +180,11 @@ func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 	return itemReportPage(p, shown), err
 }
 
-// contractLine is what a contract's report says beside its total: its value, or that it is open, what was paid and, but for an open-value contract, what
+// contractLine is what a contract's report says beside its total: its value, or that it is not set, what was paid and, but for a contract with no value, what
 // remains.
 func contractLine(p page, table entries.TableReport) string {
 	remaining := ""
-	if !table.IsOpenValue {
+	if !table.HasNoValue {
 		remaining = p.words.Of("reports.remaining") + ": " + money(table.Remaining)
 	}
 	return parts(p.words.Of("reports.contractValue")+": "+valueOf(p, table), p.words.Of("reports.paid")+": "+money(table.Paid), remaining)
@@ -195,8 +195,8 @@ func valueOf(p page, table entries.TableReport) string {
 	switch {
 	case table.Kind != structure.ContractTable:
 		return ""
-	case table.IsOpenValue:
-		return p.words.Of("reports.openValue")
+	case table.HasNoValue:
+		return p.words.Of("reports.valueNotSet")
 	}
 	return statement.Money(table.Value)
 }
@@ -209,12 +209,12 @@ func paidOf(table entries.TableReport) string {
 	return money(table.Paid)
 }
 
-// remainingOf is what remains of a contract, in brackets once overrun, or a dash for an open-value contract; nothing for a table that is no contract's.
+// remainingOf is what remains of a contract, in brackets once overrun, or a dash for a contract with no value; nothing for a table that is no contract's.
 func remainingOf(table entries.TableReport) string {
 	switch {
 	case table.Kind != structure.ContractTable:
 		return ""
-	case table.IsOpenValue:
+	case table.HasNoValue:
 		return "—"
 	}
 	return money(table.Remaining)

@@ -51,7 +51,7 @@ func tableOf(report entries.TableReport, fileLinks map[uuid.UUID]string) stateme
 	if report.Kind == structure.ContractTable {
 		table.Title = contractTitlePrefix + report.Name
 	}
-	if !report.IsOpenValue {
+	if !report.HasNoValue {
 		table.ContractValue = report.Value.Float()
 	}
 	for _, column := range report.Columns {

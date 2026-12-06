@@ -245,8 +245,8 @@ func (s site) reorderTables(w http.ResponseWriter, r *http.Request) {
 func tableLine(p page, table entries.ItemTableView) string {
 	agreed := ""
 	switch {
-	case table.Contract.IsOpenValue:
-		agreed = p.words.Of("contracts.openValue")
+	case table.Contract.HasNoValue:
+		agreed = p.words.Of("contracts.noValue")
 	case table.Kind == structure.ContractTable:
 		agreed = parts(p.words.Of("tables.isContract"), p.words.Of("contracts.remaining")+" "+contractRemaining(table.Contract))
 	}

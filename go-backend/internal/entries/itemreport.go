@@ -50,18 +50,18 @@ type ReportRow struct {
 
 // TableReport is one table's rows: what was spent or came in, or a contract's payments (SubgroupReportView, ContractReportView). A contract's has its value, what is paid inside it and what remains (R32); open when it has none.
 type TableReport struct {
-	ID          uuid.UUID           `json:"id"`
-	Kind        structure.TableKind `json:"kind"`
-	Name        string              `json:"name"`
-	Columns     []ReportColumn      `json:"columns"`
-	AmountName  string              `json:"amountName"`
-	Rows        []ReportRow         `json:"rows"`
-	Total       fixed.Total         `json:"total"`
-	Value       fixed.Number        `json:"value"`
-	IsOpenValue bool                `json:"isOpenValue"`
-	Paid        fixed.Total         `json:"paid"`
-	Remaining   fixed.Total         `json:"remaining"`
-	IsOverrun   bool                `json:"isOverrun"`
+	ID         uuid.UUID           `json:"id"`
+	Kind       structure.TableKind `json:"kind"`
+	Name       string              `json:"name"`
+	Columns    []ReportColumn      `json:"columns"`
+	AmountName string              `json:"amountName"`
+	Rows       []ReportRow         `json:"rows"`
+	Total      fixed.Total         `json:"total"`
+	Value      fixed.Number        `json:"value"`
+	HasNoValue bool                `json:"hasNoValue"`
+	Paid       fixed.Total         `json:"paid"`
+	Remaining  fixed.Total         `json:"remaining"`
+	IsOverrun  bool                `json:"isOverrun"`
 }
 
 // ItemReport is everything in one item, as its screen, its files and a periodic report show it (ItemReportView).
@@ -251,7 +251,7 @@ func (r ItemReports) tableOf(table structure.Table) (TableReport, error) {
 	printed := printedOf(columns)
 	contract, paid := r.contracts[table.ID], r.money[table.ID].Paid
 	report := TableReport{ID: table.ID, Kind: table.Kind, Name: table.Title, Columns: r.g.viewsOf(printed), AmountName: amountNameOf(columns),
-		Value: contract.Value, IsOpenValue: table.Kind == structure.ContractTable && contracts.IsOpen(contract), Paid: paid, Remaining: contracts.Remaining(contract, paid),
+		Value: contract.Value, HasNoValue: table.Kind == structure.ContractTable && contracts.HasNoValue(contract), Paid: paid, Remaining: contracts.Remaining(contract, paid),
 		IsOverrun: contracts.Overrun(contract, paid)}
 	for _, entry := range r.approvedOldestFirst {
 		if r.known.tableOf(entry).ID != table.ID {

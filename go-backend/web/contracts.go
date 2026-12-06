@@ -31,14 +31,14 @@ type contractFilter struct {
 	keeps      func(contract contracts.View) bool
 }
 
-// contractFilters are Contracts' filters, in the app's order: every contract, those overrun, those of open value.
+// contractFilters are Contracts' filters, in the app's order: every contract, those overrun, those with no value.
 var contractFilters = []contractFilter{
 	{"all", "contracts.filterAll", func(contracts.View) bool { return true }},
 	{"overrun", "contracts.filterOverrun", func(contract contracts.View) bool { return contract.IsOverrun }},
-	{"openValue", "contracts.filterOpenValue", func(contract contracts.View) bool { return contract.IsOpenValue }},
+	{"noValue", "contracts.filterNoValue", func(contract contracts.View) bool { return contract.HasNoValue }},
 }
 
-// stateFilter is Contracts' filter as the approved design draws it (redix-api #183): every contract, those past their value and the open-value
+// stateFilter is Contracts' filter as the approved design draws it (redix-api #183): every contract, those past their value and those with no value
 // ones, each with how many, the one chosen.
 func (s contractsShown) stateFilter(p page) filter {
 	states := filter{id: "contracts.filterChoice", label: "common.filter"}
@@ -85,17 +85,17 @@ func (s contractsShown) contractOf(contractID uuid.UUID) (contracts.View, bool) 
 	return s.all[at], true
 }
 
-// contractValue is a contract's value as the app's card writes it: open for an open-value contract.
+// contractValue is a contract's value as the app's card writes it: not set for a contract with no value.
 func contractValue(p page, contract contracts.View) string {
-	if contract.IsOpenValue {
-		return p.words.Of("contracts.open")
+	if contract.HasNoValue {
+		return p.words.Of("contracts.valueNotSet")
 	}
 	return statement.Money(contract.Value)
 }
 
-// contractRemaining is what remains of a contract as the app's card writes it: nothing for an open-value contract.
+// contractRemaining is what remains of a contract as the app's card writes it: nothing for a contract with no value.
 func contractRemaining(contract contracts.View) string {
-	if contract.IsOpenValue {
+	if contract.HasNoValue {
 		return "—"
 	}
 	return statement.Money(contract.Remaining.Number())
@@ -112,11 +112,11 @@ func contractTerms(contract contracts.View) string {
 	return ""
 }
 
-// contractWaiting is the app's line under a contract with payments waiting for approval: what waits and, but for an open-value contract, what
+// contractWaiting is the app's line under a contract with payments waiting for approval: what waits and, but for a contract with no value, what
 // will remain once it is approved, as the contract's answer says it (findings row 297).
 func contractWaiting(p page, contract contracts.View) string {
 	waiting := p.words.Of("contracts.pending") + " " + statement.Money(contract.Pending.Number())
-	if contract.IsOpenValue {
+	if contract.HasNoValue {
 		return waiting
 	}
 	return parts(waiting, statement.Money(contract.RemainingAfterApproval.Number())+" "+p.words.Of("contracts.afterApproval"))

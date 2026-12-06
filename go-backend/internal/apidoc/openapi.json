@@ -502,6 +502,9 @@
             },
             "type": "array"
           },
+          "hasNoValue": {
+            "type": "boolean"
+          },
           "hasPayments": {
             "type": "boolean"
           },
@@ -510,9 +513,6 @@
             "type": "string"
           },
           "isActive": {
-            "type": "boolean"
-          },
-          "isOpenValue": {
             "type": "boolean"
           },
           "isOverrun": {
@@ -565,10 +565,10 @@
         },
         "required": [
           "documents",
+          "hasNoValue",
           "hasPayments",
           "id",
           "isActive",
-          "isOpenValue",
           "isOverrun",
           "itemId",
           "itemName",
@@ -1460,12 +1460,12 @@
             },
             "type": "array"
           },
+          "hasNoValue": {
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
-          },
-          "isOpenValue": {
-            "type": "boolean"
           },
           "isOverrun": {
             "type": "boolean"
@@ -1506,8 +1506,8 @@
         "required": [
           "amountName",
           "columns",
+          "hasNoValue",
           "id",
-          "isOpenValue",
           "isOverrun",
           "kind",
           "name",
