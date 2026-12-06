@@ -54,12 +54,14 @@ func tablesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, column
 	return tables, err
 }
 
-// OfferedTable is part of what GET /projects/{projectId}/entry-tables (UC-012) answers.
+// OfferedTable is part of what GET /projects/{projectId}/entry-tables (UC-012) answers: the keys of the columns its entry is asked, and of those it
+// must give, which the table says (redix-api #196 R8).
 type OfferedTable struct {
-	ID         uuid.UUID           `json:"id"`
-	Kind       structure.TableKind `json:"kind"`
-	Name       string              `json:"name"`
-	ColumnKeys []string            `json:"columnKeys"`
+	ID           uuid.UUID           `json:"id"`
+	Kind         structure.TableKind `json:"kind"`
+	Name         string              `json:"name"`
+	ColumnKeys   []string            `json:"columnKeys"`
+	RequiredKeys []string            `json:"requiredKeys"`
 }
 
 // OfferedItem is part of what GET /projects/{projectId}/entry-tables (UC-012) answers.
@@ -98,11 +100,14 @@ func linesOf(tables []table) []OfferedLine {
 			line.Items = append(line.Items, OfferedItem{ID: t.item.ID, Name: t.item.Name, IsRevenue: t.isRevenue()})
 		}
 		item := &line.Items[len(line.Items)-1]
-		var keys []string
+		offered := OfferedTable{ID: t.ID, Kind: t.Kind, Name: t.Title, ColumnKeys: []string{}, RequiredKeys: []string{}}
 		for _, column := range t.columns {
-			keys = append(keys, column.Key)
+			offered.ColumnKeys = append(offered.ColumnKeys, column.Key)
+			if column.IsRequired {
+				offered.RequiredKeys = append(offered.RequiredKeys, column.Key)
+			}
 		}
-		item.Tables = append(item.Tables, OfferedTable{ID: t.ID, Kind: t.Kind, Name: t.Title, ColumnKeys: keys})
+		item.Tables = append(item.Tables, offered)
 	}
 	return views
 }

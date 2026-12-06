@@ -1068,13 +1068,20 @@
           },
           "name": {
             "type": "string"
+          },
+          "requiredKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
           "columnKeys",
           "id",
           "kind",
-          "name"
+          "name",
+          "requiredKeys"
         ],
         "type": "object"
       },
@@ -8185,7 +8192,7 @@
     },
     "/projects/{projectId}/entry-tables": {
       "get": {
-        "description": "entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report, each with its column set and the keys of the columns its entry is asked.\n\nAccess: needs the ReadProject permission.",
+        "description": "entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report, each with the keys of the columns it ticks, which its entry is asked (redix-api #196 R3).\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -8222,7 +8229,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report, each with its column set and the keys of the columns its entry is asked.",
+        "summary": "entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report, each with the keys of the columns it ticks, which its entry is asked (redix-api #196 R3).",
         "tags": [
           "entries"
         ]
@@ -8779,7 +8786,7 @@
     },
     "/projects/{projectId}/items/{itemId}/tables": {
       "get": {
-        "description": "itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with its column set and how many approved entries it holds. 404 for an item the project does not hold.\n\nAccess: needs the ReadProject permission.",
+        "description": "itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with the columns it ticks and how many approved entries it holds. 404 for an item the project does not hold.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -8835,7 +8842,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with its column set and how many approved entries it holds.",
+        "summary": "itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with the columns it ticks and how many approved entries it holds.",
         "tags": [
           "entries"
         ]
