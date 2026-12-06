@@ -216,7 +216,7 @@ func Add(c changes.Change, supplierID, itemID uuid.UUID, ticked []structure.Tick
 	if err := begin(c, supplierID, table, terms); err != nil {
 		return uuid.Nil, err
 	}
-	return table.ID, structure.TickColumns(c, itemID, table.ID, ticked)
+	return table.ID, structure.TickNewContract(c, table.ID, ticked)
 }
 
 // AddAsLast adds the contract as Add does, its table ticking what the last contract's ticks, the fixed columns alone before the first: a contract

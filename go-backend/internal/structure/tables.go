@@ -117,6 +117,16 @@ func AddTable(c changes.Change, item Item, name string, ticked []Ticked) (Table,
 	return table, change{c}.saveTable(Table{}, table)
 }
 
+// TickNewContract gives tableID, a contract just added, the columns ticked, refused as TableColumns says, in the contract's own line of creation:
+// one action, one line of the History (UC-069, redix-api #196 R3).
+func TickNewContract(c changes.Change, tableID uuid.UUID, ticked []Ticked) error {
+	columns, err := TableColumns(c, ticked)
+	if err != nil {
+		return err
+	}
+	return change{c}.tick(Table{}, Table{ItemTable: store.ItemTable{ID: tableID}, Columns: columns})
+}
+
 // TickColumns gives tableID the columns ticked, refused as TableColumns says: what a contract's table ticks, its row the contract's own to keep.
 func TickColumns(c changes.Change, itemID, tableID uuid.UUID, ticked []Ticked) error {
 	_, before, err := TableIn(c, itemID, tableID)
