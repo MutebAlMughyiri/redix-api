@@ -114,7 +114,8 @@ type columnTyped struct {
 	choices       []structure.Choice
 }
 
-// typedColumnOf is the column form typed, column's own when it was not typed yet; a press adds an empty choice, or takes the at-th away.
+// typedColumnOf is the column form typed, column's own when it was not typed yet; a press adds an empty choice, or takes the at-th away. A new
+// list column opens with one empty choice, as the app's dialog does (findings row 464).
 func typedColumnOf(form url.Values, column structure.Column) columnTyped {
 	if form.Get("typed") != "on" {
 		return columnTyped{name: column.Name, holds: column.Holds, showInReports: column.ShowInReports || column.ID == uuid.Nil, choices: column.Choices}
@@ -137,6 +138,10 @@ func typedColumnOf(form url.Values, column structure.Column) columnTyped {
 	case "removeChoice":
 		if at >= 0 && at < len(typed.choices) && typed.choices[at].ID == uuid.Nil {
 			typed.choices = slices.Delete(typed.choices, at, at+1)
+		}
+	case "":
+		if column.ID == uuid.Nil && typed.holds == structure.List && len(typed.choices) == 0 {
+			typed.choices = []structure.Choice{{IsOffered: true}}
 		}
 	}
 	return typed
