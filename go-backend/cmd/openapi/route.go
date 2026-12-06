@@ -139,8 +139,9 @@ type bound struct {
 	in      *packages.Package
 }
 
-// body reads a function's code for what the route reads, answers and refuses, and the API's own functions it calls, four calls deep, with what
-// each was given: s.answer(w, r, views, err) answers the type of views.
+// body reads a function's code for what the route reads, answers and refuses, and the API's own functions it calls however deep, each once on a
+// path, with what each was given: s.answer(w, r, views, err) answers the type of views. No depth stops it: a refusal raised a few helpers down is
+// still the route's (findings row 299).
 func (g *generator) body(body *ast.BlockStmt, p *packages.Package, r *route, bindings map[*types.Var]bound, reading map[string]bool) {
 	given := func(expression ast.Expr) bound {
 		if ident, isIdent := ast.Unparen(expression).(*ast.Ident); isIdent {
@@ -226,27 +227,32 @@ func (g *generator) body(body *ast.BlockStmt, p *packages.Package, r *route, bin
 			if handedOn[call] {
 				return false
 			}
-			if function == nil || function.Pkg() == nil || platform[function.Pkg().Name()] || reading[function.FullName()] || len(reading) > 5 {
+			if function == nil || function.Pkg() == nil || platform[function.Pkg().Name()] || reading[function.FullName()] {
 				return true
 			}
 			if code, declared := g.functions[function.FullName()]; declared && !gathers(code.declaration) {
-				calledBindings := map[*types.Var]bound{}
-				place := 0
-				for _, field := range code.declaration.Type.Params.List {
-					for _, name := range field.Names {
-						if parameter, isVariable := code.pkg.TypesInfo.Defs[name].(*types.Var); isVariable && place < len(arguments) {
-							calledBindings[parameter] = given(arguments[place])
-						}
-						place++
-					}
-				}
 				reading[function.FullName()] = true
-				g.body(code.declaration.Body, code.pkg, r, calledBindings, reading)
+				g.body(code.declaration.Body, code.pkg, r, parametersBound(code, arguments, given), reading)
 				delete(reading, function.FullName())
 			}
 		}
 		return true
 	})
+}
+
+// parametersBound is what each parameter of code is given by the call's arguments, as given reads each.
+func parametersBound(code source, arguments []ast.Expr, given func(ast.Expr) bound) map[*types.Var]bound {
+	bindings := map[*types.Var]bound{}
+	place := 0
+	for _, field := range code.declaration.Type.Params.List {
+		for _, name := range field.Names {
+			if parameter, isVariable := code.pkg.TypesInfo.Defs[name].(*types.Var); isVariable && place < len(arguments) {
+				bindings[parameter] = given(arguments[place])
+			}
+			place++
+		}
+	}
+	return bindings
 }
 
 func statusOf(given bound) int {
@@ -308,12 +314,24 @@ func (g *generator) assigned(body *ast.BlockStmt, p *packages.Package, bindings 
 	return values
 }
 
-// valuesOf is the constants an expression can be: a constant, what a variable is assigned, what a call returns at place.
+// valuesOf is the constants an expression can be: a constant, the one a parameter was given, what a variable is assigned, what a call returns at
+// place, any of cmp.Or's.
 func (g *generator) valuesOf(body *ast.BlockStmt, p *packages.Package, bindings map[*types.Var]bound, expression ast.Expr, place, depth int) []constant.Value {
 	if value := p.TypesInfo.Types[expression].Value; value != nil {
 		return []constant.Value{value}
 	}
-	if call, isCall := ast.Unparen(expression).(*ast.CallExpr); isCall {
+	if parameter, isVariable := p.TypesInfo.Uses[identOf(expression)].(*types.Var); isVariable && bindings[parameter].value != nil {
+		return []constant.Value{bindings[parameter].value}
+	}
+	call, isCall := ast.Unparen(expression).(*ast.CallExpr)
+	if isCall && nameOf(typeutil.StaticCallee(p.TypesInfo, call)) == "cmp.Or" {
+		var values []constant.Value
+		for _, argument := range call.Args {
+			values = append(values, g.valuesOf(body, p, bindings, argument, 0, depth+1)...)
+		}
+		return values
+	}
+	if isCall {
 		return g.returned(p, bindings, call, place, depth+1)
 	}
 	return g.assigned(body, p, bindings, expression, depth+1)
@@ -392,9 +410,10 @@ func sameCall(body *ast.BlockStmt, p *packages.Package, first, second ast.Expr) 
 
 // returned is the constants a call returns as its result at place: a function of the API's own, or a function literal a parameter was given.
 func (g *generator) returned(p *packages.Package, bindings map[*types.Var]bound, call *ast.CallExpr, place, depth int) []constant.Value {
-	body, in := (*ast.BlockStmt)(nil), p
+	body, in, called := (*ast.BlockStmt)(nil), p, map[*types.Var]bound{}
 	if code, declared := g.functions[fullName(typeutil.StaticCallee(p.TypesInfo, call))]; declared {
 		body, in = code.declaration.Body, code.pkg
+		called = parametersBound(code, call.Args, func(argument ast.Expr) bound { return bound{value: p.TypesInfo.Types[argument].Value} })
 	} else if parameter, isVariable := typeutil.Callee(p.TypesInfo, call).(*types.Var); isVariable && bindings[parameter].literal != nil {
 		body, in = bindings[parameter].literal.Body, bindings[parameter].in
 	}
@@ -410,9 +429,9 @@ func (g *generator) returned(p *packages.Package, bindings map[*types.Var]bound,
 		switch {
 		case !isReturn:
 		case place < len(returned.Results) && len(returned.Results) > 1 || place == 0 && len(returned.Results) == 1:
-			values = append(values, g.valuesOf(body, in, nil, returned.Results[place], 0, depth)...)
+			values = append(values, g.valuesOf(body, in, called, returned.Results[place], 0, depth)...)
 		case len(returned.Results) == 1:
-			values = append(values, g.valuesOf(body, in, nil, returned.Results[0], place, depth)...)
+			values = append(values, g.valuesOf(body, in, called, returned.Results[0], place, depth)...)
 		}
 		return true
 	})
@@ -600,9 +619,9 @@ func firstSentence(doc string) string {
 	return doc
 }
 
-// handedOnIn is every call of body handed as an argument to a function of our own: what it answers is that function's to judge - codeOf turns
-// an owner's refusal into a row of a project file's rowsRefused -, so the route does not answer its refusals itself, and they are not read as
-// the route's (findings row 292).
+// handedOnIn is every call of body handed as an argument to a function marked //apidoc:gathers: what it answers is that function's to judge -
+// codeOf turns an owner's refusal into a row of a project file's rowsRefused -, so the route does not answer its refusals itself, and they are not
+// read as the route's (findings row 292). A call handed to any other function, changes.Answered among them, is the route's own (findings row 299).
 func handedOnIn(body *ast.BlockStmt, p *packages.Package, functions map[string]source) map[*ast.CallExpr]bool {
 	handed := map[*ast.CallExpr]bool{}
 	ast.Inspect(body, func(node ast.Node) bool {
@@ -614,7 +633,7 @@ func handedOnIn(body *ast.BlockStmt, p *packages.Package, functions map[string]s
 		if function == nil {
 			return true
 		}
-		if _, ours := functions[function.FullName()]; !ours {
+		if code, ours := functions[function.FullName()]; !ours || !gathers(code.declaration) {
 			return true
 		}
 		for _, argument := range outer.Args {

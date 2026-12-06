@@ -3691,6 +3691,26 @@
           "204": {
             "description": "Done; nothing to answer."
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: emailInvalid, invalidMobile, invalidName."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: emailTaken, mobileTaken."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -3788,6 +3808,26 @@
         "responses": {
           "204": {
             "description": "Done; nothing to answer."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: codeWrong, emailInvalid."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: emailTaken."
           },
           "default": {
             "content": {
@@ -6439,6 +6479,16 @@
             },
             "description": "Refused, with problem details."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: tableNameTaken."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -8339,7 +8389,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownColumn."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownColumn."
           },
           "404": {
             "content": {
@@ -8359,7 +8409,7 @@
                 }
               }
             },
-            "description": "Refused: itemOfOtherSide."
+            "description": "Refused: itemOfOtherSide, tableNameTaken."
           },
           "default": {
             "content": {
@@ -8902,6 +8952,16 @@
             },
             "description": "Refused, with problem details."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: tableNameTaken."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -9179,7 +9239,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownColumn."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownColumn."
           },
           "404": {
             "content": {
@@ -9199,7 +9259,7 @@
                 }
               }
             },
-            "description": "Refused: contractHasPayments, tableHasEntries."
+            "description": "Refused: contractHasPayments, tableHasEntries, tableNameTaken."
           },
           "default": {
             "content": {
@@ -10039,7 +10099,7 @@
                 }
               }
             },
-            "description": "Refused: nothingAsked."
+            "description": "Refused: alreadyHeld, invalidPermission, invalidReason, notHeld, nothingAsked, reasonRequired."
           },
           "default": {
             "content": {

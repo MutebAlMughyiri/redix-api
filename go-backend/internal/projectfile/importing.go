@@ -237,6 +237,8 @@ func (i *importing) settle(recorded []kept, balances []accounts.Actual) (int, er
 }
 
 // codeOf is the code of an owner's refusal, "" when it did not refuse; any other failure stays an error.
+//
+//apidoc:gathers
 func codeOf(err error) (string, error) {
 	if refused, ok := errors.AsType[changes.Refusal](err); ok {
 		return refused.Code, nil
