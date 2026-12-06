@@ -199,7 +199,7 @@ func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
 	answer, err := s.shape(r, p, "columns", func(c changes.Change) (err error) {
 		switch action {
 		case "add":
-			id, err = structure.AddColumn(c, structure.ColumnRequest{Name: typed.name, Holds: typed.holds, ShowInReports: typed.showInReports, Choices: typed.newChoices()})
+			id, err = structure.AddColumn(c, structure.ColumnRequest{Name: typed.name, Holds: typed.holds, ShowInReports: typed.showInReports, Choices: typed.choiceNames()})
 			return err
 		case "edit":
 			return editColumn(c, column, typed)
@@ -224,13 +224,11 @@ func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// newChoices is the names of the choices typed that the column does not hold yet, in order, an empty one left out.
-func (t columnTyped) newChoices() []string {
-	var names []string
+// choiceNames is the names of the choices typed for a new column, in order; structure.AddColumn leaves an empty one out (D4).
+func (t columnTyped) choiceNames() []string {
+	names := make([]string, 0, len(t.choices))
 	for _, choice := range t.choices {
-		if choice.ID == uuid.Nil && strings.TrimSpace(choice.Name) != "" {
-			names = append(names, choice.Name)
-		}
+		names = append(names, choice.Name)
 	}
 	return names
 }

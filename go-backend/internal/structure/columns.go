@@ -79,9 +79,9 @@ func ColumnIn(c changes.Change, columnID uuid.UUID) (Column, []Column, error) {
 	return columns[at], columns, nil
 }
 
-// AddColumn adds the column typed last among the project's, a list column with its choices, all of it or nothing, as addColumn does: the rule
-// both doors call, and how a project file's import adds one. invalidName (400); columnNameTaken, holdsTaken for a fact of the entry a column of the
-// project holds already, as it holds each fixed one, and choiceNameTaken (409).
+// AddColumn adds the column typed last among the project's, a list column with its choices, a blank one left out (D4), all of it or nothing, as
+// addColumn does: the rule both doors call, and how a project file's import adds one. invalidName (400); columnNameTaken, holdsTaken for a fact
+// of the entry a column of the project holds already, as it holds each fixed one, and choiceNameTaken (409).
 func AddColumn(c changes.Change, typed ColumnRequest) (uuid.UUID, error) {
 	name, named := naming.Named(typed.Name)
 	if !named {
@@ -105,6 +105,9 @@ func AddColumn(c changes.Change, typed ColumnRequest) (uuid.UUID, error) {
 	for _, choice := range typed.Choices {
 		if typed.Holds != List {
 			break
+		}
+		if strings.TrimSpace(choice) == "" {
+			continue
 		}
 		if err := CreateChoice(c, column.ID, ChoiceRequest{Name: choice}); err != nil {
 			return uuid.Nil, err
