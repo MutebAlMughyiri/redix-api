@@ -73,7 +73,8 @@ func (i *importing) addColumns() error {
 		if err != nil {
 			return err
 		}
-		if _, held := structure.Held(columns, wanted.Holds); held && !wanted.Holds.IsValue() {
+		if own, held := structure.Held(columns, wanted.Holds); held && !wanted.Holds.IsValue() {
+			i.ownNames[name] = own.Name
 			continue
 		}
 		column, named := columnNamed(columns, name)
@@ -127,6 +128,15 @@ func (i *importing) addChoices(column structure.Column, wanted []fileChoice, whe
 		}
 	}
 	return nil
+}
+
+// column is the column of columns the file's name stands for: the project's own column of a fact of the entry the file names otherwise (findings
+// row 467), or the one of that name; and whether one is.
+func (i *importing) column(columns []structure.Column, name string) (structure.Column, bool) {
+	if own, renamed := i.ownNames[strings.TrimSpace(name)]; renamed {
+		name = own
+	}
+	return columnNamed(columns, name)
 }
 
 // columnNamed is the column of columns named name, and whether one is.
@@ -426,7 +436,7 @@ func (i *importing) ticksOf(table fileTable) ([]structure.Ticked, error) {
 	}
 	var ticked []structure.Ticked
 	for _, tick := range table.Columns {
-		column, named := columnNamed(columns, tick.Name)
+		column, named := i.column(columns, tick.Name)
 		if !named {
 			return nil, changes.RefuseOver(http.StatusBadRequest, unknownColumn, "column", tick.Name)
 		}

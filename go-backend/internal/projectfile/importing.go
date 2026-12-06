@@ -132,13 +132,14 @@ func Import(ctx context.Context, writer changes.Writer, projectID uuid.UUID, cal
 }
 
 // importing is a project file being brought into c's project: what it added so far, what was refused, and the project's own parts by name, which
-// the file's parts name.
+// the file's parts name; ownNames is the project's name of each fact of the entry the file names otherwise, by the file's name (findings row 467).
 type importing struct {
 	c                            changes.Change
 	file                         file
 	adds                         map[string]int
 	refused                      []Refusal
 	accounts, methods, suppliers map[string]uuid.UUID
+	ownNames                     map[string]string
 }
 
 // load imports content into c's project, as Import says.
@@ -152,7 +153,7 @@ func load(c changes.Change, content []byte) (Loaded, error) {
 			return Loaded{}, err
 		}
 	}
-	i := &importing{c: c, file: projectFile, adds: map[string]int{}}
+	i := &importing{c: c, file: projectFile, adds: map[string]int{}, ownNames: map[string]string{}}
 	if err := i.refuseTheReport(); err != nil {
 		return Loaded{}, err
 	}

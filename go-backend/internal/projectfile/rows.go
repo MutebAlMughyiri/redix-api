@@ -124,7 +124,7 @@ func (i *importing) record(places []place) ([]kept, error) {
 func (i *importing) requestOf(row fileRow, at place, columns []structure.Column, says words) (entries.Request, Refusal) {
 	request := entries.Request{ID: uuid.Must(uuid.NewV7()), ItemID: at.item.ID, TableID: at.tableID, Submit: true, ColumnValues: web.Ordered{Values: map[string]string{}}}
 	for _, name := range slices.Sorted(maps.Keys(row)) {
-		column, found := columnNamed(columns, name)
+		column, found := i.column(columns, name)
 		if !found {
 			return request, Refusal{Owner: OwnerEntry, Code: "unknownColumn", Column: name}
 		}
