@@ -4,7 +4,7 @@
 
 **What it is for:** deciding what an entry asks and what a report prints, without a code change (FR-41). A project keeps one list of columns of its own, and each table ticks the ones it asks (redix-api #196 R2, R3).
 **Who uses it:** whoever holds `ManageStructure` in the project, which is Finance. Everyone with access reads them.
-**Issue:** redix-api #196 "Setup made simple: main categories, items and columns each a page, a table picks its columns in a popup", after #31 and #193; the app side is redix-app #32, and since redix-app #126 "Setup only on the web: the app shows main categories, items and columns read only, and keeps export and import" the app only reads them: every change here comes from the web.
+**Issue:** redix-api #196 "Setup made simple: main categories, items and columns each a page, a table picks its columns in a popup", after #31 and #193; the app side is redix-app #32, and since redix-app #126 "Setup only on the web: the app shows main categories, items and columns read only, and keeps export and import" every change here comes from the web, and since 7 Dec 2026 the app has no screen of them at all (redix-app 1d88ad6); it reads only what entry offers.
 
 ## How it fits together
 
