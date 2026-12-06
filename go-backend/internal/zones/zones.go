@@ -60,7 +60,7 @@ func Offered(name string) bool {
 	return false
 }
 
-// Location is the zone named name, Riyadh's for a name not on the list. Every zone on it loads from the database built in, as a test proves.
+// Location is the zone named name, Riyadh's for a name not on the list. Every zone on it loads from the database built in.
 func Location(name string) *time.Location {
 	if !Offered(name) {
 		name = Riyadh

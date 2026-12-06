@@ -12,7 +12,7 @@ The API is Go with SQLite, in `go-backend/`, since 17 November 2026 (redix-api #
 ## Follow the business
 
 - The BRS and the use case issue (`UC-NNN`) say what the code does. Build exactly that: no extra feature, and no rule bent to make the code easier.
-- Every requirement and rule the use case lists has a Go test that runs it. The test name states the rule.
+- Every requirement and rule the use case lists has a test in redix-api-automation that runs it, and a case in redix-api-test-cases. The test name states the rule.
 - When the business is unclear, or two rules disagree, stop. It becomes an open question in the BRS, never a guess in code.
 
 ## Best practice of the platform, no customizations
@@ -36,7 +36,7 @@ The API is Go with SQLite, in `go-backend/`, since 17 November 2026 (redix-api #
 
 ## Structured well
 
-- One package per domain under `go-backend/internal`, holding its routes, its rules and its `queries.sql` (for example `internal/entries`). Its tests sit beside it.
+- One package per domain under `go-backend/internal`, holding its routes, its rules and its `queries.sql` (for example `internal/entries`).
 - Every table follows the pinned **Database design** issue. A change to the model is made there first, then in a migration in `internal/db/migrations`.
 - A migration adds a step named after what it adds; a database is brought up to date as the server starts.
 

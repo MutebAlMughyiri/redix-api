@@ -22,7 +22,7 @@
 
 ## Recorded today
 
-Every change records its line: the History net (`historytest.Check`, redix-api #140) runs under every request the Go tests send, and fails a test whose write leaves a row without a line naming it. The table lists the actions on logins and on a project's start; what each table's lines are in a project's history is UC-069's table.
+Every change records its line. The table lists the actions on logins and on a project's start; what each table's lines are in a project's history is UC-069's table.
 
 | Action | When | Record | Values |
 | --- | --- | --- | --- |
@@ -47,10 +47,10 @@ Inside the write that makes its change, the endpoint records it with `changes.Ch
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A sign-in is recorded with the user and the time | `auth.Sessions.SignIn` | `TestAC01_1_R190_R1_TheEmailedCodeOpensASessionAndRecordsIt` |
-| A sign-in by fingerprint or face is its own line (redix-api #190 R8) | `auth.Sessions.Renew` | `TestUC011_R190_R8_APhoneThatUsesBiometricsStaysSignedInAndHistorySaysSo` |
-| A record is built from the values the save changes | `accounts.custodianFields`, and each domain's `fields` | `TestAC02_1_ANewPersonIsKeptAsTypedAndSignsInWithACode`, `TestR6_MyHistoryIsMyOwnLoginsLinesAlone` |
-| No record can be changed or deleted, through the API or any query (AC-21.1) | The triggers `history_is_append_only_update` and `history_is_append_only_delete`, in migration 00001 | `TestAC21_1_HistoryIsNeverChangedOrDeleted` |
+| A sign-in is recorded with the user and the time | `auth.Sessions.SignIn` | `SignInWithACodeSentToTheEmailTest.theCodeSentToTheEmailOpensASessionWithA15MinuteAccessToken`, `SignInWithACodeSentToTheEmailTest.aSignInIsInTheHistoryWithTheUserAndTheTime` |
+| A sign-in by fingerprint or face is its own line (redix-api #190 R8) | `auth.Sessions.Renew` | `KeepAPhoneWithFingerprintOrFaceSignedInTest.turningBiometricsOnIsAnswered`, `KeepAPhoneWithFingerprintOrFaceSignedInTest.turningBiometricsOnAndOffIsInHistory`, `KeepAPhoneWithFingerprintOrFaceSignedInTest.aNewSignInStartsWithBiometricsOff` |
+| A record is built from the values the save changes | `accounts.custodianFields`, and each domain's `fields` | `AddPeopleToAProjectAndTickTheirPermissionsTest.addingAPersonKeepsTheEmailTheManagerTyped`, `ManageUsersTest.aManagerAddsAPersonHoldingWhatWasTickedWhoSignsInWithACodeAndSeesTheProject`, `ReadTheHistoryTest.myHistoryIsMyOwnLoginsLinesAlone` |
+| No record can be changed or deleted, through the API or any query (AC-21.1) | The triggers `history_is_append_only_update` and `history_is_append_only_delete`, in migration 00001 | `KeepTheHistoryTest.noRecordOfTheTrailCanBeChangedOrDeletedByAnyone` |
 
 ## Read by
 

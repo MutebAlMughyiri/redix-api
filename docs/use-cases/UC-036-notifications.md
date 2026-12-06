@@ -22,13 +22,13 @@ A notification holds a kind, not text, so its words come from the app in the rea
 | A draft tells nobody; sending it later does | `EntryRecording`, `entries.Routes.submit` | `TellPeopleWhatHappenedTest.savingADraftTellsNobody`, `TellPeopleWhatHappenedTest.sendingADraftLaterTellsWhoeverDecides` |
 | AC-20.1, FR-20: a decision tells the entry's author | `entries.tell` | `TellPeopleWhatHappenedTest.approvingTellsItsAuthor`, `TellPeopleWhatHappenedTest.rejectingTellsItsAuthor`, `TellPeopleWhatHappenedTest.nobodyIsToldOfTheirOwnDecision` |
 | Nobody is told of their own decision | `entries.tell` | `TellPeopleWhatHappenedTest.approvingTellsItsAuthor`, `TellPeopleWhatHappenedTest.rejectingTellsItsAuthor`, `TellPeopleWhatHappenedTest.nobodyIsToldOfTheirOwnDecision` |
-| The admin's decision tells the project's manager | `notifications.TellManagers` | `TestR214_TheAdminsDecisionTellsTheManagerAndNamesNoEntryWhileOneAboutAnEntryNamesIt` |
-| Only your own can be marked seen | `notifications.Map` | `TestUC036_MarkingOneReadChangesOnlyYourOwn` |
+| The admin's decision tells the project's manager | `notifications.TellManagers` | `TellPeopleWhatHappenedTest.theAdminsDecisionTellsTheManagerOfTheProject` |
+| Only your own can be marked seen | `notifications.Map` | `TellPeopleWhatHappenedTest.markingOneReadChangesOnlyYourOwn` |
 | Deleting an entry takes what was told about it | `entries.Delete` | `TellPeopleWhatHappenedTest.deletingADraftTakesWhatWasToldAboutIt` |
 | Someone who left a project no longer sees it (BR-33) | `notifications.Map` | `TellPeopleWhatHappenedTest.someoneWhoLeftAProjectIsNoLongerToldOfIt` |
 | Nobody reads them without signing in | The fallback policy | `TellPeopleWhatHappenedTest.nobodyReadsThemWithoutSigningIn` |
-| A notification about an entry names it in a row of its own, and one about the project has none; the database refuses an entry that is not (findings row 214) | `entries.tell`, `notification_entries` | `TestR214_TheAdminsDecisionTellsTheManagerAndNamesNoEntryWhileOneAboutAnEntryNamesIt`, `TestR213_R214_TheDatabaseKeepsANotificationNamingItsProjectAndRefusesWhatIsNot` |
-| A notification names a project the database knows (findings row 213) | The foreign key `notifications.project_id` → `projects.id`, `db/migrations/00001_schema.sql` | `TestR213_R214_TheDatabaseKeepsANotificationNamingItsProjectAndRefusesWhatIsNot` |
+| A notification about an entry names it in a row of its own, and one about the project has none; the database refuses an entry that is not (findings row 214) | `entries.tell`, `notification_entries` | `TellPeopleWhatHappenedTest.theAdminsDecisionTellsTheManagerOfTheProject` |
+| A notification names a project the database knows (findings row 213) | The foreign key `notifications.project_id` → `projects.id`, `db/migrations/00001_schema.sql` | - |
 
 ## On the web: Notifications (redix-api #175)
 
@@ -42,6 +42,6 @@ The web's Notifications is the app's bell and screen: Notifications in the top b
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Notifications lists what the person was told as the app's screen, counts the unread in the top bar, and opening one marks it read and brings what it is about in front | `notifications.ListOf`, `notifications.MarkRead`, `web.noticeTabs` | `TestWeb_R175_UC036_NotificationsListWhatThePersonWasToldAsTheAppsScreen` |
-| A notification about an entry opens Entries with the entry in the details panel | `entries.RowOf`, `web.page.details` | `TestWeb_R175_UC036_AnEntrysNotificationOpensItBesideEntries` |
-| A failing database answers 500 | `web.site.openNotification` | `TestWeb_R175_NotificationsAnswerAFailingDatabase` |
+| Notifications lists what the person was told as the app's screen, counts the unread in the top bar, and opening one marks it read and brings what it is about in front | `notifications.ListOf`, `notifications.MarkRead`, `web.noticeTabs` | `redixweb.NotificationsTest.aProjectsApprovalShowsInNotificationsCountedInTheTopBarAndOpeningItBringsTheProjectsHomeInFront` |
+| A notification about an entry opens Entries with the entry in the details panel | `entries.RowOf`, `web.page.details` | - |
+| A failing database answers 500 | `web.site.openNotification` | - |

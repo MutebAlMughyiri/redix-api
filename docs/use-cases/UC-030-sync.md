@@ -14,11 +14,11 @@
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A first sync answers every list | `sync.read` | `TestUC030_AFirstSyncAnswersEveryListAtItsAddressHoldingWhatItsOwnReadAnswers` |
-| A kept list is what its own read answers | `sync.read` | `TestUC030_AFirstSyncAnswersEveryListAtItsAddressHoldingWhatItsOwnReadAnswers` |
-| Nothing changed answers nothing | `sync.Map` | `TestUC030_NothingChangedAnswersNoLists` |
-| AC-05.1: an item Finance added reaches the field at the next sync, in its offered lists and in Add entry's table list (`entry-tables`), with no online visit to Add entry first | `sync.read` | `TestAC05_1_AnItemFinanceAddedReachesTheFieldAtTheNextSync` |
-| A row leaving a list changes the stamp too | `sync.Map` | `TestUC030_ARowThatLeftAListChangesTheStampToo` |
-| The field keeps only the accounts they may charge | `accounts.ListOf` | `TestUC030_TheFieldKeepsOnlyTheAccountsTheyMayCharge` |
-| Each person keeps only their own entries' status | `entries.Routes.mine` | `TestUC030_EachPersonKeepsOnlyTheStatusOfTheirOwnEntries` |
-| Someone outside the project gets nothing | The `ReadProject` policy | `TestUC030_SomeoneOutsideTheProjectGetsNothing` |
+| A first sync answers every list | `sync.read` | `SendChangesSinceTheLastSyncTest.aFirstSyncAnswersEveryListAtTheAddressTheAppReadsItAt`, `SendChangesSinceTheLastSyncTest.eachListHoldsWhatItsOwnReadAnswers` |
+| A kept list is what its own read answers | `sync.read` | `SendChangesSinceTheLastSyncTest.aFirstSyncAnswersEveryListAtTheAddressTheAppReadsItAt`, `SendChangesSinceTheLastSyncTest.eachListHoldsWhatItsOwnReadAnswers` |
+| Nothing changed answers nothing | `sync.Map` | `SendChangesSinceTheLastSyncTest.nothingChangedAnswersNoLists` |
+| AC-05.1: an item Finance added reaches the field at the next sync, in its offered lists and in Add entry's table list (`entry-tables`), with no online visit to Add entry first | `sync.read` | `SendChangesSinceTheLastSyncTest.anItemFinanceAddedReachesTheFieldAtTheNextSync` |
+| A row leaving a list changes the stamp too | `sync.Map` | `SendChangesSinceTheLastSyncTest.aRowThatLeftAListChangesTheStampToo` |
+| The field keeps only the accounts they may charge | `accounts.ListOf` | `SendChangesSinceTheLastSyncTest.theFieldKeepsOnlyTheAccountsTheyMayCharge` |
+| Each person keeps only their own entries' status | `entries.Routes.mine` | `SendChangesSinceTheLastSyncTest.eachPersonKeepsOnlyTheStatusOfTheirOwnEntries` |
+| Someone outside the project gets nothing | The `ReadProject` policy | `SendChangesSinceTheLastSyncTest.someoneOutsideTheProjectGetsNothing` |

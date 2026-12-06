@@ -7,7 +7,7 @@ One Go program and one SQLite file, on one small Linux server (redix-api #140). 
 ```
 go-backend/
   cmd/server/             the API: reads its settings, brings the database up to date, serves the routes and, on a port of its own, the web's pages
-  cmd/openapi/            writes internal/apidoc/openapi.json from the code, read by Go's own type checker; its test fails when they differ
+  cmd/openapi/            writes internal/apidoc/openapi.json from the code, read by Go's own type checker
   internal/db/            the SQLite file: one writer and four readers, the migrations (goose), and the one way to write, InTx
   internal/db/store/      the code sqlc generates from every domain's queries.sql, each query prepared once as the server starts
   internal/changes/       what every change inside a project shares: one transaction, the refusal it rolls back with, a History line for every row
@@ -31,7 +31,7 @@ go-backend/
   internal/statement/     the workbook every report file shares (excelize), and the report PDFs' pages, laid out by Typst
   internal/sync/          what a phone keeps so it can work with no network (UC-030)
   internal/projectfile/   a project's file (UC-071): its tables exported, and a file imported through the owner of each part
-  internal/history/       the History table, and historytest, the net every test request runs under
+  internal/history/       the History table
   internal/translations/  the words the app shows, by language, with an ETag
   internal/legal/         the privacy policy and the terms, served at /privacy and /terms, and the copyright notice every source file opens with
   internal/apidoc/        the OpenAPI document and Swagger UI on it, at /openapi/v1.json and /swagger, in Dev and QA only
@@ -41,7 +41,6 @@ go-backend/
   internal/platform/      what every domain shares: the router (web), problem answers (problem), tokens (credentials),
                           money (fixed), moments (moment), the clock, the limits, the environment's settings, Arabic spelling
   internal/server/        every domain's routes on one router, /health, and the web's pages beside them on the same rules
-  internal/testapi/       the one way a domain's tests ask the API
   web/                    the web front end, REDIX's second door (redix-api #80, #161): its pages inside one shell, the stylesheet and htmx;
                           every web file, calling the owners the app's routes call ([the web's design](web/DESIGN.md))
   deploy/                 the server setup script (setup.sh) and the API's systemd unit; the backups' files, kept for #157 and not run
@@ -82,4 +81,4 @@ The full data model is the pinned **Database design** issue. The database as it 
 
 ## Tests
 
-`testapi.New` is the whole router on a fresh database of the test's own, with a clock the test moves and every email kept in memory; every request runs under the History net (`historytest`), which fails on any row changed without its History line. `make test` runs everything, and `make cover` fails when coverage falls below its floor (redix-api #141).
+The API's tests are in [redix-api-automation](https://github.com/MutebAlMughyiri/redix-api-automation) (Java, TestNG, RestAssured), each a case in [redix-api-test-cases](https://github.com/MutebAlMughyiri/redix-api-test-cases); the web's pages are tested by [redix-web-automation](https://github.com/MutebAlMughyiri/redix-web-automation). Both run against a Dev server built from this repository's branch of the same name; redix-api holds no test code.

@@ -32,7 +32,7 @@ const Version = "1.0.0"
 
 // build is the web's build beside its version, " (b6ef37d)": the commit this program was built from, which Go stamps into every build made in
 // the repository, so a tester tells one deploy from the next with no step to forget (the owner, 21 Nov 2026: "add web build number to the login
-// page"). "" in a build with no commit stamped, as a test's.
+// page"). "" in a build with no commit stamped.
 var build = func() string {
 	info, _ := debug.ReadBuildInfo()
 	for _, setting := range info.Settings {

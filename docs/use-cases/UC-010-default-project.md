@@ -25,15 +25,15 @@ A session answers `defaultProjectId`, the project sign-in opens; empty when ther
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A default project is kept for the next session, which opens it (AC-37.1) | `projects.Routes.setDefault`, `projects.DefaultOf` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
-| A default without access is not offered (AC-37.2) | `projects.DefaultOf` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
-| A default he is inactive in is skipped, not cleared, and comes back when he is active again (AC-37.2, redix-api #126) | `projects.DefaultOf`, `access.Book.Of` | `TestAC37_2_ADefaultProjectSomeoneIsInactiveInIsSkippedNotClearedAndComesBack` |
-| A project without access cannot be the default (BR-33) | `access.ReadProject` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
-| A project waiting for approval cannot be the default | `access.ReadProject` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
-| A finished project can be the default | `access.ReadProject` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
-| A new default replaces the old, one row per user, the user being its key (findings row 216) | The key, `projects.Routes.setDefault` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
-| Removing the default leaves none, so sign-in shows the list | `projects.Routes.removeDefault` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
-| One user's default changes nothing for another | `projects.Routes.setDefault` | `TestAC37_1_AC37_2_BR33_R216_APersonsDefaultProjectOpensAtSignInWhileTheyAreInIt` |
+| A default project is kept for the next session, which opens it (AC-37.1) | `projects.Routes.setDefault`, `projects.DefaultOf` | `SetTheDefaultProjectTest.aDefaultProjectIsKeptForTheNextSessionWhichOpensIt`, `SetTheDefaultProjectTest.aDefaultWithoutAccessIsNotOffered`, `SetTheDefaultProjectTest.aProjectWithoutAccessCannotBeTheDefault`, `SetTheDefaultProjectTest.aWaitingProjectCannotBeTheDefault`, `SetTheDefaultProjectTest.removingTheDefaultLeavesNoneSoSignInShowsTheList` |
+| A default without access is not offered (AC-37.2) | `projects.DefaultOf` | `SetTheDefaultProjectTest.aDefaultProjectIsKeptForTheNextSessionWhichOpensIt`, `SetTheDefaultProjectTest.aDefaultWithoutAccessIsNotOffered`, `SetTheDefaultProjectTest.aProjectWithoutAccessCannotBeTheDefault`, `SetTheDefaultProjectTest.aWaitingProjectCannotBeTheDefault`, `SetTheDefaultProjectTest.removingTheDefaultLeavesNoneSoSignInShowsTheList` |
+| A default he is inactive in is skipped, not cleared, and comes back when he is active again (AC-37.2, redix-api #126) | `projects.DefaultOf`, `access.Book.Of` | `SetTheDefaultProjectTest.aDefaultProjectHeIsInactiveInIsSkippedNotClearedAndComesBackWhenHeIsActiveAgain` |
+| A project without access cannot be the default (BR-33) | `access.ReadProject` | `SetTheDefaultProjectTest.aDefaultProjectIsKeptForTheNextSessionWhichOpensIt`, `SetTheDefaultProjectTest.aDefaultWithoutAccessIsNotOffered`, `SetTheDefaultProjectTest.aProjectWithoutAccessCannotBeTheDefault`, `SetTheDefaultProjectTest.aWaitingProjectCannotBeTheDefault`, `SetTheDefaultProjectTest.removingTheDefaultLeavesNoneSoSignInShowsTheList` |
+| A project waiting for approval cannot be the default | `access.ReadProject` | `SetTheDefaultProjectTest.aDefaultProjectIsKeptForTheNextSessionWhichOpensIt`, `SetTheDefaultProjectTest.aDefaultWithoutAccessIsNotOffered`, `SetTheDefaultProjectTest.aProjectWithoutAccessCannotBeTheDefault`, `SetTheDefaultProjectTest.aWaitingProjectCannotBeTheDefault`, `SetTheDefaultProjectTest.removingTheDefaultLeavesNoneSoSignInShowsTheList` |
+| A finished project can be the default | `access.ReadProject` | `SetTheDefaultProjectTest.aDefaultProjectIsKeptForTheNextSessionWhichOpensIt`, `SetTheDefaultProjectTest.aDefaultWithoutAccessIsNotOffered`, `SetTheDefaultProjectTest.aProjectWithoutAccessCannotBeTheDefault`, `SetTheDefaultProjectTest.aWaitingProjectCannotBeTheDefault`, `SetTheDefaultProjectTest.removingTheDefaultLeavesNoneSoSignInShowsTheList` |
+| A new default replaces the old, one row per user, the user being its key (findings row 216) | The key, `projects.Routes.setDefault` | `SetTheDefaultProjectTest.aDefaultProjectIsKeptForTheNextSessionWhichOpensIt`, `SetTheDefaultProjectTest.aDefaultWithoutAccessIsNotOffered`, `SetTheDefaultProjectTest.aProjectWithoutAccessCannotBeTheDefault`, `SetTheDefaultProjectTest.aWaitingProjectCannotBeTheDefault`, `SetTheDefaultProjectTest.removingTheDefaultLeavesNoneSoSignInShowsTheList` |
+| Removing the default leaves none, so sign-in shows the list | `projects.Routes.removeDefault` | `SetTheDefaultProjectTest.aDefaultProjectIsKeptForTheNextSessionWhichOpensIt`, `SetTheDefaultProjectTest.aDefaultWithoutAccessIsNotOffered`, `SetTheDefaultProjectTest.aProjectWithoutAccessCannotBeTheDefault`, `SetTheDefaultProjectTest.aWaitingProjectCannotBeTheDefault`, `SetTheDefaultProjectTest.removingTheDefaultLeavesNoneSoSignInShowsTheList` |
+| One user's default changes nothing for another | `projects.Routes.setDefault` | `SetTheDefaultProjectTest.aDefaultProjectIsKeptForTheNextSessionWhichOpensIt`, `SetTheDefaultProjectTest.aDefaultWithoutAccessIsNotOffered`, `SetTheDefaultProjectTest.aProjectWithoutAccessCannotBeTheDefault`, `SetTheDefaultProjectTest.aWaitingProjectCannotBeTheDefault`, `SetTheDefaultProjectTest.removingTheDefaultLeavesNoneSoSignInShowsTheList` |
 
 ## My email, name and mobile in Settings
 
@@ -49,11 +49,11 @@ A session answers `email`, `displayName` and `mobile`, which Settings shows. The
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A new address holds only once its code is entered, and the old one until then; the change is in the History table, with the old and the new (AC-56.1, UC-005) | `auth.Codes.askToConfirm`, `auth.Codes.ConfirmEmail`, the `email_codes` table | `TestAC56_1_ANewEmailIsTheUsersOnceItsCodeIsTyped` |
-| A new address signs its person out of every other device; the one that typed the code stays signed in (findings row 440, the owner, 5 Dec 2026) | `users.ChangeEmail`, `RevokeOtherDevices` | `TestRow440_ANewEmailSignsItsPersonOutOfEveryOtherDevice` |
-| The new address is well formed and no other account holds it, when asked and when confirmed (R9) | `users.RefusalOfEmail` | `TestAC56_1_AnEmailThatIsNotOneOrIsTakenIsRefused` |
-| The code is in the language the phone asked in (AC-02.10) | `email.Send` | `TestR127_ACodeIsEmailedInTheAskersLanguage` |
-| A person keeps their own name and mobile, a mobile another account holds refused (redix-api #190 R2, R17, D12) | `users.EditMine` | `TestR190_D12_R17_APersonWithNoNameGoesByTheirEmailUntilTheyTypeOne` |
+| A new address holds only once its code is entered, and the old one until then; the change is in the History table, with the old and the new (AC-56.1, UC-005) | `auth.Codes.askToConfirm`, `auth.Codes.ConfirmEmail`, the `email_codes` table | `SetTheDefaultProjectTest.aNewAddressHoldsOnlyOnceItsCodeIsEnteredAndTheOldOneUntilThen`, `SetTheDefaultProjectTest.aWrongCodeLeavesTheOldAddress`, `SetTheDefaultProjectTest.aCodeConfirmsOnlyTheAddressItWasSentTo`, `SetTheDefaultProjectTest.aConfirmedAddressIsInTheHistoryByThePersonWithTheOldAndTheNew` |
+| A new address signs its person out of every other device; the one that typed the code stays signed in (findings row 440, the owner, 5 Dec 2026) | `users.ChangeEmail`, `RevokeOtherDevices` | `SetTheDefaultProjectTest.aConfirmedAddressSignsItsPersonOutOfEveryOtherDevice` |
+| The new address is well formed and no other account holds it, when asked and when confirmed (R9) | `users.RefusalOfEmail` | `SetTheDefaultProjectTest.anAddressAnotherAccountHoldsOrOneNotWellFormedIsRefusedAndNothingIsSent`, `SetTheDefaultProjectTest.anAddressAnotherAccountTookBeforeItsCodeWasEnteredIsRefused` |
+| The code is in the language the phone asked in (AC-02.10) | `email.Send` | `SignInWithACodeSentToTheEmailTest.theEmailIsInTheLanguageThePhoneAskedInAndArabicForAnyOther`, `SignInWithACodeSentToTheEmailTest.anEmailsSubjectAndBodyAreTheTranslationsWordsInTheLanguageAskedWithItsCode` |
+| A person keeps their own name and mobile, a mobile another account holds refused (redix-api #190 R2, R17, D12) | `users.EditMine` | `AddPeopleToAProjectAndTickTheirPermissionsTest.aPersonWithNoNameTypedGoesByTheirEmailUntilTheyTypeOne` |
 
 ## On the web: My email, My name and mobile (redix-api #175, #190)
 
@@ -68,5 +68,5 @@ Settings shows the email the person's account holds, and My email asks for a new
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| My email sends a code to the new email and keeps it once the code comes back; an email another account holds, or a wrong code, is refused (AC-56.1) | `auth.Codes.AskToConfirmEmail`, `auth.Codes.ConfirmEmail` | `TestWeb_R175_UC010_MyEmailIsConfirmedWithTheEmailedCodeAsTheAppsDialogs` |
-| My name and mobile are kept from Settings, in the app's words when refused (redix-api #190 R2, D12) | `users.EditMine` | `TestWeb_R190_R2_D12_MyNameAndMobileAreKeptFromSettings` |
+| My email sends a code to the new email and keeps it once the code comes back; an email another account holds, or a wrong code, is refused (AC-56.1) | `auth.Codes.AskToConfirmEmail`, `auth.Codes.ConfirmEmail` | `redixweb.SettingsTest.myEmailAsksForTheCodeSentToTheNewEmailAndAWrongCodeIsRefusedWithTheAppsWords` |
+| My name and mobile are kept from Settings, in the app's words when refused (redix-api #190 R2, D12) | `users.EditMine` | `redixweb.SettingsTest.myNameAndMobileAreKeptShownAtOnceInMyAccount` |

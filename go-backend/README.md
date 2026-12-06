@@ -46,7 +46,7 @@ keeps the settings file on its standard input.
 | `REDIX_Email__DailyLimit`, `REDIX_Email__NewcomerDailyLimit` | How many emails leave a UTC day, and how many of them may go to an email no account holds (#190 B4, B5) | `100000`; Prod `70`, `20`; on the server qa `20`, `5` and dev `10`, `3` |
 | `REDIX_Sessions__IdleTimeout` | The session timeout: how long a session lasts unused before its person signs in again, on the web and on a phone without biometrics (NFR-09), as a Go duration (`12h`, `30m`); each instance's database keeps it | `12h` |
 | `REDIX_Sessions__WebIdleTimeout` | The web's session timeout: a web session ends after this long unused, every request renewing it (NFR-09, #190 Q1) | `12h` |
-| `REDIX_Typst__Path` | The typst binary that makes the report PDFs; the tests read it too | `typst` on the path |
+| `REDIX_Typst__Path` | The typst binary that makes the report PDFs | `typst` on the path |
 
 ## Working on it
 
@@ -54,21 +54,15 @@ The API writes its JSON with `encoding/json/v2`, an experiment in Go 1.27 (redix
 The Makefile and CI set it; on a PC, once, `go env -w GOEXPERIMENT=jsonv2`, so plain `go` commands and GoLand see it too. Without it
 `internal/platform/encode` does not compile. Redix-api #155 takes the flag away once Go publishes the package.
 
-The report PDF tests run typst, which the tests find through `REDIX_Typst__Path` or on the path. On a PC where typst is not on the path, set
-the user variable once to its `typst.exe`, or `go test ./...` fails those tests with "typst: executable file not found" (#76 row 288).
-
 | Command | Does |
 | --- | --- |
-| `make test` | Every test |
-| `make cover` | The same, failing below the coverage floor (redix-api #141) |
-| `go generate ./internal/apidoc` | Writes the OpenAPI document from the code (`cmd/openapi`), after any change to a route, what it reads, answers or refuses; `make test` fails until it is rewritten. Dev and QA serve it at `/openapi/v1.json`, with Swagger UI at `/swagger` (#142). It reads a route's calls six functions deep; a call handed to another call, and a function marked `//apidoc:gathers` (one that gathers refusals into rows its caller answers together), are not read as the route's own refusals (findings row 292). |
+| `go generate ./internal/apidoc` | Writes the OpenAPI document from the code (`cmd/openapi`), after any change to a route, what it reads, answers or refuses. Dev and QA serve it at `/openapi/v1.json`, with Swagger UI at `/swagger` (#142). It reads a route's calls six functions deep; a call handed to another call, and a function marked `//apidoc:gathers` (one that gathers refusals into rows its caller answers together), are not read as the route's own refusals (findings row 292). |
 | `go tool templ generate` | Writes the web's pages from their `.templ` files (templ, a tool in go.mod), after any change to one; the generated `_templ.go` files are committed (#80 D14) |
 | `make sqlc` | Generates the store, with two guards: query files stay ASCII, and no `sqlc.arg` is left unreplaced (G15) |
 | `make build` | The Linux binary, `bin/redix-server` |
 | `make migrate` | Brings the database up to date and stops |
 
-Every row a change adds, changes or removes has its History line; a test that writes through the API runs under the History net
-(`internal/history/historytest`), which fails on any row changed with no line.
+Every row a change adds, changes or removes has its History line.
 
 ## Deploying (redix-api #145)
 

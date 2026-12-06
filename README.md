@@ -34,8 +34,4 @@ New words reach the database with a migration in `go-backend/internal/db/migrati
 
 ## Test
 
-```
-cd go-backend
-make test     # every test
-make cover    # the same, failing below the coverage floor (redix-api #141)
-```
+The API's tests are in [redix-api-automation](https://github.com/MutebAlMughyiri/redix-api-automation) (Java, TestNG, RestAssured), each a case in [redix-api-test-cases](https://github.com/MutebAlMughyiri/redix-api-test-cases); the web's pages are tested by [redix-web-automation](https://github.com/MutebAlMughyiri/redix-web-automation). Both run against a Dev server built from this repository's branch of the same name; redix-api holds no test code.
