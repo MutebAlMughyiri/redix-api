@@ -41,15 +41,29 @@ func without(columns []structure.Column, what structure.Holds) []structure.Colum
 }
 
 // EditTable makes tableID of itemID as typed, as contracts.EditTable does, and takes off its entries the value of every column unticked, each with
-// its History line, as the warning before it said (redix-api #196 G1): the rule both doors call, the app's route
-// and the web's table popup. What an entry keeps in its own place - its account, its supplier, its file - stays on it (D2).
+// its History line, as the warning before it said (redix-api #196 G1): the rule both doors call, the app's route and the web's table popup. A table
+// turned into a contract makes its entries its payments, and turned back makes them purchases again, each with its History line (the owner, 7 Dec
+// 2026). What an entry keeps in its own place - its account, its supplier, its file - stays on it (D2).
 func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed contracts.NewTable) error {
 	if err := contracts.EditTable(c, itemID, tableID, typed); err != nil {
+		return err
+	}
+	item, edited, err := structure.TableIn(c, itemID, tableID)
+	if err != nil {
 		return err
 	}
 	held, err := c.Q.EntriesOfTable(c.Ctx, tableID)
 	if err != nil {
 		return err
+	}
+	kind := table{Table: edited, item: item}.entryKind()
+	for at, before := range held {
+		if before.Kind != kind {
+			held[at].Kind = kind
+			if err := saveEntry(c, before, held[at]); err != nil {
+				return err
+			}
+		}
 	}
 	return keepAskedValues(c, held)
 }

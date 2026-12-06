@@ -71,9 +71,9 @@ func mayContract(c changes.Change) error {
 	return nil
 }
 
-// EditTable makes tableID of itemID as typed: its name and columns, and, ticked a contract, its value; the tick turns a table holding no
-// entry into a contract, and back (D30). NotFound for either not the project's; then refused as structure.EditTable, mayContract and Amend say. The
-// rule both doors call, the app's route and the web's Tables.
+// EditTable makes tableID of itemID as typed: its name and columns, and, ticked a contract, its value; the tick turns a table into a contract, and
+// back, entries in it or not, which entries.EditTable makes its payments or purchases (the owner, 7 Dec 2026). NotFound for either not the
+// project's; then refused as structure.EditTable, mayContract and Amend say.
 func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed NewTable) error {
 	item, table, err := structure.TableIn(c, itemID, tableID)
 	if err != nil {

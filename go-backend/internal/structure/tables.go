@@ -150,7 +150,7 @@ func TickColumns(c changes.Change, itemID, tableID uuid.UUID, ticked []Ticked) e
 
 // EditTable gives the table before of item the columns ticked, a column unticked leaving the entries its value, which entries.EditTable takes
 // off (redix-api #196 G1), and the name typed, a contract's as any table's (redix-api #197). A table turned into a contract, or back, is given its
-// new kind, which tableHasEntries (409) refuses once an entry is in it (D30). Refused as tableName and TableColumns say.
+// new kind, entries in it or not, whose kind entries.EditTable changes with it (the owner, 7 Dec 2026). Refused as tableName and TableColumns say.
 func EditTable(c changes.Change, item Item, before Table, kind TableKind, name string, ticked []Ticked) error {
 	columns, err := TableColumns(c, ticked)
 	if err != nil {
@@ -160,11 +160,6 @@ func EditTable(c changes.Change, item Item, before Table, kind TableKind, name s
 	after.Kind, after.Columns = kind, columns
 	if after.Name, err = tableName(item, before.ID, name); err != nil {
 		return err
-	}
-	if kind != before.Kind {
-		if err := refuseHoldingEntries(c, before.ID); err != nil {
-			return err
-		}
 	}
 	return change{c}.saveTable(before, after)
 }
@@ -182,16 +177,10 @@ func TableIn(c changes.Change, itemID, tableID uuid.UUID) (Item, Table, error) {
 	return item, item.Tables[at], nil
 }
 
-// refuseHoldingEntries refuses tableHasEntries (409) when an entry is in tableID: it is then not removed, nor turned into a contract or back (G16,
-// D30).
-func refuseHoldingEntries(c changes.Change, tableID uuid.UUID) error {
-	holds, err := c.Q.TableHasEntries(c.Ctx, tableID)
-	return errors.Join(err, conflictIf(holds, tableHasEntries))
-}
-
-// RemoveTable removes table while no entry is in it (G16): tableHasEntries (409).
+// RemoveTable removes table while no entry is in it, one removed after its approval among them (G16): tableHasEntries (409).
 func RemoveTable(c changes.Change, table Table) error {
-	if err := refuseHoldingEntries(c, table.ID); err != nil {
+	holds, err := c.Q.TableHasEntries(c.Ctx, table.ID)
+	if err := errors.Join(err, conflictIf(holds, tableHasEntries)); err != nil {
 		return err
 	}
 	return c.Remove("ItemTables", table.ID, tableFields(table), func() error { return c.Q.RemoveTable(c.Ctx, table.ID) })

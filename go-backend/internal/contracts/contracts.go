@@ -293,7 +293,8 @@ func Activate(c changes.Change, contractID uuid.UUID, active bool) error {
 	return keep(c, action, before, after, nil)
 }
 
-// end takes what makes contract one off its table, its documents with it: a table turned back, or removed, while no payment is in it (D30, G16).
+// end takes what makes contract one off its table, its documents with it: a table turned back, its payments becoming purchases (the owner, 7 Dec
+// 2026), or removed while no entry is in it (G16).
 func end(c changes.Change, contract store.ContractOfRow) error {
 	held, err := c.Q.DocumentsOfContract(c.Ctx, contract.Contract.ID)
 	if err != nil {

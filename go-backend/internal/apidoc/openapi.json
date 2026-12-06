@@ -9259,7 +9259,7 @@
                 }
               }
             },
-            "description": "Refused: contractHasPayments, tableHasEntries, tableNameTaken."
+            "description": "Refused: contractHasPayments, tableNameTaken."
           },
           "default": {
             "content": {
