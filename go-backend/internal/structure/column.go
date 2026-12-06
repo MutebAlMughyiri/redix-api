@@ -16,16 +16,19 @@ import (
 	"github.com/google/uuid"
 )
 
-// A column of a set: what it holds, the choices it offers and the values it accepts (UC-013, FR-41, redix-api #193).
+// A column of the project, made once on Columns, and a table's columns, the ones ticked for it: what each holds, the choices it offers and the values
+// it accepts (UC-013, FR-41, redix-api #193, redix-api #196).
 
-// Choice is one choice of a project's list: its id, what an entry keeps once it chooses it, its name, and whether a new entry is offered it (R9, D4).
+// Choice is one choice of a list column: its id, what an entry keeps once it chooses it, its name, and whether a new entry is offered it (R9, D4).
 type Choice struct {
 	ID        uuid.UUID `json:"id"`
 	Name      string    `json:"name"`
 	IsOffered bool      `json:"isOffered"`
+	sortOrder int64
 }
 
-// Column is a column of a set, as the app shows it and as the web draws its field; Choices are its list's, for one holding a list alone.
+// Column is a column of the project, as Columns lists it, or as a table ticks it - IsRequired then saying whether the table's entries must give
+// it (redix-api #196 R8) -, as the app shows it and as the web draws its field; Choices are a list column's own (D4).
 type Column struct {
 	ID            uuid.UUID `json:"id"`
 	Key           string    `json:"key"`
@@ -33,39 +36,55 @@ type Column struct {
 	Holds         Holds     `json:"holds"`
 	IsRequired    bool      `json:"isRequired"`
 	ShowInReports bool      `json:"showInReports"`
-	ListID        uuid.UUID `json:"listId,omitzero"`
 	Choices       []Choice  `json:"choices"`
-	setID         uuid.UUID
 	sortOrder     int64
 }
 
-// Columns is the columns of every set of a project, by set, each set's in order.
+// Columns is the columns every table of a project ticks, by table, each table's in the project's one order (redix-api #196 D3).
 type Columns map[uuid.UUID][]Column
 
-// ColumnsOf reads the columns of every set of projectID, each with its list's choices. The error is the database's.
-func ColumnsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (Columns, error) {
-	rows, err := read.SetColumnsOf(ctx, projectID)
+// ProjectColumnsOf is projectID's columns in their one order, each list column with its choices, as Columns lists them; the four besides the
+// description required, as every table asks them (R13). The error is the database's.
+func ProjectColumnsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Column, error) {
+	rows, err := read.ProjectColumnsOf(ctx, projectID)
 	choices, choicesErr := choicesOf(ctx, read, projectID)
-	columns := Columns{}
+	columns := make([]Column, 0, len(rows))
 	for _, row := range rows {
-		one := row.SetColumn
-		columns[one.SetID] = append(columns[one.SetID], Column{ID: one.ID, Key: one.Key, Name: one.Name, Holds: Holds(one.Holds), IsRequired: one.IsRequired,
-			ShowInReports: one.ShowInReports, ListID: row.ListID, Choices: choices[row.ListID], setID: one.SetID, sortOrder: one.SortOrder})
+		columns = append(columns, Column{ID: row.ID, Key: row.Key, Name: row.Name, Holds: Holds(row.Holds), IsRequired: Holds(row.Holds).IsAlwaysRequired(),
+			ShowInReports: row.ShowInReports, Choices: choices[row.ID], sortOrder: row.SortOrder})
 	}
 	return columns, errors.Join(err, choicesErr)
 }
 
-// choicesOf is the choices of every list of projectID, by list, each list's in order.
+// ColumnsOf is the columns every table of projectID ticks, by table, in the project's order, each as required as its table says. The error is the
+// database's.
+func ColumnsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (Columns, error) {
+	projectColumns, err := ProjectColumnsOf(ctx, read, projectID)
+	ticks, ticksErr := read.TableColumnsOf(ctx, projectID)
+	columns := Columns{}
+	for _, column := range projectColumns {
+		for _, tick := range ticks {
+			if tick.ColumnID == column.ID {
+				ticked := column
+				ticked.IsRequired = tick.IsRequired
+				columns[tick.TableID] = append(columns[tick.TableID], ticked)
+			}
+		}
+	}
+	return columns, errors.Join(err, ticksErr)
+}
+
+// choicesOf is the choices of every list column of projectID, by column, each column's in order.
 func choicesOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (map[uuid.UUID][]Choice, error) {
-	rows, err := read.ListChoicesOf(ctx, projectID)
+	rows, err := read.ColumnChoicesOf(ctx, projectID)
 	choices := map[uuid.UUID][]Choice{}
 	for _, row := range rows {
-		choices[row.ListID] = append(choices[row.ListID], Choice{ID: row.ID, Name: row.Name, IsOffered: row.IsOffered})
+		choices[row.ColumnID] = append(choices[row.ColumnID], Choice{ID: row.ID, Name: row.Name, IsOffered: row.IsOffered, sortOrder: row.SortOrder})
 	}
 	return choices, err
 }
 
-// Held is the column of columns that holds what, and whether one does: the one question everything about an entry asks of its set (R15).
+// Held is the column of columns that holds what, and whether one does: the one question everything about an entry asks of its table (R15).
 func Held(columns []Column, what Holds) (Column, bool) {
 	at := slices.IndexFunc(columns, func(column Column) bool { return column.Holds == what })
 	if at < 0 {

@@ -13,6 +13,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 )
 
@@ -47,7 +48,8 @@ func WaitingOf(ctx context.Context, read *store.Queries) ([]RegisteredView, erro
 }
 
 // ApproveProject approves the change's project while it waits for the admin, as approve does: the rule both doors call, the app's route and the
-// web's Registered projects (redix-api #175). It starts with the general cash supplier, and its manager is told.
+// web's Registered projects (redix-api #175). It starts with the general cash supplier and the five fixed columns (redix-api #196 D7), and its
+// manager is told.
 // NotFound for no such project; notPending (409) for one decided already.
 func ApproveProject(c changes.Change) error {
 	before, err := waitingIn(c)
@@ -57,7 +59,7 @@ func ApproveProject(c changes.Change) error {
 	after := before
 	after.Status = active
 	return decideProject(c, history.ApproveProject, notifications.ProjectApproved, before, after, func(ctx context.Context, q *store.Queries) error {
-		return suppliers.AddGeneralCash(ctx, q, after.ID, c.Actor)
+		return errors.Join(suppliers.AddGeneralCash(ctx, q, after.ID, c.Actor), structure.AddFixedColumns(c))
 	})
 }
 

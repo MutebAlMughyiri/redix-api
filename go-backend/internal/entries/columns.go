@@ -9,6 +9,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -16,15 +17,15 @@ import (
 	"github.com/google/uuid"
 )
 
-// What an entry is asked and what its table prints, from the columns its table points at (R23), and what removing a column takes off the entries
-// (redix-api #193 R7, D2).
+// What an entry is asked and what its table prints, from the columns its table ticks (R23, redix-api #196 R3), and what unticking a column or removing
+// it takes off the entries (redix-api #193 R7, D2, redix-api #196 G1, G3).
 
-// shownIn is the columns, of every set's, t shows: its own set's, of which only a contract's table says inside or outside the contract (G19).
+// shownIn is the columns t ticks, of which only a contract's table says inside or outside the contract (G19).
 func shownIn(columns structure.Columns, t structure.Table) []structure.Column {
 	if t.Kind == structure.ContractTable {
-		return columns[t.SetID]
+		return columns[t.ID]
 	}
-	return without(columns[t.SetID], structure.Agreement)
+	return without(columns[t.ID], structure.Agreement)
 }
 
 // askedIn is the columns of shownIn an entry is asked: all but a contractor payment's supplier, which is its contract's contractor (G9).
@@ -39,40 +40,65 @@ func without(columns []structure.Column, what structure.Holds) []structure.Colum
 	return slices.DeleteFunc(slices.Clone(columns), func(column structure.Column) bool { return column.Holds == what })
 }
 
-// DeleteColumn deletes columnID of setID with its values on the entries of every table using the set, as deleteColumn does: the rule both doors call,
-// the app's route and the web's Delete column (redix-api #174). What an entry keeps in its own place - its account, its supplier, its file - stays
-// on it (D2). NotFound for a column not the project's; fixedColumn (409) for the date or the amount.
-func DeleteColumn(c changes.Change, setID, columnID uuid.UUID) error {
-	column, err := structure.RemoveColumn(c, setID, columnID)
-	if err != nil || !column.Holds.IsValue() {
+// EditTable makes tableID of itemID as typed, as contracts.EditTable does, and takes off its entries the value of every column unticked, each with
+// its History line, as the warning before it said (redix-api #196 G1): the rule both doors call, the app's route
+// and the web's table popup. What an entry keeps in its own place - its account, its supplier, its file - stays on it (D2).
+func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed contracts.NewTable) error {
+	if err := contracts.EditTable(c, itemID, tableID, typed); err != nil {
 		return err
 	}
-	held, err := c.Q.EntriesOfSet(c.Ctx, setID)
+	held, err := c.Q.EntriesOfTable(c.Ctx, tableID)
+	if err != nil {
+		return err
+	}
+	return keepAskedValues(c, held)
+}
+
+// DeleteColumn takes columnID off every table ticking it and removes it, as structure.RemoveColumn does, with its values on the entries, each with
+// its History line (R7, D2, redix-api #196 G3): the rule both doors call, the app's route and the web's Columns.
+// NotFound for a column not the project's; fixedColumn (409) for a fixed one.
+func DeleteColumn(c changes.Change, columnID uuid.UUID) error {
+	held, err := c.Q.EntriesTicking(c.Ctx, columnID)
+	if err != nil {
+		return err
+	}
+	if _, err := structure.RemoveColumn(c, columnID); err != nil {
+		return err
+	}
+	return keepAskedValues(c, held)
+}
+
+// keepAskedValues takes off each of held the values no column of its table asks any more, one line of History for each entry changed.
+func keepAskedValues(c changes.Change, held []store.Entry) error {
+	columns, err := structure.ColumnsOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
 		return err
 	}
 	for _, before := range held {
-		after, has, err := withoutValue(before, column.Key)
-		if err == nil && has {
-			err = saveEntry(c, before, after)
-		}
+		tableID, err := c.Q.TableOfEntry(c.Ctx, before.ID)
 		if err != nil {
+			return err
+		}
+		asked := map[string]bool{}
+		for _, column := range columns[tableID] {
+			asked[column.Key] = true
+		}
+		var values web.Ordered
+		if err := values.UnmarshalJSON([]byte(before.ColumnValues)); err != nil {
+			return err
+		}
+		kept := slices.DeleteFunc(slices.Clone(values.Keys), func(key string) bool { return !asked[key] })
+		if len(kept) == len(values.Keys) {
+			continue
+		}
+		after := before
+		values.Keys = kept
+		after.ColumnValues = values.KeptText()
+		if err := saveEntry(c, before, after); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-// withoutValue is entry without the value it keeps under key, and whether it keeps one.
-func withoutValue(entry store.Entry, key string) (store.Entry, bool, error) {
-	var values web.Ordered
-	if err := values.UnmarshalJSON([]byte(entry.ColumnValues)); err != nil {
-		return entry, false, err
-	}
-	_, has := values.Values[key]
-	values.Keys = slices.DeleteFunc(values.Keys, func(one string) bool { return one == key })
-	entry.ColumnValues = values.KeptText()
-	return entry, has, nil
 }
 
 // saveEntry saves entry as after with its line of History.
@@ -84,34 +110,35 @@ func saveEntry(c changes.Change, before, after store.Entry) error {
 	return c.Record(history.Update, "Entries", after.ID, was, is)
 }
 
-// ColumnUse is how many tables use a column's set and how many of their entries hold a value of the column, which the question before removing it
-// names (R7).
+// ColumnUse is how many tables tick a column and how many of their entries hold a value of it, which the question before unticking or removing it
+// names (R7, redix-api #196 G1, G3).
 type ColumnUse struct {
 	Tables  int `json:"tables"`
 	Entries int `json:"entries"`
 }
 
-// UseOf is the use of columnID of setID, as columnUse answers it: the rule both doors call. changes.NotFound for a column not the project's.
-func UseOf(c changes.Change, setID, columnID uuid.UUID) (ColumnUse, error) {
-	column, err := structure.ColumnOf(c, setID, columnID)
+// UseOf is the use of columnID, in tableID alone when it is given, as columnUse answers it: the rule both doors call. changes.NotFound for a column
+// not the project's.
+func UseOf(c changes.Change, columnID, tableID uuid.UUID) (ColumnUse, error) {
+	column, _, err := structure.ColumnIn(c, columnID)
 	if err != nil {
 		return ColumnUse{}, err
 	}
-	items, err := structure.ItemsOf(c.Ctx, c.Q, c.ProjectID)
+	held, err := c.Q.EntriesTicking(c.Ctx, columnID)
 	if err != nil {
 		return ColumnUse{}, err
 	}
-	var use ColumnUse
-	for _, item := range items {
-		for _, table := range structure.ItemViewOf(item).Tables {
-			if table.SetID == setID {
-				use.Tables++
-			}
+	if tableID != uuid.Nil {
+		if held, err = c.Q.EntriesOfTable(c.Ctx, tableID); err != nil {
+			return ColumnUse{}, err
 		}
 	}
-	held, err := c.Q.EntriesOfSet(c.Ctx, setID)
-	if err != nil {
-		return ColumnUse{}, err
+	use := ColumnUse{Tables: 1}
+	if tableID == uuid.Nil {
+		use.Tables, err = tablesTicking(c, columnID)
+		if err != nil {
+			return ColumnUse{}, err
+		}
 	}
 	known, err := factsOf(c, held)
 	if err != nil {
@@ -129,17 +156,44 @@ func UseOf(c changes.Change, setID, columnID uuid.UUID) (ColumnUse, error) {
 	return use, nil
 }
 
-// columnUse answers GET .../column-sets/{setId}/columns/{columnId}/use with how many tables use the column's set and how many entries hold it.
+// tablesTicking is how many tables of the change's project tick columnID.
+func tablesTicking(c changes.Change, columnID uuid.UUID) (int, error) {
+	items, err := structure.ItemsOf(c.Ctx, c.Q, c.ProjectID)
+	count := 0
+	for _, item := range items {
+		for _, table := range item.Tables {
+			if slices.ContainsFunc(table.Columns, func(tick structure.Ticked) bool { return tick.ColumnID == columnID }) {
+				count++
+			}
+		}
+	}
+	return count, err
+}
+
+// columnUse answers GET .../columns/{columnId}/use with how many tables tick the column and how many entries hold it, of the table ?tableId names
+// alone when it is given.
 func (s Routes) columnUse(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}
-	use, err := UseOf(c, web.ID(r, "setId"), web.ID(r, "columnId"))
+	tableID, _ := uuid.Parse(r.URL.Query().Get("tableId"))
+	use, err := UseOf(c, web.ID(r, "columnId"), tableID)
 	if !changes.Answered(w, r, err) {
 		web.JSON(w, r, http.StatusOK, use)
 	}
 }
 
-// deleteColumn deletes a column of a set and its values on the entries of every item using it (R7). fixedColumn (409) for the date or the amount,
-// which every set keeps (BR-20).
+// deleteColumn removes a column from every table ticking it and its values from their entries (R7, redix-api #196 G3). fixedColumn (409) for a
+// fixed one, which every table ticks (BR-20).
 func (s Routes) deleteColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	s.writer.Done(w, r, caller, func(c changes.Change) error { return DeleteColumn(c, web.ID(r, "setId"), web.ID(r, "columnId")) })
+	s.writer.Done(w, r, caller, func(c changes.Change) error { return DeleteColumn(c, web.ID(r, "columnId")) })
+}
+
+// editTable makes a table as its popup asks it, the values of a column unticked taken off its entries (redix-api #196 G1); refused as
+// contracts.EditTable says.
+func (s Routes) editTable(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	var request contracts.NewTable
+	if web.Read(w, r, &request) {
+		s.writer.Done(w, r, caller, func(c changes.Change) error {
+			return EditTable(c, web.ID(r, "itemId"), web.ID(r, "tableId"), request)
+		})
+	}
 }

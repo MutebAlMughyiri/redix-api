@@ -25,7 +25,7 @@ func (p page) mayBringIn() bool { return !p.finished() && p.may(access.ManagePro
 // ownerWords are where each owner's words start, so a refused row says why in the words of the rule that refused it, as the app's
 // ProjectFileOwner does (D14).
 var ownerWords = map[projectfile.Owner]string{projectfile.OwnerFile: "projects.loadFile", projectfile.OwnerEntry: "expenses",
-	projectfile.OwnerStructure: "categories", projectfile.OwnerColumn: "columns", projectfile.OwnerList: "lists", projectfile.OwnerAccount: "accounts", projectfile.OwnerContract: "contracts",
+	projectfile.OwnerStructure: "categories", projectfile.OwnerColumn: "columns", projectfile.OwnerAccount: "accounts", projectfile.OwnerContract: "contracts",
 	projectfile.OwnerSupplier: "suppliers", projectfile.OwnerPaymentMethod: "paymentMethods", projectfile.OwnerReconciliation: "reconciliations"}
 
 // placeOf is where a refused row is, as the file and its workbook name it: the item, the table and «#» with the row's place.

@@ -20,13 +20,14 @@ import (
 // A project's lines, in the order of its summary: each main category with its items, and each item standing alone (R18, R19, D20). The summary,
 // the reports, Add entry, the ticks and the export all read them here.
 
-// Table is a table of an item: its row as kept - a contract's under no name of its own -, the name it shows, its kind, and whether it takes entries,
-// which a contract stopped does not (redix-api #193 R22).
+// Table is a table of an item: its row as kept - a contract's under no name of its own -, the name it shows, its kind, whether it takes entries,
+// which a contract stopped does not (redix-api #193 R22), and the columns it ticks, in the project's order (redix-api #196 R3).
 type Table struct {
 	store.ItemTable
 	Title    string
 	Kind     TableKind
 	IsActive bool
+	Columns  []Ticked
 }
 
 // TableName is a table as every list names it: its title with its item's name in brackets, as الجلاي (دفعات العظم); one called as its item, its title
@@ -61,6 +62,7 @@ func ItemsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]I
 	rows, err := read.ItemsOf(ctx, projectID)
 	inCategories, inCategoriesErr := read.ItemCategoriesOf(ctx, projectID)
 	tables, tablesErr := read.TablesOf(ctx, projectID)
+	columns, columnsErr := ColumnsOf(ctx, read, projectID)
 	items := make([]Item, 0, len(rows))
 	for _, row := range rows {
 		item := Item{Item: row}
@@ -71,12 +73,21 @@ func ItemsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]I
 		}
 		for _, table := range tables {
 			if table.ItemTable.ItemID == row.ID {
-				item.Tables = append(item.Tables, Table{table.ItemTable, table.Title, TableKind(table.Kind), table.IsActive == 1})
+				item.Tables = append(item.Tables, Table{table.ItemTable, table.Title, TableKind(table.Kind), table.IsActive == 1, ticksOf(columns[table.ItemTable.ID])})
 			}
 		}
 		items = append(items, item)
 	}
-	return items, errors.Join(err, inCategoriesErr, tablesErr)
+	return items, errors.Join(err, inCategoriesErr, tablesErr, columnsErr)
+}
+
+// ticksOf is the ticks of a table's columns.
+func ticksOf(columns []Column) []Ticked {
+	ticks := make([]Ticked, 0, len(columns))
+	for _, column := range columns {
+		ticks = append(ticks, Ticked{ColumnID: column.ID, IsRequired: column.IsRequired})
+	}
+	return ticks
 }
 
 // Lines reads projectID's lines, disabled ones included: those of expenses first, each side in its order, and each category's items in theirs. The

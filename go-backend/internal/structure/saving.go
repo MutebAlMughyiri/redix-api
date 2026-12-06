@@ -5,13 +5,14 @@ package structure
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/google/uuid"
 )
 
-// Saving a row of the structure with its History line: the one write path of categories, items, tables, sets, columns and lists (redix-api #148).
+// Saving a row of the structure with its History line: the one write path of categories, items, tables, columns and choices (redix-api #148).
 
 // change is one write to a project's structure, with the writers of its rows.
 type change struct{ changes.Change }
@@ -36,43 +37,48 @@ func (c change) placeItem(item Item) error {
 	return c.Q.SaveItemCategory(c.Ctx, store.SaveItemCategoryParams{ItemID: item.ID, CategoryID: item.CategoryID})
 }
 
-// saveTable saves the table's row, which is a contract's own to History, but as it is turned into a contract or back.
+// saveTable saves the table's row with the columns it ticks, which are a contract's own to History, but as it is turned into a contract or back.
 func (c change) saveTable(before, after Table) error {
 	return c.Save([]string{"ItemTables", "Contracts"}[min(before.Kind, after.Kind)], after.ID, before.ID == uuid.Nil, tableFields(before), tableFields(after),
-		func() error { return c.Q.SaveTable(c.Ctx, store.SaveTableParams(after.ItemTable)) })
+		func() error {
+			return errors.Join(c.Q.SaveTable(c.Ctx, store.SaveTableParams(after.ItemTable)), c.tick(before, after))
+		})
 }
 
-func (c change) saveSet(before, after store.ColumnSet) error {
-	return c.Save("ColumnSets", after.ID, before.ID == uuid.Nil, setFields(before), setFields(after),
-		func() error { return c.Q.SaveColumnSet(c.Ctx, store.SaveColumnSetParams(after)) })
-}
-
-// saveColumn saves the column, a new one with the list it offers.
-func (c change) saveColumn(before, after Column) error {
-	return c.Save("SetColumns", after.ID, before.ID == uuid.Nil, columnFields(before), columnFields(after), func() error {
-		err := c.Q.SaveSetColumn(c.Ctx, store.SaveSetColumnParams{ID: after.ID, SetID: after.setID, Key: after.Key, Name: after.Name, Holds: int64(after.Holds),
-			IsRequired: after.IsRequired, ShowInReports: after.ShowInReports, SortOrder: after.sortOrder})
-		if err != nil || before.ID != uuid.Nil || after.ListID == uuid.Nil {
-			return err
+// tick keeps the columns after ticks, the ones only before ticked taken off.
+func (c change) tick(before, after Table) error {
+	var err error
+	for _, was := range before.Columns {
+		if !slices.ContainsFunc(after.Columns, func(tick Ticked) bool { return tick.ColumnID == was.ColumnID }) {
+			err = errors.Join(err, c.Q.RemoveTableColumn(c.Ctx, store.RemoveTableColumnParams{TableID: after.ID, ColumnID: was.ColumnID}))
 		}
-		return c.Q.AddColumnList(c.Ctx, store.AddColumnListParams{ColumnID: after.ID, ListID: after.ListID})
+	}
+	for _, tick := range after.Columns {
+		err = errors.Join(err, c.Q.SaveTableColumn(c.Ctx, store.SaveTableColumnParams{TableID: after.ID, ColumnID: tick.ColumnID, IsRequired: tick.IsRequired}))
+	}
+	return err
+}
+
+func (c change) saveColumn(before, after Column) error {
+	return c.Save("ProjectColumns", after.ID, before.ID == uuid.Nil, columnFields(before), columnFields(after), func() error {
+		return c.Q.SaveProjectColumn(c.Ctx, store.SaveProjectColumnParams{ID: after.ID, ProjectID: c.ProjectID, Key: after.Key, Name: after.Name,
+			Holds: int64(after.Holds), ShowInReports: after.ShowInReports, SortOrder: after.sortOrder})
 	})
 }
 
 func (c change) removeColumn(column Column) error {
-	return c.Remove("SetColumns", column.ID, columnFields(column), func() error {
-		return errors.Join(c.Q.RemoveColumnList(c.Ctx, column.ID), c.Q.RemoveSetColumn(c.Ctx, column.ID))
+	return c.Remove("ProjectColumns", column.ID, columnFields(column), func() error { return c.Q.RemoveProjectColumn(c.Ctx, column.ID) })
+}
+
+func (c change) saveChoice(columnID uuid.UUID, before, after Choice) error {
+	return c.Save("ColumnChoices", after.ID, before.ID == uuid.Nil, choiceFields(columnID, before), choiceFields(columnID, after), func() error {
+		return c.Q.SaveColumnChoice(c.Ctx, store.SaveColumnChoiceParams{ID: after.ID, ColumnID: columnID, Name: after.Name, SortOrder: after.sortOrder,
+			IsOffered: after.IsOffered})
 	})
 }
 
-func (c change) saveList(before, after store.List) error {
-	return c.Save("Lists", after.ID, before.ID == uuid.Nil, listFields(before), listFields(after),
-		func() error { return c.Q.SaveList(c.Ctx, store.SaveListParams(after)) })
-}
-
-func (c change) saveChoice(before, after store.ListChoice) error {
-	return c.Save("ListChoices", after.ID, before.ID == uuid.Nil, choiceFields(before), choiceFields(after),
-		func() error { return c.Q.SaveListChoice(c.Ctx, store.SaveListChoiceParams(after)) })
+func (c change) removeChoice(columnID uuid.UUID, choice Choice) error {
+	return c.Remove("ColumnChoices", choice.ID, choiceFields(columnID, choice), func() error { return c.Q.RemoveColumnChoice(c.Ctx, choice.ID) })
 }
 
 // The rows as History keeps them, under the C# property names, an enum as its number.
@@ -87,22 +93,13 @@ func itemFields(row Item) map[string]any {
 }
 
 func tableFields(row Table) map[string]any {
-	return map[string]any{"ItemId": row.ItemID, "Name": row.Name, "SetId": row.SetID, "SortOrder": row.SortOrder}
-}
-
-func setFields(row store.ColumnSet) map[string]any {
-	return map[string]any{"ProjectId": row.ProjectID, "Name": row.Name, "SortOrder": row.SortOrder}
+	return map[string]any{"ItemId": row.ItemID, "Name": row.Name, "SortOrder": row.SortOrder, "Columns": row.Columns}
 }
 
 func columnFields(row Column) map[string]any {
-	return map[string]any{"SetId": row.setID, "Key": row.Key, "Name": row.Name, "Holds": int64(row.Holds), "IsRequired": row.IsRequired,
-		"ShowInReports": row.ShowInReports, "SortOrder": row.sortOrder, "ListId": row.ListID}
+	return map[string]any{"Key": row.Key, "Name": row.Name, "Holds": int64(row.Holds), "ShowInReports": row.ShowInReports, "SortOrder": row.sortOrder}
 }
 
-func listFields(row store.List) map[string]any {
-	return map[string]any{"ProjectId": row.ProjectID, "Name": row.Name, "SortOrder": row.SortOrder}
-}
-
-func choiceFields(row store.ListChoice) map[string]any {
-	return map[string]any{"ListId": row.ListID, "Name": row.Name, "SortOrder": row.SortOrder, "IsOffered": row.IsOffered}
+func choiceFields(columnID uuid.UUID, row Choice) map[string]any {
+	return map[string]any{"ColumnId": columnID, "Name": row.Name, "SortOrder": row.sortOrder, "IsOffered": row.IsOffered}
 }

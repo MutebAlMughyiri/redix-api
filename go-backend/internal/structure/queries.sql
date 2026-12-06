@@ -29,24 +29,6 @@ FROM item_tables JOIN items ON items.id = item_tables.item_id
     LEFT JOIN contracts ON contracts.id = item_tables.id LEFT JOIN suppliers ON suppliers.id = contracts.supplier_id
 WHERE items.project_id = ? ORDER BY item_tables.sort_order, item_tables.id;
 
--- name: ColumnSetsOf :many
--- A project's column sets, in order (redix-api #193 R11).
-SELECT * FROM column_sets WHERE project_id = ? ORDER BY sort_order, id;
-
--- name: SetColumnsOf :many
--- The columns of every set of a project, each with the list it offers, '' for none.
-SELECT sqlc.embed(set_columns), COALESCE(column_lists.list_id, '') AS list_id
-FROM set_columns JOIN column_sets ON column_sets.id = set_columns.set_id LEFT JOIN column_lists ON column_lists.column_id = set_columns.id
-WHERE column_sets.project_id = ? ORDER BY set_columns.sort_order, set_columns.id;
-
--- name: ListsOf :many
--- A project's own lists, in order (redix-api #193 R9).
-SELECT * FROM lists WHERE project_id = ? ORDER BY sort_order, id;
-
--- name: ListChoicesOf :many
--- The choices of every list of a project, the stopped ones included, in order.
-SELECT list_choices.* FROM list_choices JOIN lists ON lists.id = list_choices.list_id WHERE lists.project_id = ? ORDER BY list_choices.sort_order, list_choices.id;
-
 -- name: ItemHasEntries :one
 -- Whether an entry is in a table of the item.
 SELECT EXISTS (SELECT 1 FROM entry_tables JOIN item_tables ON item_tables.id = entry_tables.table_id WHERE item_tables.item_id = sqlc.arg(item_id));
@@ -73,43 +55,43 @@ INSERT INTO item_categories (item_id, category_id) VALUES (?, ?) ON CONFLICT (it
 DELETE FROM item_categories WHERE item_id = ?;
 
 -- name: SaveTable :exec
-INSERT INTO item_tables (id, item_id, name, set_id, sort_order) VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET item_id = excluded.item_id, name = excluded.name, set_id = excluded.set_id, sort_order = excluded.sort_order;
+INSERT INTO item_tables (id, item_id, name, sort_order) VALUES (?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET item_id = excluded.item_id, name = excluded.name, sort_order = excluded.sort_order;
 
 -- name: RemoveTable :exec
 DELETE FROM item_tables WHERE id = ?;
 
--- name: SaveColumnSet :exec
-INSERT INTO column_sets (id, project_id, name, sort_order) VALUES (?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_order;
+-- name: ProjectColumnsOf :many
+-- A project's columns, in the one order every table and Add entry follow (redix-api #196 R2, D3).
+SELECT * FROM project_columns WHERE project_id = ? ORDER BY sort_order, id;
 
--- name: RemoveColumnSet :exec
-DELETE FROM column_sets WHERE id = ?;
+-- name: TableColumnsOf :many
+-- The columns every table of a project ticks, each with whether its entries must give it (redix-api #196 R3, R8).
+SELECT table_columns.* FROM table_columns JOIN item_tables ON item_tables.id = table_columns.table_id JOIN items ON items.id = item_tables.item_id
+WHERE items.project_id = ?;
 
--- name: SaveSetColumn :exec
-INSERT INTO set_columns (id, set_id, key, name, holds, is_required, show_in_reports, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, is_required = excluded.is_required, show_in_reports = excluded.show_in_reports,
-    sort_order = excluded.sort_order;
+-- name: ColumnChoicesOf :many
+-- The choices of every list column of a project, the stopped ones included, in order (redix-api #196 D4).
+SELECT column_choices.* FROM column_choices JOIN project_columns ON project_columns.id = column_choices.column_id
+WHERE project_columns.project_id = ? ORDER BY column_choices.sort_order, column_choices.id;
 
--- name: RemoveSetColumn :exec
-DELETE FROM set_columns WHERE id = ?;
+-- name: SaveProjectColumn :exec
+INSERT INTO project_columns (id, project_id, key, name, holds, show_in_reports, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, show_in_reports = excluded.show_in_reports, sort_order = excluded.sort_order;
 
--- name: AddColumnList :exec
-INSERT INTO column_lists (column_id, list_id) VALUES (?, ?);
+-- name: RemoveProjectColumn :exec
+DELETE FROM project_columns WHERE id = ?;
 
--- name: RemoveColumnList :exec
-DELETE FROM column_lists WHERE column_id = ?;
+-- name: SaveTableColumn :exec
+INSERT INTO table_columns (table_id, column_id, is_required) VALUES (?, ?, ?)
+ON CONFLICT (table_id, column_id) DO UPDATE SET is_required = excluded.is_required;
 
--- name: SaveList :exec
-INSERT INTO lists (id, project_id, name, sort_order) VALUES (?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_order;
+-- name: RemoveTableColumn :exec
+DELETE FROM table_columns WHERE table_id = ? AND column_id = ?;
 
--- name: RemoveList :exec
-DELETE FROM lists WHERE id = ?;
-
--- name: SaveListChoice :exec
-INSERT INTO list_choices (id, list_id, name, sort_order, is_offered) VALUES (?, ?, ?, ?, ?)
+-- name: SaveColumnChoice :exec
+INSERT INTO column_choices (id, column_id, name, sort_order, is_offered) VALUES (?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_order, is_offered = excluded.is_offered;
 
--- name: RemoveListChoice :exec
-DELETE FROM list_choices WHERE id = ?;
+-- name: RemoveColumnChoice :exec
+DELETE FROM column_choices WHERE id = ?;

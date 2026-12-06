@@ -16,20 +16,20 @@ import (
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
-// structureShown is Categories and items as the app's screen shows them (UC-012, redix-api #193 R18, R19): every line of the project - a main
-// category with its items, or an item standing alone - in the order of the periodic report, and the search typed.
+// structureShown is the project's lines as Main categories and Items show them (UC-012, redix-api #196 R1, R4, G12): every line - a main category
+// with its items, or an item standing alone - in the order of the periodic report, and the search Items typed.
 type structureShown struct {
 	all  []structure.LineView
 	text string
 }
 
-// sides are the two sides of the report, revenue or not, in the order the screen shows them.
+// sides are the two sides of the report, revenue or not, in the order the pages show them.
 var sides = []bool{false, true}
 
 // sideName is a side's name as ids and forms write it, and sideWord its word.
@@ -42,18 +42,29 @@ func sideName(isRevenue bool) string {
 
 func sideWord(isRevenue bool) string { return wordOf("categories.side", sideName(isRevenue)) }
 
-// shown is the lines of a side whose name or an item's name holds the search, each with all its items, as the app's ListSearch keeps them.
-func (s structureShown) shown(isRevenue bool) []structure.LineView {
-	return slices.DeleteFunc(slices.Clone(s.all), func(line structure.LineView) bool {
-		fields := []string{line.Name}
-		for _, item := range line.Items {
-			fields = append(fields, item.Name)
-		}
-		return line.IsRevenue != isRevenue || !searchHolds(s.text, fields...)
-	})
+// lines is a side's lines, each with all its items.
+func (s structureShown) lines(isRevenue bool) []structure.LineView {
+	return slices.DeleteFunc(slices.Clone(s.all), func(line structure.LineView) bool { return line.IsRevenue != isRevenue })
 }
 
-// mayMove says whether the rows move: for whoever may shape the structure, while the whole list shows, since an order names every line of a side.
+// items is a side's lines as Items groups them: each main category with the items whose name holds the search, all of them while nothing is
+// searched; then the items standing alone that hold it, together under «بلا تصنيف رئيسي» (R4).
+func (s structureShown) items(isRevenue bool) (categories []structure.LineView, alone structure.LineView) {
+	alone = structure.LineView{StandsAlone: true, IsRevenue: isRevenue, IsActive: true}
+	for _, line := range s.lines(isRevenue) {
+		found := slices.DeleteFunc(slices.Clone(line.Items), func(item structure.ItemView) bool { return !searchHolds(s.text, line.Name, item.Name) })
+		switch {
+		case line.StandsAlone:
+			alone.Items = append(alone.Items, found...)
+		case len(found) > 0 || s.text == "":
+			line.Items = found
+			categories = append(categories, line)
+		}
+	}
+	return categories, alone
+}
+
+// mayMove says whether the rows move: for whoever may shape the structure, while the whole list shows, since an order names every row of its list.
 func (s structureShown) mayMove(p page) bool { return p.mayShape() && s.text == "" }
 
 // categoryOf is the main category with categoryID.
@@ -75,9 +86,10 @@ func (s structureShown) itemOf(itemID uuid.UUID) (structure.ItemView, structure.
 	return structure.ItemView{}, structure.LineView{}, false
 }
 
-// mayShape says whether p's caller may change the project's structure: ManageStructure, in a project not finished, as the app's
-// mayChangeStructure (AC-04.1).
-func (p page) mayShape() bool { return !p.finished() && p.may(access.ManageStructure) }
+// categoriesFor are the main categories of a side, which an item of it may be in (D19).
+func (s structureShown) categoriesFor(isRevenue bool) []structure.LineView {
+	return slices.DeleteFunc(s.lines(isRevenue), func(line structure.LineView) bool { return line.StandsAlone })
+}
 
 // wordOf is the word key prefix names name by, its first letter capitalized: "columns.type" and "text", columns.typeText (findings row 386).
 func wordOf(prefix, name string) string { return prefix + strings.ToUpper(name[:1]) + name[1:] }
@@ -98,108 +110,126 @@ func itemLine(p page, item structure.ItemView) string {
 	return p.words.Of("reports.tablesCount", strconv.Itoa(len(item.Tables)))
 }
 
-// categoryFormPath is where a category's form keeps it: New category adds one, Rename names the one it has.
-func categoryFormPath(category structure.LineView) string {
-	if category.ID == uuid.Nil {
-		return "/structure/category/new/add"
-	}
-	return "/structure/category/" + category.ID.String() + "/rename"
-}
-
-// itemAsking is a form of an item's, as the app's dialogs ask it: its title, and which of its parts it asks.
-type itemAsking struct {
-	title, save                  string
-	name, side, category, tables bool
-}
-
-// itemAskings are an item's forms by what they ask: a new item with its tables, its Rename, its Change side, and the main category it is in.
-var itemAskings = map[string]itemAsking{
-	"add":      {title: "categories.addItem", save: "categories.addItem", name: true, side: true, tables: true},
-	"rename":   {title: "categories.rename", save: "categories.save", name: true},
-	"side":     {title: "categories.changeSide", save: "categories.save", side: true},
-	"category": {title: "categories.mainCategory", save: "categories.save", category: true},
-}
-
-// itemFormPath is where an item's form keeps it: a new one, in its category or alone, or the item the form changes.
-func itemFormPath(item structure.ItemView, asking string) string {
-	if item.ID == uuid.Nil {
-		return "/structure/item/new/add"
-	}
-	return "/structure/item/" + item.ID.String() + "/" + asking
-}
-
-// categoriesFor are the main categories of a side, which an item of it may be in (D19).
-func (s structureShown) categoriesFor(isRevenue bool) []structure.LineView {
-	return slices.DeleteFunc(slices.Clone(s.all), func(line structure.LineView) bool { return line.StandsAlone || line.IsRevenue != isRevenue })
-}
-
-// structureOf is Categories and items with the search text, read through structure.ListOf, the rule the app's route answers. The error is the
+// structureOf is the project's lines with the search text, read through structure.ListOf, the rule the app's route answers. The error is the
 // database's.
 func (s site) structureOf(ctx context.Context, p page, text string) (structureShown, error) {
 	all, err := structure.ListOf(ctx, s.Database.Queries(), p.project.ID)
 	return structureShown{all: all, text: strings.TrimSpace(text)}, err
 }
 
-// categoriesTab is Categories and items in its tab (UC-012, redix-api #174), for whoever shapes the project's structure.
+// categoriesTab is Main categories in its tab (UC-012, redix-api #196 R4), for whoever shapes the project's structure.
 func (s site) categoriesTab(r *http.Request, p page) (templ.Component, error) {
-	shown, err := s.structureOf(r.Context(), p, r.URL.Query().Get("text"))
+	shown, err := s.structureOf(r.Context(), p, "")
 	return categoriesList(p, shown, ""), err
 }
 
-// structureDetails is a category or an item in the details panel, or a form of theirs as the app's dialogs ask it: New category; a category's
-// Rename, Delete asked first and Add item; a new item standing alone; an item's Rename, Change side and main category. 404 without ManageStructure, or
+// itemsTab is Items in its tab (UC-012, redix-api #196 R1, R3), for whoever shapes the project's structure.
+func (s site) itemsTab(r *http.Request, p page) (templ.Component, error) {
+	shown, err := s.structureOf(r.Context(), p, r.URL.Query().Get("text"))
+	return itemsList(p, shown, ""), err
+}
+
+// setupList is the setup page in front drawn again, Items or Main categories, once a category, an item or a table changed, and why its change was
+// refused.
+func setupList(p page, shown structureShown, refusal string) templ.Component {
+	if p.view.Active == "items" {
+		return itemsList(p, shown, refusal)
+	}
+	return categoriesList(p, shown, refusal)
+}
+
+// itemTables is itemID's tables as its panel lists them, through entries.ItemTablesOf, the rule the app's route answers. The error is the
+// database's.
+func (s site) itemTables(ctx context.Context, p page, itemID uuid.UUID) ([]entries.ItemTableView, error) {
+	tables, err := entries.ItemTablesOf(changes.Change{Ctx: ctx, Q: s.Database.Queries(), ProjectID: p.project.ID}, itemID, p.caller.Access)
+	if errors.Is(err, changes.NotFound) {
+		return nil, nil
+	}
+	return tables, err
+}
+
+// structurePanel is the category or the item with id in the details panel, as shown holds it; found false for none of them. The error is the database's.
+func (s site) structurePanel(ctx context.Context, p page, shown structureShown, id uuid.UUID, answer said) (templ.Component, bool, error) {
+	if category, found := shown.categoryOf(id); found {
+		return categoryPanel(p, category, answer), true, nil
+	}
+	item, line, found := shown.itemOf(id)
+	if !found {
+		return templ.NopComponent, false, nil
+	}
+	tables, err := s.itemTables(ctx, p, id)
+	return itemPanel(p, item, line, tables, answer), true, err
+}
+
+// structureDetails is a category or an item in the details panel (GET /details/structure/{kind}/{id}): what it is, and, for whoever may shape the
+// structure, what may be done to it, each form in the popup (R10). Delete is asked first in the panel (asking=delete). 404 without ManageStructure, or
 // for one the project does not hold.
 func (s site) structureDetails(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
 	if !ok {
 		return
 	}
-	kind, asking := r.PathValue("kind"), r.URL.Query().Get("asking")
 	shown, err := s.structureOf(r.Context(), p, "")
-	if err != nil {
-		failed(w)
+	id, _ := uuid.Parse(r.PathValue("id"))
+	panel, found, panelErr := s.structurePanel(r.Context(), p, shown, id, said{asking: r.URL.Query().Get("asking")})
+	if answeredFound(w, r, found, errors.Join(err, panelErr)) {
+		draw(w, r, http.StatusOK, panel)
+	}
+}
+
+// itemAsking is a form of an item's, as the app's dialogs ask it: its title, and which of its parts it asks.
+type itemAsking struct {
+	title, save          string
+	name, side, category bool
+}
+
+// itemAskings are an item's forms by what they ask: a new item - its name, its side and its main category, its tables added afterwards, one popup each
+// (redix-api #196 R1) -, its Rename, its Change side, and the main category it is in.
+var itemAskings = map[string]itemAsking{
+	"add":      {title: "items.new", save: "items.new", name: true, side: true, category: true},
+	"rename":   {title: "categories.rename", save: "categories.save", name: true},
+	"side":     {title: "categories.changeSide", save: "categories.save", side: true},
+	"category": {title: "categories.mainCategory", save: "categories.save", category: true},
+}
+
+// structurePopup is a form of a category's or an item's in the popup (GET /popup/structure/{kind}/{id}, R10): New main category (category/new) and a
+// category's Rename (asking=rename); New item (item/new), in a category when one is named, drawn again as its side changes, and an item's Rename,
+// Change side and Main category (asking). 404 without ManageStructure, or for one the project does not hold.
+func (s site) structurePopup(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.shaper(w, r)
+	if !ok {
 		return
 	}
+	shown, err := s.structureOf(r.Context(), p, "")
+	kind, asking, isNew := r.PathValue("kind"), r.Form.Get("asking"), r.PathValue("id") == "new"
 	id, _ := uuid.Parse(r.PathValue("id"))
 	category, categoryFound := shown.categoryOf(id)
 	item, line, itemFound := shown.itemOf(id)
-	isNew := r.PathValue("id") == "new"
-	if (kind == "item" && isNew) || (kind == "category" && categoryFound && asking == "item") {
-		s.drawNewItem(w, r, p, category, r.URL.Query(), said{})
-		return
-	}
 	switch {
-	case kind == "category" && isNew:
-		draw(w, r, http.StatusOK, categoryForm(p, structure.LineView{}, said{}))
-	case kind == "category" && categoryFound && asking == "rename":
+	case err != nil:
+		failed(w)
+	case kind == "category" && (isNew || (categoryFound && asking == "rename")):
 		draw(w, r, http.StatusOK, categoryForm(p, category, said{}))
-	case kind == "category" && categoryFound:
-		draw(w, r, http.StatusOK, categoryPanel(p, category, said{asking: asking}))
+	case kind == "item" && isNew:
+		draw(w, r, http.StatusOK, newItemForm(p, shown, r.Form, said{}))
 	case kind == "item" && itemFound && itemAskings[asking].save == "categories.save":
-		draw(w, r, http.StatusOK, itemForm(p, shown, line, item, asking, tableForm{}, said{}))
-	case kind == "item" && itemFound:
-		draw(w, r, http.StatusOK, itemPanel(p, item, line, said{}))
+		draw(w, r, http.StatusOK, itemForm(p, shown, line, item, asking, said{}))
 	default:
 		http.NotFound(w, r)
 	}
 }
 
-// drawNewItem answers the details panel with Add item's form in category, an empty one for an item standing alone, as form typed it, with its tables
-// (redix-api #193 R21) and why it could not be kept; an item in a category is of its side (R19).
-func (s site) drawNewItem(w http.ResponseWriter, r *http.Request, p page, category structure.LineView, form url.Values, answer said) {
-	typed, redraw := typedItem(form), "/details/structure/item/new"
-	if category.ID != uuid.Nil {
-		redraw = "/details/structure/category/" + category.ID.String() + "?asking=item"
-	}
-	if category.IsRevenue {
+// newItemForm is New item as form typed it: its side, the side of the category it was opened in (R19), and the category among those of its side.
+func newItemForm(p page, shown structureShown, form url.Values, answer said) templ.Component {
+	typed := typedItem(form)
+	category, found := shown.categoryOf(typed.CategoryID)
+	if found && !form.Has("side") && category.IsRevenue {
 		typed.Type = structure.Revenue
 	}
-	tables, err := s.tableFormOf(r.Context(), p, tableForm{id: "item.table", redraw: redraw, itemType: typed.Type, isList: true}, form)
-	if err != nil {
-		failed(w)
-		return
+	if category.IsRevenue != typed.Type.IsRevenue() {
+		category = structure.LineView{}
 	}
-	draw(w, r, http.StatusOK, itemForm(p, structureShown{}, category, structure.ItemView{Name: typed.Name, Type: typed.Type}, "add", tables, answer))
+	return itemForm(p, shown, category, structure.ItemView{Name: typed.Name, Type: typed.Type}, "add", answer)
 }
 
 // categoryActs are what a category's forms and actions keep, each through the rule the app's route runs.
@@ -240,6 +270,9 @@ var itemActs = map[string]func(c changes.Change, itemID uuid.UUID, r *http.Reque
 	},
 }
 
+// popupForms are the actions a popup's form posts; the others are pressed in the details panel.
+var popupForms = []string{"add", "rename", "side", "category"}
+
 // typedItem is the item a form typed: its name, its side and the main category it goes into.
 func typedItem(form url.Values) structure.NewItem {
 	typed := structure.NewItem{Name: form.Get("name")}
@@ -248,10 +281,10 @@ func typedItem(form url.Values) structure.NewItem {
 	return typed
 }
 
-// keepStructure keeps what a category's or an item's form or action asks, through the rule the app's route runs, in one change, and answers the
-// one it changed in the details panel, Categories and items beside it, or that list alone once a category is deleted; refused, the form or the
-// panel says why in the app's words. A new category is POST /structure/category/new/add, a new item POST /structure/item/new/add. 404 for an
-// action there is none of, or for one the project does not hold.
+// keepStructure keeps what a category's or an item's form or action asks, through the rule the app's route runs, in one change. A popup's form closes
+// its popup and the one it kept opens in the details panel, the page in front beside them; an action of the panel answers the panel, the page beside
+// it, or the page alone once a category is deleted. Refused, the form or the panel says why in the app's words. A new category is POST
+// /structure/category/new/add, a new item POST /structure/item/new/add. 404 for an action there is none of, or for one the project does not hold.
 func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
 	if !ok {
@@ -280,11 +313,7 @@ func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
 			id = added.ID
 			return err
 		case adding:
-			tables, err := tablesTyped(r.PostForm)
-			if err != nil {
-				return err
-			}
-			added, err := contracts.CreateSheet(c, contracts.NewSheet{NewItem: typed, Tables: tables})
+			added, err := contracts.CreateSheet(c, contracts.NewSheet{NewItem: typed})
 			id = added.ID
 			return err
 		case kind == "category":
@@ -292,54 +321,57 @@ func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
 		}
 		return itemAct(c, id, r)
 	})
-	if err != nil {
-		failed(w)
-		return
-	}
-	if answer.refusal != "" && adding && kind == "item" {
-		category, _ = shown.categoryOf(typed.CategoryID)
-		s.drawNewItem(w, r, p, category, r.PostForm, answer)
-		return
-	}
-	if answer.refusal != "" {
-		draw(w, r, http.StatusOK, refusedStructure(p, r, shown, category, item, line, answer))
-		return
-	}
-	if shown, err = s.structureOf(r.Context(), p, ""); err != nil {
-		failed(w)
-		return
-	}
-	if category, found := shown.categoryOf(id); found {
-		draw(w, r, http.StatusOK, categoryPanel(p, category, said{}), categoriesBeside(p, shown))
-		return
-	}
-	if item, line, found := shown.itemOf(id); found {
-		draw(w, r, http.StatusOK, itemPanel(p, item, line, said{}), categoriesBeside(p, shown))
-		return
-	}
-	draw(w, r, http.StatusOK, categoriesBeside(p, shown))
-}
-
-// refusedStructure is what a refused change of a category's or an item's answers: its form as typed, or its panel, saying why.
-func refusedStructure(p page, r *http.Request, shown structureShown, category structure.LineView, item structure.ItemView, line structure.LineView, answer said) templ.Component {
-	action, typed := r.PathValue("action"), typedItem(r.PostForm)
-	_, asked := itemAskings[action]
+	inPopup := slices.Contains(popupForms, action)
 	switch {
-	case r.PathValue("kind") == "category" && (action == "add" || action == "rename"):
-		category.Name, category.IsRevenue = typed.Name, r.PostFormValue("side") == sideName(true)
-		return categoryForm(p, category, answer)
-	case r.PathValue("kind") == "category":
-		return categoryPanel(p, category, answer)
-	case asked:
-		item.Name = cmp.Or(typed.Name, item.Name)
-		return itemForm(p, shown, line, item, action, tableForm{}, answer)
+	case err != nil:
+		failed(w)
+	case answer.refusal != "" && inPopup:
+		draw(w, r, http.StatusOK, refusedForm(p, r, shown, category, item, line, answer))
+	case answer.refusal != "":
+		if panel, _, err := s.structurePanel(r.Context(), p, shown, id, answer); answeredFound(w, r, true, err) {
+			draw(w, r, http.StatusOK, panel)
+		}
+	default:
+		s.drawKept(w, r, p, id, inPopup)
 	}
-	return itemPanel(p, item, line, answer)
 }
 
-// reorderStructure keeps the order a drag or Alt+Up and Alt+Down left a side's lines in (POST /structure/reorder), or a category's items (POST
-// /structure/category/{id}/reorder), through structure.ReorderLines and structure.ReorderItems (redix-api #174 D1), and draws Categories and
-// items again; refused, it says why above the list.
+// drawKept answers a change kept to id, a category, an item or an item's table: the setup page in front beside the details panel showing what was
+// kept, which a popup's change draws out of band, its popup closing; the page alone once what was kept is gone.
+func (s site) drawKept(w http.ResponseWriter, r *http.Request, p page, id uuid.UUID, fromPopup bool) {
+	shown, err := s.structureOf(r.Context(), p, "")
+	panel, found, panelErr := s.structurePanel(r.Context(), p, shown, id, said{})
+	switch {
+	case errors.Join(err, panelErr) != nil:
+		failed(w)
+	case fromPopup && found:
+		draw(w, r, http.StatusOK, popupClosed(), setupBeside(p, shown), besidePanel(panel))
+	case fromPopup:
+		draw(w, r, http.StatusOK, popupClosed(), setupBeside(p, shown))
+	case found:
+		draw(w, r, http.StatusOK, panel, setupBeside(p, shown))
+	default:
+		draw(w, r, http.StatusOK, setupBeside(p, shown))
+	}
+}
+
+// refusedForm is a refused popup's form as typed, saying why.
+func refusedForm(p page, r *http.Request, shown structureShown, category structure.LineView, item structure.ItemView, line structure.LineView, answer said) templ.Component {
+	action, typed := r.PathValue("action"), typedItem(r.PostForm)
+	switch {
+	case r.PathValue("kind") == "category":
+		category.Name, category.IsRevenue = typed.Name, cmp.Or(r.PostFormValue("side"), sideName(category.IsRevenue)) == sideName(true)
+		return categoryForm(p, category, answer)
+	case action == "add":
+		return newItemForm(p, shown, r.PostForm, answer)
+	}
+	item.Name = cmp.Or(typed.Name, item.Name)
+	return itemForm(p, shown, line, item, action, answer)
+}
+
+// reorderStructure keeps the order a drag or Alt+Up and Alt+Down left a side's lines in on Main categories (POST /structure/reorder), or a category's
+// items on Items (POST /structure/category/{id}/reorder), through structure.ReorderLines and structure.ReorderItems (redix-api #174 D1), and draws the
+// page again; refused, it says why above the rows.
 func (s site) reorderStructure(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
 	if !ok {
@@ -358,11 +390,14 @@ func (s site) reorderStructure(w http.ResponseWriter, r *http.Request) {
 		return structure.ReorderLines(c, postedIDs(r))
 	})
 	shown, readErr := s.structureOf(r.Context(), p, "")
-	if errors.Join(err, readErr) != nil {
+	switch {
+	case errors.Join(err, readErr) != nil:
 		failed(w)
-		return
+	case ofItems:
+		draw(w, r, http.StatusOK, itemsList(p, shown, answer.refusal))
+	default:
+		draw(w, r, http.StatusOK, categoriesList(p, shown, answer.refusal))
 	}
-	draw(w, r, http.StatusOK, categoriesList(p, shown, answer.refusal))
 }
 
 // reorderRows moves a row of a list among its own, dragged or with Alt+Up and Alt+Down, as the app's ReorderableListView does (redix-api #174

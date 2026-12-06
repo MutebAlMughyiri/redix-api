@@ -149,7 +149,7 @@ func (p page) mayKeepContracts() bool { return !p.finished() && p.may(access.Man
 
 // contractTyped is a contract as its form types it, with the documents it adds; an empty contractor or item keeps the contract's own.
 type contractTyped struct {
-	contractor, item, set                             uuid.UUID
+	contractor, item                                  uuid.UUID
 	contractorText, value, unitPrice, quantity, notes string
 	openValue                                         bool
 	documents                                         []store.Attachment
@@ -158,13 +158,12 @@ type contractTyped struct {
 // contractTypedIn is the contract form's fields in form, or editing's own terms when the form was not drawn yet.
 func contractTypedIn(form url.Values, editing contracts.View) contractTyped {
 	if !form.Has("value") {
-		return contractTyped{set: editing.SetID, openValue: editing.IsOpenValue, notes: editing.Notes, value: typedFigure(editing.Value), unitPrice: typedFigure(editing.UnitPrice),
+		return contractTyped{openValue: editing.IsOpenValue, notes: editing.Notes, value: typedFigure(editing.Value), unitPrice: typedFigure(editing.UnitPrice),
 			quantity: typedFigure(editing.Quantity)}
 	}
 	contractor, _ := uuid.Parse(form.Get("contractor"))
 	item, _ := uuid.Parse(form.Get("item"))
-	set, _ := uuid.Parse(form.Get("set"))
-	return contractTyped{contractor: contractor, item: item, set: set, contractorText: form.Get("contractorText"), value: form.Get("value"),
+	return contractTyped{contractor: contractor, item: item, contractorText: form.Get("contractorText"), value: form.Get("value"),
 		unitPrice: form.Get("unitPrice"), quantity: form.Get("quantity"), notes: form.Get("notes"), openValue: form.Get("openValue") == "true"}
 }
 
@@ -201,20 +200,17 @@ func (typed contractTyped) terms() (contracts.Terms, string) {
 }
 
 // contractFormOf answers the details panel with New contract's form - or Edit's, for editing - as typed: the expense items, which a contract is in
-// (redix-api #193 R24), the contractors the search finds, the column sets, the one used last first (D25), and why it could not be kept.
+// (redix-api #193 R24), the contractors the search finds, and why it could not be kept; a new one ticks the columns of the last contract's table
+// (redix-api #196 G10).
 func (s site) contractFormOf(w http.ResponseWriter, r *http.Request, p page, editing contracts.View, typed contractTyped, refusal string) {
 	read := s.Database.Queries()
 	contractors, err := suppliers.Search(r.Context(), read, p.project.ID, p.caller, typed.contractorText)
 	items, itemsErr := structure.OfferedOf(r.Context(), read, p.project.ID, structure.Expenses)
-	sets, setsErr := structure.SetsOf(r.Context(), read, p.project.ID)
-	if errors.Join(err, itemsErr, setsErr) != nil {
+	if errors.Join(err, itemsErr) != nil {
 		failed(w)
 		return
 	}
-	if typed.set == uuid.Nil {
-		typed.set = tableForm{sets: sets}.offered(tableTyped{isContract: true}).setID
-	}
-	draw(w, r, http.StatusOK, contractForm(p, editing, typed, contractors, items, sets, refusal))
+	draw(w, r, http.StatusOK, contractForm(p, editing, typed, contractors, items, refusal))
 }
 
 // contractorSearch is what draws the contractors of editing's form again, or of New contract's, as their search changes.
@@ -223,7 +219,7 @@ func contractorSearch(editing contracts.View) templ.Attributes {
 	if editing.ID != uuid.Nil {
 		redraw = "/details/contract/" + editing.ID.String() + "?asking=edit"
 	}
-	return tableForm{redraw: redraw}.redraws("search", 0, "contracts.contractor")
+	return redrawsPart(redraw, "contracts.contractor")
 }
 
 // contractDetails is a contract in the details panel, or Edit's form for ?asking=edit; 404 for one the project does not hold.
@@ -267,7 +263,7 @@ func (s site) newContractForm(w http.ResponseWriter, r *http.Request) {
 // contractChanges are what the details panel does to a contract the path names, each the rule the app's route runs.
 var contractChanges = map[string]func(c changes.Change, contractID uuid.UUID, typed contractTyped, terms contracts.Terms) error{
 	"edit": func(c changes.Change, contractID uuid.UUID, typed contractTyped, terms contracts.Terms) error {
-		return contracts.Amend(c, contractID, typed.contractor, typed.item, typed.set, terms)
+		return contracts.Amend(c, contractID, typed.contractor, typed.item, terms)
 	},
 	"disable": func(c changes.Change, contractID uuid.UUID, _ contractTyped, _ contracts.Terms) error {
 		return contracts.Activate(c, contractID, false)
@@ -335,7 +331,7 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request) {
 			if known {
 				return act(c, contractID, typed, terms)
 			}
-			added, err := contracts.Add(c, typed.contractor, typed.item, typed.set, terms)
+			added, err := contracts.AddAsLast(c, typed.contractor, typed.item, terms)
 			contractID = added
 			return err
 		})

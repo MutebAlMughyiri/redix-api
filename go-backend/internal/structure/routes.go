@@ -54,40 +54,24 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", project+"/items/{itemId:guid}/enable", manage(s.activateItem(true)))
 	router.Handle("PUT", project+"/items/{itemId:guid}/side", manage(s.changeItemSide))
 	router.Handle("PUT", project+"/items/{itemId:guid}/category", manage(s.moveItem))
-	router.Handle("POST", project+"/items/{itemId:guid}/tables/{tableId:guid}/own-columns", manage(s.giveOwnColumns))
 	router.Handle("PUT", project+"/items/{itemId:guid}/table-percentages", manage(s.setTablePercentages))
 	router.Handle("POST", project+"/items/{itemId:guid}/tables/reorder", manage(s.reorderTables))
-	router.Handle("GET", project+"/column-sets", reads(s.sets))
-	router.Handle("POST", project+"/column-sets", manage(s.addSet))
-	router.Handle("PUT", project+"/column-sets/{setId:guid}", manage(s.renameSet))
-	router.Handle("DELETE", project+"/column-sets/{setId:guid}", manage(s.deleteSet))
-	router.Handle("GET", project+"/column-sets/{setId:guid}/columns", reads(s.columns))
-	router.Handle("POST", project+"/column-sets/{setId:guid}/columns", manage(s.addColumn))
-	router.Handle("POST", project+"/column-sets/{setId:guid}/columns/list", manage(s.addListColumn))
-	router.Handle("POST", project+"/column-sets/{setId:guid}/columns/reorder", manage(s.reorderColumns))
-	router.Handle("PUT", project+"/column-sets/{setId:guid}/columns/{columnId:guid}", manage(s.editColumn))
-	router.Handle("GET", project+"/lists", reads(s.lists))
-	router.Handle("POST", project+"/lists", manage(s.addList))
-	router.Handle("PUT", project+"/lists/{listId:guid}", manage(s.renameList))
-	router.Handle("DELETE", project+"/lists/{listId:guid}", manage(s.deleteList))
-	router.Handle("POST", project+"/lists/{listId:guid}/choices", manage(s.addChoice))
-	router.Handle("POST", project+"/lists/{listId:guid}/choices/reorder", manage(s.reorderChoices))
-	router.Handle("PUT", project+"/lists/{listId:guid}/choices/{choiceId:guid}", manage(s.editChoice))
+	router.Handle("GET", project+"/columns", reads(s.columns))
+	router.Handle("POST", project+"/columns", manage(s.addColumn))
+	router.Handle("POST", project+"/columns/reorder", manage(s.reorderColumns))
+	router.Handle("PUT", project+"/columns/{columnId:guid}", manage(s.editColumn))
+	router.Handle("POST", project+"/columns/{columnId:guid}/choices", manage(s.addChoice))
+	router.Handle("POST", project+"/columns/{columnId:guid}/choices/reorder", manage(s.reorderChoices))
+	router.Handle("PUT", project+"/columns/{columnId:guid}/choices/{choiceId:guid}", manage(s.editChoice))
 }
 
 type reorderRequest struct {
 	IDs []uuid.UUID `json:"ids"`
 }
 
-// nameRequest is the body that names a category, an item, a column set or a list.
+// nameRequest is the body that names a category or an item.
 type nameRequest struct {
 	Name string `json:"name"`
-}
-
-// listRequest is a new list as the app sends it: its name and the choices it starts with, in order, none when left out (R53).
-type listRequest struct {
-	Name    string   `json:"name"`
-	Choices []string `json:"choices,omitzero"`
 }
 
 // list is every line and item of the project, disabled ones included.
@@ -230,11 +214,6 @@ func (s Routes) changeItemSide(w http.ResponseWriter, r *http.Request, caller ac
 	}
 }
 
-// giveOwnColumns gives a table a copy of its columns under its own name (AC-41.3): 404 for a table the project does not hold.
-func (s Routes) giveOwnColumns(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	s.done(w, r, caller, func(c changes.Change) error { return GiveOwnColumns(c, web.ID(r, "itemId"), web.ID(r, "tableId")) })
-}
-
 // reorderTables puts all the item's tables - named and contracts' alike - in the order given, the order of its sheet (AC-46.8):
 // invalidOrder (400) for a list that is not exactly them.
 func (s Routes) reorderTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
@@ -244,24 +223,20 @@ func (s Routes) reorderTables(w http.ResponseWriter, r *http.Request, caller acc
 	}
 }
 
-// sets is the project's column sets, in order, each with how many columns it has and how many tables use it.
-func (s Routes) sets(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	views, err := SetsOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
+// columns is the project's columns in their one order, each list column with its choices (redix-api #196 R2, D3, D4).
+func (s Routes) columns(w http.ResponseWriter, r *http.Request, _ access.Caller) {
+	views, err := ProjectColumnsOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
 	if !changes.Answered(w, r, err) {
 		web.JSON(w, r, http.StatusOK, views)
 	}
 }
 
-// addSet adds a column set with its four fixed columns (redix-api #193 R11, R47, R60): invalidName (400), setNameTaken (409); 201 with its id.
-func (s Routes) addSet(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	s.named(w, r, caller, CreateSet)
-}
-
-// named adds what the body names through create and answers 201 with its id.
-func (s Routes) named(w http.ResponseWriter, r *http.Request, caller access.Caller, create func(changes.Change, string) (uuid.UUID, error)) {
-	var request nameRequest
+// addColumn adds a column last among the project's, a list column with its choices (redix-api #196 R2, D4): invalidName (400); columnNameTaken,
+// holdsTaken and choiceNameTaken (409); 201 with its id.
+func (s Routes) addColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	var request ColumnRequest
 	if web.Read(w, r, &request) {
-		s.added(w, r, caller, func(c changes.Change) (uuid.UUID, error) { return create(c, request.Name) })
+		s.added(w, r, caller, func(c changes.Change) (uuid.UUID, error) { return AddColumn(c, request) })
 	}
 }
 
@@ -277,120 +252,49 @@ func (s Routes) added(w http.ResponseWriter, r *http.Request, caller access.Call
 	}
 }
 
-// renameSet names a set: 404 for one the project does not hold, invalidName (400), setNameTaken (409).
-func (s Routes) renameSet(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request nameRequest
-	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return RenameSet(c, web.ID(r, "setId"), request.Name) })
-	}
-}
-
-// deleteSet removes a set no table uses: 404 for one the project does not hold, setInUse (409) for one a table uses.
-func (s Routes) deleteSet(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	s.done(w, r, caller, func(c changes.Change) error { return DeleteSet(c, web.ID(r, "setId")) })
-}
-
-// columns is a set's columns, in order: 404 for a set the project does not hold.
-func (s Routes) columns(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	views, err := ColumnsIn(r.Context(), s.database.Queries(), web.ID(r, "projectId"), web.ID(r, "setId"))
-	if !changes.Answered(w, r, err) {
-		web.JSON(w, r, http.StatusOK, views)
-	}
-}
-
-// addColumn adds a column at the end of a set, asked in every table using it (AC-41.1): 404 for a set the project does not hold; invalidName,
-// invalidHolds (400); columnNameTaken and holdsTaken (409).
-func (s Routes) addColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request ColumnRequest
-	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return CreateColumn(c, web.ID(r, "setId"), request) })
-	}
-}
-
-// addListColumn adds a list with its choices, and a column of it named as it, to a set, all of it or nothing (redix-api #193 R53): 404 for a set
-// the project does not hold; invalidName (400); listNameTaken, choiceNameTaken and columnNameTaken (409).
-func (s Routes) addListColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request listRequest
-	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error {
-			return CreateListColumn(c, web.ID(r, "setId"), request.Name, request.Choices)
-		})
-	}
-}
-
-// reorderColumns puts a set's columns in the order given, the fixed ones too (BR-20): invalidOrder (400) for a list that is not exactly
-// its columns.
+// reorderColumns puts the project's columns in the order given, the fixed ones too, the order of every table (redix-api #196 D3): invalidOrder
+// (400) for a list that is not exactly its columns.
 func (s Routes) reorderColumns(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request reorderRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return ReorderColumns(c, web.ID(r, "setId"), request.IDs) })
+		s.done(w, r, caller, func(c changes.Change) error { return ReorderColumns(c, request.IDs) })
 	}
 }
 
-// editColumn changes a column's name, and whether it is required and prints; what it holds never changes (BR-20, BR-21): 404 for a column not the
-// project's; invalidName (400); columnNameTaken, and fixedColumn for more than a new name on a fixed one (409).
+// editColumn changes a column's name, in every table ticking it, and whether reports print it; what it holds never changes (BR-20, BR-21,
+// redix-api #196 D5, D6): 404 for a column not the project's; invalidName (400); columnNameTaken, and fixedColumn for a fixed one left out of
+// reports (409).
 func (s Routes) editColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request EditRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error {
-			return EditColumn(c, web.ID(r, "setId"), web.ID(r, "columnId"), request)
-		})
+		s.done(w, r, caller, func(c changes.Change) error { return EditColumn(c, web.ID(r, "columnId"), request) })
 	}
 }
 
-// lists is the project's lists, in order, each with its choices.
-func (s Routes) lists(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	views, err := ListsOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	if !changes.Answered(w, r, err) {
-		web.JSON(w, r, http.StatusOK, views)
-	}
-}
-
-// addList adds a list with its choices, all of it or nothing (redix-api #193 R9, R53): invalidName (400), listNameTaken and choiceNameTaken (409); 201
-// with its id.
-func (s Routes) addList(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request listRequest
-	if web.Read(w, r, &request) {
-		s.added(w, r, caller, func(c changes.Change) (uuid.UUID, error) { return CreateList(c, request.Name, request.Choices) })
-	}
-}
-
-// renameList names a list: 404 for one the project does not hold, invalidName (400), listNameTaken (409).
-func (s Routes) renameList(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request nameRequest
-	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return RenameList(c, web.ID(r, "listId"), request.Name) })
-	}
-}
-
-// deleteList removes a list no column offers, with its choices: 404 for one the project does not hold, listInUse (409) for one a column offers.
-func (s Routes) deleteList(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	s.done(w, r, caller, func(c changes.Change) error { return DeleteList(c, web.ID(r, "listId")) })
-}
-
-// addChoice adds a choice at the end of a list: 404 for a list the project does not hold; invalidName (400); choiceNameTaken (409).
+// addChoice adds a choice at the end of a list column: 404 for a column the project does not hold; invalidName and invalidHolds, for a column not a
+// list's (400); choiceNameTaken (409).
 func (s Routes) addChoice(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request ChoiceRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return CreateChoice(c, web.ID(r, "listId"), request) })
+		s.done(w, r, caller, func(c changes.Change) error { return CreateChoice(c, web.ID(r, "columnId"), request) })
 	}
 }
 
-// reorderChoices puts a list's choices in the order given: invalidOrder (400) for a list that is not exactly its choices.
+// reorderChoices puts a list column's choices in the order given: invalidOrder (400) for a list that is not exactly its choices.
 func (s Routes) reorderChoices(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request reorderRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return ReorderChoices(c, web.ID(r, "listId"), request.IDs) })
+		s.done(w, r, caller, func(c changes.Change) error { return ReorderChoices(c, web.ID(r, "columnId"), request.IDs) })
 	}
 }
 
-// editChoice changes a choice's name and whether a new entry is offered it (D4): 404 for a choice not the project's; invalidName (400); choiceNameTaken
-// (409).
+// editChoice changes a choice's name and whether a new entry is offered it (D4): 404 for a choice not the column's; invalidName (400);
+// choiceNameTaken (409).
 func (s Routes) editChoice(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request ChoiceRequest
 	if web.Read(w, r, &request) {
 		s.done(w, r, caller, func(c changes.Change) error {
-			return EditChoice(c, web.ID(r, "listId"), web.ID(r, "choiceId"), request)
+			return EditChoice(c, web.ID(r, "columnId"), web.ID(r, "choiceId"), request)
 		})
 	}
 }

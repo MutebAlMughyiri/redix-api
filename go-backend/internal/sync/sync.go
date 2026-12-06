@@ -31,7 +31,7 @@ func Map(router *web.Router, gate *access.Gate) {
 	router.Handle("GET", "/projects/{projectId:guid}/sync", gate.Needs(access.ReadProject, func(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 		project := "/projects/" + web.ID(r, "projectId").String()
 		lists := map[string]json.RawMessage{}
-		for _, address := range []string{"/categories/offered?itemType=expenses", "/entry-tables", "/column-sets", "/suppliers", "/suppliers/search?text=",
+		for _, address := range []string{"/categories/offered?itemType=expenses", "/entry-tables", "/columns", "/suppliers", "/suppliers/search?text=",
 			"/contracts", "/accounts", "/accounts/offered", "/payment-methods", "/payment-methods/offered", "/entries/mine"} {
 			answer, ok := read(router, r, project+address)
 			if !ok {
@@ -39,20 +39,6 @@ func Map(router *web.Router, gate *access.Gate) {
 				return
 			}
 			lists[project+address] = answer
-		}
-		var sets []struct {
-			ID string `json:"id"`
-		}
-		// It is the API's own answer, read above, so it reads without fail.
-		_ = json.Unmarshal(lists[project+"/column-sets"], &sets)
-		for _, set := range sets {
-			address := project + "/column-sets/" + set.ID + "/columns"
-			answer, ok := read(router, r, address)
-			if !ok {
-				problem.Status(w, r, http.StatusInternalServerError)
-				return
-			}
-			lists[address] = answer
 		}
 		written, _ := encode.JSON(lists)
 		hash := sha256.Sum256(written)

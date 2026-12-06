@@ -208,8 +208,12 @@ SELECT contracts.supplier_id FROM entry_tables JOIN contracts ON contracts.id = 
 SELECT EXISTS (SELECT 1 FROM entry_tables WHERE entry_tables.entry_id = sqlc.arg(entry_id) AND entry_tables.table_id IN (
     SELECT table_id FROM unseen_tables WHERE unseen_tables.user_id = sqlc.arg(user_id) AND unseen_tables.project_id = sqlc.arg(project_id))) AS hidden;
 
--- name: EntriesOfSet :many
--- The entries in the tables with the set's columns: what removing a column of the set takes its value off, or leaves as it was (redix-api #193
--- R7, D2).
-SELECT entries.* FROM item_tables JOIN entry_tables ON entry_tables.table_id = item_tables.id JOIN entries ON entries.id = entry_tables.entry_id
-WHERE item_tables.set_id = sqlc.arg(set_id) ORDER BY entries.id;
+-- name: EntriesTicking :many
+-- The entries in the tables that tick a column: what removing the column takes its value off, or leaves as it was (redix-api #193 R7, D2,
+-- redix-api #196 G3).
+SELECT entries.* FROM table_columns JOIN entry_tables ON entry_tables.table_id = table_columns.table_id JOIN entries ON entries.id = entry_tables.entry_id
+WHERE table_columns.column_id = sqlc.arg(column_id) ORDER BY entries.id;
+
+-- name: EntriesOfTable :many
+-- The entries in a table: what unticking a column of it takes the column's value off (redix-api #196 G1).
+SELECT entries.* FROM entry_tables JOIN entries ON entries.id = entry_tables.entry_id WHERE entry_tables.table_id = sqlc.arg(table_id) ORDER BY entries.id;

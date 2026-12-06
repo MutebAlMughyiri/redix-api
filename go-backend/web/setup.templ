@@ -1,0 +1,66 @@
+package web
+
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+)
+
+// popup is a form of the setup pages in the shell's one popup (redix-api #196 R12): its title and ✕, which closes it as Escape does, then the form.
+templ popup(p page, id, title string) {
+	<div id={ id + ".popup" } class="popup-frame">
+		<div class="details-head">
+			<h3 id={ id + ".title" }>{ title }</h3>
+			<button id={ id + ".close" } class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click="this.closest('dialog').close()">✕</button>
+		</div>
+		{ children... }
+	</div>
+}
+
+// popupClosed is what a form kept answers its popup: nothing, which closes it (popupFollows).
+templ popupClosed() {
+}
+
+// nameField is a form's name, the first field of every form of the structure.
+templ nameField(id, label, name string) {
+	<div class="field">
+		<label id={ id + ".name.label" } for={ id + ".name" }>{ label }</label>
+		<input id={ id + ".name" } name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ name } autofocus/>
+	</div>
+}
+
+// saidRefused is why a form or a panel of the structure was refused, with what it is over.
+templ saidRefused(p page, id string, answer said) {
+	if answer.refusal != "" {
+		<p id={ id + ".refusal" } class="refusal" role="alert">{ p.words.Of(answer.refusal, answer.values...) }</p>
+	}
+}
+
+// askedFirst is a deletion asked first in target, the details panel or the popup, in question's words: Delete posts it to path, Cancel draws back
+// again.
+templ askedFirst(p page, id, target, path, back string, question ...string) {
+	<form id={ id + ".deleteForm" } class="details-form" hx-post={ path } hx-target={ target }>
+		for at, line := range question {
+			<p id={ id + ".deleteQuestion." + strconv.Itoa(at) } class="section-title">{ line }</p>
+		}
+		<span id={ id + ".deleteActions" } class="details-actions">
+			<button id={ id + ".deleteConfirm" } class="primary small" type="submit">{ p.words.Of("swipe.remove") }</button>
+			<button id={ id + ".deleteCancel" } class="quiet-button" type="button" hx-get={ back } hx-target={ target }>{ p.words.Of("common.cancel") }</button>
+		</span>
+	</form>
+}
+
+// popupActions is a popup form's Save, called save, and Cancel, which closes the popup as ✕ does.
+templ popupActions(p page, id, save string) {
+	<span id={ id + ".formActions" } class="details-actions">
+		<button id={ id + ".save" } class="primary small" type="submit">{ save }</button>
+		<button id={ id + ".cancel" } class="quiet-button" type="button" hx-on:click="this.closest('dialog').close()">{ p.words.Of("common.cancel") }</button>
+	</span>
+}
+
+// besidePanel is panel in the details panel, carried out of band beside a popup's answer.
+templ besidePanel(panel templ.Component) {
+	@detailsPanel(true) {
+		@panel
+	}
+}

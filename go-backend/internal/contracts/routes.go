@@ -40,7 +40,6 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	shapes := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageStructure, handler) }
 	router.Handle("POST", items, shapes(s.addSheet))
 	router.Handle("POST", items+"/{itemId:guid}/tables", shapes(s.addTable))
-	router.Handle("PUT", items+"/{itemId:guid}/tables/{tableId:guid}", shapes(s.editTable))
 	router.Handle("DELETE", items+"/{itemId:guid}/tables/{tableId:guid}", shapes(s.deleteTable))
 }
 
@@ -58,19 +57,18 @@ func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 type addContractRequest struct {
 	SupplierID uuid.UUID `json:"supplierId"`
 	ItemID     uuid.UUID `json:"itemId"`
-	SetID      uuid.UUID `json:"setId"`
 	Terms
 }
 
-// add adds a contract last among its item's tables, refused as refusalOfParties, Terms.refusal and refusalOfDocuments say (400), 404 for a column set
-// the project does not hold.
+// add adds a contract last among its item's tables, ticking the last contract's columns (redix-api #196 G10), refused as refusalOfParties,
+// Terms.refusal and refusalOfDocuments say (400).
 func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request addContractRequest
 	if !web.Read(w, r, &request) {
 		return
 	}
 	s.writer.Done(w, r, caller, func(c changes.Change) error {
-		_, err := Add(c, request.SupplierID, request.ItemID, request.SetID, request.Terms)
+		_, err := AddAsLast(c, request.SupplierID, request.ItemID, request.Terms)
 		return err
 	})
 }
@@ -80,10 +78,9 @@ type amendContractRequest struct {
 	Terms
 	SupplierID uuid.UUID `json:"supplierId,omitzero"`
 	ItemID     uuid.UUID `json:"itemId,omitzero"`
-	SetID      uuid.UUID `json:"setId,omitzero"`
 }
 
-// amend amends a contract's Terms and its columns and adds to its documents, and changes its contractor or item while no payment names it, or
+// amend amends a contract's Terms and adds to its documents, and changes its contractor or item while no payment names it, or
 // answers contractHasPayments (409); its other refusals are those of adding.
 func (s Routes) amend(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request amendContractRequest
@@ -91,7 +88,7 @@ func (s Routes) amend(w http.ResponseWriter, r *http.Request, caller access.Call
 		return
 	}
 	s.writer.Done(w, r, caller, func(c changes.Change) error {
-		return Amend(c, web.ID(r, "contractId"), request.SupplierID, request.ItemID, request.SetID, request.Terms)
+		return Amend(c, web.ID(r, "contractId"), request.SupplierID, request.ItemID, request.Terms)
 	})
 }
 
@@ -135,18 +132,6 @@ func (s Routes) addTable(w http.ResponseWriter, r *http.Request, caller access.C
 	})
 	if added {
 		web.JSON(w, r, http.StatusCreated, map[string]uuid.UUID{"id": id})
-	}
-}
-
-// editTable gives a table its name, its columns and, ticked a contract, its contractor and value (redix-api #193 R22 to R24): 404 for a table or a set
-// the project does not hold, invalidName (400), tableNameTaken (409), tableHasEntries (409) for a table holding entries turned into a contract or back;
-// a contract's own refusals, 403 without ManageSettings among them.
-func (s Routes) editTable(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request NewTable
-	if web.Read(w, r, &request) {
-		s.writer.Done(w, r, caller, func(c changes.Change) error {
-			return EditTable(c, web.ID(r, "itemId"), web.ID(r, "tableId"), request)
-		})
 	}
 }
 

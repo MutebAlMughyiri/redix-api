@@ -49,10 +49,8 @@ const (
 	OwnerEntry Owner = "entry"
 	// OwnerStructure is the structure: a category, an item or a table.
 	OwnerStructure Owner = "structure"
-	// OwnerColumn is a column set or a column of it.
+	// OwnerColumn is a column or a choice of it.
 	OwnerColumn Owner = "column"
-	// OwnerList is a list or a choice of it.
-	OwnerList Owner = "list"
 	// OwnerAccount is an account.
 	OwnerAccount Owner = "account"
 	// OwnerContract is a contract.
@@ -65,7 +63,7 @@ const (
 	OwnerReconciliation Owner = "reconciliation"
 )
 
-// Refusal is one refusal of an import (AC-57.5, D14): where it is, by the file's category, item and table - or a set's or a list's name - and the
+// Refusal is one refusal of an import (AC-57.5, D14): where it is, by the file's category, item and table, and the
 // row's place counted from 1 (0 for the part itself), whose rule refused it and its code, with the value and the column's name a code names.
 type Refusal struct {
 	Category string `json:"category"`
@@ -79,7 +77,7 @@ type Refusal struct {
 }
 
 // Parts are what an import may add, in the order it says so.
-var Parts = []string{"categories", "items", "tables", "columnSets", "columns", "lists", "choices", "accounts", "paymentMethods", "suppliers", "actualBalances"}
+var Parts = []string{"categories", "items", "tables", "columns", "choices", "accounts", "paymentMethods", "suppliers", "actualBalances"}
 
 // Added is how many of a part of Parts an import adds.
 type Added struct {
@@ -136,11 +134,11 @@ func Import(ctx context.Context, writer changes.Writer, projectID uuid.UUID, cal
 // importing is a project file being brought into c's project: what it added so far, what was refused, and the project's own parts by name, which
 // the file's parts name.
 type importing struct {
-	c                                         changes.Change
-	file                                      file
-	adds                                      map[string]int
-	refused                                   []Refusal
-	lists, sets, accounts, methods, suppliers map[string]uuid.UUID
+	c                            changes.Change
+	file                         file
+	adds                         map[string]int
+	refused                      []Refusal
+	accounts, methods, suppliers map[string]uuid.UUID
 }
 
 // load imports content into c's project, as Import says.

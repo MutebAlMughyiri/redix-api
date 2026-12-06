@@ -8,7 +8,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -26,21 +25,62 @@ func SetTablePercentages(c changes.Change, itemID uuid.UUID, isOn bool) error {
 	return changeItem(c, itemID, func(item *Item) { item.ShowsTablePercentages = isOn })
 }
 
-// NextTable is a table of item named name with the columns of setID, after the item's tables (AC-46.8), not kept yet: refused as refuseSet says. Where a
-// named table and a contract each begin.
-func NextTable(c changes.Change, item Item, name string, setID uuid.UUID) (store.ItemTable, error) {
-	return store.ItemTable{ID: uuid.Must(uuid.NewV7()), ItemID: item.ID, Name: name, SetID: setID,
-		SortOrder: nextPlace(item.Tables, func(table Table) int64 { return table.SortOrder })}, refuseSet(c, setID)
+// Ticked is one of the project's columns a table takes, and whether the table's entries must give it (redix-api #196 R3, R8).
+type Ticked struct {
+	ColumnID   uuid.UUID `json:"columnId"`
+	IsRequired bool      `json:"isRequired"`
 }
 
-// refuseSet refuses setID as a table's columns: setNeeded (400) when none is chosen, as in a project that has no column set yet (R44); NotFound for a
-// set the project does not hold.
-func refuseSet(c changes.Change, setID uuid.UUID) error {
-	if setID == uuid.Nil {
-		return changes.Refuse(http.StatusBadRequest, setNeeded)
+// NextTable is a table of item named name, after the item's tables (AC-46.8), not kept yet: where a named table and a contract each begin.
+func NextTable(item Item, name string) store.ItemTable {
+	return store.ItemTable{ID: uuid.Must(uuid.NewV7()), ItemID: item.ID, Name: name, SortOrder: nextPlace(item.Tables, func(table Table) int64 { return table.SortOrder })}
+}
+
+// TableColumns is the columns of the change's project a table ticking ticked takes, in the project's order: every fixed one whether ticked or not
+// (R7), the four besides the description required whatever was typed (R8, R13). unknownColumn (400) for a column the project does not hold.
+func TableColumns(c changes.Change, ticked []Ticked) ([]Ticked, error) {
+	columns, err := ProjectColumnsOf(c.Ctx, c.Q, c.ProjectID)
+	if err != nil {
+		return nil, err
 	}
-	_, _, err := setIn(c, setID)
-	return err
+	chosen := map[uuid.UUID]Ticked{}
+	for _, tick := range ticked {
+		chosen[tick.ColumnID] = tick
+	}
+	var taken []Ticked
+	for _, column := range columns {
+		tick, isTicked := chosen[column.ID]
+		delete(chosen, column.ID)
+		if isTicked || column.Holds.IsFixed() {
+			taken = append(taken, Ticked{ColumnID: column.ID, IsRequired: tick.IsRequired || column.Holds.IsAlwaysRequired()})
+		}
+	}
+	if len(chosen) > 0 {
+		return nil, changes.Refuse(http.StatusBadRequest, unknownColumn)
+	}
+	return taken, nil
+}
+
+// LastTicked is what the last table of an item of itemType ticked - a contract's, when isContract -, the columns a new one is offered first, as a
+// new table took the set the last one was given (D25, redix-api #196 G10); the fixed ones alone before the first.
+func LastTicked(items []Item, itemType ItemType, isContract bool) []Ticked {
+	var last Table
+	for _, item := range items {
+		for _, table := range item.Tables {
+			if (table.Kind == ContractTable) == isContract && (isContract || ItemType(item.Type) == itemType) {
+				last = later(last, table)
+			}
+		}
+	}
+	return last.Columns
+}
+
+// later is whichever of the two tables was added last, by its id, which is the time it was made.
+func later(a, b Table) Table {
+	if strings.Compare(a.ID.String(), b.ID.String()) > 0 {
+		return a
+	}
+	return b
 }
 
 // tableName is the name kept for tableID of item when name is typed: none for the item's own, which a table without a name shows, whatever the item is
@@ -62,30 +102,45 @@ func tableName(item Item, tableID uuid.UUID, name string) (string, error) {
 	return named, err
 }
 
-// AddTable adds the table typed as name with the columns of setID last among item's tables (R22), refused as tableName and NextTable say. The one way
-// a named table is added, by hand or by a project file's import.
-func AddTable(c changes.Change, item Item, name string, setID uuid.UUID) (Table, error) {
+// AddTable adds the table typed as name, ticking ticked, last among item's tables (R22, redix-api #196 R3), refused as tableName and TableColumns
+// say. The one way a named table is added, by hand or by a project file's import.
+func AddTable(c changes.Change, item Item, name string, ticked []Ticked) (Table, error) {
 	named, err := tableName(item, uuid.Nil, name)
 	if err != nil {
 		return Table{}, err
 	}
-	row, err := NextTable(c, item, named, setID)
+	columns, err := TableColumns(c, ticked)
 	if err != nil {
 		return Table{}, err
 	}
-	table := Table{row, cmp.Or(named, item.Name), NamedTable, true}
+	table := Table{ItemTable: NextTable(item, named), Title: cmp.Or(named, item.Name), Kind: NamedTable, IsActive: true, Columns: columns}
 	return table, change{c}.saveTable(Table{}, table)
 }
 
-// EditTable gives the table before of item the columns of setID, its entries keeping every value (R22, R23, G15), and the name typed when it is a
-// named one from now on: a contract shows its contractor's name. A table turned into a contract, or back, is given its new kind,
-// which tableHasEntries (409) refuses once an entry is in it (D30). Refused as tableName and refuseSet say.
-func EditTable(c changes.Change, item Item, before Table, kind TableKind, name string, setID uuid.UUID) error {
-	if err := refuseSet(c, setID); err != nil {
+// TickColumns gives tableID the columns ticked, refused as TableColumns says: what a contract's table ticks, its row the contract's own to keep.
+func TickColumns(c changes.Change, itemID, tableID uuid.UUID, ticked []Ticked) error {
+	_, before, err := TableIn(c, itemID, tableID)
+	if err != nil {
 		return err
 	}
 	after := before
-	after.Kind, after.Name, after.SetID = kind, "", setID
+	if after.Columns, err = TableColumns(c, ticked); err != nil {
+		return err
+	}
+	return change{c}.saveTable(before, after)
+}
+
+// EditTable gives the table before of item the columns ticked, a column unticked leaving the entries its value, which entries.EditTable takes
+// off (redix-api #196 G1), and the name typed when it is a named one from now on: a contract shows its contractor's name. A table turned into a
+// contract, or back, is given its new kind, which tableHasEntries (409) refuses once an entry is in it (D30). Refused as tableName and TableColumns
+// say.
+func EditTable(c changes.Change, item Item, before Table, kind TableKind, name string, ticked []Ticked) error {
+	columns, err := TableColumns(c, ticked)
+	if err != nil {
+		return err
+	}
+	after := before
+	after.Kind, after.Name, after.Columns = kind, "", columns
 	if kind == NamedTable {
 		named, err := tableName(item, before.ID, name)
 		if err != nil {
@@ -127,29 +182,6 @@ func RemoveTable(c changes.Change, table Table) error {
 		return err
 	}
 	return c.Remove("ItemTables", table.ID, tableFields(table), func() error { return c.Q.RemoveTable(c.Ctx, table.ID) })
-}
-
-// GiveOwnColumns gives tableID of itemID a copy of its columns, named as the table is - with a number when a set has the name -, so a change to it
-// reaches no other table (G2, AC-41.3): the rule both doors call. NotFound for either not the project's.
-func GiveOwnColumns(c changes.Change, itemID, tableID uuid.UUID) error {
-	_, before, err := TableIn(c, itemID, tableID)
-	if err != nil {
-		return err
-	}
-	sets, err := c.Q.ColumnSetsOf(c.Ctx, c.ProjectID)
-	columns, columnsErr := ColumnsOf(c.Ctx, c.Q, c.ProjectID)
-	if err := errors.Join(err, columnsErr); err != nil {
-		return err
-	}
-	name := before.Title
-	for copies := 2; refuseTaken(sets, uuid.Nil, name, setNameTaken, nameOfSet) != nil; copies++ {
-		name = before.Title + " " + strconv.Itoa(copies)
-	}
-	after := before
-	if after.SetID, err = AddSet(c, sets, name, columns[before.SetID]); err != nil {
-		return err
-	}
-	return change{c}.saveTable(before, after)
 }
 
 // ReorderTables puts all of itemID's tables in the order ids gives, the order of its sheet (AC-46.8), as reorderTables does: the rule both doors call,

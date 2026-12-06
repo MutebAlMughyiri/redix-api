@@ -97,10 +97,13 @@ var things = map[string]thing{
 	"SetColumns":          {name: "column", area: "structure", owners: []string{"ColumnSets"}, seen: sight.everyone, describe: partOf("ColumnSets", "SetId")},
 	"Lists":               {name: "list", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
 	"ListChoices":         {name: "listChoice", area: "structure", owners: []string{"Lists"}, seen: sight.everyone, describe: partOf("Lists", "ListId")},
-	"Projects":            {name: "project", area: "project", seen: sight.everyone, describe: nameIn("Name")},
-	"Units":               {name: "unit", area: "project", seen: sight.everyone, describe: nameIn("Name")},
-	"ProjectTimeZones":    {name: "timeZone", area: "project", seen: sight.everyone, describe: nameIn("TimeZone")},
-	"Documents":           {name: "document", area: "project", seen: sight.everyone, describe: nameIn("Name")},
+	"ProjectColumns":      {name: "column", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
+	"ColumnChoices": {name: "listChoice", area: "structure", owners: []string{"ProjectColumns"}, seen: sight.everyone,
+		describe: partOf("ProjectColumns", "ColumnId")},
+	"Projects":         {name: "project", area: "project", seen: sight.everyone, describe: nameIn("Name")},
+	"Units":            {name: "unit", area: "project", seen: sight.everyone, describe: nameIn("Name")},
+	"ProjectTimeZones": {name: "timeZone", area: "project", seen: sight.everyone, describe: nameIn("TimeZone")},
+	"Documents":        {name: "document", area: "project", seen: sight.everyone, describe: nameIn("Name")},
 	"PeriodicReports": {name: "periodicReport", area: "project", saidAs: map[string]string{"Create": "issued"}, seen: sight.reports,
 		describe: periodicReport},
 	"ProjectPermissions": {name: "permission", area: "people", owners: []string{"Projects"}, seen: sight.managingUsers, describe: permission},
@@ -478,9 +481,9 @@ func restOfRequest(c changes.Change, row store.History, newer bool) ([]store.His
 }
 
 // naming are the tables a line's description can name a record of by an id its values keep: an entry, a supplier, an attachment, an account,
-// a partner, an item, a contract, a table, a column set or a list (the describe functions above).
+// a partner, an item, a contract, a table, a column set, a list or a column (the describe functions above).
 var naming = []string{"Entries", "Suppliers", "Attachments", "Accounts", "Partners", "Items", "Contracts", "ItemTables", "ColumnSets",
-	"Lists"}
+	"Lists", "ProjectColumns"}
 
 // knownAbout is what History knows of rows' records and of the records their values name, two steps on (a contract's document names its contract, a
 // contract its supplier): every line of each, read through the index on table and record, where every line of the project was read (#87). A

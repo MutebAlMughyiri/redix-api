@@ -26,7 +26,6 @@ type table struct {
 const (
 	ofProject = "project_id = :project"
 	ofItem    = "item_id IN (SELECT id FROM items WHERE project_id = :project)"
-	ofSet     = "set_id IN (SELECT id FROM column_sets WHERE project_id = :project)"
 	ofEntry   = "entry_id IN (SELECT id FROM entries WHERE project_id = :project)"
 )
 
@@ -45,12 +44,10 @@ var tables = []table{
 	{name: "categories", scope: ofProject, retrieved: true},
 	{name: "items", scope: ofProject, retrieved: true},
 	{name: "item_categories", scope: ofItem, retrieved: true},
-	{name: "lists", scope: ofProject, retrieved: true},
-	{name: "list_choices", scope: "list_id IN (SELECT id FROM lists WHERE project_id = :project)", retrieved: true},
-	{name: "column_sets", scope: ofProject, retrieved: true},
-	{name: "set_columns", scope: ofSet, retrieved: true},
-	{name: "column_lists", scope: "column_id IN (SELECT set_columns.id FROM set_columns WHERE " + ofSet + ")", retrieved: true},
+	{name: "project_columns", scope: ofProject, retrieved: true},
+	{name: "column_choices", scope: "column_id IN (SELECT id FROM project_columns WHERE project_id = :project)", retrieved: true},
 	{name: "item_tables", scope: ofItem, retrieved: true},
+	{name: "table_columns", scope: "table_id IN (SELECT item_tables.id FROM item_tables WHERE " + ofItem + ")", retrieved: true},
 	{name: "accounts", scope: ofProject, retrieved: true},
 	{name: "account_custodians", scope: "account_id IN (SELECT id FROM accounts WHERE project_id = :project)", retrieved: true},
 	{name: "payment_methods", scope: ofProject, retrieved: true},

@@ -147,9 +147,10 @@ templ contractPanel(p page, contract contracts.View, refusal string) {
 }
 
 // contractForm is New contract or Edit in the details panel, as the app's contract dialog asks it: the item among the expense items and the contractor
-// among the suppliers its search finds - for a contract a payment names, only said -, whether it is of open value, its value, its table's columns
-// (redix-api #193 R24), unit price, quantity and notes; and why it could not be kept. On Edit, an empty contractor or item keeps the contract's own.
-templ contractForm(p page, editing contracts.View, typed contractTyped, contractors []suppliers.View, items []structure.LineView, sets []structure.Set, refusal string) {
+// among the suppliers its search finds - for a contract a payment names, only said -, whether it is of open value, its value, unit price, quantity
+// and notes; and why it could not be kept. On Edit, an empty contractor or item keeps the contract's own. Its table's columns are ticked in the
+// table's popup on Items (redix-api #196 R3).
+templ contractForm(p page, editing contracts.View, typed contractTyped, contractors []suppliers.View, items []structure.LineView, refusal string) {
 	@panelHead(p, "contract", formTitle(p, editing.ID == uuid.Nil, "contracts.new", "contracts.edit"))
 	<form
 		id="contract.form"
@@ -179,7 +180,6 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, contract
 			<label id="contracts.value.label" for="contracts.value">{ p.words.Of("contracts.contractValue") }</label>
 			<input id="contracts.value" name="value" { moneyField(false)... } value={ typed.value }/>
 		</div>
-		@setField(p, setChoice{id: "contracts.set", name: "set", itemName: editing.ItemName, sets: sets, chosen: typed.set})
 		<div class="field">
 			<label id="contracts.unitPrice.label" for="contracts.unitPrice">{ p.words.Of("contracts.unitPrice") }</label>
 			<input id="contracts.unitPrice" name="unitPrice" { moneyField(false)... } value={ typed.unitPrice }/>

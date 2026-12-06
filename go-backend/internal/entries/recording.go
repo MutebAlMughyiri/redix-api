@@ -372,7 +372,7 @@ func refusalOfTyped(typed Request, t table) string {
 	if typed.Movement == structure.NotChosen {
 		return "movementNeeded"
 	}
-	if _, asksReason := structure.Held(t.columns, structure.Description); asksReason && !t.isRevenue() && typed.Movement == structure.Minus && description == "" {
+	if !t.isRevenue() && typed.Movement == structure.Minus && description == "" {
 		return "deductionNeedsDescription"
 	}
 	if !typed.Amount.IsAcceptableMoney() || typed.Amount.Total().Number() <= 0 {

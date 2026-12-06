@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package projectfile brings a project's file into REDIX and writes one (UC-071, FR-57, BR-43, redix-api #193 R13): a project's tables - its
-// categories, items, tables, column sets, lists, payment methods, suppliers and bank accounts - leave one project in a file and enter another,
+// columns, categories, items, tables, payment methods, suppliers and bank accounts - leave one project in a file and enter another,
 // which gains what it lacks and loses nothing; and a project that lived in Excel comes in at once, its rows too. Every part goes through the owner
 // that takes it by hand, inside one change. An import holds no rule of its own: it reads the file, finds or adds each part, and asks the owners;
 // one refusal anywhere saves nothing.
@@ -23,13 +23,14 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
-// What a REDIX project file says it is, and the one version of it this API reads and writes (D14).
+// What a REDIX project file says it is, and the one version of it this API reads and writes (D14): 5 since a table ticks the project's columns
+// (redix-api #196 D9).
 const (
 	formatName = "redix.project"
-	version    = 4
+	version    = 5
 )
 
-// file is a project's file (redix-api #130, #132, #193): the lists and the column sets its tables ask with, its lines with their items and tables,
+// file is a project's file (redix-api #130, #132, #193, #196): the columns its tables tick, its lines with their items and tables,
 // its bank accounts, payment methods and suppliers; and, for a project that lived elsewhere, its tables' rows, what each account really held and
 // the report they were written from. Every part names another by its name. What is worked out is not in it.
 type file struct {
@@ -37,8 +38,7 @@ type file struct {
 	Version        int                 `json:"version"`
 	Project        string              `json:"project"`
 	Report         fileReport          `json:"report,omitzero"`
-	Lists          []fileList          `json:"lists"`
-	ColumnSets     []fileSet           `json:"columnSets"`
+	Columns        []fileColumn        `json:"columns"`
 	Categories     []fileCategory      `json:"categories"`
 	Accounts       []fileAccount       `json:"accounts"`
 	PaymentMethods []filePaymentMethod `json:"paymentMethods"`
@@ -62,30 +62,18 @@ func (r fileReport) at(zone string) (moment.Moment, bool) {
 	return moment.Of(local), true
 }
 
-// fileList is one of the project's lists with its choices.
-type fileList struct {
-	Name    string       `json:"name"`
-	Choices []fileChoice `json:"choices"`
+// fileColumn is one of the project's columns, in their order: what it holds, whether reports print it, and a list column's choices (redix-api #196
+// D4).
+type fileColumn struct {
+	Name          string          `json:"name"`
+	Holds         structure.Holds `json:"holds"`
+	ShowInReports bool            `json:"showInReports"`
+	Choices       []fileChoice    `json:"choices,omitzero"`
 }
 
 type fileChoice struct {
 	Name       string `json:"name"`
 	IsDisabled bool   `json:"isDisabled,omitzero"`
-}
-
-// fileSet is one of the project's column sets with its columns in order.
-type fileSet struct {
-	Name    string       `json:"name"`
-	Columns []fileColumn `json:"columns"`
-}
-
-// fileColumn is a column of a set: what it holds, and the list it offers when it holds one.
-type fileColumn struct {
-	Name          string          `json:"name"`
-	Holds         structure.Holds `json:"holds"`
-	List          string          `json:"list,omitzero"`
-	IsRequired    bool            `json:"isRequired"`
-	ShowInReports bool            `json:"showInReports"`
 }
 
 // fileCategory is a line of the project: a main category with its items, or, with no name, an item standing alone (R19).
@@ -105,14 +93,20 @@ type fileItem struct {
 	Tables                []fileTable        `json:"tables"`
 }
 
-// fileTable is a table of an item: its kind, its name - a contract's contractor's -, its column set and its rows; a contract carries
-// what was agreed, a number, or nothing for an open value.
+// fileTable is a table of an item: its kind, its name - a contract's contractor's -, the columns it ticks by name and its rows; a contract
+// carries what was agreed, a number, or nothing for an open value.
 type fileTable struct {
 	Name           string              `json:"name"`
 	Kind           structure.TableKind `json:"kind,omitzero"`
-	ColumnSet      string              `json:"columnSet"`
+	Columns        []fileTick          `json:"columns"`
 	ContractAmount json.RawMessage     `json:"contractAmount,omitzero"`
 	Rows           []fileRow           `json:"rows,omitzero"`
+}
+
+// fileTick is a column a table ticks, by its name, and whether the table's entries must give it (redix-api #196 R8).
+type fileTick struct {
+	Name       string `json:"name"`
+	IsRequired bool   `json:"isRequired,omitzero"`
 }
 
 // fileRow is a row of a table: a value under each column's name - of a list, its choice's name.
@@ -170,19 +164,22 @@ func textOf(value json.RawMessage) string {
 	return ""
 }
 
-// read reads text as a project file (AC-57.9): one that does not say it is a REDIX project file of this version, or is not laid out as one, a
-// report with no date and time among it, answers notAProjectFile, and one of a newer version newerVersion, both before anything else is read. An
-// older file is not read (D14).
+// read reads text as a project file (AC-57.9): one that does not say it is a REDIX project file, or is not laid out as one, a report with no date
+// and time among it, answers notAProjectFile, one of a newer version newerVersion, and one of an older version, whose tables named column sets,
+// projectFileTooOld, all before anything else is read: an older file is not read (D14, redix-api #196 D9).
 func read(text []byte) (file, error) {
 	var header struct {
 		Format  string `json:"format"`
 		Version int    `json:"version"`
 	}
-	if json.Unmarshal(text, &header) != nil || header.Format != formatName || header.Version < version {
+	if json.Unmarshal(text, &header) != nil || header.Format != formatName {
 		return file{}, changes.Refuse(http.StatusBadRequest, "notAProjectFile")
 	}
 	if header.Version > version {
 		return file{}, changes.Refuse(http.StatusBadRequest, "newerVersion")
+	}
+	if header.Version < version {
+		return file{}, changes.Refuse(http.StatusBadRequest, "projectFileTooOld")
 	}
 	var read file
 	if json.Unmarshal(text, &read) != nil {

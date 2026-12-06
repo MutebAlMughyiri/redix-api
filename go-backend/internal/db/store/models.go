@@ -44,11 +44,12 @@ type Category struct {
 	IsRevenue bool
 }
 
-type ColumnSet struct {
+type ColumnChoice struct {
 	ID        uuid.UUID
-	ProjectID uuid.UUID
+	ColumnID  uuid.UUID
 	Name      string
 	SortOrder int64
+	IsOffered bool
 }
 
 type Contract struct {
@@ -180,23 +181,7 @@ type ItemTable struct {
 	ID        uuid.UUID
 	ItemID    uuid.UUID
 	Name      string
-	SetID     uuid.UUID
 	SortOrder int64
-}
-
-type List struct {
-	ID        uuid.UUID
-	ProjectID uuid.UUID
-	Name      string
-	SortOrder int64
-}
-
-type ListChoice struct {
-	ID        uuid.UUID
-	ListID    uuid.UUID
-	Name      string
-	SortOrder int64
-	IsOffered bool
 }
 
 type PaymentMethod struct {
@@ -234,6 +219,16 @@ type Project struct {
 	LastEntryNumber int64
 }
 
+type ProjectColumn struct {
+	ID            uuid.UUID
+	ProjectID     uuid.UUID
+	Key           string
+	Name          string
+	Holds         int64
+	ShowInReports bool
+	SortOrder     int64
+}
+
 type ProjectPermission struct {
 	ID         uuid.UUID
 	ProjectID  uuid.UUID
@@ -266,17 +261,6 @@ type ReconciliationBalance struct {
 	ActualBalance    fixed.Number
 }
 
-type SetColumn struct {
-	ID            uuid.UUID
-	SetID         uuid.UUID
-	Key           string
-	Name          string
-	Holds         int64
-	IsRequired    bool
-	ShowInReports bool
-	SortOrder     int64
-}
-
 type Supplier struct {
 	ID              uuid.UUID
 	ProjectID       uuid.UUID
@@ -288,6 +272,12 @@ type Supplier struct {
 	IsActive        bool
 	IsGeneralCash   bool
 	CreatedByUserID uuid.UUID
+}
+
+type TableColumn struct {
+	TableID    uuid.UUID
+	ColumnID   uuid.UUID
+	IsRequired bool
 }
 
 type Transfer struct {

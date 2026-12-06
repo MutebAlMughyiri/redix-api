@@ -34,12 +34,12 @@ type ItemView struct {
 	ShowsTablePercentages bool        `json:"showsTablePercentages"`
 }
 
-// TableView is one of an item's tables, under the name it shows, with the column set it points at.
+// TableView is one of an item's tables, under the name it shows, with the columns it ticks, in the project's order (redix-api #196 R3).
 type TableView struct {
-	ID    uuid.UUID `json:"id"`
-	Name  string    `json:"name"`
-	Kind  TableKind `json:"kind"`
-	SetID uuid.UUID `json:"setId"`
+	ID      uuid.UUID `json:"id"`
+	Name    string    `json:"name"`
+	Kind    TableKind `json:"kind"`
+	Columns []Ticked  `json:"columns"`
 }
 
 // ViewOf is itemID as the app shows it, with its main category's name, "" for one standing alone; found false for an item projectID does not hold
@@ -54,7 +54,7 @@ func ViewOf(ctx context.Context, read *store.Queries, projectID, itemID uuid.UUI
 func ItemViewOf(item Item) ItemView {
 	view := ItemView{ID: item.ID, Name: item.Name, Type: ItemType(item.Type), IsActive: item.IsActive, ShowsTablePercentages: item.ShowsTablePercentages}
 	for _, table := range item.Tables {
-		view.Tables = append(view.Tables, TableView{table.ID, table.Title, table.Kind, table.SetID})
+		view.Tables = append(view.Tables, TableView{table.ID, table.Title, table.Kind, table.Columns})
 	}
 	return view
 }

@@ -1,0 +1,149 @@
+package web
+
+import (
+	"strconv"
+
+	"github.com/google/uuid"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
+)
+
+// tableForm is New table or a table's Edit in the popup (redix-api #196 R3, R5, R7, R8): its name, the item's own when left empty (R30); for an
+// expense item's, whether it is a contract, ticking it drawing the popup again, and a contract's contractor, whether its value is open, and its value
+// (R24); then the project's columns in their one order, each with «في الجدول» and «إلزامي» - the five fixed ones in it and locked, the four besides
+// the description required and locked -, and a link to Columns for one missing. An Edit taking values from entries says so first and asks again (G1);
+// why it could not be kept; Delete on an Edit, asked first.
+templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
+	@popup(p, "table", formTitle(p, asked.table.ID == uuid.Nil, "tables.new", "tables.edit")) {
+		<form
+			id="table.form"
+			class="details-form"
+			if asked.table.ID == uuid.Nil {
+				hx-post={ asked.path() + "/add" }
+			} else {
+				hx-post={ asked.path() + "/edit" }
+			}
+			hx-target={ popupTarget }
+		>
+			<input id="table.typed" type="hidden" name="typed" value="on"/>
+			<p id="table.item" class="hint">{ asked.item.Name }</p>
+			<div class="field">
+				<label id="table.name.label" for="table.name">{ p.words.Of("tables.name") }</label>
+				<input id="table.name" name="name" maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name } placeholder={ asked.item.Name } autofocus/>
+			</div>
+			if asked.asksContract(p) {
+				<label id="table.contract" class="tick">
+					<input id="table.contract.input" type="checkbox" name="contract" value="on" checked?={ typed.isContract } hx-get={ "/popup" + asked.path() } hx-include="closest form" hx-target={ popupTarget }/>
+					<span id="table.contract.label">{ p.words.Of("tables.isContract") }</span>
+				</label>
+				if typed.isContract {
+					@contractorField(p, "table.contractor", "", asked.table.Contract.SupplierName, typed.contractorText, typed.contractor, typed.contractors, redrawsPart("/popup"+asked.path(), "table.contractor"))
+					<label id="table.openValue" class="tick">
+						<input id="table.openValue.input" type="checkbox" name="openValue" value="on" checked?={ typed.isOpenValue }/>
+						<span id="table.openValue.label">{ p.words.Of("contracts.openValue") }</span>
+					</label>
+					<div class="field">
+						<label id="table.value.label" for="table.value">{ p.words.Of("contracts.contractValue") }</label>
+						<input id="table.value" name="value" { moneyField(false)... } value={ typed.value }/>
+					</div>
+				}
+			}
+			<p id="table.columns.heading" class="section-title">{ p.words.Of("columns.title") }</p>
+			<table id="table.columns" class="grid ticks">
+				<thead>
+					<tr id="table.columns.head">
+						<th id="table.columns.head.name">{ p.words.Of("columns.name") }</th>
+						<th id="table.columns.head.in">{ p.words.Of("tables.inTable") }</th>
+						<th id="table.columns.head.required">{ p.words.Of("columns.required") }</th>
+					</tr>
+				</thead>
+				<tbody id="table.columns.rows">
+					for _, column := range asked.columns {
+						@tickRow(p, column, typed)
+					}
+				</tbody>
+			</table>
+			<button id="table.missingColumn" class="link-button" type="button" hx-get="/tab/columns" hx-target="[id='web.content']" hx-on::after-request="this.closest('dialog').close()">{ p.words.Of("tables.missingColumn") }</button>
+			for at, warning := range typed.warnings {
+				<p id={ "table.warning." + strconv.Itoa(at) } class="refusal" role="alert">{ warning }</p>
+			}
+			if len(typed.warnings) > 0 {
+				<input id="table.confirmed" type="hidden" name="confirmed" value="on"/>
+			}
+			@saidRefused(p, "table", answer)
+			<span id="table.formActions" class="details-actions">
+				<button id="table.save" class="primary small" type="submit">{ p.words.Of("columns.save") }</button>
+				<button id="table.cancel" class="quiet-button" type="button" hx-on:click="this.closest('dialog').close()">{ p.words.Of("common.cancel") }</button>
+				if asked.table.ID != uuid.Nil {
+					<button id="table.delete" class="quiet-button" type="button" hx-get={ "/popup" + asked.path() + "?asking=delete" } hx-target={ popupTarget } disabled?={ !mayKeepTable(p, asked) }>{ p.words.Of("swipe.remove") }</button>
+				}
+			</span>
+		</form>
+	}
+}
+
+// mayKeepTable says whether the table is changed and removed by p's caller: a contract's by whoever keeps the settings alone (D29).
+func mayKeepTable(p page, asked tableAsked) bool {
+	return asked.table.Kind != structure.ContractTable || p.mayKeepContracts()
+}
+
+// tickRow is a column of the project in a table's popup: its name and kind, whether the table has it and whether it asks it. A fixed column is in the
+// table and locked, sent unseen; the four besides the description are asked and locked (R7, R8).
+templ tickRow(p page, column structure.Column, typed tableTyped) {
+	{{ inTable, required := typed.ticks(column) }}
+	<tr id={ "table.column." + column.ID.String() }>
+		<td id={ "table.column." + column.ID.String() + ".name" }>
+			{ column.Name }
+			<small id={ "table.column." + column.ID.String() + ".kind" } class="hint">{ p.words.Of(holdsWord(column.Holds)) }</small>
+		</td>
+		<td id={ "table.column." + column.ID.String() + ".in" }>
+			if column.Holds.IsFixed() {
+				<input id={ "table.column." + column.ID.String() + ".fixed" } type="hidden" name="column" value={ column.ID.String() }/>
+			}
+			<input id={ "table.column." + column.ID.String() + ".in.input" } type="checkbox" name="column" value={ column.ID.String() } checked?={ inTable } disabled?={ column.Holds.IsFixed() } aria-label={ p.words.Of("tables.inTable") }/>
+		</td>
+		<td id={ "table.column." + column.ID.String() + ".required" }>
+			<input id={ "table.column." + column.ID.String() + ".required.input" } type="checkbox" name="required" value={ column.ID.String() } checked?={ required } disabled?={ column.Holds.IsAlwaysRequired() } aria-label={ p.words.Of("columns.required") }/>
+		</td>
+	</tr>
+}
+
+// tableDeletion is a table's deletion asked first in the popup: Remove, and Cancel closing it; why it was refused.
+templ tableDeletion(p page, asked tableAsked, answer said) {
+	@popup(p, "table.deletion", asked.table.Name) {
+		<form id="table.deleteForm" class="details-form" hx-post={ asked.path() + "/delete" } hx-target={ popupTarget }>
+			<p id="table.deleteQuestion" class="section-title">{ p.words.Of("swipe.question") }</p>
+			@saidRefused(p, "table.deletion", answer)
+			@popupActions(p, "table.deletion", p.words.Of("swipe.remove"))
+		</form>
+	}
+}
+
+// contractorField is the choice of a contract's contractor among the suppliers its search finds; own is what an empty choice keeps, the contract's own
+// contractor, and search what draws the choice again as the search changes.
+templ contractorField(p page, id, ending, own, text string, chosen uuid.UUID, contractors []suppliers.View, search templ.Attributes) {
+	<div class="field">
+		<label id={ id + ".label" } for={ id }>{ p.words.Of("contracts.contractor") }</label>
+		<span id={ id + "Choice" } class="pair">
+			<input
+				id={ id + "Search" }
+				class="search"
+				type="search"
+				name={ "contractorText" + ending }
+				value={ text }
+				placeholder={ p.words.Of("common.search") }
+				aria-label={ p.words.Of("common.search") }
+				hx-trigger="input changed delay:400ms"
+				{ search... }
+			/>
+			<select id={ id } name={ "contractor" + ending }>
+				<option id={ id + ".option.none" } value="">{ own }</option>
+				for _, contractor := range contractors {
+					<option id={ id + ".option." + contractor.ID.String() } value={ contractor.ID.String() } selected?={ contractor.ID == chosen }>{ contractor.Name }</option>
+				}
+			</select>
+		</span>
+	</div>
+}

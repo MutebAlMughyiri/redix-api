@@ -5,6 +5,7 @@ package projectfile
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -48,7 +49,7 @@ func (i *importing) parts() ([]place, error) {
 	var items []placed
 	addItems := func() (err error) { items, err = i.addItems(); return err }
 	addSuppliers := func() error { return i.addSuppliers(items) }
-	for _, add := range []func() error{i.addLists, i.addSets, addItems, i.addAccounts, i.addMethods, addSuppliers} {
+	for _, add := range []func() error{i.addColumns, addItems, i.addAccounts, i.addMethods, addSuppliers} {
 		if err := add(); err != nil {
 			return nil, err
 		}
@@ -56,119 +57,76 @@ func (i *importing) parts() ([]place, error) {
 	return i.addTables(items)
 }
 
-// addLists adds the lists of the file the project lacks, and to each the choices it lacks (G6).
+// addColumns adds the columns of the file the project lacks, at its end, a list column with its choices, and to a list column it has the choices it
+// lacks (G6): a column of the project of that name that holds something else is listed, columnHoldsOther (G7), and a fact of the entry a column of
+// the project holds already under its own name - each fixed one - is that column.
 //
 //apidoc:gathers
-func (i *importing) addLists() error {
-	i.lists = map[string]uuid.UUID{}
-	lists, err := structure.ListsOf(i.c.Ctx, i.c.Q, i.c.ProjectID)
-	if err != nil {
-		return err
-	}
-	for _, list := range lists {
-		i.lists[list.Name] = list.ID
-	}
-	for _, wanted := range i.file.Lists {
-		where := Refusal{Owner: OwnerList, Table: wanted.Name}
+func (i *importing) addColumns() error {
+	for _, wanted := range i.file.Columns {
+		where := Refusal{Owner: OwnerColumn, Column: wanted.Name}
 		name, ok := i.named(wanted.Name, where)
 		if !ok {
 			continue
 		}
-		at := slices.IndexFunc(lists, func(list structure.ProjectList) bool { return list.Name == name })
-		if at < 0 {
-			id, err := structure.AddList(i.c, name)
-			if took, err := i.took("lists", where, err); err != nil || !took {
+		columns, err := structure.ProjectColumnsOf(i.c.Ctx, i.c.Q, i.c.ProjectID)
+		if err != nil {
+			return err
+		}
+		if _, held := structure.Held(columns, wanted.Holds); held && !wanted.Holds.IsValue() {
+			continue
+		}
+		column, named := columnNamed(columns, name)
+		if !named {
+			typed := structure.ColumnRequest{Name: name, Holds: wanted.Holds, ShowInReports: wanted.ShowInReports}
+			added, err := structure.AddColumn(i.c, typed)
+			if took, err := i.took("columns", where, err); err != nil || !took {
 				if err != nil {
 					return err
 				}
 				continue
 			}
-			i.lists[name], at, lists = id, len(lists), append(lists, structure.ProjectList{ID: id, Name: name})
+			column = structure.Column{ID: added, Name: name, Holds: wanted.Holds}
 		}
-		for _, choice := range wanted.Choices {
-			held := func(one structure.Choice) bool { return one.Name == strings.TrimSpace(choice.Name) }
-			if slices.ContainsFunc(lists[at].Choices, held) {
-				continue
-			}
-			where.Value = choice.Name
-			typed := structure.ChoiceRequest{Name: choice.Name, IsOffered: !choice.IsDisabled}
-			if _, err := i.took("choices", where, structure.AddChoice(i.c, lists[at].ID, typed)); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// addSets adds the column sets of the file the project lacks, and to each the columns it lacks, at its end (G6).
-//
-//apidoc:gathers
-func (i *importing) addSets() error {
-	i.sets = map[string]uuid.UUID{}
-	sets, err := i.c.Q.ColumnSetsOf(i.c.Ctx, i.c.ProjectID)
-	if err != nil {
-		return err
-	}
-	for _, set := range sets {
-		i.sets[set.Name] = set.ID
-	}
-	for _, wanted := range i.file.ColumnSets {
-		where := Refusal{Owner: OwnerColumn, Table: wanted.Name}
-		name, ok := i.named(wanted.Name, where)
-		if !ok {
-			continue
-		}
-		if _, held := i.sets[name]; !held {
-			id, err := structure.AddSet(i.c, sets, name, nil)
-			if took, err := i.took("columnSets", where, err); err != nil || !took {
-				if err != nil {
-					return err
-				}
-				continue
-			}
-			i.sets[name], sets = id, append(sets, store.ColumnSet{ID: id, Name: name, SortOrder: int64(len(sets))})
-		}
-		for _, column := range slices.Concat(wanted.Columns, fixedColumns()) {
-			where.Column = column.Name
-			if err := i.addColumn(i.sets[name], column, where); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// fixedColumns is the columns every set has, as a file writes them: a set the file gives none gains them.
-func fixedColumns() []fileColumn {
-	var columns []fileColumn
-	for _, column := range structure.FixedColumns() {
-		columns = append(columns, fileColumn{Name: column.Name, Holds: column.Holds})
-	}
-	return columns
-}
-
-// addColumn adds wanted to setID at its end, unless it has a column of that name - one that holds something else is listed, columnHoldsOther (G7) -
-// or, for a fixed one, the one it has under its own name.
-//
-//apidoc:gathers
-func (i *importing) addColumn(setID uuid.UUID, wanted fileColumn, where Refusal) error {
-	columns, err := structure.ColumnsIn(i.c.Ctx, i.c.Q, i.c.ProjectID, setID)
-	if err != nil {
-		return err
-	}
-	if _, held := structure.Held(columns, wanted.Holds); held && wanted.Holds.IsFixed() {
-		return nil
-	}
-	if column, named := columnNamed(columns, wanted.Name); named {
-		if column.Holds != wanted.Holds || column.ListID != i.lists[wanted.List] {
+		if column.Holds != wanted.Holds {
 			where.Owner, where.Code, where.Value = OwnerFile, "columnHoldsOther", wanted.Name
 			i.refused = append(i.refused, where)
+			continue
 		}
-		return nil
+		if err := i.addChoices(column, wanted.Choices, where); err != nil {
+			return err
+		}
 	}
-	_, err = i.took("columns", where, structure.AddColumn(i.c, setID, structure.ColumnRequest{Name: wanted.Name, Holds: wanted.Holds,
-		ListID: i.lists[wanted.List], IsRequired: wanted.IsRequired, ShowInReports: wanted.ShowInReports}))
-	return err
+	return nil
+}
+
+// addChoices adds to column, when it holds a list, the choices of wanted it lacks, a stopped one stopped.
+//
+//apidoc:gathers
+func (i *importing) addChoices(column structure.Column, wanted []fileChoice, where Refusal) error {
+	for _, choice := range wanted {
+		held := func(one structure.Choice) bool { return one.Name == strings.TrimSpace(choice.Name) }
+		if column.Holds != structure.List || slices.ContainsFunc(column.Choices, held) {
+			continue
+		}
+		where.Value = choice.Name
+		if _, err := i.took("choices", where, structure.CreateChoice(i.c, column.ID, structure.ChoiceRequest{Name: choice.Name})); err != nil {
+			return err
+		}
+		if !choice.IsDisabled {
+			continue
+		}
+		added, _, err := structure.ColumnIn(i.c, column.ID)
+		if err != nil {
+			return err
+		}
+		if at := slices.IndexFunc(added.Choices, held); at >= 0 {
+			if err := structure.EditChoice(i.c, column.ID, added.Choices[at].ID, structure.ChoiceRequest{Name: choice.Name}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // columnNamed is the column of columns named name, and whether one is.
@@ -385,8 +343,8 @@ func (i *importing) addSupplier(typed suppliers.Request, isDisabled bool) error 
 	return err
 }
 
-// unknownSet is the refusal of a table asked with a column set neither the file nor the project holds.
-const unknownSet = "unknownSet"
+// unknownColumn is the refusal of a table ticking a column neither the file nor the project holds.
+const unknownColumn = "unknownColumn"
 
 // tableOwners is who takes a table of each kind.
 var tableOwners = map[structure.TableKind]Owner{structure.NamedTable: OwnerStructure, structure.ContractTable: OwnerContract}
@@ -401,17 +359,17 @@ func (i *importing) addTables(items []placed) ([]place, error) {
 		for _, table := range one.wanted.Tables {
 			at := place{placed: one, table: table}
 			added, err := i.tableOf(&at)
-			code, err := codeOf(err)
+			var refusal changes.Refusal
 			switch {
-			case err != nil:
-				return nil, err
-			case code != "":
-				refused := at.refusal(0, tableOwners[table.Kind], code)
-				if code == unknownSet {
-					refused.Owner, refused.Value = OwnerFile, table.ColumnSet
+			case errors.As(err, &refusal):
+				refused := at.refusal(0, tableOwners[table.Kind], refusal.Code)
+				if column, named := refusal.Detail.(string); named {
+					refused.Owner, refused.Column = OwnerFile, column
 				}
 				i.refused = append(i.refused, refused)
 				continue
+			case err != nil:
+				return nil, err
 			case added:
 				i.adds["tables"]++
 			}
@@ -421,8 +379,8 @@ func (i *importing) addTables(items []placed) ([]place, error) {
 	return places, nil
 }
 
-// tableOf finds the table of the project at is, or adds it through its owner, asking the column set the file names - unknownSet for one neither the
-// file nor the project holds -, and says whether it was added. A contract's contractor is added as a supplier when the project lacks one of that name,
+// tableOf finds the table of the project at is, or adds it through its owner, ticking the columns the file names - unknownColumn for one neither
+// the file nor the project holds -, and says whether it was added. A contract's contractor is added as a supplier when the project lacks one of that name,
 // the contract for the value agreed, an open value when the file holds none (D6).
 //
 //apidoc:gathers
@@ -436,9 +394,9 @@ func (i *importing) tableOf(at *place) (added bool, err error) {
 		at.tableID = at.item.Tables[held].ID
 		return false, nil
 	}
-	setID, known := i.sets[at.table.ColumnSet]
-	if !known {
-		return false, changes.Refuse(http.StatusBadRequest, unknownSet)
+	ticked, err := i.ticksOf(at.table)
+	if err != nil {
+		return false, err
 	}
 	if at.table.Kind == structure.ContractTable {
 		if err := i.addSupplier(suppliers.Request{Name: name}, false); err != nil {
@@ -448,16 +406,33 @@ func (i *importing) tableOf(at *place) (added bool, err error) {
 		if json.Unmarshal(at.table.ContractAmount, &terms.Value) != nil {
 			terms.IsOpenValue, terms.Value = true, 0
 		}
-		at.tableID, err = contracts.Add(i.c, i.suppliers[name], at.item.ID, setID, terms)
+		at.tableID, err = contracts.Add(i.c, i.suppliers[name], at.item.ID, ticked, terms)
 		return true, err
 	}
 	item, err := structure.ItemIn(i.c, at.item.ID)
 	if err != nil {
 		return false, err
 	}
-	table, err := structure.AddTable(i.c, item, name, setID)
+	table, err := structure.AddTable(i.c, item, name, ticked)
 	at.tableID = table.ID
 	return true, err
+}
+
+// ticksOf is the project's columns table ticks, by their names: unknownColumn (400) for a name the project holds no column of.
+func (i *importing) ticksOf(table fileTable) ([]structure.Ticked, error) {
+	columns, err := structure.ProjectColumnsOf(i.c.Ctx, i.c.Q, i.c.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	var ticked []structure.Ticked
+	for _, tick := range table.Columns {
+		column, named := columnNamed(columns, tick.Name)
+		if !named {
+			return nil, changes.RefuseOver(http.StatusBadRequest, unknownColumn, "column", tick.Name)
+		}
+		ticked = append(ticked, structure.Ticked{ColumnID: column.ID, IsRequired: tick.IsRequired})
+	}
+	return ticked, nil
 }
 
 // balances is what each account of the file that says so really held, by the project's account of its name (D8); an account the project lacks is

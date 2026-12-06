@@ -40,7 +40,6 @@ type documentView struct {
 type View struct {
 	ID                     uuid.UUID      `json:"id"`
 	ItemID                 uuid.UUID      `json:"itemId"`
-	SetID                  uuid.UUID      `json:"setId"`
 	SupplierName           string         `json:"supplierName"`
 	ItemName               string         `json:"itemName"`
 	Value                  fixed.Number   `json:"value"`
@@ -74,7 +73,7 @@ func List(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]View, e
 	for _, row := range rows {
 		contract := row.Contract
 		held := money[contract.ID]
-		view := View{ID: contract.ID, ItemID: row.ItemTable.ItemID, SetID: row.ItemTable.SetID, SupplierName: row.SupplierName, ItemName: row.ItemName,
+		view := View{ID: contract.ID, ItemID: row.ItemTable.ItemID, SupplierName: row.SupplierName, ItemName: row.ItemName,
 			Value: contract.Value, IsOpenValue: contract.IsOpenValue, UnitPrice: contract.UnitPrice, Quantity: contract.Quantity, Notes: contract.Notes, Paid: held.Paid, Pending: held.Pending, Remaining: Remaining(contract, held.Paid),
 			RemainingAfterApproval: StandingOf(contract, held, fixed.Total{}).RemainingAfter, IsOverrun: Overrun(contract, held.Paid),
 			StandingWordKey: standingWordKeyOf(contract, held.Paid), IsActive: contract.IsActive, SupplierID: contract.SupplierID,
@@ -159,7 +158,7 @@ func orRefused(err error, code string) error {
 
 // fields are a contract's, its table's among them, as History keeps them.
 func fields(row store.ContractOfRow) map[string]any {
-	return map[string]any{"ProjectId": row.Contract.ProjectID, "ItemId": row.ItemTable.ItemID, "SetId": row.ItemTable.SetID, "SortOrder": row.ItemTable.SortOrder,
+	return map[string]any{"ProjectId": row.Contract.ProjectID, "ItemId": row.ItemTable.ItemID, "SortOrder": row.ItemTable.SortOrder,
 		"SupplierId": row.Contract.SupplierID, "Value": row.Contract.Value, "IsOpenValue": row.Contract.IsOpenValue, "UnitPrice": row.Contract.UnitPrice,
 		"Quantity": row.Contract.Quantity, "Notes": row.Contract.Notes, "IsActive": row.Contract.IsActive}
 }
@@ -202,10 +201,10 @@ func contractIn(c changes.Change, contractID uuid.UUID) (store.ContractOfRow, er
 	return changes.Found(c.Q.ContractOf(c.Ctx, store.ContractOfParams{ID: contractID, ProjectID: c.ProjectID}))
 }
 
-// Add adds the contract of the supplier for the item on terms, its payments asked the columns of setID, last among the item's tables
-// (ContractsEndpoints.AddAsync, redix-api #193 D25), refused as refusalOfParties, Terms.refusal and refusalOfDocuments say (400), NotFound for a set
-// the project does not hold: the one way a contract is added, by hand or by a project file's load.
-func Add(c changes.Change, supplierID, itemID, setID uuid.UUID, terms Terms) (uuid.UUID, error) {
+// Add adds the contract of the supplier for the item on terms, its table ticking ticked, last among the item's tables (ContractsEndpoints.AddAsync,
+// redix-api #193 D25, redix-api #196 R3), refused as refusalOfParties, Terms.refusal, refusalOfDocuments and structure.TableColumns say (400): the
+// one way a contract is added, by hand or by a project file's load.
+func Add(c changes.Change, supplierID, itemID uuid.UUID, ticked []structure.Ticked, terms Terms) (uuid.UUID, error) {
 	if err := refusalOfParties(c, supplierID, itemID); err != nil {
 		return uuid.Nil, err
 	}
@@ -213,11 +212,21 @@ func Add(c changes.Change, supplierID, itemID, setID uuid.UUID, terms Terms) (uu
 	if err != nil {
 		return uuid.Nil, err
 	}
-	table, err := structure.NextTable(c, item, "", setID)
+	table := structure.NextTable(item, "")
+	if err := begin(c, supplierID, table, terms); err != nil {
+		return uuid.Nil, err
+	}
+	return table.ID, structure.TickColumns(c, itemID, table.ID, ticked)
+}
+
+// AddAsLast adds the contract as Add does, its table ticking what the last contract's ticks, the fixed columns alone before the first: a contract
+// added on Contracts, which asks no columns (D25, redix-api #196 G10).
+func AddAsLast(c changes.Change, supplierID, itemID uuid.UUID, terms Terms) (uuid.UUID, error) {
+	items, err := structure.ItemsOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	return table.ID, begin(c, supplierID, table, terms)
+	return Add(c, supplierID, itemID, structure.LastTicked(items, structure.Expenses, true), terms)
 }
 
 // begin makes table the contract of the supplier on terms, refused as Terms.refusal and refusalOfDocuments say (400).
@@ -232,11 +241,11 @@ func begin(c changes.Change, supplierID uuid.UUID, table store.ItemTable, terms 
 	return keep(c, history.Create, store.ContractOfRow{}, store.ContractOfRow{Contract: contract, ItemTable: table}, terms.AttachmentIDs)
 }
 
-// Amend gives the contract contractID of the change's project terms, adding to its documents, and supplierID as its contractor, itemID as its item
-// and setID as its columns - uuid.Nil keeping each -, as amend does: the rule both doors call, the app's route and the web's Contracts (redix-api
-// #170). Refused as Terms.refusal and refusalOfDocuments say (400), notFound (404) for a contract or a set the project does not hold,
-// contractHasPayments (409) for a new contractor or item once a payment names it, then as refusalOfParties says.
-func Amend(c changes.Change, contractID, supplierID, itemID, setID uuid.UUID, terms Terms) error {
+// Amend gives the contract contractID of the change's project terms, adding to its documents, and supplierID as its contractor and itemID as its
+// item - uuid.Nil keeping each -, as amend does: the rule both doors call, the app's route and the web's Contracts (redix-api #170); its columns are
+// its table's, ticked on the item's Tables (redix-api #196 R3). Refused as Terms.refusal and refusalOfDocuments say (400), notFound (404) for a
+// contract the project does not hold, contractHasPayments (409) for a new contractor or item once a payment names it, then as refusalOfParties says.
+func Amend(c changes.Change, contractID, supplierID, itemID uuid.UUID, terms Terms) error {
 	if refused := terms.refusal(); refused != "" {
 		return changes.Refuse(http.StatusBadRequest, refused)
 	}
@@ -250,7 +259,6 @@ func Amend(c changes.Change, contractID, supplierID, itemID, setID uuid.UUID, te
 	after := store.ContractOfRow{Contract: terms.into(before.Contract), ItemTable: before.ItemTable}
 	after.Contract.SupplierID = cmp.Or(supplierID, before.Contract.SupplierID)
 	after.ItemTable.ItemID = cmp.Or(itemID, before.ItemTable.ItemID)
-	after.ItemTable.SetID = cmp.Or(setID, before.ItemTable.SetID)
 	moves := after.ItemTable.ItemID != before.ItemTable.ItemID
 	if moves || after.Contract.SupplierID != before.Contract.SupplierID {
 		withPayments, err := c.Q.ContractsWithPayments(c.Ctx, c.ProjectID)
@@ -268,12 +276,8 @@ func Amend(c changes.Change, contractID, supplierID, itemID, setID uuid.UUID, te
 	if err != nil {
 		return err
 	}
-	last, err := structure.NextTable(c, item, "", after.ItemTable.SetID)
-	if err != nil {
-		return err
-	}
 	if moves {
-		after.ItemTable.SortOrder = last.SortOrder
+		after.ItemTable.SortOrder = structure.NextTable(item, "").SortOrder
 	}
 	return keep(c, history.Update, before, after, terms.AttachmentIDs)
 }

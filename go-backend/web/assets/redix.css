@@ -400,3 +400,15 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-block-start: 16px; font-size: 12px; color: var(--quiet); }
 .crumbs a { color: var(--accent); text-decoration: none; padding: 2px 4px; border-radius: 4px; } .crumbs a:hover { background: var(--select); }
 .crumbs .sep { color: var(--faint); } .crumbs + .view-head { padding-block-start: 6px; }
+/* The one popup every setup form opens in (redix-api #196 R5, R10), and what its forms and the pages beside it show. */
+.popup { inline-size: min(68ch, 94vw); max-block-size: 88vh; padding: 0; border: 1px solid var(--chrome-line); border-radius: 10px; background: var(--chrome); color: var(--text); overflow: hidden auto; }
+.popup::backdrop { background: color-mix(in srgb, var(--text) 30%, transparent); }
+.popup .details-form { padding-block-start: 14px; }
+.grid.ticks td:not(:first-child), .grid.ticks th:not(:first-child) { text-align: center; inline-size: 9ch; }
+.grid.ticks small { margin-inline-start: 8px; }
+.choice-fields { display: flex; flex-direction: column; gap: 6px; }
+.choice-fields .pair { align-items: center; } .choice-fields .handle, .choice-fields .tick, .choice-fields .remove { flex: 0 0 auto; }
+button.chip { font: inherit; font-size: 13px; color: var(--text); background: transparent; padding: 2px 10px; cursor: pointer; } button.chip:hover { background: var(--select); }
+.chip.contract { border-color: var(--accent); } .chip.add { color: var(--accent); border-style: dashed; }
+.panel-list { list-style: none; margin: 0 14px 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.panel-list li { display: flex; flex-direction: column; } .panel-list li[draggable=true] { cursor: grab; }

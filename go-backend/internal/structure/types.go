@@ -75,8 +75,8 @@ func (k *TableKind) UnmarshalJSON(data []byte) error {
 // entry asks which column holds it, never what the column is called.
 type Holds int64
 
-// What a column may hold, as the database keeps it: the first five are kept under the column's key, any number of them in a set; each of the rest
-// is one fact of the entry, kept in its own place, and one column of a set holds it (D3).
+// What a column may hold, as the database keeps it: the first five are kept under the column's key, any number of them in a project; each of the rest
+// is one fact of the entry, kept in its own place, and one column of the project holds it (D3).
 const (
 	Text Holds = iota
 	Number
@@ -95,10 +95,6 @@ const (
 )
 
 var holds = web.Enum{"text", "number", "money", "date", "list", "entryDate", "entryAmount", "description", "supplier", "account", "paymentMethod", "agreement", "file", "movement"}
-
-// OfferedHolds are what a person chooses a new column to hold, in the order the choice lists them: all but the fixed
-// ones, which every set has (R7, R47, R60).
-var OfferedHolds = []Holds{Text, Number, Money, Date, List, Description, Supplier, PaymentMethod, Agreement, File}
 
 // Name is what it holds by its name, as the API writes it and the app's words key it.
 func (h Holds) Name() string { return holds[h] }
@@ -122,8 +118,12 @@ func (h *Holds) UnmarshalJSON(data []byte) error {
 // IsValue says whether an entry keeps the column's value under its key, so removing the column takes the value off the entry (D2).
 func (h Holds) IsValue() bool { return h <= List }
 
-// IsFixed says whether every set has a column holding it, renamed and moved and never removed: the entry's date, its movement type, its
-// account and its amount (R7, R47, R60, BR-20).
-func (h Holds) IsFixed() bool {
+// IsFixed says whether every table ticks a column holding it, renamed and moved and never removed: the entry's date, its description, its movement
+// type, its account and its amount (R47, R60, BR-20; redix-api #196 R7).
+func (h Holds) IsFixed() bool { return h.IsAlwaysRequired() || h == Description }
+
+// IsAlwaysRequired says whether every table asks it, whatever it ticks: the fixed columns but the description, which each table may ask or not
+// (redix-api #196 R8, R13).
+func (h Holds) IsAlwaysRequired() bool {
 	return h == EntryDate || h == Movement || h == Account || h == EntryAmount
 }

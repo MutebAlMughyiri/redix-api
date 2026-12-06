@@ -16,15 +16,15 @@ import (
 // A sheet with its tables, any of which may be a contract's: the one form Add item, an item's Tables and Contracts ask a table with (UC-012, UC-020,
 // redix-api #193 R21 to R24, D23).
 
-// NewTable is a table of an item as its form asks it: its name, "" for the item's own (R30), and its columns; ticked a contract, its contractor and
-// its value too, open when it has none.
+// NewTable is a table of an item as its form asks it: its name, "" for the item's own (R30), and the project's columns it ticks (redix-api #196
+// R3); ticked a contract, its contractor and its value too, open when it has none.
 type NewTable struct {
-	Name        string       `json:"name,omitzero"`
-	SetID       uuid.UUID    `json:"setId"`
-	IsContract  bool         `json:"isContract,omitzero"`
-	SupplierID  uuid.UUID    `json:"supplierId,omitzero"`
-	Value       fixed.Number `json:"value,omitzero" refuse:"invalidValue"`
-	IsOpenValue bool         `json:"isOpenValue,omitzero"`
+	Name        string             `json:"name,omitzero"`
+	Columns     []structure.Ticked `json:"columns"`
+	IsContract  bool               `json:"isContract,omitzero"`
+	SupplierID  uuid.UUID          `json:"supplierId,omitzero"`
+	Value       fixed.Number       `json:"value,omitzero" refuse:"invalidValue"`
+	IsOpenValue bool               `json:"isOpenValue,omitzero"`
 }
 
 // NewSheet is a new item as the app sends it, with its tables in order, none for one that will hold only what is added later (G13).
@@ -56,13 +56,13 @@ func CreateTable(c changes.Change, itemID uuid.UUID, typed NewTable) (uuid.UUID,
 		return uuid.Nil, err
 	}
 	if !typed.IsContract {
-		table, err := structure.AddTable(c, item, typed.Name, typed.SetID)
+		table, err := structure.AddTable(c, item, typed.Name, typed.Columns)
 		return table.ID, err
 	}
 	if err := mayContract(c); err != nil {
 		return uuid.Nil, err
 	}
-	return Add(c, typed.SupplierID, itemID, typed.SetID, Terms{Value: typed.Value, IsOpenValue: typed.IsOpenValue})
+	return Add(c, typed.SupplierID, itemID, typed.Columns, Terms{Value: typed.Value, IsOpenValue: typed.IsOpenValue})
 }
 
 // mayContract is 403 for whoever may not keep the settings: a contract is theirs, however its table is reached (D29).
@@ -89,7 +89,7 @@ func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed NewTable) erro
 	}
 	switch {
 	case isContract && typed.IsContract:
-		return amendTable(c, tableID, typed)
+		return amendTable(c, itemID, tableID, typed)
 	case isContract:
 		if err := endIn(c, tableID); err != nil {
 			return err
@@ -97,22 +97,27 @@ func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed NewTable) erro
 	case typed.IsContract:
 		return turn(c, item, table, typed)
 	}
-	return structure.EditTable(c, item, table, structure.NamedTable, typed.Name, typed.SetID)
+	return structure.EditTable(c, item, table, structure.NamedTable, typed.Name, typed.Columns)
 }
 
-// amendTable amends the contract tableID as its table's form asks it, its unit price, quantity and notes as they are.
-func amendTable(c changes.Change, tableID uuid.UUID, typed NewTable) error {
+// amendTable amends the contract tableID of itemID as its table's form asks it, its unit price, quantity and notes as they are, and gives its table
+// the columns ticked.
+func amendTable(c changes.Change, itemID, tableID uuid.UUID, typed NewTable) error {
 	contract, err := contractIn(c, tableID)
 	if err != nil {
 		return err
 	}
-	return Amend(c, tableID, typed.SupplierID, uuid.Nil, typed.SetID, Terms{Value: typed.Value, IsOpenValue: typed.IsOpenValue,
+	err = Amend(c, tableID, typed.SupplierID, uuid.Nil, Terms{Value: typed.Value, IsOpenValue: typed.IsOpenValue,
 		UnitPrice: contract.Contract.UnitPrice, Quantity: contract.Contract.Quantity, Notes: contract.Contract.Notes})
+	if err != nil {
+		return err
+	}
+	return structure.TickColumns(c, itemID, tableID, typed.Columns)
 }
 
 // turn makes table of item the contract typed, refused as structure.EditTable, refusalOfParties and begin say.
 func turn(c changes.Change, item structure.Item, table structure.Table, typed NewTable) error {
-	if err := structure.EditTable(c, item, table, structure.ContractTable, "", typed.SetID); err != nil {
+	if err := structure.EditTable(c, item, table, structure.ContractTable, "", typed.Columns); err != nil {
 		return err
 	}
 	if err := refusalOfParties(c, typed.SupplierID, item.ID); err != nil {

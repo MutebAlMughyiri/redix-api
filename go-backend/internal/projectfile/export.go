@@ -28,39 +28,28 @@ func (s Routes) export(w http.ResponseWriter, r *http.Request, _ access.Caller) 
 	}
 }
 
-// Export is projectID's tables as a project file, and the project's name (R13): its lists, column sets, lines with their items and tables, its
+// Export is projectID's tables as a project file, and the project's name (R13): its columns, lines with their items and tables, its
 // bank accounts, payment methods and approved suppliers, the disabled ones too, each saying so (T19). No entry, contract, person,
 // permission, balance or report is in it (D11). The rule both doors call.
 func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]byte, string, error) {
 	project, projectErr := read.ProjectWithID(ctx, projectID)
-	lists, listsErr := structure.ListsOf(ctx, read, projectID)
-	sets, setsErr := structure.SetsOf(ctx, read, projectID)
-	columns, columnsErr := structure.ColumnsOf(ctx, read, projectID)
+	columns, columnsErr := structure.ProjectColumnsOf(ctx, read, projectID)
 	lines, linesErr := structure.ListOf(ctx, read, projectID)
 	accountRows, accountsErr := read.AccountsOf(ctx, projectID)
 	methods, methodsErr := settings.MethodsOf(ctx, read, projectID, false)
 	supplierRows, suppliersErr := read.SuppliersOf(ctx, store.SuppliersOfParams{ProjectID: projectID})
-	if err := errors.Join(projectErr, listsErr, setsErr, columnsErr, linesErr, accountsErr, methodsErr, suppliersErr); err != nil {
+	if err := errors.Join(projectErr, columnsErr, linesErr, accountsErr, methodsErr, suppliersErr); err != nil {
 		return nil, "", err
 	}
 	exported := file{Format: formatName, Version: version, Project: project.Name}
 	names := map[uuid.UUID]string{}
-	for _, list := range lists {
-		names[list.ID] = list.Name
-		one := fileList{Name: list.Name}
-		for _, choice := range list.Choices {
+	for _, column := range columns {
+		names[column.ID] = column.Name
+		one := fileColumn{Name: column.Name, Holds: column.Holds, ShowInReports: column.ShowInReports}
+		for _, choice := range column.Choices {
 			one.Choices = append(one.Choices, fileChoice{Name: choice.Name, IsDisabled: !choice.IsOffered})
 		}
-		exported.Lists = append(exported.Lists, one)
-	}
-	for _, set := range sets {
-		names[set.ID] = set.Name
-		one := fileSet{Name: set.Name}
-		for _, column := range columns[set.ID] {
-			one.Columns = append(one.Columns, fileColumn{Name: column.Name, Holds: column.Holds, List: names[column.ListID], IsRequired: column.IsRequired,
-				ShowInReports: column.ShowInReports})
-		}
-		exported.ColumnSets = append(exported.ColumnSets, one)
+		exported.Columns = append(exported.Columns, one)
 	}
 	categoryOf := map[uuid.UUID]string{}
 	for _, line := range lines {
@@ -99,13 +88,18 @@ func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]by
 	return content, project.Name, err
 }
 
-// fileItemOf is item as a file writes it, its named tables alone (D11), their sets named as names says.
+// fileItemOf is item as a file writes it, its named tables alone (D11), the columns they tick named as names says.
 func fileItemOf(item structure.ItemView, names map[uuid.UUID]string) fileItem {
 	one := fileItem{Name: item.Name, Side: item.Type, IsDisabled: !item.IsActive, ShowsTablePercentages: item.ShowsTablePercentages}
 	for _, table := range item.Tables {
-		if table.Kind == structure.NamedTable {
-			one.Tables = append(one.Tables, fileTable{Name: table.Name, ColumnSet: names[table.SetID]})
+		if table.Kind != structure.NamedTable {
+			continue
 		}
+		written := fileTable{Name: table.Name, Columns: []fileTick{}}
+		for _, tick := range table.Columns {
+			written.Columns = append(written.Columns, fileTick{Name: names[tick.ColumnID], IsRequired: tick.IsRequired})
+		}
+		one.Tables = append(one.Tables, written)
 	}
 	return one
 }

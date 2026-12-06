@@ -66,8 +66,18 @@ templ shell(p page) {
 				@dragLine("web.detailsLine", "details-line", ".main", "end", "--details-w", "web.view.detailsWidth", detailsNarrowest, detailsWidest)
 			}
 		</main>
+		if p.in {
+			@popupFrame()
+		}
 		@statusBar(p)
 	</div>
+}
+
+// popupFrame is the shell's one popup, a modal dialog every form of the setup pages is drawn in (redix-api #196 R5, R10): it opens once a form is
+// drawn in it and closes once an answer leaves it empty (popupFollows); closed - by ✕, Cancel, Escape or a form kept - it is emptied, so it opens
+// fresh.
+templ popupFrame() {
+	<dialog id="web.popup" class="popup" aria-modal="true" hx-on::after-swap={ templ.JSUnsafeFuncCall(popupFollows) } hx-on:close="this.replaceChildren()"></dialog>
 }
 
 // topBar holds the logo and, once someone is signed in, the project they work in - its button lists their projects, as the app's project list

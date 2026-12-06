@@ -221,7 +221,7 @@ var (
 		{"revenue", "summary.revenue"}, {"projectHistory", "history.projectTitle"}, {"users", "users.title"},
 	}
 	foldedMenu = []menuItem{
-		{"requests", "permissionRequests.listTitle"}, {"categories", "categories.title"}, {"columnSets", "columnSets.title"}, {"lists", "lists.title"},
+		{"requests", "permissionRequests.listTitle"}, {"categories", "categories.title"}, {"items", "categories.items"}, {"columns", "columns.title"},
 		{"paymentMethods", "paymentMethods.title"}, {"exportTables", "projects.exportTables"}, {"loadFile", "projects.importFile"}, {"archive", "projects.archive"}, {"retrieve", "projects.retrieve"}, {"projectInfo", "projectInfo.title"},
 		{"myPermissions", "permissions.mine"}, {"documents", "documents.title"}, {"vat", "vat.title"},
 	}
@@ -238,8 +238,8 @@ func (p page) foldedOpen() bool {
 var menuNeeds = map[string]access.Permission{"addEntry": access.RecordEntries, "approvals": access.ApproveEntries, "approvalHistory": access.ApproveEntries, "reports": access.SeeReports,
 	"expenses": access.SeeReports, "revenue": access.SeeReports, "itemReport": access.SeeReports, "vat": access.SeeReports,
 	"periodicReport": access.SeeReports,
-	"projectHistory": access.SeeProjectHistory, "users": access.ManageUsers, "newUser": access.ManageUsers, "userPermissions": access.ManageUsers, "requests": access.ManageUsers, "categories": access.ManageStructure, "itemTables": access.ManageStructure,
-	"columnSets": access.ManageStructure, "setColumns": access.ManageStructure, "lists": access.ManageStructure, "listChoices": access.ManageStructure,
+	"projectHistory": access.SeeProjectHistory, "users": access.ManageUsers, "newUser": access.ManageUsers, "userPermissions": access.ManageUsers, "requests": access.ManageUsers, "categories": access.ManageStructure,
+	"items": access.ManageStructure, "columns": access.ManageStructure,
 	"paymentMethods": access.ManageSettings, "exportTables": access.ManageProjectFiles, "loadFile": access.ManageProjectFiles, "archive": access.ManageProjectFiles,
 	"retrieve": access.ManageProjectFiles}
 
@@ -261,7 +261,7 @@ func (p page) offers(name string) bool {
 // findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); an item's Tables,
 // from its panel (#174); a column set's columns and a list's choices, from their panels (#193); Notifications, from the top bar, and Registered
 // projects, from Settings' list in My account (#175, findings row 321).
-var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"setColumns", "columns.title"}, {"listChoices", "columns.choices"}, {"itemTables", "categories.tables"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}}
+var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}}
 
 // contents are what each built feature's tab shows, by its item's name; an item with none stands gray until its feature is built (#161 R15).
 var contents = map[string]tab{
@@ -284,11 +284,8 @@ var contents = map[string]tab{
 	"userPermissions":   site.userPermissionsTab,
 	"myPermissions":     site.myPermissionsTab,
 	"categories":        site.categoriesTab,
-	"columnSets":        site.columnSetsTab,
-	"setColumns":        site.columnsTab,
-	"lists":             site.listsTab,
-	"listChoices":       site.choicesTab,
-	"itemTables":        site.itemTablesTab,
+	"items":             site.itemsTab,
+	"columns":           site.columnsTab,
 	"paymentMethods":    site.paymentMethodsTab,
 	"projectInfo":       site.projectInfoTab,
 	"notifications":     site.notificationsTab,
@@ -376,7 +373,7 @@ const shellKeys = `if (event.altKey && event.code === 'Digit1' && document.getEl
 	`const search = event.key === '/' && !event.target.closest('input, textarea, select, [contenteditable]') && document.querySelector('[id="web.content"] .search-toggle[aria-expanded="false"]'); ` +
 	`if (search) { event.preventDefault(); search.click() } ` +
 	`const details = document.getElementById('web.details'); ` +
-	`if (event.key === 'Escape' && details && details.hasChildNodes() && !document.querySelector(':popover-open')) { event.preventDefault(); ` +
+	`if (event.key === 'Escape' && details && details.hasChildNodes() && !document.querySelector(':popover-open, dialog[open]')) { event.preventDefault(); ` +
 	closeDetails + `; const shown = document.querySelector('.grid [aria-selected=true]'); if (shown) shown.focus() }`
 
 // closeDetails is the one way the details panel closes - its ✕, a form's Cancel, Esc: it empties the panel and forgets the row the tab in front

@@ -59,7 +59,6 @@ type OfferedTable struct {
 	ID         uuid.UUID           `json:"id"`
 	Kind       structure.TableKind `json:"kind"`
 	Name       string              `json:"name"`
-	SetID      uuid.UUID           `json:"setId"`
 	ColumnKeys []string            `json:"columnKeys"`
 }
 
@@ -103,7 +102,7 @@ func linesOf(tables []table) []OfferedLine {
 		for _, column := range t.columns {
 			keys = append(keys, column.Key)
 		}
-		item.Tables = append(item.Tables, OfferedTable{ID: t.ID, Kind: t.Kind, Name: t.Title, SetID: t.SetID, ColumnKeys: keys})
+		item.Tables = append(item.Tables, OfferedTable{ID: t.ID, Kind: t.Kind, Name: t.Title, ColumnKeys: keys})
 	}
 	return views
 }
