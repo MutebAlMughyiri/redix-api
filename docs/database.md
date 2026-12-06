@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00042, the last to change a table being 00041, columns as sets and lists of the project, 3 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog; `TestR19_ANewDatabaseHoldsEveryTableIndexAndTrigger` holds the migrations to it. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00050, the last to change a table being 00050, the project's columns and the columns each table ticks, 6 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog; `TestR19_ANewDatabaseHoldsEveryTableIndexAndTrigger` holds the migrations to it. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -51,7 +51,7 @@ One SQLite file holds both sides (N9). A table whose rows belong to one project,
 | Side | Tables |
 | --- | --- |
 | Core (19, with the 13 lookup tables) | blocked_installs, config_values, devices, email_codes, emails_sent, google_codes, history, inactive_members, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, system_permissions, translation_keys, translations, user_default_projects, users |
-| A project's (32) | account_custodians, accounts, attachments, categories, column_lists, column_sets, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, item_categories, item_tables, items, list_choices, lists, payment_method_accounts, payment_methods, periodic_reports, project_time_zones, reconciliation_balances, reconciliations, set_columns, suppliers, transfers, units, unticked_tables |
+| A project's (30) | account_custodians, accounts, attachments, categories, column_choices, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, item_categories, item_tables, items, payment_method_accounts, payment_methods, periodic_reports, project_columns, project_time_zones, reconciliation_balances, reconciliations, suppliers, table_columns, transfers, units, unticked_tables |
 
 The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole until release 2, and the notifications stay core, since the bell spans projects (D6).
 
@@ -62,7 +62,7 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | Lookup table | `id` type | Held by |
 | --- | --- | --- |
 | [lk_account_type](#lk_account_type) | INTEGER | `accounts.type` |
-| [lk_column_holds](#lk_column_holds) | INTEGER | `set_columns.holds` |
+| [lk_column_holds](#lk_column_holds) | INTEGER | `project_columns.holds` |
 | [lk_entry_attachment_role](#lk_entry_attachment_role) | INTEGER | `entry_attachments.role` |
 | [lk_entry_decision_action](#lk_entry_decision_action) | INTEGER | `entry_decisions.action` |
 | [lk_entry_kind](#lk_entry_kind) | INTEGER | `entries.kind` |
@@ -84,7 +84,7 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 
 ### lk_column_holds
 
-What a column of a set holds: the first five are values kept under its key, the rest facts of the entry kept in its own place (redix-api #193 R8).
+What a column of a project holds: the first five are values kept under its key, the rest facts of the entry kept in its own place, one column of each in a project (redix-api #193 R8, #196 G4).
 
 | id | name | Meaning |
 | --- | --- | --- |
@@ -92,16 +92,16 @@ What a column of a set holds: the first five are values kept under its key, the 
 | 1 | Number | A number |
 | 2 | Money | An amount of money |
 | 3 | Date | A date |
-| 4 | List | A choice of one of the project's lists |
-| 5 | EntryDate | The entry's date, which every set has |
-| 6 | EntryAmount | The entry's amount, which every set has |
-| 7 | Description | The entry's description |
+| 4 | List | A choice of the column's own list (redix-api #196 D4) |
+| 5 | EntryDate | The entry's date, which every table has |
+| 6 | EntryAmount | The entry's amount, which every table has |
+| 7 | Description | The entry's description, which every table has (redix-api #196 R7) |
 | 8 | Supplier | The entry's supplier |
-| 9 | Account | The account it moves, which every set has (redix-api #193 R60) |
+| 9 | Account | The account it moves, which every table has (redix-api #193 R60) |
 | 10 | PaymentMethod | The method it was paid by |
 | 11 | Agreement | Inside or outside its contract |
 | 12 | File | The entry's file |
-| 13 | Movement | Its movement type, added or taken out, which every set has (redix-api #193 R47) |
+| 13 | Movement | Its movement type, added or taken out, which every table has (redix-api #193 R47) |
 
 ### lk_entry_attachment_role
 
@@ -271,7 +271,7 @@ The time zones a project may take (redix-app #107), seeded from `internal/zones`
 erDiagram
     lk_project_status ||--o{ projects : "status"
     lk_item_type ||--o{ items : "type"
-    lk_column_holds ||--o{ set_columns : "holds"
+    lk_column_holds ||--o{ project_columns : "holds"
     lk_supplier_status ||--o{ suppliers : "status"
     lk_entry_kind ||--o{ entries : "kind"
     lk_entry_status ||--o{ entries : "status"
@@ -527,7 +527,7 @@ Other indexes: `user_id`.
 
 ## Structure and settings
 
-What a project's entries are recorded against - main categories, items and their tables -, the column sets and lists it asks with, and how it pays.
+What a project's entries are recorded against - main categories, items and their tables -, the columns it asks with, and how it pays.
 
 ```mermaid
 erDiagram
@@ -536,13 +536,10 @@ erDiagram
     items ||--o| item_categories : "item_id"
     categories ||--o{ item_categories : "category_id"
     items ||--o{ item_tables : "item_id"
-    column_sets ||--o{ item_tables : "set_id"
-    projects ||--o{ lists : "project_id"
-    lists ||--o{ list_choices : "list_id"
-    projects ||--o{ column_sets : "project_id"
-    column_sets ||--o{ set_columns : "set_id"
-    set_columns ||--o| column_lists : "column_id"
-    lists ||--o{ column_lists : "list_id"
+    projects ||--o{ project_columns : "project_id"
+    project_columns ||--o{ column_choices : "column_id"
+    item_tables ||--o{ table_columns : "table_id"
+    project_columns ||--o{ table_columns : "column_id"
     projects ||--o{ payment_methods : "project_id"
     payment_methods ||--o{ payment_method_accounts : "payment_method_id"
     accounts ||--o{ payment_method_accounts : "account_id"
@@ -601,19 +598,18 @@ Other indexes: `category_id`.
 
 ### item_tables
 
-The tables of each item, named ones and contracts in one list, in the order its sheet prints them (redix-api #193 R22, R23). A table with no name shows its item's (R30); a contract's has none and shows its contractor's. An entry is in one table, so a table holding any is never deleted (G16).
+The tables of each item, named ones and contracts in one list, in the order its sheet prints them (redix-api #193 R22); the columns each ticks are rows of `table_columns` (#196 R3). A table with no name shows its item's (R30); a contract's has none and shows its contractor's. An entry is in one table, so a table holding any is never deleted (G16).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | item_id | TEXT (UUID) | not null | FK | `items.id` |
 | name | TEXT (at most 100) | not null |  |  |
-| set_id | TEXT (UUID) | not null | FK | `column_sets.id` |
 | sort_order | INTEGER | not null |  |  |
 
 Unique: the key only.
 
-Other indexes: `item_id`; `set_id`.
+Other indexes: `item_id`.
 
 ### unticked_tables
 
@@ -630,77 +626,51 @@ Unique: `project_id, user_id, table_id`.
 
 Other indexes: `table_id`; `user_id`.
 
-### lists
+### project_columns
 
-Each project's own lists, which its columns offer (FR-41, redix-api #193 R9).
+Each project's columns, in the one order every table, Add entry and the reports follow (FR-41, redix-api #196 R2, D3): what each holds, never changed, whether reports print it, and its place. An approved project has the five fixed ones, the date, the description, the movement type, the account and the amount (R7).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| name | TEXT (at most 100) | not null |  |  |
+| key | TEXT (at most 50) | not null |  | Drawn at random when the column is made; what an entry keeps its value under |
+| name | TEXT (at most 100) | not null |  | One name in every table that ticks it (D5) |
+| holds | INTEGER | not null | FK | `lk_column_holds.id`: 0 Text, 1 Number, 2 Money, 3 Date, 4 List, 5 EntryDate, 6 EntryAmount, 7 Description, 8 Supplier, 9 Account, 10 PaymentMethod, 11 Agreement, 12 File, 13 Movement |
+| show_in_reports | INTEGER (0 or 1) | not null |  |  |
 | sort_order | INTEGER | not null |  |  |
 
-Unique: the key; `project_id, name`.
+Unique: the key; `project_id, holds` where it is a fact of the entry (G4); `project_id, key`; `project_id, name`.
 
-### list_choices
+Other indexes: `holds`.
 
-A list's choices, each with whether a new entry is offered it; stopped, never deleted (D4).
+### column_choices
+
+A list column's own choices, each with whether a new entry is offered it; stopped, never deleted (D4).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
-| list_id | TEXT (UUID) | not null | FK | `lists.id` |
+| column_id | TEXT (UUID) | not null | FK | `project_columns.id` |
 | name | TEXT (at most 100) | not null |  |  |
 | sort_order | INTEGER | not null |  |  |
 | is_offered | INTEGER (0 or 1) | not null |  |  |
 
-Unique: the key; `list_id, name`.
+Unique: the key; `column_id, name`.
 
-### column_sets
+### table_columns
 
-Each project's column sets, which its tables point at (FR-41, redix-api #193 R23).
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| id | TEXT (UUID) | not null | PK |  |
-| project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| name | TEXT (at most 100) | not null |  |  |
-| sort_order | INTEGER | not null |  |  |
-
-Unique: the key; `project_id, name`.
-
-### set_columns
-
-A set's columns: what each holds, whether it is required and prints, and its place. Every set has one holding the date and one the amount (R7).
+The columns each table ticks, and whether its entries must give each (redix-api #196 R3, R8); every table has the five fixed ones, the four besides the description required.
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
-| id | TEXT (UUID) | not null | PK |  |
-| set_id | TEXT (UUID) | not null | FK | `column_sets.id` |
-| key | TEXT (at most 50) | not null |  | Drawn at random when the column is made; what an entry keeps its value under |
-| name | TEXT (at most 100) | not null |  |  |
-| holds | INTEGER | not null | FK | `lk_column_holds.id`: 0 Text, 1 Number, 2 Money, 3 Date, 4 List, 5 EntryDate, 6 EntryAmount, 7 Description, 8 Supplier, 9 Account, 10 PaymentMethod, 11 Agreement, 12 File |
+| table_id | TEXT (UUID) | not null | PK FK | `item_tables.id`, deleted with it |
+| column_id | TEXT (UUID) | not null | PK FK | `project_columns.id` |
 | is_required | INTEGER (0 or 1) | not null |  |  |
-| show_in_reports | INTEGER (0 or 1) | not null |  |  |
-| sort_order | INTEGER | not null |  |  |
-
-Unique: the key; `set_id, holds` where it is a fact of the entry; `set_id, key`; `set_id, name`.
-
-Other indexes: `holds`.
-
-### column_lists
-
-The list a column offers, a row for each column that holds one.
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| column_id | TEXT (UUID) | not null | PK FK | `set_columns.id` |
-| list_id | TEXT (UUID) | not null | FK | `lists.id` |
 
 Unique: the key only.
 
-Other indexes: `list_id`.
+Other indexes: `column_id`.
 
 ### payment_methods
 

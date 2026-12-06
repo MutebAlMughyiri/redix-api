@@ -290,7 +290,7 @@ func (s Routes) pending(w http.ResponseWriter, r *http.Request, caller access.Ca
 }
 
 // entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report,
-// each with its column set and the keys of the columns its entry is asked.
+// each with the keys of the columns it ticks, which its entry is asked (redix-api #196 R3).
 func (s Routes) entryTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := Offered(changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}, caller.Access)
 	if err != nil {
@@ -300,8 +300,8 @@ func (s Routes) entryTables(w http.ResponseWriter, r *http.Request, caller acces
 	web.JSON(w, r, http.StatusOK, views)
 }
 
-// itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with its
-// column set and how many approved entries it holds. 404 for an item the project does not hold.
+// itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with the
+// columns it ticks and how many approved entries it holds. 404 for an item the project does not hold.
 func (s Routes) itemTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}
 	views, err := ItemTablesOf(c, web.ID(r, "itemId"), caller.Access)

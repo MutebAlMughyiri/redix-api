@@ -49,7 +49,7 @@ func started(request Start) (store.Project, []string, string) {
 }
 
 // addWithManager keeps a new project waiting for the admin, its units and its manager's permissions, recording the project as registered by its
-// manager (ProjectsEndpoints.AddWithManager). It holds no item, no column set and no list (redix-api #193 R34, R43).
+// manager (ProjectsEndpoints.AddWithManager). It holds no item (redix-api #193 R34); its approval gives it the fixed columns (#196 R7).
 func addWithManager(ctx context.Context, q *store.Queries, project store.Project, units []string, managerID uuid.UUID, now moment.Moment) error {
 	err := q.AddProject(ctx, store.AddProjectParams{ID: project.ID, Name: project.Name, StartDate: project.StartDate, Status: project.Status, Description: project.Description})
 	if err != nil {

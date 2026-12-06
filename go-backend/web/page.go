@@ -258,9 +258,8 @@ func (p page) offers(name string) bool {
 // details panel (redix-api #166); the approval history, from Approvals (#167); Register new project, from the project menu (#164); the count
 // of the actual balances and the account history, from Accounts (#168); an item's or a contract's
 // report, from a side's item reports, and a periodic report, from Reports (#171); My history, from My account in the status bar (#172,
-// findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); an item's Tables,
-// from its panel (#174); a column set's columns and a list's choices, from their panels (#193); Notifications, from the top bar, and Registered
-// projects, from Settings' list in My account (#175, findings row 321).
+// findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); Notifications, from
+// the top bar, and Registered projects, from Settings' list in My account (#175, findings row 321).
 var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}}
 
 // contents are what each built feature's tab shows, by its item's name; an item with none stands gray until its feature is built (#161 R15).

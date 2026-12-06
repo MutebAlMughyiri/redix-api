@@ -159,13 +159,13 @@ func (s site) tablePopup(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// untickWarnings are the values the typed table's columns take from its entries once kept (G1): one line for each column it no longer ticks that
-// some of its entries hold a value of. The error is the database's.
+// untickWarnings are the values the typed table's columns take from its entries once kept (G1): one line for each value column it no longer ticks
+// that some of its entries hold a value of. A fact of the entry stays on it (D2), so unticking one warns of nothing. The error is the database's.
 func untickWarnings(c changes.Change, p page, asked tableAsked, typed tableTyped) ([]string, error) {
 	var warnings []string
 	for _, column := range asked.columns {
 		was := slices.ContainsFunc(asked.table.Columns, func(tick structure.Ticked) bool { return tick.ColumnID == column.ID })
-		if is, _ := typed.ticks(column); !was || is {
+		if is, _ := typed.ticks(column); !was || is || !column.Holds.IsValue() {
 			continue
 		}
 		use, err := entries.UseOf(c, column.ID, asked.table.ID)

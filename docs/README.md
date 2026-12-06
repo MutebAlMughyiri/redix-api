@@ -33,7 +33,7 @@ Numbered in build order; the same number in the app's documentation is the same 
 | [UC-010](use-cases/UC-010-default-project.md) | Keep each person's default project, and open it at sign-in; and their own name, mobile and email, the email changed with a code | Everyone, for themselves |
 | [UC-011](use-cases/UC-011-biometrics.md) | Keep a phone with fingerprint or face signed in | Everyone, for this phone |
 | [UC-012](use-cases/UC-012-categories-and-items.md) | Shape a project's main categories, items and their tables; a new project starts with no item | Finance changes; everyone with access reads |
-| [UC-013](use-cases/UC-013-item-columns.md) | Manage a project's column sets, their columns and its lists | Finance changes; everyone with access reads |
+| [UC-013](use-cases/UC-013-item-columns.md) | Manage a project's columns, which its tables tick | Finance changes; everyone with access reads |
 | [UC-014](use-cases/UC-014-payment-methods-and-vat.md) | Keep a project's payment methods | Finance changes; everyone with access reads |
 | [UC-015](use-cases/UC-015-accounts-and-custodies.md) | Define a project's bank accounts and cash custodies, and who may spend from them | Finance changes; everyone with access reads |
 | [UC-016](use-cases/UC-016-partners.md) | **Retired 3 Dec 2026:** partners are the tables of «رأس المال», an ordinary sheet (redix-api #193 R33) | |

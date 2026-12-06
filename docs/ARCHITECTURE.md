@@ -15,7 +15,7 @@ go-backend/
   internal/auth/          sign-in by a code sent to the email, the codes' rations, sessions and devices, and the first admin
   internal/users/         people: their names, mobiles and emails, their role names, who is inactive in which project
   internal/projects/      projects and their units, registration and approval, each person's default project
-  internal/structure/     what entries are recorded against: categories, items and their tables, the column sets and lists they ask with, Add entry's tables
+  internal/structure/     what entries are recorded against: categories, items and their tables, the project's columns they tick, Add entry's tables
   internal/settings/      what a project keeps besides its structure: its payment methods
   internal/config/        the configurable values (UC-070): request and file timeouts, the VAT rate
   internal/accounts/      where a project's money sits: its accounts and who holds them, transfers, the reconciliation

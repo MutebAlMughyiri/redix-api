@@ -106,13 +106,13 @@ templ columnPanel(p page, shown columnsShown, column structure.Column) {
 	<dl id="column.facts" class="facts">
 		<dt id="column.kind.label">{ p.words.Of("columns.kind") }</dt>
 		<dd id="column.kind">{ p.words.Of(holdsWord(column.Holds)) }</dd>
-		<dt id="column.reports.label">{ p.words.Of("columns.inReports") }</dt>
-		<dd id="column.reports">{ ticked(column.ShowInReports) }</dd>
+		<dt id="column.inReports.label">{ p.words.Of("columns.inReports") }</dt>
+		<dd id="column.inReports">{ ticked(column.ShowInReports) }</dd>
 		<dt id="column.tables.label">{ p.words.Of("columns.tables") }</dt>
 		<dd id="column.tables">{ parts(shown.tables[column.ID]...) }</dd>
 		if column.Holds == structure.List {
-			<dt id="column.choices.label">{ p.words.Of("columns.choices") }</dt>
-			<dd id="column.choices">
+			<dt id="column.choiceChips.label">{ p.words.Of("columns.choices") }</dt>
+			<dd id="column.choiceChips">
 				for _, choice := range column.Choices {
 					<span id={ "column.choice." + choice.ID.String() } class={ "chip", templ.KV("disabled", !choice.IsOffered) }>{ choice.Name }</span>
 				}
@@ -160,7 +160,7 @@ templ columnForm(p page, shown columnsShown, column structure.Column, typed colu
 				<input id="column.reports.input" type="checkbox" name="reports" value="on" checked?={ typed.showInReports } disabled?={ column.Holds.IsFixed() }/>
 				<span id="column.reports.label">{ p.words.Of("columns.inReports") }</span>
 			</label>
-			@saidRefused(p, "column", answer)
+			@saidRefused(p, "column.form", answer)
 			@popupActions(p, "column", p.words.Of("columns.save"))
 		</form>
 	}
@@ -232,7 +232,7 @@ templ columnRemoval(p page, column structure.Column, question []string, answer s
 			for at, line := range question {
 				<p id={ "column.removeQuestion." + strconv.Itoa(at) } class="section-title">{ line }</p>
 			}
-			@saidRefused(p, "column.removal", answer)
+			@saidRefused(p, "column.removeForm", answer)
 			<span id="column.removeActions" class="details-actions">
 				<button id="column.removeConfirm" class="primary small" type="submit">{ p.words.Of("swipe.remove") }</button>
 				<button id="column.removeCancel" class="quiet-button" type="button" hx-on:click="this.closest('dialog').close()">{ p.words.Of("common.cancel") }</button>

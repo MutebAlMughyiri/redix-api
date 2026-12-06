@@ -7,11 +7,12 @@ import (
 )
 
 // popup is a form of the setup pages in the shell's one popup (redix-api #196 R12): its title and ✕, which closes it as Escape does, then the form.
+// Its ids are its own, never the details panel's beside it, which may show the same record.
 templ popup(p page, id, title string) {
 	<div id={ id + ".popup" } class="popup-frame">
 		<div class="details-head">
-			<h3 id={ id + ".title" }>{ title }</h3>
-			<button id={ id + ".close" } class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click="this.closest('dialog').close()">✕</button>
+			<h3 id={ id + ".popupTitle" }>{ title }</h3>
+			<button id={ id + ".popupClose" } class="x" type="button" aria-label={ p.words.Of("web.close") } hx-on:click="this.closest('dialog').close()">✕</button>
 		</div>
 		{ children... }
 	</div>

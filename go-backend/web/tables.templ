@@ -72,9 +72,9 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 			if len(typed.warnings) > 0 {
 				<input id="table.confirmed" type="hidden" name="confirmed" value="on"/>
 			}
-			@saidRefused(p, "table", answer)
+			@saidRefused(p, "table.form", answer)
 			<span id="table.formActions" class="details-actions">
-				<button id="table.save" class="primary small" type="submit">{ p.words.Of("columns.save") }</button>
+				<button id="table.save" class="primary small" type="submit" disabled?={ !mayKeepTable(p, asked) }>{ p.words.Of("columns.save") }</button>
 				<button id="table.cancel" class="quiet-button" type="button" hx-on:click="this.closest('dialog').close()">{ p.words.Of("common.cancel") }</button>
 				if asked.table.ID != uuid.Nil {
 					<button id="table.delete" class="quiet-button" type="button" hx-get={ "/popup" + asked.path() + "?asking=delete" } hx-target={ popupTarget } disabled?={ !mayKeepTable(p, asked) }>{ p.words.Of("swipe.remove") }</button>
@@ -115,7 +115,7 @@ templ tableDeletion(p page, asked tableAsked, answer said) {
 	@popup(p, "table.deletion", asked.table.Name) {
 		<form id="table.deleteForm" class="details-form" hx-post={ asked.path() + "/delete" } hx-target={ popupTarget }>
 			<p id="table.deleteQuestion" class="section-title">{ p.words.Of("swipe.question") }</p>
-			@saidRefused(p, "table.deletion", answer)
+			@saidRefused(p, "table.deleteForm", answer)
 			@popupActions(p, "table.deletion", p.words.Of("swipe.remove"))
 		</form>
 	}

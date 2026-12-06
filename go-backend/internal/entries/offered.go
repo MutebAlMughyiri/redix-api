@@ -107,7 +107,7 @@ func linesOf(tables []table) []OfferedLine {
 	return views
 }
 
-// ItemTableView is one of an item's tables as the app's Tables lists it, and the web's: its kind, name and column set, how many approved entries it
+// ItemTableView is one of an item's tables as the app's Tables lists it, and the web's: its kind, name and the columns it ticks, how many approved entries it
 // holds, and the contract it is, an empty one for any other.
 type ItemTableView struct {
 	structure.TableView

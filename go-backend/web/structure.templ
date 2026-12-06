@@ -184,7 +184,7 @@ templ itemRow(p page, item structure.ItemView, moves bool) {
 		<td id={ "items.tables." + item.ID.String() } class="chips" hx-on:click="event.stopPropagation()">
 			for _, table := range item.Tables {
 				<button
-					id={ "items.table." + table.ID.String() }
+					id={ "items.chip." + table.ID.String() }
 					class={ "chip", templ.KV("contract", table.Kind == structure.ContractTable) }
 					type="button"
 					hx-get={ "/popup/table/" + item.ID.String() + "/" + table.ID.String() }
@@ -324,7 +324,7 @@ templ categoryForm(p page, category structure.LineView, answer said) {
 					@sideOptions(p, "categories.categorySide", category.IsRevenue, templ.Attributes{})
 				</fieldset>
 			}
-			@saidRefused(p, "category", answer)
+			@saidRefused(p, "category.form", answer)
 			@popupActions(p, "category", formTitle(p, category.ID == uuid.Nil, "categories.new", "categories.save"))
 		</form>
 	}
@@ -379,7 +379,7 @@ templ itemForm(p page, shown structureShown, category structure.LineView, item s
 					</select>
 				</div>
 			}
-			@saidRefused(p, "item", answer)
+			@saidRefused(p, "item.form", answer)
 			@popupActions(p, "item", p.words.Of(itemAskings[asking].save))
 		</form>
 	}

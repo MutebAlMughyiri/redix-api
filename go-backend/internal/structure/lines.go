@@ -1,8 +1,8 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package structure keeps a project's structure: its main categories and items, each item's tables, the column sets tables point at and the lists
-// columns offer (UC-012, UC-013, redix-api #140, #193).
+// Package structure keeps a project's structure: its main categories and items, each item's tables, and the project's
+// columns its tables tick (UC-012, UC-013, redix-api #140, #193, #196).
 package structure
 
 import (

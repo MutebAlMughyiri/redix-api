@@ -12,11 +12,11 @@
 | --- | --- | --- |
 | `GET /projects/{projectId}/project-file/json` | `ManageProjectFiles` | `200` the project's tables, `application/json`; `403` |
 | `POST /projects/{projectId}/project-file?preview=true` with the file as a form's `file` | `ManageProjectFiles` | What the import would answer, with nothing saved |
-| `POST /projects/{projectId}/project-file` with the file as a form's `file`, as every file the app sends, so its upload waits as long as a file may (UC-070) | `ManageProjectFiles` (D1) | `200` `{ adds: [{ part, count }], entries, tables, report }`: how many of each part it added, how many entries were recorded and approved, in how many tables, and the report issued, 0 for none; `400` `notAProjectFile` or `newerVersion`, nothing read (AC-57.9); `403` `needsWhatLoadingDoes` for a file that carries entries and a caller who may not record them; `409` `projectHasEntries` for such a file into a project holding an entry (AC-57.3); `400` `rowsRefused` with every refusal under `rows`, nothing saved (AC-57.5); `403` without `ManageProjectFiles` (AC-57.2); `409` `projectFinished` |
+| `POST /projects/{projectId}/project-file` with the file as a form's `file`, as every file the app sends, so its upload waits as long as a file may (UC-070) | `ManageProjectFiles` (D1) | `200` `{ adds: [{ part, count }], entries, tables, report }`: how many of each part it added, how many entries were recorded and approved, in how many tables, and the report issued, 0 for none; `400` `notAProjectFile`, `projectFileTooOld` or `newerVersion`, nothing read (AC-57.9); `403` `needsWhatLoadingDoes` for a file that carries entries and a caller who may not record them; `409` `projectHasEntries` for such a file into a project holding an entry (AC-57.3); `400` `rowsRefused` with every refusal under `rows`, nothing saved (AC-57.5); `403` without `ManageProjectFiles` (AC-57.2); `409` `projectFinished` |
 
-A part is `categories`, `items`, `tables`, `columnSets`, `columns`, `lists`, `choices`, `accounts`, `paymentMethods`, `suppliers` or `actualBalances`.
+A part is `categories`, `items`, `tables`, `columns`, `choices`, `accounts`, `paymentMethods`, `suppliers` or `actualBalances`.
 
-A refusal under `rows` says where it is, by the file's names: `category`, `item`, `table` - or a set's or a list's name - and `row`, the row's place in its table counted from 1, as the sheet's «#» counts it, 0 for the part itself; then `owner`, whose rule refused it, which says whose words the app shows (D14): `entry` for Add entry's codes (`expenses.*`), `structure` (`categories.*`), `column`, `list`, `account`, `contract`, `supplier`, `paymentMethod`, `reconciliation`, or `file` for the import's own, `accountNotInProject`, `attachmentNotInFile`, `unknownChoice`, `columnHoldsOther`, `unknownSet` and `reportAlreadyIssued` (`projects.loadFile.*`); then `code`, and the `value` and `column` a code names.
+A refusal under `rows` says where it is, by the file's names: `category`, `item`, `table` - or a column's name - and `row`, the row's place in its table counted from 1, as the sheet's «#» counts it, 0 for the part itself; then `owner`, whose rule refused it, which says whose words the app shows (D14): `entry` for Add entry's codes (`expenses.*`), `structure` (`categories.*`), `column`, `account`, `contract`, `supplier`, `paymentMethod`, `reconciliation`, or `file` for the import's own, `accountNotInProject`, `attachmentNotInFile`, `unknownChoice`, `columnHoldsOther`, `unknownColumn` and `reportAlreadyIssued` (`projects.loadFile.*`); then `code`, and the `value` and `column` a code names.
 
 ## How it imports
 
@@ -24,10 +24,9 @@ One change, `changes.Writer.Run`, holds everything in one transaction; a refusal
 
 | Part | Owner | When the project lacks it |
 | --- | --- | --- |
-| A list and its choices | `structure.AddList`, `structure.AddChoice` | Added (G6) |
-| A column set and its columns | `structure.AddSet`, `structure.CreateColumn` | Added, a column at its set's end (G6); one of the same name holding something else is refused, `columnHoldsOther` (G7) |
+| A column, a list column with its choices | `structure.AddColumn`, `structure.CreateChoice` | Added at the project's end, a choice it lacks added to its list column (G6); one of the same name holding something else is refused, `columnHoldsOther` (G7); a fact of the entry is the project's column of it, whatever its name (redix-api #196 G4) |
 | A main category, an item | `structure.AddCategory`, `structure.AddItem`; found by name on its side, an item within its category or among those standing alone | Added at the end (D5, D13) |
-| A table | `contracts.CreateTable`, with its column set; one without a name is the item's own (redix-api #193 R30) | Added (D5) |
+| A table | `contracts.CreateTable`, ticking its columns by their names, the fixed ones whether named or not; one without a name is the item's own (redix-api #193 R30, #196 R7) | Added (D5); a column neither the file nor the project holds is `unknownColumn` |
 | A bank account | `accounts.Add` | Added; a cash custody belongs to a person of one project and is never added (D12) |
 | A payment method | `settings.AddPaymentMethod`, paying from the accounts it names that the project has (D13) | Added |
 | A supplier | `suppliers.Add`, with the item it is usually paid for | Added |
@@ -41,12 +40,11 @@ One change, `changes.Writer.Run`, holds everything in one transaction; a refusal
 Every part names another by its name, so a file fits any project. What is worked out is not in it.
 
 ```
-{ format: "redix.project", version: 4, project: "<name>",
+{ format: "redix.project", version: 5, project: "<name>",
   report?: { number, date: "yyyy-MM-dd", time: "HH:mm" },
-  lists: [ { name, choices: [ { name, isDisabled? } ] } ],
-  columnSets: [ { name, columns: [ { name, holds, list?, isRequired, showInReports } ] } ],
+  columns: [ { name, holds, showInReports, choices?: [ { name, isDisabled? } ] } ],
   categories: [ { name, isRevenue, isDisabled?, items: [ { name, side, showsTablePercentages?, isDisabled?,
-      tables: [ { name, kind?, columnSet, contractAmount?, rows?: [ { <column name>: value } ] } ] } ] } ],
+      tables: [ { name, kind?, columns: [ { name, isRequired? } ], contractAmount?, rows?: [ { <column name>: value } ] } ] } ] } ],
   accounts: [ { name, type?, isDisabled?, actualBalance? } ],
   paymentMethods: [ { name, isDisabled?, paysFrom: [ <account name> ] } ],
   suppliers: [ { name, vatNumber?, mobile?, isDisabled? } ] }
@@ -55,25 +53,25 @@ Every part names another by its name, so a file fits any project. What is worked
 | Part | How it is read |
 | --- | --- |
 | `categories` | A main category with its items; with no name, an item standing alone (R19) |
-| `columnSets` | Every set has its date, its movement type, its account and its amount (redix-api #193 R47, R60) |
+| `columns` | The project's columns in their order, a list column with its choices (redix-api #196 R2, D4); a table ticks them by name, and holds the five fixed ones whether it names them or not (R7) |
 | `rows` | A value under each column's name; of a list, its choice's name; of «نوع الحركة», «إضافة مبلغ» or «سحب مبلغ», and the amount above zero (redix-api #193 R47, R48) |
 | `report` | Its number, and its date and time in the project's zone; a file with none, or numbered 0, issues no report (D9) |
 | `project` | Not read: the project is the one the manager chose (G1) |
 
-An export writes the project's lists, sets, lines, tables, bank accounts, payment methods and approved suppliers, the disabled ones too, each saying so. It writes no entry, contract, person, custody or balance. A file of version 1, 2 or 3 is not read (D14, redix-api #193 R23, R49).
+An export writes the project's columns, lines, tables with the columns each ticks, bank accounts, payment methods and approved suppliers, the disabled ones too, each saying so. It writes no entry, contract, person, custody or balance. A file of version 1 to 4 is refused `projectFileTooOld`, since it names column sets and lists (D14, redix-api #196 AC-11).
 
 ## Rules and where they live
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | redix-api #128 D6: a loaded file's rows are numbered by their date, then the file's order, not the order of its tables | `projectfile.Import` | `TestR128_D6_ALoadedFilesRowsAreNumberedByTheirDateThenTheFilesOrder` |
-| AC-57.9: a file that is not a REDIX project file, is not laid out as one, or is of version 1, is refused with `notAProjectFile`, and nothing is read; one of a newer version with `newerVersion`, before its shape is read (redix-api #193 D14) | `projectfile.read` | `TestAC57_2_AC57_3_AC57_9_R193_D14_TheRouteRefusesAndNothingIsSaved` |
+| AC-57.9: a file that is not a REDIX project file, is not laid out as one, or is refused with `notAProjectFile`, and nothing is read; one of an earlier version with `projectFileTooOld`, one of a newer with `newerVersion`, before its shape is read (redix-api #193 D14, #196 AC-11) | `projectfile.read` | `TestAC57_2_AC57_3_AC57_9_R193_D14_TheRouteRefusesAndNothingIsSaved` |
 | R13, R16: a project's exported tables, imported into another, are the same there, and add nothing the second time | `projectfile.Export`, `projectfile.Import` | `TestR193_R13_R16_ExportedTablesImportedElsewhereAreTheSameAndAddNothingTheSecondTime` |
 | R16: an import only adds to what the project holds: nothing is renamed, changed or removed | `projectfile.Import` | `TestR193_R16_AnImportOnlyAddsToWhatTheProjectHolds` |
 | D10: a file of tables alone needs `ManageProjectFiles` alone, and comes into a project that holds entries | `projectfile.refuseRecording` | `TestR193_D10_AFileOfTablesAloneNeedsTheFilesPermissionAlone` |
 | D7, BR-43: an entry recorded for a project file passes every check of Add entry and keeps its decision, and tells no decider, while Add entry tells them | `entries.Recorder.Record` | `TestAC57_4_AC57_5_AC57_8_R193_R16_EveryRefusalIsListedAndNothingIsSaved`, `TestAC57_1_R193_R13_AFileBringsItsMissingPartsAndEveryRowApprovedInTheManagersNameTellingNoDecider` |
 | D9, AC-57.7: a report is issued with the number and the time it is given, and the next one follows it | `reports.Issue` | `TestAC57_6_AC57_7_AC57_8_D9_TheLoadedProjectReportsWhatTheFileSays` |
-| AC-57.1, R13, D5, D6, D7, D13: a file brings its missing lists, sets, categories, items, tables, accounts, contracts, suppliers and payment methods, and every row is recorded and approved in the manager's name, telling no decider | `projectfile.Import` | `TestAC57_1_R193_R13_AFileBringsItsMissingPartsAndEveryRowApprovedInTheManagersNameTellingNoDecider` |
+| AC-57.1, R13, D5, D6, D7, D13: a file brings its missing columns and choices, categories, items, tables, accounts, contracts, suppliers and payment methods, and every row is recorded and approved in the manager's name, telling no decider | `projectfile.Import` | `TestAC57_1_R193_R13_AFileBringsItsMissingPartsAndEveryRowApprovedInTheManagersNameTellingNoDecider` |
 | AC-57.6: after the load the summary, its revenue, its expenses and its surplus equal the file's | `projectfile.Import` | `TestAC57_6_AC57_7_AC57_8_D9_TheLoadedProjectReportsWhatTheFileSays` |
 | AC-57.7, AC-57.8, D9: the file's report is issued with its number and time, the next follows it, and its actual balances are the latest reconciliation | `projectfile.Import`, `reports.Issue`, `accounts.Enter` | `TestAC57_6_AC57_7_AC57_8_D9_TheLoadedProjectReportsWhatTheFileSays` |
 | D12: no imported entry shows as new, while one approved after the import does | `entries.Approve` | `TestAC57_1_R193_R13_AFileBringsItsMissingPartsAndEveryRowApprovedInTheManagersNameTellingNoDecider` |

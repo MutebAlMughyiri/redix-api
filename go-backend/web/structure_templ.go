@@ -1470,9 +1470,9 @@ func itemRow(p page, item structure.ItemView, moves bool) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var87 string
-				templ_7745c5c3_Var87, templ_7745c5c3_Err = templruntime.NewAttributeExpression("items.table." + table.ID.String()).Resolve(ctx)
+				templ_7745c5c3_Var87, templ_7745c5c3_Err = templruntime.NewAttributeExpression("items.chip." + table.ID.String()).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/structure.templ`, Line: 187, Col: 44}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/structure.templ`, Line: 187, Col: 43}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var87)
 				if templ_7745c5c3_Err != nil {
@@ -2801,7 +2801,7 @@ func categoryForm(p page, category structure.LineView, answer said) templ.Compon
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = saidRefused(p, "category", answer).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = saidRefused(p, "category.form", answer).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3173,7 +3173,7 @@ func itemForm(p page, shown structureShown, category structure.LineView, item st
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = saidRefused(p, "item", answer).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = saidRefused(p, "item.form", answer).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
