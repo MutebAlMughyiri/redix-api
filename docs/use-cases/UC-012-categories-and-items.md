@@ -4,7 +4,7 @@
 
 **What it is for:** shaping a project's two sides, expenses and revenue (FR-05, FR-38, FR-39): its main categories, its items - the sheets of the report - and their tables, which entries are recorded in and the summary and the periodic report print, in this order. What a table asks is the project's columns it ticks ([UC-013](UC-013-item-columns.md)).
 **Who uses it:** whoever holds `ManageStructure` in the project, which is Finance. Everyone with access reads it.
-**Issue:** redix-api #30, #193 "Templates and columns: their logic reviewed against what the owner needs, then refactored" and #196 "Setup made simple: main categories, items and columns each a page, a table picks its columns in a popup"; the app side is redix-app #31.
+**Issue:** redix-api #30, #193 "Templates and columns: their logic reviewed against what the owner needs, then refactored" and #196 "Setup made simple: main categories, items and columns each a page, a table picks its columns in a popup"; the app side is redix-app #31, and since redix-app #126 "Setup only on the web: the app shows main categories, items and columns read only, and keeps export and import" the app only reads them: every change here comes from the web.
 
 ## How it fits together
 
