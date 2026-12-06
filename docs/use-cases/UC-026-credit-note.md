@@ -20,7 +20,7 @@
 
 ## Rules
 
-Tests are in `internal/entries/credit_note_test.go`, beside `simple_expense_test.go`.
+The tests are in redix-api-automation, `redixapi.RecordACreditNoteOrADeductionTest` most of them.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |

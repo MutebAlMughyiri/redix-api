@@ -24,7 +24,7 @@ No new table. An index on `suppliers (project_id, name)` serves the order. `supp
 
 ## Rules and where they live
 
-The tests are Go's, in `internal/suppliers/suppliers_test.go`.
+The tests are in redix-api-automation, `redixapi.SearchSuppliersTest` most of them.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |

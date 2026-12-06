@@ -33,7 +33,7 @@ Both kinds of expense share `EntryRequest` and `EntryRecording`: the payment met
 
 ## Rules
 
-The tests are Go's, in `internal/entries/contract_payments_test.go`.
+The tests are in redix-api-automation, `redixapi.RecordAContractorPaymentTest` most of them.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |

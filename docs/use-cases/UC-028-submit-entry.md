@@ -30,7 +30,7 @@ No new table. `Permission.ManageAnyEntry` is ticked per person (UC-009).
 
 ## Rules
 
-Tests are in `internal/entries/submit_test.go`.
+The tests are in redix-api-automation, `redixapi.SubmitAnEntryForApprovalTest` most of them.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |

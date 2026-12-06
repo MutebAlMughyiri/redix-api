@@ -35,7 +35,7 @@ Anything but `name` may be left out. Every change also answers `409` `projectFin
 
 ## Rules and where they live
 
-The tests are Go's, in `internal/suppliers/suppliers_test.go`.
+The tests are in redix-api-automation, `redixapi.ManageSuppliersTest` most of them.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |

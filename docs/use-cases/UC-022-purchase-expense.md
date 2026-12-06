@@ -33,7 +33,7 @@ Its refusals are in the endpoint's Swagger summary. Each names a word the app sh
 
 ## Rules
 
-The tests are Go's, in `internal/entries/expenses_test.go` and `internal/entries/simple_expense_test.go`.
+The tests are in redix-api-automation, `redixapi.RecordAPurchaseExpenseTest` most of them.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
