@@ -487,6 +487,20 @@
         ],
         "type": "object"
       },
+      "contracts.NewTableColumns": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/structure.Ticked"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns"
+        ],
+        "type": "object"
+      },
       "contracts.View": {
         "properties": {
           "documents": {
@@ -8936,6 +8950,67 @@
           }
         },
         "summary": "addTable adds a table, or a contract, last among an item's (UC-012, redix-api #193 R22): 404 for an item or a set the project does not hold, invalidName (400), tableNameTaken (409); a contract's own refusals, 403 without ManageSettings among them; 201 with its id.",
+        "tags": [
+          "contracts"
+        ]
+      }
+    },
+    "/projects/{projectId}/items/{itemId}/tables/new": {
+      "get": {
+        "description": "newTable answers the columns a new table of an item is offered first, as the web's popup offers them: what the last table of an item of its side ticks, nothing before the first, the fixed ones being every table's (UC-012, redix-api #196 G10, G11); 404 for an item the project does not hold.\n\nAccess: needs the ReadProject permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/contracts.NewTableColumns"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "newTable answers the columns a new table of an item is offered first, as the web's popup offers them: what the last table of an item of its side ticks, nothing before the first, the fixed ones being every table's (UC-012, redix-api #196 G10, G11); 404 for an item the project does not hold.",
         "tags": [
           "contracts"
         ]

@@ -4,6 +4,7 @@
 package contracts
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -39,6 +40,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	const items = "/projects/{projectId:guid}/items"
 	shapes := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageStructure, handler) }
 	router.Handle("POST", items, shapes(s.addSheet))
+	router.Handle("GET", items+"/{itemId:guid}/tables/new", gate.Needs(access.ReadProject, s.newTable))
 	router.Handle("POST", items+"/{itemId:guid}/tables", shapes(s.addTable))
 	router.Handle("DELETE", items+"/{itemId:guid}/tables/{tableId:guid}", shapes(s.deleteTable))
 }
@@ -115,6 +117,27 @@ func (s Routes) addSheet(w http.ResponseWriter, r *http.Request, caller access.C
 	if added {
 		w.Header().Set("Location", "/projects/"+web.ID(r, "projectId").String()+"/items/"+item.ID.String())
 		web.JSON(w, r, http.StatusCreated, structure.ItemViewOf(item))
+	}
+}
+
+// NewTableColumns is what GET .../items/{itemId}/tables/new answers: the columns a new table of the item ticks first.
+type NewTableColumns struct {
+	Columns []structure.Ticked `json:"columns"`
+}
+
+// newTable answers the columns a new table of an item is offered first, as the web's popup offers them: what the last table of an item of its side
+// ticks, nothing before the first, the fixed ones being every table's (UC-012, redix-api #196 G10, G11); 404 for an item the project does not hold.
+func (s Routes) newTable(w http.ResponseWriter, r *http.Request, _ access.Caller) {
+	read, projectID := s.database.Queries(), web.ID(r, "projectId")
+	item, _, found, err := structure.ViewOf(r.Context(), read, projectID, web.ID(r, "itemId"))
+	items, itemsErr := structure.ItemsOf(r.Context(), read, projectID)
+	switch {
+	case errors.Join(err, itemsErr) != nil:
+		problem.Status(w, r, http.StatusInternalServerError)
+	case !found:
+		problem.Status(w, r, http.StatusNotFound)
+	default:
+		web.JSON(w, r, http.StatusOK, NewTableColumns{Columns: append([]structure.Ticked{}, structure.LastTicked(items, item.Type, false)...)})
 	}
 }
 
