@@ -1,8 +1,8 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package server wires every domain's routes into one router: the one the binary serves and the tests ask (redix-api #140), so the two
-// can never differ; and next to it the web's pages, on the same rules (#161).
+// Package server wires every domain's routes into one router, the one the binary serves (redix-api #140), and next to it the web's pages, on
+// the same rules (#161).
 package server
 
 import (

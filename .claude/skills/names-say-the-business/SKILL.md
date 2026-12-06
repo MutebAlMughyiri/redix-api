@@ -20,12 +20,12 @@ The glossary is the redix-app issue **"Translations: English terms and their Ara
 | `EntryDto`, `EntryData`, `EntryInfo` | `EntryRowView`, `Entry` | Say what it is: a row as the lists show it, or the entry itself |
 | `item` alone | `entry`, `account`, `capitalMovement` | The reader is reading the name, not the type |
 | `amt`, `qty`, `proj`, `acc` | `amount`, `quantity`, `project`, `account` | No short names for the business |
-| a test named `Works` | `AC_14_2_D4_ACreditNoteIsANegativeTotalOfItsOwnThatTakesFromTheItem` | A test's name is the rule it proves, starting with the rule's number |
+| a test named `works` | `aCreditNoteIsANegativeTotalOfItsOwnThatTakesFromTheItem` | A test's name is the rule it proves; its description carries the rule's number |
 | an enum value `Action2` | `HistoryAction.Restore` | An enum value names what it is, as the glossary says it |
 
 Measured 12 November 2026: no `var` or typed local or field in `src/` is named `acc`, `proj`, `amt`, `qty`, `tx`, `msg`, `btn`, `req`, `res`, `ctx`, `cfg`, `idx`, `val`, `tmp` or `str`.
 
-**What may stay short:** Go's own idioms (`err`, `i` in a loop, `w` and `r` in a handler, `ctx`, `q` for the queries, `t` in a test).
+**What may stay short:** Go's own idioms (`err`, `i` in a loop, `w` and `r` in a handler, `ctx`, `q` for the queries).
 
 ## Every sentence to the owner too
 

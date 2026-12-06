@@ -14,35 +14,35 @@
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Findings row 398 (the owner, 24 Nov 2026): every entry row carries `changeRefusal`, the code a change of it by the caller would be refused with now - `projectFinished`, `entryApproved`, `notYourEntry`, `entryWaitingForDecision`, `unknownTable` - empty while they may: the app grays Edit and writes that code's words under it, the web offers Change only while it is empty | `entries.changeRefusal`, `entries.Row.ChangeRefusal` | `entries.TestR398_ARowSaysWhyItsCallerMayNotChangeIt` |
-| An author changes their draft, and it holds the new values | `entries.Routes.change`, `entries.replace` | `TestUC033_WhoChangesWhichEntry` |
-| A change keeps who entered it and when | `entries.replace` | `TestUC033_ARejectedEntryIsFixedInOneEditAndEveryChangeIsInTheHistory` |
-| Every change is in the History table, before and after | `history.Write` | `TestUC033_ARejectedEntryIsFixedInOneEditAndEveryChangeIsInTheHistory` |
-| An edit goes through the checks of a new entry | `entries.Routes.record` | `TestUC033_WhoChangesWhichEntry` |
-| A rejected entry is fixed and sent in one edit | `entries.replace` | `TestUC033_ARejectedEntryIsFixedInOneEditAndEveryChangeIsInTheHistory` |
-| An edit does not call its own file or number a repeat | The `editing` id | `TestRow345_AnEditSendingBackAFileTheEntryHoldsKeepsItOnce` |
-| The field cannot change what waits, or someone else's | `entries.refusalOfChange` | `TestUC033_WhoChangesWhichEntry` |
-| Finance changes anything before approval | `entries.refusalOfChange` | `TestBR42_ADraftIsItsAuthorsAloneUntilItIsSent` |
-| AC-16.2: an edit arriving after approval is refused, and the server's version stays | `entries.refusalOfChange` | `TestAC50_2_NotesChangeOnAnyEntryAndAnApprovedEntryStaysAsTheServerKeepsIt` |
-| AC-50.2: an approved entry's description may change, and deleting is not enough to remove it | `entries.Routes.describe`, `Delete` | `TestAC50_2_NotesChangeOnAnyEntryAndAnApprovedEntryStaysAsTheServerKeepsIt` |
-| A deleted entry leaves only the History table | `entries.Delete` | `TestUC033_ABillNotApprovedIsRemovedLeavingNothingButItsHistory` |
-| A bill not approved is removed, whether a draft, waiting or rejected | `entries.Routes.delete` | `TestUC033_ABillNotApprovedIsRemovedLeavingNothingButItsHistory` |
-| Deleting is its own permission | `entries.Routes.delete` | `TestUC033_ABillNotApprovedIsRemovedLeavingNothingButItsHistory` |
-| AC-50.1, FR-50: whoever holds the removal removes an approved entry softly, and the History table says who and when | `entries.Routes.delete` | `TestAC50_1_WhoeverHoldsTheRemovalRemovesAnApprovedEntrySoftlyAndTheHistorySaysWhoAndWhen` |
-| AC-50.1: without the removal an approved entry stays, whatever else they hold | `entries.Routes.delete` | `TestAC50_1_D1_WithoutTheRemovalAnApprovedEntryStaysAndNobodyHoldsItUntilTicked` |
-| D1: nobody holds the removal until it is ticked | `users.TickStarter` | `TestAC50_1_D1_WithoutTheRemovalAnApprovedEntryStaysAndNobodyHoldsItUntilTicked` |
-| D1: the removal alone deletes nothing that is not approved | `entries.Routes.delete` | `TestD1_TheRemovalAloneDeletesNothingThatIsNotApproved` |
-| D1: a removed entry leaves every list and is not found by its id | `entries.Routes.seenBy`, `entries.Routes.entry` | `TestD1_ARemovedEntryLeavesEveryListAndIsChangedNoMore` |
-| D1: a removed entry is not removed, changed or noted again | `entries.Routes.entry` | `TestD1_ARemovedEntryLeavesEveryListAndIsChangedNoMore` |
-| D1: a removed entry leaves the summary, its account and its item | BR-10, approved entries only | `TestD1_ARemovedEntryLeavesTheSummaryItsAccountAndItsItem` |
-| D1: a removed payment leaves what its contract paid | `ContractMoney` | `TestD1_ARemovedPaymentLeavesWhatItsContractPaid` |
-| D1, redix-api #193 G16: a removed movement leaves its table's total and keeps its table | `entries.ItemReportsOf`, `structure.RemoveTable` | `TestD1_R193_G16_ARemovedMovementLeavesItsTablesTotalAndKeepsItsTable` |
-| D1: the histories leave the removed entry's approval | `ApprovalHistory`, `AccountHistory` | `TestD1_TheHistoriesLeaveTheRemovedEntrysApproval` |
-| D1: a removed entry is not offered to take an invoice | `entries.attachableBy` | `TestAC49_7_D1_ADeductionACreditNoteAndARemovedEntryAreNotListedAndCannotTakeOne` |
-| D2: a report issued before keeps the removed entry, and the next shows the difference | BR-26 | `TestD2_AReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference` |
-| D3: nothing is reversed any more | No route | `TestD3_NothingIsReversedAnyMore` |
-| D5: an entry reversed before reads as an ordinary approved entry: migration 00047 made its History line an approval, and the action Reverse is gone (findings row 437) | `00047_no_reverse.sql` | `TestRow437_D5_TheMigrationMakesEveryReverseAnApprovalAndHistoryStaysAppendOnly` |
-| A description longer than 2,000 characters answers `invalidDescription`; one of 2,000 is kept (redix-api #129) | `entries.Routes.describe`, `entries.descriptionMaxLength` | `TestAC50_2_NotesChangeOnAnyEntryAndAnApprovedEntryStaysAsTheServerKeepsIt` |
+| Findings row 398 (the owner, 24 Nov 2026): every entry row carries `changeRefusal`, the code a change of it by the caller would be refused with now - `projectFinished`, `entryApproved`, `notYourEntry`, `entryWaitingForDecision`, `unknownTable` - empty while they may: the app grays Edit and writes that code's words under it, the web offers Change only while it is empty | `entries.changeRefusal`, `entries.Row.ChangeRefusal` | `entries.ListPendingEntriesWithTheirInvoicesTest.aRowSaysWhyItsCallerMayNotChangeIt` |
+| An author changes their draft, and it holds the new values | `entries.Routes.change`, `entries.replace` | `EditOrDeleteAnUnapprovedEntryTest.theFieldChangesTheirOwnDraftAndNotSomeoneElses`, `EditOrDeleteAnUnapprovedEntryTest.anEditGoesThroughTheChecksOfANewEntry`, `EditOrDeleteAnUnapprovedEntryTest.whatWaitsForADecisionIsNeitherChangedNorDeletedByTheField` |
+| A change keeps who entered it and when | `entries.replace` | `EditOrDeleteAnUnapprovedEntryTest.aRejectedEntryIsFixedAndSentAgainInOneEditAndKeepsWhoEnteredItAndWhen` |
+| Every change is in the History table, before and after | `history.Write` | `EditOrDeleteAnUnapprovedEntryTest.aRejectedEntryIsFixedAndSentAgainInOneEditAndKeepsWhoEnteredItAndWhen` |
+| An edit goes through the checks of a new entry | `entries.Routes.record` | `EditOrDeleteAnUnapprovedEntryTest.theFieldChangesTheirOwnDraftAndNotSomeoneElses`, `EditOrDeleteAnUnapprovedEntryTest.anEditGoesThroughTheChecksOfANewEntry`, `EditOrDeleteAnUnapprovedEntryTest.whatWaitsForADecisionIsNeitherChangedNorDeletedByTheField` |
+| A rejected entry is fixed and sent in one edit | `entries.replace` | `EditOrDeleteAnUnapprovedEntryTest.aRejectedEntryIsFixedAndSentAgainInOneEditAndKeepsWhoEnteredItAndWhen` |
+| An edit does not call its own file or number a repeat | The `editing` id | `AttachASharedFileToARecordedEntryTest.anEditSendingBackAFileTheEntryHoldsKeepsItOnce` |
+| The field cannot change what waits, or someone else's | `entries.refusalOfChange` | `EditOrDeleteAnUnapprovedEntryTest.theFieldChangesTheirOwnDraftAndNotSomeoneElses`, `EditOrDeleteAnUnapprovedEntryTest.anEditGoesThroughTheChecksOfANewEntry`, `EditOrDeleteAnUnapprovedEntryTest.whatWaitsForADecisionIsNeitherChangedNorDeletedByTheField` |
+| Finance changes anything before approval | `entries.refusalOfChange` | `EditOrDeleteAnUnapprovedEntryTest.someoneWhoReadsSeesEverySentEntryWithItsStatusAndNoOneElsesDraft`, `EditOrDeleteAnUnapprovedEntryTest.nobodyButItsAuthorSendsChangesDescribesDeletesOrAttachesToADraft`, `EditOrDeleteAnUnapprovedEntryTest.onceSentTheManagerReadsAndChangesItBeforeApproval`, `SubmitAnEntryForApprovalTest.aDraftIsItsAuthorsAloneUntilItIsSent` |
+| AC-16.2: an edit arriving after approval is refused, and the server's version stays | `entries.refusalOfChange` | `EditOrDeleteAnUnapprovedEntryTest.notesHoldTwoThousandCharactersAndChangeOnAnApprovedEntry`, `EditOrDeleteAnUnapprovedEntryTest.anApprovedEntryStaysAsTheServerKeepsIt` |
+| AC-50.2: an approved entry's description may change, and deleting is not enough to remove it | `entries.Routes.describe`, `Delete` | `EditOrDeleteAnUnapprovedEntryTest.notesHoldTwoThousandCharactersAndChangeOnAnApprovedEntry`, `EditOrDeleteAnUnapprovedEntryTest.anApprovedEntryStaysAsTheServerKeepsIt` |
+| A deleted entry leaves only the History table | `entries.Delete` | `EditOrDeleteAnUnapprovedEntryTest.aBillNotApprovedIsDeletedDraftWaitingOrRejectedAndItsHistoryStays`, `EditOrDeleteAnUnapprovedEntryTest.deletingIsAPermissionOfItsOwn` |
+| A bill not approved is removed, whether a draft, waiting or rejected | `entries.Routes.delete` | `EditOrDeleteAnUnapprovedEntryTest.aBillNotApprovedIsDeletedDraftWaitingOrRejectedAndItsHistoryStays`, `EditOrDeleteAnUnapprovedEntryTest.deletingIsAPermissionOfItsOwn` |
+| Deleting is its own permission | `entries.Routes.delete` | `EditOrDeleteAnUnapprovedEntryTest.aBillNotApprovedIsDeletedDraftWaitingOrRejectedAndItsHistoryStays`, `EditOrDeleteAnUnapprovedEntryTest.deletingIsAPermissionOfItsOwn` |
+| AC-50.1, FR-50: whoever holds the removal removes an approved entry softly, and the History table says who and when | `entries.Routes.delete` | `RemoveAnApprovedEntryTest.whoeverHoldsTheRemovalRemovesAnApprovedEntryAndTheHistorySaysWho`, `RemoveAnApprovedEntryTest.aRemovedEntryComesBackWithEveryFigureAndTheHistorySaysWho` |
+| AC-50.1: without the removal an approved entry stays, whatever else they hold | `entries.Routes.delete` | `RemoveAnApprovedEntryTest.withoutTheRemovalAnApprovedEntryStaysWhateverElseOneHolds`, `PermissionsTest.whoeverRegistersAProjectHoldsEveryPermissionOfAProjectInIt` |
+| D1: nobody holds the removal until it is ticked | `users.TickStarter` | `RemoveAnApprovedEntryTest.withoutTheRemovalAnApprovedEntryStaysWhateverElseOneHolds`, `PermissionsTest.whoeverRegistersAProjectHoldsEveryPermissionOfAProjectInIt` |
+| D1: the removal alone deletes nothing that is not approved | `entries.Routes.delete` | `RemoveAnApprovedEntryTest.theRemovalAloneDeletesNothingThatIsNotApproved` |
+| D1: a removed entry leaves every list and is not found by its id | `entries.Routes.seenBy`, `entries.Routes.entry` | `RemoveAnApprovedEntryTest.aRemovedEntryLeavesEveryListAndIsChangedNoMore` |
+| D1: a removed entry is not removed, changed or noted again | `entries.Routes.entry` | `RemoveAnApprovedEntryTest.aRemovedEntryLeavesEveryListAndIsChangedNoMore` |
+| D1: a removed entry leaves the summary, its account and its item | BR-10, approved entries only | `RemoveAnApprovedEntryTest.aRemovedEntryLeavesTheSummaryItsAccountAndItsItem` |
+| D1: a removed payment leaves what its contract paid | `ContractMoney` | `RemoveAnApprovedEntryTest.aRemovedPaymentLeavesWhatItsContractPaid` |
+| D1, redix-api #193 G16: a removed movement leaves its table's total and keeps its table | `entries.ItemReportsOf`, `structure.RemoveTable` | `RemoveAnApprovedEntryTest.aRemovedMovementLeavesItsTablesTotalAndKeepsItsTable` |
+| D1: the histories leave the removed entry's approval | `ApprovalHistory`, `AccountHistory` | `RemoveAnApprovedEntryTest.theHistoriesLeaveTheRemovedEntrysApproval` |
+| D1: a removed entry is not offered to take an invoice | `entries.attachableBy` | `AttachASharedFileToARecordedEntryTest._10cADeductionACreditNoteAndARemovedEntryAreNotListedAndCannotTakeOne` |
+| D2: a report issued before keeps the removed entry, and the next shows the difference | BR-26 | `RemoveAnApprovedEntryTest.aReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference` |
+| D3: nothing is reversed any more | No route | `RemoveAnApprovedEntryTest.nothingIsReversedAnyMore` |
+| D5: an entry reversed before reads as an ordinary approved entry: migration 00047 made its History line an approval, and the action Reverse is gone (findings row 437) | `00047_no_reverse.sql` | - |
+| A description longer than 2,000 characters answers `invalidDescription`; one of 2,000 is kept (redix-api #129) | `entries.Routes.describe`, `entries.descriptionMaxLength` | `EditOrDeleteAnUnapprovedEntryTest.notesHoldTwoThousandCharactersAndChangeOnAnApprovedEntry`, `EditOrDeleteAnUnapprovedEntryTest.anApprovedEntryStaysAsTheServerKeepsIt` |
 
 ## On the web: Change and Fix (redix-api #166)
 
@@ -55,7 +55,7 @@ An entry the person may change shows Change in the details panel, Fix for a reje
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Change fills the form with the entry and saves through the app's rule (UC-033) | `entries.Typed`, `entries.Change` | `TestWeb_R166_UC033_ChangeFillsTheFormAndSavesThroughTheAppsRule` |
-| An approved entry is not changed (BR-11) | `entries.refusalOfChange` | `TestWeb_R166_UC033_AnApprovedEntryIsNotChanged` |
-| A rejected entry opens as Fix, its columns filled | `web.entryForm.title`, `entries.Typed` | `TestWeb_R166_UC033_FixFillsARejectedEntryWithItsColumns` |
-| A failing database answers 500 and keeps nothing | `changes.Writer.Run` | `TestWeb_R166_ChangeAnswersAFailingDatabaseWith500` |
+| Change fills the form with the entry and saves through the app's rule (UC-033) | `entries.Typed`, `entries.Change` | `redixweb.EntriesTest.changeFillsTheFormWithAWaitingEntryAndSavingChangesItsAmount` |
+| An approved entry is not changed (BR-11) | `entries.refusalOfChange` | - |
+| A rejected entry opens as Fix, its columns filled | `web.entryForm.title`, `entries.Typed` | - |
+| A failing database answers 500 and keeps nothing | `changes.Writer.Run` | - |

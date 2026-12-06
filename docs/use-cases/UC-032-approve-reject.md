@@ -15,17 +15,17 @@
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Approving marks when, and it counts | `entries.Routes.approve` | `TestUC032_AnEntryCountsOnlyOnceApprovedAndMarksWhen` |
-| An account's balance moves only with what is approved | `AccountMoney` | `TestUC032_AnAccountsBalanceMovesOnlyWithWhatIsApproved` |
-| AC-19.2: a bulk approval names every failure and approves the rest | `entries.Routes.approve` | `TestAC19_2_ABulkApprovalNamesEveryFailureAndApprovesTheRestAndNothingIsDecidedTwice` |
-| An entry of another project is unknown here (BR-33) | `entries.Routes.approve` | `TestBR33_AnEntryOfAnotherProjectIsUnknownHere` |
-| AC-19.1: a rejection needs a reason, and returns to its author with it | `entries.Routes.reject`, `entries.Routes.mine` | `TestAC19_1_ARejectionNeedsAReasonAndReturnsTheEntryToItsAuthorWithIt` |
-| A rejected entry is sent again, and counts only once approved | `entries.Routes.submit` | `TestUC032_AnEntryCountsOnlyOnceApprovedAndMarksWhen` |
-| What is decided cannot be decided again | `entries.Routes.approve`, `entries.Routes.reject` | `TestAC19_2_ABulkApprovalNamesEveryFailureAndApprovesTheRestAndNothingIsDecidedTwice` |
-| AC-44.1: approving the first expense on a pending supplier approves it too, and rejecting leaves it; the supplier is read from the entry's own rows (findings row 348) | `entries.Routes.approve`, `entries.approveItsSupplier`, `entries.supplierIDOf` | `entries.TestAC44_1_R348_ApprovingAPurchaseApprovesTheWaitingSupplierItNames`, `TestAC44_1_R348_ApprovingAPurchaseApprovesTheWaitingSupplierItNames`, `TestAC44_1_RejectingLeavesThePendingSupplierAndTwoApprovedTogetherApproveItOnce` |
+| Approving marks when, and it counts | `entries.Routes.approve` | `ApproveOrRejectEntriesTest.aRejectedEntryIsSentAgainAndCountsOnlyOnceApproved`, `ApproveOrRejectEntriesTest.anApprovedEntryCountsAndMarksWhenItWasApproved` |
+| An account's balance moves only with what is approved | `AccountMoney` | `ApproveOrRejectEntriesTest.anAccountsBalanceMovesOnlyWithWhatIsApproved` |
+| AC-19.2: a bulk approval names every failure and approves the rest | `entries.Routes.approve` | `ApproveOrRejectEntriesTest.aBulkApprovalNamesEveryFailureAndApprovesTheRest`, `ApproveOrRejectEntriesTest.whatIsAlreadyDecidedCannotBeDecidedAgain` |
+| An entry of another project is unknown here (BR-33) | `entries.Routes.approve` | `ApproveOrRejectEntriesTest.anEntryOfAnotherProjectIsUnknownHere` |
+| AC-19.1: a rejection needs a reason, and returns to its author with it | `entries.Routes.reject`, `entries.Routes.mine` | `ApproveOrRejectEntriesTest.aRejectionNeedsAReasonAndReturnsTheEntryToItsAuthorWithIt` |
+| A rejected entry is sent again, and counts only once approved | `entries.Routes.submit` | `ApproveOrRejectEntriesTest.aRejectedEntryIsSentAgainAndCountsOnlyOnceApproved`, `ApproveOrRejectEntriesTest.anApprovedEntryCountsAndMarksWhenItWasApproved` |
+| What is decided cannot be decided again | `entries.Routes.approve`, `entries.Routes.reject` | `ApproveOrRejectEntriesTest.aBulkApprovalNamesEveryFailureAndApprovesTheRest`, `ApproveOrRejectEntriesTest.whatIsAlreadyDecidedCannotBeDecidedAgain` |
+| AC-44.1: approving the first expense on a pending supplier approves it too, and rejecting leaves it; the supplier is read from the entry's own rows (findings row 348) | `entries.Routes.approve`, `entries.approveItsSupplier`, `entries.supplierIDOf` | `entries.ApproveOrRejectEntriesTest.approvingTheFirstExpenseOnAPendingSupplierApprovesItToo`, `ApproveOrRejectEntriesTest.approvingTheFirstExpenseOnAPendingSupplierApprovesItToo`, `ApproveOrRejectEntriesTest.rejectingItLeavesTheSupplierPending`, `ApproveOrRejectEntriesTest.twoExpensesOnAPendingSupplierApprovedTogetherApproveIt` |
 | A credit note waits for its invoice, or goes with it. **Retired by redix-api #119:** a credit note is a plain minus row naming no bill, approved on its own (BR-18) | - | - |
-| Each step is recorded, with who and why | the `entry_decisions` table, `history.Write` | `TestUC032_EachSendingAndDecisionIsRecordedWithWhoAndWhy` |
-| FR-18: the inbox lists what waits for approval, oldest first, each with its file when it has one | `entries.PendingOf` | `TestAC18_1_TheInboxIsOldestFirstWithTheFileAndHoldsNoDraftNorWhatIsDecided` |
+| Each step is recorded, with who and why | the `entry_decisions` table, `history.Write` | `ApproveOrRejectEntriesTest.eachSendingAndDecisionIsRecordedWithWhoAndWhy`, `ApproveOrRejectEntriesTest.everyApprovalAndRejectionIsALineNewestFirstSayingWhoOnWhichItemAndForHowMuch`, `SubmitAnEntryForApprovalTest.sendingIsInTheHistoryAndARefusalIsNot` |
+| FR-18: the inbox lists what waits for approval, oldest first, each with its file when it has one | `entries.PendingOf` | `ListPendingEntriesWithTheirInvoicesTest.theInboxIsOldestFirstWithTheFileWhenThereIsOne`, `ListPendingEntriesWithTheirInvoicesTest.aDraftAndWhatIsDecidedAreNotInTheInbox` |
 
 ## On the web: Approvals (redix-api #167)
 
@@ -42,11 +42,11 @@ The web's Approvals is the app's screen in the shell, its side-menu item left ou
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Approvals lists what waits that the person sees, filtered by kind and searched as the app's (AC-18.1) | `entries.PendingOf`, `web.approvals.keeps` | `TestWeb_R167_UC032_ApprovalsListsWhatWaitsFilteredAndSearchedAsTheAppsDo` |
-| Approve selected approves the ticked entries, each on its own (FR-19, AC-19.2) | `entries.ApproveEach` | `TestWeb_R167_FR19_ApproveSelectedApprovesTheTickedOnes` |
-| Reject needs a reason, typed or quick; the entry returns to who entered it and leaves Approvals (AC-19.1) | `entries.Reject` | `TestWeb_R167_AC19_1_RejectAsksItsReasonAndTheRowLeavesApprovals` |
-| Approvals is left out for whoever may not approve, and its actions refused (REDIX rule of 7 Nov) | `web.page.offers`, `web.actionNeeds` | `TestWeb_R167_R7_ApprovalsIsLeftOutForWhoeverMayNotApprove` |
-| A failing database answers 500 and keeps nothing | `changes.Writer.Run` | `TestWeb_R167_ApprovalsAnswersAFailingDatabaseWith500` |
-| The approval history tells each decision as the app's line does - what on which entry, a rejection's reason, who and when in the project's time - searched and narrowed by kind and person (the owner, 12 Nov 2026) | `entries.ApprovalHistoryOf` | `TestWeb_R167_TheApprovalHistoryTellsEachDecisionNarrowedAsTheAppsIs` |
-| Show more adds the next page after the last line | `entries.PageSize`, `web.approvalHistory.more` | `TestWeb_R167_ShowMoreAddsTheNextPageOfTheApprovalHistory` |
-| The history is left out for whoever may not approve; a failing database answers 500 | `web.page.offers` | `TestWeb_R167_TheApprovalHistoryIsLeftOutForWhoeverMayNotApprove` |
+| Approvals lists what waits that the person sees, filtered by kind and searched as the app's (AC-18.1) | `entries.PendingOf`, `web.approvals.keeps` | `redixweb.ApprovalsTest.approvalsListsWhatWaitsAndAFilterNarrowsIt` |
+| Approve selected approves the ticked entries, each on its own (FR-19, AC-19.2) | `entries.ApproveEach` | `redixweb.ApprovalsTest.approveSelectedApprovesTheTickedEntryAndItLeavesTheList` |
+| Reject needs a reason, typed or quick; the entry returns to who entered it and leaves Approvals (AC-19.1) | `entries.Reject` | `redixweb.ApprovalsTest.rejectWithAQuickReasonSendsTheEntryBackAndItLeavesApprovals`, `redixweb.EntriesTest.rejectingAnEntryWithNoReasonIsRefusedWithItsWords` |
+| Approvals is left out for whoever may not approve, and its actions refused (REDIX rule of 7 Nov) | `web.page.offers`, `web.actionNeeds` | - |
+| A failing database answers 500 and keeps nothing | `changes.Writer.Run` | - |
+| The approval history tells each decision as the app's line does - what on which entry, a rejection's reason, who and when in the project's time - searched and narrowed by kind and person (the owner, 12 Nov 2026) | `entries.ApprovalHistoryOf` | `redixweb.ApprovalsTest.theApprovalHistoryTellsWhatWasApprovedAndByWhom` |
+| Show more adds the next page after the last line | `entries.PageSize`, `web.approvalHistory.more` | - |
+| The history is left out for whoever may not approve; a failing database answers 500 | `web.page.offers` | - |

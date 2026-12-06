@@ -57,12 +57,6 @@ func NewGoogle(clientID, clientSecret string, log *slog.Logger) Google {
 	return Google{clientID: clientID, clientSecret: clientSecret, endpoints: googleEndpoints, client: &http.Client{Timeout: 15 * time.Second}, log: log}
 }
 
-// At is g asking endpoints in Google's place: a test's own Google.
-func (g Google) At(endpoints GoogleEndpoints) Google {
-	g.endpoints = endpoints
-	return g
-}
-
 // Ready says whether the instance is set up for Google: both its settings are set. Where it is not, no button shows and no step answers (R7).
 func (g Google) Ready() bool {
 	return g.clientID != "" && g.clientSecret != ""

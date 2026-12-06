@@ -37,7 +37,7 @@ Ask each of every file in the diff, in this order.
 In this order.
 
 1. `gofmt -l` lists nothing and `go vet ./...` is clean, from `go-backend/`. A finding is fixed, never silenced.
-2. `make test`: the whole suite, the replay of the .NET API's recorded answers among them; `make cover` before a push, which fails below the coverage floor (redix-api #141).
+2. The Java suite of redix-api-automation (`mvn test`) against a Dev server built from this branch: the classes the change reaches, the whole suite before a push. The web's pages: redix-web-automation's classes that reach them.
 3. A migration: a new numbered file in `internal/db/migrations`, named for what it adds; `make sqlc` when a query changes. The qa database is backed up before it is migrated.
 4. When the app sees the change: deploy to qa (on the owner's PC, `C:\Users\mtb\REDIX\.night\qa97.ps1`, which backs up first) and run the app's Patrol classes that reach it (redix-app's `redix-review`).
 

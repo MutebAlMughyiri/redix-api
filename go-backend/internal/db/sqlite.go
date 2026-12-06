@@ -30,7 +30,7 @@ const readers = 4
 
 // DB is the database's two pools - the one connection that writes, and several that only read (R13) - each with every named query prepared on
 // it once, so SQLite compiles a query as the server starts rather than on every call: 7.5 µs a query instead of 14.7 (measured 16 Nov 2026).
-// Read is the read pool itself, for the tests' own checks.
+// Read is the read pool itself, for the reads no named query holds.
 type DB struct {
 	write     *sql.DB
 	Read      *sql.DB
@@ -46,18 +46,14 @@ type afterCommit struct {
 }
 
 // Open opens the database file at path, brings its schema up to date and returns its pools.
-func Open(ctx context.Context, path string) (DB, error) { return OpenWith(ctx, "sqlite", path) }
-
-// OpenWith is Open through the database/sql driver registered as driverName: SQLite's own for the server, and for tests the failing one that
-// wraps it (dbtest). Both pools go through the one driver, so once the write pool's opens, the read pool's does too.
-func OpenWith(ctx context.Context, driverName, path string) (DB, error) {
+func Open(ctx context.Context, path string) (DB, error) {
 	file := "file:" + path + "?" + pragmas + "&_txlock=immediate"
-	if err := migrate(ctx, driverName, file); err != nil {
+	if err := migrate(ctx, file); err != nil {
 		return DB{}, fmt.Errorf("migrating %s: %w", path, err)
 	}
-	write, _ := sql.Open(driverName, file)
+	write, _ := sql.Open("sqlite", file)
 	write.SetMaxOpenConns(1)
-	read, _ := sql.Open(driverName, "file:"+path+"?mode=ro&"+pragmas)
+	read, _ := sql.Open("sqlite", "file:"+path+"?mode=ro&"+pragmas)
 	read.SetMaxOpenConns(readers)
 	reads, err := store.Prepare(ctx, read)
 	if err != nil {
@@ -72,12 +68,8 @@ func OpenWith(ctx context.Context, driverName, path string) (DB, error) {
 
 // migrate brings the database at file up to date through one connection of its own, as the write pool has one - with more, goose's reads and
 // its immediate transactions would wait on each other - closed on every path: goose's provider closes it too, and closing it twice does nothing.
-// A driver no one registered fails here, before the pools open.
-func migrate(ctx context.Context, driverName, file string) error {
-	database, err := sql.Open(driverName, file)
-	if err != nil {
-		return err
-	}
+func migrate(ctx context.Context, file string) error {
+	database, _ := sql.Open("sqlite", file)
 	database.SetMaxOpenConns(1)
 	provider, err := migrationsOn(database)
 	if err != nil {
@@ -138,15 +130,6 @@ func (db DB) Queries() *store.Queries { return db.reads }
 // change may wait on the network or a file (R14).
 func (db DB) InTx(ctx context.Context, change func(*store.Queries) error) error {
 	return db.inTx(ctx, func(tx *sql.Tx) error { return change(db.writes.WithTx(tx)) })
-}
-
-// Exec runs one statement no named query holds, in a transaction of its own: for the tests, which put rows straight into the
-// database. The server writes only through InTx.
-func (db DB) Exec(ctx context.Context, statement string, args ...any) error {
-	return db.inTx(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, statement, args...)
-		return err
-	})
 }
 
 // InSQL runs change in one IMMEDIATE transaction as InTx does, handing it the transaction itself beside the named queries, for statements no

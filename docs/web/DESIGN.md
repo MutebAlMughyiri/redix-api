@@ -81,7 +81,7 @@ A feature never draws a frame of its own. It adds its tab's content to `contents
 
 ## Every element's id
 
-Every element a test clicks or reads has an id, so automation finds it as the app's Patrol tests find a widget by its key (the owner, 21 Nov 2026). Where the app has the same element, the id is the app's key name; elsewhere it is the web's own, under `web.`. An id is on one element of a page only (`TestWeb_EveryElementsIdIsTheOnlyOneOnItsPage`). Every element a test clicks, types into or reads carries one - a label, a field, a button, a link, an option, a heading, a line of text, a caption and its value, a table and its cells, a hint; only layout (a div, a table's body) and a hidden input go without (the owner, 22 Nov 2026; `TestWeb_R4_EveryElementATestReadsHasAnId` reads every template). What one element names after another follows one pattern, as the app names a widget's text `key.label`:
+Every element a test clicks or reads has an id, so automation finds it as the app's Patrol tests find a widget by its key (the owner, 21 Nov 2026). Where the app has the same element, the id is the app's key name; elsewhere it is the web's own, under `web.`. An id is on one element of a page only. Every element a test clicks, types into or reads carries one - a label, a field, a button, a link, an option, a heading, a line of text, a caption and its value, a table and its cells, a hint; only layout (a div, a table's body) and a hidden input go without (the owner, 22 Nov 2026). What one element names after another follows one pattern, as the app names a widget's text `key.label`:
 
 | Element | Its id | For example |
 | --- | --- | --- |
@@ -154,7 +154,7 @@ The stylesheet is their one owner; this table names them.
 
 | Measure | Budget | Today |
 | --- | --- | --- |
-| The first open | under 100 KB compressed | the page, the stylesheet and htmx: about 25 KB, three requests (`TestWeb_R3_TheFirstOpenWeighsUnder100KBWithHtmxTheOneScript`) |
+| The first open | under 100 KB compressed | the page, the stylesheet and htmx: about 25 KB, three requests |
 | Script | htmx alone | htmx 2.0.11, 16.5 KB gzipped; the shell's few lines in its `hx-on` |
 | Pictures | the logo alone | the logo, an inline SVG |
 | A page after the first | its HTML | a tab answers its content and the tabs and side menu beside it |

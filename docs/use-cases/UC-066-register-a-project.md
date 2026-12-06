@@ -23,13 +23,13 @@ A project answers `status`, now also `pendingApproval` or `rejected`, and `rejec
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Someone signed in, a newcomer too, registers a project and manages it, all or nothing; with no session nobody does (redix-api #190 R15) | `projects.Create` | `TestUC066_R190_R15_ANewcomerSignsInRegistersAProjectAndTheAdminSeesItWaiting`, `TestUC004_StartingAProjectMakesItsStarterItsManagerWaitingForTheAdmin`, `TestUC004_AProjectIsRefusedForEachReason` |
-| A waiting project gives no permission (BR-34, AC-52.1) | `access.Book.Of` | `TestBR34_NoPermissionCountsInAProjectNotYetApproved` |
-| Only the admin approves, and sees what is needed to decide (AC-52.1) | `access.ApproveProjects` | `TestUC066_R190_R15_ANewcomerSignsInRegistersAProjectAndTheAdminSeesItWaiting` |
-| The admin sees nothing inside a project (BR-29) | `project_permissions` rows | `TestFR03_EveryRouteRefusesWhoeverLacksItsPermissionAndOpensOnceItIsHeld` |
-| A project is ready as it is made, with no item (redix-api #193 R34); approving adds the five fixed columns (#196 R7), the general cash supplier, tells the manager and opens the permissions; a project is decided once (BR-34) | `projects.Create`, `projects.ApproveProject` | `TestUC012_R193_R14_R34_R43_AProjectHoldsNoSheetColumnSetOrListFromItsRegistration`, `TestBR34_ApprovingAddsTheGeneralCashSupplierTellsTheManagerAndOpensThePermissions` |
-| A rejection says why, once, and each decision is in the History table (AC-52.2) | `projects.RejectProject`, `history.Write` | `TestAC52_2_TheAdminRejectsAProjectSayingWhy` |
-| A project manager cannot take over the admin | `users.mayChange`, `users.Create` | `TestBR33_ALoginIsChangedOnlyByWhoManagesEveryProjectItIsInAndNeverTheAdmins`, `TestR190_D11_SomeoneAlreadyInREDIXIsAddedByTheirEmail` |
+| Someone signed in, a newcomer too, registers a project and manages it, all or nothing; with no session nobody does (redix-api #190 R15) | `projects.Create` | `RegisterAProjectAndApproveItTest.aNewcomerSignsInRegistersAProjectAndManagesIt`, `RegisterAProjectAndApproveItTest.theAdminSeesWhatIsNeededToDecide`, `ManageProjectsAndUnitsTest.whoeverStartsAProjectManagesIt`, `RegisterAProjectAndApproveItTest.aWaitingProjectGivesNoPermission`, `ManageProjectsAndUnitsTest.aBadUnitNameCreatesNothing`, `ManageProjectsAndUnitsTest.aRequestMissingAFieldIsABadRequest`, `ManageProjectsAndUnitsTest.aNewProjectCannotRepeatAUnitsNameAndSavesNothing`, `RegisterAProjectAndApproveItTest.aBadFieldCreatesNothing` |
+| A waiting project gives no permission (BR-34, AC-52.1) | `access.Book.Of` | `RegisterAProjectAndApproveItTest.aWaitingProjectGivesNoPermission` |
+| Only the admin approves, and sees what is needed to decide (AC-52.1) | `access.ApproveProjects` | `RegisterAProjectAndApproveItTest.aNewcomerSignsInRegistersAProjectAndManagesIt`, `RegisterAProjectAndApproveItTest.theAdminSeesWhatIsNeededToDecide` |
+| The admin sees nothing inside a project (BR-29) | `project_permissions` rows | `PermissionsTest.everyRouteRefusesWhoeverLacksItsPermissionAndOpensOnceItIsTicked`, `PermissionsTest.everyRouteApprovingProjectsRefusesWhoeverLacksItAndOpensForTheAdmin` |
+| A project is ready as it is made, with no item (redix-api #193 R34); approving adds the five fixed columns (#196 R7), the general cash supplier, tells the manager and opens the permissions; a project is decided once (BR-34) | `projects.Create`, `projects.ApproveProject` | `ManageSuppliersTest.anApprovedProjectStartsWithTheGeneralCashSupplier`, `PermissionsTest.whoeverRegistersAProjectHoldsEveryPermissionOfAProjectInIt`, `RegisterAProjectAndApproveItTest.everyDecisionIsInTheHistory` |
+| A rejection says why, once, and each decision is in the History table (AC-52.2) | `projects.RejectProject`, `history.Write` | `RegisterAProjectAndApproveItTest.aRejectionSaysWhy`, `RegisterAProjectAndApproveItTest.aProjectIsDecidedOnce` |
+| A project manager cannot take over the admin | `users.mayChange`, `users.Create` | `ManageUsersTest.someoneWithNoRoleOverALoginCannotChangeIt`, `ManageUsersTest.aManagerCannotChangeSomeoneInAnotherProject`, `ManageUsersTest.aManagerCannotTakeOverTheAdmin`, `AddPeopleToAProjectAndTickTheirPermissionsTest.someoneAlreadyInRedixIsAddedByTheirEmailWithTheirOwnNameAndMobile` |
 
 ## On the web (redix-api #164, #190 R15)
 
@@ -43,7 +43,7 @@ The project menu's «تسجيل مشروع جديد», and a newcomer's empty li
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Registering is a signed-in person's alone (redix-api #190 R15) | `web.site.working` | `TestWeb_R164_R190_R15_RegisterNewProjectIsASignedInPersonsAlone` |
-| A refusal answers the app's words and keeps what was typed | `web.site.register` | `TestWeb_R164_ARefusalAnswersTheFormWithTheAppsWordsAndKeepsWhatWasTyped` |
-| Add and Remove answer the list alone; a blank is not added | `web.site.listed` | `TestWeb_R164_AddAndRemoveAnswerTheListAlone` |
-| A person registers a project they manage, holding no item; a name it may not have is refused in the app's words (UC-006, redix-api #193 R12) | `projects.Create` | `TestWeb_R164_R193_R12_UC006_ASignedInPersonRegistersAProjectTheyManage` |
+| Registering is a signed-in person's alone (redix-api #190 R15) | `web.site.working` | `redixweb.RegisterAProjectTest.signedInTheProjectMenuRegistersAProjectThePersonManages`, `redixweb.RegisterAProjectTest.registerNewProjectOpensItsFormInATabOfItsOwnAndCancelClosesIt` |
+| A refusal answers the app's words and keeps what was typed | `web.site.register` | `redixweb.RegisterAProjectTest.twoUnitsOfOneNameAreRefusedWithTheApisWordsAndWhatWasTypedStays` |
+| Add and Remove answer the list alone; a blank is not added | `web.site.listed` | `redixweb.RegisterAProjectTest.unitsAreAddedOneAtATimeByEnterOrAddAndRemoved` |
+| A person registers a project they manage, holding no item; a name it may not have is refused in the app's words (UC-006, redix-api #193 R12) | `projects.Create` | `redixweb.RegisterAProjectTest.signedInTheProjectMenuRegistersAProjectThePersonManages`, `redixweb.RegisterAProjectTest.aRegistrationWaitsForTheAdminAndItsManagerFollowsItInTheirList` |

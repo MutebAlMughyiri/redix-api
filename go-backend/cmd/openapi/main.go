@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // This command writes internal/apidoc/openapi.json, the OpenAPI document of every route, read from the code by Go's own type checker
-// (redix-api #142 R1): run by go generate in internal/apidoc, and checked against the code by this package's test.
+// (redix-api #142 R1): run by go generate in internal/apidoc.
 package main
 
 import (

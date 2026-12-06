@@ -18,17 +18,17 @@ A notification holds a kind, not text, so its words come from the app in the rea
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Findings row 363: a notification is written and forgotten by its own package alone - `Tell`, `TellOfEntry`, `ForgetEntry` - whichever package tells it; who may be told of an entry stays the entry's rule (#106 R11) | `notifications.Tell`, `notifications.TellOfEntry`, `notifications.ForgetEntry` | the entries', users' and projects' notification tests |
-| AC-20.1, FR-20: sending an entry tells whoever decides, and not who sent it | `entries.tell` | `TestAC20_1_SendingAnEntryTellsWhoeverDecidesAndNotWhoSentIt` |
-| A draft tells nobody; sending it later does | `EntryRecording`, `entries.Routes.submit` | `TestUC036_ADraftTellsNobodyAndSendingItLaterTellsWhoeverDecides` |
-| AC-20.1, FR-20: a decision tells the entry's author | `entries.tell` | `TestAC20_1_ADecisionTellsTheEntrysAuthorAndNobodyOfTheirOwn` |
-| Nobody is told of their own decision | `entries.tell` | `TestAC20_1_ADecisionTellsTheEntrysAuthorAndNobodyOfTheirOwn` |
-| The admin's decision tells the project's manager | `notifications.TellManagers` | `TestR214_TheAdminsDecisionTellsTheManagerAndNamesNoEntryWhileOneAboutAnEntryNamesIt` |
-| Only your own can be marked seen | `notifications.Map` | `TestUC036_MarkingOneReadChangesOnlyYourOwn` |
-| Deleting an entry takes what was told about it | `entries.Delete` | `TestUC036_DeletingAnEntryTakesWhatWasToldAboutIt` |
-| Someone who left a project no longer sees it (BR-33) | `notifications.Map` | `TestBR33_SomeoneWhoLeftAProjectIsNoLongerToldOfIt` |
-| Nobody reads them without signing in | The fallback policy | `TestUC036_NobodyReadsThemWithoutSigningIn` |
-| A notification about an entry names it in a row of its own, and one about the project has none; the database refuses an entry that is not (findings row 214) | `entries.tell`, `notification_entries` | `TestR214_TheAdminsDecisionTellsTheManagerAndNamesNoEntryWhileOneAboutAnEntryNamesIt`, `TestR213_R214_TheDatabaseKeepsANotificationNamingItsProjectAndRefusesWhatIsNot` |
-| A notification names a project the database knows (findings row 213) | The foreign key `notifications.project_id` → `projects.id`, `db/migrations/00001_schema.sql` | `TestR213_R214_TheDatabaseKeepsANotificationNamingItsProjectAndRefusesWhatIsNot` |
+| AC-20.1, FR-20: sending an entry tells whoever decides, and not who sent it | `entries.tell` | `TellPeopleWhatHappenedTest.sendingAnEntryTellsWhoeverDecidesAndNotWhoSentIt` |
+| A draft tells nobody; sending it later does | `EntryRecording`, `entries.Routes.submit` | `TellPeopleWhatHappenedTest.savingADraftTellsNobody`, `TellPeopleWhatHappenedTest.sendingADraftLaterTellsWhoeverDecides` |
+| AC-20.1, FR-20: a decision tells the entry's author | `entries.tell` | `TellPeopleWhatHappenedTest.approvingTellsItsAuthor`, `TellPeopleWhatHappenedTest.rejectingTellsItsAuthor`, `TellPeopleWhatHappenedTest.nobodyIsToldOfTheirOwnDecision` |
+| Nobody is told of their own decision | `entries.tell` | `TellPeopleWhatHappenedTest.approvingTellsItsAuthor`, `TellPeopleWhatHappenedTest.rejectingTellsItsAuthor`, `TellPeopleWhatHappenedTest.nobodyIsToldOfTheirOwnDecision` |
+| The admin's decision tells the project's manager | `notifications.TellManagers` | `TellPeopleWhatHappenedTest.theAdminsDecisionTellsTheManagerOfTheProject` |
+| Only your own can be marked seen | `notifications.Map` | `TellPeopleWhatHappenedTest.markingOneReadChangesOnlyYourOwn` |
+| Deleting an entry takes what was told about it | `entries.Delete` | `TellPeopleWhatHappenedTest.deletingADraftTakesWhatWasToldAboutIt` |
+| Someone who left a project no longer sees it (BR-33) | `notifications.Map` | `TellPeopleWhatHappenedTest.someoneWhoLeftAProjectIsNoLongerToldOfIt` |
+| Nobody reads them without signing in | The fallback policy | `TellPeopleWhatHappenedTest.nobodyReadsThemWithoutSigningIn` |
+| A notification about an entry names it in a row of its own, and one about the project has none; the database refuses an entry that is not (findings row 214) | `entries.tell`, `notification_entries` | `TellPeopleWhatHappenedTest.theAdminsDecisionTellsTheManagerOfTheProject` |
+| A notification names a project the database knows (findings row 213) | The foreign key `notifications.project_id` → `projects.id`, `db/migrations/00001_schema.sql` | - |
 
 ## On the web: Notifications (redix-api #175)
 
@@ -42,6 +42,6 @@ The web's Notifications is the app's bell and screen: Notifications in the top b
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Notifications lists what the person was told as the app's screen, counts the unread in the top bar, and opening one marks it read and brings what it is about in front | `notifications.ListOf`, `notifications.MarkRead`, `web.noticeTabs` | `TestWeb_R175_UC036_NotificationsListWhatThePersonWasToldAsTheAppsScreen` |
-| A notification about an entry opens Entries with the entry in the details panel | `entries.RowOf`, `web.page.details` | `TestWeb_R175_UC036_AnEntrysNotificationOpensItBesideEntries` |
-| A failing database answers 500 | `web.site.openNotification` | `TestWeb_R175_NotificationsAnswerAFailingDatabase` |
+| Notifications lists what the person was told as the app's screen, counts the unread in the top bar, and opening one marks it read and brings what it is about in front | `notifications.ListOf`, `notifications.MarkRead`, `web.noticeTabs` | `redixweb.NotificationsTest.aProjectsApprovalShowsInNotificationsCountedInTheTopBarAndOpeningItBringsTheProjectsHomeInFront` |
+| A notification about an entry opens Entries with the entry in the details panel | `entries.RowOf`, `web.page.details` | - |
+| A failing database answers 500 | `web.site.openNotification` | - |

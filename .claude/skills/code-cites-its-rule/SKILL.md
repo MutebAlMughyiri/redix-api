@@ -26,13 +26,13 @@ A route's handler is a named method of its domain's `Routes`, so its comment say
 
 ## 2. The test name states the rule
 
-A Go test is named for the rule it proves, starting with its number: `TestBR33_APermissionCountsOnlyInTheProjectItWasTickedIn`. Every rule has a positive and a negative case.
+A test in redix-api-automation is named for the rule it proves, its description carrying the rule's number: `aPermissionCountsOnlyInTheProjectItWasTickedIn`, described "... (BR-33)". Every rule has a positive and a negative case.
 
 ## 3. The documents change in the same commit
 
 | Document | What changes |
 | --- | --- |
-| `docs/use-cases/UC-NNN-*.md` | The Endpoints table, and the rule's row in the Rules table: **Rule**, **Enforced by** (the package and function), **Proved by** (the test) |
+| `docs/use-cases/UC-NNN-*.md` | The Endpoints table, and the rule's row in the Rules table: **Rule**, **Enforced by** (the package and function), **Proved by** (the test: `Class.method` of redix-api-automation, `redixweb.Class.method` of redix-web-automation, `-` while none proves it) |
 | `docs/README.md` | The use case's line, when a page is new |
 | `docs/decisions.md` | A dated row when a decision was made |
 | `docs/ARCHITECTURE.md` | A change to the structure |

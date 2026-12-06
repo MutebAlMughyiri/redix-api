@@ -16,5 +16,5 @@
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A sign-out ends this device's tokens, and only this device's, and is in the History table | `auth.Sessions.SignOut`, `access.Gate.SignedIn` | `TestUC062_SigningOutEndsThisSessionOnly` |
-| Signing out needs a session | `access.Gate.SignedIn` | `TestUC062_SigningOutEndsThisSessionOnly`, `TestAC02_1_NoTokenIsAskedToSignIn` |
+| A sign-out ends this device's tokens, and only this device's, and is in the History table | `auth.Sessions.SignOut`, `access.Gate.SignedIn` | `SignOutTest.aSignOutEndsThisDeviceOnly`, `SignOutTest.aSignOutIsInTheHistory` |
+| Signing out needs a session | `access.Gate.SignedIn` | `SignOutTest.aSignOutEndsThisDeviceOnly`, `SignOutTest.aSignOutIsInTheHistory`, `PermissionsTest.noTokenIsAskedToSignInAndATokenThatIsNotValidIsNamedInTheChallenge`, `PermissionsTest.aSessionlessRequestIsUnauthorized` |

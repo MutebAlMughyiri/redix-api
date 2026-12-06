@@ -74,26 +74,26 @@ A session answers `permissions`, what the user holds everywhere.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| The admin holds approving projects from the first start | `auth.SeedAdmin` | `TestBR29_R190_D2_AnEmptyDatabaseGetsItsAdminByTheirEmailWhoMayApproveProjects` |
-| A change in the database counts at the next request (BR-32) | `access.Book.Of` | `TestBR32_AChangeCountsAtTheNextRequestWithNothingToRemember`, `TestBR32_ANewRowGivesAPermissionAtTheNextRequest` |
-| A project someone is inactive in gives him nothing, so every route of it refuses him (redix-api #126) | `access.Book.Of` | `TestR5_EveryRouteOfAProjectSomeoneIsInactiveInRefusesThemAndTheirOtherProjectWorks` |
-| A permission held everywhere reaches every project, and a project that is not there is not found (BR-29) | `access.Access.In` | `TestBR29_ASystemPermissionCountsEverywhere`, `TestBR29_APermissionHeldEverywhereReachesEveryProjectAndAnUnknownOneIsNotFound` |
-| The database refuses an unknown permission, and the admin's in a project (BR-32) | The `CHECK` on `project_permissions.permission`, migration 00009 | `TestBR32_TheDatabaseRefusesAPermissionTheCodeDoesNotKnowAndTheAdminsInAProject` |
-| #184 D1-D3 (the owner, 24 Nov 2026, redix-api #184): whoever manages the users sees every table, whatever is ticked, standing gray on their Permissions with why; a person's capital sight before became ticks of the tables, nobody gaining or losing any. A partner's own table, always theirs, went with partners' logins (redix-api #193 R35) | `access.Access.Sees`, the view `unseen_tables`, migrations 00029 and 00042 | `TestR184_R193_R35_ATableIsTickedForEachPersonButManagersAlwaysSeeIt`, `TestR193_R28_R29_R30_R39_R41_R42_TheMigrationKeepsEveryTableAndEntryWhereItWasAndEveryIssuedFigure`, `TestWeb_R184_ThePermissionsOfAManagerShowTheTablesTheyAlwaysSeeGray` |
-| Every route of a project names a permission, as the API document says | the gates `access.Gate.Needs` and `Changes` | `TestFR03_EveryRouteOfAProjectNeedsAPermission` |
-| Every route refuses whoever lacks its permission and opens once it is held, swept from the API document, a project's routes in the project and the rest everywhere; its own package, `go test ./internal/access`, in seconds | the gates | `TestFR03_EveryRouteRefusesWhoeverLacksItsPermissionAndOpensOnceItIsHeld` |
-| A permission is read by its name, in any case, and nothing else: an unknown name or a number is none | `access.Permission.UnmarshalJSON` | `TestFR03_APermissionIsReadByItsNameAndNothingElse` |
-| Every control the web offers by a permission - each side-menu item and tab of `menuNeeds`, and each button a page grays or leaves out - is usable with it and not without, as the app's own sweep (redix-app findings row 134) | `web.page.offers`, `web.page.may` | `TestWeb_FR03_EveryControlAPermissionGatesIsUsableWithItAndNotWithout` |
-| Every permission gates a control of the web, but reading the project, charging any account and the two capital ticks | the same | `TestWeb_FR03_EveryPermissionGatesAControl` |
-| Add entry opens only for whoever may record entries, as the app's button | `web.menuNeeds` | `TestWeb_FR03_EveryControlAPermissionGatesIsUsableWithItAndNotWithout` |
-| Another project answers 403 (AC-36.1) | `PermissionHandler` | `TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt` |
-| What a user may do follows what is ticked in each project (AC-36.2) | `access.Access.In` | `TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt` |
-| Field and Reader cannot change a project (AC-03.1) | `PermissionHandler` | `TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt` |
-| No session answers 401 (AC-N08) | `PermissionHandler` | `TestBR33_AC03_1_AC36_1_AC36_2_AProjectIsChangedOnlyByWhoeverManagesItAndListedToWhoeverIsInIt` |
-| Whoever registers a project holds all 17 in it (BR-29) | `projects.addWithManager` | `TestUC004_StartingAProjectMakesItsStarterItsManagerWaitingForTheAdmin` |
-| Deleting is its own permission | `entries.Routes.delete` | `TestUC033_ABillNotApprovedIsRemovedLeavingNothingButItsHistory` |
+| The admin holds approving projects from the first start | `auth.SeedAdmin` | `SignInWithACodeSentToTheEmailTest.theFirstUserIsTheAdminFromConfigurationWhoApprovesProjects` |
+| A change in the database counts at the next request (BR-32) | `access.Book.Of` | `PermissionsTest.aNewRowGivesAPermissionAtTheNextRequest` |
+| A project someone is inactive in gives him nothing, so every route of it refuses him (redix-api #126) | `access.Book.Of` | `ManageUsersTest.everyRouteOfAProjectHeIsInactiveInRefusesHimAsForAProjectHeIsNotIn`, `ManageUsersTest.inactiveInOneProjectHeWorksInAnotherWithTheSameSession` |
+| A permission held everywhere reaches every project, and a project that is not there is not found (BR-29) | `access.Access.In` | `PermissionsTest.aPermissionHeldEverywhereReachesEveryProjectAndAnUnknownOneIsNotFound`, `PermissionsTest.theAdminHoldsApprovingProjectsFromTheFirstStart` |
+| The database refuses an unknown permission, and the admin's in a project (BR-32) | The `CHECK` on `project_permissions.permission`, migration 00009 | - |
+| #184 D1-D3 (the owner, 24 Nov 2026, redix-api #184): whoever manages the users sees every table, whatever is ticked, standing gray on their Permissions with why; a person's capital sight before became ticks of the tables, nobody gaining or losing any. A partner's own table, always theirs, went with partners' logins (redix-api #193 R35) | `access.Access.Sees`, the view `unseen_tables`, migrations 00029 and 00042 | `ChooseTheTablesAPersonSeesTest.theTablesListHoldsEveryTableForAManagerAndTheSeenOnesForAnyoneElse`, `ChooseTheTablesAPersonSeesTest.aTableIsOfferedUntilUntickedAndATickBringsItBack` |
+| Every route of a project names a permission, as the API document says | the gates `access.Gate.Needs` and `Changes` | `PermissionsTest.everyRouteOfAProjectNamesAPermission`, `PermissionsTest.everyChangingRouteNamesAPolicy` |
+| Every route refuses whoever lacks its permission and opens once it is held, swept from the API document, a project's routes in the project and the rest everywhere | the gates | `PermissionsTest.everyRouteRefusesWhoeverLacksItsPermissionAndOpensOnceItIsTicked`, `PermissionsTest.everyRouteApprovingProjectsRefusesWhoeverLacksItAndOpensForTheAdmin` |
+| A permission is read by its name, in any case, and nothing else: an unknown name or a number is none | `access.Permission.UnmarshalJSON` | `PermissionsTest.theDatabaseRefusesAPermissionTheCodeDoesNotKnowAndTheAdminsInAProject` |
+| Every control the web offers by a permission - each side-menu item and tab of `menuNeeds`, and each button a page grays or leaves out - is usable with it and not without, as the app's own sweep (redix-app findings row 134) | `web.page.offers`, `web.page.may` | - |
+| Every permission gates a control of the web, but reading the project, charging any account and the two capital ticks | the same | - |
+| Add entry opens only for whoever may record entries, as the app's button | `web.menuNeeds` | - |
+| Another project answers 403 (AC-36.1) | `PermissionHandler` | `ManageProjectsAndUnitsTest.onlyWhoeverManagesTheProjectRenamesAndDeletes`, `AddPeopleToAProjectAndTickTheirPermissionsTest.aUserSeesOnlyTheirProjects` |
+| What a user may do follows what is ticked in each project (AC-36.2) | `access.Access.In` | `ManageProjectsAndUnitsTest.onlyWhoeverManagesTheProjectRenamesAndDeletes`, `AddPeopleToAProjectAndTickTheirPermissionsTest.aUserSeesOnlyTheirProjects` |
+| Field and Reader cannot change a project (AC-03.1) | `PermissionHandler` | `ManageProjectsAndUnitsTest.onlyWhoeverManagesTheProjectRenamesAndDeletes`, `AddPeopleToAProjectAndTickTheirPermissionsTest.aUserSeesOnlyTheirProjects` |
+| No session answers 401 (AC-N08) | `PermissionHandler` | `ManageProjectsAndUnitsTest.onlyWhoeverManagesTheProjectRenamesAndDeletes`, `AddPeopleToAProjectAndTickTheirPermissionsTest.aUserSeesOnlyTheirProjects` |
+| Whoever registers a project holds all 17 in it (BR-29) | `projects.addWithManager` | `ManageProjectsAndUnitsTest.whoeverStartsAProjectManagesIt`, `RegisterAProjectAndApproveItTest.aWaitingProjectGivesNoPermission` |
+| Deleting is its own permission | `entries.Routes.delete` | `EditOrDeleteAnUnapprovedEntryTest.aBillNotApprovedIsDeletedDraftWaitingOrRejectedAndItsHistoryStays`, `EditOrDeleteAnUnapprovedEntryTest.deletingIsAPermissionOfItsOwn` |
 | redix-api #131 D3: the upgrade gives `SeeReports` to everyone in a project, and `GenerateReports` to whoever moved money or saw all capital | .NET's migration `ReportPermissions` | None: .NET's migration of .NET's own data, which Go's `00001_schema.sql` starts from (redix-api #178 D6) |
-| BR-33, NFR-12: a permission counts only in the project it was ticked in, so any number of projects run side by side on one design | `access.Book.Of` | `access_test.TestBR33_APermissionCountsOnlyInTheProjectItWasTickedIn` |
+| BR-33, NFR-12: a permission counts only in the project it was ticked in, so any number of projects run side by side on one design | `access.Book.Of` | `access_test.PermissionsTest.anotherProjectIsForbidden, PermissionsTest.permissionsFollowWhatIsTickedInEachProject |
 
 ## Asking for a change (redix-api #112)
 
@@ -110,13 +110,13 @@ From صلاحياتي a person asks for permissions given and taken away in the 
 
 | Rule | Proven by |
 | --- | --- |
-| #112 R1, R2, R5, R6: asking changes nothing, the managers are told, and the request waits on their list with the person's name | `users.TestR112_APersonAsksAndNothingChangesUntilAManagerDecides` |
-| #112 R4, R6, R11: an approved request is applied as ticking is, what changes nothing is left, and the person is told | `users.TestR112_AnApprovedRequestIsAppliedAsTickingIsAndThePersonIsTold` |
-| #112 R8: a rejection needs its reason, changes nothing, and the person reads it | `users.TestR112_ARejectionCarriesItsReasonAndChangesNothing` |
-| #112 R7: a new request replaces the waiting one, and one is withdrawn | `users.TestR112_ANewRequestReplacesTheWaitingOneAndOneIsWithdrawn` |
-| #112 R10: a request asks only for what changes something, with a reason | `users.TestR112_ARequestAsksOnlyForWhatChangesSomething` |
-| #112 R4, BR-29: the last manager keeps managing users whatever they ask | `users.TestR112_TheLastManagerKeepsManagingUsersWhateverTheyAsk` |
-| Findings row 289 (the owner, 1 Dec 2026): a finished project takes requests as it takes its users, asking, withdrawing, approving and rejecting among them, so who reads it may still change | `users.TestRow289_AFinishedProjectTakesRequestsAsItTakesItsUsers` |
+| #112 R1, R2, R5, R6: asking changes nothing, the managers are told, and the request waits on their list with the person's name | `users.AskForAPermissionChangeTest.askingChangesNothingUntilAManagerDecidesAndTheManagersAreTold |
+| #112 R4, R6, R11: an approved request is applied as ticking is, what changes nothing is left, and the person is told | `users.AskForAPermissionChangeTest.anApprovedRequestIsAppliedAsTickingIsAndThePersonIsTold |
+| #112 R8: a rejection needs its reason, changes nothing, and the person reads it | `users.AskForAPermissionChangeTest.aRejectionNeedsItsReasonAndChangesNothing |
+| #112 R7: a new request replaces the waiting one, and one is withdrawn | `users.AskForAPermissionChangeTest.aNewRequestReplacesTheWaitingOneAndOneCanBeWithdrawn |
+| #112 R10: a request asks only for what changes something, with a reason | `users.AskForAPermissionChangeTest.aRequestAsksOnlyForWhatChangesSomethingWithAReason |
+| #112 R4, BR-29: the last manager keeps managing users whatever they ask | `users.AskForAPermissionChangeTest.theLastManagerKeepsManagingUsersWhateverTheyAsk |
+| Findings row 289 (the owner, 1 Dec 2026): a finished project takes requests as it takes its users, asking, withdrawing, approving and rejecting among them, so who reads it may still change | `users.AskForAPermissionChangeTest.aFinishedProjectTakesRequestsAsItTakesItsUsers |
 
 ## Which tables one sees (redix-api #106)
 
@@ -139,14 +139,14 @@ A manager unticks, for one person in one project, the tables they may not see: a
 
 | Rule | Proven by |
 | --- | --- |
-| #106 R5, R6, R9: an unticked table's entries are neither listed nor found, and nothing changes before anything is unticked | `entries.TestR106_R5_R6_R9_AnUntickedTablesEntriesAreNeitherListedNorFound` |
-| #106 R6, D6: the summary, the balances and the item report count only the tables one sees | `entries.TestR106_R6_TheSummaryTheBalancesAndTheItemReportCountOnlyTheSeenTables` |
-| #106 R7, R12: the periodic report, its files, the contracts' and the VAT statement are for whoever sees every table | `entries.TestR106_R7_R12_TheWholeDocumentsAreForWhoeverSeesEveryTable` |
-| #106 R6, R8, R10, D1: a table is offered until unticked, recording into it is then refused, and ticking it brings it back | `entries.TestR106_R8_R10_ATableIsOfferedUntilUntickedAndATickBringsItBack` |
-| #106 R11: only those who see an entry's table are told of it | `entries.TestR106_R11_OnlyThoseWhoSeeAnEntrysTableAreToldOfIt` |
-| #106 R3, R13: a new person starts unticked from what the form left unticked, and every tick is a History line | `entries.TestR106_R3_R13_ANewPersonStartsUntickedAndEveryChangeIsAHistoryLine` |
-| #106 R4, D9, G2: the tables list holds every table for a manager and the seen ones for anyone else | `entries.TestR106_D9_G2_TheTablesListHoldsEveryTableForAManagerAndTheSeenOnesForAnyoneElse` |
-| #106: every route the sight reaches answers a failing database | `entries.TestR106_EveryRouteTheSightReachesAnswersAFailingDatabase` |
+| #106 R5, R6, R9: an unticked table's entries are neither listed nor found, and nothing changes before anything is unticked | `entries.ChooseTheTablesAPersonSeesTest.anUntickedTablesEntriesAreNeitherListedNorFound` |
+| #106 R6, D6: the summary, the balances and the item report count only the tables one sees | `entries.ChooseTheTablesAPersonSeesTest.theSummaryTheBalancesAndTheItemReportCountOnlyTheTablesOneSees` |
+| #106 R7, R12: the periodic report, its files, the contracts' and the VAT statement are for whoever sees every table | `entries.ChooseTheTablesAPersonSeesTest.theWholeDocumentsAreForWhoeverSeesEveryTable` |
+| #106 R6, R8, R10, D1: a table is offered until unticked, recording into it is then refused, and ticking it brings it back | `entries.ChooseTheTablesAPersonSeesTest.aTableIsOfferedUntilUntickedAndATickBringsItBack` |
+| #106 R11: only those who see an entry's table are told of it | `entries.ChooseTheTablesAPersonSeesTest.onlyThoseWhoSeeAnEntrysTableAreToldOfIt` |
+| #106 R3, R13: a new person starts unticked from what the form left unticked, and every tick is a History line | `entries.ChooseTheTablesAPersonSeesTest.aNewPersonStartsUntickedFromWhatTheFormLeftUnticked` |
+| #106 R4, D9, G2: the tables list holds every table for a manager and the seen ones for anyone else | `entries.ChooseTheTablesAPersonSeesTest.theTablesListHoldsEveryTableForAManagerAndTheSeenOnesForAnyoneElse` |
+| #106: every route the sight reaches answers a failing database | `entries. |
 
 ## On the web: My permissions and Permission requests (redix-api #173)
 
@@ -165,10 +165,10 @@ The web's My permissions is the app's screen in the shell, its item in the side 
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| My permissions shows what the caller holds, read only, searched by name and hint, and says when some tables are not theirs | `web.myPermissionsShown`, `web.permissionTickList`, `web.tableTicks` | `TestWeb_R173_R112_MyPermissionsShowsWhatTheCallerHoldsAsTheAppsScreen` |
-| Ask for permissions asks what changes, with a reason; sent, My permissions says so and shows it waiting; Withdraw takes it back; a finished project takes it too (R1, R8, R10, findings row 289) | `users.Ask`, `users.Withdraw`, `web.site.askingChange` | `TestWeb_R173_R112_AskForPermissionsAndWithdrawAsTheAppsScreens` |
-| Permission requests lists each waiting request; Reject asks a reason; Approve gives what was asked; each decision said by name (R3, R4, R8) | `users.WaitingRequestsOf`, `users.Approve`, `users.Reject` | `TestWeb_R173_R112_PermissionRequestsApproveAndRejectAsTheAppsScreen` |
-| Permission requests is for whoever manages the project's users; a finished project's are decided too (findings row 289); a failing database answers 500 | `web.site.decideRequest`, `web.menuNeeds` | `TestWeb_R173_R112_RequestsAreForWhoeverManagesTheUsers` |
+| My permissions shows what the caller holds, read only, searched by name and hint, and says when some tables are not theirs | `web.myPermissionsShown`, `web.permissionTickList`, `web.tableTicks` | `redixweb.PermissionRequestsTest.askForPermissionsSendsARequestMyPermissionsSaysItWaitsAndWithdrawTakesItBack`, `redixweb.PermissionRequestsTest.aRequestStartsFromWhatThePersonHoldsSoItAsksOnlyForWhatTheyLack` |
+| Ask for permissions asks what changes, with a reason; sent, My permissions says so and shows it waiting; Withdraw takes it back; a finished project takes it too (R1, R8, R10, findings row 289) | `users.Ask`, `users.Withdraw`, `web.site.askingChange` | `redixweb.PermissionRequestsTest.askForPermissionsSendsARequestMyPermissionsSaysItWaitsAndWithdrawTakesItBack` |
+| Permission requests lists each waiting request; Reject asks a reason; Approve gives what was asked; each decision said by name (R3, R4, R8) | `users.WaitingRequestsOf`, `users.Approve`, `users.Reject` | `redixweb.PermissionRequestsTest.aRequestRejectedWithItsReasonIsSaidRejectedOneApprovedChangesThePermissions` |
+| Permission requests is for whoever manages the project's users; a finished project's are decided too (findings row 289); a failing database answers 500 | `web.site.decideRequest`, `web.menuNeeds` | - |
 
 ## Left to later use cases
 

@@ -19,15 +19,15 @@
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Findings row 328 (the owner, 24 Nov 2026): each item counts its approved entries and the tables that hold one, a category its items' entries, as an item's own report counts them, the tables unticked for the caller left out; the side's page shows them beside each name, the web's and the app's | `reports.ItemTotals` | `TestWeb_R171_R193_R32_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport` |
-| AC-34.1: an approval shows at once in the surplus, the pending and the categories | `reports.SummaryOf`, `ItemTotals` | `TestAC34_1_AnApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories` |
-| The summary carries the reconciliation difference once there is one | `reports.SummaryOf` | `TestUC049_TheSummaryCarriesTheReconciliationDifferenceOnceThereIsOne` |
-| UC-063: completion is expenses as a percentage of revenue; everyone sees it and the cost, and nobody types it | `reports.SummaryOf` | `TestUC063_CompletionIsExpensesAsAPercentageOfRevenueEveryoneSeesItAndNobodyTypesIt` |
-| AC-30.1: an item's tables, contracts among them, add up to its total | `entries.ItemReportsOf` | `TestAC30_1_R193_R32_AnItemsTablesItsContractsAmongThemAddUpToItsTotal` |
-| An item of another project is not found (BR-33) | `entries.Routes.itemReportRoute` | `TestBR33_AnItemOfAnotherProjectIsNotFound` |
-| An item's own columns print when they show in reports (FR-41, row 60) | `entries.ItemReportsOf` | `TestFR41_AnItemsOwnColumnsPrintWhenTheyShowInReports` |
-| BR-03, FR-34: a category's total is the sum of its items, the expenses the sum of the categories, and an approval shows at once in the surplus, in what waits and in the categories | `reports.SummaryOf` | `TestAC34_1_AnApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories`, `TestBR03_FR34_AReportsSummaryAddsUpAsTheStatementDoes` |
-| FR-30: an item's report holds each of its tables, contracts among them, adding up to its total | `entries.ItemReportsOf` | `TestAC30_1_R193_R32_AnItemsTablesItsContractsAmongThemAddUpToItsTotal` |
+| Findings row 328 (the owner, 24 Nov 2026): each item counts its approved entries and the tables that hold one, a category its items' entries, as an item's own report counts them, the tables unticked for the caller left out; the side's page shows them beside each name, the web's and the app's | `reports.ItemTotals` | `redixweb.ReportsTest.expensesFoldsOpenOntoItemsAnItemListsItsTablesAndATableOpensAloneWithItsPayments` |
+| AC-34.1: an approval shows at once in the surplus, the pending and the categories | `reports.SummaryOf`, `ItemTotals` | `DashboardFiguresTest.anApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories` |
+| The summary carries the reconciliation difference once there is one | `reports.SummaryOf` | `DashboardFiguresTest.theSummaryCarriesTheReconciliationDifferenceOnceThereIsOne` |
+| UC-063: completion is expenses as a percentage of revenue; everyone sees it and the cost, and nobody types it | `reports.SummaryOf` | `DashboardFiguresTest.completionIsExpensesAsAPercentageOfRevenueEveryoneSeesItAndNobodyTypesIt` |
+| AC-30.1: an item's tables, contracts among them, add up to its total | `entries.ItemReportsOf` | `ItemReportTest.anItemsTablesAndItsContractsAmongThemAddUpToItsTotal` |
+| An item of another project is not found (BR-33) | `entries.Routes.itemReportRoute` | `ItemReportTest.anItemOfAnotherProjectIsNotFound` |
+| An item's own columns print when they show in reports (FR-41, row 60) | `entries.ItemReportsOf` | - |
+| BR-03, FR-34: a category's total is the sum of its items, the expenses the sum of the categories, and an approval shows at once in the surplus, in what waits and in the categories | `reports.SummaryOf` | `DashboardFiguresTest.anApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories`, `IssueANumberedPeriodicReportTest.aReportsSummaryAddsUpAsTheStatementDoes` |
+| FR-30: an item's report holds each of its tables, contracts among them, adding up to its total | `entries.ItemReportsOf` | `ItemReportTest.anItemsTablesAndItsContractsAmongThemAddUpToItsTotal` |
 
 ## On the web: projects and the home (redix-api #165)
 
@@ -41,16 +41,16 @@ The web lands where the app lands: the default project's home, or the list of th
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| With no default project the home lists the person's projects; choosing one opens its home, named in the top bar and the side menu, and keeps it | `web.site.projectOf`, `web.site.chooseProject`, `projects.List` | `TestWeb_R165_WithNoDefaultProjectTheHomeListsTheProjectsAndChoosingOneOpensItsHome` |
-| The default project opens straight into its home (AC-37.1) | `projects.DefaultOf` | `TestWeb_R165_AC37_1_TheDefaultProjectOpensStraightIntoItsHome` |
-| The summary is the app's: the surplus, the totals, what waits, as BR-13 writes money | `reports.SummaryOf`, `statement.Money` | `TestWeb_R165_UC049_TheSummaryIsTheApps`, `TestWeb_R165_AnEmptyProjectShowsNoWaiting` |
-| What waits shows only to whoever may approve it | `web.page.waitsForMe` | `TestWeb_R165_WhatWaitsShowsOnlyToWhoeverMayApprove` |
-| My custody shows each active account I hold | `accounts.ListOf`, `web.site.homeTab` | `TestWeb_R165_MyCustodyShowsWhatIHold` |
-| A project one may not open is not chosen | `web.site.chooseProject` | `TestWeb_R165_AProjectOneMayNotOpenIsNotChosen` |
-| A star makes a project the default, saying so, and a second clears it, as the app's star (AC-37.1) | `projects.SetDefault`, `projects.RemoveDefault`, `web.site.starProject` | `TestWeb_R165_AC37_1_TheStarMakesAProjectTheDefaultAndAgainClearsIt` |
-| The web's home shows the summary always and lists no entries; Add entry opens Add entry for whoever may enter expenses (findings row 306) | `web.home`, `web.page.mayEnterExpenses` | `TestWeb_R306_TheHomeShowsTheSummaryAlwaysAndListsNoEntries` |
-| My account, at the status bar's end, opens My history, Shared settings and Sign out; the status bar is always shown (findings row 306) | `web.statusBar` | `TestWeb_R306_MyAccountInTheStatusBarHoldsMyHistorySharedSettingsAndSignOut` |
-| Settings is a list beside My account's menu, opened on hover or focus, where the app has a screen (findings row 321): the language and the appearance kept in a cookie (#175 D1), switched at once - not the count of the home's entries, the web's home listing none (findings row 306) - My name and mobile, My email with the address the account holds, Registered projects for whoever approves them, the privacy policy and the terms of use the web serves too, each an item of its own, and the version - switching project and the default are the top bar's project list's (findings row 323); who is signed in, My history and Sign out are My account's own | `web.settingsMenu`, `web.site.chooseTheme`, `legal.Privacy`, `legal.Terms` | `TestWeb_R175_R321_SettingsIsAListInMyAccount` |
+| With no default project the home lists the person's projects; choosing one opens its home, named in the top bar and the side menu, and keeps it | `web.site.projectOf`, `web.site.chooseProject`, `projects.List` | `redixweb.ProjectsAndTheHomeTest.withNoDefaultProjectTheHomeListsMyProjectsAndChoosingOneOpensItsHome` |
+| The default project opens straight into its home (AC-37.1) | `projects.DefaultOf` | - |
+| The summary is the app's: the surplus, the totals, what waits, as BR-13 writes money | `reports.SummaryOf`, `statement.Money` | `redixweb.ProjectsAndTheHomeTest.theHomeShowsTheSummaryAlwaysWithNoHideDetails`, `redixweb.ProjectsAndTheHomeTest.revenueAndExpensesShowTheirCategoriesSideBySideAndNothingFolds` |
+| What waits shows only to whoever may approve it | `web.page.waitsForMe` | - |
+| My custody shows each active account I hold | `accounts.ListOf`, `web.site.homeTab` | - |
+| A project one may not open is not chosen | `web.site.chooseProject` | - |
+| A star makes a project the default, saying so, and a second clears it, as the app's star (AC-37.1) | `projects.SetDefault`, `projects.RemoveDefault`, `web.site.starProject` | - |
+| The web's home shows the summary always and lists no entries; Add entry opens Add entry for whoever may enter expenses (findings row 306) | `web.home`, `web.page.mayEnterExpenses` | `redixweb.ProjectsAndTheHomeTest.theHomeListsNoEntriesAndAddEntryStandsGrayForWhoeverMayNotEnterThem`, `redixweb.ProjectsAndTheHomeTest.theHomeShowsTheSummaryAlwaysWithNoHideDetails` |
+| My account, at the status bar's end, opens My history, Shared settings and Sign out; the status bar is always shown (findings row 306) | `web.statusBar` | `redixweb.WorkInTheShellTest.myAccountInTheStatusBarOpensMyHistorySharedSettingsAndSignOut` |
+| Settings is a list beside My account's menu, opened on hover or focus, where the app has a screen (findings row 321): the language and the appearance kept in a cookie (#175 D1), switched at once - not the count of the home's entries, the web's home listing none (findings row 306) - My name and mobile, My email with the address the account holds, Registered projects for whoever approves them, the privacy policy and the terms of use the web serves too, each an item of its own, and the version - switching project and the default are the top bar's project list's (findings row 323); who is signed in, My history and Sign out are My account's own | `web.settingsMenu`, `web.site.chooseTheme`, `legal.Privacy`, `legal.Terms` | `redixweb.WorkInTheShellTest.settingsOpensInATabFromMyAccountAndNoSideMenuItemStandsGray` |
 
 ## On the web: the item reports (redix-api #171)
 
@@ -64,6 +64,6 @@ Reports' Expenses and Revenue open each side's item reports in a tab, laid out a
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Each side's categories with their totals and shares, folding open onto their items, which open their reports; an item's report lists its tables and contracts, each opening alone, overrun said; a contract's report holds that contract alone (UC-050, BR-04); the search keeps a group by its name or its members; a failing database answers 500 | `reports.SummaryOf`, `entries.ItemReportIn`, `entries.ContractReportOf`, `web.searchGroup`, `web.itemReportShown.table` | `TestWeb_R171_R193_R32_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport`, redix-web-automation `ReportsTest` |
-| A table's rows say their values in the columns the item prints, an amount column's as money, and a named table by its name | `web.reportValue`, `entries.TableReport` | `TestWeb_R171_UC050_AReportRowSaysItsValuesByColumnAndANamedTableByName` |
-| An item's report tab is called by its item, and keeps its item, contract or table; a record not in the project is called «البند» | `web.site.recordTitlesOf`, `web.recordTabs` | `TestWeb_R327_AReportTabOpensAgainOnWhatItWasOpenedFor`, `TestWeb_R171_R193_R32_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport` |
+| Each side's categories with their totals and shares, folding open onto their items, which open their reports; an item's report lists its tables and contracts, each opening alone, overrun said; a contract's report holds that contract alone (UC-050, BR-04); the search keeps a group by its name or its members; a failing database answers 500 | `reports.SummaryOf`, `entries.ItemReportIn`, `entries.ContractReportOf`, `web.searchGroup`, `web.itemReportShown.table` | `redixweb.ReportsTest.expensesFoldsOpenOntoItemsAnItemListsItsTablesAndATableOpensAloneWithItsPayments`, redix-web-automation `ReportsTest` |
+| A table's rows say their values in the columns the item prints, an amount column's as money, and a named table by its name | `web.reportValue`, `entries.TableReport` | - |
+| An item's report tab is called by its item, and keeps its item, contract or table; a record not in the project is called «البند» | `web.site.recordTitlesOf`, `web.recordTabs` | `redixweb.ReportsTest.anItemsReportAfterAReloadAndExpensesStillShowsItsItem`, `redixweb.ReportsTest.expensesFoldsOpenOntoItemsAnItemListsItsTablesAndATableOpensAloneWithItsPayments` |

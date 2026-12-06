@@ -54,16 +54,16 @@ One JSON file. The app names it «{project} - أرشيف {yyyy-MM-dd HH.mm}.json
 
 | Rule | Where | Proven by |
 | --- | --- | --- |
-| AC-58.1: an archive is one JSON file of every row of the project's 49 tables as stored, a bill or a PDF as its attachment's row; taking it writes an Archive line in the taker's name | `archive.Routes.archive` | `TestAC58_1_AnArchiveHoldsEveryRowOfTheProjectAndNamesItsFilesAndWhoTookIt` |
-| AC-58.2: a preview answers when and by whom the archive was taken and seven counts now and after, and changes nothing | `archive.Routes.retrieve` | `TestAC58_2_APreviewCountsNowAndAfterAndChangesNothing` |
-| AC-58.3, AC-58.4, AC-58.9: a retrieve makes the 41 tables the archive's again, and keeps History, the issued reports, the entry counter and the members; «سجل المشروع» says it was retrieved | `archive.override`, `archive.tables` | `TestAC58_9_RetrievedTheProjectIsItsArchiveAgainWhileHistoryReportsAndMembersStay` |
-| AC-58.5: a file that is no archive, of a newer release, or naming a person the server lacks is refused, and nothing is saved | `archive.opened`, `archive.broughtUp`, `archive.override` | `TestAC58_5_AnArchiveThatCannotRetrieveIsRefusedAndNothingIsSaved` |
-| AC-58.5, R12: another project's archive is refused, naming that project | `archive.Routes.retrieve` | `TestAC58_5_AnotherProjectsArchiveIsRefusedNamingIt` |
-| AC-58.5, R17: a finished project is archived, never retrieved | `archive.Map` | `TestAC58_5_AFinishedProjectIsArchivedNeverRetrieved` |
-| AC-58.6: an archive of an earlier release is brought up by the server's migrations, every table as it was, and retrieves; one of a release before column sets is refused `archiveDoesNotFit` (redix-api #193 D16) | `db.OpenScratch`, `archive.broughtUp` | `TestAC58_6_R193_D16_AnArchiveOfAReleaseBeforeColumnSetsIsRefusedAndOneSinceIsBroughtUpWithEveryTableAsItWas` |
-| AC-58.7: every table of the database is the project's own, kept, or shared with its reason | `archive.tables`, `archive.shared` | `TestAC58_7_EveryTableOfTheDatabaseIsTheProjectsKeptOrShared` |
-| AC-58.8: without `ManageProjectFiles` neither the archive, the retrieve nor UC-071's export and import answers | `archive.Map`, `projectfile.Map` | `TestAC58_8_WithoutManageProjectFilesNoRouteOfTheProjectsFilesAnswers` |
-| redix-api #141 D1: the database failing at any call of the archive or the retrieve answers 500 and changes nothing | `archive` | `TestAFailingDatabaseAtAnyCallOfTheArchiveOrTheRetrieveAnswers500AndChangesNothing` |
+| AC-58.1: an archive is one JSON file of every row of the project's 49 tables as stored, a bill or a PDF as its attachment's row; taking it writes an Archive line in the taker's name | `archive.Routes.archive` | `ArchiveAndRetrieveAProjectTest.anArchiveHoldsEveryRowOfTheProjectAndNamesWhoTookIt` |
+| AC-58.2: a preview answers when and by whom the archive was taken and seven counts now and after, and changes nothing | `archive.Routes.retrieve` | `ArchiveAndRetrieveAProjectTest.aPreviewCountsWhatTheProjectHoldsNowAndAfterAndChangesNothing` |
+| AC-58.3, AC-58.4, AC-58.9: a retrieve makes the 41 tables the archive's again, and keeps History, the issued reports, the entry counter and the members; «سجل المشروع» says it was retrieved | `archive.override`, `archive.tables` | `ArchiveAndRetrieveAProjectTest.aRetrieveMakesTheProjectItsArchiveAgain`, `ArchiveAndRetrieveAProjectTest.aRetrieveKeepsTheHistoryTheIssuedReportsAndTheMembers` |
+| AC-58.5: a file that is no archive, of a newer release, or naming a person the server lacks is refused, and nothing is saved | `archive.opened`, `archive.broughtUp`, `archive.override` | `ArchiveAndRetrieveAProjectTest.aFileThatIsNoArchiveOrOfANewerReleaseIsRefusedAndNothingIsSaved` |
+| AC-58.5, R12: another project's archive is refused, naming that project | `archive.Routes.retrieve` | `ArchiveAndRetrieveAProjectTest.anotherProjectsArchiveIsRefusedNamingThatProject` |
+| AC-58.5, R17: a finished project is archived, never retrieved | `archive.Map` | `ArchiveAndRetrieveAProjectTest.aFinishedProjectIsArchivedButNeverRetrieved` |
+| AC-58.6: an archive of an earlier release is brought up by the server's migrations, every table as it was, and retrieves; one of a release before column sets is refused `archiveDoesNotFit` (redix-api #193 D16) | `db.OpenScratch`, `archive.broughtUp` | `ArchiveAndRetrieveAProjectTest.anArchiveOfAReleaseBeforeTheProjectsOwnColumnsDoesNotFitAndNothingIsSaved` |
+| AC-58.7: every table of the database is the project's own, kept, or shared with its reason | `archive.tables`, `archive.shared` | - |
+| AC-58.8: without `ManageProjectFiles` neither the archive, the retrieve nor UC-071's export and import answers | `archive.Map`, `projectfile.Map` | `ArchiveAndRetrieveAProjectTest.withoutManageProjectFilesNeitherTheArchiveNorTheRetrieveAnswers` |
+| redix-api #141 D1: the database failing at any call of the archive or the retrieve answers 500 and changes nothing | `archive` | - |
 
 ## On the web: Archive and Retrieve (redix-api #175 D3)
 
@@ -78,4 +78,4 @@ Archive and Retrieve are the app's card buttons as items of the side menu, for w
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Archive hands the archive over with a History line; Retrieve previews an archive, then retrieves it, refusing one that is no archive or another project's, and nothing in a finished project; whoever lacks ManageProjectFiles sees neither (AC-58.1, AC-58.2, AC-58.3, AC-58.5, AC-58.8, R17) | `archive.Take`, `archive.Retrieve` | `TestWeb_R175_UC073_ArchiveHandsTheFileOverAndRetrievePreviewsThenRetrievesIt` |
+| Archive hands the archive over with a History line; Retrieve previews an archive, then retrieves it, refusing one that is no archive or another project's, and nothing in a finished project; whoever lacks ManageProjectFiles sees neither (AC-58.1, AC-58.2, AC-58.3, AC-58.5, AC-58.8, R17) | `archive.Take`, `archive.Retrieve` | `redixweb.ProjectFilesTest.archiveHandsTheProjectsFileOverAndRetrievePreviewsItThenRetrievesIt` |
