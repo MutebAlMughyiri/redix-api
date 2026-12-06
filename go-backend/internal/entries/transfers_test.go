@@ -51,19 +51,6 @@ func (a project) balances() map[string]any {
 	return balances
 }
 
-// shortBy is what the inbox says the waiting entry id is short of, by its account's balance.
-func (a project) shortBy(id string) any {
-	a.t.Helper()
-	_, inbox := a.Ask("GET", a.path+"/entries/pending", ``, a.token)
-	for _, row := range inbox.([]any) {
-		if testapi.Field(row, "id") == id {
-			return testapi.Field(row, "accountShortBy")
-		}
-	}
-	a.t.Fatalf("%s is not in the inbox", id)
-	return nil
-}
-
 // FR-23, AC-23.2, BR-41: a transfer moves money between two accounts at once and never touches the surplus.
 func TestFR23_ATransferMovesMoneyBetweenTwoAccountsAtOnceAndNeverTheSurplus(t *testing.T) {
 	a := approved(t, started)
@@ -78,42 +65,6 @@ func TestFR23_ATransferMovesMoneyBetweenTwoAccountsAtOnceAndNeverTheSurplus(t *t
 	}
 	if got := testapi.Field(a.summary(a.token), "surplus"); got != surplus {
 		t.Errorf("the surplus moved: %v, was %v", got, surplus)
-	}
-}
-
-// R14, R26, D1, AC-23.2, BR-41: a transfer of no amount, of more than two decimals or past what is kept, to the same account, to or from a disabled account or
-// another project's, more than the account holds, or with notes past 1000 characters, is refused; so is one by whoever holds no MoveMoney; and
-// nothing moves. Exactly what the account holds may move.
-func TestR14_R26_D1_ATransferIsRefusedWhereItMayNotMoveAndNothingMoves(t *testing.T) {
-	a := approved(t, started)
-	treasury := a.funded(5000)
-	idle := a.accountNamed("حساب موقوف")
-	a.Ask("POST", a.path+"/accounts/"+idle+"/disable", ``, a.token)
-	other := approved(t, started)
-	_, field := a.member("C", fieldPermissions...)
-	for _, refused := range []struct {
-		from, to string
-		amount   any
-		notes    string
-		code     string
-	}{
-		{a.account, treasury, 0, "", "invalidAmount"}, {a.account, treasury, -5, "", "invalidAmount"}, {a.account, treasury, 1.234, "", "invalidAmount"},
-		{a.account, treasury, 1000000000000000.99, "", "invalidAmount"}, {a.account, a.account, 10, "", "sameAccount"},
-		{a.account, idle, 10, "", "accountDisabled"}, {idle, a.account, 10, "", "accountDisabled"}, {a.account, other.account, 10, "", "unknownAccount"},
-		{a.account, treasury, 5000.01, "", "insufficientBalance"}, {a.account, treasury, 10, strings.Repeat("م", 1001), "invalidNotes"},
-	} {
-		if code, answer := a.transfer(refused.from, refused.to, refused.amount, refused.notes, a.token); code != 400 || testapi.Field(answer, "code") != refused.code {
-			t.Errorf("%v %v: %d %v, want %s", refused.amount, refused.notes != "", code, answer, refused.code)
-		}
-	}
-	if code, _ := a.transfer(a.account, treasury, 10, "", field); code != 403 {
-		t.Errorf("without MoveMoney: %d", code)
-	}
-	if balances := a.balances(); balances[a.account] != 5000.0 || balances[treasury] != 0.0 {
-		t.Errorf("something moved: %v", balances)
-	}
-	if code, answer := a.transfer(a.account, treasury, 5000, strings.Repeat("م", 1000), a.token); code != 200 {
-		t.Errorf("exactly what it holds: %d %v", code, answer)
 	}
 }
 
@@ -164,83 +115,5 @@ func TestR21_TransfersAndAccountChangesAreInTheHistory(t *testing.T) {
 	}
 	if got := a.Count("SELECT count(*) FROM history WHERE table_name = 'Accounts' AND record_id = ?", treasury); got != 3 {
 		t.Errorf("the account's History lines, added, disabled and enabled: %d", got)
-	}
-}
-
-// R2, R4, AC-22.4, BR-40: a balance moves with approved entries by their sign, never with a draft or one waiting; nothing blocks an entry above its account's
-// balance, which then goes below zero.
-func TestR2_R4_ABalanceMovesOnlyWithApprovedEntriesAndMayGoBelowZero(t *testing.T) {
-	a := approved(t, started)
-	a.funded(1000)
-	a.sent(a.item, a.table, 300)
-	a.Ask("POST", a.path+"/entries", a.purchase(uuid.NewString(), 70, false, ""), a.token)
-	if got := a.balances()[a.account]; got != 1000.0 {
-		t.Errorf("with a draft and one waiting: %v", got)
-	}
-	a.approve(a.sent(a.item, a.table, 1500))
-	if got := a.balances()[a.account]; got != -500.0 {
-		t.Errorf("after an expense above the balance: %v", got)
-	}
-}
-
-// R5, R6, D6, AC-22.4, BR-40: the inbox says how much more what waits to leave an entry's account takes than the account holds - the whole gap, on each entry
-// waiting on it - and nothing while it fits; money coming in is never short; what waits on another account is not counted; one transfer of the
-// whole gap clears every note.
-func TestR5_D6_TheInboxSaysByHowMuchWhatWaitsIsShortOfItsAccount(t *testing.T) {
-	a := approved(t, started)
-	treasury := a.funded(1000)
-	sale, table := a.sale()
-	toTreasury := uuid.NewString()
-	a.Ask("POST", a.path+"/entries", strings.Replace(a.entryBody(toTreasury, sale, table, 500, true, nil), a.account, treasury, 1), a.token)
-	a.approve(toTreasury)
-	covered := a.sent(a.item, a.table, 400)
-	if got := a.shortBy(covered); got != 0.0 {
-		t.Errorf("one its account covers: %v", got)
-	}
-	first, second := a.sent(a.item, a.table, 300), a.sent(a.item, a.table, 600)
-	coming := a.sent(sale, table, 9000)
-	elsewhere := uuid.NewString()
-	a.Ask("POST", a.path+"/entries", strings.Replace(a.purchase(elsewhere, 50, true, ""), a.account, treasury, 1), a.token)
-	for id, want := range map[string]float64{covered: 300, first: 300, second: 300, coming: 0, elsewhere: 0} {
-		if got := a.shortBy(id); got != want {
-			t.Errorf("%s short by %v, want %v", id, got, want)
-		}
-	}
-	if code, answer := a.transfer(treasury, a.account, 300, "", a.token); code != 200 {
-		t.Fatalf("the whole gap: %d %v", code, answer)
-	}
-	for _, id := range []string{covered, first, second} {
-		if got := a.shortBy(id); got != 0.0 {
-			t.Errorf("%s still short after the gap moved in: %v", id, got)
-		}
-	}
-	a.approve(covered, first, second)
-	if balances := a.balances(); balances[a.account] != 0.0 || balances[treasury] != 200.0 {
-		t.Errorf("both balances after the approval: %v", balances)
-	}
-}
-
-// R16: the entries list carries a waiting entry's shortfall on its line, a draft counting itself with what waits, and forgets it once the
-// entry is approved.
-func TestR16_TheEntriesListCarriesTheShortfallADraftCountsItselfAndApprovalForgetsIt(t *testing.T) {
-	a := approved(t, started)
-	a.funded(100)
-	waiting := a.sent(a.item, a.table, 150)
-	draft := uuid.NewString()
-	a.Ask("POST", a.path+"/entries", a.purchase(draft, 20, false, ""), a.token)
-	shortOnTheList := func() map[string]any {
-		_, rows := a.Ask("GET", a.path+"/entries", ``, a.token)
-		short := map[string]any{}
-		for _, row := range rows.([]any) {
-			short[testapi.Field(row, "id").(string)] = testapi.Field(row, "accountShortBy")
-		}
-		return short
-	}
-	if short := shortOnTheList(); short[waiting] != 50.0 || short[draft] != 70.0 {
-		t.Errorf("waiting: %v", short)
-	}
-	a.approve(waiting)
-	if short := shortOnTheList(); short[waiting] != 0.0 || short[draft] != 70.0 {
-		t.Errorf("approved: %v", short)
 	}
 }

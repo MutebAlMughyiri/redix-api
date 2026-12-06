@@ -5,7 +5,6 @@ package entries_test
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
@@ -41,52 +40,6 @@ func TestUC028_ADraftWithItsFileIsSentAndIsPending(t *testing.T) {
 	}
 }
 
-// UC-028: an entry sent already, waiting or approved, is refused entryNotSubmittable.
-func TestUC028_AnEntryAlreadySentCannotBeSentAgain(t *testing.T) {
-	a := approved(t, started)
-	waiting, approved := a.sent(a.item, a.table, 200), a.sent(a.item, a.table, 200)
-	a.approve(approved)
-	for _, id := range []string{waiting, approved} {
-		if code, answer := a.submitted(id, a.token); code != 409 || testapi.Field(answer, "code") != "entryNotSubmittable" {
-			t.Errorf("sent again: %d %v", code, answer)
-		}
-	}
-}
-
-// BR-33, AC-04.1: another project's entry is not found through its own route, someone outside the project is refused, and a finished project
-// sends nothing.
-func TestBR33_AC04_1_AnEntryOfAnotherProjectIsNotFoundSomeoneOutsideIsRefusedAndAFinishedProjectSendsNothing(t *testing.T) {
-	a := approved(t, started)
-	other := approved(t, started)
-	ours := a.draftOf(a.token, 200, nil)
-	theirs := other.draftOf(other.token, 200, nil)
-	if code, _ := a.submitted(theirs, a.token); code != 404 {
-		t.Errorf("another project's entry: %d", code)
-	}
-	_, outsider := a.Person("outsider")
-	if code, _ := a.submitted(ours, outsider); code != 403 {
-		t.Errorf("someone outside: %d", code)
-	}
-	if code, answer := a.Ask("POST", a.path+"/close", ``, a.token); code != 200 {
-		t.Fatalf("close: %d %v", code, answer)
-	}
-	if code, answer := a.submitted(ours, a.token); code != 409 || testapi.Field(answer, "code") != "projectFinished" {
-		t.Errorf("a finished project: %d %v", code, answer)
-	}
-}
-
-// UC-028, redix-api #193 R22: a draft read back answers the table it is in and what its columns hold, its supplier among them.
-func TestUC028_R193_R22_ReadingADraftAnswersItsTableAndWhatItsColumnsHold(t *testing.T) {
-	a := approved(t, started)
-	_, supplier := a.Ask("POST", a.path+"/suppliers", `{"name":"شركة النخيل"}`, a.token)
-	id := a.draftOf(a.token, 1150, map[string]any{"description": "أسمنت", "supplierId": testapi.Field(supplier, "id")})
-	_, read := a.Ask("GET", a.path+"/entries/"+id, ``, a.token)
-	if testapi.Field(read, "itemId") != a.item || testapi.Field(read, "tableId") != a.table || testapi.Field(read, "isOutsideContract") != false ||
-		testapi.Field(testapi.Field(read, "entry"), "supplierId") != testapi.Field(supplier, "id") {
-		t.Errorf("the draft read back: %v", read)
-	}
-}
-
 // FR-41: sending names every required column left empty, as entryIncomplete; what a draft holds is what answers its columns.
 func TestFR41_EveryRequiredColumnLeftEmptyIsNamedAndWhatADraftHoldsAnswersIt(t *testing.T) {
 	a := approved(t, started)
@@ -102,76 +55,6 @@ func TestFR41_EveryRequiredColumnLeftEmptyIsNamedAndWhatADraftHoldsAnswersIt(t *
 	held := a.draftOf(a.token, 200, map[string]any{"description": "أسمنت", "columnValues": map[string]string{key: "أبيض"}})
 	if code, answer := a.submitted(held, a.token); code != 200 {
 		t.Errorf("a draft holding them: %d %v", code, answer)
-	}
-}
-
-// FR-21: sending is a History line; a refused sending is not.
-func TestFR21_SendingIsInTheHistoryAndARefusalIsNot(t *testing.T) {
-	a := approved(t, started)
-	a.descriptionRequired()
-	refused, sent := a.draftOf(a.token, 200, nil), a.draftOf(a.token, 200, map[string]any{"description": "أسمنت"})
-	if code, _ := a.submitted(refused, a.token); code != 400 {
-		t.Fatalf("an empty draft sent: %d", code)
-	}
-	if code, answer := a.submitted(sent, a.token); code != 200 {
-		t.Fatalf("send: %d %v", code, answer)
-	}
-	for id, want := range map[string]int{refused: 0, sent: 1} {
-		if got := a.Count(`SELECT count(*) FROM history WHERE table_name = 'Entries' AND record_id = ? AND action = 'Submit'`, id); got != want {
-			t.Errorf("Submit lines of %s: %d, want %d", id, got, want)
-		}
-	}
-}
-
-// UC-028: whoever holds no RecordEntries cannot send an entry; the field sends their own and not another's; Finance sends anyone's rejected
-// entry, but not a draft of someone else's.
-func TestUC028_WhoSendsWhichEntry(t *testing.T) {
-	a := approved(t, started)
-	_, reader := a.member("A", "ReadProject", "SeeReports")
-	_, managing := a.member("B", "ReadProject", "ManageUsers", "SeeReports", "GenerateReports")
-	_, field := a.member("C", fieldPermissions...)
-	_, other := a.member("D", fieldPermissions...)
-	draft := a.draftOf(field, 200, nil)
-	for who, token := range map[string]string{"whoever only reads": reader, "whoever manages users": managing, "another of the field": other,
-		"Finance, a draft not theirs": a.token} {
-		if code, _ := a.submitted(draft, token); code != 403 {
-			t.Errorf("%s: %d", who, code)
-		}
-	}
-	if code, answer := a.submitted(draft, field); code != 200 {
-		t.Fatalf("the field's own: %d %v", code, answer)
-	}
-	if code, answer := a.Ask("POST", a.path+"/entries/"+draft+"/reject", `{"reason":"ناقص"}`, a.token); code != 200 {
-		t.Fatalf("reject: %d %v", code, answer)
-	}
-	if code, answer := a.submitted(draft, a.token); code != 200 || !strings.Contains(testapi.Field(testapi.Field(answer, "entry"), "status").(string), "pending") {
-		t.Errorf("Finance sends the rejected entry: %d %v", code, answer)
-	}
-}
-
-// D16: a contractor's payment kept as a draft is sent with or without its receipt, and waits on its contract.
-func TestD16_ADraftContractorPaymentIsSentWithOrWithoutItsReceiptAndWaitsOnItsContract(t *testing.T) {
-	a := approved(t, started)
-	contract := a.contractOf("مؤسسة الإتقان", 1000)
-	var ids []string
-	for _, receipt := range []string{a.kept("receipt.pdf"), ""} {
-		id := uuid.NewString()
-		fields := map[string]any{}
-		if receipt != "" {
-			fields["attachmentId"] = receipt
-		}
-		if code, answer := a.Ask("POST", a.path+"/entries", a.paymentBody(id, contract, 300, false, fields), a.token); code != 201 {
-			t.Fatalf("payment draft: %d %v", code, answer)
-		}
-		ids = append(ids, id)
-	}
-	for _, id := range ids {
-		if code, answer := a.submitted(id, a.token); code != 200 {
-			t.Errorf("sent: %d %v", code, answer)
-		}
-	}
-	if _, contracts := a.Ask("GET", a.path+"/contracts", ``, a.token); testapi.Field(contracts.([]any)[0], "pending") != 600.0 {
-		t.Errorf("the contract waits on: %v", contracts)
 	}
 }
 

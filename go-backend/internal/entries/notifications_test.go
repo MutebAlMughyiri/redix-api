@@ -51,61 +51,6 @@ func (a project) fieldEntry(token string, submit bool) string {
 	return id
 }
 
-// AC-20.1, FR-20: sending an entry tells whoever decides, naming it, and not who sent it nor someone who only reads.
-func TestAC20_1_SendingAnEntryTellsWhoeverDecidesAndNotWhoSentIt(t *testing.T) {
-	a := approved(t, started)
-	_, reader := a.member("B", "ReadProject", "SeeReports")
-	_, field := a.member("C", fieldPermissions...)
-	entry := a.fieldEntry(field, true)
-	if notes := a.toldOfEntries(a.token); len(notes) != 1 || notes[0]["kind"] != "entrySubmitted" || notes[0]["entryId"] != entry {
-		t.Errorf("whoever decides: %v", notes)
-	}
-	if notes := a.told(field); len(notes) != 0 {
-		t.Errorf("who sent it: %v", notes)
-	}
-	if notes := a.told(reader); len(notes) != 0 {
-		t.Errorf("who only reads: %v", notes)
-	}
-}
-
-// UC-036: a draft tells nobody; sending it later tells whoever decides.
-func TestUC036_ADraftTellsNobodyAndSendingItLaterTellsWhoeverDecides(t *testing.T) {
-	a := approved(t, started)
-	_, field := a.member("C", fieldPermissions...)
-	draft := a.fieldEntry(field, false)
-	if notes := a.toldOfEntries(a.token); len(notes) != 0 {
-		t.Errorf("a draft told: %v", notes)
-	}
-	if code, answer := a.Ask("POST", a.path+"/entries/"+draft+"/submit", ``, field); code != 200 {
-		t.Fatalf("submit: %d %v", code, answer)
-	}
-	if notes := a.toldOfEntries(a.token); len(notes) != 1 || notes[0]["kind"] != "entrySubmitted" {
-		t.Errorf("sent later: %v", notes)
-	}
-}
-
-// AC-20.1, FR-20: a decision tells the entry's author, approving and rejecting alike; nobody is told of their own.
-func TestAC20_1_ADecisionTellsTheEntrysAuthorAndNobodyOfTheirOwn(t *testing.T) {
-	a := approved(t, started)
-	_, field := a.member("C", fieldPermissions...)
-	approved, rejected := a.fieldEntry(field, true), a.fieldEntry(field, true)
-	a.approve(approved)
-	if code, answer := a.Ask("POST", a.path+"/entries/"+rejected+"/reject", `{"reason":"ناقص"}`, a.token); code != 200 {
-		t.Fatalf("reject: %d %v", code, answer)
-	}
-	notes := a.told(field)
-	if len(notes) != 2 || notes[0]["kind"] != "entryRejected" || notes[0]["entryId"] != rejected || notes[1]["kind"] != "entryApproved" || notes[1]["entryId"] != approved {
-		t.Errorf("the author: %v", notes)
-	}
-	own := a.sent(a.item, a.table, 300)
-	a.approve(own)
-	for _, note := range a.told(a.token) {
-		if note["entryId"] == own && note["kind"] != "entrySubmitted" {
-			t.Errorf("told of their own decision: %v", note)
-		}
-	}
-}
-
 // UC-036: only one's own notification can be marked seen.
 func TestUC036_MarkingOneReadChangesOnlyYourOwn(t *testing.T) {
 	a := approved(t, started)
@@ -124,45 +69,6 @@ func TestUC036_MarkingOneReadChangesOnlyYourOwn(t *testing.T) {
 	}
 	if a.toldOfEntries(a.token)[0]["isRead"] != true {
 		t.Error("not marked")
-	}
-}
-
-// UC-036: deleting an entry takes what was told about it, from everyone.
-func TestUC036_DeletingAnEntryTakesWhatWasToldAboutIt(t *testing.T) {
-	a := approved(t, started)
-	_, field := a.member("C", fieldPermissions...)
-	entry := a.fieldEntry(field, true)
-	if code, answer := a.Ask("POST", a.path+"/entries/"+entry+"/reject", `{"reason":"ناقص"}`, a.token); code != 200 {
-		t.Fatalf("reject: %d %v", code, answer)
-	}
-	if code, answer := a.Ask("DELETE", a.path+"/entries/"+entry, ``, field); code != 200 {
-		t.Fatalf("delete: %d %v", code, answer)
-	}
-	if notes, theirs := a.toldOfEntries(a.token), a.toldOfEntries(field); len(notes) != 0 || len(theirs) != 0 {
-		t.Errorf("left after the delete: %v, %v", notes, theirs)
-	}
-}
-
-// BR-33: someone who left a project is no longer shown what they were told of it.
-func TestBR33_SomeoneWhoLeftAProjectIsNoLongerToldOfIt(t *testing.T) {
-	a := approved(t, started)
-	decider, deciding := a.member("B", "ReadProject", "ApproveEntries")
-	_, field := a.member("C", fieldPermissions...)
-	a.fieldEntry(field, true)
-	if notes := a.told(deciding); len(notes) != 1 {
-		t.Fatalf("before leaving: %v", notes)
-	}
-	a.Exec("DELETE FROM project_permissions WHERE user_id = ?", decider)
-	if notes := a.told(deciding); len(notes) != 0 {
-		t.Errorf("after leaving: %v", notes)
-	}
-}
-
-// UC-036: nobody reads notifications without signing in.
-func TestUC036_NobodyReadsThemWithoutSigningIn(t *testing.T) {
-	a := approved(t, started)
-	if code, _ := a.Ask("GET", "/notifications", ``, ""); code != 401 {
-		t.Errorf("unsigned: %d", code)
 	}
 }
 

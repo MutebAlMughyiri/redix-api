@@ -25,14 +25,14 @@ Tests are in `internal/entries/credit_note_test.go`, beside `simple_expense_test
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | AC-14.2, D4: a credit note is a negative total of its own that takes from the item | `entries.amountOf` | `TestAC14_2_D4_ACreditNoteIsANegativeTotalOfItsOwnThatTakesFromTheItem` |
-| A purchase's movement type decides its total's direction, and every entry says it (redix-api #193 R47, R48) | `entries.amountOf` | `TestR193_R47_R48_TheMovementTypeDecidesTheTotalsDirectionAndEveryEntrySaysIt` |
+| A purchase's movement type decides its total's direction, and every entry says it (redix-api #193 R47, R48) | `entries.amountOf` | `RecordACreditNoteOrADeductionTest.theMovementTypeDecidesTheTotalsDirection`, `RecordAPurchaseExpenseTest.anEntryWithNoMovementTypeIsRefused` |
 | A list's choice, as «مرتجع» of «نوع القيد», moves no amount (redix-api #193 R49) | `structure.Column.Accepts` | `TestR193_R49_R4_AListsChoiceMovesNoAmountAndOneNotOfferedIsRefused` |
 | The sign of the choice taken decides the total's direction. **Retired by redix-api #193 R49**, read the two rows above | | |
-| D4: a credit note needs no bill and is held to no bill's total | `entries.refusalOfTyped` | `TestD4_ACreditNoteNeedsNoBillIsHeldToNoneAndIsApprovedAlone` |
-| D4: a credit note is approved alone, wherever its bill stands | `entries.Routes.approve` | `TestD4_ACreditNoteNeedsNoBillIsHeldToNoneAndIsApprovedAlone` |
-| D4: what a credit note could return is no longer asked | No route | `TestD4_ACreditNoteNeedsNoBillIsHeldToNoneAndIsApprovedAlone` |
+| D4: a credit note needs no bill and is held to no bill's total | `entries.refusalOfTyped` | `RecordACreditNoteOrADeductionTest.aCreditNoteNeedsNoBillAndIsNotHeldToWhatAnyBillCounted`, `RecordACreditNoteOrADeductionTest.aCreditNoteIsApprovedAloneWhereverItsBillStands`, `RecordACreditNoteOrADeductionTest.whatACreditNoteCouldReturnIsNoLongerAsked` |
+| D4: a credit note is approved alone, wherever its bill stands | `entries.Routes.approve` | `RecordACreditNoteOrADeductionTest.aCreditNoteNeedsNoBillAndIsNotHeldToWhatAnyBillCounted`, `RecordACreditNoteOrADeductionTest.aCreditNoteIsApprovedAloneWhereverItsBillStands`, `RecordACreditNoteOrADeductionTest.whatACreditNoteCouldReturnIsNoLongerAsked` |
+| D4: what a credit note could return is no longer asked | No route | `RecordACreditNoteOrADeductionTest.aCreditNoteNeedsNoBillAndIsNotHeldToWhatAnyBillCounted`, `RecordACreditNoteOrADeductionTest.aCreditNoteIsApprovedAloneWhereverItsBillStands`, `RecordACreditNoteOrADeductionTest.whatACreditNoteCouldReturnIsNoLongerAsked` |
 | A credit note is typed as a plain amount | `entries.refusalOfTyped` | `TestAC14_2_D4_ACreditNoteIsANegativeTotalOfItsOwnThatTakesFromTheItem` |
-| AC-14.1: a deduction of 136 reduces the item total and says why in its description | `EntryRecording` | `TestAC14_1_ADeductionOf136ReducesTheItemTotalAndSaysWhy` |
-| AC-04.1: a finished project records no credit note | `ProjectChanges` | `TestAC04_1_AFinishedProjectRecordsNoCreditNote` |
+| AC-14.1: a deduction of 136 reduces the item total and says why in its description | `EntryRecording` | `RecordACreditNoteOrADeductionTest.aDeductionOf136ReducesTheItemTotalAndSaysWhyInItsNotes` |
+| AC-04.1: a finished project records no credit note | `ProjectChanges` | `RecordACreditNoteOrADeductionTest.aFinishedProjectRecordsNoCreditNote` |
 
-D14, a deduction saying why in its description, is proved in `TestD14_ADeductionSaysWhyInItsDescription`. The checks that went with the bill, `creditNoteNeedsOriginal`, `unknownOriginalInvoice`, `creditNoteAboveOriginal` and `originalNotApproved`, are recorded in redix-api #107 "Review every validation: decide which checks stay".
+D14, a deduction saying why in its description, is proved in `RecordAPurchaseExpenseTest.aDeductionSaysWhyInItsNotes`. The checks that went with the bill, `creditNoteNeedsOriginal`, `unknownOriginalInvoice`, `creditNoteAboveOriginal` and `originalNotApproved`, are recorded in redix-api #107 "Review every validation: decide which checks stay".

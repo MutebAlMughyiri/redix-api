@@ -139,13 +139,13 @@ A manager unticks, for one person in one project, the tables they may not see: a
 
 | Rule | Proven by |
 | --- | --- |
-| #106 R5, R6, R9: an unticked table's entries are neither listed nor found, and nothing changes before anything is unticked | `entries.TestR106_R5_R6_R9_AnUntickedTablesEntriesAreNeitherListedNorFound` |
-| #106 R6, D6: the summary, the balances and the item report count only the tables one sees | `entries.TestR106_R6_TheSummaryTheBalancesAndTheItemReportCountOnlyTheSeenTables` |
-| #106 R7, R12: the periodic report, its files, the contracts' and the VAT statement are for whoever sees every table | `entries.TestR106_R7_R12_TheWholeDocumentsAreForWhoeverSeesEveryTable` |
-| #106 R6, R8, R10, D1: a table is offered until unticked, recording into it is then refused, and ticking it brings it back | `entries.TestR106_R8_R10_ATableIsOfferedUntilUntickedAndATickBringsItBack` |
-| #106 R11: only those who see an entry's table are told of it | `entries.TestR106_R11_OnlyThoseWhoSeeAnEntrysTableAreToldOfIt` |
-| #106 R3, R13: a new person starts unticked from what the form left unticked, and every tick is a History line | `entries.TestR106_R3_R13_ANewPersonStartsUntickedAndEveryChangeIsAHistoryLine` |
-| #106 R4, D9, G2: the tables list holds every table for a manager and the seen ones for anyone else | `entries.TestR106_D9_G2_TheTablesListHoldsEveryTableForAManagerAndTheSeenOnesForAnyoneElse` |
+| #106 R5, R6, R9: an unticked table's entries are neither listed nor found, and nothing changes before anything is unticked | `entries.ChooseTheTablesAPersonSeesTest.anUntickedTablesEntriesAreNeitherListedNorFound` |
+| #106 R6, D6: the summary, the balances and the item report count only the tables one sees | `entries.ChooseTheTablesAPersonSeesTest.theSummaryTheBalancesAndTheItemReportCountOnlyTheTablesOneSees` |
+| #106 R7, R12: the periodic report, its files, the contracts' and the VAT statement are for whoever sees every table | `entries.ChooseTheTablesAPersonSeesTest.theWholeDocumentsAreForWhoeverSeesEveryTable` |
+| #106 R6, R8, R10, D1: a table is offered until unticked, recording into it is then refused, and ticking it brings it back | `entries.ChooseTheTablesAPersonSeesTest.aTableIsOfferedUntilUntickedAndATickBringsItBack` |
+| #106 R11: only those who see an entry's table are told of it | `entries.ChooseTheTablesAPersonSeesTest.onlyThoseWhoSeeAnEntrysTableAreToldOfIt` |
+| #106 R3, R13: a new person starts unticked from what the form left unticked, and every tick is a History line | `entries.ChooseTheTablesAPersonSeesTest.aNewPersonStartsUntickedFromWhatTheFormLeftUnticked` |
+| #106 R4, D9, G2: the tables list holds every table for a manager and the seen ones for anyone else | `entries.ChooseTheTablesAPersonSeesTest.theTablesListHoldsEveryTableForAManagerAndTheSeenOnesForAnyoneElse` |
 | #106: every route the sight reaches answers a failing database | `entries.TestR106_EveryRouteTheSightReachesAnswersAFailingDatabase` |
 
 ## On the web: My permissions and Permission requests (redix-api #173)

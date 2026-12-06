@@ -18,15 +18,15 @@ A notification holds a kind, not text, so its words come from the app in the rea
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Findings row 363: a notification is written and forgotten by its own package alone - `Tell`, `TellOfEntry`, `ForgetEntry` - whichever package tells it; who may be told of an entry stays the entry's rule (#106 R11) | `notifications.Tell`, `notifications.TellOfEntry`, `notifications.ForgetEntry` | the entries', users' and projects' notification tests |
-| AC-20.1, FR-20: sending an entry tells whoever decides, and not who sent it | `entries.tell` | `TestAC20_1_SendingAnEntryTellsWhoeverDecidesAndNotWhoSentIt` |
-| A draft tells nobody; sending it later does | `EntryRecording`, `entries.Routes.submit` | `TestUC036_ADraftTellsNobodyAndSendingItLaterTellsWhoeverDecides` |
-| AC-20.1, FR-20: a decision tells the entry's author | `entries.tell` | `TestAC20_1_ADecisionTellsTheEntrysAuthorAndNobodyOfTheirOwn` |
-| Nobody is told of their own decision | `entries.tell` | `TestAC20_1_ADecisionTellsTheEntrysAuthorAndNobodyOfTheirOwn` |
+| AC-20.1, FR-20: sending an entry tells whoever decides, and not who sent it | `entries.tell` | `TellPeopleWhatHappenedTest.sendingAnEntryTellsWhoeverDecidesAndNotWhoSentIt` |
+| A draft tells nobody; sending it later does | `EntryRecording`, `entries.Routes.submit` | `TellPeopleWhatHappenedTest.savingADraftTellsNobody`, `TellPeopleWhatHappenedTest.sendingADraftLaterTellsWhoeverDecides` |
+| AC-20.1, FR-20: a decision tells the entry's author | `entries.tell` | `TellPeopleWhatHappenedTest.approvingTellsItsAuthor`, `TellPeopleWhatHappenedTest.rejectingTellsItsAuthor`, `TellPeopleWhatHappenedTest.nobodyIsToldOfTheirOwnDecision` |
+| Nobody is told of their own decision | `entries.tell` | `TellPeopleWhatHappenedTest.approvingTellsItsAuthor`, `TellPeopleWhatHappenedTest.rejectingTellsItsAuthor`, `TellPeopleWhatHappenedTest.nobodyIsToldOfTheirOwnDecision` |
 | The admin's decision tells the project's manager | `notifications.TellManagers` | `TestR214_TheAdminsDecisionTellsTheManagerAndNamesNoEntryWhileOneAboutAnEntryNamesIt` |
 | Only your own can be marked seen | `notifications.Map` | `TestUC036_MarkingOneReadChangesOnlyYourOwn` |
-| Deleting an entry takes what was told about it | `entries.Delete` | `TestUC036_DeletingAnEntryTakesWhatWasToldAboutIt` |
-| Someone who left a project no longer sees it (BR-33) | `notifications.Map` | `TestBR33_SomeoneWhoLeftAProjectIsNoLongerToldOfIt` |
-| Nobody reads them without signing in | The fallback policy | `TestUC036_NobodyReadsThemWithoutSigningIn` |
+| Deleting an entry takes what was told about it | `entries.Delete` | `TellPeopleWhatHappenedTest.deletingADraftTakesWhatWasToldAboutIt` |
+| Someone who left a project no longer sees it (BR-33) | `notifications.Map` | `TellPeopleWhatHappenedTest.someoneWhoLeftAProjectIsNoLongerToldOfIt` |
+| Nobody reads them without signing in | The fallback policy | `TellPeopleWhatHappenedTest.nobodyReadsThemWithoutSigningIn` |
 | A notification about an entry names it in a row of its own, and one about the project has none; the database refuses an entry that is not (findings row 214) | `entries.tell`, `notification_entries` | `TestR214_TheAdminsDecisionTellsTheManagerAndNamesNoEntryWhileOneAboutAnEntryNamesIt`, `TestR213_R214_TheDatabaseKeepsANotificationNamingItsProjectAndRefusesWhatIsNot` |
 | A notification names a project the database knows (findings row 213) | The foreign key `notifications.project_id` → `projects.id`, `db/migrations/00001_schema.sql` | `TestR213_R214_TheDatabaseKeepsANotificationNamingItsProjectAndRefusesWhatIsNot` |
 

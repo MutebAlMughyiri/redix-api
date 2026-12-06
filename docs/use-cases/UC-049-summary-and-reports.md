@@ -20,14 +20,14 @@
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Findings row 328 (the owner, 24 Nov 2026): each item counts its approved entries and the tables that hold one, a category its items' entries, as an item's own report counts them, the tables unticked for the caller left out; the side's page shows them beside each name, the web's and the app's | `reports.ItemTotals` | `TestWeb_R171_R193_R32_UC050_EachSidesItemReportsAndAnItemsOrAContractsReport` |
-| AC-34.1: an approval shows at once in the surplus, the pending and the categories | `reports.SummaryOf`, `ItemTotals` | `TestAC34_1_AnApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories` |
+| AC-34.1: an approval shows at once in the surplus, the pending and the categories | `reports.SummaryOf`, `ItemTotals` | `DashboardFiguresTest.anApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories` |
 | The summary carries the reconciliation difference once there is one | `reports.SummaryOf` | `TestUC049_TheSummaryCarriesTheReconciliationDifferenceOnceThereIsOne` |
-| UC-063: completion is expenses as a percentage of revenue; everyone sees it and the cost, and nobody types it | `reports.SummaryOf` | `TestUC063_CompletionIsExpensesAsAPercentageOfRevenueEveryoneSeesItAndNobodyTypesIt` |
-| AC-30.1: an item's tables, contracts among them, add up to its total | `entries.ItemReportsOf` | `TestAC30_1_R193_R32_AnItemsTablesItsContractsAmongThemAddUpToItsTotal` |
-| An item of another project is not found (BR-33) | `entries.Routes.itemReportRoute` | `TestBR33_AnItemOfAnotherProjectIsNotFound` |
+| UC-063: completion is expenses as a percentage of revenue; everyone sees it and the cost, and nobody types it | `reports.SummaryOf` | `DashboardFiguresTest.completionIsExpensesAsAPercentageOfRevenueEveryoneSeesItAndNobodyTypesIt` |
+| AC-30.1: an item's tables, contracts among them, add up to its total | `entries.ItemReportsOf` | `ItemReportTest.anItemsTablesAndItsContractsAmongThemAddUpToItsTotal` |
+| An item of another project is not found (BR-33) | `entries.Routes.itemReportRoute` | `ItemReportTest.anItemOfAnotherProjectIsNotFound` |
 | An item's own columns print when they show in reports (FR-41, row 60) | `entries.ItemReportsOf` | `TestFR41_AnItemsOwnColumnsPrintWhenTheyShowInReports` |
-| BR-03, FR-34: a category's total is the sum of its items, the expenses the sum of the categories, and an approval shows at once in the surplus, in what waits and in the categories | `reports.SummaryOf` | `TestAC34_1_AnApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories`, `TestBR03_FR34_AReportsSummaryAddsUpAsTheStatementDoes` |
-| FR-30: an item's report holds each of its tables, contracts among them, adding up to its total | `entries.ItemReportsOf` | `TestAC30_1_R193_R32_AnItemsTablesItsContractsAmongThemAddUpToItsTotal` |
+| BR-03, FR-34: a category's total is the sum of its items, the expenses the sum of the categories, and an approval shows at once in the surplus, in what waits and in the categories | `reports.SummaryOf` | `DashboardFiguresTest.anApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories`, `TestBR03_FR34_AReportsSummaryAddsUpAsTheStatementDoes` |
+| FR-30: an item's report holds each of its tables, contracts among them, adding up to its total | `entries.ItemReportsOf` | `ItemReportTest.anItemsTablesAndItsContractsAmongThemAddUpToItsTotal` |
 
 ## On the web: projects and the home (redix-api #165)
 

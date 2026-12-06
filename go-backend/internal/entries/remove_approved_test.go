@@ -61,33 +61,6 @@ func TestAC50_1_WhoeverHoldsTheRemovalRemovesAnApprovedEntrySoftlyAndTheHistoryS
 	}
 }
 
-// AC-50.1, D1: without the removal an approved entry stays, whatever else one holds, the manager's every other permission included; nobody holds
-// the removal until it is ticked.
-func TestAC50_1_D1_WithoutTheRemovalAnApprovedEntryStaysAndNobodyHoldsItUntilTicked(t *testing.T) {
-	a := approved(t, started)
-	_, field := a.member("C", fieldPermissions...)
-	id := a.approvedExpense(200)
-	for who, token := range map[string]string{"the field": field, "the manager": a.token} {
-		if code, _ := a.Ask("DELETE", a.path+"/entries/"+id, ``, token); code != 403 {
-			t.Errorf("%s removes it: %d", who, code)
-		}
-	}
-	if got := a.Count("SELECT count(*) FROM project_permissions WHERE permission = 'RemoveApprovedEntries'"); got != 0 {
-		t.Errorf("holders of the removal nobody ticked: %d", got)
-	}
-}
-
-// D1: the removal alone deletes nothing that is not approved.
-func TestD1_TheRemovalAloneDeletesNothingThatIsNotApproved(t *testing.T) {
-	a := approved(t, started)
-	_, removing := a.remover()
-	draft := uuid.NewString()
-	a.Ask("POST", a.path+"/entries", a.purchase(draft, 100, false, ""), a.token)
-	if code, _ := a.Ask("DELETE", a.path+"/entries/"+draft, ``, removing); code != 403 {
-		t.Errorf("a draft by the removal alone: %d", code)
-	}
-}
-
 // D1: a removed entry leaves every list and is not found by its id; it is not removed, changed, described or sent again.
 func TestD1_ARemovedEntryLeavesEveryListAndIsChangedNoMore(t *testing.T) {
 	a := approved(t, started)
@@ -208,15 +181,6 @@ func TestD2_AReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference(
 	a.Clock.Advance(60e9)
 	if code, next := a.Ask("POST", a.path+"/periodic-reports", ``, a.token); code != 200 || testapi.Field(next, "number") != 2.0 || testapi.Field(next, "expenses") != 100.0 {
 		t.Errorf("the next report: %d %v", code, next)
-	}
-}
-
-// D3: nothing is reversed any more: no route reverses an entry.
-func TestD3_NothingIsReversedAnyMore(t *testing.T) {
-	a := approved(t, started)
-	id := a.approvedExpense(200)
-	if code, _ := a.Ask("POST", a.path+"/entries/"+id+"/reverse", ``, a.token); code != 404 {
-		t.Errorf("reverse: %d", code)
 	}
 }
 

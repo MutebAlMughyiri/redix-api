@@ -119,99 +119,6 @@ func TestBR19_FR44_R129_TheSupplierIsOptionalAndOfTheRegisterAndAWaitingOneIsIts
 	}
 }
 
-// Open question 4, BR-33: the field charges an account they are the custodian of and no other; whoever holds ChargeAnyAccount charges any active
-// one, another's custody too; a disabled one and another project's are refused.
-func TestOpenQuestion4_BR33_TheFieldChargesWhatTheyHoldAndFinanceAnyActiveAccountOfTheProject(t *testing.T) {
-	a := approved(t, started)
-	member, field := a.member("B", "ReadProject", "RecordEntries")
-	if code, answer := a.Ask("POST", a.path+"/accounts", `{"name":"عهدة","type":"cashCustody","custodianId":"`+member.String()+`"}`, a.token); code != 200 {
-		t.Fatalf("the custody: %d %v", code, answer)
-	}
-	custody := a.accountNamed("عهدة")
-	if code, answer := a.Ask("PUT", a.path+"/payment-methods/"+a.method, `{"name":"شبكة","accountIds":["`+a.account+`","`+custody+`"]}`, a.token); code != 200 {
-		t.Fatalf("the method: %d %v", code, answer)
-	}
-	_, someone := a.member("C", "ReadProject", "RecordEntries")
-	a.refusesExpense(field, false, nil, "accountNotOffered")
-	a.refusesExpense(someone, false, map[string]any{"accountId": custody}, "accountNotOffered")
-	a.refusesExpense(a.token, false, map[string]any{"accountId": a.another().account}, "accountNotOffered")
-	for _, token := range []string{field, a.token} {
-		if code, answer := a.Ask("POST", a.path+"/entries", a.expense(uuid.NewString(), 6000, false, map[string]any{"accountId": custody}), token); code != 201 {
-			t.Errorf("from the custody: %d %v", code, answer)
-		}
-	}
-	if code, answer := a.Ask("POST", a.path+"/accounts/"+custody+"/disable", ``, a.token); code != 200 {
-		t.Fatalf("disabling: %d %v", code, answer)
-	}
-	a.refusesExpense(a.token, false, map[string]any{"accountId": custody}, "accountNotOffered")
-}
-
-// UC-022, BR-12, NFR-04: what was typed is refused when it cannot be kept, saying why: a figure that is none, is nothing, is below zero or has more
-// than two decimals, a deduction with no reason, a column there is none of, too long a description, no id, and a day outside the project's, whose first day
-// and today are taken.
-func TestUC022_BR12_WhatWasTypedIsRefusedWhenItCannotBeKeptSayingWhy(t *testing.T) {
-	a := approved(t, started)
-	route := a.path + "/entries"
-	a.refused("POST", route, a.expense(uuid.Nil.String(), 6000, false, nil), a.token, 400, "invalidEntryId")
-	for amount, said := range map[float64]string{0: "invalidAmount", -5: "invalidAmount", 1.234: "invalidAmount", 1000000000000000.99: "invalidAmount"} {
-		a.refused("POST", route, a.expense(uuid.NewString(), amount, false, nil), a.token, 400, said)
-	}
-	a.refused("POST", route, a.takenOut(uuid.NewString(), 5, false, ""), a.token, 400, "deductionNeedsDescription")
-	price, quantity := a.keyOf("سعر الحبة"), a.keyOf("العدد")
-	for _, typed := range [][3]string{{"product", "أسمنت", "unknownColumn"}, {"column.nothing", "1", "unknownColumn"}, {price, "1.234", "invalidColumnValue"},
-		{price, "-5", "invalidColumnValue"}, {quantity, "كثير", "invalidColumnValue"}, {quantity, "-2", "invalidColumnValue"},
-		{quantity, "2.125", "invalidColumnValue"}} {
-		a.refusesExpense(a.token, false, map[string]any{"columnValues": map[string]string{typed[0]: typed[1]}}, typed[2])
-	}
-	a.refusesExpense(a.token, false, map[string]any{"description": strings.Repeat("م", 2001)}, "invalidDescription")
-	for date, code := range map[string]int{"2026-10-31": 400, "2026-11-01": 201, "2026-11-16": 201, "2026-11-17": 400, "0001-01-01": 400} {
-		if got, refused := a.dated(date); got != code || code == 400 && refused != "invalidDate" {
-			t.Errorf("%s: %d %v, want %d", date, got, refused, code)
-		}
-	}
-}
-
-// AC-38.1, AC-40.1, BR-33, AC-04.1: an expense goes on a table of an active item, of its own project, any of the item's, through an active method, with a file of the project, by someone in it who records entries, until it is finished.
-func TestAC38_1_AC40_1_BR33_AC04_1_AnExpenseGoesOnAnyTableOfAnActiveItemOfItsProjectUntilItIsFinished(t *testing.T) {
-	a := approved(t, started)
-	chosen := a.tableNamed("حديد ١٢")
-	for _, table := range []string{a.table, chosen} {
-		id := uuid.NewString()
-		if code, answer := a.Ask("POST", a.path+"/entries", a.expense(id, 6000, false, map[string]any{"tableId": table}), a.token); code != 201 {
-			t.Errorf("on %s: %d %v", table, code, answer)
-		}
-		if got := a.Count("SELECT count(*) FROM entry_tables WHERE entry_id = ? AND table_id = ?", id, table); got != 1 {
-			t.Errorf("rows on the table: %d", got)
-		}
-	}
-	another := a.another()
-	_, member := a.member("B", "ReadProject")
-	_, approver := a.member("C", "ReadProject", "ApproveEntries", "SeeReports", "MoveMoney")
-	for _, token := range []string{member, approver} {
-		a.refusesExpense(token, false, nil, "unknownTable")
-	}
-	_, outsider := a.Person("D")
-	a.refused("POST", a.path+"/entries", a.expense(uuid.NewString(), 6000, false, nil), outsider, 403, "")
-	other, otherTable := a.itemOf(structure.Expenses)
-	a.refusesExpense(a.token, false, map[string]any{"itemId": other}, "unknownTable")
-	a.refusesExpense(a.token, false, map[string]any{"tableId": otherTable}, "unknownTable")
-	a.refusesExpense(a.token, false, map[string]any{"itemId": another.item, "tableId": another.table}, "unknownTable")
-	a.refusesExpense(a.token, false, map[string]any{"attachmentId": another.kept("invoice.pdf")}, "unknownAttachment")
-	for disabled, said := range map[string]string{"/items/" + a.item: "unknownTable", "/payment-methods/" + a.method: "unknownPaymentMethod"} {
-		if code, answer := a.Ask("POST", a.path+disabled+"/disable", ``, a.token); code != 200 {
-			t.Fatalf("disabling %s: %d %v", disabled, code, answer)
-		}
-		a.refusesExpense(a.token, false, nil, said)
-		if code, answer := a.Ask("POST", a.path+disabled+"/enable", ``, a.token); code != 200 {
-			t.Fatalf("enabling %s: %d %v", disabled, code, answer)
-		}
-	}
-	if code, answer := a.Ask("POST", a.path+"/close", ``, a.token); code != 200 {
-		t.Fatalf("finishing: %d %v", code, answer)
-	}
-	a.refused("POST", a.path+"/entries", a.expense(uuid.NewString(), 6000, false, nil), a.token, 409, "projectFinished")
-}
-
 // FR-41, AC-41.1, BR-21, redix-api #193: a required column is asked of the items of its set alone, and only when sending, a draft waiting for it; a
 // blank value is none, and one typed is kept with its spaces cut off; a removed column is asked no more, and its value refused.
 func TestFR41_AC41_1_BR21_R193_ARequiredColumnIsAskedOfTheItemsOfItsSetWhenSendingUntilItIsRemoved(t *testing.T) {
@@ -270,26 +177,6 @@ func TestFR41_R129_R5_AValueFitsItsColumnOrIsRefusedNamingIt(t *testing.T) {
 		if code != 400 || testapi.Field(answer, "code") != "invalidColumnValue" || testapi.Field(answer, "columnKey") != key {
 			t.Errorf("%s holding %s: %d %v", holds, values[1], code, answer)
 		}
-	}
-}
-
-// AC-16.3: an upload sent again lands once and answers its entry; someone else's id is refused and tells them nothing of it.
-func TestAC16_3_AnExpenseSentAgainLandsOnceAndSomeoneElsesIdIsRefusedSayingNothingOfIt(t *testing.T) {
-	a := approved(t, started)
-	body := a.expense(uuid.NewString(), 6000, false, map[string]any{"description": "سر"})
-	for _, code := range []int{201, 200} {
-		got, answer := a.Ask("POST", a.path+"/entries", body, a.token)
-		if got != code || testapi.Field(answer, "status") != "draft" {
-			t.Errorf("%d %v, want %d", got, answer, code)
-		}
-	}
-	if got := a.Count("SELECT count(*) FROM entries"); got != 1 {
-		t.Errorf("entries: %d", got)
-	}
-	_, field := a.member("B", fieldPermissions...)
-	code, answer := a.Ask("POST", a.path+"/entries", body, field)
-	if code != 409 || testapi.Field(answer, "code") != "entryExists" || testapi.Field(answer, "id") != nil || strings.Contains(fmt.Sprint(answer), "سر") {
-		t.Errorf("someone else's id: %d %v", code, answer)
 	}
 }
 

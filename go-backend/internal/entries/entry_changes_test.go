@@ -23,38 +23,6 @@ func (a project) listedRows(query, token string) map[string]map[string]any {
 	return listed
 }
 
-// UC-033, BR-42: everyone in the project sees its entries with their status, and only their own drafts; a draft is its author's alone until
-// sent: someone else neither reads, sends, changes, describes, deletes nor attaches to it, and reads and changes it once sent, as Finance.
-func TestBR42_ADraftIsItsAuthorsAloneUntilItIsSent(t *testing.T) {
-	a := approved(t, started)
-	_, field := a.member("C", fieldPermissions...)
-	_, reader := a.member("R", "ReadProject", "SeeReports")
-	sent, draft := a.sent(a.item, a.table, 100), a.draftOf(field, 200, nil)
-	if listed := a.listedRows("", reader); listed[sent]["status"] != "pendingApproval" || listed[draft] != nil {
-		t.Errorf("someone who reads: %v", listed)
-	}
-	if listed := a.listedRows("", field); listed[draft]["status"] != "draft" {
-		t.Errorf("the author: %v", listed)
-	}
-	if code, _ := a.Ask("GET", a.path+"/entries/"+draft, ``, a.token); code != 404 {
-		t.Errorf("Finance reads another's draft: %d", code)
-	}
-	for _, ask := range [][3]string{{"POST", "/entries/" + draft + "/submit", ``}, {"PUT", "/entries/" + draft, a.purchase(draft, 300, false, "")},
-		{"PUT", "/entries/" + draft + "/description", `{"description":"x"}`}, {"DELETE", "/entries/" + draft, ``},
-		{"POST", "/entries/" + draft + "/invoice", `{"attachmentId":"` + uuid.NewString() + `"}`}} {
-		if code, _ := a.Ask(ask[0], a.path+ask[1], ask[2], a.token); code != 403 {
-			t.Errorf("Finance, %s %s: %d", ask[0], ask[1], code)
-		}
-	}
-	a.submitted(draft, field)
-	if code, _ := a.Ask("GET", a.path+"/entries/"+draft, ``, a.token); code != 200 {
-		t.Errorf("Finance reads it once sent: %d", code)
-	}
-	if code, answer := a.Ask("PUT", a.path+"/entries/"+draft, a.purchase(draft, 300, true, ""), a.token); code != 200 {
-		t.Errorf("Finance changes it before approval: %d %v", code, answer)
-	}
-}
-
 // UC-033: the field cannot change what waits for a decision nor someone else's entry; an author changes their draft, which holds the new
 // values, and an edit goes through the checks of a new entry.
 func TestUC033_WhoChangesWhichEntry(t *testing.T) {
@@ -82,26 +50,6 @@ func TestUC033_WhoChangesWhichEntry(t *testing.T) {
 	}
 	if code, _ := a.Ask("DELETE", a.path+"/entries/"+draft, ``, field); code != 409 {
 		t.Errorf("deleting what waits: %d", code)
-	}
-}
-
-// UC-033: a rejected entry is fixed and sent again in one edit; every change is a History line with the values before and after, and keeps who
-// entered it and when.
-func TestUC033_ARejectedEntryIsFixedInOneEditAndEveryChangeIsInTheHistory(t *testing.T) {
-	a := approved(t, started)
-	author, field := a.member("C", fieldPermissions...)
-	id := a.fieldEntry(field, true)
-	a.Ask("POST", a.path+"/entries/"+id+"/reject", `{"reason":"المبلغ"}`, a.token)
-	a.Clock.Advance(60e9)
-	if code, answer := a.Ask("PUT", a.path+"/entries/"+id, a.purchase(id, 175, true, ""), field); code != 200 || testapi.Field(answer, "status") != "pendingApproval" {
-		t.Fatalf("fixed and sent: %d %v", code, answer)
-	}
-	if got := a.Count(`SELECT count(*) FROM history WHERE table_name = 'Entries' AND record_id = ? AND action = 'Submit' AND before LIKE '%"Amount":100%' AND after LIKE '%"Amount":175%'`, id); got != 1 {
-		t.Errorf("the change's History line, before and after: %d", got)
-	}
-	_, read := a.Ask("GET", a.path+"/entries/"+id, ``, a.token)
-	if entry := testapi.Field(read, "entry"); testapi.Field(entry, "createdByUserId") != author.String() || !strings.HasPrefix(testapi.Field(entry, "createdAt").(string), "2026-11-16T10:00") {
-		t.Errorf("who entered it and when: %v", entry)
 	}
 }
 

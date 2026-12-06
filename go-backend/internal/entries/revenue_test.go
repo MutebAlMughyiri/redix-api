@@ -57,99 +57,6 @@ func TestR10_FR28_RevenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount(
 	}
 }
 
-// Only whoever moves money records revenue, and only on an item the table list offers: someone else, and an item of a disabled category, are
-// unknownTable.
-func TestOnlyWhoeverMovesMoneyRecordsRevenueOnAnItemTheListOffers(t *testing.T) {
-	a := approved(t, started)
-	item, table := a.itemOf(structure.Revenue)
-	_, field := a.member("C", "ReadProject", "AddSupplier", "RecordEntries", "DeleteEntries", "AttachFiles", "SeeReports")
-	if code, answer := a.Ask("POST", a.path+"/entries", a.entryBody(uuid.NewString(), item, table, 70, true, nil), field); code != 400 ||
-		testapi.Field(answer, "code") != "unknownTable" {
-		t.Errorf("without MoveMoney: %d %v", code, answer)
-	}
-	var category string
-	if err := a.Database.Read.QueryRow("SELECT category_id FROM item_categories WHERE item_id = ?", item).Scan(&category); err != nil {
-		t.Fatal(err)
-	}
-	a.revenue(item, table, 70, "")
-	a.Ask("POST", a.path+"/categories/"+category+"/disable", ``, a.token)
-	if code, answer := a.Ask("POST", a.path+"/entries", a.entryBody(uuid.NewString(), item, table, 70, true, nil), a.token); code != 400 ||
-		testapi.Field(answer, "code") != "unknownTable" {
-		t.Errorf("on a disabled category's item: %d %v", code, answer)
-	}
-}
-
-// A rejected revenue entry is sent again and waits once more; it has no columns to check.
-func TestARejectedRevenueEntryIsSentAgainAndWaitsOnceMore(t *testing.T) {
-	a := approved(t, started)
-	sale, table := a.sale()
-	id := a.revenue(sale, table, 70, "")
-	a.Ask("POST", a.path+"/entries/"+id+"/reject", `{"reason":"المبلغ خطأ"}`, a.token)
-	if code, answer := a.submitted(id, a.token); code != 200 || testapi.Field(testapi.Field(answer, "entry"), "status") != "pendingApproval" {
-		t.Errorf("sent again: %d %v", code, answer)
-	}
-}
-
-// D23, AC-28.1: a VAT refund is plain revenue, raising revenue and the surplus.
-func TestD23_AC28_1_ARefundIsPlainRevenueThatRaisesRevenueAndSurplus(t *testing.T) {
-	a := approved(t, started)
-	item, table := a.itemOf(structure.Revenue)
-	a.approve(a.revenue(item, table, 140, ""))
-	if summary := a.summary(a.token); testapi.Field(summary, "revenue") != 140.0 || testapi.Field(summary, "surplus") != 140.0 {
-		t.Errorf("the summary: %v", summary)
-	}
-}
-
-// AC-46.7, BR-06: the summary keeps revenue categories apart from expense ones, رأس المال where the structure orders it, and for every
-// reader their totals add up to the revenue.
-func TestAC46_7_BR06_TheSummarysRevenueCategoriesAddUpToTheRevenueForEveryReader(t *testing.T) {
-	a := approved(t, started)
-	a.moved(a.capitalTable("B"), 500, false)
-	item, table := a.itemOf(structure.Revenue)
-	a.approve(a.revenue(item, table, 70, ""))
-	_, reader := a.member("R", "ReadProject", "SeeReports")
-	summary := a.summary(reader)
-	revenueSide := testapi.Field(summary, "revenueCategories").([]any)
-	var total float64
-	for _, category := range revenueSide {
-		total += testapi.Field(category, "total").(float64)
-	}
-	if testapi.Field(summary, "revenue") != 570.0 || total != 570.0 || testapi.Field(revenueSide[len(revenueSide)-1], "name") != "رأس المال" {
-		t.Errorf("the revenue side: %v of %v", revenueSide, testapi.Field(summary, "revenue"))
-	}
-	for _, category := range testapi.Field(summary, "categories").([]any) {
-		if slices.ContainsFunc(revenueSide, func(revenue any) bool { return testapi.Field(revenue, "id") == testapi.Field(category, "id") }) {
-			t.Errorf("a revenue category among the expense ones: %v", category)
-		}
-	}
-}
-
-// BR-31, #184: the entries list holds revenue with its status; an entry, listed or read by its id, is only for whoever sees its table.
-func TestBR31_OneListHoldsRevenueAndAnEntryOnlyForWhoeverSeesItsTable(t *testing.T) {
-	a := approved(t, started)
-	sale, table := a.sale()
-	revenue := a.revenue(sale, table, 70, "")
-	a.approve(revenue)
-	table = a.capitalTable("B")
-	capital := a.movement(table, 500, false, true, a.token)
-	if listed := a.listedRows("", a.token); listed[revenue]["status"] != "approved" || listed[capital]["kind"] != "revenue" ||
-		listed[capital]["status"] != "pendingApproval" || listed[capital]["tableName"] != "B (رأس المال)" {
-		t.Errorf("the list: %v", listed)
-	}
-	narrowed, narrowedToken := a.member("N", "ReadProject")
-	_, seeing := a.member("S", "ReadProject")
-	a.unticked(narrowed, table)
-	if listed := a.listedRows("", narrowedToken); listed[capital] != nil || listed[revenue] == nil {
-		t.Errorf("someone who does not see B lists: %v", listed)
-	}
-	if code, _ := a.Ask("GET", a.path+"/entries/"+capital, ``, narrowedToken); code != 404 {
-		t.Errorf("someone who does not see B reads it: %d", code)
-	}
-	if code, _ := a.Ask("GET", a.path+"/entries/"+capital, ``, seeing); code != 200 {
-		t.Errorf("someone who sees B: %d", code)
-	}
-}
-
 // A waiting revenue entry is deleted with everything it holds, leaving only its History.
 func TestAWaitingRevenueEntryIsDeletedWithEverythingItHolds(t *testing.T) {
 	a := approved(t, started)
@@ -166,29 +73,6 @@ func TestAWaitingRevenueEntryIsDeletedWithEverythingItHolds(t *testing.T) {
 	}
 	if got := a.Count("SELECT count(*) FROM entries WHERE id IN (?, ?)", revenue, capital); got != 0 {
 		t.Errorf("rows kept: %d", got)
-	}
-}
-
-// Removing an approved sale takes it out of the revenue.
-func TestApp119_RemovingAnApprovedSaleTakesItOutOfTheRevenue(t *testing.T) {
-	a := approved(t, started)
-	item, table := a.sale()
-	sale := a.revenue(item, table, 1150, "")
-	a.approve(sale)
-	_, remover := a.remover()
-	a.removed(sale, remover)
-	if got := testapi.Field(a.summary(a.token), "revenue"); got != 0.0 {
-		t.Errorf("the revenue: %v", got)
-	}
-}
-
-// The revenue list and the sales invoice are gone.
-func TestTheRevenueListAndTheSalesInvoiceAreGone(t *testing.T) {
-	a := approved(t, started)
-	for _, route := range [][3]string{{"GET", "/revenue", ``}, {"POST", "/sales-invoices", `{"buyerName":"أحمد"}`}} {
-		if code, _ := a.Ask(route[0], a.path+route[1], route[2], a.token); code != 404 {
-			t.Errorf("%v: %d", route, code)
-		}
 	}
 }
 

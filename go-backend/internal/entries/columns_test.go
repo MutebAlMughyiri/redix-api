@@ -52,18 +52,6 @@ func (a project) keyOf(name string) string {
 	return a.Column(a.token, a.path, testapi.PurchasesSet, name)["key"].(string)
 }
 
-// choiceOf is the id of the choice called choice of the purchases' column called name.
-func (a project) choiceOf(name, choice string) string {
-	a.t.Helper()
-	for _, offered := range a.Column(a.token, a.path, testapi.PurchasesSet, name)["choices"].([]any) {
-		if testapi.Field(offered, "name") == choice {
-			return testapi.Field(offered, "id").(string)
-		}
-	}
-	a.t.Fatalf("«%s» offers no «%s»", name, choice)
-	return ""
-}
-
 // requires makes the column called name of set required of every entry, or no longer.
 func (a project) requires(set, name string, required bool) {
 	a.t.Helper()
@@ -158,18 +146,4 @@ func TestR193_D2_WhatAnEntryKeepsInItsOwnPlaceStaysOnItWhenItsColumnIsRemoved(t 
 		t.Errorf("the report still prints it: %q", row)
 	}
 	a.refusesExpense(a.token, false, map[string]any{"supplierId": a.suppliedBy("مؤسسة الواحة", a.token)}, "unknownColumn")
-}
-
-// redix-api #193 R60: the account and the movement type are in every set as the date and the amount are: each is kept required and is not removed, and
-// an entry is not sent without an account.
-func TestR193_R60_EverySetAsksTheAccountAndAnEntryIsNotSentWithoutIt(t *testing.T) {
-	a := approved(t, started)
-	a.refused("POST", a.path+"/entries", a.expense(uuid.NewString(), 100, true, map[string]any{"accountId": uuid.Nil}), a.token, 400, "requiredColumnMissing")
-	for _, set := range []string{testapi.PurchasesSet, testapi.CapitalSet} {
-		for _, name := range []string{"الحساب", "نوع الحركة"} {
-			column := a.columns(set) + "/" + a.Column(a.token, a.path, set, name)["id"].(string)
-			a.refused("PUT", column, `{"name":"`+name+`","isRequired":false,"showInReports":true}`, a.token, 409, "fixedColumn")
-			a.refused("DELETE", column, ``, a.token, 409, "fixedColumn")
-		}
-	}
 }

@@ -69,39 +69,6 @@ func figures(answer any, names ...string) []any {
 	return said
 }
 
-// D18, AC-47.1, D19: the VAT workbook works the VAT and the amount before it out of every total at the rate the config value vatRatePercent holds,
-// by live formulas totaled at the foot, whatever the party's VAT number.
-func TestD18_AC47_1_D19_TheVatWorkbookWorksVatOutOfEachTotalAtTheConfiguredRate(t *testing.T) {
-	a := approved(t, started)
-	a.bought(115, nil)
-	a.approve(a.sent(a.item, a.table, 230))
-	book := a.Workbook(a.path+vatOfTheQuarter, a.token)
-	if got := book.Row(vatSheet, 2); !slices.Equal(got, []string{"التاريخ", "اسم الشركة", "البيان", "الرقم الضريبي", "إجمالي قيمة الفاتورة", "الضريبة", "أصل المبلغ قبل الضريبة"}) {
-		t.Errorf("the titles: %q", got)
-	}
-	if got := book.Row(vatSheet, 3)[:5]; !slices.Equal(got, []string{"46342", "شركة النخيل", "التسليح", "325856719869553", "115"}) {
-		t.Errorf("the purchase: %q", got)
-	}
-	for cell, want := range map[string]string{"F3": "15", "G3": "100", "F4": "30", "G4": "200", "E5": "345", "F5": "45", "G5": "300", "F7": "45"} {
-		if got := book.Value(vatSheet, cell); got != want || book.Formula(vatSheet, cell) == "" {
-			t.Errorf("%s: %s by %q, want %s by a formula", cell, got, book.Formula(vatSheet, cell), want)
-		}
-	}
-	a.Exec("UPDATE config_values SET value = '5' WHERE key = 'vatRatePercent'")
-	if got := a.Workbook(a.path+vatOfTheQuarter, a.token).Formula(vatSheet, "F3"); got != "E3*5/(100+5)" {
-		t.Errorf("at 5%%: %s", got)
-	}
-}
-
-// redix-api #129: a purchase with no supplier is on the VAT statement with neither a party nor a VAT number.
-func TestR129_APurchaseWithNoSupplierIsOnTheVatStatementWithNoPartyAndNoVatNumber(t *testing.T) {
-	a := approved(t, started)
-	a.approve(a.sent(a.item, a.table, 115))
-	if got := a.Workbook(a.path+vatOfTheQuarter, a.token).Row(vatSheet, 3)[:5]; !slices.Equal(got, []string{"46342", "", "التسليح", "", "115"}) {
-		t.Errorf("the row: %q", got)
-	}
-}
-
 // AC-29.3: reports are numbered with no gaps, the list shows the newest first, the next says its number and what waits, and one not issued is not
 // found.
 func TestAC29_3_ReportsAreNumberedWithNoGapsAndTheNextSaysWhatWaits(t *testing.T) {
@@ -296,21 +263,6 @@ func TestRow147_TheWorkbookShowsWaitingExpensesBesideTheirDifferenceAndWaitingRe
 	}
 }
 
-// redix-api #129 R1, AC-33.1: a purchase table prints its item's columns in their order, each under its own name, its amount last and no bill number;
-// a list's cell holds its choice and the file's says «فتح المرفق».
-func TestR129_R1_AC33_1_APurchaseTablePrintsItsItemsColumnsInTheirOrderEachUnderItsOwnNameAndNoInvoiceNumber(t *testing.T) {
-	a := approved(t, started)
-	a.bought(320, map[string]any{"movement": "minus", "description": "بلاط", "attachmentId": a.kept("invoice.pdf"), "columnValues": map[string]string{
-		a.keyOf("نوع القيد"): a.choiceOf("نوع القيد", "مرتجع"), a.keyOf("سعر الحبة"): "64", a.keyOf("العدد"): "5"}})
-	book := a.Workbook(a.path+"/reports/items/"+a.item+"/xlsx", a.token)
-	for row, want := range map[int][]string{1: {"التسليح"}, 2: {"رقم القيد", "الوصف", "المورد", "التاريخ", "نوع الحركة", "سعر الحبة", "العدد", "نوع القيد", "الحساب", "طريقة الدفع", "المرفق", "التكلفة"},
-		3: {"1", "بلاط", "شركة النخيل", "46342", "سحب مبلغ", "64", "5", "مرتجع", "حساب المؤسسة", "شبكة", "فتح المرفق", "-320"}} {
-		if got := book.Row("التسليح", row); !slices.Equal(got, want) {
-			t.Errorf("row %d: %q, want %q", row, got, want)
-		}
-	}
-}
-
 // redix-api #129 R2: a table whose item has neither the unit price nor the quantity prints neither.
 func TestR129_R2_ATableWithoutTheUnitPriceAndTheQuantityPrintsNeither(t *testing.T) {
 	a := approved(t, started)
@@ -321,17 +273,6 @@ func TestR129_R2_ATableWithoutTheUnitPriceAndTheQuantityPrintsNeither(t *testing
 	if got := a.Workbook(a.path+"/reports/items/"+a.item+"/xlsx", a.token).Row("التسليح", 2); !slices.Equal(got, []string{"رقم القيد", "الوصف", "المورد", "التاريخ", "نوع الحركة", "نوع القيد",
 		"الحساب", "طريقة الدفع", "المرفق", "التكلفة"}) {
 		t.Errorf("the columns: %q", got)
-	}
-}
-
-// AC-54.6: every row of an item's table shows its entry's number under «رقم القيد», and a draft, which holds the number between, is not there.
-func TestAC54_6_EveryRowOfAnItemsTableShowsItsEntrysNumberUnderRaqmAlQaydAndADraftIsNotThere(t *testing.T) {
-	a := approved(t, started)
-	a.bought(50, nil)
-	a.Ask("POST", a.path+"/entries", a.purchase(uuid.NewString(), 70, false, ""), a.token)
-	a.bought(100, nil)
-	if got := a.Workbook(a.path+"/reports/items/"+a.item+"/xlsx", a.token).Column("التسليح", "A"); !slices.Equal(got, []string{"التسليح", "رقم القيد", "1", "3", "الاجمالي"}) {
-		t.Errorf("the numbers: %q", got)
 	}
 }
 

@@ -6,7 +6,6 @@ package entries_test
 import (
 	"encoding/json"
 	"maps"
-	"slices"
 	"testing"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/testapi"
@@ -23,47 +22,6 @@ func (a project) entryBody(id, item, table string, amount float64, submit bool, 
 	return string(sent)
 }
 
-// tablesOffered is every table Add entry offers token's holder.
-func (a project) tablesOffered(token string) []string {
-	a.t.Helper()
-	code, categories := a.Ask("GET", a.path+"/entry-tables", ``, token)
-	if code != 200 {
-		a.t.Fatalf("entry tables: %d %v", code, categories)
-	}
-	var tables []string
-	for _, category := range categories.([]any) {
-		for _, item := range testapi.Field(category, "items").([]any) {
-			for _, table := range testapi.Field(item, "tables").([]any) {
-				tables = append(tables, testapi.Field(table, "id").(string))
-			}
-		}
-	}
-	return tables
-}
-
-// BR-30, redix-app #110 R11: Add entry offers a revenue table only to whoever holds MoveMoney, and an expense table to whoever holds
-// RecordEntries; the route answers unknownTable for any other, so the picker and the route offer the same tables.
-func TestBR30_R11_ThePickerAndTheRouteOfferTheSameTables(t *testing.T) {
-	a := approved(t, started)
-	capital := a.capitalTable("شريك")
-	_, sale := a.sale()
-	_, recorder := a.member("B", "ReadProject", "AddSupplier", "RecordEntries", "DeleteEntries", "AttachFiles", "SeeReports")
-	_, reader := a.member("C", "ReadProject", "SeeReports")
-	if offered := a.tablesOffered(a.token); !slices.Contains(offered, capital) || !slices.Contains(offered, sale) || !slices.Contains(offered, a.table) {
-		t.Errorf("whoever holds both: %v", offered)
-	}
-	if offered := a.tablesOffered(recorder); slices.Contains(offered, capital) || slices.Contains(offered, sale) || !slices.Contains(offered, a.table) {
-		t.Errorf("whoever records entries but moves no money: %v", offered)
-	}
-	body := a.entryBody(uuid.NewString(), a.capitalItem(), capital, 100, true, nil)
-	if code, answer := a.Ask("POST", a.path+"/entries", body, recorder); code != 400 || testapi.Field(answer, "code") != "unknownTable" {
-		t.Errorf("revenue without MoveMoney: %d %v", code, answer)
-	}
-	if offered := a.tablesOffered(reader); len(offered) != 0 {
-		t.Errorf("whoever only reads: %v", offered)
-	}
-}
-
 // redix-app #110 R13, R14: revenue sent for approval waits as an expense does; rejected, it is fixed and sent again.
 func TestR110_R13_R14_ARejectedRevenueEntryIsFixedAndSentAgain(t *testing.T) {
 	a := approved(t, started)
@@ -78,61 +36,6 @@ func TestR110_R13_R14_ARejectedRevenueEntryIsFixedAndSentAgain(t *testing.T) {
 	code, answer := a.AskEachCallFailing("PUT", a.path+"/entries/"+id, a.entryBody(id, a.capitalItem(), capital, 600, true, nil), a.token)
 	if code != 200 || testapi.Field(answer, "status") != "pendingApproval" || testapi.Field(answer, "amount") != 600.0 {
 		t.Errorf("fixed and sent again: %d %v", code, answer)
-	}
-}
-
-// redix-app #110 R14: an entry read to be changed names its table, whatever its kind: revenue, a movement of رأس المال, a purchase's draft.
-func TestR110_R14_AnEntryReadToBeChangedNamesItsTableWhateverItsKind(t *testing.T) {
-	a := approved(t, started)
-	capital := a.capitalTable("شريك")
-	sale, saleTable := a.sale()
-	draft := uuid.NewString()
-	if code, answer := a.Ask("POST", a.path+"/entries", a.entryBody(draft, a.item, a.table, 1150, false, map[string]any{"paymentMethodId": a.method}), a.token); code != 201 {
-		t.Fatalf("draft: %d %v", code, answer)
-	}
-	for id, want := range map[string][2]string{
-		a.movement(capital, 500, false, true, a.token): {"revenue", capital},
-		a.sent(sale, saleTable, 70):                    {"revenue", saleTable},
-		draft:                                          {"purchase", a.table},
-	} {
-		_, answer := a.Ask("GET", a.path+"/entries/"+id, ``, a.token)
-		if testapi.Field(testapi.Field(answer, "entry"), "kind") != want[0] || testapi.Field(answer, "tableId") != want[1] {
-			t.Errorf("%s: %v", want[0], answer)
-		}
-	}
-}
-
-// redix-app #110 R15: revenue posted twice is one entry: the second answers the first.
-func TestR110_R15_ARevenueEntryPostedTwiceIsOneEntry(t *testing.T) {
-	a := approved(t, started)
-	capital := a.capitalTable("شريك")
-	id := uuid.NewString()
-	body := a.entryBody(id, a.capitalItem(), capital, 500, true, nil)
-	if code, answer := a.Ask("POST", a.path+"/entries", body, a.token); code != 201 {
-		t.Fatalf("first: %d %v", code, answer)
-	}
-	code, answer := a.Ask("POST", a.path+"/entries", body, a.token)
-	if code != 200 || testapi.Field(answer, "id") != id || testapi.Field(answer, "status") != "pendingApproval" {
-		t.Errorf("the second: %d %v", code, answer)
-	}
-	if got := a.Count("SELECT count(*) FROM entries"); got != 1 {
-		t.Errorf("entries kept: %d", got)
-	}
-}
-
-// redix-app #110 R8, R13: revenue kept as a draft tells nobody.
-func TestR110_R8_R13_RevenueEntriesAreKeptAsDraftsThatTellNobody(t *testing.T) {
-	a := approved(t, started)
-	capital := a.capitalTable("شريك")
-	sale, saleTable := a.sale()
-	before := a.Count("SELECT count(*) FROM notifications")
-	for _, body := range []string{a.entryBody(uuid.NewString(), a.capitalItem(), capital, 500, false, nil), a.entryBody(uuid.NewString(), sale, saleTable, 70, false, nil)} {
-		if code, answer := a.Ask("POST", a.path+"/entries", body, a.token); code != 201 || testapi.Field(answer, "status") != "draft" {
-			t.Errorf("a draft: %d %v", code, answer)
-		}
-	}
-	if got := a.Count("SELECT count(*) FROM notifications"); got != before {
-		t.Errorf("drafts told %d people", got-before)
 	}
 }
 
@@ -156,26 +59,5 @@ func TestR110_G3_ADraftMovedToAnotherKindOfTableBecomesThatKindAndKeepsNothingOf
 	}
 	if got := a.Count("SELECT count(*) FROM entry_tables WHERE entry_id = ?", id); got != 1 {
 		t.Errorf("tables of the entry: %d", got)
-	}
-}
-
-// redix-app #110 D7, redix-api #193: revenue is above zero, and its columns ask no payment method; a method named that the
-// project does not offer is refused, and none named is taken while its column is not required.
-func TestR110_D7_R193_RevenueIsAboveZeroAndAsksNoPaymentMethod(t *testing.T) {
-	a := approved(t, started)
-	capital := a.capitalTable("شريك")
-	sale, saleTable := a.sale()
-	for _, refused := range []struct{ body, code string }{
-		{a.entryBody(uuid.NewString(), sale, saleTable, -70, true, map[string]any{"description": "خصم"}), "invalidAmount"},
-		{a.entryBody(uuid.NewString(), a.capitalItem(), capital, -70, true, map[string]any{"description": "خصم"}), "invalidAmount"},
-		{a.entryBody(uuid.NewString(), a.item, a.table, 1150, false, map[string]any{"paymentMethodId": uuid.NewString()}), "unknownPaymentMethod"},
-		{a.entryBody(uuid.NewString(), sale, saleTable, 70, false, map[string]any{"paymentMethodId": a.method}), "unknownColumn"},
-	} {
-		if code, answer := a.Ask("POST", a.path+"/entries", refused.body, a.token); code != 400 || testapi.Field(answer, "code") != refused.code {
-			t.Errorf("%s: %d %v", refused.body, code, answer)
-		}
-	}
-	if code, answer := a.Ask("POST", a.path+"/entries", a.entryBody(uuid.NewString(), sale, saleTable, 70, true, nil), a.token); code != 201 {
-		t.Errorf("revenue with no method: %d %v", code, answer)
 	}
 }
