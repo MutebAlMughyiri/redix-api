@@ -26,3 +26,28 @@ jobs:
       - run: make build
       - name: The integration guide, refused when a worked example names a route or a field the API document lacks (redix-api #179 R9)
         run: go run ./cmd/guide -out /tmp/guide.html
+
+  api-tests:
+    # The API automation, from its branch of this one's name, against this push's own build, as its own CI runs it (ci/run-against-api.sh): a change
+    # that breaks a test fails at its own push (findings row 488).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: redix-api
+      - uses: actions/checkout@v7
+        with:
+          repository: MutebAlMughyiri/redix-api-automation
+          ref: ${{ github.head_ref || github.ref_name }}
+          path: redix-api-automation
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: redix-api/go-backend/go.mod
+          cache-dependency-path: redix-api/go-backend/go.sum
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: redix-api-automation/pom.xml
+      - run: bash redix-api-automation/ci/run-against-api.sh
