@@ -29,7 +29,7 @@ func refusedOver(status int, code, column string) error {
 	return changes.RefuseOver(status, code, "columnKey", column)
 }
 
-// statusView is where an entry stands (EntryStatusView): what answers an upload sent again.
+// statusView is where an entry stands (EntryStatusView): what putting an invoice on it answers.
 type statusView struct {
 	ID              uuid.UUID `json:"id"`
 	Number          int64     `json:"number"`
@@ -109,7 +109,7 @@ func kept(c changes.Change, typed Request, existing store.Entry) (any, error) {
 		return nil, err
 	}
 	if existing.ID == uuid.Nil {
-		err = add(c, entry, typed, t, true)
+		entry, err = add(c, entry, typed, t, true)
 	} else {
 		entry, err = replace(c, existing, entry, typed, t)
 	}
@@ -200,7 +200,7 @@ func (r Recorder) Record(typed Request, tellDeciders bool) (store.Entry, error) 
 	if err != nil {
 		return store.Entry{}, err
 	}
-	return entry, add(r.c, entry, typed, t, tellDeciders)
+	return add(r.c, entry, typed, t, tellDeciders)
 }
 
 // AskedColumns is the columns the table tableID of the item asks an entry, when the actor is offered it (EntryTable.OfferedAsync): unknownTable
@@ -423,16 +423,16 @@ func fileOnAnotherEntry(c changes.Change, attachmentID, editing uuid.UUID) (bool
 	return c.Q.FileOnAnotherEntry(c.Ctx, store.FileOnAnotherEntryParams{ProjectID: c.ProjectID, Sha256: attachment.Sha256, Editing: editing})
 }
 
-// add keeps a new entry under its project's next number (FR-54), with its line - sent, or created - and each of its rows with its line. When it is sent,
-// its decision is kept, and the deciders are told once its rows say its table (EntryRecording.AddAsync, #106 R11).
-func add(c changes.Change, entry store.Entry, typed Request, t table, tellDeciders bool) error {
+// add keeps a new entry under its project's next number (FR-54), with its line - sent, or created - and each of its rows with its line, and is the
+// entry as kept. When it is sent, its decision is kept, and the deciders are told once its rows say its table (EntryRecording.AddAsync, #106 R11).
+func add(c changes.Change, entry store.Entry, typed Request, t table, tellDeciders bool) (store.Entry, error) {
 	number, err := c.Q.NextEntryNumber(c.Ctx, c.ProjectID)
 	if err != nil {
-		return err
+		return entry, err
 	}
 	entry.Number = number
 	if err := c.Q.SaveEntry(c.Ctx, store.SaveEntryParams(entry)); err != nil {
-		return err
+		return entry, err
 	}
 	sent := entry.Status == ledger.PendingApproval
 	action := history.Create
@@ -440,12 +440,12 @@ func add(c changes.Change, entry store.Entry, typed Request, t table, tellDecide
 		action = history.Submit
 	}
 	if err := c.Record(action, "Entries", entry.ID, nil, fields(entry)); err != nil {
-		return err
+		return entry, err
 	}
 	if err := keepRows(c, typed, entry, t); err != nil || !sent {
-		return err
+		return entry, err
 	}
-	return sendOff(c, entry, tellDeciders)
+	return entry, sendOff(c, entry, tellDeciders)
 }
 
 // keepRows writes the table the entry is in, the account, payment method and supplier it names, each a row of its own (R8), and its file.

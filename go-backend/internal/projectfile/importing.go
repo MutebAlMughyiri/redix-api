@@ -200,6 +200,8 @@ func refuseRecording(c changes.Change) error {
 }
 
 // refuseTheReport lists reportAlreadyIssued for a report the project issued already.
+//
+//apidoc:gathers
 func (i *importing) refuseTheReport() error {
 	number := i.file.Report.Number
 	issued, err := i.c.Q.PeriodicReportSnapshot(i.c.Ctx, store.PeriodicReportSnapshotParams{ProjectID: i.c.ProjectID, Number: number})

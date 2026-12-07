@@ -147,9 +147,13 @@ type answer struct {
 	Codes                                 []string
 }
 
-// refusedCodes is the codes a refusal's description names, as cmd/openapi writes them: "Refused: entryExists, invoiceAlreadyAttached.".
+// refusedCodes is the codes an answer's description names, as cmd/openapi writes them: a refusal's "Refused: entryExists,
+// invoiceAlreadyAttached.", and a 200's rows "OK. Refused per row: entryNotPending, unknownEntry.".
 func refusedCodes(description string) []string {
-	named, refused := strings.CutPrefix(description, "Refused: ")
+	_, named, refused := strings.Cut(description, "Refused: ")
+	if !refused {
+		_, named, refused = strings.Cut(description, "Refused per row: ")
+	}
 	if !refused {
 		return nil
 	}

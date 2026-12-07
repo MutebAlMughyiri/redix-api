@@ -16,8 +16,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 )
 
-// standard is the type link and title ASP.NET Core gives each status it knows (ProblemDetailsDefaults), checked against every problem the .NET API
-// answered in its recorded tests: 429 has a title and no type.
+// standard is the type link and title ASP.NET Core gives each status it knows (ProblemDetailsDefaults), and 429's from RFC 6585, which ASP.NET
+// Core left without one, so every problem carries the type the document's problem shape requires (redix-api #76 row 484).
 var standard = map[int]struct{ link, title string }{
 	400: {"https://tools.ietf.org/html/rfc9110#section-15.5.1", "Bad Request"},
 	401: {"https://tools.ietf.org/html/rfc9110#section-15.5.2", "Unauthorized"},
@@ -31,7 +31,7 @@ var standard = map[int]struct{ link, title string }{
 	415: {"https://tools.ietf.org/html/rfc9110#section-15.5.16", "Unsupported Media Type"},
 	422: {"https://tools.ietf.org/html/rfc9110#section-15.5.21", "Unprocessable Entity"},
 	426: {"https://tools.ietf.org/html/rfc9110#section-15.5.22", "Upgrade Required"},
-	429: {"", "Too Many Requests"},
+	429: {"https://tools.ietf.org/html/rfc6585#section-4", "Too Many Requests"},
 	500: {"https://tools.ietf.org/html/rfc9110#section-15.6.1", "An error occurred while processing your request."},
 	502: {"https://tools.ietf.org/html/rfc9110#section-15.6.3", "Bad Gateway"},
 	503: {"https://tools.ietf.org/html/rfc9110#section-15.6.4", "Service Unavailable"},

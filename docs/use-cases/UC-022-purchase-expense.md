@@ -22,7 +22,7 @@ The id is made on the phone (the database design's principle 4, AC-16.3), so an 
 
 | Route | Who | Does |
 | --- | --- | --- |
-| `POST /projects/{id}/entries` | `RecordEntries`, through the table on offer (redix-api #110) | Records a draft, or with `submit` one pending approval, from `{ id, itemId, tableId, supplierId, date, movement, amount, accountId, paymentMethodId, description, columnValues, attachmentId, submit }`; `movement` is `plus` or `minus`, and `amount` above zero (redix-api #193 R47, R48); `supplierId`, `accountId` and `paymentMethodId` left out name none, and `columnValues` holds the set's other values, each under its column's key |
+| `POST /projects/{id}/entries` | `RecordEntries`, through the table on offer (redix-api #110) | Records a draft, or with `submit` one pending approval, from `{ id, itemId, tableId, supplierId, date, movement, amount, accountId, paymentMethodId, description, columnValues, attachmentId, submit }`; `movement` is `plus` or `minus`, and `amount` above zero (redix-api #193 R47, R48); `supplierId`, `accountId` and `paymentMethodId` left out name none, and `columnValues` holds the set's other values, each under its column's key. Answers `201` with the entry's `id`, `number`, `status` and `amount` (redix-api #76 row 486) |
 | `GET /projects/{id}/suppliers/search` | `ReadProject` | Puts what the caller used most first, and answers `timesUsed` |
 
 Its refusals are in the endpoint's Swagger summary. Each names a word the app shows.

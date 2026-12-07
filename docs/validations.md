@@ -227,7 +227,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `invalidPeriod` (400) | a period that ends before it starts | - | `reports/vat.go:85` | vat_statement_screen.dart:138 | - | D18, D19 |
+| `invalidPeriod` (400) | a period that ends before it starts | «تنتهي الفترة قبل أن تبدأ.» (`reports.invalidPeriod`) | `reports/vat.go:85` | vat_statement_screen.dart:138 | - | D18, D19 |
 
 ## Dropped
 

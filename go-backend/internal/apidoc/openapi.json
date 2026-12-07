@@ -1715,6 +1715,31 @@
         ],
         "type": "object"
       },
+      "entries.recordedView": {
+        "properties": {
+          "amount": {
+            "description": "A sum kept to four decimals.",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "id",
+          "number",
+          "status"
+        ],
+        "type": "object"
+      },
       "entries.rejectEntryRequest": {
         "properties": {
           "reason": {
@@ -3209,7 +3234,7 @@
   "paths": {
     "/auth/biometrics": {
       "post": {
-        "description": "Turns fingerprint or face sign-in on or off for this phone.\n\nAccess: any session.",
+        "description": "Turns fingerprint or face sign-in on or off for this phone.\n\nAccess: any session; its rule also checks ReadProject.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4060,7 +4085,7 @@
     },
     "/projects": {
       "get": {
-        "description": "Lists the projects the caller may read, and those they started or were made inactive in, active ones first, the latest started first.\n\nAccess: any session.",
+        "description": "Lists the projects the caller may read, and those they started or were made inactive in, active ones first, the latest started first.\n\nAccess: any session; its rule also checks ReadProject.",
         "responses": {
           "200": {
             "content": {
@@ -4290,7 +4315,7 @@
     },
     "/projects/{projectId}/accounts": {
       "get": {
-        "description": "Lists the project's accounts, banks first, then in the order they were added.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's accounts, banks first, then in the order they were added.\n\nAccess: needs the ReadProject permission; its rule also checks ChargeAnyAccount.",
         "parameters": [
           {
             "in": "path",
@@ -4471,7 +4496,7 @@
     },
     "/projects/{projectId}/accounts/offered": {
       "get": {
-        "description": "Lists the active accounts an expense may be paid from, banks first.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the active accounts an expense may be paid from, banks first.\n\nAccess: needs the ReadProject permission; its rule also checks ChargeAnyAccount.",
         "parameters": [
           {
             "in": "path",
@@ -7016,7 +7041,7 @@
     },
     "/projects/{projectId}/entries": {
       "get": {
-        "description": "Lists the project's entries the caller may see, newest first. text, from, to and number narrow it and mine keeps the caller's own; take keeps that many, after the entry before names, and attachable keeps those a file can still go on.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's entries the caller may see, newest first. text, from, to and number narrow it and mine keeps the caller's own; take keeps that many, after the entry before names, and attachable keeps those a file can still go on.\n\nAccess: needs the ReadProject permission; its rule also checks DeleteEntries, ManageAnyEntry, RemoveApprovedEntries.",
         "parameters": [
           {
             "in": "path",
@@ -7082,6 +7107,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "kinds",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "statuses",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
           }
         ],
         "responses": {
@@ -7140,7 +7185,7 @@
         ]
       },
       "post": {
-        "description": "Records an entry as a draft, or with submit true sends it for approval. The caller chooses the entry's id, so a retried send lands once.\n\nAccess: needs the ReadProject permission.",
+        "description": "Records an entry as a draft, or with submit true sends it for approval. The caller chooses the entry's id, so a retried send lands once.\n\nAccess: needs the ReadProject permission; its rule also checks ChargeAnyAccount, ManageSettings, MoveMoney, RecordEntries.",
         "parameters": [
           {
             "in": "path",
@@ -7167,7 +7212,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/entries.statusView"
+                  "$ref": "#/components/schemas/entries.recordedView"
                 }
               }
             },
@@ -7251,7 +7296,7 @@
                 }
               }
             },
-            "description": "OK."
+            "description": "OK. Refused per row: entryNotPending, unknownEntry."
           },
           "404": {
             "content": {
@@ -7282,7 +7327,7 @@
     },
     "/projects/{projectId}/entries/count": {
       "get": {
-        "description": "Counts the entries the caller sees, and how many of them a search keeps, with the search parameters the list takes.\n\nAccess: needs the ReadProject permission.",
+        "description": "Counts the entries the caller sees, and how many of them a search keeps, with the search parameters the list takes.\n\nAccess: needs the ReadProject permission; its rule also checks DeleteEntries, ManageAnyEntry, RemoveApprovedEntries.",
         "parameters": [
           {
             "in": "path",
@@ -7326,6 +7371,26 @@
             "name": "number",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kinds",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "statuses",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           }
         ],
@@ -7379,7 +7444,7 @@
     },
     "/projects/{projectId}/entries/mine": {
       "get": {
-        "description": "Lists the caller's own entries and where each stands, newest first.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the caller's own entries and where each stands, newest first.\n\nAccess: needs the ReadProject permission; its rule also checks DeleteEntries, ManageAnyEntry, RemoveApprovedEntries.",
         "parameters": [
           {
             "in": "path",
@@ -7489,7 +7554,7 @@
     },
     "/projects/{projectId}/entries/{entryId}": {
       "delete": {
-        "description": "Deletes an entry: one never approved goes with all it holds, and an approved one is removed softly and can be restored.\n\nAccess: needs the ReadProject permission.",
+        "description": "Deletes an entry: one never approved goes with all it holds, and an approved one is removed softly and can be restored.\n\nAccess: needs the ReadProject permission; its rule also checks DeleteEntries, ManageAnyEntry, RemoveApprovedEntries.",
         "parameters": [
           {
             "in": "path",
@@ -7561,7 +7626,7 @@
         ]
       },
       "get": {
-        "description": "Reads one entry of the project with everything its kind holds.\n\nAccess: needs the ReadProject permission.",
+        "description": "Reads one entry of the project with everything its kind holds.\n\nAccess: needs the ReadProject permission; its rule also checks DeleteEntries, ManageAnyEntry, RemoveApprovedEntries.",
         "parameters": [
           {
             "in": "path",
@@ -7640,7 +7705,7 @@
         ]
       },
       "put": {
-        "description": "Changes an entry before it is approved, through every check a new one passes; it may move to another table.\n\nAccess: needs the ReadProject permission.",
+        "description": "Changes an entry before it is approved, through every check a new one passes; it may move to another table.\n\nAccess: needs the ReadProject permission; its rule also checks ChargeAnyAccount, ManageAnyEntry, ManageSettings, MoveMoney, RecordEntries.",
         "parameters": [
           {
             "in": "path",
@@ -7739,7 +7804,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/description": {
       "put": {
-        "description": "Changes an entry's description, even once it is approved.\n\nAccess: needs the RecordEntries permission.",
+        "description": "Changes an entry's description, even once it is approved.\n\nAccess: needs the RecordEntries permission; its rule also checks ManageAnyEntry.",
         "parameters": [
           {
             "in": "path",
@@ -7823,7 +7888,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/invoice": {
       "post": {
-        "description": "Attaches an uploaded file to an entry as its invoice or receipt, beside any it already has.\n\nAccess: needs the RecordEntries permission.",
+        "description": "Attaches an uploaded file to an entry as its invoice or receipt, beside any it already has.\n\nAccess: needs the RecordEntries permission; its rule also checks ManageAnyEntry.",
         "parameters": [
           {
             "in": "path",
@@ -8062,7 +8127,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/row": {
       "get": {
-        "description": "Reads one entry as the lists of entries show it.\n\nAccess: needs the ReadProject permission.",
+        "description": "Reads one entry as the lists of entries show it.\n\nAccess: needs the ReadProject permission; its rule also checks DeleteEntries, ManageAnyEntry, RemoveApprovedEntries.",
         "parameters": [
           {
             "in": "path",
@@ -8143,7 +8208,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/submit": {
       "post": {
-        "description": "Sends a draft or a rejected entry for approval, and answers it.\n\nAccess: needs the RecordEntries permission.",
+        "description": "Sends a draft or a rejected entry for approval, and answers it.\n\nAccess: needs the RecordEntries permission; its rule also checks ManageAnyEntry.",
         "parameters": [
           {
             "in": "path",
@@ -8234,7 +8299,7 @@
     },
     "/projects/{projectId}/entry-tables": {
       "get": {
-        "description": "Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.\n\nAccess: needs the ReadProject permission; its rule also checks MoveMoney, RecordEntries.",
         "parameters": [
           {
             "in": "path",
@@ -8352,7 +8417,7 @@
     },
     "/projects/{projectId}/items": {
       "post": {
-        "description": "Adds an item, in a category of its side or standing alone, with its tables.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Adds an item, in a category of its side or standing alone, with its tables.\n\nAccess: needs the ManageStructure permission; its rule also checks ManageSettings.",
         "parameters": [
           {
             "in": "path",
@@ -8890,7 +8955,7 @@
         ]
       },
       "post": {
-        "description": "Adds a table, or a contract, as the item's last.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Adds a table, or a contract, as the item's last.\n\nAccess: needs the ManageStructure permission; its rule also checks ManageSettings.",
         "parameters": [
           {
             "in": "path",
@@ -9120,7 +9185,7 @@
     },
     "/projects/{projectId}/items/{itemId}/tables/{tableId}": {
       "delete": {
-        "description": "Deletes a table that holds no entry.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Deletes a table that holds no entry.\n\nAccess: needs the ManageStructure permission; its rule also checks ManageSettings.",
         "parameters": [
           {
             "in": "path",
@@ -9191,7 +9256,7 @@
         ]
       },
       "put": {
-        "description": "Changes a table: its name, its item, whether it is a contract, and the columns it ticks; a column unticked takes its values off the table's entries.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Changes a table: its name, its item, whether it is a contract, and the columns it ticks; a column unticked takes its values off the table's entries.\n\nAccess: needs the ManageStructure permission; its rule also checks ManageSettings.",
         "parameters": [
           {
             "in": "path",
@@ -11177,7 +11242,7 @@
         ]
       },
       "post": {
-        "description": "Adds a supplier to the project.\n\nAccess: needs the AddSupplier permission.",
+        "description": "Adds a supplier to the project.\n\nAccess: needs the AddSupplier permission; its rule also checks ManageSettings.",
         "parameters": [
           {
             "in": "path",
@@ -11239,7 +11304,7 @@
     },
     "/projects/{projectId}/suppliers/search": {
       "get": {
-        "description": "Finds the suppliers the caller's entry may pick whose name or VAT number holds text, at most twenty, those on most of the caller's purchases first. Fewer than three letters narrow nothing.\n\nAccess: needs the ReadProject permission.",
+        "description": "Finds the suppliers the caller's entry may pick whose name or VAT number holds text, at most twenty, those on most of the caller's purchases first. Fewer than three letters narrow nothing.\n\nAccess: needs the ReadProject permission; its rule also checks ManageSettings.",
         "parameters": [
           {
             "in": "path",
@@ -11542,7 +11607,7 @@
     },
     "/projects/{projectId}/tables": {
       "get": {
-        "description": "Lists the project's tables by category and item, in the report's order, finished ones included; one the caller does not see is listed only to whoever manages the project's people.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's tables by category and item, in the report's order, finished ones included; one the caller does not see is listed only to whoever manages the project's people.\n\nAccess: needs the ReadProject permission; its rule also checks ManageUsers.",
         "parameters": [
           {
             "in": "path",
@@ -12742,7 +12807,7 @@
     },
     "/users/{userId}": {
       "put": {
-        "description": "Changes a person's name, mobile and email.\n\nAccess: any session.",
+        "description": "Changes a person's name, mobile and email.\n\nAccess: any session; its rule also checks ManageUsers.",
         "parameters": [
           {
             "in": "path",

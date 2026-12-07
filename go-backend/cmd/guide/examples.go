@@ -86,7 +86,7 @@ var examples = []example{
 				{"tableId", `"c4e81b27-6f3a-4d95-8b2c-1a7f9e3d5c62"`}, {"date", `"2026-12-07"`}, {"amount", "1250.5"},
 				{"accountId", `"5d3a9f72-1c8e-4b46-a7d3-8e2b6f4c1a95"`}, {"paymentMethodId", `"e7b25c94-8a1d-4f37-9e6c-3b5a1d8f2c40"`},
 				{"description", `"Cement, 40 bags"`}, {"movement", `"plus"`}, {"submit", "true"}},
-				Answers: "201 with the entry's id, status and amount; movement plus records a purchase, minus a return. The same id sent again answers 200 with that entry. A table asking a column the entry lacks is refused requiredColumnMissing; columnValues carries them."},
+				Answers: "201 with the entry's id, number, status and amount; movement plus records a purchase, minus a return. The same id sent again answers 200 with the same fields. A table asking a column the entry lacks is refused requiredColumnMissing; columnValues carries them."},
 		},
 	},
 	{

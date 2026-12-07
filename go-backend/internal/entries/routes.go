@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
@@ -425,12 +426,12 @@ func (s Routes) record(w http.ResponseWriter, r *http.Request, caller access.Cal
 		return
 	}
 	var answer any
-	var retried statusView
+	var retried recordedView
 	if s.writer.Write(w, r, caller, func(c changes.Change) error {
 		earlier, err := c.Q.EntryOf(c.Ctx, store.EntryOfParams{ID: typed.ID, ProjectID: c.ProjectID})
 		switch {
 		case err == nil && earlier.CreatedByUserID == caller.UserID:
-			retried = statusView{ID: earlier.ID, Number: earlier.Number, Status: statusOf(earlier.Status)}
+			retried = recordedViewOf(earlier, fixed.Counted(earlier.Amount))
 			return nil
 		case err != nil && !errors.Is(err, sql.ErrNoRows):
 			return err

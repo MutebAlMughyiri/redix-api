@@ -9,6 +9,7 @@ import (
 	"go/token"
 	"go/types"
 	"log"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -22,13 +23,14 @@ import (
 // Reading a route from the code: its handler, the body it reads, what it answers with each status, and the codes it refuses with
 // (redix-api #148).
 
-// route is one Handle call, and what its handler's code was found to read, answer and refuse.
+// route is one Handle call, and what its handler's code was found to read, answer and refuse: lists are the query's names read as lists, checks
+// the permissions its rule asks of the caller, and reasons the codes a row gives inside a 200.
 type route struct {
-	tag, method, path, description, access string
-	request                                types.Type
-	answers                                map[int]types.Type
-	contentTypes, query, form, docs        []string
-	refusals                               map[int][]string
+	tag, method, path, description, access, gate            string
+	request                                                 types.Type
+	answers                                                 map[int]types.Type
+	contentTypes, query, lists, form, docs, checks, reasons []string
+	refusals                                                map[int][]string
 }
 
 func (g *generator) routes() []*route {
@@ -101,7 +103,8 @@ func (g *generator) handler(expression ast.Node, p *packages.Package, r *route, 
 		case *ast.CallExpr:
 			switch called := nameOf(typeutil.StaticCallee(p.TypesInfo, n)); called {
 			case "access.Gate.Needs", "access.Gate.Changes":
-				r.access = "needs the " + constant.StringVal(p.TypesInfo.Types[n.Args[0]].Value) + " permission"
+				r.gate = constant.StringVal(p.TypesInfo.Types[n.Args[0]].Value)
+				r.access = "needs the " + r.gate + " permission"
 			case "access.Gate.SignedIn":
 				r.access = "any session"
 			}
@@ -184,6 +187,14 @@ func (g *generator) body(body *ast.BlockStmt, p *packages.Package, r *route, bin
 		if notFound(node, p.TypesInfo) {
 			r.refuse(bound{value: constant.MakeInt64(404)}, nil)
 		}
+		switch n := node.(type) {
+		case *ast.IndexExpr:
+			if isQuery(p.TypesInfo.TypeOf(n.X)) {
+				r.lists = appendText(r.lists, given(n.Index).value)
+			}
+		case *ast.CompositeLit:
+			r.reasons = appendText(r.reasons, reasonIn(n, p.TypesInfo))
+		}
 		call, isCall := node.(*ast.CallExpr)
 		if !isCall {
 			return true
@@ -213,6 +224,8 @@ func (g *generator) body(body *ast.BlockStmt, p *packages.Package, r *route, bin
 			}
 		case "url.Values.Get":
 			r.query = appendText(r.query, given(arguments[0]).value)
+		case "access.Access.Holds":
+			r.checks = appendText(r.checks, given(arguments[1]).value)
 		case "http.Request.FormValue", "http.Request.FormFile":
 			r.form = appendText(r.form, given(arguments[0]).value)
 		case "problem.Status":
@@ -238,6 +251,39 @@ func (g *generator) body(body *ast.BlockStmt, p *packages.Package, r *route, bin
 		}
 		return true
 	})
+}
+
+// isQuery says whether t is url.Values, which a handler reads a list from by its name, as query["kinds"] (redix-api #76 row 485).
+func isQuery(t types.Type) bool {
+	named, isNamed := types.Unalias(t).(*types.Named)
+	return isNamed && named.Obj().Pkg() != nil && named.Obj().Pkg().Path() == "net/url" && named.Obj().Name() == "Values"
+}
+
+// reasonIn is the code a literal gives its field written "code", as approve's ApprovalFailure{id, "unknownEntry"} gives a row it could not
+// approve (redix-api #76 row 483); nil for any other literal.
+func reasonIn(literal *ast.CompositeLit, info *types.Info) constant.Value {
+	t := info.TypeOf(literal)
+	if t == nil {
+		return nil
+	}
+	fields, isStruct := t.Underlying().(*types.Struct)
+	if !isStruct {
+		return nil
+	}
+	for at, element := range literal.Elts {
+		value, name := element, ""
+		if pair, isPair := element.(*ast.KeyValueExpr); isPair {
+			value, name = pair.Value, identOf(pair.Key).Name
+		} else if at < fields.NumFields() {
+			name = fields.Field(at).Name()
+		}
+		for i := range fields.NumFields() {
+			if fields.Field(i).Name() == name && reflect.StructTag(fields.Tag(i)).Get("json") == "code" {
+				return info.Types[value].Value
+			}
+		}
+	}
+	return nil
 }
 
 // parametersBound is what each parameter of code is given by the call's arguments, as given reads each.
@@ -512,7 +558,7 @@ func appendValue(values []constant.Value, value constant.Value) []constant.Value
 func (r *route) operation(g *generator) map[string]any {
 	summary, description := firstSentence(r.description), strings.Join(strings.Fields(r.description), " ")
 	if r.access != "" {
-		description += "\n\nAccess: " + r.access + "."
+		description += "\n\nAccess: " + r.access + r.alsoChecked() + "."
 	}
 	operation := map[string]any{"tags": []string{r.tag}, "summary": summary, "description": description, "responses": r.responses(g)}
 	if r.access == "" {
@@ -531,6 +577,9 @@ func (r *route) operation(g *generator) map[string]any {
 	}
 	for _, name := range r.query {
 		parameters = append(parameters, map[string]any{"name": name, "in": "query", "schema": map[string]any{"type": "string"}})
+	}
+	for _, name := range r.lists {
+		parameters = append(parameters, map[string]any{"name": name, "in": "query", "schema": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}})
 	}
 	if len(parameters) > 0 {
 		operation["parameters"] = parameters
@@ -551,6 +600,17 @@ func (r *route) operation(g *generator) map[string]any {
 	return operation
 }
 
+// alsoChecked is the permissions the route's rule checks beyond its gate's, as its access line names them: a route gated by ReadProject that
+// records a purchase checks RecordEntries too (redix-api #76 row 482).
+func (r *route) alsoChecked() string {
+	checks := slices.DeleteFunc(slices.Clone(r.checks), func(name string) bool { return name == r.gate })
+	if len(checks) == 0 {
+		return ""
+	}
+	sort.Strings(checks)
+	return "; its rule also checks " + strings.Join(checks, ", ")
+}
+
 // path is the route's path as OpenAPI writes it, its values without their constraints: "/projects/{projectId}".
 func (r *route) openPath() string { return routeValue.ReplaceAllString(r.path, "{$1}") }
 
@@ -560,6 +620,10 @@ func (r *route) responses(g *generator) map[string]any {
 	responses := map[string]any{}
 	for status, answer := range r.answers {
 		response := map[string]any{"description": statusText(status)}
+		if status == 200 && len(r.reasons) > 0 {
+			sort.Strings(r.reasons)
+			response["description"] = "OK. Refused per row: " + strings.Join(r.reasons, ", ") + "."
+		}
 		if answer != nil {
 			response["content"] = map[string]any{"application/json": map[string]any{"schema": g.schema(answer)}}
 		}

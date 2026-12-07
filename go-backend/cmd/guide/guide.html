@@ -96,7 +96,7 @@ th { color: var(--quiet); font-weight: 600; }
         {{end}}
         <div class="table"><table>
           <tr><th>Status</th><th>Answers</th></tr>
-          {{range .Answers}}<tr><td>{{.Status}}</td><td>{{if .Codes}}<span class="codes">{{range .Codes}}<a href="#code-{{.}}"><code>{{.}}</code></a>{{end}}</span>{{else}}{{.Says}}{{if .ContentType}} {{.ContentType}}{{if .Link}}, <a href="{{.Link}}">{{.Type}}</a>{{else if ne .Type "any"}}, {{.Type}}{{end}}{{end}}{{end}}</td></tr>{{end}}
+          {{range .Answers}}<tr><td>{{.Status}}</td><td>{{if and .Codes (ne .Status "200")}}<span class="codes">{{range .Codes}}<a href="#code-{{.}}"><code>{{.}}</code></a>{{end}}</span>{{else}}{{.Says}}{{if .ContentType}} {{.ContentType}}{{if .Link}}, <a href="{{.Link}}">{{.Type}}</a>{{else if ne .Type "any"}}, {{.Type}}{{end}}{{end}}{{end}}</td></tr>{{end}}
         </table></div>
       </article>
       {{end}}
