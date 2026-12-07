@@ -81,16 +81,26 @@ func (s site) revenueTab(r *http.Request, p page) (templ.Component, error) {
 }
 
 // itemReportShown is an item's report as the app's ItemReportScreen shows it (UC-050), or a contract's - its item's report holding that contract
-// alone -, with the search typed and where it came from.
+// alone -, with the search typed, where it came from, and whether its category holds other items too.
 type itemReportShown struct {
-	report entries.ItemReport
-	found  bool
-	query  url.Values
-	text   string
+	report            entries.ItemReport
+	found             bool
+	query             url.Values
+	text              string
+	categoryOfSeveral bool
 }
 
-// table is the table ?table= names, or the contract ?contract= does, when the item holds it: the one the page shows alone.
+// holdsOneTable says whether the item holds one table, which is then the item itself: the page shows it at once, with no list of one row before
+// it and no step of its own in the way back (the owner, 8 Dec 2026). A contract's report holds its contract alone, not the item's tables.
+func (shown itemReportShown) holdsOneTable() bool {
+	return shown.query.Get("contract") == "" && len(shown.report.Tables) == 1
+}
+
+// table is the table the page shows alone: the item's one table, or the one ?table= names, or the contract ?contract= does, when the item holds it.
 func (shown itemReportShown) table() (entries.TableReport, bool) {
+	if shown.holdsOneTable() {
+		return shown.report.Tables[0], true
+	}
 	id, _ := uuid.Parse(cmp.Or(shown.query.Get("table"), shown.query.Get("contract")))
 	at := slices.IndexFunc(shown.report.Tables, func(table entries.TableReport) bool { return table.ID == id })
 	if at < 0 {
@@ -177,6 +187,12 @@ func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 	if refused := (changes.Refusal{}); errors.As(err, &refused) && refused.Status == http.StatusNotFound {
 		err = nil
 	}
+	if err != nil || !shown.found {
+		return itemReportPage(p, shown), err
+	}
+	lines, err := structure.Lines(r.Context(), c.Q, p.project.ID)
+	line, _, _ := structure.LineOfItem(lines, report.ItemID)
+	shown.categoryOfSeveral = !line.StandsAlone && len(line.Items) > 1
 	return itemReportPage(p, shown), err
 }
 
