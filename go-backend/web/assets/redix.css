@@ -231,7 +231,13 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .tile { border: 1px solid var(--chrome-line); border-radius: 6px; background: var(--content); }
 .tile-head { display: flex; flex-direction: column; gap: 2px; padding: 10px; } .tile-head b { font-size: 14px; font-variant-numeric: tabular-nums; }
 .shares { list-style: none; margin: 0; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
-.shares li { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; } .shares .figure { font-variant-numeric: tabular-nums; } .shares .bar { grid-column: 1 / -1; height: 4px; }
+.share-line { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; } .shares .figure { font-variant-numeric: tabular-nums; } .shares .bar { grid-column: 1 / -1; height: 4px; }
+a.share-line, summary.share-line, .share-items a { color: inherit; text-decoration: none; cursor: pointer; border-radius: 4px; }
+summary.share-line { list-style: none; } summary.share-line::-webkit-details-marker { display: none; }
+a.share-line:hover, summary.share-line:hover, .share-items a:hover { background: var(--chrome); }
+a.share-line:focus-visible, summary.share-line:focus-visible, .share-items a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.share-items { list-style: none; margin: 6px 0 0; padding: 0; padding-inline-start: 12px; display: flex; flex-direction: column; gap: 4px; }
+.share-items a { display: flex; justify-content: space-between; gap: 8px; }
 .custody { display: flex; align-items: baseline; gap: 10px; padding: 10px 14px; } .custody b { margin-inline-start: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
 .grid-wrap { overflow: auto; border: 1px solid var(--chrome-line); border-radius: 6px; }
 .grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

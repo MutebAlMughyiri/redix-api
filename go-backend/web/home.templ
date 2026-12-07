@@ -6,6 +6,7 @@ package web
 import (
 	"strconv"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
@@ -62,8 +63,10 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 	</div>
 }
 
-// summarySide is Revenue or Expenses with its total and every category with its share, always shown: the owner's web home folds none (23 Nov
-// 2026, findings row 310), where the app's tiles open one at a time.
+// summarySide is Revenue or Expenses with its total and every category with its share, always shown: the owner's web home folds no side (23 Nov
+// 2026, findings row 310), where the app's tiles open one at a time. For whoever may see reports, a category unfolds on its items with their
+// totals, each opening its report, and an item standing alone opens its own; no arrow marks either (redix-api #201, the web only: the app's
+// categories open nothing).
 templ summarySide(p page, side string, total fixed.Total, categories []reports.CategoryTotal) {
 	<section id={ "summary." + side + ".card" } class="tile">
 		<div id={ "summary." + side + ".body" } class="tile-head">
@@ -73,13 +76,44 @@ templ summarySide(p page, side string, total fixed.Total, categories []reports.C
 		<ul id={ "summary." + side + ".shares" } class="shares">
 			for _, category := range categories {
 				<li id={ "summary.category." + category.ID.String() }>
-					<span id={ "summary.category." + category.ID.String() + ".name" }>{ category.Name } <bdi id={ "summary.category." + category.ID.String() + ".percent" } class="percent" dir="ltr">{ statement.Percent(category.Total.Number(), total.Number()) }</bdi></span>
-					<span id={ "summary.category." + category.ID.String() + ".figure" } class="figure">{ money(category.Total) }</span>
-					<progress id={ "summary.category." + category.ID.String() + ".share" } class="bar" max="100" value={ strconv.Itoa(share(category.Total, total)) }></progress>
+					if !p.may(access.SeeReports) {
+						<div id={ "summary.category." + category.ID.String() + ".line" } class="share-line">
+							@categoryShare(category, total)
+						</div>
+					} else if category.StandsAlone {
+						for _, item := range category.Items {
+							<a id={ "summary.category." + category.ID.String() + ".line" } class="share-line" href="#" hx-get={ "/tab/itemReport?item=" + item.ID.String() } hx-target="[id='web.content']">
+								@categoryShare(category, total)
+							</a>
+						}
+					} else {
+						<details id={ "summary.category." + category.ID.String() + ".fold" }>
+							<summary id={ "summary.category." + category.ID.String() + ".line" } class="share-line">
+								@categoryShare(category, total)
+							</summary>
+							<ul id={ "summary.category." + category.ID.String() + ".items" } class="share-items">
+								for _, item := range category.Items {
+									<li id={ "summary.item." + item.ID.String() }>
+										<a id={ "summary.item." + item.ID.String() + ".open" } href="#" hx-get={ "/tab/itemReport?item=" + item.ID.String() } hx-target="[id='web.content']">
+											<span id={ "summary.item." + item.ID.String() + ".name" }>{ item.Name }</span>
+											<span id={ "summary.item." + item.ID.String() + ".figure" } class="figure">{ money(item.Total) }</span>
+										</a>
+									</li>
+								}
+							</ul>
+						</details>
+					}
 				</li>
 			}
 		</ul>
 	</section>
+}
+
+// categoryShare is a category's name with its percent of the side, its total, and the bar of its share.
+templ categoryShare(category reports.CategoryTotal, total fixed.Total) {
+	<span id={ "summary.category." + category.ID.String() + ".name" }>{ category.Name } <bdi id={ "summary.category." + category.ID.String() + ".percent" } class="percent" dir="ltr">{ statement.Percent(category.Total.Number(), total.Number()) }</bdi></span>
+	<span id={ "summary.category." + category.ID.String() + ".figure" } class="figure">{ money(category.Total) }</span>
+	<progress id={ "summary.category." + category.ID.String() + ".share" } class="bar" max="100" value={ strconv.Itoa(share(category.Total, total)) }></progress>
 }
 
 // projectList is the caller's projects while they choose one, as the app lands on its list (redix-api #165); one they may not open stands gray.
