@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -20,17 +21,20 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
-// A table's popup (UC-012, UC-020, redix-api #196 R3, R5, R7, R8, G1, G11): New table on an item, and the same popup to edit one, asking its name,
-// whether it is a contract with its value, empty while none is set (redix-api #197), and the project's columns in their one order, each ticked in
-// the table or not and «إلزامي» or not; the five fixed ones always in it, the four besides the description always required.
+// A table's popup (UC-012, UC-020, redix-api #196 R3, R5, R7, R8, G1, G11): New table on an item, and the same popup to edit one, asking its item
+// (redix-api #200 R4), its name, whether it is a contract with its value, empty while none is set (redix-api #197), and the project's columns in
+// their one order, each ticked in the table or not and «إلزامي» or not; the five fixed ones always in it, the four besides the description always
+// required.
 
-// tableAsked is what a table's popup is about: the item, its tables, the table the path names, an empty one for a new one, and the project's columns.
+// tableAsked is what a table's popup is about: the item, its tables, the table the path names, an empty one for a new one, the project's columns,
+// and the enabled items of the item's side it may move to.
 type tableAsked struct {
 	item    structure.ItemView
 	tables  []entries.ItemTableView
 	table   entries.ItemTableView
 	columns []structure.Column
 	last    []structure.Ticked
+	offered []structure.LineView
 }
 
 // path is where the popup is drawn again and kept.
@@ -46,11 +50,12 @@ func (a tableAsked) asksContract(p page) bool {
 	return a.item.Type == structure.Expenses && p.mayKeepContracts()
 }
 
-// tableTyped is a table as its popup typed it, and the warnings of the values unticking takes (G1).
+// tableTyped is a table as its popup typed it, the item it moves to, uuid.Nil keeping its own, and the warnings of the values unticking takes (G1).
 type tableTyped struct {
 	name, value string
 	isContract  bool
 	ticked      []structure.Ticked
+	item        uuid.UUID
 	warnings    []string
 }
 
@@ -64,10 +69,12 @@ func (t tableTyped) ticks(column structure.Column) (inTable, required bool) {
 }
 
 // typedTableOf is the table form typed, the table's own before it was typed: a new one offered what the last table of its kind ticked (G10, G11).
+// The item comes from the form either way, as a chip dropped on another item's row sends it alone (redix-api #200 R5).
 func typedTableOf(form url.Values, asked tableAsked) tableTyped {
+	item, _ := uuid.Parse(form.Get("item"))
 	if form.Get("typed") != "on" {
 		table := asked.table
-		typed := tableTyped{isContract: table.Kind == structure.ContractTable, value: typedFigure(table.Contract.Value), ticked: table.Columns}
+		typed := tableTyped{isContract: table.Kind == structure.ContractTable, value: typedFigure(table.Contract.Value), ticked: table.Columns, item: item}
 		if table.Name != asked.item.Name {
 			typed.name = table.Name
 		}
@@ -76,7 +83,7 @@ func typedTableOf(form url.Values, asked tableAsked) tableTyped {
 		}
 		return typed
 	}
-	typed := tableTyped{name: form.Get("name"), value: form.Get("value"), isContract: form.Get("contract") == "on"}
+	typed := tableTyped{name: form.Get("name"), value: form.Get("value"), isContract: form.Get("contract") == "on", item: item}
 	for _, id := range form["column"] {
 		if columnID, err := uuid.Parse(id); err == nil {
 			typed.ticked = append(typed.ticked, structure.Ticked{ColumnID: columnID, IsRequired: slices.Contains(form["required"], id)})
@@ -92,7 +99,7 @@ func (t tableTyped) newTable() (contracts.NewTable, error) {
 	if t.isContract && !isNumber && strings.TrimSpace(t.value) != "" {
 		return contracts.NewTable{}, changes.Refuse(http.StatusBadRequest, "invalidValue")
 	}
-	return contracts.NewTable{Name: t.name, Columns: t.ticked, IsContract: t.isContract, Value: value.Number}, nil
+	return contracts.NewTable{Name: t.name, Columns: t.ticked, IsContract: t.isContract, Value: value.Number, ItemID: t.item}, nil
 }
 
 // tableOf is what the popup of itemID's table tableID is about, an empty table for uuid.Nil; found false for an item or a table the project does
@@ -106,13 +113,14 @@ func (s site) tableOf(ctx context.Context, p page, itemID, tableID uuid.UUID) (t
 	tables, err := s.itemTables(ctx, p, itemID)
 	columns, columnsErr := structure.ProjectColumnsOf(ctx, read, p.project.ID)
 	items, itemsErr := structure.ItemsOf(ctx, read, p.project.ID)
-	asked := tableAsked{item: item, tables: tables, columns: columns}
+	offered, offeredErr := structure.OfferedOf(ctx, read, p.project.ID, item.Type)
+	asked := tableAsked{item: item, tables: tables, columns: columns, offered: offered}
 	at := slices.IndexFunc(tables, func(table entries.ItemTableView) bool { return table.ID == tableID })
 	if at >= 0 {
 		asked.table = tables[at]
 	}
 	asked.last = structure.LastTicked(items, item.Type, false)
-	return asked, at >= 0 || tableID == uuid.Nil, errors.Join(err, columnsErr, itemsErr)
+	return asked, at >= 0 || tableID == uuid.Nil, errors.Join(err, columnsErr, itemsErr, offeredErr)
 }
 
 // tableAskedOf is what the popup the path names is about; ok false once answered 404 for an item or a table there is none of.
@@ -161,9 +169,11 @@ func untickWarnings(c changes.Change, p page, asked tableAsked, typed tableTyped
 	return warnings, nil
 }
 
-// keepTable keeps New table (POST /table/{item}/new/add), its Edit (…/{id}/edit) or its deletion (…/{id}/delete) through the rule the app's route runs,
-// in one change, and draws the item's popup again in its place, the setup page beside it. An Edit unticking columns whose values some entries hold is
-// asked first, once, with what it takes (G1). Refused, the popup says why, as typed. 404 for an action there is none of.
+// keepTable keeps New table (POST /table/{item}/new/add), its Edit (…/{id}/edit), a move to another item among it whether typed or dropped
+// (redix-api #200 R4, R5), or its deletion (…/{id}/delete) through the rule the app's route runs, in one change, and closes its popup, Items drawn
+// again beside it (the owner, 7 Dec 2026). An Edit unticking columns whose values some entries hold is asked first, once, with what it takes (G1).
+// Refused, the popup says why, as typed, Items drawn again beside it, so a chip dropped on another item's row goes back to its own (redix-api #200
+// R5). 404 for an action there is none of.
 func (s site) keepTable(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
 	if !ok {
@@ -210,17 +220,27 @@ func (s site) keepTable(w http.ResponseWriter, r *http.Request) {
 	case answer.refusal != "" && action == "delete":
 		draw(w, r, http.StatusOK, tableDeletion(p, asked, answer))
 	case answer.refusal != "" || len(typed.warnings) > 0:
-		draw(w, r, http.StatusOK, tableForm(p, asked, typed, answer))
+		s.drawAsked(w, r, p, tableForm(p, asked, typed, answer))
 	default:
-		s.drawKept(w, r, p, asked.item.ID, true)
+		s.drawItems(w, r, p, "", true)
 	}
+}
+
+// drawAsked draws form in the popup, Items drawn again beside it as the project holds it.
+func (s site) drawAsked(w http.ResponseWriter, r *http.Request, p page, form templ.Component) {
+	shown, err := s.structureOf(r.Context(), p, "")
+	if err != nil {
+		failed(w)
+		return
+	}
+	draw(w, r, http.StatusOK, form, itemsBeside(p, shown))
 }
 
 // errAskedFirst rolls back an Edit that waits for its question to be answered (G1); it is never an answer.
 var errAskedFirst = errors.New("asked first")
 
-// reorderTables keeps the order a drag or Alt+Up and Alt+Down left an item's tables in, in its popup (POST /table/{item}/reorder), through
-// structure.ReorderTables (redix-api #174 D1), and draws the setup page again, its chips in the new order; refused, it says why above the rows.
+// reorderTables keeps the order a drag or Alt+Up and Alt+Down left an item's tables in, its chips on Items (POST /table/{item}/reorder), through
+// structure.ReorderTables (redix-api #174 D1), and draws Items again; refused, it says why above the lines.
 func (s site) reorderTables(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
 	if !ok {
@@ -232,12 +252,11 @@ func (s site) reorderTables(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer, err := s.shape(r, p, "categories", func(c changes.Change) error { return structure.ReorderTables(c, itemID, postedIDs(r)) })
-	shown, readErr := s.structureOf(r.Context(), p, "")
-	if errors.Join(err, readErr) != nil {
+	if err != nil {
 		failed(w)
 		return
 	}
-	draw(w, r, http.StatusOK, setupList(p, shown, answer.refusal))
+	s.drawItems(w, r, p, answer.refusal, false)
 }
 
 // tableLine is what a table's row says under its name, as the app's row does: that it is a contract and what remains of it (R32), and how many approved

@@ -80,8 +80,8 @@ type amendContractRequest struct {
 	ItemID uuid.UUID `json:"itemId,omitzero"`
 }
 
-// amend amends a contract's Terms, its name among them, and adds to its documents, and changes its item while no payment names it, or answers
-// contractHasPayments (409); its other refusals are those of adding.
+// amend amends a contract's Terms, its name among them, adds to its documents, and changes its item, its payments going with it (redix-api #200
+// D1); its refusals are those of adding.
 func (s Routes) amend(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request amendContractRequest
 	if !web.Read(w, r, &request) {

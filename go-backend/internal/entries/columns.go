@@ -4,6 +4,7 @@
 package entries
 
 import (
+	"cmp"
 	"net/http"
 	"slices"
 
@@ -48,7 +49,7 @@ func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed contracts.NewT
 	if err := contracts.EditTable(c, itemID, tableID, typed); err != nil {
 		return err
 	}
-	item, edited, err := structure.TableIn(c, itemID, tableID)
+	item, edited, err := structure.TableIn(c, cmp.Or(typed.ItemID, itemID), tableID)
 	if err != nil {
 		return err
 	}

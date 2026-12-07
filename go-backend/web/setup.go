@@ -11,8 +11,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 )
 
-// What the setup pages share - Main categories, Items and Columns (UC-012, UC-013, redix-api #196 R1 to R6): the gate of their changes, and the one
-// popup every form of theirs opens in, the details panel showing only the row clicked (R12).
+// What the setup pages share - Items and Columns (UC-012, UC-013, redix-api #196 R1 to R6): the gate of their changes, and the one popup every form
+// of theirs opens in, the details panel showing only the row clicked (R12).
 
 // panelTarget is the details panel, and popupTarget the shell's popup, as htmx is told to draw in them.
 const (

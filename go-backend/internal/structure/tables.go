@@ -148,9 +148,10 @@ func TickColumns(c changes.Change, itemID, tableID uuid.UUID, ticked []Ticked) e
 	return change{c}.saveTable(before, after)
 }
 
-// EditTable gives the table before of item the columns ticked, a column unticked leaving the entries its value, which entries.EditTable takes
-// off (redix-api #196 G1), and the name typed, a contract's as any table's (redix-api #197). A table turned into a contract, or back, is given its
-// new kind, entries in it or not, whose kind entries.EditTable changes with it (the owner, 7 Dec 2026). Refused as tableName and TableColumns say.
+// EditTable gives the table before the columns ticked, a column unticked leaving the entries its value, which entries.EditTable takes off
+// (redix-api #196 G1), the name typed, a contract's as any table's (redix-api #197), and item as its item, last among its tables when it was
+// another's (redix-api #200). A table turned into a contract, or back, is given its new kind, entries in it or not, whose kind entries.EditTable
+// changes with it (the owner, 7 Dec 2026). Refused as Placed and TableColumns say.
 func EditTable(c changes.Change, item Item, before Table, kind TableKind, name string, ticked []Ticked) error {
 	columns, err := TableColumns(c, ticked)
 	if err != nil {
@@ -158,7 +159,7 @@ func EditTable(c changes.Change, item Item, before Table, kind TableKind, name s
 	}
 	after := before
 	after.Kind, after.Columns = kind, columns
-	if after.Name, err = tableName(item, before.ID, name); err != nil {
+	if after.ItemTable, err = Placed(item, before.ItemTable, name); err != nil {
 		return err
 	}
 	return change{c}.saveTable(before, after)

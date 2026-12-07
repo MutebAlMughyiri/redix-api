@@ -467,6 +467,10 @@
           "isContract": {
             "type": "boolean"
           },
+          "itemId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -6508,7 +6512,7 @@
     },
     "/projects/{projectId}/contracts/{contractId}": {
       "put": {
-        "description": "amend amends a contract's Terms, its name among them, and adds to its documents, and changes its item while no payment names it, or answers contractHasPayments (409); its other refusals are those of adding.\n\nAccess: needs the ManageSettings permission.",
+        "description": "amend amends a contract's Terms, its name among them, adds to its documents, and changes its item, its payments going with it (redix-api #200 D1); its refusals are those of adding.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -6571,7 +6575,7 @@
                 }
               }
             },
-            "description": "Refused: contractHasPayments, tableNameTaken."
+            "description": "Refused: tableNameTaken."
           },
           "default": {
             "content": {
@@ -6584,7 +6588,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "amend amends a contract's Terms, its name among them, and adds to its documents, and changes its item while no payment names it, or answers contractHasPayments (409); its other refusals are those of adding.",
+        "summary": "amend amends a contract's Terms, its name among them, adds to its documents, and changes its item, its payments going with it (redix-api #200 D1); its refusals are those of adding.",
         "tags": [
           "contracts"
         ]
@@ -9239,7 +9243,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownColumn."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, tableItemNotOffered, unknownAttachment, unknownColumn."
           },
           "404": {
             "content": {
@@ -9259,7 +9263,7 @@
                 }
               }
             },
-            "description": "Refused: contractHasPayments, tableNameTaken."
+            "description": "Refused: tableNameTaken."
           },
           "default": {
             "content": {

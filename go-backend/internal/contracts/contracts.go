@@ -238,10 +238,9 @@ func begin(c changes.Change, table store.ItemTable, terms Terms) error {
 }
 
 // Amend gives the contract contractID of the change's project terms, its name among them, adding to its documents, and itemID as its item -
-// uuid.Nil keeping it -, as amend does: the rule both doors call, the app's route and the web's Contracts (redix-api #170, #197); its columns are
-// its table's, ticked on the item's Tables (redix-api #196 R3). Refused as Terms.refusal and refusalOfDocuments say (400), notFound (404) for a
-// contract the project does not hold, contractHasPayments (409) for a new item once a payment names it, then as refusalOfItem and structure.Placed
-// say.
+// uuid.Nil keeping it -, its payments going with it (redix-api #200 D1), as amend does: the rule both doors call, the app's route and the web's
+// Contracts (redix-api #170, #197); its columns are its table's, ticked on the item's Tables (redix-api #196 R3). Refused as Terms.refusal and
+// refusalOfDocuments say (400), notFound (404) for a contract the project does not hold, then as refusalOfItem and structure.Placed say.
 func Amend(c changes.Change, contractID, itemID uuid.UUID, terms Terms) error {
 	if refused := terms.refusal(); refused != "" {
 		return changes.Refuse(http.StatusBadRequest, refused)
@@ -255,13 +254,6 @@ func Amend(c changes.Change, contractID, itemID uuid.UUID, terms Terms) error {
 	}
 	itemID = cmp.Or(itemID, before.ItemTable.ItemID)
 	if itemID != before.ItemTable.ItemID {
-		withPayments, err := c.Q.ContractsWithPayments(c.Ctx, c.ProjectID)
-		if err != nil {
-			return err
-		}
-		if slices.Contains(withPayments, contractID) {
-			return changes.Refuse(http.StatusConflict, "contractHasPayments")
-		}
 		if err := refusalOfItem(c, itemID); err != nil {
 			return err
 		}

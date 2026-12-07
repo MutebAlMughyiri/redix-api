@@ -22,8 +22,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
-// structureShown is the project's lines as Main categories and Items show them (UC-012, redix-api #196 R1, R4, G12): every line - a main category
-// with its items, or an item standing alone - in the order of the periodic report, and the search Items typed.
+// structureShown is the project's lines as Items shows them (UC-012, redix-api #196 R1, R4, G12): every line - a main category with its items, or
+// an item standing alone - in the order of the periodic report, and the search typed.
 type structureShown struct {
 	all  []structure.LineView
 	text string
@@ -47,21 +47,17 @@ func (s structureShown) lines(isRevenue bool) []structure.LineView {
 	return slices.DeleteFunc(slices.Clone(s.all), func(line structure.LineView) bool { return line.IsRevenue != isRevenue })
 }
 
-// items is a side's lines as Items groups them: each main category with the items whose name holds the search, all of them while nothing is
-// searched; then the items standing alone that hold it, together under «بلا تصنيف رئيسي» (R4).
-func (s structureShown) items(isRevenue bool) (categories []structure.LineView, alone structure.LineView) {
-	alone = structure.LineView{StandsAlone: true, IsRevenue: isRevenue, IsActive: true}
+// shownLines is a side's lines as Items shows them, in the order of the periodic report: each main category with the items whose name, or its own,
+// holds the search, all of them while nothing is searched; an item standing alone while it holds it (R4, G12).
+func (s structureShown) shownLines(isRevenue bool) []structure.LineView {
+	var shown []structure.LineView
 	for _, line := range s.lines(isRevenue) {
-		found := slices.DeleteFunc(slices.Clone(line.Items), func(item structure.ItemView) bool { return !searchHolds(s.text, line.Name, item.Name) })
-		switch {
-		case line.StandsAlone:
-			alone.Items = append(alone.Items, found...)
-		case len(found) > 0 || s.text == "":
-			line.Items = found
-			categories = append(categories, line)
+		line.Items = slices.DeleteFunc(slices.Clone(line.Items), func(item structure.ItemView) bool { return !searchHolds(s.text, line.Name, item.Name) })
+		if len(line.Items) > 0 || (s.text == "" && !line.StandsAlone) {
+			shown = append(shown, line)
 		}
 	}
-	return categories, alone
+	return shown
 }
 
 // mayMove says whether the rows move: for whoever may shape the structure, while the whole list shows, since an order names every row of its list.
@@ -94,20 +90,16 @@ func (s structureShown) categoriesFor(isRevenue bool) []structure.LineView {
 // wordOf is the word key prefix names name by, its first letter capitalized: "columns.type" and "text", columns.typeText (findings row 386).
 func wordOf(prefix, name string) string { return prefix + strings.ToUpper(name[:1]) + name[1:] }
 
-// categoryLine is what a category's row says under its name, as the app's card does: how many items it holds, or that it is disabled.
-func categoryLine(p page, category structure.LineView) string {
-	if !category.IsActive {
-		return p.words.Of("categories.disabled")
+// itemLine is what an item's row says under its name: that it stands alone when it does, then how many tables it has, or that it is disabled.
+func itemLine(p page, item structure.ItemView, standsAlone bool) string {
+	alone, tables := "", p.words.Of("reports.tablesCount", strconv.Itoa(len(item.Tables)))
+	if standsAlone {
+		alone = p.words.Of("categories.standsAlone")
 	}
-	return p.words.Of("categories.items") + ": " + strconv.Itoa(len(category.Items))
-}
-
-// itemLine is what an item's row says under its name, as the app's row does: how many tables it has, or that it is disabled.
-func itemLine(p page, item structure.ItemView) string {
 	if !item.IsActive {
-		return p.words.Of("categories.disabled")
+		tables = p.words.Of("categories.disabled")
 	}
-	return p.words.Of("reports.tablesCount", strconv.Itoa(len(item.Tables)))
+	return parts(alone, tables)
 }
 
 // structureOf is the project's lines with the search text, read through structure.ListOf, the rule the app's route answers. The error is the
@@ -117,28 +109,13 @@ func (s site) structureOf(ctx context.Context, p page, text string) (structureSh
 	return structureShown{all: all, text: strings.TrimSpace(text)}, err
 }
 
-// categoriesTab is Main categories in its tab (UC-012, redix-api #196 R4), for whoever shapes the project's structure.
-func (s site) categoriesTab(r *http.Request, p page) (templ.Component, error) {
-	shown, err := s.structureOf(r.Context(), p, "")
-	return categoriesList(p, shown, ""), err
-}
-
-// itemsTab is Items in its tab (UC-012, redix-api #196 R1, R3), for whoever shapes the project's structure.
+// itemsTab is Items in its tab (UC-012, redix-api #196 R1, R3, R4), for whoever shapes the project's structure.
 func (s site) itemsTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.structureOf(r.Context(), p, r.URL.Query().Get("text"))
 	return itemsList(p, shown, ""), err
 }
 
-// setupList is the setup page in front drawn again, Items or Main categories, once a category, an item or a table changed, and why its change was
-// refused.
-func setupList(p page, shown structureShown, refusal string) templ.Component {
-	if p.view.Active == "items" {
-		return itemsList(p, shown, refusal)
-	}
-	return categoriesList(p, shown, refusal)
-}
-
-// itemTables is itemID's tables as its popup lists them, through entries.ItemTablesOf, the rule the app's route answers. The error is the
+// itemTables is itemID's tables as a table's popup reads them, through entries.ItemTablesOf, the rule the app's route answers. The error is the
 // database's.
 func (s site) itemTables(ctx context.Context, p page, itemID uuid.UUID) ([]entries.ItemTableView, error) {
 	tables, err := entries.ItemTablesOf(changes.Change{Ctx: ctx, Q: s.Database.Queries(), ProjectID: p.project.ID}, itemID, p.caller.Access)
@@ -146,36 +123,6 @@ func (s site) itemTables(ctx context.Context, p page, itemID uuid.UUID) ([]entri
 		return nil, nil
 	}
 	return tables, err
-}
-
-// structureRecord is what shows the category or the item with id, as shown holds it: a category's details panel, an item's popup (the owner,
-// 7 Dec 2026); found false for none of them. The error is the database's.
-func (s site) structureRecord(ctx context.Context, p page, shown structureShown, id uuid.UUID, answer said) (templ.Component, bool, error) {
-	if category, found := shown.categoryOf(id); found {
-		return categoryPanel(p, category, answer), true, nil
-	}
-	item, line, found := shown.itemOf(id)
-	if !found {
-		return templ.NopComponent, false, nil
-	}
-	tables, err := s.itemTables(ctx, p, id)
-	return itemPopup(p, item, line, tables, answer), true, err
-}
-
-// structureDetails is a category in the details panel (GET /details/structure/category/{id}): what it is, and, for whoever may shape the structure,
-// what may be done to it, each form in the popup (R10). Delete is asked first in the panel (asking=delete). 404 without ManageStructure, or for one
-// the project does not hold.
-func (s site) structureDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r)
-	if !ok {
-		return
-	}
-	shown, err := s.structureOf(r.Context(), p, "")
-	id, _ := uuid.Parse(r.PathValue("id"))
-	category, found := shown.categoryOf(id)
-	if answeredFound(w, r, found, err) {
-		draw(w, r, http.StatusOK, categoryPanel(p, category, said{asking: r.URL.Query().Get("asking")}))
-	}
 }
 
 // itemAsking is a form of an item's, as the app's dialogs ask it: its title, and which of its parts it asks.
@@ -193,10 +140,9 @@ var itemAskings = map[string]itemAsking{
 	"category": {title: "categories.mainCategory", save: "categories.save", category: true},
 }
 
-// structurePopup is a category's or an item's popup (GET /popup/structure/{kind}/{id}, R10): New main category (category/new) and a category's
-// Rename (asking=rename); an item itself, as its row opens it (the owner, 7 Dec 2026), New item (item/new), in a category when one is named, drawn
-// again as its side changes, and an item's Rename, Change side and Main category (asking). 404 without ManageStructure, or for one the project does
-// not hold.
+// structurePopup is a category's or an item's popup (GET /popup/structure/{kind}/{id}, R10): New main category (category/new), a category's Rename
+// (asking=rename) and its deletion asked first (asking=delete); New item (item/new), in a category when one is named, drawn again as its side
+// changes, and an item's Rename, Change side and Main category (asking). 404 without ManageStructure, or for one the project does not hold.
 func (s site) structurePopup(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
 	if !ok {
@@ -212,10 +158,8 @@ func (s site) structurePopup(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 	case kind == "category" && (isNew || (categoryFound && asking == "rename")):
 		draw(w, r, http.StatusOK, categoryForm(p, category, said{}))
-	case kind == "item" && itemFound && asking == "":
-		if record, _, err := s.structureRecord(r.Context(), p, shown, id, said{}); answeredFound(w, r, true, err) {
-			draw(w, r, http.StatusOK, record)
-		}
+	case kind == "category" && categoryFound && asking == "delete":
+		draw(w, r, http.StatusOK, categoryDeletion(p, category, said{}))
 	case kind == "item" && isNew:
 		draw(w, r, http.StatusOK, newItemForm(p, shown, r.Form, said{}))
 	case kind == "item" && itemFound && itemAskings[asking].save == "categories.save":
@@ -276,8 +220,8 @@ var itemActs = map[string]func(c changes.Change, itemID uuid.UUID, r *http.Reque
 	},
 }
 
-// popupForms are the actions a popup's form posts; the others are pressed in a category's panel or an item's popup.
-var popupForms = []string{"add", "rename", "side", "category"}
+// popupForms are the actions a popup's form posts; the others are pressed in a row's ⋮.
+var popupForms = []string{"add", "rename", "side", "category", "delete"}
 
 // typedItem is the item a form typed: its name, its side and the main category it goes into.
 func typedItem(form url.Values) structure.NewItem {
@@ -288,7 +232,7 @@ func typedItem(form url.Values) structure.NewItem {
 }
 
 // keepStructure keeps what a category's or an item's form or action asks, through the rule the app's route runs, in one change, and answers as
-// drawKept says. Refused, the form, the panel or the item's popup says why in the app's words. A new category is POST
+// drawItems says. Refused, the popup's form says why in the app's words, or Items above its lines for an action of a row's ⋮. A new category is POST
 // /structure/category/new/add, a new item POST /structure/item/new/add. 404 for an action there is none of, or for one the project does not hold.
 func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
@@ -332,35 +276,22 @@ func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 	case answer.refusal != "" && inPopup:
 		draw(w, r, http.StatusOK, refusedForm(p, r, shown, category, item, line, answer))
-	case answer.refusal != "":
-		if record, _, err := s.structureRecord(r.Context(), p, shown, id, answer); answeredFound(w, r, true, err) {
-			draw(w, r, http.StatusOK, record)
-		}
 	default:
-		s.drawKept(w, r, p, id, inPopup)
+		s.drawItems(w, r, p, answer.refusal, inPopup)
 	}
 }
 
-// drawKept answers a change kept to id, a category, an item or an item's table, with the setup page in front beside it: an item, or the item a table
-// is of, in the popup, the details panel emptied beside it so no category there shows its count from before (the owner, 7 Dec 2026); a category in
-// the details panel, a popup's change closing its popup; the page alone once what was kept is gone.
-func (s site) drawKept(w http.ResponseWriter, r *http.Request, p page, id uuid.UUID, fromPopup bool) {
+// drawItems answers a change to the structure with Items drawn again, why it was refused at its top: a popup's change kept closes its popup, Items
+// beside it.
+func (s site) drawItems(w http.ResponseWriter, r *http.Request, p page, refusal string, fromPopup bool) {
 	shown, err := s.structureOf(r.Context(), p, "")
-	record, found, recordErr := s.structureRecord(r.Context(), p, shown, id, said{})
-	_, _, isItem := shown.itemOf(id)
 	switch {
-	case errors.Join(err, recordErr) != nil:
+	case err != nil:
 		failed(w)
-	case isItem:
-		draw(w, r, http.StatusOK, record, setupBeside(p, shown), besidePanel(templ.NopComponent))
-	case fromPopup && found:
-		draw(w, r, http.StatusOK, popupClosed(), setupBeside(p, shown), besidePanel(record))
 	case fromPopup:
-		draw(w, r, http.StatusOK, popupClosed(), setupBeside(p, shown))
-	case found:
-		draw(w, r, http.StatusOK, record, setupBeside(p, shown))
+		draw(w, r, http.StatusOK, popupClosed(), itemsBeside(p, shown))
 	default:
-		draw(w, r, http.StatusOK, setupBeside(p, shown))
+		draw(w, r, http.StatusOK, itemsList(p, shown, refusal))
 	}
 }
 
@@ -368,6 +299,8 @@ func (s site) drawKept(w http.ResponseWriter, r *http.Request, p page, id uuid.U
 func refusedForm(p page, r *http.Request, shown structureShown, category structure.LineView, item structure.ItemView, line structure.LineView, answer said) templ.Component {
 	action, typed := r.PathValue("action"), typedItem(r.PostForm)
 	switch {
+	case action == "delete":
+		return categoryDeletion(p, category, answer)
 	case r.PathValue("kind") == "category":
 		category.Name, category.IsRevenue = typed.Name, cmp.Or(r.PostFormValue("side"), sideName(category.IsRevenue)) == sideName(true)
 		return categoryForm(p, category, answer)
@@ -378,9 +311,9 @@ func refusedForm(p page, r *http.Request, shown structureShown, category structu
 	return itemForm(p, shown, line, item, action, answer)
 }
 
-// reorderStructure keeps the order a drag or Alt+Up and Alt+Down left a side's lines in on Main categories (POST /structure/reorder), or a category's
-// items on Items (POST /structure/category/{id}/reorder), through structure.ReorderLines and structure.ReorderItems (redix-api #174 D1), and draws the
-// page again; refused, it says why above the rows.
+// reorderStructure keeps the order a drag or Alt+Up and Alt+Down left a side's lines in on Items (POST /structure/reorder), or a category's items
+// (POST /structure/category/{id}/reorder), through structure.ReorderLines and structure.ReorderItems (redix-api #174 D1), and draws Items again;
+// refused, it says why above the lines.
 func (s site) reorderStructure(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.shaper(w, r)
 	if !ok {
@@ -398,28 +331,29 @@ func (s site) reorderStructure(w http.ResponseWriter, r *http.Request) {
 		}
 		return structure.ReorderLines(c, postedIDs(r))
 	})
-	shown, readErr := s.structureOf(r.Context(), p, "")
-	switch {
-	case errors.Join(err, readErr) != nil:
+	if err != nil {
 		failed(w)
-	case ofItems:
-		draw(w, r, http.StatusOK, itemsList(p, shown, answer.refusal))
-	default:
-		draw(w, r, http.StatusOK, categoriesList(p, shown, answer.refusal))
+		return
 	}
+	s.drawItems(w, r, p, answer.refusal, false)
 }
 
 // reorderRows moves a row of a list among its own, dragged or with Alt+Up and Alt+Down, as the app's ReorderableListView does (redix-api #174
 // D1), and keeps the new order through the page its list names in data-reorder; a row that moves is draggable and has an id, data-id; a list's
-// other rows stay. Other keys go on to the list's own. A constant of our own, holding no person's data.
+// other rows stay. A row naming in data-move where it is kept may also be dropped into another list naming its owner in data-item, last among
+// its rows, and is kept there through that page, its answer in the popup (redix-api #200 R5). Other keys go on to the list's own. A constant of
+// our own, holding no person's data.
 const reorderRows = `const movable = event.target.closest ? event.target.closest('[draggable=true]') : null; ` +
 	`const keep = (list, focus) => htmx.ajax('POST', list.dataset.reorder, {target: '[id=\'web.content\']', values: {ids: [...list.children].filter(row => row.dataset.id).map(row => row.dataset.id).join(',')}}).then(() => { const again = focus && document.getElementById(focus); if (again) again.focus() }); ` +
 	`if (event.type === 'keydown' && event.altKey && movable && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) { event.preventDefault(); ` +
 	`const beside = event.key === 'ArrowUp' ? movable.previousElementSibling : movable.nextElementSibling; if (!beside || !beside.dataset.id) return; ` +
 	`movable.parentElement.insertBefore(movable, event.key === 'ArrowUp' ? beside : beside.nextElementSibling); keep(movable.parentElement, event.target.id); return } ` +
 	`if (event.type.startsWith('drag') || event.type === 'drop') { ` +
-	`if (event.type === 'dragstart') { this.dragged = movable; if (movable) event.dataTransfer.effectAllowed = 'move'; return } ` +
+	`if (event.type === 'dragstart') { this.dragged = movable; this.from = movable && movable.parentElement; if (movable) event.dataTransfer.effectAllowed = 'move'; return } ` +
 	`const dragged = this.dragged; if (!dragged) return; ` +
-	`if (event.type === 'dragend') { this.dragged = null; keep(dragged.parentElement, ''); return } ` +
+	`if (event.type === 'dragend') { this.dragged = null; if (dragged.parentElement === this.from) keep(dragged.parentElement, ''); ` +
+	`else htmx.ajax('POST', dragged.dataset.move, {target: '[id=\'web.popup\']', values: {item: dragged.parentElement.dataset.item}}); return } ` +
 	`event.preventDefault(); let over = event.target.closest('[data-id]'); while (over && over.parentElement !== dragged.parentElement) over = over.parentElement.closest('[data-id]'); ` +
-	`if (over && over !== dragged) { const box = over.getBoundingClientRect(); dragged.parentElement.insertBefore(dragged, event.clientY < box.top + box.height / 2 ? over : over.nextElementSibling) } return } `
+	`if (over && over !== dragged) { const box = over.getBoundingClientRect(); dragged.parentElement.insertBefore(dragged, event.clientY < box.top + box.height / 2 ? over : over.nextElementSibling) } ` +
+	`const into = !over && dragged.dataset.move ? event.target.closest('[data-item]') : null; ` +
+	`if (into && into !== dragged.parentElement) into.insertBefore(dragged, [...into.children].find(row => !row.dataset.id) || null); return } `

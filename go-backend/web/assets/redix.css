@@ -308,17 +308,17 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .details { grid-row: 2; grid-column: 2; overflow: hidden auto; background: var(--chrome); border-inline-start: 1px solid var(--chrome-line); min-width: 0; }
 .details:empty { border: 0; }
 .details-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-block-end: 1px solid var(--chrome-line); }
-.details-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 14px; font-weight: 600; } .details-head .x { font: inherit; background: transparent; border: 0; color: var(--quiet); cursor: pointer; border-radius: 4px; padding: 2px 6px; }
-.details-head .x:hover { background: var(--select); }
-/* A record's actions behind ⋮ in its head (the owner, 24 Nov 2026): a menu, each action a line, out of sight while it holds none. */
-.details-head .panel-actions { font-size: 16px; line-height: 1; }
-.details-head:has(.panel-menu:empty) .panel-actions { display: none; }
+.details-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 14px; font-weight: 600; } .details-head .x, .actions-cell .x { font: inherit; background: transparent; border: 0; color: var(--quiet); cursor: pointer; border-radius: 4px; padding: 2px 6px; }
+.details-head .x:hover, .actions-cell .x:hover { background: var(--select); }
+/* A record's actions behind ⋮, in its head or at the end of its row (the owner, 24 Nov and 7 Dec 2026): a menu, each action a line, out of sight while it holds none. */
+.panel-actions { font-size: 16px; line-height: 1; } .panel-actions:has(+ .panel-menu:empty) { display: none; } .grid .actions-cell { width: 1%; white-space: nowrap; text-align: end; }
 .panel-menu { position-area: block-end span-inline-start; position-try-fallbacks: flip-inline; inset: auto; margin: 4px 0 0; min-width: 180px; display: none; }
 .panel-menu:popover-open { display: grid; gap: 2px; }
 .panel-menu button { display: block; width: 100%; height: auto; text-align: start; font: inherit; font-size: 13px; padding: 7px 10px; border: 0; border-radius: 4px;
   background: transparent; color: var(--text); cursor: pointer; white-space: nowrap; }
 .panel-menu button:hover:not(:disabled) { background: var(--select); } .panel-menu button:disabled { color: var(--faint); cursor: not-allowed; }
 .panel-menu button.danger { color: var(--refusal); }
+.panel-menu .tick { font-size: 13px; padding: 7px 10px; border-radius: 4px; cursor: pointer; white-space: nowrap; } .panel-menu .tick:hover { background: var(--select); }
 .facts { margin: 0; padding: 10px 14px; display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; font-size: 13px; } .facts dt { color: var(--quiet); } .facts dd { margin: 0; overflow-wrap: anywhere; }
 .facts dd.money { font-variant-numeric: tabular-nums; font-weight: 600; } .facts .refused { color: var(--refusal); }
 .grid tbody tr[hx-get] { cursor: pointer; } .grid tbody tr:hover td { background: var(--chrome); } .grid tr[aria-selected="true"] td { background: var(--select); }
@@ -338,7 +338,7 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .field select { font: inherit; font-size: 14px; height: 34px; box-sizing: border-box; padding-inline: 8px; border: 1px solid var(--outline); border-radius: 5px; background: var(--input); color: var(--text); }
 .field [aria-invalid="true"] { border-color: var(--refusal); } label.required::after { content: " *"; color: var(--refusal); }
 .pair { display: flex; gap: 8px; } .pair > * { flex: 1 1 0; min-width: 0; }
-.section-title { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--quiet); }
+.section-title { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--quiet); } .grid-wrap + .section-title, .empty + .section-title { margin-block-start: 16px; }
 .form-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .quick-add { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 10px 16px; margin: 0; padding: 10px 12px;
   border: 1px solid var(--chrome-line); border-radius: 6px; }
@@ -365,7 +365,8 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 /* My permissions and Permission requests (redix-api #173): a request said a line at a time, as the app's text keeps its line breaks. */
 .lines { white-space: pre-line; } .request-card { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--chrome-line); border-radius: 8px; } .request-card .details-actions { justify-content: flex-start; } .request-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
 /* Categories and items (redix-api #174): a category's row heads its items, a handle where a row moves; a form of tables, each in a box of its own (redix-api #193 R21). */
-.grid.structure tr.category td { font-weight: 600; } .grid.structure tr.item td, .grid.structure tr.no-items td { padding-inline-start: 28px; } .grid.structure .handle { cursor: grab; color: var(--quiet); margin-inline-end: 6px; user-select: none; } .type-choice { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; } .table-fields { display: grid; gap: 12px; justify-items: start; } .table-field { width: 100%; display: grid; gap: 8px; border: 1px solid var(--chrome-line); border-radius: 8px; padding: 10px; margin: 0; min-width: 0; }
+.grid.structure th, .grid.structure td { vertical-align: middle; } .grid.structure th { position: static; } .grid.structure tr.category th { font-weight: 600; color: var(--text); }
+.grid.structure td:first-child { width: 30%; } .grid.structure .chips { min-block-size: 1.8em; } .grid.structure tr.item:not(.alone) td:first-child, .grid.structure tr.no-items td { padding-inline-start: 28px; } .grid.structure .handle { cursor: grab; color: var(--quiet); margin-inline-end: 6px; user-select: none; } .type-choice { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; } .table-fields { display: grid; gap: 12px; justify-items: start; } .table-field { width: 100%; display: grid; gap: 8px; border: 1px solid var(--chrome-line); border-radius: 8px; padding: 10px; margin: 0; min-width: 0; }
 /* Columns (redix-api #174): the template or this item, chosen as one of two; a new column's choices only for a list; the app's question a template's change asks. */
 .segmented { display: inline-flex; border: 1px solid var(--chrome-line); border-radius: 999px; overflow: hidden; margin-block: 4px 8px; } .segmented button { border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; padding: 4px 12px; cursor: pointer; } .segmented button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
 /* More info (redix-api #175): a fact and the action beside it on one line; a unit a row of its own. */
@@ -409,6 +410,6 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .choice-fields { display: flex; flex-direction: column; gap: 6px; }
 .choice-fields .pair { align-items: center; } .choice-fields .handle, .choice-fields .tick, .choice-fields .remove { flex: 0 0 auto; }
 button.chip { font: inherit; font-size: 13px; color: var(--text); background: transparent; padding: 2px 10px; cursor: pointer; } button.chip:hover { background: var(--select); }
-.chip.contract { border-color: var(--accent); } .chip.add { color: var(--accent); border-style: dashed; }
+.chip.contract { border-color: var(--accent); }
 .panel-list { list-style: none; margin: 0 14px 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .panel-list li { display: flex; flex-direction: column; } .panel-list li[draggable=true] { cursor: grab; }

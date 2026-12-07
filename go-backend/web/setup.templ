@@ -37,18 +37,16 @@ templ saidRefused(p page, id string, answer said) {
 	}
 }
 
-// askedFirst is a deletion asked first in target, the details panel or the popup, in question's words: Delete posts it to path, Cancel draws back
-// again.
-templ askedFirst(p page, id, target, path, back string, question ...string) {
-	<form id={ id + ".deleteForm" } class="details-form" hx-post={ path } hx-target={ target }>
-		for at, line := range question {
-			<p id={ id + ".deleteQuestion." + strconv.Itoa(at) } class="section-title">{ line }</p>
-		}
-		<span id={ id + ".deleteActions" } class="details-actions">
-			<button id={ id + ".deleteConfirm" } class="primary small" type="submit">{ p.words.Of("swipe.remove") }</button>
-			<button id={ id + ".deleteCancel" } class="quiet-button" type="button" hx-get={ back } hx-target={ target }>{ p.words.Of("common.cancel") }</button>
-		</span>
-	</form>
+// deletion is a record's deletion asked first in the popup, a main category's or a table's: Remove posts it to path, Cancel closes the popup; why it
+// was refused.
+templ deletion(p page, id, title, path string, answer said) {
+	@popup(p, id+".deletion", title) {
+		<form id={ id + ".deleteForm" } class="details-form" hx-post={ path } hx-target={ popupTarget }>
+			<p id={ id + ".deleteQuestion" } class="section-title">{ p.words.Of("swipe.question") }</p>
+			@saidRefused(p, id+".deleteForm", answer)
+			@popupActions(p, id+".deletion", p.words.Of("swipe.remove"))
+		</form>
+	}
 }
 
 // popupActions is a popup form's Save, called save, and Cancel, which closes the popup as ✕ does.

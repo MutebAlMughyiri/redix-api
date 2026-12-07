@@ -167,17 +167,13 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, items []
 			<label id="contracts.tableName.label" for="contracts.tableName">{ p.words.Of("tables.name") }</label>
 			<input id="contracts.tableName" name="name" maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name }/>
 		</div>
-		if editing.HasPayments {
-			<p id="contracts.parties" class="hint">{ editing.ItemName }</p>
-		} else {
-			<div class="field">
-				<label id="contracts.item.label" for="contracts.item">{ p.words.Of("contracts.item") }</label>
-				<select id="contracts.item" name="item">
-					<option id="contracts.item.option.none" value="">{ editing.ItemName }</option>
-					@itemOptions("contracts.item", items, typed.item)
-				</select>
-			</div>
-		}
+		<div class="field">
+			<label id="contracts.item.label" for="contracts.item">{ p.words.Of("contracts.item") }</label>
+			<select id="contracts.item" name="item">
+				<option id="contracts.item.option.none" value="">{ editing.ItemName }</option>
+				@itemOptions("contracts.item", items, typed.item)
+			</select>
+		</div>
 		<div class="field">
 			<label id="contracts.value.label" for="contracts.value">{ p.words.Of("contracts.contractValue") }</label>
 			<input id="contracts.value" name="value" { moneyField(false)... } value={ typed.value }/>

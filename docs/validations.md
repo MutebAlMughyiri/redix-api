@@ -171,6 +171,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `invalidOrder` (400) | a list that is not exactly the rows | «تغيّرت القائمة. حاول مرة أخرى.» (`categories.invalidOrder`)<br>«تغيّرت القائمة. حاول مرة أخرى.» (`columns.invalidOrder`) | `structure/refusals.go:17` | - | - | AC-39.1, AC-46.8, BR-20, #193 R19, #196 D3, D4 |
 | `unknownColumn` (400) | a table ticking a column the project does not hold | ««{1}» ليس من أعمدة المشروع.» (`categories.unknownColumn`) | `structure/tables.go:59` | picker | picker | #196 R3 |
 | `tableNameTaken` (409) | a table named as another of its item, or a second one without a name | «يوجد جدول بهذا الاسم.» (`categories.tableNameTaken`) | `structure/tables.go` | no | no | #193 R22 |
+| `tableItemNotOffered` (400) | a table moved to an item that is disabled or of the other side | «اختر بندًا غير معطّل من الجانب نفسه.» (`categories.tableItemNotOffered`) | `contracts/sheets.go` (`destination`) | no | picker | #200 R6, D3 |
 | `tableHasEntries` (409) | a table deleted while an entry is in it, one removed since among them | «في هذا الجدول قيود، أو قيود حُذفت بعد اعتمادها، فلا يُحذف.» (`categories.tableHasEntries`) | `structure/tables.go` | - | - | #193 G16; turning it into a contract or back is no longer refused (the owner, 7 Dec 2026) |
 | `itemHasEntries` (409) | an item's side changed while an entry is in it, one removed since among them | «هذا البند عليه قيود، أو قيود حُذفت بعد اعتمادها، فلا يتغيّر جانبه.» (`categories.itemHasEntries`) | `structure/items.go` | - | - | FR-38 |
 | `itemHasContract` (409) | an item's side changed while a contract is in it | «في هذا البند عقد، فلا يتغيّر جانبه.» (`categories.itemHasContract`) | `structure/items.go` | - | - | FR-38 |
@@ -203,7 +204,6 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `invalidQuantity` (400) | a quantity below zero, or more than 2 decimals | «أدخل الكمية بالأرقام، بخانتين عشريتين على الأكثر.» (`contracts.invalidQuantity`) | `contracts/contracts.go:97`, `contracts/contracts.go:111` | contracts/contract_dialog.dart (`isMoney`, not below zero) | contracts.templ (`moneyField(false)`) | - |
 | `invalidNotes` (400) | notes over 1,000 characters | «الملاحظات 1000 حرف على الأكثر.» (`contracts.invalidNotes`)<br>«الملاحظات 1000 حرف على الأكثر.» (`transfers.invalidNotes`) | `accounts/transfers.go:61`, `contracts/contracts.go:113` | contracts/contracts.dart, `_refusalOf` (`contractNotesMaxLength`) | contracts.templ (`maxlength` from `contracts.NotesMaxLength`; it had none, the 1000 here before was the transfer's) | UC-020 |
 | `unknownAttachment` (400) | a document not the project's | «هذا المستند ليس في هذا المشروع.» (`contracts.unknownAttachment`)<br>«هذا الملف ليس في هذا المشروع.» (`expenses.unknownAttachment`)<br>«لم يُعثر على الملف. شاركه مجدداً.» (`share.unknownAttachment`) | `contracts/contracts.go:146`, `entries/files.go:54`, `entries/recording.go:306` | - | - | - |
-| `contractHasPayments` (409) | changing the item once payments exist | «لهذا العقد دفعات، فلا يتغير بنده.» (`contracts.contractHasPayments`) | `contracts/contracts.go` (`Amend`) | - | - | - |
 
 ## Suppliers
 
@@ -237,6 +237,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `documentAlreadyKept` | 24 Nov 2026, #107 D1 | one file may be kept as two documents |
 | `accountMissing` | 24 Nov 2026, #107 D1 | a count may leave accounts out |
 | `unknownPartner` on Users | 24 Nov 2026, #184 D1 | tables are ticked, so none is chosen; a table not the project's is `unknownTable` |
+| `contractHasPayments` | 7 Dec 2026, #200 D1 | a contract moves to another item with its payments |
 
 137 checks listed.
 | `capitalItemExists`, `itemHasPartners`, `itemTakesNoPurchases`, `generalSubgroup`, `subgroupInUse`, and Partners' `itemNotOffered`, `unknownUser`, `userTaken`, `partnerNotDeletable` and `unknownPartner` | 3 Dec 2026, #193 R21 to R35 | a sheet holds tables and nothing else decides what is recorded in it; partners are tables |

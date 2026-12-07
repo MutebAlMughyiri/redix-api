@@ -5,6 +5,7 @@ package contracts
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -17,12 +18,14 @@ import (
 // redix-api #193 R21 to R24, D23).
 
 // NewTable is a table of an item as its form asks it: its name, "" for the item's own (R30), and the project's columns it ticks (redix-api #196
-// R3); ticked a contract, its value too, 0 while none is set (redix-api #197).
+// R3); ticked a contract, its value too, 0 while none is set (redix-api #197); on an Edit, the item it moves to, uuid.Nil keeping its own (redix-api
+// #200 D2).
 type NewTable struct {
 	Name       string             `json:"name,omitzero"`
 	Columns    []structure.Ticked `json:"columns"`
 	IsContract bool               `json:"isContract,omitzero"`
 	Value      fixed.Number       `json:"value,omitzero" refuse:"invalidValue"`
+	ItemID     uuid.UUID          `json:"itemId,omitzero"`
 }
 
 // NewSheet is a new item as the app sends it, with its tables in order, none for one that will hold only what is added later (G13).
@@ -71,13 +74,21 @@ func mayContract(c changes.Change) error {
 	return nil
 }
 
-// EditTable makes tableID of itemID as typed: its name and columns, and, ticked a contract, its value; the tick turns a table into a contract, and
-// back, entries in it or not, which entries.EditTable makes its payments or purchases (the owner, 7 Dec 2026). NotFound for either not the
-// project's; then refused as structure.EditTable, mayContract and Amend say.
+// EditTable makes tableID of itemID as typed: its item, its name and columns, and, ticked a contract, its value; the tick turns a table into a
+// contract, and back, entries in it or not, which entries.EditTable makes its payments or purchases (the owner, 7 Dec 2026). Typed another item, it
+// moves there with its entries, last among its tables, one with no name of its own keeping the title it showed (redix-api #200 D1, D4). NotFound for
+// either not the project's; then refused as destination, structure.EditTable, mayContract and Amend say.
 func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed NewTable) error {
 	item, table, err := structure.TableIn(c, itemID, tableID)
 	if err != nil {
 		return err
+	}
+	to, err := destination(c, item, typed.ItemID)
+	if err != nil {
+		return err
+	}
+	if to.ID != item.ID && strings.TrimSpace(typed.Name) == "" {
+		typed.Name = table.Title
 	}
 	isContract := table.Kind == structure.ContractTable
 	if isContract || typed.IsContract {
@@ -87,19 +98,32 @@ func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed NewTable) erro
 	}
 	switch {
 	case isContract && typed.IsContract:
-		return amendTable(c, itemID, tableID, typed)
+		return amendTable(c, to.ID, tableID, typed)
 	case isContract:
 		if err := endIn(c, tableID); err != nil {
 			return err
 		}
 	case typed.IsContract:
-		return turn(c, item, table, typed)
+		return turn(c, to, table, typed)
 	}
-	return structure.EditTable(c, item, table, structure.NamedTable, typed.Name, typed.Columns)
+	return structure.EditTable(c, to, table, structure.NamedTable, typed.Name, typed.Columns)
 }
 
-// amendTable amends the contract tableID of itemID as its table's form asks it, its name and value, its unit price, quantity and notes as they are,
-// and gives its table the columns ticked.
+// destination is the item a table of item is kept in once typed itemID: item itself for uuid.Nil or its own id; otherwise that item, refused
+// tableItemNotOffered (400) unless it is an enabled item of the same side, the side deciding each entry's kind (redix-api #200 D3).
+func destination(c changes.Change, item structure.Item, itemID uuid.UUID) (structure.Item, error) {
+	if itemID == uuid.Nil || itemID == item.ID {
+		return item, nil
+	}
+	offered, err := structure.Offers(c.Ctx, c.Q, c.ProjectID, itemID, structure.ItemType(item.Type))
+	if err != nil || !offered {
+		return item, orRefused(err, "tableItemNotOffered")
+	}
+	return structure.ItemIn(c, itemID)
+}
+
+// amendTable amends the contract tableID as its table's form asks it, its name and value, its unit price, quantity and notes as they are, keeps it
+// in itemID, and gives its table the columns ticked.
 func amendTable(c changes.Change, itemID, tableID uuid.UUID, typed NewTable) error {
 	contract, err := contractIn(c, tableID)
 	if err != nil {

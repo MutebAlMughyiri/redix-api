@@ -221,7 +221,7 @@ var (
 		{"revenue", "summary.revenue"}, {"projectHistory", "history.projectTitle"}, {"users", "users.title"},
 	}
 	foldedMenu = []menuItem{
-		{"requests", "permissionRequests.listTitle"}, {"categories", "categories.title"}, {"items", "categories.items"}, {"columns", "columns.title"},
+		{"requests", "permissionRequests.listTitle"}, {"items", "categories.items"}, {"columns", "columns.title"},
 		{"paymentMethods", "paymentMethods.title"}, {"exportTables", "projects.exportTables"}, {"loadFile", "projects.importFile"}, {"archive", "projects.archive"}, {"retrieve", "projects.retrieve"}, {"projectInfo", "projectInfo.title"},
 		{"myPermissions", "permissions.mine"}, {"documents", "documents.title"}, {"vat", "vat.title"},
 	}
@@ -238,7 +238,7 @@ func (p page) foldedOpen() bool {
 var menuNeeds = map[string]access.Permission{"addEntry": access.RecordEntries, "approvals": access.ApproveEntries, "approvalHistory": access.ApproveEntries, "reports": access.SeeReports,
 	"expenses": access.SeeReports, "revenue": access.SeeReports, "itemReport": access.SeeReports, "vat": access.SeeReports,
 	"periodicReport": access.SeeReports,
-	"projectHistory": access.SeeProjectHistory, "users": access.ManageUsers, "newUser": access.ManageUsers, "userPermissions": access.ManageUsers, "requests": access.ManageUsers, "categories": access.ManageStructure,
+	"projectHistory": access.SeeProjectHistory, "users": access.ManageUsers, "newUser": access.ManageUsers, "userPermissions": access.ManageUsers, "requests": access.ManageUsers,
 	"items": access.ManageStructure, "columns": access.ManageStructure,
 	"paymentMethods": access.ManageSettings, "exportTables": access.ManageProjectFiles, "loadFile": access.ManageProjectFiles, "archive": access.ManageProjectFiles,
 	"retrieve": access.ManageProjectFiles}
@@ -282,7 +282,6 @@ var contents = map[string]tab{
 	"newUser":           site.newUserTab,
 	"userPermissions":   site.userPermissionsTab,
 	"myPermissions":     site.myPermissionsTab,
-	"categories":        site.categoriesTab,
 	"items":             site.itemsTab,
 	"columns":           site.columnsTab,
 	"paymentMethods":    site.paymentMethodsTab,

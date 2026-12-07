@@ -9,10 +9,11 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
-// tableForm is New table or a table's Edit in the popup (redix-api #196 R3, R5, R7, R8): its name, the item's own when left empty (R30); for an
-// expense item's, whether it is a contract, ticking it drawing the popup again, and a contract's contractor, whether its value is open, and its value
-// (R24); then the project's columns in their one order, each with «في الجدول» and «إلزامي» - the five fixed ones in it and locked, the four besides
-// the description required and locked -, and a link to Columns for one missing. An Edit taking values from entries says so first and asks again (G1);
+// tableForm is New table or a table's Edit in the popup (redix-api #196 R3, R5, R7, R8): its item; on an Edit what tableLine says of it, since no
+// item's popup lists it any more (the owner, 7 Dec 2026), and «البند», its own first, then the enabled items of its side it may move to (redix-api
+// #200 R4); its name, the item's own when left empty (R30); for an expense item's, whether it is a contract, ticking it drawing the popup again, and
+// a contract's value, left empty while it has none (R24, redix-api #197); then the project's columns in their one order, each with «في الجدول» and
+// «إلزامي» - the five fixed ones in it and locked, the four besides the description required and locked -, and a link to Columns for one missing. An Edit taking values from entries says so first and asks again (G1);
 // why it could not be kept; Delete on an Edit, asked first.
 templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 	@popup(p, "table", formTitle(p, asked.table.ID == uuid.Nil, "tables.new", "tables.edit")) {
@@ -27,7 +28,18 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 			hx-target={ popupTarget }
 		>
 			<input id="table.typed" type="hidden" name="typed" value="on"/>
-			<p id="table.item" class="hint">{ asked.item.Name }</p>
+			if asked.table.ID == uuid.Nil {
+				<p id="table.item" class="hint">{ asked.item.Name }</p>
+			} else {
+				<p id="table.line" class="hint">{ tableLine(p, asked.table) }</p>
+				<div class="field">
+					<label id="table.item.label" for="table.item">{ p.words.Of("tables.item") }</label>
+					<select id="table.item" name="item">
+						<option id="table.item.option.none" value="">{ asked.item.Name }</option>
+						@itemOptions("table.item", asked.offered, typed.item)
+					</select>
+				</div>
+			}
 			<div class="field">
 				<label id="table.name.label" for="table.name">{ p.words.Of("tables.name") }</label>
 				<input id="table.name" name="name" maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name } placeholder={ asked.item.Name } autofocus/>
@@ -104,13 +116,7 @@ templ tickRow(p page, column structure.Column, typed tableTyped) {
 	</tr>
 }
 
-// tableDeletion is a table's deletion asked first in the popup: Remove, and Cancel closing it; why it was refused.
+// tableDeletion is a table's deletion asked first in the popup.
 templ tableDeletion(p page, asked tableAsked, answer said) {
-	@popup(p, "table.deletion", asked.table.Name) {
-		<form id="table.deleteForm" class="details-form" hx-post={ asked.path() + "/delete" } hx-target={ popupTarget }>
-			<p id="table.deleteQuestion" class="section-title">{ p.words.Of("swipe.question") }</p>
-			@saidRefused(p, "table.deleteForm", answer)
-			@popupActions(p, "table.deletion", p.words.Of("swipe.remove"))
-		</form>
-	}
+	@deletion(p, "table", asked.table.Name, asked.path()+"/delete", answer)
 }
