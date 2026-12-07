@@ -64,9 +64,10 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 }
 
 // summarySide is Revenue or Expenses with its total and every category with its share, always shown: the owner's web home folds no side (23 Nov
-// 2026, findings row 310), where the app's tiles open one at a time. For whoever may see reports, a category unfolds on its items with their
-// totals, each opening its report, and an item standing alone opens its own; no arrow marks either (redix-api #201, the web only: the app's
-// categories open nothing).
+// 2026, findings row 310), where the app's tiles open one at a time. For whoever may see reports, a line opens what it shows: a line of one
+// sheet, a category holding one or a sheet standing alone, opens that sheet's report at once; a category of several unfolds on them with
+// their totals, each opening its report; no arrow marks either (redix-api #201, the owner 8 Dec 2026; the web only: the app's categories
+// open nothing).
 templ summarySide(p page, side string, total fixed.Total, categories []reports.CategoryTotal) {
 	<section id={ "summary." + side + ".card" } class="tile">
 		<div id={ "summary." + side + ".body" } class="tile-head">
@@ -76,16 +77,14 @@ templ summarySide(p page, side string, total fixed.Total, categories []reports.C
 		<ul id={ "summary." + side + ".shares" } class="shares">
 			for _, category := range categories {
 				<li id={ "summary.category." + category.ID.String() }>
-					if !p.may(access.SeeReports) {
+					if !p.may(access.SeeReports) || len(category.Items) == 0 {
 						<div id={ "summary.category." + category.ID.String() + ".line" } class="share-line">
 							@categoryShare(category, total)
 						</div>
-					} else if category.StandsAlone {
-						for _, item := range category.Items {
-							<a id={ "summary.category." + category.ID.String() + ".line" } class="share-line" href="#" hx-get={ "/tab/itemReport?item=" + item.ID.String() } hx-target="[id='web.content']">
-								@categoryShare(category, total)
-							</a>
-						}
+					} else if len(category.Items) == 1 {
+						<a id={ "summary.category." + category.ID.String() + ".line" } class="share-line" href="#" hx-get={ "/tab/itemReport?item=" + category.Items[0].ID.String() } hx-target="[id='web.content']">
+							@categoryShare(category, total)
+						</a>
 					} else {
 						<details id={ "summary.category." + category.ID.String() + ".fold" }>
 							<summary id={ "summary.category." + category.ID.String() + ".line" } class="share-line">
