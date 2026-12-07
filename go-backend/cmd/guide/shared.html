@@ -23,6 +23,7 @@
   <ul>
     <li>{{.InProject}} of the {{.Operations}} operations name a project in the path: <code>/api/v1/projects/{projectId}/...</code>. <code>GET /api/v1/projects</code> lists those the account may read, and the session's <code>defaultProjectId</code> names the one it last chose.</li>
     <li>Each route says the least it needs: a session, or a permission held in that project. The rule inside may need more. Recording a purchase needs RecordEntries, and moving money needs MoveMoney. Without it the call is refused.</li>
+    <li>An expense is paid from an account the caller holds as its custodian, or from any active account with ChargeAnyAccount. <code>GET /api/v1/projects/{projectId}/accounts/offered</code> lists exactly those, so a system that pays from the project's bank accounts needs ChargeAnyAccount.</li>
   </ul>
 
   <h3 id="errors">Errors</h3>

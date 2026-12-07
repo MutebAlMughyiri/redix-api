@@ -80,13 +80,13 @@ var examples = []example{
 		Calls: []call{
 			{Method: "GET", Path: "/projects/{projectId}/categories/offered", Query: "itemType=expenses",
 				Answers: "200 with each category's items and their tables. Keep an item's id and one of its tables' ids."},
-			{Method: "GET", Path: "/projects/{projectId}/accounts/offered", Answers: "200 with the accounts an expense may be paid from."},
+			{Method: "GET", Path: "/projects/{projectId}/accounts/offered", Answers: "200 with the accounts this caller may pay an expense from: those it holds, or every active one with ChargeAnyAccount."},
 			{Method: "GET", Path: "/projects/{projectId}/payment-methods/offered", Answers: "200 with the payment methods an entry may choose."},
 			{Method: "POST", Path: "/projects/{projectId}/entries", Body: []sent{{"id", madeUpEntry}, {"itemId", `"9a7c1e5b-2d48-4f63-b1a9-7e3c5d2f8b14"`},
 				{"tableId", `"c4e81b27-6f3a-4d95-8b2c-1a7f9e3d5c62"`}, {"date", `"2026-12-07"`}, {"amount", "1250.5"},
 				{"accountId", `"5d3a9f72-1c8e-4b46-a7d3-8e2b6f4c1a95"`}, {"paymentMethodId", `"e7b25c94-8a1d-4f37-9e6c-3b5a1d8f2c40"`},
-				{"description", `"Cement, 40 bags"`}, {"submit", "true"}},
-				Answers: "201 with the entry's id, number and status. The same id sent again answers 200 with that entry. A table asking a column the entry lacks is refused requiredColumnMissing; columnValues carries them."},
+				{"description", `"Cement, 40 bags"`}, {"movement", `"plus"`}, {"submit", "true"}},
+				Answers: "201 with the entry's id, status and amount; movement plus records a purchase, minus a return. The same id sent again answers 200 with that entry. A table asking a column the entry lacks is refused requiredColumnMissing; columnValues carries them."},
 		},
 	},
 	{
@@ -103,7 +103,7 @@ var examples = []example{
 		Says:  "The file is uploaded first, then put on the entry.",
 		Calls: []call{
 			{Method: "POST", Path: "/projects/{projectId}/attachments", Body: []sent{{"file", "invoice-1045.pdf"}}, Form: true,
-				Answers: "201 with the file's id, name, type and size; the same file sent again answers 200 with the one kept."},
+				Answers: "201 with the file's id, fileName, contentType and sizeBytes; the same file sent again answers 200 with the one kept."},
 			{Method: "POST", Path: "/projects/{projectId}/entries/{entryId}/invoice", Body: []sent{{"attachmentId", `"2f9d6b31-7e4a-4c58-9b1f-6a3d8c5e2b74"`}},
 				Answers: "200 with the entry's id, number and status."},
 		},
