@@ -134,8 +134,9 @@ type CategoryTotal struct {
 	EntryCount int `json:"entryCount,omitzero"`
 }
 
-// categoriesOf is each line's total with its items', the expenses' side and the revenue's (redix-api #109), but a
-// stopped category holding no item (D19): the one owner of the lines the summary and a periodic report show.
+// categoriesOf is each line's total with its items', the expenses' side and the revenue's (redix-api #109): the one owner of the lines the summary
+// and a periodic report show. A disabled item holding no approved entry is left out, and so is a line that shows no item but an active category
+// holding none yet (D19, findings row 487); a disabled item holding approved money stays, so the lines still add up to their side.
 func categoriesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) ([]CategoryTotal, []CategoryTotal, error) {
 	totals, err := ItemTotals(ctx, q, projectID, unseen)
 	lines, linesErr := structure.Lines(ctx, q, projectID)
@@ -144,15 +145,18 @@ func categoriesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, un
 	}
 	sides := map[bool][]CategoryTotal{}
 	for _, line := range lines {
-		if len(line.Items) == 0 && !line.IsActive {
-			continue
-		}
 		total := CategoryTotal{ID: line.ID, Name: line.Name, StandsAlone: line.StandsAlone}
 		for _, item := range line.Items {
 			counted := totals[item.ID]
+			if !item.IsActive && counted.EntryCount == 0 {
+				continue
+			}
 			total.Items = append(total.Items, ItemTotal{ID: item.ID, Name: item.Name, Total: counted.Total, Type: structure.ItemType(item.Type),
 				EntryCount: counted.EntryCount, TableCount: counted.TableCount})
 			total.Total, total.EntryCount = total.Total.Plus(counted.Total), total.EntryCount+counted.EntryCount
+		}
+		if len(total.Items) == 0 && (!line.IsActive || len(line.Items) > 0) {
+			continue
 		}
 		sides[line.IsRevenue] = append(sides[line.IsRevenue], total)
 	}
