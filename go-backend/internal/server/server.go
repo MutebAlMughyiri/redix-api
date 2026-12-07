@@ -152,6 +152,7 @@ func fixedLimits(google auth.Google) map[string]int {
 		"codeLifetimeMinutes":         int(auth.CodeLifetime / time.Minute),
 		"projectDescriptionMaxLength": projects.DescriptionMaxLength,
 		"projectReasonMaxLength":      projects.ReasonMaxLength,
+		"projectLocationMaxLength":    projects.LocationMaxLength,
 		"approvalReasonMaxLength":     entries.ApprovalReasonMaxLength,
 		"contractNotesMaxLength":      contracts.NotesMaxLength,
 		"vatNumberMaxLength":          suppliers.VatNumberMaxLength,

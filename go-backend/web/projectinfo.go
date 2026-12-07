@@ -59,7 +59,8 @@ func (s site) projectInfoTab(_ *http.Request, p page) (templ.Component, error) {
 }
 
 // projectInfoDetails is one of More info's forms in the details panel, as the app's dialogs ask them: Rename (rename), the time zones
-// (timeZone), Add unit (unit), a unit's Rename (unit and its id) and Delete asked first (deleteUnit), and Close the project asked first (close).
+// (timeZone), the location (location), Add unit (unit), a unit's Rename (unit and its id) and Delete asked first (deleteUnit), and Close the
+// project asked first (close).
 // 404 without ManageProject, or for a form or a unit there is none of.
 func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
@@ -69,7 +70,7 @@ func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request) {
 	asking := r.PathValue("asking")
 	unitID, _ := uuid.Parse(r.URL.Query().Get("unit"))
 	unit, unitFound := unitOf(p.project, unitID)
-	known := slices.Contains([]string{"rename", "timeZone", "unit", "close"}, asking) || (asking == "deleteUnit" && unitFound)
+	known := slices.Contains([]string{"rename", "timeZone", "location", "unit", "close"}, asking) || (asking == "deleteUnit" && unitFound)
 	if !p.inProject() || !p.may(access.ManageProject) || !known || (r.URL.Query().Get("unit") != "" && !unitFound) {
 		http.NotFound(w, r)
 		return
@@ -78,7 +79,7 @@ func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request) {
 }
 
 // keepProjectInfo keeps what one of More info's forms asks, through the rule the app's route runs: the name (rename), the time zone (timeZone),
-// a unit added (unit), renamed (unit with its id) or deleted (deleteUnit), the description (describe), or the project closed (close).
+// the location (location), a unit added (unit), renamed (unit with its id) or deleted (deleteUnit), the description (describe), or the project closed (close).
 // Kept, the details panel closes and More info is drawn again beside it with the project's name wherever the shell shows it; the description,
 // kept from More info itself, answers it in place saying it was saved, as the app does, or why not. 403 without ManageProject; 404 for a form or
 // a unit there is none of.
@@ -90,7 +91,7 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request) {
 	asking := r.PathValue("asking")
 	unitID, _ := uuid.Parse(r.PostFormValue("unit"))
 	unit, unitFound := unitOf(p.project, unitID)
-	known := slices.Contains([]string{"rename", "timeZone", "unit", "describe", "close"}, asking) || (asking == "deleteUnit" && unitFound)
+	known := slices.Contains([]string{"rename", "timeZone", "location", "unit", "describe", "close"}, asking) || (asking == "deleteUnit" && unitFound)
 	if !p.inProject() || r.ParseForm() != nil || !known || (r.PostFormValue("unit") != "" && !unitFound) {
 		http.NotFound(w, r)
 		return
@@ -106,6 +107,8 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request) {
 			return projects.RenameProject(c, typed)
 		case asking == "timeZone":
 			return projects.SetTimeZone(c, typed)
+		case asking == "location":
+			return projects.LocateProject(c, typed)
 		case asking == "unit" && unitFound:
 			return projects.RenameUnit(c, unit.ID, typed)
 		case asking == "unit":
@@ -159,6 +162,8 @@ func projectInfoTitle(asking string, unit projects.Unit) string {
 		return "projects.addUnit"
 	case asking == "timeZone":
 		return "projects.timeZone"
+	case asking == "location":
+		return "projectInfo.location"
 	case asking == "deleteUnit":
 		return "swipe.remove"
 	case asking == "close":
@@ -186,13 +191,15 @@ func projectInfoSave(asking string, unit projects.Unit) string {
 	return "projects.save"
 }
 
-// typedOr is what a name field of More info's forms holds: what was typed, else the name it renames.
+// typedOr is what a field of More info's forms holds: what was typed, else the name it renames or the location it changes.
 func typedOr(typed, asking string, unit projects.Unit, p page) string {
 	switch {
 	case typed != "":
 		return typed
 	case asking == "rename", asking == "saveAsTemplate":
 		return p.project.Name
+	case asking == "location":
+		return p.project.Location
 	}
 	return unit.Name
 }

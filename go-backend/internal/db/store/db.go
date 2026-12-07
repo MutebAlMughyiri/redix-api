@@ -618,6 +618,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.setProjectDescriptionStmt, err = db.PrepareContext(ctx, setProjectDescription); err != nil {
 		return nil, fmt.Errorf("error preparing query SetProjectDescription: %w", err)
 	}
+	if q.setProjectLocationStmt, err = db.PrepareContext(ctx, setProjectLocation); err != nil {
+		return nil, fmt.Errorf("error preparing query SetProjectLocation: %w", err)
+	}
 	if q.setProjectNameStmt, err = db.PrepareContext(ctx, setProjectName); err != nil {
 		return nil, fmt.Errorf("error preparing query SetProjectName: %w", err)
 	}
@@ -1715,6 +1718,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing setProjectDescriptionStmt: %w", cerr)
 		}
 	}
+	if q.setProjectLocationStmt != nil {
+		if cerr := q.setProjectLocationStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setProjectLocationStmt: %w", cerr)
+		}
+	}
 	if q.setProjectNameStmt != nil {
 		if cerr := q.setProjectNameStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing setProjectNameStmt: %w", cerr)
@@ -2122,6 +2130,7 @@ type Queries struct {
 	setDetailsStmt                      *sql.Stmt
 	setEmailStmt                        *sql.Stmt
 	setProjectDescriptionStmt           *sql.Stmt
+	setProjectLocationStmt              *sql.Stmt
 	setProjectNameStmt                  *sql.Stmt
 	setProjectStatusStmt                *sql.Stmt
 	setProjectTimeZoneStmt              *sql.Stmt
@@ -2360,6 +2369,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		setDetailsStmt:                      q.setDetailsStmt,
 		setEmailStmt:                        q.setEmailStmt,
 		setProjectDescriptionStmt:           q.setProjectDescriptionStmt,
+		setProjectLocationStmt:              q.setProjectLocationStmt,
 		setProjectNameStmt:                  q.setProjectNameStmt,
 		setProjectStatusStmt:                q.setProjectStatusStmt,
 		setProjectTimeZoneStmt:              q.setProjectTimeZoneStmt,

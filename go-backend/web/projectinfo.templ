@@ -10,8 +10,9 @@ import (
 )
 
 // projectInfoPage is More info as the app's screen shows it (UC-006): the project's name, its start date and status, read only once finished;
-// its time zone; its units; its description; and, for whoever manages it, Rename, Change the time zone, Add unit, each unit's Rename and Delete,
-// the description to edit, and Close the project, each asked in the details panel. What the last change said stands at the top.
+// its time zone; its location, a map link opening in a new tab (redix-api #194); its units; its description; and, for whoever manages it,
+// Rename, Change the time zone, the location, Add unit, each unit's Rename and Delete, the description to edit, and Close the project, each asked
+// in the details panel. What the last change said stands at the top.
 templ projectInfoPage(p page, said said) {
 	<div class="view-head">
 		<h2 id="projectInfo.title">{ p.words.Of("projectInfo.title") }</h2>
@@ -37,6 +38,19 @@ templ projectInfoPage(p page, said said) {
 			<small id="projectInfo.timeZone" class="hint">{ p.words.Of("projects.timeZone") + ": " + zoneWord(p, p.project.TimeZone) + " (" + utcOffset(p.project.UTCOffset) + ")" }</small>
 			if p.mayManageProject() {
 				<button id="projectInfo.changeTimeZone" class="quiet-button" type="button" hx-get="/details/project-info/timeZone" hx-target="[id='web.details']">{ p.words.Of("projects.timeZone") }</button>
+			}
+		</div>
+		<div class="info-row">
+			<small id="projectInfo.location" class="hint">
+				{ p.words.Of("projectInfo.location") + ": " }
+				if p.project.Location == "" {
+					<span id="projectInfo.noLocation">{ p.words.Of("projectInfo.noLocation") }</span>
+				} else {
+					<a id="projectInfo.openLocation" href={ templ.SafeURL(p.project.Location) } target="_blank" rel="noopener noreferrer">{ p.words.Of("projectInfo.openLocation") }</a>
+				}
+			</small>
+			if p.mayManageProject() {
+				<button id="projectInfo.changeLocation" class="quiet-button" type="button" hx-get="/details/project-info/location" hx-target="[id='web.details']">{ p.words.Of("projectInfo.location") }</button>
 			}
 		</div>
 		<div class="info-row">
@@ -104,6 +118,12 @@ templ projectInfoForm(p page, asking string, unit projects.Unit, typed, refusal 
 				<div class="field">
 					<label id="projectInfo.field.label" for="projectInfo.field">{ p.words.Of(projectInfoLabel(asking)) }</label>
 					<input id="projectInfo.field" name="value" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ typedOr(typed, asking, unit, p) } autofocus/>
+				</div>
+			case "location":
+				<div class="field">
+					<label id="projectInfo.field.label" for="projectInfo.field">{ p.words.Of("projectInfo.locationLink") }</label>
+					<input id="projectInfo.field" name="value" type="url" dir="ltr" pattern={ projects.LinkPattern } maxlength={ strconv.Itoa(projects.LocationMaxLength) } value={ typedOr(typed, asking, unit, p) } aria-describedby="projectInfo.field.hint" autofocus/>
+					<small id="projectInfo.field.hint" class="hint">{ p.words.Of("projectInfo.locationHint") }</small>
 				</div>
 			case "timeZone":
 				<div id="projectInfo.timeZones" class="type-choice">

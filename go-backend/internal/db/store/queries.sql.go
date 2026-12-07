@@ -761,7 +761,7 @@ func (q *Queries) AddUser(ctx context.Context, arg AddUserParams) error {
 }
 
 const allProjects = `-- name: AllProjects :many
-SELECT id, name, start_date, status, rejection_reason, description, last_entry_number FROM projects ORDER BY status, start_date DESC, name COLLATE names, id
+SELECT id, name, start_date, status, rejection_reason, description, last_entry_number, location FROM projects ORDER BY status, start_date DESC, name COLLATE names, id
 `
 
 // Every project, the active first, then the finished, the pending and the rejected, the latest start first (ProjectsEndpoints.List); projects of
@@ -783,6 +783,7 @@ func (q *Queries) AllProjects(ctx context.Context) ([]Project, error) {
 			&i.RejectionReason,
 			&i.Description,
 			&i.LastEntryNumber,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -3504,7 +3505,7 @@ func (q *Queries) PendingEntriesOf(ctx context.Context, projectID uuid.UUID) ([]
 }
 
 const pendingProjects = `-- name: PendingProjects :many
-SELECT id, name, start_date, status, rejection_reason, description, last_entry_number FROM projects WHERE status = 2 ORDER BY start_date, name COLLATE names
+SELECT id, name, start_date, status, rejection_reason, description, last_entry_number, location FROM projects WHERE status = 2 ORDER BY start_date, name COLLATE names
 `
 
 // The projects waiting for the admin, the earliest start first, by name (D7).
@@ -3525,6 +3526,7 @@ func (q *Queries) PendingProjects(ctx context.Context) ([]Project, error) {
 			&i.RejectionReason,
 			&i.Description,
 			&i.LastEntryNumber,
+			&i.Location,
 		); err != nil {
 			return nil, err
 		}
@@ -3848,7 +3850,7 @@ func (q *Queries) ProjectTimeZone(ctx context.Context, projectID uuid.UUID) (str
 
 const projectWithID = `-- name: ProjectWithID :one
 
-SELECT id, name, start_date, status, rejection_reason, description, last_entry_number FROM projects WHERE id = ?1
+SELECT id, name, start_date, status, rejection_reason, description, last_entry_number, location FROM projects WHERE id = ?1
 `
 
 // Copyright 2026 Tech Details. All rights reserved.
@@ -3864,6 +3866,7 @@ func (q *Queries) ProjectWithID(ctx context.Context, id uuid.UUID) (Project, err
 		&i.RejectionReason,
 		&i.Description,
 		&i.LastEntryNumber,
+		&i.Location,
 	)
 	return i, err
 }
@@ -4873,6 +4876,20 @@ type SetProjectDescriptionParams struct {
 
 func (q *Queries) SetProjectDescription(ctx context.Context, arg SetProjectDescriptionParams) error {
 	_, err := q.exec(ctx, q.setProjectDescriptionStmt, setProjectDescription, arg.Description, arg.ID)
+	return err
+}
+
+const setProjectLocation = `-- name: SetProjectLocation :exec
+UPDATE projects SET location = ?1 WHERE id = ?2
+`
+
+type SetProjectLocationParams struct {
+	Location string
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetProjectLocation(ctx context.Context, arg SetProjectLocationParams) error {
+	_, err := q.exec(ctx, q.setProjectLocationStmt, setProjectLocation, arg.Location, arg.ID)
 	return err
 }
 

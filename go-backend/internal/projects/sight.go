@@ -32,6 +32,7 @@ type View struct {
 	Status          string              `json:"status"`
 	RejectionReason string              `json:"rejectionReason"`
 	Description     string              `json:"description"`
+	Location        string              `json:"location"`
 	Units           []Unit              `json:"units"`
 	Permissions     []access.Permission `json:"permissions"`
 	RoleName        string              `json:"roleName"`
@@ -106,7 +107,7 @@ func (s sight) view(project store.Project, units []store.Unit) View {
 		permissions = nil
 	}
 	return View{ID: project.ID, Name: project.Name, StartDate: project.StartDate, Status: statusNames[project.Status], RejectionReason: project.RejectionReason,
-		Description: project.Description, Units: views, Permissions: permissions, RoleName: s.roleNames[project.ID], IsInactive: s.inactive[project.ID],
+		Description: project.Description, Location: project.Location, Units: views, Permissions: permissions, RoleName: s.roleNames[project.ID], IsInactive: s.inactive[project.ID],
 		TimeZone: s.zoneOf(project.ID), UTCOffset: zones.OffsetMinutes(s.zoneOf(project.ID), s.now),
 		UnseenTables: s.access.UnseenIn(project.ID)}
 }

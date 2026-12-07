@@ -6,6 +6,7 @@ package projects
 import (
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -61,6 +62,20 @@ func DescribeProject(c changes.Change, description string) error {
 			return changes.Refuse(http.StatusBadRequest, invalidDescription)
 		}
 		project.project.Description = kept
+		return nil
+	})
+}
+
+// LocateProject keeps location, trimmed, as where the change's project's real estate is, as locate does: the rule both doors call, the app's route
+// and the web's More info (redix-api #194); empty clears it. Refused as changeProject refuses; invalidLocation for anything but an https link
+// with no space of at most 2,000 characters.
+func LocateProject(c changes.Change, location string) error {
+	return changeProject(c, history.Update, func(project projectChangeContext) error {
+		kept := strings.TrimSpace(location)
+		if kept != "" && (!link.MatchString(kept) || utf8.RuneCountInString(kept) > LocationMaxLength) {
+			return changes.Refuse(http.StatusBadRequest, invalidLocation)
+		}
+		project.project.Location = kept
 		return nil
 	})
 }

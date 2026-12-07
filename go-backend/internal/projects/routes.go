@@ -24,8 +24,8 @@ type Routes struct {
 	clock    clock.Clock
 }
 
-// Map routes the projects: listing and starting them for a signed-in person; their name, description, units and closing for whoever manages the
-// project; the default project; and for the admin, the projects waiting and the decision on each.
+// Map routes the projects: listing and starting them for a signed-in person; their name, description, location, units and closing for whoever
+// manages the project; the default project; and for the admin, the projects waiting and the decision on each.
 func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Book, clock clock.Clock) {
 	p := Routes{database: database, book: book, clock: clock}
 	// Lists the projects the caller may read, and those they started or were made inactive in, active ones first, the latest started first.
@@ -43,6 +43,8 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Boo
 	router.Handle("PUT", "/projects/{projectId:guid}", manage(p.rename))
 	// Sets the project's description, up to 2,000 characters.
 	router.Handle("PUT", "/projects/{projectId:guid}/description", manage(p.describe))
+	// Sets where the project's real estate is, a map link, up to 2,000 characters; empty clears it.
+	router.Handle("PUT", "/projects/{projectId:guid}/location", manage(p.locate))
 	// Puts the project in a time zone from the list, the one its entries' dates are counted in.
 	router.Handle("PUT", "/projects/{projectId:guid}/time-zone", manage(p.setTimeZone))
 	// Lists the time zones a project may be in, Saudi Arabia's first.
@@ -177,6 +179,20 @@ func (p Routes) describe(w http.ResponseWriter, r *http.Request, caller access.C
 	var request describeProjectRequest
 	if web.Read(w, r, &request) {
 		p.change(w, r, caller, func(c changes.Change) error { return DescribeProject(c, request.Description) })
+	}
+}
+
+// locateProjectRequest is the body PUT /projects/{projectId}/location (UC-006, redix-api #194) reads.
+type locateProjectRequest struct {
+	Location string `json:"location"`
+}
+
+// locate keeps where the project's real estate is, a map link: invalidLocation (400) for anything but an https link with no space of at most 2,000
+// characters.
+func (p Routes) locate(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	var request locateProjectRequest
+	if web.Read(w, r, &request) {
+		p.change(w, r, caller, func(c changes.Change) error { return LocateProject(c, request.Location) })
 	}
 }
 

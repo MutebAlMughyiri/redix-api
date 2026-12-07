@@ -215,6 +215,7 @@ type Project struct {
 	RejectionReason string
 	Description     string
 	LastEntryNumber int64
+	Location        string
 }
 
 type ProjectColumn struct {

@@ -6,6 +6,7 @@
 package projects
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -26,18 +27,26 @@ const (
 // statusNames are the statuses as the API writes them.
 var statusNames = map[int64]string{active: "active", finished: "finished", pendingApproval: "pendingApproval", rejected: "rejected"}
 
-// The longest description a project keeps and the longest reason its rejection gives (Project.DescriptionMaxLength, ReasonMaxLength): the API's
-// checks, and the numbers the web's fields hold the browser to and the app reads (redix-api #107 R8).
+// The longest description a project keeps, the longest reason its rejection gives (Project.DescriptionMaxLength, ReasonMaxLength) and the longest
+// location (redix-api #194): the API's checks, and the numbers the web's fields hold the browser to and the app reads (redix-api #107 R8).
 const (
 	DescriptionMaxLength = 2000
 	ReasonMaxLength      = 500
+	LocationMaxLength    = 2000
 )
+
+// LinkPattern is what a project's location is, as the web's field holds the browser to it: an https link with no space (redix-api #194).
+const LinkPattern = `https://\S+`
+
+// link is LinkPattern, the whole location.
+var link = regexp.MustCompile(`^` + LinkPattern + `$`)
 
 // The refusals a change to a project answers with (ProjectChangeOutcome).
 const (
 	projectFinished    = "projectFinished"
 	invalidName        = naming.Invalid
 	invalidDescription = "invalidDescription"
+	invalidLocation    = "invalidLocation"
 	unitNameTaken      = "unitNameTaken"
 	pendingEntries     = "pendingEntries"
 	notPending         = "notPending"
@@ -76,7 +85,7 @@ func newProject(name, description string, units []string) (string, string, []str
 func projectFields(project store.Project) map[string]any {
 	return map[string]any{
 		"Name": project.Name, "StartDate": project.StartDate, "Status": project.Status, "RejectionReason": project.RejectionReason,
-		"Description": project.Description, "LastEntryNumber": project.LastEntryNumber,
+		"Description": project.Description, "Location": project.Location, "LastEntryNumber": project.LastEntryNumber,
 	}
 }
 
