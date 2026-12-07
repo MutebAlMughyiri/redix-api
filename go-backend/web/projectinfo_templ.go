@@ -52,7 +52,7 @@ func projectInfoPage(p page, said said) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</h2></div><div id=\"projectInfo.body\" class=\"entry-form\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</h2></div><div id=\"projectInfo.body\" class=\"info-page\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -545,7 +545,7 @@ func projectInfoPage(p page, said said) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if p.mayManageProject() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "<form id=\"projectInfo.descriptionForm\" hx-post=\"/project-info/describe\" hx-target=\"[id='web.content']\"><textarea id=\"projectInfo.description\" name=\"value\" aria-labelledby=\"projectInfo.descriptionHeading\" rows=\"4\" maxlength=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "<form id=\"projectInfo.descriptionForm\" class=\"field\" hx-post=\"/project-info/describe\" hx-target=\"[id='web.content']\"><textarea id=\"projectInfo.description\" name=\"value\" aria-labelledby=\"projectInfo.descriptionHeading\" rows=\"4\" maxlength=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

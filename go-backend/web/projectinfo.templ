@@ -17,7 +17,7 @@ templ projectInfoPage(p page, said said) {
 	<div class="view-head">
 		<h2 id="projectInfo.title">{ p.words.Of("projectInfo.title") }</h2>
 	</div>
-	<div id="projectInfo.body" class="entry-form">
+	<div id="projectInfo.body" class="info-page">
 		if said.notice != "" {
 			<p id="projectInfo.notice" class="notice" role="status">{ p.words.Of(said.notice) }</p>
 		}
@@ -75,7 +75,7 @@ templ projectInfoPage(p page, said said) {
 		}
 		<h3 id="projectInfo.descriptionHeading" class="section-title">{ p.words.Of("projectInfo.description") }</h3>
 		if p.mayManageProject() {
-			<form id="projectInfo.descriptionForm" hx-post="/project-info/describe" hx-target="[id='web.content']">
+			<form id="projectInfo.descriptionForm" class="field" hx-post="/project-info/describe" hx-target="[id='web.content']">
 				<textarea id="projectInfo.description" name="value" aria-labelledby="projectInfo.descriptionHeading" rows="4" maxlength={ strconv.Itoa(projects.DescriptionMaxLength) }>{ p.project.Description }</textarea>
 				<small id="projectInfo.description.hint" class="hint">{ p.words.Of("projectInfo.descriptionHint") }</small>
 				<span id="projectInfo.descriptionActions" class="details-actions">
