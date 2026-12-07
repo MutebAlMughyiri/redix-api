@@ -24,3 +24,5 @@ jobs:
       - name: staticcheck, which reports deprecated calls, unused code and simpler forms (redix-api #125)
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - run: make build
+      - name: The integration guide, refused when a worked example names a route or a field the API document lacks (redix-api #179 R9)
+        run: go run ./cmd/guide -out /tmp/guide.html

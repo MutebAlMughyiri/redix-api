@@ -32,16 +32,25 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	const contracts = "/projects/{projectId:guid}/contracts"
 	keeps := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageSettings, handler) }
+	// Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains.
 	router.Handle("GET", contracts, gate.Needs(access.ReadProject, s.list))
+	// Adds a contract as the last table of its item.
 	router.Handle("POST", contracts, keeps(s.add))
+	// Amends a contract: its name and terms, its documents, and its item, its payments moving with it.
 	router.Handle("PUT", contracts+"/{contractId:guid}", keeps(s.amend))
+	// Disables a contract: no new payment may name it, and it stays in the reports.
 	router.Handle("POST", contracts+"/{contractId:guid}/disable", keeps(s.activate(false)))
+	// Enables a disabled contract again.
 	router.Handle("POST", contracts+"/{contractId:guid}/enable", keeps(s.activate(true)))
 	const items = "/projects/{projectId:guid}/items"
 	shapes := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageStructure, handler) }
+	// Adds an item, in a category of its side or standing alone, with its tables.
 	router.Handle("POST", items, shapes(s.addSheet))
+	// Answers the columns a new table of the item starts with ticked.
 	router.Handle("GET", items+"/{itemId:guid}/tables/new", gate.Needs(access.ReadProject, s.newTable))
+	// Adds a table, or a contract, as the item's last.
 	router.Handle("POST", items+"/{itemId:guid}/tables", shapes(s.addTable))
+	// Deletes a table that holds no entry.
 	router.Handle("DELETE", items+"/{itemId:guid}/tables/{tableId:guid}", shapes(s.deleteTable))
 }
 

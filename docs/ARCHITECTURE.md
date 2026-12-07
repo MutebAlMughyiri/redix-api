@@ -8,6 +8,7 @@ One Go program and one SQLite file, on one small Linux server (redix-api #140). 
 go-backend/
   cmd/server/             the API: reads its settings, brings the database up to date, serves the routes and, on a port of its own, the web's pages
   cmd/openapi/            writes internal/apidoc/openapi.json from the code, read by Go's own type checker
+  cmd/guide/              writes the integration guide, one HTML page made from that document, the migrations' words and six checked examples (#179)
   internal/db/            the SQLite file: one writer and four readers, the migrations (goose), and the one way to write, InTx
   internal/db/store/      the code sqlc generates from every domain's queries.sql, each query prepared once as the server starts
   internal/changes/       what every change inside a project shares: one transaction, the refusal it rolls back with, a History line for every row

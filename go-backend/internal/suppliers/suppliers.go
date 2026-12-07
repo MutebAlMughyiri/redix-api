@@ -64,11 +64,18 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	const suppliers = "/projects/{projectId:guid}/suppliers"
 	keeps := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageSettings, handler) }
+	// Lists the project's suppliers by name, disabled ones included.
 	router.Handle("GET", suppliers, gate.Needs(access.ReadProject, s.list))
+	// Finds the suppliers the caller's entry may pick whose name or VAT number holds text, at most twenty, those on most of the caller's purchases
+	// first. Fewer than three letters narrow nothing.
 	router.Handle("GET", suppliers+"/search", gate.Needs(access.ReadProject, s.search))
+	// Adds a supplier to the project.
 	router.Handle("POST", suppliers, gate.Changes(access.AddSupplier, s.add))
+	// Changes a supplier's name, VAT number and mobile.
 	router.Handle("PUT", suppliers+"/{supplierId:guid}", keeps(s.edit))
+	// Disables a supplier: it leaves entry and stays in the reports; the general cash supplier cannot be disabled.
 	router.Handle("POST", suppliers+"/{supplierId:guid}/disable", keeps(s.activate(false)))
+	// Enables a disabled supplier again.
 	router.Handle("POST", suppliers+"/{supplierId:guid}/enable", keeps(s.activate(true)))
 }
 

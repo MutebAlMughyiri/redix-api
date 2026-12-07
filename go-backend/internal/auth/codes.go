@@ -67,9 +67,12 @@ func NewCodes(database db.DB, clock clock.Clock, sender email.Sender, rations en
 
 // MapCodes routes POST /auth/email-code, open with no session; and POST /me/email and /me/email/confirm, for a signed-in person.
 func MapCodes(router *web.Router, gate *access.Gate, c Codes) {
+	// Mails a sign-in code to the account the login names, in the asker's language. It answers 202 whatever the login, so the answer never says
+	// whether an account holds it.
 	router.Handle("POST", "/auth/email-code", c.askToSignIn)
-	// Sends a code to the new address, in the language asked; the email changes only once the code confirms it (UC-010).
+	// Sends a code to the new email address, in the language asked; the email changes only once the code confirms it.
 	router.Handle("POST", "/me/email", gate.SignedIn(c.askToConfirm))
+	// Makes the new email the caller's own with the code sent to it, unless another account took it meanwhile.
 	router.Handle("POST", "/me/email/confirm", gate.SignedIn(c.confirm))
 }
 
@@ -205,8 +208,8 @@ type changeEmailRequest struct {
 	Email string `json:"email"`
 }
 
-// askToConfirm emails a code to the new email the signed-in user typed (#127): an email that is not one answers emailInvalid (400), one another
-// account holds emailTaken (409); then as Ask refuses.
+// askToConfirm emails a code to the new email the signed-in user typed (UC-010, #127): an email that is not one answers emailInvalid (400), one
+// another account holds emailTaken (409); then as Ask refuses.
 func (c Codes) askToConfirm(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request changeEmailRequest
 	if !web.Read(w, r, &request) {

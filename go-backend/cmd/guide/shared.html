@@ -1,0 +1,44 @@
+<section id="start-here">
+  <h2>Start here</h2>
+  <p>REDIX's API is JSON over HTTPS. Every route answers under <code>/api/v1</code>, and this guide writes every path that way. The owner gives you the address of the instance you integrate with, and an account for your system. Try your calls on qa, which serves this guide's routes and Swagger at <code>/swagger</code>; the owner gives you its address and a qa account.</p>
+
+  <h3 id="signing-in">Signing in</h3>
+  <p>A system signs in as a person. The admin makes it an account with its own email, and gives it, project by project, only the permissions it needs.</p>
+  <ol>
+    <li><code>POST /api/v1/auth/email-code</code> with <code>{"login": "&lt;email or mobile&gt;", "install": "&lt;your system's id&gt;"}</code>. It answers 202 whatever the login, so the answer never says whether an account holds it. The code goes to the account's email.</li>
+    <li><code>install</code> is the name your system gives itself, the same on every call, at most 64 characters.</li>
+    <li>The code is 4 digits. It may be typed for 15 minutes and tried 5 times, and the next code waits a minute.</li>
+    <li><code>POST /api/v1/auth/email-code/finish</code> with <code>{"login", "install", "code"}</code> answers the session: <code>accessToken</code>, <code>accessTokenExpiresAt</code>, <code>refreshToken</code>, <code>permissions</code>, <code>defaultProjectId</code>, <code>userId</code>, <code>displayName</code>, <code>email</code>, <code>mobile</code>, <code>usesBiometrics</code>. A wrong or spent code is refused <code>codeWrong</code> (400).</li>
+  </ol>
+
+  <h3 id="tokens">Tokens</h3>
+  <ul>
+    <li>Send the access token on every call: <code>Authorization: Bearer &lt;accessToken&gt;</code>. It lasts at most 15 minutes, and <code>accessTokenExpiresAt</code> says when.</li>
+    <li><code>POST /api/v1/auth/refresh</code> with <code>{"refreshToken"}</code> answers a new session with a new refresh token, and the old one stops working. Keep only the newest.</li>
+    <li>A refresh token lasts the instance's idle time: 12 hours, unless the owner set another. A system that renews within it stays signed in. One silent for longer is refused <code>sessionExpired</code> (401), and someone must read it a new code.</li>
+    <li><code>POST /api/v1/auth/sign-out</code> ends this install's session only.</li>
+  </ul>
+
+  <h3 id="projects-and-permissions">Projects and permissions</h3>
+  <ul>
+    <li>{{.InProject}} of the {{.Operations}} operations name a project in the path: <code>/api/v1/projects/{projectId}/...</code>. <code>GET /api/v1/projects</code> lists those the account may read, and the session's <code>defaultProjectId</code> names the one it last chose.</li>
+    <li>Each route says the least it needs: a session, or a permission held in that project. The rule inside may need more. Recording a purchase needs RecordEntries, and moving money needs MoveMoney. Without it the call is refused.</li>
+  </ul>
+
+  <h3 id="errors">Errors</h3>
+  <p>Every refusal and failure answers <code>application/problem+json</code> (RFC 9457): <code>{type, title, status, code, traceId}</code>. <code>code</code> names the reason, such as <code>entryExists</code>, and <a href="#codes">the codes table</a> gives the words the app shows for each. A status with no reason of its own carries its own code: <code>badRequest</code> 400, <code>signInRequired</code> 401, <code>forbidden</code> 403, <code>notFound</code> 404, <code>unsupportedMediaType</code> 415, <code>tooManyRequests</code> 429, <code>unexpected</code> 500, <code>unavailable</code> 503. Every answer carries an <code>X-Trace-Id</code> header. Send a W3C <code>traceparent</code> header and the API keeps its trace id, so your log and REDIX's name the same request. Quote the trace id when you report a failure.</p>
+
+  <h3 id="limits">Limits</h3>
+  <p><code>GET /api/v1/config</code> is open to anyone and holds the limits. Read them rather than copying them: <code>requestSizeMegabytes</code> (a larger body is refused before any route reads it), <code>fileLimitBytes</code>, <code>pictureLimitBytes</code>, <code>requestTimeoutSeconds</code> and <code>fileTimeoutSeconds</code>. Codes are rationed. An instance starts with 5 an hour from one network address, 5 an hour and 10 a day to one email, and 5 logins an hour from one install. Past that the call is refused <code>tooManyRequests</code> (429).</p>
+
+  <h3 id="formats">Formats</h3>
+  <ul>
+    <li>Moments are ISO 8601 in UTC, with Z: <code>"2026-12-07T09:30:00Z"</code>. A moment sent with no offset is read as UTC, and a moment not yet set reads <code>"0001-01-01T00:00:00"</code>.</li>
+    <li>Dates look like <code>"2026-12-07"</code>. An entry's date is a calendar day in its project's time zone, Riyadh unless the manager chose another. It runs from the project's first day to today there.</li>
+    <li>Money is a JSON number. Answers carry four decimals, as in <code>1250.5000</code>, and an amount you send takes at most two.</li>
+    <li>Ids are UUIDs. An entry's id is chosen by the caller, so a retried send lands once.</li>
+  </ul>
+
+  <h3 id="words">Words</h3>
+  <p><code>GET /api/v1/translations/{language}</code>, <code>ar</code> or <code>en</code>, is open to anyone and holds every word the app shows. Show a refusal to a person in those words.</p>
+</section>

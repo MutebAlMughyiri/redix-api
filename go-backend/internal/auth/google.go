@@ -193,6 +193,7 @@ func randomText() string {
 // MapGoogle routes POST /auth/google/finish, open with no session: the app's last step, trading the code REDIX's return page handed it for a
 // session (R8).
 func MapGoogle(router *web.Router, s Sessions) {
+	// Exchanges the code Google's return page gave the app, with the verifier the app began with, for a session, answered as a sign-in answers it.
 	router.Handle("POST", "/auth/google/finish", s.finishGoogle)
 }
 

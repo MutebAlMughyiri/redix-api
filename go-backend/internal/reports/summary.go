@@ -41,17 +41,30 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	const project = "/projects/{projectId:guid}"
 	const reports = project + "/periodic-reports"
 	files := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.GenerateReports, handler) }
+	// Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its
+	// items'.
 	router.Handle("GET", "/projects/{projectId:guid}/summary", gate.Needs(access.ReadProject, s.summary))
+	// Lists the periodic reports issued, newest first.
 	router.Handle("GET", reports, gate.Needs(access.SeeReports, access.Whole(s.periodicReports)))
+	// Answers the number the next periodic report takes, and what waits for approval.
 	router.Handle("GET", reports+"/next", gate.Needs(access.SeeReports, access.Whole(s.nextPeriodicReport)))
+	// Reads a periodic report as it was issued.
 	router.Handle("GET", reports+"/{number:int}", gate.Needs(access.SeeReports, access.Whole(s.periodicReport)))
+	// Issues the next periodic report now, numbered after the latest, and answers it.
 	router.Handle("POST", reports, gate.Changes(access.GenerateReports, access.Whole(s.issue)))
+	// Downloads a periodic report as an Excel workbook with live totals.
 	router.Handle("GET", reports+"/{number:int}/xlsx", files(access.Whole(s.periodicWorkbook)))
+	// Downloads a periodic report as a PDF.
 	router.Handle("GET", reports+"/{number:int}/pdf", files(access.Whole(s.periodicPdf)))
+	// Downloads an item's report as an Excel workbook.
 	router.Handle("GET", project+"/reports/items/{itemId:guid}/xlsx", files(s.itemFile(false)))
+	// Downloads an item's report as a PDF.
 	router.Handle("GET", project+"/reports/items/{itemId:guid}/pdf", files(s.itemFile(true)))
+	// Downloads one contract's report as an Excel workbook.
 	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/xlsx", files(s.contractFile(false)))
+	// Downloads one contract's report as a PDF.
 	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/pdf", files(s.contractFile(true)))
+	// Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.
 	router.Handle("GET", project+"/vat-statement/xlsx", files(access.Whole(s.vatWorkbook)))
 }
 

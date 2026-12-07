@@ -109,7 +109,7 @@ type View struct {
 
 // Map routes what the signed-in person was told, for them alone (UC-036, FR-20).
 func Map(router *web.Router, gate *access.Gate, database db.DB) {
-	// What the caller was told, the latest 100, newest first, about projects they still have (UC-036).
+	// Lists what the caller was told, the latest 100, newest first, about projects they still have.
 	router.Handle("GET", "/notifications", gate.SignedIn(func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		views, err := ListOf(r.Context(), database.Queries(), caller.UserID)
 		if err != nil {
@@ -118,7 +118,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB) {
 		}
 		web.JSON(w, r, http.StatusOK, views)
 	}))
-	// Marks one of the caller's notifications as seen (UC-036).
+	// Marks one of the caller's notifications as seen.
 	router.Handle("POST", "/notifications/{id:guid}/read", gate.SignedIn(func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		marked, err := MarkRead(r.Context(), database, web.ID(r, "id"), caller.UserID)
 		switch {

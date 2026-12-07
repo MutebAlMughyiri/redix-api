@@ -3209,7 +3209,7 @@
   "paths": {
     "/auth/biometrics": {
       "post": {
-        "description": "setBiometrics turns fingerprint or face on or off for this phone (UC-011, FR-35) and records it. The check runs on the phone; the server only remembers it, so the session stops timing out; the token is renewed, so turning it off starts the 12 hours from now.\n\nAccess: any session.",
+        "description": "Turns fingerprint or face sign-in on or off for this phone.\n\nAccess: any session.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3242,7 +3242,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "setBiometrics turns fingerprint or face on or off for this phone (UC-011, FR-35) and records it.",
+        "summary": "Turns fingerprint or face sign-in on or off for this phone.",
         "tags": [
           "auth"
         ]
@@ -3250,7 +3250,7 @@
     },
     "/auth/email-code": {
       "post": {
-        "description": "askToSignIn answers 202 whoever the login names, so the answer never says whether an account holds it, then mails the code in the asker's language (redix-api #190 R6). invalidLogin (400) for neither an email nor a mobile; tooManyCodes, codesPaused or deviceBlocked (429) past the rations.",
+        "description": "Mails a sign-in code to the account the login names, in the asker's language. It answers 202 whatever the login, so the answer never says whether an account holds it.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3297,7 +3297,7 @@
           }
         },
         "security": [],
-        "summary": "askToSignIn answers 202 whoever the login names, so the answer never says whether an account holds it, then mails the code in the asker's language (redix-api #190 R6).",
+        "summary": "Mails a sign-in code to the account the login names, in the asker's language.",
         "tags": [
           "auth"
         ]
@@ -3305,7 +3305,7 @@
     },
     "/auth/email-code/finish": {
       "post": {
-        "description": "signIn opens a session with the code the email brought (FR-01, AC-01.1) and records it in History: codeWrong (400).",
+        "description": "Signs in with the emailed code, and answers the session: its tokens, the caller's permissions and their default project.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3359,7 +3359,7 @@
           }
         },
         "security": [],
-        "summary": "signIn opens a session with the code the email brought (FR-01, AC-01.1) and records it in History: codeWrong (400).",
+        "summary": "Signs in with the emailed code, and answers the session: its tokens, the caller's permissions and their default project.",
         "tags": [
           "auth"
         ]
@@ -3367,7 +3367,7 @@
     },
     "/auth/google/callback": {
       "get": {
-        "description": "Google's return for the app: a page that sends the browser on to the app's own link with a code good once for 2 minutes, or with none when the sign-in did not finish (redix-api #188 R8, D9).",
+        "description": "Google's return for the app: a page sending the browser on to the app's own link with a code good once for 2 minutes, or with none when the sign-in did not finish.",
         "responses": {
           "200": {
             "description": "OK."
@@ -3384,7 +3384,7 @@
           }
         },
         "security": [],
-        "summary": "Google's return for the app: a page that sends the browser on to the app's own link with a code good once for 2 minutes, or with none when the sign-in did not finish (redix-api #188 R8, D9).",
+        "summary": "Google's return for the app: a page sending the browser on to the app's own link with a code good once for 2 minutes, or with none when the sign-in did not finish.",
         "tags": [
           "server"
         ]
@@ -3392,7 +3392,7 @@
     },
     "/auth/google/finish": {
       "post": {
-        "description": "finishGoogle trades the code Google's return page handed the app, with the verifier whose challenge the app began with, for a session as a sign-in answers it; googleFailed (401) for a wrong, spent or expired code or verifier (redix-api #188 R8).",
+        "description": "Exchanges the code Google's return page gave the app, with the verifier the app began with, for a session, answered as a sign-in answers it.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3456,7 +3456,7 @@
           }
         },
         "security": [],
-        "summary": "finishGoogle trades the code Google's return page handed the app, with the verifier whose challenge the app began with, for a session as a sign-in answers it; googleFailed (401) for a wrong, spent or expired code or verifier (redix-api #188 R8).",
+        "summary": "Exchanges the code Google's return page gave the app, with the verifier the app began with, for a session, answered as a sign-in answers it.",
         "tags": [
           "auth"
         ]
@@ -3464,7 +3464,7 @@
     },
     "/auth/google/start": {
       "get": {
-        "description": "The app's first step of signing in with Google, opened in the phone's browser with the app's id, the PKCE challenge of a verifier only it holds and its language: on to Google's page (redix-api #188 R3, R8); 404 where the instance offers no Google sign-in (R7).",
+        "description": "Starts the app's sign-in with Google: opened in the phone's browser with the app's id, a PKCE challenge and its language, it sends the browser on to Google. Not found where the instance offers no Google sign-in.",
         "responses": {
           "200": {
             "description": "OK."
@@ -3481,7 +3481,7 @@
           }
         },
         "security": [],
-        "summary": "The app's first step of signing in with Google, opened in the phone's browser with the app's id, the PKCE challenge of a verifier only it holds and its language: on to Google's page (redix-api #188 R3, R8); 404 where the instance offers no Google sign-in (R7).",
+        "summary": "Starts the app's sign-in with Google: opened in the phone's browser with the app's id, a PKCE challenge and its language, it sends the browser on to Google.",
         "tags": [
           "server"
         ]
@@ -3489,7 +3489,7 @@
     },
     "/auth/refresh": {
       "post": {
-        "description": "refresh renews a session with its device's refresh token, which it replaces (#126 R6). An unknown, revoked or expired one answers sessionExpired.",
+        "description": "Renews a session with its refresh token, which a new one replaces; keep only the newest.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3533,7 +3533,7 @@
           }
         },
         "security": [],
-        "summary": "refresh renews a session with its device's refresh token, which it replaces (#126 R6).",
+        "summary": "Renews a session with its refresh token, which a new one replaces; keep only the newest.",
         "tags": [
           "auth"
         ]
@@ -3541,7 +3541,7 @@
     },
     "/auth/sign-out": {
       "post": {
-        "description": "signOut ends the session on this device, and only this one (UC-062), and records it.\n\nAccess: any session.",
+        "description": "Signs out this install only; the account's other devices stay signed in.\n\nAccess: any session.",
         "responses": {
           "204": {
             "description": "Done; nothing to answer."
@@ -3557,7 +3557,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "signOut ends the session on this device, and only this one (UC-062), and records it.",
+        "summary": "Signs out this install only; the account's other devices stay signed in.",
         "tags": [
           "auth"
         ]
@@ -3565,7 +3565,7 @@
     },
     "/config": {
       "get": {
-        "description": "Every public setting by its key, for anyone (UC-070, #186 R3), and every fixed limit.",
+        "description": "Every public setting and every fixed limit, by its key, open to anyone.",
         "responses": {
           "200": {
             "content": {
@@ -3592,7 +3592,7 @@
           }
         },
         "security": [],
-        "summary": "Every public setting by its key, for anyone (UC-070, #186 R3), and every fixed limit.",
+        "summary": "Every public setting and every fixed limit, by its key, open to anyone.",
         "tags": [
           "config"
         ]
@@ -3600,7 +3600,7 @@
     },
     "/files/{link}": {
       "get": {
-        "description": "readByLink is the file a signed link opens, with no sign-in (FileLinks, the owner, 16 Nov 2026); 404 for a link expired, changed or never made.",
+        "description": "Opens the file a signed link names, with no sign-in; a link expired, changed or never made is not found.",
         "parameters": [
           {
             "in": "path",
@@ -3637,7 +3637,7 @@
           }
         },
         "security": [],
-        "summary": "readByLink is the file a signed link opens, with no sign-in (FileLinks, the owner, 16 Nov 2026); 404 for a link expired, changed or never made.",
+        "summary": "Opens the file a signed link names, with no sign-in; a link expired, changed or never made is not found.",
         "tags": [
           "attachments"
         ]
@@ -3645,7 +3645,7 @@
     },
     "/health": {
       "get": {
-        "description": "Healthy while the API runs and reaches its database, otherwise 503 Unhealthy (UC-001).",
+        "description": "Answers Healthy while the API runs and reaches its database, otherwise 503 Unhealthy.",
         "responses": {
           "200": {
             "content": {
@@ -3672,7 +3672,7 @@
           }
         },
         "security": [],
-        "summary": "Healthy while the API runs and reaches its database, otherwise 503 Unhealthy (UC-001).",
+        "summary": "Answers Healthy while the API runs and reaches its database, otherwise 503 Unhealthy.",
         "tags": [
           "server"
         ]
@@ -3680,7 +3680,7 @@
     },
     "/me": {
       "put": {
-        "description": "editMine changes the signed-in person's own name and mobile (redix-api #190 R2, D12): invalidName, invalidMobile (400) or mobileTaken (409); 204.\n\nAccess: any session.",
+        "description": "Changes the caller's own name and mobile.\n\nAccess: any session.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3726,7 +3726,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "editMine changes the signed-in person's own name and mobile (redix-api #190 R2, D12): invalidName, invalidMobile (400) or mobileTaken (409); 204.",
+        "summary": "Changes the caller's own name and mobile.",
         "tags": [
           "users"
         ]
@@ -3734,7 +3734,7 @@
     },
     "/me/email": {
       "post": {
-        "description": "Sends a code to the new address, in the language asked; the email changes only once the code confirms it (UC-010).\n\nAccess: any session.",
+        "description": "Sends a code to the new email address, in the language asked; the email changes only once the code confirms it.\n\nAccess: any session.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3790,7 +3790,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Sends a code to the new address, in the language asked; the email changes only once the code confirms it (UC-010).",
+        "summary": "Sends a code to the new email address, in the language asked; the email changes only once the code confirms it.",
         "tags": [
           "auth"
         ]
@@ -3798,7 +3798,7 @@
     },
     "/me/email/confirm": {
       "post": {
-        "description": "confirm makes the email the code was sent to the user's (AC-56.1), unless another account took it meanwhile.\n\nAccess: any session.",
+        "description": "Makes the new email the caller's own with the code sent to it, unless another account took it meanwhile.\n\nAccess: any session.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3844,7 +3844,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "confirm makes the email the code was sent to the user's (AC-56.1), unless another account took it meanwhile.",
+        "summary": "Makes the new email the caller's own with the code sent to it, unless another account took it meanwhile.",
         "tags": [
           "auth"
         ]
@@ -3852,7 +3852,7 @@
     },
     "/me/history": {
       "get": {
-        "description": "myHistory is a page of «سجلي» (UC-069 R6): every line of the caller's own login, whoever wrote it, newest first; what a change set shows only as the name, mobile and email it gave, never a code or a token. area keeps one kind, any other text every kind.\n\nAccess: any session.",
+        "description": "Reads a page of the caller's own history: every action under their sign-in, newest first. area keeps one kind of record, by one person's lines, text those holding it, and before, the last line's id, reads the next page.\n\nAccess: any session.",
         "parameters": [
           {
             "in": "query",
@@ -3908,7 +3908,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "myHistory is a page of «سجلي» (UC-069 R6): every line of the caller's own login, whoever wrote it, newest first; what a change set shows only as the name, mobile and email it gave, never a code or a token.",
+        "summary": "Reads a page of the caller's own history: every action under their sign-in, newest first.",
         "tags": [
           "entries"
         ]
@@ -3916,7 +3916,7 @@
     },
     "/notifications": {
       "get": {
-        "description": "What the caller was told, the latest 100, newest first, about projects they still have (UC-036).\n\nAccess: any session.",
+        "description": "Lists what the caller was told, the latest 100, newest first, about projects they still have.\n\nAccess: any session.",
         "responses": {
           "200": {
             "content": {
@@ -3942,7 +3942,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "What the caller was told, the latest 100, newest first, about projects they still have (UC-036).",
+        "summary": "Lists what the caller was told, the latest 100, newest first, about projects they still have.",
         "tags": [
           "notifications"
         ]
@@ -3950,7 +3950,7 @@
     },
     "/notifications/{id}/read": {
       "post": {
-        "description": "Marks one of the caller's notifications as seen (UC-036).\n\nAccess: any session.",
+        "description": "Marks one of the caller's notifications as seen.\n\nAccess: any session.",
         "parameters": [
           {
             "in": "path",
@@ -3987,7 +3987,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Marks one of the caller's notifications as seen (UC-036).",
+        "summary": "Marks one of the caller's notifications as seen.",
         "tags": [
           "notifications"
         ]
@@ -3995,7 +3995,7 @@
     },
     "/openapi/v1.json": {
       "get": {
-        "description": "The OpenAPI document of every route, generated from the code (redix-api #142 R1).",
+        "description": "The OpenAPI document of every route, generated from the code.",
         "responses": {
           "200": {
             "content": {
@@ -4020,7 +4020,7 @@
           }
         },
         "security": [],
-        "summary": "The OpenAPI document of every route, generated from the code (redix-api #142 R1).",
+        "summary": "The OpenAPI document of every route, generated from the code.",
         "tags": [
           "apidoc"
         ]
@@ -4028,7 +4028,7 @@
     },
     "/privacy": {
       "get": {
-        "description": "page answers one of the two pages as it is kept.",
+        "description": "The privacy policy, open to anyone.",
         "responses": {
           "200": {
             "content": {
@@ -4052,7 +4052,7 @@
           }
         },
         "security": [],
-        "summary": "page answers one of the two pages as it is kept.",
+        "summary": "The privacy policy, open to anyone.",
         "tags": [
           "legal"
         ]
@@ -4060,7 +4060,7 @@
     },
     "/projects": {
       "get": {
-        "description": "list is the projects the person may read, and those they started or were made inactive in, the active first, the latest start first (ProjectsEndpoints.List).\n\nAccess: any session.",
+        "description": "Lists the projects the caller may read, and those they started or were made inactive in, active ones first, the latest started first.\n\nAccess: any session.",
         "responses": {
           "200": {
             "content": {
@@ -4086,13 +4086,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is the projects the person may read, and those they started or were made inactive in, the active first, the latest start first (ProjectsEndpoints.List).",
+        "summary": "Lists the projects the caller may read, and those they started or were made inactive in, active ones first, the latest started first.",
         "tags": [
           "projects"
         ]
       },
       "post": {
-        "description": "create starts a project, which waits for the admin, with the one starting it as its manager (UC-004): invalidName, invalidDescription or unitNameTaken (400) for what was typed; 201 with it.\n\nAccess: any session.",
+        "description": "Registers a new project, which waits for the admin, with the caller as its manager.\n\nAccess: any session.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4135,7 +4135,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "create starts a project, which waits for the admin, with the one starting it as its manager (UC-004): invalidName, invalidDescription or unitNameTaken (400) for what was typed; 201 with it.",
+        "summary": "Registers a new project, which waits for the admin, with the caller as its manager.",
         "tags": [
           "projects"
         ]
@@ -4143,7 +4143,7 @@
     },
     "/projects/default": {
       "delete": {
-        "description": "removeDefault lets sign-in open the project list again.\n\nAccess: any session.",
+        "description": "Clears the caller's default project, so sign-in opens the list of projects again.\n\nAccess: any session.",
         "responses": {
           "200": {
             "content": {
@@ -4166,7 +4166,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "removeDefault lets sign-in open the project list again.",
+        "summary": "Clears the caller's default project, so sign-in opens the list of projects again.",
         "tags": [
           "projects"
         ]
@@ -4174,7 +4174,7 @@
     },
     "/projects/registered": {
       "get": {
-        "description": "waiting is the projects waiting for the admin, the earliest start first, each with its manager (RegistrationEndpoints.Waiting).\n\nAccess: needs the ApproveProjects permission.",
+        "description": "Lists the projects waiting for the admin, the earliest first, each with its manager.\n\nAccess: needs the ApproveProjects permission.",
         "responses": {
           "200": {
             "content": {
@@ -4200,7 +4200,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "waiting is the projects waiting for the admin, the earliest start first, each with its manager (RegistrationEndpoints.Waiting).",
+        "summary": "Lists the projects waiting for the admin, the earliest first, each with its manager.",
         "tags": [
           "projects"
         ]
@@ -4208,7 +4208,7 @@
     },
     "/projects/{projectId}": {
       "put": {
-        "description": "rename renames the project.\n\nAccess: needs the ManageProject permission.",
+        "description": "Renames the project.\n\nAccess: needs the ManageProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -4282,7 +4282,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "rename renames the project.",
+        "summary": "Renames the project.",
         "tags": [
           "projects"
         ]
@@ -4290,7 +4290,7 @@
     },
     "/projects/{projectId}/accounts": {
       "get": {
-        "description": "list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those an expense may be paid from (Offered).\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's accounts, banks first, then in the order they were added.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -4327,13 +4327,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those an expense may be paid from (Offered).",
+        "summary": "Lists the project's accounts, banks first, then in the order they were added.",
         "tags": [
           "accounts"
         ]
       },
       "post": {
-        "description": "add adds an account, which holds nothing until an entry or a transfer moves money into it; its custodian is recorded under its line, as .NET recorded it.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Adds an account to the project; it holds nothing until an entry or a transfer moves money into it.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -4380,7 +4380,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "add adds an account, which holds nothing until an entry or a transfer moves money into it; its custodian is recorded under its line, as .NET recorded it.",
+        "summary": "Adds an account to the project; it holds nothing until an entry or a transfer moves money into it.",
         "tags": [
           "accounts"
         ]
@@ -4388,7 +4388,7 @@
     },
     "/projects/{projectId}/accounts/history": {
       "get": {
-        "description": "accountHistory is a page of the project's account history (AccountHistory, redix-app #89): accounts added, changed, disabled, enabled or deleted, a custodian changed, transfers, entries once approved or reversed, and checks; account keeps one account's lines, unknownAccount (400) for one not in the project.\n\nAccess: needs the ReadProject permission.",
+        "description": "Reads a page of the project's account history: accounts changed, transfers, entries approved or reversed, and checks. account keeps one account's lines, by one person's, text those holding it, and before, the last line's id, reads the next page.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -4463,7 +4463,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "accountHistory is a page of the project's account history (AccountHistory, redix-app #89): accounts added, changed, disabled, enabled or deleted, a custodian changed, transfers, entries once approved or reversed, and checks; account keeps one account's lines, unknownAccount (400) for one not in the project.",
+        "summary": "Reads a page of the project's account history: accounts changed, transfers, entries approved or reversed, and checks.",
         "tags": [
           "entries"
         ]
@@ -4471,7 +4471,7 @@
     },
     "/projects/{projectId}/accounts/offered": {
       "get": {
-        "description": "list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those an expense may be paid from (Offered).\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the active accounts an expense may be paid from, banks first.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -4508,7 +4508,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those an expense may be paid from (Offered).",
+        "summary": "Lists the active accounts an expense may be paid from, banks first.",
         "tags": [
           "accounts"
         ]
@@ -4516,7 +4516,7 @@
     },
     "/projects/{projectId}/accounts/{accountId}": {
       "delete": {
-        "description": "delete deletes an account nothing names: accountInUse (409) for one an entry in any status, a check or a transfer names, which is disabled instead (BR-15). Its history stays.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Deletes an account nothing names; one an entry, a check or a transfer names is refused, and can be disabled instead.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -4572,13 +4572,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "delete deletes an account nothing names: accountInUse (409) for one an entry in any status, a check or a transfer names, which is disabled instead (BR-15).",
+        "summary": "Deletes an account nothing names; one an entry, a check or a transfer names is refused, and can be disabled instead.",
         "tags": [
           "accounts"
         ]
       },
       "put": {
-        "description": "edit changes an account's name and who holds it; its type never changes. It answers as add does; each change is in History as .NET's AddHistoryOfChanges wrote it, the custodian's under an update whatever became of its row.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Changes an account's name and who holds it; its type never changes.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -4644,7 +4644,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "edit changes an account's name and who holds it; its type never changes.",
+        "summary": "Changes an account's name and who holds it; its type never changes.",
         "tags": [
           "accounts"
         ]
@@ -4652,7 +4652,7 @@
     },
     "/projects/{projectId}/accounts/{accountId}/disable": {
       "post": {
-        "description": "activate disables an account, so it leaves entry and every account picker and stays in the reports (BR-15), or brings it back. Its line is written even when nothing changed, as .NET wrote it, since the account history shows it.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Disables an account: it leaves entry and every choice of account, and stays in the reports.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -4698,7 +4698,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activate disables an account, so it leaves entry and every account picker and stays in the reports (BR-15), or brings it back.",
+        "summary": "Disables an account: it leaves entry and every choice of account, and stays in the reports.",
         "tags": [
           "accounts"
         ]
@@ -4706,7 +4706,7 @@
     },
     "/projects/{projectId}/accounts/{accountId}/enable": {
       "post": {
-        "description": "activate disables an account, so it leaves entry and every account picker and stays in the reports (BR-15), or brings it back. Its line is written even when nothing changed, as .NET wrote it, since the account history shows it.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Enables a disabled account again.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -4752,7 +4752,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activate disables an account, so it leaves entry and every account picker and stays in the reports (BR-15), or brings it back.",
+        "summary": "Enables a disabled account again.",
         "tags": [
           "accounts"
         ]
@@ -4760,7 +4760,7 @@
     },
     "/projects/{projectId}/approvals/history": {
       "get": {
-        "description": "approvalHistory is a page of the project's approval history (ApprovalHistory, the owner 12 Nov 2026): every entry approved or rejected, by whom and when, a rejection with its reason; kind keeps the decisions on entries of one kind, any other text every kind.\n\nAccess: needs the ApproveEntries permission.",
+        "description": "Reads a page of the project's approval history: every entry approved or rejected, by whom and when, a rejection with its reason. kind keeps one kind of entry, by one person's lines, text those holding it, and before, the last line's id, reads the next page.\n\nAccess: needs the ApproveEntries permission.",
         "parameters": [
           {
             "in": "path",
@@ -4825,7 +4825,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "approvalHistory is a page of the project's approval history (ApprovalHistory, the owner 12 Nov 2026): every entry approved or rejected, by whom and when, a rejection with its reason; kind keeps the decisions on entries of one kind, any other text every kind.",
+        "summary": "Reads a page of the project's approval history: every entry approved or rejected, by whom and when, a rejection with its reason.",
         "tags": [
           "entries"
         ]
@@ -4833,7 +4833,7 @@
     },
     "/projects/{projectId}/approve": {
       "post": {
-        "description": "approve lets a registered project in, with its structure copied and its register started with the general cash supplier in the admin's name, and tells its managers; its permissions count from the next request (BR-34, FR-05, UC-017): 404 for no such project, notPending (409) for one decided already.\n\nAccess: needs the ApproveProjects permission.",
+        "description": "Approves a registered project, copying its structure in, and tells its managers.\n\nAccess: needs the ApproveProjects permission.",
         "parameters": [
           {
             "in": "path",
@@ -4880,7 +4880,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "approve lets a registered project in, with its structure copied and its register started with the general cash supplier in the admin's name, and tells its managers; its permissions count from the next request (BR-34, FR-05, UC-017): 404 for no such project, notPending (409) for one decided already.",
+        "summary": "Approves a registered project, copying its structure in, and tells its managers.",
         "tags": [
           "projects"
         ]
@@ -4888,7 +4888,7 @@
     },
     "/projects/{projectId}/archive/json": {
       "get": {
-        "description": "archive hands over the project's archive (AC-58.1): one JSON file holding every row of its 44 tables, read in one snapshot; a History line, Archive, names who took it (R15).\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "Downloads the project's archive: one JSON file holding every row of the project, read at one moment.\n\nAccess: needs the ManageProjectFiles permission.",
         "parameters": [
           {
             "in": "path",
@@ -4915,7 +4915,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "archive hands over the project's archive (AC-58.1): one JSON file holding every row of its 44 tables, read in one snapshot; a History line, Archive, names who took it (R15).",
+        "summary": "Downloads the project's archive: one JSON file holding every row of the project, read at one moment.",
         "tags": [
           "archive"
         ]
@@ -4923,7 +4923,7 @@
     },
     "/projects/{projectId}/attachments": {
       "post": {
-        "description": "upload keeps a file, and answers it: an entry's, or with anyFile a document's, refused as Keep says (400). The same file from the same person answers the one already kept (200), so a retried upload keeps it once (UC-029); a new one answers 201.\n\nAccess: needs the AttachFiles permission.",
+        "description": "Uploads an entry's file, an invoice or a receipt, and answers it as kept. The same file from the same person answers the one already kept (200), so a retried upload keeps it once; a new one answers 201.\n\nAccess: needs the AttachFiles permission.",
         "parameters": [
           {
             "in": "path",
@@ -4993,7 +4993,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "upload keeps a file, and answers it: an entry's, or with anyFile a document's, refused as Keep says (400).",
+        "summary": "Uploads an entry's file, an invoice or a receipt, and answers it as kept.",
         "tags": [
           "attachments"
         ]
@@ -5001,7 +5001,7 @@
     },
     "/projects/{projectId}/attachments/document": {
       "post": {
-        "description": "upload keeps a file, and answers it: an entry's, or with anyFile a document's, refused as Keep says (400). The same file from the same person answers the one already kept (200), so a retried upload keeps it once (UC-029); a new one answers 201.\n\nAccess: needs the AttachFiles permission.",
+        "description": "Uploads a document's file, of any kind, and answers it as kept. The same file from the same person answers the one already kept (200), so a retried upload keeps it once; a new one answers 201.\n\nAccess: needs the AttachFiles permission.",
         "parameters": [
           {
             "in": "path",
@@ -5071,7 +5071,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "upload keeps a file, and answers it: an entry's, or with anyFile a document's, refused as Keep says (400).",
+        "summary": "Uploads a document's file, of any kind, and answers it as kept.",
         "tags": [
           "attachments"
         ]
@@ -5079,7 +5079,7 @@
     },
     "/projects/{projectId}/attachments/{attachmentId}": {
       "get": {
-        "description": "read is the file of an attachment of the project, by its name; one of another project is not found (BR-33).\n\nAccess: needs the ReadProject permission.",
+        "description": "Downloads a file of the project under its name.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -5125,7 +5125,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "read is the file of an attachment of the project, by its name; one of another project is not found (BR-33).",
+        "summary": "Downloads a file of the project under its name.",
         "tags": [
           "attachments"
         ]
@@ -5133,7 +5133,7 @@
     },
     "/projects/{projectId}/categories": {
       "get": {
-        "description": "list is every line and item of the project, disabled ones included.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists every category and item of the project, disabled ones included.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -5170,13 +5170,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is every line and item of the project, disabled ones included.",
+        "summary": "Lists every category and item of the project, disabled ones included.",
         "tags": [
           "structure"
         ]
       },
       "post": {
-        "description": "addCategory adds a category for expenses or revenue as CreateCategory does: 201 with it.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Adds a category for expenses or revenue.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -5230,7 +5230,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "addCategory adds a category for expenses or revenue as CreateCategory does: 201 with it.",
+        "summary": "Adds a category for expenses or revenue.",
         "tags": [
           "structure"
         ]
@@ -5238,7 +5238,7 @@
     },
     "/projects/{projectId}/categories/offered": {
       "get": {
-        "description": "offered is the active items of itemType in active lines, a line with nothing to offer left out (AC-05.1, AC-05.3, AC-38.1).\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the active items of one side, itemType, in active categories: those an entry may choose.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -5292,7 +5292,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "offered is the active items of itemType in active lines, a line with nothing to offer left out (AC-05.1, AC-05.3, AC-38.1).",
+        "summary": "Lists the active items of one side, itemType, in active categories: those an entry may choose.",
         "tags": [
           "structure"
         ]
@@ -5300,7 +5300,7 @@
     },
     "/projects/{projectId}/categories/reorder": {
       "post": {
-        "description": "reorderLines puts the lines of one side, its categories and the items standing alone, in the order given, their order in the summary and the periodic report (AC-39.1): invalidOrder (400) for a list that is not exactly the lines of one side.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Puts one side's categories, and its items standing alone, in the order given: their order in the summary and the periodic report.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -5357,7 +5357,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "reorderLines puts the lines of one side, its categories and the items standing alone, in the order given, their order in the summary and the periodic report (AC-39.1): invalidOrder (400) for a list that is not exactly the lines of one side.",
+        "summary": "Puts one side's categories, and its items standing alone, in the order given: their order in the summary and the periodic report.",
         "tags": [
           "structure"
         ]
@@ -5365,7 +5365,7 @@
     },
     "/projects/{projectId}/categories/{categoryId}": {
       "delete": {
-        "description": "deleteCategory removes a category that holds no item: 404 for one the project does not hold, categoryHasItems (409) for one still holding an item (redix-api #193 R19).\n\nAccess: needs the ManageStructure permission.",
+        "description": "Deletes a category that holds no item.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -5421,13 +5421,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "deleteCategory removes a category that holds no item: 404 for one the project does not hold, categoryHasItems (409) for one still holding an item (redix-api #193 R19).",
+        "summary": "Deletes a category that holds no item.",
         "tags": [
           "structure"
         ]
       },
       "put": {
-        "description": "renameCategory renames a category, refusing a name the naming rule refuses as invalidName (UC-012), as RenameCategory does.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Renames a category.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -5493,7 +5493,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "renameCategory renames a category, refusing a name the naming rule refuses as invalidName (UC-012), as RenameCategory does.",
+        "summary": "Renames a category.",
         "tags": [
           "structure"
         ]
@@ -5501,7 +5501,7 @@
     },
     "/projects/{projectId}/categories/{categoryId}/disable": {
       "post": {
-        "description": "activateCategory disables a category, so it and its items leave entry and stay in the reports (BR-15), or brings it back, as ActivateCategory does.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Disables a category: it and its items leave entry, and stay in the reports.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -5547,7 +5547,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activateCategory disables a category, so it and its items leave entry and stay in the reports (BR-15), or brings it back, as ActivateCategory does.",
+        "summary": "Disables a category: it and its items leave entry, and stay in the reports.",
         "tags": [
           "structure"
         ]
@@ -5555,7 +5555,7 @@
     },
     "/projects/{projectId}/categories/{categoryId}/enable": {
       "post": {
-        "description": "activateCategory disables a category, so it and its items leave entry and stay in the reports (BR-15), or brings it back, as ActivateCategory does.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Enables a disabled category again.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -5601,7 +5601,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activateCategory disables a category, so it and its items leave entry and stay in the reports (BR-15), or brings it back, as ActivateCategory does.",
+        "summary": "Enables a disabled category again.",
         "tags": [
           "structure"
         ]
@@ -5609,7 +5609,7 @@
     },
     "/projects/{projectId}/categories/{categoryId}/items/reorder": {
       "post": {
-        "description": "reorderItems puts a category's items in the order given, their order in the periodic report: 404 for a category the project does not hold, invalidOrder (400) for a list that is not exactly its items.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Puts a category's items in the order given, their order in the periodic report.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -5675,7 +5675,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "reorderItems puts a category's items in the order given, their order in the periodic report: 404 for a category the project does not hold, invalidOrder (400) for a list that is not exactly its items.",
+        "summary": "Puts a category's items in the order given, their order in the periodic report.",
         "tags": [
           "structure"
         ]
@@ -5683,7 +5683,7 @@
     },
     "/projects/{projectId}/close": {
       "post": {
-        "description": "close finishes the project, which then only reads (AC-04.1): pendingEntries (409) while an entry waits for approval.\n\nAccess: needs the ManageProject permission.",
+        "description": "Finishes the project, which can then only be read; refused while an entry waits for approval.\n\nAccess: needs the ManageProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -5737,7 +5737,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "close finishes the project, which then only reads (AC-04.1): pendingEntries (409) while an entry waits for approval.",
+        "summary": "Finishes the project, which can then only be read; refused while an entry waits for approval.",
         "tags": [
           "projects"
         ]
@@ -5745,7 +5745,7 @@
     },
     "/projects/{projectId}/columns": {
       "get": {
-        "description": "columns is the project's columns in their one order, each list column with its choices (redix-api #196 R2, D3, D4).\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's columns in their one order, each list column with its choices.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -5782,13 +5782,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "columns is the project's columns in their one order, each list column with its choices (redix-api #196 R2, D3, D4).",
+        "summary": "Lists the project's columns in their one order, each list column with its choices.",
         "tags": [
           "structure"
         ]
       },
       "post": {
-        "description": "addColumn adds a column last among the project's, a list column with its choices (redix-api #196 R2, D4): invalidName (400); columnNameTaken, holdsTaken and choiceNameTaken (409); 201 with its id.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Adds a column after the project's last, a list column with its choices.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -5866,7 +5866,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "addColumn adds a column last among the project's, a list column with its choices (redix-api #196 R2, D4): invalidName (400); columnNameTaken, holdsTaken and choiceNameTaken (409); 201 with its id.",
+        "summary": "Adds a column after the project's last, a list column with its choices.",
         "tags": [
           "structure"
         ]
@@ -5874,7 +5874,7 @@
     },
     "/projects/{projectId}/columns/reorder": {
       "post": {
-        "description": "reorderColumns puts the project's columns in the order given, the fixed ones too, the order of every table (redix-api #196 D3): invalidOrder (400) for a list that is not exactly its columns.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Puts the project's columns in the order given: the order of every table.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -5921,7 +5921,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "reorderColumns puts the project's columns in the order given, the fixed ones too, the order of every table (redix-api #196 D3): invalidOrder (400) for a list that is not exactly its columns.",
+        "summary": "Puts the project's columns in the order given: the order of every table.",
         "tags": [
           "structure"
         ]
@@ -5929,7 +5929,7 @@
     },
     "/projects/{projectId}/columns/{columnId}": {
       "delete": {
-        "description": "deleteColumn removes a column from every table ticking it and its values from their entries (R7, redix-api #196 G3). fixedColumn (409) for a fixed one, which every table ticks (BR-20).\n\nAccess: needs the ManageStructure permission.",
+        "description": "Deletes a column from every table that ticks it, and its values from their entries.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -5985,13 +5985,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "deleteColumn removes a column from every table ticking it and its values from their entries (R7, redix-api #196 G3).",
+        "summary": "Deletes a column from every table that ticks it, and its values from their entries.",
         "tags": [
           "entries"
         ]
       },
       "put": {
-        "description": "editColumn changes a column's name, in every table ticking it, and whether reports print it; what it holds never changes (BR-20, BR-21, redix-api #196 D5, D6): 404 for a column not the project's; invalidName (400); columnNameTaken, and fixedColumn for a fixed one left out of reports (409).\n\nAccess: needs the ManageStructure permission.",
+        "description": "Changes a column's name, in every table that ticks it, and whether reports print it; what it holds never changes.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -6067,7 +6067,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "editColumn changes a column's name, in every table ticking it, and whether reports print it; what it holds never changes (BR-20, BR-21, redix-api #196 D5, D6): 404 for a column not the project's; invalidName (400); columnNameTaken, and fixedColumn for a fixed one left out of reports (409).",
+        "summary": "Changes a column's name, in every table that ticks it, and whether reports print it; what it holds never changes.",
         "tags": [
           "structure"
         ]
@@ -6075,7 +6075,7 @@
     },
     "/projects/{projectId}/columns/{columnId}/choices": {
       "post": {
-        "description": "addChoice adds a choice at the end of a list column: 404 for a column the project does not hold; invalidName and invalidHolds, for a column not a list's (400); choiceNameTaken (409).\n\nAccess: needs the ManageStructure permission.",
+        "description": "Adds a choice at the end of a list column.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -6151,7 +6151,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "addChoice adds a choice at the end of a list column: 404 for a column the project does not hold; invalidName and invalidHolds, for a column not a list's (400); choiceNameTaken (409).",
+        "summary": "Adds a choice at the end of a list column.",
         "tags": [
           "structure"
         ]
@@ -6159,7 +6159,7 @@
     },
     "/projects/{projectId}/columns/{columnId}/choices/reorder": {
       "post": {
-        "description": "reorderChoices puts a list column's choices in the order given: invalidOrder (400) for a list that is not exactly its choices.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Puts a list column's choices in the order given.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -6225,7 +6225,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "reorderChoices puts a list column's choices in the order given: invalidOrder (400) for a list that is not exactly its choices.",
+        "summary": "Puts a list column's choices in the order given.",
         "tags": [
           "structure"
         ]
@@ -6233,7 +6233,7 @@
     },
     "/projects/{projectId}/columns/{columnId}/choices/{choiceId}": {
       "put": {
-        "description": "editChoice changes a choice's name and whether a new entry is offered it (D4): 404 for a choice not the column's; invalidName (400); choiceNameTaken (409).\n\nAccess: needs the ManageStructure permission.",
+        "description": "Changes a choice's name, and whether a new entry is offered it.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -6318,7 +6318,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "editChoice changes a choice's name and whether a new entry is offered it (D4): 404 for a choice not the column's; invalidName (400); choiceNameTaken (409).",
+        "summary": "Changes a choice's name, and whether a new entry is offered it.",
         "tags": [
           "structure"
         ]
@@ -6326,7 +6326,7 @@
     },
     "/projects/{projectId}/columns/{columnId}/use": {
       "get": {
-        "description": "columnUse answers GET .../columns/{columnId}/use with how many tables tick the column and how many entries hold it, of the table ?tableId names alone when it is given.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Counts the tables that tick a column and the entries that hold a value in it; of one table alone when tableId names it.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -6386,7 +6386,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "columnUse answers GET .../columns/{columnId}/use with how many tables tick the column and how many entries hold it, of the table ?tableId names alone when it is given.",
+        "summary": "Counts the tables that tick a column and the entries that hold a value in it; of one table alone when tableId names it.",
         "tags": [
           "entries"
         ]
@@ -6394,7 +6394,7 @@
     },
     "/projects/{projectId}/contracts": {
       "get": {
-        "description": "list is the project's contracts in the order added, disabled ones included, each with what it paid and what remains (UC-020).\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -6431,13 +6431,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is the project's contracts in the order added, disabled ones included, each with what it paid and what remains (UC-020).",
+        "summary": "Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains.",
         "tags": [
           "contracts"
         ]
       },
       "post": {
-        "description": "add adds a contract last among its item's tables, named as its terms say and ticking the last contract's columns (redix-api #196 G10, #197), refused as Add says.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Adds a contract as the last table of its item.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -6504,7 +6504,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "add adds a contract last among its item's tables, named as its terms say and ticking the last contract's columns (redix-api #196 G10, #197), refused as Add says.",
+        "summary": "Adds a contract as the last table of its item.",
         "tags": [
           "contracts"
         ]
@@ -6512,7 +6512,7 @@
     },
     "/projects/{projectId}/contracts/{contractId}": {
       "put": {
-        "description": "amend amends a contract's Terms, its name among them, adds to its documents, and changes its item, its payments going with it (redix-api #200 D1); its refusals are those of adding.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Amends a contract: its name and terms, its documents, and its item, its payments moving with it.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -6588,7 +6588,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "amend amends a contract's Terms, its name among them, adds to its documents, and changes its item, its payments going with it (redix-api #200 D1); its refusals are those of adding.",
+        "summary": "Amends a contract: its name and terms, its documents, and its item, its payments moving with it.",
         "tags": [
           "contracts"
         ]
@@ -6596,7 +6596,7 @@
     },
     "/projects/{projectId}/contracts/{contractId}/disable": {
       "post": {
-        "description": "activate disables a contract, so no new payment names it while it stays in the reports, or brings it back.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Disables a contract: no new payment may name it, and it stays in the reports.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -6642,7 +6642,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activate disables a contract, so no new payment names it while it stays in the reports, or brings it back.",
+        "summary": "Disables a contract: no new payment may name it, and it stays in the reports.",
         "tags": [
           "contracts"
         ]
@@ -6650,7 +6650,7 @@
     },
     "/projects/{projectId}/contracts/{contractId}/enable": {
       "post": {
-        "description": "activate disables a contract, so no new payment names it while it stays in the reports, or brings it back.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Enables a disabled contract again.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -6696,7 +6696,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activate disables a contract, so no new payment names it while it stays in the reports, or brings it back.",
+        "summary": "Enables a disabled contract again.",
         "tags": [
           "contracts"
         ]
@@ -6704,7 +6704,7 @@
     },
     "/projects/{projectId}/default": {
       "post": {
-        "description": "setDefault makes the project the one sign-in opens straight into (AC-37.1).\n\nAccess: needs the ReadProject permission.",
+        "description": "Makes the project the one the caller's sign-in opens straight into.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -6748,7 +6748,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "setDefault makes the project the one sign-in opens straight into (AC-37.1).",
+        "summary": "Makes the project the one the caller's sign-in opens straight into.",
         "tags": [
           "projects"
         ]
@@ -6756,7 +6756,7 @@
     },
     "/projects/{projectId}/description": {
       "put": {
-        "description": "describe gives the project its description, up to 2,000 characters.\n\nAccess: needs the ManageProject permission.",
+        "description": "Sets the project's description, up to 2,000 characters.\n\nAccess: needs the ManageProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -6830,7 +6830,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "describe gives the project its description, up to 2,000 characters.",
+        "summary": "Sets the project's description, up to 2,000 characters.",
         "tags": [
           "projects"
         ]
@@ -6838,7 +6838,7 @@
     },
     "/projects/{projectId}/documents": {
       "get": {
-        "description": "list is the project's documents: those in no group first, then each group in order, newest first within each.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's documents: those in no group first, then each group, newest first within each.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -6875,13 +6875,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is the project's documents: those in no group first, then each group in order, newest first within each.",
+        "summary": "Lists the project's documents: those in no group first, then each group, newest first within each.",
         "tags": [
           "documents"
         ]
       },
       "post": {
-        "description": "add keeps a file of any kind as a document of the project under its name and group: invalidName for a name empty or past 200 letters, invalidGroup past 100, fileTooLarge past 25 MB (400). One file may be kept as two documents (the owner, 24 Nov 2026, redix-api #107 D1).\n\nAccess: needs the ManageProject permission.",
+        "description": "Adds a file of any kind as a document of the project, under its name and group.\n\nAccess: needs the ManageProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -6947,7 +6947,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "add keeps a file of any kind as a document of the project under its name and group: invalidName for a name empty or past 200 letters, invalidGroup past 100, fileTooLarge past 25 MB (400).",
+        "summary": "Adds a file of any kind as a document of the project, under its name and group.",
         "tags": [
           "documents"
         ]
@@ -6955,7 +6955,7 @@
     },
     "/projects/{projectId}/documents/{documentId}": {
       "delete": {
-        "description": "remove takes a document off the project's list; its file stays in the attachment store, which never deletes (NFR-11). 404 for one outside the project.\n\nAccess: needs the ManageProject permission.",
+        "description": "Takes a document off the project's list; its file is kept.\n\nAccess: needs the ManageProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -7008,7 +7008,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "remove takes a document off the project's list; its file stays in the attachment store, which never deletes (NFR-11).",
+        "summary": "Takes a document off the project's list; its file is kept.",
         "tags": [
           "documents"
         ]
@@ -7016,7 +7016,7 @@
     },
     "/projects/{projectId}/entries": {
       "get": {
-        "description": "list is the entries of the project the caller may see, newest first (the owner, 8 Nov 2026), those a search keeps when anything narrows them (redix-app #104), the newest take of them when take is above 0 (redix-app #105), after the entry before names when it names one (findings row 383), and with attachable only those a shared file can go on (redix-app #115 D6); unknownEntry (400) for a before the project does not hold.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's entries the caller may see, newest first. text, from, to and number narrow it and mine keeps the caller's own; take keeps that many, after the entry before names, and attachable keeps those a file can still go on.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -7134,13 +7134,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is the entries of the project the caller may see, newest first (the owner, 8 Nov 2026), those a search keeps when anything narrows them (redix-app #104), the newest take of them when take is above 0 (redix-app #105), after the entry before names when it names one (findings row 383), and with attachable only those a shared file can go on (redix-app #115 D6); unknownEntry (400) for a before the project does not hold.",
+        "summary": "Lists the project's entries the caller may see, newest first.",
         "tags": [
           "entries"
         ]
       },
       "post": {
-        "description": "record records an entry as a draft, or sent for approval (EntryRecording.Record, UC-022): the same id from whoever recorded it answers that entry, so a retried upload lands once (AC-16.3, UC-029), asked inside the change so two at once cannot both record it; from anyone else entryExists (409), and an empty one invalidEntryId (400).\n\nAccess: needs the ReadProject permission.",
+        "description": "Records an entry as a draft, or with submit true sends it for approval. The caller chooses the entry's id, so a retried send lands once.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -7212,7 +7212,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "record records an entry as a draft, or sent for approval (EntryRecording.Record, UC-022): the same id from whoever recorded it answers that entry, so a retried upload lands once (AC-16.3, UC-029), asked inside the change so two at once cannot both record it; from anyone else entryExists (409), and an empty one invalidEntryId (400).",
+        "summary": "Records an entry as a draft, or with submit true sends it for approval.",
         "tags": [
           "entries"
         ]
@@ -7220,7 +7220,7 @@
     },
     "/projects/{projectId}/entries/approve": {
       "post": {
-        "description": "approve approves the entries named, each on its own (FR-19, AC-19.2): what cannot be approved comes back by id with its reason - unknownEntry, entryNotPending - and nothing is approved in silence. The first expense on a supplier waiting for approval approves it too (AC-44.1).\n\nAccess: needs the ApproveEntries permission.",
+        "description": "Approves the entries named, each on its own. Each one that cannot be approved comes back by id with its reason, unknownEntry or entryNotPending.\n\nAccess: needs the ApproveEntries permission.",
         "parameters": [
           {
             "in": "path",
@@ -7274,7 +7274,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "approve approves the entries named, each on its own (FR-19, AC-19.2): what cannot be approved comes back by id with its reason - unknownEntry, entryNotPending - and nothing is approved in silence.",
+        "summary": "Approves the entries named, each on its own.",
         "tags": [
           "entries"
         ]
@@ -7282,7 +7282,7 @@
     },
     "/projects/{projectId}/entries/count": {
       "get": {
-        "description": "count is how many of the entries the caller sees the list's search keeps, and how many they see: the line under the filters, which the app and the web each ask for on its own once the list is drawn (the owner, 24 Nov 2026, findings row 337).\n\nAccess: needs the ReadProject permission.",
+        "description": "Counts the entries the caller sees, and how many of them a search keeps, with the search parameters the list takes.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -7371,7 +7371,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "count is how many of the entries the caller sees the list's search keeps, and how many they see: the line under the filters, which the app and the web each ask for on its own once the list is drawn (the owner, 24 Nov 2026, findings row 337).",
+        "summary": "Counts the entries the caller sees, and how many of them a search keeps, with the search parameters the list takes.",
         "tags": [
           "entries"
         ]
@@ -7379,7 +7379,7 @@
     },
     "/projects/{projectId}/entries/mine": {
       "get": {
-        "description": "mine is where the caller's own entries stand, newest first (UC-030).\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the caller's own entries and where each stands, newest first.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -7436,7 +7436,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "mine is where the caller's own entries stand, newest first (UC-030).",
+        "summary": "Lists the caller's own entries and where each stands, newest first.",
         "tags": [
           "entries"
         ]
@@ -7444,7 +7444,7 @@
     },
     "/projects/{projectId}/entries/pending": {
       "get": {
-        "description": "pending is what waits for a decision in the project, oldest first, each with its file when it has one (AC-18.1).\n\nAccess: needs the ApproveEntries permission.",
+        "description": "Lists the entries waiting for approval, oldest first, each with its file when it has one.\n\nAccess: needs the ApproveEntries permission.",
         "parameters": [
           {
             "in": "path",
@@ -7481,7 +7481,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "pending is what waits for a decision in the project, oldest first, each with its file when it has one (AC-18.1).",
+        "summary": "Lists the entries waiting for approval, oldest first, each with its file when it has one.",
         "tags": [
           "entries"
         ]
@@ -7489,7 +7489,7 @@
     },
     "/projects/{projectId}/entries/{entryId}": {
       "delete": {
-        "description": "delete deletes an entry (UC-033): one never approved goes with all it holds, for whoever deletes entries, with the refusals of a change; an approved one is removed softly for whoever removes approved entries (redix-api #119). Without the permission the entry asks for, 403.\n\nAccess: needs the ReadProject permission.",
+        "description": "Deletes an entry: one never approved goes with all it holds, and an approved one is removed softly and can be restored.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -7555,13 +7555,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "delete deletes an entry (UC-033): one never approved goes with all it holds, for whoever deletes entries, with the refusals of a change; an approved one is removed softly for whoever removes approved entries (redix-api #119).",
+        "summary": "Deletes an entry: one never approved goes with all it holds, and an approved one is removed softly and can be restored.",
         "tags": [
           "entries"
         ]
       },
       "get": {
-        "description": "read is one entry of the project with what its kind has (EntriesEndpoints.Read): 404 for one the caller may not see (BR-31), or none.\n\nAccess: needs the ReadProject permission.",
+        "description": "Reads one entry of the project with everything its kind holds.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -7634,13 +7634,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "read is one entry of the project with what its kind has (EntriesEndpoints.Read): 404 for one the caller may not see (BR-31), or none.",
+        "summary": "Reads one entry of the project with everything its kind holds.",
         "tags": [
           "entries"
         ]
       },
       "put": {
-        "description": "change changes an entry before it is approved (EntryRecording.Change, UC-033), through every check a new one passes; it may move to another table, of any kind: 404 for one not in the project, then the refusals of refusalOfChange.\n\nAccess: needs the ReadProject permission.",
+        "description": "Changes an entry before it is approved, through every check a new one passes; it may move to another table.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -7731,7 +7731,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "change changes an entry before it is approved (EntryRecording.Change, UC-033), through every check a new one passes; it may move to another table, of any kind: 404 for one not in the project, then the refusals of refusalOfChange.",
+        "summary": "Changes an entry before it is approved, through every check a new one passes; it may move to another table.",
         "tags": [
           "entries"
         ]
@@ -7739,7 +7739,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/description": {
       "put": {
-        "description": "describe changes an entry's description, allowed even once it is approved (AC-50.2, BR-11): notYourEntry (403), invalidDescription (400). The entry is read again inside the change, so an approval made meanwhile is kept. Its line is written even when nothing changed, as .NET's AddHistory wrote it.\n\nAccess: needs the RecordEntries permission.",
+        "description": "Changes an entry's description, even once it is approved.\n\nAccess: needs the RecordEntries permission.",
         "parameters": [
           {
             "in": "path",
@@ -7815,7 +7815,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "describe changes an entry's description, allowed even once it is approved (AC-50.2, BR-11): notYourEntry (403), invalidDescription (400).",
+        "summary": "Changes an entry's description, even once it is approved.",
         "tags": [
           "entries"
         ]
@@ -7823,7 +7823,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/invoice": {
       "post": {
-        "description": "attach puts the file on the entry beside any it has, as its kind's file (D5), and changes nothing else (D15): notYourEntry (403) for one the caller may not handle (BR-42), entryNotAttachable (409) for a deduction or a credit note, unknownAttachment (400), and invoiceAlreadyAttached (409) for a file already on an entry (BR-22). A removed entry is not found (404), as on every route of an entry (redix-api #119).\n\nAccess: needs the RecordEntries permission.",
+        "description": "Attaches an uploaded file to an entry as its invoice or receipt, beside any it already has.\n\nAccess: needs the RecordEntries permission.",
         "parameters": [
           {
             "in": "path",
@@ -7916,7 +7916,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "attach puts the file on the entry beside any it has, as its kind's file (D5), and changes nothing else (D15): notYourEntry (403) for one the caller may not handle (BR-42), entryNotAttachable (409) for a deduction or a credit note, unknownAttachment (400), and invoiceAlreadyAttached (409) for a file already on an entry (BR-22).",
+        "summary": "Attaches an uploaded file to an entry as its invoice or receipt, beside any it already has.",
         "tags": [
           "entries"
         ]
@@ -7924,7 +7924,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/reject": {
       "post": {
-        "description": "reject rejects an entry, saying why (AC-19.1): it returns to who entered it, to fix and send again. reasonRequired (400) for no reason or one past 500 characters, entryNotPending (409) for one nobody waits on.\n\nAccess: needs the ApproveEntries permission.",
+        "description": "Rejects an entry with a reason; it returns to whoever entered it, to fix and send again.\n\nAccess: needs the ApproveEntries permission.",
         "parameters": [
           {
             "in": "path",
@@ -8000,7 +8000,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "reject rejects an entry, saying why (AC-19.1): it returns to who entered it, to fix and send again.",
+        "summary": "Rejects an entry with a reason; it returns to whoever entered it, to fix and send again.",
         "tags": [
           "entries"
         ]
@@ -8008,7 +8008,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/restore": {
       "post": {
-        "description": "restore brings back an approved entry removed softly, approved again with all it held (redix-api #119): 404 for one not removed.\n\nAccess: needs the RemoveApprovedEntries permission.",
+        "description": "Restores an approved entry that was removed, approved again with all it held.\n\nAccess: needs the RemoveApprovedEntries permission.",
         "parameters": [
           {
             "in": "path",
@@ -8054,7 +8054,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "restore brings back an approved entry removed softly, approved again with all it held (redix-api #119): 404 for one not removed.",
+        "summary": "Restores an approved entry that was removed, approved again with all it held.",
         "tags": [
           "entries"
         ]
@@ -8062,7 +8062,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/row": {
       "get": {
-        "description": "row is one entry as the lists show it (findings row 201): 404 for one the caller does not see (BR-31, BR-42), or none.\n\nAccess: needs the ReadProject permission.",
+        "description": "Reads one entry as the lists of entries show it.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -8135,7 +8135,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "row is one entry as the lists show it (findings row 201): 404 for one the caller does not see (BR-31, BR-42), or none.",
+        "summary": "Reads one entry as the lists of entries show it.",
         "tags": [
           "entries"
         ]
@@ -8143,7 +8143,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/submit": {
       "post": {
-        "description": "submit sends a draft or a rejected entry for approval and answers it (UC-028): notYourEntry (403) for one the caller may not handle (BR-42); entryNotSubmittable (409) for one already sent; entryIncomplete (400) with every required column left empty under missing (FR-41).\n\nAccess: needs the RecordEntries permission.",
+        "description": "Sends a draft or a rejected entry for approval, and answers it.\n\nAccess: needs the RecordEntries permission.",
         "parameters": [
           {
             "in": "path",
@@ -8226,7 +8226,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "submit sends a draft or a rejected entry for approval and answers it (UC-028): notYourEntry (403) for one the caller may not handle (BR-42); entryNotSubmittable (409) for one already sent; entryIncomplete (400) with every required column left empty under missing (FR-41).",
+        "summary": "Sends a draft or a rejected entry for approval, and answers it.",
         "tags": [
           "entries"
         ]
@@ -8234,7 +8234,7 @@
     },
     "/projects/{projectId}/entry-tables": {
       "get": {
-        "description": "entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report, each with the keys of the columns it ticks, which its entry is asked (redix-api #196 R3).\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -8271,7 +8271,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report, each with the keys of the columns it ticks, which its entry is asked (redix-api #196 R3).",
+        "summary": "Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.",
         "tags": [
           "entries"
         ]
@@ -8279,7 +8279,7 @@
     },
     "/projects/{projectId}/history": {
       "get": {
-        "description": "projectHistory is a page of «سجل المشروع» (UC-069 R1-R5): every action in the project, one line per request, newest first, each only for someone who may see its record; area keeps one kind of record, any other text every kind.\n\nAccess: needs the SeeProjectHistory permission.",
+        "description": "Reads a page of the project's history: every action, newest first, each only for someone who may see its record. area keeps one kind of record, by one person's lines, text those holding it, and before, the last line's id, reads the next page.\n\nAccess: needs the SeeProjectHistory permission.",
         "parameters": [
           {
             "in": "path",
@@ -8344,7 +8344,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "projectHistory is a page of «سجل المشروع» (UC-069 R1-R5): every action in the project, one line per request, newest first, each only for someone who may see its record; area keeps one kind of record, any other text every kind.",
+        "summary": "Reads a page of the project's history: every action, newest first, each only for someone who may see its record.",
         "tags": [
           "entries"
         ]
@@ -8352,7 +8352,7 @@
     },
     "/projects/{projectId}/items": {
       "post": {
-        "description": "addSheet adds an item of its side, in a category of it or standing alone, with its tables, a contract's among them (FR-05, FR-38, redix-api #193 R21): invalidName (400), 404 for a category or a set the project does not hold, itemOfOtherSide (409) for a category of the other side, tableNameTaken (409) for two tables of one name, and a contract's own refusals; 201 with it.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Adds an item, in a category of its side or standing alone, with its tables.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -8426,7 +8426,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "addSheet adds an item of its side, in a category of it or standing alone, with its tables, a contract's among them (FR-05, FR-38, redix-api #193 R21): invalidName (400), 404 for a category or a set the project does not hold, itemOfOtherSide (409) for a category of the other side, tableNameTaken (409) for two tables of one name, and a contract's own refusals; 201 with it.",
+        "summary": "Adds an item, in a category of its side or standing alone, with its tables.",
         "tags": [
           "contracts"
         ]
@@ -8434,7 +8434,7 @@
     },
     "/projects/{projectId}/items/{itemId}": {
       "put": {
-        "description": "renameItem renames an item, refusing a name the naming rule refuses as invalidName (UC-012), as RenameItem does.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Renames an item.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -8500,7 +8500,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "renameItem renames an item, refusing a name the naming rule refuses as invalidName (UC-012), as RenameItem does.",
+        "summary": "Renames an item.",
         "tags": [
           "structure"
         ]
@@ -8508,7 +8508,7 @@
     },
     "/projects/{projectId}/items/{itemId}/category": {
       "put": {
-        "description": "moveItem moves an item into a category of its side, or out to stand alone (redix-api #193 R19): 404 for an item or a category the project does not hold, itemOfOtherSide (409) for a category of the other side.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Moves an item into a category of its side, or out to stand alone.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -8574,7 +8574,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "moveItem moves an item into a category of its side, or out to stand alone (redix-api #193 R19): 404 for an item or a category the project does not hold, itemOfOtherSide (409) for a category of the other side.",
+        "summary": "Moves an item into a category of its side, or out to stand alone.",
         "tags": [
           "structure"
         ]
@@ -8582,7 +8582,7 @@
     },
     "/projects/{projectId}/items/{itemId}/disable": {
       "post": {
-        "description": "activateItem disables an item, so it leaves entry and stays in the reports (BR-15), or brings it back, as ActivateItem does.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Disables an item: it leaves entry, and stays in the reports.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -8628,7 +8628,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activateItem disables an item, so it leaves entry and stays in the reports (BR-15), or brings it back, as ActivateItem does.",
+        "summary": "Disables an item: it leaves entry, and stays in the reports.",
         "tags": [
           "structure"
         ]
@@ -8636,7 +8636,7 @@
     },
     "/projects/{projectId}/items/{itemId}/enable": {
       "post": {
-        "description": "activateItem disables an item, so it leaves entry and stays in the reports (BR-15), or brings it back, as ActivateItem does.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Enables a disabled item again.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -8682,7 +8682,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activateItem disables an item, so it leaves entry and stays in the reports (BR-15), or brings it back, as ActivateItem does.",
+        "summary": "Enables a disabled item again.",
         "tags": [
           "structure"
         ]
@@ -8690,7 +8690,7 @@
     },
     "/projects/{projectId}/items/{itemId}/side": {
       "put": {
-        "description": "changeItemSide puts an item on the other side (FR-38, redix-api #193): while no entry is in its tables, or itemHasEntries, and it holds no contract, or itemHasContract; and never the other side of the category it is in, itemOfOtherSide.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Moves an item to the other side, expenses or revenue, while no entry is in its tables and it holds no contract.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -8756,7 +8756,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "changeItemSide puts an item on the other side (FR-38, redix-api #193): while no entry is in its tables, or itemHasEntries, and it holds no contract, or itemHasContract; and never the other side of the category it is in, itemOfOtherSide.",
+        "summary": "Moves an item to the other side, expenses or revenue, while no entry is in its tables and it holds no contract.",
         "tags": [
           "structure"
         ]
@@ -8764,7 +8764,7 @@
     },
     "/projects/{projectId}/items/{itemId}/table-percentages": {
       "put": {
-        "description": "setTablePercentages sets whether the item's sheet calculates each table's percentage of the whole (AC-46.9).\n\nAccess: needs the ManageStructure permission.",
+        "description": "Sets whether the item's sheet shows each table's share of the item's total.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -8820,7 +8820,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "setTablePercentages sets whether the item's sheet calculates each table's percentage of the whole (AC-46.9).",
+        "summary": "Sets whether the item's sheet shows each table's share of the item's total.",
         "tags": [
           "structure"
         ]
@@ -8828,7 +8828,7 @@
     },
     "/projects/{projectId}/items/{itemId}/tables": {
       "get": {
-        "description": "itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with the columns it ticks and how many approved entries it holds. 404 for an item the project does not hold.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the item's tables the caller sees, in its sheet's order, each with its columns and how many approved entries it holds.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -8884,13 +8884,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with the columns it ticks and how many approved entries it holds.",
+        "summary": "Lists the item's tables the caller sees, in its sheet's order, each with its columns and how many approved entries it holds.",
         "tags": [
           "entries"
         ]
       },
       "post": {
-        "description": "addTable adds a table, or a contract, last among an item's (UC-012, redix-api #193 R22): 404 for an item or a set the project does not hold, invalidName (400), tableNameTaken (409); a contract's own refusals, 403 without ManageSettings among them; 201 with its id.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Adds a table, or a contract, as the item's last.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -8977,7 +8977,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "addTable adds a table, or a contract, last among an item's (UC-012, redix-api #193 R22): 404 for an item or a set the project does not hold, invalidName (400), tableNameTaken (409); a contract's own refusals, 403 without ManageSettings among them; 201 with its id.",
+        "summary": "Adds a table, or a contract, as the item's last.",
         "tags": [
           "contracts"
         ]
@@ -8985,7 +8985,7 @@
     },
     "/projects/{projectId}/items/{itemId}/tables/new": {
       "get": {
-        "description": "newTable answers the columns a new table of an item is offered first, as the web's popup offers them: what the last table of an item of its side ticks, nothing before the first, the fixed ones being every table's (UC-012, redix-api #196 G10, G11); 404 for an item the project does not hold.\n\nAccess: needs the ReadProject permission.",
+        "description": "Answers the columns a new table of the item starts with ticked.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -9038,7 +9038,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "newTable answers the columns a new table of an item is offered first, as the web's popup offers them: what the last table of an item of its side ticks, nothing before the first, the fixed ones being every table's (UC-012, redix-api #196 G10, G11); 404 for an item the project does not hold.",
+        "summary": "Answers the columns a new table of the item starts with ticked.",
         "tags": [
           "contracts"
         ]
@@ -9046,7 +9046,7 @@
     },
     "/projects/{projectId}/items/{itemId}/tables/reorder": {
       "post": {
-        "description": "reorderTables puts all the item's tables - named and contracts' alike - in the order given, the order of its sheet (AC-46.8): invalidOrder (400) for a list that is not exactly them.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Puts an item's tables, contracts included, in the order given: the order of its sheet.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -9112,7 +9112,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "reorderTables puts all the item's tables - named and contracts' alike - in the order given, the order of its sheet (AC-46.8): invalidOrder (400) for a list that is not exactly them.",
+        "summary": "Puts an item's tables, contracts included, in the order given: the order of its sheet.",
         "tags": [
           "structure"
         ]
@@ -9120,7 +9120,7 @@
     },
     "/projects/{projectId}/items/{itemId}/tables/{tableId}": {
       "delete": {
-        "description": "deleteTable removes a table no entry is in: 404 for one the project does not hold, tableHasEntries (409) for one holding entries, 403 for a contract's without ManageSettings.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Deletes a table that holds no entry.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -9185,13 +9185,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "deleteTable removes a table no entry is in: 404 for one the project does not hold, tableHasEntries (409) for one holding entries, 403 for a contract's without ManageSettings.",
+        "summary": "Deletes a table that holds no entry.",
         "tags": [
           "contracts"
         ]
       },
       "put": {
-        "description": "editTable makes a table as its popup asks it, the values of a column unticked taken off its entries (redix-api #196 G1); refused as contracts.EditTable says.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Changes a table: its name, its item, whether it is a contract, and the columns it ticks; a column unticked takes its values off the table's entries.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -9276,7 +9276,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "editTable makes a table as its popup asks it, the values of a column unticked taken off its entries (redix-api #196 G1); refused as contracts.EditTable says.",
+        "summary": "Changes a table: its name, its item, whether it is a contract, and the columns it ticks; a column unticked takes its values off the table's entries.",
         "tags": [
           "entries"
         ]
@@ -9284,7 +9284,7 @@
     },
     "/projects/{projectId}/members": {
       "get": {
-        "description": "members lists everyone active in the project, by name (ProjectUsersEndpoints.Members).\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists everyone active in the project, by name.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -9321,7 +9321,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "members lists everyone active in the project, by name (ProjectUsersEndpoints.Members).",
+        "summary": "Lists everyone active in the project, by name.",
         "tags": [
           "users"
         ]
@@ -9329,7 +9329,7 @@
     },
     "/projects/{projectId}/payment-methods": {
       "get": {
-        "description": "list is the project's payment methods in order: every one, or only the active ones an entry may choose from (AC-40.1).\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's payment methods in order.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -9366,13 +9366,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is the project's payment methods in order: every one, or only the active ones an entry may choose from (AC-40.1).",
+        "summary": "Lists the project's payment methods in order.",
         "tags": [
           "settings"
         ]
       },
       "post": {
-        "description": "add adds a payment method as AddPaymentMethod does, paying from the accounts its dialog ticked.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Adds a payment method, paying from the accounts given.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -9419,7 +9419,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "add adds a payment method as AddPaymentMethod does, paying from the accounts its dialog ticked.",
+        "summary": "Adds a payment method, paying from the accounts given.",
         "tags": [
           "settings"
         ]
@@ -9427,7 +9427,7 @@
     },
     "/projects/{projectId}/payment-methods/offered": {
       "get": {
-        "description": "list is the project's payment methods in order: every one, or only the active ones an entry may choose from (AC-40.1).\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the active payment methods an entry may choose, in order.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -9464,7 +9464,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is the project's payment methods in order: every one, or only the active ones an entry may choose from (AC-40.1).",
+        "summary": "Lists the active payment methods an entry may choose, in order.",
         "tags": [
           "settings"
         ]
@@ -9472,7 +9472,7 @@
     },
     "/projects/{projectId}/payment-methods/{paymentMethodId}": {
       "delete": {
-        "description": "delete deletes a payment method no expense was paid with: paymentMethodUsed (409) for one an expense keeps, which is disabled instead, as DeletePaymentMethod does.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Deletes a payment method no expense was paid with; one an expense keeps is refused, and can be disabled instead.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -9528,13 +9528,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "delete deletes a payment method no expense was paid with: paymentMethodUsed (409) for one an expense keeps, which is disabled instead, as DeletePaymentMethod does.",
+        "summary": "Deletes a payment method no expense was paid with; one an expense keeps is refused, and can be disabled instead.",
         "tags": [
           "settings"
         ]
       },
       "put": {
-        "description": "rename changes a payment method's name and, when its dialog sends them, the accounts it pays from, as RenamePaymentMethod does.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Renames a payment method and, when they are sent, changes the accounts it pays from.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -9600,7 +9600,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "rename changes a payment method's name and, when its dialog sends them, the accounts it pays from, as RenamePaymentMethod does.",
+        "summary": "Renames a payment method and, when they are sent, changes the accounts it pays from.",
         "tags": [
           "settings"
         ]
@@ -9608,7 +9608,7 @@
     },
     "/projects/{projectId}/payment-methods/{paymentMethodId}/disable": {
       "post": {
-        "description": "activate disables a payment method, so it leaves entry and stays on the entries that used it (AC-40.1), or brings it back, as ActivatePaymentMethod does.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Disables a payment method: it leaves entry and stays on the entries that used it.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -9654,7 +9654,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activate disables a payment method, so it leaves entry and stays on the entries that used it (AC-40.1), or brings it back, as ActivatePaymentMethod does.",
+        "summary": "Disables a payment method: it leaves entry and stays on the entries that used it.",
         "tags": [
           "settings"
         ]
@@ -9662,7 +9662,7 @@
     },
     "/projects/{projectId}/payment-methods/{paymentMethodId}/enable": {
       "post": {
-        "description": "activate disables a payment method, so it leaves entry and stays on the entries that used it (AC-40.1), or brings it back, as ActivatePaymentMethod does.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Enables a disabled payment method again.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -9708,7 +9708,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activate disables a payment method, so it leaves entry and stays on the entries that used it (AC-40.1), or brings it back, as ActivatePaymentMethod does.",
+        "summary": "Enables a disabled payment method again.",
         "tags": [
           "settings"
         ]
@@ -9716,7 +9716,7 @@
     },
     "/projects/{projectId}/periodic-reports": {
       "get": {
-        "description": "periodicReports is the reports issued, newest first.\n\nAccess: needs the SeeReports permission.",
+        "description": "Lists the periodic reports issued, newest first.\n\nAccess: needs the SeeReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -9753,13 +9753,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "periodicReports is the reports issued, newest first.",
+        "summary": "Lists the periodic reports issued, newest first.",
         "tags": [
           "reports"
         ]
       },
       "post": {
-        "description": "issue issues the next report now, numbered after the latest so numbering has no gaps (AC-29.3), and answers it as the list shows it.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Issues the next periodic report now, numbered after the latest, and answers it.\n\nAccess: needs the GenerateReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -9803,7 +9803,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "issue issues the next report now, numbered after the latest so numbering has no gaps (AC-29.3), and answers it as the list shows it.",
+        "summary": "Issues the next periodic report now, numbered after the latest, and answers it.",
         "tags": [
           "reports"
         ]
@@ -9811,7 +9811,7 @@
     },
     "/projects/{projectId}/periodic-reports/next": {
       "get": {
-        "description": "nextPeriodicReport is the number the next report takes, and what waits for approval, which it shows as two lines (UC-053 step 2).\n\nAccess: needs the SeeReports permission.",
+        "description": "Answers the number the next periodic report takes, and what waits for approval.\n\nAccess: needs the SeeReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -9845,7 +9845,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "nextPeriodicReport is the number the next report takes, and what waits for approval, which it shows as two lines (UC-053 step 2).",
+        "summary": "Answers the number the next periodic report takes, and what waits for approval.",
         "tags": [
           "reports"
         ]
@@ -9853,7 +9853,7 @@
     },
     "/projects/{projectId}/periodic-reports/{number}": {
       "get": {
-        "description": "periodicReport is a report as it was issued; 404 for a number not issued.\n\nAccess: needs the SeeReports permission.",
+        "description": "Reads a periodic report as it was issued.\n\nAccess: needs the SeeReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -9905,7 +9905,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "periodicReport is a report as it was issued; 404 for a number not issued.",
+        "summary": "Reads a periodic report as it was issued.",
         "tags": [
           "reports"
         ]
@@ -9913,7 +9913,7 @@
     },
     "/projects/{projectId}/periodic-reports/{number}/pdf": {
       "get": {
-        "description": "periodicPdf is the report as a PDF laid out as report 23 (UC-054); 404 for a number not issued.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads a periodic report as a PDF.\n\nAccess: needs the GenerateReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -9958,7 +9958,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "periodicPdf is the report as a PDF laid out as report 23 (UC-054); 404 for a number not issued.",
+        "summary": "Downloads a periodic report as a PDF.",
         "tags": [
           "reports"
         ]
@@ -9966,7 +9966,7 @@
     },
     "/projects/{projectId}/periodic-reports/{number}/xlsx": {
       "get": {
-        "description": "periodicWorkbook is the report as a workbook with live totals (UC-055); 404 for a number not issued.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads a periodic report as an Excel workbook with live totals.\n\nAccess: needs the GenerateReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -10011,7 +10011,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "periodicWorkbook is the report as a workbook with live totals (UC-055); 404 for a number not issued.",
+        "summary": "Downloads a periodic report as an Excel workbook with live totals.",
         "tags": [
           "reports"
         ]
@@ -10019,7 +10019,7 @@
     },
     "/projects/{projectId}/permission-requests": {
       "get": {
-        "description": "waitingRequests is every request waiting in the project, oldest first, each with who asked (R3).\n\nAccess: needs the ManageUsers permission.",
+        "description": "Lists the permission requests waiting in the project, oldest first, each with who asked.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -10056,13 +10056,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "waitingRequests is every request waiting in the project, oldest first, each with who asked (R3).",
+        "summary": "Lists the permission requests waiting in the project, oldest first, each with who asked.",
         "tags": [
           "users"
         ]
       },
       "post": {
-        "description": "ask keeps the person's request, replacing the one waiting (D3), and tells whoever manages the project's users (R6). It asks only for what changes something (R10): nothingAsked for nothing, invalidPermission for a name no project permission has or for ReadProject, being in the project; alreadyHeld for a permission to give they hold, notHeld for one to take they lack; reasonRequired without a reason (R8).\n\nAccess: needs the ReadProject permission.",
+        "description": "Asks for permissions in the project, replacing the caller's waiting request, and tells whoever manages the project's people.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -10116,7 +10116,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "ask keeps the person's request, replacing the one waiting (D3), and tells whoever manages the project's users (R6).",
+        "summary": "Asks for permissions in the project, replacing the caller's waiting request, and tells whoever manages the project's people.",
         "tags": [
           "users"
         ]
@@ -10124,7 +10124,7 @@
     },
     "/projects/{projectId}/permission-requests/mine": {
       "delete": {
-        "description": "withdraw takes back the person's waiting request: 404 for none.\n\nAccess: needs the ReadProject permission.",
+        "description": "Withdraws the caller's waiting permission request.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -10161,13 +10161,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "withdraw takes back the person's waiting request: 404 for none.",
+        "summary": "Withdraws the caller's waiting permission request.",
         "tags": [
           "users"
         ]
       },
       "get": {
-        "description": "myRequest is the person's latest request in the project, waiting or decided, as a list of one; empty when they never asked (#112 R1).\n\nAccess: needs the ReadProject permission.",
+        "description": "Reads the caller's latest permission request in the project, waiting or decided, as a list of one; empty when they never asked.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -10204,7 +10204,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "myRequest is the person's latest request in the project, waiting or decided, as a list of one; empty when they never asked (#112 R1).",
+        "summary": "Reads the caller's latest permission request in the project, waiting or decided, as a list of one; empty when they never asked.",
         "tags": [
           "users"
         ]
@@ -10212,7 +10212,7 @@
     },
     "/projects/{projectId}/permission-requests/{requestId}/approve": {
       "post": {
-        "description": "approve applies a waiting request through the path ticking takes, so the last manager keeps managing (R4, BR-29: lastManager, 409); what no longer changes anything is left (R11). The person is told (R6). 404 for no request waiting in the project.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Approves a waiting permission request, giving what it asks; the project keeps at least one manager of its people.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -10268,7 +10268,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "approve applies a waiting request through the path ticking takes, so the last manager keeps managing (R4, BR-29: lastManager, 409); what no longer changes anything is left (R11).",
+        "summary": "Approves a waiting permission request, giving what it asks; the project keeps at least one manager of its people.",
         "tags": [
           "users"
         ]
@@ -10276,7 +10276,7 @@
     },
     "/projects/{projectId}/permission-requests/{requestId}/reject": {
       "post": {
-        "description": "reject refuses a waiting request with its reason (R8), changing no permission; the person is told (R6).\n\nAccess: needs the ManageUsers permission.",
+        "description": "Rejects a waiting permission request with a reason, changing no permission; the person who asked is told.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -10342,7 +10342,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "reject refuses a waiting request with its reason (R8), changing no permission; the person is told (R6).",
+        "summary": "Rejects a waiting permission request with a reason, changing no permission; the person who asked is told.",
         "tags": [
           "users"
         ]
@@ -10350,7 +10350,7 @@
     },
     "/projects/{projectId}/project-file": {
       "post": {
-        "description": "load imports a project file as Import says; ?preview=true answers what it would add, changing nothing.\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "Imports a project file into the project. With preview=true it answers what it would add and changes nothing.\n\nAccess: needs the ManageProjectFiles permission.",
         "parameters": [
           {
             "in": "path",
@@ -10447,7 +10447,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "load imports a project file as Import says; ?preview=true answers what it would add, changing nothing.",
+        "summary": "Imports a project file into the project.",
         "tags": [
           "projectfile"
         ]
@@ -10455,7 +10455,7 @@
     },
     "/projects/{projectId}/project-file/json": {
       "get": {
-        "description": "export hands over the project's tables as Export writes them.\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "Downloads the project's setup as a project file: its columns, categories, items and tables, accounts, payment methods and approved suppliers, and no entry or person.\n\nAccess: needs the ManageProjectFiles permission.",
         "parameters": [
           {
             "in": "path",
@@ -10482,7 +10482,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "export hands over the project's tables as Export writes them.",
+        "summary": "Downloads the project's setup as a project file: its columns, categories, items and tables, accounts, payment methods and approved suppliers, and no entry or person.",
         "tags": [
           "projectfile"
         ]
@@ -10490,7 +10490,7 @@
     },
     "/projects/{projectId}/reconciliations": {
       "post": {
-        "description": "enter keeps a check as Enter does, and answers the accounts against the books, each balance as it was typed.\n\nAccess: needs the MoveMoney permission.",
+        "description": "Records a reconciliation, and answers each account's balance as typed against the books.\n\nAccess: needs the MoveMoney permission.",
         "parameters": [
           {
             "in": "path",
@@ -10544,7 +10544,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "enter keeps a check as Enter does, and answers the accounts against the books, each balance as it was typed.",
+        "summary": "Records a reconciliation, and answers each account's balance as typed against the books.",
         "tags": [
           "accounts"
         ]
@@ -10552,7 +10552,7 @@
     },
     "/projects/{projectId}/reconciliations/latest": {
       "get": {
-        "description": "latest is the project's latest reconciliation: the surplus, the latest balances and their difference (UC-040).\n\nAccess: needs the ReadProject permission.",
+        "description": "Reads the project's latest reconciliation: the surplus, the latest balances and their difference.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -10586,7 +10586,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "latest is the project's latest reconciliation: the surplus, the latest balances and their difference (UC-040).",
+        "summary": "Reads the project's latest reconciliation: the surplus, the latest balances and their difference.",
         "tags": [
           "accounts"
         ]
@@ -10594,7 +10594,7 @@
     },
     "/projects/{projectId}/reject": {
       "post": {
-        "description": "reject refuses a registered project, saying why, which its manager sees (AC-52.2): 404 for no such project, notPending (409) for one decided already, reasonRequired (400) for no reason, invalidReason (400) for one over 500 characters (redix-api #107 R4).\n\nAccess: needs the ApproveProjects permission.",
+        "description": "Rejects a registered project with a reason, which its manager sees.\n\nAccess: needs the ApproveProjects permission.",
         "parameters": [
           {
             "in": "path",
@@ -10661,7 +10661,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "reject refuses a registered project, saying why, which its manager sees (AC-52.2): 404 for no such project, notPending (409) for one decided already, reasonRequired (400) for no reason, invalidReason (400) for one over 500 characters (redix-api #107 R4).",
+        "summary": "Rejects a registered project with a reason, which its manager sees.",
         "tags": [
           "projects"
         ]
@@ -10669,7 +10669,7 @@
     },
     "/projects/{projectId}/reports/contracts/{contractId}": {
       "get": {
-        "description": "contractReportRoute is the report of one contract, as the Contracts screen opens it (the owner, 12 Nov 2026): its item's report holding that contract's table alone; 404 for a contract of another project.\n\nAccess: needs the SeeReports permission.",
+        "description": "Reads one contract's report: its item's report holding that contract's table alone.\n\nAccess: needs the SeeReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -10722,7 +10722,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "contractReportRoute is the report of one contract, as the Contracts screen opens it (the owner, 12 Nov 2026): its item's report holding that contract's table alone; 404 for a contract of another project.",
+        "summary": "Reads one contract's report: its item's report holding that contract's table alone.",
         "tags": [
           "entries"
         ]
@@ -10730,7 +10730,7 @@
     },
     "/projects/{projectId}/reports/contracts/{contractId}/pdf": {
       "get": {
-        "description": "contractFile is one contract's report as a PDF or a workbook, from the item report's own writers (the owner, 12 Nov 2026); 404 for a contract of another project.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads one contract's report as a PDF.\n\nAccess: needs the GenerateReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -10776,7 +10776,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "contractFile is one contract's report as a PDF or a workbook, from the item report's own writers (the owner, 12 Nov 2026); 404 for a contract of another project.",
+        "summary": "Downloads one contract's report as a PDF.",
         "tags": [
           "reports"
         ]
@@ -10784,7 +10784,7 @@
     },
     "/projects/{projectId}/reports/contracts/{contractId}/xlsx": {
       "get": {
-        "description": "contractFile is one contract's report as a PDF or a workbook, from the item report's own writers (the owner, 12 Nov 2026); 404 for a contract of another project.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads one contract's report as an Excel workbook.\n\nAccess: needs the GenerateReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -10830,7 +10830,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "contractFile is one contract's report as a PDF or a workbook, from the item report's own writers (the owner, 12 Nov 2026); 404 for a contract of another project.",
+        "summary": "Downloads one contract's report as an Excel workbook.",
         "tags": [
           "reports"
         ]
@@ -10838,7 +10838,7 @@
     },
     "/projects/{projectId}/reports/items/{itemId}": {
       "get": {
-        "description": "itemReportRoute is the report of an item of the project (ItemReportEndpoints.Report): 404 for an item of another project.\n\nAccess: needs the SeeReports permission.",
+        "description": "Reads an item's report: its tables and their entries, as the item's sheet prints them.\n\nAccess: needs the SeeReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -10891,7 +10891,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "itemReportRoute is the report of an item of the project (ItemReportEndpoints.Report): 404 for an item of another project.",
+        "summary": "Reads an item's report: its tables and their entries, as the item's sheet prints them.",
         "tags": [
           "entries"
         ]
@@ -10899,7 +10899,7 @@
     },
     "/projects/{projectId}/reports/items/{itemId}/pdf": {
       "get": {
-        "description": "itemFile is an item's report as a PDF, or as a workbook.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads an item's report as a PDF.\n\nAccess: needs the GenerateReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -10945,7 +10945,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "itemFile is an item's report as a PDF, or as a workbook.",
+        "summary": "Downloads an item's report as a PDF.",
         "tags": [
           "reports"
         ]
@@ -10953,7 +10953,7 @@
     },
     "/projects/{projectId}/reports/items/{itemId}/xlsx": {
       "get": {
-        "description": "itemFile is an item's report as a PDF, or as a workbook.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads an item's report as an Excel workbook.\n\nAccess: needs the GenerateReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -10999,7 +10999,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "itemFile is an item's report as a PDF, or as a workbook.",
+        "summary": "Downloads an item's report as an Excel workbook.",
         "tags": [
           "reports"
         ]
@@ -11007,7 +11007,7 @@
     },
     "/projects/{projectId}/retrieve": {
       "post": {
-        "description": "retrieve makes the project's own rows its archive's (AC-58.3): every retrieved table emptied of the project's rows and filled with the archive's, each row as it was, in one transaction, with one History line, Retrieve. A bill's or a PDF's row names its file in the storage, which a retrieve never touches. ?preview=true says what it would do and changes nothing (AC-58.2). An archive of another project or of a newer release, or naming what this server lacks, is refused, and nothing is saved (AC-58.5).\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "Restores the project from an archive file: every table's rows replaced with the archive's, each as it was, in one transaction. With preview=true it answers what it would do and changes nothing; an archive of another project or of a newer release is refused.\n\nAccess: needs the ManageProjectFiles permission.",
         "parameters": [
           {
             "in": "path",
@@ -11084,7 +11084,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "retrieve makes the project's own rows its archive's (AC-58.3): every retrieved table emptied of the project's rows and filled with the archive's, each row as it was, in one transaction, with one History line, Retrieve.",
+        "summary": "Restores the project from an archive file: every table's rows replaced with the archive's, each as it was, in one transaction.",
         "tags": [
           "archive"
         ]
@@ -11092,7 +11092,7 @@
     },
     "/projects/{projectId}/summary": {
       "get": {
-        "description": "summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items' and the completion (UC-049, UC-063), read on every request so an approval shows at once (AC-34.1).\n\nAccess: needs the ReadProject permission.",
+        "description": "Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its items'.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -11126,7 +11126,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items' and the completion (UC-049, UC-063), read on every request so an approval shows at once (AC-34.1).",
+        "summary": "Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its items'.",
         "tags": [
           "reports"
         ]
@@ -11134,7 +11134,7 @@
     },
     "/projects/{projectId}/suppliers": {
       "get": {
-        "description": "list is every supplier of the project, disabled ones included, by name.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's suppliers by name, disabled ones included.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -11171,13 +11171,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is every supplier of the project, disabled ones included, by name.",
+        "summary": "Lists the project's suppliers by name, disabled ones included.",
         "tags": [
           "suppliers"
         ]
       },
       "post": {
-        "description": "add adds a supplier as Add does; 201 with it.\n\nAccess: needs the AddSupplier permission.",
+        "description": "Adds a supplier to the project.\n\nAccess: needs the AddSupplier permission.",
         "parameters": [
           {
             "in": "path",
@@ -11231,7 +11231,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "add adds a supplier as Add does; 201 with it.",
+        "summary": "Adds a supplier to the project.",
         "tags": [
           "suppliers"
         ]
@@ -11239,7 +11239,7 @@
     },
     "/projects/{projectId}/suppliers/search": {
       "get": {
-        "description": "search is what the caller's entry may pick (AC-43.1): the active suppliers that are approved, that they added, or any waiting one for whoever keeps the settings, whose name - read as spelling reads it - or VAT number holds text; those on most of the caller's purchases first, then by name, at most twenty. Fewer than three letters narrow nothing down.\n\nAccess: needs the ReadProject permission.",
+        "description": "Finds the suppliers the caller's entry may pick whose name or VAT number holds text, at most twenty, those on most of the caller's purchases first. Fewer than three letters narrow nothing.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -11283,7 +11283,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "search is what the caller's entry may pick (AC-43.1): the active suppliers that are approved, that they added, or any waiting one for whoever keeps the settings, whose name - read as spelling reads it - or VAT number holds text; those on most of the caller's purchases first, then by name, at most twenty.",
+        "summary": "Finds the suppliers the caller's entry may pick whose name or VAT number holds text, at most twenty, those on most of the caller's purchases first.",
         "tags": [
           "suppliers"
         ]
@@ -11291,7 +11291,7 @@
     },
     "/projects/{projectId}/suppliers/{supplierId}": {
       "put": {
-        "description": "edit changes a supplier's name, VAT number and mobile: 404 for one the project does not hold, refused as add is, a supplier keeping its own number.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Changes a supplier's name, VAT number and mobile.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -11357,7 +11357,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "edit changes a supplier's name, VAT number and mobile: 404 for one the project does not hold, refused as add is, a supplier keeping its own number.",
+        "summary": "Changes a supplier's name, VAT number and mobile.",
         "tags": [
           "suppliers"
         ]
@@ -11365,7 +11365,7 @@
     },
     "/projects/{projectId}/suppliers/{supplierId}/disable": {
       "post": {
-        "description": "activate disables a supplier, so it leaves entry and stays in the reports (BR-15), or brings it back: generalCashSupplier (409) for disabling the general cash supplier, which an expense with no supplier picks.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Disables a supplier: it leaves entry and stays in the reports; the general cash supplier cannot be disabled.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -11421,7 +11421,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activate disables a supplier, so it leaves entry and stays in the reports (BR-15), or brings it back: generalCashSupplier (409) for disabling the general cash supplier, which an expense with no supplier picks.",
+        "summary": "Disables a supplier: it leaves entry and stays in the reports; the general cash supplier cannot be disabled.",
         "tags": [
           "suppliers"
         ]
@@ -11429,7 +11429,7 @@
     },
     "/projects/{projectId}/suppliers/{supplierId}/enable": {
       "post": {
-        "description": "activate disables a supplier, so it leaves entry and stays in the reports (BR-15), or brings it back: generalCashSupplier (409) for disabling the general cash supplier, which an expense with no supplier picks.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Enables a disabled supplier again.\n\nAccess: needs the ManageSettings permission.",
         "parameters": [
           {
             "in": "path",
@@ -11485,7 +11485,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "activate disables a supplier, so it leaves entry and stays in the reports (BR-15), or brings it back: generalCashSupplier (409) for disabling the general cash supplier, which an expense with no supplier picks.",
+        "summary": "Enables a disabled supplier again.",
         "tags": [
           "suppliers"
         ]
@@ -11493,7 +11493,7 @@
     },
     "/projects/{projectId}/sync": {
       "get": {
-        "description": "A stamp, and every list changed since the stamp the app sent, by the address the app reads it at (UC-030).\n\nAccess: needs the ReadProject permission.",
+        "description": "Answers a stamp, and every list changed since the stamp sent, each under the path it is read at.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -11534,7 +11534,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "A stamp, and every list changed since the stamp the app sent, by the address the app reads it at (UC-030).",
+        "summary": "Answers a stamp, and every list changed since the stamp sent, each under the path it is read at.",
         "tags": [
           "sync"
         ]
@@ -11542,7 +11542,7 @@
     },
     "/projects/{projectId}/tables": {
       "get": {
-        "description": "sightTables is the project's tables as «الجداول» ticks them (#106 R4, D8, D9), by category and item, in the order of the report, each item's in the order its sheet prints them, finished ones included; one the caller does not see is listed only to someone who manages the people, who can then tick it back (G2).\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's tables by category and item, in the report's order, finished ones included; one the caller does not see is listed only to whoever manages the project's people.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -11579,7 +11579,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "sightTables is the project's tables as «الجداول» ticks them (#106 R4, D8, D9), by category and item, in the order of the report, each item's in the order its sheet prints them, finished ones included; one the caller does not see is listed only to someone who manages the people, who can then tick it back (G2).",
+        "summary": "Lists the project's tables by category and item, in the report's order, finished ones included; one the caller does not see is listed only to whoever manages the project's people.",
         "tags": [
           "entries"
         ]
@@ -11587,7 +11587,7 @@
     },
     "/projects/{projectId}/time-zone": {
       "put": {
-        "description": "setTimeZone puts the project in a zone of the list, the one its entries' today is counted in (redix-app #107, D1): unknownTimeZone (400) for one not on it, projectFinished (409) in a finished project. A change is its own History line.\n\nAccess: needs the ManageProject permission.",
+        "description": "Puts the project in a time zone from the list, the one its entries' dates are counted in.\n\nAccess: needs the ManageProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -11661,7 +11661,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "setTimeZone puts the project in a zone of the list, the one its entries' today is counted in (redix-app #107, D1): unknownTimeZone (400) for one not on it, projectFinished (409) in a finished project.",
+        "summary": "Puts the project in a time zone from the list, the one its entries' dates are counted in.",
         "tags": [
           "projects"
         ]
@@ -11669,7 +11669,7 @@
     },
     "/projects/{projectId}/transfers": {
       "post": {
-        "description": "transfer moves an amount from one account of the project to another (FR-23), which counts at once in both balances: unknownAccount for an account not in the project, then sameAccount, accountDisabled, invalidAmount for none or more than two decimals, invalidNotes past 1,000 characters, insufficientBalance for more than the first account holds (400).\n\nAccess: needs the MoveMoney permission.",
+        "description": "Moves an amount from one account of the project to another, counted at once in both balances.\n\nAccess: needs the MoveMoney permission.",
         "parameters": [
           {
             "in": "path",
@@ -11716,7 +11716,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "transfer moves an amount from one account of the project to another (FR-23), which counts at once in both balances: unknownAccount for an account not in the project, then sameAccount, accountDisabled, invalidAmount for none or more than two decimals, invalidNotes past 1,000 characters, insufficientBalance for more than the first account holds (400).",
+        "summary": "Moves an amount from one account of the project to another, counted at once in both balances.",
         "tags": [
           "accounts"
         ]
@@ -11724,7 +11724,7 @@
     },
     "/projects/{projectId}/units": {
       "post": {
-        "description": "addUnit adds a unit after the last: invalidName (400) or unitNameTaken (409).\n\nAccess: needs the ManageProject permission.",
+        "description": "Adds a unit to the project, after the last.\n\nAccess: needs the ManageProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -11798,7 +11798,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "addUnit adds a unit after the last: invalidName (400) or unitNameTaken (409).",
+        "summary": "Adds a unit to the project, after the last.",
         "tags": [
           "projects"
         ]
@@ -11806,7 +11806,7 @@
     },
     "/projects/{projectId}/units/{unitId}": {
       "delete": {
-        "description": "deleteUnit removes one of the project's units: 404 for one it does not have.\n\nAccess: needs the ManageProject permission.",
+        "description": "Deletes one of the project's units.\n\nAccess: needs the ManageProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -11869,13 +11869,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "deleteUnit removes one of the project's units: 404 for one it does not have.",
+        "summary": "Deletes one of the project's units.",
         "tags": [
           "projects"
         ]
       },
       "put": {
-        "description": "renameUnit renames one of the project's units: 404 for one it does not have, invalidName (400) or unitNameTaken (409).\n\nAccess: needs the ManageProject permission.",
+        "description": "Renames one of the project's units.\n\nAccess: needs the ManageProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -11958,7 +11958,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "renameUnit renames one of the project's units: 404 for one it does not have, invalidName (400) or unitNameTaken (409).",
+        "summary": "Renames one of the project's units.",
         "tags": [
           "projects"
         ]
@@ -11966,7 +11966,7 @@
     },
     "/projects/{projectId}/users": {
       "get": {
-        "description": "list is everyone in the project, the inactive last, by name, each with what they hold here (ProjectUsersEndpoints.List).\n\nAccess: needs the ManageUsers permission.",
+        "description": "Lists everyone in the project, inactive ones last, by name, each with what they hold here.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12003,13 +12003,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "list is everyone in the project, the inactive last, by name, each with what they hold here (ProjectUsersEndpoints.List).",
+        "summary": "Lists everyone in the project, inactive ones last, by name, each with what they hold here.",
         "tags": [
           "users"
         ]
       },
       "post": {
-        "description": "create adds a person to the project by their email, an account made for one none holds (redix-api #190 D11), with ReadProject and the permissions ticked, the tables unticked and a role name (FR-02): invalidRoleName, invalidPermission, unknownTable, invalidName, invalidMobile, emailInvalid (400), mobileTaken, alreadyInProject or adminNotAdded (409); 201 with them.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Adds a person to the project by their email, an account made for one no account holds, with the permissions, tables and role name given.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12073,7 +12073,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "create adds a person to the project by their email, an account made for one none holds (redix-api #190 D11), with ReadProject and the permissions ticked, the tables unticked and a role name (FR-02): invalidRoleName, invalidPermission, unknownTable, invalidName, invalidMobile, emailInvalid (400), mobileTaken, alreadyInProject or adminNotAdded (409); 201 with them.",
+        "summary": "Adds a person to the project by their email, an account made for one no account holds, with the permissions, tables and role name given.",
         "tags": [
           "users"
         ]
@@ -12081,7 +12081,7 @@
     },
     "/projects/{projectId}/users/{userId}/disable": {
       "post": {
-        "description": "disable makes someone inactive in the project (#126): lastManager (409) when they are its only active manager of users.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Makes someone inactive in the project; its only active manager of people cannot be.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12144,7 +12144,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "disable makes someone inactive in the project (#126): lastManager (409) when they are its only active manager of users.",
+        "summary": "Makes someone inactive in the project; its only active manager of people cannot be.",
         "tags": [
           "users"
         ]
@@ -12152,7 +12152,7 @@
     },
     "/projects/{projectId}/users/{userId}/enable": {
       "post": {
-        "description": "enable makes someone active in the project again (#126).\n\nAccess: needs the ManageUsers permission.",
+        "description": "Makes someone active in the project again.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12205,7 +12205,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "enable makes someone active in the project again (#126).",
+        "summary": "Makes someone active in the project again.",
         "tags": [
           "users"
         ]
@@ -12213,7 +12213,7 @@
     },
     "/projects/{projectId}/users/{userId}/permissions/{permission}": {
       "delete": {
-        "description": "take removes a permission from someone in the project; taking ReadProject takes them out of it, with every permission, their role name and their being inactive. lastManager (409) when it would leave the project with no active manager of its users.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Takes a permission from someone in the project; taking ReadProject takes them out of the project.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12294,13 +12294,13 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "take removes a permission from someone in the project; taking ReadProject takes them out of it, with every permission, their role name and their being inactive.",
+        "summary": "Takes a permission from someone in the project; taking ReadProject takes them out of the project.",
         "tags": [
           "users"
         ]
       },
       "post": {
-        "description": "give ticks a permission for someone in the project: 404 when they are not in it, invalidPermission (400) for one that is not a project's.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Gives someone in the project a permission.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12371,7 +12371,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "give ticks a permission for someone in the project: 404 when they are not in it, invalidPermission (400) for one that is not a project's.",
+        "summary": "Gives someone in the project a permission.",
         "tags": [
           "users"
         ]
@@ -12379,7 +12379,7 @@
     },
     "/projects/{projectId}/users/{userId}/role-name": {
       "put": {
-        "description": "setRoleName gives someone in the project a free-text role name, \"\" taking it away (the owner, 9 Nov 2026): invalidRoleName (400) past 50 characters.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Gives someone in the project a free-text role name, up to 50 characters; an empty one takes it away.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12452,7 +12452,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "setRoleName gives someone in the project a free-text role name, \"\" taking it away (the owner, 9 Nov 2026): invalidRoleName (400) past 50 characters.",
+        "summary": "Gives someone in the project a free-text role name, up to 50 characters; an empty one takes it away.",
         "tags": [
           "users"
         ]
@@ -12460,7 +12460,7 @@
     },
     "/projects/{projectId}/users/{userId}/tables": {
       "post": {
-        "description": "seeTables ticks the tables tableIds for someone in the project when seen, or unticks them, so they no longer see their entries nor count them (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table the project does not hold (#184), or for someone not in it, and then nothing changes.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Sets whether someone in the project sees the tables named, by seen true or false, all in one request; a table they do not see hides its entries from them.\n\nAccess: needs the ManageUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12523,7 +12523,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "seeTables ticks the tables tableIds for someone in the project when seen, or unticks them, so they no longer see their entries nor count them (#106), all in one request and one transaction, a History line each (findings row 280: an item's tick is one request): 404 for a table the project does not hold (#184), or for someone not in it, and then nothing changes.",
+        "summary": "Sets whether someone in the project sees the tables named, by seen true or false, all in one request; a table they do not see hides its entries from them.",
         "tags": [
           "users"
         ]
@@ -12531,7 +12531,7 @@
     },
     "/projects/{projectId}/vat-statement/xlsx": {
       "get": {
-        "description": "vatWorkbook is the كشف الضريبة from the query's from to its to as the accountant's workbook, at the rate of the config value vatRatePercent (D18, D19); a period ending before it starts answers invalidPeriod.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.\n\nAccess: needs the GenerateReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -12582,7 +12582,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "vatWorkbook is the كشف الضريبة from the query's from to its to as the accountant's workbook, at the rate of the config value vatRatePercent (D18, D19); a period ending before it starts answers invalidPeriod.",
+        "summary": "Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.",
         "tags": [
           "reports"
         ]
@@ -12590,7 +12590,7 @@
     },
     "/swagger": {
       "get": {
-        "description": "Swagger UI on the document, to read every route and try it with a session's access token (redix-api #142 R2).",
+        "description": "Swagger UI on the document, to read every route and try it with a session's access token.",
         "responses": {
           "200": {
             "content": {
@@ -12615,7 +12615,7 @@
           }
         },
         "security": [],
-        "summary": "Swagger UI on the document, to read every route and try it with a session's access token (redix-api #142 R2).",
+        "summary": "Swagger UI on the document, to read every route and try it with a session's access token.",
         "tags": [
           "apidoc"
         ]
@@ -12623,7 +12623,7 @@
     },
     "/terms": {
       "get": {
-        "description": "page answers one of the two pages as it is kept.",
+        "description": "The terms of use, open to anyone.",
         "responses": {
           "200": {
             "content": {
@@ -12647,7 +12647,7 @@
           }
         },
         "security": [],
-        "summary": "page answers one of the two pages as it is kept.",
+        "summary": "The terms of use, open to anyone.",
         "tags": [
           "legal"
         ]
@@ -12655,7 +12655,7 @@
     },
     "/time-zones": {
       "get": {
-        "description": "timeZones is the zones a project may be in (D3), Saudi Arabia first.\n\nAccess: any session.",
+        "description": "Lists the time zones a project may be in, Saudi Arabia's first.\n\nAccess: any session.",
         "responses": {
           "200": {
             "content": {
@@ -12681,7 +12681,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "timeZones is the zones a project may be in (D3), Saudi Arabia first.",
+        "summary": "Lists the time zones a project may be in, Saudi Arabia's first.",
         "tags": [
           "projects"
         ]
@@ -12689,7 +12689,7 @@
     },
     "/translations/{language}": {
       "get": {
-        "description": "Every word of a language in one bundle with its ETag, for anyone (UC-001).",
+        "description": "Every word of a language, ar or en, in one bundle with its ETag, open to anyone.",
         "parameters": [
           {
             "in": "path",
@@ -12734,7 +12734,7 @@
           }
         },
         "security": [],
-        "summary": "Every word of a language in one bundle with its ETag, for anyone (UC-001).",
+        "summary": "Every word of a language, ar or en, in one bundle with its ETag, open to anyone.",
         "tags": [
           "translations"
         ]
@@ -12742,7 +12742,7 @@
     },
     "/users/{userId}": {
       "put": {
-        "description": "edit changes a person's name, mobile and email (UC-007): invalidName, invalidMobile, emailInvalid (400), mobileTaken or emailTaken (409).\n\nAccess: any session.",
+        "description": "Changes a person's name, mobile and email.\n\nAccess: any session.",
         "parameters": [
           {
             "in": "path",
@@ -12826,7 +12826,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "edit changes a person's name, mobile and email (UC-007): invalidName, invalidMobile, emailInvalid (400), mobileTaken or emailTaken (409).",
+        "summary": "Changes a person's name, mobile and email.",
         "tags": [
           "users"
         ]

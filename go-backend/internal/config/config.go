@@ -20,11 +20,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// Map routes GET /config, open to everyone. Beside the configuration values it answers fixed, the limits the API's checks hold to that are no
-// configuration value, each by its key, so the app checks a field against the API's own number before it sends (redix-api #107 R8).
+// Map routes GET /config, open to everyone (UC-070, #186 R3). Beside the configuration values it answers fixed, the limits the API's checks hold to
+// that are no configuration value, each by its key, so the app checks a field against the API's own number before it sends (redix-api #107 R8).
 func Map(router *web.Router, database db.DB, fixed map[string]int) {
 	values := database.Queries()
-	// Every public setting by its key, for anyone (UC-070, #186 R3), and every fixed limit.
+	// Every public setting and every fixed limit, by its key, open to anyone.
 	router.Handle("GET", "/config", func(w http.ResponseWriter, r *http.Request) {
 		rows, err := values.PublicValues(r.Context())
 		if err != nil {

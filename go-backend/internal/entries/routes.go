@@ -36,33 +36,68 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	s := Routes{database: database, clock: clock, writer: changes.Writer{Database: database, Clock: clock}}
 	const project = "/projects/{projectId:guid}"
 	reads := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ReadProject, handler) }
+	// Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.
 	router.Handle("GET", project+"/entry-tables", reads(s.entryTables))
+	// Lists the item's tables the caller sees, in its sheet's order, each with its columns and how many approved entries it holds.
 	router.Handle("GET", project+"/items/{itemId:guid}/tables", reads(s.itemTables))
 	manage := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageStructure, handler) }
+	// Counts the tables that tick a column and the entries that hold a value in it; of one table alone when tableId names it.
 	router.Handle("GET", project+"/columns/{columnId:guid}/use", gate.Needs(access.ManageStructure, s.columnUse))
+	// Deletes a column from every table that ticks it, and its values from their entries.
 	router.Handle("DELETE", project+"/columns/{columnId:guid}", manage(s.deleteColumn))
+	// Changes a table: its name, its item, whether it is a contract, and the columns it ticks; a column unticked takes its values off the table's
+	// entries.
 	router.Handle("PUT", project+"/items/{itemId:guid}/tables/{tableId:guid}", manage(s.editTable))
+	// Lists the project's tables by category and item, in the report's order, finished ones included; one the caller does not see is listed only to
+	// whoever manages the project's people.
 	router.Handle("GET", project+"/tables", reads(s.sightTables))
+	// Attaches an uploaded file to an entry as its invoice or receipt, beside any it already has.
 	router.Handle("POST", project+"/entries/{entryId:guid}/invoice", gate.Changes(access.RecordEntries, s.attach))
+	// Reads an item's report: its tables and their entries, as the item's sheet prints them.
 	router.Handle("GET", project+"/reports/items/{itemId:guid}", gate.Needs(access.SeeReports, s.itemReportRoute))
+	// Reads one contract's report: its item's report holding that contract's table alone.
 	router.Handle("GET", project+"/reports/contracts/{contractId:guid}", gate.Needs(access.SeeReports, s.contractReportRoute))
+	// Reads a page of the project's account history: accounts changed, transfers, entries approved or reversed, and checks. account keeps one
+	// account's lines, by one person's, text those holding it, and before, the last line's id, reads the next page.
 	router.Handle("GET", project+"/accounts/history", reads(s.accountHistory))
+	// Reads a page of the project's approval history: every entry approved or rejected, by whom and when, a rejection with its reason. kind keeps one
+	// kind of entry, by one person's lines, text those holding it, and before, the last line's id, reads the next page.
 	router.Handle("GET", project+"/approvals/history", gate.Needs(access.ApproveEntries, s.approvalHistory))
+	// Reads a page of the project's history: every action, newest first, each only for someone who may see its record. area keeps one kind of record,
+	// by one person's lines, text those holding it, and before, the last line's id, reads the next page.
 	router.Handle("GET", project+"/history", gate.Needs(access.SeeProjectHistory, s.projectHistory))
+	// Reads a page of the caller's own history: every action under their sign-in, newest first. area keeps one kind of record, by one person's lines,
+	// text those holding it, and before, the last line's id, reads the next page.
 	router.Handle("GET", "/me/history", gate.SignedIn(s.myHistory))
+	// Records an entry as a draft, or with submit true sends it for approval. The caller chooses the entry's id, so a retried send lands once.
 	router.Handle("POST", project+"/entries", gate.Changes(access.ReadProject, s.record))
+	// Changes an entry before it is approved, through every check a new one passes; it may move to another table.
 	router.Handle("PUT", project+"/entries/{entryId:guid}", gate.Changes(access.ReadProject, s.change))
+	// Reads one entry of the project with everything its kind holds.
 	router.Handle("GET", project+"/entries/{entryId:guid}", reads(s.read))
+	// Reads one entry as the lists of entries show it.
 	router.Handle("GET", project+"/entries/{entryId:guid}/row", reads(s.row))
+	// Lists the caller's own entries and where each stands, newest first.
 	router.Handle("GET", project+"/entries/mine", reads(s.mine))
+	// Counts the entries the caller sees, and how many of them a search keeps, with the search parameters the list takes.
 	router.Handle("GET", project+"/entries/count", reads(s.count))
+	// Lists the project's entries the caller may see, newest first. text, from, to and number narrow it and mine keeps the caller's own; take keeps
+	// that many, after the entry before names, and attachable keeps those a file can still go on.
 	router.Handle("GET", project+"/entries", reads(s.list))
+	// Sends a draft or a rejected entry for approval, and answers it.
 	router.Handle("POST", project+"/entries/{entryId:guid}/submit", gate.Changes(access.RecordEntries, s.submit))
+	// Changes an entry's description, even once it is approved.
 	router.Handle("PUT", project+"/entries/{entryId:guid}/description", gate.Changes(access.RecordEntries, s.describe))
+	// Deletes an entry: one never approved goes with all it holds, and an approved one is removed softly and can be restored.
 	router.Handle("DELETE", project+"/entries/{entryId:guid}", gate.Changes(access.ReadProject, s.delete))
+	// Restores an approved entry that was removed, approved again with all it held.
 	router.Handle("POST", project+"/entries/{entryId:guid}/restore", gate.Changes(access.RemoveApprovedEntries, s.restore))
+	// Lists the entries waiting for approval, oldest first, each with its file when it has one.
 	router.Handle("GET", project+"/entries/pending", gate.Needs(access.ApproveEntries, s.pending))
+	// Approves the entries named, each on its own. Each one that cannot be approved comes back by id with its reason, unknownEntry or
+	// entryNotPending.
 	router.Handle("POST", project+"/entries/approve", gate.Changes(access.ApproveEntries, s.approve))
+	// Rejects an entry with a reason; it returns to whoever entered it, to fix and send again.
 	router.Handle("POST", project+"/entries/{entryId:guid}/reject", gate.Changes(access.ApproveEntries, s.reject))
 }
 

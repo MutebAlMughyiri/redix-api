@@ -99,11 +99,17 @@ func requestFields(row store.PermissionRequest) map[string]any {
 // and their permissions: who reads it may still change (findings row 289, the owner, 1 Dec 2026).
 func (u Routes) mapRequests(router *web.Router, gate *access.Gate) {
 	const requests = "/projects/{projectId:guid}/permission-requests"
+	// Reads the caller's latest permission request in the project, waiting or decided, as a list of one; empty when they never asked.
 	router.Handle("GET", requests+"/mine", gate.Needs(access.ReadProject, u.myRequest))
+	// Asks for permissions in the project, replacing the caller's waiting request, and tells whoever manages the project's people.
 	router.Handle("POST", requests, gate.Needs(access.ReadProject, u.ask))
+	// Withdraws the caller's waiting permission request.
 	router.Handle("DELETE", requests+"/mine", gate.Needs(access.ReadProject, u.withdraw))
+	// Lists the permission requests waiting in the project, oldest first, each with who asked.
 	router.Handle("GET", requests, gate.Needs(access.ManageUsers, u.waitingRequests))
+	// Approves a waiting permission request, giving what it asks; the project keeps at least one manager of its people.
 	router.Handle("POST", requests+"/{requestId:guid}/approve", gate.Needs(access.ManageUsers, u.approve))
+	// Rejects a waiting permission request with a reason, changing no permission; the person who asked is told.
 	router.Handle("POST", requests+"/{requestId:guid}/reject", gate.Needs(access.ManageUsers, u.reject))
 }
 

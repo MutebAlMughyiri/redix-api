@@ -28,15 +28,25 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	const project = "/projects/{projectId:guid}"
 	keeps := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageSettings, handler) }
+	// Lists the project's accounts, banks first, then in the order they were added.
 	router.Handle("GET", project+"/accounts", gate.Needs(access.ReadProject, s.list(EveryAccount)))
+	// Lists the active accounts an expense may be paid from, banks first.
 	router.Handle("GET", project+"/accounts/offered", gate.Needs(access.ReadProject, s.list(ForExpense)))
+	// Adds an account to the project; it holds nothing until an entry or a transfer moves money into it.
 	router.Handle("POST", project+"/accounts", keeps(s.add))
+	// Changes an account's name and who holds it; its type never changes.
 	router.Handle("PUT", project+"/accounts/{accountId:guid}", keeps(s.edit))
+	// Disables an account: it leaves entry and every choice of account, and stays in the reports.
 	router.Handle("POST", project+"/accounts/{accountId:guid}/disable", keeps(s.activate(false)))
+	// Enables a disabled account again.
 	router.Handle("POST", project+"/accounts/{accountId:guid}/enable", keeps(s.activate(true)))
+	// Deletes an account nothing names; one an entry, a check or a transfer names is refused, and can be disabled instead.
 	router.Handle("DELETE", project+"/accounts/{accountId:guid}", keeps(s.delete))
+	// Moves an amount from one account of the project to another, counted at once in both balances.
 	router.Handle("POST", project+"/transfers", gate.Changes(access.MoveMoney, s.transfer))
+	// Reads the project's latest reconciliation: the surplus, the latest balances and their difference.
 	router.Handle("GET", project+"/reconciliations/latest", gate.Needs(access.ReadProject, s.latest))
+	// Records a reconciliation, and answers each account's balance as typed against the books.
 	router.Handle("POST", project+"/reconciliations", gate.Changes(access.MoveMoney, access.Whole(s.enter)))
 }
 

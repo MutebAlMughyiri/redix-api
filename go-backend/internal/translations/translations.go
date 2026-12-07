@@ -29,10 +29,10 @@ func Fill(word string, fill ...string) string {
 	return word
 }
 
-// Map routes GET /translations/{language}, open without sign-in because the sign-in screen needs its words.
+// Map routes GET /translations/{language}, open without sign-in because the sign-in screen needs its words (UC-001).
 func Map(router *web.Router, database db.DB) {
 	words := database.Queries()
-	// Every word of a language in one bundle with its ETag, for anyone (UC-001).
+	// Every word of a language, ar or en, in one bundle with its ETag, open to anyone.
 	router.Handle("GET", "/translations/{language}", func(w http.ResponseWriter, r *http.Request) {
 		bundle(w, r, words)
 	})

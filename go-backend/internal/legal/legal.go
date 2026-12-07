@@ -21,7 +21,9 @@ var terms []byte
 
 // Map routes GET /privacy and GET /terms, open with no session.
 func Map(router *web.Router) {
+	// The privacy policy, open to anyone.
 	router.Handle("GET", "/privacy", page(privacy))
+	// The terms of use, open to anyone.
 	router.Handle("GET", "/terms", page(terms))
 }
 

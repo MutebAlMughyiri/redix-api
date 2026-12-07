@@ -29,17 +29,29 @@ type Routes struct {
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	u := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	u.mapRequests(router, gate)
+	// Changes a person's name, mobile and email.
 	router.Handle("PUT", "/users/{userId:guid}", gate.SignedIn(u.edit))
+	// Changes the caller's own name and mobile.
 	router.Handle("PUT", "/me", gate.SignedIn(u.editMine))
+	// Lists everyone active in the project, by name.
 	router.Handle("GET", "/projects/{projectId:guid}/members", gate.Needs(access.ReadProject, u.members))
 	manage := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ManageUsers, handler) }
+	// Lists everyone in the project, inactive ones last, by name, each with what they hold here.
 	router.Handle("GET", "/projects/{projectId:guid}/users", manage(u.list))
+	// Adds a person to the project by their email, an account made for one no account holds, with the permissions, tables and role name given.
 	router.Handle("POST", "/projects/{projectId:guid}/users", manage(u.create))
+	// Gives someone in the project a permission.
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", manage(u.give))
+	// Takes a permission from someone in the project; taking ReadProject takes them out of the project.
 	router.Handle("DELETE", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", manage(u.take))
+	// Sets whether someone in the project sees the tables named, by seen true or false, all in one request; a table they do not see hides its entries
+	// from them.
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/tables", manage(u.seeTables))
+	// Gives someone in the project a free-text role name, up to 50 characters; an empty one takes it away.
 	router.Handle("PUT", "/projects/{projectId:guid}/users/{userId:guid}/role-name", manage(u.setRoleName))
+	// Makes someone inactive in the project; its only active manager of people cannot be.
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/disable", manage(u.disable))
+	// Makes someone active in the project again.
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/enable", manage(u.enable))
 }
 

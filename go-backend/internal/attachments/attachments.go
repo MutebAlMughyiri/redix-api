@@ -67,10 +67,16 @@ type Routes struct {
 // Map routes the files: reading one for whoever reads the project, keeping one for whoever attaches files, an entry's or a document's.
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, folder string, links Links) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, folder: folder, links: links}
+	// Opens the file a signed link names, with no sign-in; a link expired, changed or never made is not found.
 	router.Handle("GET", "/files/{link}", s.readByLink)
 	const project = "/projects/{projectId:guid}"
+	// Downloads a file of the project under its name.
 	router.Handle("GET", project+"/attachments/{attachmentId:guid}", gate.Needs(access.ReadProject, s.read))
+	// Uploads an entry's file, an invoice or a receipt, and answers it as kept. The same file from the same person answers the one already kept
+	// (200), so a retried upload keeps it once; a new one answers 201.
 	router.Handle("POST", project+"/attachments", gate.Changes(access.AttachFiles, s.upload(false)))
+	// Uploads a document's file, of any kind, and answers it as kept. The same file from the same person answers the one already kept (200), so a
+	// retried upload keeps it once; a new one answers 201.
 	router.Handle("POST", project+"/attachments/document", gate.Changes(access.AttachFiles, s.upload(true)))
 }
 

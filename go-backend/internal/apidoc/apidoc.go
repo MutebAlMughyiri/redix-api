@@ -20,11 +20,11 @@ var document []byte
 //go:embed swagger.html
 var page []byte
 
-// Map routes GET /openapi/v1.json and GET /swagger, at the addresses .NET served them.
+// Map routes GET /openapi/v1.json and GET /swagger, at the addresses .NET served them (redix-api #142 R1, R2).
 func Map(router *web.Router) {
-	// The OpenAPI document of every route, generated from the code (redix-api #142 R1).
+	// The OpenAPI document of every route, generated from the code.
 	router.Handle("GET", "/openapi/v1.json", served("application/json", document))
-	// Swagger UI on the document, to read every route and try it with a session's access token (redix-api #142 R2).
+	// Swagger UI on the document, to read every route and try it with a session's access token.
 	router.Handle("GET", "/swagger", served("text/html; charset=utf-8", page))
 }
 

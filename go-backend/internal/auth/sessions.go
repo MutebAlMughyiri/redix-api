@@ -56,9 +56,13 @@ type Opened struct {
 // MapSessions routes POST /auth/email-code/finish and /auth/refresh, open without a session; and /auth/sign-out and /auth/biometrics, for a
 // signed-in person.
 func MapSessions(router *web.Router, gate *access.Gate, s Sessions) {
+	// Signs in with the emailed code, and answers the session: its tokens, the caller's permissions and their default project.
 	router.Handle("POST", "/auth/email-code/finish", s.signIn)
+	// Renews a session with its refresh token, which a new one replaces; keep only the newest.
 	router.Handle("POST", "/auth/refresh", s.refresh)
+	// Signs out this install only; the account's other devices stay signed in.
 	router.Handle("POST", "/auth/sign-out", gate.SignedIn(s.signOut))
+	// Turns fingerprint or face sign-in on or off for this phone.
 	router.Handle("POST", "/auth/biometrics", gate.SignedIn(s.setBiometrics))
 }
 

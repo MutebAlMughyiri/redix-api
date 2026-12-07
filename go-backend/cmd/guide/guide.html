@@ -1,0 +1,148 @@
+<title>REDIX API Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root { --bg: #F4FBF9; --surface: #FFFFFF; --text: #161D1C; --quiet: #3F4948; --line: #BEC9C7; --primary: #006A67; --refusal: #BA1A1A; --code-bg: #E3EDEA; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0E1514; --surface: #161D1C; --text: #DDE4E2; --quiet: #BEC9C7; --line: #3F4948; --primary: #80D5D0; --refusal: #FFB4AB; --code-bg: #1F2A28; color-scheme: dark; } }
+:root[data-theme="dark"] { --bg: #0E1514; --surface: #161D1C; --text: #DDE4E2; --quiet: #BEC9C7; --line: #3F4948; --primary: #80D5D0; --refusal: #FFB4AB; --code-bg: #1F2A28; color-scheme: dark; }
+body { background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+code, pre, .verb, .path { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; }
+code { background: var(--code-bg); padding: 0.05em 0.3em; border-radius: 3px; }
+pre { background: var(--code-bg); padding: 0.7em 0.9em; border-radius: 4px; overflow-x: auto; margin: 0.4em 0; }
+a { color: var(--primary); }
+.shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2.5rem; max-width: 76rem; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 1.5rem 4rem; }
+.index { position: sticky; top: env(safe-area-inset-top, 0px); align-self: start; max-height: 100vh; overflow-y: auto; padding-block: 0.5rem;
+  display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.9em; }
+.index b { margin-top: 0.9rem; color: var(--quiet); font-weight: 600; }
+.index a { text-decoration: none; color: var(--text); display: flex; justify-content: space-between; gap: 0.5rem; }
+.index a span { color: var(--quiet); }
+.index input { font: inherit; padding: 0.45em 0.6em; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--text); }
+main { min-width: 0; max-width: 52rem; }
+h1 { font-size: 1.7rem; margin: 0 0 0.2rem; text-wrap: balance; }
+h2 { font-size: 1.3rem; margin: 2.6rem 0 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+h3 { font-size: 1.05rem; margin: 1.6rem 0 0.4rem; }
+.meta { color: var(--quiet); font-size: 0.9em; margin: 0.3rem 0; }
+.route { padding: 0.9rem 0 1rem; border-bottom: 1px solid var(--line); }
+.route h3 { margin: 0 0 0.3rem; display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: baseline; }
+.verb { font-weight: 700; color: var(--primary); }
+.path { overflow-wrap: anywhere; font-weight: 500; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; margin: 0.4rem 0; font-size: 0.9em; }
+th, td { text-align: start; padding: 0.3em 1em 0.3em 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--quiet); font-weight: 600; }
+.required { color: var(--refusal); font-size: 0.85em; }
+.codes a { margin-inline-end: 0.5em; }
+[lang="ar"] { font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif; }
+.example ol { padding-inline-start: 1.2rem; }
+@media (max-width: 760px) { .shell { grid-template-columns: minmax(0, 1fr); } .index { position: static; max-height: none; } }
+</style>
+<div class="shell">
+  <nav class="index" aria-label="Contents">
+    <input id="search" type="search" placeholder="Search routes" aria-label="Search routes by path or words">
+    <b>Start here</b>
+    <a href="#signing-in">Signing in</a><a href="#tokens">Tokens</a><a href="#projects-and-permissions">Projects and permissions</a>
+    <a href="#errors">Errors</a><a href="#limits">Limits</a><a href="#formats">Formats</a><a href="#words">Words</a>
+    <b>Examples</b>
+    {{range $at, $example := .Examples}}<a href="#example-{{$at}}">{{$example.Title}}</a>{{end}}
+    <b>Routes</b>
+    {{range .Groups}}<a href="#group-{{.Tag}}">{{.Tag}} <span>{{len .Routes}}</span></a>{{end}}
+    <b>Reference</b>
+    <a href="#codes">Refusal codes <span>{{len .Codes}}</span></a><a href="#shapes">Shapes <span>{{len .Shapes}}</span></a>
+  </nav>
+  <main>
+    <h1>REDIX API integration guide</h1>
+    <p class="meta">Made from commit {{.Commit}} on {{.Date}}: {{.Operations}} operations, {{len .Codes}} refusal codes.</p>
+
+    {{template "shared.html" .}}
+
+    <section id="examples">
+      <h2>Worked examples</h2>
+      {{range $at, $example := .Examples}}
+      <div class="example" id="example-{{$at}}">
+        <h3>{{$example.Title}}</h3>
+        <p>{{$example.Says}}</p>
+        <ol>
+          {{range $example.Calls}}
+          <li><code>{{.Shown}}</code>{{if .Body}}<pre>{{.BodyText}}</pre>{{end}}<p class="meta">{{.Answers}}</p></li>
+          {{end}}
+        </ol>
+      </div>
+      {{end}}
+    </section>
+
+    {{range .Groups}}
+    <section class="group" id="group-{{.Tag}}">
+      <h2>{{.Tag}}</h2>
+      {{if .Note}}<p class="meta">{{.Note}}</p>{{end}}
+      {{range .Routes}}
+      <article class="route" id="{{.Anchor}}" data-search="{{.Method}} {{.Path}} {{.Text}}">
+        <h3><span class="verb">{{.Method}}</span><span class="path">{{.Path}}</span></h3>
+        <p>{{.Text}}</p>
+        <p class="meta">Access: {{.Access}}</p>
+        {{if .Parameters}}
+        <div class="table"><table>
+          <tr><th>Parameter</th><th>In</th><th>Type</th><th></th></tr>
+          {{range .Parameters}}<tr><td><code>{{.Name}}</code></td><td>{{.In}}</td><td>{{if .Link}}<a href="{{.Link}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td><td>{{if .Required}}<span class="required">required</span>{{end}}</td></tr>{{end}}
+        </table></div>
+        {{end}}
+        {{if .Body.ContentType}}
+        <p class="meta">Body: {{.Body.ContentType}}, {{if .BodyLink}}<a href="{{.BodyLink}}">{{.BodyType}}</a>{{else}}{{.BodyType}}{{end}}</p>
+        {{if .Fields}}
+        <div class="table"><table>
+          <tr><th>Field</th><th>Type</th><th></th></tr>
+          {{range .Fields}}<tr><td><code>{{.Name}}</code></td><td>{{if .Link}}<a href="{{.Link}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td><td>{{if .Required}}<span class="required">required</span>{{end}}</td></tr>{{end}}
+        </table></div>
+        {{end}}
+        {{end}}
+        <div class="table"><table>
+          <tr><th>Status</th><th>Answers</th></tr>
+          {{range .Answers}}<tr><td>{{.Status}}</td><td>{{if .Codes}}<span class="codes">{{range .Codes}}<a href="#code-{{.}}"><code>{{.}}</code></a>{{end}}</span>{{else}}{{.Says}}{{if .ContentType}} {{.ContentType}}{{if .Link}}, <a href="{{.Link}}">{{.Type}}</a>{{else if ne .Type "any"}}, {{.Type}}{{end}}{{end}}{{end}}</td></tr>{{end}}
+        </table></div>
+      </article>
+      {{end}}
+    </section>
+    {{end}}
+
+    <section id="codes">
+      <h2>Refusal codes</h2>
+      <p>Each code a route is refused with, the statuses it comes with, and every wording the app shows for it, from the words of the commit this guide was made from. A code with no wording is shown by the app as the code itself.</p>
+      <div class="table"><table>
+        <tr><th>Code</th><th>Status</th><th>English</th><th lang="ar" dir="rtl">العربية</th></tr>
+        {{range .Codes}}
+        {{$code := .}}
+        {{range $at, $said := .Wordings}}<tr{{if eq $at 0}} id="code-{{$code.Code}}"{{end}}><td>{{if eq $at 0}}<code>{{$code.Code}}</code>{{end}}</td><td>{{if eq $at 0}}{{range $code.Statuses}}{{.}} {{end}}{{end}}</td><td>{{$said.English}}</td><td lang="ar" dir="rtl">{{$said.Arabic}}</td></tr>
+        {{else}}<tr id="code-{{.Code}}"><td><code>{{.Code}}</code></td><td>{{range .Statuses}}{{.}} {{end}}</td><td class="meta">No wording</td><td></td></tr>{{end}}
+        {{end}}
+      </table></div>
+    </section>
+
+    <section id="shapes">
+      <h2>Shapes</h2>
+      <p>Every body and answer a route names, each field with its type; a field naming another shape links to it.</p>
+      {{range .Shapes}}
+      <div id="shape-{{.Name}}">
+        <h3><code>{{.Name}}</code></h3>
+        {{if .Fields}}
+        <div class="table"><table>
+          <tr><th>Field</th><th>Type</th><th></th></tr>
+          {{range .Fields}}<tr><td><code>{{.Name}}</code></td><td>{{if .Link}}<a href="{{.Link}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td><td>{{if .Required}}<span class="required">required</span>{{end}}</td></tr>{{end}}
+        </table></div>
+        {{else}}<p class="meta">{{.Type}}</p>{{end}}
+      </div>
+      {{end}}
+    </section>
+  </main>
+</div>
+<script>
+document.getElementById('search').addEventListener('input', event => {
+  const wanted = event.target.value.trim().toLowerCase();
+  for (const group of document.querySelectorAll('.group')) {
+    let shown = 0;
+    for (const route of group.querySelectorAll('.route')) {
+      route.hidden = wanted !== '' && !route.dataset.search.toLowerCase().includes(wanted);
+      shown += route.hidden ? 0 : 1;
+    }
+    group.hidden = shown === 0;
+  }
+});
+</script>

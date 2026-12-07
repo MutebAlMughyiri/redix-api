@@ -36,6 +36,8 @@
 | The document describes every route from its code: the doc comment over its `Handle` call or on its handler, the permission of its gate, what `web.Read` reads, what `web.JSON` answers with each status, the codes `problem.Refuse` and `changes.Refuse` refuse with (#142 R1, Q1, Q4) | `cmd/openapi` (`go generate ./internal/apidoc`) | - |
 | A route with no description, or a document the code has moved past, fails the build (#142 R3) | `cmd/openapi` | - |
 | Fields are named as the API answers them, camelCase, and an enum is the list of its names (#142 R5) | `cmd/openapi` | - |
+| A route's summary is one plain sentence, written over its `Handle` call: no Go name and no rule id (#179 R10, D8) | the line over each `router.Handle` | - |
+| The integration guide is made from the document, the migrations' words and six worked examples, and names its commit; an example naming a route or a field the document lacks stops it in CI (#179 R1-R9) | `cmd/guide` | the CI step after `make build` |
 | The privacy policy and the terms are served to anyone, in every environment, in Arabic and English (#143 R3, R4, Q6) | `legal.Map` | `SetUpTheEnvironmentAndBaseCodeTest.thePrivacyPolicyAndTheTermsAreServedToAnyoneInArabicAndEnglishNamingRedixsContact` |
 | Both pages name REDIX's contact, info@ on the domain, under its heading in Arabic and in English (#147 R11) | `internal/legal/privacy.html`, `terms.html` | `SetUpTheEnvironmentAndBaseCodeTest.thePrivacyPolicyAndTheTermsAreServedToAnyoneInArabicAndEnglishNamingRedixsContact` |
 | Every Go and SQL file opens with Tech Details' copyright notice, word for word; a file a tool writes and marks so is the tool's (#143 R1, R6) | `.idea/copyright/` for new files | - |

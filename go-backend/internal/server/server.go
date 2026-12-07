@@ -71,7 +71,8 @@ type Doors struct {
 	Pages http.Handler
 }
 
-// Routes is every route of the API, and every page of the web, on parts.
+// Routes is every route of the API, and every page of the web, on parts: GET /health among them (UC-001), and the app's two Google sign-in
+// pages (redix-api #188 R3, R7, R8, D9).
 func Routes(parts Parts) Doors {
 	database, now := parts.Database, parts.Clock
 	links := attachments.NewLinks(parts.SigningKey, now)
@@ -82,7 +83,7 @@ func Routes(parts Parts) Doors {
 	sessions := auth.NewSessions(database, tokens, book, now, codes, parts.SessionIdle)
 
 	router := web.NewRouter(parts.WebFolder)
-	// Healthy while the API runs and reaches its database, otherwise 503 Unhealthy (UC-001).
+	// Answers Healthy while the API runs and reaches its database, otherwise 503 Unhealthy.
 	router.Handle("GET", "/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		if database.Read.PingContext(r.Context()) != nil {
@@ -120,11 +121,11 @@ func Routes(parts Parts) Doors {
 		Codes: codes, Gate: gate, Book: book, Clock: now, Typst: statement.Typst{Path: parts.TypstPath}, Links: links,
 		ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links), AttachmentsFolder: parts.AttachmentsFolder, Google: parts.Google}
 	start, callback := site.GoogleForTheApp(pages)
-	// The app's first step of signing in with Google, opened in the phone's browser with the app's id, the PKCE challenge of a verifier only it
-	// holds and its language: on to Google's page (redix-api #188 R3, R8); 404 where the instance offers no Google sign-in (R7).
+	// Starts the app's sign-in with Google: opened in the phone's browser with the app's id, a PKCE challenge and its language, it sends the browser
+	// on to Google. Not found where the instance offers no Google sign-in.
 	router.Handle("GET", "/auth/google/start", start)
-	// Google's return for the app: a page that sends the browser on to the app's own link with a code good once for 2 minutes, or with none when
-	// the sign-in did not finish (redix-api #188 R8, D9).
+	// Google's return for the app: a page sending the browser on to the app's own link with a code good once for 2 minutes, or with none when the
+	// sign-in did not finish.
 	router.Handle("GET", "/auth/google/callback", callback)
 	return Doors{API: router, Pages: site.Routes(pages)}
 }

@@ -36,12 +36,19 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	const methods = "/projects/{projectId:guid}/payment-methods"
 	manage := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageSettings, handler) }
+	// Lists the project's payment methods in order.
 	router.Handle("GET", methods, gate.Needs(access.ReadProject, s.list(false)))
+	// Lists the active payment methods an entry may choose, in order.
 	router.Handle("GET", methods+"/offered", gate.Needs(access.ReadProject, s.list(true)))
+	// Adds a payment method, paying from the accounts given.
 	router.Handle("POST", methods, manage(s.add))
+	// Renames a payment method and, when they are sent, changes the accounts it pays from.
 	router.Handle("PUT", methods+"/{paymentMethodId:guid}", manage(s.rename))
+	// Disables a payment method: it leaves entry and stays on the entries that used it.
 	router.Handle("POST", methods+"/{paymentMethodId:guid}/disable", manage(s.activate(false)))
+	// Enables a disabled payment method again.
 	router.Handle("POST", methods+"/{paymentMethodId:guid}/enable", manage(s.activate(true)))
+	// Deletes a payment method no expense was paid with; one an expense keeps is refused, and can be disabled instead.
 	router.Handle("DELETE", methods+"/{paymentMethodId:guid}", manage(s.delete))
 }
 

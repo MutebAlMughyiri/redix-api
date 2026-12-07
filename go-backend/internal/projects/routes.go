@@ -28,21 +28,36 @@ type Routes struct {
 // project; the default project; and for the admin, the projects waiting and the decision on each.
 func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Book, clock clock.Clock) {
 	p := Routes{database: database, book: book, clock: clock}
+	// Lists the projects the caller may read, and those they started or were made inactive in, active ones first, the latest started first.
 	router.Handle("GET", "/projects", gate.SignedIn(p.list))
+	// Registers a new project, which waits for the admin, with the caller as its manager.
 	router.Handle("POST", "/projects", gate.SignedIn(p.create))
+	// Lists the projects waiting for the admin, the earliest first, each with its manager.
 	router.Handle("GET", "/projects/registered", gate.Needs(access.ApproveProjects, p.waiting))
+	// Approves a registered project, copying its structure in, and tells its managers.
 	router.Handle("POST", "/projects/{projectId:guid}/approve", gate.Needs(access.ApproveProjects, p.approve))
+	// Rejects a registered project with a reason, which its manager sees.
 	router.Handle("POST", "/projects/{projectId:guid}/reject", gate.Needs(access.ApproveProjects, p.reject))
 	manage := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ManageProject, handler) }
+	// Renames the project.
 	router.Handle("PUT", "/projects/{projectId:guid}", manage(p.rename))
+	// Sets the project's description, up to 2,000 characters.
 	router.Handle("PUT", "/projects/{projectId:guid}/description", manage(p.describe))
+	// Puts the project in a time zone from the list, the one its entries' dates are counted in.
 	router.Handle("PUT", "/projects/{projectId:guid}/time-zone", manage(p.setTimeZone))
+	// Lists the time zones a project may be in, Saudi Arabia's first.
 	router.Handle("GET", "/time-zones", gate.SignedIn(p.timeZones))
+	// Adds a unit to the project, after the last.
 	router.Handle("POST", "/projects/{projectId:guid}/units", manage(p.addUnit))
+	// Renames one of the project's units.
 	router.Handle("PUT", "/projects/{projectId:guid}/units/{unitId:guid}", manage(p.renameUnit))
+	// Deletes one of the project's units.
 	router.Handle("DELETE", "/projects/{projectId:guid}/units/{unitId:guid}", manage(p.deleteUnit))
+	// Finishes the project, which can then only be read; refused while an entry waits for approval.
 	router.Handle("POST", "/projects/{projectId:guid}/close", manage(p.close))
+	// Makes the project the one the caller's sign-in opens straight into.
 	router.Handle("POST", "/projects/{projectId:guid}/default", gate.Needs(access.ReadProject, p.setDefault))
+	// Clears the caller's default project, so sign-in opens the list of projects again.
 	router.Handle("DELETE", "/projects/default", gate.SignedIn(p.removeDefault))
 }
 

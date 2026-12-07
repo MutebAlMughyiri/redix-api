@@ -42,8 +42,11 @@ type Routes struct {
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, folder string) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, folder: folder}
 	const documents = "/projects/{projectId:guid}/documents"
+	// Lists the project's documents: those in no group first, then each group, newest first within each.
 	router.Handle("GET", documents, gate.Needs(access.ReadProject, s.list))
+	// Adds a file of any kind as a document of the project, under its name and group.
 	router.Handle("POST", documents, gate.Changes(access.ManageProject, s.add))
+	// Takes a document off the project's list; its file is kept.
 	router.Handle("DELETE", documents+"/{documentId:guid}", gate.Changes(access.ManageProject, s.remove))
 }
 
