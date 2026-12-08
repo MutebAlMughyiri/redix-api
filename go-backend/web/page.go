@@ -213,7 +213,8 @@ func (item menuItem) built() bool {
 // dailyMenu are the side menu's items used every day, and foldedMenu those used now and then, folded under More until it is opened (the owner,
 // 23 Nov 2026, findings row 307); together, sideMenu, in the order the app's drawer lists them (#161, the shell). Expenses and Revenue, each
 // side's item reports, are items of their own, and VAT refund, gray until its release, stands under More, where the app keeps all three on its
-// Reports screen (findings row 316).
+// Reports screen (findings row 316). The project's files are no item: Export tables, Import a file, Archive and Retrieve stand in More info, in
+// the app and here (the owner, 8 Dec 2026).
 var (
 	dailyMenu = []menuItem{
 		{"home", "web.home"}, {"entries", "entries.title"}, {"approvals", "approvals.title"}, {"accounts", "accounts.title"},
@@ -222,7 +223,7 @@ var (
 	}
 	foldedMenu = []menuItem{
 		{"requests", "permissionRequests.listTitle"}, {"items", "categories.items"}, {"columns", "columns.title"},
-		{"paymentMethods", "paymentMethods.title"}, {"exportTables", "projects.exportTables"}, {"loadFile", "projects.importFile"}, {"archive", "projects.archive"}, {"retrieve", "projects.retrieve"}, {"projectInfo", "projectInfo.title"},
+		{"paymentMethods", "paymentMethods.title"}, {"projectInfo", "projectInfo.title"},
 		{"myPermissions", "permissions.mine"}, {"documents", "documents.title"}, {"vat", "vat.title"},
 	}
 	sideMenu = slices.Concat(dailyMenu, foldedMenu)
@@ -240,12 +241,7 @@ var menuNeeds = map[string]access.Permission{"addEntry": access.RecordEntries, "
 	"periodicReport": access.SeeReports,
 	"projectHistory": access.SeeProjectHistory, "users": access.ManageUsers, "newUser": access.ManageUsers, "userPermissions": access.ManageUsers, "requests": access.ManageUsers,
 	"items": access.ManageStructure, "columns": access.ManageStructure,
-	"paymentMethods": access.ManageSettings, "exportTables": access.ManageProjectFiles, "loadFile": access.ManageProjectFiles, "archive": access.ManageProjectFiles,
-	"retrieve": access.ManageProjectFiles}
-
-// handsOver are the side menu's items that hand a file over rather than open a tab, by the path that hands it: Export tables and Archive, as the
-// app's buttons hand the project's files to the phone (AC-58.1, redix-api #193 R13).
-var handsOver = map[string]string{"exportTables": "/project-file/tables", "archive": "/project-file/archive"}
+	"paymentMethods": access.ManageSettings, "loadFile": access.ManageProjectFiles, "retrieve": access.ManageProjectFiles}
 
 // offers says whether p's caller may use the tab named name: the side menu and the open tabs leave out one they may not, and its content is not
 // drawn, even asked for by its address, as the app hides its screen (REDIX rule of 7 Nov).
@@ -259,8 +255,9 @@ func (p page) offers(name string) bool {
 // of the actual balances and the account history, from Accounts (#168); an item's or a contract's
 // report, from a side's item reports, and a periodic report, from Reports (#171); My history, from My account in the status bar (#172,
 // findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); Notifications, from
-// the top bar, and Registered projects, from Settings' list in My account (#175, findings row 321).
-var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}}
+// the top bar, and Registered projects, from Settings' list in My account (#175, findings row 321); Import a file and Retrieve, from More info
+// (the owner, 8 Dec 2026).
+var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}, {"loadFile", "projects.importFile"}, {"retrieve", "projects.retrieve"}}
 
 // contents are what each built feature's tab shows, by its item's name; an item with none stands gray until its feature is built (#161 R15).
 var contents = map[string]tab{

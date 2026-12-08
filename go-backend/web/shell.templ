@@ -155,9 +155,7 @@ templ treeItems(p page, items []menuItem) {
 	for _, item := range items {
 		if p.offers(item.name) {
 			<li id={ "web.tree." + item.name }>
-				if path, hands := handsOver[item.name]; hands {
-					<a id={ "web.item." + item.name } href={ templ.SafeURL(path) } download>{ p.words.Of(item.title) }</a>
-				} else if item.built() {
+				if item.built() {
 					@itemLink(p, item, false)
 				} else {
 					<span id={ "web.item." + item.name } class="parked" aria-disabled="true">{ p.words.Of(item.title) }</span>

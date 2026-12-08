@@ -18,9 +18,13 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
 )
 
-// mayBringIn says whether p's caller may import a project file or retrieve an archive: ManageProjectFiles, in a project not finished, as the app's
-// Project.mayBringIn (UC-071, UC-073 R17).
-func (p page) mayBringIn() bool { return !p.finished() && p.may(access.ManageProjectFiles) }
+// mayHandFiles says whether p's caller handles the project's files, ManageProjectFiles, as the app's Project.mayHandFiles: More info then offers
+// Export tables, Import a file, Archive and Retrieve (the owner, 8 Dec 2026).
+func (p page) mayHandFiles() bool { return p.may(access.ManageProjectFiles) }
+
+// mayBringIn says whether p's caller may import a project file or retrieve an archive: they handle its files, in a project not finished, as the
+// app's Project.mayBringIn (UC-071, UC-073 R17).
+func (p page) mayBringIn() bool { return !p.finished() && p.mayHandFiles() }
 
 // ownerWords are where each owner's words start, so a refused row says why in the words of the rule that refused it, as the app's
 // ProjectFileOwner does (D14).
@@ -124,7 +128,7 @@ func (p page) loadedWords(done projectfile.Loaded) string {
 }
 
 // tablesFile hands over the project's tables as a project file (GET /project-file/tables, redix-api #193 R13) through the rule the app's route runs,
-// named as the app names it. 404 without ManageProjectFiles, as the side menu leaves Export tables out.
+// named as the app names it. 404 without ManageProjectFiles, as More info leaves Export tables out.
 func (s site) tablesFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -143,7 +147,7 @@ func (s site) tablesFile(w http.ResponseWriter, r *http.Request) {
 }
 
 // archiveFile hands over the project's archive (GET /project-file/archive, AC-58.1) through the rule the app's route runs, named as the app names
-// it, «{project} - أرشيف {date time}» by the project's clock. 404 without ManageProjectFiles, as the side menu leaves Archive out.
+// it, «{project} - أرشيف {date time}» by the project's clock. 404 without ManageProjectFiles, as More info leaves Archive out.
 func (s site) archiveFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
