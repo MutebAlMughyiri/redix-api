@@ -50,7 +50,7 @@ One SQLite file holds both sides (N9). A table whose rows belong to one project,
 
 | Side | Tables |
 | --- | --- |
-| Core (19, with the 13 lookup tables) | blocked_installs, config_values, devices, email_codes, emails_sent, google_codes, history, inactive_members, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, system_permissions, translation_keys, translations, user_default_projects, users |
+| Core (20, with the 13 lookup tables) | blocked_installs, config_values, devices, email_codes, emails_sent, google_codes, history, inactive_members, join_requests, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, system_permissions, translation_keys, translations, user_default_projects, users |
 | A project's (30) | account_custodians, accounts, attachments, categories, column_choices, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, item_categories, item_tables, items, payment_method_accounts, payment_methods, periodic_reports, project_columns, project_time_zones, reconciliation_balances, reconciliations, suppliers, table_columns, transfers, units, unticked_tables |
 
 The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole until release 2, and the notifications stay core, since the bell spans projects (D6).
@@ -69,7 +69,7 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | [lk_entry_status](#lk_entry_status) | INTEGER | `entries.status` |
 | [lk_history_action](#lk_history_action) | INTEGER | `history.action` |
 | [lk_item_type](#lk_item_type) | INTEGER | `items.type` |
-| [lk_permission_request_status](#lk_permission_request_status) | INTEGER | `permission_requests.status` |
+| [lk_permission_request_status](#lk_permission_request_status) | INTEGER | `permission_requests.status`, `join_requests.status` |
 | [lk_notification_kind](#lk_notification_kind) | INTEGER | `notifications.kind` |
 | [lk_project_status](#lk_project_status) | INTEGER | `projects.status` |
 | [lk_supplier_status](#lk_supplier_status) | INTEGER | `suppliers.status` |
@@ -187,6 +187,9 @@ An item's side of the summary (redix-api #193 R21).
 | 5 | PermissionRequested | Someone asked to change their permissions; told to whoever manages the project's users (redix-api #112). |
 | 6 | PermissionRequestApproved | The person's permission request was approved (redix-api #112). |
 | 7 | PermissionRequestRejected | The person's permission request was refused, with its reason (redix-api #112). |
+| 8 | JoinRequested | Someone asked to join the project by its UUID; told to whoever manages the project's users (redix-api #202). |
+| 9 | JoinRequestApproved | The person's request to join was approved, and they are in the project (redix-api #202). |
+| 10 | JoinRequestRejected | The person's request to join was refused; it names no project, the person never having been let in (redix-api #202 G6). |
 
 ### lk_permission_request_status
 
@@ -304,6 +307,9 @@ erDiagram
     projects ||--o| project_time_zones : "project_id"
     projects ||--o{ permission_requests : "project_id"
     users ||--o{ permission_requests : "user_id"
+    projects ||--o{ join_requests : "project_id"
+    users ||--o{ join_requests : "user_id"
+    lk_permission_request_status ||--o{ join_requests : "status"
 ```
 
 ### users
@@ -462,6 +468,23 @@ Unique: `project_id, user_id, permission`.
 Other indexes: `user_id`.
 
 Check `CK_ProjectPermissions_Permission`: `(([permission]='generate_reports' OR [permission]='see_reports' OR [permission]='move_money' OR [permission]='approve_entries' OR [permission]='attach_files' OR [permission]='remove_approved_entries' OR [permission]='delete_entries' OR [permission]='manage_any_entry' OR [permission]='record_entries' OR [permission]='charge_any_account' OR [permission]='add_supplier' OR [permission]='manage_settings' OR [permission]='manage_structure' OR [permission]='manage_project' OR [permission]='see_chosen_capital' OR [permission]='see_all_capital' OR [permission]='read_project' OR [permission]='manage_users' OR [permission]='approve_projects') AND [permission]<>'approve_projects')`.
+
+### join_requests
+
+A person's request to join an existing project by its UUID, and its decision (UC-075, redix-api #202).
+
+| Column | Type | Null | Key | Points at |
+| --- | --- | --- | --- | --- |
+| id | TEXT (UUID) | not null | PK |  |
+| project_id | TEXT (UUID) | not null | FK | `projects.id`, the project asked for |
+| user_id | TEXT (UUID) | not null | FK | `users.id`, who asks |
+| asked_at | TEXT (moment) | not null |  |  |
+| status | INTEGER | not null | FK | `lk_permission_request_status.id` |
+| rejection_reason | TEXT (at most 500) | not null |  | why it was refused; empty otherwise |
+
+Unique: `project_id, user_id` where `status` is 0, one waiting request each.
+
+Other indexes: `project_id, status`; `user_id`.
 
 ### permission_requests
 

@@ -1,0 +1,137 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package web
+
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
+)
+
+// joinProjectPage is Access existing project (R1, R3): the UUID to type or paste, held to its form before sending (R16), the hint saying where to
+// find it, and why it could not be sent.
+templ joinProjectPage(p page, typed, refusal string) {
+	<div class="register-tab">
+		<form
+			id="joinProject.form"
+			hx-post="/join"
+			hx-target="[id='web.content']"
+			data-no-connection={ p.words.Of("joinProject.noConnection") }
+			hx-on::send-error={ templ.JSUnsafeFuncCall(sayNoConnection) }
+		>
+			<h1 id="joinProject.title">{ p.words.Of("projects.join") }</h1>
+			if p.notice != "" {
+				<p id="joinProject.notice" class="notice" role="status">{ p.notice }</p>
+			}
+			<p id="joinProject.error" class="refusal" role="alert" hidden?={ refusal == "" }>{ p.words.Of(refusal) }</p>
+			<div class="field">
+				<label id="joinProject.projectId.label" for="joinProject.projectId">{ p.words.Of("joinProject.projectId") }</label>
+				<input
+					id="joinProject.projectId"
+					name="projectId"
+					dir="ltr"
+					autofocus
+					required
+					pattern={ projectIDPattern }
+					title={ p.words.Of("joinProject.invalidProjectId") }
+					value={ typed }
+				/>
+				<small id="joinProject.hint" class="hint">{ p.words.Of("joinProject.hint") }</small>
+			</div>
+			<button id="joinProject.send" class="primary" type="submit">{ p.words.Of("joinProject.send") }</button>
+			<div class="form-links">
+				<a id="joinProject.cancel" href="#" hx-delete="/tab/joinProject" hx-target="[id='web.content']">{ p.words.Of("common.cancel") }</a>
+			</div>
+		</form>
+	</div>
+}
+
+// myJoinRequests are the caller's join requests under their projects in the project menu (D4): one waiting says so over the UUID typed, with
+// Withdraw; one rejected says why, with Dismiss. Either answers the menu in place.
+templ myJoinRequests(p page) {
+	for _, request := range p.joins {
+		{{ removal, word := joinRemoval(request) }}
+		<div id={ "projects.joinRequest." + request.ID.String() } class="menu-row join-row">
+			<p id={ "projects.joinRequest." + request.ID.String() + ".text" } class="hint lines" dir="auto">{ joinRequestText(p, request) }</p>
+			<button
+				id={ "projects.joinRequest." + request.ID.String() + "." + removal }
+				class="quiet-button"
+				type="button"
+				hx-delete={ "/join-request/" + request.ID.String() }
+				hx-target="[id='web.projects']"
+				hx-swap="innerHTML"
+			>{ p.words.Of(word) }</button>
+		</div>
+	}
+}
+
+// joinRequestsList is Join requests (D3): each request waiting, who asks and when (R13), with Approve, opening its ticks, and Reject.
+templ joinRequestsList(p page, shown joinsShown) {
+	<div class="view-head">
+		<h2 id="joinRequests.title">{ p.words.Of("joinRequests.title") }</h2>
+	</div>
+	if shown.said.notice != "" {
+		<p id="joinRequests.notice" class="notice wide" role="status">{ p.words.Of(shown.said.notice, shown.said.values...) }</p>
+	}
+	if len(shown.waiting) == 0 {
+		<p id="joinRequests.empty" class="empty">{ p.words.Of("joinRequests.empty") }</p>
+	} else {
+		<ul id="joinRequests.list" class="request-list">
+			for _, joiner := range shown.waiting {
+				<li id={ "joinRequests.row." + joiner.ID.String() } class="request-card">
+					<strong id={ "joinRequests.row." + joiner.ID.String() + ".title" }>{ joiner.DisplayName }</strong>
+					<p id={ "joinRequests.row." + joiner.ID.String() + ".subtitle" } class="hint lines">{ joinerText(joiner, shown.location) }</p>
+					<span id={ "joinRequests.row." + joiner.ID.String() + ".actions" } class="details-actions">
+						<button id={ "joinRequests.approve." + joiner.ID.String() } class="quiet-button" type="button" hx-get={ "/tab/joinRequest?request=" + joiner.ID.String() } hx-target="[id='web.content']">{ p.words.Of("permissionRequests.approve") }</button>
+						<button id={ "joinRequests.reject." + joiner.ID.String() } class="quiet-button" type="button" hx-get={ "/details/join-request/" + joiner.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.words.Of("permissionRequests.reject") }</button>
+					</span>
+				</li>
+			}
+		</ul>
+	}
+}
+
+// joinRequestPage is a join request's approval (D2, G2): who asks, then New user's role name and ticks, «يرى المشروع» always, every table seen
+// to start; Approve lets them in holding what is ticked, Reject asks why in the details panel.
+templ joinRequestPage(p page, shown joinRequestShown) {
+	<div class="view-head">
+		<h2 id="joinRequest.title">{ p.words.Of("joinRequest.title") }</h2>
+	</div>
+	<form id="joinRequest.form" class="entry-form" hx-post={ "/join-request/" + shown.joiner.ID.String() + "/approve" } hx-target="[id='web.content']">
+		if shown.ticks.refusal != "" {
+			<p id="joinRequest.message" class="refusal" role="alert">{ p.words.Of(shown.ticks.refusal) }</p>
+		}
+		<div id="joinRequest.person" class="field">
+			<strong id="joinRequest.person.name">{ shown.joiner.DisplayName }</strong>
+			<p id="joinRequest.person.details" class="hint lines">{ joinerText(shown.joiner, shown.location) }</p>
+		</div>
+		<div class="field">
+			<label id="joinRequest.roleName.label" for="joinRequest.roleName">{ p.words.Of("users.roleName") }</label>
+			<input id="joinRequest.roleName" name="roleName" maxlength={ strconv.Itoa(users.RoleNameMaxLength) } value={ shown.ticks.typed.RoleName }/>
+		</div>
+		@holdingTicks(p, "joinRequest", shown.ticks)
+		<span id="joinRequest.actions" class="details-actions">
+			<button id="joinRequest.approve" class="primary small" type="submit">{ p.words.Of("permissionRequests.approve") }</button>
+			<button id="joinRequest.reject" class="quiet-button" type="button" hx-get={ "/details/join-request/" + shown.joiner.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.words.Of("permissionRequests.reject") }</button>
+		</span>
+	</form>
+}
+
+// joinRejectForm is a join request's Reject in the details panel, as the app's sheet asks it: who asks, the reason, and why it could not be kept.
+templ joinRejectForm(p page, shown joinRequestShown, refusal string) {
+	@panelHead(p, "joinRequests.reject", p.words.Of("permissionRequests.rejectTitle", shown.joiner.DisplayName))
+	<form id="joinRequests.rejectForm" class="details-form" hx-post={ "/join-request/" + shown.joiner.ID.String() + "/reject" } hx-target="[id='web.details']">
+		<p id="joinRequests.about" class="hint lines">{ joinerText(shown.joiner, shown.location) }</p>
+		<div class="field">
+			<label id="joinRequests.rejectReason.label" for="joinRequests.rejectReason">{ p.words.Of("permissionRequests.rejectReason") }</label>
+			<textarea id="joinRequests.rejectReason" name="reason" rows="3" required maxlength={ strconv.Itoa(users.ReasonMaxLength) } autofocus></textarea>
+		</div>
+		if refusal != "" {
+			<p id="joinRequests.rejectRefusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
+		}
+		<span id="joinRequests.rejectActions" class="details-actions">
+			<button id="joinRequests.rejectSend" class="primary small" type="submit">{ p.words.Of("permissionRequests.reject") }</button>
+		</span>
+	</form>
+}

@@ -40,7 +40,7 @@ var actions = web.Enum{"created", "changed", "deleted", "disabled", "enabled", "
 // What a line of the project history says it was done to (D5).
 var thingNames = web.Enum{"entry", "invoice", "file", "account", "custody", "transfer", "reconciliation", "paymentMethod", "supplier",
 	"contract", "contractDocument", "category", "item", "table", "column", "columnSet", "list", "listChoice", "project", "unit", "timeZone", "document",
-	"periodicReport", "permission", "person", "roleName", "permissionRequest", "tableSight"}
+	"periodicReport", "permission", "person", "roleName", "permissionRequest", "tableSight", "joinRequest"}
 
 // What a line of one's own history says happened to one's login (R6).
 var loginKinds = web.Enum{"signIn", "fingerprint", "google", "signOut", "biometricsOn", "biometricsOff", "created", "changed"}
@@ -113,6 +113,7 @@ var things = map[string]thing{
 	"UntickedTables":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: tableSight},
 	"PermissionRequests": {name: "permissionRequest", area: "people", saidAs: map[string]string{"Create": "sent"}, seen: sight.managingUsers,
 		describe: person},
+	"JoinRequests": {name: "joinRequest", area: "people", saidAs: map[string]string{"Create": "sent"}, seen: sight.managingUsers, describe: person},
 }
 
 // values is everything History knows of one record: each value its lines kept, the newest winning, so a deleted record keeps its name (R4).

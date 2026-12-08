@@ -172,56 +172,76 @@ func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Vi
 }
 
 // NewPerson is a person as New user types them, the body POST /projects/{projectId}/users (UC-008) reads and the web's New user sends: their email,
-// and a name and a mobile only for an account of theirs not made yet (redix-api #190 D11).
+// and a name and a mobile only for an account of theirs not made yet (redix-api #190 D11), and what they hold.
 type NewPerson struct {
-	Email          string              `json:"email"`
-	DisplayName    string              `json:"displayName,omitzero"`
-	Mobile         string              `json:"mobile,omitzero"`
+	Email       string `json:"email"`
+	DisplayName string `json:"displayName,omitzero"`
+	Mobile      string `json:"mobile,omitzero"`
+	Ticks
+}
+
+// Ticks is what a person enters a project holding, as New user ticks it and approving a join request does (redix-api #202 G2): the permissions
+// besides ReadProject, a role name (FR-02) and the tables left unticked (#184).
+type Ticks struct {
 	Permissions    []access.Permission `json:"permissions,omitzero"`
 	RoleName       string              `json:"roleName,omitzero"`
 	UnseenTableIDs []uuid.UUID         `json:"unseenTableIds,omitzero"`
 }
 
-// Create adds the person whose email is typed to the change's project, an account made for an email none holds (redix-api #190 D11), with
-// ReadProject and the permissions ticked, the tables unticked (#184) and a role name (FR-02), as create does:
-// the rule both doors call, the app's route and the web's New user (redix-api #173). Refused with invalidRoleName, invalidPermission, unknownTable,
-// New's refusals, or alreadyInProject or adminNotAdded (409); it is the person's id.
-func Create(c changes.Change, typed NewPerson) (uuid.UUID, error) {
-	roleName := strings.TrimSpace(typed.RoleName)
-	if utf8.RuneCountInString(roleName) > RoleNameMaxLength {
-		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidRoleName")
+// checked is the ticks with the role name trimmed, or their refusal: invalidRoleName, invalidPermission or unknownTable (400).
+func (t Ticks) checked(c changes.Change) (Ticks, error) {
+	t.RoleName = strings.TrimSpace(t.RoleName)
+	if utf8.RuneCountInString(t.RoleName) > RoleNameMaxLength {
+		return Ticks{}, changes.Refuse(http.StatusBadRequest, "invalidRoleName")
 	}
-	if slices.ContainsFunc(typed.Permissions, func(permission access.Permission) bool { return !permission.InAProject() }) {
-		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidPermission")
+	if slices.ContainsFunc(t.Permissions, func(permission access.Permission) bool { return !permission.InAProject() }) {
+		return Ticks{}, changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
-	for _, tableID := range typed.UnseenTableIDs {
+	for _, tableID := range t.UnseenTableIDs {
 		known, err := isTable(c, c.ProjectID, tableID)
 		if err != nil {
-			return uuid.Nil, err
+			return Ticks{}, err
 		}
 		if !known {
-			return uuid.Nil, changes.Refuse(http.StatusBadRequest, "unknownTable")
+			return Ticks{}, changes.Refuse(http.StatusBadRequest, "unknownTable")
 		}
+	}
+	return t, nil
+}
+
+// Create adds the person whose email is typed to the change's project, an account made for an email none holds (redix-api #190 D11), holding
+// what is ticked, as create does: the rule both doors call, the app's route and the web's New user (redix-api #173). Refused with invalidRoleName,
+// invalidPermission, unknownTable, New's refusals, or alreadyInProject or adminNotAdded (409); it is the person's id.
+func Create(c changes.Change, typed NewPerson) (uuid.UUID, error) {
+	ticks, err := typed.checked(c)
+	if err != nil {
+		return uuid.Nil, err
 	}
 	made := changeOf(c)
 	userID, err := made.holderOf(typed)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	ticked := append([]access.Permission{access.ReadProject}, typed.Permissions...)
+	return userID, made.join(userID, ticks)
+}
+
+// join puts userID in the change's project holding ReadProject and what ticks gives, already checked: the one way into a project, New user's and
+// an approved join request's (redix-api #202).
+func (c change) join(userID uuid.UUID, ticks Ticks) error {
+	ticked := append([]access.Permission{access.ReadProject}, ticks.Permissions...)
 	for i, permission := range ticked {
 		if !slices.Contains(ticked[:i], permission) {
-			if err := made.addPermission(c.ProjectID, userID, permission); err != nil {
-				return uuid.Nil, err
+			if err := c.addPermission(c.ProjectID, userID, permission); err != nil {
+				return err
 			}
 		}
 	}
-	for _, tableID := range typed.UnseenTableIDs {
-		if err := made.unsee(c.ProjectID, userID, tableID); err != nil {
-			return uuid.Nil, err
+	for _, tableID := range ticks.UnseenTableIDs {
+		if err := c.unsee(c.ProjectID, userID, tableID); err != nil {
+			return err
 		}
 	}
-	return userID, made.nameRole(c.ProjectID, userID, roleName)
+	return c.nameRole(c.ProjectID, userID, ticks.RoleName)
 }
 
 // holderOf is the account holding the email typed, made when none does: alreadyInProject or adminNotAdded (409) for one not to be added.
@@ -235,15 +255,21 @@ func (c change) holderOf(typed NewPerson) (uuid.UUID, error) {
 		return user.ID, Add(c.Ctx, c.Q, user, c.Actor, c.Now)
 	}
 	admin, adminErr := c.Q.IsAdmin(c.Ctx, found.ID)
-	held, heldErr := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: found.ID})
-	if err := errors.Join(err, adminErr, heldErr); err != nil {
+	if err := errors.Join(err, adminErr); err != nil {
 		return uuid.Nil, err
 	}
 	if admin {
 		return uuid.Nil, changes.Refuse(http.StatusConflict, "adminNotAdded")
 	}
-	if len(held) > 0 {
-		return uuid.Nil, changes.Refuse(http.StatusConflict, "alreadyInProject")
+	return found.ID, outside(c.Change, found.ID)
+}
+
+// outside is alreadyInProject (409) when userID holds anything in the change's project, active or not: someone is let in once (redix-api #202
+// R11).
+func outside(c changes.Change, userID uuid.UUID) error {
+	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: userID})
+	if err == nil && len(held) > 0 {
+		return changes.Refuse(http.StatusConflict, "alreadyInProject")
 	}
-	return found.ID, nil
+	return err
 }

@@ -108,6 +108,35 @@ SELECT * FROM permission_requests WHERE id = ?;
 -- name: DecidePermissionRequest :exec
 UPDATE permission_requests SET status = ?, rejection_reason = ? WHERE id = ?;
 
+-- name: IsJoinable :one
+-- Whether a project may be asked to join: it was approved, so it is active or finished (redix-api #202 R10).
+SELECT EXISTS (SELECT 1 FROM projects WHERE id = ? AND status IN (0, 1));
+
+-- name: AddJoinRequest :exec
+INSERT INTO join_requests (id, project_id, user_id, asked_at, status, rejection_reason) VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: WaitingJoinRequestOf :many
+SELECT * FROM join_requests WHERE project_id = ? AND user_id = ? AND status = 0;
+
+-- name: JoinRequestsOf :many
+-- A person's join requests still to show them: the waiting and the rejected, newest first (redix-api #202 D4).
+SELECT * FROM join_requests WHERE user_id = ? AND status IN (0, 2) ORDER BY asked_at DESC;
+
+-- name: JoinRequestWithID :one
+SELECT * FROM join_requests WHERE id = ?;
+
+-- name: RemoveJoinRequest :exec
+DELETE FROM join_requests WHERE id = ?;
+
+-- name: WaitingJoinRequests :many
+SELECT sqlc.embed(join_requests), users.display_name, users.email, users.mobile
+FROM join_requests JOIN users ON users.id = join_requests.user_id
+WHERE join_requests.project_id = ? AND join_requests.status = 0
+ORDER BY join_requests.asked_at;
+
+-- name: DecideJoinRequest :exec
+UPDATE join_requests SET status = ?, rejection_reason = ? WHERE id = ?;
+
 -- name: TableInProject :one
 -- Whether a table is the project's.
 SELECT EXISTS (SELECT 1 FROM item_tables JOIN items ON items.id = item_tables.item_id

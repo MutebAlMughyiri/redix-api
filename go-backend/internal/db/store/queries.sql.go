@@ -456,6 +456,31 @@ func (q *Queries) AddInactive(ctx context.Context, arg AddInactiveParams) error 
 	return err
 }
 
+const addJoinRequest = `-- name: AddJoinRequest :exec
+INSERT INTO join_requests (id, project_id, user_id, asked_at, status, rejection_reason) VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type AddJoinRequestParams struct {
+	ID              uuid.UUID
+	ProjectID       uuid.UUID
+	UserID          uuid.UUID
+	AskedAt         moment.Moment
+	Status          int64
+	RejectionReason string
+}
+
+func (q *Queries) AddJoinRequest(ctx context.Context, arg AddJoinRequestParams) error {
+	_, err := q.exec(ctx, q.addJoinRequestStmt, addJoinRequest,
+		arg.ID,
+		arg.ProjectID,
+		arg.UserID,
+		arg.AskedAt,
+		arg.Status,
+		arg.RejectionReason,
+	)
+	return err
+}
+
 const addNotification = `-- name: AddNotification :exec
 INSERT INTO notifications (id, user_id, project_id, kind, at, is_read) VALUES (?, ?, ?, ?, ?, ?)
 `
@@ -1480,6 +1505,21 @@ func (q *Queries) CustodianOf(ctx context.Context, accountID uuid.UUID) ([]Accou
 		return nil, err
 	}
 	return items, nil
+}
+
+const decideJoinRequest = `-- name: DecideJoinRequest :exec
+UPDATE join_requests SET status = ?, rejection_reason = ? WHERE id = ?
+`
+
+type DecideJoinRequestParams struct {
+	Status          int64
+	RejectionReason string
+	ID              uuid.UUID
+}
+
+func (q *Queries) DecideJoinRequest(ctx context.Context, arg DecideJoinRequestParams) error {
+	_, err := q.exec(ctx, q.decideJoinRequestStmt, decideJoinRequest, arg.Status, arg.RejectionReason, arg.ID)
+	return err
 }
 
 const decidePermissionRequest = `-- name: DecidePermissionRequest :exec
@@ -2691,6 +2731,18 @@ func (q *Queries) IsAdmin(ctx context.Context, userID uuid.UUID) (bool, error) {
 	return is_admin, err
 }
 
+const isJoinable = `-- name: IsJoinable :one
+SELECT EXISTS (SELECT 1 FROM projects WHERE id = ? AND status IN (0, 1))
+`
+
+// Whether a project may be asked to join: it was approved, so it is active or finished (redix-api #202 R10).
+func (q *Queries) IsJoinable(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.queryRow(ctx, q.isJoinableStmt, isJoinable, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const isMember = `-- name: IsMember :one
 SELECT EXISTS (SELECT 1 FROM project_permissions WHERE project_id = ?1 AND user_id = ?2)
 `
@@ -2847,6 +2899,59 @@ func (q *Queries) ItemsOf(ctx context.Context, projectID uuid.UUID) ([]Item, err
 			&i.SortOrder,
 			&i.IsActive,
 			&i.ShowsTablePercentages,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const joinRequestWithID = `-- name: JoinRequestWithID :one
+SELECT id, project_id, user_id, asked_at, status, rejection_reason FROM join_requests WHERE id = ?
+`
+
+func (q *Queries) JoinRequestWithID(ctx context.Context, id uuid.UUID) (JoinRequest, error) {
+	row := q.queryRow(ctx, q.joinRequestWithIDStmt, joinRequestWithID, id)
+	var i JoinRequest
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.UserID,
+		&i.AskedAt,
+		&i.Status,
+		&i.RejectionReason,
+	)
+	return i, err
+}
+
+const joinRequestsOf = `-- name: JoinRequestsOf :many
+SELECT id, project_id, user_id, asked_at, status, rejection_reason FROM join_requests WHERE user_id = ? AND status IN (0, 2) ORDER BY asked_at DESC
+`
+
+// A person's join requests still to show them: the waiting and the rejected, newest first (redix-api #202 D4).
+func (q *Queries) JoinRequestsOf(ctx context.Context, userID uuid.UUID) ([]JoinRequest, error) {
+	rows, err := q.query(ctx, q.joinRequestsOfStmt, joinRequestsOf, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JoinRequest
+	for rows.Next() {
+		var i JoinRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.UserID,
+			&i.AskedAt,
+			&i.Status,
+			&i.RejectionReason,
 		); err != nil {
 			return nil, err
 		}
@@ -3270,12 +3375,14 @@ func (q *Queries) NotificationsAbout(ctx context.Context, entryID uuid.UUID) ([]
 }
 
 const notificationsOf = `-- name: NotificationsOf :many
-SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
+SELECT notifications.id, notifications.kind, notifications.project_id,
+    CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
     COALESCE(notification_entries.entry_id, '') AS entry_id, notifications.at, notifications.is_read
 FROM notifications JOIN projects ON projects.id = notifications.project_id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
 WHERE notifications.user_id = ?1
-    AND EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = ?1 AND project_permissions.project_id = notifications.project_id)
+    AND (notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected')
+        OR EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = ?1 AND project_permissions.project_id = notifications.project_id))
 ORDER BY notifications.at DESC, notifications.id DESC LIMIT ?2
 `
 
@@ -3294,7 +3401,8 @@ type NotificationsOfRow struct {
 	IsRead      bool
 }
 
-// What a person was told, newest first, only about the projects they still hold anything in, at most take (NotificationsEndpoints.List).
+// What a person was told, newest first, only about the projects they still hold anything in, at most take (NotificationsEndpoints.List); and a
+// rejected request to join a project, which names no project, the person never having been let in (redix-api #202 G6).
 func (q *Queries) NotificationsOf(ctx context.Context, arg NotificationsOfParams) ([]NotificationsOfRow, error) {
 	rows, err := q.query(ctx, q.notificationsOfStmt, notificationsOf, arg.UserID, arg.Take)
 	if err != nil {
@@ -4241,6 +4349,15 @@ DELETE FROM item_categories WHERE item_id = ?
 
 func (q *Queries) RemoveItemCategory(ctx context.Context, itemID uuid.UUID) error {
 	_, err := q.exec(ctx, q.removeItemCategoryStmt, removeItemCategory, itemID)
+	return err
+}
+
+const removeJoinRequest = `-- name: RemoveJoinRequest :exec
+DELETE FROM join_requests WHERE id = ?
+`
+
+func (q *Queries) RemoveJoinRequest(ctx context.Context, id uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeJoinRequestStmt, removeJoinRequest, id)
 	return err
 }
 
@@ -5644,6 +5761,92 @@ func (q *Queries) WaitingByKind(ctx context.Context, arg WaitingByKindParams) ([
 	for rows.Next() {
 		var i WaitingByKindRow
 		if err := rows.Scan(&i.Kind, &i.Entries, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const waitingJoinRequestOf = `-- name: WaitingJoinRequestOf :many
+SELECT id, project_id, user_id, asked_at, status, rejection_reason FROM join_requests WHERE project_id = ? AND user_id = ? AND status = 0
+`
+
+type WaitingJoinRequestOfParams struct {
+	ProjectID uuid.UUID
+	UserID    uuid.UUID
+}
+
+func (q *Queries) WaitingJoinRequestOf(ctx context.Context, arg WaitingJoinRequestOfParams) ([]JoinRequest, error) {
+	rows, err := q.query(ctx, q.waitingJoinRequestOfStmt, waitingJoinRequestOf, arg.ProjectID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JoinRequest
+	for rows.Next() {
+		var i JoinRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.UserID,
+			&i.AskedAt,
+			&i.Status,
+			&i.RejectionReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const waitingJoinRequests = `-- name: WaitingJoinRequests :many
+SELECT join_requests.id, join_requests.project_id, join_requests.user_id, join_requests.asked_at, join_requests.status, join_requests.rejection_reason, users.display_name, users.email, users.mobile
+FROM join_requests JOIN users ON users.id = join_requests.user_id
+WHERE join_requests.project_id = ? AND join_requests.status = 0
+ORDER BY join_requests.asked_at
+`
+
+type WaitingJoinRequestsRow struct {
+	JoinRequest JoinRequest
+	DisplayName string
+	Email       string
+	Mobile      string
+}
+
+func (q *Queries) WaitingJoinRequests(ctx context.Context, projectID uuid.UUID) ([]WaitingJoinRequestsRow, error) {
+	rows, err := q.query(ctx, q.waitingJoinRequestsStmt, waitingJoinRequests, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WaitingJoinRequestsRow
+	for rows.Next() {
+		var i WaitingJoinRequestsRow
+		if err := rows.Scan(
+			&i.JoinRequest.ID,
+			&i.JoinRequest.ProjectID,
+			&i.JoinRequest.UserID,
+			&i.JoinRequest.AskedAt,
+			&i.JoinRequest.Status,
+			&i.JoinRequest.RejectionReason,
+			&i.DisplayName,
+			&i.Email,
+			&i.Mobile,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

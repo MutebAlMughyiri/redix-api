@@ -203,3 +203,7 @@ func typedOr(typed, asking string, unit projects.Unit, p page) string {
 	}
 	return unit.Name
 }
+
+// copyProjectID puts the project's UUID on the clipboard and says so beside it (redix-api #202 R4, G8). A constant of our own, holding no
+// person's data.
+const copyProjectID = `navigator.clipboard.writeText(document.getElementById('projectInfo.projectId').textContent).then(() => { document.getElementById('projectInfo.idCopied').hidden = false })`

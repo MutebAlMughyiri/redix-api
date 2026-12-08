@@ -43,6 +43,14 @@ var requestStatuses = web.Enum{"waiting", "approved", "rejected"}
 // MarshalJSON writes the request's status by its name.
 func (s requestStatus) MarshalJSON() ([]byte, error) { return requestStatuses.Write(int64(s)) }
 
+// action is what History says was done to a request closed as s: approved or rejected.
+func (s requestStatus) action() history.Action {
+	if s == rejected {
+		return history.Reject
+	}
+	return history.Approve
+}
+
 // ReasonMaxLength is the longest reason a request or a rejection gives: the API's check, and the number the web's fields hold the browser to
 // and the app reads (redix-api #107 R8).
 const ReasonMaxLength = 500
@@ -339,11 +347,7 @@ func decide(c changes.Change, requestID uuid.UUID, status requestStatus, reason 
 	if err := c.Q.DecidePermissionRequest(c.Ctx, store.DecidePermissionRequestParams{ID: row.ID, Status: decided.Status, RejectionReason: reason}); err != nil {
 		return err
 	}
-	action := history.Approve
-	if status == rejected {
-		action = history.Reject
-	}
-	if err := made.record(action, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row), After: requestFields(decided)}); err != nil {
+	if err := made.record(status.action(), history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row), After: requestFields(decided)}); err != nil {
 		return err
 	}
 	kind := notifications.PermissionRequestApproved

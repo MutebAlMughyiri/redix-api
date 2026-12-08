@@ -78,6 +78,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.addInactiveStmt, err = db.PrepareContext(ctx, addInactive); err != nil {
 		return nil, fmt.Errorf("error preparing query AddInactive: %w", err)
 	}
+	if q.addJoinRequestStmt, err = db.PrepareContext(ctx, addJoinRequest); err != nil {
+		return nil, fmt.Errorf("error preparing query AddJoinRequest: %w", err)
+	}
 	if q.addNotificationStmt, err = db.PrepareContext(ctx, addNotification); err != nil {
 		return nil, fmt.Errorf("error preparing query AddNotification: %w", err)
 	}
@@ -191,6 +194,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.custodianOfStmt, err = db.PrepareContext(ctx, custodianOf); err != nil {
 		return nil, fmt.Errorf("error preparing query CustodianOf: %w", err)
+	}
+	if q.decideJoinRequestStmt, err = db.PrepareContext(ctx, decideJoinRequest); err != nil {
+		return nil, fmt.Errorf("error preparing query DecideJoinRequest: %w", err)
 	}
 	if q.decidePermissionRequestStmt, err = db.PrepareContext(ctx, decidePermissionRequest); err != nil {
 		return nil, fmt.Errorf("error preparing query DecidePermissionRequest: %w", err)
@@ -315,6 +321,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.isAdminStmt, err = db.PrepareContext(ctx, isAdmin); err != nil {
 		return nil, fmt.Errorf("error preparing query IsAdmin: %w", err)
 	}
+	if q.isJoinableStmt, err = db.PrepareContext(ctx, isJoinable); err != nil {
+		return nil, fmt.Errorf("error preparing query IsJoinable: %w", err)
+	}
 	if q.isMemberStmt, err = db.PrepareContext(ctx, isMember); err != nil {
 		return nil, fmt.Errorf("error preparing query IsMember: %w", err)
 	}
@@ -332,6 +341,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.itemsOfStmt, err = db.PrepareContext(ctx, itemsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ItemsOf: %w", err)
+	}
+	if q.joinRequestWithIDStmt, err = db.PrepareContext(ctx, joinRequestWithID); err != nil {
+		return nil, fmt.Errorf("error preparing query JoinRequestWithID: %w", err)
+	}
+	if q.joinRequestsOfStmt, err = db.PrepareContext(ctx, joinRequestsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query JoinRequestsOf: %w", err)
 	}
 	if q.lastCodeStmt, err = db.PrepareContext(ctx, lastCode); err != nil {
 		return nil, fmt.Errorf("error preparing query LastCode: %w", err)
@@ -512,6 +527,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.removeItemCategoryStmt, err = db.PrepareContext(ctx, removeItemCategory); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveItemCategory: %w", err)
+	}
+	if q.removeJoinRequestStmt, err = db.PrepareContext(ctx, removeJoinRequest); err != nil {
+		return nil, fmt.Errorf("error preparing query RemoveJoinRequest: %w", err)
 	}
 	if q.removeNotificationStmt, err = db.PrepareContext(ctx, removeNotification); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveNotification: %w", err)
@@ -711,6 +729,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.waitingByKindStmt, err = db.PrepareContext(ctx, waitingByKind); err != nil {
 		return nil, fmt.Errorf("error preparing query WaitingByKind: %w", err)
 	}
+	if q.waitingJoinRequestOfStmt, err = db.PrepareContext(ctx, waitingJoinRequestOf); err != nil {
+		return nil, fmt.Errorf("error preparing query WaitingJoinRequestOf: %w", err)
+	}
+	if q.waitingJoinRequestsStmt, err = db.PrepareContext(ctx, waitingJoinRequests); err != nil {
+		return nil, fmt.Errorf("error preparing query WaitingJoinRequests: %w", err)
+	}
 	if q.waitingPermissionRequestOfStmt, err = db.PrepareContext(ctx, waitingPermissionRequestOf); err != nil {
 		return nil, fmt.Errorf("error preparing query WaitingPermissionRequestOf: %w", err)
 	}
@@ -816,6 +840,11 @@ func (q *Queries) Close() error {
 	if q.addInactiveStmt != nil {
 		if cerr := q.addInactiveStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing addInactiveStmt: %w", cerr)
+		}
+	}
+	if q.addJoinRequestStmt != nil {
+		if cerr := q.addJoinRequestStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing addJoinRequestStmt: %w", cerr)
 		}
 	}
 	if q.addNotificationStmt != nil {
@@ -1006,6 +1035,11 @@ func (q *Queries) Close() error {
 	if q.custodianOfStmt != nil {
 		if cerr := q.custodianOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing custodianOfStmt: %w", cerr)
+		}
+	}
+	if q.decideJoinRequestStmt != nil {
+		if cerr := q.decideJoinRequestStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing decideJoinRequestStmt: %w", cerr)
 		}
 	}
 	if q.decidePermissionRequestStmt != nil {
@@ -1213,6 +1247,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing isAdminStmt: %w", cerr)
 		}
 	}
+	if q.isJoinableStmt != nil {
+		if cerr := q.isJoinableStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing isJoinableStmt: %w", cerr)
+		}
+	}
 	if q.isMemberStmt != nil {
 		if cerr := q.isMemberStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing isMemberStmt: %w", cerr)
@@ -1241,6 +1280,16 @@ func (q *Queries) Close() error {
 	if q.itemsOfStmt != nil {
 		if cerr := q.itemsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing itemsOfStmt: %w", cerr)
+		}
+	}
+	if q.joinRequestWithIDStmt != nil {
+		if cerr := q.joinRequestWithIDStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing joinRequestWithIDStmt: %w", cerr)
+		}
+	}
+	if q.joinRequestsOfStmt != nil {
+		if cerr := q.joinRequestsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing joinRequestsOfStmt: %w", cerr)
 		}
 	}
 	if q.lastCodeStmt != nil {
@@ -1541,6 +1590,11 @@ func (q *Queries) Close() error {
 	if q.removeItemCategoryStmt != nil {
 		if cerr := q.removeItemCategoryStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing removeItemCategoryStmt: %w", cerr)
+		}
+	}
+	if q.removeJoinRequestStmt != nil {
+		if cerr := q.removeJoinRequestStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing removeJoinRequestStmt: %w", cerr)
 		}
 	}
 	if q.removeNotificationStmt != nil {
@@ -1873,6 +1927,16 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing waitingByKindStmt: %w", cerr)
 		}
 	}
+	if q.waitingJoinRequestOfStmt != nil {
+		if cerr := q.waitingJoinRequestOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing waitingJoinRequestOfStmt: %w", cerr)
+		}
+	}
+	if q.waitingJoinRequestsStmt != nil {
+		if cerr := q.waitingJoinRequestsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing waitingJoinRequestsStmt: %w", cerr)
+		}
+	}
 	if q.waitingPermissionRequestOfStmt != nil {
 		if cerr := q.waitingPermissionRequestOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing waitingPermissionRequestOfStmt: %w", cerr)
@@ -1950,6 +2014,7 @@ type Queries struct {
 	addGoogleCodeStmt                   *sql.Stmt
 	addHistoryStmt                      *sql.Stmt
 	addInactiveStmt                     *sql.Stmt
+	addJoinRequestStmt                  *sql.Stmt
 	addNotificationStmt                 *sql.Stmt
 	addNotificationEntryStmt            *sql.Stmt
 	addPaymentMethodAccountStmt         *sql.Stmt
@@ -1988,6 +2053,7 @@ type Queries struct {
 	countEmailStmt                      *sql.Stmt
 	countTryStmt                        *sql.Stmt
 	custodianOfStmt                     *sql.Stmt
+	decideJoinRequestStmt               *sql.Stmt
 	decidePermissionRequestStmt         *sql.Stmt
 	decisionsOfStmt                     *sql.Stmt
 	defaultProjectOfStmt                *sql.Stmt
@@ -2029,12 +2095,15 @@ type Queries struct {
 	inactiveProjectsOfStmt              *sql.Stmt
 	installIsBlockedStmt                *sql.Stmt
 	isAdminStmt                         *sql.Stmt
+	isJoinableStmt                      *sql.Stmt
 	isMemberStmt                        *sql.Stmt
 	itemCategoriesOfStmt                *sql.Stmt
 	itemHasEntriesStmt                  *sql.Stmt
 	itemOfStmt                          *sql.Stmt
 	itemTotalsOfStmt                    *sql.Stmt
 	itemsOfStmt                         *sql.Stmt
+	joinRequestWithIDStmt               *sql.Stmt
+	joinRequestsOfStmt                  *sql.Stmt
 	lastCodeStmt                        *sql.Stmt
 	lastSeenInProjectStmt               *sql.Stmt
 	lastSeenOfStmt                      *sql.Stmt
@@ -2095,6 +2164,7 @@ type Queries struct {
 	removeEntryTableStmt                *sql.Stmt
 	removeInactiveStmt                  *sql.Stmt
 	removeItemCategoryStmt              *sql.Stmt
+	removeJoinRequestStmt               *sql.Stmt
 	removeNotificationStmt              *sql.Stmt
 	removeNotificationEntryStmt         *sql.Stmt
 	removePaymentMethodStmt             *sql.Stmt
@@ -2161,6 +2231,8 @@ type Queries struct {
 	usersOfProjectStmt                  *sql.Stmt
 	valuesStmt                          *sql.Stmt
 	waitingByKindStmt                   *sql.Stmt
+	waitingJoinRequestOfStmt            *sql.Stmt
+	waitingJoinRequestsStmt             *sql.Stmt
 	waitingPermissionRequestOfStmt      *sql.Stmt
 	waitingPermissionRequestsStmt       *sql.Stmt
 	wordsInStmt                         *sql.Stmt
@@ -2189,6 +2261,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		addGoogleCodeStmt:                   q.addGoogleCodeStmt,
 		addHistoryStmt:                      q.addHistoryStmt,
 		addInactiveStmt:                     q.addInactiveStmt,
+		addJoinRequestStmt:                  q.addJoinRequestStmt,
 		addNotificationStmt:                 q.addNotificationStmt,
 		addNotificationEntryStmt:            q.addNotificationEntryStmt,
 		addPaymentMethodAccountStmt:         q.addPaymentMethodAccountStmt,
@@ -2227,6 +2300,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		countEmailStmt:                      q.countEmailStmt,
 		countTryStmt:                        q.countTryStmt,
 		custodianOfStmt:                     q.custodianOfStmt,
+		decideJoinRequestStmt:               q.decideJoinRequestStmt,
 		decidePermissionRequestStmt:         q.decidePermissionRequestStmt,
 		decisionsOfStmt:                     q.decisionsOfStmt,
 		defaultProjectOfStmt:                q.defaultProjectOfStmt,
@@ -2268,12 +2342,15 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		inactiveProjectsOfStmt:              q.inactiveProjectsOfStmt,
 		installIsBlockedStmt:                q.installIsBlockedStmt,
 		isAdminStmt:                         q.isAdminStmt,
+		isJoinableStmt:                      q.isJoinableStmt,
 		isMemberStmt:                        q.isMemberStmt,
 		itemCategoriesOfStmt:                q.itemCategoriesOfStmt,
 		itemHasEntriesStmt:                  q.itemHasEntriesStmt,
 		itemOfStmt:                          q.itemOfStmt,
 		itemTotalsOfStmt:                    q.itemTotalsOfStmt,
 		itemsOfStmt:                         q.itemsOfStmt,
+		joinRequestWithIDStmt:               q.joinRequestWithIDStmt,
+		joinRequestsOfStmt:                  q.joinRequestsOfStmt,
 		lastCodeStmt:                        q.lastCodeStmt,
 		lastSeenInProjectStmt:               q.lastSeenInProjectStmt,
 		lastSeenOfStmt:                      q.lastSeenOfStmt,
@@ -2334,6 +2411,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		removeEntryTableStmt:                q.removeEntryTableStmt,
 		removeInactiveStmt:                  q.removeInactiveStmt,
 		removeItemCategoryStmt:              q.removeItemCategoryStmt,
+		removeJoinRequestStmt:               q.removeJoinRequestStmt,
 		removeNotificationStmt:              q.removeNotificationStmt,
 		removeNotificationEntryStmt:         q.removeNotificationEntryStmt,
 		removePaymentMethodStmt:             q.removePaymentMethodStmt,
@@ -2400,6 +2478,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		usersOfProjectStmt:                  q.usersOfProjectStmt,
 		valuesStmt:                          q.valuesStmt,
 		waitingByKindStmt:                   q.waitingByKindStmt,
+		waitingJoinRequestOfStmt:            q.waitingJoinRequestOfStmt,
+		waitingJoinRequestsStmt:             q.waitingJoinRequestsStmt,
 		waitingPermissionRequestOfStmt:      q.waitingPermissionRequestOfStmt,
 		waitingPermissionRequestsStmt:       q.waitingPermissionRequestsStmt,
 		wordsInStmt:                         q.wordsInStmt,

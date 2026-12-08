@@ -32,6 +32,11 @@ const (
 	PermissionRequested
 	PermissionRequestApproved
 	PermissionRequestRejected
+	// JoinRequested tells whoever manages a project's users of a request to join it waiting; JoinRequestApproved and JoinRequestRejected tell the
+	// person who asked, a rejection naming no project (redix-api #202 R14, G6).
+	JoinRequested
+	JoinRequestApproved
+	JoinRequestRejected
 )
 
 // TellManagers tells everyone who manages the users of projectID what the admin decided, at the moment at (NotificationsEndpoints.TellManagersAsync).
@@ -88,7 +93,7 @@ func told(ctx context.Context, q *store.Queries, userID, projectID uuid.UUID, ki
 }
 
 var kinds = web.Enum{"entrySubmitted", "entryApproved", "entryRejected", "projectApproved", "projectRejected", "permissionRequested",
-	"permissionRequestApproved", "permissionRequestRejected"}
+	"permissionRequestApproved", "permissionRequestRejected", "joinRequested", "joinRequestApproved", "joinRequestRejected"}
 
 // Name is the kind's name, as the API writes it and the app's words key it: notifications.entrySubmitted.
 func (k Kind) Name() string { return kinds[k] }

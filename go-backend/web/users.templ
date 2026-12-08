@@ -163,17 +163,23 @@ templ newUserPage(p page, shown newUserShown) {
 			<label id="newUser.mobile.label" for="newUser.mobile">{ p.words.Of("users.mobile") }</label>
 			<input id="newUser.mobile" name="mobile" type="tel" { mobileField()... } value={ shown.typed.Mobile }/>
 		</div>
-		<fieldset id="newUser.permissions" class="permission-ticks">
-			<legend id="newUser.permissionsHeading" class="section-title">{ p.words.Of("permissions.title") }</legend>
-			@permissionTickList(p, "newUser", permissionTicks, shown.holds, formTick)
-		</fieldset>
-		<div id="newUser.tables" hx-on:change={ templ.JSUnsafeFuncCall(tickGroups) }>
-			@tableTicks(p, p.words.Of("users.tables"), p.words.Of("users.tablesHint"), shown.tables, shown.sees, newUserTableTick)
-		</div>
+		@holdingTicks(p, "newUser", shown)
 		<span id="newUser.actions" class="details-actions">
 			<button id="newUser.submit" class="primary small" type="submit">{ p.words.Of("users.add") }</button>
 		</span>
 	</form>
+}
+
+// holdingTicks are what a person enters a project holding, as New user and a join request's approval tick it (redix-api #202 G2): the
+// permissions, «يرى المشروع» always, and the tables, every one seen to start; their ids under prefix.
+templ holdingTicks(p page, prefix string, shown newUserShown) {
+	<fieldset id={ prefix + ".permissions" } class="permission-ticks">
+		<legend id={ prefix + ".permissionsHeading" } class="section-title">{ p.words.Of("permissions.title") }</legend>
+		@permissionTickList(p, prefix, permissionTicks, shown.holds, formTick)
+	</fieldset>
+	<div id={ prefix + ".tables" } hx-on:change={ templ.JSUnsafeFuncCall(tickGroups) }>
+		@tableTicks(p, p.words.Of("users.tables"), p.words.Of("users.tablesHint"), shown.tables, shown.sees, newUserTableTick)
+	</div>
 }
 
 // permissionTickList are a project's permissions to tick as the app's PermissionTicks lists them, for New user, a person's Permissions, My

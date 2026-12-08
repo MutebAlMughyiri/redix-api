@@ -67,4 +67,5 @@ Numbered in build order; the same number in the app's documentation is the same 
 | [UC-071](use-cases/UC-071-load-a-project-file.md) | Export a project's tables to a file, and import one, which only adds | Whoever holds `ManageProjectFiles` |
 | [UC-073](use-cases/UC-073-archive-and-retrieve.md) | Archive a project to one file, every row with its files, and retrieve it over the project | Whoever holds `ManageProjectFiles` |
 | [UC-074](use-cases/UC-074-templates.md) | Retired: templates, replaced by export and import (UC-071) | - |
+| [UC-075](use-cases/UC-075-join-a-project.md) | Ask to join an existing project by its UUID; whoever manages its users lets the person in or rejects the request | Anyone signed in asks; whoever holds `ManageUsers` decides |
 | [UC-062](use-cases/UC-062-sign-out.md) | Sign out of one device | Every signed-in user |

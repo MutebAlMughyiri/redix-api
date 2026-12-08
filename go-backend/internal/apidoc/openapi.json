@@ -1805,7 +1805,10 @@
               "projectRejected",
               "permissionRequested",
               "permissionRequestApproved",
-              "permissionRequestRejected"
+              "permissionRequestRejected",
+              "joinRequested",
+              "joinRequestApproved",
+              "joinRequestRejected"
             ],
             "type": "string"
           },
@@ -2939,6 +2942,75 @@
         ],
         "type": "object"
       },
+      "users.JoinRequestView": {
+        "properties": {
+          "askedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "projectId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "rejectionReason": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "approved",
+              "rejected"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "askedAt",
+          "id",
+          "projectId",
+          "rejectionReason",
+          "status"
+        ],
+        "type": "object"
+      },
+      "users.JoinerView": {
+        "properties": {
+          "askedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mobile": {
+            "type": "string"
+          },
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "askedAt",
+          "displayName",
+          "email",
+          "id",
+          "mobile",
+          "userId"
+        ],
+        "type": "object"
+      },
       "users.NewPerson": {
         "properties": {
           "displayName": {
@@ -3064,6 +3136,28 @@
         ],
         "type": "object"
       },
+      "users.Ticks": {
+        "properties": {
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "unseenTableIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
       "users.View": {
         "properties": {
           "displayName": {
@@ -3120,6 +3214,17 @@
         },
         "required": [
           "reason"
+        ],
+        "type": "object"
+      },
+      "users.askToJoinRequest": {
+        "properties": {
+          "projectId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectId"
         ],
         "type": "object"
       },
@@ -3719,6 +3824,166 @@
         "summary": "Answers Healthy while the API runs and reaches its database, otherwise 503 Unhealthy.",
         "tags": [
           "server"
+        ]
+      }
+    },
+    "/join-requests": {
+      "post": {
+        "description": "Asks to join the project whose UUID is sent, replacing the caller's request waiting there, and tells whoever manages its users.\n\nAccess: any session.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/users.askToJoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/users.JoinRequestView"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidProjectId."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: adminNotAdded."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: noSuchProject."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: alreadyInProject."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Asks to join the project whose UUID is sent, replacing the caller's request waiting there, and tells whoever manages its users.",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/join-requests/mine": {
+      "get": {
+        "description": "Lists the caller's join requests waiting or rejected, newest first, each naming no project.\n\nAccess: any session.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/users.JoinRequestView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Lists the caller's join requests waiting or rejected, newest first, each naming no project.",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/join-requests/{requestId}": {
+      "delete": {
+        "description": "Withdraws the caller's waiting join request, or dismisses their rejected one.\n\nAccess: any session.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Withdraws the caller's waiting join request, or dismisses their rejected one.",
+        "tags": [
+          "users"
         ]
       }
     },
@@ -9363,6 +9628,209 @@
         "summary": "Changes a table: its name, its item, whether it is a contract, and the columns it ticks; a column unticked takes its values off the table's entries.",
         "tags": [
           "entries"
+        ]
+      }
+    },
+    "/projects/{projectId}/join-requests": {
+      "get": {
+        "description": "Lists the join requests waiting in the project, oldest first, each with who asks.\n\nAccess: needs the ManageUsers permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/users.JoinerView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Lists the join requests waiting in the project, oldest first, each with who asks.",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/projects/{projectId}/join-requests/{requestId}/approve": {
+      "post": {
+        "description": "Lets in the person whose join request waits, holding ReadProject and the permissions, tables and role name ticked; the person is told.\n\nAccess: needs the ManageUsers permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/users.Ticks"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidPermission, invalidRoleName, unknownTable."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: alreadyInProject."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Lets in the person whose join request waits, holding ReadProject and the permissions, tables and role name ticked; the person is told.",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/projects/{projectId}/join-requests/{requestId}/reject": {
+      "post": {
+        "description": "Rejects a waiting join request with a reason; the person is told, naming no project.\n\nAccess: needs the ManageUsers permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/users.rejectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidReason, reasonRequired."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Rejects a waiting join request with a reason; the person is told, naming no project.",
+        "tags": [
+          "users"
         ]
       }
     },

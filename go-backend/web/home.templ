@@ -160,7 +160,9 @@ templ projectMenu(p page, notice string) {
 			}
 		</div>
 	}
+	@myJoinRequests(p)
 	<a id="projects.new" class="menu-link" href="#" hx-get="/tab/registerProject" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.projects').hidePopover()">{ p.words.Of("projects.new") }</a>
+	<a id="projects.join" class="menu-link" href="#" hx-get="/tab/joinProject" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.projects').hidePopover()">{ p.words.Of("projects.join") }</a>
 }
 
 // projectMenuBeside is the project menu carried out of band beside an answer that changed the projects it lists.

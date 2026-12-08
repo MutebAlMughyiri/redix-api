@@ -21,6 +21,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
 // page is one drawing of the shell: who asks, in which language, and what its parts show.
@@ -44,6 +45,8 @@ type page struct {
 	project projects.View
 	// defaultProject is the project the caller's sign-in opens straight into, starred in their list; uuid.Nil when none is (AC-37.1).
 	defaultProject uuid.UUID
+	// joins are the caller's join requests waiting or rejected, under their projects in the project menu (redix-api #202 D4).
+	joins []users.JoinRequestView
 	// in shows the side menu and the tabs: someone is signed in.
 	in bool
 	// arriving plays the parts' motion once, in the answer to signing in (#161 R6).
@@ -138,7 +141,7 @@ func (s site) front(r *http.Request, p page) (page, error) {
 
 // projectFree are the tabs that show while no project is chosen: the person's own. Every other one shows the project list until one is
 // chosen, as the phone opens no project's screen before (findings row 374).
-var projectFree = []string{"myHistory", "notifications", "registered", "registerProject"}
+var projectFree = []string{"myHistory", "notifications", "registered", "registerProject", "joinProject"}
 
 // identify is p for caller: who they are, their projects and the one they work in. Every action starts from it and reads only what it answers
 // itself (findings row 300). The error is the database's.
@@ -152,6 +155,9 @@ func (s site) identify(r *http.Request, p page, caller access.Caller) (page, err
 		return p, err
 	}
 	if p.defaultProject, err = projects.DefaultOf(r.Context(), s.Database.Queries(), caller.UserID, caller.Access); err != nil {
+		return p, err
+	}
+	if p.joins, err = users.JoinRequestsOf(r.Context(), s.Database.Queries(), caller.UserID); err != nil {
 		return p, err
 	}
 	p.project = p.projectOf()
@@ -222,7 +228,7 @@ var (
 		{"revenue", "summary.revenue"}, {"projectHistory", "history.projectTitle"}, {"users", "users.title"},
 	}
 	foldedMenu = []menuItem{
-		{"requests", "permissionRequests.listTitle"}, {"items", "categories.items"}, {"columns", "columns.title"},
+		{"requests", "permissionRequests.listTitle"}, {"joinRequests", "joinRequests.title"}, {"items", "categories.items"}, {"columns", "columns.title"},
 		{"paymentMethods", "paymentMethods.title"}, {"projectInfo", "projectInfo.title"},
 		{"myPermissions", "permissions.mine"}, {"documents", "documents.title"}, {"vat", "vat.title"},
 	}
@@ -240,6 +246,7 @@ var menuNeeds = map[string]access.Permission{"addEntry": access.RecordEntries, "
 	"expenses": access.SeeReports, "revenue": access.SeeReports, "itemReport": access.SeeReports, "vat": access.SeeReports,
 	"periodicReport": access.SeeReports,
 	"projectHistory": access.SeeProjectHistory, "users": access.ManageUsers, "newUser": access.ManageUsers, "userPermissions": access.ManageUsers, "requests": access.ManageUsers,
+	"joinRequests": access.ManageUsers, "joinRequest": access.ManageUsers,
 	"items": access.ManageStructure, "columns": access.ManageStructure,
 	"paymentMethods": access.ManageSettings, "loadFile": access.ManageProjectFiles, "retrieve": access.ManageProjectFiles}
 
@@ -256,8 +263,8 @@ func (p page) offers(name string) bool {
 // report, from a side's item reports, and a periodic report, from Reports (#171); My history, from My account in the status bar (#172,
 // findings row 306); New user and a person's Permissions, from Users, and Ask for permissions, from My permissions (#173); Notifications, from
 // the top bar, and Registered projects, from Settings' list in My account (#175, findings row 321); Import a file and Retrieve, from More info
-// (the owner, 8 Dec 2026).
-var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}, {"loadFile", "projects.importFile"}, {"retrieve", "projects.retrieve"}}
+// (the owner, 8 Dec 2026); Access existing project, from the project menu, and a join request, from Join requests (redix-api #202).
+var pageTabs = []menuItem{{"addEntry", "entries.new"}, {"changeEntry", "entries.edit"}, {"approvalHistory", "approvals.history"}, {"registerProject", "projects.new"}, {"reconcile", "reconciliations.enterTitle"}, {"accountHistory", "accounts.history"}, {"itemReport", "contracts.item"}, {"periodicReport", "reports.periodic"}, {"myHistory", "history.myTitle"}, {"newUser", "users.new"}, {"userPermissions", "permissions.title"}, {"permissionRequest", "permissionRequests.title"}, {"notifications", "notifications.title"}, {"registered", "registered.title"}, {"loadFile", "projects.importFile"}, {"retrieve", "projects.retrieve"}, {"joinProject", "projects.join"}, {"joinRequest", "joinRequest.title"}}
 
 // contents are what each built feature's tab shows, by its item's name; an item with none stands gray until its feature is built (#161 R15).
 var contents = map[string]tab{
@@ -295,6 +302,9 @@ var contents = map[string]tab{
 	"documents":         site.documentsTab,
 	"loadFile":          site.loadFileTab,
 	"retrieve":          site.retrieveTab,
+	"joinProject":       site.joinTab,
+	"joinRequests":      site.joinRequestsTab,
+	"joinRequest":       site.joinRequestTab,
 }
 
 // tabTitle is what an open tab is called: the name of the record a record tab shows, when it names one, otherwise its page's word.

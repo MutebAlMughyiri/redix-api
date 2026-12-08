@@ -182,6 +182,15 @@ type ItemTable struct {
 	SortOrder int64
 }
 
+type JoinRequest struct {
+	ID              uuid.UUID
+	ProjectID       uuid.UUID
+	UserID          uuid.UUID
+	AskedAt         moment.Moment
+	Status          int64
+	RejectionReason string
+}
+
 type PaymentMethod struct {
 	ID        uuid.UUID
 	ProjectID uuid.UUID

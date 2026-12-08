@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"slices"
 
 	"github.com/a-h/templ"
@@ -72,21 +73,7 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := r.PostForm
-	typed := users.NewPerson{Email: form.Get("email"), DisplayName: form.Get("name"), Mobile: westernDigits(form.Get("mobile")), RoleName: form.Get("roleName")}
-	for _, name := range form["permission"] {
-		if permission, known := access.Named(name); known {
-			typed.Permissions = append(typed.Permissions, permission)
-		}
-	}
-	for _, line := range shown.tables {
-		for _, item := range line.Items {
-			for _, table := range item.Tables {
-				if !slices.Contains(form["seen"], table.ID.String()) {
-					typed.UnseenTableIDs = append(typed.UnseenTableIDs, table.ID)
-				}
-			}
-		}
-	}
+	typed := users.NewPerson{Email: form.Get("email"), DisplayName: form.Get("name"), Mobile: westernDigits(form.Get("mobile")), Ticks: ticksOf(form, shown)}
 	var created uuid.UUID
 	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
 		created, err = users.Create(c, typed)
@@ -109,6 +96,27 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 	}
 	person, _ := listed.personOf(created)
 	draw(w, r, http.StatusOK, newUserPage(p, shown), userBeside(p, person))
+}
+
+// ticksOf is what a form holding holdingTicks sends, New user's and a join request's approval (redix-api #202 G2): the role name, the permissions
+// ticked and the tables of shown left unticked (#184).
+func ticksOf(form url.Values, shown newUserShown) users.Ticks {
+	ticks := users.Ticks{RoleName: form.Get("roleName")}
+	for _, name := range form["permission"] {
+		if permission, known := access.Named(name); known {
+			ticks.Permissions = append(ticks.Permissions, permission)
+		}
+	}
+	for _, line := range shown.tables {
+		for _, item := range line.Items {
+			for _, table := range item.Tables {
+				if !slices.Contains(form["seen"], table.ID.String()) {
+					ticks.UnseenTableIDs = append(ticks.UnseenTableIDs, table.ID)
+				}
+			}
+		}
+	}
+	return ticks
 }
 
 // newUserTableTick is what a table's tick does on New user: it is sent with the form while ticked; an item's ticks its tables (tickGroups).

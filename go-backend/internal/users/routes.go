@@ -29,6 +29,7 @@ type Routes struct {
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	u := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	u.mapRequests(router, gate)
+	u.mapJoins(router, gate)
 	// Changes a person's name, mobile and email.
 	router.Handle("PUT", "/users/{userId:guid}", gate.SignedIn(u.edit))
 	// Changes the caller's own name and mobile.

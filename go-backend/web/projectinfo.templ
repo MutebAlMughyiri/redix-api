@@ -32,6 +32,11 @@ templ projectInfoPage(p page, said said) {
 			}
 		</div>
 		<div class="info-row">
+			<small id="projectInfo.projectId" class="hint" dir="ltr">{ p.project.ID.String() }</small>
+			<button id="projectInfo.copyId" class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(copyProjectID) }>{ p.words.Of("projectInfo.copyId") }</button>
+			<small id="projectInfo.idCopied" class="notice" role="status" hidden>{ p.words.Of("projectInfo.idCopied") }</small>
+		</div>
+		<div class="info-row">
 			<small id="projectInfo.details" class="hint">{ startLine(p) }</small>
 			<span id="projectInfo.status" class={ "state", p.project.Status }>{ p.words.Of(statusWord(p.project.Status)) }</span>
 		</div>
