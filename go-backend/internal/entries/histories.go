@@ -23,7 +23,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/stored"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
 )
@@ -142,20 +141,6 @@ func each[T historyLine](keep func(store.History) bool, lineOf func(store.Histor
 	}
 }
 
-// textIn is the text a line kept under name; "" when it kept none (HistoryPage.TextIn).
-func textIn(values, name string) string {
-	var kept map[string]any
-	stored.Read([]byte(values), &kept)
-	text, _ := kept[name].(string)
-	return text
-}
-
-// idIn is the id a line kept under name; uuid.Nil when it kept none (HistoryPage.IdIn).
-func idIn(values, name string) uuid.UUID {
-	id, _ := uuid.Parse(textIn(values, name))
-	return id
-}
-
 // What a line of the account history says was done (AccountHistoryKind).
 var accountKinds = web.Enum{"accountCreated", "accountChanged", "accountDisabled", "accountEnabled", "accountDeleted", "custodianChanged", "transfer",
 	"entryIn", "entryOut", "check"}
@@ -200,7 +185,7 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	}
 	names := known.accounts
 	for _, row := range deleted {
-		names[row.RecordID] = textIn(row.Before, "Name")
+		names[row.RecordID] = valuesIn(row.Before).text("Name")
 	}
 	entryOf := map[uuid.UUID]store.Entry{}
 	seenOf := func(about []store.Entry) error {
@@ -234,36 +219,32 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 			(isEntry && known.accountOf[entry.ID] == accountID) || slices.Contains(checks[row.RecordID], accountID)
 	}
 	return page(query, projectLines(c), eachAbout(c, known, seenOf, keep, func(row store.History) AccountLine {
-		line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], Kind: named{1, accountKinds}, EntryKind: kindOf(ledger.Purchase)}
+		line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], EntryKind: kindOf(ledger.Purchase)}
 		switch row.TableName {
 		case "Accounts":
-			kinds := map[string]int64{"Create": 0, "Disable": 2, "Enable": 3, "Delete": 4}
-			line.Kind.value = 1
-			if kind, found := kinds[row.Action]; found {
-				line.Kind.value = kind
+			kinds := map[string]string{"Create": "accountCreated", "Disable": "accountDisabled", "Enable": "accountEnabled", "Delete": "accountDeleted"}
+			kind, found := kinds[row.Action]
+			if !found {
+				kind = "accountChanged"
 			}
-			line.Account = names[row.RecordID]
+			line.Kind, line.Account = one(accountKinds, kind), names[row.RecordID]
 			if row.Action == "Update" {
-				line.NameWas = textIn(row.Before, "Name")
+				line.NameWas = valuesIn(row.Before).text("Name")
 			}
 		case "AccountCustodians":
-			line.Kind.value, line.Account, line.Custodian = 5, names[row.RecordID], known.authors[idIn(row.After, "UserId")]
+			line.Kind, line.Account, line.Custodian = one(accountKinds, "custodianChanged"), names[row.RecordID], known.authors[valuesIn(row.After).id("UserId")]
 		case "Transfers":
 			transfer := transferOf[row.RecordID]
-			line.Kind.value, line.Account, line.OtherAccount, line.Amount = 6, names[transfer.FromAccountID], names[transfer.ToAccountID], fixed.Counted(transfer.Amount)
+			line.Kind, line.Account, line.OtherAccount, line.Amount = one(accountKinds, "transfer"), names[transfer.FromAccountID], names[transfer.ToAccountID], fixed.Counted(transfer.Amount)
 		case "Reconciliations":
-			line.Kind.value, line.Amount = 9, checked[row.RecordID]
+			line.Kind, line.Amount = one(accountKinds, "check"), checked[row.RecordID]
 		default:
 			entry := entryOf[row.RecordID]
-			line.Kind.value = 7
+			line.Kind = one(accountKinds, "entryIn")
 			if ledger.Signed(entry.Kind, fixed.Counted(entry.Amount)).Number() < 0 {
-				line.Kind.value = 8
+				line.Kind = one(accountKinds, "entryOut")
 			}
-			amount := entry.Amount
-			if amount < 0 {
-				amount = -amount
-			}
-			line.Account, line.Amount, line.EntryKind = names[known.accountOf[entry.ID]], fixed.Counted(amount), kindOf(entry.Kind)
+			line.Account, line.Amount, line.EntryKind = names[known.accountOf[entry.ID]], fixed.Counted(max(entry.Amount, -entry.Amount)), kindOf(entry.Kind)
 		}
 		return line
 	}))

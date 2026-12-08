@@ -121,7 +121,7 @@ func save(c changes.Change, before, after store.PaymentMethod) error {
 		func() error { return c.Q.SavePaymentMethod(c.Ctx, store.SavePaymentMethodParams(after)) })
 }
 
-// add adds a payment method as AddPaymentMethod does, paying from the accounts its dialog ticked.
+// add adds a payment method as CreatePaymentMethod does, paying from the accounts its dialog ticked.
 func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request methodRequest
 	if web.Read(w, r, &request) {
@@ -132,21 +132,15 @@ func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller
 	}
 }
 
-// CreatePaymentMethod adds the payment method typed as name, paying from the accounts from names, as add does: invalidName for a name not 1 to
-// 100 letters, then the refusals of AddPaymentMethod. The rule both doors call, the app's route and the web's New payment method (redix-api
-// #174).
+// CreatePaymentMethod adds the payment method typed as name at the end of the change's project's list (PaymentMethodsEndpoints.AddAsync),
+// paying from the accounts from names, or every account of the project when it names none: invalidName for a name not 1 to 100 letters, then
+// the refusals of setPaysFrom. The one way a payment method is added: the app's route, the web's New payment method (redix-api #174) and a
+// project file's load.
 func CreatePaymentMethod(c changes.Change, name string, from PaysFrom) (uuid.UUID, error) {
 	named, ok := naming.Named(name)
 	if !ok {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, naming.Invalid)
 	}
-	return AddPaymentMethod(c, named, from)
-}
-
-// AddPaymentMethod adds the payment method named name at the end of the change's project's list (PaymentMethodsEndpoints.AddAsync), paying from
-// the accounts from names, or every account of the project when it names none: the one way a payment method is added, by hand or by a project
-// file's load.
-func AddPaymentMethod(c changes.Change, name string, from PaysFrom) (uuid.UUID, error) {
 	methods, err := c.Q.PaymentMethodsOf(c.Ctx, c.ProjectID)
 	if err != nil {
 		return uuid.Nil, err
@@ -155,7 +149,7 @@ func AddPaymentMethod(c changes.Change, name string, from PaysFrom) (uuid.UUID, 
 	for _, method := range methods {
 		place = max(place, method.SortOrder+1)
 	}
-	method := store.PaymentMethod{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Name: name, SortOrder: place, IsActive: true}
+	method := store.PaymentMethod{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Name: named, SortOrder: place, IsActive: true}
 	if err := save(c, store.PaymentMethod{}, method); err != nil {
 		return uuid.Nil, err
 	}
@@ -187,7 +181,7 @@ func setPaysFrom(c changes.Change, methodID uuid.UUID, from PaysFrom, isNew bool
 		if len(from.ids) == 0 && len(held) > 0 {
 			return changes.Refuse(http.StatusBadRequest, "paysFromNothing")
 		}
-		wanted = slices.Compact(slices.SortedFunc(slices.Values(from.ids), func(a, b uuid.UUID) int { return compareIDs(a, b) }))
+		wanted = slices.Compact(slices.SortedFunc(slices.Values(from.ids), compareIDs))
 		for _, id := range wanted {
 			if !slices.Contains(held, id) {
 				return changes.Refuse(http.StatusBadRequest, "unknownAccount")

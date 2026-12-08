@@ -50,12 +50,13 @@ func (s site) periodicFile(w http.ResponseWriter, r *http.Request) {
 	case !found:
 		http.NotFound(w, r)
 	default:
-		web.SendFile(w, reports.ContentTypeOf(isPdf), reports.PeriodicFileName(number, isPdf), file)
+		contentType, _ := reports.FileType(isPdf)
+		web.SendFile(w, contentType, reports.PeriodicFileName(number, isPdf), file)
 	}
 }
 
 // reportFile hands an item's report, or a contract's, as a PDF or a workbook, through the rules the app's routes answer (entries.ItemReportIn,
-// entries.ContractReportOf, reports.ReportPdfOf, reports.ReportWorkbookOf). 403 without GenerateReports; 404 for one the caller may not see.
+// entries.ContractReportOf, reports.ReportFileOf). 403 without GenerateReports; 404 for one the caller may not see.
 func (s site) reportFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.filing(w, r)
 	if !ok {
@@ -69,10 +70,10 @@ func (s site) reportFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	report, err := reportOf(c, id)
+	isPdf := r.PathValue("format") == "pdf"
 	var file []byte
-	var contentType, extension string
 	if err == nil {
-		file, contentType, extension, err = reports.ReportFileOf(r, c, s.Typst, s.Links, report, r.PathValue("format") == "pdf")
+		file, err = reports.ReportFileOf(r, c, s.Typst, s.Links, report, isPdf)
 	}
 	if refused := (changes.Refusal{}); errors.As(err, &refused) && refused.Status == http.StatusNotFound {
 		http.NotFound(w, r)
@@ -82,6 +83,7 @@ func (s site) reportFile(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 		return
 	}
+	contentType, extension := reports.FileType(isPdf)
 	web.SendFile(w, contentType, r.PathValue("kind")+extension, file)
 }
 

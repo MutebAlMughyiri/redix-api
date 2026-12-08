@@ -138,7 +138,7 @@ func (s site) keepTick(w http.ResponseWriter, r *http.Request, act func(c change
 		forbidden(w)
 		return
 	}
-	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+	err = s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
 		return act(c, userID, r.PostForm.Get("held") == "on")
 	})
 	if errors.Is(err, changes.NotFound) {

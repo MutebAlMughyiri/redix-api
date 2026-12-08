@@ -90,6 +90,15 @@ type Request struct {
 	EnteredAt moment.Moment `json:"enteredAt,omitzero"`
 }
 
+// ContractPayment is how much r counts toward its contract: its amount as its movement keeps it, nothing for a payment outside the contract
+// (BR-04): what a contract's payment answers once recorded, and what Add entry's form shows while it is typed.
+func (r Request) ContractPayment() fixed.Total {
+	if r.IsOutsideContract {
+		return fixed.Total{}
+	}
+	return r.Movement.Kept(r.Amount.Total())
+}
+
 // kept is the column values that hold something, trimmed, in the order typed (EntryRequest.ColumnValuesKept).
 func (r Request) kept() web.Ordered {
 	values := web.Ordered{Values: map[string]string{}}

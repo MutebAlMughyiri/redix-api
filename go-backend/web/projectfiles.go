@@ -75,7 +75,7 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
 		answer.refusal = "documents.fileRequired"
 	case !p.finished():
 		var done projectfile.Loaded
-		done, err = projectfile.Import(r.Context(), changes.Writer{Database: s.Database, Clock: s.Clock}, p.project.ID, p.caller, content, answer.asks)
+		done, err = projectfile.Import(r.Context(), s.writer(), p.project.ID, p.caller, content, answer.asks)
 		refused, _ := errors.AsType[changes.Refusal](err)
 		if answer.refusal, err = refusalOf("projects.loadFile", err); err != nil {
 			failed(w)
@@ -157,7 +157,7 @@ func (s site) archiveFile(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	content, projectName, err := archive.Take(r.Context(), changes.Writer{Database: s.Database, Clock: s.Clock}, p.project.ID, p.caller)
+	content, projectName, err := archive.Take(r.Context(), s.writer(), p.project.ID, p.caller)
 	if err != nil {
 		failed(w)
 		return
@@ -196,7 +196,7 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		answer.refusal = "documents.fileRequired"
 	case !p.finished():
-		answer.preview, err = archive.Retrieve(r.Context(), changes.Writer{Database: s.Database, Clock: s.Clock}, p.project.ID, p.caller, content, preview)
+		answer.preview, err = archive.Retrieve(r.Context(), s.writer(), p.project.ID, p.caller, content, preview)
 		refused, _ := errors.AsType[changes.Refusal](err)
 		if answer.refusal, err = refusalOf("projects.retrieve", err); err != nil {
 			failed(w)

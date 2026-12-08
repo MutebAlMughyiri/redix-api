@@ -21,3 +21,10 @@ templ searchToggle(p page, id, path string) {
 		<span id={ id + ".arrow" } class="arrow" aria-hidden="true">{ arrow }</span>
 	</button>
 }
+
+// searchField is a list's search, in its filters' form: the mark that keeps the search open while the form answers, then the field asking to
+// search in the list titled by titleKey, holding text and focused as the search opens (#180). id is the list's own, as its page's ids start.
+templ searchField(p page, id, titleKey, text string) {
+	<input id={ id + ".searchOn" } type="hidden" name="search" value="on"/>
+	<input id={ id + ".search" } class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of(titleKey)) } aria-label={ p.words.Of("common.searchIn", p.words.Of(titleKey)) } value={ text }/>
+}

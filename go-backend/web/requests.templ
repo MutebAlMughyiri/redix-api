@@ -21,8 +21,7 @@ templ myPermissionsPage(p page, shown myPermissionsShown) {
 	</div>
 	if p.searching {
 		<form id="myPermissions.filters" class="filters" hx-get="/tab/myPermissions" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			<input id="myPermissions.searchOn" type="hidden" name="search" value="on"/>
-			<input id="myPermissions.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("permissions.mine")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("permissions.mine")) } value={ shown.text }/>
+			@searchField(p, "myPermissions", "permissions.mine", shown.text)
 		</form>
 	}
 	<div id="myPermissions.page" class="entry-form">

@@ -41,7 +41,7 @@ An account belongs to one project (BR-33). Its type is set when it is added and 
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Findings row 357: the accounts an entry may name have one owner, the picker's and recording's: an active one the person holds, any active one with `ChargeAnyAccount`, any active one for revenue; `GET /accounts/offered` lists an expense's, the web's Add entry a revenue's too | `accounts.Offered`, `accounts.ListOf`, `entries.refusalOfPayment` | `web. |
+| Findings row 357: the accounts an entry may name have one owner, the picker's and recording's: an active one the person holds, any active one with `ChargeAnyAccount`, any active one for revenue; `GET /accounts/offered` lists an expense's, the web's Add entry a revenue's too | `accounts.Offered`, `accounts.ListOf`, `entries.refusalOfAccount` | `web. |
 | An edit is `PUT` on the account's own route, and a `POST` to it answers `405` and changes nothing (redix-api #98) | the router | `ManageAccountsAndCashCustodiesTest.anEditIsPutAndAPostToItIsRefused` |
 | A delete is `DELETE` on the account's own route; the old `POST …/delete` is gone (redix-api #98) | the router | `ManageAccountsAndCashCustodiesTest.aDeleteIsDeleteAndTheOldDeleteRouteIsGone` |
 | A bank account is added, holding nothing until an entry or a transfer moves money into it | `accounts.Routes.add` | `ManageAccountsAndCashCustodiesTest.financeAddsABankAccountWithItsOpeningBalance`, `ManageAccountsAndCashCustodiesTest.financeAddsACashCustodyHeldBySomeoneInTheProject`, `ManageAccountsAndCashCustodiesTest.aBankAccountMayHaveACustodian`, `ManageAccountsAndCashCustodiesTest.banksComeFirstThenInTheOrderTheyWereAdded` |
@@ -104,7 +104,7 @@ The web's Accounts is the app's screen in the shell. Its card is the last count 
 
 | What | Use case |
 | --- | --- |
-| An entry refusing an account its creator may not spend from, through `entries.refusalOfPayment` | The purchase and contractor payment entry use cases |
+| An entry refusing an account its creator may not spend from, through `entries.refusalOfAccount` | The purchase and contractor payment entry use cases |
 | A balance that moves with approved entries, in `Account.Balance` | The same |
 | Reconciliation, which the canvas draws on the same screen; custody top-ups were removed on 8 Nov 2026, and transfers came back on 10 Nov (redix-app #89 R3) | UC-040 |
 | A partner's pocket, a third type of account | Retired by redix-api #99: someone paying with their own money puts it in «رأس المال» first (redix-api #96, D27), so no account holds it |

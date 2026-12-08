@@ -123,40 +123,13 @@ type describeEntryRequest struct {
 	Description string `json:"description"`
 }
 
-// describe changes an entry's description, allowed even once it is approved (AC-50.2, BR-11): notYourEntry (403), invalidDescription (400).
-// The entry is read again inside the change, so an approval made meanwhile is kept. Its line is written even when nothing changed, as
-// .NET's AddHistory wrote it.
+// describe changes an entry's description through describeEntry (UC-033).
 func (s Routes) describe(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var typed describeEntryRequest
-	if !web.Read(w, r, &typed) {
-		return
+	if web.Read(w, r, &typed) {
+		entryID := web.ID(r, "entryId")
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return describeEntry(c, caller, entryID, typed.Description) })
 	}
-	entry, found := s.entry(w, r, caller)
-	if !found {
-		return
-	}
-	if !mayHandle(entry, caller) {
-		problem.Refuse(w, r, http.StatusForbidden, "notYourEntry")
-		return
-	}
-	description := strings.TrimSpace(typed.Description)
-	if tooLong(description, DescriptionMaxLength) {
-		problem.Refuse(w, r, http.StatusBadRequest, "invalidDescription")
-		return
-	}
-	s.writer.Done(w, r, caller, func(c changes.Change) error {
-		current, err := seenEntry(c, caller, entry.ID)
-		if err != nil {
-			return err
-		}
-		after := current
-		after.Description = description
-		if err := c.Q.SaveEntry(c.Ctx, store.SaveEntryParams(after)); err != nil {
-			return err
-		}
-		was, is := history.Changed(fields(current), fields(after))
-		return c.Record(history.Update, "Entries", current.ID, was, is)
-	})
 }
 
 // delete deletes an entry (UC-033): one never approved goes with all it holds, for whoever deletes entries, with the refusals of a change; an
@@ -328,7 +301,7 @@ func (s Routes) pending(w http.ResponseWriter, r *http.Request, caller access.Ca
 // entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report,
 // each with the keys of the columns it ticks, which its entry is asked (redix-api #196 R3).
 func (s Routes) entryTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := Offered(changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}, caller.Access)
+	views, err := Offered(changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access})
 	if err != nil {
 		problem.Status(w, r, http.StatusInternalServerError)
 		return
@@ -339,8 +312,8 @@ func (s Routes) entryTables(w http.ResponseWriter, r *http.Request, caller acces
 // itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with the
 // columns it ticks and how many approved entries it holds. 404 for an item the project does not hold.
 func (s Routes) itemTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}
-	views, err := ItemTablesOf(c, web.ID(r, "itemId"), caller.Access)
+	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
+	views, err := ItemTablesOf(c, web.ID(r, "itemId"))
 	if !changes.Answered(w, r, err) {
 		web.JSON(w, r, http.StatusOK, views)
 	}

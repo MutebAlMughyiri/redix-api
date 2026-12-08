@@ -162,12 +162,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 		}
 	</dl>
 	<p id="entry.enteredBy" class="hint details-foot">{ p.words.Of("entries.enteredBy", row.AuthorName) }</p>
-	if shown.notice != "" {
-		<p id="entry.notice" class="notice details-say" role="status">{ p.words.Of(shown.notice) }</p>
-	}
-	if shown.refusal != "" {
-		<p id="entry.refusal" class="refusal details-say" role="alert">{ p.words.Of(shown.refusal) }</p>
-	}
+	@panelSaid(p, "entry", shown)
 	if shown.asking == "reject" && row.Status.Name() == "pendingApproval" && p.mayApprove() {
 		@rejectForm(p, row)
 	} else if shown.asking == "remove" && p.mayRemove(row) {
@@ -190,9 +185,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 // rowBeside's is.
 templ entryGone(p page, entryID uuid.UUID, shown said) {
 	@panelHead(p, "entry", p.words.Of(shown.notice))
-	if shown.refusal != "" {
-		<p id="entry.refusal" class="details-say refusal" role="alert">{ p.words.Of(shown.refusal) }</p>
-	}
+	@panelSaid(p, "entry", said{refusal: shown.refusal})
 	<template><tr id={ p.rowID(entryID) } hx-swap-oob="delete"></tr></template>
 }
 

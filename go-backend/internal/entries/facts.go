@@ -87,7 +87,6 @@ func namesOf(c changes.Change) (facts, error) {
 	f.places, f.files = map[uuid.UUID]store.EntryTable{}, map[uuid.UUID][]store.EntryFilesOfRow{}
 	f.tables, f.items = map[uuid.UUID]structure.Table{}, map[uuid.UUID]structure.Item{}
 	f.accounts, f.paymentMethods, f.suppliers = map[uuid.UUID]string{}, map[uuid.UUID]string{}, map[uuid.UUID]store.Supplier{}
-	f.authors = map[uuid.UUID]string{}
 	f.waitingOut = map[uuid.UUID]fixed.Total{}
 	items, err := structure.ItemsOf(ctx, q, projectID)
 	if err != nil {
@@ -120,14 +119,8 @@ func namesOf(c changes.Change) (facts, error) {
 	for _, row := range suppliers {
 		f.suppliers[row.ID] = row
 	}
-	names, err := q.UserNames(ctx)
-	if err != nil {
-		return f, err
-	}
-	for _, row := range names {
-		f.authors[row.ID] = row.DisplayName
-	}
-	return f, nil
+	f.authors, err = peopleNames(ctx, q)
+	return f, err
 }
 
 // readEntries adds to f the own facts of entries - their tables, their links and files - named in one JSON list (#87). An entry read again

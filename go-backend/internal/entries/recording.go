@@ -186,7 +186,7 @@ type Recorder struct {
 
 // RecorderOf is a Recorder of c's change, the tables its actor is offered read now. The error is the database's.
 func RecorderOf(c changes.Change) (Recorder, error) {
-	tables, err := offered(c, c.Access)
+	tables, err := offered(c)
 	return Recorder{c: c, tables: tables}, err
 }
 
@@ -215,7 +215,7 @@ func AskedColumns(c changes.Change, itemID, tableID uuid.UUID) ([]structure.Colu
 
 // tableOf is the table typed goes into, among those the actor is offered: unknownTable (400) for any other.
 func tableOf(c changes.Change, typed Request) (table, error) {
-	tables, err := offered(c, c.Access)
+	tables, err := offered(c)
 	if err != nil {
 		return table{}, err
 	}
@@ -233,7 +233,7 @@ func tableAmong(tables []table, typed Request) (table, error) {
 
 // entryOf is typed as an entry of t, refused as refusal says, with the amount it comes to; editing is the entry it replaces, uuid.Nil for none.
 func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store.Entry, fixed.Total, error) {
-	if err := refusal(c, typed, t, c.Access, editing); err != nil {
+	if err := refusal(c, typed, t, editing); err != nil {
 		return store.Entry{}, fixed.Total{}, err
 	}
 	amount := typed.Movement.Kept(typed.Amount.Total())
@@ -250,8 +250,8 @@ func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store
 // unknownPaymentMethod, accountNotOffered, accountNotForMethod, unknownAttachment; what was typed - invalidDescription, movementNeeded (R47),
 // deductionNeedsDescription, invalidAmount for one not above zero (R48); the date, invalidDate (BR-12); unknownSupplier; the columns - unknownColumn, invalidColumnValue, requiredColumnMissing on sending
 // (FR-41); and invoiceAlreadyAttached (409) for a file on another entry (BR-22). Each names its column, "" for none.
-func refusal(c changes.Change, typed Request, t table, held access.Access, editing uuid.UUID) error {
-	code, err := refusalOfPayment(c, typed, t, held)
+func refusal(c changes.Change, typed Request, t table, editing uuid.UUID) error {
+	code, err := refusalOfFacts(c, typed, t)
 	if err != nil {
 		return err
 	}
@@ -268,7 +268,7 @@ func refusal(c changes.Change, typed Request, t table, held access.Access, editi
 		}
 	}
 	if code == "" {
-		if code, err = refusalOfSupplier(c, typed, held); err != nil {
+		if code, err = refusalOfSupplier(c, typed); err != nil {
 			return err
 		}
 	}
@@ -288,14 +288,16 @@ func refusal(c changes.Change, typed Request, t table, held access.Access, editi
 	return refusedOver(http.StatusConflict, "invoiceAlreadyAttached", "")
 }
 
-func refusalOfPayment(c changes.Change, typed Request, t table, held access.Access) (string, error) {
+// refusalOfFacts is why typed names what t or the project does not hold, the first of refusal's facts: unknownColumn for a column t does not ask
+// (R8, G10), then the payment method's (refusalOfMethod), the account's (refusalOfAccount), and unknownAttachment for a file the project lacks.
+func refusalOfFacts(c changes.Change, typed Request, t table) (string, error) {
 	if typed.givesMoreThan(t.columns) {
 		return "unknownColumn", nil
 	}
 	if code, err := refusalOfMethod(c, typed); code != "" || err != nil {
 		return code, err
 	}
-	if code, err := refusalOfAccount(c, typed, t, held); code != "" || err != nil {
+	if code, err := refusalOfAccount(c, typed, t); code != "" || err != nil {
 		return code, err
 	}
 	if typed.AttachmentID == uuid.Nil {
@@ -324,7 +326,7 @@ func refusalOfMethod(c changes.Change, typed Request) (string, error) {
 
 // refusalOfAccount is accountNotOffered for an account named that the actor may not move money in, and accountNotForMethod for one the method named
 // does not pay from; naming none is no refusal (R8).
-func refusalOfAccount(c changes.Change, typed Request, t table, held access.Access) (string, error) {
+func refusalOfAccount(c changes.Change, typed Request, t table) (string, error) {
 	if typed.AccountID == uuid.Nil {
 		return "", nil
 	}
@@ -332,7 +334,7 @@ func refusalOfAccount(c changes.Change, typed Request, t table, held access.Acce
 	if err != nil {
 		return "", err
 	}
-	chargesAny, offering := held.Holds(c.ProjectID, access.ChargeAnyAccount), accounts.ForExpense
+	chargesAny, offering := c.Access.Holds(c.ProjectID, access.ChargeAnyAccount), accounts.ForExpense
 	if t.isRevenue() {
 		offering = accounts.ForRevenue
 	}
@@ -353,17 +355,19 @@ func refusalOfAccount(c changes.Change, typed Request, t table, held access.Acce
 
 // refusalOfSupplier is unknownSupplier for a supplier named that the caller may not use, as the suppliers' own rule says (suppliers.MayName, BR-19,
 // findings row 356); naming none is no refusal (redix-api #129).
-func refusalOfSupplier(c changes.Change, typed Request, held access.Access) (string, error) {
+func refusalOfSupplier(c changes.Change, typed Request) (string, error) {
 	if typed.SupplierID == uuid.Nil {
 		return "", nil
 	}
-	mayName, err := suppliers.MayName(c.Ctx, c.Q, c.ProjectID, typed.SupplierID, c.Actor, held)
+	mayName, err := suppliers.MayName(c.Ctx, c.Q, c.ProjectID, typed.SupplierID, c.Actor, c.Access)
 	if err != nil || mayName {
 		return "", err
 	}
 	return "unknownSupplier", nil
 }
 
+// refusalOfTyped is why what was typed into t cannot be kept, the second of refusal's checks: invalidDescription, movementNeeded (R47),
+// deductionNeedsDescription for an expense taken out with no description, and invalidAmount for one not above zero (R48).
 func refusalOfTyped(typed Request, t table) string {
 	description := typed.description()
 	if tooLong(description, DescriptionMaxLength) {

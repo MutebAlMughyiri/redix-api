@@ -25,8 +25,7 @@ templ usersList(p page, shown usersShown) {
 	</div>
 	if p.searching {
 		<form id="users.filters" class="filters" hx-get="/tab/users" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			<input id="users.searchOn" type="hidden" name="search" value="on"/>
-			<input id="users.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("users.title")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("users.title")) } value={ shown.text }/>
+			@searchField(p, "users", "users.title", shown.text)
 		</form>
 	}
 	if len(shown.shown()) == 0 {
@@ -86,9 +85,7 @@ templ userPanel(p page, person users.View, said said) {
 		<dd id="user.email">{ person.Email }</dd>
 	</dl>
 	<p id="user.permissionsLine" class="hint details-foot">{ permissionCount(p, person) }</p>
-	if said.refusal != "" {
-		<p id="user.refusal" class="refusal details-say" role="alert">{ p.words.Of(said.refusal) }</p>
-	}
+	@panelSaid(p, "user", said)
 	if said.asking == "disable" && !heldHere(person).IsInactive {
 		<div id="user.ask" class="details-say ask">
 			<span id="user.askQuestion">{ p.words.Of("users.disableQuestion") + " " + p.words.Of("users.disableExplain") }</span>

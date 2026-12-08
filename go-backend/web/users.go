@@ -156,7 +156,7 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	typed := userTyped{name: r.PostFormValue("name"), mobile: westernDigits(r.PostFormValue("mobile")), email: r.PostFormValue("email"), roleName: r.PostFormValue("roleName")}
-	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
+	err = s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
 		switch action {
 		case "edit":
 			was := userTypedOf(person)

@@ -56,7 +56,7 @@ func (s site) askToJoin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	typed := r.PostFormValue("projectId")
-	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error {
+	err := s.writer().Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error {
 		_, err := users.AskToJoin(c, typed)
 		return err
 	})
@@ -83,7 +83,7 @@ func (s site) removeJoinRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	requestID, _ := uuid.Parse(r.PathValue("id"))
-	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error {
+	err := s.writer().Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error {
 		return users.RemoveJoinRequest(c, requestID)
 	})
 	if _, err = refusalOf("joinProject", err); err == nil {
@@ -192,7 +192,7 @@ func (s site) approveJoin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ticks := ticksOf(r.PostForm, shown.ticks)
-	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+	err := s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
 		return users.ApproveJoin(c, shown.joiner.ID, ticks)
 	})
 	refusal, err := refusalOf("users", err)
@@ -223,7 +223,7 @@ func (s site) rejectJoin(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+	err := s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
 		return users.RejectJoin(c, shown.joiner.ID, r.PostFormValue("reason"))
 	})
 	refusal, err := refusalOf("permissionRequests", err)

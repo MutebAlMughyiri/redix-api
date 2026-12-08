@@ -61,8 +61,7 @@ templ projectHistoryPage(p page, shown history) {
 	</div>
 	if p.searching {
 		<form id="projectHistory.filters" class="filters" hx-get="/tab/projectHistory" hx-target="[id='web.content']" hx-trigger={ filtersTrigger }>
-			<input id="projectHistory.searchOn" type="hidden" name="search" value="on"/>
-			<input id="projectHistory.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("history.projectTitle")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("history.projectTitle")) } value={ shown.query.Get("text") }/>
+			@searchField(p, "projectHistory", "history.projectTitle", shown.query.Get("text"))
 			@filterPanel(p, "projectHistory.filter", active(shown.kindFilter(p, projectAreas).on(p), shown.personFilter(p).on(p))) {
 				@historyKind(p, shown, projectAreas)
 				@historyPerson(p, shown)
@@ -83,8 +82,7 @@ templ myHistoryPage(p page, shown history) {
 	</div>
 	if p.searching {
 		<form id="myHistory.filters" class="filters" hx-get="/tab/myHistory" hx-target="[id='web.content']" hx-trigger={ filtersTrigger }>
-			<input id="myHistory.searchOn" type="hidden" name="search" value="on"/>
-			<input id="myHistory.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("history.myTitle")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("history.myTitle")) } value={ shown.query.Get("text") }/>
+			@searchField(p, "myHistory", "history.myTitle", shown.query.Get("text"))
 			@filterPanel(p, "myHistory.filter", active(shown.kindFilter(p, loginAreas).on(p))) {
 				@historyKind(p, shown, loginAreas)
 			}

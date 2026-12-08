@@ -232,14 +232,14 @@ templ contractFigures(p page, form entryForm) {
 				<dd id="addEntry.value" class="money">{ statement.Money(form.contract.Value) }</dd>
 			}
 			<dt id="addEntry.paid.label">{ p.words.Of("contracts.paid") }</dt>
-			<dd id="addEntry.paid" class="money">{ statement.Money(form.standing.Paid.Number()) }</dd>
+			<dd id="addEntry.paid" class="money">{ money(form.standing.Paid) }</dd>
 			if !contracts.HasNoValue(form.contract) {
 				<dt id="addEntry.remaining.label">{ p.words.Of("contractorPayments.remainingAfter") }</dt>
-				<dd id="addEntry.remaining" class={ "money", templ.KV("refused", form.standing.IsOverrun) }>{ statement.Money(form.standing.RemainingAfter.Number()) }</dd>
+				<dd id="addEntry.remaining" class={ "money", templ.KV("refused", form.standing.IsOverrun) }>{ money(form.standing.RemainingAfter) }</dd>
 			}
 		</dl>
 		if form.standing.Pending.Number() != 0 {
-			<p id="addEntry.pending" class="hint">{ p.words.Of("contracts.pending") + " " + statement.Money(form.standing.Pending.Number()) }</p>
+			<p id="addEntry.pending" class="hint">{ p.words.Of("contracts.pending") + " " + money(form.standing.Pending) }</p>
 		}
 		if !contracts.HasNoValue(form.contract) {
 			<progress id="addEntry.progress" class="bar" max="100" value={ form.progress() }></progress>

@@ -175,25 +175,21 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	refusal := ""
-	if p.finished() {
-		refusal = "suppliers.projectFinished"
-	} else {
-		supplierID := supplier.ID
-		err = s.change(r, p, func(c changes.Change) error {
-			if known {
-				return act(c, supplierID, typed)
-			}
-			added, err := suppliers.Add(c, typed.request())
-			supplierID = added.ID
-			return err
-		})
-		if refusal, err = refusalOf("suppliers", err); err != nil {
-			failed(w)
-			return
+	supplierID := supplier.ID
+	err = s.change(r, p, func(c changes.Change) error {
+		if known {
+			return act(c, supplierID, typed)
 		}
-		supplier.ID = supplierID
+		added, err := suppliers.Add(c, typed.request())
+		supplierID = added.ID
+		return err
+	})
+	refusal, err := refusalOf("suppliers", err)
+	if err != nil {
+		failed(w)
+		return
 	}
+	supplier.ID = supplierID
 	if refusal != "" && (action == "" || action == "edit") {
 		supplierFormOf(w, r, p, supplier, typed, refusal)
 		return

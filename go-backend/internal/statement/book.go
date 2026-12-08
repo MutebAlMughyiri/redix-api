@@ -9,6 +9,7 @@ package statement
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -206,7 +207,7 @@ func (s *Worksheet) writeTo(file *excelize.File, styles map[look]int, plain bool
 	rightToLeft := true
 	errs := []error{file.SetSheetView(s.Name, -1, &excelize.ViewOptions{RightToLeft: &rightToLeft})}
 	for column, width := range s.widths {
-		letter, _ := excelize.ColumnNumberToName(column)
+		letter := ColumnLetter(column)
 		errs = append(errs, file.SetColWidth(s.Name, letter, letter, width))
 	}
 	for _, cell := range s.cells {
@@ -236,12 +237,7 @@ func (s *Worksheet) writeTo(file *excelize.File, styles map[look]int, plain bool
 	if s.hidden {
 		errs = append(errs, file.SetSheetVisible(s.Name, false))
 	}
-	for _, err := range errs {
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // Address is the A1 address of row and column.

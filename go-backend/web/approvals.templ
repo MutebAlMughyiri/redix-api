@@ -30,8 +30,7 @@ templ approvalsList(p page, shown approvals) {
 				hx-target="[id='web.content']"
 				hx-trigger={ filtersTrigger }
 			>
-				<input id="approvals.searchOn" type="hidden" name="search" value="on"/>
-				<input id="approvals.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("approvals.title")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("approvals.title")) } value={ shown.text }/>
+				@searchField(p, "approvals", "approvals.title", shown.text)
 				@filterPanel(p, "approvals.filter", active(shown.kindFilter(p).on(p))) {
 					@filterGroup(p, shown.kindFilter(p))
 				}
@@ -72,7 +71,7 @@ templ approvalsList(p page, shown approvals) {
 											<small id={ "approvals.supplier." + entry.ID.String() } class="hint">{ entry.SupplierName }</small>
 										}
 										if entry.AccountShortBy.Number() > 0 {
-											<small id={ "approvals.short." + entry.ID.String() } class="short">{ p.words.Of("approvals.accountShort", entry.AccountName, statement.Money(entry.AccountBalance.Number()), statement.Money(entry.AccountWaiting.Number()), statement.Money(entry.AccountShortBy.Number())) }</small>
+											<small id={ "approvals.short." + entry.ID.String() } class="short">{ p.words.Of("approvals.accountShort", entry.AccountName, money(entry.AccountBalance), money(entry.AccountWaiting), money(entry.AccountShortBy)) }</small>
 										}
 										if shown.failed[entry.ID] != "" {
 											<small id={ "approvals.failed." + entry.ID.String() } class="short">{ p.words.Of(shown.failed[entry.ID]) }</small>
@@ -107,8 +106,7 @@ templ approvalHistoryPage(p page, history history) {
 			hx-target="[id='web.content']"
 			hx-trigger={ filtersTrigger }
 		>
-			<input id="approvalHistory.searchOn" type="hidden" name="search" value="on"/>
-			<input id="approvalHistory.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("approvals.history")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("approvals.history")) } value={ history.query.Get("text") }/>
+			@searchField(p, "approvalHistory", "approvals.history", history.query.Get("text"))
 			@filterPanel(p, "approvalHistory.filter", active(approvalKindFilter(p, history).on(p), history.personFilter(p).on(p))) {
 				@filterGroup(p, approvalKindFilter(p, history))
 				@historyPerson(p, history)

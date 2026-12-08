@@ -101,7 +101,7 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	typed := r.PostFormValue("value")
-	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
+	err := s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
 		switch {
 		case asking == "rename":
 			return projects.RenameProject(c, typed)

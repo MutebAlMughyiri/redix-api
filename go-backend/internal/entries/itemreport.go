@@ -90,10 +90,9 @@ func amountNameOf(columns []structure.Column) string {
 }
 
 // registers is what a report's list columns choose from (ReportColumns): the project's suppliers, accounts and payment methods, a contract's two
-// places, and the two movement types by their own names.
+// places, inside then outside, and the two movement types by their own names.
 type registers struct {
 	names     map[structure.Holds][]string
-	places    [2]string
 	movements map[structure.MovementType]string
 }
 
@@ -140,9 +139,9 @@ func (g registers) valueOf(column structure.Column, entry store.Entry, known fac
 		return known.paymentMethods[given.PaymentMethodID]
 	case structure.Agreement:
 		if given.IsOutsideContract {
-			return g.places[1]
+			return g.names[structure.Agreement][1]
 		}
-		return g.places[0]
+		return g.names[structure.Agreement][0]
 	case structure.Movement:
 		return g.movements[given.Movement]
 	case structure.File:
@@ -168,7 +167,7 @@ type ItemReports struct {
 	lines               []structure.Line
 	columns             structure.Columns
 	contracts           map[uuid.UUID]store.Contract
-	g                   registers
+	registers           registers
 	money               map[uuid.UUID]contracts.Money
 }
 
@@ -206,10 +205,10 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	if err := errors.Join(err, linesErr, columnsErr, namesErr, insideErr, outsideErr, moneyErr, plusErr, minusErr); err != nil {
 		return ItemReports{}, err
 	}
-	g := registers{names: map[structure.Holds][]string{structure.Agreement: {inside, outside}, structure.Movement: {plus, minus}},
-		places: [2]string{inside, outside}, movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}}
+	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {inside, outside}, structure.Movement: {plus, minus}},
+		movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}}
 	for _, row := range names {
-		g.names[structure.Holds(row.Register)] = append(g.names[structure.Holds(row.Register)], row.Name)
+		choices.names[structure.Holds(row.Register)] = append(choices.names[structure.Holds(row.Register)], row.Name)
 	}
 	slices.SortStableFunc(all, func(a, b store.Entry) int {
 		if !a.EntryDate.Equal(b.EntryDate.Time) {
@@ -221,7 +220,7 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	for _, row := range contractRows {
 		contractOf[row.Contract.ID] = row.Contract
 	}
-	return ItemReports{c: c, known: known, approvedOldestFirst: all, newSince: newSince, lines: lines, columns: columns, contracts: contractOf, g: g,
+	return ItemReports{c: c, known: known, approvedOldestFirst: all, newSince: newSince, lines: lines, columns: columns, contracts: contractOf, registers: choices,
 		money: money}, nil
 }
 
@@ -252,14 +251,14 @@ func (r ItemReports) tableOf(table structure.Table) (TableReport, error) {
 	columns := shownIn(r.columns, table)
 	printed := printedOf(columns)
 	contract, paid := r.contracts[table.ID], r.money[table.ID].Paid
-	report := TableReport{ID: table.ID, Kind: table.Kind, Name: table.Title, Columns: r.g.viewsOf(printed), AmountName: amountNameOf(columns),
+	report := TableReport{ID: table.ID, Kind: table.Kind, Name: table.Title, Columns: r.registers.viewsOf(printed), AmountName: amountNameOf(columns),
 		Value: contract.Value, HasNoValue: table.Kind == structure.ContractTable && contracts.HasNoValue(contract), Paid: paid, Remaining: contracts.Remaining(contract, paid),
 		IsOverrun: contracts.Overrun(contract, paid)}
 	for _, entry := range r.approvedOldestFirst {
 		if r.known.tableOf(entry).ID != table.ID {
 			continue
 		}
-		values, err := r.g.valuesOf(printed, entry, r.known)
+		values, err := r.registers.valuesOf(printed, entry, r.known)
 		if err != nil {
 			return TableReport{}, err
 		}

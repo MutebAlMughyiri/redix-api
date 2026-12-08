@@ -18,22 +18,22 @@ import (
 
 // The tables an entry may be recorded on, an item's tables, and the tables a person's sight ticks (redix-api #106, #148).
 
-// offered is every table of the project whoever holds the permissions in held may enter into, in the order of the report (EntryTable.OfferedAsync):
+// offered is every table of the project whoever holds the permissions c carries may enter into, in the order of the report (EntryTable.OfferedAsync):
 // each active line's items, each with its tables in the order its sheet prints them. An expense item's named tables and active contracts are offered
 // to whoever records entries; a revenue item's tables to whoever moves money (BR-30, redix-api #109). A table unticked for
 // the person is never offered: Add entry's picker and recording both read here (#106 R10).
-func offered(c changes.Change, held access.Access) ([]table, error) {
+func offered(c changes.Change) ([]table, error) {
 	columns, err := structure.ColumnsOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
 		return nil, err
 	}
-	records, moves := held.Holds(c.ProjectID, access.RecordEntries), held.Holds(c.ProjectID, access.MoveMoney)
+	records, moves := c.Access.Holds(c.ProjectID, access.RecordEntries), c.Access.Holds(c.ProjectID, access.MoveMoney)
 	return tablesOf(c.Ctx, c.Q, c.ProjectID, columns, func(t table) bool {
 		allowed := records
 		if t.isRevenue() {
 			allowed = moves
 		}
-		return allowed && t.line.IsActive && t.item.IsActive && t.IsActive && held.Sees(c.ProjectID, t.ID)
+		return allowed && t.line.IsActive && t.item.IsActive && t.IsActive && c.Access.Sees(c.ProjectID, t.ID)
 	})
 }
 
@@ -81,10 +81,10 @@ type OfferedLine struct {
 	Items       []OfferedItem `json:"items"`
 }
 
-// Offered is every table of c's project whoever holds the permissions in held may enter into, as entryTables answers them: the rule both doors call,
+// Offered is every table of c's project whoever holds the permissions c carries may enter into, as entryTables answers them: the rule both doors call,
 // the app's route and the web's Add entry (redix-api #166). The error is the database's.
-func Offered(c changes.Change, held access.Access) ([]OfferedLine, error) {
-	tables, err := offered(c, held)
+func Offered(c changes.Change) ([]OfferedLine, error) {
+	tables, err := offered(c)
 	return linesOf(tables), err
 }
 
@@ -120,10 +120,10 @@ type ItemTableView struct {
 	Contract contracts.View `json:"contract,omitzero"`
 }
 
-// ItemTablesOf is itemID's tables in the change's project for whoever holds the permissions in held, in the order its sheet prints them, as
+// ItemTablesOf is itemID's tables in the change's project for whoever holds the permissions it carries, in the order its sheet prints them, as
 // itemTables answers them: the rule both doors call, the app's route and the web's Tables (redix-api #174). changes.NotFound for an item the project
 // does not hold; any other error is the database's.
-func ItemTablesOf(c changes.Change, itemID uuid.UUID, held access.Access) ([]ItemTableView, error) {
+func ItemTablesOf(c changes.Change, itemID uuid.UUID) ([]ItemTableView, error) {
 	item, err := structure.ItemIn(c, itemID)
 	counted, countedErr := c.Q.ApprovedEntriesByTable(c.Ctx, store.ApprovedEntriesByTableParams{ProjectID: c.ProjectID, Approved: ledger.Approved})
 	agreed, agreedErr := contracts.List(c.Ctx, c.Q, c.ProjectID)
@@ -140,7 +140,7 @@ func ItemTablesOf(c changes.Change, itemID uuid.UUID, held access.Access) ([]Ite
 	}
 	var views []ItemTableView
 	for _, view := range structure.ItemViewOf(item).Tables {
-		if held.Sees(c.ProjectID, view.ID) {
+		if c.Access.Sees(c.ProjectID, view.ID) {
 			views = append(views, ItemTableView{view, counts[view.ID], contractOf[view.ID]})
 		}
 	}

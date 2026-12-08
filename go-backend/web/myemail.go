@@ -82,7 +82,7 @@ func (s site) keepMyDetails(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, mobile := r.PostFormValue("name"), westernDigits(r.PostFormValue("mobile"))
-	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error { return users.EditMine(c, name, mobile) })
+	err := s.writer().Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error { return users.EditMine(c, name, mobile) })
 	refusal, err := refusalOf("users", err)
 	switch {
 	case err != nil:

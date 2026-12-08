@@ -22,8 +22,7 @@ templ documentsList(p page, shown documentsShown) {
 	</div>
 	if p.searching {
 		<form id="documents.filters" class="filters" hx-get="/tab/documents" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			<input id="documents.searchOn" type="hidden" name="search" value="on"/>
-			<input id="documents.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("documents.title")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("documents.title")) } value={ shown.text }/>
+			@searchField(p, "documents", "documents.title", shown.text)
 		</form>
 	}
 	if kept := shown.shown(); len(kept) == 0 {
@@ -77,12 +76,7 @@ templ documentPanel(p page, shown documentsShown, document documents.View, said 
 	}
 	<p id="document.file" class="hint">{ shown.fileLine(document) }</p>
 	@fileShown("document", document.AttachmentID.String(), document.Name, document.ContentType, "details-picture")
-	if said.notice != "" {
-		<p id="document.notice" class="notice details-say" role="status">{ p.words.Of(said.notice) }</p>
-	}
-	if said.refusal != "" {
-		<p id="document.refusal" class="refusal details-say" role="alert">{ p.words.Of(said.refusal) }</p>
-	}
+	@panelSaid(p, "document", said)
 	if said.asking == "remove" && p.mayManageProject() {
 		<form id="document.removeForm" class="details-form" hx-post={ "/document/" + document.ID.String() + "/remove" } hx-target="[id='web.details']">
 			<p id="document.removeQuestion" class="section-title">{ p.words.Of("swipe.question") }</p>

@@ -88,8 +88,7 @@ templ itemReportsPage(p page, shown itemReports) {
 	</p>
 	if p.searching {
 		<form id="itemReports.filters" class="filters" hx-get={ "/tab/" + shown.side.name } hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			<input id="itemReports.searchOn" type="hidden" name="search" value="on"/>
-			<input id="itemReports.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of(shown.side.word)) } aria-label={ p.words.Of("common.searchIn", p.words.Of(shown.side.word)) } value={ shown.text }/>
+			@searchField(p, "itemReports", shown.side.word, shown.text)
 		</form>
 	}
 	<div class="table-wrap">

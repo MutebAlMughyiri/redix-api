@@ -118,7 +118,7 @@ func (s site) itemsTab(r *http.Request, p page) (templ.Component, error) {
 // itemTables is itemID's tables as a table's popup reads them, through entries.ItemTablesOf, the rule the app's route answers. The error is the
 // database's.
 func (s site) itemTables(ctx context.Context, p page, itemID uuid.UUID) ([]entries.ItemTableView, error) {
-	tables, err := entries.ItemTablesOf(changes.Change{Ctx: ctx, Q: s.Database.Queries(), ProjectID: p.project.ID}, itemID, p.caller.Access)
+	tables, err := entries.ItemTablesOf(changes.Change{Ctx: ctx, Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access}, itemID)
 	if errors.Is(err, changes.NotFound) {
 		return nil, nil
 	}

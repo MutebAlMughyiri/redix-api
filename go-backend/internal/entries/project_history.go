@@ -557,18 +557,24 @@ type LoginLine struct {
 
 func (l LoginLine) holds(text string) bool { return spelling.Holds(text, 0, l.By, l.About) }
 
+// peopleNames is everyone's name by their id: an entry's author, and who did each line of «سجلي».
+func peopleNames(ctx context.Context, q *store.Queries) (map[uuid.UUID]string, error) {
+	people, err := q.UserNames(ctx)
+	names := make(map[uuid.UUID]string, len(people))
+	for _, person := range people {
+		names[person.ID] = person.DisplayName
+	}
+	return names, err
+}
+
 // MyHistoryOf is a page of caller's «سجلي», as myHistory answers it, paged and narrowed by query's area, before and text: the rule both doors
 // call, the app's route and the web's (redix-api #172). The error is the database's.
 func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, query url.Values) ([]LoginLine, error) {
 	area, areaErr := areas.Parse(query.Get("area"))
 	rows, err := q.HistoryOfLogin(ctx, caller.UserID)
-	people, peopleErr := q.UserNames(ctx)
-	if err := errors.Join(err, peopleErr); err != nil {
+	names, namesErr := peopleNames(ctx, q)
+	if err := errors.Join(err, namesErr); err != nil {
 		return nil, err
-	}
-	names := map[uuid.UUID]string{}
-	for _, person := range people {
-		names[person.ID] = person.DisplayName
 	}
 	keep := func(row store.History) bool {
 		kind, known := loginKindOf[row.Action]

@@ -88,7 +88,7 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), projectID, p.caller, func(c changes.Change) error {
+	err = s.writer().Run(r.Context(), projectID, p.caller, func(c changes.Change) error {
 		if action == "approve" {
 			return projects.ApproveProject(c)
 		}

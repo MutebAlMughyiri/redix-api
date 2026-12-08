@@ -75,7 +75,7 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 	form := r.PostForm
 	typed := users.NewPerson{Email: form.Get("email"), DisplayName: form.Get("name"), Mobile: westernDigits(form.Get("mobile")), Ticks: ticksOf(form, shown)}
 	var created uuid.UUID
-	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
+	err = s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
 		created, err = users.Create(c, typed)
 		return err
 	})

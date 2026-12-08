@@ -15,7 +15,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
 // accountGroup is a type of account as Accounts groups them: its name, the word of one account of it, and the word of its group.
@@ -56,7 +55,7 @@ func (a accountsShown) details(p page, account accounts.View) string {
 	counted := ""
 	for _, balance := range a.latest.Balances {
 		if balance.AccountID == account.ID && balance.WasChecked {
-			counted = p.words.Of("accounts.counted", statement.Money(balance.ActualBalance.Number()))
+			counted = p.words.Of("accounts.counted", money(balance.ActualBalance))
 		}
 	}
 	if !account.IsActive {
@@ -142,22 +141,18 @@ func (s site) accountAction(w http.ResponseWriter, r *http.Request) {
 	}
 	accountID, _ := uuid.Parse(r.PathValue("id"))
 	shown := said{}
-	if p.finished() {
-		shown.refusal = "accounts.projectFinished"
-	} else {
-		err := s.change(r, p, func(c changes.Change) error { return act(c, accountID) })
-		var refused changes.Refusal
-		if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
-			http.NotFound(w, r)
-			return
-		}
-		if shown.refusal, err = refusalOf("accounts", err); err != nil {
-			failed(w)
-			return
-		}
-		if shown.refusal == "" && r.PathValue("action") == "delete" {
-			shown.notice = "accounts.deleted"
-		}
+	err := s.change(r, p, func(c changes.Change) error { return act(c, accountID) })
+	var refused changes.Refusal
+	if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
+		http.NotFound(w, r)
+		return
+	}
+	if shown.refusal, err = refusalOf("accounts", err); err != nil {
+		failed(w)
+		return
+	}
+	if shown.refusal == "" && r.PathValue("action") == "delete" {
+		shown.notice = "accounts.deleted"
 	}
 	listed, err := s.accountsOf(r.Context(), p)
 	if err != nil {
@@ -267,10 +262,6 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if p.finished() {
-		s.accountFormOf(w, r, p, editing, typed, "accounts.projectFinished")
-		return
-	}
 	accountID := editing.ID
 	err = s.change(r, p, func(c changes.Change) error {
 		if editing.ID != uuid.Nil {
@@ -280,12 +271,13 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request) {
 		accountID, err = accounts.Add(c, typed.name, accountTypeOf(typed.kind), typed.custodian)
 		return err
 	})
-	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
-		s.accountFormOf(w, r, p, editing, typed, "accounts."+refused.Code)
-		return
-	}
+	refusal, err := refusalOf("accounts", err)
 	if err != nil {
 		failed(w)
+		return
+	}
+	if refusal != "" {
+		s.accountFormOf(w, r, p, editing, typed, refusal)
 		return
 	}
 	if shown, err = s.accountsOf(r.Context(), p); err != nil {

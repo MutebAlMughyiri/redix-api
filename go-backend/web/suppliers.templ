@@ -32,8 +32,7 @@ templ suppliersList(p page, shown suppliersShown) {
 	</div>
 	if p.searching {
 		<form id="suppliers.filters" class="filters" hx-get="/tab/suppliers" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			<input id="suppliers.searchOn" type="hidden" name="search" value="on"/>
-			<input id="suppliers.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("suppliers.title")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("suppliers.title")) } value={ shown.text }/>
+			@searchField(p, "suppliers", "suppliers.title", shown.text)
 		</form>
 	}
 	if len(shown.shown()) == 0 {
@@ -87,9 +86,7 @@ templ supplierPanel(p page, supplier suppliers.View, refusal string) {
 		}
 	</dl>
 	<p id="supplier.details" class="hint details-foot">{ supplierDetails(p, supplier) }</p>
-	if refusal != "" {
-		<p id="supplier.refusal" class="refusal details-say" role="alert">{ p.words.Of(refusal) }</p>
-	}
+	@panelSaid(p, "supplier", said{refusal: refusal})
 }
 
 // supplierForm is New supplier or Edit in the details panel, as the app's supplier dialog asks it: the name, the VAT number and the mobile;

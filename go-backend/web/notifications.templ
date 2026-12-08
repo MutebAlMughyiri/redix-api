@@ -13,8 +13,7 @@ templ noticesList(p page, shown noticesShown) {
 	</div>
 	if p.searching {
 		<form id="notifications.filters" class="filters" hx-get="/tab/notifications" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			<input id="notifications.searchOn" type="hidden" name="search" value="on"/>
-			<input id="notifications.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("notifications.title")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("notifications.title")) } value={ shown.text }/>
+			@searchField(p, "notifications", "notifications.title", shown.text)
 		</form>
 	}
 	if len(shown.shown(p)) == 0 {

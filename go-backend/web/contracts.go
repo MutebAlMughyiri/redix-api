@@ -98,7 +98,7 @@ func contractRemaining(contract contracts.View) string {
 	if contract.HasNoValue {
 		return "—"
 	}
-	return statement.Money(contract.Remaining.Number())
+	return money(contract.Remaining)
 }
 
 // contractTerms is a contract's unit price and quantity as the app's card writes them: price × quantity, or the price alone.
@@ -115,11 +115,11 @@ func contractTerms(contract contracts.View) string {
 // contractWaiting is the app's line under a contract with payments waiting for approval: what waits and, but for a contract with no value, what
 // will remain once it is approved, as the contract's answer says it (findings row 297).
 func contractWaiting(p page, contract contracts.View) string {
-	waiting := p.words.Of("contracts.pending") + " " + statement.Money(contract.Pending.Number())
+	waiting := p.words.Of("contracts.pending") + " " + money(contract.Pending)
 	if contract.HasNoValue {
 		return waiting
 	}
-	return parts(waiting, statement.Money(contract.RemainingAfterApproval.Number())+" "+p.words.Of("contracts.afterApproval"))
+	return parts(waiting, money(contract.RemainingAfterApproval)+" "+p.words.Of("contracts.afterApproval"))
 }
 
 // contractsOf is Contracts as p's caller sees it with what query chose, through the rule the app's route answers (contracts.List). The error is

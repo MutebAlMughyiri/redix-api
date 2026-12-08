@@ -79,11 +79,7 @@ func (t table) answer(c changes.Change, r Request, entry store.Entry, amount fix
 	if t.Kind != structure.ContractTable {
 		return recordedViewOf(entry, amount), nil
 	}
-	payment := amount
-	if r.IsOutsideContract {
-		payment = fixed.Total{}
-	}
-	_, standing, err := contracts.StandingIn(c.Ctx, c.Q, c.ProjectID, t.ID, entry.ID, payment)
+	_, standing, err := contracts.StandingIn(c.Ctx, c.Q, c.ProjectID, t.ID, entry.ID, r.ContractPayment())
 	return paymentView{recordedView: recordedViewOf(entry, amount), Paid: standing.Paid, Pending: standing.Pending, RemainingAfter: standing.RemainingAfter,
 		IsOverrun: standing.IsOverrun}, err
 }

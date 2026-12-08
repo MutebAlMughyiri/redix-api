@@ -193,7 +193,7 @@ func Ask(c changes.Change, gives, takes []string, reason string) (RequestView, e
 	row := store.PermissionRequest{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, UserID: c.Actor, Gives: string(givesText),
 		Takes: string(takesText), Reason: why, Status: int64(waiting), AskedAt: c.Now}
 	made := changeOf(c)
-	if err := made.withdrawWaiting(c.ProjectID, c.Actor); err != nil {
+	if err := made.withdrawWaiting(c.Actor); err != nil {
 		return RequestView{}, err
 	}
 	if err := c.Q.AddPermissionRequest(c.Ctx, store.AddPermissionRequestParams(row)); err != nil {
@@ -225,18 +225,18 @@ func Withdraw(c changes.Change) error {
 	if len(rows) == 0 {
 		return changes.NotFound
 	}
-	return changeOf(c).withdrawWaiting(c.ProjectID, c.Actor)
+	return changeOf(c).withdrawWaiting(c.Actor)
 }
 
-// withdrawWaiting removes userID's waiting request in projectID, if any.
-func (c change) withdrawWaiting(projectID, userID uuid.UUID) error {
-	rows, err := c.Q.WaitingPermissionRequestOf(c.Ctx, store.WaitingPermissionRequestOfParams{ProjectID: projectID, UserID: userID})
+// withdrawWaiting removes userID's request waiting in the change's project, if any.
+func (c change) withdrawWaiting(userID uuid.UUID) error {
+	rows, err := c.Q.WaitingPermissionRequestOf(c.Ctx, store.WaitingPermissionRequestOfParams{ProjectID: c.ProjectID, UserID: userID})
 	for _, row := range rows {
 		if err == nil {
 			err = c.Q.RemovePermissionRequest(c.Ctx, row.ID)
 		}
 		if err == nil {
-			err = c.record(history.Delete, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: projectID, Before: requestFields(row)})
+			err = c.record(history.Delete, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row)})
 		}
 	}
 	return err
@@ -288,12 +288,12 @@ func Approve(c changes.Change, requestID uuid.UUID) error {
 			return err
 		}
 		for _, given := range gives {
-			if err := c.give(row.ProjectID, row.UserID, given); err != nil {
+			if err := c.give(row.UserID, given); err != nil {
 				return err
 			}
 		}
 		for _, taken := range takes {
-			if err := c.take(row.ProjectID, row.UserID, taken); err != nil {
+			if err := c.take(row.UserID, taken); err != nil {
 				return err
 			}
 		}

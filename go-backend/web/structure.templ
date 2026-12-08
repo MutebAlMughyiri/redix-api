@@ -28,8 +28,7 @@ templ itemsList(p page, shown structureShown, refusal string) {
 	}
 	if p.searching {
 		<form id="items.filters" class="filters" hx-get="/tab/items" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
-			<input id="items.searchOn" type="hidden" name="search" value="on"/>
-			<input id="items.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("categories.items")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("categories.items")) } value={ shown.text }/>
+			@searchField(p, "items", "categories.items", shown.text)
 		</form>
 	}
 	for _, isRevenue := range sides {
@@ -158,22 +157,22 @@ templ itemRow(p page, shown structureShown, item structure.ItemView, standsAlone
 		</td>
 		<td id={ "items.tables." + id }>
 			<div id={ "items.chips." + id } class="chips" data-reorder={ "/table/" + id + "/reorder" } data-item={ id }>
-			for _, table := range item.Tables {
-				<button
-					id={ "items.chip." + table.ID.String() }
-					class={ "chip", templ.KV("contract", table.Kind == structure.ContractTable) }
-					type="button"
-					data-id={ table.ID.String() }
-					if shown.mayMove(p) {
-						draggable="true"
-						title={ p.words.Of("categories.tablesHint") }
-						data-move={ "/table/" + id + "/" + table.ID.String() + "/edit" }
-					}
-					hx-get={ "/popup/table/" + id + "/" + table.ID.String() }
-					hx-target={ popupTarget }
-					disabled?={ !p.mayShape() }
-				>{ table.Name }</button>
-			}
+				for _, table := range item.Tables {
+					<button
+						id={ "items.chip." + table.ID.String() }
+						class={ "chip", templ.KV("contract", table.Kind == structure.ContractTable) }
+						type="button"
+						data-id={ table.ID.String() }
+						if shown.mayMove(p) {
+							draggable="true"
+							title={ p.words.Of("categories.tablesHint") }
+							data-move={ "/table/" + id + "/" + table.ID.String() + "/edit" }
+						}
+						hx-get={ "/popup/table/" + id + "/" + table.ID.String() }
+						hx-target={ popupTarget }
+						disabled?={ !p.mayShape() }
+					>{ table.Name }</button>
+				}
 			</div>
 		</td>
 		<td id={ "items.itemActions." + id } class="actions-cell">

@@ -147,25 +147,23 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	refusal := "paymentMethods.projectFinished"
-	if !p.finished() {
-		err = s.change(r, p, func(c changes.Change) (err error) {
-			switch action {
-			case "add":
-				methodID, err = settings.CreatePaymentMethod(c, r.PostFormValue("name"), settings.PaysFromAccounts(tickedAccounts(r)))
-			case "rename":
-				err = settings.RenamePaymentMethod(c, methodID, r.PostFormValue("name"), settings.PaysFromAccounts(tickedAccounts(r)))
-			case "delete":
-				err = settings.DeletePaymentMethod(c, methodID)
-			default:
-				err = settings.ActivatePaymentMethod(c, methodID, action == "enable")
-			}
-			return err
-		})
-		if refusal, err = refusalOf("paymentMethods", err); err != nil {
-			failed(w)
-			return
+	err = s.change(r, p, func(c changes.Change) (err error) {
+		switch action {
+		case "add":
+			methodID, err = settings.CreatePaymentMethod(c, r.PostFormValue("name"), settings.PaysFromAccounts(tickedAccounts(r)))
+		case "rename":
+			err = settings.RenamePaymentMethod(c, methodID, r.PostFormValue("name"), settings.PaysFromAccounts(tickedAccounts(r)))
+		case "delete":
+			err = settings.DeletePaymentMethod(c, methodID)
+		default:
+			err = settings.ActivatePaymentMethod(c, methodID, action == "enable")
 		}
+		return err
+	})
+	refusal, err := refusalOf("paymentMethods", err)
+	if err != nil {
+		failed(w)
+		return
 	}
 	if refusal != "" {
 		if adding || action == "rename" {

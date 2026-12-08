@@ -11,7 +11,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
@@ -41,8 +40,7 @@ templ contractsList(p page, shown contractsShown) {
 			hx-target="[id='web.content']"
 			hx-trigger={ filtersTrigger }
 		>
-			<input id="contracts.searchOn" type="hidden" name="search" value="on"/>
-			<input id="contracts.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("contracts.title")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("contracts.title")) } value={ shown.text }/>
+			@searchField(p, "contracts", "contracts.title", shown.text)
 			@filterPanel(p, "contracts.filter", active(shown.stateFilter(p).on(p))) {
 				@filterGroup(p, shown.stateFilter(p))
 			}
@@ -76,7 +74,7 @@ templ contractsList(p page, shown contractsShown) {
 							<td id={ "contracts.name." + contract.ID.String() }>{ contract.Name }</td>
 							<td id={ "contracts.item." + contract.ID.String() }>{ contract.ItemName }</td>
 							<td id={ "contracts.valueOf." + contract.ID.String() } class="amount">{ contractValue(p, contract) }</td>
-							<td id={ "contracts.paid." + contract.ID.String() } class="amount">{ statement.Money(contract.Paid.Number()) }</td>
+							<td id={ "contracts.paid." + contract.ID.String() } class="amount">{ money(contract.Paid) }</td>
 							<td id={ "contracts.remaining." + contract.ID.String() } class={ "amount", templ.KV("minus", contract.IsOverrun) }>{ contractRemaining(contract) }</td>
 							<td id={ "contracts.standing." + contract.ID.String() }><span id={ "contracts.standingWord." + contract.ID.String() } class={ "chip", templ.KV("warn", contract.IsOverrun) }>{ p.words.Of(contract.StandingWordKey) }</span></td>
 						</tr>
@@ -117,7 +115,7 @@ templ contractPanel(p page, contract contracts.View, refusal string) {
 		<dt id="contract.value.label">{ p.words.Of("contracts.value") }</dt>
 		<dd id="contract.value" class="money">{ contractValue(p, contract) }</dd>
 		<dt id="contract.paid.label">{ p.words.Of("contracts.paid") }</dt>
-		<dd id="contract.paid" class="money">{ statement.Money(contract.Paid.Number()) }</dd>
+		<dd id="contract.paid" class="money">{ money(contract.Paid) }</dd>
 		<dt id="contract.remaining.label">{ p.words.Of("contracts.remaining") }</dt>
 		<dd id="contract.remaining" class={ "money", templ.KV("minus", contract.IsOverrun) }>{ contractRemaining(contract) }</dd>
 		if contractTerms(contract) != "" {
@@ -141,9 +139,7 @@ templ contractPanel(p page, contract contracts.View, refusal string) {
 		<p id="contract.pending" class="hint details-say">{ contractWaiting(p, contract) }</p>
 	}
 	<p id="contract.standing" class="hint details-foot">{ p.words.Of(contract.StandingWordKey) }</p>
-	if refusal != "" {
-		<p id="contract.refusal" class="refusal details-say" role="alert">{ p.words.Of(refusal) }</p>
-	}
+	@panelSaid(p, "contract", said{refusal: refusal})
 }
 
 // contractForm is New contract or Edit in the details panel, as the app's contract dialog asks it: its name, its table's, the item among the

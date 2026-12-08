@@ -28,7 +28,7 @@ One change, `changes.Writer.Run`, holds everything in one transaction; a refusal
 | A main category, an item | `structure.AddCategory`, `structure.AddItem`; found by name on its side, an item within its category or among those standing alone | Added at the end (D5, D13) |
 | A table | `contracts.CreateTable`, ticking its columns by their names, the fixed ones whether named or not; one without a name is the item's own (redix-api #193 R30, #196 R7) | Added (D5); a column neither the file nor the project holds is `unknownColumn` |
 | A bank account | `accounts.Add` | Added; a cash custody belongs to a person of one project and is never added (D12) |
-| A payment method | `settings.AddPaymentMethod`, paying from the accounts it names that the project has (D13) | Added |
+| A payment method | `settings.CreatePaymentMethod`, paying from the accounts it names that the project has (D13) | Added |
 | A supplier | `suppliers.Add`, with the item it is usually paid for | Added |
 | A contract's payments | `contracts.Add`, named by the table's name, its value `contractAmount`, none set when it holds no number; it adds no supplier (redix-api #197 R7) | Added (D6) |
 | A row | `entries.Record`, telling no decider, then `entries.Approve` in the caller's name; it counts as approved from the file's report time, while its History lines keep the moment of the import (D7, D12). The rows are recorded by their date, then in the file's order, so each takes its «رقم القيد» in the calendar's order (redix-api #128 D6) | - |

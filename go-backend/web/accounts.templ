@@ -12,7 +12,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
 // accountsList is Accounts as the app's screen shows them (UC-015, redix-api #168): the last count's card - the surplus the books make, the
@@ -87,7 +86,7 @@ templ accountRow(p page, shown accountsShown, account accounts.View, outOfBand b
 			<span id={ "accounts.name." + account.ID.String() }>{ account.Name }</span>
 			<small id={ "accounts.details." + account.ID.String() } class="hint">{ shown.details(p, account) }</small>
 		</td>
-		<td id={ "accounts.balance." + account.ID.String() } class="amount">{ statement.Money(account.Balance.Number()) }</td>
+		<td id={ "accounts.balance." + account.ID.String() } class="amount">{ money(account.Balance) }</td>
 	</tr>
 }
 
@@ -104,12 +103,12 @@ templ reconciliationCard(p page, latest accounts.Reconciliation, location *time.
 	<section id="reconciliation.card" class="card reconciliation">
 		<dl class="facts">
 			<dt id="reconciliation.surplus.label">{ p.words.Of("reconciliations.surplus") }</dt>
-			<dd id="reconciliation.surplus" class="money">{ statement.Money(latest.Surplus.Number()) }</dd>
+			<dd id="reconciliation.surplus" class="money">{ money(latest.Surplus) }</dd>
 			if !latest.At.IsZero() {
 				<dt id="reconciliation.actualTotal.label">{ p.words.Of("reconciliations.actualTotal") }</dt>
-				<dd id="reconciliation.actualTotal" class="money">{ statement.Money(latest.ActualTotal.Number()) }</dd>
+				<dd id="reconciliation.actualTotal" class="money">{ money(latest.ActualTotal) }</dd>
 				<dt id="reconciliation.difference.label">{ p.words.Of("reconciliations.difference") }</dt>
-				<dd id="reconciliation.difference" class={ "money", templ.KV("refused", latest.Difference.Number() != 0) }>{ statement.Money(latest.Difference.Number()) }</dd>
+				<dd id="reconciliation.difference" class={ "money", templ.KV("refused", latest.Difference.Number() != 0) }>{ money(latest.Difference) }</dd>
 			}
 		</dl>
 		if latest.At.IsZero() {
@@ -155,15 +154,10 @@ templ accountPanel(p page, shown accountsShown, account accounts.View, said said
 			<dd id="account.custodian">{ account.CustodianName }</dd>
 		}
 		<dt id="account.balance.label">{ p.words.Of("expenses.amount") }</dt>
-		<dd id="account.balance" class="money">{ statement.Money(account.Balance.Number()) }</dd>
+		<dd id="account.balance" class="money">{ money(account.Balance) }</dd>
 	</dl>
 	<p id="account.details" class="hint details-foot">{ shown.details(p, account) }</p>
-	if said.notice != "" {
-		<p id="account.notice" class="notice details-say" role="status">{ p.words.Of(said.notice) }</p>
-	}
-	if said.refusal != "" {
-		<p id="account.refusal" class="refusal details-say" role="alert">{ p.words.Of(said.refusal) }</p>
-	}
+	@panelSaid(p, "account", said)
 	if said.asking == "delete" && p.mayKeepAccounts() && !account.IsUsed {
 		<div id="account.ask" class="details-say ask">
 			<span id="account.askQuestion">{ p.words.Of("accounts.deleteQuestion") + " " + p.words.Of("accounts.deleteCannotUndo") }</span>
@@ -178,11 +172,9 @@ templ accountPanel(p page, shown accountsShown, account accounts.View, said said
 }
 
 // accountGone is the details panel once its account was deleted, saying so, its row leaving the list too.
-templ accountGone(p page, accountID uuid.UUID, said said) {
-	@panelHead(p, "account", p.words.Of(said.notice))
-	if said.refusal != "" {
-		<p id="account.refusal" class="details-say refusal" role="alert">{ p.words.Of(said.refusal) }</p>
-	}
+templ accountGone(p page, accountID uuid.UUID, shown said) {
+	@panelHead(p, "account", p.words.Of(shown.notice))
+	@panelSaid(p, "account", said{refusal: shown.refusal})
 	<template><tr id={ "accounts.row." + accountID.String() } hx-swap-oob="delete"></tr></template>
 }
 
@@ -250,7 +242,7 @@ templ transferForm(p page, shown accountsShown, typed transferTyped, refusal str
 				}
 			</select>
 			if from, found := shown.accountOf(typed.from); found {
-				<small id="transfer.balanceNow" class="hint">{ p.words.Of("transfers.balanceNow", statement.Money(from.Balance.Number())) }</small>
+				<small id="transfer.balanceNow" class="hint">{ p.words.Of("transfers.balanceNow", money(from.Balance)) }</small>
 			}
 		</div>
 		<div class="field">
@@ -308,7 +300,7 @@ templ countPage(p page, shown count) {
 					hx-target="[id='reconcile.figures']"
 					hx-swap="outerHTML"
 				/>
-				<small id={ "reconcile.books." + balance.AccountID.String() } class="hint">{ p.words.Of("reconciliations.books") + ": " + statement.Money(balance.BooksBalance.Number()) }</small>
+				<small id={ "reconcile.books." + balance.AccountID.String() } class="hint">{ p.words.Of("reconciliations.books") + ": " + money(balance.BooksBalance) }</small>
 			</div>
 		}
 		@countFiguresOf(p, shown)
@@ -321,8 +313,8 @@ templ countPage(p page, shown count) {
 // countFiguresOf is the count's total and difference as typed.
 templ countFiguresOf(p page, shown count) {
 	<div id="reconcile.figures" class="count-figures">
-		<p id="reconcile.total">{ p.words.Of("reconciliations.actualTotal") + ": " + statement.Money(shown.total().Number()) }</p>
-		<p id="reconcile.difference" class={ templ.KV("refused", shown.difference().Number() != 0) }>{ p.words.Of("reconciliations.difference") + ": " + statement.Money(shown.difference().Number()) }</p>
+		<p id="reconcile.total">{ p.words.Of("reconciliations.actualTotal") + ": " + money(shown.total()) }</p>
+		<p id="reconcile.difference" class={ templ.KV("refused", shown.difference().Number() != 0) }>{ p.words.Of("reconciliations.difference") + ": " + money(shown.difference()) }</p>
 	</div>
 }
 
@@ -351,8 +343,7 @@ templ accountHistoryPage(p page, shown history, listed accountsShown) {
 			hx-target="[id='web.content']"
 			hx-trigger={ filtersTrigger }
 		>
-			<input id="accountHistory.searchOn" type="hidden" name="search" value="on"/>
-			<input id="accountHistory.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("common.searchIn", p.words.Of("accounts.history")) } aria-label={ p.words.Of("common.searchIn", p.words.Of("accounts.history")) } value={ shown.query.Get("text") }/>
+			@searchField(p, "accountHistory", "accounts.history", shown.query.Get("text"))
 			@filterPanel(p, "accountHistory.filter", active(listed.accountFilter(p, shown).on(p), shown.personFilter(p).on(p))) {
 				@filterGroup(p, listed.accountFilter(p, shown))
 				@historyPerson(p, shown)

@@ -77,18 +77,18 @@ func (s site) issueReport(w http.ResponseWriter, r *http.Request) {
 		forbidden(w)
 		return
 	}
-	shown := said{notice: "reports.issued"}
-	if p.finished() {
-		shown = said{refusal: "reports.projectFinished"}
-	} else {
-		err := s.change(r, p, func(c changes.Change) error {
-			_, err := reports.IssueNext(c)
-			return err
-		})
-		if shown.refusal, err = refusalOf("reports", err); err != nil {
-			failed(w)
-			return
-		}
+	err := s.change(r, p, func(c changes.Change) error {
+		_, err := reports.IssueNext(c)
+		return err
+	})
+	refusal, err := refusalOf("reports", err)
+	if err != nil {
+		failed(w)
+		return
+	}
+	shown := said{refusal: refusal}
+	if refusal == "" {
+		shown.notice = "reports.issued"
 	}
 	listed, err := s.reportsOf(r.Context(), p, shown)
 	if err != nil {

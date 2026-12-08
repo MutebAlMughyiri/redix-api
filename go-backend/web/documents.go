@@ -138,11 +138,11 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	content, fileName, err := attachments.FormFile(r)
-	refusal, documentID := "documents.projectFinished", uuid.Nil
+	refusal, documentID := "", uuid.Nil
 	switch {
 	case err != nil:
 		refusal = "documents.fileRequired"
-	case !p.finished():
+	default:
 		err = s.change(r, p, func(c changes.Change) (err error) {
 			documentID, err = documents.Add(c, s.AttachmentsFolder, content, fileName, r.PostFormValue("name"), r.PostFormValue("group"))
 			return err
@@ -192,15 +192,11 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	refusal := "documents.projectFinished"
-	if !p.finished() {
-		err = s.change(r, p, func(c changes.Change) error {
-			return documents.Remove(c, documentID)
-		})
-		if refusal, err = refusalOf("documents", err); err != nil {
-			failed(w)
-			return
-		}
+	err = s.change(r, p, func(c changes.Change) error { return documents.Remove(c, documentID) })
+	refusal, err := refusalOf("documents", err)
+	if err != nil {
+		failed(w)
+		return
 	}
 	if refusal != "" {
 		draw(w, r, http.StatusOK, documentPanel(p, shown, document, said{refusal: refusal}))

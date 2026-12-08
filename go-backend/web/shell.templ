@@ -81,7 +81,8 @@ templ popupFrame() {
 }
 
 // topBar holds the logo and, once someone is signed in, the project they work in - its button lists their projects, as the app's project list
-// does (redix-api #165) - their name and Sign out (#161 R6).
+// does (redix-api #165) - and Notifications at its end, with the count of what is unread (#161 R6); their name and Sign out are in My account,
+// on the status bar.
 templ topBar(p page) {
 	<header id="web.topBar" class="top">
 		<div id="web.brand" class="brand">
@@ -93,8 +94,6 @@ templ topBar(p page) {
 			<div id="web.projects" class="menu-pop projects-menu" popover>
 				@projectMenu(p, "")
 			</div>
-		}
-		if p.in {
 			<div class="end">
 				<button id="web.notifications" class="quiet-button" type="button" hx-get="/tab/notifications" hx-target="[id='web.content']">
 					{ p.words.Of("notifications.title") }
@@ -237,7 +236,7 @@ templ detailsPanel(outOfBand bool) {
 	</aside>
 }
 
-// statusBar is the host this page came from at its start and, for whoever is signed in, My account at its end: their name with an arrow, so it
+// statusBar is the host this page came from at its start and, for whoever is signed in, My account at its end: its word with an arrow, so it
 // reads as a menu, opening above it on who is signed in, Settings' list and My history, then Sign out apart (#161 R2; the owner, 23 Nov 2026,
 // findings rows 306, 313, 315, 321). Before anyone signs in, the version stands at its end, as the sign-in page always showed it; once signed in,
 // it is Settings' (findings row 322). The View menu hides it, My account with it,

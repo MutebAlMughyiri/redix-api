@@ -58,8 +58,11 @@ func (s site) change(r *http.Request, p page, act func(changes.Change) error) er
 	if p.finished() {
 		return changes.Refuse(http.StatusConflict, "projectFinished")
 	}
-	return changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, act)
+	return s.writer().Run(r.Context(), p.project.ID, p.caller, act)
 }
+
+// writer is the web's one way to write a change, the shared changes.Writer every route of the API writes through.
+func (s site) writer() changes.Writer { return changes.Writer{Database: s.Database, Clock: s.Clock} }
 
 // statusWord is the word of a project's status, as the app's project list chips it.
 func statusWord(status string) string {

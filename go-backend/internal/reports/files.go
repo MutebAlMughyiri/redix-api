@@ -146,44 +146,33 @@ func (s Routes) contractFile(isPdf bool) access.Handler {
 // sendReport sends report as name.pdf, or as name.xlsx whose «المرفق» cells open their files by links on the address r came to (the owner, 16 Nov
 // 2026).
 func (s Routes) sendReport(w http.ResponseWriter, r *http.Request, c changes.Change, report entries.ItemReport, name string, isPdf bool) {
-	file, contentType, extension, err := ReportFileOf(r, c, s.typst, s.links, report, isPdf)
+	file, err := ReportFileOf(r, c, s.typst, s.links, report, isPdf)
+	contentType, extension := FileType(isPdf)
 	s.sendFile(w, r, file, contentType, name+extension, err)
 }
 
-// ContentTypeOf is a report file's media type, a PDF's or a workbook's, which the web's periodic report file sends too (findings row 388).
-func ContentTypeOf(isPdf bool) string {
+// FileType is a report file's media type and its name's extension, a PDF's or a workbook's: the one place both are decided, for every report
+// file either door hands (findings row 388).
+func FileType(isPdf bool) (contentType, extension string) {
 	if isPdf {
-		return pdfType
+		return pdfType, ".pdf"
 	}
-	return excelType
+	return excelType, ".xlsx"
 }
 
-// ReportFileOf is report as a PDF, or as a workbook whose «المرفق» cells open their files by links on the address r came to, with its media type
-// and its extension: the rule both doors call, the app's routes and the web's (redix-api #171, findings row 388). The error is the file's.
-func ReportFileOf(r *http.Request, c changes.Change, typst statement.Typst, links attachments.Links, report entries.ItemReport, isPdf bool) ([]byte, string, string, error) {
+// ReportFileOf is an item's or a contract's report as a PDF, or as a workbook of c's project whose «المرفق» cells open their receipts by links
+// on the address r came to: the rule both doors call, the app's routes and the web's (redix-api #171, findings row 388). The error is the
+// database's, typst's or the workbook's.
+func ReportFileOf(r *http.Request, c changes.Change, typst statement.Typst, links attachments.Links, report entries.ItemReport, isPdf bool) ([]byte, error) {
 	if isPdf {
-		file, err := ReportPdfOf(typst, report)
-		return file, pdfType, ".pdf", err
+		return typst.Pdf(statement.Document{Pages: []statement.Page{statement.PdfPage(sheetOf(report, nil))}})
 	}
-	file, err := ReportWorkbookOf(r, c, links, report)
-	return file, excelType, ".xlsx", err
-}
-
-// ReportWorkbookOf is an item's or a contract's report as a workbook of c's project, each receipt linked on the address r came to, as sendReport
-// hands it: the rule both doors call, the app's routes and the web's (redix-api #171). The error is the database's or the workbook's.
-func ReportWorkbookOf(r *http.Request, c changes.Change, links attachments.Links, report entries.ItemReport) ([]byte, error) {
 	project, err := c.Q.ProjectWithID(c.Ctx, c.ProjectID)
 	fileLinks, linksErr := links.OfEntries(c.Ctx, c.Q, report.EntryIDs(), r)
 	if err := errors.Join(err, linksErr); err != nil {
 		return nil, err
 	}
 	return workbookOf(project.Name, report, fileLinks)
-}
-
-// ReportPdfOf is an item's or a contract's report as a PDF, as sendReport hands it: the rule both doors call, the app's routes and the web's
-// (redix-api #171). The error is typst's.
-func ReportPdfOf(typst statement.Typst, report entries.ItemReport) ([]byte, error) {
-	return typst.Pdf(statement.Document{Pages: []statement.Page{statement.PdfPage(sheetOf(report, nil))}})
 }
 
 // sendFile sends file as an attachment named name through web.SendFile, the one way the API hands a file it makes (redix-api #76 row 274).

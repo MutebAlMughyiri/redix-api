@@ -198,7 +198,7 @@ func (t Ticks) checked(c changes.Change) (Ticks, error) {
 		return Ticks{}, changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
 	for _, tableID := range t.UnseenTableIDs {
-		known, err := isTable(c, c.ProjectID, tableID)
+		known, err := isTable(c, tableID)
 		if err != nil {
 			return Ticks{}, err
 		}
@@ -231,17 +231,17 @@ func (c change) join(userID uuid.UUID, ticks Ticks) error {
 	ticked := append([]access.Permission{access.ReadProject}, ticks.Permissions...)
 	for i, permission := range ticked {
 		if !slices.Contains(ticked[:i], permission) {
-			if err := c.addPermission(c.ProjectID, userID, permission); err != nil {
+			if err := c.addPermission(userID, permission); err != nil {
 				return err
 			}
 		}
 	}
 	for _, tableID := range ticks.UnseenTableIDs {
-		if err := c.unsee(c.ProjectID, userID, tableID); err != nil {
+		if err := c.unsee(userID, tableID); err != nil {
 			return err
 		}
 	}
-	return c.nameRole(c.ProjectID, userID, ticks.RoleName)
+	return c.nameRole(userID, ticks.RoleName)
 }
 
 // holderOf is the account holding the email typed, made when none does: alreadyInProject or adminNotAdded (409) for one not to be added.

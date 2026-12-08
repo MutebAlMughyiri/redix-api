@@ -24,7 +24,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
@@ -124,7 +123,7 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 		form.file = file
 	}
 	var err error
-	if form.tables, err = entries.Offered(c, p.caller.Access); err != nil {
+	if form.tables, err = entries.Offered(c); err != nil {
 		return form, err
 	}
 	for _, line := range form.tables {
@@ -172,12 +171,9 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	}
 	if form.asksContract() && err == nil {
 		amount, _ := typedIn(typed.Get("amount"))
-		payment := structure.MovementNamed(typed.Get("movement")).Kept(amount.Total())
-		if typed.Get("outside") == "true" {
-			payment = fixed.Total{}
-		}
+		typedPayment := entries.Request{Amount: amount, Movement: structure.MovementNamed(typed.Get("movement")), IsOutsideContract: typed.Get("outside") == "true"}
 		leftOut, _ := uuid.Parse(typed.Get("entry"))
-		form.contract, form.standing, err = contracts.StandingIn(ctx, read, p.project.ID, form.table.ID, leftOut, payment)
+		form.contract, form.standing, err = contracts.StandingIn(ctx, read, p.project.ID, form.table.ID, leftOut, typedPayment.ContractPayment())
 	}
 	return form, err
 }
@@ -369,7 +365,7 @@ func (s site) changeEntry(w http.ResponseWriter, r *http.Request) {
 }
 
 // recordEntry records the form as a new entry through the rule the app's route and a project file's load run (entries.Record), as a draft or
-// sent for approval as the button pressed says: the form again, empty but for its table, method and account, saying it was kept, with the
+// sent for approval as the button pressed says: the form again, empty but for its table, method, account and date, saying it was kept, with the
 // new entry in the details panel; or the form as typed, saying why not and marking the column refused (UC-022, redix-api #166). A finished
 // project records nothing, as the app's route refuses it at its gate (AC-04.1).
 func (s site) recordEntry(w http.ResponseWriter, r *http.Request) {

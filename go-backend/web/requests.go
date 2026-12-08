@@ -123,7 +123,7 @@ func (s site) withdrawRequest(w http.ResponseWriter, r *http.Request) {
 // askingChange runs act as one change to p's project, saying done once kept or why it was refused in the app's words; a finished project takes
 // it, as its users (findings row 289). The error is the database's.
 func (s site) askingChange(p page, r *http.Request, act func(c changes.Change) error, done string) (said, error) {
-	err := changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, act)
+	err := s.writer().Run(r.Context(), p.project.ID, p.caller, act)
 	refusal, err := refusalOf("permissionRequests", err)
 	if err != nil || refusal != "" {
 		return said{refusal: refusal}, err

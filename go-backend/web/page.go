@@ -414,7 +414,6 @@ const listKeys = selectRow + `const row = event.target.closest('tr[hx-get]'); if
 	`const next = rows[{ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1}[event.key]]; if (!next) return; ` +
 	`event.preventDefault(); next.focus(); if (document.getElementById('web.details').hasChildNodes()) { next.click() } else { select(next) }`
 
-// listSelects marks the row a click shows as the selected one.
 // postedIDs is the ids a reorder posts in their new order, comma separated, leaving out what is no id (findings row 386).
 func postedIDs(r *http.Request) []uuid.UUID {
 	var ids []uuid.UUID
@@ -436,6 +435,7 @@ func searchGroup[T any](text, name string, members []T, textOf func(T) string) (
 	return kept, len(kept) > 0
 }
 
+// listSelects marks the row a click shows as the selected one.
 const listSelects = selectRow + `const row = event.target.closest('tr[hx-get]'); if (row) select(row)`
 
 // sayNoConnection is what a sign-in form shows when its request never reached the server: its refusal line says the form's no-connection word

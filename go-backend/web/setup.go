@@ -51,9 +51,6 @@ func (p page) mayShape() bool { return !p.finished() && p.may(access.ManageStruc
 // shape runs work as one change to p's project: nothing said once done, or why not in the words that start with screen; a finished project
 // changes nothing (AC-04.1). The error is the database's.
 func (s site) shape(r *http.Request, p page, screen string, work func(changes.Change) error) (said, error) {
-	if p.finished() {
-		return said{refusal: screen + ".projectFinished"}, nil
-	}
 	err := s.change(r, p, work)
 	refused, _ := errors.AsType[changes.Refusal](err)
 	over, _ := refused.Detail.(string)
