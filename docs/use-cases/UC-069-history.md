@@ -38,6 +38,7 @@ A request often writes several History lines: an expense its entry, its details 
 | Items | `item` | `structure` | Projects | Everyone holding the permission |
 | ItemTables | `table` الجدول | `structure` | Items | Whoever sees the table (BR-31) |
 | SetColumns, ListChoices | `column`, `listChoice` | `structure` | ColumnSets, Lists | Everyone holding the permission |
+| ProjectColumns, ColumnChoices | `column`, `columnChoice` خيار العمود | `structure` | Projects, ProjectColumns | Everyone holding the permission |
 | Projects, Units, ProjectTimeZones, Documents | `project`, `unit`, `timeZone`, `document` | `project` | - | Everyone holding the permission |
 | PeriodicReports | `periodicReport`, created as `issued` | `project` | - | `SeeReports` |
 | ProjectPermissions | `permission` الصلاحية | `people` | Projects | `ManageUsers` |

@@ -39,7 +39,7 @@ var actions = web.Enum{"created", "changed", "deleted", "disabled", "enabled", "
 
 // What a line of the project history says it was done to (D5).
 var thingNames = web.Enum{"entry", "invoice", "file", "account", "custody", "transfer", "reconciliation", "paymentMethod", "supplier",
-	"contract", "contractDocument", "category", "item", "table", "column", "columnSet", "list", "listChoice", "project", "unit", "timeZone", "document",
+	"contract", "contractDocument", "category", "item", "table", "column", "columnSet", "list", "listChoice", "columnChoice", "project", "unit", "timeZone", "document",
 	"periodicReport", "permission", "person", "roleName", "permissionRequest", "tableSight", "joinRequest"}
 
 // What a line of one's own history says happened to one's login (R6).
@@ -98,7 +98,7 @@ var things = map[string]thing{
 	"Lists":               {name: "list", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
 	"ListChoices":         {name: "listChoice", area: "structure", owners: []string{"Lists"}, seen: sight.everyone, describe: partOf("Lists", "ListId")},
 	"ProjectColumns":      {name: "column", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
-	"ColumnChoices": {name: "listChoice", area: "structure", owners: []string{"ProjectColumns"}, seen: sight.everyone,
+	"ColumnChoices": {name: "columnChoice", area: "structure", owners: []string{"ProjectColumns"}, seen: sight.everyone,
 		describe: partOf("ProjectColumns", "ColumnId")},
 	"Projects":         {name: "project", area: "project", seen: sight.everyone, describe: nameIn("Name")},
 	"Units":            {name: "unit", area: "project", seen: sight.everyone, describe: nameIn("Name")},
