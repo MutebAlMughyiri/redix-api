@@ -70,25 +70,15 @@ func (s site) turnFrom(w http.ResponseWriter, r *http.Request, p page, change fu
 // turnSaying is turn, the tab it brings to the front told what the change that brought it there said, as a screen the app pops back to shows its
 // message.
 func (s site) turnSaying(w http.ResponseWriter, r *http.Request, change func(view) view, saying said) {
-	p, err := s.page(r)
-	if err != nil {
-		failed(w)
-		return
-	}
-	caller, signedIn, err := s.session(w, r)
-	if err != nil {
-		failed(w)
-		return
-	}
-	if !signedIn {
-		p.content = signInForm(p, ended(r), "")
-		reshell(w, r, p)
+	p, caller, ok := s.signedIn(w, r)
+	if !ok {
 		return
 	}
 	p.view = change(p.view)
 	p.view.keepTabs(w)
 	p.said = saying
-	if p, err = s.open(r, p, caller); err != nil {
+	p, err := s.open(r, p, caller)
+	if err != nil {
 		failed(w)
 		return
 	}

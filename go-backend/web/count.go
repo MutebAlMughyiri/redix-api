@@ -106,7 +106,7 @@ func (s site) keepCount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.mayCount() {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	shown, err := s.countOf(r, p, r.PostForm)

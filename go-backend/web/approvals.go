@@ -125,7 +125,7 @@ func (s site) approveSelected(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.mayApprove() {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	var ticked []uuid.UUID

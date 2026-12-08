@@ -74,7 +74,7 @@ func (s site) issueReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.may(access.GenerateReports) || !p.caller.Access.SeesEveryTable(p.project.ID) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	shown := said{notice: "reports.issued"}

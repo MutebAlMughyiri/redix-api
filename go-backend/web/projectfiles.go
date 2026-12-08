@@ -100,7 +100,7 @@ func (s site) bringsIn(w http.ResponseWriter, r *http.Request, preview, brings s
 		return p, step, false
 	}
 	if !p.may(access.ManageProjectFiles) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return p, step, false
 	}
 	return p, step, true

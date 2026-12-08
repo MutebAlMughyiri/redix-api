@@ -159,7 +159,7 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.may(needs) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	entryID, _ := uuid.Parse(r.PathValue("id"))

@@ -170,7 +170,7 @@ func (s site) deciding(w http.ResponseWriter, r *http.Request) (page, joinReques
 		return p, joinRequestShown{}, false
 	}
 	if !p.may(access.ManageUsers) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return p, joinRequestShown{}, false
 	}
 	requestID, _ := uuid.Parse(r.PathValue("id"))

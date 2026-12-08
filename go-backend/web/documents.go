@@ -134,7 +134,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.may(access.ManageProject) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	content, fileName, err := attachments.FormFile(r)
@@ -178,7 +178,7 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.may(access.ManageProject) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	shown, err := s.documentsOf(r.Context(), p, "")

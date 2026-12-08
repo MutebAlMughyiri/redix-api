@@ -83,7 +83,7 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.may(access.MoveMoney) || p.finished() {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	from, _ := uuid.Parse(r.PostFormValue("from"))

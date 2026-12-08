@@ -217,26 +217,35 @@ func (s site) signOut(w http.ResponseWriter, r *http.Request) {
 // answers (findings row 300); false once it has answered - 500 for a failing database, the sign-in form in the whole shell for a session that
 // ended.
 func (s site) working(w http.ResponseWriter, r *http.Request) (page, bool) {
+	p, caller, ok := s.signedIn(w, r)
+	if !ok {
+		return p, false
+	}
+	p, err := s.identify(r, p, caller)
+	if err != nil {
+		failed(w)
+	}
+	return p, err == nil
+}
+
+// signedIn is r's page and its signed-in caller, before anything about them is read: the one opening of working and of the actions that change
+// the view before opening it; false once it has answered, as working does.
+func (s site) signedIn(w http.ResponseWriter, r *http.Request) (page, access.Caller, bool) {
 	p, err := s.page(r)
 	if err != nil {
 		failed(w)
-		return p, false
+		return p, access.Caller{}, false
 	}
 	caller, signedIn, err := s.session(w, r)
 	if err != nil {
 		failed(w)
-		return p, false
+		return p, caller, false
 	}
 	if !signedIn {
 		p.content = signInForm(p, ended(r), "")
 		reshell(w, r, p)
-		return p, false
 	}
-	if p, err = s.identify(r, p, caller); err != nil {
-		failed(w)
-		return p, false
-	}
-	return p, true
+	return p, caller, signedIn
 }
 
 // reshell answers the whole shell in place of whatever part asked, without loading the page again (#161 R5, R6).

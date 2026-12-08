@@ -97,7 +97,7 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.may(access.ManageProject) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	typed := r.PostFormValue("value")

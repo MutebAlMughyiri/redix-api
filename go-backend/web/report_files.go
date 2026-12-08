@@ -31,7 +31,7 @@ func (s site) periodicFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.caller.Access.SeesEveryTable(p.project.ID) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	number, _ := strconv.ParseInt(r.PathValue("number"), 10, 64)
@@ -101,7 +101,7 @@ func (s site) filing(w http.ResponseWriter, r *http.Request) (page, bool) {
 		return p, false
 	}
 	if !p.mayTakeReportFiles() {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return p, false
 	}
 	return p, true

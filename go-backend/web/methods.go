@@ -133,7 +133,7 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.may(access.ManageSettings) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	shown, err := s.methodsOf(r.Context(), p)

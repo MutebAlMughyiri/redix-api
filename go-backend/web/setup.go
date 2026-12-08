@@ -39,7 +39,7 @@ func (s site) shaper(w http.ResponseWriter, r *http.Request) (p page, ok bool) {
 		return p, false
 	}
 	if !may {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 	}
 	return p, may
 }

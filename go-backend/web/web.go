@@ -218,6 +218,11 @@ func failed(w http.ResponseWriter) {
 	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 }
 
+// forbidden answers an action the caller does not hold the permission for, as the API answers it: 403.
+func forbidden(w http.ResponseWriter) {
+	http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+}
+
 // refusalOf is why a change was refused, in the words of the screen whose words start with screen: its code, refused for one without; "" when
 // it was kept. The error is the database's.
 func refusalOf(screen string, err error) (string, error) {

@@ -498,7 +498,7 @@ func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.mayAddSupplier() {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	typed, tab := r.PostForm, "addEntry"

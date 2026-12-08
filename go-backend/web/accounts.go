@@ -137,7 +137,7 @@ func (s site) accountAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.may(access.ManageSettings) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	accountID, _ := uuid.Parse(r.PathValue("id"))
@@ -250,7 +250,7 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.may(access.ManageSettings) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	shown, err := s.accountsOf(r.Context(), p)

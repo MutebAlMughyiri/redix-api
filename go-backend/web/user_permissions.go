@@ -135,7 +135,7 @@ func (s site) keepTick(w http.ResponseWriter, r *http.Request, act func(c change
 		return
 	}
 	if !p.may(access.ManageUsers) {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	err = changes.Writer{Database: s.Database, Clock: s.Clock}.Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {

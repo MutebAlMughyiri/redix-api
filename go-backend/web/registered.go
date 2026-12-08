@@ -74,7 +74,7 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.mayApproveProjects() {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		forbidden(w)
 		return
 	}
 	waiting, err := projects.WaitingOf(r.Context(), s.Database.Queries())
