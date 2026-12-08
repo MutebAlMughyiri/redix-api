@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00051, the last to change a table being 00050, the project's columns and the columns each table ticks, 6 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00058, the last to change a table being 00058, a person's request to join a project, 8 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -20,7 +20,7 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 | A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `notification_entries.notification_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
 | History is never changed | Triggers refuse an update or a delete of a `history` row (AC-21.1, `KeepTheHistoryTest.noRecordOfTheTrailCanBeChangedOrDeletedByAnyone`) |
 
-51 tables hold the business, 13 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
+50 tables hold the business, 13 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
 
 ## Incidents, a file of their own
 
@@ -419,6 +419,7 @@ The real-estate development projects.
 | rejection_reason | TEXT (at most 500) | not null |  |  |
 | description | TEXT (at most 2000) | not null |  |  |
 | last_entry_number | INTEGER | not null |  | The last «رقم القيد» the project gave, 0 before its first entry; moved up by one atomic update as an entry is first kept (redix-api #128, D3) |
+| location | TEXT (at most 2000) | not null |  | The real estate's location, one https map link; empty while it has none (redix-api #194, migration 00057) |
 
 Unique: the key only.
 
