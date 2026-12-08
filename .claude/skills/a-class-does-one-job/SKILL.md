@@ -50,7 +50,7 @@ In order; stop at the first that fits.
 3. **A new class named for the job**, in the feature's folder.
 4. **The single caller**, when exactly one place uses it.
 
-Never "the class that already has the `DbContext`".
+Never "the class that already has the `store.Queries`".
 
 ## This is not
 
@@ -59,4 +59,4 @@ Never "the class that already has the `DbContext`".
 
 ## When you find one
 
-In code you were not asked to change: a finding, a row in #76 (`report-findings`). In the class you are editing: say it in one sentence, move the methods, keep every route, field and word byte-identical, and let the xUnit tests prove nothing else moved.
+In code you were not asked to change: a finding, a row in #76 (`report-findings`). In the class you are editing: say it in one sentence, move the methods, keep every route, field and word byte-identical, and let the API automation's tests prove nothing else moved.

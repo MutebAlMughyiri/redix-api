@@ -18,7 +18,7 @@
 | `requestSizeMegabytes` | `30` | The largest request the API and the web read, in megabytes: a larger one is refused (400) before any route reads it, so no upload holds more of the server's memory; the largest file a person may send, 25 MB (`fileTooLarge`), fits with its form (redix-api #145 R17). The server reads it as it starts, so a change holds from the instance's next start |
 | `pictureLimitBytes`, `fileLimitBytes` | `1000000`, `25000000` | The largest picture an entry keeps (under it, `imageTooLarge`) and the largest other file, a document's (at most it, `fileTooLarge`), in bytes, read as each file is kept; every word naming one - «يجب أن يكون الملف أقل من 25 ميجابايت.» - says the limit that holds, `translations.Words` filling `{pictureMegabytes}` and `{fileMegabytes}`, and the app shrinks a picture to it (the owner, 24 Nov 2026, redix-api #97 D2). `fileLimitBytes` stays under `requestSizeMegabytes`, or a larger file is refused before its route reads it |
 
-Beside the rows, `GET /config` answers the fixed limits the API's checks hold to, which are no configuration value and change only with a release, each by its key, so the app checks a field against the API's own number before it sends anything (redix-api #107 R8):
+Beside the rows, `GET /config` answers the fixed limits the API's checks hold to, each by its key. They are no configuration value and change only with a release. The app checks a field against the API's own number before it sends anything (redix-api #107 R8):
 
 | Key | Is | Means |
 | --- | --- | --- |

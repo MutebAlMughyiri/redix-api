@@ -19,7 +19,7 @@ import (
 )
 
 // tableForm is New table or a table's Edit in the popup (redix-api #196 R3, R5, R7, R8): its item; on an Edit what tableLine says of it, since no
-// item's popup lists it any more (the owner, 7 Dec 2026), and «البند», its own first, then the enabled items of its side it may move to (redix-api
+// item's popup lists it anymore (the owner, 7 Dec 2026), and «البند», its own first, then the enabled items of its side it may move to (redix-api
 // #200 R4); its name, the item's own when left empty (R30); for an expense item's, whether it is a contract, ticking it drawing the popup again, and
 // a contract's value, left empty while it has none (R24, redix-api #197); then the project's columns in their one order, each with «في الجدول» and
 // «إلزامي» - the five fixed ones in it and locked, the four besides the description required and locked -, and a link to Columns for one missing. An Edit taking values from entries says so first and asks again (G1);

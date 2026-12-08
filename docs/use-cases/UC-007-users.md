@@ -8,7 +8,7 @@
 
 ## Endpoints
 
-A login is shared across projects, so changing one needs `ManageUsers` in every project it is in, and a login holding a system permission can never be changed here. Otherwise it answers `403` `otherProject`, because another email could let a manager sign in to another project or as the admin. Making someone inactive is per project, so it needs `ManageUsers` in that project alone, and is allowed for a shared login.
+A login is shared across projects, so changing one needs `ManageUsers` in every project it is in, and a login holding a system permission can never be changed here. Otherwise, it answers `403` `otherProject`, because another email could let a manager sign in to another project or as the admin. Making someone inactive is per project, so it needs `ManageUsers` in that project alone, and is allowed for a shared login.
 
 | Endpoint | Purpose | Answers |
 | --- | --- | --- |

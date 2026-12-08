@@ -32,8 +32,8 @@ func AddItem(c changes.Change, typed NewItem, showsPercentages bool) (Item, erro
 	if !ok {
 		return Item{}, changes.Refuse(http.StatusBadRequest, naming.Invalid)
 	}
-	item, err := placed(c, Item{Item: store.Item{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Name: named, Type: int64(typed.Type), IsActive: true,
-		ShowsTablePercentages: showsPercentages}}, typed.CategoryID)
+	item, err := placed(c, Item{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Name: named, Type: int64(typed.Type), IsActive: true,
+		ShowsTablePercentages: showsPercentages}, typed.CategoryID)
 	if err != nil {
 		return Item{}, err
 	}

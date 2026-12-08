@@ -1612,7 +1612,7 @@ const deleteCodesBefore = `-- name: DeleteCodesBefore :exec
 DELETE FROM email_codes WHERE asked_at < ?1
 `
 
-// The codes asked before a moment, which no rule counts any more.
+// The codes asked before a moment, which no rule counts anymore.
 func (q *Queries) DeleteCodesBefore(ctx context.Context, beforeAt moment.Moment) error {
 	_, err := q.exec(ctx, q.deleteCodesBeforeStmt, deleteCodesBefore, beforeAt)
 	return err

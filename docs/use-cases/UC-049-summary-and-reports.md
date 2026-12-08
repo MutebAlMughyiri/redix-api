@@ -61,7 +61,7 @@ Reports' Expenses and Revenue open each side's item reports in a tab, laid out a
 | Page | Purpose | Answers |
 | --- | --- | --- |
 | `GET /tab/expenses?text=`, `GET /tab/revenue?text=` | A side's item reports, searched | `200` the tab's content |
-| `GET /report-file/item/{itemId}/pdf|xlsx`, `GET /report-file/contract/{contractId}/pdf|xlsx` | An item's or a contract's report as a file | `200` the file; `403` without GenerateReports; `404` for one the person may not see, or another format |
+| `GET /report-file/item/{itemId}/pdf\|xlsx`, `GET /report-file/contract/{contractId}/pdf\|xlsx` | An item's or a contract's report as a file | `200` the file; `403` without GenerateReports; `404` for one the person may not see, or another format |
 | `GET /tab/itemReport?item=&text=`, `GET /tab/itemReport?item=&table=&text=`, `GET /tab/itemReport?contract=&text=` | An item's report with its tables and contracts, one of its tables alone, or a contract alone, searched | `200` the tab's content; for an item or contract the person may not see, that it could not be shown |
 
 | Rule | Enforced by | Proved by |

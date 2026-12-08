@@ -1,6 +1,6 @@
 ---
 name: redix-story
-description: Write or update a REDIX work item as a GitHub issue on MutebAlMughyiri/redix-api or redix-app in the house format - what the owner asked in his words, its state, the requirements table, today measured from the code, the questions for the plan - with the right labels and milestone. Use when the owner describes a feature, a use case, a bug or a chore for REDIX and wants it captured, when he says "add feature", "open an issue", "add to the backlog", or asks to rewrite an existing issue. A finding is not an issue: it is a row in #76.
+description: 'Write or update a REDIX work item as a GitHub issue on MutebAlMughyiri/redix-api or redix-app in the house format - what the owner asked in his words, its state, the requirements table, today measured from the code, the questions for the plan - with the right labels and milestone. Use when the owner describes a feature, a use case, a bug or a chore for REDIX and wants it captured, when he says "add feature", "open an issue", "add to the backlog", or asks to rewrite an existing issue. A finding is not an issue: it is a row in #76.'
 ---
 
 # REDIX story
@@ -48,7 +48,7 @@ Write it to a file in the scratchpad, then `gh issue create --body-file`.
 | Q1 | Each decision the plan must settle |
 ```
 
-- **His words verbatim** in the quote: the issue is where he recognises what he asked.
+- **His words verbatim** in the quote: the issue is where he recognizes what he asked.
 - **Today is measured**, never assumed: a path, a count, a class name read from the code on the day.
 - **Each decision he makes** goes back into the issue as a requirement or a dated decision (`D1 = check boxes`), so the issue stands on its own.
 - **A design page** is linked near the top, marked as private to his Claude account, and its content is also in the issue.

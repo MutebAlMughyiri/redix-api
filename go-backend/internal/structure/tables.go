@@ -132,7 +132,7 @@ func TickNewContract(c changes.Change, tableID uuid.UUID, ticked []Ticked) error
 	if err != nil {
 		return err
 	}
-	return change{c}.tick(Table{}, Table{ItemTable: store.ItemTable{ID: tableID}, Columns: columns})
+	return change{c}.tick(Table{}, Table{ID: tableID, Columns: columns})
 }
 
 // TickColumns gives tableID the columns ticked, refused as TableColumns says: what a contract's table ticks, its row the contract's own to keep.

@@ -9,7 +9,7 @@ description: Every class, method, property, variable, column, route, enum value,
 
 ## The one owner of the words
 
-The glossary is the redix-app issue **"Translations: English terms and their Arabic"** (redix-app #21). Its **In code** column is the name a term has in Go, in Dart, in the API's fields, in the tables and in enum values. A term is agreed there before it becomes a word in `TranslationSeed` or a name in code. This skill does not repeat the list; read the issue.
+The glossary is the redix-app issue **"Translations: English terms and their Arabic"** (redix-app #21). Its **In code** column is the name a term has in Go, in Dart, in the API's fields, in the tables and in enum values. A term is agreed there before it becomes a word in the database or a name in code. This skill does not repeat the list; read the issue.
 
 ## The rule
 

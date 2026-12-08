@@ -46,18 +46,11 @@ func (s site) rejectProjectDialog(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	waiting, err := projects.WaitingOf(r.Context(), s.Database.Queries())
-	if err != nil {
-		failed(w)
+	project, found := s.waitingNamed(w, r)
+	if !found {
 		return
 	}
-	projectID, _ := uuid.Parse(r.PathValue("id"))
-	at := slices.IndexFunc(waiting, func(project projects.RegisteredView) bool { return project.ID == projectID })
-	if at < 0 {
-		http.NotFound(w, r)
-		return
-	}
-	draw(w, r, http.StatusOK, rejectProjectForm(p, waiting[at], "", ""))
+	draw(w, r, http.StatusOK, rejectProjectForm(p, project, "", ""))
 }
 
 // decideRegistered approves the registered project the path names, or rejects it with its reason, through projects.ApproveProject and
@@ -77,18 +70,11 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request) {
 		forbidden(w)
 		return
 	}
-	waiting, err := projects.WaitingOf(r.Context(), s.Database.Queries())
-	if err != nil {
-		failed(w)
+	project, found := s.waitingNamed(w, r)
+	if !found {
 		return
 	}
-	projectID, _ := uuid.Parse(r.PathValue("id"))
-	at := slices.IndexFunc(waiting, func(project projects.RegisteredView) bool { return project.ID == projectID })
-	if at < 0 {
-		http.NotFound(w, r)
-		return
-	}
-	err = s.writer().Run(r.Context(), projectID, p.caller, func(c changes.Change) error {
+	err := s.writer().Run(r.Context(), project.ID, p.caller, func(c changes.Change) error {
 		if action == "approve" {
 			return projects.ApproveProject(c)
 		}
@@ -100,10 +86,11 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if action == "reject" && refusal != "" {
-		draw(w, r, http.StatusOK, rejectProjectForm(p, waiting[at], strings.TrimSpace(r.PostFormValue("reason")), refusal))
+		draw(w, r, http.StatusOK, rejectProjectForm(p, project, strings.TrimSpace(r.PostFormValue("reason")), refusal))
 		return
 	}
-	if waiting, err = projects.WaitingOf(r.Context(), s.Database.Queries()); err != nil {
+	waiting, err := projects.WaitingOf(r.Context(), s.Database.Queries())
+	if err != nil {
 		failed(w)
 		return
 	}
@@ -112,4 +99,21 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	draw(w, r, http.StatusOK, registeredList(p, waiting, said{refusal: refusal}), detailsPanel(true))
+}
+
+// waitingNamed is the registered project the path names, among those waiting for whoever approves them; false once it answered, 404 for no
+// project waiting with that id.
+func (s site) waitingNamed(w http.ResponseWriter, r *http.Request) (projects.RegisteredView, bool) {
+	waiting, err := projects.WaitingOf(r.Context(), s.Database.Queries())
+	if err != nil {
+		failed(w)
+		return projects.RegisteredView{}, false
+	}
+	projectID, _ := uuid.Parse(r.PathValue("id"))
+	at := slices.IndexFunc(waiting, func(project projects.RegisteredView) bool { return project.ID == projectID })
+	if at < 0 {
+		http.NotFound(w, r)
+		return projects.RegisteredView{}, false
+	}
+	return waiting[at], true
 }

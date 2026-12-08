@@ -8,7 +8,7 @@
 
 ## How it fits together
 
-One route answers what was typed. Part of a name or of a VAT number lists every supplier that holds it, so an exact number finds every supplier holding it - two may share one since 24 Nov 2026 (redix-api #107 D1) - together with any supplier whose name or number holds the same digits (the owner, 19 Nov 2026, findings row 273), and an empty list is how the app learns that nobody holds it, to offer a quick add.
+One route answers what was typed. Part of a name or of a VAT number lists every supplier that holds it. So an exact number finds every supplier holding it, together with any supplier whose name or number holds the same digits (the owner, 19 Nov 2026, findings row 273); two may share one number since 24 Nov 2026 (redix-api #107 D1). An empty list is how the app learns that nobody holds it, to offer a quick add.
 
 The list is by name for now. "Most used first" (AC-43.1) needs to know which supplier each expense used, and nothing records that until UC-022 "Record a purchase expense". The order lives in one place, `suppliers.Routes.search`.
 

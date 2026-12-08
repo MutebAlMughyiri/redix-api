@@ -8,8 +8,12 @@ what it refuses, the words a person reads, where the API makes it today, and whe
 
 **How to read it:** every check stays until the owner says otherwise; a check he drops goes from the API, the app and the web together, with its
 words and tests. His rule of 23 Nov: every input check in the app and the web for a fast answer, and in the API as the second layer. In the App
-and Web columns, **picker** means the screen offers only valid choices, **partial** that it checks part of what the API refuses, **no** that
-nothing is checked before sending, and **-** that the check is about state or permission, which only the server knows.
+and Web columns:
+
+- **picker**: the screen offers only valid choices;
+- **partial**: it checks part of what the API refuses;
+- **no**: nothing is checked before sending;
+- **-**: the check is about state or permission, which only the server knows.
 
 Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column read again on 1 Dec 2026 (api c7d30d4), and those of #193 on 3 and 4 Dec; every line it cites read again on 5 Dec 2026 (api d59a785, app 85689c2, findings row 448). The words are the Arabic the app and the web show.
 

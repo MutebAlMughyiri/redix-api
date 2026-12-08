@@ -42,8 +42,7 @@ func (s site) session(w http.ResponseWriter, r *http.Request) (access.Caller, bo
 		return access.Caller{}, false, nil
 	}
 	opened, err := s.Sessions.Renew(r.Context(), refresh.Value)
-	var refused changes.Refusal
-	if errors.As(err, &refused) {
+	if _, refused := errors.AsType[changes.Refusal](err); refused {
 		forget(w)
 		return access.Caller{}, false, nil
 	}

@@ -8,7 +8,6 @@
   --chrome: #EFF5F3; --chrome-line: #D5DEDC; --content: #FBFDFC; --text: #161D1C; --quiet: #56615F; --faint: #7F8A88;
   --input: #FFFFFF; --outline: #8F9998; --refusal: #BA1A1A; --refusal-bg: #FFDAD6; --ok: #2F6E4E;
   --google-fill: #FFFFFF; --google-line: #747775; --google-text: #1F1F1F;
-  --font: system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic", "Noto Sans", Tahoma, sans-serif;
   color-scheme: light;
 }
 /* Dark follows the system unless Settings chose light, or is chosen there (#175 D1): one set of dark tokens, named twice. */
@@ -29,18 +28,18 @@
   color-scheme: dark;
 }
 html, body { height: 100%; margin: 0; overflow: hidden; }
-body { background: var(--content); color: var(--text); font-family: var(--font); font-size: 13px; }
+body { background: var(--content); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic", "Noto Sans", Tahoma, sans-serif; font-size: 13px; }
 
 /* The frame: top bar, side menu, tabs and content, status bar. It fits the window; only the content, the tree and a panel scroll. */
-.shell { --top: 44px; --status: 26px; --side-w: 248px; position: relative; height: 100%; display: grid;
+.shell { --top: 44px; --status: 26px; --side-w: 248px; --details-w: 320px; position: relative; height: 100%; display: grid;
   grid-template-rows: var(--top) minmax(0, 1fr) var(--status); grid-template-columns: 0 minmax(0, 1fr);
-  grid-template-areas: "top top" "side main" "status status"; transition: grid-template-columns 260ms cubic-bezier(.2, .7, .2, 1); }
+  grid-template-areas: "top-bar top-bar" "side main" "status status"; transition: grid-template-columns 260ms cubic-bezier(.2, .7, .2, 1); }
 .shell.in { grid-template-columns: var(--side-w) minmax(0, 1fr); }
 .shell.in:has([id="web.view.sideMenu"]:not(:checked)) { grid-template-columns: 0 minmax(0, 1fr); }
 .shell.in:has([id="web.view.topBar"]:not(:checked)) { --top: 0px; } .shell.in:has([id="web.view.topBar"]:not(:checked)) .top { display: none; }
 .shell.resizing { transition: none; cursor: col-resize; user-select: none; }
 
-.top { grid-area: top; display: flex; align-items: center; gap: 14px; padding-inline: 12px; background: var(--chrome); border-block-end: 1px solid var(--chrome-line); min-width: 0; }
+.top { grid-area: top-bar; display: flex; align-items: center; gap: 14px; padding-inline: 12px; background: var(--chrome); border-block-end: 1px solid var(--chrome-line); min-width: 0; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: .02em; font-size: 14px; }
 .brand svg { width: 22px; height: 22px; border-radius: 5px; display: block; }
 .top .end { margin-inline-start: auto; display: flex; align-items: center; gap: 14px; }
@@ -310,7 +309,7 @@ a.share-line:focus-visible, summary.share-line:focus-visible, .share-items a:foc
 
 /* The details panel beside a list, like Google Drive's (the base design, redix-api #166): hidden while empty; a row's click fills it. */
 .main { grid-template-columns: minmax(0, 1fr) 0; } .tabs-row { grid-column: 1 / -1; } .content { grid-column: 1; }
-.main:has([id="web.details"]:not(:empty)) { grid-template-columns: minmax(0, 1fr) var(--details-w, 320px); }
+.main:has([id="web.details"]:not(:empty)) { grid-template-columns: minmax(0, 1fr) var(--details-w); }
 .details { grid-row: 2; grid-column: 2; overflow: hidden auto; background: var(--chrome); border-inline-start: 1px solid var(--chrome-line); min-width: 0; }
 .details:empty { border: 0; }
 .details-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-block-end: 1px solid var(--chrome-line); }

@@ -82,7 +82,7 @@ SELECT count(*) FROM email_codes WHERE is_newcomers = 1 AND asked_at >= sqlc.arg
 SELECT count(DISTINCT login) FROM email_codes WHERE install = sqlc.arg(install) AND login <> sqlc.arg(login) AND asked_at > sqlc.arg(since_at);
 
 -- name: DeleteCodesBefore :exec
--- The codes asked before a moment, which no rule counts any more.
+-- The codes asked before a moment, which no rule counts anymore.
 DELETE FROM email_codes WHERE asked_at < sqlc.arg(before_at);
 
 -- name: InstallIsBlocked :one

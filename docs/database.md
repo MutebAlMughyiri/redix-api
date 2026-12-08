@@ -57,7 +57,7 @@ The core tables that name a project stay core: who may do what in which project 
 
 ## Lookup tables
 
-One per enum the database stores, named `lk_{enum}`: `id` is the member's number (the primary key), `name` the member's name (unique); `lk_time_zone` holds only the names of the time zones a project may take. Their rows are seeded by the migrations, so a new database starts with them. A member no code writes any more stays while old rows hold it, such as `Reverse` in `lk_history_action`.
+One per enum the database stores, named `lk_{enum}`: `id` is the member's number (the primary key), `name` the member's name (unique); `lk_time_zone` holds only the names of the time zones a project may take. Their rows are seeded by the migrations, so a new database starts with them. A member no code writes anymore stays while old rows hold it, such as `Reverse` in `lk_history_action`.
 
 | Lookup table | `id` type | Held by |
 | --- | --- | --- |

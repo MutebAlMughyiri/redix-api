@@ -9,12 +9,12 @@
 
 ## How it works
 
-There are no roles. A route names a permission, and a database row says who holds it: across the system in `system_permissions`, in one project in `ProjectPermissions`, once that project is approved (UC-066). Both are read on each request, so a change counts at the next request, with no new sign-in and no release.
+There are no roles. A route names a permission, and a database row says who holds it: across the system in `system_permissions`, in one project in `project_permissions`, once that project is approved (UC-066). Both are read on each request, so a change counts at the next request, with no new sign-in and no release.
 
 | Table | Holds |
 | --- | --- |
 | `system_permissions` | What a user holds everywhere: the admin's `ApproveProjects`, made with the admin at the first start |
-| `ProjectPermissions` | What a user holds in one project, one row per permission ticked |
+| `project_permissions` | What a user holds in one project, one row per permission ticked |
 
 Holding `ReadProject` is being in the project. Whoever registers a project holds every permission of a project in it. `ApproveProjects` is never held in a project: the API refuses it and the database's check refuses it too.
 
@@ -60,7 +60,7 @@ A new permission is code: a route has to name it, and a migration adds it. The d
 
 A permission is named in the route as the app names it, `approveEntries`, whatever its case.
 
-A login is shared across projects, so changing one needs `ManageUsers` in every project that login is in, and a login holding a system permission can never be changed there. Otherwise one project's manager could type another email, whose code signs in to another project, or as the admin.
+A login is shared across projects, so changing one needs `ManageUsers` in every project that login is in, and a login holding a system permission can never be changed there. Otherwise, one project's manager could type another email, whose code signs in to another project, or as the admin.
 
 A session answers `permissions`, what the user holds everywhere.
 

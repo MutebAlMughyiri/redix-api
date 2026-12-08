@@ -14,7 +14,7 @@ Both kinds of expense share `EntryRequest` and `EntryRecording`: the payment met
 
 **`ContractMoney` is the one owner of what a contract holds.** `Paid` is the approved payments inside it, and `Pending` the ones waiting, each by `Entries.Amount`, so a deduction takes away (AC-14.1). A payment outside the contract is neither (AC-13.1), and a draft or a rejected one is neither. BR-10 says only the approved counts, so that is what `Paid`, `Remaining` and the contract's overrun read.
 
-**The alert while entering looks further.** `ContractorPaymentView` answers the remaining with everything paid or waiting, and this payment if inside. Otherwise two pending payments could overrun a contract with nobody told. Going beyond the value is saved, with the alert (AC-07.1). A contract with no value has no remaining and no alert (AC-07.2).
+**The alert while entering looks further.** `ContractorPaymentView` answers the remaining with everything paid or waiting, and this payment if inside. Otherwise, two pending payments could overrun a contract with nobody told. Going beyond the value is saved, with the alert (AC-07.1). A contract with no value has no remaining and no alert (AC-07.2).
 
 **The receipt is optional** (D16), for a draft and a sent payment alike, and is linked as the payment's receipt when there is one. A payment has no tax invoice and writes no `Invoices` row.
 

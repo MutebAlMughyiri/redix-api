@@ -69,7 +69,7 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	content, _, err := attachments.FormFile(r)
-	answer := loaded{said: said{refusal: "projects.loadFile.projectFinished"}, asks: step == "preview"}
+	answer := loaded{refusal: "projects.loadFile.projectFinished", asks: step == "preview"}
 	switch {
 	case err != nil:
 		answer.refusal = "documents.fileRequired"
