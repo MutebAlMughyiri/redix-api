@@ -39,7 +39,7 @@ In this order.
 1. `gofmt -l` lists nothing and `go vet ./...` is clean, from `go-backend/`. A finding is fixed, never silenced.
 2. The Java suite of redix-api-automation (`mvn test`) against a Dev server built from this branch: the classes the change reaches, the whole suite before a push. The web's pages: redix-web-automation's classes that reach them.
 3. A migration: a new numbered file in `internal/db/migrations`, named for what it adds; `make sqlc` when a query changes. The qa database is backed up before it is migrated.
-4. When the app sees the change: deploy to qa (on the owner's PC, `C:\Users\mtb\REDIX\.night\qa97.ps1`, which backs up first) and run the app's Patrol classes that reach it (redix-app's `redix-review`).
+4. When the app sees the change: run the app's Patrol classes that reach it on the phone, against the PC's Dev (redix-app's `redix-review`), then deploy to dev and qa on the server as `go-backend/README.md` says, once `C:\Users\mtb\REDIX\.night\backup-dev-qa.sh` has backed both up.
 
 ## Reporting it
 
