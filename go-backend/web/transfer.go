@@ -4,7 +4,6 @@
 package web
 
 import (
-	"errors"
 	"net/http"
 	"net/url"
 	"time"
@@ -47,8 +46,13 @@ func (s site) transferTypedOf(p page, shown accountsShown, query url.Values) tra
 	return typed
 }
 
-// transferForm answers the details panel with Transfer as query holds it and why it could not be made; 404 for whoever may not transfer.
-func (s site) transferFormOf(w http.ResponseWriter, r *http.Request, p page, query url.Values, refusal string) {
+// transferDetails is Transfer in the details panel, drawn again with what was typed when the account it moves from changes (FR-23); 404 for
+// whoever may not transfer.
+func (s site) transferDetails(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.working(w, r)
+	if !ok {
+		return
+	}
 	shown, err := s.accountsOf(r.Context(), p)
 	if err != nil {
 		failed(w)
@@ -58,21 +62,12 @@ func (s site) transferFormOf(w http.ResponseWriter, r *http.Request, p page, que
 		http.NotFound(w, r)
 		return
 	}
-	draw(w, r, http.StatusOK, transferForm(p, shown, s.transferTypedOf(p, shown, query), refusal))
-}
-
-// transferDetails is Transfer in the details panel, drawn again with what was typed when the account it moves from changes (FR-23).
-func (s site) transferDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
-	s.transferFormOf(w, r, p, r.URL.Query(), "")
+	draw(w, r, http.StatusOK, transferForm(p, shown, s.transferTypedOf(p, shown, r.URL.Query()), ""))
 }
 
 // transfer moves the amount the form names, through the rule the app's route runs (accounts.Transfer, FR-23), in one change: the panel closes
-// and Accounts beside it shows the balances after; refused, the form again says why in the app's words. 403 without MoveMoney, as the route's
-// gate refuses it.
+// and Accounts beside it shows the balances after; refused, the form again says why in the app's words, a finished project among them
+// (AC-04.1). 403 without MoveMoney, as the route's gate refuses it.
 func (s site) transfer(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -82,7 +77,7 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.MoveMoney) || p.finished() {
+	if !p.may(access.MoveMoney) {
 		forbidden(w)
 		return
 	}
@@ -91,11 +86,7 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request) {
 	amount, _ := typedIn(r.PostFormValue("amount"))
 	date, _ := time.Parse(time.DateOnly, r.PostFormValue("date"))
 	request := accounts.TransferRequest{FromAccountID: from, ToAccountID: to, Amount: amount.Number, Date: moment.Date{Time: date}, Notes: r.PostFormValue("notes")}
-	err := s.change(r, p, func(c changes.Change) error { return accounts.Transfer(c, request) })
-	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
-		s.transferFormOf(w, r, p, r.PostForm, "transfers."+refused.Code)
-		return
-	}
+	refusal, err := refusalOf("transfers", s.change(r, p, func(c changes.Change) error { return accounts.Transfer(c, request) }))
 	if err != nil {
 		failed(w)
 		return
@@ -103,6 +94,10 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request) {
 	shown, err := s.accountsOf(r.Context(), p)
 	if err != nil {
 		failed(w)
+		return
+	}
+	if refusal != "" {
+		draw(w, r, http.StatusOK, transferForm(p, shown, s.transferTypedOf(p, shown, r.PostForm), refusal))
 		return
 	}
 	draw(w, r, http.StatusOK, listBeside(p, shown))
