@@ -88,9 +88,13 @@ func (s site) columnsTab(r *http.Request, p page) (templ.Component, error) {
 // none of.
 func (s site) columnAsked(w http.ResponseWriter, r *http.Request, p page) (shown columnsShown, column structure.Column, ok bool) {
 	shown, err := s.columnsOf(r.Context(), p)
+	if err != nil {
+		failed(w)
+		return columnsShown{}, structure.Column{}, false
+	}
 	columnID, _ := uuid.Parse(r.PathValue("id"))
 	column, found := shown.columnOf(columnID)
-	return shown, column, answeredFound(w, r, found || r.PathValue("id") == "new", err)
+	return shown, column, answeredFound(w, r, found || r.PathValue("id") == "new", nil)
 }
 
 // columnDetails is a column in the details panel (GET /details/column/{id}). 404 as shaper and columnAsked say.
@@ -172,11 +176,14 @@ func (s site) columnPopup(w http.ResponseWriter, r *http.Request) {
 // what an entry keeps in its own place stays.
 func (s site) removeQuestion(ctx context.Context, p page, shown columnsShown, column structure.Column) ([]string, error) {
 	use, err := entries.UseOf(changes.Change{Ctx: ctx, Q: s.Database.Queries(), ProjectID: p.project.ID}, column.ID, uuid.Nil)
+	if err != nil {
+		return nil, err
+	}
 	tables := parts(shown.tables[column.ID]...)
 	if column.Holds.IsValue() {
-		return []string{p.words.Of("columns.removeValues", column.Name, strconv.Itoa(use.Tables), strconv.Itoa(use.Entries)), tables}, err
+		return []string{p.words.Of("columns.removeValues", column.Name, strconv.Itoa(use.Tables), strconv.Itoa(use.Entries)), tables}, nil
 	}
-	return []string{p.words.Of("columns.removeFact", column.Name, strconv.Itoa(use.Entries)), tables}, err
+	return []string{p.words.Of("columns.removeFact", column.Name, strconv.Itoa(use.Entries)), tables}, nil
 }
 
 // keepColumn keeps a new column (POST /column/new/add), a column's Edit (…/{id}/edit) or its removal (…/{id}/remove) through the rule the app's route
@@ -209,10 +216,12 @@ func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
 	if err == nil && answer.refusal == "" {
 		shown, err = s.columnsOf(r.Context(), p)
 	}
+	if err != nil {
+		failed(w)
+		return
+	}
 	kept, found := shown.columnOf(id)
 	switch {
-	case err != nil:
-		failed(w)
 	case answer.refusal != "" && action == "remove":
 		draw(w, r, http.StatusOK, columnRemoval(p, column, nil, answer))
 	case answer.refusal != "":

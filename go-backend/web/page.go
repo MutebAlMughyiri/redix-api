@@ -33,7 +33,7 @@ type page struct {
 	host   string
 	view   view
 	assets assets
-	// me is the signed-in person; the zero user before anyone signs in.
+	// me: the signed-in person; the zero user before anyone signs in.
 	me store.User
 	// searching says whether the tab in front shows its search, and searchOpened that it was just opened, its field taking the cursor (#180).
 	searching, searchOpened bool

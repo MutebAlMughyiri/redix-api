@@ -170,7 +170,7 @@ func untickWarnings(c changes.Change, p page, asked tableAsked, typed tableTyped
 }
 
 // keepTable keeps New table (POST /table/{item}/new/add), its Edit (…/{id}/edit), a move to another item among it whether typed or dropped
-// (redix-api #200 R4, R5), or its deletion (…/{id}/delete) through the rule the app's route runs, in one change, and closes its popup, Items drawn
+// (redix-api #200 R4, R5), or its deletion (…/{id}/delete) through the rule the app's route runs, in one change. It closes its popup, Items drawn
 // again beside it (the owner, 7 Dec 2026). An Edit unticking columns whose values some entries hold is asked first, once, with what it takes (G1).
 // Refused, the popup says why, as typed, Items drawn again beside it, so a chip dropped on another item's row goes back to its own (redix-api #200
 // R5). 404 for an action there is none of.

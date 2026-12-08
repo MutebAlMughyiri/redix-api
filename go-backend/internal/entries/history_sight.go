@@ -46,7 +46,7 @@ func sightOf(c changes.Change, caller access.Caller, known facts, rows []store.H
 	return sees, decisions, nil
 }
 
-func (s sight) everyone(values) bool { return true }
+func (s sight) everyone(_ values) bool { return true }
 
 // entry: an entry the entries screens show the caller (seenAmong), whose id an entry's line and its parts' name as their record; one deleted
 // since, only to whoever recorded it, since a deleted entry is a draft or was never approved, and nothing else says whose capital it moved.
@@ -63,8 +63,8 @@ func (s sight) table(record values) bool {
 	return s.caller.Access.Sees(s.projectID, record.id("Id"))
 }
 
-func (s sight) managingUsers(values) bool {
+func (s sight) managingUsers(_ values) bool {
 	return s.caller.Access.Holds(s.projectID, access.ManageUsers)
 }
 
-func (s sight) reports(values) bool { return s.caller.Access.Holds(s.projectID, access.SeeReports) }
+func (s sight) reports(_ values) bool { return s.caller.Access.Holds(s.projectID, access.SeeReports) }

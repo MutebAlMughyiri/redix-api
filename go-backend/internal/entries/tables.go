@@ -22,7 +22,7 @@ type table struct {
 	columns []structure.Column
 }
 
-// entryKind is the kind of an entry of the table: a contract's is a payment, and a named table's is its item's side's.
+// entryKind is the kind an entry of the table is: a payment in a contract, and in a named table the kind its item's side gives.
 func (t table) entryKind() int64 {
 	switch {
 	case t.Kind == structure.ContractTable:
@@ -80,8 +80,11 @@ func (t table) answer(c changes.Change, r Request, entry store.Entry, amount fix
 		return recordedViewOf(entry, amount), nil
 	}
 	_, standing, err := contracts.StandingIn(c.Ctx, c.Q, c.ProjectID, t.ID, entry.ID, r.ContractPayment())
+	if err != nil {
+		return nil, err
+	}
 	return paymentView{recordedView: recordedViewOf(entry, amount), Paid: standing.Paid, Pending: standing.Pending, RemainingAfter: standing.RemainingAfter,
-		IsOverrun: standing.IsOverrun}, err
+		IsOverrun: standing.IsOverrun}, nil
 }
 
 // isRevenue says whether the table is on the revenue side (EntryTable.IsRevenue): entered by whoever moves money into any active account, with no

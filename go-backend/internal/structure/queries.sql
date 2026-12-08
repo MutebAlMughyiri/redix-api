@@ -21,8 +21,8 @@ SELECT * FROM items WHERE project_id = ? ORDER BY sort_order, id;
 SELECT * FROM items WHERE id = sqlc.arg(id) AND project_id = sqlc.arg(project_id);
 
 -- name: TablesOf :many
--- Every table of a project's items, in order (redix-api #193 R22), under the name it shows - its item's when it has none (R30) -, with its kind - 0
--- named, 1 a contract (redix-api #197) - and whether it takes entries: a contract stopped takes none.
+-- Every table of a project's items, in order (redix-api #193 R22), under the name it shows - its item's name when it has none (R30) -, with its
+-- kind - 0 named, 1 a contract (redix-api #197) - and whether it takes entries: a contract stopped takes none.
 SELECT sqlc.embed(item_tables), CAST(COALESCE(NULLIF(item_tables.name, ''), items.name) AS TEXT) AS title, CAST(contracts.id IS NOT NULL AS INTEGER) AS kind,
     CAST(COALESCE(contracts.is_active, 1) AS INTEGER) AS is_active
 FROM item_tables JOIN items ON items.id = item_tables.item_id

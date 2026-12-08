@@ -255,9 +255,10 @@ func (c Codes) confirm(w http.ResponseWriter, r *http.Request, caller access.Cal
 	}
 }
 
-// ConfirmEmail makes typedEmail the session's user's when typedCode is the one sent to it, as confirm does: the rule both doors call, the app's route and the
-// web's My email (redix-api #175). codeWrong (400) for a code that is not its latest, unused and unexpired with a try left; refused as
-// users.RefusalOfEmail refuses when another account took the email meanwhile. Every other device of theirs is signed out (findings row 440).
+// ConfirmEmail makes typedEmail the email of the session's user when typedCode is the one sent to it, as confirm does: the rule both doors call,
+// the app's route and the web's My email (redix-api #175). codeWrong (400) for a code that is not its latest, unused and unexpired with a try left;
+// refused as users.RefusalOfEmail refuses when another account took the email meanwhile. Every other device of theirs is signed out (findings
+// row 440).
 func (c Codes) ConfirmEmail(ctx context.Context, session credentials.Session, typedEmail, typedCode string) error {
 	address, now := strings.TrimSpace(typedEmail), moment.Of(c.clock.Now())
 	code, err := c.check(ctx, address, typedCode, now)

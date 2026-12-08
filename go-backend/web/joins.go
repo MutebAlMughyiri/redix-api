@@ -5,7 +5,6 @@ package web
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -142,9 +141,15 @@ type joinRequestShown struct {
 // database's.
 func (s site) joinRequestOf(ctx context.Context, p page, requestID uuid.UUID) (joinRequestShown, bool, error) {
 	joins, err := s.joinsOf(ctx, p, said{})
-	ticks, ticksErr := s.newUserOf(ctx, p, users.NewPerson{}, "")
+	if err != nil {
+		return joinRequestShown{}, false, err
+	}
+	ticks, err := s.newUserOf(ctx, p, users.NewPerson{}, "")
+	if err != nil {
+		return joinRequestShown{}, false, err
+	}
 	joiner, found := joins.joinerOf(requestID)
-	return joinRequestShown{joiner: joiner, ticks: ticks, location: joins.location}, found, errors.Join(err, ticksErr)
+	return joinRequestShown{joiner: joiner, ticks: ticks, location: joins.location}, found, nil
 }
 
 // joinRequestTab is a waiting join request in its tab, from Join requests: who asks and what they will hold, ticked as New user ticks it. A

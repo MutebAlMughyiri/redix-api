@@ -259,7 +259,7 @@ func isQuery(t types.Type) bool {
 	return isNamed && named.Obj().Pkg() != nil && named.Obj().Pkg().Path() == "net/url" && named.Obj().Name() == "Values"
 }
 
-// reasonIn is the code a literal gives its field written "code", as approve's ApprovalFailure{id, "unknownEntry"} gives a row it could not
+// reasonIn is the code a literal gives its field written "code", as the ApprovalFailure{id, "unknownEntry"} in approve gives a row it could not
 // approve (redix-api #76 row 483); nil for any other literal.
 func reasonIn(literal *ast.CompositeLit, info *types.Info) constant.Value {
 	t := info.TypeOf(literal)

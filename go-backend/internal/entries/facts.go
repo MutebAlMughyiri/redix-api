@@ -158,16 +158,16 @@ func linkedFacts() facts {
 
 // readLinks adds to f the account, payment method and supplier of the entries named, one JSON list of ids.
 func (f facts) readLinks(c changes.Change, named string) error {
-	accounts, err := c.Q.EntryAccountsOf(c.Ctx, named)
-	methods, methodsErr := c.Q.EntryPaymentMethodsOf(c.Ctx, named)
-	suppliers, suppliersErr := c.Q.EntrySuppliersOf(c.Ctx, named)
-	for _, row := range accounts {
+	accountLinks, err := c.Q.EntryAccountsOf(c.Ctx, named)
+	methodLinks, methodsErr := c.Q.EntryPaymentMethodsOf(c.Ctx, named)
+	supplierLinks, suppliersErr := c.Q.EntrySuppliersOf(c.Ctx, named)
+	for _, row := range accountLinks {
 		f.accountOf[row.EntryID] = row.AccountID
 	}
-	for _, row := range methods {
+	for _, row := range methodLinks {
 		f.methodOf[row.EntryID] = row.PaymentMethodID
 	}
-	for _, row := range suppliers {
+	for _, row := range supplierLinks {
 		f.supplierIDs[row.EntryID] = row.SupplierID
 	}
 	return errors.Join(err, methodsErr, suppliersErr)

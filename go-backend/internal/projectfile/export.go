@@ -88,7 +88,7 @@ func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]by
 	return content, project.Name, err
 }
 
-// fileItemOf is item as a file writes it, its named tables alone (D11), the columns they tick named as names says.
+// fileItemOf is item as a file writes it: its named tables alone (D11), with the columns they tick named as names says.
 func fileItemOf(item structure.ItemView, names map[uuid.UUID]string) fileItem {
 	one := fileItem{Name: item.Name, Side: item.Type, IsDisabled: !item.IsActive, ShowsTablePercentages: item.ShowsTablePercentages}
 	for _, table := range item.Tables {

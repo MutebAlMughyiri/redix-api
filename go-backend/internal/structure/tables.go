@@ -48,8 +48,8 @@ func Placed(item Item, table store.ItemTable, name string) (store.ItemTable, err
 	return table, err
 }
 
-// TableColumns is the columns of the change's project a table ticking ticked takes, in the project's order: every fixed one whether ticked or not
-// (R7), the four besides the description required whatever was typed (R8, R13). unknownColumn (400) for a column the project does not hold.
+// TableColumns is the columns of the change's project a table with the columns ticked takes, in the project's order: every fixed one whether ticked
+// or not (R7), the four besides the description required whatever was typed (R8, R13). unknownColumn (400) for a column the project does not hold.
 func TableColumns(c changes.Change, ticked []Ticked) ([]Ticked, error) {
 	columns, err := ProjectColumnsOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
@@ -110,8 +110,8 @@ func tableName(item Item, tableID uuid.UUID, name string) (string, error) {
 	return named, err
 }
 
-// AddTable adds the table typed as name, ticking ticked, last among item's tables (R22, redix-api #196 R3), refused as tableName and TableColumns
-// say. The one way a named table is added, by hand or by a project file's import.
+// AddTable adds the table typed as name, with the columns ticked, last among item's tables (R22, redix-api #196 R3), refused as tableName and
+// TableColumns say. The one way a named table is added, by hand or by a project file's import.
 func AddTable(c changes.Change, item Item, name string, ticked []Ticked) (Table, error) {
 	next, err := NextTable(item, name)
 	if err != nil {
@@ -148,10 +148,10 @@ func TickColumns(c changes.Change, itemID, tableID uuid.UUID, ticked []Ticked) e
 	return change{c}.saveTable(before, after)
 }
 
-// EditTable gives the table before the columns ticked, a column unticked leaving the entries its value, which entries.EditTable takes off
-// (redix-api #196 G1), the name typed, a contract's as any table's (redix-api #197), and item as its item, last among its tables when it was
-// another's (redix-api #200). A table turned into a contract, or back, is given its new kind, entries in it or not, whose kind entries.EditTable
-// changes with it (the owner, 7 Dec 2026). Refused as Placed and TableColumns say.
+// EditTable gives the table before the columns ticked; a column unticked leaves the entries its value, which entries.EditTable takes off (redix-api
+// #196 G1). It gives the table the name typed, a contract's as any table's (redix-api #197), and item as its item, last among its tables when it
+// was another's (redix-api #200). A table turned into a contract, or back, is given its new kind, entries in it or not, whose kind
+// entries.EditTable changes with it (the owner, 7 Dec 2026). Refused as Placed and TableColumns say.
 func EditTable(c changes.Change, item Item, before Table, kind TableKind, name string, ticked []Ticked) error {
 	columns, err := TableColumns(c, ticked)
 	if err != nil {

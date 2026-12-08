@@ -18,7 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
 )
 
-// mayHandFiles says whether p's caller handles the project's files, ManageProjectFiles, as the app's Project.mayHandFiles: More info then offers
+// mayHandFiles says whether p's caller handles the project's files, ManageProjectFiles, as the app's Project.mayHandFiles: with it, More info offers
 // Export tables, Import a file, Archive and Retrieve (the owner, 8 Dec 2026).
 func (p page) mayHandFiles() bool { return p.may(access.ManageProjectFiles) }
 

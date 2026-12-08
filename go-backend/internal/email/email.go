@@ -49,7 +49,7 @@ func (r Rationed) Paused(ctx context.Context, q *store.Queries) (bool, error) {
 	return len(sent) > 0 && sent[0] >= int64(r.Daily), err
 }
 
-// Deliver counts the email and hands it to Sender, or refuses it with ErrDailyLimit when the day's are all sent.
+// Deliver counts the email and hands it to Sender, or refuses it with ErrDailyLimit when the day's emails are all sent.
 func (r Rationed) Deliver(ctx context.Context, to, subject, body string) error {
 	err := r.Database.InTx(ctx, func(q *store.Queries) error {
 		if err := q.StartEmailsDay(ctx, r.day()); err != nil {

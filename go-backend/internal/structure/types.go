@@ -32,9 +32,6 @@ func (t *ItemType) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-// ItemTypes are the sides in their order.
-var ItemTypes = []ItemType{Expenses, Revenue}
-
 // Name is the type's name, as the API writes it and the app's words key it.
 func (t ItemType) Name() string { return itemTypes[t] }
 

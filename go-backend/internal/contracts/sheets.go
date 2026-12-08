@@ -58,7 +58,10 @@ func CreateTable(c changes.Change, itemID uuid.UUID, typed NewTable) (uuid.UUID,
 	}
 	if !typed.IsContract {
 		table, err := structure.AddTable(c, item, typed.Name, typed.Columns)
-		return table.ID, err
+		if err != nil {
+			return uuid.Nil, err
+		}
+		return table.ID, nil
 	}
 	if err := mayContract(c); err != nil {
 		return uuid.Nil, err

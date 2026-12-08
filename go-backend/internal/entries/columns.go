@@ -83,7 +83,7 @@ func DeleteColumn(c changes.Change, columnID uuid.UUID) error {
 	return keepAskedValues(c, held)
 }
 
-// keepAskedValues takes off each of held the values no column of its table asks any more, one line of History for each entry changed.
+// keepAskedValues takes off each of held the values no column of its table asks anymore, one line of History for each entry changed.
 func keepAskedValues(c changes.Change, held []store.Entry) error {
 	columns, err := structure.ColumnsOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {

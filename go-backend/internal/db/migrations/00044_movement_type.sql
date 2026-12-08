@@ -29,7 +29,7 @@ INSERT INTO set_columns (id, set_id, key, name, holds, is_required, show_in_repo
     FROM set_columns d WHERE d.holds = 13 AND d.set_id NOT IN (SELECT set_id FROM set_columns WHERE holds = 9);
 DELETE FROM list_choices WHERE list_id IN (SELECT l.id FROM lists l WHERE l.name = 'نوع الحركة' AND NOT EXISTS (SELECT 1 FROM column_lists u WHERE u.list_id = l.id));
 DELETE FROM lists WHERE name = 'نوع الحركة' AND NOT EXISTS (SELECT 1 FROM column_lists u WHERE u.list_id = lists.id);
--- A list's choice gives no sign any more (R49).
+-- A list's choice gives no sign anymore (R49).
 ALTER TABLE list_choices DROP COLUMN sign;
 -- The words.
 DELETE FROM translations WHERE translation_key_id IN (SELECT id FROM translation_keys WHERE key IN ('lists.plus', 'lists.minus', 'lists.none', 'lists.signedListExists', 'columns.signedListExists', 'columns.removeAccount', 'columns.optional', 'columns.showInReports', 'columns.holds'));

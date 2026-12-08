@@ -48,8 +48,7 @@ func (p place) refusal(row int, by Owner, code string) Refusal {
 func (i *importing) parts() ([]place, error) {
 	var items []placed
 	addItems := func() (err error) { items, err = i.addItems(); return err }
-	addSuppliers := func() error { return i.addSuppliers(items) }
-	for _, add := range []func() error{i.addColumns, addItems, i.addAccounts, i.addMethods, addSuppliers} {
+	for _, add := range []func() error{i.addColumns, addItems, i.addAccounts, i.addMethods, i.addSuppliers} {
 		if err := add(); err != nil {
 			return nil, err
 		}
@@ -313,10 +312,10 @@ func (i *importing) addMethods() error {
 	return nil
 }
 
-// addSuppliers adds the suppliers of the file the project lacks, each with the item of items it is usually paid for.
+// addSuppliers adds the suppliers of the file the project lacks.
 //
 //apidoc:gathers
-func (i *importing) addSuppliers(items []placed) error {
+func (i *importing) addSuppliers() error {
 	i.suppliers = map[string]uuid.UUID{}
 	rows, err := i.c.Q.SuppliersOf(i.c.Ctx, store.SuppliersOfParams{ProjectID: i.c.ProjectID})
 	if err != nil {
@@ -421,8 +420,11 @@ func (i *importing) tableOf(at *place) (added bool, err error) {
 		return false, err
 	}
 	table, err := structure.AddTable(i.c, item, name, ticked)
+	if err != nil {
+		return false, err
+	}
 	at.tableID = table.ID
-	return true, err
+	return true, nil
 }
 
 // ticksOf is the project's columns table ticks, by their names: unknownColumn (400) for a name the project holds no column of.

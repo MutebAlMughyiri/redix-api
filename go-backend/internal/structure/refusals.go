@@ -29,7 +29,7 @@ const (
 	unknownColumn    = "unknownColumn"
 )
 
-// refuseTaken refuses code, a conflict, when another of rows than id has the name name.
+// refuseTaken refuses code, a conflict, when a row of rows other than id already holds name.
 func refuseTaken[T any](rows []T, id uuid.UUID, name, code string, of func(T) (uuid.UUID, string)) error {
 	taken := slices.ContainsFunc(rows, func(row T) bool { other, named := of(row); return other != id && named == name })
 	return conflictIf(taken, code)

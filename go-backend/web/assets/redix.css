@@ -141,7 +141,7 @@ body { background: var(--content); color: var(--text); font-family: var(--font);
 .language a { color: var(--quiet); text-decoration: none; padding-block: 2px; border-block-end: 2px solid transparent; }
 .language a[aria-current="true"] { color: var(--text); border-block-end-color: var(--accent); }
 .form-language { display: flex; justify-content: center; padding-block-start: 12px; border-block-start: 1px solid var(--chrome-line); }
-.primary:focus-visible, .secondary:focus-visible, .form-links a:focus-visible, .tab-title:focus-visible, .tab .close:focus-visible, .tree a:focus-visible, .view-button:focus-visible, .language a:focus-visible {
+.primary:focus-visible, .form-links a:focus-visible, .tab-title:focus-visible, .tab .close:focus-visible, .tree a:focus-visible, .view-button:focus-visible, .language a:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* The status bar: the host at its start, My account at its end (findings rows 306, 315). */
@@ -367,7 +367,7 @@ a.share-line:focus-visible, summary.share-line:focus-visible, .share-items a:foc
 .count-form { display: flex; flex-direction: column; gap: 14px; max-width: 520px; } .count-figures p { margin: 0; } .count-figures p.refused { color: var(--refusal); }
 
 /* New user and a person's Permissions (redix-api #173): the ticks, the partners a chosen-capital tick opens, an item's tables under it. */
-.permission-ticks, .table-ticks { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; } .tick { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: start; } .tick .hint { grid-column: 2; } .tick.sub { margin-inline-start: 28px; } .chosen-partners { display: none; margin-inline-start: 28px; } .permission-ticks:has(input[value='SeeChosenCapital']:checked) .chosen-partners { display: grid; gap: 4px; }
+.permission-ticks, .table-ticks { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; } .tick { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: start; } .tick .hint { grid-column: 2; } .tick.sub { margin-inline-start: 28px; }
 /* My permissions and Permission requests (redix-api #173): a request said a line at a time, as the app's text keeps its line breaks. */
 .lines { white-space: pre-line; } .request-card { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--chrome-line); border-radius: 8px; } .request-card .details-actions { justify-content: flex-start; } .request-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
 /* Categories and items (redix-api #174): a category's row heads its items, a handle where a row moves; a form of tables, each in a box of its own (redix-api #193 R21). */
@@ -379,7 +379,7 @@ a.share-line:focus-visible, summary.share-line:focus-visible, .share-items a:foc
 .info-page { display: flex; flex-direction: column; gap: 12px; max-width: 780px; } .info-page .details-actions { padding: 0; }
 .info-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; } .info-row.unit { padding-block: 4px; border-bottom: 1px solid var(--chrome-line); }
 /* A set's columns (redix-api #193 R45): the rows, what a tap adds, and the table as a report prints it. */
-.columns-page, .adders, .choice-fields { display: grid; gap: 10px; justify-items: start; min-width: 0; } .columns-page > .grid-wrap, .adders > .grid-wrap { width: 100%; } .adders > p { margin: 0; }
+.columns-page, .choice-fields { display: grid; gap: 10px; justify-items: start; min-width: 0; } .columns-page > .grid-wrap { width: 100%; }
 .choice-fields { border: 0; padding: 0; margin: 0; } .adds, .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .row-actions .remove { font: inherit; border: 0; background: transparent; color: var(--quiet); cursor: pointer; padding: 4px 8px; }
 .name-button { font: inherit; border: 0; background: transparent; color: inherit; padding: 0; cursor: pointer; } .name-button:disabled, .row-actions .remove:disabled { cursor: default; }
 

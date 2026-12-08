@@ -109,15 +109,15 @@ type wording struct {
 	English, Arabic string
 }
 
-// wordsOf is every word key's last part, which names a refusal code where the app shows one, with each wording it has, read from a database in
-// memory that the server's own migrations make, so the guide says what its commit says and no instance's edits (R5).
+// wordsOf is every word key's last part, which names a refusal code where the app shows one, with each wording it has. The words are read from a
+// database in memory that the server's own migrations make, so the guide says what its commit says and no instance's edits (R5).
 func wordsOf(ctx context.Context) (map[string][]wording, error) {
 	scratch, err := db.OpenScratch(ctx, math.MaxInt64)
 	if err != nil {
 		return nil, err
 	}
-	defer scratch.Close()
 	read := store.New(scratch.DB)
+	defer func() { _ = errors.Join(read.Close(), scratch.Close()) }()
 	english, englishErr := translations.Words(ctx, read, "en")
 	arabic, arabicErr := translations.Words(ctx, read, "ar")
 	byCode := map[string][]wording{}

@@ -1378,7 +1378,8 @@ type ContractsOfRow struct {
 
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
-// A project's contracts, disabled ones included, each with its table, the name it shows - its item's when it has none (R30) - and its item's.
+// A project's contracts, disabled ones included, each with its table, the name it shows - its item's name when it has none (R30) - and its
+// item's name.
 func (q *Queries) ContractsOf(ctx context.Context, projectID uuid.UUID) ([]ContractsOfRow, error) {
 	rows, err := q.query(ctx, q.contractsOfStmt, contractsOf, projectID)
 	if err != nil {
@@ -3402,7 +3403,7 @@ type NotificationsOfRow struct {
 }
 
 // What a person was told, newest first, only about the projects they still hold anything in, at most take (NotificationsEndpoints.List); and a
-// rejected request to join a project, which names no project, the person never having been let in (redix-api #202 G6).
+// rejected request to join a project, which names no project, the person having never been let in (redix-api #202 G6).
 func (q *Queries) NotificationsOf(ctx context.Context, arg NotificationsOfParams) ([]NotificationsOfRow, error) {
 	rows, err := q.query(ctx, q.notificationsOfStmt, notificationsOf, arg.UserID, arg.Take)
 	if err != nil {
@@ -5315,8 +5316,8 @@ type TablesOfRow struct {
 	IsActive  int64
 }
 
-// Every table of a project's items, in order (redix-api #193 R22), under the name it shows - its item's when it has none (R30) -, with its kind - 0
-// named, 1 a contract (redix-api #197) - and whether it takes entries: a contract stopped takes none.
+// Every table of a project's items, in order (redix-api #193 R22), under the name it shows - its item's name when it has none (R30) -, with its
+// kind - 0 named, 1 a contract (redix-api #197) - and whether it takes entries: a contract stopped takes none.
 func (q *Queries) TablesOf(ctx context.Context, projectID uuid.UUID) ([]TablesOfRow, error) {
 	rows, err := q.query(ctx, q.tablesOfStmt, tablesOf, projectID)
 	if err != nil {

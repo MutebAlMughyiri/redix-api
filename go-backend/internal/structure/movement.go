@@ -24,7 +24,7 @@ var movementTypes = web.Enum{"none", "plus", "minus"}
 // MovementTypes are the two an entry chooses from, in their order.
 var MovementTypes = []MovementType{Plus, Minus}
 
-// MovementOf is the movement type of an entry keeping amount.
+// MovementOf is the movement type that an entry keeping amount has.
 func MovementOf(amount fixed.Number) MovementType {
 	if amount < 0 {
 		return Minus

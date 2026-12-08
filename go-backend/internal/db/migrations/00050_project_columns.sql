@@ -48,7 +48,7 @@ INSERT INTO column_choices (id, column_id, name, sort_order, is_offered)
 SELECT list_choices.id, moved_columns.old_id, list_choices.name, list_choices.sort_order, list_choices.is_offered
 FROM moved_columns JOIN column_lists ON column_lists.column_id = moved_columns.old_id JOIN list_choices ON list_choices.list_id = column_lists.list_id
 WHERE moved_columns.old_id = moved_columns.new_id;
--- Every project has the five fixed columns, after its own, named as a new project's are.
+-- Every project has the five fixed columns, after its own, named as those of a new project are.
 CREATE TEMP TABLE fixed_columns (holds INTEGER NOT NULL, name TEXT NOT NULL, place INTEGER NOT NULL);
 INSERT INTO fixed_columns (holds, name, place) VALUES (5, 'التاريخ', 0), (7, 'الوصف', 1), (13, 'نوع الحركة', 2), (9, 'الحساب', 3), (6, 'المبلغ', 4);
 INSERT INTO project_columns (id, project_id, key, name, holds, show_in_reports, sort_order)
@@ -77,8 +77,8 @@ SELECT item_tables.id, project_columns.id, project_columns.holds <> 7
 FROM item_tables JOIN items ON items.id = item_tables.item_id JOIN project_columns ON project_columns.project_id = items.project_id AND project_columns.holds IN (5, 6, 7, 9, 13)
 WHERE NOT EXISTS (SELECT 1 FROM moved_columns WHERE moved_columns.set_id = item_tables.set_id AND moved_columns.new_id = project_columns.id);
 
--- A table no longer names a set, so it is rebuilt without it, the rows naming it held to account only when the change is kept, and the tables a
--- person is not shown set aside meanwhile, as removing a table takes those with it.
+-- A table no longer names a set, so it is rebuilt without it. The rows naming it are held to account only when the change is kept, and the
+-- tables a person is not shown are set aside meanwhile, as removing a table takes those with it.
 PRAGMA defer_foreign_keys = ON;
 CREATE TEMP TABLE kept_unticked_tables AS SELECT * FROM unticked_tables;
 CREATE TEMP TABLE kept_item_tables AS SELECT id, item_id, name, sort_order FROM item_tables;

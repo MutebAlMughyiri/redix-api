@@ -77,7 +77,7 @@ func (o operation) body() bodySent {
 	return bodySent{}
 }
 
-// within is a schema written inside another, an array's items or a map's values; empty when none is written or it is only true.
+// within is a schema written inside another, an array's items or a map's values; empty when none is written, or when it is only true.
 func within(raw json.RawMessage) schema {
 	var inner schema
 	_ = json.Unmarshal(raw, &inner)
@@ -148,7 +148,7 @@ type answer struct {
 }
 
 // refusedCodes is the codes an answer's description names, as cmd/openapi writes them: a refusal's "Refused: entryExists,
-// invoiceAlreadyAttached.", and a 200's rows "OK. Refused per row: entryNotPending, unknownEntry.".
+// invoiceAlreadyAttached.", and a 200's rows "OK. Refused per row: entryNotPending, unknownEntry."
 func refusedCodes(description string) []string {
 	_, named, refused := strings.Cut(description, "Refused: ")
 	if !refused {

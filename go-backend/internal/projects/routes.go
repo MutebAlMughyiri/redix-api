@@ -187,7 +187,7 @@ type locateProjectRequest struct {
 	Location string `json:"location"`
 }
 
-// locate keeps where the project's real estate is, a map link: invalidLocation (400) for anything but an https link with no space of at most 2,000
+// locate keeps where the project's real estate is, a map link: invalidLocation (400) for anything but an HTTPS link with no space of at most 2,000
 // characters.
 func (p Routes) locate(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request locateProjectRequest

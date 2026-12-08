@@ -35,7 +35,7 @@ const (
 	LocationMaxLength    = 2000
 )
 
-// LinkPattern is what a project's location is, as the web's field holds the browser to it: an https link with no space (redix-api #194).
+// LinkPattern is what a project's location is, as the web's field holds the browser to it: an HTTPS link with no space (redix-api #194).
 const LinkPattern = `https://\S+`
 
 // link is LinkPattern, the whole location.

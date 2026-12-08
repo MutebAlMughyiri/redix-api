@@ -9039,7 +9039,7 @@
     },
     "/projects/{projectId}/items/{itemId}/side": {
       "put": {
-        "description": "Moves an item to the other side, expenses or revenue, while no entry is in its tables and it holds no contract.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables.\n\nAccess: needs the ManageStructure permission.",
         "parameters": [
           {
             "in": "path",
@@ -9105,7 +9105,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Moves an item to the other side, expenses or revenue, while no entry is in its tables and it holds no contract.",
+        "summary": "Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables.",
         "tags": [
           "structure"
         ]

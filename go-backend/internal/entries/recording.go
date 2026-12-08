@@ -132,8 +132,14 @@ func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, 
 		return Request{}, err
 	}
 	columns, err := askedOf(c, entry, known)
-	typed, givenErr := known.given(entry)
-	return typed.askedFor(columns), errors.Join(err, givenErr)
+	if err != nil {
+		return Request{}, err
+	}
+	typed, err := known.given(entry)
+	if err != nil {
+		return Request{}, err
+	}
+	return typed.askedFor(columns), nil
 }
 
 // askedOf is the columns an entry of the table entry is in is asked now.

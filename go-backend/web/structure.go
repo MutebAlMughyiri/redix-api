@@ -131,7 +131,7 @@ type itemAsking struct {
 	name, side, category bool
 }
 
-// itemAskings are an item's forms by what they ask: a new item - its name, its side and its main category, its tables added afterwards, one popup each
+// itemAskings are an item's forms by what they ask: a new item - its name, its side and its main category, its tables added afterward, one popup each
 // (redix-api #196 R1) -, its Rename, its Change side, and the main category it is in.
 var itemAskings = map[string]itemAsking{
 	"add":      {title: "items.new", save: "items.new", name: true, side: true, category: true},
@@ -149,13 +149,15 @@ func (s site) structurePopup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	shown, err := s.structureOf(r.Context(), p, "")
+	if err != nil {
+		failed(w)
+		return
+	}
 	kind, asking, isNew := r.PathValue("kind"), r.Form.Get("asking"), r.PathValue("id") == "new"
 	id, _ := uuid.Parse(r.PathValue("id"))
 	category, categoryFound := shown.categoryOf(id)
 	item, line, itemFound := shown.itemOf(id)
 	switch {
-	case err != nil:
-		failed(w)
 	case kind == "category" && (isNew || (categoryFound && asking == "rename")):
 		draw(w, r, http.StatusOK, categoryForm(p, category, said{}))
 	case kind == "category" && categoryFound && asking == "delete":

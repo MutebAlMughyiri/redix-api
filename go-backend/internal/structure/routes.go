@@ -64,7 +64,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", project+"/items/{itemId:guid}/disable", manage(s.activateItem(false)))
 	// Enables a disabled item again.
 	router.Handle("POST", project+"/items/{itemId:guid}/enable", manage(s.activateItem(true)))
-	// Moves an item to the other side, expenses or revenue, while no entry is in its tables and it holds no contract.
+	// Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables.
 	router.Handle("PUT", project+"/items/{itemId:guid}/side", manage(s.changeItemSide))
 	// Moves an item into a category of its side, or out to stand alone.
 	router.Handle("PUT", project+"/items/{itemId:guid}/category", manage(s.moveItem))

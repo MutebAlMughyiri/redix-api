@@ -2,7 +2,8 @@
 -- Use of this file is governed by the LICENSE file at the root of this repository.
 
 -- name: ContractsOf :many
--- A project's contracts, disabled ones included, each with its table, the name it shows - its item's when it has none (R30) - and its item's.
+-- A project's contracts, disabled ones included, each with its table, the name it shows - its item's name when it has none (R30) - and its
+-- item's name.
 SELECT sqlc.embed(contracts), sqlc.embed(item_tables), CAST(COALESCE(NULLIF(item_tables.name, ''), items.name) AS TEXT) AS name, items.name AS item_name
 FROM contracts JOIN item_tables ON item_tables.id = contracts.id JOIN items ON items.id = item_tables.item_id
 WHERE contracts.project_id = ? ORDER BY contracts.id;

@@ -250,6 +250,7 @@ func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 			values.Set(column.Key, westernDigits(value))
 		case structure.Text, structure.Date, structure.List:
 			values.Set(column.Key, value)
+		case structure.EntryDate, structure.EntryAmount, structure.Movement, structure.Account:
 		}
 	}
 	request.ColumnValues = values

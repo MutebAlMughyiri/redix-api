@@ -26,10 +26,10 @@ One change, `changes.Writer.Run`, holds everything in one transaction; a refusal
 | --- | --- | --- |
 | A column, a list column with its choices | `structure.AddColumn`, `structure.CreateChoice` | Added at the project's end, a choice it lacks added to its list column (G6); one of the same name holding something else is refused, `columnHoldsOther` (G7); a fact of the entry is the project's column of it, whatever its name (redix-api #196 G4) |
 | A main category, an item | `structure.AddCategory`, `structure.AddItem`; found by name on its side, an item within its category or among those standing alone | Added at the end (D5, D13) |
-| A table | `contracts.CreateTable`, ticking its columns by their names, the fixed ones whether named or not; one without a name is the item's own (redix-api #193 R30, #196 R7) | Added (D5); a column neither the file nor the project holds is `unknownColumn` |
+| A table | `structure.AddTable` for a named one, ticking its columns by their names, the fixed ones whether named or not; one without a name is the item's own (redix-api #193 R30, #196 R7) | Added (D5); a column neither the file nor the project holds is `unknownColumn` |
 | A bank account | `accounts.Add` | Added; a cash custody belongs to a person of one project and is never added (D12) |
 | A payment method | `settings.CreatePaymentMethod`, paying from the accounts it names that the project has (D13) | Added |
-| A supplier | `suppliers.Add`, with the item it is usually paid for | Added |
+| A supplier | `suppliers.Add` | Added |
 | A contract's payments | `contracts.Add`, named by the table's name, its value `contractAmount`, none set when it holds no number; it adds no supplier (redix-api #197 R7) | Added (D6) |
 | A row | `entries.Record`, telling no decider, then `entries.Approve` in the caller's name; it counts as approved from the file's report time, while its History lines keep the moment of the import (D7, D12). The rows are recorded by their date, then in the file's order, so each takes its «رقم القيد» in the calendar's order (redix-api #128 D6) | - |
 | The actual balances | `accounts.Enter`: one reconciliation, a difference staying visible (D8) | An account the project lacks is `accountNotInProject` (D6); a balance that is not an amount is `invalidAmount` under the reconciliation's words, naming its account (#125) |

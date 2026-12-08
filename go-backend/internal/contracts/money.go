@@ -5,7 +5,6 @@ package contracts
 
 import (
 	"context"
-	"errors"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
@@ -91,6 +90,12 @@ func StandingOf(contract store.Contract, held Money, payment fixed.Total) Standi
 // being changed. The error is the database's.
 func StandingIn(ctx context.Context, q *store.Queries, projectID, contractID, leftOut uuid.UUID, payment fixed.Total) (store.Contract, Standing, error) {
 	contract, err := q.ContractOf(ctx, store.ContractOfParams{ID: contractID, ProjectID: projectID})
-	money, moneyErr := MoneyOf(ctx, q, projectID, leftOut)
-	return contract.Contract, StandingOf(contract.Contract, money[contractID], payment), errors.Join(err, moneyErr)
+	if err != nil {
+		return store.Contract{}, Standing{}, err
+	}
+	money, err := MoneyOf(ctx, q, projectID, leftOut)
+	if err != nil {
+		return store.Contract{}, Standing{}, err
+	}
+	return contract.Contract, StandingOf(contract.Contract, money[contractID], payment), nil
 }

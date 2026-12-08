@@ -292,8 +292,11 @@ func ContractReportOf(c changes.Change, contractID uuid.UUID) (ItemReport, error
 		return ItemReport{}, err
 	}
 	report, err := ItemReportIn(c, contract.ItemTable.ItemID)
+	if err != nil {
+		return ItemReport{}, err
+	}
 	report.Tables = slices.DeleteFunc(report.Tables, func(table TableReport) bool { return table.ID != contractID })
-	return report, err
+	return report, nil
 }
 
 // EntryIDs is the entries the report's tables show.

@@ -53,7 +53,7 @@ CREATE TABLE google_codes (
     PRIMARY KEY (code_hash)
 ) STRICT;
 
--- No one fails a sign-in, is locked out, or changes or resets a password any more; a sign-in by fingerprint or by Google is its own
+-- No one fails a sign-in, is locked out, or changes or resets a password anymore; a sign-in by fingerprint or by Google is its own
 -- action (R8).
 DELETE FROM lk_history_action WHERE name IN ('SignInFailed', 'AccountLocked', 'ChangePassword', 'ResetPassword');
 INSERT INTO lk_history_action (id, name) VALUES (27, 'SignInByFingerprint'), (28, 'SignInByGoogle');

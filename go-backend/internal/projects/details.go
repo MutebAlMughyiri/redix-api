@@ -67,7 +67,7 @@ func DescribeProject(c changes.Change, description string) error {
 }
 
 // LocateProject keeps location, trimmed, as where the change's project's real estate is, as locate does: the rule both doors call, the app's route
-// and the web's More info (redix-api #194); empty clears it. Refused as changeProject refuses; invalidLocation for anything but an https link
+// and the web's More info (redix-api #194); empty clears it. Refused as changeProject refuses; invalidLocation for anything but an HTTPS link
 // with no space of at most 2,000 characters.
 func LocateProject(c changes.Change, location string) error {
 	return changeProject(c, history.Update, func(project projectChangeContext) error {
