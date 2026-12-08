@@ -18,11 +18,11 @@ import (
 // Balances is what each account of the project that anything moved holds (AccountMoney, redix-app #89): what its approved entries moved by their
 // kind's sign (BR-10), plus what transfers brought in, less what they took out. An account nothing moved is not among them, and holds nothing.
 // The entries of the tables in unseen, a JSON list, are left out: what someone narrowed sees (#106 D6); access.Everything leaves nothing out.
-func Balances(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (map[uuid.UUID]fixed.Total, error) {
+func Balances(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (map[uuid.UUID]fixed.Number, error) {
 	rows, err := q.AccountMovements(ctx, store.AccountMovementsParams{ProjectID: projectID, Unseen: unseen})
-	balances := map[uuid.UUID]fixed.Total{}
+	balances := map[uuid.UUID]fixed.Number{}
 	for _, row := range rows {
-		balances[row.AccountID] = fixed.Counted(fixed.Number(row.Total))
+		balances[row.AccountID] = fixed.Number(row.Total)
 	}
 	return balances, err
 }
@@ -30,18 +30,18 @@ func Balances(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen
 // Figures is a project's money as the BRS reckons it, only ever from what is approved (ProjectFigures, BR-10): the one owner of revenue, expenses
 // and surplus, so the summary, the reconciliation and the report cannot disagree.
 type Figures struct {
-	Revenue, Expenses fixed.Total
+	Revenue, Expenses fixed.Number
 }
 
 // Surplus is revenue less expenses (BR-07): what the accounts should hold.
-func (f Figures) Surplus() fixed.Total { return f.Revenue.Minus(f.Expenses) }
+func (f Figures) Surplus() fixed.Number { return f.Revenue - f.Expenses }
 
 // FiguresOf is the project's figures now, but the entries of the tables in unseen (#106 R6); access.Everything leaves nothing out.
 func FiguresOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (Figures, error) {
 	kinds, err := q.ApprovedTotalsByKind(ctx, store.ApprovedTotalsByKindParams{ProjectID: projectID, Unseen: unseen})
-	byKind := map[int64]fixed.Total{}
+	byKind := map[int64]fixed.Number{}
 	for _, row := range kinds {
-		byKind[row.Kind] = fixed.Counted(fixed.Number(row.Total))
+		byKind[row.Kind] = fixed.Number(row.Total)
 	}
-	return Figures{Revenue: byKind[ledger.Revenue], Expenses: byKind[ledger.Purchase].Plus(byKind[ledger.ContractorPayment])}, err
+	return Figures{Revenue: byKind[ledger.Revenue], Expenses: byKind[ledger.Purchase] + byKind[ledger.ContractorPayment]}, err
 }

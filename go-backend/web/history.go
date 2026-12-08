@@ -172,7 +172,7 @@ func (s site) accountHistoryOf(ctx context.Context, p page, query url.Values) (h
 
 // accountLineValues are what fills an account history line's word, as the app's AccountHistoryKind fills it.
 func accountLineValues(p page, line entries.AccountLine) []string {
-	money := statement.Money(line.Amount.Number())
+	money := statement.Money(line.Amount)
 	switch line.Kind.Name() {
 	case "accountChanged":
 		if line.NameWas == "" {

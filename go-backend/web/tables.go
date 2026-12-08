@@ -99,7 +99,7 @@ func (t tableTyped) newTable() (contracts.NewTable, error) {
 	if t.isContract && !isNumber && strings.TrimSpace(t.value) != "" {
 		return contracts.NewTable{}, changes.Refuse(http.StatusBadRequest, "invalidValue")
 	}
-	return contracts.NewTable{Name: t.name, Columns: t.ticked, IsContract: t.isContract, Value: value.Number, ItemID: t.item}, nil
+	return contracts.NewTable{Name: t.name, Columns: t.ticked, IsContract: t.isContract, Value: value, ItemID: t.item}, nil
 }
 
 // tableOf is what the popup of itemID's table tableID is about, an empty table for uuid.Nil; found false for an item or a table the project does

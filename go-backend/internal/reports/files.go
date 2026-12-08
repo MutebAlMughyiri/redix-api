@@ -104,7 +104,7 @@ func cellOf(column entries.ReportColumn, value string) any {
 		return day
 	}
 	if typed, ok := fixed.TypedIn(value); ok && (column.Holds == structure.Number || column.Holds == structure.Money) {
-		return typed.Number.Float()
+		return typed.Float()
 	}
 	return value
 }

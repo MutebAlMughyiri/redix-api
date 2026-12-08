@@ -70,7 +70,7 @@ templ approvalsList(p page, shown approvals) {
 										if entry.SupplierName != "" {
 											<small id={ "approvals.supplier." + entry.ID.String() } class="hint">{ entry.SupplierName }</small>
 										}
-										if entry.AccountShortBy.Number() > 0 {
+										if entry.AccountShortBy > 0 {
 											<small id={ "approvals.short." + entry.ID.String() } class="short">{ p.words.Of("approvals.accountShort", entry.AccountName, money(entry.AccountBalance), money(entry.AccountWaiting), money(entry.AccountShortBy)) }</small>
 										}
 										if shown.failed[entry.ID] != "" {

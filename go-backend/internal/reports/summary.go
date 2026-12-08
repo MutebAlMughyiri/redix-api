@@ -71,10 +71,10 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 // Waiting is what waits for approval, as two figures (WaitingFigures, findings row 147): expenses, which lower the surplus once approved, and
 // revenue, which raises it.
 type Waiting struct {
-	ExpensesCount  int64       `json:"expensesCount"`
-	ExpensesAmount fixed.Total `json:"expensesAmount"`
-	RevenueCount   int64       `json:"revenueCount"`
-	RevenueAmount  fixed.Total `json:"revenueAmount"`
+	ExpensesCount  int64        `json:"expensesCount"`
+	ExpensesAmount fixed.Number `json:"expensesAmount"`
+	RevenueCount   int64        `json:"revenueCount"`
+	RevenueAmount  fixed.Number `json:"revenueAmount"`
 }
 
 // Count is how many entries wait, expenses and revenue together (findings row 377).
@@ -86,14 +86,14 @@ func WaitingOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unsee
 	rows, err := q.WaitingByKind(ctx, store.WaitingByKindParams{ProjectID: projectID, Unseen: unseen})
 	var waiting Waiting
 	for _, row := range rows {
-		amount := fixed.Counted(fixed.Number(row.Total))
+		amount := fixed.Number(row.Total)
 		switch row.Kind {
 		case ledger.Purchase, ledger.ContractorPayment:
 			waiting.ExpensesCount += row.Entries
-			waiting.ExpensesAmount = waiting.ExpensesAmount.Plus(amount)
+			waiting.ExpensesAmount = waiting.ExpensesAmount + amount
 		default:
 			waiting.RevenueCount += row.Entries
-			waiting.RevenueAmount = waiting.RevenueAmount.Plus(amount)
+			waiting.RevenueAmount = waiting.RevenueAmount + amount
 		}
 	}
 	return waiting, err
@@ -105,7 +105,7 @@ func ItemTotals(ctx context.Context, q *store.Queries, projectID uuid.UUID, unse
 	rows, err := q.ItemTotalsOf(ctx, store.ItemTotalsOfParams{ProjectID: projectID, Unseen: unseen})
 	totals := map[uuid.UUID]ItemTotal{}
 	for _, row := range rows {
-		totals[row.ItemID] = ItemTotal{Total: fixed.Counted(fixed.Number(row.Total)), EntryCount: int(row.Entries), TableCount: int(row.Tables)}
+		totals[row.ItemID] = ItemTotal{Total: fixed.Number(row.Total), EntryCount: int(row.Entries), TableCount: int(row.Tables)}
 	}
 	return totals, err
 }
@@ -114,7 +114,7 @@ func ItemTotals(ctx context.Context, q *store.Queries, projectID uuid.UUID, unse
 type ItemTotal struct {
 	ID    uuid.UUID          `json:"id"`
 	Name  string             `json:"name"`
-	Total fixed.Total        `json:"total"`
+	Total fixed.Number       `json:"total"`
 	Type  structure.ItemType `json:"type"`
 	// EntryCount and TableCount are how many approved entries the item holds and how many of its tables hold one, as its own report counts them,
 	// beside its name on the side's page (the owner, 24 Nov 2026, findings row 328); left out while 0, so a periodic report kept before them is
@@ -125,11 +125,11 @@ type ItemTotal struct {
 
 // CategoryTotal is what a line of the summary came to, a main category or an item standing alone, with its items' (redix-api #193 R18, R19).
 type CategoryTotal struct {
-	ID          uuid.UUID   `json:"id"`
-	Name        string      `json:"name"`
-	Total       fixed.Total `json:"total"`
-	Items       []ItemTotal `json:"items"`
-	StandsAlone bool        `json:"standsAlone"`
+	ID          uuid.UUID    `json:"id"`
+	Name        string       `json:"name"`
+	Total       fixed.Number `json:"total"`
+	Items       []ItemTotal  `json:"items"`
+	StandsAlone bool         `json:"standsAlone"`
 	// EntryCount is how many approved entries its items hold (findings row 328), left out while 0 as an item's is.
 	EntryCount int `json:"entryCount,omitzero"`
 }
@@ -153,7 +153,7 @@ func categoriesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, un
 			}
 			total.Items = append(total.Items, ItemTotal{ID: item.ID, Name: item.Name, Total: counted.Total, Type: structure.ItemType(item.Type),
 				EntryCount: counted.EntryCount, TableCount: counted.TableCount})
-			total.Total, total.EntryCount = total.Total.Plus(counted.Total), total.EntryCount+counted.EntryCount
+			total.Total, total.EntryCount = total.Total+counted.Total, total.EntryCount+counted.EntryCount
 		}
 		if len(total.Items) == 0 && (!line.IsActive || len(line.Items) > 0) {
 			continue
@@ -165,13 +165,13 @@ func categoriesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, un
 
 // Summary is a project's figures at a glance, what GET /projects/{projectId}/summary answers and the web's home shows (UC-049).
 type Summary struct {
-	Revenue                  fixed.Total     `json:"revenue"`
-	Expenses                 fixed.Total     `json:"expenses"`
-	Surplus                  fixed.Total     `json:"surplus"`
+	Revenue                  fixed.Number    `json:"revenue"`
+	Expenses                 fixed.Number    `json:"expenses"`
+	Surplus                  fixed.Number    `json:"surplus"`
 	WasReconciled            bool            `json:"wasReconciled"`
-	ReconciliationDifference fixed.Total     `json:"reconciliationDifference"`
+	ReconciliationDifference fixed.Number    `json:"reconciliationDifference"`
 	Waiting                  Waiting         `json:"waiting"`
-	CompletionPercent        fixed.Written   `json:"completionPercent"`
+	CompletionPercent        fixed.Number    `json:"completionPercent"`
 	Categories               []CategoryTotal `json:"categories"`
 	RevenueCategories        []CategoryTotal `json:"revenueCategories"`
 }
@@ -205,5 +205,5 @@ func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, un
 	}
 	expenses, revenue, err := categoriesOf(ctx, read, projectID, unseen)
 	return Summary{figures.Revenue, figures.Expenses, figures.Surplus(), !at.IsZero(), difference, waiting,
-		fixed.Percent(figures.Expenses.Number(), figures.Revenue.Number()), expenses, revenue}, err
+		fixed.Percent(figures.Expenses, figures.Revenue), expenses, revenue}, err
 }

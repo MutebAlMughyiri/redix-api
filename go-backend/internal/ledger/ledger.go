@@ -34,9 +34,9 @@ var Statuses = web.Enum{"draft", "pendingApproval", "approved", "rejected", "rem
 
 // Signed is an amount of kind as it moves its account: revenue brings money in, the rest take it out, and an amount below zero the other way
 // (EntryKinds.Signed, BR-10, redix-api #193 R36).
-func Signed(kind int64, amount fixed.Total) fixed.Total {
+func Signed(kind int64, amount fixed.Number) fixed.Number {
 	if kind == Revenue {
 		return amount
 	}
-	return fixed.Total{}.Minus(amount)
+	return -amount
 }

@@ -19,7 +19,7 @@ import (
 // reportLine is a line of a periodic report's section: its label and amount, strong for a total, as the app's report draws it.
 type reportLine struct {
 	id, label string
-	amount    fixed.Total
+	amount    fixed.Number
 	strong    bool
 }
 
@@ -32,10 +32,10 @@ type reportSection struct {
 // periodicSections are a periodic report's sections in the app's order (PeriodicReportScreen): the accounts and what they hold, the expenses
 // against the previous report's, the revenue by category, the expenses by category, and the surplus with what waits.
 func periodicSections(p page, report reports.Snapshot) []reportSection {
-	line := func(section, name, label string, amount fixed.Total) reportLine {
+	line := func(section, name, label string, amount fixed.Number) reportLine {
 		return reportLine{id: "periodicReport.line." + section + "." + name, label: label, amount: amount}
 	}
-	strong := func(id, label string, amount fixed.Total) reportLine {
+	strong := func(id, label string, amount fixed.Number) reportLine {
 		return reportLine{id: id, label: label, amount: amount, strong: true}
 	}
 	accounts := reportSection{name: "accounts", title: p.words.Of("accounts.title")}

@@ -1,7 +1,7 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package fixed owns the numbers kept with four decimals: every amount, price and quantity (BR-13, decimal(19,4) in SQL Server).
+// Package fixed owns the numbers kept with four decimals: every amount, price and quantity (BR-13).
 package fixed
 
 import (
@@ -14,16 +14,13 @@ import (
 	"strings"
 )
 
-// decimals holds the decimals every figure keeps, and scale ten to that power.
-const (
-	decimals = 4
-	scale    = 10000
-)
+// scale is ten to the four decimals every figure keeps.
+const scale = 10000
 
 // Number is a number with four decimals, kept as an integer count of ten-thousandths, so adding never loses a halala.
 type Number int64
 
-// String writes the number with its four decimals, as .NET writes a decimal(19,4): 700.0000, -12.5000.
+// String writes the number with its four decimals: 700.0000, -12.5000.
 func (n Number) String() string {
 	sign, value := "", int64(n)
 	if value < 0 {
@@ -36,7 +33,7 @@ func (n Number) String() string {
 // one writer of a figure a form starts with, Add entry's, the count's and a contract's (redix-api #170).
 func (n Number) Plain() string { return strings.TrimSuffix(strings.TrimRight(n.String(), "0"), ".") }
 
-// Parse reads a decimal such as "700", "12.5" or "-0.0001"; more than four decimals round half away from zero, as SQL Server stores them.
+// Parse reads a decimal such as "700", "12.5" or "-0.0001"; more than four decimals round half away from zero.
 func Parse(text string) (Number, error) {
 	rat, ok := new(big.Rat).SetString(strings.TrimSpace(text))
 	if !ok {
@@ -58,7 +55,7 @@ func Parse(text string) (Number, error) {
 var errTooLarge = errors.New("fixed: the number is past what is kept")
 
 // beyond is the number that stands for one past what is kept, on the side of sign: its last decimals make it no acceptable amount, so a request
-// typing such a number is refused by its rule's own code - invalidAmount, invalidValue - as .NET refused a decimal past Money.Largest.
+// typing such a number is refused by its rule's own code - invalidAmount, invalidValue.
 func beyond(sign int) Number {
 	if sign < 0 {
 		return math.MinInt64
@@ -95,115 +92,22 @@ func (n Number) Value() (driver.Value, error) { return int64(n), nil }
 // Float is the number as a double, as a workbook keeps a number.
 func (n Number) Float() float64 { return float64(n) / scale }
 
-// IsAcceptableMoney says whether the number may be an amount of money: at most two decimals (Money.IsAcceptable); every number kept is within
-// the largest amount.
+// IsAcceptableMoney says whether the number may be an amount of money: at most two decimals; every number kept is within the largest amount.
 func (n Number) IsAcceptableMoney() bool { return n%100 == 0 }
 
-// Total is a number as .NET's decimal wrote it, with its scale: 0 while nothing was counted into it - a decimal's default has no decimals - four
-// decimals once a kept number was, as SQL Server's sum of a decimal(19,4) keeps its scale, and as many as it was typed with when it comes straight
-// from a request; adding or taking away keeps the wider scale of the two, as decimal arithmetic does. A balance nothing moved writes 0, one moved
-// back to nothing 0.0000, and a typed 700.25 writes 700.25.
-type Total struct {
-	sum      Number
-	decimals int
-}
-
-// Counted is n, a kept number, as a total.
-func Counted(n Number) Total { return Total{sum: n, decimals: decimals} }
-
-// Plus is the total with other added.
-func (t Total) Plus(other Total) Total {
-	return Total{sum: t.sum + other.sum, decimals: max(t.decimals, other.decimals)}
-}
-
-// Minus is the total with other taken away.
-func (t Total) Minus(other Total) Total {
-	return Total{sum: t.sum - other.sum, decimals: max(t.decimals, other.decimals)}
-}
-
-// Number is the total's value.
-func (t Total) Number() Number { return t.sum }
-
-// MarshalJSON writes the total with its scale.
-func (t Total) MarshalJSON() ([]byte, error) {
-	written := t.sum.String()
-	written = written[:len(written)-(decimals-t.decimals)]
-	return []byte(strings.TrimSuffix(written, ".")), nil
-}
-
-// UnmarshalJSON reads a total as it was written, with its scale, so a kept periodic report writes every figure again as it was issued (BR-26).
-func (t *Total) UnmarshalJSON(data []byte) error {
-	var typed Typed
-	err := typed.UnmarshalJSON(data)
-	*t = typed.Total()
-	return err
-}
-
-// Typed is a number as a request typed it, with the decimals it was typed with, which .NET's decimal kept and wrote back in an answer built from it.
-type Typed struct {
-	Number
-	decimals int
-}
-
-// UnmarshalJSON reads a JSON number and how many decimals it was written with, at most four.
-func (t *Typed) UnmarshalJSON(data []byte) error {
-	if err := t.Number.UnmarshalJSON(data); err != nil {
-		return err
-	}
-	if dot := strings.IndexByte(string(data), '.'); dot >= 0 {
-		t.decimals = min(len(strings.TrimRight(strings.SplitN(string(data[dot+1:]), "e", 2)[0], "E")), decimals)
-	}
-	return nil
-}
-
-// Total is the typed number as a total of its own scale.
-func (t Typed) Total() Total { return Total{sum: t.Number, decimals: t.decimals} }
-
-// Written is a number as .NET wrote a decimal it computed, kept as the text it wrote.
-type Written string
-
-// MarshalJSON writes the number as it was written.
-func (w Written) MarshalJSON() ([]byte, error) { return []byte(w), nil }
-
-// Percent is part as a percentage of whole as .NET's decimal reckoned decimal.Round(part / whole * 100, 2): the quotient carries the fewest
-// decimals that make it exact - 100/400 is 0.25 - which the percentage keeps, 25.00, up to two, past which it is rounded, a half to the even digit, as
-// decimal.Round's default does. 0 for a whole of nothing.
-func Percent(part, whole Number) Written {
-	const places = 2
+// Percent is part as a percentage of whole, to two decimals, a half rounded away from zero as Parse rounds; 0 for a whole of nothing.
+func Percent(part, whole Number) Number {
 	if whole == 0 {
-		return "0"
+		return 0
 	}
-	quotient := big.NewRat(int64(part), int64(whole))
-	exact := -1
-	for kept := 0; kept <= 28; kept++ {
-		if new(big.Rat).Mul(quotient, ten(kept)).IsInt() {
-			exact = kept
-			break
-		}
-	}
-	percent := new(big.Rat).Mul(quotient, big.NewRat(100, 1))
-	if exact >= 0 && exact <= places {
-		return Written(percent.FloatString(exact))
-	}
-	scaled := new(big.Rat).Mul(percent, ten(places))
-	whole64 := new(big.Int).Quo(scaled.Num(), scaled.Denom())
-	rest := new(big.Rat).Abs(new(big.Rat).Sub(scaled, new(big.Rat).SetInt(whole64)))
-	half := rest.Cmp(big.NewRat(1, 2))
-	if half > 0 || (half == 0 && whole64.Bit(0) == 1) {
-		whole64.Add(whole64, big.NewInt(int64(percent.Sign())))
-	}
-	return Written(new(big.Rat).Quo(new(big.Rat).SetInt(whole64), ten(places)).FloatString(places))
+	percent, _ := Parse(new(big.Rat).Mul(big.NewRat(int64(part), int64(whole)), big.NewRat(100, 1)).FloatString(2))
+	return percent
 }
 
-func ten(power int) *big.Rat {
-	return new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(power)), nil))
-}
-
-// TypedIn is value read as a number a person typed, as decimal.TryParse read it with NumberStyles.Number: digits with a sign, a point and
-// thousands separators, and the decimals it was written with. The one reader of typed text, an entry's column's and the web's amount
-// (redix-api #166).
-func TypedIn(value string) (Typed, bool) {
-	var number Typed
+// TypedIn is value read as a number a person typed: digits with a sign, a point and thousands separators. The one reader of typed text, an
+// entry's column's and the web's amount (redix-api #166).
+func TypedIn(value string) (Number, bool) {
+	var number Number
 	var cleaned []byte
 	for _, letter := range []byte(value) {
 		if letter != ',' && letter != ' ' {

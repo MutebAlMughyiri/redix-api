@@ -108,13 +108,13 @@ templ reconciliationCard(p page, latest accounts.Reconciliation, location *time.
 				<dt id="reconciliation.actualTotal.label">{ p.words.Of("reconciliations.actualTotal") }</dt>
 				<dd id="reconciliation.actualTotal" class="money">{ money(latest.ActualTotal) }</dd>
 				<dt id="reconciliation.difference.label">{ p.words.Of("reconciliations.difference") }</dt>
-				<dd id="reconciliation.difference" class={ "money", templ.KV("refused", latest.Difference.Number() != 0) }>{ money(latest.Difference) }</dd>
+				<dd id="reconciliation.difference" class={ "money", templ.KV("refused", latest.Difference != 0) }>{ money(latest.Difference) }</dd>
 			}
 		</dl>
 		if latest.At.IsZero() {
 			<p id="reconciliation.never" class="hint">{ p.words.Of("reconciliations.never") }</p>
 		} else {
-			if latest.Difference.Number() != 0 {
+			if latest.Difference != 0 {
 				<p id="reconciliation.differenceExplain" class="hint">{ p.words.Of("reconciliations.differenceExplain") }</p>
 			}
 			<p id="reconciliation.lastUpdated" class="hint">{ p.words.Of("reconciliations.lastUpdated") + ": " + dayText(latest.At, location) }</p>
@@ -314,7 +314,7 @@ templ countPage(p page, shown count) {
 templ countFiguresOf(p page, shown count) {
 	<div id="reconcile.figures" class="count-figures">
 		<p id="reconcile.total">{ p.words.Of("reconciliations.actualTotal") + ": " + money(shown.total()) }</p>
-		<p id="reconcile.difference" class={ templ.KV("refused", shown.difference().Number() != 0) }>{ p.words.Of("reconciliations.difference") + ": " + money(shown.difference()) }</p>
+		<p id="reconcile.difference" class={ templ.KV("refused", shown.difference() != 0) }>{ p.words.Of("reconciliations.difference") + ": " + money(shown.difference()) }</p>
 	</div>
 }
 

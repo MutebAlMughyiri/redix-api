@@ -11,11 +11,11 @@
             "type": "string"
           },
           "actualBalance": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "booksBalance": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "type": {
@@ -59,7 +59,7 @@
       "accounts.Reconciliation": {
         "properties": {
           "actualTotal": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "at": {
@@ -73,11 +73,11 @@
             "type": "array"
           },
           "difference": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "surplus": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           }
         },
@@ -124,7 +124,7 @@
       "accounts.View": {
         "properties": {
           "balance": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "custodianId": {
@@ -533,11 +533,11 @@
             "type": "string"
           },
           "paid": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "pending": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "quantity": {
@@ -545,11 +545,11 @@
             "type": "number"
           },
           "remaining": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "remainingAfterApproval": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "standingWordKey": {
@@ -737,7 +737,7 @@
             "type": "string"
           },
           "amount": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "at": {
@@ -892,7 +892,7 @@
             "type": "array"
           },
           "total": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "type": {
@@ -1080,18 +1080,18 @@
       "entries.Pending": {
         "properties": {
           "accountBalance": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "accountName": {
             "type": "string"
           },
           "accountShortBy": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "accountWaiting": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "amount": {
@@ -1379,7 +1379,7 @@
             "type": "string"
           },
           "accountShortBy": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "amount": {
@@ -1485,11 +1485,11 @@
             "type": "string"
           },
           "paid": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "remaining": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "rows": {
@@ -1499,7 +1499,7 @@
             "type": "array"
           },
           "total": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "value": {
@@ -1718,7 +1718,7 @@
       "entries.recordedView": {
         "properties": {
           "amount": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "id": {
@@ -2185,7 +2185,7 @@
             "type": "boolean"
           },
           "total": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           }
         },
@@ -2214,7 +2214,7 @@
             "type": "integer"
           },
           "total": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "type": {
@@ -2251,7 +2251,7 @@
       "reports.Report": {
         "properties": {
           "expenses": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "issuedAt": {
@@ -2278,7 +2278,7 @@
             "type": "array"
           },
           "accountsTotal": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "categories": {
@@ -2288,11 +2288,11 @@
             "type": "array"
           },
           "expenses": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "expensesDifference": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "issuedAt": {
@@ -2309,32 +2309,32 @@
             "type": "integer"
           },
           "pendingAmount": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "pendingCount": {
             "type": "integer"
           },
           "pendingRevenueAmount": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "pendingRevenueCount": {
             "type": "integer"
           },
           "previousExpenses": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "projectName": {
             "type": "string"
           },
           "reconciliationDifference": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "revenue": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "revenueCategories": {
@@ -2344,7 +2344,7 @@
             "type": "array"
           },
           "surplus": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           }
         },
@@ -2379,19 +2379,19 @@
             "type": "array"
           },
           "completionPercent": {
-            "description": "A figure as it was written.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "expenses": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "reconciliationDifference": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "revenue": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "revenueCategories": {
@@ -2401,7 +2401,7 @@
             "type": "array"
           },
           "surplus": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "waiting": {
@@ -2427,14 +2427,14 @@
       "reports.Waiting": {
         "properties": {
           "expensesAmount": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "expensesCount": {
             "type": "integer"
           },
           "revenueAmount": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "revenueCount": {
@@ -2452,7 +2452,7 @@
       "reports.reportAccount": {
         "properties": {
           "balance": {
-            "description": "A sum kept to four decimals.",
+            "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "name": {

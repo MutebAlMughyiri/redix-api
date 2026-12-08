@@ -238,7 +238,7 @@ templ contractFigures(p page, form entryForm) {
 				<dd id="addEntry.remaining" class={ "money", templ.KV("refused", form.standing.IsOverrun) }>{ money(form.standing.RemainingAfter) }</dd>
 			}
 		</dl>
-		if form.standing.Pending.Number() != 0 {
+		if form.standing.Pending != 0 {
 			<p id="addEntry.pending" class="hint">{ p.words.Of("contracts.pending") + " " + money(form.standing.Pending) }</p>
 		}
 		if !contracts.HasNoValue(form.contract) {

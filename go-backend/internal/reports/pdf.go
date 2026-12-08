@@ -42,28 +42,28 @@ func summaryPage(report Snapshot, words waitingWords, zone string) statement.Pag
 	add := func(blocks ...statement.Block) { page.Blocks = append(page.Blocks, blocks...) }
 	add(statement.Heading("أرصدة الحسابات", 6))
 	for _, account := range report.Accounts {
-		add(statement.AmountLine(account.Name, account.Balance.Number(), false))
+		add(statement.AmountLine(account.Name, account.Balance, false))
 	}
-	add(statement.AmountLine("إجمالي الحسابات", report.AccountsTotal.Number(), true))
-	add(statement.Heading("المصروفات", 6), statement.AmountLine("مصروفات التقرير السابق", report.PreviousExpenses.Number(), false),
-		statement.AmountLine("مصروفات التقرير الحالي", report.Expenses.Number(), false), statement.AmountLine("الفرق", report.ExpensesDifference.Number(), true))
+	add(statement.AmountLine("إجمالي الحسابات", report.AccountsTotal, true))
+	add(statement.Heading("المصروفات", 6), statement.AmountLine("مصروفات التقرير السابق", report.PreviousExpenses, false),
+		statement.AmountLine("مصروفات التقرير الحالي", report.Expenses, false), statement.AmountLine("الفرق", report.ExpensesDifference, true))
 	add(statement.Heading("الإيرادات", 6))
 	for _, category := range report.RevenueCategories {
-		add(statement.AmountLine(category.Name, category.Total.Number(), false))
+		add(statement.AmountLine(category.Name, category.Total, false))
 	}
-	add(statement.AmountLine("مجموع الإيرادات", report.Revenue.Number(), true))
+	add(statement.AmountLine("مجموع الإيرادات", report.Revenue, true))
 	add(statement.Heading("المصروفات حسب التصنيف", 6))
 	for _, category := range report.Categories {
-		add(statement.AmountLine(category.Name, category.Total.Number(), false))
+		add(statement.AmountLine(category.Name, category.Total, false))
 	}
-	add(statement.AmountLine("مجموع المصروفات", report.Expenses.Number(), true))
-	add(statement.Heading("الفائض", 6), statement.AmountLine("الفائض", report.Surplus.Number(), true),
-		statement.AmountLine("فرق المطابقة", report.ReconciliationDifference.Number(), true))
+	add(statement.AmountLine("مجموع المصروفات", report.Expenses, true))
+	add(statement.Heading("الفائض", 6), statement.AmountLine("الفائض", report.Surplus, true),
+		statement.AmountLine("فرق المطابقة", report.ReconciliationDifference, true))
 	if report.PendingCount > 0 {
-		add(statement.AmountLine(fmt.Sprintf("%s (%d)", words.expenses, report.PendingCount), report.PendingAmount.Number(), false))
+		add(statement.AmountLine(fmt.Sprintf("%s (%d)", words.expenses, report.PendingCount), report.PendingAmount, false))
 	}
 	if report.PendingRevenueCount > 0 {
-		add(statement.AmountLine(fmt.Sprintf("%s (%d)", words.revenue, report.PendingRevenueCount), report.PendingRevenueAmount.Number(), false))
+		add(statement.AmountLine(fmt.Sprintf("%s (%d)", words.revenue, report.PendingRevenueCount), report.PendingRevenueAmount, false))
 	}
 	return page
 }

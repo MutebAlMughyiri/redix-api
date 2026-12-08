@@ -39,9 +39,9 @@ func MovementNamed(name string) MovementType {
 }
 
 // Kept is amount, typed above zero, as its entry keeps it: below zero when it is taken out.
-func (m MovementType) Kept(amount fixed.Total) fixed.Total {
+func (m MovementType) Kept(amount fixed.Number) fixed.Number {
 	if m == Minus {
-		return fixed.Total{}.Minus(amount)
+		return -amount
 	}
 	return amount
 }

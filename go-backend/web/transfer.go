@@ -85,7 +85,7 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request) {
 	to, _ := uuid.Parse(r.PostFormValue("to"))
 	amount, _ := typedIn(r.PostFormValue("amount"))
 	date, _ := time.Parse(time.DateOnly, r.PostFormValue("date"))
-	request := accounts.TransferRequest{FromAccountID: from, ToAccountID: to, Amount: amount.Number, Date: moment.Date{Time: date}, Notes: r.PostFormValue("notes")}
+	request := accounts.TransferRequest{FromAccountID: from, ToAccountID: to, Amount: amount, Date: moment.Date{Time: date}, Notes: r.PostFormValue("notes")}
 	refusal, err := refusalOf("transfers", s.change(r, p, func(c changes.Change) error { return accounts.Transfer(c, request) }))
 	if err != nil {
 		failed(w)

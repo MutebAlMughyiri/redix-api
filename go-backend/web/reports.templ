@@ -153,10 +153,10 @@ templ itemReportRows(p page, shown itemReports, items []reports.ItemTotal, class
 }
 
 // shareCell is a part's share of a whole: a bar and the percent beside it, as the report files print it (redix-api #193 D34).
-templ shareCell(id string, part, whole fixed.Total) {
+templ shareCell(id string, part, whole fixed.Number) {
 	<div id={ id } class="share-cell">
 		<progress id={ id + ".bar" } class="bar" max="100" value={ strconv.Itoa(share(part, whole)) }></progress>
-		<span id={ id + ".percent" }>{ statement.Percent(part.Number(), whole.Number()) }</span>
+		<span id={ id + ".percent" }>{ statement.Percent(part, whole) }</span>
 	</div>
 }
 
@@ -284,7 +284,7 @@ templ reportSearch(p page, shown itemReportShown) {
 
 // reportGrid is one table's or contract's rows: each entry's number, the columns its item prints - its date among them, as the item says - and
 // the amount, a row opening its entry in the details panel, and the total under them.
-templ reportGrid(p page, id string, rows []entries.ReportRow, columns []entries.ReportColumn, amountName string, total fixed.Total) {
+templ reportGrid(p page, id string, rows []entries.ReportRow, columns []entries.ReportColumn, amountName string, total fixed.Number) {
 	<div class="table-wrap">
 		<table id={ id } class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 			<thead>

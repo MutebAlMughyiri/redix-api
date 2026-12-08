@@ -59,7 +59,7 @@ func Transfer(c changes.Change, request TransferRequest) error {
 		return changes.Refuse(http.StatusBadRequest, "invalidDate")
 	case utf8.RuneCountInString(notes) > NotesMaxLength:
 		return changes.Refuse(http.StatusBadRequest, "invalidNotes")
-	case request.Amount > balances[from.ID].Number():
+	case request.Amount > balances[from.ID]:
 		return changes.Refuse(http.StatusBadRequest, "insufficientBalance")
 	}
 	transfer := store.AddTransferParams{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, FromAccountID: from.ID, ToAccountID: to.ID, Amount: request.Amount,

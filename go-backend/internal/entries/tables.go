@@ -54,36 +54,36 @@ func addDetail(c changes.Change, table string, entryID uuid.UUID, values map[str
 
 // recordedView is a recorded entry, as the API kept it (RecordedEntryView): what recording it answers, and sending it again (redix-api #76 row 486).
 type recordedView struct {
-	ID     uuid.UUID   `json:"id"`
-	Number int64       `json:"number"`
-	Status named       `json:"status"`
-	Amount fixed.Total `json:"amount"`
+	ID     uuid.UUID    `json:"id"`
+	Number int64        `json:"number"`
+	Status named        `json:"status"`
+	Amount fixed.Number `json:"amount"`
 }
 
-// recordedViewOf is entry as recordedView answers it, with amount as its total.
-func recordedViewOf(entry store.Entry, amount fixed.Total) recordedView {
-	return recordedView{ID: entry.ID, Number: entry.Number, Status: statusOf(entry.Status), Amount: amount}
+// recordedViewOf is entry as recordedView answers it.
+func recordedViewOf(entry store.Entry) recordedView {
+	return recordedView{ID: entry.ID, Number: entry.Number, Status: statusOf(entry.Status), Amount: entry.Amount}
 }
 
 // paymentView is a recorded contractor payment and what its contract stands at with it (ContractorPaymentView, BR-04).
 type paymentView struct {
 	recordedView
-	Paid           fixed.Total `json:"paid"`
-	Pending        fixed.Total `json:"pending"`
-	RemainingAfter fixed.Total `json:"remainingAfter"`
-	IsOverrun      bool        `json:"isOverrun"`
+	Paid           fixed.Number `json:"paid"`
+	Pending        fixed.Number `json:"pending"`
+	RemainingAfter fixed.Number `json:"remainingAfter"`
+	IsOverrun      bool         `json:"isOverrun"`
 }
 
 // answer is what recording entry answers: the entry as kept, with its contract's figures for a contract's payment.
-func (t table) answer(c changes.Change, r Request, entry store.Entry, amount fixed.Total) (any, error) {
+func (t table) answer(c changes.Change, r Request, entry store.Entry) (any, error) {
 	if t.Kind != structure.ContractTable {
-		return recordedViewOf(entry, amount), nil
+		return recordedViewOf(entry), nil
 	}
 	_, standing, err := contracts.StandingIn(c.Ctx, c.Q, c.ProjectID, t.ID, entry.ID, r.ContractPayment())
 	if err != nil {
 		return nil, err
 	}
-	return paymentView{recordedView: recordedViewOf(entry, amount), Paid: standing.Paid, Pending: standing.Pending, RemainingAfter: standing.RemainingAfter,
+	return paymentView{recordedView: recordedViewOf(entry), Paid: standing.Paid, Pending: standing.Pending, RemainingAfter: standing.RemainingAfter,
 		IsOverrun: standing.IsOverrun}, nil
 }
 

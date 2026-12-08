@@ -28,8 +28,6 @@ func dereference(t types.Type) types.Type {
 var special = map[string]map[string]any{
 	"uuid.UUID":       {"type": "string", "format": "uuid"},
 	"fixed.Number":    {"type": "number", "description": "A figure kept to four decimals."},
-	"fixed.Total":     {"type": "number", "description": "A sum kept to four decimals."},
-	"fixed.Written":   {"type": "number", "description": "A figure as it was written."},
 	"moment.Moment":   {"type": "string", "format": "date-time"},
 	"moment.Date":     {"type": "string", "format": "date"},
 	"time.Time":       {"type": "string", "format": "date-time"},
@@ -69,18 +67,14 @@ func (g *generator) schema(t types.Type) map[string]any {
 	return map[string]any{}
 }
 
-// named is a named type's schema: one that writes itself with the MarshalJSON of a special type, such as fixed.Typed with fixed.Number's, what
-// that type writes; an enum, which writes itself by its name, a string of its names; a struct a component of its own, named as Go names it;
-// anything else what it is made of.
+// named is a named type's schema: a special type's own; an enum, which writes itself by its name, a string of its names; a struct a component
+// of its own, named as Go names it; anything else what it is made of.
 func (g *generator) named(t *types.Named) map[string]any {
 	name := types.TypeString(t, func(p *types.Package) string { return p.Name() })
 	if known, isSpecial := special[name]; isSpecial {
 		return known
 	}
 	if method, _, _ := types.LookupFieldOrMethod(t, true, t.Obj().Pkg(), "MarshalJSON"); method != nil {
-		if owner, isSpecial := special[strings.TrimSuffix(nameOf(method.(*types.Func)), ".MarshalJSON")]; isSpecial {
-			return owner
-		}
 		schema := map[string]any{"type": "string"}
 		if names := g.enumOf(method.(*types.Func)); len(names) > 0 {
 			schema["enum"] = names

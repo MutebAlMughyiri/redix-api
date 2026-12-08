@@ -121,7 +121,7 @@ func (c Column) Accepts(value string) bool {
 	switch c.Holds {
 	case Number, Money:
 		typed, ok := fixed.TypedIn(value)
-		return ok && typed.Number >= 0 && typed.Number.IsAcceptableMoney()
+		return ok && typed >= 0 && typed.IsAcceptableMoney()
 	case Date:
 		_, err := time.Parse(time.DateOnly, value)
 		return err == nil && len(value) == 10

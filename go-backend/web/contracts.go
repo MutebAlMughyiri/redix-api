@@ -188,7 +188,7 @@ func (typed contractTyped) terms() (contracts.Terms, string) {
 		number, isNumber := typedIn(figure.text)
 		switch {
 		case isNumber:
-			*figure.into = number.Number
+			*figure.into = number
 		case strings.TrimSpace(figure.text) != "":
 			return terms, figure.refusal
 		}

@@ -10,7 +10,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
@@ -129,7 +128,7 @@ func (s Routes) transfer(w http.ResponseWriter, r *http.Request, caller access.C
 
 // latest is the project's latest reconciliation: the surplus, the latest balances and their difference (UC-040).
 func (s Routes) latest(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	view, err := LatestOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), nil)
+	view, err := LatestOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
 	if err != nil {
 		problem.Status(w, r, http.StatusInternalServerError)
 		return
@@ -142,7 +141,7 @@ type reconciliationRequest struct {
 	Balances []Actual `json:"balances" refuse:"invalidAmount"`
 }
 
-// enter keeps a check as Enter does, and answers the accounts against the books, each balance as it was typed.
+// enter keeps a check as Enter does, and answers the accounts against the books.
 func (s Routes) enter(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request reconciliationRequest
 	if !web.Read(w, r, &request) {
@@ -152,11 +151,7 @@ func (s Routes) enter(w http.ResponseWriter, r *http.Request, caller access.Call
 	if !entered {
 		return
 	}
-	typed := map[uuid.UUID]fixed.Total{}
-	for _, row := range request.Balances {
-		typed[row.AccountID] = row.ActualBalance.Total()
-	}
-	view, err := LatestOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), typed)
+	view, err := LatestOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
 	if err != nil {
 		problem.Status(w, r, http.StatusInternalServerError)
 		return

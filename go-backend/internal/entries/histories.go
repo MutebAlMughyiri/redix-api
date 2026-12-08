@@ -153,14 +153,14 @@ type AccountLine struct {
 	Kind         named         `json:"kind"`
 	Account      string        `json:"account"`
 	OtherAccount string        `json:"otherAccount"`
-	Amount       fixed.Total   `json:"amount"`
+	Amount       fixed.Number  `json:"amount"`
 	EntryKind    named         `json:"entryKind"`
 	NameWas      string        `json:"nameWas"`
 	Custodian    string        `json:"custodian"`
 }
 
 func (l AccountLine) holds(text string) bool {
-	return spelling.Holds(text, l.Amount.Number(), l.By, l.Account, l.OtherAccount, l.NameWas, l.Custodian)
+	return spelling.Holds(text, l.Amount, l.By, l.Account, l.OtherAccount, l.NameWas, l.Custodian)
 }
 
 // AccountHistoryOf is a page of projectID's account history as caller sees it, as accountHistory answers it, paged and narrowed by query's
@@ -198,10 +198,10 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	for _, transfer := range transfers {
 		transferOf[transfer.ID] = transfer
 	}
-	checked := map[uuid.UUID]fixed.Total{}
+	checked := map[uuid.UUID]fixed.Number{}
 	checks := map[uuid.UUID][]uuid.UUID{}
 	for _, balance := range balances {
-		checked[balance.ReconciliationID] = checked[balance.ReconciliationID].Plus(fixed.Counted(balance.ActualBalance))
+		checked[balance.ReconciliationID] = checked[balance.ReconciliationID] + balance.ActualBalance
 		checks[balance.ReconciliationID] = append(checks[balance.ReconciliationID], balance.AccountID)
 	}
 	keep := func(row store.History) bool {
@@ -235,16 +235,16 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 			line.Kind, line.Account, line.Custodian = one(accountKinds, "custodianChanged"), names[row.RecordID], known.authors[valuesIn(row.After).id("UserId")]
 		case "Transfers":
 			transfer := transferOf[row.RecordID]
-			line.Kind, line.Account, line.OtherAccount, line.Amount = one(accountKinds, "transfer"), names[transfer.FromAccountID], names[transfer.ToAccountID], fixed.Counted(transfer.Amount)
+			line.Kind, line.Account, line.OtherAccount, line.Amount = one(accountKinds, "transfer"), names[transfer.FromAccountID], names[transfer.ToAccountID], transfer.Amount
 		case "Reconciliations":
 			line.Kind, line.Amount = one(accountKinds, "check"), checked[row.RecordID]
 		default:
 			entry := entryOf[row.RecordID]
 			line.Kind = one(accountKinds, "entryIn")
-			if ledger.Signed(entry.Kind, fixed.Counted(entry.Amount)).Number() < 0 {
+			if ledger.Signed(entry.Kind, entry.Amount) < 0 {
 				line.Kind = one(accountKinds, "entryOut")
 			}
-			line.Account, line.Amount, line.EntryKind = names[known.accountOf[entry.ID]], fixed.Counted(max(entry.Amount, -entry.Amount)), kindOf(entry.Kind)
+			line.Account, line.Amount, line.EntryKind = names[known.accountOf[entry.ID]], max(entry.Amount, -entry.Amount), kindOf(entry.Kind)
 		}
 		return line
 	}))

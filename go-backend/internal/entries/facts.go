@@ -36,8 +36,8 @@ type facts struct {
 	paymentMethods map[uuid.UUID]string
 	suppliers      map[uuid.UUID]store.Supplier
 	authors        map[uuid.UUID]string
-	balances       map[uuid.UUID]fixed.Total
-	waitingOut     map[uuid.UUID]fixed.Total
+	balances       map[uuid.UUID]fixed.Number
+	waitingOut     map[uuid.UUID]fixed.Number
 	// accountOf, methodOf and supplierIDs are each entry's account, payment method and supplier; an entry without one is not there (R8).
 	accountOf   map[uuid.UUID]uuid.UUID
 	methodOf    map[uuid.UUID]uuid.UUID
@@ -72,8 +72,8 @@ func sharedFactsOf(c changes.Change) (facts, error) {
 	}
 	for _, entry := range waiting {
 		account, moves := f.accountOf[entry.ID]
-		if moved := ledger.Signed(entry.Kind, fixed.Counted(entry.Amount)); moves && moved.Number() < 0 && f.tableSeen(c.Access, c.ProjectID, entry.ID) {
-			f.waitingOut[account] = f.waitingOut[account].Minus(moved)
+		if moved := ledger.Signed(entry.Kind, entry.Amount); moves && moved < 0 && f.tableSeen(c.Access, c.ProjectID, entry.ID) {
+			f.waitingOut[account] = f.waitingOut[account] - moved
 		}
 	}
 	return f, nil
@@ -87,7 +87,7 @@ func namesOf(c changes.Change) (facts, error) {
 	f.places, f.files = map[uuid.UUID]store.EntryTable{}, map[uuid.UUID][]store.EntryFilesOfRow{}
 	f.tables, f.items = map[uuid.UUID]structure.Table{}, map[uuid.UUID]structure.Item{}
 	f.accounts, f.paymentMethods, f.suppliers = map[uuid.UUID]string{}, map[uuid.UUID]string{}, map[uuid.UUID]store.Supplier{}
-	f.waitingOut = map[uuid.UUID]fixed.Total{}
+	f.waitingOut = map[uuid.UUID]fixed.Number{}
 	items, err := structure.ItemsOf(ctx, q, projectID)
 	if err != nil {
 		return f, err
@@ -175,8 +175,7 @@ func (f facts) readLinks(c changes.Change, named string) error {
 
 // given is entry as the request that would record it as it stands: every fact and value it keeps. The error is of values that are not JSON.
 func (f facts) given(entry store.Entry) (Request, error) {
-	amount, _ := fixed.TypedIn(max(entry.Amount, -entry.Amount).String())
-	given := Request{ID: entry.ID, ItemID: f.itemOf(entry).ID, TableID: f.tableOf(entry).ID, Date: entry.EntryDate, Amount: amount, Movement: structure.MovementOf(entry.Amount), AccountID: f.accountOf[entry.ID],
+	given := Request{ID: entry.ID, ItemID: f.itemOf(entry).ID, TableID: f.tableOf(entry).ID, Date: entry.EntryDate, Amount: max(entry.Amount, -entry.Amount), Movement: structure.MovementOf(entry.Amount), AccountID: f.accountOf[entry.ID],
 		PaymentMethodID: f.methodOf[entry.ID], Description: entry.Description, AttachmentID: f.firstFile(entry).AttachmentID,
 		SupplierID: f.supplierIDs[entry.ID], IsOutsideContract: f.places[entry.ID].IsOutsideContract}
 	return given, given.ColumnValues.UnmarshalJSON([]byte(entry.ColumnValues))
@@ -210,30 +209,30 @@ func (f facts) supplierOf(entry store.Entry) store.Supplier {
 
 // accountWaitingOf is what waits to leave the entry's account: every entry taking money out of it that waits for approval, and the entry itself
 // while it is a draft (the owner, 10 Nov 2026); nothing for an entry that moves no account.
-func (f facts) accountWaitingOf(entry store.Entry) fixed.Total {
+func (f facts) accountWaitingOf(entry store.Entry) fixed.Number {
 	account, moves := f.accountOf[entry.ID]
 	if !moves {
-		return fixed.Total{}
+		return 0
 	}
 	waiting := f.waitingOut[account]
-	if moved := ledger.Signed(entry.Kind, fixed.Counted(entry.Amount)); entry.Status == ledger.Draft && moved.Number() < 0 {
-		return waiting.Minus(moved)
+	if moved := ledger.Signed(entry.Kind, entry.Amount); entry.Status == ledger.Draft && moved < 0 {
+		return waiting - moved
 	}
 	return waiting
 }
 
 // accountShortByOf is how much more what waits to leave the entry's account takes than it holds, for an entry taking money out not yet decided;
 // nothing for any other (R5, R6, D4, D6).
-func (f facts) accountShortByOf(entry store.Entry) fixed.Total {
-	takesOut := ledger.Signed(entry.Kind, fixed.Counted(entry.Amount)).Number() < 0
+func (f facts) accountShortByOf(entry store.Entry) fixed.Number {
+	takesOut := ledger.Signed(entry.Kind, entry.Amount) < 0
 	if _, moves := f.accountOf[entry.ID]; !moves || !takesOut || (entry.Status != ledger.Draft && entry.Status != ledger.PendingApproval) {
-		return fixed.Total{}
+		return 0
 	}
-	short := f.accountWaitingOf(entry).Minus(f.balances[f.accountOf[entry.ID]])
-	if short.Number() > 0 {
+	short := f.accountWaitingOf(entry) - f.balances[f.accountOf[entry.ID]]
+	if short > 0 {
 		return short
 	}
-	return fixed.Total{}
+	return 0
 }
 
 func (f facts) firstFile(entry store.Entry) store.EntryFilesOfRow {
@@ -259,7 +258,7 @@ type Row struct {
 	Description       string       `json:"description"`
 	AccountName       string       `json:"accountName"`
 	PaymentMethodName string       `json:"paymentMethodName"`
-	AccountShortBy    fixed.Total  `json:"accountShortBy"`
+	AccountShortBy    fixed.Number `json:"accountShortBy"`
 	// ChangeRefusal is the code a change of the entry by the caller would be refused with now (changeRefusal), empty while they may change it:
 	// whether Edit is offered and the reason under it when gray, the app's and the web's, decided here once (the owner, 24 Nov 2026, findings
 	// row 398).
@@ -305,9 +304,9 @@ type Pending struct {
 	ContentType    string       `json:"contentType"`
 	FileName       string       `json:"fileName"`
 	AuthorName     string       `json:"authorName"`
-	AccountBalance fixed.Total  `json:"accountBalance"`
-	AccountWaiting fixed.Total  `json:"accountWaiting"`
-	AccountShortBy fixed.Total  `json:"accountShortBy"`
+	AccountBalance fixed.Number `json:"accountBalance"`
+	AccountWaiting fixed.Number `json:"accountWaiting"`
+	AccountShortBy fixed.Number `json:"accountShortBy"`
 }
 
 func (f facts) pending(entry store.Entry) Pending {

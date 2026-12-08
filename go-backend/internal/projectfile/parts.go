@@ -459,7 +459,7 @@ func (i *importing) balances() []accounts.Actual {
 			i.refused = append(i.refused, Refusal{Owner: OwnerFile, Code: "accountNotInProject", Value: account.Name})
 			continue
 		}
-		var held fixed.Typed
+		var held fixed.Number
 		if json.Unmarshal(account.ActualBalance, &held) != nil {
 			i.refused = append(i.refused, Refusal{Owner: OwnerReconciliation, Code: "invalidAmount", Value: account.Name})
 			continue

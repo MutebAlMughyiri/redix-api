@@ -70,11 +70,11 @@ var notApproved = moment.Never
 
 // Request is an entry as Add entry sends it, whatever its table (EntryRequest, redix-api #110).
 type Request struct {
-	ID      uuid.UUID   `json:"id"`
-	ItemID  uuid.UUID   `json:"itemId,omitzero"`
-	TableID uuid.UUID   `json:"tableId,omitzero"`
-	Date    moment.Date `json:"date,omitzero"`
-	Amount  fixed.Typed `json:"amount,omitzero" refuse:"invalidAmount"`
+	ID      uuid.UUID    `json:"id"`
+	ItemID  uuid.UUID    `json:"itemId,omitzero"`
+	TableID uuid.UUID    `json:"tableId,omitzero"`
+	Date    moment.Date  `json:"date,omitzero"`
+	Amount  fixed.Number `json:"amount,omitzero" refuse:"invalidAmount"`
 	// Movement is whether Amount, typed above zero, is added to the table or taken out (redix-api #193 R47, R48).
 	Movement          structure.MovementType `json:"movement,omitzero" refuse:"movementNeeded"`
 	AccountID         uuid.UUID              `json:"accountId,omitzero"`
@@ -92,11 +92,11 @@ type Request struct {
 
 // ContractPayment is how much r counts toward its contract: its amount as its movement keeps it, nothing for a payment outside the contract
 // (BR-04): what a contract's payment answers once recorded, and what Add entry's form shows while it is typed.
-func (r Request) ContractPayment() fixed.Total {
+func (r Request) ContractPayment() fixed.Number {
 	if r.IsOutsideContract {
-		return fixed.Total{}
+		return 0
 	}
-	return r.Movement.Kept(r.Amount.Total())
+	return r.Movement.Kept(r.Amount)
 }
 
 // kept is the column values that hold something, trimmed, in the order typed (EntryRequest.ColumnValuesKept).

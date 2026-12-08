@@ -24,15 +24,15 @@ import (
 
 // View is an account as the lists show it, on the phone and on the web (AccountView).
 type View struct {
-	ID            uuid.UUID   `json:"id"`
-	Type          AccountType `json:"type"`
-	Name          string      `json:"name"`
-	Balance       fixed.Total `json:"balance"`
-	CustodianID   string      `json:"custodianId"`
-	CustodianName string      `json:"custodianName"`
-	IsMine        bool        `json:"isMine"`
-	IsActive      bool        `json:"isActive"`
-	IsUsed        bool        `json:"isUsed"`
+	ID            uuid.UUID    `json:"id"`
+	Type          AccountType  `json:"type"`
+	Name          string       `json:"name"`
+	Balance       fixed.Number `json:"balance"`
+	CustodianID   string       `json:"custodianId"`
+	CustodianName string       `json:"custodianName"`
+	IsMine        bool         `json:"isMine"`
+	IsActive      bool         `json:"isActive"`
+	IsUsed        bool         `json:"isUsed"`
 }
 
 // Offering is which of a project's accounts a list holds: every one, or those an expense or a revenue entry may name (Offered).

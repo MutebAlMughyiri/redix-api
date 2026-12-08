@@ -1125,7 +1125,7 @@ func itemReportRows(p page, shown itemReports, items []reports.ItemTotal, class 
 }
 
 // shareCell is a part's share of a whole: a bar and the percent beside it, as the report files print it (redix-api #193 D34).
-func shareCell(id string, part, whole fixed.Total) templ.Component {
+func shareCell(id string, part, whole fixed.Number) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -1199,9 +1199,9 @@ func shareCell(id string, part, whole fixed.Total) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var71 string
-		templ_7745c5c3_Var71, templ_7745c5c3_Err = templ.JoinStringErrs(statement.Percent(part.Number(), whole.Number()))
+		templ_7745c5c3_Var71, templ_7745c5c3_Err = templ.JoinStringErrs(statement.Percent(part, whole))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/reports.templ`, Line: 159, Col: 81}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/reports.templ`, Line: 159, Col: 63}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var71))
 		if templ_7745c5c3_Err != nil {
@@ -2281,7 +2281,7 @@ func reportSearch(p page, shown itemReportShown) templ.Component {
 
 // reportGrid is one table's or contract's rows: each entry's number, the columns its item prints - its date among them, as the item says - and
 // the amount, a row opening its entry in the details panel, and the total under them.
-func reportGrid(p page, id string, rows []entries.ReportRow, columns []entries.ReportColumn, amountName string, total fixed.Total) templ.Component {
+func reportGrid(p page, id string, rows []entries.ReportRow, columns []entries.ReportColumn, amountName string, total fixed.Number) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {

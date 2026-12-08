@@ -63,4 +63,4 @@ var arabicDigits = strings.NewReplacer("٠", "0", "١", "1", "٢", "2", "٣", "3
 func westernDigits(typed string) string { return arabicDigits.Replace(typed) }
 
 // typedIn is a number a person typed in a form's field, read as the API reads one (fixed.TypedIn), in either digits.
-func typedIn(typed string) (fixed.Typed, bool) { return fixed.TypedIn(westernDigits(typed)) }
+func typedIn(typed string) (fixed.Number, bool) { return fixed.TypedIn(westernDigits(typed)) }

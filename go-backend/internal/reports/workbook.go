@@ -102,7 +102,7 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	for _, account := range report.Accounts {
 		lastAccount++
 		sheet.Cell(lastAccount, expensesSide).Set(account.Name)
-		sheet.Cell(lastAccount, expensesSide+1).Money(account.Balance.Number().Float())
+		sheet.Cell(lastAccount, expensesSide+1).Money(account.Balance.Float())
 		if account.Type == accounts.CashCustody {
 			sheet.Range(lastAccount, expensesSide, lastAccount, expensesSide+1).AsNew()
 		}
@@ -133,17 +133,17 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 		row++
 	}
 	figured(sheet, expensesTotal, expensesSide, "مجموع المصروفات", sumOf("E", top+1, expensesTotal-1)).AsTotal()
-	amounted(sheet, 5, revenueSide, "مصروفات التقرير السابق", report.PreviousExpenses.Number())
+	amounted(sheet, 5, revenueSide, "مصروفات التقرير السابق", report.PreviousExpenses)
 	figured(sheet, 6, revenueSide, "مصروفات التقرير الحالي", fmt.Sprintf("E%d", expensesTotal))
 	figured(sheet, 7, revenueSide, "فرق المصروفات", "B6-B5")
 	for row := 5; row <= 7; row++ {
 		sheet.Cell(row, revenueSide+1).Align("center")
 	}
 	if report.PendingCount > 0 {
-		amounted(sheet, 8, revenueSide, fmt.Sprintf("%s (%d)", words.expenses, report.PendingCount), report.PendingAmount.Number())
+		amounted(sheet, 8, revenueSide, fmt.Sprintf("%s (%d)", words.expenses, report.PendingCount), report.PendingAmount)
 	}
 	if report.PendingRevenueCount > 0 {
-		amounted(sheet, surplus+1, revenueSide, fmt.Sprintf("%s (%d)", words.revenue, report.PendingRevenueCount), report.PendingRevenueAmount.Number())
+		amounted(sheet, surplus+1, revenueSide, fmt.Sprintf("%s (%d)", words.revenue, report.PendingRevenueCount), report.PendingRevenueAmount)
 	}
 	sheet.Cell(6, 6).Formula = fmt.Sprintf("ROUND(F4,2)=ROUND(B%d,2)", surplus)
 	sheet.Cell(7, 6).MoneyFormula(fmt.Sprintf("F4-B%d", surplus)).Align("center")

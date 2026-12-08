@@ -48,10 +48,10 @@ type View struct {
 	UnitPrice              fixed.Number   `json:"unitPrice"`
 	Quantity               fixed.Number   `json:"quantity"`
 	Notes                  string         `json:"notes"`
-	Paid                   fixed.Total    `json:"paid"`
-	Pending                fixed.Total    `json:"pending"`
-	Remaining              fixed.Total    `json:"remaining"`
-	RemainingAfterApproval fixed.Total    `json:"remainingAfterApproval"`
+	Paid                   fixed.Number   `json:"paid"`
+	Pending                fixed.Number   `json:"pending"`
+	Remaining              fixed.Number   `json:"remaining"`
+	RemainingAfterApproval fixed.Number   `json:"remainingAfterApproval"`
 	IsOverrun              bool           `json:"isOverrun"`
 	StandingWordKey        string         `json:"standingWordKey"`
 	IsActive               bool           `json:"isActive"`
@@ -73,7 +73,7 @@ func List(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]View, e
 		held := money[contract.ID]
 		view := View{ID: contract.ID, ItemID: row.ItemTable.ItemID, Name: row.Name, ItemName: row.ItemName,
 			Value: contract.Value, HasNoValue: HasNoValue(contract), UnitPrice: contract.UnitPrice, Quantity: contract.Quantity, Notes: contract.Notes, Paid: held.Paid, Pending: held.Pending, Remaining: Remaining(contract, held.Paid),
-			RemainingAfterApproval: StandingOf(contract, held, fixed.Total{}).RemainingAfter, IsOverrun: Overrun(contract, held.Paid),
+			RemainingAfterApproval: StandingOf(contract, held, 0).RemainingAfter, IsOverrun: Overrun(contract, held.Paid),
 			StandingWordKey: standingWordKeyOf(contract, held.Paid), IsActive: contract.IsActive, Documents: []documentView{}}
 		for _, document := range documents {
 			if document.ContractID == contract.ID {

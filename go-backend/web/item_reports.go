@@ -27,15 +27,15 @@ import (
 // reportSide is one side of the item reports, as the app's SummarySide: the expenses or the revenue.
 type reportSide struct {
 	name, word string
-	of         func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Total)
+	of         func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number)
 }
 
 // expensesSide and revenueSide are the item reports' sides, each a tab of its own, opened from Reports.
 var (
-	expensesSide = reportSide{"expenses", "summary.expenses", func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Total) {
+	expensesSide = reportSide{"expenses", "summary.expenses", func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
 		return summary.Categories, summary.Expenses
 	}}
-	revenueSide = reportSide{"revenue", "summary.revenue", func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Total) {
+	revenueSide = reportSide{"revenue", "summary.revenue", func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
 		return summary.RevenueCategories, summary.Revenue
 	}}
 )
@@ -45,7 +45,7 @@ var (
 type itemReports struct {
 	side       reportSide
 	categories []reports.CategoryTotal
-	total      fixed.Total
+	total      fixed.Number
 	text       string
 }
 

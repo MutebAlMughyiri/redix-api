@@ -56,11 +56,11 @@ type TableReport struct {
 	Columns    []ReportColumn      `json:"columns"`
 	AmountName string              `json:"amountName"`
 	Rows       []ReportRow         `json:"rows"`
-	Total      fixed.Total         `json:"total"`
+	Total      fixed.Number        `json:"total"`
 	Value      fixed.Number        `json:"value"`
 	HasNoValue bool                `json:"hasNoValue"`
-	Paid       fixed.Total         `json:"paid"`
-	Remaining  fixed.Total         `json:"remaining"`
+	Paid       fixed.Number        `json:"paid"`
+	Remaining  fixed.Number        `json:"remaining"`
 	IsOverrun  bool                `json:"isOverrun"`
 }
 
@@ -71,7 +71,7 @@ type ItemReport struct {
 	ItemName              string             `json:"itemName"`
 	CategoryName          string             `json:"categoryName"`
 	CategoryHoldsOthers   bool               `json:"categoryHoldsOthers"`
-	Total                 fixed.Total        `json:"total"`
+	Total                 fixed.Number       `json:"total"`
 	Tables                []TableReport      `json:"tables"`
 	ShowsTablePercentages bool               `json:"showsTablePercentages"`
 	Type                  structure.ItemType `json:"type"`
@@ -238,7 +238,7 @@ func (r ItemReports) Of(itemID uuid.UUID) (ItemReport, error) {
 		if err != nil {
 			return ItemReport{}, err
 		}
-		report.Total = report.Total.Plus(one.Total)
+		report.Total = report.Total + one.Total
 		if r.c.Access.Sees(r.c.ProjectID, table.ID) && (len(one.Rows) > 0 || one.Value > 0) {
 			report.Tables = append(report.Tables, one)
 		}
@@ -262,10 +262,10 @@ func (r ItemReports) tableOf(table structure.Table) (TableReport, error) {
 		if err != nil {
 			return TableReport{}, err
 		}
-		amount := fixed.Counted(entry.Amount)
-		report.Rows = append(report.Rows, ReportRow{EntryID: entry.ID, Date: entry.EntryDate, Amount: amount.Number(),
+		amount := entry.Amount
+		report.Rows = append(report.Rows, ReportRow{EntryID: entry.ID, Date: entry.EntryDate, Amount: amount,
 			IsOutsideContract: r.known.places[entry.ID].IsOutsideContract, Values: values, IsNew: entry.ApprovedAt.After(r.newSince.Time), Number: entry.Number})
-		report.Total = report.Total.Plus(amount)
+		report.Total = report.Total + amount
 	}
 	return report, nil
 }

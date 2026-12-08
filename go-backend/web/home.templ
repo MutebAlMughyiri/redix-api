@@ -43,8 +43,8 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 				}
 				<span id="summary.surplus.label" class="label">{ p.words.Of("summary.surplus") }</span>
 				<span id="summary.surplus" class="surplus">{ money(summary.Surplus) } @riyal(p, "summary.surplus.riyal")</span>
-				<span id="summary.completion" class="label">{ p.words.Of("summary.completion") }: { string(summary.CompletionPercent) }%</span>
-				<progress id="summary.completionBar" class="bar" max="100" value={ string(summary.CompletionPercent) }></progress>
+				<span id="summary.completion" class="label">{ p.words.Of("summary.completion") }: { summary.CompletionPercent.Plain() }%</span>
+				<progress id="summary.completionBar" class="bar" max="100" value={ summary.CompletionPercent.Plain() }></progress>
 				if summary.WasReconciled {
 					<span id="summary.difference" class="label">{ p.words.Of("summary.difference") }: { money(summary.ReconciliationDifference) }</span>
 				}
@@ -68,7 +68,7 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 // sheet, a category holding one or a sheet standing alone, opens that sheet's report at once; a category of several unfolds on them with
 // their totals, each opening its report; no arrow marks either (redix-api #201, the owner 8 Dec 2026; the web only: the app's categories
 // open nothing).
-templ summarySide(p page, side string, total fixed.Total, categories []reports.CategoryTotal) {
+templ summarySide(p page, side string, total fixed.Number, categories []reports.CategoryTotal) {
 	<section id={ "summary." + side + ".card" } class="tile">
 		<div id={ "summary." + side + ".body" } class="tile-head">
 			<span id={ "summary." + side + ".label" } class="label">{ p.words.Of("summary." + side) }</span>
@@ -109,8 +109,8 @@ templ summarySide(p page, side string, total fixed.Total, categories []reports.C
 }
 
 // categoryShare is a category's name with its percent of the side, its total, and the bar of its share.
-templ categoryShare(category reports.CategoryTotal, total fixed.Total) {
-	<span id={ "summary.category." + category.ID.String() + ".name" }>{ category.Name } <bdi id={ "summary.category." + category.ID.String() + ".percent" } class="percent" dir="ltr">{ statement.Percent(category.Total.Number(), total.Number()) }</bdi></span>
+templ categoryShare(category reports.CategoryTotal, total fixed.Number) {
+	<span id={ "summary.category." + category.ID.String() + ".name" }>{ category.Name } <bdi id={ "summary.category." + category.ID.String() + ".percent" } class="percent" dir="ltr">{ statement.Percent(category.Total, total) }</bdi></span>
 	<span id={ "summary.category." + category.ID.String() + ".figure" } class="figure">{ money(category.Total) }</span>
 	<progress id={ "summary.category." + category.ID.String() + ".share" } class="bar" max="100" value={ strconv.Itoa(share(category.Total, total)) }></progress>
 }

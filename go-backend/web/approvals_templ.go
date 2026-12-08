@@ -485,7 +485,7 @@ func approvalsList(p page, shown approvals) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				if entry.AccountShortBy.Number() > 0 {
+				if entry.AccountShortBy > 0 {
 					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<small id=\"")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err

@@ -69,7 +69,7 @@ func (a accountsShown) details(p page, account accounts.View) string {
 func (s site) accountsOf(ctx context.Context, p page) (accountsShown, error) {
 	read := s.Database.Queries()
 	listed, err := accounts.ListOf(ctx, read, p.project.ID, p.caller, accounts.EveryAccount)
-	latest, latestErr := accounts.LatestOf(ctx, read, p.project.ID, nil)
+	latest, latestErr := accounts.LatestOf(ctx, read, p.project.ID)
 	return accountsShown{accounts: listed, latest: latest, location: p.location()}, errors.Join(err, latestErr)
 }
 

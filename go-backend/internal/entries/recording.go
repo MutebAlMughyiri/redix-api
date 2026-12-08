@@ -17,7 +17,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
@@ -104,7 +103,7 @@ func kept(c changes.Change, typed Request, existing store.Entry) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	entry, amount, err := entryOf(c, typed, t, existing.ID)
+	entry, err := entryOf(c, typed, t, existing.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +115,7 @@ func kept(c changes.Change, typed Request, existing store.Entry) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return t.answer(c, typed, entry, amount)
+	return t.answer(c, typed, entry)
 }
 
 // Typed is the entry entryID of c's project as caller would type it again: the request that records it as it stands, its amount and its
@@ -202,7 +201,7 @@ func (r Recorder) Record(typed Request, tellDeciders bool) (store.Entry, error) 
 	if err != nil {
 		return store.Entry{}, err
 	}
-	entry, _, err := entryOf(r.c, typed, t, uuid.Nil)
+	entry, err := entryOf(r.c, typed, t, uuid.Nil)
 	if err != nil {
 		return store.Entry{}, err
 	}
@@ -237,19 +236,18 @@ func tableAmong(tables []table, typed Request) (table, error) {
 	return tables[at], nil
 }
 
-// entryOf is typed as an entry of t, refused as refusal says, with the amount it comes to; editing is the entry it replaces, uuid.Nil for none.
-func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store.Entry, fixed.Total, error) {
+// entryOf is typed as an entry of t, refused as refusal says; editing is the entry it replaces, uuid.Nil for none.
+func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store.Entry, error) {
 	if err := refusal(c, typed, t, editing); err != nil {
-		return store.Entry{}, fixed.Total{}, err
+		return store.Entry{}, err
 	}
-	amount := typed.Movement.Kept(typed.Amount.Total())
-	entry := store.Entry{ID: typed.ID, ProjectID: c.ProjectID, Kind: t.entryKind(), Status: ledger.Draft, EntryDate: typed.Date, Amount: amount.Number(),
+	entry := store.Entry{ID: typed.ID, ProjectID: c.ProjectID, Kind: t.entryKind(), Status: ledger.Draft, EntryDate: typed.Date, Amount: typed.Movement.Kept(typed.Amount),
 		Description: typed.description(), ColumnValues: typed.kept().KeptText(), CreatedByUserID: c.Actor, CreatedAt: typed.enteredAt(c.Now),
 		ApprovedAt: notApproved}
 	if typed.Submit {
 		entry.Status = ledger.PendingApproval
 	}
-	return entry, amount, nil
+	return entry, nil
 }
 
 // refusal is why typed cannot go into t (EntryRecording.RefusalOfAsync): the facts - unknownColumn for one its columns do not ask (R8, G10),
@@ -385,7 +383,7 @@ func refusalOfTyped(typed Request, t table) string {
 	if !t.isRevenue() && typed.Movement == structure.Minus && description == "" {
 		return "deductionNeedsDescription"
 	}
-	if !typed.Amount.IsAcceptableMoney() || typed.Amount.Total().Number() <= 0 {
+	if !typed.Amount.IsAcceptableMoney() || typed.Amount <= 0 {
 		return "invalidAmount"
 	}
 	return ""

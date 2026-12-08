@@ -35,7 +35,7 @@ type count struct {
 
 // countOf is the count query holds over the project's last one, as the app's screen fills its fields from it. The error is the database's.
 func (s site) countOf(r *http.Request, p page, query url.Values) (count, error) {
-	latest, err := accounts.LatestOf(r.Context(), s.Database.Queries(), p.project.ID, nil)
+	latest, err := accounts.LatestOf(r.Context(), s.Database.Queries(), p.project.ID)
 	if err != nil {
 		return count{}, err
 	}
@@ -46,25 +46,25 @@ func (s site) countOf(r *http.Request, p page, query url.Values) (count, error) 
 		case query.Has(key):
 			shown.typed[balance.AccountID] = query.Get(key)
 		case balance.WasChecked:
-			shown.typed[balance.AccountID] = balance.ActualBalance.Number().Plain()
+			shown.typed[balance.AccountID] = balance.ActualBalance.Plain()
 		}
 	}
 	return shown, nil
 }
 
 // total is the sum of what is typed, as the app's screen adds its fields; what is no number adds nothing.
-func (c count) total() fixed.Total {
-	sum := fixed.Total{}
+func (c count) total() fixed.Number {
+	var sum fixed.Number
 	for _, text := range c.typed {
 		if typed, isNumber := typedIn(text); isNumber {
-			sum = sum.Plus(typed.Total())
+			sum = sum + typed
 		}
 	}
 	return sum
 }
 
 // difference is the total typed less the surplus the books make, as the app's screen shows it.
-func (c count) difference() fixed.Total { return c.total().Minus(c.latest.Surplus) }
+func (c count) difference() fixed.Number { return c.total() - c.latest.Surplus }
 
 // countTab is Update the actual balances in its tab (FR-24, redix-api #168), for whoever may update them.
 func (s site) countTab(r *http.Request, p page) (templ.Component, error) {

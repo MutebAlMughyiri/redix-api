@@ -298,7 +298,7 @@ func home(p page, summary reports.Summary, custody []accounts.View) templ.Compon
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var17 string
-		templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(string(summary.CompletionPercent))
+		templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(summary.CompletionPercent.Plain())
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/home.templ`, Line: 46, Col: 121}
 		}
@@ -311,7 +311,7 @@ func home(p page, summary reports.Summary, custody []accounts.View) templ.Compon
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var18 string
-		templ_7745c5c3_Var18, templ_7745c5c3_Err = templruntime.NewAttributeExpression(string(summary.CompletionPercent)).Resolve(ctx)
+		templ_7745c5c3_Var18, templ_7745c5c3_Err = templruntime.NewAttributeExpression(summary.CompletionPercent.Plain()).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/home.templ`, Line: 47, Col: 104}
 		}
@@ -476,7 +476,7 @@ func home(p page, summary reports.Summary, custody []accounts.View) templ.Compon
 // sheet, a category holding one or a sheet standing alone, opens that sheet's report at once; a category of several unfolds on them with
 // their totals, each opening its report; no arrow marks either (redix-api #201, the owner 8 Dec 2026; the web only: the app's categories
 // open nothing).
-func summarySide(p page, side string, total fixed.Total, categories []reports.CategoryTotal) templ.Component {
+func summarySide(p page, side string, total fixed.Number, categories []reports.CategoryTotal) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -839,7 +839,7 @@ func summarySide(p page, side string, total fixed.Total, categories []reports.Ca
 }
 
 // categoryShare is a category's name with its percent of the side, its total, and the bar of its share.
-func categoryShare(category reports.CategoryTotal, total fixed.Total) templ.Component {
+func categoryShare(category reports.CategoryTotal, total fixed.Number) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -900,9 +900,9 @@ func categoryShare(category reports.CategoryTotal, total fixed.Total) templ.Comp
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var53 string
-		templ_7745c5c3_Var53, templ_7745c5c3_Err = templ.JoinStringErrs(statement.Percent(category.Total.Number(), total.Number()))
+		templ_7745c5c3_Var53, templ_7745c5c3_Err = templ.JoinStringErrs(statement.Percent(category.Total, total))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/home.templ`, Line: 113, Col: 239}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/home.templ`, Line: 113, Col: 221}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var53))
 		if templ_7745c5c3_Err != nil {

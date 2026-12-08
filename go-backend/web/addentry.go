@@ -184,7 +184,7 @@ func (f entryForm) progress() string {
 	if f.contract.Value <= 0 {
 		return "100"
 	}
-	reached := f.contract.Value - f.standing.RemainingAfter.Number()
+	reached := f.contract.Value - f.standing.RemainingAfter
 	return strconv.FormatInt(min(max(int64(reached)*100/int64(f.contract.Value), 0), 100), 10)
 }
 

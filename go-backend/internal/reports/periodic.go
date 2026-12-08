@@ -29,37 +29,37 @@ import (
 type reportAccount struct {
 	Name    string               `json:"name"`
 	Type    accounts.AccountType `json:"type"`
-	Balance fixed.Total          `json:"balance"`
+	Balance fixed.Number         `json:"balance"`
 }
 
 // Snapshot is everything a periodic report shows, as it was when issued (PeriodicReportSnapshot, BRS section 6.1). It is kept as the JSON it
-// answers with, and read back with every number in the scale it was written with; a report .NET kept, its kinds written as numbers, reads the same.
+// answers with, and read back as it was written; a report kept before the Go API, its kinds written as numbers, reads the same.
 type Snapshot struct {
 	ProjectName              string               `json:"projectName"`
 	Number                   int64                `json:"number"`
 	IssuedAt                 moment.Moment        `json:"issuedAt"`
-	PreviousExpenses         fixed.Total          `json:"previousExpenses"`
-	Expenses                 fixed.Total          `json:"expenses"`
-	Surplus                  fixed.Total          `json:"surplus"`
+	PreviousExpenses         fixed.Number         `json:"previousExpenses"`
+	Expenses                 fixed.Number         `json:"expenses"`
+	Surplus                  fixed.Number         `json:"surplus"`
 	Categories               []CategoryTotal      `json:"categories"`
 	Accounts                 []reportAccount      `json:"accounts"`
-	AccountsTotal            fixed.Total          `json:"accountsTotal"`
-	ReconciliationDifference fixed.Total          `json:"reconciliationDifference"`
+	AccountsTotal            fixed.Number         `json:"accountsTotal"`
+	ReconciliationDifference fixed.Number         `json:"reconciliationDifference"`
 	PendingCount             int64                `json:"pendingCount"`
-	PendingAmount            fixed.Total          `json:"pendingAmount"`
+	PendingAmount            fixed.Number         `json:"pendingAmount"`
 	Items                    []entries.ItemReport `json:"items"`
 	RevenueCategories        []CategoryTotal      `json:"revenueCategories"`
 	PendingRevenueCount      int64                `json:"pendingRevenueCount"`
-	PendingRevenueAmount     fixed.Total          `json:"pendingRevenueAmount"`
-	ExpensesDifference       fixed.Total          `json:"expensesDifference"`
-	Revenue                  fixed.Total          `json:"revenue"`
+	PendingRevenueAmount     fixed.Number         `json:"pendingRevenueAmount"`
+	ExpensesDifference       fixed.Number         `json:"expensesDifference"`
+	Revenue                  fixed.Number         `json:"revenue"`
 }
 
 // Report is a report issued (PeriodicReportRowView).
 type Report struct {
 	Number   int64         `json:"number"`
 	IssuedAt moment.Moment `json:"issuedAt"`
-	Expenses fixed.Total   `json:"expenses"`
+	Expenses fixed.Number  `json:"expenses"`
 }
 
 // latestOf is the project's latest report; while none was issued, one numbered 0, of no expenses, issued before anything was approved.
@@ -74,11 +74,11 @@ func latestOf(c changes.Change) (store.LatestPeriodicReportRow, error) {
 // snapshotOf is the report that number names, issued at from what is approved now: what was approved since the previous one is marked new, whatever
 // its date, and the expenses' difference starts from the previous report's (BR-09, BR-26). Every item with a total has its report, the expenses'
 // first, then the revenue's.
-func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed.Total) (Snapshot, error) {
+func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed.Number) (Snapshot, error) {
 	project, err := changes.Found(c.Q.ProjectWithID(c.Ctx, c.ProjectID))
 	figures, figuresErr := accounts.FiguresOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
 	expenses, revenue, categoriesErr := categoriesOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
-	reconciliation, reconciliationErr := accounts.LatestOf(c.Ctx, c.Q, c.ProjectID, nil)
+	reconciliation, reconciliationErr := accounts.LatestOf(c.Ctx, c.Q, c.ProjectID)
 	waiting, waitingErr := WaitingOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
 	if err := errors.Join(err, figuresErr, categoriesErr, reconciliationErr, waitingErr); err != nil {
 		return Snapshot{}, err
@@ -87,7 +87,7 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 		Surplus: figures.Surplus(), Categories: expenses, AccountsTotal: reconciliation.ActualTotal,
 		ReconciliationDifference: reconciliation.Difference, PendingCount: waiting.ExpensesCount, PendingAmount: waiting.ExpensesAmount,
 		RevenueCategories: revenue, PendingRevenueCount: waiting.RevenueCount, PendingRevenueAmount: waiting.RevenueAmount,
-		ExpensesDifference: figures.Expenses.Minus(previous), Revenue: figures.Revenue}
+		ExpensesDifference: figures.Expenses - previous, Revenue: figures.Revenue}
 	for _, balance := range reconciliation.Balances {
 		report.Accounts = append(report.Accounts, reportAccount{Name: balance.AccountName, Type: balance.Type, Balance: balance.ActualBalance})
 	}
@@ -97,7 +97,7 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 	}
 	for _, category := range append(expenses, revenue...) {
 		for _, total := range category.Items {
-			if total.Total.Number() == 0 {
+			if total.Total == 0 {
 				continue
 			}
 			itemReport, err := itemReports.Of(total.ID)
@@ -150,7 +150,7 @@ func Issue(c changes.Change, number int64, at moment.Moment) (Report, error) {
 		return Report{}, err
 	}
 	row := store.AddPeriodicReportParams{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Number: report.Number, IssuedAt: at,
-		IssuedByUserID: c.Actor, ExpensesTotal: report.Expenses.Number(), Snapshot: string(kept)}
+		IssuedByUserID: c.Actor, ExpensesTotal: report.Expenses, Snapshot: string(kept)}
 	if err := c.Q.AddPeriodicReport(c.Ctx, row); err != nil {
 		return Report{}, err
 	}
@@ -161,11 +161,11 @@ func Issue(c changes.Change, number int64, at moment.Moment) (Report, error) {
 
 // fixedTotalOf is the previous report's expenses, which the next one's difference starts from (BR-09): kept with four decimals, nothing while no
 // report was issued.
-func fixedTotalOf(previous store.LatestPeriodicReportRow) fixed.Total {
+func fixedTotalOf(previous store.LatestPeriodicReportRow) fixed.Number {
 	if previous.Number == 0 {
-		return fixed.Total{}
+		return 0
 	}
-	return fixed.Counted(previous.ExpensesTotal)
+	return previous.ExpensesTotal
 }
 
 // periodicReports is the reports issued, newest first.
@@ -180,7 +180,7 @@ func Issued(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Re
 	rows, err := read.PeriodicReportsOf(ctx, projectID)
 	var issued []Report
 	for _, row := range rows {
-		issued = append(issued, Report{Number: row.Number, IssuedAt: row.IssuedAt, Expenses: fixed.Counted(row.ExpensesTotal)})
+		issued = append(issued, Report{Number: row.Number, IssuedAt: row.IssuedAt, Expenses: row.ExpensesTotal})
 	}
 	return issued, err
 }
