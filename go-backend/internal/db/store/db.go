@@ -183,9 +183,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.contractsOfStmt, err = db.PrepareContext(ctx, contractsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ContractsOf: %w", err)
 	}
-	if q.contractsWithPaymentsStmt, err = db.PrepareContext(ctx, contractsWithPayments); err != nil {
-		return nil, fmt.Errorf("error preparing query ContractsWithPayments: %w", err)
-	}
 	if q.countEmailStmt, err = db.PrepareContext(ctx, countEmail); err != nil {
 		return nil, fmt.Errorf("error preparing query CountEmail: %w", err)
 	}
@@ -1015,11 +1012,6 @@ func (q *Queries) Close() error {
 	if q.contractsOfStmt != nil {
 		if cerr := q.contractsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing contractsOfStmt: %w", cerr)
-		}
-	}
-	if q.contractsWithPaymentsStmt != nil {
-		if cerr := q.contractsWithPaymentsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing contractsWithPaymentsStmt: %w", cerr)
 		}
 	}
 	if q.countEmailStmt != nil {
@@ -2049,7 +2041,6 @@ type Queries struct {
 	contractMoneyStmt                   *sql.Stmt
 	contractOfStmt                      *sql.Stmt
 	contractsOfStmt                     *sql.Stmt
-	contractsWithPaymentsStmt           *sql.Stmt
 	countEmailStmt                      *sql.Stmt
 	countTryStmt                        *sql.Stmt
 	custodianOfStmt                     *sql.Stmt
@@ -2296,7 +2287,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		contractMoneyStmt:                   q.contractMoneyStmt,
 		contractOfStmt:                      q.contractOfStmt,
 		contractsOfStmt:                     q.contractsOfStmt,
-		contractsWithPaymentsStmt:           q.contractsWithPaymentsStmt,
 		countEmailStmt:                      q.countEmailStmt,
 		countTryStmt:                        q.countTryStmt,
 		custodianOfStmt:                     q.custodianOfStmt,

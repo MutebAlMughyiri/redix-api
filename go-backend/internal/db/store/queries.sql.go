@@ -1417,34 +1417,6 @@ func (q *Queries) ContractsOf(ctx context.Context, projectID uuid.UUID) ([]Contr
 	return items, nil
 }
 
-const contractsWithPayments = `-- name: ContractsWithPayments :many
-SELECT DISTINCT contracts.id FROM contracts JOIN entry_tables ON entry_tables.table_id = contracts.id WHERE contracts.project_id = ?
-`
-
-// The contracts any payment names, whatever became of it: their item then stays.
-func (q *Queries) ContractsWithPayments(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.query(ctx, q.contractsWithPaymentsStmt, contractsWithPayments, projectID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []uuid.UUID
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const countEmail = `-- name: CountEmail :execrows
 UPDATE emails_sent SET count = count + 1 WHERE day = ?1 AND count < ?2
 `

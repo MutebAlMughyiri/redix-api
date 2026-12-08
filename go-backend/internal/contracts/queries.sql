@@ -28,10 +28,6 @@ WHERE entries.project_id = sqlc.arg(project_id) AND entries.kind = 1 AND entries
     AND entries.status IN (1, 2)
 GROUP BY entry_tables.table_id, entries.status;
 
--- name: ContractsWithPayments :many
--- The contracts any payment names, whatever became of it: their item then stays.
-SELECT DISTINCT contracts.id FROM contracts JOIN entry_tables ON entry_tables.table_id = contracts.id WHERE contracts.project_id = ?;
-
 -- name: AttachmentExists :one
 SELECT EXISTS (SELECT 1 FROM attachments WHERE id = sqlc.arg(id) AND project_id = sqlc.arg(project_id));
 

@@ -509,9 +509,6 @@
           "hasNoValue": {
             "type": "boolean"
           },
-          "hasPayments": {
-            "type": "boolean"
-          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -570,7 +567,6 @@
         "required": [
           "documents",
           "hasNoValue",
-          "hasPayments",
           "id",
           "isActive",
           "isOverrun",

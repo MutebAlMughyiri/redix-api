@@ -55,7 +55,6 @@ type View struct {
 	IsOverrun              bool           `json:"isOverrun"`
 	StandingWordKey        string         `json:"standingWordKey"`
 	IsActive               bool           `json:"isActive"`
-	HasPayments            bool           `json:"hasPayments"`
 	Documents              []documentView `json:"documents"`
 }
 
@@ -65,8 +64,7 @@ func List(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]View, e
 	rows, err := q.ContractsOf(ctx, projectID)
 	documents, documentsErr := q.ContractDocuments(ctx, projectID)
 	money, moneyErr := MoneyOf(ctx, q, projectID, uuid.Nil)
-	withPayments, paymentsErr := q.ContractsWithPayments(ctx, projectID)
-	if err := errors.Join(err, documentsErr, moneyErr, paymentsErr); err != nil {
+	if err := errors.Join(err, documentsErr, moneyErr); err != nil {
 		return nil, err
 	}
 	var views []View
@@ -76,8 +74,7 @@ func List(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]View, e
 		view := View{ID: contract.ID, ItemID: row.ItemTable.ItemID, Name: row.Name, ItemName: row.ItemName,
 			Value: contract.Value, HasNoValue: HasNoValue(contract), UnitPrice: contract.UnitPrice, Quantity: contract.Quantity, Notes: contract.Notes, Paid: held.Paid, Pending: held.Pending, Remaining: Remaining(contract, held.Paid),
 			RemainingAfterApproval: StandingOf(contract, held, fixed.Total{}).RemainingAfter, IsOverrun: Overrun(contract, held.Paid),
-			StandingWordKey: standingWordKeyOf(contract, held.Paid), IsActive: contract.IsActive,
-			HasPayments: slices.Contains(withPayments, contract.ID), Documents: []documentView{}}
+			StandingWordKey: standingWordKeyOf(contract, held.Paid), IsActive: contract.IsActive, Documents: []documentView{}}
 		for _, document := range documents {
 			if document.ContractID == contract.ID {
 				view.Documents = append(view.Documents, documentView{ID: document.ID, FileName: document.FileName, ContentType: document.ContentType, SizeBytes: document.SizeBytes})

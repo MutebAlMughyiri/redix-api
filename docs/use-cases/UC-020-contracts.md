@@ -20,7 +20,7 @@ An amendment is an edit of the terms: the name, the value, unit price, quantity 
 
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
-| `GET /projects/{projectId}/contracts` | `ReadProject` | `200` in the order added, disabled ones included, as `{ id, itemId, name, itemName, value, hasNoValue, unitPrice, quantity, notes, paid, remaining, remainingAfterApproval, isOverrun, standingWordKey, isActive, hasPayments, documents }`, `hasNoValue` saying it has no value set |
+| `GET /projects/{projectId}/contracts` | `ReadProject` | `200` in the order added, disabled ones included, as `{ id, itemId, name, itemName, value, hasNoValue, unitPrice, quantity, notes, paid, remaining, remainingAfterApproval, isOverrun, standingWordKey, isActive, documents }`, `hasNoValue` saying it has no value set |
 | `POST /projects/{projectId}/contracts` with `{ itemId, name, value, unitPrice, quantity, notes }` | `ManageSettings` | `200`, its table named `name` and ticking what the newest contract's ticks, the fixed columns alone before the first (redix-api #196 G10); `400` `itemNotOffered`, `invalidName`, `invalidValue`, `invalidUnitPrice`, `invalidQuantity` or `invalidNotes`; `409` `tableNameTaken` |
 | `PUT /projects/{projectId}/contracts/{id}` with `{ name, value, unitPrice, quantity, notes }`, and `{ itemId }` when it is to change | `ManageSettings` | `200`; `400` and `409` `tableNameTaken` as above; `400` `itemNotOffered` for an item that is disabled or not of expenses; `404` |
 | `POST /projects/{projectId}/contracts/{id}/disable`, `.../enable` | `ManageSettings` | `200`; `404` |
