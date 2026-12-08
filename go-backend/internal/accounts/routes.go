@@ -99,8 +99,7 @@ func (s Routes) edit(w http.ResponseWriter, r *http.Request, caller access.Calle
 	s.writer.Done(w, r, caller, func(c changes.Change) error { return Edit(c, accountID, request.Name, request.CustodianID) })
 }
 
-// activate disables an account, so it leaves entry and every account picker and stays in the reports (BR-15), or brings it back. Its line is
-// written even when nothing changed, since the account history shows it.
+// activate disables an account, so it leaves entry and every account picker and stays in the reports (BR-15), or brings it back.
 func (s Routes) activate(active bool) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		accountID := web.ID(r, "accountId")

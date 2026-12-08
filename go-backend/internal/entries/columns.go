@@ -116,13 +116,11 @@ func keepAskedValues(c changes.Change, held []store.Entry) error {
 	return nil
 }
 
-// saveEntry saves entry as after with its line of History.
+// saveEntry saves entry as after with its line of History, when something changed.
 func saveEntry(c changes.Change, before, after store.Entry) error {
-	if err := c.Q.SaveEntry(c.Ctx, store.SaveEntryParams(after)); err != nil {
-		return err
-	}
-	was, is := history.Changed(fields(before), fields(after))
-	return c.Record(history.Update, "Entries", after.ID, was, is)
+	return c.SaveAs(history.Update, "Entries", after.ID, fields(before), fields(after), func() error {
+		return c.Q.SaveEntry(c.Ctx, store.SaveEntryParams(after))
+	})
 }
 
 // ColumnUse is how many tables tick a column and how many of their entries hold a value of it, which the question before unticking or removing it

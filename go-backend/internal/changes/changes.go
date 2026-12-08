@@ -44,22 +44,27 @@ func (c Change) Undone(undo func()) {
 	}
 }
 
-// Save writes a row by write and records it: created when isNew, otherwise only what changed between before and after - the C# names of the
-// fields - and a row that did not change is neither written nor recorded.
+// Save writes a row by write and records it as SaveAs does: created when isNew, otherwise updated.
 func (c Change) Save(table string, id uuid.UUID, isNew bool, before, after map[string]any, write func() error) error {
-	action := history.Create
+	action := history.Update
 	if isNew {
+		action = history.Create
+	}
+	return c.SaveAs(action, table, id, before, after, write)
+}
+
+// SaveAs writes a row by write and records action on it: every field of after for history.Create, otherwise only what changed between before
+// and after. A row that did not change is neither written nor recorded: History has a line only when something changed (findings row 493).
+func (c Change) SaveAs(action history.Action, table string, id uuid.UUID, before, after map[string]any, write func() error) error {
+	if action == history.Create {
 		before = nil
-	} else {
-		action = history.Update
-		if before, after = history.Changed(before, after); len(after) == 0 {
-			return nil
-		}
+	} else if before, after = history.Changed(before, after); len(after) == 0 {
+		return nil
 	}
 	if err := write(); err != nil {
 		return err
 	}
-	return history.Write(c.Ctx, c.Q, c.Now, c.Actor, action, history.Change{Table: table, RecordID: id, ProjectID: c.ProjectID, Before: before, After: after})
+	return c.Record(action, table, id, before, after)
 }
 
 // Remove deletes a row by write and records what it held.
@@ -70,8 +75,8 @@ func (c Change) Remove(table string, id uuid.UUID, before map[string]any, write 
 	return history.Write(c.Ctx, c.Q, c.Now, c.Actor, history.Delete, history.Change{Table: table, RecordID: id, ProjectID: c.ProjectID, Before: before})
 }
 
-// Record adds a History line of action for the row id of table as it stands, whatever was written: a line a route's history reads back though the
-// row did not change, as an account disabled again or a custodian under the account's change.
+// Record adds a History line of action for the row id of table, before and after as given: a line no save of one row makes, as a project
+// archived, a file attached or a custodian under the account's change.
 func (c Change) Record(action history.Action, table string, id uuid.UUID, before, after map[string]any) error {
 	return history.Write(c.Ctx, c.Q, c.Now, c.Actor, action, history.Change{Table: table, RecordID: id, ProjectID: c.ProjectID, Before: before, After: after})
 }

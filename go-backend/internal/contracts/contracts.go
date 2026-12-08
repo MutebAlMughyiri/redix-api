@@ -153,18 +153,12 @@ func fields(row store.ContractOfRow) map[string]any {
 		"Quantity": row.Contract.Quantity, "Notes": row.Contract.Notes, "IsActive": row.Contract.IsActive}
 }
 
-// keep writes the contract with its table and its line of action, written even when nothing changed, then attaches what it does not carry yet of
+// keep writes the contract with its table and its line of action when something changed, then attaches what it does not carry yet of
 // attachmentIDs, each with its line.
 func keep(c changes.Change, action history.Action, before, after store.ContractOfRow, attachmentIDs []uuid.UUID) error {
-	if err := errors.Join(c.Q.SaveTable(c.Ctx, store.SaveTableParams(after.ItemTable)), c.Q.SaveContract(c.Ctx, store.SaveContractParams(after.Contract))); err != nil {
-		return err
-	}
-	var was map[string]any
-	is := fields(after)
-	if action != history.Create {
-		was, is = history.Changed(fields(before), fields(after))
-	}
-	if err := c.Record(action, "Contracts", after.Contract.ID, was, is); err != nil {
+	if err := c.SaveAs(action, "Contracts", after.Contract.ID, fields(before), fields(after), func() error {
+		return errors.Join(c.Q.SaveTable(c.Ctx, store.SaveTableParams(after.ItemTable)), c.Q.SaveContract(c.Ctx, store.SaveContractParams(after.Contract)))
+	}); err != nil {
 		return err
 	}
 	held, err := c.Q.DocumentsOfContract(c.Ctx, after.Contract.ID)

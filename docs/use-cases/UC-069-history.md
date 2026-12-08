@@ -58,6 +58,7 @@ An entry's Create is said as `drafted`; every other action as `actionOf` says it
 | R5 Newest first, 50 at a time, filtered by kind and person, searched by its words | `entries.page` | `ReadTheHistoryTest.aHistoryIsFilteredByKindAndPersonAndSearched` |
 | R6 «سجلي» reads the lines of the caller's own login alone, never a hash, a code or a token | `entries.myHistory`, the query `HistoryOfLogin` | `ReadTheHistoryTest.myHistoryIsMyOwnLoginsLinesAlone` |
 | R7 Every line keeps the trace id of the request that wrote it; a new permission takes no older one's number | `history.Write`, `access.All` | `ReadTheHistoryTest.everyRequestIsItsOwnLineAndAnswersItsTraceId` |
+| R8 A line only when something changed: a save that changes nothing - an account disabled again, an entry's description or a contract saved as it was - writes no line (findings row 493, 9 Dec 2026) | `changes.SaveAs` | `ReadTheHistoryTest.aSaveThatChangesNothingWritesNoLine` |
 
 ## On the web: the project history and My history (redix-api #172)
 

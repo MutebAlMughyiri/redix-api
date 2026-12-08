@@ -63,8 +63,7 @@ func missingOfEntry(c changes.Change, entry store.Entry) ([]string, error) {
 }
 
 // describeEntry gives the entry entryID the description typed, allowed even once it is approved (AC-50.2, BR-11): notYourEntry (403) for one the
-// caller may not handle, invalidDescription (400). The entry is read inside the change, so an approval made meanwhile is kept. Its line is written
-// even when nothing changed.
+// caller may not handle, invalidDescription (400). The entry is read inside the change, so an approval made meanwhile is kept.
 func describeEntry(c changes.Change, caller access.Caller, entryID uuid.UUID, typed string) error {
 	entry, err := seenEntry(c, caller, entryID)
 	if err != nil {
@@ -78,9 +77,5 @@ func describeEntry(c changes.Change, caller access.Caller, entryID uuid.UUID, ty
 	if tooLong(after.Description, DescriptionMaxLength) {
 		return changes.Refuse(http.StatusBadRequest, "invalidDescription")
 	}
-	if err := c.Q.SaveEntry(c.Ctx, store.SaveEntryParams(after)); err != nil {
-		return err
-	}
-	was, is := history.Changed(fields(entry), fields(after))
-	return c.Record(history.Update, "Entries", entry.ID, was, is)
+	return saveEntry(c, entry, after)
 }

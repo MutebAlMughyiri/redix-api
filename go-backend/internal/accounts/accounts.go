@@ -188,11 +188,9 @@ func Activate(c changes.Change, accountID uuid.UUID, active bool) error {
 	}
 	after := before
 	after.IsActive = active
-	if err := c.Q.SaveAccount(c.Ctx, store.SaveAccountParams(after)); err != nil {
-		return err
-	}
-	was, is := history.Changed(accountFields(before), accountFields(after))
-	return c.Record(action, "Accounts", after.ID, was, is)
+	return c.SaveAs(action, "Accounts", after.ID, accountFields(before), accountFields(after), func() error {
+		return c.Q.SaveAccount(c.Ctx, store.SaveAccountParams(after))
+	})
 }
 
 // Delete deletes the account accountID of c's project, as delete answers it (BR-15): the rule both doors call, the app's route and the web's

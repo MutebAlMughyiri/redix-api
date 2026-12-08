@@ -552,15 +552,13 @@ func replace(c changes.Change, existing, edited store.Entry, typed Request, t ta
 	if edited.Status == ledger.PendingApproval {
 		after.Status = ledger.PendingApproval
 	}
-	if err := c.Q.SaveEntry(c.Ctx, store.SaveEntryParams(after)); err != nil {
-		return after, err
-	}
 	action := history.Update
 	if sending {
 		action = history.Submit
 	}
-	was, is := history.Changed(fields(existing), fields(after))
-	if err := c.Record(action, "Entries", after.ID, was, is); err != nil {
+	if err := c.SaveAs(action, "Entries", after.ID, fields(existing), fields(after), func() error {
+		return c.Q.SaveEntry(c.Ctx, store.SaveEntryParams(after))
+	}); err != nil {
 		return after, err
 	}
 	if err := keepRows(c, typed, after, t); err != nil || !sending {
