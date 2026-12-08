@@ -20,6 +20,16 @@ jobs:
           go-version-file: go-backend/go.mod
           cache-dependency-path: go-backend/go.sum
       - run: test -z "$(gofmt -l .)"
+      - name: Every Go, SQL and templ file written by hand opens with the copyright notice (redix-api #143 R6); a generated file is its tool's
+        run: |
+          missing=""
+          for f in $(git ls-files '*.go' '*.sql' '*.templ'); do
+            grep -q '^// Code generated .* DO NOT EDIT\.$' "$f" && continue
+            c='//'; [ "${f##*.}" = sql ] && c='--'
+            want=$(printf '%s Copyright 2026 Tech Details. All rights reserved.\n%s Use of this file is governed by the LICENSE file at the root of this repository.' "$c" "$c")
+            [ "$(sed '/^-- +goose Up$/d' "$f" | head -n 2 | tr -d '\r')" = "$want" ] || missing="$missing $f"
+          done
+          test -z "$missing" || { echo "no notice:$missing"; false; }
       - run: go vet ./...
       - name: staticcheck, which reports deprecated calls, unused code and simpler forms (redix-api #125)
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
