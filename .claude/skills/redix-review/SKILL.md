@@ -40,6 +40,7 @@ In this order.
 2. The Java suite of redix-api-automation (`mvn test`) against a Dev server built from this branch: the classes the change reaches, the whole suite before a push. The web's pages: redix-web-automation's classes that reach them.
 3. A migration: a new numbered file in `internal/db/migrations`, named for what it adds; `make sqlc` when a query changes. The qa database is backed up before it is migrated.
 4. When the app sees the change: run the app's Patrol classes that reach it on the phone, against the PC's Dev (redix-app's `redix-review`), then deploy to dev and qa on the server as `go-backend/README.md` says, once `C:\Users\mtb\REDIX\.night\backup-dev-qa.sh` has backed both up.
+5. A change to a service the privacy policy names - Resend's relay in `deploy/setup.sh`, Google in `internal/auth/google.go`, Cloudflare in the mail's DNS - or to what REDIX keeps about a person rewrites `internal/legal/privacy.html` in the same commit, both languages, with its date.
 
 ## Reporting it
 
