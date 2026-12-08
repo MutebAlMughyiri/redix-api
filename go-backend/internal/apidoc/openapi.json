@@ -873,6 +873,9 @@
       },
       "entries.ItemReport": {
         "properties": {
+          "categoryHoldsOthers": {
+            "type": "boolean"
+          },
           "categoryName": {
             "type": "string"
           },
@@ -905,6 +908,7 @@
           }
         },
         "required": [
+          "categoryHoldsOthers",
           "categoryName",
           "itemId",
           "itemName",
@@ -1990,6 +1994,9 @@
           "isInactive": {
             "type": "boolean"
           },
+          "location": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -2036,6 +2043,7 @@
           "description",
           "id",
           "isInactive",
+          "location",
           "name",
           "permissions",
           "rejectionReason",
@@ -2079,6 +2087,17 @@
         },
         "required": [
           "description"
+        ],
+        "type": "object"
+      },
+      "projects.locateProjectRequest": {
+        "properties": {
+          "location": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "location"
         ],
         "type": "object"
       },
@@ -9344,6 +9363,88 @@
         "summary": "Changes a table: its name, its item, whether it is a contract, and the columns it ticks; a column unticked takes its values off the table's entries.",
         "tags": [
           "entries"
+        ]
+      }
+    },
+    "/projects/{projectId}/location": {
+      "put": {
+        "description": "Sets where the project's real estate is, a map link, up to 2,000 characters; empty clears it.\n\nAccess: needs the ManageProject permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/projects.locateProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/projects.View"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidLocation."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: projectFinished."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Sets where the project's real estate is, a map link, up to 2,000 characters; empty clears it.",
+        "tags": [
+          "projects"
         ]
       }
     },

@@ -244,7 +244,7 @@ templ itemReportPage(p page, shown itemReportShown) {
 templ reportPath(p page, shown itemReportShown, here string) {
 	<nav id="itemReport.path" class="crumbs" aria-label={ p.words.Of("reports.path") }>
 		<a id="itemReport.path.side" href="#" hx-get={ "/tab/" + shown.side().name } hx-target="[id='web.content']">{ p.words.Of(shown.side().word) }</a>
-		if shown.categoryOfSeveral {
+		if shown.report.CategoryHoldsOthers {
 			<span id="itemReport.path.sep1" class="sep" aria-hidden="true">›</span>
 			<span id="itemReport.path.category">{ shown.report.CategoryName }</span>
 		}

@@ -64,11 +64,13 @@ type TableReport struct {
 	IsOverrun  bool                `json:"isOverrun"`
 }
 
-// ItemReport is everything in one item, as its screen, its files and a periodic report show it (ItemReportView).
+// ItemReport is everything in one item, as its screen, its files and a periodic report show it (ItemReportView). CategoryHoldsOthers says whether
+// its category holds other items too: one holding this item alone is this item, and its screen names no category (UC-050, the owner 8 Dec 2026).
 type ItemReport struct {
 	ItemID                uuid.UUID          `json:"itemId"`
 	ItemName              string             `json:"itemName"`
 	CategoryName          string             `json:"categoryName"`
+	CategoryHoldsOthers   bool               `json:"categoryHoldsOthers"`
 	Total                 fixed.Total        `json:"total"`
 	Tables                []TableReport      `json:"tables"`
 	ShowsTablePercentages bool               `json:"showsTablePercentages"`
@@ -226,12 +228,12 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 // Of is the report of itemID from what r read, what was approved since the latest periodic report marked new (BR-26): changes.NotFound for an item the
 // project does not hold.
 func (r ItemReports) Of(itemID uuid.UUID) (ItemReport, error) {
-	_, item, found := structure.LineOfItem(r.lines, itemID)
+	line, item, found := structure.LineOfItem(r.lines, itemID)
 	if !found {
 		return ItemReport{}, changes.NotFound
 	}
 	report := ItemReport{ItemID: item.ID, ItemName: item.Name, CategoryName: structure.CategoryName(r.lines, item.ID),
-		ShowsTablePercentages: item.ShowsTablePercentages, Type: structure.ItemType(item.Type)}
+		CategoryHoldsOthers: !line.StandsAlone && len(line.Items) > 1, ShowsTablePercentages: item.ShowsTablePercentages, Type: structure.ItemType(item.Type)}
 	for _, table := range item.Tables {
 		one, err := r.tableOf(table)
 		if err != nil {

@@ -81,13 +81,12 @@ func (s site) revenueTab(r *http.Request, p page) (templ.Component, error) {
 }
 
 // itemReportShown is an item's report as the app's ItemReportScreen shows it (UC-050), or a contract's - its item's report holding that contract
-// alone -, with the search typed, where it came from, and whether its category holds other items too.
+// alone -, with the search typed and where it came from.
 type itemReportShown struct {
-	report            entries.ItemReport
-	found             bool
-	query             url.Values
-	text              string
-	categoryOfSeveral bool
+	report entries.ItemReport
+	found  bool
+	query  url.Values
+	text   string
 }
 
 // holdsOneTable says whether the item holds one table, which is then the item itself: the page shows it at once, with no list of one row before
@@ -187,12 +186,6 @@ func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 	if refused := (changes.Refusal{}); errors.As(err, &refused) && refused.Status == http.StatusNotFound {
 		err = nil
 	}
-	if err != nil || !shown.found {
-		return itemReportPage(p, shown), err
-	}
-	lines, err := structure.Lines(r.Context(), c.Q, p.project.ID)
-	line, _, _ := structure.LineOfItem(lines, report.ItemID)
-	shown.categoryOfSeveral = !line.StandsAlone && len(line.Items) > 1
 	return itemReportPage(p, shown), err
 }
 

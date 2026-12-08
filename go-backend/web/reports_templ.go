@@ -2059,7 +2059,7 @@ func reportPath(p page, shown itemReportShown, here string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if shown.categoryOfSeveral {
+		if shown.report.CategoryHoldsOthers {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 176, "<span id=\"itemReport.path.sep1\" class=\"sep\" aria-hidden=\"true\">›</span> <span id=\"itemReport.path.category\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
