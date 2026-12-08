@@ -108,6 +108,9 @@ Every run, the first or a new version, from go-backend in Git Bash (`make build`
 Each instance runs its own copy of the program, `/usr/local/lib/redix/<instance>/redix-server`: naming `dev` brings dev alone to this version,
 while qa and prod keep theirs; naming none brings all three.
 
+Before a version goes to prod, GoLand's Inspect Code runs over the whole project and every finding is fixed (redix-api #125 R6, the owner,
+9 Dec 2026): CI gates typos, gofmt, go vet and staticcheck on every push, and the IDE's own inspections are this sweep.
+
 It ends by listing the services, each instance's certificate and whether the mail relay is reached, and prints the DNS records the names and
 the mail need. It sends no request to the API.
 
