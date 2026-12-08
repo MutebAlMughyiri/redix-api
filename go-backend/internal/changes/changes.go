@@ -70,8 +70,8 @@ func (c Change) Remove(table string, id uuid.UUID, before map[string]any, write 
 	return history.Write(c.Ctx, c.Q, c.Now, c.Actor, history.Delete, history.Change{Table: table, RecordID: id, ProjectID: c.ProjectID, Before: before})
 }
 
-// Record adds a History line of action for the row id of table as it stands, whatever was written: where .NET's AddHistory wrote a line of its
-// own choosing that a route's history reads back - an account disabled again, a custodian under the account's change - Go writes the same.
+// Record adds a History line of action for the row id of table as it stands, whatever was written: a line a route's history reads back though the
+// row did not change, as an account disabled again or a custodian under the account's change.
 func (c Change) Record(action history.Action, table string, id uuid.UUID, before, after map[string]any) error {
 	return history.Write(c.Ctx, c.Q, c.Now, c.Actor, action, history.Change{Table: table, RecordID: id, ProjectID: c.ProjectID, Before: before, After: after})
 }

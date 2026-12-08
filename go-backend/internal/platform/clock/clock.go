@@ -1,8 +1,8 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package clock owns what time it is, so every rule that waits - a token's 15 minutes, a lock, an hourly limit - reads the one clock, as .NET's
-// TimeProvider was (redix-api #140, N17).
+// Package clock owns what time it is, so every rule that waits - a token's 15 minutes, a lock, an hourly limit - reads the one clock (redix-api
+// #140, N17).
 package clock
 
 import "time"

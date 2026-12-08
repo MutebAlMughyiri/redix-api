@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package web owns how requests reach the API: every route at its old path and again under /api/v1 (R6), the front end's files for any other path
-// (R18, G1), and the answers ASP.NET Core gave a path or a method it did not know (redix-api #140).
+// (R18, G1), and the answer to a path or a method it does not know (redix-api #140).
 package web
 
 import (
@@ -41,8 +41,8 @@ func NewRouter(frontEnd string) *Router {
 	return &Router{mux: http.NewServeMux(), frontEnd: frontEnd, files: http.FileServer(http.Dir(frontEnd)), checks: map[string]map[string]func(string) bool{}}
 }
 
-// Handle routes method and path at the path and under /api/v1. A path names its values as .NET did, with their constraints: "/projects/{projectId:guid}",
-// "/periodic-reports/{number:int}". A value that does not fit answers 404 before anything else, as a route that did not match did.
+// Handle routes method and path at the path and under /api/v1. A path names its values with their constraints: "/projects/{projectId:guid}",
+// "/periodic-reports/{number:int}". A value that does not fit answers 404 before anything else, as a route that did not match does.
 func (r *Router) Handle(method, path string, handler http.HandlerFunc) {
 	pattern, constraints := constrained(path)
 	checked := func(w http.ResponseWriter, request *http.Request) {
@@ -80,7 +80,7 @@ func constrained(path string) (string, map[string]func(string) bool) {
 
 var routeValue = regexp.MustCompile(`\{(\w+)(?::(guid|int))?}`)
 
-// ServeHTTP answers a route, then a front end file, then what ASP.NET Core answered: 405 for a known path with another method, 404 for the rest.
+// ServeHTTP answers a route, then a front end file, then 405 for a known path with another method, 404 for the rest.
 func (r *Router) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	if _, pattern := r.mux.Handler(request); pattern != "" {
 		r.mux.ServeHTTP(w, request)
@@ -153,11 +153,10 @@ func JSON(w http.ResponseWriter, r *http.Request, status int, value any) {
 	_, _ = w.Write(body)
 }
 
-// Read decodes the request's JSON body into request, a struct with every field required unless tagged omitzero, as .NET bound a request record
-// with RespectRequiredConstructorParameters and RespectNullableAnnotations, its init properties with defaults being the optional ones: a missing body
-// answers 400 before its type is looked at, as ASP.NET Core answered it; a body that is not JSON answers 415; a missing or null required
-// field and a value of the wrong type answer 400, a field tagged refuse with its word - a figure that is no number, an amount's invalidAmount
-// (redix-api #107 D6); names match whatever their case, and fields the struct does not have are ignored.
+// Read decodes the request's JSON body into request, a struct with every field required unless tagged omitzero: a missing body answers 400 before
+// its type is looked at; a body that is not JSON answers 415; a missing or null required field and a value of the wrong type answer 400, a field
+// tagged refuse with its word - a figure that is no number, an amount's invalidAmount (redix-api #107 D6); names match whatever their case, and
+// fields the struct does not have are ignored.
 func Read(w http.ResponseWriter, r *http.Request, request any) bool {
 	body, err := io.ReadAll(r.Body)
 	if err != nil || len(body) == 0 {
@@ -236,7 +235,7 @@ func hasFields(sent map[string]json.RawMessage, fields reflect.Type) bool {
 	return true
 }
 
-// Camel is a name as .NET's JsonNamingPolicy.CamelCase wrote an enum value or a refusal's code: its first letter lower case, "approveProjects".
+// Camel is a name in camel case, as an enum value or a refusal's code is written: its first letter lower case, "approveProjects".
 func Camel(name string) string {
 	if name == "" {
 		return name

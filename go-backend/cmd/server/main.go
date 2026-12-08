@@ -203,7 +203,7 @@ func until(ctx context.Context, server *http.Server, listen func() error) error 
 	return <-stopped
 }
 
-// listenAddresses is the host and port of each of urls, which lists them as .NET's Urls setting did: "http://0.0.0.0:5012;http://...".
+// listenAddresses is the host and port of each of urls, which the Urls setting lists separated by semicolons: "http://0.0.0.0:5012;http://...".
 func listenAddresses(urls string) ([]string, error) {
 	var addresses []string
 	for each := range strings.SplitSeq(urls, ";") {

@@ -17,7 +17,7 @@ const column = "2006-01-02T15:04:05.0000000Z"
 // Moment is an instant in UTC.
 type Moment struct{ time.Time }
 
-// Never is the moment that means "not happened", as 1900-01-01 meant it in SQL Server (Entry.NotApproved, User.NeverLocked).
+// Never is the moment that means "not happened", 1900-01-01: an entry not approved, a person never locked.
 var Never = Moment{time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC)}
 
 // Of is t as a moment in UTC, to the 100 nanoseconds datetime2 kept.
@@ -37,8 +37,8 @@ func (m *Moment) Scan(src any) error {
 // Value is the text the column keeps.
 func (m Moment) Value() (driver.Value, error) { return m.UTC().Format(column), nil }
 
-// MarshalJSON writes the moment as .NET writes a UTC DateTime: decimals only as far as they are not zero, then Z; the zero moment as .NET wrote
-// default(DateTime), which has no zone - what a view of something not yet done says, as the latest reconciliation before the first.
+// MarshalJSON writes the moment in UTC: decimals only as far as they are not zero, then Z; the zero moment as "0001-01-01T00:00:00", with no zone -
+// what a view of something not yet done says, as the latest reconciliation before the first.
 func (m Moment) MarshalJSON() ([]byte, error) {
 	if m.IsZero() {
 		return []byte(`"0001-01-01T00:00:00"`), nil
@@ -77,7 +77,7 @@ func (d *Date) Scan(src any) error {
 // Value is the text the column keeps.
 func (d Date) Value() (driver.Value, error) { return d.Format(dateLayout), nil }
 
-// MarshalJSON writes the date as .NET writes a DateOnly: "2026-11-16".
+// MarshalJSON writes the date alone: "2026-11-16".
 func (d Date) MarshalJSON() ([]byte, error) { return []byte(`"` + d.Format(dateLayout) + `"`), nil }
 
 // UnmarshalJSON reads "2026-11-16".

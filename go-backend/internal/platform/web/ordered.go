@@ -10,8 +10,8 @@ import (
 	"strings"
 )
 
-// Ordered is a JSON object of text values in the order it was written, as .NET's Dictionary<string, string> kept a request's keys: what an entry
-// keeps of its item's columns, which the app reads back as the text .NET wrote.
+// Ordered is a JSON object of text values in the order it was written: what an entry keeps of its item's columns, which the app reads back as the
+// text it sent.
 type Ordered struct {
 	Keys   []string
 	Values map[string]string
@@ -53,9 +53,8 @@ func (o *Ordered) Set(key, value string) {
 	o.Values[key] = value
 }
 
-// KeptText is the object as SQL Server's JSON column gives it back, the form .NET read and answered (Entries.ColumnValues is JSON): its keys in
-// order, no spaces, and every character as it is but a quote, a backslash and a control character - \b \f \n \r \t short, any other as
-// \u00XX in upper case.
+// KeptText is the object in the form it is kept and answered (Entries.ColumnValues is JSON): its keys in order, no spaces, and every character as
+// it is but a quote, a backslash and a control character - \b \f \n \r \t short, any other as \u00XX in upper case.
 func (o Ordered) KeptText() string {
 	var text strings.Builder
 	text.WriteByte('{')

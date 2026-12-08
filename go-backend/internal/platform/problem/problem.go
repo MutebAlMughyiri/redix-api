@@ -1,8 +1,8 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package problem owns how the API answers what it refuses: RFC 9457 problem details carrying a code, which the app shows as a word, as ASP.NET Core's
-// AddProblemDetails, UseStatusCodePages and Refusal.Of wrote them (redix-api #140, N16). The API sends codes, never words.
+// Package problem owns how the API answers what it refuses: RFC 9457 problem details carrying a code, which the app shows as a word (redix-api
+// #140, N16). The API sends codes, never words.
 package problem
 
 import (
@@ -16,8 +16,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 )
 
-// standard is the type link and title ASP.NET Core gives each status it knows (ProblemDetailsDefaults), and 429's from RFC 6585, which ASP.NET
-// Core left without one, so every problem carries the type the document's problem shape requires (redix-api #76 row 484).
+// standard is the type link and title of each status RFC 9110 names, and 429's from RFC 6585, so every problem carries the type the document's
+// problem shape requires (redix-api #76 row 484).
 var standard = map[int]struct{ link, title string }{
 	400: {"https://tools.ietf.org/html/rfc9110#section-15.5.1", "Bad Request"},
 	401: {"https://tools.ietf.org/html/rfc9110#section-15.5.2", "Unauthorized"},
@@ -79,7 +79,7 @@ type field struct {
 	value any
 }
 
-// write keeps ASP.NET Core's order: type and title when the status has them, status, the extensions, then traceId.
+// write puts the fields in one order in every answer: type and title when the status has them, status, the extensions, then traceId.
 func write(w http.ResponseWriter, r *http.Request, status int, extensions ...field) {
 	var fields []field
 	if known := standard[status]; known.link != "" {

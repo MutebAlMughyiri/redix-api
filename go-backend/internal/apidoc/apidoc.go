@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package apidoc serves the API's OpenAPI document, which cmd/openapi generates from the code, and Swagger UI to read every route and try it, in
-// Dev and QA only, as .NET's MapOpenApi and UseSwaggerUI served them outside production (redix-api #142 R2, R4).
+// Dev and QA only, never in production (redix-api #142 R2, R4).
 package apidoc
 
 //go:generate go run ../../cmd/openapi
@@ -20,7 +20,7 @@ var document []byte
 //go:embed swagger.html
 var page []byte
 
-// Map routes GET /openapi/v1.json and GET /swagger, at the addresses .NET served them (redix-api #142 R1, R2).
+// Map routes GET /openapi/v1.json and GET /swagger (redix-api #142 R1, R2).
 func Map(router *web.Router) {
 	// The OpenAPI document of every route, generated from the code.
 	router.Handle("GET", "/openapi/v1.json", served("application/json", document))

@@ -1,9 +1,9 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package environment owns the API's settings, under the names .NET read: Jwt__SigningKey, kept as a row of the instance's database
-// (redix-api #186 R1), and given by a variable when one is set, REDIX_Jwt__SigningKey, or an environment's own REDIX_{Environment}_Jwt__SigningKey,
-// which wins (redix-api #118).
+// Package environment owns the API's settings, each under one name: Jwt__SigningKey, kept as a row of the instance's database (redix-api #186 R1),
+// and given by a variable when one is set, REDIX_Jwt__SigningKey, or an environment's own REDIX_{Environment}_Jwt__SigningKey, which wins
+// (redix-api #118).
 package environment
 
 import (
@@ -112,8 +112,8 @@ var named = map[string]map[string]string{
 		"Certificates__Folder": "/var/lib/redix/certificates"},
 }
 
-// Read is the settings: of each, an environment's own variable, then the shared one, then the row stored keeps (the instance's database,
-// #186 R1), then what the environment's settings name, then .NET's default. What a variable gave is in Given, for the server to keep.
+// Read is the settings: of each, an environment's own variable, then the shared one, then the row stored keeps (the instance's database, #186 R1),
+// then what the environment's settings name, then the setting's own default. What a variable gave is in Given, for the server to keep.
 func Read(lookup func(string) (string, bool), stored map[string]string) (Settings, error) {
 	environment := environmentOf(lookup)
 	given := map[string]string{}
@@ -268,8 +268,8 @@ func valueOr(lookup func(string) (string, bool), key, fallback string) string {
 	return fallback
 }
 
-// localData is the folder .NET called LocalApplicationData on the operating system goos: %LOCALAPPDATA% on Windows, $XDG_DATA_HOME or
-// ~/.local/share elsewhere.
+// localData is the user's local application data folder on the operating system goos: %LOCALAPPDATA% on Windows, $XDG_DATA_HOME or ~/.local/share
+// elsewhere.
 func localData(goos string, lookup func(string) (string, bool)) string {
 	if goos == "windows" {
 		return valueOr(lookup, "LOCALAPPDATA", ".")

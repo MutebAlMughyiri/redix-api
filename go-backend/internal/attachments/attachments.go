@@ -273,9 +273,8 @@ func Keep(c changes.Change, folder string, content []byte, fileName string, anyF
 		"UploadedByUserId": kept.UploadedByUserID, "UploadedAt": kept.UploadedAt})
 }
 
-// typesByExtension is what a document's file is by its extension, the types .NET's FileExtensionContentTypeProvider answered: one table in
-// the API, never the machine's own, so a file reads the same on the owner's PC and on the Ubuntu server, where .zip would read application/zip
-// and .dwg image/vnd.dwg (redix-api #145).
+// typesByExtension is what a document's file is by its extension: one table in the API, never the machine's own, so a file reads the same on the
+// owner's PC and on the Ubuntu server, where .zip would read application/zip and .dwg image/vnd.dwg (redix-api #145).
 var typesByExtension = map[string]string{
 	".pdf":  "application/pdf",
 	".png":  "image/png",

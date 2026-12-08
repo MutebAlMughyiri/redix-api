@@ -50,8 +50,8 @@ const (
 	Retrieve Action = "Retrieve"
 )
 
-// Change is what one action did to one record: its table and id as .NET named them ("Users"), its project (uuid.Nil for none), and the values it
-// changed under the C# property names every history screen reads ("Name", "UserId"). Before is empty for a new record, After for a removed one.
+// Change is what one action did to one record: its table and id ("Users"), its project (uuid.Nil for none), and the values it changed under the
+// names every history screen reads ("Name", "UserId"). Before is empty for a new record, After for a removed one.
 type Change struct {
 	Table     string
 	RecordID  uuid.UUID

@@ -282,8 +282,8 @@ func renewDevice(ctx context.Context, q *store.Queries, device store.Device) err
 	})
 }
 
-// answer is opened's session with a new access token (Session.OfAsync), naming the default project as projects.DefaultOf decides it; one who
-// holds Read project everywhere and chose none is answered the zero id, as .NET answered them.
+// answer is opened's session with a new access token, naming the default project as projects.DefaultOf decides it; one who holds Read project
+// everywhere and chose none is answered the zero id: no default project.
 func (s Sessions) answer(w http.ResponseWriter, r *http.Request, opened Opened) {
 	user, device := opened.User, opened.Device
 	held, err := s.book.Of(r.Context(), user.ID)

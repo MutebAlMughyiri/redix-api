@@ -48,9 +48,9 @@ const (
 	ManageProjectFiles    Permission = "ManageProjectFiles"
 )
 
-// All is every permission in the order .NET's enum gave them, then those added since: History keeps one as its place here (its number), so a
-// new one goes last (SeeProjectHistory, UC-069; ManageProjectFiles, redix-api #130), and a retired one keeps its place, so a line given or taken
-// before still names it. A list of them is ordered so.
+// All is every permission in the order of its number, which History keeps as its place here: a new one goes last (SeeProjectHistory,
+// UC-069; ManageProjectFiles, redix-api #130), and a retired one keeps its place, so a line given or taken before still names it. A list of
+// them is ordered so.
 var All = []Permission{ApproveProjects, ManageUsers, ReadProject, SeeAllCapital, SeeChosenCapital, ManageProject, ManageStructure, ManageSettings, AddSupplier,
 	ChargeAnyAccount, RecordEntries, ManageAnyEntry, DeleteEntries, RemoveApprovedEntries, AttachFiles, ApproveEntries, MoveMoney, SeeReports, GenerateReports,
 	SeeProjectHistory, ManageProjectFiles}

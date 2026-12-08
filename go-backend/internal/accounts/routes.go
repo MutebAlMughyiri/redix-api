@@ -69,8 +69,8 @@ type addAccountRequest struct {
 	CustodianID uuid.UUID   `json:"custodianId,omitzero"`
 }
 
-// add adds an account, which holds nothing until an entry or a transfer moves money into it; its custodian is recorded under its line, as .NET
-// recorded it.
+// add adds an account, which holds nothing until an entry or a transfer moves money into it; its custodian is recorded under the account's line,
+// where the account's history reads it.
 func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request addAccountRequest
 	if !web.Read(w, r, &request) {
@@ -88,8 +88,8 @@ type editAccountRequest struct {
 	CustodianID uuid.UUID `json:"custodianId,omitzero"`
 }
 
-// edit changes an account's name and who holds it; its type never changes. It answers as add does; each change is in History as .NET's
-// AddHistoryOfChanges wrote it, the custodian's under an update whatever became of its row.
+// edit changes an account's name and who holds it; its type never changes. It answers as add does; each change is in History, the custodian's as an
+// update of the account whatever became of its row, so the account's history shows who held it.
 func (s Routes) edit(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request editAccountRequest
 	if !web.Read(w, r, &request) {
@@ -100,7 +100,7 @@ func (s Routes) edit(w http.ResponseWriter, r *http.Request, caller access.Calle
 }
 
 // activate disables an account, so it leaves entry and every account picker and stays in the reports (BR-15), or brings it back. Its line is
-// written even when nothing changed, as .NET wrote it, since the account history shows it.
+// written even when nothing changed, since the account history shows it.
 func (s Routes) activate(active bool) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		accountID := web.ID(r, "accountId")

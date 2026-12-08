@@ -153,8 +153,8 @@ func fields(row store.ContractOfRow) map[string]any {
 		"Quantity": row.Contract.Quantity, "Notes": row.Contract.Notes, "IsActive": row.Contract.IsActive}
 }
 
-// keep writes the contract with its table and its line of action, which .NET's AddHistory wrote even when nothing changed, then attaches what it does
-// not carry yet of attachmentIDs, each with its line.
+// keep writes the contract with its table and its line of action, written even when nothing changed, then attaches what it does not carry yet of
+// attachmentIDs, each with its line.
 func keep(c changes.Change, action history.Action, before, after store.ContractOfRow, attachmentIDs []uuid.UUID) error {
 	if err := errors.Join(c.Q.SaveTable(c.Ctx, store.SaveTableParams(after.ItemTable)), c.Q.SaveContract(c.Ctx, store.SaveContractParams(after.Contract))); err != nil {
 		return err

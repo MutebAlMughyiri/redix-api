@@ -6,7 +6,7 @@ SELECT * FROM projects WHERE id = sqlc.arg(id);
 
 -- name: AllProjects :many
 -- Every project, the active first, then the finished, the pending and the rejected, the latest start first (ProjectsEndpoints.List); projects of
--- one status and one start by name in Arabic dictionary order (D7), where .NET left them in the order SQL Server read them, which was chance.
+-- one status and one start by name in Arabic dictionary order (D7), never in the order the database happens to read them.
 SELECT * FROM projects ORDER BY status, start_date DESC, name COLLATE names, id;
 
 -- name: UnitsOf :many

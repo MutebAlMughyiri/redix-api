@@ -62,9 +62,9 @@ func missingOfEntry(c changes.Change, entry store.Entry) ([]string, error) {
 	return missingOf(typed, columns), errors.Join(err, givenErr)
 }
 
-// describeEntry gives the entry entryID the description typed, allowed even once it is approved (AC-50.2, BR-11): notYourEntry (403) for one
-// the caller may not handle, invalidDescription (400). The entry is read inside the change, so an approval made meanwhile is kept. Its line is
-// written even when nothing changed, as .NET's AddHistory wrote it.
+// describeEntry gives the entry entryID the description typed, allowed even once it is approved (AC-50.2, BR-11): notYourEntry (403) for one the
+// caller may not handle, invalidDescription (400). The entry is read inside the change, so an approval made meanwhile is kept. Its line is written
+// even when nothing changed.
 func describeEntry(c changes.Change, caller access.Caller, entryID uuid.UUID, typed string) error {
 	entry, err := seenEntry(c, caller, entryID)
 	if err != nil {

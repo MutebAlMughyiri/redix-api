@@ -12,9 +12,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 )
 
-// Enum is an enumeration kept as a number, as .NET's JsonStringEnumConverter wrote and read it under the camel-case policy: its names, in the
-// order of their numbers. A type kept this way - an item's type, a column's data type - asks its Enum for both directions, so every such type
-// travels the same way.
+// Enum is an enumeration kept as a number and written as its camel-case name: its names, in the order of their numbers. A type kept this way - an
+// item's type, a column's data type - asks its Enum for both directions, so every such type travels the same way.
 type Enum []string
 
 // Write is value's name, as the API writes it.
