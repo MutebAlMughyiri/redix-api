@@ -163,8 +163,8 @@ templ newUserPage(p page, shown newUserShown) {
 			<label id="newUser.mobile.label" for="newUser.mobile">{ p.words.Of("users.mobile") }</label>
 			<input id="newUser.mobile" name="mobile" type="tel" { mobileField()... } value={ shown.typed.Mobile }/>
 		</div>
-		<h3 id="newUser.permissionsHeading" class="section-title">{ p.words.Of("permissions.title") }</h3>
 		<fieldset id="newUser.permissions" class="permission-ticks">
+			<legend id="newUser.permissionsHeading" class="section-title">{ p.words.Of("permissions.title") }</legend>
 			@permissionTickList(p, "newUser", permissionTicks, shown.holds, formTick)
 		</fieldset>
 		<div id="newUser.tables" hx-on:change={ templ.JSUnsafeFuncCall(tickGroups) }>
@@ -251,11 +251,13 @@ templ userPermissionsPage(p page, shown userPermissionsShown) {
 	</div>
 	if shown.found {
 		<div id="userPermissions.page" class="entry-form">
-			<h3 id="userPermissions.name" class="section-title">{ shown.person.DisplayName }</h3>
-			<p id="userPermissions.hint" class="hint">{ p.words.Of("permissions.hint") }</p>
-			if shown.refusal != "" {
-				<p id="userPermissions.message" class="refusal" role="alert">{ p.words.Of(shown.refusal) }</p>
-			}
+			<div id="userPermissions.person">
+				<h3 id="userPermissions.name" class="section-title">{ shown.person.DisplayName }</h3>
+				<p id="userPermissions.hint" class="hint">{ p.words.Of("permissions.hint") }</p>
+				if shown.refusal != "" {
+					<p id="userPermissions.message" class="refusal" role="alert">{ p.words.Of(shown.refusal) }</p>
+				}
+			</div>
 			<fieldset id="userPermissions.permissions" class="permission-ticks">
 				@permissionTickList(p, "userPermissions", permissionTicks, shown.holds, shown.tick)
 			</fieldset>
