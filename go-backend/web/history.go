@@ -198,7 +198,7 @@ func accountLineValues(p page, line entries.AccountLine) []string {
 // HistoryArea.ofALogin).
 var (
 	projectAreas = []string{"entries", "accounts", "suppliers", "structure", "project", "people"}
-	loginAreas   = []string{"signIn", "password", "biometrics", "details"}
+	loginAreas   = []string{"signIn", "biometrics", "details"}
 )
 
 // projectHistoryOf is the page of «سجل المشروع» query asks, through the rule the app's route answers (entries.ProjectHistoryOf): each line as

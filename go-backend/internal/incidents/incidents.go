@@ -132,7 +132,7 @@ func (a *answered) Write(body []byte) (int, error) {
 	return a.ResponseWriter.Write(body)
 }
 
-// Unwrap lets http.ResponseController reach the writer beneath, to flush an answer before its work goes on (as forgot-password does).
+// Unwrap lets http.ResponseController reach the writer beneath, to flush an answer before its work goes on (as asking for a sign-in code does).
 func (a *answered) Unwrap() http.ResponseWriter { return a.ResponseWriter }
 
 // Recorded wraps the API, inside problem.Traced: it answers a panic as 500 with its code and trace id (R6), writes one log line per request
