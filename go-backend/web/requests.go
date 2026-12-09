@@ -315,7 +315,7 @@ func (s site) decideRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	shown.decided = request.DisplayName
 	if action == "reject" {
-		draw(w, r, http.StatusOK, requestsBeside(p, shown))
+		draw(w, r, http.StatusOK, contentBeside(requestsList(p, shown)))
 		return
 	}
 	draw(w, r, http.StatusOK, requestsList(p, shown), detailsPanel(true))

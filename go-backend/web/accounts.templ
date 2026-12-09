@@ -174,13 +174,6 @@ templ accountGone(p page, accountID uuid.UUID, shown said) {
 	<template><tr id={ "accounts.row." + accountID.String() } hx-swap-oob="delete"></tr></template>
 }
 
-// listBeside is Accounts again, carried out of band beside the panel, once an account was added or changed.
-templ listBeside(p page, shown accountsShown) {
-	@contentBeside() {
-		@accountsList(p, shown)
-	}
-}
-
 // accountForm is New account or Edit in the details panel, as the app's account dialog asks it: the name; the type, for a new one only; who
 // holds it, among the project's members - a cash custody needs one -; and why it could not be kept.
 templ accountForm(p page, editing accounts.View, typed accountTyped, members []store.MembersRow, refusal string) {
@@ -216,9 +209,7 @@ templ accountForm(p page, editing accounts.View, typed accountTyped, members []s
 				}
 			</select>
 		</div>
-		if refusal != "" {
-			<p id="account.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "account.refusal", refusal)
 		<span id="account.actions" class="details-actions">
 			<button id="account.save" class="primary small" type="submit">{ p.words.Of("accounts.save") }</button>
 		</span>
@@ -263,9 +254,7 @@ templ transferForm(p page, shown accountsShown, typed transferTyped, refusal str
 			<label id="transfer.notes.label" for="transfer.notes">{ p.words.Of("transfers.notes") }</label>
 			<textarea id="transfer.notes" name="notes" maxlength={ strconv.Itoa(accounts.NotesMaxLength) }>{ typed.notes }</textarea>
 		</div>
-		if refusal != "" {
-			<p id="transfer.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "transfer.refusal", refusal)
 		<span id="transfer.actions" class="details-actions">
 			<button id="transfer.save" class="primary small" type="submit">{ p.words.Of("transfers.save") }</button>
 		</span>
@@ -279,9 +268,7 @@ templ countPage(p page, shown count) {
 		<h2 id="reconcile.title">{ p.words.Of("reconciliations.enterTitle") }</h2>
 	</div>
 	<form id="reconcile.form" class="count-form" hx-post="/count" hx-target="[id='web.content']">
-		if shown.refusal != "" {
-			<p id="reconcile.message" class="refusal" role="alert">{ p.words.Of(shown.refusal) }</p>
-		}
+		@refusalLine(p, "reconcile.message", shown.refusal)
 		for _, balance := range shown.latest.Balances {
 			<div class="field">
 				<label id={ "reconcile.balance." + balance.AccountID.String() + ".label" } for={ "reconcile.balance." + balance.AccountID.String() }>{ balance.AccountName }</label>

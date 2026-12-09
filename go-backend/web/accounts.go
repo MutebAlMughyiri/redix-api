@@ -290,7 +290,7 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	account, _ := shown.accountOf(accountID)
-	draw(w, r, http.StatusOK, accountPanel(p, shown, account, said{}), listBeside(p, shown))
+	draw(w, r, http.StatusOK, accountPanel(p, shown, account, said{}), contentBeside(accountsList(p, shown)))
 }
 
 // active is the accounts money may move between: the active ones.

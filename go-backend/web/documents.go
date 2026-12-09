@@ -162,7 +162,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	document, _ := shown.documentOf(documentID)
-	draw(w, r, http.StatusOK, documentPanel(p, shown, document, said{notice: "documents.saved"}), documentsBeside(p, shown))
+	draw(w, r, http.StatusOK, documentPanel(p, shown, document, said{notice: "documents.saved"}), contentBeside(documentsList(p, shown)))
 }
 
 // removeDocument takes a document off the list (POST /document/{id}/remove) through the rule the app's route runs, and answers the panel closed
@@ -206,7 +206,7 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 		return
 	}
-	draw(w, r, http.StatusOK, documentsBeside(p, shown))
+	draw(w, r, http.StatusOK, contentBeside(documentsList(p, shown)))
 }
 
 // attachmentFile is a file the project keeps (GET /attachment/{id}), handed over under its own name through the rule the app's route reads it

@@ -202,13 +202,6 @@ templ itemAsk(p page, item structure.ItemView, asking, word string) {
 	<button id={ "items." + asking + "." + item.ID.String() } type="button" { gray(p.refusal(access.EditItems))... } hx-get={ "/popup/structure/item/" + item.ID.String() + "?asking=" + asking } hx-target={ popupTarget }>{ p.words.Of(word) }</button>
 }
 
-// itemsBeside is Items drawn again, carried out of band beside a popup's answer.
-templ itemsBeside(p page, shown structureShown) {
-	@contentBeside() {
-		@itemsList(p, shown, "")
-	}
-}
-
 // categoryDeletion is a main category's deletion asked first in the popup, as a table's is.
 templ categoryDeletion(p page, category structure.LineView, answer said) {
 	@deletion(p, "category", category.Name, "/structure/category/"+category.ID.String()+"/delete", answer)

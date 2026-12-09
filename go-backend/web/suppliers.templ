@@ -114,9 +114,7 @@ templ supplierForm(p page, editing suppliers.View, typed supplierTyped, refusal 
 			<label id="suppliers.mobile.label" for="suppliers.mobile">{ p.words.Of("suppliers.mobile") }</label>
 			<input id="suppliers.mobile" name="mobile" type="tel" { mobileField()... } value={ typed.mobile }/>
 		</div>
-		if refusal != "" {
-			<p id="supplier.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "supplier.refusal", refusal)
 		<span id="supplier.formActions" class="details-actions">
 			<button id="supplier.save" class="primary small" type="submit">
 				if editing.ID == uuid.Nil {
@@ -127,11 +125,4 @@ templ supplierForm(p page, editing suppliers.View, typed supplierTyped, refusal 
 			</button>
 		</span>
 	</form>
-}
-
-// suppliersBeside is Suppliers again, carried out of band beside the panel, once a supplier was added or changed.
-templ suppliersBeside(p page, shown suppliersShown) {
-	@contentBeside() {
-		@suppliersList(p, shown)
-	}
 }

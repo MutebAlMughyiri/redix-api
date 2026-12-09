@@ -42,9 +42,7 @@ templ loadFileAnswer(p page, answer loaded) {
 	} else if answer.notice != "" {
 		<p id="loadFile.done" class="notice" role="status">{ answer.notice }</p>
 	}
-	if answer.refusal != "" {
-		<p id="loadFile.refusal" class="refusal" role="alert">{ p.words.Of(answer.refusal) }</p>
-	}
+	@refusalLine(p, "loadFile.refusal", answer.refusal)
 	if len(answer.rows) > 0 {
 		<div class="grid-wrap">
 			<table id="loadFile.refusals" class="grid">

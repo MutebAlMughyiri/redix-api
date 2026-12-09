@@ -267,9 +267,7 @@ templ quickAddSupplier(p page, tab, name, vatNumber, refusal string) {
 			<label id="addEntry.quickAddVatNumber.label" for="addEntry.quickAddVatNumber">{ p.words.Of("suppliers.vatNumber") }</label>
 			<input id="addEntry.quickAddVatNumber" form="addEntry.quickAddForm" type="text" inputmode="numeric" name="quickAddVatNumber" value={ vatNumber }/>
 		</div>
-		if refusal != "" {
-			<p id="addEntry.quickAddRefusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "addEntry.quickAddRefusal", refusal)
 		if !p.may(access.ApproveSuppliers) {
 			<small id="addEntry.quickAddPendingHint" class="hint">{ p.words.Of("suppliers.pendingHint") }</small>
 		}

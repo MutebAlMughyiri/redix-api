@@ -127,20 +127,11 @@ templ userForm(p page, person users.View, typed userTyped, refusal string) {
 				}
 			/>
 		</div>
-		if refusal != "" {
-			<p id="user.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "user.refusal", refusal)
 		<span id="user.formActions" class="details-actions">
 			<button id="user.save" class="primary small" type="submit">{ p.words.Of("users.save") }</button>
 		</span>
 	</form>
-}
-
-// usersBeside is Users again, carried out of band beside the panel, once a person was added or changed.
-templ usersBeside(p page, shown usersShown) {
-	@contentBeside() {
-		@usersList(p, shown)
-	}
 }
 
 // newUserPage is New user as the app's screen asks it (UC-008, redix-api #190 D11): the person's email, and the name with its hint, role name and
@@ -151,9 +142,7 @@ templ newUserPage(p page, shown newUserShown) {
 		<h2 id="newUser.title">{ p.words.Of("users.new") }</h2>
 	</div>
 	<form id="newUser.form" class="entry-form" hx-post="/users/new" hx-target="[id='web.content']">
-		if shown.refusal != "" {
-			<p id="newUser.message" class="refusal" role="alert">{ p.words.Of(shown.refusal) }</p>
-		}
+		@refusalLine(p, "newUser.message", shown.refusal)
 		<div class="field">
 			<label id="newUser.email.label" for="newUser.email">{ p.words.Of("users.email") }</label>
 			<input id="newUser.email" name="email" type="email" required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ shown.typed.Email } autofocus/>
@@ -270,9 +259,7 @@ templ userPermissionsPage(p page, shown userPermissionsShown) {
 			<div id="userPermissions.person">
 				<h3 id="userPermissions.name" class="section-title">{ shown.person.DisplayName }</h3>
 				<p id="userPermissions.hint" class="hint">{ p.words.Of("permissions.hint") }</p>
-				if shown.refusal != "" {
-					<p id="userPermissions.message" class="refusal" role="alert">{ p.words.Of(shown.refusal) }</p>
-				}
+				@refusalLine(p, "userPermissions.message", shown.refusal)
 			</div>
 			<fieldset id="userPermissions.permissions" class="permission-ticks">
 				@permissionTickList(p, "userPermissions", permissionTicks, shown.holds, shown.tick)

@@ -27,9 +27,7 @@ templ projectInfoPage(p page, said said) {
 		if said.notice != "" {
 			<p id="projectInfo.notice" class="notice" role="status">{ p.words.Of(said.notice) }</p>
 		}
-		if said.refusal != "" {
-			<p id="projectInfo.refusal" class="refusal" role="alert">{ p.words.Of(said.refusal) }</p>
-		}
+		@refusalLine(p, "projectInfo.refusal", said.refusal)
 		<div class="info-row">
 			<h3 id="projectInfo.name" class="section-title">{ p.project.Name }</h3>
 			<button id="projectInfo.rename" class="quiet-button" type="button" { gray(p.refusal(access.EditProject))... } hx-get="/details/project-info/rename" hx-target="[id='web.details']">{ p.words.Of("projects.rename") }</button>
@@ -97,9 +95,7 @@ templ projectInfoPage(p page, said said) {
 // projectInfoBeside is More info again, carried out of band, with the project's name wherever the shell shows it, once a form kept a change,
 // saying what said says.
 templ projectInfoBeside(p page, said said) {
-	@contentBeside() {
-		@projectInfoPage(p, said)
-	}
+	@contentBeside(projectInfoPage(p, said))
 	@projectButton(p, true)
 	@projectMenuBeside(p)
 }
@@ -140,9 +136,7 @@ templ projectInfoForm(p page, asking string, unit projects.Unit, typed, refusal 
 				<p id="projectInfo.subject" class="hint">{ p.project.Name }</p>
 				<p id="projectInfo.explain" class="hint">{ p.words.Of("projects.closeExplain") }</p>
 		}
-		if refusal != "" {
-			<p id="projectInfo.formRefusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "projectInfo.formRefusal", refusal)
 		<span id="projectInfo.formActions" class="details-actions">
 			<button id="projectInfo.formSave" class="primary small" type="submit">{ p.words.Of(projectInfoSave(asking, unit)) }</button>
 		</span>

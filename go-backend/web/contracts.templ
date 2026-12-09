@@ -193,9 +193,7 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, items []
 			}
 			<input id="contracts.documents" name="file" type="file" multiple { gray(p.lacking(access.AttachContractDocuments))... }/>
 		</div>
-		if refusal != "" {
-			<p id="contract.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "contract.refusal", refusal)
 		<span id="contract.formActions" class="details-actions">
 			<button id="contract.save" class="primary small" type="submit">
 				if editing.ID == uuid.Nil {
@@ -206,11 +204,4 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, items []
 			</button>
 		</span>
 	</form>
-}
-
-// contractsBeside is Contracts again, carried out of band beside the panel, once a contract was added or changed.
-templ contractsBeside(p page, shown contractsShown) {
-	@contentBeside() {
-		@contractsList(p, shown)
-	}
 }

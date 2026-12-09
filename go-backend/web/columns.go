@@ -231,9 +231,9 @@ func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
 	case answer.refusal != "":
 		draw(w, r, http.StatusOK, columnForm(p, shown, column, typed, answer))
 	case found:
-		draw(w, r, http.StatusOK, popupClosed(), columnsBeside(p, shown), besidePanel(columnPanel(p, shown, kept)))
+		draw(w, r, http.StatusOK, popupClosed(), contentBeside(columnsList(p, shown, "")), besidePanel(columnPanel(p, shown, kept)))
 	default:
-		draw(w, r, http.StatusOK, popupClosed(), columnsBeside(p, shown), detailsPanel(true))
+		draw(w, r, http.StatusOK, popupClosed(), contentBeside(columnsList(p, shown, "")), detailsPanel(true))
 	}
 }
 

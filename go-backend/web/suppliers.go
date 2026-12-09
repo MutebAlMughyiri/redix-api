@@ -200,5 +200,5 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	supplier, _ = shown.supplierOf(supplier.ID)
-	draw(w, r, http.StatusOK, supplierPanel(p, supplier, refusal), suppliersBeside(p, shown))
+	draw(w, r, http.StatusOK, supplierPanel(p, supplier, refusal), contentBeside(suppliersList(p, shown)))
 }

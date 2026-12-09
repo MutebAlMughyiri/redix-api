@@ -344,7 +344,7 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	contract, _ = shown.contractOf(contract.ID)
-	draw(w, r, http.StatusOK, contractPanel(p, contract, refusal), contractsBeside(p, shown))
+	draw(w, r, http.StatusOK, contractPanel(p, contract, refusal), contentBeside(contractsList(p, shown)))
 }
 
 // carriedDocuments are the documents a refused contract form carries, kept already and still to be added, as the app's dialog holds those it

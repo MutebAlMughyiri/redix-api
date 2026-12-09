@@ -89,13 +89,6 @@ func ticked(yes bool) string {
 	return "—"
 }
 
-// columnsBeside is Columns again, carried out of band beside the popup's answer, once a column changed.
-templ columnsBeside(p page, shown columnsShown) {
-	@contentBeside() {
-		@columnsList(p, shown, "")
-	}
-}
-
 // columnPanel is a column in the details panel: what it holds, whether reports print it, the tables ticking it and a list column's choices, a stopped
 // one said so; Edit, and Remove on all but the fixed five (BR-20, R7), each in the popup and gray without its permission (redix-api #208 R1).
 templ columnPanel(p page, shown columnsShown, column structure.Column) {

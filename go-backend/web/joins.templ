@@ -100,9 +100,7 @@ templ joinRequestPage(p page, shown joinRequestShown) {
 		<h2 id="joinRequest.title">{ p.words.Of("joinRequest.title") }</h2>
 	</div>
 	<form id="joinRequest.form" class="entry-form" hx-post={ "/join-request/" + shown.joiner.ID.String() + "/approve" } hx-target="[id='web.content']">
-		if shown.ticks.refusal != "" {
-			<p id="joinRequest.message" class="refusal" role="alert">{ p.words.Of(shown.ticks.refusal) }</p>
-		}
+		@refusalLine(p, "joinRequest.message", shown.ticks.refusal)
 		<div id="joinRequest.person" class="field">
 			<strong id="joinRequest.person.name">{ shown.joiner.DisplayName }</strong>
 			<p id="joinRequest.person.details" class="hint lines">{ joinerText(shown.joiner, shown.location) }</p>
@@ -128,9 +126,7 @@ templ joinRejectForm(p page, shown joinRequestShown, refusal string) {
 			<label id="joinRequests.rejectReason.label" for="joinRequests.rejectReason">{ p.words.Of("permissionRequests.rejectReason") }</label>
 			<textarea id="joinRequests.rejectReason" name="reason" rows="3" required maxlength={ strconv.Itoa(users.ReasonMaxLength) } autofocus></textarea>
 		</div>
-		if refusal != "" {
-			<p id="joinRequests.rejectRefusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "joinRequests.rejectRefusal", refusal)
 		<span id="joinRequests.rejectActions" class="details-actions">
 			<button id="joinRequests.rejectSend" class="primary small" type="submit">{ p.words.Of("permissionRequests.reject") }</button>
 		</span>

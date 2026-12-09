@@ -302,7 +302,7 @@ func (s site) drawItems(w http.ResponseWriter, r *http.Request, p page, refusal 
 	case err != nil:
 		failed(w)
 	case fromPopup:
-		draw(w, r, http.StatusOK, popupClosed(), itemsBeside(p, shown))
+		draw(w, r, http.StatusOK, popupClosed(), contentBeside(itemsList(p, shown, "")))
 	default:
 		draw(w, r, http.StatusOK, itemsList(p, shown, refusal))
 	}

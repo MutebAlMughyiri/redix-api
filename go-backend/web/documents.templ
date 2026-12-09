@@ -55,13 +55,6 @@ templ documentsList(p page, shown documentsShown) {
 	}
 }
 
-// documentsBeside is Documents again, carried out of band beside the panel, once a document was added or removed.
-templ documentsBeside(p page, shown documentsShown) {
-	@contentBeside() {
-		@documentsList(p, shown)
-	}
-}
-
 // documentPanel is a document in the details panel: its group, its file's name and day, the picture or the PDF itself (fileShown), as the app's
 // viewer shows a picture; that it was saved, or why its removal was refused; Download, as the app's button hands the file over, and Remove, asked first as the
 // app's swipe asks it, gray with its reason without DeleteDocuments (redix-api #208 R1).
@@ -110,9 +103,7 @@ templ documentForm(p page, shown documentsShown, name, group, refusal string) {
 			<input id="documentForm.file" name="file" type="file" required/>
 			<small id="documentForm.fileHint" class="hint">{ p.words.Of("documents.fileHint") }</small>
 		</div>
-		if refusal != "" {
-			<p id="documentForm.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "documentForm.refusal", refusal)
 		<span id="documentForm.actions" class="details-actions">
 			<button id="documentForm.save" class="primary small" type="submit">{ p.words.Of("documents.save") }</button>
 		</span>

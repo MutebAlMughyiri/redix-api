@@ -53,13 +53,6 @@ templ methodsList(p page, shown methodsShown) {
 	}
 }
 
-// methodsBeside is Payment methods again, carried out of band beside the panel, once a method was added, changed or deleted.
-templ methodsBeside(p page, shown methodsShown) {
-	@contentBeside() {
-		@methodsList(p, shown)
-	}
-}
-
 // methodPanel is a payment method in the details panel: the accounts it pays from, that it is disabled, why its change was refused; Rename,
 // Disable or Enable, and Delete asked first as the app's swipe asks it, each gray with its reason without its own permission (redix-api #208 R1).
 templ methodPanel(p page, shown methodsShown, method settings.PaymentMethod, said said) {
@@ -76,9 +69,7 @@ templ methodPanel(p page, shown methodsShown, method settings.PaymentMethod, sai
 	if !method.IsActive {
 		<p id="paymentMethod.disabled" class="hint">{ p.words.Of("paymentMethods.disabled") }</p>
 	}
-	if said.refusal != "" {
-		<p id="paymentMethod.refusal" class="refusal" role="alert">{ p.words.Of(said.refusal) }</p>
-	}
+	@refusalLine(p, "paymentMethod.refusal", said.refusal)
 	if said.asking == "delete" {
 		<form id="paymentMethod.deleteForm" class="details-form" hx-post={ "/payment-method/" + method.ID.String() + "/delete" } hx-target="[id='web.details']">
 			<p id="paymentMethod.deleteQuestion" class="section-title">{ p.words.Of("swipe.question") }</p>
@@ -106,9 +97,7 @@ templ methodForm(p page, shown methodsShown, method settings.PaymentMethod, name
 				<span id={ "paymentMethods.accountTick." + account.ID.String() + ".title" }>{ account.Name }</span>
 			</label>
 		}
-		if refusal != "" {
-			<p id="paymentMethod.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "paymentMethod.refusal", refusal)
 		<span id="paymentMethod.formActions" class="details-actions">
 			if method.ID == uuid.Nil {
 				<button id="paymentMethod.save" class="primary small" type="submit">{ p.words.Of("paymentMethods.new") }</button>

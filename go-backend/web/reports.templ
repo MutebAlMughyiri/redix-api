@@ -42,9 +42,7 @@ templ reportsPage(p page, shown reportsShown) {
 	if shown.said.notice != "" {
 		<p id="reports.notice" class="notice" role="status">{ p.words.Of(shown.said.notice) }</p>
 	}
-	if shown.said.refusal != "" {
-		<p id="reports.refusal" class="refusal" role="alert">{ p.words.Of(shown.said.refusal) }</p>
-	}
+	@refusalLine(p, "reports.refusal", shown.said.refusal)
 	<h3 id="reports.periodicHeading" class="section-title">{ p.words.Of("reports.periodic") }</h3>
 	switch  {
 		case !shown.whole:

@@ -40,13 +40,6 @@ templ registeredList(p page, waiting []projects.RegisteredView, said said) {
 	}
 }
 
-// registeredBeside is Registered projects again, carried out of band beside the panel a rejection closed.
-templ registeredBeside(p page, waiting []projects.RegisteredView) {
-	@contentBeside() {
-		@registeredList(p, waiting, said{})
-	}
-}
-
 // rejectProjectForm is a registered project's Reject in the details panel, as the app's sheet asks it: the project's name and the reason; why it
 // could not be kept.
 templ rejectProjectForm(p page, project projects.RegisteredView, reason, refusal string) {
@@ -57,9 +50,7 @@ templ rejectProjectForm(p page, project projects.RegisteredView, reason, refusal
 			<label id="registered.reason.label" for="registered.reason">{ p.words.Of("registered.reason") }</label>
 			<textarea id="registered.reason" name="reason" rows="3" required maxlength={ strconv.Itoa(projects.ReasonMaxLength) } autofocus>{ reason }</textarea>
 		</div>
-		if refusal != "" {
-			<p id="registered.rejectRefusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "registered.rejectRefusal", refusal)
 		<span id="registered.rejectActions" class="details-actions">
 			<button id="registered.rejectSend" class="primary small" type="submit">{ p.words.Of("registered.reject") }</button>
 		</span>

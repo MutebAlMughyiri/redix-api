@@ -100,5 +100,5 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request) {
 		draw(w, r, http.StatusOK, transferForm(p, shown, s.transferTypedOf(p, shown, r.PostForm), refusal))
 		return
 	}
-	draw(w, r, http.StatusOK, listBeside(p, shown))
+	draw(w, r, http.StatusOK, contentBeside(accountsList(p, shown)))
 }

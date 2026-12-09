@@ -97,7 +97,7 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if action == "reject" {
-		draw(w, r, http.StatusOK, registeredBeside(p, waiting))
+		draw(w, r, http.StatusOK, contentBeside(registeredList(p, waiting, said{})))
 		return
 	}
 	draw(w, r, http.StatusOK, registeredList(p, waiting, said{refusal: refusal}), detailsPanel(true))

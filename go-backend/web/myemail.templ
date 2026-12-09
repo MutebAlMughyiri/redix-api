@@ -17,9 +17,7 @@ templ myEmailForm(p page, typed, refusal string) {
 			<label id="myEmail.email.label" for="myEmail.email">{ p.words.Of("users.email") }</label>
 			<input id="myEmail.email" name="email" type="email" required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ typed } autofocus/>
 		</div>
-		if refusal != "" {
-			<p id="myEmail.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "myEmail.refusal", refusal)
 		<span id="myEmail.formActions" class="details-actions">
 			<button id="myEmail.send" class="primary small" type="submit">{ p.words.Of("auth.sendCode") }</button>
 		</span>
@@ -36,9 +34,7 @@ templ myEmailCodeForm(p page, email, refusal string) {
 			<label id="myEmail.code.label" for="myEmail.code">{ p.words.Of("auth.code") }</label>
 			<input id="myEmail.code" name="code" inputmode="numeric" autocomplete="one-time-code" required { codeField()... } autofocus/>
 		</div>
-		if refusal != "" {
-			<p id="myEmail.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "myEmail.refusal", refusal)
 		<span id="myEmail.codeActions" class="details-actions">
 			<button id="myEmail.save" class="primary small" type="submit">{ p.words.Of("users.save") }</button>
 		</span>
@@ -58,9 +54,7 @@ templ myDetailsForm(p page, name, mobile, refusal string) {
 			<label id="myDetails.mobile.label" for="myDetails.mobile">{ p.words.Of("users.mobile") }</label>
 			<input id="myDetails.mobile" name="mobile" type="tel" autocomplete="tel" { mobileField()... } value={ mobile }/>
 		</div>
-		if refusal != "" {
-			<p id="myDetails.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "myDetails.refusal", refusal)
 		<span id="myDetails.formActions" class="details-actions">
 			<button id="myDetails.save" class="primary small" type="submit">{ p.words.Of("users.save") }</button>
 		</span>

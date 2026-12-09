@@ -35,8 +35,13 @@ templ nameField(id, label, name string) {
 
 // saidRefused is why a form or a panel of the structure was refused, with what it is over.
 templ saidRefused(p page, id string, answer said) {
-	if answer.refusal != "" {
-		<p id={ id + ".refusal" } class="refusal" role="alert">{ p.words.Of(answer.refusal, answer.values...) }</p>
+	@refusalLine(p, id+".refusal", answer.refusal, answer.values...)
+}
+
+// refusalLine is why a form or a page was refused, the word key word filled with values, read out as it shows; nothing while word is empty.
+templ refusalLine(p page, id, word string, values ...string) {
+	if word != "" {
+		<p id={ id } class="refusal" role="alert">{ p.words.Of(word, values...) }</p>
 	}
 }
 

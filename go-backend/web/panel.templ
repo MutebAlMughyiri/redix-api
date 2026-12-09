@@ -35,10 +35,10 @@ templ actionsMenu(p page, id string) {
 	</div>
 }
 
-// contentBeside is the page's content again, carried out of band beside the panel's answer once what its list shows changed: the one place a list
-// says where it goes (findings row 385).
-templ contentBeside() {
+// contentBeside is the page's content again, content, carried out of band beside the panel's or the popup's answer once what its list shows
+// changed: the one place a list says where it goes (findings row 385).
+templ contentBeside(content templ.Component) {
 	<div id="web.content" hx-swap-oob="innerHTML">
-		{ children... }
+		@content
 	</div>
 }

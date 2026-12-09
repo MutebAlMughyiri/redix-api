@@ -32,9 +32,7 @@ templ myPermissionsPage(p page, shown myPermissionsShown) {
 		if shown.said.notice != "" {
 			<p id="myPermissions.notice" class="notice" role="status">{ p.words.Of(shown.said.notice) }</p>
 		}
-		if shown.said.refusal != "" {
-			<p id="myPermissions.refusal" class="refusal" role="alert">{ p.words.Of(shown.said.refusal) }</p>
-		}
+		@refusalLine(p, "myPermissions.refusal", shown.said.refusal)
 		<p id="myPermissions.hint" class="hint">{ p.words.Of("permissions.mineHint") }</p>
 		if shown.asked {
 			<div id="myPermissions.requestCard" class="request-card">
@@ -78,9 +76,7 @@ templ askForm(p page, asked []string, reason, refusal string) {
 			<textarea id="permissionRequest.reason" name="reason" rows="3" required maxlength={ strconv.Itoa(users.ReasonMaxLength) } autofocus>{ reason }</textarea>
 		</div>
 		<p id="permissionRequest.asked" class="hint lines">{ strings.Join(asked, "\n") }</p>
-		if refusal != "" {
-			<p id="permissionRequest.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "permissionRequest.refusal", refusal)
 		<span id="permissionRequest.dialogActions" class="details-actions">
 			<button id="permissionRequest.save" class="primary small" type="submit">{ p.words.Of("permissionRequests.send") }</button>
 		</span>
@@ -127,18 +123,9 @@ templ requestRejectForm(p page, request users.RequestView, location *time.Locati
 			<label id="permissionRequests.rejectReason.label" for="permissionRequests.rejectReason">{ p.words.Of("permissionRequests.rejectReason") }</label>
 			<textarea id="permissionRequests.rejectReason" name="reason" rows="3" required maxlength={ strconv.Itoa(users.ReasonMaxLength) } autofocus></textarea>
 		</div>
-		if refusal != "" {
-			<p id="permissionRequests.rejectRefusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
-		}
+		@refusalLine(p, "permissionRequests.rejectRefusal", refusal)
 		<span id="permissionRequests.rejectActions" class="details-actions">
 			<button id="permissionRequests.rejectSend" class="primary small" type="submit">{ p.words.Of("permissionRequests.reject") }</button>
 		</span>
 	</form>
-}
-
-// requestsBeside is Permission requests again, carried out of band beside the panel a rejection closed.
-templ requestsBeside(p page, shown requestsShown) {
-	@contentBeside() {
-		@requestsList(p, shown)
-	}
 }
