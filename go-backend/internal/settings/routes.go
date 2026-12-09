@@ -132,7 +132,7 @@ func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller
 	}
 }
 
-// CreatePaymentMethod adds the payment method typed as name at the end of the change's project's list (PaymentMethodsEndpoints.AddAsync),
+// CreatePaymentMethod adds the payment method typed as name at the end of the change's project's list,
 // paying from the accounts from names, or every account of the project when it names none: invalidName for a name not 1 to 100 letters, then
 // the refusals of setPaysFrom. The one way a payment method is added: the app's route, the web's New payment method (redix-api #174) and a
 // project file's load.

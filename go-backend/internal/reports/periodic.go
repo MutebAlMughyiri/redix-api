@@ -133,7 +133,7 @@ func IssueNext(c changes.Change) (Report, error) {
 }
 
 // Issue issues the change's project's report that number names at the moment at, from what is approved now: a numbered Snapshot that never
-// changes (BR-26, PeriodicReportsEndpoints.IssueAsync). What was approved since the previous one is marked new, whatever its date, and the
+// changes (BR-26). What was approved since the previous one is marked new, whatever its date, and the
 // expenses' difference starts from the previous report's (BR-09). The route issues the next number now; a project file's load, the file's number
 // at the file's time (redix-api #132 D9).
 func Issue(c changes.Change, number int64, at moment.Moment) (Report, error) {

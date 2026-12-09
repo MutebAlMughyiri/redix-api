@@ -18,7 +18,7 @@ import (
 
 // The tables an entry may be recorded on, an item's tables, and the tables a person's sight ticks (redix-api #106, #148).
 
-// offered is every table of the project whoever holds the permissions c carries may enter into, in the order of the report (EntryTable.OfferedAsync):
+// offered is every table of the project whoever holds the permissions c carries may enter into, in the order of the report:
 // each active line's items, each with its tables in the order its sheet prints them. An expense item's named tables and active contracts are offered
 // to whoever records entries; a revenue item's tables to whoever moves money (BR-30, redix-api #109). A table unticked for
 // the person is never offered: Add entry's picker and recording both read here (#106 R10).

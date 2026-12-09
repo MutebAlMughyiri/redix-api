@@ -37,7 +37,7 @@ func (e Enum) Read(data []byte) (int64, error) {
 	return number, nil
 }
 
-// Parse is the value text names in a URL, as Enum.TryParse with Enum.IsDefined read it: one of the names in any case, or its number.
+// Parse is the value text names in a URL: one of the names in any case, or its number.
 func (e Enum) Parse(text string) (int64, error) {
 	for value, name := range e {
 		if strings.EqualFold(name, text) {

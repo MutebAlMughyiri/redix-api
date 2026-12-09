@@ -2725,7 +2725,7 @@ type IsMemberParams struct {
 	UserID    uuid.UUID
 }
 
-// Whether the user holds anything in the project (ProjectUsersEndpoints.IsMemberAsync).
+// Whether the user holds anything in the project.
 func (q *Queries) IsMember(ctx context.Context, arg IsMemberParams) (bool, error) {
 	row := q.queryRow(ctx, q.isMemberStmt, isMember, arg.ProjectID, arg.UserID)
 	var exists bool
@@ -3035,7 +3035,7 @@ type LatestPeriodicReportRow struct {
 	ExpensesTotal fixed.Number
 }
 
-// The project's latest periodic report, the one owner of what follows it (PeriodicReport.LatestOfAsync): the next takes its number plus one
+// The project's latest periodic report, the one owner of what follows it: the next takes its number plus one
 // (AC-29.3), starts its expenses' difference from its expenses (BR-09), and marks new what was approved after it (BR-26).
 func (q *Queries) LatestPeriodicReport(ctx context.Context, projectID uuid.UUID) ([]LatestPeriodicReportRow, error) {
 	rows, err := q.query(ctx, q.latestPeriodicReportStmt, latestPeriodicReport, projectID)
@@ -3788,7 +3788,7 @@ SELECT EXISTS (SELECT 1 FROM entries WHERE project_id = ?)
 
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
-// Whether the project holds any entry, a removed one too (Project.HoldingEntriesAsync): a project file loads only into a project holding none.
+// Whether the project holds any entry, a removed one too: a project file loads only into a project holding none.
 func (q *Queries) ProjectHoldsEntries(ctx context.Context, projectID uuid.UUID) (bool, error) {
 	row := q.queryRow(ctx, q.projectHoldsEntriesStmt, projectHoldsEntries, projectID)
 	var exists bool

@@ -185,9 +185,9 @@ func contractIn(c changes.Change, contractID uuid.UUID) (store.ContractOfRow, er
 	return changes.Found(c.Q.ContractOf(c.Ctx, store.ContractOfParams{ID: contractID, ProjectID: c.ProjectID}))
 }
 
-// Add adds the contract for the item on terms, its table named and with the columns ticked, last among the item's tables (ContractsEndpoints.AddAsync,
-// redix-api #193 D25, redix-api #196 R3, #197), refused as refusalOfItem, structure.NextTable, Terms.refusal, refusalOfDocuments and
-// structure.TableColumns say: the one way a contract is added, by hand or by a project file's load.
+// Add adds the contract for the item on terms, its table named and with the columns ticked, last among the item's tables (redix-api #193 D25,
+// redix-api #196 R3, #197), refused as refusalOfItem, structure.NextTable, Terms.refusal, refusalOfDocuments and structure.TableColumns say: the one
+// way a contract is added, by hand or by a project file's load.
 func Add(c changes.Change, itemID uuid.UUID, ticked []structure.Ticked, terms Terms) (uuid.UUID, error) {
 	if err := refusalOfItem(c, itemID); err != nil {
 		return uuid.Nil, err

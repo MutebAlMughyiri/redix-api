@@ -217,7 +217,7 @@ func FormFiles(r *http.Request) ([]Upload, error) {
 }
 
 // Keep keeps content, sent as fileName, for the project, its file written under folder and its row added with its line; the same file from the same
-// person answers the one already kept, and false (AttachmentsEndpoints.KeepAsync): the one way a file is kept, an entry's and a document's alike.
+// person answers the one already kept, and false: the one way a file is kept, an entry's and a document's alike.
 // An entry's must be a picture under the config's pictureLimitBytes or a PDF - invalidFileType, imageTooLarge - and with anyFile any file of at
 // most its fileLimitBytes, fileTooLarge (#97 D2).
 // Its file is removed again should the change it is part of not be kept, a later refusal of it included (findings row 341).

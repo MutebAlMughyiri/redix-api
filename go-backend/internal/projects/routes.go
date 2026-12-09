@@ -263,7 +263,7 @@ func (p Routes) removeDefault(w http.ResponseWriter, r *http.Request, caller acc
 	web.JSON(w, r, http.StatusOK, defaultProjectView{})
 }
 
-// answer is the project as userID sees it (ProjectsEndpoints.ViewOfAsync).
+// answer is the project as userID sees it.
 func (p Routes) answer(w http.ResponseWriter, r *http.Request, status int, projectID, userID uuid.UUID) {
 	read := p.database.Queries()
 	project, err := read.ProjectWithID(r.Context(), projectID)

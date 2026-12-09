@@ -92,7 +92,7 @@ func (u Routes) editMine(w http.ResponseWriter, r *http.Request, caller access.C
 	}
 }
 
-// changeUser runs a change to the person the route names and answers them with all their projects (UsersEndpoints.ChangeAsync).
+// changeUser runs a change to the person the route names and answers them with all their projects.
 func (u Routes) changeUser(w http.ResponseWriter, r *http.Request, caller access.Caller, act func(c changes.Change, userID uuid.UUID) error) {
 	userID := web.ID(r, "userId")
 	if !changes.Answered(w, r, u.writer.Run(r.Context(), uuid.Nil, caller, func(c changes.Change) error { return act(c, userID) })) {

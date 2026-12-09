@@ -281,7 +281,7 @@ func ItemReportIn(c changes.Change, itemID uuid.UUID) (ItemReport, error) {
 	return reports.Of(itemID)
 }
 
-// ContractReportOf is the report of the contract contractID (ItemReportEndpoints.OfContractAsync), for its screen and its files: its item's report
+// ContractReportOf is the report of the contract contractID, for its screen and its files: its item's report
 // holding that contract's table alone; NotFound for a contract of another project, or one c.Access does not see (#106 R9).
 func ContractReportOf(c changes.Change, contractID uuid.UUID) (ItemReport, error) {
 	contract, err := changes.Found(c.Q.ContractOf(c.Ctx, store.ContractOfParams{ID: contractID, ProjectID: c.ProjectID}))

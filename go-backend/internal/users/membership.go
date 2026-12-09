@@ -52,7 +52,7 @@ func permissionFields(row store.ProjectPermission) map[string]any {
 	return map[string]any{"ProjectId": row.ProjectID, "UserId": row.UserID, "Permission": permission.Number()}
 }
 
-// give ticks given unless held already (ProjectUsersEndpoints.GiveAsync).
+// give ticks given unless held already.
 func (c change) give(userID uuid.UUID, given access.Permission) error {
 	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: userID})
 	if err != nil || slices.ContainsFunc(held, func(row store.ProjectPermission) bool { return row.Permission == string(given) }) {
@@ -62,7 +62,7 @@ func (c change) give(userID uuid.UUID, given access.Permission) error {
 }
 
 // take removes taking from userID in the change's project; taking ReadProject takes them out of it, with every permission, their role name and their being
-// inactive. lastManager (409) when it would leave the project with no active manager of its users (BR-29, ProjectUsersEndpoints.TakeAsync). Taking
+// inactive. lastManager (409) when it would leave the project with no active manager of its users (BR-29). Taking
 // a permission they lack changes nothing.
 func (c change) take(userID uuid.UUID, taking access.Permission) error {
 	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: userID})
@@ -126,7 +126,7 @@ func untickedFields(row store.UntickedTable) map[string]any {
 	return map[string]any{"ProjectId": row.ProjectID, "UserId": row.UserID, "TableId": row.TableID}
 }
 
-// nameRole gives userID the free-text role name roleName in the change's project, "" taking it away (ProjectRoleName.NameAsync).
+// nameRole gives userID the free-text role name roleName in the change's project, "" taking it away.
 func (c change) nameRole(userID uuid.UUID, roleName string) error {
 	named, err := c.Q.RoleNameOf(c.Ctx, store.RoleNameOfParams{ProjectID: c.ProjectID, UserID: userID})
 	if err != nil {
@@ -177,7 +177,7 @@ func (c change) disable(userID uuid.UUID) error {
 	return c.record(history.Disable, history.Change{Table: "InactiveMembers", RecordID: row.ID, ProjectID: c.ProjectID, After: inactiveFields(row)})
 }
 
-// endInactive makes userID active in the change's project again, recording action (InactiveMember.EndAsync).
+// endInactive makes userID active in the change's project again, recording action.
 func (c change) endInactive(userID uuid.UUID, action history.Action) error {
 	inactive, err := c.Q.InactiveOf(c.Ctx, store.InactiveOfParams{ProjectID: c.ProjectID, UserID: userID})
 	if err != nil {
@@ -198,8 +198,7 @@ func inactiveFields(row store.InactiveMember) map[string]any {
 	return map[string]any{"ProjectId": row.ProjectID, "UserId": row.UserID}
 }
 
-// isTheLastManager says whether userID is the only one active in projectID who manages its users, so they may not lose that or be made inactive
-// (ProjectManagers.IsTheLastAsync).
+// isTheLastManager says whether userID is the only one active in projectID who manages its users, so they may not lose that or be made inactive.
 func isTheLastManager(ctx context.Context, q *store.Queries, projectID, userID uuid.UUID) (bool, error) {
 	held, err := q.PermissionsOf(ctx, store.PermissionsOfParams{ProjectID: projectID, UserID: userID})
 	if err != nil {

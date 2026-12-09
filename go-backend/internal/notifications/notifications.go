@@ -39,7 +39,7 @@ const (
 	JoinRequestRejected
 )
 
-// TellManagers tells everyone who manages the users of projectID what the admin decided, at the moment at (NotificationsEndpoints.TellManagersAsync).
+// TellManagers tells everyone who manages the users of projectID what the admin decided, at the moment at.
 func TellManagers(ctx context.Context, q *store.Queries, projectID uuid.UUID, kind Kind, at moment.Moment) error {
 	managers, err := q.ManagersOf(ctx, projectID)
 	if err != nil {

@@ -109,8 +109,7 @@ func (f Folder) Deliver(_ context.Context, to, subject, body string) error {
 	return os.WriteFile(filepath.Join(f.Path, name), []byte("To: "+to+"\nSubject: "+subject+"\n\n"+body+"\n"), 0o644)
 }
 
-// Send writes the email whose words are subjectKey and bodyKey in language, with code in the body's {0}, and delivers it to the address to
-// (EmailSender.SendAsync).
+// Send writes the email whose words are subjectKey and bodyKey in language, with code in the body's {0}, and delivers it to the address to.
 func Send(ctx context.Context, database db.DB, sender Sender, to, language, subjectKey, bodyKey, code string) error {
 	rows, err := database.Queries().WordsOf(ctx, store.WordsOfParams{Language: language, SubjectKey: subjectKey, BodyKey: bodyKey})
 	if err != nil {

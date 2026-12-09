@@ -57,7 +57,7 @@ func refusalOfRemove(entry store.Entry, caller access.Caller) error {
 }
 
 // Delete removes an entry never approved, with all it holds - its rows, its files, its decisions and what anyone was told of it - History keeping
-// what it held (EntryChanges.DeleteAsync): the one way an entry goes.
+// what it held: the one way an entry goes.
 func Delete(c changes.Change, entry store.Entry) error {
 	files, err := filesOf(c, entry.ID)
 	if err != nil {

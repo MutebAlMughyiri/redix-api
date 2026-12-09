@@ -130,7 +130,7 @@ func (c change) details(user store.User, displayName, mobile, email string, keep
 }
 
 // mayChange says whether the caller may change userID: not an admin, in at least one project, and every one of them one whose users the caller
-// manages (UsersEndpoints.MayChangeAsync).
+// manages.
 func mayChange(ctx context.Context, read *store.Queries, caller access.Caller, userID uuid.UUID) (bool, error) {
 	if admin, err := read.IsAdmin(ctx, userID); err != nil || admin {
 		return false, err

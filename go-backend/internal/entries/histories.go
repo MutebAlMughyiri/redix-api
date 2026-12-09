@@ -60,7 +60,7 @@ func recordList(records [][2]string) string {
 	return string(named)
 }
 
-// page is a page of a history screen (HistoryPage.LinesAsync): its lines read newest first a batch at a time, after the line before (0 for the
+// page is a page of a history screen: its lines read newest first a batch at a time, after the line before (0 for the
 // newest), linesOf keeping the ones the screen shows and making them; only those the person by wrote when one is named (UC-069 R5) and, once
 // something was typed, only those that hold it, until the page is full or the lines run out (#87).
 func page[T historyLine](query url.Values, read historyLines, linesOf func(batch []store.History) ([]T, error)) ([]T, error) {

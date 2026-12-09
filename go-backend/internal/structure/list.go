@@ -88,7 +88,7 @@ func OfferedOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, it
 	return offering, err
 }
 
-// Offers says whether itemID is among projectID's items OfferedOf itemType (ProjectStructure.OfferedItemAsync, AC-05.3, AC-38.1). The error is the
+// Offers says whether itemID is among projectID's items OfferedOf itemType (AC-05.3, AC-38.1). The error is the
 // database's.
 func Offers(ctx context.Context, read *store.Queries, projectID, itemID uuid.UUID, itemType ItemType) (bool, error) {
 	offering, err := OfferedOf(ctx, read, projectID, itemType)

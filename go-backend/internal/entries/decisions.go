@@ -65,7 +65,7 @@ func ApproveEach(c changes.Change, caller access.Caller, ids []uuid.UUID) ([]uui
 	return approved, failed, nil
 }
 
-// Approve approves entry, one waiting, as counting from approvedAt (ApprovalsEndpoints.ApproveAsync, BR-26, BR-43): its decision, its line, who
+// Approve approves entry, one waiting, as counting from approvedAt (BR-26, BR-43): its decision, its line, who
 // entered it told unless they decided it themselves, and its supplier approved when it waits.
 func Approve(c changes.Change, entry store.Entry, approvedAt moment.Moment) error {
 	after := entry

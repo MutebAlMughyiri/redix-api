@@ -20,7 +20,7 @@ WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = 2
 GROUP BY item_tables.item_id;
 
 -- name: LatestPeriodicReport :many
--- The project's latest periodic report, the one owner of what follows it (PeriodicReport.LatestOfAsync): the next takes its number plus one
+-- The project's latest periodic report, the one owner of what follows it: the next takes its number plus one
 -- (AC-29.3), starts its expenses' difference from its expenses (BR-09), and marks new what was approved after it (BR-26).
 SELECT number, issued_at, expenses_total FROM periodic_reports WHERE project_id = ? ORDER BY number DESC LIMIT 1;
 

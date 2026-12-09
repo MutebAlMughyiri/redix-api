@@ -70,7 +70,7 @@ type Actual struct {
 	ActualBalance fixed.Number `json:"actualBalance"`
 }
 
-// Enter keeps what each account really holds as one check of the change's project (FR-24, ReconciliationsEndpoints.EnterAsync): unknownAccount
+// Enter keeps what each account really holds as one check of the change's project (FR-24): unknownAccount
 // for an account not in the project, invalidAmount for more than two decimals, nothingCounted when no account is (400). It may leave accounts
 // out, each shown unchecked (the owner, 24 Nov 2026, redix-api #107 D1). The one way a check is kept, by hand or by a project file's load.
 func Enter(c changes.Change, balances []Actual) error {

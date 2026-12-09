@@ -27,7 +27,7 @@ INSERT INTO account_custodians (account_id, user_id) VALUES (?, ?) ON CONFLICT (
 DELETE FROM account_custodians WHERE account_id = ?;
 
 -- name: IsMember :one
--- Whether the user holds anything in the project (ProjectUsersEndpoints.IsMemberAsync).
+-- Whether the user holds anything in the project.
 SELECT EXISTS (SELECT 1 FROM project_permissions WHERE project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id));
 
 -- name: AccountMovements :many

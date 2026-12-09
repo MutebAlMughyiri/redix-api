@@ -44,7 +44,7 @@ func seen(ctx context.Context, q *store.Queries, held access.Access, entry store
 	return err
 }
 
-// seenAmong is those of entries caller may see, in their order (EntriesEndpoints.SeenByAsync): a draft only for who entered it (BR-42), and
+// seenAmong is those of entries caller may see, in their order: a draft only for who entered it (BR-42), and
 // any other only in a table they see (BR-31, #184).
 func (f facts) seenAmong(caller access.Caller, projectID uuid.UUID, entries []store.Entry) []store.Entry {
 	var seen []store.Entry
@@ -101,7 +101,7 @@ func startOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, quer
 	return start, nil
 }
 
-// rowsOf is the entries from after keep keeps of those caller sees, as the lists show them and show keeps (EntriesEndpoints.RowsAsync), newest
+// rowsOf is the entries from after keep keeps of those caller sees, as the lists show them and show keeps, newest
 // first: read a batch at a time with that batch's facts, until take are kept, every one when take is 0 (#87).
 func rowsOf(ctx context.Context, read *store.Queries, after store.EntriesBeforeParams, caller access.Caller, keep func(store.Entry, facts) bool, show func(Row) bool, take int) ([]Row, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: after.ProjectID, Access: caller.Access}

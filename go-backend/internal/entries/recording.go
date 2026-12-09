@@ -96,7 +96,7 @@ func mayHandle(entry store.Entry, caller access.Caller) bool {
 	return entry.CreatedByUserID == caller.UserID || (entry.Status != ledger.Draft && caller.Access.Holds(entry.ProjectID, access.ManageAnyEntry))
 }
 
-// kept keeps typed as a new entry, or in place of existing, and is what its table answers for it (EntryRecording.SaveAsync): unknownTable (400)
+// kept keeps typed as a new entry, or in place of existing, and is what its table answers for it: unknownTable (400)
 // for a table the caller is not offered, then the refusals of refusal, naming the column.
 func kept(c changes.Change, typed Request, existing store.Entry) (any, error) {
 	t, err := tableOf(c, typed)
@@ -171,9 +171,9 @@ func (r Request) askedFor(columns []structure.Column) Request {
 	return asked
 }
 
-// Record records typed as a new entry of the change's project through every check Add entry passes, sent for approval when typed.Submit
-// (EntryRecording.RecordAsync): whoever decides entries is told unless tellDeciders is false, as a project file's load records them (redix-api
-// #132 D7). Each refusal names its column under columnKey. The one way an entry is recorded, by hand or by a project file's load.
+// Record records typed as a new entry of the change's project through every check Add entry passes, sent for approval when typed.Submit:
+// whoever decides entries is told unless tellDeciders is false, as a project file's load records them (redix-api #132 D7). Each refusal names
+// its column under columnKey. The one way an entry is recorded, by hand or by a project file's load.
 func Record(c changes.Change, typed Request, tellDeciders bool) (store.Entry, error) {
 	recorder, err := RecorderOf(c)
 	if err != nil {
@@ -208,7 +208,7 @@ func (r Recorder) Record(typed Request, tellDeciders bool) (store.Entry, error) 
 	return add(r.c, entry, typed, t, tellDeciders)
 }
 
-// AskedColumns is the columns the table tableID of the item asks an entry, when the actor is offered it (EntryTable.OfferedAsync): unknownTable
+// AskedColumns is the columns the table tableID of the item asks an entry, when the actor is offered it: unknownTable
 // (400) for a table they are not offered.
 func AskedColumns(c changes.Change, itemID, tableID uuid.UUID) ([]structure.Column, error) {
 	t, err := tableOf(c, Request{ItemID: itemID, TableID: tableID})
@@ -250,7 +250,7 @@ func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store
 	return entry, nil
 }
 
-// refusal is why typed cannot go into t (EntryRecording.RefusalOfAsync): the facts - unknownColumn for one its columns do not ask (R8, G10),
+// refusal is why typed cannot go into t: the facts - unknownColumn for one its columns do not ask (R8, G10),
 // unknownPaymentMethod, accountNotOffered, accountNotForMethod, unknownAttachment; what was typed - invalidDescription, movementNeeded (R47),
 // deductionNeedsDescription, invalidAmount for one not above zero (R48); the date, invalidDate (BR-12); unknownSupplier; the columns - unknownColumn, invalidColumnValue, requiredColumnMissing on sending
 // (FR-41); and invoiceAlreadyAttached (409) for a file on another entry (BR-22). Each names its column, "" for none.
@@ -432,7 +432,7 @@ func fileOnAnotherEntry(c changes.Change, attachmentID, editing uuid.UUID) (bool
 }
 
 // add keeps a new entry under its project's next number (FR-54), with its line - sent, or created - and each of its rows with its line, and is the
-// entry as kept. When it is sent, its decision is kept, and the deciders are told once its rows say its table (EntryRecording.AddAsync, #106 R11).
+// entry as kept. When it is sent, its decision is kept, and the deciders are told once its rows say its table (#106 R11).
 func add(c changes.Change, entry store.Entry, typed Request, t table, tellDeciders bool) (store.Entry, error) {
 	number, err := c.Q.NextEntryNumber(c.Ctx, c.ProjectID)
 	if err != nil {
@@ -531,7 +531,7 @@ func tell(c changes.Change, entry store.Entry, userID uuid.UUID, kind notificati
 	return notifications.TellOfEntry(c.Ctx, c.Q, userID, entry.ProjectID, entry.ID, kind, c.Now)
 }
 
-// replace puts edited in place of existing, keeping who entered it and when, and its status unless it is sent now (EntryChanges.ReplaceAsync);
+// replace puts edited in place of existing, keeping who entered it and when, and its status unless it is sent now;
 // of its files only the oldest is replaced, the one the edit form shows and sends back, a file shared onto it later staying (redix-app #115, R5),
 // and one sent back that it already holds is not added twice (findings row 345).
 func replace(c changes.Change, existing, edited store.Entry, typed Request, t table) (store.Entry, error) {
@@ -572,7 +572,7 @@ func filesOf(c changes.Change, entryID uuid.UUID) ([]store.EntryFilesOfRow, erro
 	return c.Q.EntryFilesOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
 }
 
-// removeRows removes what the entry holds - of its files only files - each with its Delete line (EntryChanges.RemoveDetailsAsync).
+// removeRows removes what the entry holds - of its files only files - each with its Delete line.
 func removeRows(c changes.Change, entryID uuid.UUID, files []store.EntryFilesOfRow) error {
 	places, err := c.Q.EntryTablesOf(c.Ctx, db.IDList([]uuid.UUID{entryID}))
 	if err != nil {

@@ -66,7 +66,7 @@ func (p Permission) Number() int { return slices.Index(All, p) }
 // (BR-29, findings row 362), and a retired one (#184).
 func (p Permission) InAProject() bool { return p != ApproveProjects && !slices.Contains(retired, p) }
 
-// Named is the permission name names, whatever its case, as Enum.TryParse read it with ignoreCase; none for a retired one (#184).
+// Named is the permission name names, whatever its case; none for a retired one (#184).
 func Named(name string) (Permission, bool) {
 	for _, permission := range All {
 		if strings.EqualFold(string(permission), name) && !slices.Contains(retired, permission) {

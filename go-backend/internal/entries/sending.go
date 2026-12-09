@@ -51,7 +51,7 @@ func Submit(c changes.Change, caller access.Caller, entryID uuid.UUID) error {
 	return sendOff(c, after, true)
 }
 
-// missingOfEntry is the required columns the entry gives nothing, among those that its table asks now (EntriesEndpoints.MissingOfAsync).
+// missingOfEntry is the required columns the entry gives nothing, among those that its table asks now.
 func missingOfEntry(c changes.Change, entry store.Entry) ([]string, error) {
 	known, err := factsOf(c, []store.Entry{entry})
 	if err != nil {

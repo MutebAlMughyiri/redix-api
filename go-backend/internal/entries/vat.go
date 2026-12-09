@@ -27,7 +27,7 @@ type VatQuarter struct {
 	Purchases  []VatRow
 }
 
-// VatQuarters is the كشف الضريبة (UC-056, VatStatement.OfAsync): the quarters from the one holding first to the one holding last, each with the
+// VatQuarters is the كشف الضريبة (UC-056): the quarters from the one holding first to the one holding last, each with the
 // approved purchases dated inside the period, oldest first, each a total with its party's VAT number; a purchase not described says its item.
 // REDIX keeps no VAT: the workbook works it out of each total at the configured rate (D19).
 func VatQuarters(c changes.Change, first, last time.Time) ([]VatQuarter, error) {
