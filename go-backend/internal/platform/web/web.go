@@ -153,6 +153,15 @@ func JSON(w http.ResponseWriter, r *http.Request, status int, value any) {
 	_, _ = w.Write(body)
 }
 
+// Reply answers value as JSON, or 500 when reading it failed: the one end of every read.
+func Reply(w http.ResponseWriter, r *http.Request, value any, err error) {
+	if err != nil {
+		problem.Status(w, r, http.StatusInternalServerError)
+		return
+	}
+	JSON(w, r, http.StatusOK, value)
+}
+
 // Read decodes the request's JSON body into request, a struct with every field required unless tagged omitzero: a missing body answers 400 before
 // its type is looked at; a body that is not JSON answers 415; a missing or null required field and a value of the wrong type answer 400, a field
 // tagged refuse with its word - a figure that is no number, an amount's invalidAmount (redix-api #107 D6); names match whatever their case, and

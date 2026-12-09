@@ -66,11 +66,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Boo
 // (ProjectsEndpoints.List).
 func (p Routes) list(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := List(r.Context(), p.database.Queries(), p.book, p.clock.Now(), caller.UserID)
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, views)
+	web.Reply(w, r, views, err)
 }
 
 // create starts a project, which waits for the admin, with the one starting it as its manager (UC-004): invalidName, invalidDescription or
@@ -96,11 +92,7 @@ func (p Routes) create(w http.ResponseWriter, r *http.Request, caller access.Cal
 // waiting is the projects waiting for the admin, the earliest start first, each with its manager (RegistrationEndpoints.Waiting).
 func (p Routes) waiting(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := WaitingOf(r.Context(), p.database.Queries())
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, views)
+	web.Reply(w, r, views, err)
 }
 
 // approve lets a registered project in, with its structure copied and its register started with the general cash supplier in the admin's name,
@@ -246,11 +238,7 @@ func (p Routes) setDefault(w http.ResponseWriter, r *http.Request, caller access
 		problem.Status(w, r, http.StatusNotFound)
 		return
 	}
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, defaultProjectView{projectID.String()})
+	web.Reply(w, r, defaultProjectView{projectID.String()}, err)
 }
 
 // removeDefault lets sign-in open the project list again.

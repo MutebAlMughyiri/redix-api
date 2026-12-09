@@ -39,9 +39,13 @@ func (f Figures) Surplus() fixed.Number { return f.Revenue - f.Expenses }
 // FiguresOf is the project's figures now, but the entries of the tables in unseen (#106 R6); access.Everything leaves nothing out.
 func FiguresOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (Figures, error) {
 	kinds, err := q.ApprovedTotalsByKind(ctx, store.ApprovedTotalsByKindParams{ProjectID: projectID, Unseen: unseen})
-	byKind := map[int64]fixed.Number{}
+	var figures Figures
 	for _, row := range kinds {
-		byKind[row.Kind] = fixed.Number(row.Total)
+		if ledger.IsExpense(row.Kind) {
+			figures.Expenses += fixed.Number(row.Total)
+		} else {
+			figures.Revenue += fixed.Number(row.Total)
+		}
 	}
-	return Figures{Revenue: byKind[ledger.Revenue], Expenses: byKind[ledger.Purchase] + byKind[ledger.ContractorPayment]}, err
+	return figures, err
 }

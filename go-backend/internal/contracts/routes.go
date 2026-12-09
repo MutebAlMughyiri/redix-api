@@ -54,11 +54,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 // list is the project's contracts in the order added, disabled ones included, each with what it paid and what remains (UC-020).
 func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := List(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, views)
+	web.Reply(w, r, views, err)
 }
 
 // addContractRequest is the body POST /projects/{projectId}/contracts (UC-020) reads.

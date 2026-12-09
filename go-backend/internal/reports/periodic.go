@@ -171,7 +171,7 @@ func fixedTotalOf(previous store.LatestPeriodicReportRow) fixed.Number {
 // periodicReports is the reports issued, newest first.
 func (s Routes) periodicReports(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	issued, err := Issued(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	s.answer(w, r, issued, err)
+	web.Reply(w, r, issued, err)
 }
 
 // Issued is the reports issued in projectID, newest first, as periodicReports answers them: the rule both doors call, the app's route and the
@@ -195,7 +195,7 @@ type Next struct {
 // nextPeriodicReport is the number the next report takes, and what waits for approval, which it shows as two lines (UC-053 step 2).
 func (s Routes) nextPeriodicReport(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	next, err := NextOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	s.answer(w, r, next, err)
+	web.Reply(w, r, next, err)
 }
 
 // NextOf is the number projectID's next report takes and what waits for approval, as nextPeriodicReport answers it: the rule both doors call, the
@@ -220,7 +220,7 @@ func (s Routes) periodicReport(w http.ResponseWriter, r *http.Request, _ access.
 		problem.Status(w, r, http.StatusNotFound)
 		return
 	}
-	s.answer(w, r, report, err)
+	web.Reply(w, r, report, err)
 }
 
 // PeriodicReportOf is projectID's report that number names, as it was issued, for whoever sees every table of the project (BR-26, BR-31): the rule every
@@ -232,13 +232,4 @@ func PeriodicReportOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	}
 	var report Snapshot
 	return report, true, json.Unmarshal([]byte(kept[0]), &report)
-}
-
-// answer writes view, or 500 when reading it failed.
-func (s Routes) answer(w http.ResponseWriter, r *http.Request, view any, err error) {
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, view)
 }

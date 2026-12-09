@@ -105,11 +105,7 @@ func viewOf(row store.SuppliersOfRow, counted bool) View {
 // list is every supplier of the project, disabled ones included, by name.
 func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := ListOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, views)
+	web.Reply(w, r, views, err)
 }
 
 // ListOf is every supplier of projectID, disabled ones included, by name, as list answers them: the rule both doors call, the app's route and
@@ -134,11 +130,7 @@ func (v View) Pending() bool { return int64(v.Status) == pendingApproval }
 // name, at most twenty. Fewer than three letters narrow nothing down.
 func (s Routes) search(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := Search(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query().Get("text"))
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, views)
+	web.Reply(w, r, views, err)
 }
 
 // offered says whether a supplier, active or not, of status, added by addedBy, may be named in a purchase by actor (BR-19): one approved, one they

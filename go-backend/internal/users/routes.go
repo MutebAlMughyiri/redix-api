@@ -116,11 +116,7 @@ func (u Routes) members(w http.ResponseWriter, r *http.Request, _ access.Caller)
 // list is everyone in the project, the inactive last, by name, each with what they hold here (ProjectUsersEndpoints.List).
 func (u Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := ListOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"))
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, views)
+	web.Reply(w, r, views, err)
 }
 
 // create adds a person to the project by their email, an account made for one none holds (redix-api #190 D11), with ReadProject and the permissions

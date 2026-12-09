@@ -32,6 +32,9 @@ const (
 // Statuses names the statuses as the API writes and reads them.
 var Statuses = web.Enum{"draft", "pendingApproval", "approved", "rejected", "removed"}
 
+// IsExpense says whether an entry of kind is an expense: a purchase or a contractor payment, every kind but revenue (BR-07).
+func IsExpense(kind int64) bool { return kind != Revenue }
+
 // Signed is an amount of kind as it moves its account: revenue brings money in, the rest take it out, and an amount below zero the other way
 // (EntryKinds.Signed, BR-10, redix-api #193 R36).
 func Signed(kind int64, amount fixed.Number) fixed.Number {

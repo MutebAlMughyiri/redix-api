@@ -20,7 +20,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
 )
@@ -124,11 +123,7 @@ func (u Routes) mapRequests(router *web.Router, gate *access.Gate) {
 // myRequest is the person's latest request in the project, waiting or decided, as a list of one; empty when they never asked (#112 R1).
 func (u Routes) myRequest(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := MyRequestOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"), caller.UserID)
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, views)
+	web.Reply(w, r, views, err)
 }
 
 // MyRequestOf is userID's latest request in projectID, waiting or decided, as a list of one, as myRequest answers it: the rule both doors call,
@@ -246,11 +241,7 @@ func (c change) withdrawWaiting(userID uuid.UUID) error {
 // waitingRequests is every request waiting in the project, oldest first, each with who asked (R3).
 func (u Routes) waitingRequests(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := WaitingRequestsOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"))
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, views)
+	web.Reply(w, r, views, err)
 }
 
 // WaitingRequestsOf is every request waiting in projectID, oldest first, each with who asked, as waitingRequests answers them: the rule both

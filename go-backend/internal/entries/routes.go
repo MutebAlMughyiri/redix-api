@@ -25,7 +25,6 @@ import (
 // Routes keeps the ledger.
 type Routes struct {
 	database db.DB
-	clock    clock.Clock
 	writer   changes.Writer
 }
 
@@ -33,7 +32,7 @@ type Routes struct {
 // caller reads the project, since its kind says which of RecordEntries and RecordRevenue it needs; deleting follows the entry, DeleteEntries
 // before approval and RemoveApprovedEntries after it (redix-api #119).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
-	s := Routes{database: database, clock: clock, writer: changes.Writer{Database: database, Clock: clock}}
+	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	const project = "/projects/{projectId:guid}"
 	reads := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ReadProject, handler) }
 	// Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.
@@ -232,22 +231,14 @@ func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Calle
 	}
 	kept, err := rowsOf(r.Context(), s.database.Queries(), start, caller, func(entry store.Entry, _ facts) bool { return !attachableOnly || attachableBy(entry, caller) }, search.keeps,
 		max(take, 0))
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, kept)
+	web.Reply(w, r, kept, err)
 }
 
 // count is how many of the entries the caller sees the list's search keeps, and how many they see: the line under the filters, which the app and
 // the web each ask for on its own once the list is drawn (the owner, 24 Nov 2026, findings row 337).
 func (s Routes) count(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	counted, err := Counted(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, counted)
+	web.Reply(w, r, counted, err)
 }
 
 func (s Routes) answer(w http.ResponseWriter, r *http.Request, views any, err error) {
@@ -289,22 +280,14 @@ func (s Routes) answerView(w http.ResponseWriter, r *http.Request, entryID uuid.
 // pending is what waits for a decision in the project, oldest first, each with its file when it has one (AC-18.1).
 func (s Routes) pending(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := PendingOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller)
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, views)
+	web.Reply(w, r, views, err)
 }
 
 // entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report,
 // each with the keys of the columns it ticks, which its entry is asked (redix-api #196 R3).
 func (s Routes) entryTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := Offered(changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access})
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, views)
+	web.Reply(w, r, views, err)
 }
 
 // itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with the
@@ -322,33 +305,21 @@ func (s Routes) itemTables(w http.ResponseWriter, r *http.Request, caller access
 // tick it back (G2, redix-api #208 R3).
 func (s Routes) sightTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := SightTablesOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller.Access)
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, views)
+	web.Reply(w, r, views, err)
 }
 
 // projectHistory is a page of «سجل المشروع» (UC-069 R1-R5): every action in the project, one line per request, newest first, each only for
 // someone who may see its record; area keeps one kind of record, any other text every kind.
 func (s Routes) projectHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	lines, err := ProjectHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, lines)
+	web.Reply(w, r, lines, err)
 }
 
 // myHistory is a page of «سجلي» (UC-069 R6): every line of the caller's own login, whoever wrote it, newest first; what a change set shows
 // only as the name, mobile and email it gave, never a code or a token. area keeps one kind, any other text every kind.
 func (s Routes) myHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	lines, err := MyHistoryOf(r.Context(), s.database.Queries(), caller, r.URL.Query())
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, lines)
+	web.Reply(w, r, lines, err)
 }
 
 // accountHistory is a page of the project's account history (AccountHistory, redix-app #89): accounts added, changed, disabled, enabled or
@@ -366,11 +337,7 @@ func (s Routes) accountHistory(w http.ResponseWriter, r *http.Request, caller ac
 // when, a rejection with its reason; kind keeps the decisions on entries of one kind, any other text every kind.
 func (s Routes) approvalHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	lines, err := ApprovalHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, lines)
+	web.Reply(w, r, lines, err)
 }
 
 // itemReportRoute is the report of an item of the project (ItemReportEndpoints.Report): 404 for an item of another project.

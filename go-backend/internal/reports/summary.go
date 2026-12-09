@@ -19,7 +19,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
@@ -88,13 +87,12 @@ func WaitingOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unsee
 	var waiting Waiting
 	for _, row := range rows {
 		amount := fixed.Number(row.Total)
-		switch row.Kind {
-		case ledger.Purchase, ledger.ContractorPayment:
+		if ledger.IsExpense(row.Kind) {
 			waiting.ExpensesCount += row.Entries
-			waiting.ExpensesAmount = waiting.ExpensesAmount + amount
-		default:
+			waiting.ExpensesAmount += amount
+		} else {
 			waiting.RevenueCount += row.Entries
-			waiting.RevenueAmount = waiting.RevenueAmount + amount
+			waiting.RevenueAmount += amount
 		}
 	}
 	return waiting, err
@@ -182,11 +180,7 @@ type Summary struct {
 func (s Routes) summary(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	projectID := web.ID(r, "projectId")
 	summary, err := SummaryOf(r.Context(), s.database.Queries(), projectID, caller.Access.Unseen(projectID))
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, summary)
+	web.Reply(w, r, summary, err)
 }
 
 // SummaryOf is the project's summary, but the entries of the tables in unseen (#106 R6): the rule both doors call, the app's route and the web's

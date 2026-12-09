@@ -22,6 +22,14 @@ func ShowFile(w http.ResponseWriter, contentType, name string, content []byte) {
 	sendFile(w, "inline", contentType, name, content)
 }
 
+// Served answers content, kept as it is, as contentType: a page the API serves from its own files.
+func Served(contentType string, content []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", contentType)
+		_, _ = w.Write(content)
+	}
+}
+
 // sendFile answers content of contentType named name, to keep or to show as disposition says.
 func sendFile(w http.ResponseWriter, disposition, contentType, name string, content []byte) {
 	w.Header().Set("Content-Type", contentType)

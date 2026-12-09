@@ -127,11 +127,7 @@ func (s Routes) transfer(w http.ResponseWriter, r *http.Request, caller access.C
 // latest is the project's latest reconciliation: the surplus, the latest balances and their difference (UC-040).
 func (s Routes) latest(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	view, err := LatestOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, view)
+	web.Reply(w, r, view, err)
 }
 
 // reconciliationRequest is the body POST /projects/{projectId}/reconciliations reads (UC-040).
@@ -150,9 +146,5 @@ func (s Routes) enter(w http.ResponseWriter, r *http.Request, caller access.Call
 		return
 	}
 	view, err := LatestOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	web.JSON(w, r, http.StatusOK, view)
+	web.Reply(w, r, view, err)
 }
