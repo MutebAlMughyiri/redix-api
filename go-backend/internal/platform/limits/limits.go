@@ -14,11 +14,10 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 )
 
-// Window lets each key ask permits times per length of time, counted from its first ask.
+// Window lets each caller ask permits times an hour, counted from their first ask.
 type Window struct {
 	mu      sync.Mutex
 	permits int
-	length  time.Duration
 	clock   clock.Clock
 	asked   map[string]window
 }
@@ -30,16 +29,17 @@ type window struct {
 
 // PerHour is a window of permits an hour.
 func PerHour(permits int, clock clock.Clock) *Window {
-	return &Window{permits: permits, length: time.Hour, clock: clock, asked: map[string]window{}}
+	return &Window{permits: permits, clock: clock, asked: map[string]window{}}
 }
 
-// Allow counts one ask by key, and says whether it is within the window's permits.
-func (w *Window) Allow(key string) bool {
+// AllowsCaller counts one ask by r's caller, by its address, and says whether it is within the window's permits.
+func (w *Window) AllowsCaller(r *http.Request) bool {
+	key := clientOf(r)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now := w.clock.Now()
 	for other, open := range w.asked {
-		if !now.Before(open.start.Add(w.length)) {
+		if !now.Before(open.start.Add(time.Hour)) {
 			delete(w.asked, other)
 		}
 	}
@@ -54,9 +54,6 @@ func (w *Window) Allow(key string) bool {
 	w.asked[key] = open
 	return true
 }
-
-// AllowsCaller counts one ask by r's caller, by its address, and says whether it is within the window's permits.
-func (w *Window) AllowsCaller(r *http.Request) bool { return w.Allow(clientOf(r)) }
 
 // clientOf is the address a request came from (G14): the connection's own. The API answers the internet itself, with no proxy in front
 // (#145 D1), so a forwarded header is anyone's to write and is never read.

@@ -187,7 +187,7 @@ func Ask(c changes.Change, gives, takes []string, reason string) (RequestView, e
 	takesText, _ := encode.JSON(taken)
 	row := store.PermissionRequest{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, UserID: c.Actor, Gives: string(givesText),
 		Takes: string(takesText), Reason: why, Status: int64(waiting), AskedAt: c.Now}
-	made := changeOf(c)
+	made := change{c}
 	if err := made.withdrawWaiting(c.Actor); err != nil {
 		return RequestView{}, err
 	}
@@ -221,7 +221,7 @@ func Withdraw(c changes.Change) error {
 	if len(rows) == 0 {
 		return changes.NotFound
 	}
-	return changeOf(c).withdrawWaiting(c.Actor)
+	return change{c}.withdrawWaiting(c.Actor)
 }
 
 // withdrawWaiting removes userID's request waiting in the change's project, if any.
@@ -327,7 +327,7 @@ func decide(c changes.Change, requestID uuid.UUID, status requestStatus, reason 
 	if err == nil && (row.ProjectID != c.ProjectID || requestStatus(row.Status) != waiting) {
 		err = changes.NotFound
 	}
-	made := changeOf(c)
+	made := change{c}
 	if err == nil {
 		err = apply(made, row)
 	}

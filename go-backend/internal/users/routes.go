@@ -227,6 +227,3 @@ func (u Routes) answer(w http.ResponseWriter, r *http.Request, status int, userI
 	}
 	web.JSON(w, r, status, viewOf(user, rows, seen))
 }
-
-// changeOf is the users' own change from c, the change both doors run.
-func changeOf(c changes.Change) change { return change{c} }

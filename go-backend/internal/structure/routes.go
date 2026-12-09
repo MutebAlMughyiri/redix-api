@@ -22,16 +22,6 @@ type Routes struct {
 	writer   changes.Writer
 }
 
-// write runs work as one change to the project's structure (changes.Writer.Write).
-func (s Routes) write(w http.ResponseWriter, r *http.Request, caller access.Caller, work func(changes.Change) error) bool {
-	return s.writer.Write(w, r, caller, work)
-}
-
-// done runs work as write does and answers 200 with an empty body.
-func (s Routes) done(w http.ResponseWriter, r *http.Request, caller access.Caller, work func(changes.Change) error) {
-	s.writer.Done(w, r, caller, work)
-}
-
 // Map routes the structure: reading it for whoever reads the project, as Add entry's pickers do, and each change for whoever holds its own
 // permission (redix-api #208 R3), in a project not finished (AC-04.1). What is no longer wanted is disabled (BR-15); only a table no entry is in
 // is removed. An item and its tables are added and edited in contracts, since a table may be a contract (redix-api #193 R24).
@@ -130,7 +120,7 @@ func (s Routes) addCategory(w http.ResponseWriter, r *http.Request, caller acces
 		return
 	}
 	var category store.Category
-	added := s.write(w, r, caller, func(c changes.Change) (err error) {
+	added := s.writer.Write(w, r, caller, func(c changes.Change) (err error) {
 		category, err = CreateCategory(c, request.Name, request.IsRevenue)
 		return err
 	})
@@ -143,7 +133,7 @@ func (s Routes) addCategory(w http.ResponseWriter, r *http.Request, caller acces
 // deleteCategory removes a category that holds no item: 404 for one the project does not hold, categoryHasItems (409) for one still holding an
 // item (redix-api #193 R19).
 func (s Routes) deleteCategory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	s.done(w, r, caller, func(c changes.Change) error { return DeleteCategory(c, web.ID(r, "categoryId")) })
+	s.writer.Done(w, r, caller, func(c changes.Change) error { return DeleteCategory(c, web.ID(r, "categoryId")) })
 }
 
 // reorderLines puts the lines of one side, its categories and the items standing alone, in the order given, their order in the summary and the
@@ -151,7 +141,7 @@ func (s Routes) deleteCategory(w http.ResponseWriter, r *http.Request, caller ac
 func (s Routes) reorderLines(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request reorderRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return ReorderLines(c, request.IDs) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return ReorderLines(c, request.IDs) })
 	}
 }
 
@@ -159,14 +149,14 @@ func (s Routes) reorderLines(w http.ResponseWriter, r *http.Request, caller acce
 func (s Routes) renameCategory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request nameRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return RenameCategory(c, web.ID(r, "categoryId"), request.Name) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return RenameCategory(c, web.ID(r, "categoryId"), request.Name) })
 	}
 }
 
 // activateCategory disables a category, so it and its items leave entry and stay in the reports (BR-15), or brings it back, as ActivateCategory does.
 func (s Routes) activateCategory(active bool) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-		s.done(w, r, caller, func(c changes.Change) error { return ActivateCategory(c, web.ID(r, "categoryId"), active) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return ActivateCategory(c, web.ID(r, "categoryId"), active) })
 	}
 }
 
@@ -180,7 +170,7 @@ type moveItemRequest struct {
 func (s Routes) moveItem(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request moveItemRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return MoveItem(c, web.ID(r, "itemId"), request.CategoryID) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return MoveItem(c, web.ID(r, "itemId"), request.CategoryID) })
 	}
 }
 
@@ -191,21 +181,21 @@ func (s Routes) reorderItems(w http.ResponseWriter, r *http.Request, caller acce
 	if !web.Read(w, r, &request) {
 		return
 	}
-	s.done(w, r, caller, func(c changes.Change) error { return ReorderItems(c, web.ID(r, "categoryId"), request.IDs) })
+	s.writer.Done(w, r, caller, func(c changes.Change) error { return ReorderItems(c, web.ID(r, "categoryId"), request.IDs) })
 }
 
 // renameItem renames an item, refusing a name the naming rule refuses as invalidName (UC-012), as RenameItem does.
 func (s Routes) renameItem(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request nameRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return RenameItem(c, web.ID(r, "itemId"), request.Name) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return RenameItem(c, web.ID(r, "itemId"), request.Name) })
 	}
 }
 
 // activateItem disables an item, so it leaves entry and stays in the reports (BR-15), or brings it back, as ActivateItem does.
 func (s Routes) activateItem(active bool) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-		s.done(w, r, caller, func(c changes.Change) error { return ActivateItem(c, web.ID(r, "itemId"), active) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return ActivateItem(c, web.ID(r, "itemId"), active) })
 	}
 }
 
@@ -218,7 +208,7 @@ type tablePercentagesRequest struct {
 func (s Routes) setTablePercentages(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request tablePercentagesRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return SetTablePercentages(c, web.ID(r, "itemId"), request.IsOn) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return SetTablePercentages(c, web.ID(r, "itemId"), request.IsOn) })
 	}
 }
 
@@ -232,7 +222,7 @@ type sideRequest struct {
 func (s Routes) changeItemSide(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request sideRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return ChangeItemSide(c, web.ID(r, "itemId"), request.Type) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return ChangeItemSide(c, web.ID(r, "itemId"), request.Type) })
 	}
 }
 
@@ -241,7 +231,7 @@ func (s Routes) changeItemSide(w http.ResponseWriter, r *http.Request, caller ac
 func (s Routes) reorderTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request reorderRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return ReorderTables(c, web.ID(r, "itemId"), request.IDs) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return ReorderTables(c, web.ID(r, "itemId"), request.IDs) })
 	}
 }
 
@@ -265,7 +255,7 @@ func (s Routes) addColumn(w http.ResponseWriter, r *http.Request, caller access.
 // added answers 201 with the id create adds, as its refusals otherwise say.
 func (s Routes) added(w http.ResponseWriter, r *http.Request, caller access.Caller, create func(changes.Change) (uuid.UUID, error)) {
 	var id uuid.UUID
-	isAdded := s.write(w, r, caller, func(c changes.Change) (err error) {
+	isAdded := s.writer.Write(w, r, caller, func(c changes.Change) (err error) {
 		id, err = create(c)
 		return err
 	})
@@ -279,7 +269,7 @@ func (s Routes) added(w http.ResponseWriter, r *http.Request, caller access.Call
 func (s Routes) reorderColumns(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request reorderRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return ReorderColumns(c, request.IDs) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return ReorderColumns(c, request.IDs) })
 	}
 }
 
@@ -289,7 +279,7 @@ func (s Routes) reorderColumns(w http.ResponseWriter, r *http.Request, caller ac
 func (s Routes) editColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request EditRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return EditColumn(c, web.ID(r, "columnId"), request) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return EditColumn(c, web.ID(r, "columnId"), request) })
 	}
 }
 
@@ -298,7 +288,7 @@ func (s Routes) editColumn(w http.ResponseWriter, r *http.Request, caller access
 func (s Routes) addChoice(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request ChoiceRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return CreateChoice(c, web.ID(r, "columnId"), request) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return CreateChoice(c, web.ID(r, "columnId"), request) })
 	}
 }
 
@@ -306,7 +296,7 @@ func (s Routes) addChoice(w http.ResponseWriter, r *http.Request, caller access.
 func (s Routes) reorderChoices(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request reorderRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error { return ReorderChoices(c, web.ID(r, "columnId"), request.IDs) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return ReorderChoices(c, web.ID(r, "columnId"), request.IDs) })
 	}
 }
 
@@ -315,7 +305,7 @@ func (s Routes) reorderChoices(w http.ResponseWriter, r *http.Request, caller ac
 func (s Routes) editChoice(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request ChoiceRequest
 	if web.Read(w, r, &request) {
-		s.done(w, r, caller, func(c changes.Change) error {
+		s.writer.Done(w, r, caller, func(c changes.Change) error {
 			return EditChoice(c, web.ID(r, "columnId"), web.ID(r, "choiceId"), request)
 		})
 	}

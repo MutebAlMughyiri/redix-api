@@ -116,7 +116,7 @@ func AskToJoin(c changes.Change, typed string) (JoinRequestView, error) {
 	if err := outside(c, c.Actor); err != nil {
 		return JoinRequestView{}, err
 	}
-	made := changeOf(c)
+	made := change{c}
 	if err := made.withdrawWaitingJoin(c.Actor); err != nil {
 		return JoinRequestView{}, err
 	}
@@ -188,7 +188,7 @@ func RemoveJoinRequest(c changes.Change, requestID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	return changeOf(c).removeJoin(row)
+	return change{c}.removeJoin(row)
 }
 
 // waitingJoins is every join request waiting in the project, oldest first, each with who asks (R13).
@@ -235,7 +235,7 @@ func ApproveJoin(c changes.Change, requestID uuid.UUID, ticks Ticks) error {
 	if err != nil {
 		return err
 	}
-	made := changeOf(c)
+	made := change{c}
 	if err := made.join(row.UserID, checked); err != nil {
 		return err
 	}
@@ -264,7 +264,7 @@ func RejectJoin(c changes.Change, requestID uuid.UUID, reason string) error {
 	if err != nil {
 		return err
 	}
-	return changeOf(c).closeJoin(row, rejected, why)
+	return change{c}.closeJoin(row, rejected, why)
 }
 
 // waitingJoin is the join request requestID waiting in the change's project: NotFound for none.

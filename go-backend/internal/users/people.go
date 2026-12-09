@@ -224,7 +224,7 @@ func Create(c changes.Change, typed NewPerson) (uuid.UUID, error) {
 	if err != nil {
 		return uuid.Nil, err
 	}
-	made := changeOf(c)
+	made := change{c}
 	userID, err := made.holderOf(typed)
 	if err != nil {
 		return uuid.Nil, err

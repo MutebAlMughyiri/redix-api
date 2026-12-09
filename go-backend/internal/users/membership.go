@@ -243,7 +243,7 @@ func Give(c changes.Change, userID uuid.UUID, permission string) error {
 	if !ok || !given.InAProject() {
 		return changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
-	return changeOf(c).give(userID, given)
+	return change{c}.give(userID, given)
 }
 
 // Take removes the permission named permission from userID in the change's project, as take does: the rule both doors call, the app's route and
@@ -256,7 +256,7 @@ func Take(c changes.Change, userID uuid.UUID, permission string) error {
 	if !ok || !taking.InAProject() {
 		return changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
-	return changeOf(c).take(userID, taking)
+	return change{c}.take(userID, taking)
 }
 
 // SeeTables ticks tableIDs for userID in the change's project when seen, or unticks them, as seeTables does: the rule both doors call, the app's
@@ -275,9 +275,9 @@ func SeeTables(c changes.Change, userID uuid.UUID, seen bool, tableIDs []uuid.UU
 			return changes.NotFound
 		}
 	}
-	apply := changeOf(c).unsee
+	apply := change{c}.unsee
 	if seen {
-		apply = changeOf(c).see
+		apply = change{c}.see
 	}
 	for _, tableID := range tableIDs {
 		if err := apply(userID, tableID); err != nil {
@@ -297,7 +297,7 @@ func NameRole(c changes.Change, userID uuid.UUID, roleName string) error {
 	if utf8.RuneCountInString(roleName) > RoleNameMaxLength {
 		return changes.Refuse(http.StatusBadRequest, "invalidRoleName")
 	}
-	return changeOf(c).nameRole(userID, roleName)
+	return change{c}.nameRole(userID, roleName)
 }
 
 // Disable makes userID inactive in the change's project (#126), as disable does: the rule both doors call, the app's route and the web's Users
@@ -313,7 +313,7 @@ func Disable(c changes.Change, userID uuid.UUID) error {
 	if last {
 		return changes.Refuse(http.StatusConflict, "lastManager")
 	}
-	return changeOf(c).disable(userID)
+	return change{c}.disable(userID)
 }
 
 // Enable makes userID active in the change's project again (#126), as enable does: the rule both doors call (redix-api #173). NotFound when they
@@ -322,5 +322,5 @@ func Enable(c changes.Change, userID uuid.UUID) error {
 	if err := inProject(c, userID); err != nil {
 		return err
 	}
-	return changeOf(c).endInactive(userID, history.Enable)
+	return change{c}.endInactive(userID, history.Enable)
 }
