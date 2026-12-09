@@ -78,11 +78,7 @@ func (s contractsShown) count(filter contractFilter) int {
 
 // contractOf is the contract contractID, and whether the project holds one.
 func (s contractsShown) contractOf(contractID uuid.UUID) (contracts.View, bool) {
-	at := slices.IndexFunc(s.all, func(contract contracts.View) bool { return contract.ID == contractID })
-	if at < 0 {
-		return contracts.View{}, false
-	}
-	return s.all[at], true
+	return found(s.all, contractID, func(contract contracts.View) uuid.UUID { return contract.ID })
 }
 
 // contractValue is a contract's value as the app's card writes it: not set for a contract with no value.

@@ -104,11 +104,7 @@ type joinsShown struct {
 
 // joinerOf is the request waiting with requestID.
 func (s joinsShown) joinerOf(requestID uuid.UUID) (users.JoinerView, bool) {
-	at := slices.IndexFunc(s.waiting, func(joiner users.JoinerView) bool { return joiner.ID == requestID })
-	if at < 0 {
-		return users.JoinerView{}, false
-	}
-	return s.waiting[at], true
+	return found(s.waiting, requestID, func(joiner users.JoinerView) uuid.UUID { return joiner.ID })
 }
 
 // joinerText is who asks as Join requests says it, a line each: their email, their mobile when they gave one, and when, in the project's time

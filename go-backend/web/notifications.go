@@ -114,12 +114,11 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noticeID, _ := uuid.Parse(r.PathValue("id"))
-	at := slices.IndexFunc(shown.all, func(notice notifications.View) bool { return notice.ID == noticeID })
-	if at < 0 {
+	notice, ok := found(shown.all, noticeID, func(notice notifications.View) uuid.UUID { return notice.ID })
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	notice := shown.all[at]
 	if _, err := notifications.MarkRead(r.Context(), s.Database, notice.ID, p.caller.UserID); err != nil {
 		failed(w)
 		return

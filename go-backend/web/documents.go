@@ -54,11 +54,7 @@ func (s documentsShown) groups() []string {
 
 // documentOf is the document with documentID.
 func (s documentsShown) documentOf(documentID uuid.UUID) (documents.View, bool) {
-	at := slices.IndexFunc(s.all, func(document documents.View) bool { return document.ID == documentID })
-	if at < 0 {
-		return documents.View{}, false
-	}
-	return s.all[at], true
+	return found(s.all, documentID, func(document documents.View) uuid.UUID { return document.ID })
 }
 
 // fileLine is what a document's row says under its name, as the app's: its file's name and the day it was kept.

@@ -5,7 +5,6 @@ package web
 
 import (
 	"net/http"
-	"slices"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -112,10 +111,9 @@ func (s site) waitingNamed(w http.ResponseWriter, r *http.Request) (projects.Reg
 		return projects.RegisteredView{}, false
 	}
 	projectID, _ := uuid.Parse(r.PathValue("id"))
-	at := slices.IndexFunc(waiting, func(project projects.RegisteredView) bool { return project.ID == projectID })
-	if at < 0 {
+	project, ok := found(waiting, projectID, func(project projects.RegisteredView) uuid.UUID { return project.ID })
+	if !ok {
 		http.NotFound(w, r)
-		return projects.RegisteredView{}, false
 	}
-	return waiting[at], true
+	return project, ok
 }

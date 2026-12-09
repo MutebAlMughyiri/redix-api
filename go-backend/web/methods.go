@@ -28,11 +28,7 @@ type methodsShown struct {
 
 // methodOf is the method with methodID.
 func (s methodsShown) methodOf(methodID uuid.UUID) (settings.PaymentMethod, bool) {
-	at := slices.IndexFunc(s.all, func(method settings.PaymentMethod) bool { return method.ID == methodID })
-	if at < 0 {
-		return settings.PaymentMethod{}, false
-	}
-	return s.all[at], true
+	return found(s.all, methodID, func(method settings.PaymentMethod) uuid.UUID { return method.ID })
 }
 
 // activeAccounts are the accounts a method's dialog ticks: the active ones, as the app's AccountTicks lists them.

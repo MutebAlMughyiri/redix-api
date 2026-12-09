@@ -33,11 +33,7 @@ func (s suppliersShown) shown() []suppliers.View {
 
 // supplierOf is the supplier supplierID of the register, and whether it holds one.
 func (s suppliersShown) supplierOf(supplierID uuid.UUID) (suppliers.View, bool) {
-	at := slices.IndexFunc(s.all, func(supplier suppliers.View) bool { return supplier.ID == supplierID })
-	if at < 0 {
-		return suppliers.View{}, false
-	}
-	return s.all[at], true
+	return found(s.all, supplierID, func(supplier suppliers.View) uuid.UUID { return supplier.ID })
 }
 
 // supplierDetails is what the register says about supplier, as the app's row says it (Supplier.detailsIn): that it is disabled or waits for

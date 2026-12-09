@@ -217,11 +217,7 @@ type requestsShown struct {
 
 // requestOf is the request waiting with requestID.
 func (s requestsShown) requestOf(requestID uuid.UUID) (users.RequestView, bool) {
-	at := slices.IndexFunc(s.waiting, func(request users.RequestView) bool { return request.ID == requestID })
-	if at < 0 {
-		return users.RequestView{}, false
-	}
-	return s.waiting[at], true
+	return found(s.waiting, requestID, func(request users.RequestView) uuid.UUID { return request.ID })
 }
 
 // requestsOf is Permission requests with said, read through users.WaitingRequestsOf, the rule the app's route answers. The error is the

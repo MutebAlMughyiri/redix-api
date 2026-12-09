@@ -62,11 +62,7 @@ func emailBeside(name, email string) string {
 
 // personOf is the person userID, and whether the project holds them.
 func (s usersShown) personOf(userID uuid.UUID) (users.View, bool) {
-	at := slices.IndexFunc(s.all, func(person users.View) bool { return person.ID == userID })
-	if at < 0 {
-		return users.View{}, false
-	}
-	return s.all[at], true
+	return found(s.all, userID, func(person users.View) uuid.UUID { return person.ID })
 }
 
 // permissionCount is how many permissions person holds here, as the app's row counts them.
