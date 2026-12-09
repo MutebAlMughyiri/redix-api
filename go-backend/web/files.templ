@@ -9,7 +9,7 @@ templ fileLink(id, address, word, reason string) {
 	if reason == "" {
 		<a id={ id } class="quiet-button" href={ templ.SafeURL(address) } download>{ word }</a>
 	} else {
-		<button id={ id } class="quiet-button" type="button" disabled title={ reason }>{ word }</button>
+		<button id={ id } class="quiet-button" type="button" { gray(reason)... }>{ word }</button>
 	}
 }
 

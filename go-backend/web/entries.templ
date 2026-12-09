@@ -138,7 +138,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 			<dd id="entry.supplier">{ row.SupplierName }</dd>
 		}
 		for at, file := range row.Files {
-			<dt id={ "entry.file." + strconv.Itoa(at) + ".label" }>{ p.words.Of(fileWord(file.Role)) }</dt>
+			<dt id={ "entry.file." + strconv.Itoa(at) + ".label" }>{ p.words.Of(wordOf("entries.file", file.Role)) }</dt>
 			<dd id={ "entry.file." + strconv.Itoa(at) + ".value" }>
 				@keptFile("entry.file."+strconv.Itoa(at), file.AttachmentID.String(), file.Name, file.ContentType)
 			</dd>

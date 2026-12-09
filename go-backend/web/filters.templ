@@ -14,7 +14,7 @@ templ filterPanel(p page, id string, active int) {
 		if active > 0 {
 			<span id={ id + ".count" } class="count">{ strconv.Itoa(active) }</span>
 		}
-		<span id={ id + ".arrow" } class="arrow" aria-hidden="true">»</span>
+		<span id={ id + ".arrow" } class="arrow" aria-hidden="true">{ arrow }</span>
 	</button>
 	<div id={ id + ".list" } class="filter-list filter-panel" popover style={ templ.SafeCSS(anchored("position-anchor", id)) }>
 		{ children... }

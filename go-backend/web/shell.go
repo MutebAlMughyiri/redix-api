@@ -50,10 +50,21 @@ func (s site) closeTab(w http.ResponseWriter, r *http.Request) {
 // turn changes the view's tabs with change, keeps it, and answers the front tab's content with the tabs and the side menu; a request with no session
 // answers the sign-in form in the whole shell.
 func (s site) turn(w http.ResponseWriter, r *http.Request, change func(view) view) {
-	s.turnSaying(w, r, change, said{})
+	p, caller, ok := s.signedIn(w, r)
+	if !ok {
+		return
+	}
+	p.view = change(p.view)
+	p.view.keepTabs(w)
+	p, err := s.open(r, p, caller)
+	if err != nil {
+		failed(w)
+		return
+	}
+	draw(w, r, http.StatusOK, p.content, tabs(p, true), itemLinks(p), detailsPanel(true))
 }
 
-// turnFrom is turnSaying for an action that identified p itself (working), which its change did not touch: the person, their projects and the
+// turnFrom is turn for an action that identified p itself (working), which its change did not touch: the person, their projects and the
 // one they work in are not read again (findings row 381).
 func (s site) turnFrom(w http.ResponseWriter, r *http.Request, p page, change func(view) view, saying said) {
 	p.view = change(p.view)
@@ -62,28 +73,6 @@ func (s site) turnFrom(w http.ResponseWriter, r *http.Request, p page, change fu
 	p, err := s.front(r, p)
 	if err != nil {
 		failed(w)
-		return
-	}
-	draw(w, r, http.StatusOK, p.content, tabs(p, true), itemLinks(p), detailsPanel(true))
-}
-
-// turnSaying is turn, the tab it brings to the front told what the change that brought it there said, as a screen the app pops back to shows its
-// message.
-func (s site) turnSaying(w http.ResponseWriter, r *http.Request, change func(view) view, saying said) {
-	p, caller, ok := s.signedIn(w, r)
-	if !ok {
-		return
-	}
-	p.view = change(p.view)
-	p.view.keepTabs(w)
-	p.said = saying
-	p, err := s.open(r, p, caller)
-	if err != nil {
-		failed(w)
-		return
-	}
-	if !p.in {
-		reshell(w, r, p)
 		return
 	}
 	draw(w, r, http.StatusOK, p.content, tabs(p, true), itemLinks(p), detailsPanel(true))

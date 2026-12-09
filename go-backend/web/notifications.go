@@ -97,7 +97,7 @@ func (s site) notificationsButton(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 		return
 	}
-	draw(w, r, http.StatusOK, noticesCount(p, unreadOf(all)))
+	draw(w, r, http.StatusOK, noticesCount(p, unreadOf(all), false))
 }
 
 // openNotification marks the notification the path names as opened, through notifications.MarkRead, and opens what it is about, as the app's
@@ -129,7 +129,7 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request) {
 			failed(w)
 			return
 		}
-		draw(w, r, http.StatusOK, noticesList(p, shown), noticesCountBeside(p, shown.unread()))
+		draw(w, r, http.StatusOK, noticesList(p, shown), noticesCount(p, shown.unread(), true))
 		return
 	}
 	tab, named := noticeTabs[notice.Kind.Name()]
