@@ -12,3 +12,9 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 -- name: AttachmentWithID :one
 -- The attachment a signed link opens, whatever its project: the link names it, and its signature says it was made for it.
 SELECT * FROM attachments WHERE id = ?;
+
+-- name: TablesOfAttachment :many
+-- The tables an attachment is a file of, its entry's or its contract's, whose sight decides who reads it (BR-31, findings row 496).
+SELECT entry_tables.table_id FROM entry_attachments JOIN entry_tables ON entry_tables.entry_id = entry_attachments.entry_id
+WHERE entry_attachments.attachment_id = sqlc.arg(attachment_id)
+UNION SELECT contract_id FROM contract_attachments WHERE contract_attachments.attachment_id = sqlc.arg(attachment_id);

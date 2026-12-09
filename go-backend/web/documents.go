@@ -210,8 +210,8 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request) {
 }
 
 // attachmentFile is a file the project keeps (GET /attachment/{id}), handed over under its own name through the rule the app's route reads it
-// with (attachments.FileOf), for the page to show when it is a picture or a PDF (shownInPage); 404 for one of another project, or whose file is
-// not kept (BR-33).
+// with (attachments.FileOf), for the page to show when it is a picture or a PDF (shownInPage); 404 for one of another project (BR-33), the file
+// of an entry or a contract of a table the person does not see (BR-31), or one whose file is not kept.
 func (s site) attachmentFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -222,7 +222,7 @@ func (s site) attachmentFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	attachmentID, _ := uuid.Parse(r.PathValue("id"))
-	attachment, content, err := attachments.FileOf(r.Context(), s.Database.Queries(), s.AttachmentsFolder, p.project.ID, attachmentID)
+	attachment, content, err := attachments.FileOf(r.Context(), s.Database.Queries(), s.AttachmentsFolder, p.caller.Access, p.project.ID, attachmentID)
 	switch {
 	case errors.Is(err, changes.NotFound):
 		http.NotFound(w, r)

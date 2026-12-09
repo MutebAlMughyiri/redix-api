@@ -5321,6 +5321,36 @@ func (q *Queries) TablesOf(ctx context.Context, projectID uuid.UUID) ([]TablesOf
 	return items, nil
 }
 
+const tablesOfAttachment = `-- name: TablesOfAttachment :many
+SELECT entry_tables.table_id FROM entry_attachments JOIN entry_tables ON entry_tables.entry_id = entry_attachments.entry_id
+WHERE entry_attachments.attachment_id = ?1
+UNION SELECT contract_id FROM contract_attachments WHERE contract_attachments.attachment_id = ?1
+`
+
+// The tables an attachment is a file of, its entry's or its contract's, whose sight decides who reads it (BR-31, findings row 496).
+func (q *Queries) TablesOfAttachment(ctx context.Context, attachmentID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.query(ctx, q.tablesOfAttachmentStmt, tablesOfAttachment, attachmentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var table_id uuid.UUID
+		if err := rows.Scan(&table_id); err != nil {
+			return nil, err
+		}
+		items = append(items, table_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const takeGoogleCode = `-- name: TakeGoogleCode :one
 DELETE FROM google_codes WHERE code_hash = ?1 AND expires_at > ?2 RETURNING address
 `

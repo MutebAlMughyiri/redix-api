@@ -129,6 +129,7 @@ A manager unticks, for one person in one project, the tables they may not see: a
 | The summary, an account's balance, what waits, an item's or a contract's report and their files | Only the entries of the tables one sees count, so the figures add up (R6, D6) |
 | The periodic report, its files, the contracts' statement and the VAT statement | One document for everyone: `403` for anyone unticked from any table (R7, R12) |
 | An entry sent for approval | Nobody is told of an entry whose table they do not see (R11) |
+| An entry's invoice, a contract's document | Downloaded by id, it answers `404` (R9, findings row 496) |
 
 | Route | Needs | Answers |
 | --- | --- | --- |
@@ -144,6 +145,7 @@ A manager unticks, for one person in one project, the tables they may not see: a
 | #106 R7, R12: the periodic report, its files, the contracts' and the VAT statement are for whoever sees every table | `entries.ChooseTheTablesAPersonSeesTest.theWholeDocumentsAreForWhoeverSeesEveryTable` |
 | #106 R6, R8, R10, D1: a table is offered until unticked, recording into it is then refused, and ticking it brings it back | `entries.ChooseTheTablesAPersonSeesTest.aTableIsOfferedUntilUntickedAndATickBringsItBack` |
 | #106 R11: only those who see an entry's table are told of it | `entries.ChooseTheTablesAPersonSeesTest.onlyThoseWhoSeeAnEntrysTableAreToldOfIt` |
+| #106 R9, findings row 496: an unticked table's files, an entry's invoice or a contract's document, are not found | `entries.ChooseTheTablesAPersonSeesTest.anUntickedTablesFilesAreNotFound` |
 | #106 R3, R13: a new person starts unticked from what the form left unticked, and every tick is a History line | `entries.ChooseTheTablesAPersonSeesTest.aNewPersonStartsUntickedFromWhatTheFormLeftUnticked` |
 | #106 R4, D9, G2: the tables list holds every table for a manager and the seen ones for anyone else | `entries.ChooseTheTablesAPersonSeesTest.theTablesListHoldsEveryTableForAManagerAndTheSeenOnesForAnyoneElse` |
 | #106: every route the sight reaches answers a failing database | `entries. |

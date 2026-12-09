@@ -681,6 +681,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.tablesOfStmt, err = db.PrepareContext(ctx, tablesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query TablesOf: %w", err)
 	}
+	if q.tablesOfAttachmentStmt, err = db.PrepareContext(ctx, tablesOfAttachment); err != nil {
+		return nil, fmt.Errorf("error preparing query TablesOfAttachment: %w", err)
+	}
 	if q.takeGoogleCodeStmt, err = db.PrepareContext(ctx, takeGoogleCode); err != nil {
 		return nil, fmt.Errorf("error preparing query TakeGoogleCode: %w", err)
 	}
@@ -1844,6 +1847,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing tablesOfStmt: %w", cerr)
 		}
 	}
+	if q.tablesOfAttachmentStmt != nil {
+		if cerr := q.tablesOfAttachmentStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing tablesOfAttachmentStmt: %w", cerr)
+		}
+	}
 	if q.takeGoogleCodeStmt != nil {
 		if cerr := q.takeGoogleCodeStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing takeGoogleCodeStmt: %w", cerr)
@@ -2207,6 +2215,7 @@ type Queries struct {
 	tableInProjectStmt                  *sql.Stmt
 	tableOfEntryStmt                    *sql.Stmt
 	tablesOfStmt                        *sql.Stmt
+	tablesOfAttachmentStmt              *sql.Stmt
 	takeGoogleCodeStmt                  *sql.Stmt
 	tickTableStmt                       *sql.Stmt
 	transfersOfStmt                     *sql.Stmt
@@ -2453,6 +2462,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		tableInProjectStmt:                  q.tableInProjectStmt,
 		tableOfEntryStmt:                    q.tableOfEntryStmt,
 		tablesOfStmt:                        q.tablesOfStmt,
+		tablesOfAttachmentStmt:              q.tablesOfAttachmentStmt,
 		takeGoogleCodeStmt:                  q.takeGoogleCodeStmt,
 		tickTableStmt:                       q.tickTableStmt,
 		transfersOfStmt:                     q.transfersOfStmt,

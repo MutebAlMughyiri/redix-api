@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -80,17 +81,31 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", project+"/attachments/document", gate.Changes(access.AttachFiles, s.upload(true)))
 }
 
-// read is the file of an attachment of the project, by its name; one of another project is not found (BR-33).
-func (s Routes) read(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	attachment, err := s.database.Queries().AttachmentOf(r.Context(), store.AttachmentOfParams{ID: web.ID(r, "attachmentId"), ProjectID: web.ID(r, "projectId")})
+// read is the file of an attachment of the project under its own name, as seenAttachment finds it.
+func (s Routes) read(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	attachment, err := seenAttachment(r.Context(), s.database.Queries(), caller.Access, web.ID(r, "projectId"), web.ID(r, "attachmentId"))
 	s.send(w, r, attachment, err)
 }
 
-// FileOf is the attachment attachmentID of projectID with its file, kept under folder: changes.NotFound for one of another project (BR-33), or
-// whose file is not kept.
-func FileOf(ctx context.Context, read *store.Queries, folder string, projectID, attachmentID uuid.UUID) (store.Attachment, []byte, error) {
-	attachment, err := read.AttachmentOf(ctx, store.AttachmentOfParams{ID: attachmentID, ProjectID: projectID})
+// FileOf is the attachment attachmentID of projectID with its file, kept under folder, as seenAttachment finds it for held: changes.NotFound
+// also for one whose file is not kept.
+func FileOf(ctx context.Context, read *store.Queries, folder string, held access.Access, projectID, attachmentID uuid.UUID) (store.Attachment, []byte, error) {
+	attachment, err := seenAttachment(ctx, read, held, projectID, attachmentID)
 	return fileOf(folder, attachment, err)
+}
+
+// seenAttachment is the attachment attachmentID of projectID when held may read it, the one rule both doors read a file by: not found for one of
+// another project (BR-33), nor for the file of an entry or a contract of a table held does not see (BR-31, #106 R9, findings row 496).
+func seenAttachment(ctx context.Context, read *store.Queries, held access.Access, projectID, attachmentID uuid.UUID) (store.Attachment, error) {
+	attachment, err := read.AttachmentOf(ctx, store.AttachmentOfParams{ID: attachmentID, ProjectID: projectID})
+	if err != nil {
+		return attachment, err
+	}
+	tables, err := read.TablesOfAttachment(ctx, attachmentID)
+	if err == nil && slices.ContainsFunc(tables, func(table uuid.UUID) bool { return !held.Sees(projectID, table) }) {
+		err = changes.NotFound
+	}
+	return attachment, err
 }
 
 // fileOf is attachment's file under folder, read once the lookup found it: changes.NotFound for none, or for a file not kept.
