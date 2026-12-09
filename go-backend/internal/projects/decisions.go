@@ -7,12 +7,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
@@ -72,12 +72,9 @@ func RejectProject(c changes.Change, reason string) error {
 	if err != nil {
 		return err
 	}
-	kept := strings.TrimSpace(reason)
-	if kept == "" {
-		return changes.Refuse(http.StatusBadRequest, reasonRequired)
-	}
-	if len([]rune(kept)) > ReasonMaxLength {
-		return changes.Refuse(http.StatusBadRequest, invalidReason)
+	kept, refusal := naming.Reason(reason)
+	if refusal != "" {
+		return changes.Refuse(http.StatusBadRequest, refusal)
 	}
 	after := before
 	after.Status, after.RejectionReason = rejected, kept

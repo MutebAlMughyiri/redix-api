@@ -8,23 +8,19 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/google/uuid"
 )
 
 // Approving and rejecting entries (UC-031, UC-032, redix-api #148).
-
-// ApprovalReasonMaxLength is the longest reason for a rejection (ApprovalsEndpoints.ReasonMaxLength): the API's check, and the number the web's
-// field holds the browser to and the app reads (redix-api #107 R8).
-const ApprovalReasonMaxLength = 500
 
 // ApprovalFailure is an entry that could not be approved, with its reason: part of what POST /projects/{projectId}/entries/approve answers (UC-032),
 // and what the web's approval says.
@@ -124,12 +120,9 @@ func Reject(c changes.Change, caller access.Caller, entryID uuid.UUID, reason st
 	if err != nil {
 		return err
 	}
-	reason = strings.TrimSpace(reason)
-	if reason == "" {
-		return changes.Refuse(http.StatusBadRequest, "reasonRequired")
-	}
-	if tooLong(reason, ApprovalReasonMaxLength) {
-		return changes.Refuse(http.StatusBadRequest, "invalidReason")
+	reason, refusal := naming.Reason(reason)
+	if refusal != "" {
+		return changes.Refuse(http.StatusBadRequest, refusal)
 	}
 	if entry.Status != ledger.PendingApproval {
 		return changes.Refuse(http.StatusConflict, "entryNotPending")

@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package naming is the rule of a name given to anything in a project - the project, a unit, a category, an item, a table, a column,
-// a payment method: one owner, which every domain asks.
+// a payment method - and of the reason a rejection or a request gives: one owner, which every domain asks.
 package naming
 
 import (

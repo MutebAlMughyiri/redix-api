@@ -481,9 +481,9 @@ func restOfRequest(c changes.Change, row store.History, newer bool) ([]store.His
 	}
 }
 
-// naming are the tables a line's description can name a record of by an id its values keep: an entry, a supplier, an attachment, an account,
+// namedTables are the tables a line's description can name a record of by an id its values keep: an entry, a supplier, an attachment, an account,
 // a partner, an item, a contract, a table, a column set, a list or a column (the describe functions above).
-var naming = []string{"Entries", "Suppliers", "Attachments", "Accounts", "Partners", "Items", "Contracts", "ItemTables", "ColumnSets",
+var namedTables = []string{"Entries", "Suppliers", "Attachments", "Accounts", "Partners", "Items", "Contracts", "ItemTables", "ColumnSets",
 	"Lists", "ProjectColumns"}
 
 // knownAbout is what History knows of rows' records and of the records their values name, two steps on (a contract's document names its contract, a
@@ -517,7 +517,7 @@ func knownAbout(c changes.Change, rows []store.History, names facts) (knowledge,
 		for _, kept := range learnt {
 			for name := range kept {
 				if id := kept.id(name); id != uuid.Nil {
-					for _, table := range naming {
+					for _, table := range namedTables {
 						ask(record{table, id})
 					}
 				}

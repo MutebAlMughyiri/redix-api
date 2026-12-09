@@ -10,13 +10,12 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -49,10 +48,6 @@ func (s requestStatus) action() history.Action {
 	}
 	return history.Approve
 }
-
-// ReasonMaxLength is the longest reason a request or a rejection gives: the API's check, and the number the web's fields hold the browser to
-// and the app reads (redix-api #107 R8).
-const ReasonMaxLength = 500
 
 // RequestView is a request as the app and the web show it: the person who asked, the permissions given and taken, the reason, the time, and where it stands.
 type RequestView struct {
@@ -175,7 +170,7 @@ func Ask(c changes.Change, gives, takes []string, reason string) (RequestView, e
 	held := c.Access.In(c.ProjectID)
 	given, givesCode := permissionsNamed(gives, func(p access.Permission) bool { return !slices.Contains(held, p) }, "alreadyHeld")
 	taken, takesCode := permissionsNamed(takes, func(p access.Permission) bool { return slices.Contains(held, p) }, "notHeld")
-	why, reasonCode := reasonOf(reason)
+	why, reasonCode := naming.Reason(reason)
 	code := cmp.Or(givesCode, takesCode, reasonCode)
 	if code == "" && len(given)+len(taken) == 0 {
 		code = "nothingAsked"
@@ -313,7 +308,7 @@ func (u Routes) reject(w http.ResponseWriter, r *http.Request, caller access.Cal
 // call, the app's route and the web's Permission requests (redix-api #173). Refused with reasonRequired or invalidReason (400); NotFound for no
 // such request waiting.
 func Reject(c changes.Change, requestID uuid.UUID, reason string) error {
-	why, code := reasonOf(reason)
+	why, code := naming.Reason(reason)
 	if code != "" {
 		return changes.Refuse(http.StatusBadRequest, code)
 	}
@@ -365,16 +360,4 @@ func permissionsNamed(names []string, fits func(access.Permission) bool, unfit s
 		}
 	}
 	return permissions, ""
-}
-
-// reasonOf is a request's or a rejection's reason, trimmed: reasonRequired when empty, invalidReason past ReasonMaxLength.
-func reasonOf(sent string) (string, string) {
-	reason := strings.TrimSpace(sent)
-	switch {
-	case reason == "":
-		return "", "reasonRequired"
-	case utf8.RuneCountInString(reason) > ReasonMaxLength:
-		return "", "invalidReason"
-	}
-	return reason, ""
 }

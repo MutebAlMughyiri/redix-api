@@ -27,11 +27,10 @@ const (
 // statusNames are the statuses as the API writes them.
 var statusNames = map[int64]string{active: "active", finished: "finished", pendingApproval: "pendingApproval", rejected: "rejected"}
 
-// The longest description a project keeps, the longest reason its rejection gives (Project.DescriptionMaxLength, ReasonMaxLength) and the longest
-// location (redix-api #194): the API's checks, and the numbers the web's fields hold the browser to and the app reads (redix-api #107 R8).
+// The longest description a project keeps (Project.DescriptionMaxLength) and the longest location (redix-api #194): the API's checks, and the
+// numbers the web's fields hold the browser to and the app reads (redix-api #107 R8).
 const (
 	DescriptionMaxLength = 2000
-	ReasonMaxLength      = 500
 	LocationMaxLength    = 2000
 )
 
@@ -50,8 +49,6 @@ const (
 	unitNameTaken      = "unitNameTaken"
 	pendingEntries     = "pendingEntries"
 	notPending         = "notPending"
-	reasonRequired     = "reasonRequired"
-	invalidReason      = "invalidReason"
 )
 
 // newProject is a project as Project.New makes it: its name, its description and its units, each trimmed; "" when it may be kept, or the last

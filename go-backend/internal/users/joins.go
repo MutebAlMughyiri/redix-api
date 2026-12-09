@@ -13,6 +13,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -256,7 +257,7 @@ func (u Routes) rejectJoin(w http.ResponseWriter, r *http.Request, caller access
 // RejectJoin refuses the join request requestID waiting in the change's project with reason, as rejectJoin does: the rule both doors call, the
 // app's Join request and the web's. Refused with reasonRequired or invalidReason (400); NotFound for no such request waiting.
 func RejectJoin(c changes.Change, requestID uuid.UUID, reason string) error {
-	why, code := reasonOf(reason)
+	why, code := naming.Reason(reason)
 	if code != "" {
 		return changes.Refuse(http.StatusBadRequest, code)
 	}

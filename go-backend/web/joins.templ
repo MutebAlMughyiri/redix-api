@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -124,7 +125,7 @@ templ joinRejectForm(p page, shown joinRequestShown, refusal string) {
 		<p id="joinRequests.about" class="hint lines">{ joinerText(shown.joiner, shown.location) }</p>
 		<div class="field">
 			<label id="joinRequests.rejectReason.label" for="joinRequests.rejectReason">{ p.words.Of("permissionRequests.rejectReason") }</label>
-			<textarea id="joinRequests.rejectReason" name="reason" rows="3" required maxlength={ strconv.Itoa(users.ReasonMaxLength) } autofocus></textarea>
+			<textarea id="joinRequests.rejectReason" name="reason" rows="3" required maxlength={ strconv.Itoa(naming.ReasonMaxLength) } autofocus></textarea>
 		</div>
 		@refusalLine(p, "joinRequests.rejectRefusal", refusal)
 		<span id="joinRequests.rejectActions" class="details-actions">
