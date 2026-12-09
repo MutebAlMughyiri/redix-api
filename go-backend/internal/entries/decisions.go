@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 	"github.com/google/uuid"
 )
 
@@ -90,16 +91,7 @@ func approveItsSupplier(c changes.Change, entry store.Entry) error {
 	if err != nil || supplierID == uuid.Nil {
 		return err
 	}
-	after, err := c.Q.SupplierOf(c.Ctx, store.SupplierOfParams{ID: supplierID, ProjectID: c.ProjectID})
-	if err != nil || after.Status != 1 {
-		return err
-	}
-	before := after
-	after.Status = 0
-	if err := c.Q.SaveSupplier(c.Ctx, store.SaveSupplierParams(after)); err != nil {
-		return err
-	}
-	return c.Record(history.Update, "Suppliers", after.ID, map[string]any{"Status": before.Status}, map[string]any{"Status": after.Status})
+	return suppliers.ApproveWaiting(c, supplierID)
 }
 
 // supplierIDOf is the supplier entry names, read from the entry's own rows rather than

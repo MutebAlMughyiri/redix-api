@@ -18,6 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
@@ -219,6 +220,21 @@ func typedInto(supplier store.Supplier, typed Request) store.Supplier {
 	supplier.NormalizedName = spelling.Normalize(supplier.Name)
 	supplier.VatNumber, supplier.Mobile = strings.TrimSpace(typed.VatNumber), strings.TrimSpace(typed.Mobile)
 	return supplier
+}
+
+// ApproveWaiting approves the supplier supplierID of the change's project while it waits, with its History line, as approving an entry that
+// names it does (AC-44.1); nothing for one approved already.
+func ApproveWaiting(c changes.Change, supplierID uuid.UUID) error {
+	after, err := c.Q.SupplierOf(c.Ctx, store.SupplierOfParams{ID: supplierID, ProjectID: c.ProjectID})
+	if err != nil || after.Status != pendingApproval {
+		return err
+	}
+	before := after
+	after.Status = approved
+	if err := c.Q.SaveSupplier(c.Ctx, store.SaveSupplierParams(after)); err != nil {
+		return err
+	}
+	return c.Record(history.Update, "Suppliers", after.ID, map[string]any{"Status": before.Status}, map[string]any{"Status": after.Status})
 }
 
 // IsApproved says whether a supplier of status is in its project's register, approved.

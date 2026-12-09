@@ -96,9 +96,11 @@ func (s Routes) taken(ctx context.Context, projectID, userID uuid.UUID) (file, e
 		return file{}, err
 	}
 	archived.Release = release
-	if err := s.database.Read.QueryRowContext(ctx, "SELECT display_name FROM users WHERE id = ?", userID).Scan(&archived.ArchivedBy.Name); err != nil {
+	archivedBy, err := s.database.Queries().UserWithID(ctx, userID)
+	if err != nil {
 		return file{}, err
 	}
+	archived.ArchivedBy.Name = archivedBy.DisplayName
 	snapshot, err := s.database.Read.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return file{}, err
