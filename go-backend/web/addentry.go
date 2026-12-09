@@ -311,7 +311,7 @@ func (s site) changeEntryTab(r *http.Request, p page) (templ.Component, error) {
 	typed := r.URL.Query()
 	entryID, _ := uuid.Parse(typed.Get("entry"))
 	row, found, err := entries.RowOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, entryID)
-	if err != nil || !found || !p.mayChange(row) {
+	if err != nil || !found || p.changeRefusal(row) != "" {
 		return entryNotChangeable(p), err
 	}
 	if typed.Get("table") == "" {
@@ -451,10 +451,6 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 	draw(w, r, http.StatusOK, addEntry(p, form), panelBeside(p, row))
 }
 
-// mayAddSupplier says whether p's caller may add a missing supplier from Add entry, as the app's picker offers Quick add: AddSupplier, in a
-// project not finished (UC-019).
-func (p page) mayAddSupplier() bool { return !p.finished() && p.may(access.AddSupplier) }
-
 // quickAdding says whether the form shows Quick add: opened by its button, and kept open as the form is drawn again.
 func (f entryForm) quickAdding() bool { return f.typed.Get("quickAdd") == "1" }
 
@@ -482,7 +478,7 @@ func (f entryForm) quickAddVatNumber() string {
 }
 
 // quickAddSupplier adds the supplier Quick add names through suppliers.Add, the rule the app's picker runs - waiting for approval unless the
-// caller keeps the settings -, and picks it: Add entry, or Change, drawn again with what was typed and the supplier chosen. Refused, Quick add
+// caller approves suppliers -, and picks it: Add entry, or Change, drawn again with what was typed and the supplier chosen. Refused, Quick add
 // says why in the app's words (UC-019). 403 without AddSupplier
 // or in a finished project, as the app hides the button there (AC-04.1).
 func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request) {
@@ -494,7 +490,7 @@ func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.mayAddSupplier() {
+	if p.refusal(access.AddSupplier) != "" {
 		forbidden(w)
 		return
 	}
@@ -541,12 +537,12 @@ func parsedForm(r *http.Request) error {
 	return nil
 }
 
-// keepEntryFile keeps the file the form sent, for whoever may attach files, through the rule the app's POST /projects/{id}/attachments runs
+// keepEntryFile keeps the file the form sent, for whoever attaches invoices, through the rule the app's POST /projects/{id}/attachments runs
 // (attachments.Keep), in a change of its own before the entry's, as the app keeps it first: the file the entry is to hold - the one kept, or
 // carried when none was sent - and the word of why it was refused (invalidFileType, imageTooLarge); the error is the database's.
 func (s site) keepEntryFile(r *http.Request, p page, carried store.Attachment) (store.Attachment, string, error) {
 	content, fileName, err := attachments.FormFile(r)
-	if err != nil || len(content) == 0 || !p.may(access.AttachFiles) {
+	if err != nil || len(content) == 0 || !p.may(access.AttachInvoices) {
 		return carried, "", nil
 	}
 	err = s.change(r, p, func(c changes.Change) (err error) {

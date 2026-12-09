@@ -149,19 +149,23 @@ templ tree(p page) {
 	</ul>
 }
 
-// treeItems are items of the side menu, those p's caller may use.
+// treeItems are items of the side menu, every one drawn: gray while its feature is not built, or with its reason while p's caller may not open
+// it (redix-api #208 R1, D13).
 templ treeItems(p page, items []menuItem) {
 	for _, item := range items {
-		if p.offers(item.name) {
-			<li id={ "web.tree." + item.name }>
-				if item.built() {
-					@itemLink(p, item, false)
-				} else {
-					<span id={ "web.item." + item.name } class="parked" aria-disabled="true">{ p.words.Of(item.title) }</span>
-				}
-			</li>
-		}
+		<li id={ "web.tree." + item.name }>
+			if item.built() && p.tabRefusal(item.name) == "" {
+				@itemLink(p, item, false)
+			} else {
+				<span id={ "web.item." + item.name } class="parked" aria-disabled="true" title={ p.tabRefusal(item.name) }>{ p.words.Of(item.title) }</span>
+			}
+		</li>
 	}
+}
+
+// refusedTab is a tab asked for by its address by someone who may not open it: its reason, and nothing else (redix-api #208 R9).
+templ refusedTab(p page, reason string) {
+	<p id="web.tab.refused" class="hint">{ reason }</p>
 }
 
 // itemLink is a built item's link, marked while its tab is in front.
@@ -172,7 +176,7 @@ templ itemLink(p page, item menuItem, outOfBand bool) {
 // itemLinks are every built item's link, carried beside a tab's content so the one in front is marked; the items themselves stay in place.
 templ itemLinks(p page) {
 	for _, item := range sideMenu {
-		if item.built() && p.offers(item.name) {
+		if item.built() && p.tabRefusal(item.name) == "" {
 			@itemLink(p, item, true)
 		}
 	}

@@ -33,10 +33,13 @@ func (s reportsShown) waitingCount() string {
 	return strconv.FormatInt(s.next.Waiting.Count(), 10)
 }
 
-// mayIssue says whether p's caller may issue the next report: GenerateReports, seeing every table, in a project not finished, as the app's
-// button and the route's gate say.
-func (p page) mayIssue(shown reportsShown) bool {
-	return shown.whole && !p.finished() && p.may(access.GenerateReports)
+// issueRefusal is why p's caller may not issue the next report, "" while they may: not seeing every table, the project finished, or without
+// GenerateReports, as the app's button and the route's gate say.
+func (p page) issueRefusal(shown reportsShown) string {
+	if !shown.whole {
+		return p.words.Of("reports.periodicNotForYou")
+	}
+	return p.refusal(access.GenerateReports)
 }
 
 // reportsOf is Reports for p's caller, through the rules the app's routes answer (reports.Issued, reports.NextOf). The error is the database's.
@@ -58,7 +61,7 @@ func (s site) reportsTab(r *http.Request, p page) (templ.Component, error) {
 	if err != nil {
 		return nil, err
 	}
-	shown.asking = shown.said.asking == "issue" && p.mayIssue(shown)
+	shown.asking = shown.said.asking == "issue" && p.issueRefusal(shown) == ""
 	return reportsPage(p, shown), nil
 }
 

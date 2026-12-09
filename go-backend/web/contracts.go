@@ -136,15 +136,20 @@ func (s site) contractsOf(ctx context.Context, p page, query url.Values) (contra
 }
 
 // contractsTab is Contracts in its tab (UC-020, redix-api #170): everyone in the project reads the contracts, with their value, paid and
-// remaining; whoever keeps the settings adds, amends, disables and enables them.
+// remaining; each of adding, amending, disabling and enabling them is its own permission (redix-api #208 R3).
 func (s site) contractsTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.contractsOf(r.Context(), p, r.URL.Query())
 	return contractsList(p, shown), err
 }
 
-// mayKeepContracts says whether p's caller may change the contracts: ManageSettings, in a project not finished, as the app's screen offers New
-// contract and each card's menu.
-func (p page) mayKeepContracts() bool { return !p.finished() && p.may(access.ManageSettings) }
+// contractReportRefusal is why p's caller may not open the contract's report, "" while they may: without SeeContractReports, or its table
+// hidden from them (D6).
+func (p page) contractReportRefusal(contractID uuid.UUID) string {
+	if !p.sees(contractID) {
+		return p.words.Of("permissions.tableHidden")
+	}
+	return p.lacking(access.SeeContractReports)
+}
 
 // contractTyped is a contract as its form types it, with the documents it adds; an empty item keeps the contract's own.
 type contractTyped struct {
@@ -209,7 +214,7 @@ func (s site) contractFormOf(w http.ResponseWriter, r *http.Request, p page, edi
 
 // contractDetails is a contract in the details panel, or Edit's form for ?asking=edit; 404 for one the project does not hold.
 func (s site) contractDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
+	p, ok := s.workingIn(w, r, "contracts")
 	if !ok {
 		return
 	}
@@ -224,25 +229,29 @@ func (s site) contractDetails(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if r.URL.Query().Get("asking") == "edit" && p.mayKeepContracts() {
+	if r.URL.Query().Get("asking") == "edit" && p.refusal(access.EditContracts) == "" {
 		s.contractFormOf(w, r, p, contract, contractTypedIn(r.URL.Query(), contract), "")
 		return
 	}
 	draw(w, r, http.StatusOK, contractPanel(p, contract, ""))
 }
 
-// newContractForm is New contract in the details panel, for whoever keeps the settings (UC-020, redix-api #170).
+// newContractForm is New contract in the details panel, for whoever adds contracts (UC-020, redix-api #170, #208 R3).
 func (s site) newContractForm(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return
 	}
-	if !p.inProject() || !p.mayKeepContracts() {
+	if !p.inProject() || p.refusal(access.AddContracts) != "" {
 		http.NotFound(w, r)
 		return
 	}
 	s.contractFormOf(w, r, p, contracts.View{}, contractTypedIn(r.URL.Query(), contracts.View{}), "")
 }
+
+// contractNeeds is the permission each of a contract's actions asks, "" naming New contract (redix-api #208 R3).
+var contractNeeds = map[string]access.Permission{"": access.AddContracts, "edit": access.EditContracts, "disable": access.DisableContracts,
+	"enable": access.DisableContracts}
 
 // contractChanges are what the details panel does to a contract the path names, each the rule the app's route runs.
 var contractChanges = map[string]func(c changes.Change, contractID uuid.UUID, typed contractTyped, terms contracts.Terms) error{
@@ -259,7 +268,8 @@ var contractChanges = map[string]func(c changes.Change, contractID uuid.UUID, ty
 
 // keepContract keeps the form posted, a new contract through contracts.Add or the contract the path names through contracts.Amend, or disables
 // or enables that contract through contracts.Activate - the rules the app's routes run -, in one change: the panel shows the contract and
-// Contracts beside it follows; refused, the panel says why in the app's words. 403 without ManageSettings; a finished project changes nothing
+// Contracts beside it follows; refused, the panel says why in the app's words. 403 without the action's own permission (contractNeeds); a
+// finished project changes nothing
 // (AC-04.1).
 func (s site) keepContract(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
@@ -272,7 +282,7 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.ManageSettings) {
+	if !p.may(contractNeeds[action]) {
 		forbidden(w)
 		return
 	}
@@ -354,13 +364,13 @@ func (s site) carriedDocuments(r *http.Request, p page) ([]store.Attachment, err
 	return carried, nil
 }
 
-// keepContractDocuments keeps each file the form sent as a document, for whoever may attach files, through the rule the app's POST
+// keepContractDocuments keeps each file the form sent as a document, for whoever attaches contract documents, through the rule the app's POST
 // /projects/{id}/attachments/document runs (attachments.Keep), in a change of their own before the contract's, as the app keeps each once
 // chosen: the documents the contract is to add - those carried, then those kept - and why a file was refused (fileTooLarge); the error is the
 // database's.
 func (s site) keepContractDocuments(r *http.Request, p page, carried []store.Attachment) ([]store.Attachment, string, error) {
 	files, err := attachments.FormFiles(r)
-	if err != nil || !p.may(access.AttachFiles) {
+	if err != nil || !p.may(access.AttachContractDocuments) {
 		return carried, "", nil
 	}
 	err = s.change(r, p, func(c changes.Change) error {

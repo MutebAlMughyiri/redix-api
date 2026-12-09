@@ -25,33 +25,30 @@ type Routes struct {
 	writer   changes.Writer
 }
 
-// Map routes the contracts: reading them for whoever reads the project, changing them for whoever holds ManageSettings, in a project not finished
-// (AC-04.1); and adding an item with its tables and changing a table, for whoever holds ManageStructure - a contract's ManageSettings too (redix-api
-// #193 R24, D29).
+// Map routes the contracts, and adding an item with its tables and adding or deleting a table, each action for whoever holds its own permission
+// (redix-api #208 R3), a change in a project not finished (AC-04.1); a table that is a contract also asks AddContracts (redix-api #193 R24, D29).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	const contracts = "/projects/{projectId:guid}/contracts"
-	keeps := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageSettings, handler) }
 	// Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains.
-	router.Handle("GET", contracts, gate.Needs(access.ReadProject, s.list))
+	router.Handle("GET", contracts, gate.Needs(access.SeeContracts, s.list))
 	// Adds a contract as the last table of its item.
-	router.Handle("POST", contracts, keeps(s.add))
+	router.Handle("POST", contracts, gate.Changes(access.AddContracts, s.add))
 	// Amends a contract: its name and terms, its documents, and its item, its payments moving with it.
-	router.Handle("PUT", contracts+"/{contractId:guid}", keeps(s.amend))
+	router.Handle("PUT", contracts+"/{contractId:guid}", gate.Changes(access.EditContracts, s.amend))
 	// Disables a contract: no new payment may name it, and it stays in the reports.
-	router.Handle("POST", contracts+"/{contractId:guid}/disable", keeps(s.activate(false)))
+	router.Handle("POST", contracts+"/{contractId:guid}/disable", gate.Changes(access.DisableContracts, s.activate(false)))
 	// Enables a disabled contract again.
-	router.Handle("POST", contracts+"/{contractId:guid}/enable", keeps(s.activate(true)))
+	router.Handle("POST", contracts+"/{contractId:guid}/enable", gate.Changes(access.DisableContracts, s.activate(true)))
 	const items = "/projects/{projectId:guid}/items"
-	shapes := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageStructure, handler) }
 	// Adds an item, in a category of its side or standing alone, with its tables.
-	router.Handle("POST", items, shapes(s.addSheet))
+	router.Handle("POST", items, gate.Changes(access.AddItems, s.addSheet))
 	// Answers the columns a new table of the item starts with ticked.
 	router.Handle("GET", items+"/{itemId:guid}/tables/new", gate.Needs(access.ReadProject, s.newTable))
 	// Adds a table, or a contract, as the item's last.
-	router.Handle("POST", items+"/{itemId:guid}/tables", shapes(s.addTable))
+	router.Handle("POST", items+"/{itemId:guid}/tables", gate.Changes(access.AddTables, s.addTable))
 	// Deletes a table that holds no entry.
-	router.Handle("DELETE", items+"/{itemId:guid}/tables/{tableId:guid}", shapes(s.deleteTable))
+	router.Handle("DELETE", items+"/{itemId:guid}/tables/{tableId:guid}", gate.Changes(access.DeleteTables, s.deleteTable))
 }
 
 // list is the project's contracts in the order added, disabled ones included, each with what it paid and what remains (UC-020).
@@ -149,7 +146,7 @@ func (s Routes) newTable(w http.ResponseWriter, r *http.Request, _ access.Caller
 }
 
 // addTable adds a table, or a contract, last among an item's (UC-012, redix-api #193 R22): 404 for an item or a set the project does not hold,
-// invalidName (400), tableNameTaken (409); a contract's own refusals, 403 without ManageSettings among them; 201 with its id.
+// invalidName (400), tableNameTaken (409); a contract's own refusals, 403 without AddContracts among them; 201 with its id.
 func (s Routes) addTable(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request NewTable
 	if !web.Read(w, r, &request) {
@@ -166,7 +163,7 @@ func (s Routes) addTable(w http.ResponseWriter, r *http.Request, caller access.C
 }
 
 // deleteTable removes a table no entry is in: 404 for one the project does not hold, tableHasEntries (409) for one holding entries, 403 for a
-// contract's without ManageSettings.
+// contract's without EditContracts.
 func (s Routes) deleteTable(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	s.writer.Done(w, r, caller, func(c changes.Change) error { return DeleteTable(c, web.ID(r, "itemId"), web.ID(r, "tableId")) })
 }

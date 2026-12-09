@@ -8,11 +8,12 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 )
 
-// suppliersList is Suppliers as the app's screen shows it (UC-017): New supplier, gray with its reason for whoever may not keep the settings, a
+// suppliersList is Suppliers as the app's screen shows it (UC-017): New supplier, gray with its reason for whoever may not add one, a
 // search, then each supplier - its name, quiet once disabled, and what the register says about it.
 templ suppliersList(p page, shown suppliersShown) {
 	<div class="view-head">
@@ -23,8 +24,7 @@ templ suppliersList(p page, shown suppliersShown) {
 				id="suppliers.add"
 				class="primary small"
 				type="button"
-				disabled?={ !p.mayKeepSuppliers() }
-				title={ p.words.Of("permissions.manageSettings") }
+				{ gray(p.refusal(access.AddSupplier))... }
 				hx-get="/details/supplier/new"
 				hx-target="[id='web.details']"
 			>{ p.words.Of("suppliers.new") }</button>
@@ -63,16 +63,15 @@ templ suppliersList(p page, shown suppliersShown) {
 }
 
 // supplierPanel is a supplier in the details panel: its VAT number and mobile, what the register says about it, why its change
-// was refused, and - for whoever keeps the settings - Edit, and Disable or Enable, as the app's row menu offers them.
+// was refused, and Edit, and Disable or Enable, as the app's row menu offers them, each gray with its reason without its own permission
+// (redix-api #208 R1).
 templ supplierPanel(p page, supplier suppliers.View, refusal string) {
 	@panelHead(p, "supplier", supplier.Name) {
-		if p.mayKeepSuppliers() {
-			<button id="suppliers.edit" class="quiet-button" type="button" hx-get={ "/details/supplier/" + supplier.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("suppliers.edit") }</button>
-			if supplier.IsActive {
-				<button id="suppliers.disable" class="quiet-button" type="button" hx-post={ "/supplier/" + supplier.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("suppliers.disable") }</button>
-			} else {
-				<button id="suppliers.enable" class="quiet-button" type="button" hx-post={ "/supplier/" + supplier.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("suppliers.enable") }</button>
-			}
+		<button id="suppliers.edit" class="quiet-button" type="button" { gray(p.refusal(access.EditSuppliers))... } hx-get={ "/details/supplier/" + supplier.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("suppliers.edit") }</button>
+		if supplier.IsActive {
+			<button id="suppliers.disable" class="quiet-button" type="button" { gray(p.refusal(access.DisableSuppliers))... } hx-post={ "/supplier/" + supplier.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("suppliers.disable") }</button>
+		} else {
+			<button id="suppliers.enable" class="quiet-button" type="button" { gray(p.refusal(access.DisableSuppliers))... } hx-post={ "/supplier/" + supplier.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("suppliers.enable") }</button>
 		}
 	}
 	<dl class="facts">

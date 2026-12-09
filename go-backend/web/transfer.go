@@ -18,10 +18,10 @@ import (
 
 // Transfer: moving money between two of the project's accounts (UC-040, redix-api #148).
 
-// mayTransfer says whether p's caller may move money between shown's accounts, as the app's Transfer button allows: MoveMoney, in a project not
-// finished, with two active accounts at least.
+// mayTransfer says whether p's caller may move money between shown's accounts, as the app's Transfer button allows: TransferMoney, in a project
+// not finished, with two active accounts at least.
 func (p page) mayTransfer(shown accountsShown) bool {
-	return !p.finished() && p.may(access.MoveMoney) && len(shown.active()) > 1
+	return p.refusal(access.TransferMoney) == "" && len(shown.active()) > 1
 }
 
 // transferTyped is Transfer's form as typed: from and to, the amount, the date and the notes.
@@ -67,7 +67,7 @@ func (s site) transferDetails(w http.ResponseWriter, r *http.Request) {
 
 // transfer moves the amount the form names, through the rule the app's route runs (accounts.Transfer, FR-23), in one change: the panel closes
 // and Accounts beside it shows the balances after; refused, the form again says why in the app's words, a finished project among them
-// (AC-04.1). 403 without MoveMoney, as the route's gate refuses it.
+// (AC-04.1). 403 without TransferMoney, as the route's gate refuses it.
 func (s site) transfer(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -77,7 +77,7 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.MoveMoney) {
+	if !p.may(access.TransferMoney) {
 		forbidden(w)
 		return
 	}

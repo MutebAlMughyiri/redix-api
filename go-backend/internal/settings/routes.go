@@ -30,26 +30,25 @@ type Routes struct {
 	writer   changes.Writer
 }
 
-// Map routes the payment methods: reading them for whoever reads the project, changing them for whoever holds ManageSettings in a project not
-// finished (AC-04.1).
+// Map routes the payment methods: reading them for whoever reads the project, as Add entry's picker does, and each change for whoever holds its
+// own permission (redix-api #208 R3), in a project not finished (AC-04.1).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	const methods = "/projects/{projectId:guid}/payment-methods"
-	manage := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageSettings, handler) }
 	// Lists the project's payment methods in order.
 	router.Handle("GET", methods, gate.Needs(access.ReadProject, s.list(false)))
 	// Lists the active payment methods an entry may choose, in order.
 	router.Handle("GET", methods+"/offered", gate.Needs(access.ReadProject, s.list(true)))
 	// Adds a payment method, paying from the accounts given.
-	router.Handle("POST", methods, manage(s.add))
+	router.Handle("POST", methods, gate.Changes(access.AddPaymentMethods, s.add))
 	// Renames a payment method and, when they are sent, changes the accounts it pays from.
-	router.Handle("PUT", methods+"/{paymentMethodId:guid}", manage(s.rename))
+	router.Handle("PUT", methods+"/{paymentMethodId:guid}", gate.Changes(access.EditPaymentMethods, s.rename))
 	// Disables a payment method: it leaves entry and stays on the entries that used it.
-	router.Handle("POST", methods+"/{paymentMethodId:guid}/disable", manage(s.activate(false)))
+	router.Handle("POST", methods+"/{paymentMethodId:guid}/disable", gate.Changes(access.DisablePaymentMethods, s.activate(false)))
 	// Enables a disabled payment method again.
-	router.Handle("POST", methods+"/{paymentMethodId:guid}/enable", manage(s.activate(true)))
+	router.Handle("POST", methods+"/{paymentMethodId:guid}/enable", gate.Changes(access.DisablePaymentMethods, s.activate(true)))
 	// Deletes a payment method no expense was paid with; one an expense keeps is refused, and can be disabled instead.
-	router.Handle("DELETE", methods+"/{paymentMethodId:guid}", manage(s.delete))
+	router.Handle("DELETE", methods+"/{paymentMethodId:guid}", gate.Changes(access.DeletePaymentMethods, s.delete))
 }
 
 // PaymentMethod is a payment method as the app shows it (PaymentMethodView), with the accounts it pays from (redix-app #109).

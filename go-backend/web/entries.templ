@@ -4,11 +4,13 @@
 package web
 
 import (
+	"cmp"
 	"net/url"
 	"strconv"
 
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
@@ -25,8 +27,7 @@ templ entriesList(p page, query url.Values, rows []entries.Row, more bool) {
 				id="entries.new"
 				class="primary small"
 				type="button"
-				disabled?={ !p.mayEnterExpenses() }
-				title={ p.words.Of("permissions.recordEntries") }
+				{ gray(p.addEntryRefusal())... }
 				hx-get="/tab/addEntry"
 				hx-target="[id='web.content']"
 			>{ p.words.Of("entries.new") }</button>
@@ -85,8 +86,8 @@ templ entriesMoreButton(p page, rows []entries.Row, more, outOfBand bool) {
 }
 
 // entryPanel is an entry in the details panel: its number and status, why it was rejected, and what the lists know of it, as the app's read-only
-// entry shows it, with what the caller may do to it - Approve one that waits, gray without the permission; Send a draft; Remove, asked first;
-// Change, gray until Add entry is built - and what shown says (redix-api #166); ✕ and Esc hide it.
+// entry shows it, with what the caller may do to it - Approve or Reject one that waits, Send a draft, Change, and Remove, asked first, each gray
+// with its reason while the caller may not (redix-api #208 R1) - and what shown says (redix-api #166); ✕ and Esc hide it.
 templ entryPanel(p page, row entries.Row, shown said) {
 	@panelHead(p, "entry", p.words.Of("entries.numberOf", strconv.FormatInt(row.Number, 10))) {
 		if row.Status.Name() == "pendingApproval" {
@@ -94,8 +95,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 				id="entry.approve"
 				class="primary small"
 				type="button"
-				disabled?={ !p.mayApprove() }
-				title={ p.words.Of("permissions.approveEntries") }
+				{ gray(p.refusal(access.ApproveEntries))... }
 				hx-post={ "/entry/" + row.ID.String() + "/approve" }
 				hx-target="[id='web.details']"
 			>{ p.words.Of("approvals.approve") }</button>
@@ -103,27 +103,22 @@ templ entryPanel(p page, row entries.Row, shown said) {
 				id="entry.reject"
 				class="quiet-button"
 				type="button"
-				disabled?={ !p.mayApprove() }
-				title={ p.words.Of("permissions.approveEntries") }
+				{ gray(p.refusal(access.RejectEntries))... }
 				hx-get={ "/details/entry/" + row.ID.String() + "?asking=reject" }
 				hx-target="[id='web.details']"
 			>{ p.words.Of("approvals.reject") }</button>
 		}
-		if row.Status.Name() == "draft" && p.mayChange(row) {
-			<button id="entry.send" class="primary small" type="button" hx-post={ "/entry/" + row.ID.String() + "/send" } hx-target="[id='web.details']">{ p.words.Of("entries.send") }</button>
+		if row.Status.Name() == "draft" {
+			<button id="entry.send" class="primary small" type="button" { gray(cmp.Or(p.refusal(access.SendEntries), p.changeRefusal(row)))... } hx-post={ "/entry/" + row.ID.String() + "/send" } hx-target="[id='web.details']">{ p.words.Of("entries.send") }</button>
 		}
-		if p.mayChange(row) {
-			<button id="entry.change" class="quiet-button" type="button" hx-get={ "/tab/changeEntry?entry=" + row.ID.String() } hx-target="[id='web.content']">
-				if row.Status.Name() == "rejected" {
-					{ p.words.Of("entries.fix") }
-				} else {
-					{ p.words.Of("entries.edit") }
-				}
-			</button>
-		}
-		if p.mayRemove(row) {
-			<button id="entry.remove" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of("entries.remove") }</button>
-		}
+		<button id="entry.change" class="quiet-button" type="button" { gray(p.changeRefusal(row))... } hx-get={ "/tab/changeEntry?entry=" + row.ID.String() } hx-target="[id='web.content']">
+			if row.Status.Name() == "rejected" {
+				{ p.words.Of("entries.fix") }
+			} else {
+				{ p.words.Of("entries.edit") }
+			}
+		</button>
+		<button id="entry.remove" class="quiet-button" type="button" { gray(p.removeRefusal(row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of("entries.remove") }</button>
 	}
 	<dl class="facts">
 		<dt id="entry.status.label">{ p.words.Of("entries.status") }</dt>
@@ -163,9 +158,9 @@ templ entryPanel(p page, row entries.Row, shown said) {
 	</dl>
 	<p id="entry.enteredBy" class="hint details-foot">{ p.words.Of("entries.enteredBy", row.AuthorName) }</p>
 	@panelSaid(p, "entry", shown)
-	if shown.asking == "reject" && row.Status.Name() == "pendingApproval" && p.mayApprove() {
+	if shown.asking == "reject" && row.Status.Name() == "pendingApproval" && p.refusal(access.RejectEntries) == "" {
 		@rejectForm(p, row)
-	} else if shown.asking == "remove" && p.mayRemove(row) {
+	} else if shown.asking == "remove" && p.removeRefusal(row) == "" {
 		<div id="entry.ask" class="details-say ask">
 			<span id="entry.askQuestion">
 				if row.Status.Name() == "approved" {

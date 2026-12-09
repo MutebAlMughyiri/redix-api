@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
@@ -41,6 +43,41 @@ func (p page) inProject() bool { return p.project.ID != uuid.Nil }
 // may: whether p's caller holds permission in the project they work in, as the app's buttons ask it.
 func (p page) may(permission access.Permission) bool {
 	return p.caller.Access.Holds(p.project.ID, permission)
+}
+
+// lacking is why p's caller may not use what permission allows, «يحتاج صلاحية «...»», or "" while they hold it (redix-api #208 R7): what a gray
+// control and a tab opened without it say.
+func (p page) lacking(permission access.Permission) string {
+	if p.may(permission) {
+		return ""
+	}
+	return p.words.Of("permissions.needs") + " «" + p.words.Of("permissions."+web.Camel(string(permission))) + "»"
+}
+
+// refusal is why p's caller may not change what permission allows, "" while they may: the project finished, which only reads (AC-04.1), then
+// the permission they lack (redix-api #208 R7).
+func (p page) refusal(permission access.Permission) string {
+	if p.finished() {
+		return p.words.Of("projects.projectFinished")
+	}
+	return p.lacking(permission)
+}
+
+// inUse is the word key's text while used, why a thing in use may not be deleted, and "" while it is not.
+func inUse(p page, used bool, key string) string {
+	if !used {
+		return ""
+	}
+	return p.words.Of(key)
+}
+
+// gray is what a control carries while reason says why it may not be used: disabled, the reason in its title (redix-api #208 R1, R7); nothing
+// while reason is "". The one look of every control a permission or a finished project stops, which is drawn either way.
+func gray(reason string) templ.Attributes {
+	if reason == "" {
+		return templ.Attributes{}
+	}
+	return templ.Attributes{"disabled": true, "title": reason}
 }
 
 // location is the time zone of the project p's caller works in, as the project list answered it - Riyadh's with none chosen -, in which the web

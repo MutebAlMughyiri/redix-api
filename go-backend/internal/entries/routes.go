@@ -29,9 +29,9 @@ type Routes struct {
 	writer   changes.Writer
 }
 
-// Map routes the ledger. Recording and changing an entry ask only that the caller reads the project, since which table they may enter is the
-// table's to say; sending and describing need RecordEntries; deciding needs ApproveEntries; deleting follows the entry, DeleteEntries before
-// approval and RemoveApprovedEntries after it (redix-api #119).
+// Map routes the ledger, each action for whoever holds its own permission (redix-api #208 R3). Recording and changing an entry ask only that the
+// caller reads the project, since its kind says which of RecordEntries and RecordRevenue it needs; deleting follows the entry, DeleteEntries
+// before approval and RemoveApprovedEntries after it (redix-api #119).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	s := Routes{database: database, clock: clock, writer: changes.Writer{Database: database, Clock: clock}}
 	const project = "/projects/{projectId:guid}"
@@ -40,29 +40,28 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", project+"/entry-tables", reads(s.entryTables))
 	// Lists the item's tables the caller sees, in its sheet's order, each with its columns and how many approved entries it holds.
 	router.Handle("GET", project+"/items/{itemId:guid}/tables", reads(s.itemTables))
-	manage := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageStructure, handler) }
 	// Counts the tables that tick a column and the entries that hold a value in it; of one table alone when tableId names it.
-	router.Handle("GET", project+"/columns/{columnId:guid}/use", gate.Needs(access.ManageStructure, s.columnUse))
+	router.Handle("GET", project+"/columns/{columnId:guid}/use", gate.Needs(access.DeleteColumns, s.columnUse))
 	// Deletes a column from every table that ticks it, and its values from their entries.
-	router.Handle("DELETE", project+"/columns/{columnId:guid}", manage(s.deleteColumn))
+	router.Handle("DELETE", project+"/columns/{columnId:guid}", gate.Changes(access.DeleteColumns, s.deleteColumn))
 	// Changes a table: its name, its item, whether it is a contract, and the columns it ticks; a column unticked takes its values off the table's
 	// entries.
-	router.Handle("PUT", project+"/items/{itemId:guid}/tables/{tableId:guid}", manage(s.editTable))
+	router.Handle("PUT", project+"/items/{itemId:guid}/tables/{tableId:guid}", gate.Changes(access.EditTables, s.editTable))
 	// Lists the project's tables by category and item, in the report's order, finished ones included; one the caller does not see is listed only to
-	// whoever manages the project's people.
+	// whoever ticks tables (redix-api #208 R3).
 	router.Handle("GET", project+"/tables", reads(s.sightTables))
 	// Attaches an uploaded file to an entry as its invoice or receipt, beside any it already has.
-	router.Handle("POST", project+"/entries/{entryId:guid}/invoice", gate.Changes(access.RecordEntries, s.attach))
+	router.Handle("POST", project+"/entries/{entryId:guid}/invoice", gate.Changes(access.AttachInvoices, s.attach))
 	// Reads an item's report: its tables and their entries, as the item's sheet prints them.
-	router.Handle("GET", project+"/reports/items/{itemId:guid}", gate.Needs(access.SeeReports, s.itemReportRoute))
+	router.Handle("GET", project+"/reports/items/{itemId:guid}", gate.Needs(access.SeeItemReports, s.itemReportRoute))
 	// Reads one contract's report: its item's report holding that contract's table alone.
-	router.Handle("GET", project+"/reports/contracts/{contractId:guid}", gate.Needs(access.SeeReports, s.contractReportRoute))
+	router.Handle("GET", project+"/reports/contracts/{contractId:guid}", gate.Needs(access.SeeContractReports, s.contractReportRoute))
 	// Reads a page of the project's account history: accounts changed, transfers, entries approved or reversed, and checks. account keeps one
 	// account's lines, by one person's, text those holding it, and before, the last line's id, reads the next page.
-	router.Handle("GET", project+"/accounts/history", reads(s.accountHistory))
+	router.Handle("GET", project+"/accounts/history", gate.Needs(access.SeeAccountHistory, s.accountHistory))
 	// Reads a page of the project's approval history: every entry approved or rejected, by whom and when, a rejection with its reason. kind keeps one
 	// kind of entry, by one person's lines, text those holding it, and before, the last line's id, reads the next page.
-	router.Handle("GET", project+"/approvals/history", gate.Needs(access.ApproveEntries, s.approvalHistory))
+	router.Handle("GET", project+"/approvals/history", gate.Needs(access.SeeApprovalHistory, s.approvalHistory))
 	// Reads a page of the project's history: every action, newest first, each only for someone who may see its record. area keeps one kind of record,
 	// by one person's lines, text those holding it, and before, the last line's id, reads the next page.
 	router.Handle("GET", project+"/history", gate.Needs(access.SeeProjectHistory, s.projectHistory))
@@ -85,20 +84,20 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	// that many, after the entry before names, and attachable keeps those a file can still go on.
 	router.Handle("GET", project+"/entries", reads(s.list))
 	// Sends a draft or a rejected entry for approval, and answers it.
-	router.Handle("POST", project+"/entries/{entryId:guid}/submit", gate.Changes(access.RecordEntries, s.submit))
+	router.Handle("POST", project+"/entries/{entryId:guid}/submit", gate.Changes(access.SendEntries, s.submit))
 	// Changes an entry's description, even once it is approved.
-	router.Handle("PUT", project+"/entries/{entryId:guid}/description", gate.Changes(access.RecordEntries, s.describe))
+	router.Handle("PUT", project+"/entries/{entryId:guid}/description", gate.Changes(access.DescribeEntries, s.describe))
 	// Deletes an entry: one never approved goes with all it holds, and an approved one is removed softly and can be restored.
 	router.Handle("DELETE", project+"/entries/{entryId:guid}", gate.Changes(access.ReadProject, s.delete))
 	// Restores an approved entry that was removed, approved again with all it held.
-	router.Handle("POST", project+"/entries/{entryId:guid}/restore", gate.Changes(access.RemoveApprovedEntries, s.restore))
+	router.Handle("POST", project+"/entries/{entryId:guid}/restore", gate.Changes(access.RestoreEntries, s.restore))
 	// Lists the entries waiting for approval, oldest first, each with its file when it has one.
-	router.Handle("GET", project+"/entries/pending", gate.Needs(access.ApproveEntries, s.pending))
+	router.Handle("GET", project+"/entries/pending", gate.Needs(access.SeeApprovals, s.pending))
 	// Approves the entries named, each on its own. Each one that cannot be approved comes back by id with its reason, unknownEntry or
 	// entryNotPending.
 	router.Handle("POST", project+"/entries/approve", gate.Changes(access.ApproveEntries, s.approve))
 	// Rejects an entry with a reason; it returns to whoever entered it, to fix and send again.
-	router.Handle("POST", project+"/entries/{entryId:guid}/reject", gate.Changes(access.ApproveEntries, s.reject))
+	router.Handle("POST", project+"/entries/{entryId:guid}/reject", gate.Changes(access.RejectEntries, s.reject))
 }
 
 // entry is the route's entry when it is the project's, not removed and of a table caller sees (BR-33, redix-api #119,
@@ -319,8 +318,8 @@ func (s Routes) itemTables(w http.ResponseWriter, r *http.Request, caller access
 }
 
 // sightTables is the project's tables as «الجداول» ticks them (#106 R4, D8, D9), by category and item, in the order of the report, each item's in the
-// order its sheet prints them, finished ones included; one the caller does not see is listed only to someone who manages the people, who can then tick
-// it back (G2).
+// order its sheet prints them, finished ones included; one the caller does not see is listed only to someone who holds TickTables, who can then
+// tick it back (G2, redix-api #208 R3).
 func (s Routes) sightTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := SightTablesOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller.Access)
 	if err != nil {

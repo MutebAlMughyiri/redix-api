@@ -6,6 +6,7 @@ package web
 import (
 	"strconv"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -83,8 +84,8 @@ templ joinRequestsList(p page, shown joinsShown) {
 					<strong id={ "joinRequests.row." + joiner.ID.String() + ".title" }>{ joiner.DisplayName }</strong>
 					<p id={ "joinRequests.row." + joiner.ID.String() + ".subtitle" } class="hint lines">{ joinerText(joiner, shown.location) }</p>
 					<span id={ "joinRequests.row." + joiner.ID.String() + ".actions" } class="details-actions">
-						<button id={ "joinRequests.approve." + joiner.ID.String() } class="quiet-button" type="button" hx-get={ "/tab/joinRequest?request=" + joiner.ID.String() } hx-target="[id='web.content']">{ p.words.Of("permissionRequests.approve") }</button>
-						<button id={ "joinRequests.reject." + joiner.ID.String() } class="quiet-button" type="button" hx-get={ "/details/join-request/" + joiner.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.words.Of("permissionRequests.reject") }</button>
+						<button id={ "joinRequests.approve." + joiner.ID.String() } class="quiet-button" type="button" { gray(p.lacking(access.ApproveJoinRequests))... } hx-get={ "/tab/joinRequest?request=" + joiner.ID.String() } hx-target="[id='web.content']">{ p.words.Of("permissionRequests.approve") }</button>
+						<button id={ "joinRequests.reject." + joiner.ID.String() } class="quiet-button" type="button" { gray(p.lacking(access.RejectJoinRequests))... } hx-get={ "/details/join-request/" + joiner.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.words.Of("permissionRequests.reject") }</button>
 					</span>
 				</li>
 			}
@@ -108,12 +109,12 @@ templ joinRequestPage(p page, shown joinRequestShown) {
 		</div>
 		<div class="field">
 			<label id="joinRequest.roleName.label" for="joinRequest.roleName">{ p.words.Of("users.roleName") }</label>
-			<input id="joinRequest.roleName" name="roleName" maxlength={ strconv.Itoa(users.RoleNameMaxLength) } value={ shown.ticks.typed.RoleName }/>
+			<input id="joinRequest.roleName" name="roleName" maxlength={ strconv.Itoa(users.RoleNameMaxLength) } value={ shown.ticks.typed.RoleName } { gray(p.lacking(access.NameRoles))... }/>
 		</div>
 		@holdingTicks(p, "joinRequest", shown.ticks)
 		<span id="joinRequest.actions" class="details-actions">
-			<button id="joinRequest.approve" class="primary small" type="submit">{ p.words.Of("permissionRequests.approve") }</button>
-			<button id="joinRequest.reject" class="quiet-button" type="button" hx-get={ "/details/join-request/" + shown.joiner.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.words.Of("permissionRequests.reject") }</button>
+			<button id="joinRequest.approve" class="primary small" type="submit" { gray(p.lacking(access.ApproveJoinRequests))... }>{ p.words.Of("permissionRequests.approve") }</button>
+			<button id="joinRequest.reject" class="quiet-button" type="button" { gray(p.lacking(access.RejectJoinRequests))... } hx-get={ "/details/join-request/" + shown.joiner.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.words.Of("permissionRequests.reject") }</button>
 		</span>
 	</form>
 }

@@ -363,9 +363,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.latestReconciliationStmt, err = db.PrepareContext(ctx, latestReconciliation); err != nil {
 		return nil, fmt.Errorf("error preparing query LatestReconciliation: %w", err)
 	}
-	if q.managersOfStmt, err = db.PrepareContext(ctx, managersOf); err != nil {
-		return nil, fmt.Errorf("error preparing query ManagersOf: %w", err)
-	}
 	if q.managersOfPendingStmt, err = db.PrepareContext(ctx, managersOfPending); err != nil {
 		return nil, fmt.Errorf("error preparing query ManagersOfPending: %w", err)
 	}
@@ -1317,11 +1314,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing latestReconciliationStmt: %w", cerr)
 		}
 	}
-	if q.managersOfStmt != nil {
-		if cerr := q.managersOfStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing managersOfStmt: %w", cerr)
-		}
-	}
 	if q.managersOfPendingStmt != nil {
 		if cerr := q.managersOfPendingStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing managersOfPendingStmt: %w", cerr)
@@ -2109,7 +2101,6 @@ type Queries struct {
 	latestPeriodicReportStmt            *sql.Stmt
 	latestPermissionRequestOfStmt       *sql.Stmt
 	latestReconciliationStmt            *sql.Stmt
-	managersOfStmt                      *sql.Stmt
 	managersOfPendingStmt               *sql.Stmt
 	markReadStmt                        *sql.Stmt
 	membersStmt                         *sql.Stmt
@@ -2356,7 +2347,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		latestPeriodicReportStmt:            q.latestPeriodicReportStmt,
 		latestPermissionRequestOfStmt:       q.latestPermissionRequestOfStmt,
 		latestReconciliationStmt:            q.latestReconciliationStmt,
-		managersOfStmt:                      q.managersOfStmt,
 		managersOfPendingStmt:               q.managersOfPendingStmt,
 		markReadStmt:                        q.markReadStmt,
 		membersStmt:                         q.membersStmt,

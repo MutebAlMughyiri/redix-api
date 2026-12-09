@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
 )
@@ -19,7 +20,7 @@ templ methodsList(p page, shown methodsShown) {
 	<div class="view-head">
 		<h2 id="paymentMethods.title">{ p.words.Of("paymentMethods.title") }</h2>
 		<span id="paymentMethods.actions" class="head-actions">
-			<button id="paymentMethods.add" class="primary small" type="button" hx-get="/details/payment-method/new" hx-target="[id='web.details']" disabled?={ !p.mayKeepMethods() }>{ p.words.Of("paymentMethods.new") }</button>
+			<button id="paymentMethods.add" class="primary small" type="button" hx-get="/details/payment-method/new" hx-target="[id='web.details']" { gray(p.refusal(access.AddPaymentMethods))... }>{ p.words.Of("paymentMethods.new") }</button>
 		</span>
 	</div>
 	if len(shown.all) == 0 {
@@ -60,18 +61,16 @@ templ methodsBeside(p page, shown methodsShown) {
 }
 
 // methodPanel is a payment method in the details panel: the accounts it pays from, that it is disabled, why its change was refused; Rename,
-// Disable or Enable, and Delete asked first as the app's swipe asks it, to whoever manages the settings.
+// Disable or Enable, and Delete asked first as the app's swipe asks it, each gray with its reason without its own permission (redix-api #208 R1).
 templ methodPanel(p page, shown methodsShown, method settings.PaymentMethod, said said) {
 	@panelHead(p, "paymentMethod", method.Name) {
-		if p.mayKeepMethods() {
-			<button id="paymentMethods.rename" class="quiet-button" type="button" hx-get={ "/details/payment-method/" + method.ID.String() + "?asking=rename" } hx-target="[id='web.details']">{ p.words.Of("paymentMethods.rename") }</button>
-			if method.IsActive {
-				<button id="paymentMethods.disable" class="quiet-button" type="button" hx-post={ "/payment-method/" + method.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("paymentMethods.disable") }</button>
-			} else {
-				<button id="paymentMethods.enable" class="quiet-button" type="button" hx-post={ "/payment-method/" + method.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("paymentMethods.enable") }</button>
-			}
-			<button id="paymentMethods.delete" class="quiet-button" type="button" hx-get={ "/details/payment-method/" + method.ID.String() + "?asking=delete" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
+		<button id="paymentMethods.rename" class="quiet-button" type="button" { gray(p.refusal(access.EditPaymentMethods))... } hx-get={ "/details/payment-method/" + method.ID.String() + "?asking=rename" } hx-target="[id='web.details']">{ p.words.Of("paymentMethods.rename") }</button>
+		if method.IsActive {
+			<button id="paymentMethods.disable" class="quiet-button" type="button" { gray(p.refusal(access.DisablePaymentMethods))... } hx-post={ "/payment-method/" + method.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("paymentMethods.disable") }</button>
+		} else {
+			<button id="paymentMethods.enable" class="quiet-button" type="button" { gray(p.refusal(access.DisablePaymentMethods))... } hx-post={ "/payment-method/" + method.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("paymentMethods.enable") }</button>
 		}
+		<button id="paymentMethods.delete" class="quiet-button" type="button" { gray(p.refusal(access.DeletePaymentMethods))... } hx-get={ "/details/payment-method/" + method.ID.String() + "?asking=delete" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
 	}
 	<p id="paymentMethod.paysFrom" class="hint">{ shown.paysFromLine(p, method) }</p>
 	if !method.IsActive {

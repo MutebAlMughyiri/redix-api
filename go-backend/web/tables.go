@@ -15,6 +15,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
@@ -45,9 +46,26 @@ func (a tableAsked) path() string {
 	return "/table/" + a.item.ID.String() + "/" + a.table.ID.String()
 }
 
-// asksContract says whether the popup asks if the table is a contract: of an expense item's alone, for whoever keeps the settings (R24, D29).
-func (a tableAsked) asksContract(p page) bool {
-	return a.item.Type == structure.Expenses && p.mayKeepContracts()
+// saveNeeds is the permission the popup's Save asks: AddTables for a new table, EditTables for one kept (redix-api #208 R3).
+func (a tableAsked) saveNeeds() access.Permission {
+	if a.table.ID == uuid.Nil {
+		return access.AddTables
+	}
+	return access.EditTables
+}
+
+// asksContract says whether the popup asks if the table is a contract: of an expense item's alone (R24).
+func (a tableAsked) asksContract() bool {
+	return a.item.Type == structure.Expenses
+}
+
+// contractRefusal is why p's caller may not tick the table a contract or untick it, "" while they may: turning a table into one asks
+// AddContracts, changing a contract's EditContracts, as contracts.EditTable does (D29, redix-api #208 R1, R3).
+func (a tableAsked) contractRefusal(p page) string {
+	if a.table.Kind == structure.ContractTable {
+		return p.refusal(access.EditContracts)
+	}
+	return p.refusal(access.AddContracts)
 }
 
 // tableTyped is a table as its popup typed it, the item it moves to, uuid.Nil keeping its own, and the warnings of the values unticking takes (G1).
@@ -134,7 +152,7 @@ func (s site) tableAskedOf(w http.ResponseWriter, r *http.Request, p page) (tabl
 // tablePopup is a table's popup (GET /popup/table/{item}/{id}): New table (id new) or its Edit, drawn again as typed once its contract tick changes;
 // or, asking=delete, its deletion asked first. 404 as shaper and tableAskedOf say.
 func (s site) tablePopup(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r)
+	p, ok := s.shaper(w, r, access.SeeStructure)
 	if !ok {
 		return
 	}
@@ -169,13 +187,16 @@ func untickWarnings(c changes.Change, p page, asked tableAsked, typed tableTyped
 	return warnings, nil
 }
 
+// tableNeeds is the permission each of a table's actions asks (redix-api #208 R3); a contract's also asks its own, as contracts' rules check.
+var tableNeeds = map[string]access.Permission{"add": access.AddTables, "edit": access.EditTables, "delete": access.DeleteTables}
+
 // keepTable keeps New table (POST /table/{item}/new/add), its Edit (…/{id}/edit), a move to another item of its side, typed or dropped
 // (redix-api #200 R4, R5), or its deletion (…/{id}/delete). Each goes through the rule the app's route runs, in one change. It closes its popup, Items drawn
 // again beside it (the owner, 7 Dec 2026). An Edit unticking columns whose values some entries hold is asked first, once, with what it takes (G1).
 // Refused, the popup says why, as typed, Items drawn again beside it, so a chip dropped on another item's row goes back to its own (redix-api #200
 // R5). 404 for an action there is none of.
 func (s site) keepTable(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r)
+	p, ok := s.shaper(w, r, tableNeeds[r.PathValue("action")])
 	if !ok {
 		return
 	}
@@ -242,7 +263,7 @@ var errAskedFirst = errors.New("asked first")
 // reorderTables keeps the order a drag or Alt+Up and Alt+Down left an item's tables in, its chips on Items (POST /table/{item}/reorder), through
 // structure.ReorderTables (redix-api #174 D1), and draws Items again; refused, it says why above the lines.
 func (s site) reorderTables(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r)
+	p, ok := s.shaper(w, r, access.EditItems)
 	if !ok {
 		return
 	}

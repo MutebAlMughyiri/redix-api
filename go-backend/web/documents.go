@@ -92,14 +92,14 @@ func (s site) documentsTab(r *http.Request, p page) (templ.Component, error) {
 }
 
 // documentDetails is a document in the details panel, Remove asked first (asking=remove) as the app's swipe asks it, or Add document's form
-// (id new). 404 for a document the project does not hold, or Add document without ManageProject.
+// (id new). 403 without SeeDocuments; 404 for a document the project does not hold, or Add document without AddDocuments.
 func (s site) documentDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
+	p, ok := s.workingIn(w, r, "documents")
 	if !ok {
 		return
 	}
 	adding := r.PathValue("id") == "new"
-	if !p.inProject() || (adding && !p.mayManageProject()) {
+	if !p.inProject() || (adding && p.refusal(access.AddDocuments) != "") {
 		http.NotFound(w, r)
 		return
 	}
@@ -123,7 +123,7 @@ func (s site) documentDetails(w http.ResponseWriter, r *http.Request) {
 
 // addDocument keeps Add document (POST /document/new/add): the file the form sent under its name and group, through the rule the app's route
 // runs, and answers the new document's panel saying it was saved, Documents beside it; refused, the form says why in the app's words, as a form
-// with no file does. 403 without ManageProject; a finished project keeps nothing (AC-04.1).
+// with no file does. 403 without AddDocuments; a finished project keeps nothing (AC-04.1).
 func (s site) addDocument(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -133,7 +133,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.ManageProject) {
+	if !p.may(access.AddDocuments) {
 		forbidden(w)
 		return
 	}
@@ -166,7 +166,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request) {
 }
 
 // removeDocument takes a document off the list (POST /document/{id}/remove) through the rule the app's route runs, and answers the panel closed
-// with Documents beside it; refused, the panel says why. 403 without ManageProject; 404 for a document the project does not hold; a finished
+// with Documents beside it; refused, the panel says why. 403 without DeleteDocuments; 404 for a document the project does not hold; a finished
 // project changes nothing (AC-04.1).
 func (s site) removeDocument(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
@@ -177,7 +177,7 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.ManageProject) {
+	if !p.may(access.DeleteDocuments) {
 		forbidden(w)
 		return
 	}

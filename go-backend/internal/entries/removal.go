@@ -37,18 +37,23 @@ func Remove(c changes.Change, caller access.Caller, entryID uuid.UUID) error {
 	return Delete(c, entry)
 }
 
+// removedWith is the permission taking entry away asks: RemoveApprovedEntries for an approved one (redix-api #119), DeleteEntries for any other.
+func removedWith(entry store.Entry) access.Permission {
+	if entry.Status == ledger.Approved {
+		return access.RemoveApprovedEntries
+	}
+	return access.DeleteEntries
+}
+
 // refusalOfRemove is why caller may not take entry away, nil when they may: an approved one needs RemoveApprovedEntries (redix-api #119), any
 // other DeleteEntries and the entry's own rule allowing a change (BR-42). Remove refuses by it, and a row says by it whether it is removable,
 // for the web's panel to ask rather than decide again (findings row 376).
 func refusalOfRemove(entry store.Entry, caller access.Caller) error {
-	if entry.Status == ledger.Approved {
-		if !caller.Access.Holds(entry.ProjectID, access.RemoveApprovedEntries) {
-			return forbidden
-		}
-		return nil
-	}
-	if !caller.Access.Holds(entry.ProjectID, access.DeleteEntries) {
+	if !caller.Access.Holds(entry.ProjectID, removedWith(entry)) {
 		return forbidden
+	}
+	if entry.Status == ledger.Approved {
+		return nil
 	}
 	if status, code := refusalOfChange(entry, caller); code != "" {
 		return changes.Refuse(status, code)

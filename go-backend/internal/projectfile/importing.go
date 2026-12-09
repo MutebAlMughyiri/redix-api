@@ -30,15 +30,16 @@ type Routes struct {
 	writer   changes.Writer
 }
 
-// Map routes the export of a project's tables and the import of a project file, for whoever holds ManageProjectFiles, «ملفات المشروع» (D10,
-// redix-api #130 D2); a file that records rows also needs what recording them does (access.Access.LoadsProjectFiles, findings row 342).
+// Map routes the export of a project's tables, for whoever holds ExportProjectFile, and the import of a project file, for whoever holds
+// ImportProjectFile (D10, redix-api #130 D2, #208 R3); a file that records rows also needs what recording them does
+// (access.Access.LoadsProjectFiles, findings row 342).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	// Downloads the project's setup as a project file: its columns, categories, items and tables, accounts, payment methods and approved suppliers,
 	// and no entry or person.
-	router.Handle("GET", "/projects/{projectId:guid}/project-file/json", gate.Needs(access.ManageProjectFiles, s.export))
+	router.Handle("GET", "/projects/{projectId:guid}/project-file/json", gate.Needs(access.ExportProjectFile, s.export))
 	// Imports a project file into the project. With preview=true it answers what it would add and changes nothing.
-	router.Handle("POST", "/projects/{projectId:guid}/project-file", gate.Changes(access.ManageProjectFiles, s.load))
+	router.Handle("POST", "/projects/{projectId:guid}/project-file", gate.Changes(access.ImportProjectFile, s.load))
 }
 
 // Owner is whose rule refused a part of a project file, which says whose words the app shows for its code (D14).

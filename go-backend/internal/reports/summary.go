@@ -34,16 +34,17 @@ type Routes struct {
 	typst    statement.Typst
 }
 
-// Map routes the summary, for whoever reads the project, and the periodic reports: read by whoever holds SeeReports, issued by whoever holds
-// GenerateReports (redix-api #131 D2).
+// Map routes the summary, for whoever holds SeeSummary, and the periodic reports: read by whoever holds SeeReports, issued by whoever holds
+// GenerateReports (redix-api #131 D2), every report's files for whoever holds DownloadReports and the VAT statement for whoever holds
+// DownloadVatStatement (#208 R3).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, links attachments.Links, typst statement.Typst) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, links: links, typst: typst}
 	const project = "/projects/{projectId:guid}"
 	const reports = project + "/periodic-reports"
-	files := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.GenerateReports, handler) }
+	files := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.DownloadReports, handler) }
 	// Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its
 	// items'.
-	router.Handle("GET", "/projects/{projectId:guid}/summary", gate.Needs(access.ReadProject, s.summary))
+	router.Handle("GET", "/projects/{projectId:guid}/summary", gate.Needs(access.SeeSummary, s.summary))
 	// Lists the periodic reports issued, newest first.
 	router.Handle("GET", reports, gate.Needs(access.SeeReports, access.Whole(s.periodicReports)))
 	// Answers the number the next periodic report takes, and what waits for approval.
@@ -65,7 +66,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	// Downloads one contract's report as a PDF.
 	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/pdf", files(s.contractFile(true)))
 	// Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.
-	router.Handle("GET", project+"/vat-statement/xlsx", files(access.Whole(s.vatWorkbook)))
+	router.Handle("GET", project+"/vat-statement/xlsx", gate.Needs(access.DownloadVatStatement, access.Whole(s.vatWorkbook)))
 }
 
 // Waiting is what waits for approval, as two figures (WaitingFigures, findings row 147): expenses, which lower the surplus once approved, and

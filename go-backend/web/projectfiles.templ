@@ -6,6 +6,7 @@ package web
 import (
 	"strconv"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/archive"
 )
 
@@ -19,7 +20,7 @@ templ loadFileView(p page, answer loaded) {
 		<p id="loadFile.what" class="hint">{ p.words.Of("projects.loadFileWhat") }</p>
 		<div class="field">
 			<label id="loadFile.file.label" for="loadFile.file">{ p.words.Of("documents.file") }</label>
-			<input id="loadFile.file" name="file" type="file" accept=".json" disabled?={ !p.mayBringIn() }/>
+			<input id="loadFile.file" name="file" type="file" accept=".json" { gray(p.refusal(access.ImportProjectFile))... }/>
 		</div>
 		if p.finished() {
 			<p id="loadFile.gray" class="hint">{ p.words.Of("projects.loadFile.projectFinished") }</p>
@@ -71,7 +72,7 @@ templ retrieveView(p page, answer retrieved) {
 	<form id="retrieve.form" class="page-form" hx-post="/retrieve/preview" hx-encoding="multipart/form-data" hx-target="[id='retrieve.answer']" hx-trigger="change">
 		<div class="field">
 			<label id="retrieve.file.label" for="retrieve.file">{ p.words.Of("documents.file") }</label>
-			<input id="retrieve.file" name="file" type="file" accept=".json" disabled?={ !p.mayBringIn() }/>
+			<input id="retrieve.file" name="file" type="file" accept=".json" { gray(p.refusal(access.RetrieveProject))... }/>
 		</div>
 		if p.finished() {
 			<p id="retrieve.gray" class="hint">{ p.words.Of("projects.retrieve.projectFinished") }</p>

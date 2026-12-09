@@ -90,10 +90,11 @@ func (a accountsShown) accountOf(accountID uuid.UUID) (accounts.View, bool) {
 	return accounts.View{}, false
 }
 
-// accountDetails is an account in the details panel: its type, custodian, balance and last count, with Disable or Enable and Delete for whoever
-// manages the project's settings, Delete asked first and gray with its reason for an account in use (redix-api #168). 404 for one not in the list.
+// accountDetails is an account in the details panel: its type, custodian, balance and last count, with Disable or Enable and Delete, each gray
+// without its permission (redix-api #208 R1), Delete asked first and gray with its reason for an account in use (#168). 404 for one not in the
+// list.
 func (s site) accountDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
+	p, ok := s.workingIn(w, r, "accounts")
 	if !ok {
 		return
 	}
@@ -108,40 +109,43 @@ func (s site) accountDetails(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if r.URL.Query().Get("asking") == "edit" && p.mayKeepAccounts() {
+	if r.URL.Query().Get("asking") == "edit" && p.refusal(access.EditAccounts) == "" {
 		s.accountFormOf(w, r, p, account, accountTyped{name: account.Name, kind: account.Type.Name(), custodian: custodianOf(account)}, "")
 		return
 	}
 	draw(w, r, http.StatusOK, accountPanel(p, shown, account, said{asking: r.URL.Query().Get("asking")}))
 }
 
-// accountActions are an account's actions in the details panel, each the rule the app's route runs.
-var accountActions = map[string]func(c changes.Change, accountID uuid.UUID) error{
-	"disable": func(c changes.Change, accountID uuid.UUID) error { return accounts.Activate(c, accountID, false) },
-	"enable":  func(c changes.Change, accountID uuid.UUID) error { return accounts.Activate(c, accountID, true) },
-	"delete":  accounts.Delete,
+// accountActions are an account's actions in the details panel, each the rule the app's route runs and the permission its gate asks.
+var accountActions = map[string]struct {
+	needs access.Permission
+	act   func(c changes.Change, accountID uuid.UUID) error
+}{
+	"disable": {access.DisableAccounts, func(c changes.Change, accountID uuid.UUID) error { return accounts.Activate(c, accountID, false) }},
+	"enable":  {access.DisableAccounts, func(c changes.Change, accountID uuid.UUID) error { return accounts.Activate(c, accountID, true) }},
+	"delete":  {access.DeleteAccounts, accounts.Delete},
 }
 
 // accountAction disables, enables or deletes the account the path names, through the rule the app's route runs, behind its gate - 403 without
-// ManageSettings - in one change: the panel again saying what it did or why not, the account's row beside it; a deleted account leaves the
+// the action's permission - in one change: the panel again saying what it did or why not, the account's row beside it; a deleted account leaves the
 // list. A finished project changes nothing (AC-04.1); 404 for an action there is none of.
 func (s site) accountAction(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return
 	}
-	act, known := accountActions[r.PathValue("action")]
+	action, known := accountActions[r.PathValue("action")]
 	if !p.inProject() || !known {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.ManageSettings) {
+	if !p.may(action.needs) {
 		forbidden(w)
 		return
 	}
 	accountID, _ := uuid.Parse(r.PathValue("id"))
 	shown := said{}
-	err := s.change(r, p, func(c changes.Change) error { return act(c, accountID) })
+	err := s.change(r, p, func(c changes.Change) error { return action.act(c, accountID) })
 	var refused changes.Refusal
 	if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
 		http.NotFound(w, r)
@@ -178,9 +182,6 @@ func (a accountsShown) accountFilter(p page, shown history) filter {
 	}
 	return all
 }
-
-// mayKeepAccounts says whether p's caller may change the project's accounts: ManageSettings, in a project not finished.
-func (p page) mayKeepAccounts() bool { return !p.finished() && p.may(access.ManageSettings) }
 
 // accountTyped is New account's or Edit's form as typed: the name, the type - bank or cashCustody, chosen only for a new one - and who holds it.
 type accountTyped struct {
@@ -219,13 +220,13 @@ func (s site) accountFormOf(w http.ResponseWriter, r *http.Request, p page, edit
 	draw(w, r, http.StatusOK, accountForm(p, editing, typed, members, refusal))
 }
 
-// newAccountForm is New account in the details panel, for whoever manages the project's settings (UC-015, redix-api #168).
+// newAccountForm is New account in the details panel, for whoever adds accounts (UC-015, redix-api #168, #208 R3).
 func (s site) newAccountForm(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return
 	}
-	if !p.inProject() || !p.mayKeepAccounts() {
+	if !p.inProject() || p.refusal(access.AddAccounts) != "" {
 		http.NotFound(w, r)
 		return
 	}
@@ -234,7 +235,7 @@ func (s site) newAccountForm(w http.ResponseWriter, r *http.Request) {
 
 // keepAccount keeps the form posted: a new account through accounts.Add, or the account the path names through accounts.Edit - the rules the
 // app's routes run - in one change. Kept, the panel shows the account and the list beside it holds it; refused, the form again says why in the
-// app's words. 403 without ManageSettings; a finished project keeps nothing (AC-04.1).
+// app's words. 403 without AddAccounts for a new one or EditAccounts for one kept; a finished project keeps nothing (AC-04.1).
 func (s site) keepAccount(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -242,10 +243,6 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	if !p.inProject() || r.ParseForm() != nil {
 		http.NotFound(w, r)
-		return
-	}
-	if !p.may(access.ManageSettings) {
-		forbidden(w)
 		return
 	}
 	shown, err := s.accountsOf(r.Context(), p)
@@ -261,6 +258,14 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
+	}
+	needs := access.AddAccounts
+	if editing.ID != uuid.Nil {
+		needs = access.EditAccounts
+	}
+	if !p.may(needs) {
+		forbidden(w)
+		return
 	}
 	accountID := editing.ID
 	err = s.change(r, p, func(c changes.Change) error {

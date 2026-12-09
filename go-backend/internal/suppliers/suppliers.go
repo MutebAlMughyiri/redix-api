@@ -27,7 +27,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Where a supplier stands (SupplierStatus): anyone may pick an approved one; one added from the field waits for whoever keeps the settings.
+// Where a supplier stands (SupplierStatus): anyone may pick an approved one; one added from the field waits for whoever approves suppliers.
 const (
 	approved int64 = iota
 	pendingApproval
@@ -58,25 +58,24 @@ type Routes struct {
 	writer   changes.Writer
 }
 
-// Map routes the register: reading and searching it for whoever reads the project, adding to it for whoever holds AddSupplier, and changing it
-// for whoever holds ManageSettings, in a project not finished (AC-04.1).
+// Map routes the register, each action for whoever holds its own permission (redix-api #208 R3), a change in a project not finished (AC-04.1);
+// searching it for whoever reads the project, as Add entry's picker does.
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	const suppliers = "/projects/{projectId:guid}/suppliers"
-	keeps := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageSettings, handler) }
 	// Lists the project's suppliers by name, disabled ones included.
-	router.Handle("GET", suppliers, gate.Needs(access.ReadProject, s.list))
+	router.Handle("GET", suppliers, gate.Needs(access.SeeSuppliers, s.list))
 	// Finds the suppliers the caller's entry may pick whose name or VAT number holds text, at most twenty, those on most of the caller's purchases
 	// first. Fewer than three letters narrow nothing.
 	router.Handle("GET", suppliers+"/search", gate.Needs(access.ReadProject, s.search))
 	// Adds a supplier to the project.
 	router.Handle("POST", suppliers, gate.Changes(access.AddSupplier, s.add))
 	// Changes a supplier's name, VAT number and mobile.
-	router.Handle("PUT", suppliers+"/{supplierId:guid}", keeps(s.edit))
+	router.Handle("PUT", suppliers+"/{supplierId:guid}", gate.Changes(access.EditSuppliers, s.edit))
 	// Disables a supplier: it leaves entry and stays in the reports; the general cash supplier cannot be disabled.
-	router.Handle("POST", suppliers+"/{supplierId:guid}/disable", keeps(s.activate(false)))
+	router.Handle("POST", suppliers+"/{supplierId:guid}/disable", gate.Changes(access.DisableSuppliers, s.activate(false)))
 	// Enables a disabled supplier again.
-	router.Handle("POST", suppliers+"/{supplierId:guid}/enable", keeps(s.activate(true)))
+	router.Handle("POST", suppliers+"/{supplierId:guid}/enable", gate.Changes(access.DisableSuppliers, s.activate(true)))
 }
 
 // View is a supplier as the app shows it (SupplierView); timesUsed counts the caller's purchases naming it, in a search.
@@ -127,11 +126,11 @@ func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Vi
 	return views, nil
 }
 
-// Pending says whether the supplier waits for whoever keeps the settings: added from the field, until the first expense on it is approved.
+// Pending says whether the supplier waits for whoever approves suppliers: added from the field, until the first expense on it is approved.
 func (v View) Pending() bool { return int64(v.Status) == pendingApproval }
 
 // search is what the caller's entry may pick (AC-43.1): the active suppliers that are approved, that they added, or any waiting one for whoever
-// keeps the settings, whose name - read as spelling reads it - or VAT number holds text; those on most of the caller's purchases first, then by
+// approves suppliers, whose name - read as spelling reads it - or VAT number holds text; those on most of the caller's purchases first, then by
 // name, at most twenty. Fewer than three letters narrow nothing down.
 func (s Routes) search(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := Search(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query().Get("text"))
@@ -143,10 +142,10 @@ func (s Routes) search(w http.ResponseWriter, r *http.Request, caller access.Cal
 }
 
 // offered says whether a supplier, active or not, of status, added by addedBy, may be named in a purchase by actor (BR-19): one approved, one they
-// added themselves, or any while they keep the settings, who approve them. The one owner of the rule Search offers by and a purchase is
+// added themselves, or any while they hold ApproveSuppliers (redix-api #208 D9). The one owner of the rule Search offers by and a purchase is
 // recorded by (findings row 356).
-func offered(isActive bool, status int64, addedBy, actor uuid.UUID, keepsSettings bool) bool {
-	return isActive && (status == approved || addedBy == actor || keepsSettings)
+func offered(isActive bool, status int64, addedBy, actor uuid.UUID, approves bool) bool {
+	return isActive && (status == approved || addedBy == actor || approves)
 }
 
 // MayName says whether actor, with the permissions in held, may name the supplier supplierID in a purchase of projectID, as Search offers it (BR-19);
@@ -159,7 +158,7 @@ func MayName(ctx context.Context, read *store.Queries, projectID, supplierID, ac
 	if err != nil {
 		return false, err
 	}
-	return offered(supplier.IsActive, supplier.Status, supplier.CreatedByUserID, actor, held.Holds(projectID, access.ManageSettings)), nil
+	return offered(supplier.IsActive, supplier.Status, supplier.CreatedByUserID, actor, held.Holds(projectID, access.ApproveSuppliers)), nil
 }
 
 // Search is the suppliers caller may name in projectID's purchase whose name or VAT number holds text, as search answers them: the rule both
@@ -169,13 +168,13 @@ func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 	if err != nil {
 		return nil, err
 	}
-	keepsSettings := caller.Access.Holds(projectID, access.ManageSettings)
+	approves := caller.Access.Holds(projectID, access.ApproveSuppliers)
 	typed := strings.TrimSpace(text)
 	normalized := strings.ToLower(spelling.Normalize(typed))
 	narrowsNothing := utf8.RuneCountInString(normalized) < searchMinLength
 	var found []store.SuppliersOfRow
 	for _, row := range rows {
-		mayName := offered(row.IsActive, row.Status, row.CreatedByUserID, caller.UserID, keepsSettings)
+		mayName := offered(row.IsActive, row.Status, row.CreatedByUserID, caller.UserID, approves)
 		holds := narrowsNothing || strings.Contains(strings.ToLower(row.NormalizedName), normalized) || strings.Contains(row.VatNumber, typed)
 		if mayName && holds {
 			found = append(found, row)
@@ -233,14 +232,14 @@ func typedInto(supplier store.Supplier, typed Request) store.Supplier {
 // IsApproved says whether a supplier of status is in its project's register, approved.
 func IsApproved(status int64) bool { return status == approved }
 
-// Add adds a supplier to the change's project, approved for whoever keeps the settings and otherwise waiting for approval (FR-44), refused
+// Add adds a supplier to the change's project, approved for whoever holds ApproveSuppliers and otherwise waiting for approval (FR-44, #208 D9), refused
 // as refusalOf says: the one way a supplier is added, by hand or by a project file's load.
 func Add(c changes.Change, request Request) (store.Supplier, error) {
 	if err := refusalOf(request); err != nil {
 		return store.Supplier{}, err
 	}
 	supplier := store.Supplier{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Status: pendingApproval, IsActive: true, CreatedByUserID: c.Actor}
-	if c.Access.Holds(c.ProjectID, access.ManageSettings) {
+	if c.Access.Holds(c.ProjectID, access.ApproveSuppliers) {
 		supplier.Status = approved
 	}
 	supplier = typedInto(supplier, request)

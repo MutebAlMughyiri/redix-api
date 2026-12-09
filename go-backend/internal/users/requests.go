@@ -26,8 +26,8 @@ import (
 )
 
 // A permission request (redix-api #112): a person asks, from صلاحياتي, for permissions given and taken away in a project, with a reason; whoever
-// manages its users approves it, applying it as ticking does, or rejects it with a reason. One waits per person per project: a new one replaces it
-// (D3).
+// approves permission requests approves it, applying it as ticking does, or rejects it with a reason. One waits per person per project: a new
+// one replaces it (D3).
 
 // requestStatus is where a request stands, as lk_permission_request_status numbers it.
 type requestStatus int64
@@ -109,16 +109,16 @@ func (u Routes) mapRequests(router *web.Router, gate *access.Gate) {
 	const requests = "/projects/{projectId:guid}/permission-requests"
 	// Reads the caller's latest permission request in the project, waiting or decided, as a list of one; empty when they never asked.
 	router.Handle("GET", requests+"/mine", gate.Needs(access.ReadProject, u.myRequest))
-	// Asks for permissions in the project, replacing the caller's waiting request, and tells whoever manages the project's people.
+	// Asks for permissions in the project, replacing the caller's waiting request, and tells whoever approves permission requests.
 	router.Handle("POST", requests, gate.Needs(access.ReadProject, u.ask))
 	// Withdraws the caller's waiting permission request.
 	router.Handle("DELETE", requests+"/mine", gate.Needs(access.ReadProject, u.withdraw))
 	// Lists the permission requests waiting in the project, oldest first, each with who asked.
-	router.Handle("GET", requests, gate.Needs(access.ManageUsers, u.waitingRequests))
+	router.Handle("GET", requests, gate.Needs(access.SeePermissionRequests, u.waitingRequests))
 	// Approves a waiting permission request, giving what it asks; the project keeps at least one manager of its people.
-	router.Handle("POST", requests+"/{requestId:guid}/approve", gate.Needs(access.ManageUsers, u.approve))
+	router.Handle("POST", requests+"/{requestId:guid}/approve", gate.Needs(access.ApprovePermissionRequests, u.approve))
 	// Rejects a waiting permission request with a reason, changing no permission; the person who asked is told.
-	router.Handle("POST", requests+"/{requestId:guid}/reject", gate.Needs(access.ManageUsers, u.reject))
+	router.Handle("POST", requests+"/{requestId:guid}/reject", gate.Needs(access.RejectPermissionRequests, u.reject))
 }
 
 // myRequest is the person's latest request in the project, waiting or decided, as a list of one; empty when they never asked (#112 R1).
@@ -156,7 +156,7 @@ type askRequest struct {
 	Reason string   `json:"reason"`
 }
 
-// ask keeps the person's request, replacing the one waiting (D3), and tells whoever manages the project's users (R6). It asks only for what
+// ask keeps the person's request, replacing the one waiting (D3), and tells whoever approves permission requests (R6). It asks only for what
 // changes something (R10): nothingAsked for nothing, invalidPermission for a name no project permission has or for ReadProject, being in the
 // project; alreadyHeld for a permission to give they hold, notHeld for one to take they lack; reasonRequired without a reason (R8).
 func (u Routes) ask(w http.ResponseWriter, r *http.Request, caller access.Caller) {
@@ -202,7 +202,8 @@ func Ask(c changes.Change, gives, takes []string, reason string) (RequestView, e
 	if err := made.record(history.Create, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, After: requestFields(row)}); err != nil {
 		return RequestView{}, err
 	}
-	if err := notifications.TellManagers(c.Ctx, c.Q, c.ProjectID, notifications.PermissionRequested, c.Now); err != nil {
+	err := notifications.TellHolders(c.Ctx, c.Q, c.ProjectID, access.ApprovePermissionRequests, notifications.PermissionRequested, c.Now)
+	if err != nil {
 		return RequestView{}, err
 	}
 	return viewOfRequest(row, "")

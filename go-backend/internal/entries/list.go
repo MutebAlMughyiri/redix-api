@@ -102,12 +102,17 @@ func startOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, quer
 }
 
 // rowsOf is the entries from after keep keeps of those caller sees, as the lists show them and show keeps, newest
-// first: read a batch at a time with that batch's facts, until take are kept, every one when take is 0 (#87).
+// first: read a batch at a time with that batch's facts, until take are kept, every one when take is 0 (#87). A list holds the caller's own
+// entries, and others' only for whoever holds SeeOthersEntries (redix-api #208 D10).
 func rowsOf(ctx context.Context, read *store.Queries, after store.EntriesBeforeParams, caller access.Caller, keep func(store.Entry, facts) bool, show func(Row) bool, take int) ([]Row, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: after.ProjectID, Access: caller.Access}
 	known, err := sharedFactsOf(c)
 	if err != nil {
 		return nil, err
+	}
+	seesOthers := caller.Access.Holds(after.ProjectID, access.SeeOthersEntries)
+	listed := func(entry store.Entry, f facts) bool {
+		return (seesOthers || entry.CreatedByUserID == caller.UserID) && keep(entry, f)
 	}
 	var views []Row
 	after.Take = entryBatch
@@ -120,7 +125,7 @@ func rowsOf(ctx context.Context, read *store.Queries, after store.EntriesBeforeP
 			return views, err
 		}
 		after.CreatedAt, after.Number, after.Take = batch[len(batch)-1].CreatedAt, batch[len(batch)-1].Number, entryBatch
-		rows, err := known.rowsAmong(c, caller, batch, keep)
+		rows, err := known.rowsAmong(c, caller, batch, listed)
 		if err != nil {
 			return nil, err
 		}
@@ -161,7 +166,8 @@ func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store
 			continue
 		}
 		view := f.row(entry, caller.UserID)
-		view.ChangeRefusal, view.Removable = changeRefusal(entry, caller, finished), refusalOfRemove(entry, caller) == nil
+		view.ChangeRefusal, view.RemovedWith = changeRefusal(entry, caller, finished), removedWith(entry)
+		view.Removable = refusalOfRemove(entry, caller) == nil
 		for _, file := range f.files[entry.ID] {
 			view.Files = append(view.Files, File{Role: named{file.Role, roles}.Name(), Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
 		}

@@ -20,8 +20,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// A join request (UC-075, redix-api #202): a signed-in person asks to join an existing project by its UUID; whoever manages its users lets them
-// in holding what New user ticks (D2, G2), or rejects the request with a reason. One waits per person per project, a new one replacing it (R12);
+// A join request (UC-075, redix-api #202): a signed-in person asks to join an existing project by its UUID; whoever approves join requests lets
+// them in holding what New user ticks (D2, G2), or rejects the request with a reason. One waits per person per project, a new one replacing it (R12);
 // its statuses are a permission request's.
 
 // JoinRequestView is a join request as the person who asked follows it: the UUID they typed and where it stands, naming no project (D4).
@@ -57,7 +57,7 @@ func joinFields(row store.JoinRequest) map[string]any {
 // mapJoins routes the join requests: the person's own, open to any session since they hold nothing in the project yet, and the managers' list
 // and decisions. A finished project takes them, its records staying readable (G1).
 func (u Routes) mapJoins(router *web.Router, gate *access.Gate) {
-	// Asks to join the project whose UUID is sent, replacing the caller's request waiting there, and tells whoever manages its users.
+	// Asks to join the project whose UUID is sent, replacing the caller's request waiting there, and tells whoever approves join requests.
 	router.Handle("POST", "/join-requests", gate.SignedIn(u.askToJoin))
 	// Lists the caller's join requests waiting or rejected, newest first, each naming no project.
 	router.Handle("GET", "/join-requests/mine", gate.SignedIn(u.myJoinRequests))
@@ -65,11 +65,11 @@ func (u Routes) mapJoins(router *web.Router, gate *access.Gate) {
 	router.Handle("DELETE", "/join-requests/{requestId:guid}", gate.SignedIn(u.removeJoinRequest))
 	const joins = "/projects/{projectId:guid}/join-requests"
 	// Lists the join requests waiting in the project, oldest first, each with who asks.
-	router.Handle("GET", joins, gate.Needs(access.ManageUsers, u.waitingJoins))
+	router.Handle("GET", joins, gate.Needs(access.SeeJoinRequests, u.waitingJoins))
 	// Lets in the person whose join request waits, holding ReadProject and the permissions, tables and role name ticked; the person is told.
-	router.Handle("POST", joins+"/{requestId:guid}/approve", gate.Needs(access.ManageUsers, u.approveJoin))
+	router.Handle("POST", joins+"/{requestId:guid}/approve", gate.Needs(access.ApproveJoinRequests, u.approveJoin))
 	// Rejects a waiting join request with a reason; the person is told, naming no project.
-	router.Handle("POST", joins+"/{requestId:guid}/reject", gate.Needs(access.ManageUsers, u.rejectJoin))
+	router.Handle("POST", joins+"/{requestId:guid}/reject", gate.Needs(access.RejectJoinRequests, u.rejectJoin))
 }
 
 // askToJoinRequest is the UUID a person typed or pasted.
@@ -93,7 +93,7 @@ func (u Routes) askToJoin(w http.ResponseWriter, r *http.Request, caller access.
 }
 
 // AskToJoin keeps the change's actor's request to join the project whose UUID they typed, replacing their request waiting there (R12), and tells
-// whoever manages its users (R14), as askToJoin does: the rule both doors call, the app's route and the web's Access existing project. Refused
+// whoever approves join requests (R14), as askToJoin does: the rule both doors call, the app's route and the web's Access existing project. Refused
 // with invalidProjectId (400); noSuchProject (404) alike for a UUID naming no project, one waiting for the admin and a rejected one, so a UUID
 // tells nothing of what is behind it (R10); alreadyInProject (409) for someone in it, active or not (R11); adminNotAdded (403) for the admin, who
 // holds no project (BR-29). It is the request kept.
@@ -128,7 +128,7 @@ func AskToJoin(c changes.Change, typed string) (JoinRequestView, error) {
 	if err := made.record(history.Create, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: projectID, After: joinFields(row)}); err != nil {
 		return JoinRequestView{}, err
 	}
-	if err := notifications.TellManagers(c.Ctx, c.Q, projectID, notifications.JoinRequested, c.Now); err != nil {
+	if err := notifications.TellHolders(c.Ctx, c.Q, projectID, access.ApproveJoinRequests, notifications.JoinRequested, c.Now); err != nil {
 		return JoinRequestView{}, err
 	}
 	return viewOfJoin(row), nil

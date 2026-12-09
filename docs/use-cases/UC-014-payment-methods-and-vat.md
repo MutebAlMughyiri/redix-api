@@ -3,7 +3,7 @@
 # UC-014: Manage payment methods
 
 **What it is for:** keeping the list of payment methods entries choose from (FR-40).
-**Who uses it:** whoever holds `ManageSettings` in the project, which is Finance. Everyone with access reads them.
+**Who uses it:** whoever holds the Payment methods group's permissions in the project, each change its own (redix-api #208 R3). Everyone with access reads them.
 **Issue:** redix-api #32; the app side is redix-app #33.
 
 ## How it fits together
@@ -20,11 +20,11 @@ A project has no VAT rate of its own anymore. REDIX stores no VAT: the VAT state
 | --- | --- | --- |
 | `GET /projects/{projectId}/payment-methods` | `ReadProject` | `200` every method in order, disabled ones too, as `{ id, name, isActive, accountIds }` |
 | `GET /projects/{projectId}/payment-methods/offered` | `ReadProject` | `200` what an entry may choose: the active ones |
-| `POST /projects/{projectId}/payment-methods` with `{ name, accountIds }` | `ManageSettings` | `200`; `400` `invalidName`, `paysFromNothing` for an empty list, `unknownAccount` for an account the project does not hold. With no `accountIds` it pays from every account |
-| `PUT /projects/{projectId}/payment-methods/{id}` with `{ name, accountIds }` | `ManageSettings` | `200`; `400` `invalidName`, `paysFromNothing`, `unknownAccount`; `404`. With no `accountIds` what it pays from stays |
-| `POST /projects/{projectId}/payment-methods/{id}/disable` | `ManageSettings` | `200`; `404` |
-| `POST /projects/{projectId}/payment-methods/{id}/enable` | `ManageSettings` | `200`; `404` |
-| `DELETE /projects/{projectId}/payment-methods/{id}` | `ManageSettings` | `200`; `409` `paymentMethodUsed` when an expense was paid with it; `404` |
+| `POST /projects/{projectId}/payment-methods` with `{ name, accountIds }` | `AddPaymentMethods` | `200`; `400` `invalidName`, `paysFromNothing` for an empty list, `unknownAccount` for an account the project does not hold. With no `accountIds` it pays from every account |
+| `PUT /projects/{projectId}/payment-methods/{id}` with `{ name, accountIds }` | `EditPaymentMethods` | `200`; `400` `invalidName`, `paysFromNothing`, `unknownAccount`; `404`. With no `accountIds` what it pays from stays |
+| `POST /projects/{projectId}/payment-methods/{id}/disable` | `DisablePaymentMethods` | `200`; `404` |
+| `POST /projects/{projectId}/payment-methods/{id}/enable` | `DisablePaymentMethods` | `200`; `404` |
+| `DELETE /projects/{projectId}/payment-methods/{id}` | `DeletePaymentMethods` | `200`; `409` `paymentMethodUsed` when an expense was paid with it; `404` |
 
 Every change also answers `409` `projectFinished` in a finished project.
 
@@ -47,7 +47,7 @@ Every change also answers `409` `projectFinished` in a finished project.
 | A method no expense was paid with is deleted; one an expense was paid with is refused and stays, to be disabled instead | `settings.Routes.delete` | `ManagePaymentMethodsTest.financeDeletesAMethodNoExpenseWasPaidWith`, `ManagePaymentMethodsTest.aMethodAnExpenseWasPaidWithIsNotDeleted` |
 | One project's methods change no other (BR-33) | `access.Gate.Needs` | `ManagePaymentMethodsTest.aChangeInOneProjectLeavesTheTemplateAndOtherProjectsAlone`, `ManagePaymentMethodsTest.aRouteOfOneProjectNeverReachesAnothersMethods` |
 | One project's route never reaches another's methods (BR-33) | `settings.Routes.change`, `PermissionHandler` | `ManagePaymentMethodsTest.aChangeInOneProjectLeavesTheTemplateAndOtherProjectsAlone`, `ManagePaymentMethodsTest.aRouteOfOneProjectNeverReachesAnothersMethods` |
-| Everyone with access reads; only Finance changes | `access.ManageSettings` | `ManagePaymentMethodsTest.everyoneWithAccessReadsMethodsAndOnlyFinanceChangesThem` |
+| Everyone with access reads; each change needs its own permission | `settings.Map` | `ManagePaymentMethodsTest.everyoneWithAccessReadsMethodsAndOnlyFinanceChangesThem` |
 | A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `ManagePaymentMethodsTest.aFinishedProjectRefusesEveryChangeAndStaysReadable` |
 | A method added after a delete goes last, and no two methods share a place | `settings.Routes.add` | `ManagePaymentMethodsTest.aMethodAddedAfterADeleteGoesLastAndNoTwoMethodsShareAPlace` |
 | A method pays from the accounts its dialog ticks, and a change to them is the method's History line (redix-app #109 R3) | `settings.setPaysFrom` | `settings_test.ManagePaymentMethodsTest.aMethodPaysFromTheAccountsItsDialogTicks |
@@ -57,13 +57,13 @@ Every change also answers `409` `projectFinished` in a finished project.
 
 ## On the web: Payment methods (redix-api #174)
 
-The web's Payment methods is the app's screen in the shell, its item in the side menu for whoever manages the project's settings: New payment method, gray in a finished project; then each method, quiet while disabled, the accounts it pays from, and that it is disabled, from `settings.MethodsOf`, the function `GET …/payment-methods` answers, with the accounts from `accounts.ListOf`. A row opens the method in the details panel with Rename, Disable or Enable, and Delete asked first as the app's swipe asks. New payment method and Rename ask the name and tick the active accounts it pays from, every one for a new method, as the app's dialog does. Each keeps through the rule the app's route runs: `settings.CreatePaymentMethod`, `RenamePaymentMethod`, `ActivatePaymentMethod`, `DeletePaymentMethod`, run through the shared changes.Writer. Its pages are in `go-backend/web` (`methods.go`, `methods.templ`).
+The web's Payment methods is the app's screen in the shell, its item in the side menu, gray without seePaymentMethods: New payment method, gray in a finished project; then each method, quiet while disabled, the accounts it pays from, and that it is disabled, from `settings.MethodsOf`, the function `GET …/payment-methods` answers, with the accounts from `accounts.ListOf`. A row opens the method in the details panel with Rename, Disable or Enable, and Delete asked first as the app's swipe asks. New payment method and Rename ask the name and tick the active accounts it pays from, every one for a new method, as the app's dialog does. Each keeps through the rule the app's route runs: `settings.CreatePaymentMethod`, `RenamePaymentMethod`, `ActivatePaymentMethod`, `DeletePaymentMethod`, run through the shared changes.Writer. Its pages are in `go-backend/web` (`methods.go`, `methods.templ`).
 
 | Page | Purpose | Answers |
 | --- | --- | --- |
-| `GET /tab/paymentMethods` | Payment methods | `200` the tab's content; the item stays out of the menu without ManageSettings |
-| `GET /details/payment-method/{id}` | A method in the details panel; `?asking=rename` or `delete`; `id` `new` for New payment method | `200` the panel or its form; `404` without ManageSettings, or for a method the project does not hold |
-| `POST /payment-method/new/add`, `…/{id}/rename`, `…/disable`, `…/enable`, `…/delete` | Keeps New payment method or Rename (`name`, each `account` ticked), disables, enables or deletes a method | `200` the method in the panel, Payment methods beside it, or Payment methods alone once deleted; or the form or the panel saying why not; `403` without ManageSettings; `404` for an action there is none of |
+| `GET /tab/paymentMethods` | Payment methods | `200` the tab's content, or alone why it is refused without `SeePaymentMethods`, its menu item gray (redix-api #208 R1) |
+| `GET /details/payment-method/{id}` | A method in the details panel; `?asking=rename` or `delete`; `id` `new` for New payment method | `200` the panel or its form, each action gray without its own permission; `403` without `SeePaymentMethods`; `404` for a method the project does not hold |
+| `POST /payment-method/new/add`, `…/{id}/rename`, `…/disable`, `…/enable`, `…/delete` | Keeps New payment method or Rename (`name`, each `account` ticked), disables, enables or deletes a method | `200` the method in the panel, Payment methods beside it, or Payment methods alone once deleted; or the form or the panel saying why not; `403` without the action's own permission; `404` for an action there is none of |
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |

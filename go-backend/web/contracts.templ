@@ -14,7 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
-// contractsList is Contracts as the app's screen shows them (UC-020): New contract, gray with its reason for whoever may not keep the settings;
+// contractsList is Contracts as the app's screen shows them (UC-020): New contract, gray with its reason for whoever may not add contracts;
 // the filters, each with its count, and a search; then each contract - its contractor and item, value, paid, remaining and where it stands.
 templ contractsList(p page, shown contractsShown) {
 	<div class="view-head">
@@ -25,8 +25,7 @@ templ contractsList(p page, shown contractsShown) {
 				id="contracts.add"
 				class="primary small"
 				type="button"
-				disabled?={ !p.mayKeepContracts() }
-				title={ p.words.Of("permissions.manageSettings") }
+				{ gray(p.refusal(access.AddContracts))... }
 				hx-get="/details/contract/new"
 				hx-target="[id='web.details']"
 			>{ p.words.Of("contracts.new") }</button>
@@ -86,24 +85,21 @@ templ contractsList(p page, shown contractsShown) {
 }
 
 // contractPanel is a contract in the details panel: its item, value, paid and remaining, what waits for approval, its unit price and quantity,
-// its notes and documents, each handed over (#175 D3), why its change was refused; for whoever keeps the settings, Edit, and Disable
-// or Enable, as the app's card menu offers them; and its report and files, gray until Reports (redix-api #171) opens them.
+// its notes and documents, each handed over (#175 D3), why its change was refused; Edit, and Disable or Enable, as the app's card menu offers
+// them, and its report and files, each gray with its reason without its own permission (redix-api #208 R1).
 templ contractPanel(p page, contract contracts.View, refusal string) {
 	@panelHead(p, "contract", contract.Name) {
-		if p.mayKeepContracts() {
-			<button id="contracts.edit" class="quiet-button" type="button" hx-get={ "/details/contract/" + contract.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("contracts.edit") }</button>
-			if contract.IsActive {
-				<button id="contracts.disable" class="quiet-button" type="button" hx-post={ "/contract/" + contract.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("contracts.disable") }</button>
-			} else {
-				<button id="contracts.enable" class="quiet-button" type="button" hx-post={ "/contract/" + contract.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("contracts.enable") }</button>
-			}
+		<button id="contracts.edit" class="quiet-button" type="button" { gray(p.refusal(access.EditContracts))... } hx-get={ "/details/contract/" + contract.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("contracts.edit") }</button>
+		if contract.IsActive {
+			<button id="contracts.disable" class="quiet-button" type="button" { gray(p.refusal(access.DisableContracts))... } hx-post={ "/contract/" + contract.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("contracts.disable") }</button>
+		} else {
+			<button id="contracts.enable" class="quiet-button" type="button" { gray(p.refusal(access.DisableContracts))... } hx-post={ "/contract/" + contract.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("contracts.enable") }</button>
 		}
 		<button
 			id="contract.report"
 			class="quiet-button"
 			type="button"
-			disabled?={ !p.may(access.SeeReports) || !p.caller.Access.Sees(p.project.ID, contract.ID) }
-			title={ p.words.Of("permissions.seeReports") }
+			{ gray(p.contractReportRefusal(contract.ID))... }
 			hx-get={ "/tab/itemReport?contract=" + contract.ID.String() }
 			hx-target="[id='web.content']"
 		>{ p.words.Of("reports.title") }</button>
@@ -186,21 +182,17 @@ templ contractForm(p page, editing contracts.View, typed contractTyped, items []
 			<label id="contracts.notes.label" for="contracts.notes">{ p.words.Of("contracts.notes") }</label>
 			<textarea id="contracts.notes" name="notes" rows="3" maxlength={ strconv.Itoa(contracts.NotesMaxLength) }>{ typed.notes }</textarea>
 		</div>
-		if p.may(access.AttachFiles) || len(editing.Documents) > 0 {
-			<div class="field">
-				<label id="contracts.documents.label" for="contracts.documents">{ p.words.Of("contracts.documents") }</label>
-				for _, document := range editing.Documents {
-					@keptFile("contracts.document."+document.ID.String(), document.ID.String(), document.FileName, document.ContentType)
-				}
-				for _, document := range typed.documents {
-					<input type="hidden" name="document" value={ document.ID.String() }/>
-					<small id={ "contracts.added." + document.ID.String() } class="hint">{ document.FileName }</small>
-				}
-				if p.may(access.AttachFiles) {
-					<input id="contracts.documents" name="file" type="file" multiple/>
-				}
-			</div>
-		}
+		<div class="field">
+			<label id="contracts.documents.label" for="contracts.documents">{ p.words.Of("contracts.documents") }</label>
+			for _, document := range editing.Documents {
+				@keptFile("contracts.document."+document.ID.String(), document.ID.String(), document.FileName, document.ContentType)
+			}
+			for _, document := range typed.documents {
+				<input type="hidden" name="document" value={ document.ID.String() }/>
+				<small id={ "contracts.added." + document.ID.String() } class="hint">{ document.FileName }</small>
+			}
+			<input id="contracts.documents" name="file" type="file" multiple { gray(p.lacking(access.AttachContractDocuments))... }/>
+		</div>
 		if refusal != "" {
 			<p id="contract.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
 		}

@@ -28,12 +28,16 @@ const popupFollows = `if (event.detail.target !== this) return; if (!this.hasChi
 const closePopup = `this.closest('dialog').close()`
 
 // shaper is r's page for whoever shapes the project open in it, ok false once the answer says why not: 404 with no project open or a form that
-// cannot be read, and without ManageStructure 404 to a page asked for and 403 to a change.
-func (s site) shaper(w http.ResponseWriter, r *http.Request) (p page, ok bool) {
+// cannot be read, 404 to a page asked for without SeeStructure, and 403 to a change without needs, the action's own permission (redix-api #208
+// R3).
+func (s site) shaper(w http.ResponseWriter, r *http.Request, needs access.Permission) (p page, ok bool) {
 	if p, ok = s.working(w, r); !ok {
 		return p, false
 	}
-	may := p.may(access.ManageStructure)
+	if r.Method == http.MethodGet {
+		needs = access.SeeStructure
+	}
+	may := p.may(needs)
 	if !p.inProject() || r.ParseForm() != nil || (!may && r.Method == http.MethodGet) {
 		http.NotFound(w, r)
 		return p, false
@@ -43,10 +47,6 @@ func (s site) shaper(w http.ResponseWriter, r *http.Request) (p page, ok bool) {
 	}
 	return p, may
 }
-
-// mayShape says whether p's caller may change the project's structure: ManageStructure, in a project not finished, as the app's
-// mayChangeStructure (AC-04.1).
-func (p page) mayShape() bool { return !p.finished() && p.may(access.ManageStructure) }
 
 // shape runs work as one change to p's project: nothing said once done, or why not in the words that start with screen; a finished project
 // changes nothing (AC-04.1). The error is the database's.

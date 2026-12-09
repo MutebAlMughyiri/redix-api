@@ -25,7 +25,7 @@ type syncView struct {
 }
 
 // Map routes the sync, for whoever reads the project (UC-030). Each list is read through routes itself, as the app reads it, so every list has the
-// one owner its own route is.
+// one owner its own route is, and one the person may not read is left out (redix-api #208 D18).
 func Map(router *web.Router, gate *access.Gate) {
 	// Answers a stamp, and every list changed since the stamp sent, each under the path it is read at.
 	router.Handle("GET", "/projects/{projectId:guid}/sync", gate.Needs(access.ReadProject, func(w http.ResponseWriter, r *http.Request, _ access.Caller) {
@@ -33,8 +33,11 @@ func Map(router *web.Router, gate *access.Gate) {
 		lists := map[string]json.RawMessage{}
 		for _, address := range []string{"/categories/offered?itemType=expenses", "/entry-tables", "/columns", "/suppliers", "/suppliers/search?text=",
 			"/contracts", "/accounts", "/accounts/offered", "/payment-methods", "/payment-methods/offered", "/entries/mine"} {
-			answer, ok := read(router, r, project+address)
-			if !ok {
+			answer, status := read(router, r, project+address)
+			if status == http.StatusForbidden {
+				continue
+			}
+			if status != http.StatusOK {
 				problem.Status(w, r, http.StatusInternalServerError)
 				return
 			}
@@ -50,16 +53,16 @@ func Map(router *web.Router, gate *access.Gate) {
 	}))
 }
 
-// read is what routes answers the caller at address, with the caller's own headers; false for anything but 200.
-func read(routes http.Handler, r *http.Request, address string) (json.RawMessage, bool) {
+// read is what routes answers the caller at address, with the caller's own headers, and its status.
+func read(routes http.Handler, r *http.Request, address string) (json.RawMessage, int) {
 	ask, err := http.NewRequestWithContext(r.Context(), http.MethodGet, address, nil)
 	if err != nil {
-		return nil, false
+		return nil, http.StatusInternalServerError
 	}
 	ask.Header = r.Header.Clone()
 	answer := &recorded{header: http.Header{}, status: http.StatusOK}
 	routes.ServeHTTP(answer, ask)
-	return answer.body.Bytes(), answer.status == http.StatusOK
+	return answer.body.Bytes(), answer.status
 }
 
 // recorded keeps what a route answered.

@@ -232,20 +232,20 @@ func (s site) requestsOf(ctx context.Context, p page, saying said) (requestsShow
 	return requestsShown{waiting: waiting, location: p.location(), said: saying}, err
 }
 
-// requestsTab is Permission requests in its tab (redix-api #112, #173), for whoever manages the project's users.
+// requestsTab is Permission requests in its tab (redix-api #112, #173), for whoever sees permission requests (#208 R3).
 func (s site) requestsTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.requestsOf(r.Context(), p, said{})
 	return requestsList(p, shown), err
 }
 
 // rejectDialog is a request's Reject in the details panel, as the app's sheet asks it: who asked and what, and the reason. 404 without
-// ManageUsers, or for no request waiting with that id.
+// RejectPermissionRequests, or for no request waiting with that id.
 func (s site) rejectDialog(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return
 	}
-	if !p.inProject() || !p.may(access.ManageUsers) {
+	if !p.inProject() || !p.may(access.RejectPermissionRequests) {
 		http.NotFound(w, r)
 		return
 	}
@@ -263,20 +263,25 @@ func (s site) rejectDialog(w http.ResponseWriter, r *http.Request) {
 	draw(w, r, http.StatusOK, requestRejectForm(p, request, shown.location, ""))
 }
 
+// requestNeeds is the permission each decision on a permission request needs (redix-api #208 R3).
+var requestNeeds = map[string]access.Permission{"approve": access.ApprovePermissionRequests, "reject": access.RejectPermissionRequests}
+
 // decideRequest approves the request the path names or rejects it with its reason, through users.Approve and users.Reject, the rules the app's
 // routes run, and draws Permission requests again saying so, the details panel closed; a rejection refused keeps its sheet, saying why. 403
-// without ManageUsers; 404 for an action there is none of, or no request waiting with that id.
+// without the action's own permission, ApprovePermissionRequests or RejectPermissionRequests (redix-api #208 R3); 404 for an action there is
+// none of, or no request waiting with that id.
 func (s site) decideRequest(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return
 	}
 	action := r.PathValue("action")
-	if !p.inProject() || r.ParseForm() != nil || (action != "approve" && action != "reject") {
+	needs, known := requestNeeds[action]
+	if !p.inProject() || r.ParseForm() != nil || !known {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.ManageUsers) {
+	if !p.may(needs) {
 		forbidden(w)
 		return
 	}

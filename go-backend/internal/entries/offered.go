@@ -20,18 +20,18 @@ import (
 
 // offered is every table of the project whoever holds the permissions c carries may enter into, in the order of the report:
 // each active line's items, each with its tables in the order its sheet prints them. An expense item's named tables and active contracts are offered
-// to whoever records entries; a revenue item's tables to whoever moves money (BR-30, redix-api #109). A table unticked for
+// to whoever records expenses; a revenue item's tables to whoever records revenue (BR-30, redix-api #109, #208 R3). A table unticked for
 // the person is never offered: Add entry's picker and recording both read here (#106 R10).
 func offered(c changes.Change) ([]table, error) {
 	columns, err := structure.ColumnsOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
 		return nil, err
 	}
-	records, moves := c.Access.Holds(c.ProjectID, access.RecordEntries), c.Access.Holds(c.ProjectID, access.MoveMoney)
+	records, receives := c.Access.Holds(c.ProjectID, access.RecordEntries), c.Access.Holds(c.ProjectID, access.RecordRevenue)
 	return tablesOf(c.Ctx, c.Q, c.ProjectID, columns, func(t table) bool {
 		allowed := records
 		if t.isRevenue() {
-			allowed = moves
+			allowed = receives
 		}
 		return allowed && t.line.IsActive && t.item.IsActive && t.IsActive && c.Access.Sees(c.ProjectID, t.ID)
 	})
@@ -151,7 +151,7 @@ func ItemTablesOf(c changes.Change, itemID uuid.UUID) ([]ItemTableView, error) {
 // doors call, the app's route and the web's New user and Permissions (redix-api #173). The error is the database's.
 func SightTablesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, held access.Access) ([]OfferedLine, error) {
 	tables, err := tablesOf(ctx, q, projectID, structure.Columns{}, func(t table) bool {
-		return held.Sees(projectID, t.ID) || held.Holds(projectID, access.ManageUsers)
+		return held.Sees(projectID, t.ID) || held.Holds(projectID, access.TickTables)
 	})
 	return linesOf(tables), err
 }

@@ -63,7 +63,7 @@ DELETE FROM user_default_projects WHERE user_id = sqlc.arg(user_id);
 SELECT * FROM projects WHERE status = 2 ORDER BY start_date, name COLLATE names;
 
 -- name: ManagersOfPending :many
--- Who manages the users of each project waiting for the admin.
+-- Who holds GrantPermissions in each project waiting for the admin, its starter (redix-api #208 D7).
 SELECT project_permissions.project_id, users.display_name, users.email, users.mobile
 FROM project_permissions JOIN users ON users.id = project_permissions.user_id JOIN projects ON projects.id = project_permissions.project_id
-WHERE project_permissions.permission = 'ManageUsers' AND projects.status = 2 ORDER BY project_permissions.id;
+WHERE project_permissions.permission = 'GrantPermissions' AND projects.status = 2 ORDER BY project_permissions.id;

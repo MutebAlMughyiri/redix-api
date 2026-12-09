@@ -18,14 +18,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
 )
 
-// mayHandFiles says whether p's caller handles the project's files, ManageProjectFiles, as the app's Project.mayHandFiles: with it, More info offers
-// Export tables, Import a file, Archive and Retrieve (the owner, 8 Dec 2026).
-func (p page) mayHandFiles() bool { return p.may(access.ManageProjectFiles) }
-
-// mayBringIn says whether p's caller may import a project file or retrieve an archive: they handle its files, in a project not finished, as the
-// app's Project.mayBringIn (UC-071, UC-073 R17).
-func (p page) mayBringIn() bool { return !p.finished() && p.mayHandFiles() }
-
 // ownerWords are where each owner's words start, so a refused row says why in the words of the rule that refused it, as the app's
 // ProjectFileOwner does (D14).
 var ownerWords = map[projectfile.Owner]string{projectfile.OwnerFile: "projects.loadFile", projectfile.OwnerEntry: "expenses",
@@ -61,10 +53,10 @@ func (s site) loadFileTab(_ *http.Request, p page) (templ.Component, error) {
 
 // loadFile answers the project file the form sent through the rule the app's route runs: what it would add (POST /load-file/preview), asking to
 // import it, as the app's question asks; or the import itself (POST /load-file/import), saying what it brought. Refused, it says why in the app's
-// words, every refused row listed as the app's Refused screen lists them. 403 without ManageProjectFiles; 404 with no project open; a finished
+// words, every refused row listed as the app's Refused screen lists them. 403 without ImportProjectFile; 404 with no project open; a finished
 // project imports nothing (AC-04.1).
 func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
-	p, step, ok := s.bringsIn(w, r, "preview", "import")
+	p, step, ok := s.bringsIn(w, r, access.ImportProjectFile, "preview", "import")
 	if !ok {
 		return
 	}
@@ -90,8 +82,8 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
 }
 
 // bringsIn is the page and the step, one of two, of a file r brings into the project, ok false once the answer says why not: 404 with no project
-// open or for another step, 403 without ManageProjectFiles.
-func (s site) bringsIn(w http.ResponseWriter, r *http.Request, preview, brings string) (p page, step string, ok bool) {
+// open or for another step, 403 without needs, ImportProjectFile or RetrieveProject (redix-api #208 R3).
+func (s site) bringsIn(w http.ResponseWriter, r *http.Request, needs access.Permission, preview, brings string) (p page, step string, ok bool) {
 	if p, ok = s.working(w, r); !ok {
 		return p, "", false
 	}
@@ -99,7 +91,7 @@ func (s site) bringsIn(w http.ResponseWriter, r *http.Request, preview, brings s
 		http.NotFound(w, r)
 		return p, step, false
 	}
-	if !p.may(access.ManageProjectFiles) {
+	if !p.may(needs) {
 		forbidden(w)
 		return p, step, false
 	}
@@ -128,13 +120,13 @@ func (p page) loadedWords(done projectfile.Loaded) string {
 }
 
 // tablesFile hands over the project's tables as a project file (GET /project-file/tables, redix-api #193 R13) through the rule the app's route runs,
-// named as the app names it. 404 without ManageProjectFiles, as More info leaves Export tables out.
+// named as the app names it. 404 without ExportProjectFile, as More info grays Export tables.
 func (s site) tablesFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return
 	}
-	if !p.inProject() || !p.may(access.ManageProjectFiles) {
+	if !p.inProject() || !p.may(access.ExportProjectFile) {
 		http.NotFound(w, r)
 		return
 	}
@@ -147,13 +139,13 @@ func (s site) tablesFile(w http.ResponseWriter, r *http.Request) {
 }
 
 // archiveFile hands over the project's archive (GET /project-file/archive, AC-58.1) through the rule the app's route runs, named as the app names
-// it, «{project} - أرشيف {date time}» by the project's clock. 404 without ManageProjectFiles, as More info leaves Archive out.
+// it, «{project} - أرشيف {date time}» by the project's clock. 404 without ArchiveProject, as More info grays Archive.
 func (s site) archiveFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return
 	}
-	if !p.inProject() || !p.may(access.ManageProjectFiles) {
+	if !p.inProject() || !p.may(access.ArchiveProject) {
 		http.NotFound(w, r)
 		return
 	}
@@ -183,9 +175,9 @@ func (s site) retrieveTab(_ *http.Request, p page) (templ.Component, error) {
 // retrieveArchive answers the archive the form sent through the rule the app's route runs: its preview (POST /retrieve/preview) - when it was
 // taken, by whom, and how many of each part the project holds now and after - asking to retrieve it, as the app's question asks; or the
 // retrieve itself (POST /retrieve/archive), answering Retrieve again saying what it retrieved. Refused, it says why in the app's words, naming another
-// project's archive. 403 without ManageProjectFiles; 404 with no project open; a finished project retrieves nothing (R17).
+// project's archive. 403 without RetrieveProject; 404 with no project open; a finished project retrieves nothing (R17).
 func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request) {
-	p, step, ok := s.bringsIn(w, r, "preview", "archive")
+	p, step, ok := s.bringsIn(w, r, access.RetrieveProject, "preview", "archive")
 	if !ok {
 		return
 	}

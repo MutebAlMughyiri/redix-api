@@ -8,22 +8,23 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
 // columnsList is Columns as the app's screen shows them (UC-013, redix-api #196 R2, D3): New column, gray in a finished project; the hint that the
 // order is every table's; then each column, «ثابت» on the five every table ticks, what it holds - a list with its choices -, whether reports
-// print it and how many tables tick it. A row moves by dragging, or with Alt+Up and Alt+Down, for whoever may shape the structure (D1). Why an
+// print it and how many tables tick it. A row moves by dragging, or with Alt+Up and Alt+Down, for whoever edits columns (D1, redix-api #208 R3). Why an
 // order could not be kept stands at the top.
 templ columnsList(p page, shown columnsShown, refusal string) {
 	<div class="view-head">
 		<h2 id="columns.title">{ p.words.Of("columns.title") }</h2>
 		<span id="columns.actions" class="head-actions">
-			<button id="columns.add" class="primary small" type="button" hx-get="/popup/column/new" hx-target={ popupTarget } disabled?={ !p.mayShape() }>{ p.words.Of("columns.new") }</button>
+			<button id="columns.add" class="primary small" type="button" hx-get="/popup/column/new" hx-target={ popupTarget } { gray(p.refusal(access.AddColumns))... }>{ p.words.Of("columns.new") }</button>
 		</span>
 	</div>
-	if p.mayShape() {
+	if p.refusal(access.EditColumns) == "" {
 		<p id="columns.hint" class="hint wide">{ p.words.Of("columns.hint") }</p>
 	}
 	if refusal != "" {
@@ -53,7 +54,7 @@ templ columnsList(p page, shown columnsShown, refusal string) {
 					<tr
 						id={ "columns.row." + column.ID.String() }
 						data-id={ column.ID.String() }
-						if p.mayShape() {
+						if p.refusal(access.EditColumns) == "" {
 							draggable="true"
 						}
 						tabindex="0"
@@ -62,7 +63,7 @@ templ columnsList(p page, shown columnsShown, refusal string) {
 						hx-target={ panelTarget }
 					>
 						<td id={ "columns.cell." + column.ID.String() }>
-							if p.mayShape() {
+							if p.refusal(access.EditColumns) == "" {
 								<span id={ "columns.handle." + column.ID.String() } class="handle" title={ p.words.Of("columns.hint") } aria-hidden="true">⋮⋮</span>
 							}
 							<span id={ "columns.name." + column.ID.String() }>{ column.Name }</span>
@@ -96,14 +97,12 @@ templ columnsBeside(p page, shown columnsShown) {
 }
 
 // columnPanel is a column in the details panel: what it holds, whether reports print it, the tables ticking it and a list column's choices, a stopped
-// one said so; for whoever may shape the structure, Edit, and Remove on all but the fixed five (BR-20, R7), each in the popup.
+// one said so; Edit, and Remove on all but the fixed five (BR-20, R7), each in the popup and gray without its permission (redix-api #208 R1).
 templ columnPanel(p page, shown columnsShown, column structure.Column) {
 	@panelHead(p, "column", column.Name) {
-		if p.mayShape() {
-			<button id="column.edit" class="quiet-button" type="button" hx-get={ "/popup/column/" + column.ID.String() } hx-target={ popupTarget }>{ p.words.Of("columns.edit") }</button>
-			if !column.Holds.IsFixed() {
-				<button id="column.remove" class="quiet-button" type="button" hx-get={ "/popup/column/" + column.ID.String() + "?asking=remove" } hx-target={ popupTarget }>{ p.words.Of("swipe.remove") }</button>
-			}
+		<button id="column.edit" class="quiet-button" type="button" { gray(p.refusal(access.EditColumns))... } hx-get={ "/popup/column/" + column.ID.String() } hx-target={ popupTarget }>{ p.words.Of("columns.edit") }</button>
+		if !column.Holds.IsFixed() {
+			<button id="column.remove" class="quiet-button" type="button" { gray(p.refusal(access.DeleteColumns))... } hx-get={ "/popup/column/" + column.ID.String() + "?asking=remove" } hx-target={ popupTarget }>{ p.words.Of("swipe.remove") }</button>
 		}
 	}
 	<dl id="column.facts" class="facts">

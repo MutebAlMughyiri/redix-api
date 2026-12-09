@@ -41,8 +41,8 @@ A request often writes several History lines: an expense its entry, its details 
 | ProjectColumns, ColumnChoices | `column`, `columnChoice` خيار العمود | `structure` | Projects, ProjectColumns | Everyone holding the permission |
 | Projects, Units, ProjectTimeZones, Documents | `project`, `unit`, `timeZone`, `document` | `project` | - | Everyone holding the permission |
 | PeriodicReports | `periodicReport`, created as `issued` | `project` | - | `SeeReports` |
-| ProjectPermissions | `permission` الصلاحية | `people` | Projects | `ManageUsers` |
-| InactiveMembers, ProjectRoleNames, UntickedTables, and ChosenPartners' lines from before 24 Nov 2026 | `person`, `roleName`, `tableSight` | `people` | ProjectPermissions | `ManageUsers` |
+| ProjectPermissions | `permission` الصلاحية | `people` | Projects | `SeeUsers` |
+| InactiveMembers, ProjectRoleNames, UntickedTables, and ChosenPartners' lines from before 24 Nov 2026 | `person`, `roleName`, `tableSight` | `people` | ProjectPermissions | `SeeUsers` |
 | Users | - | - | Never in a project's history: «سجلي» reads them | The person whose login it is |
 
 An entry's Create is said as `drafted`; every other action as `actionOf` says it: `created`, `changed`, `deleted`, `disabled`, `enabled`, `sent`, `approved` (an entry's, a project's, and an old reversal's), `rejected`, `restored`, `registered`, `closed`, `attached`, `given`, `taken`, and a project's `archived` and `retrieved`, the archive's moment under `about` (UC-073).

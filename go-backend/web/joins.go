@@ -19,7 +19,7 @@ import (
 )
 
 // Joining a project by its UUID (UC-075, redix-api #202): Access existing project and the person's requests in the project menu; Join requests
-// and a request's approval for whoever manages the project's users.
+// and a request's approval, each for whoever holds its own permission (redix-api #208 R3).
 
 // projectIDPattern is a project's UUID as More info copies it, which the browser holds Access existing project's field to before sending (R16);
 // the API checks it again.
@@ -124,7 +124,7 @@ func (s site) joinsOf(ctx context.Context, p page, saying said) (joinsShown, err
 	return joinsShown{waiting: waiting, location: p.location(), said: saying}, err
 }
 
-// joinRequestsTab is Join requests in its tab (D3), for whoever manages the project's users, saying what the decision that brought it said.
+// joinRequestsTab is Join requests in its tab (D3), for whoever sees join requests, saying what the decision that brought it said.
 func (s site) joinRequestsTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.joinsOf(r.Context(), p, p.said)
 	return joinRequestsList(p, shown), err
@@ -144,7 +144,7 @@ func (s site) joinRequestOf(ctx context.Context, p page, requestID uuid.UUID) (j
 	if err != nil {
 		return joinRequestShown{}, false, err
 	}
-	ticks, err := s.newUserOf(ctx, p, users.NewPerson{}, "")
+	ticks, err := s.newUserOf(ctx, p, everyMemberTicked(), "")
 	if err != nil {
 		return joinRequestShown{}, false, err
 	}
@@ -164,8 +164,8 @@ func (s site) joinRequestTab(r *http.Request, p page) (templ.Component, error) {
 }
 
 // deciding is the page and the request the path names for whoever decides it: 404 without a project or for no request waiting with that id, 403
-// without ManageUsers; false once answered.
-func (s site) deciding(w http.ResponseWriter, r *http.Request) (page, joinRequestShown, bool) {
+// without needs, ApproveJoinRequests or RejectJoinRequests (redix-api #208 R3); false once answered.
+func (s site) deciding(w http.ResponseWriter, r *http.Request, needs access.Permission) (page, joinRequestShown, bool) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return p, joinRequestShown{}, false
@@ -174,7 +174,7 @@ func (s site) deciding(w http.ResponseWriter, r *http.Request) (page, joinReques
 		http.NotFound(w, r)
 		return p, joinRequestShown{}, false
 	}
-	if !p.may(access.ManageUsers) {
+	if !p.may(needs) {
 		forbidden(w)
 		return p, joinRequestShown{}, false
 	}
@@ -192,7 +192,7 @@ func (s site) deciding(w http.ResponseWriter, r *http.Request) (page, joinReques
 // approveJoin lets in the person whose request the path names, holding what the form ticked, through users.ApproveJoin, the rule the app's route
 // runs, and brings Join requests to the front saying so, the request's tab closed; refused, the tab says why in the app's words.
 func (s site) approveJoin(w http.ResponseWriter, r *http.Request) {
-	p, shown, ok := s.deciding(w, r)
+	p, shown, ok := s.deciding(w, r, access.ApproveJoinRequests)
 	if !ok {
 		return
 	}
@@ -215,7 +215,7 @@ func (s site) approveJoin(w http.ResponseWriter, r *http.Request) {
 
 // joinRejectDialog is a join request's Reject in the details panel, as the app's sheet asks it: who asks, and the reason.
 func (s site) joinRejectDialog(w http.ResponseWriter, r *http.Request) {
-	p, shown, ok := s.deciding(w, r)
+	p, shown, ok := s.deciding(w, r, access.RejectJoinRequests)
 	if ok {
 		draw(w, r, http.StatusOK, joinRejectForm(p, shown, ""))
 	}
@@ -224,7 +224,7 @@ func (s site) joinRejectDialog(w http.ResponseWriter, r *http.Request) {
 // rejectJoin refuses the request the path names with the reason typed, through users.RejectJoin, the rule the app's route runs, and brings Join
 // requests to the front saying so, the panel and the request's tab closed; refused, the sheet says why.
 func (s site) rejectJoin(w http.ResponseWriter, r *http.Request) {
-	p, shown, ok := s.deciding(w, r)
+	p, shown, ok := s.deciding(w, r, access.RejectJoinRequests)
 	if !ok {
 		return
 	}

@@ -6,6 +6,7 @@ package web
 import (
 	"strconv"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
@@ -18,8 +19,8 @@ templ approvalsList(p page, shown approvals) {
 			<h2 id="approvals.title">{ p.words.Of("approvals.title") }</h2>
 			<span id="approvals.actions" class="head-actions">
 				@searchToggle(p, "approvals.searchToggle", "/tab/approvals")
-				<button id="approvals.history" class="quiet-button" type="button" hx-get="/tab/approvalHistory" hx-target="[id='web.content']">{ p.words.Of("approvals.history") }</button>
-				<button id="approvals.approveSelected" class="primary small" type="submit" form="approvals.form" disabled?={ p.finished() }>{ p.words.Of("approvals.approveSelected") }</button>
+				<button id="approvals.history" class="quiet-button" type="button" { gray(p.lacking(access.SeeApprovalHistory))... } hx-get="/tab/approvalHistory" hx-target="[id='web.content']">{ p.words.Of("approvals.history") }</button>
+				<button id="approvals.approveSelected" class="primary small" type="submit" form="approvals.form" { gray(p.refusal(access.ApproveEntries))... }>{ p.words.Of("approvals.approveSelected") }</button>
 			</span>
 		</div>
 		if p.searching {

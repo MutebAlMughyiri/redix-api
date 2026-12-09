@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Who sees which line of a project's history: everyone, whoever sees the entry, the table, the users' managers, or whoever sees the
+// Who sees which line of a project's history: everyone, whoever sees the entry, the table, whoever sees the users, or whoever sees the
 // reports (UC-069, redix-api #184, #148).
 
 // sight is what the caller may see in the project (R3): the entries that the Entries screens show them, and their permissions.
@@ -63,8 +63,8 @@ func (s sight) table(record values) bool {
 	return s.caller.Access.Sees(s.projectID, record.id("Id"))
 }
 
-func (s sight) managingUsers(_ values) bool {
-	return s.caller.Access.Holds(s.projectID, access.ManageUsers)
+func (s sight) seesUsers(_ values) bool {
+	return s.caller.Access.Holds(s.projectID, access.SeeUsers)
 }
 
 func (s sight) reports(_ values) bool { return s.caller.Access.Holds(s.projectID, access.SeeReports) }

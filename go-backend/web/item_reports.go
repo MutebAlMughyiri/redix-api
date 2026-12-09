@@ -14,6 +14,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
@@ -170,13 +171,22 @@ func reportRowText(row entries.ReportRow) string {
 }
 
 // itemReportTab is an item's report in its tab, or a contract's for ?contract=, through the rules the app's routes answer (entries.ItemReportIn,
-// entries.ContractReportOf); an item or contract the caller may not see says so.
+// entries.ContractReportOf); an item or contract the caller may not see says so, and without SeeItemReports or SeeContractReports, which
+// (redix-api #208 R3).
 func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 	query := r.URL.Query()
 	c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access}
 	var report entries.ItemReport
 	var err error
-	if contractID, _ := uuid.Parse(query.Get("contract")); contractID != uuid.Nil {
+	contractID, _ := uuid.Parse(query.Get("contract"))
+	needs := access.SeeItemReports
+	if contractID != uuid.Nil {
+		needs = access.SeeContractReports
+	}
+	if reason := p.lacking(needs); reason != "" {
+		return refusedTab(p, reason), nil
+	}
+	if contractID != uuid.Nil {
 		report, err = entries.ContractReportOf(c, contractID)
 	} else {
 		itemID, _ := uuid.Parse(query.Get("item"))

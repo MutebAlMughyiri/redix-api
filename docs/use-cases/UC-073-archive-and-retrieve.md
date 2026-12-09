@@ -3,16 +3,16 @@
 # UC-073: Archive a project and retrieve it
 
 **What it is for:** keeping the whole project in one file and putting it back. «أرشفة المشروع» hands over every row of the project with its id and times, its History among them; «استرجاع المشروع» makes the project what such a file holds, after showing what will change.
-**Who uses it:** whoever holds `ManageProjectFiles` («ملفات المشروع») in the project, which every ManageProject holder was given by migration 00009 and whoever registers or starts a project holds (D2).
+**Who uses it:** whoever holds `ArchiveProject` to archive and `RetrieveProject` to retrieve, which migration 00060 gave every holder of the retired `ManageProjectFiles` and whoever registers or starts a project holds (D2, redix-api #208 R3).
 **Issue:** redix-api #130 "UC-073: Archive a project to one file, and retrieve it over the project"; it replaced #115 and #114, the export and import of settings. UC-073, since the app's UC-072 is the launcher's. The design: https://claude.ai/artifact/PriQGhLBP9V2437o8Fcu9n (private to the owner's Claude account).
 
 ## Endpoints
 
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
-| `GET /projects/{projectId}/archive/json` | `ManageProjectFiles` | `200` the archive, `application/json`; a History line, Archive, in the taker's name; `403` |
-| `POST /projects/{projectId}/retrieve?preview=true`, the archive as a form's `file` | `ManageProjectFiles` | `200` `{ archivedAt, archivedBy, now, after }`, each of `now` and `after` counting `entries`, `contracts`, `accounts`, `suppliers`, `items` and `attachments`; the refusals below; nothing saved |
-| `POST /projects/{projectId}/retrieve` | `ManageProjectFiles` | `200` `{ archivedAt, after }`; `400` `notAnArchive`, `newerArchive`; `409` `archiveOfAnotherProject` with the archive's project under `project`, `archiveDoesNotFit`, `projectFinished`; `403` |
+| `GET /projects/{projectId}/archive/json` | `ArchiveProject` | `200` the archive, `application/json`; a History line, Archive, in the taker's name; `403` |
+| `POST /projects/{projectId}/retrieve?preview=true`, the archive as a form's `file` | `RetrieveProject` | `200` `{ archivedAt, archivedBy, now, after }`, each of `now` and `after` counting `entries`, `contracts`, `accounts`, `suppliers`, `items` and `attachments`; the refusals below; nothing saved |
+| `POST /projects/{projectId}/retrieve` | `RetrieveProject` | `200` `{ archivedAt, after }`; `400` `notAnArchive`, `newerArchive`; `409` `archiveOfAnotherProject` with the archive's project under `project`, `archiveDoesNotFit`, `projectFinished`; `403` |
 
 ## The file
 
@@ -62,20 +62,20 @@ One JSON file. The app names it «{project} - أرشيف {yyyy-MM-dd HH.mm}.json
 | AC-58.5, R17: a finished project is archived, never retrieved | `archive.Map` | `ArchiveAndRetrieveAProjectTest.aFinishedProjectIsArchivedButNeverRetrieved` |
 | AC-58.6: an archive of an earlier release is brought up by the server's migrations, every table as it was, and retrieves; one of a release before column sets is refused `archiveDoesNotFit` (redix-api #193 D16) | `db.OpenScratch`, `archive.broughtUp` | `ArchiveAndRetrieveAProjectTest.anArchiveOfAReleaseBeforeTheProjectsOwnColumnsDoesNotFitAndNothingIsSaved` |
 | AC-58.7: every table of the database is the project's own, kept, or shared with its reason | `archive.tables`, `archive.shared` | - |
-| AC-58.8: without `ManageProjectFiles` neither the archive, the retrieve nor UC-071's export and import answers | `archive.Map`, `projectfile.Map` | `ArchiveAndRetrieveAProjectTest.withoutManageProjectFilesNeitherTheArchiveNorTheRetrieveAnswers` |
+| AC-58.8: without its own permission neither the archive, the retrieve nor UC-071's export and import answers (redix-api #208 R3) | `archive.Map`, `projectfile.Map` | `ArchiveAndRetrieveAProjectTest.withoutTheirPermissionsNeitherTheArchiveNorTheRetrieveAnswers` |
 | redix-api #141 D1: the database failing at any call of the archive or the retrieve answers 500 and changes nothing | `archive` | - |
 
 ## On the web: Archive and Retrieve (redix-api #175 D3)
 
-Archive and Retrieve stand in More info under Close the project, as they do on the app's More info, for whoever holds ManageProjectFiles; Retrieve is gray in a finished project (the owner, 8 Dec 2026). Archive hands the project's archive over at once, as the app's button hands it to the phone, through `archive.Take`, the rule `GET /projects/{id}/archive/json` runs, named as the app names it, «{project} - أرشيف {date time}» by the project's clock. Retrieve opens its tab: choosing an archive asks `archive.Retrieve` what retrieving it would do, the preview `POST /projects/{id}/retrieve?preview=true` answers, which the tab shows as the app's question does - when it was taken and by whom, each part now and after, what stays - with Retrieve, which sends the same file again and retrieves it, saying when the archive was taken and how many entries the project holds now. A file that is no archive, one of another project, naming it, or of a newer release is refused in the app's words, and a finished project retrieves nothing, its file gray (R17). Its pages are in `go-backend/web` (`projectfiles.go`, `projectfiles.templ`).
+Archive and Retrieve stand in More info under Close the project, as they do on the app's More info, each gray without its own permission (redix-api #208 R1); Retrieve is gray in a finished project too (the owner, 8 Dec 2026). Archive hands the project's archive over at once, as the app's button hands it to the phone, through `archive.Take`, the rule `GET /projects/{id}/archive/json` runs, named as the app names it, «{project} - أرشيف {date time}» by the project's clock. Retrieve opens its tab: choosing an archive asks `archive.Retrieve` what retrieving it would do, the preview `POST /projects/{id}/retrieve?preview=true` answers, which the tab shows as the app's question does - when it was taken and by whom, each part now and after, what stays - with Retrieve, which sends the same file again and retrieves it, saying when the archive was taken and how many entries the project holds now. A file that is no archive, one of another project, naming it, or of a newer release is refused in the app's words, and a finished project retrieves nothing, its file gray (R17). Its pages are in `go-backend/web` (`projectfiles.go`, `projectfiles.templ`).
 
 | Page | Purpose | Answers |
 | --- | --- | --- |
-| `GET /project-file/archive` | The project's archive | `200` the file; `404` without ManageProjectFiles, or with no project open |
+| `GET /project-file/archive` | The project's archive | `200` the file; `404` without `ArchiveProject`, or with no project open |
 | `GET /tab/retrieve` | Retrieve | `200` the tab's content |
-| `POST /retrieve/preview` | What retrieving the form's `file` would do | `200` the preview asking to retrieve it, or why not; `403` without ManageProjectFiles; `404` with no project open |
-| `POST /retrieve/archive` | Retrieves the form's `file` | `200` Retrieve saying what it retrieved, or why not; `403` without ManageProjectFiles; `404` with no project open |
+| `POST /retrieve/preview` | What retrieving the form's `file` would do | `200` the preview asking to retrieve it, or why not; `403` without `RetrieveProject`; `404` with no project open |
+| `POST /retrieve/archive` | Retrieves the form's `file` | `200` Retrieve saying what it retrieved, or why not; `403` without `RetrieveProject`; `404` with no project open |
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Archive hands the archive over with a History line; Retrieve previews an archive, then retrieves it, refusing one that is no archive or another project's, and nothing in a finished project; whoever lacks ManageProjectFiles sees neither (AC-58.1, AC-58.2, AC-58.3, AC-58.5, AC-58.8, R17) | `archive.Take`, `archive.Retrieve` | `redixweb.ProjectFilesTest.archiveHandsTheProjectsFileOverAndRetrievePreviewsItThenRetrievesIt` |
+| Archive hands the archive over with a History line; Retrieve previews an archive, then retrieves it, refusing one that is no archive or another project's, and nothing in a finished project; each is gray for whoever lacks its permission (redix-api #208 R1, AC-58.1, AC-58.2, AC-58.3, AC-58.5, AC-58.8, R17) | `archive.Take`, `archive.Retrieve` | `redixweb.ProjectFilesTest.archiveHandsTheProjectsFileOverAndRetrievePreviewsItThenRetrievesIt` |

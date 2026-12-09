@@ -63,15 +63,15 @@ func CreateTable(c changes.Change, itemID uuid.UUID, typed NewTable) (uuid.UUID,
 		}
 		return table.ID, nil
 	}
-	if err := mayContract(c); err != nil {
+	if err := mayContract(c, access.AddContracts); err != nil {
 		return uuid.Nil, err
 	}
 	return Add(c, itemID, typed.Columns, Terms{Name: typed.Name, Value: typed.Value})
 }
 
-// mayContract is 403 for whoever may not keep the settings: a contract is theirs, however its table is reached (D29).
-func mayContract(c changes.Change) error {
-	if !c.Access.Holds(c.ProjectID, access.ManageSettings) {
+// mayContract is 403 for whoever does not hold permission, the contract's own action, however its table is reached (D29, redix-api #208 R3).
+func mayContract(c changes.Change, permission access.Permission) error {
+	if !c.Access.Holds(c.ProjectID, permission) {
 		return changes.Refusal{Status: http.StatusForbidden}
 	}
 	return nil
@@ -95,7 +95,11 @@ func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed NewTable) erro
 	}
 	isContract := table.Kind == structure.ContractTable
 	if isContract || typed.IsContract {
-		if err := mayContract(c); err != nil {
+		permission := access.AddContracts
+		if isContract {
+			permission = access.EditContracts
+		}
+		if err := mayContract(c, permission); err != nil {
 			return err
 		}
 	}
@@ -172,7 +176,7 @@ func DeleteTable(c changes.Change, itemID, tableID uuid.UUID) error {
 		return err
 	}
 	if table.Kind == structure.ContractTable {
-		if err := mayContract(c); err != nil {
+		if err := mayContract(c, access.EditContracts); err != nil {
 			return err
 		}
 		if err := endIn(c, tableID); err != nil {

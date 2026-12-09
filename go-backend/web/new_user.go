@@ -45,15 +45,21 @@ func (s site) newUserOf(ctx context.Context, p page, typed users.NewPerson, refu
 	return newUserShown{typed: typed, tables: tables, refusal: refusal}, err
 }
 
+// everyMemberTicked is a person as New user's form and a join request's approval open: the seven every member holds ticked (redix-api #208
+// R5, Q3).
+func everyMemberTicked() users.NewPerson {
+	return users.NewPerson{Ticks: users.Ticks{Permissions: slices.Clone(access.EveryMember)}}
+}
+
 // newUserTab is New user in its tab (UC-008, redix-api #173), opened from Users.
 func (s site) newUserTab(r *http.Request, p page) (templ.Component, error) {
-	shown, err := s.newUserOf(r.Context(), p, users.NewPerson{}, "")
+	shown, err := s.newUserOf(r.Context(), p, everyMemberTicked(), "")
 	return newUserPage(p, shown), err
 }
 
 // createUser adds the person New user typed through users.Create, the rule the app's route runs: ReadProject and the permissions ticked, the
 // tables left unticked unseen (#184), an account made for an email none holds (#190 D11). Kept, the form starts again and the
-// person shows in the details panel; refused, the form says why in the app's words. 403 without ManageUsers.
+// person shows in the details panel; refused, the form says why in the app's words. 403 without AddUsers.
 func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -63,11 +69,11 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.ManageUsers) {
+	if !p.may(access.AddUsers) {
 		forbidden(w)
 		return
 	}
-	shown, err := s.newUserOf(r.Context(), p, users.NewPerson{}, "")
+	shown, err := s.newUserOf(r.Context(), p, everyMemberTicked(), "")
 	if err != nil {
 		failed(w)
 		return
@@ -117,12 +123,4 @@ func ticksOf(form url.Values, shown newUserShown) users.Ticks {
 		}
 	}
 	return ticks
-}
-
-// newUserTableTick is what a table's tick does on New user: it is sent with the form while ticked; an item's ticks its tables (tickGroups).
-func newUserTableTick(tableIDs []uuid.UUID, table bool) templ.Attributes {
-	if table {
-		return templ.Attributes{"name": "seen", "value": tableIDs[0].String(), "data-table": true}
-	}
-	return templ.Attributes{"data-item": true}
 }

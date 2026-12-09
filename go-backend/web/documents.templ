@@ -6,10 +6,11 @@ package web
 import (
 	"strconv"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/documents"
 )
 
-// documentsList is Documents as the app's screen shows them (UC-064): Add document, gray for whoever may not manage the project or in a finished
+// documentsList is Documents as the app's screen shows them (UC-064): Add document, gray for whoever may not add documents or in a finished
 // one; a search; then each document - its name, its file's name and the day it was kept - those in no group first, then each group under its
 // heading.
 templ documentsList(p page, shown documentsShown) {
@@ -17,7 +18,7 @@ templ documentsList(p page, shown documentsShown) {
 		<h2 id="documents.title">{ p.words.Of("documents.title") }</h2>
 		<span id="documents.actions" class="head-actions">
 			@searchToggle(p, "documents.searchToggle", "/tab/documents")
-			<button id="documents.add" class="primary small" type="button" disabled?={ !p.mayManageProject() } hx-get="/details/document/new" hx-target="[id='web.details']">{ p.words.Of("documents.add") }</button>
+			<button id="documents.add" class="primary small" type="button" { gray(p.refusal(access.AddDocuments))... } hx-get="/details/document/new" hx-target="[id='web.details']">{ p.words.Of("documents.add") }</button>
 		</span>
 	</div>
 	if p.searching {
@@ -63,13 +64,11 @@ templ documentsBeside(p page, shown documentsShown) {
 
 // documentPanel is a document in the details panel: its group, its file's name and day, the picture or the PDF itself (fileShown), as the app's
 // viewer shows a picture; that it was saved, or why its removal was refused; Download, as the app's button hands the file over, and Remove, asked first as the
-// app's swipe asks it, to whoever manages the project.
+// app's swipe asks it, gray with its reason without DeleteDocuments (redix-api #208 R1).
 templ documentPanel(p page, shown documentsShown, document documents.View, said said) {
 	@panelHead(p, "document", document.Name) {
 		<a id="document.download" class="quiet-button" href={ templ.SafeURL("/attachment/" + document.AttachmentID.String()) } download={ document.FileName }>{ p.words.Of("documents.download") }</a>
-		if p.mayManageProject() {
-			<button id="document.remove" class="quiet-button" type="button" hx-get={ "/details/document/" + document.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
-		}
+		<button id="document.remove" class="quiet-button" type="button" { gray(p.refusal(access.DeleteDocuments))... } hx-get={ "/details/document/" + document.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
 	}
 	if document.Group != "" {
 		<p id="document.group" class="hint">{ p.words.Of("documents.group") + ": " + document.Group }</p>
@@ -77,7 +76,7 @@ templ documentPanel(p page, shown documentsShown, document documents.View, said 
 	<p id="document.file" class="hint">{ shown.fileLine(document) }</p>
 	@fileShown("document", document.AttachmentID.String(), document.Name, document.ContentType, "details-picture")
 	@panelSaid(p, "document", said)
-	if said.asking == "remove" && p.mayManageProject() {
+	if said.asking == "remove" && p.refusal(access.DeleteDocuments) == "" {
 		<form id="document.removeForm" class="details-form" hx-post={ "/document/" + document.ID.String() + "/remove" } hx-target="[id='web.details']">
 			<p id="document.removeQuestion" class="section-title">{ p.words.Of("swipe.question") }</p>
 			<span id="document.removeActions" class="details-actions">

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
@@ -102,7 +103,7 @@ func decideProject(c changes.Change, action history.Action, told notifications.K
 	if err := also(c.Ctx, c.Q); err != nil {
 		return err
 	}
-	return notifications.TellManagers(c.Ctx, c.Q, after.ID, told, c.Now)
+	return notifications.TellHolders(c.Ctx, c.Q, after.ID, access.GrantPermissions, told, c.Now)
 }
 
 // nothingMore is a decision that keeps no rows beside the project's own.

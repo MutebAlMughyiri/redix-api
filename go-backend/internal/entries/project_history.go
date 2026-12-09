@@ -106,14 +106,14 @@ var things = map[string]thing{
 	"Documents":        {name: "document", area: "project", seen: sight.everyone, describe: nameIn("Name")},
 	"PeriodicReports": {name: "periodicReport", area: "project", saidAs: map[string]string{"Create": "issued"}, seen: sight.reports,
 		describe: periodicReport},
-	"ProjectPermissions": {name: "permission", area: "people", owners: []string{"Projects"}, seen: sight.managingUsers, describe: permission},
-	"InactiveMembers":    {name: "person", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: person},
-	"ProjectRoleNames":   {name: "roleName", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: roleName},
-	"ChosenPartners":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: partnerSight},
-	"UntickedTables":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.managingUsers, describe: tableSight},
-	"PermissionRequests": {name: "permissionRequest", area: "people", saidAs: map[string]string{"Create": "sent"}, seen: sight.managingUsers,
+	"ProjectPermissions": {name: "permission", area: "people", owners: []string{"Projects"}, seen: sight.seesUsers, describe: permission},
+	"InactiveMembers":    {name: "person", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: person},
+	"ProjectRoleNames":   {name: "roleName", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: roleName},
+	"ChosenPartners":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: partnerSight},
+	"UntickedTables":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: tableSight},
+	"PermissionRequests": {name: "permissionRequest", area: "people", saidAs: map[string]string{"Create": "sent"}, seen: sight.seesUsers,
 		describe: person},
-	"JoinRequests": {name: "joinRequest", area: "people", saidAs: map[string]string{"Create": "sent"}, seen: sight.managingUsers, describe: person},
+	"JoinRequests": {name: "joinRequest", area: "people", saidAs: map[string]string{"Create": "sent"}, seen: sight.seesUsers, describe: person},
 }
 
 // values is everything History knows of one record: each value its lines kept, the newest winning, so a deleted record keeps its name (R4).

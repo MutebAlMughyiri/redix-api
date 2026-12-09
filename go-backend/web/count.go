@@ -19,10 +19,14 @@ import (
 
 // Update the actual balances: each account's counted balance against what it should hold (UC-040, redix-api #148).
 
-// mayCount says whether p's caller may update the actual balances, as the app's Update and its route's gate allow: MoveMoney, in a project not
-// finished, seeing every table, since the check is one document for everyone (access.Whole, #106 R12).
-func (p page) mayCount() bool {
-	return !p.finished() && p.may(access.MoveMoney) && p.caller.Access.SeesEveryTable(p.project.ID)
+// countRefusal is why p's caller may not update the actual balances, "" while they may, as the app's Update and its route's gate say: not
+// seeing every table, since the check is one document for everyone (access.Whole, #106 R12), the project finished, or without
+// ReconcileAccounts.
+func (p page) countRefusal() string {
+	if !p.caller.Access.SeesEveryTable(p.project.ID) {
+		return p.words.Of("permissions.needsEveryTable")
+	}
+	return p.refusal(access.ReconcileAccounts)
 }
 
 // count is Update the actual balances as typed: the last count, each account's balance as typed - as last counted when nothing was typed -,
@@ -68,8 +72,8 @@ func (c count) difference() fixed.Number { return c.total() - c.latest.Surplus }
 
 // countTab is Update the actual balances in its tab (FR-24, redix-api #168), for whoever may update them.
 func (s site) countTab(r *http.Request, p page) (templ.Component, error) {
-	if !p.mayCount() {
-		return countNotOffered(p), nil
+	if reason := p.countRefusal(); reason != "" {
+		return refusedTab(p, reason), nil
 	}
 	shown, err := s.countOf(r, p, r.URL.Query())
 	return countPage(p, shown), err
@@ -81,7 +85,7 @@ func (s site) countFigures(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !p.inProject() || !p.mayCount() {
+	if !p.inProject() || p.countRefusal() != "" {
 		http.NotFound(w, r)
 		return
 	}
@@ -105,7 +109,7 @@ func (s site) keepCount(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.mayCount() {
+	if p.countRefusal() != "" {
 		forbidden(w)
 		return
 	}

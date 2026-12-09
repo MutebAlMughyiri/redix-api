@@ -19,12 +19,8 @@ import (
 
 // A report's files: the periodic report's and an item's or a contract's, as a PDF or a workbook (UC-053, redix-api #171, #148).
 
-// mayTakeReportFiles says whether p's caller may take a report's PDF: GenerateReports, a finished project's too, as the app's file buttons and the
-// routes' gate say (redix-api #131).
-func (p page) mayTakeReportFiles() bool { return p.may(access.GenerateReports) }
-
 // periodicFile hands the periodic report the path numbers as a PDF or a workbook, through the rules the app's routes answer
-// (reports.PeriodicPdfOf, reports.PeriodicWorkbookOf). 403 without GenerateReports or every table; 404 for a number not issued.
+// (reports.PeriodicPdfOf, reports.PeriodicWorkbookOf). 403 without DownloadReports or every table; 404 for a number not issued.
 func (s site) periodicFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.filing(w, r)
 	if !ok {
@@ -56,7 +52,7 @@ func (s site) periodicFile(w http.ResponseWriter, r *http.Request) {
 }
 
 // reportFile hands an item's report, or a contract's, as a PDF or a workbook, through the rules the app's routes answer (entries.ItemReportIn,
-// entries.ContractReportOf, reports.ReportFileOf). 403 without GenerateReports; 404 for one the caller may not see.
+// entries.ContractReportOf, reports.ReportFileOf). 403 without DownloadReports; 404 for one the caller may not see.
 func (s site) reportFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.filing(w, r)
 	if !ok {
@@ -91,7 +87,7 @@ func (s site) reportFile(w http.ResponseWriter, r *http.Request) {
 // 388).
 var reportsOfKind = map[string]func(c changes.Change, id uuid.UUID) (entries.ItemReport, error){"item": entries.ItemReportIn, "contract": entries.ContractReportOf}
 
-// filing is the page a report file is asked from, for whoever may take report files; false once it has answered 404 outside a project or for a
+// filing is the page a report file is asked from, for whoever downloads reports; false once it has answered 404 outside a project or for a
 // format there is none of, or 403.
 func (s site) filing(w http.ResponseWriter, r *http.Request) (page, bool) {
 	p, ok := s.working(w, r)
@@ -102,7 +98,7 @@ func (s site) filing(w http.ResponseWriter, r *http.Request) (page, bool) {
 		http.NotFound(w, r)
 		return p, false
 	}
-	if !p.mayTakeReportFiles() {
+	if !p.may(access.DownloadReports) {
 		forbidden(w)
 		return p, false
 	}

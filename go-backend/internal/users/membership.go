@@ -62,7 +62,7 @@ func (c change) give(userID uuid.UUID, given access.Permission) error {
 }
 
 // take removes taking from userID in the change's project; taking ReadProject takes them out of it, with every permission, their role name and their being
-// inactive. lastManager (409) when it would leave the project with no active manager of its users (BR-29). Taking
+// inactive. lastManager (409) when it would leave the project with no active holder of GrantPermissions (BR-29, #208 D7). Taking
 // a permission they lack changes nothing.
 func (c change) take(userID uuid.UUID, taking access.Permission) error {
 	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: userID})
@@ -72,7 +72,7 @@ func (c change) take(userID uuid.UUID, taking access.Permission) error {
 	taken := slices.DeleteFunc(held, func(row store.ProjectPermission) bool {
 		return taking != access.ReadProject && row.Permission != string(taking)
 	})
-	if slices.ContainsFunc(taken, func(row store.ProjectPermission) bool { return row.Permission == string(access.ManageUsers) }) {
+	if slices.ContainsFunc(taken, func(row store.ProjectPermission) bool { return row.Permission == string(access.GrantPermissions) }) {
 		if last, err := isTheLastManager(c.Ctx, c.Q, c.ProjectID, userID); err != nil || last {
 			return cmp.Or(err, changes.Refuse(http.StatusConflict, "lastManager"))
 		}
@@ -198,7 +198,8 @@ func inactiveFields(row store.InactiveMember) map[string]any {
 	return map[string]any{"ProjectId": row.ProjectID, "UserId": row.UserID}
 }
 
-// isTheLastManager says whether userID is the only one active in projectID who manages its users, so they may not lose that or be made inactive.
+// isTheLastManager says whether userID is the only one active in projectID who holds GrantPermissions (redix-api #208 D7), so they may not lose
+// it or be made inactive.
 func isTheLastManager(ctx context.Context, q *store.Queries, projectID, userID uuid.UUID) (bool, error) {
 	held, err := q.PermissionsOf(ctx, store.PermissionsOfParams{ProjectID: projectID, UserID: userID})
 	if err != nil {
@@ -208,7 +209,7 @@ func isTheLastManager(ctx context.Context, q *store.Queries, projectID, userID u
 	if err != nil {
 		return false, err
 	}
-	manages := slices.ContainsFunc(held, func(row store.ProjectPermission) bool { return row.Permission == string(access.ManageUsers) })
+	manages := slices.ContainsFunc(held, func(row store.ProjectPermission) bool { return row.Permission == string(access.GrantPermissions) })
 	if !manages || len(inactive) > 0 {
 		return false, nil
 	}
@@ -216,13 +217,13 @@ func isTheLastManager(ctx context.Context, q *store.Queries, projectID, userID u
 	return others == 0, err
 }
 
-// TickStarter gives whoever starts or registers a project every permission in it but RemoveApprovedEntries, SeeProjectHistory
-// among them (UC-069 D7), each recorded as theirs (ProjectsEndpoints.AddWithManager, ProjectPermission.OfWhoeverStarts). They count once the
-// admin approves the project (BR-34).
+// TickStarter gives whoever starts or registers a project every permission in it but RemoveApprovedEntries and RestoreEntries, which was part
+// of it (redix-api #208 R5), SeeProjectHistory among them (UC-069 D7), each recorded as theirs (ProjectsEndpoints.AddWithManager,
+// ProjectPermission.OfWhoeverStarts). They count once the admin approves the project (BR-34).
 func TickStarter(ctx context.Context, q *store.Queries, projectID, managerID uuid.UUID, now moment.Moment) error {
 	c := change{changes.Change{Ctx: ctx, Q: q, ProjectID: projectID, Actor: managerID, Now: now}}
 	for _, permission := range access.All {
-		if !permission.InAProject() || permission == access.RemoveApprovedEntries {
+		if !permission.InAProject() || permission == access.RemoveApprovedEntries || permission == access.RestoreEntries {
 			continue
 		}
 		if err := c.addPermission(managerID, permission); err != nil {
@@ -300,7 +301,7 @@ func NameRole(c changes.Change, userID uuid.UUID, roleName string) error {
 }
 
 // Disable makes userID inactive in the change's project (#126), as disable does: the rule both doors call, the app's route and the web's Users
-// (redix-api #173). NotFound when they are not in it; lastManager (409) when they are its only active manager of users.
+// (redix-api #173). NotFound when they are not in it; lastManager (409) when they are its only active holder of GrantPermissions.
 func Disable(c changes.Change, userID uuid.UUID) error {
 	if err := inProject(c, userID); err != nil {
 		return err

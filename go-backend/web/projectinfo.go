@@ -17,9 +17,14 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
-// mayManageProject says whether p's caller may change the project's details: ManageProject, in a project not finished, as the app's
-// mayManageProject (AC-04.1).
-func (p page) mayManageProject() bool { return !p.finished() && p.may(access.ManageProject) }
+// projectInfoNeeds is the permission each of More info's forms asks (redix-api #208 R3); a unit named by its id is renamed, not added.
+func projectInfoNeeds(asking string, renamesUnit bool) access.Permission {
+	if asking == "unit" && renamesUnit {
+		return access.EditUnits
+	}
+	return map[string]access.Permission{"rename": access.EditProject, "timeZone": access.EditProject, "location": access.EditProject,
+		"describe": access.EditProject, "unit": access.AddUnits, "deleteUnit": access.DeleteUnits, "close": access.CloseProject}[asking]
+}
 
 // utcOffset is a time zone's distance from UTC as the app's utcOffsetText writes it: UTC+3, UTC−3:30.
 func utcOffset(minutes int) string {
@@ -61,7 +66,7 @@ func (s site) projectInfoTab(_ *http.Request, p page) (templ.Component, error) {
 // projectInfoDetails is one of More info's forms in the details panel, as the app's dialogs ask them: Rename (rename), the time zones
 // (timeZone), the location (location), Add unit (unit), a unit's Rename (unit and its id) and Delete asked first (deleteUnit), and Close the
 // project asked first (close).
-// 404 without ManageProject, or for a form or a unit there is none of.
+// 404 without the form's own permission (projectInfoNeeds), or for a form or a unit there is none of.
 func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -71,7 +76,7 @@ func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request) {
 	unitID, _ := uuid.Parse(r.URL.Query().Get("unit"))
 	unit, unitFound := unitOf(p.project, unitID)
 	known := slices.Contains([]string{"rename", "timeZone", "location", "unit", "close"}, asking) || (asking == "deleteUnit" && unitFound)
-	if !p.inProject() || !p.may(access.ManageProject) || !known || (r.URL.Query().Get("unit") != "" && !unitFound) {
+	if !p.inProject() || !known || (r.URL.Query().Get("unit") != "" && !unitFound) || p.refusal(projectInfoNeeds(asking, unitFound)) != "" {
 		http.NotFound(w, r)
 		return
 	}
@@ -81,7 +86,8 @@ func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request) {
 // keepProjectInfo keeps what one of More info's forms asks, through the rule the app's route runs: the name (rename), the time zone (timeZone),
 // the location (location), a unit added (unit), renamed (unit with its id) or deleted (deleteUnit), the description (describe), or the project closed (close).
 // Kept, the details panel closes and More info is drawn again beside it with the project's name wherever the shell shows it; the description,
-// kept from More info itself, answers it in place saying it was saved, as the app does, or why not. 403 without ManageProject; 404 for a form or
+// kept from More info itself, answers it in place saying it was saved, as the app does, or why not. 403 without the form's own permission
+// (projectInfoNeeds); 404 for a form or
 // a unit there is none of.
 func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
@@ -96,7 +102,7 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.ManageProject) {
+	if !p.may(projectInfoNeeds(asking, unitFound)) {
 		forbidden(w)
 		return
 	}

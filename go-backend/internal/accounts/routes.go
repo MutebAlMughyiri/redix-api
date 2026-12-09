@@ -21,32 +21,31 @@ type Routes struct {
 	writer   changes.Writer
 }
 
-// Map routes the accounts: reading them for whoever reads the project (BR-31), changing them for whoever holds ManageSettings, and moving money
-// and checking it for whoever holds MoveMoney, in a project not finished (AC-04.1).
+// Map routes the accounts, each action for whoever holds its own permission (redix-api #208 R3), a change in a project not finished (AC-04.1):
+// the accounts offered to an expense for whoever reads the project, as Add entry asks them (BR-31).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	const project = "/projects/{projectId:guid}"
-	keeps := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageSettings, handler) }
 	// Lists the project's accounts, banks first, then in the order they were added.
-	router.Handle("GET", project+"/accounts", gate.Needs(access.ReadProject, s.list(EveryAccount)))
+	router.Handle("GET", project+"/accounts", gate.Needs(access.SeeAccounts, s.list(EveryAccount)))
 	// Lists the active accounts an expense may be paid from, banks first.
 	router.Handle("GET", project+"/accounts/offered", gate.Needs(access.ReadProject, s.list(ForExpense)))
 	// Adds an account to the project; it holds nothing until an entry or a transfer moves money into it.
-	router.Handle("POST", project+"/accounts", keeps(s.add))
+	router.Handle("POST", project+"/accounts", gate.Changes(access.AddAccounts, s.add))
 	// Changes an account's name and who holds it; its type never changes.
-	router.Handle("PUT", project+"/accounts/{accountId:guid}", keeps(s.edit))
+	router.Handle("PUT", project+"/accounts/{accountId:guid}", gate.Changes(access.EditAccounts, s.edit))
 	// Disables an account: it leaves entry and every choice of account, and stays in the reports.
-	router.Handle("POST", project+"/accounts/{accountId:guid}/disable", keeps(s.activate(false)))
+	router.Handle("POST", project+"/accounts/{accountId:guid}/disable", gate.Changes(access.DisableAccounts, s.activate(false)))
 	// Enables a disabled account again.
-	router.Handle("POST", project+"/accounts/{accountId:guid}/enable", keeps(s.activate(true)))
+	router.Handle("POST", project+"/accounts/{accountId:guid}/enable", gate.Changes(access.DisableAccounts, s.activate(true)))
 	// Deletes an account nothing names; one an entry, a check or a transfer names is refused, and can be disabled instead.
-	router.Handle("DELETE", project+"/accounts/{accountId:guid}", keeps(s.delete))
+	router.Handle("DELETE", project+"/accounts/{accountId:guid}", gate.Changes(access.DeleteAccounts, s.delete))
 	// Moves an amount from one account of the project to another, counted at once in both balances.
-	router.Handle("POST", project+"/transfers", gate.Changes(access.MoveMoney, s.transfer))
+	router.Handle("POST", project+"/transfers", gate.Changes(access.TransferMoney, s.transfer))
 	// Reads the project's latest reconciliation: the surplus, the latest balances and their difference.
-	router.Handle("GET", project+"/reconciliations/latest", gate.Needs(access.ReadProject, s.latest))
+	router.Handle("GET", project+"/reconciliations/latest", gate.Needs(access.SeeAccounts, s.latest))
 	// Records a reconciliation, and answers each account's balance as typed against the books.
-	router.Handle("POST", project+"/reconciliations", gate.Changes(access.MoveMoney, access.Whole(s.enter)))
+	router.Handle("POST", project+"/reconciliations", gate.Changes(access.ReconcileAccounts, access.Whole(s.enter)))
 }
 
 // list is the project's accounts, banks first and then in the order they were added (AC-22.1): every one, or those an expense may be paid from

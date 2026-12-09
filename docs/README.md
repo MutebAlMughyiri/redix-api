@@ -28,7 +28,7 @@ Numbered in build order; the same number in the app's documentation is the same 
 | [UC-005](use-cases/UC-005-history.md) | The History table: who did what to which record, when, with the values before and after; never changed or deleted | The API, on its own |
 | [UC-006](use-cases/UC-006-projects.md) | A project and its units: rename them, delete a unit, and close the project when finished | Whoever does the project's finance |
 | [UC-007](use-cases/UC-007-users.md) | Correct a person's name, mobile and email, and make a person inactive in one project | A project manager, for someone only in projects they manage |
-| [UC-008](use-cases/UC-008-project-people.md) | Add people to a project and tick their permissions, and show each person only their projects | Whoever manages its users adds and ticks; everyone reads |
+| [UC-008](use-cases/UC-008-project-people.md) | Add people to a project and tick their permissions, and show each person only their projects | Whoever holds addUsers adds, grantPermissions ticks, seeUsers reads |
 | [UC-009](use-cases/UC-009-permissions.md) | Keep what each person may do in the database, keep projects separate, and enforce both on the server | Every request |
 | [UC-010](use-cases/UC-010-default-project.md) | Keep each person's default project, and open it at sign-in; and their own name, mobile and email, the email changed with a code | Everyone, for themselves |
 | [UC-011](use-cases/UC-011-biometrics.md) | Keep a phone with fingerprint or face signed in | Everyone, for this phone |
@@ -64,8 +64,8 @@ Numbered in build order; the same number in the app's documentation is the same 
 | [UC-066](use-cases/UC-066-register-a-project.md) | Register a project, and approve it | Anyone signed in registers; only the admin approves |
 | [UC-069](use-cases/UC-069-history.md) | Read the history: «سجل المشروع» of every action in a project, one line per request, and «سجلي» of one's own login | Whoever holds `SeeProjectHistory`; everyone for «سجلي» |
 | [UC-070](use-cases/UC-070-config.md) | Keep configurable values in one table, starting with how long the app waits for an answer | The app, before sign-in |
-| [UC-071](use-cases/UC-071-load-a-project-file.md) | Export a project's tables to a file, and import one, which only adds | Whoever holds `ManageProjectFiles` |
-| [UC-073](use-cases/UC-073-archive-and-retrieve.md) | Archive a project to one file, every row with its files, and retrieve it over the project | Whoever holds `ManageProjectFiles` |
+| [UC-071](use-cases/UC-071-load-a-project-file.md) | Export a project's tables to a file, and import one, which only adds | Whoever holds `ExportProjectFile` or `ImportProjectFile` |
+| [UC-073](use-cases/UC-073-archive-and-retrieve.md) | Archive a project to one file, every row with its files, and retrieve it over the project | Whoever holds `ArchiveProject` or `RetrieveProject` |
 | [UC-074](use-cases/UC-074-templates.md) | Retired: templates, replaced by export and import (UC-071) | - |
-| [UC-075](use-cases/UC-075-join-a-project.md) | Ask to join an existing project by its UUID; whoever manages its users lets the person in or rejects the request | Anyone signed in asks; whoever holds `ManageUsers` decides |
+| [UC-075](use-cases/UC-075-join-a-project.md) | Ask to join an existing project by its UUID; whoever approves join requests lets the person in, or whoever rejects them refuses | Anyone signed in asks; whoever holds `ApproveJoinRequests` or `RejectJoinRequests` decides |
 | [UC-062](use-cases/UC-062-sign-out.md) | Sign out of one device | Every signed-in user |

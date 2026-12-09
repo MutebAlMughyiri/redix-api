@@ -60,20 +60,21 @@ func (s site) suppliersOf(ctx context.Context, p page, query url.Values) (suppli
 	return suppliersShown{all: all, text: strings.TrimSpace(query.Get("text"))}, err
 }
 
-// suppliersTab is Suppliers in its tab (UC-017, redix-api #170): everyone in the project reads the register; whoever keeps the settings adds,
-// changes, disables and enables its suppliers.
+// suppliersTab is Suppliers in its tab (UC-017, redix-api #170): whoever sees the suppliers reads the register; adding, changing, disabling
+// and enabling a supplier each asks its own permission (supplierNeeds).
 func (s site) suppliersTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.suppliersOf(r.Context(), p, r.URL.Query())
 	return suppliersList(p, shown), err
 }
 
-// mayKeepSuppliers says whether p's caller may change the register from Suppliers: ManageSettings, in a project not finished, as the app's
-// screen offers New supplier and each row's menu.
-func (p page) mayKeepSuppliers() bool { return !p.finished() && p.may(access.ManageSettings) }
+// supplierNeeds is the permission each of a supplier's actions asks, "" naming New supplier, as the app's routes gate them (redix-api #208
+// R3).
+var supplierNeeds = map[string]access.Permission{"": access.AddSupplier, "edit": access.EditSuppliers, "disable": access.DisableSuppliers,
+	"enable": access.DisableSuppliers}
 
 // supplierDetailsPanel is a supplier in the details panel, or Edit's form for ?asking=edit; 404 for one the register does not hold.
 func (s site) supplierDetailsPanel(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
+	p, ok := s.workingIn(w, r, "suppliers")
 	if !ok {
 		return
 	}
@@ -88,7 +89,7 @@ func (s site) supplierDetailsPanel(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if r.URL.Query().Get("asking") == "edit" && p.mayKeepSuppliers() {
+	if r.URL.Query().Get("asking") == "edit" && p.refusal(access.EditSuppliers) == "" {
 		supplierFormOf(w, r, p, supplier, supplierTypedOf(supplier), "")
 		return
 	}
@@ -115,13 +116,13 @@ func supplierFormOf(w http.ResponseWriter, r *http.Request, p page, editing supp
 	draw(w, r, http.StatusOK, supplierForm(p, editing, typed, refusal))
 }
 
-// newSupplierForm is New supplier in the details panel, for whoever keeps the settings (UC-017, redix-api #170).
+// newSupplierForm is New supplier in the details panel, for whoever adds suppliers (UC-017, redix-api #170, #208 R3).
 func (s site) newSupplierForm(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return
 	}
-	if !p.inProject() || !p.mayKeepSuppliers() {
+	if !p.inProject() || p.refusal(access.AddSupplier) != "" {
 		http.NotFound(w, r)
 		return
 	}
@@ -143,8 +144,8 @@ var supplierChanges = map[string]func(c changes.Change, supplierID uuid.UUID, ty
 
 // keepSupplier keeps the form posted, a new supplier through suppliers.Add or the supplier the path names through suppliers.Edit, or disables
 // or enables that supplier through suppliers.Activate - the rules the app's routes run -, in one change: the panel shows the supplier and
-// Suppliers beside it follows; refused, the panel says why in the app's words. 403 without ManageSettings; a finished project changes nothing
-// (AC-04.1).
+// Suppliers beside it follows; refused, the panel says why in the app's words. 403 without the action's own permission (supplierNeeds); a
+// finished project changes nothing (AC-04.1).
 func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -156,7 +157,7 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.ManageSettings) {
+	if !p.may(supplierNeeds[action]) {
 		forbidden(w)
 		return
 	}

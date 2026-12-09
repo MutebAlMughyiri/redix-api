@@ -7,16 +7,18 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
 // projectInfoPage is More info as the app's screen shows it (UC-006): the project's name, its start date and status, read only once finished;
-// its time zone; its location, a map link opening in a new tab (redix-api #194); its units; its description; and, for whoever manages it,
-// Rename, Change the time zone, the location, Add unit, each unit's Rename and Delete, the description to edit, and Close the project, each asked
-// in the details panel; and for whoever handles its files, Export tables and Archive, each handing its file over, and Import a file and
-// Retrieve, each opening its tab and gray once the project is finished (the owner, 8 Dec 2026). What the last change said stands at the top.
+// its time zone; its location, a map link opening in a new tab (redix-api #194); its units; its description; then Rename, Change the time zone,
+// the location, Add unit, each unit's Rename and Delete, the description to edit, and Close the project, each asked in the details panel; and
+// Export tables and Archive, each handing its file over, and Import a file and Retrieve, each opening its tab and gray once the project is
+// finished (the owner, 8 Dec 2026). Each is drawn for everyone, gray without its own permission (redix-api #208 R1). What the last change said
+// stands at the top.
 templ projectInfoPage(p page, said said) {
 	<div class="view-head">
 		<h2 id="projectInfo.title">{ p.words.Of("projectInfo.title") }</h2>
@@ -30,9 +32,7 @@ templ projectInfoPage(p page, said said) {
 		}
 		<div class="info-row">
 			<h3 id="projectInfo.name" class="section-title">{ p.project.Name }</h3>
-			if p.mayManageProject() {
-				<button id="projectInfo.rename" class="quiet-button" type="button" hx-get="/details/project-info/rename" hx-target="[id='web.details']">{ p.words.Of("projects.rename") }</button>
-			}
+			<button id="projectInfo.rename" class="quiet-button" type="button" { gray(p.refusal(access.EditProject))... } hx-get="/details/project-info/rename" hx-target="[id='web.details']">{ p.words.Of("projects.rename") }</button>
 		</div>
 		<div class="info-row">
 			<small id="projectInfo.projectId" class="hint" dir="ltr">{ p.project.ID.String() }</small>
@@ -45,9 +45,7 @@ templ projectInfoPage(p page, said said) {
 		</div>
 		<div class="info-row">
 			<small id="projectInfo.timeZone" class="hint">{ p.words.Of("projects.timeZone") + ": " + zoneWord(p, p.project.TimeZone) + " (" + utcOffset(p.project.UTCOffset) + ")" }</small>
-			if p.mayManageProject() {
-				<button id="projectInfo.changeTimeZone" class="quiet-button" type="button" hx-get="/details/project-info/timeZone" hx-target="[id='web.details']">{ p.words.Of("projects.timeZone") }</button>
-			}
+			<button id="projectInfo.changeTimeZone" class="quiet-button" type="button" { gray(p.refusal(access.EditProject))... } hx-get="/details/project-info/timeZone" hx-target="[id='web.details']">{ p.words.Of("projects.timeZone") }</button>
 		</div>
 		<div class="info-row">
 			<small id="projectInfo.location" class="hint">
@@ -58,15 +56,11 @@ templ projectInfoPage(p page, said said) {
 					<a id="projectInfo.openLocation" href={ templ.SafeURL(p.project.Location) } target="_blank" rel="noopener noreferrer">{ p.words.Of("projectInfo.openLocation") }</a>
 				}
 			</small>
-			if p.mayManageProject() {
-				<button id="projectInfo.changeLocation" class="quiet-button" type="button" hx-get="/details/project-info/location" hx-target="[id='web.details']">{ p.words.Of("projectInfo.location") }</button>
-			}
+			<button id="projectInfo.changeLocation" class="quiet-button" type="button" { gray(p.refusal(access.EditProject))... } hx-get="/details/project-info/location" hx-target="[id='web.details']">{ p.words.Of("projectInfo.location") }</button>
 		</div>
 		<div class="info-row">
 			<h3 id="projectInfo.units" class="section-title">{ p.words.Of("projects.units") }</h3>
-			if p.mayManageProject() {
-				<button id="projectInfo.addUnit" class="quiet-button" type="button" hx-get="/details/project-info/unit" hx-target="[id='web.details']">{ p.words.Of("projects.addUnit") }</button>
-			}
+			<button id="projectInfo.addUnit" class="quiet-button" type="button" { gray(p.refusal(access.AddUnits))... } hx-get="/details/project-info/unit" hx-target="[id='web.details']">{ p.words.Of("projects.addUnit") }</button>
 		</div>
 		if len(p.project.Units) == 0 {
 			<p id="projectInfo.noUnits" class="hint">{ p.words.Of("projects.noUnits") }</p>
@@ -74,41 +68,29 @@ templ projectInfoPage(p page, said said) {
 		for _, unit := range p.project.Units {
 			<div id={ "projectInfo.unitRow." + unit.ID.String() } class="info-row unit">
 				<span id={ "projectInfo.unit." + unit.ID.String() }>{ unit.Name }</span>
-				if p.mayManageProject() {
-					<span id={ "projectInfo.unitMenu." + unit.ID.String() } class="details-actions">
-						<button id={ "projectInfo.renameUnit." + unit.ID.String() } class="quiet-button" type="button" hx-get={ "/details/project-info/unit?unit=" + unit.ID.String() } hx-target="[id='web.details']">{ p.words.Of("projects.renameUnit") }</button>
-						<button id={ "projectInfo.deleteUnit." + unit.ID.String() } class="quiet-button" type="button" hx-get={ "/details/project-info/deleteUnit?unit=" + unit.ID.String() } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
-					</span>
-				}
+				<span id={ "projectInfo.unitMenu." + unit.ID.String() } class="details-actions">
+					<button id={ "projectInfo.renameUnit." + unit.ID.String() } class="quiet-button" type="button" { gray(p.refusal(access.EditUnits))... } hx-get={ "/details/project-info/unit?unit=" + unit.ID.String() } hx-target="[id='web.details']">{ p.words.Of("projects.renameUnit") }</button>
+					<button id={ "projectInfo.deleteUnit." + unit.ID.String() } class="quiet-button" type="button" { gray(p.refusal(access.DeleteUnits))... } hx-get={ "/details/project-info/deleteUnit?unit=" + unit.ID.String() } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
+				</span>
 			</div>
 		}
 		<h3 id="projectInfo.descriptionHeading" class="section-title">{ p.words.Of("projectInfo.description") }</h3>
-		if p.mayManageProject() {
-			<form id="projectInfo.descriptionForm" class="field" hx-post="/project-info/describe" hx-target="[id='web.content']">
-				<textarea id="projectInfo.description" name="value" aria-labelledby="projectInfo.descriptionHeading" rows="4" maxlength={ strconv.Itoa(projects.DescriptionMaxLength) }>{ p.project.Description }</textarea>
-				<small id="projectInfo.description.hint" class="hint">{ p.words.Of("projectInfo.descriptionHint") }</small>
-				<span id="projectInfo.descriptionActions" class="details-actions">
-					<button id="projectInfo.saveDescription" class="primary small" type="submit">{ p.words.Of("projectInfo.save") }</button>
-				</span>
-			</form>
-		} else if p.project.Description == "" {
-			<p id="projectInfo.descriptionText" class="hint">{ p.words.Of("projectInfo.noDescription") }</p>
-		} else {
-			<p id="projectInfo.descriptionText" class="lines">{ p.project.Description }</p>
-		}
-		if p.mayManageProject() {
-			<span id="projectInfo.closeActions" class="details-actions">
-				<button id="projectInfo.close" class="quiet-button danger" type="button" hx-get="/details/project-info/close" hx-target="[id='web.details']">{ p.words.Of("projects.close") }</button>
+		<form id="projectInfo.descriptionForm" class="field" hx-post="/project-info/describe" hx-target="[id='web.content']">
+			<textarea id="projectInfo.description" name="value" aria-labelledby="projectInfo.descriptionHeading" rows="4" maxlength={ strconv.Itoa(projects.DescriptionMaxLength) } placeholder={ p.words.Of("projectInfo.noDescription") } { gray(p.refusal(access.EditProject))... }>{ p.project.Description }</textarea>
+			<small id="projectInfo.description.hint" class="hint">{ p.words.Of("projectInfo.descriptionHint") }</small>
+			<span id="projectInfo.descriptionActions" class="details-actions">
+				<button id="projectInfo.saveDescription" class="primary small" type="submit" { gray(p.refusal(access.EditProject))... }>{ p.words.Of("projectInfo.save") }</button>
 			</span>
-		}
-		if p.mayHandFiles() {
-			<span id="projectInfo.fileActions" class="details-actions">
-				<a id="projectInfo.exportTables" class="quiet-button" href="/project-file/tables" download>{ p.words.Of("projects.exportTables") }</a>
-				<button id="projectInfo.importFile" class="quiet-button" type="button" hx-get="/tab/loadFile" hx-target="[id='web.content']" disabled?={ !p.mayBringIn() }>{ p.words.Of("projects.importFile") }</button>
-				<a id="projectInfo.archive" class="quiet-button" href="/project-file/archive" download>{ p.words.Of("projects.archive") }</a>
-				<button id="projectInfo.retrieve" class="quiet-button" type="button" hx-get="/tab/retrieve" hx-target="[id='web.content']" disabled?={ !p.mayBringIn() }>{ p.words.Of("projects.retrieve") }</button>
-			</span>
-		}
+		</form>
+		<span id="projectInfo.closeActions" class="details-actions">
+			<button id="projectInfo.close" class="quiet-button danger" type="button" { gray(p.refusal(access.CloseProject))... } hx-get="/details/project-info/close" hx-target="[id='web.details']">{ p.words.Of("projects.close") }</button>
+		</span>
+		<span id="projectInfo.fileActions" class="details-actions">
+			@fileLink("projectInfo.exportTables", "/project-file/tables", p.words.Of("projects.exportTables"), p.lacking(access.ExportProjectFile))
+			<button id="projectInfo.importFile" class="quiet-button" type="button" { gray(p.refusal(access.ImportProjectFile))... } hx-get="/tab/loadFile" hx-target="[id='web.content']">{ p.words.Of("projects.importFile") }</button>
+			@fileLink("projectInfo.archive", "/project-file/archive", p.words.Of("projects.archive"), p.lacking(access.ArchiveProject))
+			<button id="projectInfo.retrieve" class="quiet-button" type="button" { gray(p.refusal(access.RetrieveProject))... } hx-get="/tab/retrieve" hx-target="[id='web.content']">{ p.words.Of("projects.retrieve") }</button>
+		</span>
 	</div>
 }
 

@@ -6,7 +6,7 @@
 
 **No Revenue screen and no sales invoice** (the owner, 8 Nov 2026: "remove those completely"). Revenue is entered from Add entry, on a revenue item's table, waits for approval, and shows in القيود with every other entry, where an approved one is removed by whoever holds the removal (redix-api #119). The sales invoice, its route and its table went; RedixReal held none. The VAT statement keeps its purchases.
 
-**Who uses it:** whoever holds `MoveMoney` records; everyone who reads the project reads; whoever holds `GenerateReports` takes the statement's workbook (redix-api #131).
+**Who uses it:** whoever holds `RecordRevenue` records; everyone who reads the project reads; whoever holds `GenerateReports` takes the statement's workbook (redix-api #131).
 
 | Route | What it does |
 | --- | --- |
@@ -27,7 +27,7 @@
 | D23: a refund is plain revenue that raises revenue and surplus | `entries.Record` | `RecordAVatRefundOrSaleRevenueTest.revenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount` |
 | UC-026: a credit note and a reversal take away from the statement what their bills counted | `entries.VatQuarters` | `BuildTheVatStatementForAPeriodTest.theStatementListsTheApprovedPurchasesPerQuarter` |
 | Other revenue reaches its account; a revenue entry has no period since findings row 149 | `entries.Record`, `accounts.FiguresOf` | `RecordAVatRefundOrSaleRevenueTest.revenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount` |
-| Only whoever moves money records revenue | `MapProjectChanges(MoveMoney)` | `RecordAVatRefundOrSaleRevenueTest.addEntryOffersRevenueTablesOnlyToWhoeverMovesMoney`, `RecordAVatRefundOrSaleRevenueTest.anItemOfADisabledCategoryTakesNoRevenue` |
+| Only whoever records revenue records it (redix-api #208 R3) | `entries.recordedWith` | `RecordAVatRefundOrSaleRevenueTest.addEntryOffersRevenueTablesOnlyToWhoeverRecordsRevenue`, `RecordAVatRefundOrSaleRevenueTest.anItemOfADisabledCategoryTakesNoRevenue` |
 | FR-28: revenue goes on a revenue item's table, and an entry on an expense table is an expense (redix-api #110) | `entries.offered` | `RecordAVatRefundOrSaleRevenueTest.revenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount` |
 | AC-46.7: the summary keeps revenue categories apart from expense ones | `reports.SummaryOf` | `RecordAVatRefundOrSaleRevenueTest.theSummaryKeepsRevenueCategoriesApartAndTheyAddUpToTheRevenueForEveryReader` |
 | BR-06, AC-46.7: the summary's revenue side is its revenue lines in the structure's order, adding up to the revenue for every reader, as the periodic report's does | `reports.SummaryOf`, `ItemTotals` | `RecordAVatRefundOrSaleRevenueTest.theSummaryKeepsRevenueCategoriesApartAndTheyAddUpToTheRevenueForEveryReader` |
@@ -38,7 +38,7 @@
 | The revenue list and the sales invoice are gone | `entries.Map` | `RecordAVatRefundOrSaleRevenueTest.theRevenueListAndTheSalesInvoiceAreGone` |
 | AC-32.1, D19: the statement lists approved purchases with their supplier and what was bought | `entries.VatQuarters` | `BuildTheVatStatementForAPeriodTest.theStatementListsTheApprovedPurchasesPerQuarter` |
 | AC-32.2: a custom period across quarters has a section per quarter | `entries.VatQuarters` | `BuildTheVatStatementForAPeriodTest.theStatementListsTheApprovedPurchasesPerQuarter` |
-| Revenue takes its item as the table list offers it: an item of a disabled category answers `unknownItem` | `structure.Offers` | `RecordAVatRefundOrSaleRevenueTest.addEntryOffersRevenueTablesOnlyToWhoeverMovesMoney`, `RecordAVatRefundOrSaleRevenueTest.anItemOfADisabledCategoryTakesNoRevenue` |
+| Revenue takes its item as the table list offers it: an item of a disabled category answers `unknownItem` | `structure.Offers` | `RecordAVatRefundOrSaleRevenueTest.addEntryOffersRevenueTablesOnlyToWhoeverRecordsRevenue`, `RecordAVatRefundOrSaleRevenueTest.anItemOfADisabledCategoryTakesNoRevenue` |
 | AC-28.1: a VAT refund is plain revenue, raising revenue and the surplus; it has no quarter, so no difference with a quarter's VAT is shown (redix-api #96 D23) | `accounts.FiguresOf` | `RecordAVatRefundOrSaleRevenueTest.revenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount` |
 | FR-32, FR-47: the VAT statement is its workbook, for the period asked, a sheet per quarter in Excel's own look, each approved purchase with its supplier's VAT number, and its VAT and its amount before VAT formulas on its total at the configured rate; a period ending before it starts answers `invalidPeriod` (redix-api #96 D5, D18, D19) | `reports.Routes.vatWorkbook`, `reports.vatWorkbookOf` | `reports.ExportTheVatStatementToExcelAndPdfTest.theVatWorkbookIsInExcelsOwnLookCalibri11WithNoPageSetup, `BuildTheVatStatementForAPeriodTest.aPurchaseWithNoSupplierIsOnTheVatStatementWithNoPartyAndNoVatNumber` |
 | BR-17, AC-32.3: a bill declared in a later quarter, and the exceptions list. **Retired 7 Nov 2026:** a bill is in the quarter of its date and there is no exceptions list; the workbook works the VAT out of every total, whatever its party's number, and the accountant clears a row a seller charged none on (the owner, redix-api #96 D18 to D20) | - | - |

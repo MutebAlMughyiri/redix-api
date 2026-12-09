@@ -32,60 +32,59 @@ func (s Routes) done(w http.ResponseWriter, r *http.Request, caller access.Calle
 	s.writer.Done(w, r, caller, work)
 }
 
-// Map routes the structure: reading it for whoever reads the project, changing it for whoever holds ManageStructure in a project not finished
-// (AC-04.1). What is no longer wanted is disabled (BR-15); only a table no entry is in is removed. An item and its
-// tables are added and edited in contracts, since a table may be a contract (redix-api #193 R24).
+// Map routes the structure: reading it for whoever reads the project, as Add entry's pickers do, and each change for whoever holds its own
+// permission (redix-api #208 R3), in a project not finished (AC-04.1). What is no longer wanted is disabled (BR-15); only a table no entry is in
+// is removed. An item and its tables are added and edited in contracts, since a table may be a contract (redix-api #193 R24).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	reads := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ReadProject, handler) }
-	manage := func(handler access.Handler) http.HandlerFunc { return gate.Changes(access.ManageStructure, handler) }
 	const project = "/projects/{projectId:guid}"
 	// Lists every category and item of the project, disabled ones included.
 	router.Handle("GET", project+"/categories", reads(s.list))
 	// Lists the active items of one side, itemType, in active categories: those an entry may choose.
 	router.Handle("GET", project+"/categories/offered", reads(s.offered))
 	// Adds a category for expenses or revenue.
-	router.Handle("POST", project+"/categories", manage(s.addCategory))
+	router.Handle("POST", project+"/categories", gate.Changes(access.AddCategories, s.addCategory))
 	// Puts one side's categories, and its items standing alone, in the order given: their order in the summary and the periodic report.
-	router.Handle("POST", project+"/categories/reorder", manage(s.reorderLines))
+	router.Handle("POST", project+"/categories/reorder", gate.Changes(access.EditCategories, s.reorderLines))
 	// Renames a category.
-	router.Handle("PUT", project+"/categories/{categoryId:guid}", manage(s.renameCategory))
+	router.Handle("PUT", project+"/categories/{categoryId:guid}", gate.Changes(access.EditCategories, s.renameCategory))
 	// Disables a category: it and its items leave entry, and stay in the reports.
-	router.Handle("POST", project+"/categories/{categoryId:guid}/disable", manage(s.activateCategory(false)))
+	router.Handle("POST", project+"/categories/{categoryId:guid}/disable", gate.Changes(access.DisableCategories, s.activateCategory(false)))
 	// Enables a disabled category again.
-	router.Handle("POST", project+"/categories/{categoryId:guid}/enable", manage(s.activateCategory(true)))
+	router.Handle("POST", project+"/categories/{categoryId:guid}/enable", gate.Changes(access.DisableCategories, s.activateCategory(true)))
 	// Deletes a category that holds no item.
-	router.Handle("DELETE", project+"/categories/{categoryId:guid}", manage(s.deleteCategory))
+	router.Handle("DELETE", project+"/categories/{categoryId:guid}", gate.Changes(access.DeleteCategories, s.deleteCategory))
 	// Puts a category's items in the order given, their order in the periodic report.
-	router.Handle("POST", project+"/categories/{categoryId:guid}/items/reorder", manage(s.reorderItems))
+	router.Handle("POST", project+"/categories/{categoryId:guid}/items/reorder", gate.Changes(access.EditItems, s.reorderItems))
 	// Renames an item.
-	router.Handle("PUT", project+"/items/{itemId:guid}", manage(s.renameItem))
+	router.Handle("PUT", project+"/items/{itemId:guid}", gate.Changes(access.EditItems, s.renameItem))
 	// Disables an item: it leaves entry, and stays in the reports.
-	router.Handle("POST", project+"/items/{itemId:guid}/disable", manage(s.activateItem(false)))
+	router.Handle("POST", project+"/items/{itemId:guid}/disable", gate.Changes(access.DisableItems, s.activateItem(false)))
 	// Enables a disabled item again.
-	router.Handle("POST", project+"/items/{itemId:guid}/enable", manage(s.activateItem(true)))
+	router.Handle("POST", project+"/items/{itemId:guid}/enable", gate.Changes(access.DisableItems, s.activateItem(true)))
 	// Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables.
-	router.Handle("PUT", project+"/items/{itemId:guid}/side", manage(s.changeItemSide))
+	router.Handle("PUT", project+"/items/{itemId:guid}/side", gate.Changes(access.EditItems, s.changeItemSide))
 	// Moves an item into a category of its side, or out to stand alone.
-	router.Handle("PUT", project+"/items/{itemId:guid}/category", manage(s.moveItem))
+	router.Handle("PUT", project+"/items/{itemId:guid}/category", gate.Changes(access.EditItems, s.moveItem))
 	// Sets whether the item's sheet shows each table's share of the item's total.
-	router.Handle("PUT", project+"/items/{itemId:guid}/table-percentages", manage(s.setTablePercentages))
+	router.Handle("PUT", project+"/items/{itemId:guid}/table-percentages", gate.Changes(access.EditItems, s.setTablePercentages))
 	// Puts an item's tables, contracts included, in the order given: the order of its sheet.
-	router.Handle("POST", project+"/items/{itemId:guid}/tables/reorder", manage(s.reorderTables))
+	router.Handle("POST", project+"/items/{itemId:guid}/tables/reorder", gate.Changes(access.EditItems, s.reorderTables))
 	// Lists the project's columns in their one order, each list column with its choices.
 	router.Handle("GET", project+"/columns", reads(s.columns))
 	// Adds a column after the project's last, a list column with its choices.
-	router.Handle("POST", project+"/columns", manage(s.addColumn))
+	router.Handle("POST", project+"/columns", gate.Changes(access.AddColumns, s.addColumn))
 	// Puts the project's columns in the order given: the order of every table.
-	router.Handle("POST", project+"/columns/reorder", manage(s.reorderColumns))
+	router.Handle("POST", project+"/columns/reorder", gate.Changes(access.EditColumns, s.reorderColumns))
 	// Changes a column's name, in every table that ticks it, and whether reports print it; what it holds never changes.
-	router.Handle("PUT", project+"/columns/{columnId:guid}", manage(s.editColumn))
+	router.Handle("PUT", project+"/columns/{columnId:guid}", gate.Changes(access.EditColumns, s.editColumn))
 	// Adds a choice at the end of a list column.
-	router.Handle("POST", project+"/columns/{columnId:guid}/choices", manage(s.addChoice))
+	router.Handle("POST", project+"/columns/{columnId:guid}/choices", gate.Changes(access.EditColumns, s.addChoice))
 	// Puts a list column's choices in the order given.
-	router.Handle("POST", project+"/columns/{columnId:guid}/choices/reorder", manage(s.reorderChoices))
+	router.Handle("POST", project+"/columns/{columnId:guid}/choices/reorder", gate.Changes(access.EditColumns, s.reorderChoices))
 	// Changes a choice's name, and whether a new entry is offered it.
-	router.Handle("PUT", project+"/columns/{columnId:guid}/choices/{choiceId:guid}", manage(s.editChoice))
+	router.Handle("PUT", project+"/columns/{columnId:guid}/choices/{choiceId:guid}", gate.Changes(access.EditColumns, s.editChoice))
 }
 
 type reorderRequest struct {

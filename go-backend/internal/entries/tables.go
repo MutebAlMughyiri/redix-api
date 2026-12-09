@@ -87,6 +87,6 @@ func (t table) answer(c changes.Change, r Request, entry store.Entry) (any, erro
 		IsOverrun: standing.IsOverrun}, nil
 }
 
-// isRevenue says whether the table is on the revenue side (EntryTable.IsRevenue): entered by whoever moves money into any active account, with no
-// deduction.
+// isRevenue says whether the table is on the revenue side (EntryTable.IsRevenue): entered by whoever records revenue, into any active account, with
+// no deduction (redix-api #208 R3).
 func (t table) isRevenue() bool { return structure.ItemType(t.item.Type).IsRevenue() }

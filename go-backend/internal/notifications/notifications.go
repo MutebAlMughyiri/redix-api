@@ -27,25 +27,26 @@ const (
 	EntryRejected
 	ProjectApproved
 	ProjectRejected
-	// PermissionRequested tells whoever manages a project's users of a request waiting; PermissionRequestApproved and PermissionRequestRejected
-	// tell the person who asked (redix-api #112 R6).
+	// PermissionRequested tells whoever approves a project's permission requests of one waiting; PermissionRequestApproved and
+	// PermissionRequestRejected tell the person who asked (redix-api #112 R6).
 	PermissionRequested
 	PermissionRequestApproved
 	PermissionRequestRejected
-	// JoinRequested tells whoever manages a project's users of a request to join it waiting; JoinRequestApproved and JoinRequestRejected tell the
+	// JoinRequested tells whoever approves a project's join requests of one waiting; JoinRequestApproved and JoinRequestRejected tell the
 	// person who asked, a rejection naming no project (redix-api #202 R14, G6).
 	JoinRequested
 	JoinRequestApproved
 	JoinRequestRejected
 )
 
-// TellManagers tells everyone who manages the users of projectID what the admin decided, at the moment at.
-func TellManagers(ctx context.Context, q *store.Queries, projectID uuid.UUID, kind Kind, at moment.Moment) error {
-	managers, err := q.ManagersOf(ctx, projectID)
+// TellHolders tells everyone holding permission in projectID kind, at the moment at: a request waiting, its decider's, or the admin's decision, the
+// holders of GrantPermissions' (redix-api #208 D8).
+func TellHolders(ctx context.Context, q *store.Queries, projectID uuid.UUID, permission access.Permission, kind Kind, at moment.Moment) error {
+	holders, err := q.HoldersOf(ctx, store.HoldersOfParams{ProjectID: projectID, Permission: string(permission)})
 	if err != nil {
 		return err
 	}
-	for _, userID := range managers {
+	for _, userID := range holders {
 		if err := Tell(ctx, q, userID, projectID, kind, at); err != nil {
 			return err
 		}

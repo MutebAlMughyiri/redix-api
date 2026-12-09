@@ -227,6 +227,17 @@ func (s site) working(w http.ResponseWriter, r *http.Request) (page, bool) {
 	return p, err == nil
 }
 
+// workingIn is working for a route that reads what the tab named tab shows: 403 for whoever may not open that tab, as the tab asked for by its
+// address refuses them (redix-api #208 R10).
+func (s site) workingIn(w http.ResponseWriter, r *http.Request, tab string) (page, bool) {
+	p, ok := s.working(w, r)
+	if ok && p.tabRefusal(tab) != "" {
+		forbidden(w)
+		return p, false
+	}
+	return p, ok
+}
+
 // signedIn is r's page and its signed-in caller, before anything about them is read: the one opening of working and of the actions that change
 // the view before opening it; false once it has answered, as working does.
 func (s site) signedIn(w http.ResponseWriter, r *http.Request) (page, access.Caller, bool) {

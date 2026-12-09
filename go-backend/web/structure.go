@@ -16,6 +16,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
@@ -60,8 +61,10 @@ func (s structureShown) shownLines(isRevenue bool) []structure.LineView {
 	return shown
 }
 
-// mayMove says whether the rows move: for whoever may shape the structure, while the whole list shows, since an order names every row of its list.
-func (s structureShown) mayMove(p page) bool { return p.mayShape() && s.text == "" }
+// mayMove says whether the rows move: for whoever edits them (redix-api #208 R3), while the whole list shows, since an order names every row of its list.
+func (s structureShown) mayMove(p page) bool {
+	return p.refusal(access.EditItems) == "" && s.text == ""
+}
 
 // categoryOf is the main category with categoryID.
 func (s structureShown) categoryOf(categoryID uuid.UUID) (structure.LineView, bool) {
@@ -142,9 +145,9 @@ var itemAskings = map[string]itemAsking{
 
 // structurePopup is a category's or an item's popup (GET /popup/structure/{kind}/{id}, R10): New main category (category/new), a category's Rename
 // (asking=rename) and its deletion asked first (asking=delete); New item (item/new), in a category when one is named, drawn again as its side
-// changes, and an item's Rename, Change side and Main category (asking). 404 without ManageStructure, or for one the project does not hold.
+// changes, and an item's Rename, Change side and Main category (asking). 404 without SeeStructure, or for one the project does not hold.
 func (s site) structurePopup(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r)
+	p, ok := s.shaper(w, r, access.SeeStructure)
 	if !ok {
 		return
 	}
@@ -222,6 +225,14 @@ var itemActs = map[string]func(c changes.Change, itemID uuid.UUID, r *http.Reque
 	},
 }
 
+// structureNeeds is the permission each of a category's and an item's actions asks, by kind and action (redix-api #208 R3).
+var structureNeeds = map[string]access.Permission{
+	"category.add": access.AddCategories, "category.rename": access.EditCategories, "category.disable": access.DisableCategories,
+	"category.enable": access.DisableCategories, "category.delete": access.DeleteCategories, "item.add": access.AddItems,
+	"item.rename": access.EditItems, "item.side": access.EditItems, "item.category": access.EditItems, "item.percentages": access.EditItems,
+	"item.disable": access.DisableItems, "item.enable": access.DisableItems,
+}
+
 // popupForms are the actions a popup's form posts; the others are pressed in a row's ⋮.
 var popupForms = []string{"add", "rename", "side", "category", "delete"}
 
@@ -237,7 +248,7 @@ func typedItem(form url.Values) structure.NewItem {
 // drawItems says. Refused, the popup's form says why in the app's words, or Items above its lines for an action of a row's ⋮. A new category is POST
 // /structure/category/new/add, a new item POST /structure/item/new/add. 404 for an action there is none of, or for one the project does not hold.
 func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r)
+	p, ok := s.shaper(w, r, structureNeeds[r.PathValue("kind")+"."+r.PathValue("action")])
 	if !ok {
 		return
 	}
@@ -317,7 +328,11 @@ func refusedForm(p page, r *http.Request, shown structureShown, category structu
 // (POST /structure/category/{id}/reorder), through structure.ReorderLines and structure.ReorderItems (redix-api #174 D1), and draws Items again;
 // refused, it says why above the lines.
 func (s site) reorderStructure(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r)
+	needs := access.EditCategories
+	if r.PathValue("id") != "" {
+		needs = access.EditItems
+	}
+	p, ok := s.shaper(w, r, needs)
 	if !ok {
 		return
 	}

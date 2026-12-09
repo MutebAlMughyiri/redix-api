@@ -213,8 +213,8 @@ func (s site) answerEntry(w http.ResponseWriter, r *http.Request, p page, entryI
 }
 
 // actionNeeds is the permission each of an entry's actions needs before its own rule runs, as the app's route gate asks it (access.Gate.Changes):
-// approving and rejecting need ApproveEntries, sending RecordEntries, and removing only that the project is read, the entry deciding the rest.
-var actionNeeds = map[string]access.Permission{"approve": access.ApproveEntries, "reject": access.ApproveEntries, "send": access.RecordEntries,
+// each its own (redix-api #208 R3), and removing only that the project is read, the entry deciding the rest.
+var actionNeeds = map[string]access.Permission{"approve": access.ApproveEntries, "reject": access.RejectEntries, "send": access.SendEntries,
 	"remove": access.ReadProject}
 
 // refusalWord is the word of a refusal of an entry's action, as the app says it: an entry no longer there, one the caller may not take away, or
@@ -248,8 +248,20 @@ func (p page) rowID(entryID uuid.UUID) string {
 	return "entries.row." + entryID.String()
 }
 
-// mayChange says whether p's caller may change row, as the entry's own rule decides it (entries.Row.ChangeRefusal, findings row 398).
-func (p page) mayChange(row entries.Row) bool { return row.ChangeRefusal == "" }
+// changeRefusal is why p's caller may not change row, "" while they may, as the entry's own rule decides it (entries.Row.ChangeRefusal,
+// findings row 398) and the app says it.
+func (p page) changeRefusal(row entries.Row) string {
+	if row.ChangeRefusal == "" {
+		return ""
+	}
+	return p.words.Of("expenses." + row.ChangeRefusal)
+}
 
-// mayRemove says whether p's caller may take row away, as entries.Remove decides it, the row says (findings row 376); never in a finished project.
-func (p page) mayRemove(row entries.Row) bool { return !p.finished() && row.Removable }
+// removeRefusal is why p's caller may not take row away, "" while they may, as entries.Remove decides it, the row says (findings row 376): the
+// project finished, without the permission its removal asks, or the entry's own rule, the one a change of it meets (redix-api #208 R1).
+func (p page) removeRefusal(row entries.Row) string {
+	if reason := p.refusal(row.RemovedWith); reason != "" || row.Removable {
+		return reason
+	}
+	return p.words.Of("expenses." + row.ChangeRefusal)
+}

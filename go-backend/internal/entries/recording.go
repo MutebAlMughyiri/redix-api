@@ -82,12 +82,12 @@ func changeRefusal(entry store.Entry, caller access.Caller, finished bool) strin
 }
 
 // recordedWith is the permission an entry of kind is recorded with, which offers its tables (offered): RecordEntries for a purchase or a
-// contractor payment, MoveMoney for revenue.
+// contractor payment, RecordRevenue for revenue (redix-api #208 R3).
 func recordedWith(kind int64) access.Permission {
 	if kind == ledger.Purchase || kind == ledger.ContractorPayment {
 		return access.RecordEntries
 	}
-	return access.MoveMoney
+	return access.RecordRevenue
 }
 
 // mayHandle says whether caller may act on entry at all (EntryChanges.MayHandle): they entered it, or they manage any entry once it is sent; a draft

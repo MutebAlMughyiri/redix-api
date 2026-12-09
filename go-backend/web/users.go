@@ -81,7 +81,7 @@ func (s site) usersOf(ctx context.Context, p page, text string) (usersShown, err
 	return usersShown{all: all, text: strings.TrimSpace(text), location: p.location()}, err
 }
 
-// usersTab is Users in its tab (UC-008, redix-api #173), for whoever manages the project's users.
+// usersTab is Users in its tab (UC-008, redix-api #173), for whoever sees users (#208 R3).
 func (s site) usersTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.usersOf(r.Context(), p, r.URL.Query().Get("text"))
 	return usersList(p, shown), err
@@ -97,13 +97,15 @@ func userTypedOf(person users.View) userTyped {
 	return userTyped{name: person.DisplayName, mobile: person.Mobile, email: person.Email, roleName: heldHere(person).RoleName}
 }
 
-// userDetails is a person in the details panel, or one of its forms for ?asking=edit; 404 for someone not in the project.
+// userDetails is a person in the details panel, or one of its forms for ?asking=edit; 403 without SeeUsers, 404 for someone not in the project
+// or Edit without EditUsers.
 func (s site) userDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
+	p, ok := s.workingIn(w, r, "users")
 	if !ok {
 		return
 	}
-	if !p.inProject() || !p.may(access.ManageUsers) {
+	asking := r.URL.Query().Get("asking")
+	if !p.inProject() || asking == "edit" && !p.may(access.EditUsers) {
 		http.NotFound(w, r)
 		return
 	}
@@ -118,7 +120,6 @@ func (s site) userDetails(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	asking := r.URL.Query().Get("asking")
 	if asking == "edit" {
 		draw(w, r, http.StatusOK, userForm(p, person, userTypedOf(person), ""))
 		return
@@ -126,10 +127,14 @@ func (s site) userDetails(w http.ResponseWriter, r *http.Request) {
 	draw(w, r, http.StatusOK, userPanel(p, person, said{asking: asking}))
 }
 
+// userNeeds is the permission each of a person's actions asks (redix-api #208 R3).
+var userNeeds = map[string]access.Permission{"edit": access.EditUsers, "disable": access.DisableUsers, "enable": access.DisableUsers}
+
 // keepUser runs what the panel asks of a person through the rules the app's routes run: Edit - the name, mobile and email when one changed
 // (users.EditDetails), then the role name when it changed (users.NameRole), as the app's dialog sends them -, Disable (users.Disable) and Enable
 // (users.Enable), in one change. The panel shows the person and Users beside it follows; refused, the panel says why in the app's words. 403
-// without ManageUsers; as the app's routes, a finished project's users stay manageable.
+// without the action's own permission (userNeeds), or a role name changed without NameRoles (redix-api #208 R3); as the app's routes, a
+// finished project's users stay manageable.
 func (s site) keepUser(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -140,7 +145,7 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.ManageUsers) {
+	if !p.may(userNeeds[action]) {
 		forbidden(w)
 		return
 	}
@@ -156,14 +161,19 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	typed := userTyped{name: r.PostFormValue("name"), mobile: westernDigits(r.PostFormValue("mobile")), email: r.PostFormValue("email"), roleName: r.PostFormValue("roleName")}
+	was := userTypedOf(person)
+	renamesRole := action == "edit" && strings.TrimSpace(typed.roleName) != was.roleName
+	if renamesRole && !p.may(access.NameRoles) {
+		forbidden(w)
+		return
+	}
 	err = s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
 		switch action {
 		case "edit":
-			was := userTypedOf(person)
 			if typed.name != was.name || typed.mobile != was.mobile || typed.email != was.email {
 				err = users.EditDetails(c, p.caller, userID, typed.name, typed.mobile, typed.email)
 			}
-			if err == nil && strings.TrimSpace(typed.roleName) != was.roleName {
+			if err == nil && renamesRole {
 				err = users.NameRole(c, userID, typed.roleName)
 			}
 		case "disable":

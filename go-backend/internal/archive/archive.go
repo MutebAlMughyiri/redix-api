@@ -52,15 +52,15 @@ type Routes struct {
 	writer   changes.Writer
 }
 
-// Map routes the archive and the retrieve, for whoever holds ManageProjectFiles, «ملفات المشروع» (D2); a finished project is archived, never
-// retrieved (R17).
+// Map routes the archive, for whoever holds ArchiveProject, and the retrieve, for whoever holds RetrieveProject (redix-api #208 R3); a finished
+// project is archived, never retrieved (R17).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	// Downloads the project's archive: one JSON file holding every row of the project, read at one moment.
-	router.Handle("GET", "/projects/{projectId:guid}/archive/json", gate.Needs(access.ManageProjectFiles, s.archive))
+	router.Handle("GET", "/projects/{projectId:guid}/archive/json", gate.Needs(access.ArchiveProject, s.archive))
 	// Restores the project from an archive file: every table's rows replaced with the archive's, each as it was, in one transaction. With
 	// preview=true it answers what it would do and changes nothing; an archive of another project or of a newer release is refused.
-	router.Handle("POST", "/projects/{projectId:guid}/retrieve", gate.Changes(access.ManageProjectFiles, s.retrieve))
+	router.Handle("POST", "/projects/{projectId:guid}/retrieve", gate.Changes(access.RetrieveProject, s.retrieve))
 }
 
 // archive hands over the project's archive (AC-58.1): one JSON file holding every row of its 44 tables, read in one snapshot; a History line,

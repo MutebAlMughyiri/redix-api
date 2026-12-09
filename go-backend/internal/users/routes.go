@@ -25,7 +25,7 @@ type Routes struct {
 }
 
 // Map routes PUT /users/{userId} and PUT /me for a signed-in person; GET /projects/{projectId}/members for whoever reads the project; and the
-// project's users routes for whoever manages its users.
+// project's users routes, each for whoever holds its own permission (redix-api #208 R3).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	u := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	u.mapRequests(router, gate)
@@ -36,24 +36,23 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("PUT", "/me", gate.SignedIn(u.editMine))
 	// Lists everyone active in the project, by name.
 	router.Handle("GET", "/projects/{projectId:guid}/members", gate.Needs(access.ReadProject, u.members))
-	manage := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ManageUsers, handler) }
 	// Lists everyone in the project, inactive ones last, by name, each with what they hold here.
-	router.Handle("GET", "/projects/{projectId:guid}/users", manage(u.list))
+	router.Handle("GET", "/projects/{projectId:guid}/users", gate.Needs(access.SeeUsers, u.list))
 	// Adds a person to the project by their email, an account made for one no account holds, with the permissions, tables and role name given.
-	router.Handle("POST", "/projects/{projectId:guid}/users", manage(u.create))
+	router.Handle("POST", "/projects/{projectId:guid}/users", gate.Needs(access.AddUsers, u.create))
 	// Gives someone in the project a permission.
-	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", manage(u.give))
+	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", gate.Needs(access.GrantPermissions, u.give))
 	// Takes a permission from someone in the project; taking ReadProject takes them out of the project.
-	router.Handle("DELETE", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", manage(u.take))
+	router.Handle("DELETE", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", gate.Needs(access.GrantPermissions, u.take))
 	// Sets whether someone in the project sees the tables named, by seen true or false, all in one request; a table they do not see hides its entries
 	// from them.
-	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/tables", manage(u.seeTables))
+	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/tables", gate.Needs(access.TickTables, u.seeTables))
 	// Gives someone in the project a free-text role name, up to 50 characters; an empty one takes it away.
-	router.Handle("PUT", "/projects/{projectId:guid}/users/{userId:guid}/role-name", manage(u.setRoleName))
-	// Makes someone inactive in the project; its only active manager of people cannot be.
-	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/disable", manage(u.disable))
+	router.Handle("PUT", "/projects/{projectId:guid}/users/{userId:guid}/role-name", gate.Needs(access.NameRoles, u.setRoleName))
+	// Makes someone inactive in the project; its only active holder of GrantPermissions cannot be.
+	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/disable", gate.Needs(access.DisableUsers, u.disable))
 	// Makes someone active in the project again.
-	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/enable", manage(u.enable))
+	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/enable", gate.Needs(access.DisableUsers, u.enable))
 }
 
 // editUserRequest is the body PUT /users/{userId} (UC-007) reads.
@@ -149,7 +148,7 @@ func (u Routes) give(w http.ResponseWriter, r *http.Request, caller access.Calle
 }
 
 // take removes a permission from someone in the project; taking ReadProject takes them out of it, with every permission, their role name and
-// their being inactive. lastManager (409) when it would leave the project with no active manager of its users.
+// their being inactive. lastManager (409) when it would leave the project with no active holder of GrantPermissions (#208 D7).
 func (u Routes) take(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	u.member(w, r, caller, func(c changes.Change, userID uuid.UUID) error { return Take(c, userID, r.PathValue("permission")) })
 }
@@ -187,7 +186,7 @@ func (u Routes) setRoleName(w http.ResponseWriter, r *http.Request, caller acces
 	u.member(w, r, caller, func(c changes.Change, userID uuid.UUID) error { return NameRole(c, userID, request.RoleName) })
 }
 
-// disable makes someone inactive in the project (#126): lastManager (409) when they are its only active manager of users.
+// disable makes someone inactive in the project (#126): lastManager (409) when they are its only active holder of GrantPermissions (#208 D7).
 func (u Routes) disable(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	u.member(w, r, caller, func(c changes.Change, userID uuid.UUID) error { return Disable(c, userID) })
 }

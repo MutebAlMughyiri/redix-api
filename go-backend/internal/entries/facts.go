@@ -266,9 +266,10 @@ type Row struct {
 	// EnteredAt is the moment the entry was entered, «وقت الإدخال» in the lists and an entry's details, the app's and the web's (the owner,
 	// 24 Nov 2026, findings row 416).
 	EnteredAt moment.Moment `json:"enteredAt"`
-	// Removable says whether the caller may take the entry away as refusalOfRemove decides it (findings row 376); the app's answer does not
-	// carry it.
-	Removable bool `json:"-"`
+	// Removable says whether the caller may take the entry away as refusalOfRemove decides it (findings row 376), and RemovedWith the
+	// permission that asks (removedWith), for the web's panel to say why it is gray (redix-api #208 R1); the app's answer carries neither.
+	Removable   bool              `json:"-"`
+	RemovedWith access.Permission `json:"-"`
 	// Files are the entry's files, each by its role, its name and its attachment, for the web's panel to hand them over (redix-api #175 D3); the
 	// app's answer does not carry them.
 	Files []File `json:"-"`

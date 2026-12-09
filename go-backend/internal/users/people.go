@@ -83,7 +83,7 @@ func lastSeenOf(ctx context.Context, read *store.Queries, userID uuid.UUID) (mom
 
 // EditDetails changes the person userID's name, mobile and email as caller, as edit does (UC-007): the rule both doors call, the app's route
 // and the web's Users (redix-api #173), and how whoever lost their mailbox gets back in (#190 R7). NotFound for no such person; otherProject (403)
-// unless caller manages the users of every project they are in, and they are not an admin; then invalidName, invalidMobile, emailInvalid (400),
+// unless caller holds EditUsers in every project they are in (redix-api #208 R3), and they are not an admin; then invalidName, invalidMobile, emailInvalid (400),
 // mobileTaken or emailTaken (409).
 func EditDetails(c changes.Change, caller access.Caller, userID uuid.UUID, displayName, mobile, email string) error {
 	user, err := changes.Found(c.Q.UserWithID(c.Ctx, userID))
@@ -140,7 +140,7 @@ func mayChange(ctx context.Context, read *store.Queries, caller access.Caller, u
 		return false, err
 	}
 	for _, projectID := range projects {
-		if !caller.Access.Holds(projectID, access.ManageUsers) {
+		if !caller.Access.Holds(projectID, access.EditUsers) {
 			return false, nil
 		}
 	}
@@ -188,7 +188,9 @@ type Ticks struct {
 	UnseenTableIDs []uuid.UUID         `json:"unseenTableIds,omitzero"`
 }
 
-// checked is the ticks with the role name trimmed, or their refusal: invalidRoleName, invalidPermission or unknownTable (400).
+// checked is the ticks with the role name trimmed, or their refusal: invalidRoleName, invalidPermission or unknownTable (400), and 403 for one
+// the person ticking may not give through its own action - a permission beyond those every member holds needs GrantPermissions, a table left
+// unticked TickTables, a role name NameRoles (redix-api #208 R3).
 func (t Ticks) checked(c changes.Change) (Ticks, error) {
 	t.RoleName = strings.TrimSpace(t.RoleName)
 	if utf8.RuneCountInString(t.RoleName) > RoleNameMaxLength {
@@ -196,6 +198,11 @@ func (t Ticks) checked(c changes.Change) (Ticks, error) {
 	}
 	if slices.ContainsFunc(t.Permissions, func(permission access.Permission) bool { return !permission.InAProject() }) {
 		return Ticks{}, changes.Refuse(http.StatusBadRequest, "invalidPermission")
+	}
+	grants := slices.ContainsFunc(t.Permissions, func(permission access.Permission) bool { return !slices.Contains(access.EveryMember, permission) })
+	if grants && !c.Access.Holds(c.ProjectID, access.GrantPermissions) || len(t.UnseenTableIDs) > 0 && !c.Access.Holds(c.ProjectID, access.TickTables) ||
+		t.RoleName != "" && !c.Access.Holds(c.ProjectID, access.NameRoles) {
+		return Ticks{}, changes.Refusal{Status: http.StatusForbidden}
 	}
 	for _, tableID := range t.UnseenTableIDs {
 		known, err := isTable(c, tableID)

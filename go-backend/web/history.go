@@ -104,7 +104,7 @@ func (s site) historyMore(w http.ResponseWriter, r *http.Request, name string, o
 	if !ok {
 		return
 	}
-	if (!p.inProject() && name != "myHistory") || !p.offers(name) {
+	if (!p.inProject() && name != "myHistory") || p.tabRefusal(name) != "" {
 		http.NotFound(w, r)
 		return
 	}

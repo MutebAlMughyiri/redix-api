@@ -25,27 +25,105 @@ type Permission string
 
 // The permissions, as the database keeps their names.
 const (
-	ApproveProjects       Permission = "ApproveProjects"
-	ManageUsers           Permission = "ManageUsers"
-	ReadProject           Permission = "ReadProject"
-	SeeAllCapital         Permission = "SeeAllCapital"
-	SeeChosenCapital      Permission = "SeeChosenCapital"
-	ManageProject         Permission = "ManageProject"
-	ManageStructure       Permission = "ManageStructure"
-	ManageSettings        Permission = "ManageSettings"
-	AddSupplier           Permission = "AddSupplier"
-	ChargeAnyAccount      Permission = "ChargeAnyAccount"
-	RecordEntries         Permission = "RecordEntries"
-	ManageAnyEntry        Permission = "ManageAnyEntry"
-	DeleteEntries         Permission = "DeleteEntries"
-	RemoveApprovedEntries Permission = "RemoveApprovedEntries"
-	AttachFiles           Permission = "AttachFiles"
-	ApproveEntries        Permission = "ApproveEntries"
-	MoveMoney             Permission = "MoveMoney"
-	SeeReports            Permission = "SeeReports"
-	GenerateReports       Permission = "GenerateReports"
-	SeeProjectHistory     Permission = "SeeProjectHistory"
-	ManageProjectFiles    Permission = "ManageProjectFiles"
+	ApproveProjects           Permission = "ApproveProjects"
+	ManageUsers               Permission = "ManageUsers"
+	ReadProject               Permission = "ReadProject"
+	SeeAllCapital             Permission = "SeeAllCapital"
+	SeeChosenCapital          Permission = "SeeChosenCapital"
+	ManageProject             Permission = "ManageProject"
+	ManageStructure           Permission = "ManageStructure"
+	ManageSettings            Permission = "ManageSettings"
+	AddSupplier               Permission = "AddSupplier"
+	ChargeAnyAccount          Permission = "ChargeAnyAccount"
+	RecordEntries             Permission = "RecordEntries"
+	ManageAnyEntry            Permission = "ManageAnyEntry"
+	DeleteEntries             Permission = "DeleteEntries"
+	RemoveApprovedEntries     Permission = "RemoveApprovedEntries"
+	AttachFiles               Permission = "AttachFiles"
+	ApproveEntries            Permission = "ApproveEntries"
+	MoveMoney                 Permission = "MoveMoney"
+	SeeReports                Permission = "SeeReports"
+	GenerateReports           Permission = "GenerateReports"
+	SeeProjectHistory         Permission = "SeeProjectHistory"
+	ManageProjectFiles        Permission = "ManageProjectFiles"
+	SeeSummary                Permission = "SeeSummary"
+	SeeOthersEntries          Permission = "SeeOthersEntries"
+	RecordRevenue             Permission = "RecordRevenue"
+	SendEntries               Permission = "SendEntries"
+	DescribeEntries           Permission = "DescribeEntries"
+	AttachInvoices            Permission = "AttachInvoices"
+	RestoreEntries            Permission = "RestoreEntries"
+	SeeApprovals              Permission = "SeeApprovals"
+	RejectEntries             Permission = "RejectEntries"
+	SeeApprovalHistory        Permission = "SeeApprovalHistory"
+	SeeAccounts               Permission = "SeeAccounts"
+	SeeAccountHistory         Permission = "SeeAccountHistory"
+	AddAccounts               Permission = "AddAccounts"
+	EditAccounts              Permission = "EditAccounts"
+	DisableAccounts           Permission = "DisableAccounts"
+	DeleteAccounts            Permission = "DeleteAccounts"
+	TransferMoney             Permission = "TransferMoney"
+	ReconcileAccounts         Permission = "ReconcileAccounts"
+	SeeSuppliers              Permission = "SeeSuppliers"
+	EditSuppliers             Permission = "EditSuppliers"
+	DisableSuppliers          Permission = "DisableSuppliers"
+	ApproveSuppliers          Permission = "ApproveSuppliers"
+	SeeContracts              Permission = "SeeContracts"
+	AddContracts              Permission = "AddContracts"
+	EditContracts             Permission = "EditContracts"
+	DisableContracts          Permission = "DisableContracts"
+	AttachContractDocuments   Permission = "AttachContractDocuments"
+	SeeExpenses               Permission = "SeeExpenses"
+	SeeRevenue                Permission = "SeeRevenue"
+	SeeItemReports            Permission = "SeeItemReports"
+	SeeContractReports        Permission = "SeeContractReports"
+	DownloadReports           Permission = "DownloadReports"
+	SeeVat                    Permission = "SeeVat"
+	DownloadVatStatement      Permission = "DownloadVatStatement"
+	SeeUsers                  Permission = "SeeUsers"
+	AddUsers                  Permission = "AddUsers"
+	EditUsers                 Permission = "EditUsers"
+	GrantPermissions          Permission = "GrantPermissions"
+	TickTables                Permission = "TickTables"
+	NameRoles                 Permission = "NameRoles"
+	DisableUsers              Permission = "DisableUsers"
+	SeePermissionRequests     Permission = "SeePermissionRequests"
+	ApprovePermissionRequests Permission = "ApprovePermissionRequests"
+	RejectPermissionRequests  Permission = "RejectPermissionRequests"
+	SeeJoinRequests           Permission = "SeeJoinRequests"
+	ApproveJoinRequests       Permission = "ApproveJoinRequests"
+	RejectJoinRequests        Permission = "RejectJoinRequests"
+	SeeStructure              Permission = "SeeStructure"
+	AddCategories             Permission = "AddCategories"
+	EditCategories            Permission = "EditCategories"
+	DisableCategories         Permission = "DisableCategories"
+	DeleteCategories          Permission = "DeleteCategories"
+	AddItems                  Permission = "AddItems"
+	EditItems                 Permission = "EditItems"
+	DisableItems              Permission = "DisableItems"
+	AddTables                 Permission = "AddTables"
+	EditTables                Permission = "EditTables"
+	DeleteTables              Permission = "DeleteTables"
+	AddColumns                Permission = "AddColumns"
+	EditColumns               Permission = "EditColumns"
+	DeleteColumns             Permission = "DeleteColumns"
+	SeePaymentMethods         Permission = "SeePaymentMethods"
+	AddPaymentMethods         Permission = "AddPaymentMethods"
+	EditPaymentMethods        Permission = "EditPaymentMethods"
+	DisablePaymentMethods     Permission = "DisablePaymentMethods"
+	DeletePaymentMethods      Permission = "DeletePaymentMethods"
+	EditProject               Permission = "EditProject"
+	AddUnits                  Permission = "AddUnits"
+	EditUnits                 Permission = "EditUnits"
+	DeleteUnits               Permission = "DeleteUnits"
+	CloseProject              Permission = "CloseProject"
+	SeeDocuments              Permission = "SeeDocuments"
+	AddDocuments              Permission = "AddDocuments"
+	DeleteDocuments           Permission = "DeleteDocuments"
+	ExportProjectFile         Permission = "ExportProjectFile"
+	ImportProjectFile         Permission = "ImportProjectFile"
+	ArchiveProject            Permission = "ArchiveProject"
+	RetrieveProject           Permission = "RetrieveProject"
 )
 
 // All is every permission in the order of its number, which History keeps as its place here: a new one goes last (SeeProjectHistory,
@@ -53,11 +131,58 @@ const (
 // them is ordered so.
 var All = []Permission{ApproveProjects, ManageUsers, ReadProject, SeeAllCapital, SeeChosenCapital, ManageProject, ManageStructure, ManageSettings, AddSupplier,
 	ChargeAnyAccount, RecordEntries, ManageAnyEntry, DeleteEntries, RemoveApprovedEntries, AttachFiles, ApproveEntries, MoveMoney, SeeReports, GenerateReports,
-	SeeProjectHistory, ManageProjectFiles}
+	SeeProjectHistory, ManageProjectFiles, SeeSummary, SeeOthersEntries, RecordRevenue, SendEntries, DescribeEntries, AttachInvoices, RestoreEntries,
+	SeeApprovals, RejectEntries, SeeApprovalHistory, SeeAccounts, SeeAccountHistory, AddAccounts, EditAccounts, DisableAccounts, DeleteAccounts,
+	TransferMoney, ReconcileAccounts, SeeSuppliers, EditSuppliers, DisableSuppliers, ApproveSuppliers, SeeContracts, AddContracts, EditContracts,
+	DisableContracts, AttachContractDocuments, SeeExpenses, SeeRevenue, SeeItemReports, SeeContractReports, DownloadReports, SeeVat,
+	DownloadVatStatement, SeeUsers, AddUsers, EditUsers, GrantPermissions, TickTables, NameRoles, DisableUsers, SeePermissionRequests,
+	ApprovePermissionRequests, RejectPermissionRequests, SeeJoinRequests, ApproveJoinRequests, RejectJoinRequests, SeeStructure, AddCategories,
+	EditCategories, DisableCategories, DeleteCategories, AddItems, EditItems, DisableItems, AddTables, EditTables, DeleteTables, AddColumns,
+	EditColumns, DeleteColumns, SeePaymentMethods, AddPaymentMethods, EditPaymentMethods, DisablePaymentMethods, DeletePaymentMethods, EditProject,
+	AddUnits, EditUnits, DeleteUnits, CloseProject, SeeDocuments, AddDocuments, DeleteDocuments, ExportProjectFile, ImportProjectFile, ArchiveProject,
+	RetrieveProject}
+
+// EveryMember is what the form adding a person to a project ticks, and the one thing ticking asks nothing more than adding: the seven features
+// every member reached before each had its own permission (redix-api #208 R5, Q3).
+var EveryMember = []Permission{SeeSummary, SeeOthersEntries, SeeAccounts, SeeAccountHistory, SeeSuppliers, SeeContracts, SeeDocuments}
 
 // retired are the permissions History may still name but nobody holds and no route takes: SeeAllCapital and SeeChosenCapital, a partner being
-// a table each person sees when it is ticked for them (the owner, 24 Nov 2026, redix-api #184 D1).
-var retired = []Permission{SeeAllCapital, SeeChosenCapital}
+// a table each person sees when it is ticked for them (the owner, 24 Nov 2026, redix-api #184 D1), and the seven a broad permission was, each
+// action now having its own (the owner, 9 Dec 2026, redix-api #208 R3).
+var retired = []Permission{SeeAllCapital, SeeChosenCapital, ManageUsers, ManageProject, ManageStructure, ManageSettings, AttachFiles, MoveMoney,
+	ManageProjectFiles}
+
+// Group is a heading the ticks list a project's permissions under, its word permissions.group.<Name>, with its permissions in the order they
+// are ticked: the feature they open (redix-api #208 R7).
+type Group struct {
+	Name        string
+	Permissions []Permission
+}
+
+// Groups are a project's permissions as every list of ticks shows them, each one InAProject once, under the feature it opens (redix-api #208).
+var Groups = []Group{
+	{"project", []Permission{ReadProject}},
+	{"home", []Permission{SeeSummary}},
+	{"entries", []Permission{SeeOthersEntries, RecordEntries, RecordRevenue, SendEntries, DescribeEntries, AttachInvoices, ManageAnyEntry,
+		DeleteEntries, RemoveApprovedEntries, RestoreEntries}},
+	{"approvals", []Permission{SeeApprovals, ApproveEntries, RejectEntries, SeeApprovalHistory}},
+	{"accounts", []Permission{SeeAccounts, SeeAccountHistory, AddAccounts, EditAccounts, DisableAccounts, DeleteAccounts, TransferMoney,
+		ReconcileAccounts, ChargeAnyAccount}},
+	{"suppliers", []Permission{SeeSuppliers, AddSupplier, EditSuppliers, DisableSuppliers, ApproveSuppliers}},
+	{"contracts", []Permission{SeeContracts, AddContracts, EditContracts, DisableContracts, AttachContractDocuments}},
+	{"reports", []Permission{SeeExpenses, SeeRevenue, SeeItemReports, SeeContractReports, SeeReports, GenerateReports, DownloadReports, SeeVat,
+		DownloadVatStatement}},
+	{"projectHistory", []Permission{SeeProjectHistory}},
+	{"users", []Permission{SeeUsers, AddUsers, EditUsers, GrantPermissions, TickTables, NameRoles, DisableUsers}},
+	{"requests", []Permission{SeePermissionRequests, ApprovePermissionRequests, RejectPermissionRequests, SeeJoinRequests, ApproveJoinRequests,
+		RejectJoinRequests}},
+	{"structure", []Permission{SeeStructure, AddCategories, EditCategories, DisableCategories, DeleteCategories, AddItems, EditItems, DisableItems,
+		AddTables, EditTables, DeleteTables, AddColumns, EditColumns, DeleteColumns}},
+	{"paymentMethods", []Permission{SeePaymentMethods, AddPaymentMethods, EditPaymentMethods, DisablePaymentMethods, DeletePaymentMethods}},
+	{"moreInfo", []Permission{EditProject, AddUnits, EditUnits, DeleteUnits, CloseProject}},
+	{"documents", []Permission{SeeDocuments, AddDocuments, DeleteDocuments}},
+	{"projectFiles", []Permission{ExportProjectFile, ImportProjectFile, ArchiveProject, RetrieveProject}},
+}
 
 // Number is the permission's place in All, as History keeps it.
 func (p Permission) Number() int { return slices.Index(All, p) }
@@ -131,13 +256,18 @@ func (a Access) Holds(projectID uuid.UUID, permission Permission) bool {
 	return slices.Contains(a.everywhere, permission) || slices.Contains(a.byProject[projectID], permission)
 }
 
-// LoadsProjectFiles says whether the person may load a project file into projectID: «ملفات المشروع», and what the file does in their name -
-// records its rows as entries paid from the project's accounts, approves them, records each account's real balance and issues its periodic
-// report - over every table, so nobody does through a file what they could not do by hand (the owner, 24 Nov 2026, findings row 342), and
-// whoever it lets in is never refused row by row after (the owner, 1 Dec 2026, findings row 428).
+// LoadsProjectFiles says whether the person may load a project file into projectID: ImportProjectFile, and what the file does in their name -
+// records its rows as expenses and revenue paid from any of the project's accounts, approves them, records each account's real balance and
+// issues its periodic report - over every table, so nobody does through a file what they could not do by hand (the owner, 24 Nov 2026,
+// findings row 342), and whoever it lets in is never refused row by row after (the owner, 1 Dec 2026, findings row 428).
 func (a Access) LoadsProjectFiles(projectID uuid.UUID) bool {
-	return a.SeesEveryTable(projectID) && a.Holds(projectID, ManageProjectFiles) && a.Holds(projectID, RecordEntries) && a.Holds(projectID, ChargeAnyAccount) &&
-		a.Holds(projectID, ApproveEntries) && a.Holds(projectID, MoveMoney) && a.Holds(projectID, GenerateReports)
+	return a.SeesEveryTable(projectID) && a.holdsAll(projectID, ImportProjectFile, RecordEntries, RecordRevenue, ChargeAnyAccount, ApproveEntries,
+		ReconcileAccounts, GenerateReports)
+}
+
+// holdsAll says whether the person holds every one of permissions in projectID.
+func (a Access) holdsAll(projectID uuid.UUID, permissions ...Permission) bool {
+	return !slices.ContainsFunc(permissions, func(permission Permission) bool { return !a.Holds(projectID, permission) })
 }
 
 // In is what the person holds in projectID: what they hold everywhere first, then the project's own, each once (UserAccess.In); empty, never

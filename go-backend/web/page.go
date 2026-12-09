@@ -131,7 +131,9 @@ func (s site) front(r *http.Request, p page) (page, error) {
 	case !opened:
 	case !p.inProject() && !slices.Contains(projectFree, p.view.Active):
 		p.content = projectList(p)
-	case p.offers(p.view.Active):
+	case p.tabRefusal(p.view.Active) != "":
+		p.content = refusedTab(p, p.tabRefusal(p.view.Active))
+	default:
 		front := p.view.recordOf(r)
 		p.searching, p.searchOpened = searchOpen(front.URL.Query()), front.URL.Query().Get("opened") == "1"
 		p.content, err = tab(s, front, p)
@@ -241,20 +243,29 @@ func (p page) foldedOpen() bool {
 	return slices.ContainsFunc(foldedMenu, func(item menuItem) bool { return item.name == p.view.Active })
 }
 
-// menuNeeds is the permission a side-menu item needs, as the app shows its screen only to whoever holds it; an item missing here needs none.
-var menuNeeds = map[string]access.Permission{"addEntry": access.RecordEntries, "approvals": access.ApproveEntries, "approvalHistory": access.ApproveEntries, "reports": access.SeeReports,
-	"expenses": access.SeeReports, "revenue": access.SeeReports, "itemReport": access.SeeReports, "vat": access.SeeReports,
-	"periodicReport": access.SeeReports,
-	"projectHistory": access.SeeProjectHistory, "users": access.ManageUsers, "newUser": access.ManageUsers, "userPermissions": access.ManageUsers, "requests": access.ManageUsers,
-	"joinRequests": access.ManageUsers, "joinRequest": access.ManageUsers,
-	"items": access.ManageStructure, "columns": access.ManageStructure,
-	"paymentMethods": access.ManageSettings, "loadFile": access.ManageProjectFiles, "retrieve": access.ManageProjectFiles}
+// tabNeeds is what a tab needs, of the side menu or opened from a page: any one of its permissions, the first named in its reason; a tab missing
+// here needs none (redix-api #208 R1).
+var tabNeeds = map[string][]access.Permission{
+	"addEntry": {access.RecordEntries, access.RecordRevenue}, "approvals": {access.SeeApprovals}, "approvalHistory": {access.SeeApprovalHistory},
+	"accounts": {access.SeeAccounts}, "accountHistory": {access.SeeAccountHistory}, "reconcile": {access.ReconcileAccounts},
+	"suppliers": {access.SeeSuppliers}, "contracts": {access.SeeContracts}, "reports": {access.SeeReports}, "periodicReport": {access.SeeReports},
+	"expenses": {access.SeeExpenses}, "revenue": {access.SeeRevenue}, "itemReport": {access.SeeItemReports, access.SeeContractReports},
+	"vat": {access.SeeVat}, "projectHistory": {access.SeeProjectHistory}, "users": {access.SeeUsers}, "newUser": {access.AddUsers},
+	"userPermissions": {access.SeeUsers}, "requests": {access.SeePermissionRequests}, "joinRequests": {access.SeeJoinRequests},
+	"joinRequest": {access.SeeJoinRequests}, "items": {access.SeeStructure}, "columns": {access.SeeStructure},
+	"paymentMethods": {access.SeePaymentMethods}, "documents": {access.SeeDocuments}, "loadFile": {access.ImportProjectFile},
+	"retrieve": {access.RetrieveProject},
+}
 
-// offers says whether p's caller may use the tab named name: the side menu and the open tabs leave out one they may not, and its content is not
-// drawn, even asked for by its address, as the app hides its screen (REDIX rule of 7 Nov).
-func (p page) offers(name string) bool {
-	needs, guarded := menuNeeds[name]
-	return !guarded || p.may(needs)
+// tabRefusal is why p's caller may not open the tab named name, «يحتاج صلاحية «...»», or "" while they may (redix-api #208 R1, R9): the side
+// menu draws its item gray with it, and the tab, asked for by its address, shows it alone. Before a project is chosen there is none: every
+// project's tab shows the project list (findings row 374).
+func (p page) tabRefusal(name string) string {
+	needs := tabNeeds[name]
+	if !p.inProject() || len(needs) == 0 || slices.ContainsFunc(needs, p.may) {
+		return ""
+	}
+	return p.lacking(needs[0])
 }
 
 // pageTabs are the tabs a page opens that the side menu does not list: Add entry, from Entries' button, and an entry's Change, from the
@@ -352,7 +363,7 @@ func (p page) openTabs() []menuItem {
 	var open []menuItem
 	for _, name := range p.view.Tabs {
 		for _, item := range slices.Concat(sideMenu, pageTabs) {
-			if item.name == name && p.offers(name) {
+			if item.name == name {
 				open = append(open, item)
 			}
 		}

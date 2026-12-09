@@ -3,6 +3,16 @@
 
 package web
 
+// fileLink is a file handed over by its address, as a link; while reason says why p's caller may not take it, a button gray with that reason
+// (redix-api #208 R1). Every file a page offers to take asks it.
+templ fileLink(id, address, word, reason string) {
+	if reason == "" {
+		<a id={ id } class="quiet-button" href={ templ.SafeURL(address) } download>{ word }</a>
+	} else {
+		<button id={ id } class="quiet-button" type="button" disabled title={ reason }>{ word }</button>
+	}
+}
+
 // keptFile is a file the project keeps as a panel shows it: its name, handing the file over, and the file itself when a page can show it, as
 // the app's viewer shows a picture (redix-api #175 D3). Every panel that shows a file asks it.
 templ keptFile(id, attachmentID, name, contentType string) {

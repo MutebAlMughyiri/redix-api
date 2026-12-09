@@ -57,9 +57,9 @@ INSERT INTO project_permissions (id, project_id, user_id, permission) VALUES (?,
 DELETE FROM project_permissions WHERE id = sqlc.arg(id);
 
 -- name: OtherActiveManagers :one
--- How many others manage the project's users and are active in it (ProjectManagers).
+-- How many others hold GrantPermissions in the project and are active in it (redix-api #208 D7).
 SELECT count(*) FROM project_permissions
-WHERE project_permissions.project_id = sqlc.arg(project_id) AND project_permissions.permission = 'ManageUsers' AND project_permissions.user_id <> sqlc.arg(user_id)
+WHERE project_permissions.project_id = sqlc.arg(project_id) AND project_permissions.permission = 'GrantPermissions' AND project_permissions.user_id <> sqlc.arg(user_id)
   AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.project_id = project_permissions.project_id AND inactive_members.user_id = project_permissions.user_id);
 
 -- name: RoleNameOf :many

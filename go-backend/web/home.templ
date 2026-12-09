@@ -15,7 +15,7 @@ import (
 )
 
 // home is the project's home in the content area (UC-049, redix-api #165): the project's name and the caller's role, the summary, always open,
-// and the custody they hold; Add entry for whoever may enter expenses. The owner's web home (23 Nov 2026, findings rows 306, 310): in the middle
+// and the custody they hold; Add entry, gray for whoever may enter nothing (redix-api #208 R1). The owner's web home (23 Nov 2026, findings rows 306, 310): in the middle
 // of the page, no Hide details, Revenue and Expenses never folded, and no newest entries, which Entries lists; the app's home keeps its own.
 templ home(p page, summary reports.Summary, custody []accounts.View) {
 	<div id="home.page" class="home-page">
@@ -25,7 +25,7 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 				<span id="home.roleName" class="role">{ p.project.RoleName }</span>
 			}
 			<span id="home.headEnd" class="end">
-				<button id={ "home.addEntry." + p.project.ID.String() } class="primary small" type="button" disabled?={ !p.mayEnterExpenses() } title={ p.words.Of("permissions.recordEntries") } hx-get="/tab/addEntry" hx-target="[id='web.content']">{ p.words.Of("entries.new") }</button>
+				<button id={ "home.addEntry." + p.project.ID.String() } class="primary small" type="button" { gray(p.addEntryRefusal())... } hx-get="/tab/addEntry" hx-target="[id='web.content']">{ p.words.Of("entries.new") }</button>
 			</span>
 		</div>
 		<div class="home">
@@ -41,17 +41,21 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 						}
 					</div>
 				}
-				<span id="summary.surplus.label" class="label">{ p.words.Of("summary.surplus") }</span>
-				<span id="summary.surplus" class="surplus">{ money(summary.Surplus) } @riyal(p, "summary.surplus.riyal")</span>
-				<span id="summary.completion" class="label">{ p.words.Of("summary.completion") }: { summary.CompletionPercent.Plain() }%</span>
-				<progress id="summary.completionBar" class="bar" max="100" value={ summary.CompletionPercent.Plain() }></progress>
-				if summary.WasReconciled {
-					<span id="summary.difference" class="label">{ p.words.Of("summary.difference") }: { money(summary.ReconciliationDifference) }</span>
+				if p.lacking(access.SeeSummary) != "" {
+					<p id="summary.refused" class="hint">{ p.lacking(access.SeeSummary) }</p>
+				} else {
+					<span id="summary.surplus.label" class="label">{ p.words.Of("summary.surplus") }</span>
+					<span id="summary.surplus" class="surplus">{ money(summary.Surplus) } @riyal(p, "summary.surplus.riyal")</span>
+					<span id="summary.completion" class="label">{ p.words.Of("summary.completion") }: { summary.CompletionPercent.Plain() }%</span>
+					<progress id="summary.completionBar" class="bar" max="100" value={ summary.CompletionPercent.Plain() }></progress>
+					if summary.WasReconciled {
+						<span id="summary.difference" class="label">{ p.words.Of("summary.difference") }: { money(summary.ReconciliationDifference) }</span>
+					}
+					<div class="tiles">
+						@summarySide(p, "revenue", summary.Revenue, summary.RevenueCategories)
+						@summarySide(p, "expenses", summary.Expenses, summary.Categories)
+					</div>
 				}
-				<div class="tiles">
-					@summarySide(p, "revenue", summary.Revenue, summary.RevenueCategories)
-					@summarySide(p, "expenses", summary.Expenses, summary.Categories)
-				</div>
 			</section>
 			for _, account := range custody {
 				<section id={ "home.custody." + account.ID.String() } class="card custody">
@@ -77,7 +81,7 @@ templ summarySide(p page, side string, total fixed.Number, categories []reports.
 		<ul id={ "summary." + side + ".shares" } class="shares">
 			for _, category := range categories {
 				<li id={ "summary.category." + category.ID.String() }>
-					if !p.may(access.SeeReports) || len(category.Items) == 0 {
+					if !p.may(access.SeeItemReports) || len(category.Items) == 0 {
 						<div id={ "summary.category." + category.ID.String() + ".line" } class="share-line">
 							@categoryShare(category, total)
 						</div>

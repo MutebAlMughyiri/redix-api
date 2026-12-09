@@ -4,8 +4,9 @@
 package web
 
 import (
-	"github.com/google/uuid"
 	"strconv"
+
+	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
@@ -20,7 +21,7 @@ templ usersList(p page, shown usersShown) {
 		<h2 id="users.title">{ p.words.Of("users.title") }</h2>
 		<span id="users.actions" class="head-actions">
 			@searchToggle(p, "users.searchToggle", "/tab/users")
-			<button id="users.new" class="primary small" type="button" hx-get="/tab/newUser" hx-target="[id='web.content']">{ p.words.Of("users.new") }</button>
+			<button id="users.new" class="primary small" type="button" { gray(p.lacking(access.AddUsers))... } hx-get="/tab/newUser" hx-target="[id='web.content']">{ p.words.Of("users.new") }</button>
 		</span>
 	</div>
 	if p.searching {
@@ -61,15 +62,16 @@ templ usersList(p page, shown usersShown) {
 }
 
 // userPanel is a person in the details panel: their role name, mobile and email, how many permissions they hold, why their change was refused;
-// Edit, Permissions, and Disable - asked first - or Enable, as the app's row menu offers them.
+// Edit, Permissions, and Disable - asked first - or Enable, as the app's row menu offers them, each gray with its reason without its own
+// permission (redix-api #208 R1); a finished project's users stay manageable, as the app's routes keep them.
 templ userPanel(p page, person users.View, said said) {
 	@panelHead(p, "user", person.DisplayName) {
-		<button id="users.edit" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("users.edit") }</button>
+		<button id="users.edit" class="quiet-button" type="button" { gray(p.lacking(access.EditUsers))... } hx-get={ "/details/user/" + person.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.words.Of("users.edit") }</button>
 		<button id="users.permissions" class="quiet-button" type="button" hx-get={ "/tab/userPermissions?user=" + person.ID.String() } hx-target="[id='web.content']">{ p.words.Of("permissions.title") }</button>
 		if heldHere(person).IsInactive {
-			<button id="users.enable" class="quiet-button" type="button" hx-post={ "/user/" + person.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("users.enable") }</button>
+			<button id="users.enable" class="quiet-button" type="button" { gray(p.lacking(access.DisableUsers))... } hx-post={ "/user/" + person.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.words.Of("users.enable") }</button>
 		} else {
-			<button id="users.disable" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() + "?asking=disable" } hx-target="[id='web.details']">{ p.words.Of("users.disable") }</button>
+			<button id="users.disable" class="quiet-button" type="button" { gray(p.lacking(access.DisableUsers))... } hx-get={ "/details/user/" + person.ID.String() + "?asking=disable" } hx-target="[id='web.details']">{ p.words.Of("users.disable") }</button>
 		}
 	}
 	<dl class="facts">
@@ -86,7 +88,7 @@ templ userPanel(p page, person users.View, said said) {
 	</dl>
 	<p id="user.permissionsLine" class="hint details-foot">{ permissionCount(p, person) }</p>
 	@panelSaid(p, "user", said)
-	if said.asking == "disable" && !heldHere(person).IsInactive {
+	if said.asking == "disable" && !heldHere(person).IsInactive && p.may(access.DisableUsers) {
 		<div id="user.ask" class="details-say ask">
 			<span id="user.askQuestion">{ p.words.Of("users.disableQuestion") + " " + p.words.Of("users.disableExplain") }</span>
 			<button id="user.disableConfirm" class="primary small danger" type="button" hx-post={ "/user/" + person.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.words.Of("users.disable") }</button>
@@ -96,7 +98,7 @@ templ userPanel(p page, person users.View, said said) {
 }
 
 // userForm is Edit in the details panel, as the app's dialog asks it: the name, mobile and email every project of theirs shares, and the role
-// name they have here; and why it could not be kept.
+// name they have here, kept as it is without NameRoles (redix-api #208 R3); and why it could not be kept.
 templ userForm(p page, person users.View, typed userTyped, refusal string) {
 	@panelHead(p, "user", p.words.Of("users.edit"))
 	<form id="user.form" class="details-form" hx-post={ "/user/" + person.ID.String() + "/edit" } hx-target="[id='web.details']">
@@ -114,7 +116,16 @@ templ userForm(p page, person users.View, typed userTyped, refusal string) {
 		</div>
 		<div class="field">
 			<label id="users.editRoleName.label" for="users.editRoleName">{ p.words.Of("users.roleName") }</label>
-			<input id="users.editRoleName" name="roleName" maxlength={ strconv.Itoa(users.RoleNameMaxLength) } value={ typed.roleName }/>
+			<input
+				id="users.editRoleName"
+				name="roleName"
+				maxlength={ strconv.Itoa(users.RoleNameMaxLength) }
+				value={ typed.roleName }
+				if !p.may(access.NameRoles) {
+					readonly
+					title={ p.lacking(access.NameRoles) }
+				}
+			/>
 		</div>
 		if refusal != "" {
 			<p id="user.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
@@ -154,7 +165,7 @@ templ newUserPage(p page, shown newUserShown) {
 		</div>
 		<div class="field">
 			<label id="newUser.roleName.label" for="newUser.roleName">{ p.words.Of("users.roleName") }</label>
-			<input id="newUser.roleName" name="roleName" maxlength={ strconv.Itoa(users.RoleNameMaxLength) } value={ shown.typed.RoleName }/>
+			<input id="newUser.roleName" name="roleName" maxlength={ strconv.Itoa(users.RoleNameMaxLength) } value={ shown.typed.RoleName } { gray(p.lacking(access.NameRoles))... }/>
 		</div>
 		<div class="field">
 			<label id="newUser.mobile.label" for="newUser.mobile">{ p.words.Of("users.mobile") }</label>
@@ -172,26 +183,28 @@ templ newUserPage(p page, shown newUserShown) {
 templ holdingTicks(p page, prefix string, shown newUserShown) {
 	<fieldset id={ prefix + ".permissions" } class="permission-ticks">
 		<legend id={ prefix + ".permissionsHeading" } class="section-title">{ p.words.Of("permissions.title") }</legend>
-		@permissionTickList(p, prefix, permissionTicks, shown.holds, formTick)
+		@permissionTickList(p, prefix, permissionTicks, shown.holds, p.holdingTick)
 	</fieldset>
 	<div id={ prefix + ".tables" } hx-on:change={ templ.JSUnsafeFuncCall(tickGroups) }>
-		@tableTicks(p, p.words.Of("users.tables"), p.words.Of("users.tablesHint"), shown.tables, shown.sees, newUserTableTick)
+		@tableTicks(p, p.words.Of("users.tables"), p.words.Of("users.tablesHint"), shown.tables, shown.sees, p.holdingTableTick)
 	</div>
 }
 
 // permissionTickList are a project's permissions to tick as the app's PermissionTicks lists them, for New user, a person's Permissions, My
-// permissions and Ask for permissions alike: in the app's order, the reports group headed. shown are those it lists; tick is what a
-// permission's tick does on the screen drawing it.
+// permissions and Ask for permissions alike: each group under its heading, in the order access.Groups lists them (redix-api #208 R7). shown are
+// those it lists; tick is what a permission's tick does on the screen drawing it.
 templ permissionTickList(p page, prefix string, shown []access.Permission, holds func(access.Permission) bool, tick func(access.Permission) templ.Attributes) {
-	for _, permission := range shown {
-		if opensGroup(shown, permission) {
-			<p id={ prefix + "." + permissionGroup(permission) } class="section-title">{ p.words.Of(permissionGroup(permission)) }</p>
+	for _, group := range access.Groups {
+		if listed := shownIn(group, shown); len(listed) > 0 {
+			<p id={ prefix + ".group." + group.Name } class="section-title">{ p.words.Of("permissions.group." + group.Name) }</p>
+			for _, permission := range listed {
+				<label id={ prefix + "." + web.Camel(string(permission)) } class="tick">
+					<input id={ prefix + "." + web.Camel(string(permission)) + ".input" } type="checkbox" checked?={ holds(permission) } { tick(permission)... }/>
+					<span id={ prefix + "." + web.Camel(string(permission)) + ".title" }>{ p.words.Of("permissions." + web.Camel(string(permission))) }</span>
+					<small id={ prefix + "." + web.Camel(string(permission)) + ".hint" } class="hint">{ p.words.Of("permissions." + web.Camel(string(permission)) + "Hint") }</small>
+				</label>
+			}
 		}
-		<label id={ prefix + "." + web.Camel(string(permission)) } class="tick">
-			<input id={ prefix + "." + web.Camel(string(permission)) + ".input" } type="checkbox" checked?={ holds(permission) } { tick(permission)... }/>
-			<span id={ prefix + "." + web.Camel(string(permission)) + ".title" }>{ p.words.Of("permissions." + web.Camel(string(permission))) }</span>
-			<small id={ prefix + "." + web.Camel(string(permission)) + ".hint" } class="hint">{ p.words.Of("permissions." + web.Camel(string(permission)) + "Hint") }</small>
-		</label>
 	}
 }
 

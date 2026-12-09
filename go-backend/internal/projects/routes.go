@@ -24,8 +24,8 @@ type Routes struct {
 	clock    clock.Clock
 }
 
-// Map routes the projects: listing and starting them for a signed-in person; their name, description, location, units and closing for whoever
-// manages the project; the default project; and for the admin, the projects waiting and the decision on each.
+// Map routes the projects: listing and starting them for a signed-in person; their name, description, location, units and closing, each for
+// whoever holds its own permission (redix-api #208 R3); the default project; and for the admin, the projects waiting and the decision on each.
 func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Book, clock clock.Clock) {
 	p := Routes{database: database, book: book, clock: clock}
 	// Lists the projects the caller may read, and those they started or were made inactive in, active ones first, the latest started first.
@@ -38,25 +38,24 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Boo
 	router.Handle("POST", "/projects/{projectId:guid}/approve", gate.Needs(access.ApproveProjects, p.approve))
 	// Rejects a registered project with a reason, which its manager sees.
 	router.Handle("POST", "/projects/{projectId:guid}/reject", gate.Needs(access.ApproveProjects, p.reject))
-	manage := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ManageProject, handler) }
 	// Renames the project.
-	router.Handle("PUT", "/projects/{projectId:guid}", manage(p.rename))
+	router.Handle("PUT", "/projects/{projectId:guid}", gate.Needs(access.EditProject, p.rename))
 	// Sets the project's description, up to 2,000 characters.
-	router.Handle("PUT", "/projects/{projectId:guid}/description", manage(p.describe))
+	router.Handle("PUT", "/projects/{projectId:guid}/description", gate.Needs(access.EditProject, p.describe))
 	// Sets where the project's real estate is, a map link, up to 2,000 characters; empty clears it.
-	router.Handle("PUT", "/projects/{projectId:guid}/location", manage(p.locate))
+	router.Handle("PUT", "/projects/{projectId:guid}/location", gate.Needs(access.EditProject, p.locate))
 	// Puts the project in a time zone from the list, the one its entries' dates are counted in.
-	router.Handle("PUT", "/projects/{projectId:guid}/time-zone", manage(p.setTimeZone))
+	router.Handle("PUT", "/projects/{projectId:guid}/time-zone", gate.Needs(access.EditProject, p.setTimeZone))
 	// Lists the time zones a project may be in, Saudi Arabia's first.
 	router.Handle("GET", "/time-zones", gate.SignedIn(p.timeZones))
 	// Adds a unit to the project, after the last.
-	router.Handle("POST", "/projects/{projectId:guid}/units", manage(p.addUnit))
+	router.Handle("POST", "/projects/{projectId:guid}/units", gate.Needs(access.AddUnits, p.addUnit))
 	// Renames one of the project's units.
-	router.Handle("PUT", "/projects/{projectId:guid}/units/{unitId:guid}", manage(p.renameUnit))
+	router.Handle("PUT", "/projects/{projectId:guid}/units/{unitId:guid}", gate.Needs(access.EditUnits, p.renameUnit))
 	// Deletes one of the project's units.
-	router.Handle("DELETE", "/projects/{projectId:guid}/units/{unitId:guid}", manage(p.deleteUnit))
+	router.Handle("DELETE", "/projects/{projectId:guid}/units/{unitId:guid}", gate.Needs(access.DeleteUnits, p.deleteUnit))
 	// Finishes the project, which can then only be read; refused while an entry waits for approval.
-	router.Handle("POST", "/projects/{projectId:guid}/close", manage(p.close))
+	router.Handle("POST", "/projects/{projectId:guid}/close", gate.Needs(access.CloseProject, p.close))
 	// Makes the project the one the caller's sign-in opens straight into.
 	router.Handle("POST", "/projects/{projectId:guid}/default", gate.Needs(access.ReadProject, p.setDefault))
 	// Clears the caller's default project, so sign-in opens the list of projects again.

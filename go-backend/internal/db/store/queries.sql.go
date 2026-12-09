@@ -482,6 +482,7 @@ func (q *Queries) AddJoinRequest(ctx context.Context, arg AddJoinRequestParams) 
 }
 
 const addNotification = `-- name: AddNotification :exec
+
 INSERT INTO notifications (id, user_id, project_id, kind, at, is_read) VALUES (?, ?, ?, ?, ?, ?)
 `
 
@@ -494,6 +495,8 @@ type AddNotificationParams struct {
 	IsRead    bool
 }
 
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
 func (q *Queries) AddNotification(ctx context.Context, arg AddNotificationParams) error {
 	_, err := q.exec(ctx, q.addNotificationStmt, addNotification,
 		arg.ID,
@@ -3134,41 +3137,10 @@ func (q *Queries) LatestReconciliation(ctx context.Context, projectID uuid.UUID)
 	return items, nil
 }
 
-const managersOf = `-- name: ManagersOf :many
-
-SELECT user_id FROM project_permissions WHERE project_id = ? AND permission = 'ManageUsers' ORDER BY id
-`
-
-// Copyright 2026 Tech Details. All rights reserved.
-// Use of this file is governed by the LICENSE file at the root of this repository.
-// Who manages the users of a project.
-func (q *Queries) ManagersOf(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.query(ctx, q.managersOfStmt, managersOf, projectID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []uuid.UUID
-	for rows.Next() {
-		var user_id uuid.UUID
-		if err := rows.Scan(&user_id); err != nil {
-			return nil, err
-		}
-		items = append(items, user_id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const managersOfPending = `-- name: ManagersOfPending :many
 SELECT project_permissions.project_id, users.display_name, users.email, users.mobile
 FROM project_permissions JOIN users ON users.id = project_permissions.user_id JOIN projects ON projects.id = project_permissions.project_id
-WHERE project_permissions.permission = 'ManageUsers' AND projects.status = 2 ORDER BY project_permissions.id
+WHERE project_permissions.permission = 'GrantPermissions' AND projects.status = 2 ORDER BY project_permissions.id
 `
 
 type ManagersOfPendingRow struct {
@@ -3178,7 +3150,7 @@ type ManagersOfPendingRow struct {
 	Mobile      string
 }
 
-// Who manages the users of each project waiting for the admin.
+// Who holds GrantPermissions in each project waiting for the admin, its starter (redix-api #208 D7).
 func (q *Queries) ManagersOfPending(ctx context.Context) ([]ManagersOfPendingRow, error) {
 	rows, err := q.query(ctx, q.managersOfPendingStmt, managersOfPending)
 	if err != nil {
@@ -3409,7 +3381,7 @@ func (q *Queries) NotificationsOf(ctx context.Context, arg NotificationsOfParams
 
 const otherActiveManagers = `-- name: OtherActiveManagers :one
 SELECT count(*) FROM project_permissions
-WHERE project_permissions.project_id = ?1 AND project_permissions.permission = 'ManageUsers' AND project_permissions.user_id <> ?2
+WHERE project_permissions.project_id = ?1 AND project_permissions.permission = 'GrantPermissions' AND project_permissions.user_id <> ?2
   AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.project_id = project_permissions.project_id AND inactive_members.user_id = project_permissions.user_id)
 `
 
@@ -3418,7 +3390,7 @@ type OtherActiveManagersParams struct {
 	UserID    uuid.UUID
 }
 
-// How many others manage the project's users and are active in it (ProjectManagers).
+// How many others hold GrantPermissions in the project and are active in it (redix-api #208 D7).
 func (q *Queries) OtherActiveManagers(ctx context.Context, arg OtherActiveManagersParams) (int64, error) {
 	row := q.queryRow(ctx, q.otherActiveManagersStmt, otherActiveManagers, arg.ProjectID, arg.UserID)
 	var count int64

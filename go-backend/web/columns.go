@@ -15,6 +15,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
@@ -78,7 +79,7 @@ func (s site) columnsOf(ctx context.Context, p page) (columnsShown, error) {
 	return shown, errors.Join(err, itemsErr)
 }
 
-// columnsTab is Columns in its tab (UC-013, redix-api #196 R2), for whoever shapes the structure.
+// columnsTab is Columns in its tab (UC-013, redix-api #196 R2), for whoever holds seeStructure.
 func (s site) columnsTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.columnsOf(r.Context(), p)
 	return columnsList(p, shown, ""), err
@@ -99,7 +100,7 @@ func (s site) columnAsked(w http.ResponseWriter, r *http.Request, p page) (shown
 
 // columnDetails is a column in the details panel (GET /details/column/{id}). 404 as shaper and columnAsked say.
 func (s site) columnDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r)
+	p, ok := s.shaper(w, r, access.SeeStructure)
 	if !ok {
 		return
 	}
@@ -154,7 +155,7 @@ func typedColumnOf(form url.Values, column structure.Column) columnTyped {
 // columnPopup is a column's popup (GET /popup/column/{id}): New column (id new), its Edit, or, asking=remove, its removal asked first with what it
 // takes (R7, G3); drawn again as typed once its kind changes or a choice is added or taken away. 404 as shaper and columnAsked say.
 func (s site) columnPopup(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r)
+	p, ok := s.shaper(w, r, access.SeeStructure)
 	if !ok {
 		return
 	}
@@ -186,11 +187,14 @@ func (s site) removeQuestion(ctx context.Context, p page, shown columnsShown, co
 	return []string{p.words.Of("columns.removeFact", column.Name, strconv.Itoa(use.Entries)), tables}, nil
 }
 
+// columnNeeds is the permission each of a column's actions asks (redix-api #208 R3).
+var columnNeeds = map[string]access.Permission{"add": access.AddColumns, "edit": access.EditColumns, "remove": access.DeleteColumns}
+
 // keepColumn keeps a new column (POST /column/new/add), a column's Edit (…/{id}/edit) or its removal (…/{id}/remove) through the rule the app's route
 // runs, in one change, and closes the popup, Columns beside it and the column's panel, none once removed; refused, the popup says why, as typed. 404
 // for an action there is none of.
 func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r)
+	p, ok := s.shaper(w, r, columnNeeds[r.PathValue("action")])
 	if !ok {
 		return
 	}
@@ -268,7 +272,7 @@ func editColumn(c changes.Change, column structure.Column, typed columnTyped) er
 // (POST /column/{id}/choices/reorder), through structure.ReorderColumns and structure.ReorderChoices (redix-api #174 D1, #196 D3), and draws Columns
 // again; refused, it says why above the rows.
 func (s site) reorderColumns(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r)
+	p, ok := s.shaper(w, r, access.EditColumns)
 	if !ok {
 		return
 	}

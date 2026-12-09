@@ -6,6 +6,7 @@ package web
 import (
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
@@ -19,8 +20,8 @@ templ itemsList(p page, shown structureShown, refusal string) {
 		<h2 id="items.title">{ p.words.Of("categories.items") }</h2>
 		<span id="items.actions" class="head-actions">
 			@searchToggle(p, "items.searchToggle", "/tab/items")
-			<button id="categories.add" class="primary small" type="button" hx-get="/popup/structure/category/new" hx-target={ popupTarget } disabled?={ !p.mayShape() }>{ p.words.Of("categories.new") }</button>
-			<button id="items.add" class="primary small" type="button" hx-get="/popup/structure/item/new" hx-target={ popupTarget } disabled?={ !p.mayShape() }>{ p.words.Of("items.new") }</button>
+			<button id="categories.add" class="primary small" type="button" hx-get="/popup/structure/category/new" hx-target={ popupTarget } { gray(p.refusal(access.AddCategories))... }>{ p.words.Of("categories.new") }</button>
+			<button id="items.add" class="primary small" type="button" hx-get="/popup/structure/item/new" hx-target={ popupTarget } { gray(p.refusal(access.AddItems))... }>{ p.words.Of("items.new") }</button>
 		</span>
 	</div>
 	if shown.mayMove(p) {
@@ -80,8 +81,8 @@ templ sideLines(p page, shown structureShown, isRevenue bool) {
 	}
 }
 
-// categoryLines is a main category on Items: its name, with that it is disabled, and its ⋮ for whoever may shape the structure - New item in it,
-// Rename, Disable or Enable, and Delete asked first -; then its items, or that it holds none yet.
+// categoryLines is a main category on Items: its name, with that it is disabled, and its ⋮ - New item in it, Rename,
+// Disable or Enable, and Delete asked first, each gray without its permission (redix-api #208 R1) -; then its items, or that it holds none yet.
 templ categoryLines(p page, shown structureShown, category structure.LineView) {
 	{{ id := category.ID.String() }}
 	<tbody
@@ -110,16 +111,14 @@ templ categoryLines(p page, shown structureShown, category structure.LineView) {
 			</th>
 			<th id={ "items.groupActions." + id } class="actions-cell">
 				@actionsMenu(p, "items.group."+id) {
-					if p.mayShape() {
-						<button id={ "categories.addItem." + id } type="button" hx-get={ "/popup/structure/item/new?category=" + id } hx-target={ popupTarget }>{ p.words.Of("items.new") }</button>
-						<button id={ "categories.rename." + id } type="button" hx-get={ "/popup/structure/category/" + id + "?asking=rename" } hx-target={ popupTarget }>{ p.words.Of("categories.rename") }</button>
-						if category.IsActive {
-							<button id={ "categories.disable." + id } type="button" hx-post={ "/structure/category/" + id + "/disable" } hx-target="[id='web.content']">{ p.words.Of("categories.disable") }</button>
-						} else {
-							<button id={ "categories.enable." + id } type="button" hx-post={ "/structure/category/" + id + "/enable" } hx-target="[id='web.content']">{ p.words.Of("categories.enable") }</button>
-						}
-						<button id={ "categories.delete." + id } class="danger" type="button" hx-get={ "/popup/structure/category/" + id + "?asking=delete" } hx-target={ popupTarget }>{ p.words.Of("swipe.remove") }</button>
+					<button id={ "categories.addItem." + id } type="button" { gray(p.refusal(access.AddItems))... } hx-get={ "/popup/structure/item/new?category=" + id } hx-target={ popupTarget }>{ p.words.Of("items.new") }</button>
+					<button id={ "categories.rename." + id } type="button" { gray(p.refusal(access.EditCategories))... } hx-get={ "/popup/structure/category/" + id + "?asking=rename" } hx-target={ popupTarget }>{ p.words.Of("categories.rename") }</button>
+					if category.IsActive {
+						<button id={ "categories.disable." + id } type="button" { gray(p.refusal(access.DisableCategories))... } hx-post={ "/structure/category/" + id + "/disable" } hx-target="[id='web.content']">{ p.words.Of("categories.disable") }</button>
+					} else {
+						<button id={ "categories.enable." + id } type="button" { gray(p.refusal(access.DisableCategories))... } hx-post={ "/structure/category/" + id + "/enable" } hx-target="[id='web.content']">{ p.words.Of("categories.enable") }</button>
 					}
+					<button id={ "categories.delete." + id } class="danger" type="button" { gray(p.refusal(access.DeleteCategories))... } hx-get={ "/popup/structure/category/" + id + "?asking=delete" } hx-target={ popupTarget }>{ p.words.Of("swipe.remove") }</button>
 				}
 			</th>
 		</tr>
@@ -137,7 +136,7 @@ templ categoryLines(p page, shown structureShown, category structure.LineView) {
 // itemRow is an item on Items, never opening a popup of its own (the owner, 7 Dec 2026): its name with how many tables it has or that it is
 // disabled, and that it stands alone when it does; its tables, a chip each opening its popup and moving, dragged, to another item's (R3, R5,
 // redix-api #200 R5); its ⋮ - New table, Rename, Change side, Main category, Disable or Enable, and last the table percentages, ticked as the item
-// keeps them -, for whoever may shape the structure.
+// keeps them -, each gray without its permission (redix-api #208 R1).
 templ itemRow(p page, shown structureShown, item structure.ItemView, standsAlone bool) {
 	{{ id := item.ID.String() }}
 	<tr
@@ -173,28 +172,26 @@ templ itemRow(p page, shown structureShown, item structure.ItemView, standsAlone
 						}
 						hx-get={ "/popup/table/" + id + "/" + table.ID.String() }
 						hx-target={ popupTarget }
-						disabled?={ !p.mayShape() }
+						{ gray(p.refusal(access.EditTables))... }
 					>{ table.Name }</button>
 				}
 			</div>
 		</td>
 		<td id={ "items.itemActions." + id } class="actions-cell">
 			@actionsMenu(p, "items.item."+id) {
-				if p.mayShape() {
-					<button id={ "items.newTable." + id } type="button" hx-get={ "/popup/table/" + id + "/new" } hx-target={ popupTarget }>{ p.words.Of("tables.new") }</button>
-					@itemAsk(p, item, "rename", "categories.rename")
-					@itemAsk(p, item, "side", "categories.changeSide")
-					@itemAsk(p, item, "category", "categories.mainCategory")
-					if item.IsActive {
-						<button id={ "items.disable." + id } type="button" hx-post={ "/structure/item/" + id + "/disable" } hx-target="[id='web.content']">{ p.words.Of("categories.disable") }</button>
-					} else {
-						<button id={ "items.enable." + id } type="button" hx-post={ "/structure/item/" + id + "/enable" } hx-target="[id='web.content']">{ p.words.Of("categories.enable") }</button>
-					}
-					<label id={ "items.percentages." + id } class="tick">
-						<input id={ "items.percentages." + id + ".input" } type="checkbox" name="held" value="on" checked?={ item.ShowsTablePercentages } hx-post={ "/structure/item/" + id + "/percentages" } hx-target="[id='web.content']"/>
-						<span id={ "items.percentages." + id + ".label" }>{ p.words.Of("categories.tablePercentages") }</span>
-					</label>
+				<button id={ "items.newTable." + id } type="button" { gray(p.refusal(access.AddTables))... } hx-get={ "/popup/table/" + id + "/new" } hx-target={ popupTarget }>{ p.words.Of("tables.new") }</button>
+				@itemAsk(p, item, "rename", "categories.rename")
+				@itemAsk(p, item, "side", "categories.changeSide")
+				@itemAsk(p, item, "category", "categories.mainCategory")
+				if item.IsActive {
+					<button id={ "items.disable." + id } type="button" { gray(p.refusal(access.DisableItems))... } hx-post={ "/structure/item/" + id + "/disable" } hx-target="[id='web.content']">{ p.words.Of("categories.disable") }</button>
+				} else {
+					<button id={ "items.enable." + id } type="button" { gray(p.refusal(access.DisableItems))... } hx-post={ "/structure/item/" + id + "/enable" } hx-target="[id='web.content']">{ p.words.Of("categories.enable") }</button>
 				}
+				<label id={ "items.percentages." + id } class="tick">
+					<input id={ "items.percentages." + id + ".input" } type="checkbox" name="held" value="on" checked?={ item.ShowsTablePercentages } { gray(p.refusal(access.EditItems))... } hx-post={ "/structure/item/" + id + "/percentages" } hx-target="[id='web.content']"/>
+					<span id={ "items.percentages." + id + ".label" }>{ p.words.Of("categories.tablePercentages") }</span>
+				</label>
 			}
 		</td>
 	</tr>
@@ -202,7 +199,7 @@ templ itemRow(p page, shown structureShown, item structure.ItemView, standsAlone
 
 // itemAsk is an item's action that opens a form of it in the popup.
 templ itemAsk(p page, item structure.ItemView, asking, word string) {
-	<button id={ "items." + asking + "." + item.ID.String() } type="button" hx-get={ "/popup/structure/item/" + item.ID.String() + "?asking=" + asking } hx-target={ popupTarget }>{ p.words.Of(word) }</button>
+	<button id={ "items." + asking + "." + item.ID.String() } type="button" { gray(p.refusal(access.EditItems))... } hx-get={ "/popup/structure/item/" + item.ID.String() + "?asking=" + asking } hx-target={ popupTarget }>{ p.words.Of(word) }</button>
 }
 
 // itemsBeside is Items drawn again, carried out of band beside a popup's answer.

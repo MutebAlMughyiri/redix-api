@@ -11,6 +11,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 )
@@ -26,10 +27,11 @@ func managerLine(project projects.RegisteredView) string {
 }
 
 // registeredTab is Registered projects in its tab (UC-006, redix-api #175), from Settings, for whoever approves the projects people register:
-// each waiting, the earliest start first, read through projects.WaitingOf, the rule the app's route answers. Anyone else sees its title only.
+// each waiting, the earliest start first, read through projects.WaitingOf, the rule the app's route answers. Anyone else is told what it needs
+// (redix-api #208 R1).
 func (s site) registeredTab(r *http.Request, p page) (templ.Component, error) {
-	if !p.mayApproveProjects() {
-		return registeredList(p, nil, said{}), nil
+	if reason := p.lacking(access.ApproveProjects); reason != "" {
+		return refusedTab(p, reason), nil
 	}
 	waiting, err := projects.WaitingOf(r.Context(), s.Database.Queries())
 	return registeredList(p, waiting, said{}), err
@@ -42,7 +44,7 @@ func (s site) rejectProjectDialog(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !p.mayApproveProjects() {
+	if !p.may(access.ApproveProjects) {
 		http.NotFound(w, r)
 		return
 	}
@@ -66,7 +68,7 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.mayApproveProjects() {
+	if !p.may(access.ApproveProjects) {
 		forbidden(w)
 		return
 	}

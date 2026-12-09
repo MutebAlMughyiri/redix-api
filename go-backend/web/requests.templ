@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -107,8 +108,8 @@ templ requestsList(p page, shown requestsShown) {
 					<strong id={ "permissionRequests.row." + request.ID.String() + ".title" }>{ request.DisplayName }</strong>
 					<p id={ "permissionRequests.row." + request.ID.String() + ".subtitle" } class="hint lines">{ askedIn(p, request, shown.location) }</p>
 					<span id={ "permissionRequests.row." + request.ID.String() + ".actions" } class="details-actions">
-						<button id={ "permissionRequests.approve." + request.ID.String() } class="quiet-button" type="button" hx-post={ "/permission-request/" + request.ID.String() + "/approve" } hx-target="[id='web.content']">{ p.words.Of("permissionRequests.approve") }</button>
-						<button id={ "permissionRequests.reject." + request.ID.String() } class="quiet-button" type="button" hx-get={ "/details/permission-request/" + request.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.words.Of("permissionRequests.reject") }</button>
+						<button id={ "permissionRequests.approve." + request.ID.String() } class="quiet-button" type="button" { gray(p.lacking(access.ApprovePermissionRequests))... } hx-post={ "/permission-request/" + request.ID.String() + "/approve" } hx-target="[id='web.content']">{ p.words.Of("permissionRequests.approve") }</button>
+						<button id={ "permissionRequests.reject." + request.ID.String() } class="quiet-button" type="button" { gray(p.lacking(access.RejectPermissionRequests))... } hx-get={ "/details/permission-request/" + request.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.words.Of("permissionRequests.reject") }</button>
 					</span>
 				</li>
 			}

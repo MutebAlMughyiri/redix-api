@@ -184,10 +184,10 @@ An item's side of the summary (redix-api #193 R21).
 | 2 | EntryRejected | The author's entry was rejected. |
 | 3 | ProjectApproved | The admin let the manager's project in. |
 | 4 | ProjectRejected | The admin refused the manager's project. |
-| 5 | PermissionRequested | Someone asked to change their permissions; told to whoever manages the project's users (redix-api #112). |
+| 5 | PermissionRequested | Someone asked to change their permissions; told to whoever approves the project's permission requests (redix-api #112, #208). |
 | 6 | PermissionRequestApproved | The person's permission request was approved (redix-api #112). |
 | 7 | PermissionRequestRejected | The person's permission request was refused, with its reason (redix-api #112). |
-| 8 | JoinRequested | Someone asked to join the project by its UUID; told to whoever manages the project's users (redix-api #202). |
+| 8 | JoinRequested | Someone asked to join the project by its UUID; told to whoever approves the project's join requests (redix-api #202, #208). |
 | 9 | JoinRequestApproved | The person's request to join was approved, and they are in the project (redix-api #202). |
 | 10 | JoinRequestRejected | The person's request to join was refused; it names no project, the person never having been let in (redix-api #202 G6). |
 
@@ -217,31 +217,109 @@ An item's side of the summary (redix-api #193 R21).
 
 ### Not a lookup table yet: Permission
 
-`project_permissions.permission` and `system_permissions.permission` store a permission by name, which a CHECK holds to the names below; `project_permissions` was rebuilt by migrations 00008 and 00009 when `SeeProjectHistory` and `ManageProjectFiles` joined, since SQLite cannot change a CHECK in place. In Go, `access.All` holds them, a new one last, since History keeps a permission as its place there. They have no lookup table, because redix-api #120 replaces them with a true/false column per permission. Their names:
+`project_permissions.permission` and `system_permissions.permission` store a permission by name, which a CHECK holds to the names below; `project_permissions` was rebuilt by migrations 00008, 00009 and 00060 when `SeeProjectHistory`, `ManageProjectFiles` and the 78 of redix-api #208 joined, since SQLite cannot change a CHECK in place. In Go, `access.All` holds them, a new one last, since History keeps a permission as its place there. They have no lookup table, because redix-api #120 replaces them with a true/false column per permission. Their names:
 
 | Name | Meaning |
 | --- | --- |
 | ApproveProjects | Sees the registered projects, and approves or rejects them (BR-29, BR-34). |
-| ManageUsers | Adds people to one project and ticks their permissions in it (FR-02, BR-29). |
-| ReadProject | Sees one project and everything in it (BR-31). |
+| ManageUsers | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders the Users and Requests groups; kept in the enum only for the History lines that name it, and no row holds it. |
+| ReadProject | Being in one project: its name, More info, the pickers Add entry reads, asking for permissions; each screen besides needs its own see permission (BR-31, redix-api #208 R3). |
 | SeeAllCapital | Retired 24 Nov 2026 (redix-api #184 D1): kept in the enum only for the History lines that name it; no row holds it. |
 | SeeChosenCapital | Retired 24 Nov 2026 (redix-api #184 D1), as SeeAllCapital. |
-| ManageProject | Renames one project, adds, renames and deletes its units, and closes it (FR-04, BR-38). |
-| ManageStructure | Shapes one project's expense structure: its categories, items, tables and columns (FR-05, FR-38, FR-39, FR-41). |
-| ManageSettings | Keeps one project's payment methods, accounts, suppliers and contracts (FR-40, FR-22, FR-06, FR-07). |
-| AddSupplier | Adds a supplier to one project's register; without `manage_settings` it waits for approval (FR-44, BR-30). |
+| ManageProject | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders `EditProject`, `AddUnits`, `EditUnits`, `DeleteUnits`, `CloseProject`, `DeleteDocuments`, and with `AttachFiles` `AddDocuments`; kept in the enum only for the History lines that name it, and no row holds it. |
+| ManageStructure | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders the Structure group; kept in the enum only for the History lines that name it, and no row holds it. |
+| ManageSettings | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders the accounts, suppliers, contracts and payment methods permissions that change them; kept in the enum only for the History lines that name it, and no row holds it. |
+| AddSupplier | Adds a supplier to one project's register; without `ApproveSuppliers` it waits for approval (FR-44, BR-30, redix-api #208). |
 | ChargeAnyAccount | Spends from any active account of one project; without it, only from those the user holds (BRS open question 4). The entry use cases refuse the rest. |
 | RecordEntries | Records a purchase or a contractor payment in one project's ledger (FR-08, FR-12). |
 | ManageAnyEntry | Changes, sends again and deletes an entry someone else sent in one project, before approval; without it, only one's own (UC-028). Never someone else's draft (BR-42). |
 | DeleteEntries | Deletes an entry of one project that is not approved: one's own draft or rejected entry, or with `manage_any_entry` anyone's sent entry or one waiting (UC-033, BR-42). |
 | RemoveApprovedEntries | Removes an approved entry of one project softly (redix-api #119): it leaves every list and figure as if never approved, and stays in the database with its history. |
-| AttachFiles | Keeps a picture or a PDF in one project, for an entry or a contract (FR-09). |
-| ApproveEntries | Sees the entries waiting in one project, and approves or rejects them (FR-18, FR-19). |
-| MoveMoney | Enters a project's revenue from Add entry, which waits for approval like every entry, and reconciles its accounts (BR-30, FR-24, FR-25). |
-| SeeReports | «يرى التقارير»: opens one project's reports, the periodic report, an item's report, a contract's and the VAT statement (redix-api #131). |
-| GenerateReports | «يُصدر التقارير»: issues one project's next periodic report and takes every report's Excel and PDF (redix-api #131). |
+| AttachFiles | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders `AttachInvoices`, `AttachContractDocuments` and `AddDocuments`, each beside the permission it was held with; kept in the enum only for the History lines that name it, and no row holds it. |
+| ApproveEntries | Approves one entry waiting in one project, or the selected ones; the list, rejecting and the history each need their own (FR-18, redix-api #208 R3). |
+| MoveMoney | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders `RecordRevenue`, `TransferMoney` and `ReconcileAccounts`; kept in the enum only for the History lines that name it, and no row holds it. |
+| SeeReports | «يرى التقارير الدورية»: opens one project's Reports screen, its periodic reports, also needing every table; the other reports each need their own (redix-api #131, #208 R3). |
+| GenerateReports | «إصدار التقارير الدورية»: issues one project's next periodic report, also needing every table; the files need `DownloadReports` (redix-api #131, #208 R3). |
 | SeeProjectHistory | «يرى سجل المشروع»: reads one project's history, every action in it, each line only for whoever may see its record (UC-069). |
-| ManageProjectFiles | «ملفات المشروع»: takes one project's archive and retrieves one over it, and loads a project file (UC-073, UC-071); migration 00009 gave it to every ManageProject holder. |
+| ManageProjectFiles | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders the Project files group; kept in the enum only for the History lines that name it, and no row holds it. |
+| SeeSummary | The home summary's figures: surplus, completion, the balances' difference, totals by category (redix-api #208 R3). |
+| SeeOthersEntries | Others' entries in the entries list and Latest entries, of the tables one sees; one's own always show (redix-api #208 R3). |
+| RecordRevenue | Record and change one's own revenue entry (redix-api #208 R3). |
+| SendEntries | Send a draft for approval (redix-api #208 R3). |
+| DescribeEntries | Write a recorded entry's description (redix-api #208 R3). |
+| AttachInvoices | An entry's invoice file (redix-api #208 R3). |
+| RestoreEntries | Bring a removed entry back (redix-api #208 R3). |
+| SeeApprovals | The waiting list, and the waiting count on home (redix-api #208 R3). |
+| RejectEntries | Reject a waiting entry with its reason (redix-api #208 R3). |
+| SeeApprovalHistory | Who approved or rejected what, and when (redix-api #208 R3). |
+| SeeAccounts | Accounts, their balances, the last balances check (redix-api #208 R3). |
+| SeeAccountHistory | Every movement of one account (redix-api #208 R3). |
+| AddAccounts | A bank account or a cash custody (redix-api #208 R3). |
+| EditAccounts | Name, custodian (redix-api #208 R3). |
+| DisableAccounts | Disable and enable accounts (redix-api #208 R3). |
+| DeleteAccounts | An account nothing used (redix-api #208 R3). |
+| TransferMoney | Transfer between accounts (redix-api #208 R3). |
+| ReconcileAccounts | Record the actual balances (also needs every table) (redix-api #208 R3). |
+| SeeSuppliers | The suppliers' register and their VAT numbers (redix-api #208 R3). |
+| EditSuppliers | Edit suppliers (redix-api #208 R3). |
+| DisableSuppliers | Disable and enable suppliers (redix-api #208 R3). |
+| ApproveSuppliers | A waiting supplier; one this person adds is approved at once (redix-api #208 R3). |
+| SeeContracts | Contracts, their values, what was paid and what remains (redix-api #208 R3). |
+| AddContracts | A contract, or a contract table in an item (redix-api #208 R3). |
+| EditContracts | Edit contracts (redix-api #208 R3). |
+| DisableContracts | Disable and enable contracts (redix-api #208 R3). |
+| AttachContractDocuments | Attach contracts' documents (redix-api #208 R3). |
+| SeeExpenses | The Expenses screen (redix-api #208 R3). |
+| SeeRevenue | The Revenue screen (redix-api #208 R3). |
+| SeeItemReports | See items' reports (redix-api #208 R3). |
+| SeeContractReports | See contracts' reports (redix-api #208 R3). |
+| DownloadReports | The Excel and PDF of every report (redix-api #208 R3). |
+| SeeVat | The VAT screen (redix-api #208 R3). |
+| DownloadVatStatement | (also needs every table) (redix-api #208 R3). |
+| SeeUsers | The people, their permissions and tables; History's lines about people (redix-api #208 R3). |
+| AddUsers | Add users (redix-api #208 R3). |
+| EditUsers | Name, email, mobile (redix-api #208 R3). |
+| GrantPermissions | The project keeps one active holder (redix-api #208 R3). |
+| TickTables | Which tables each person sees; the holder sees every table (redix-api #208 R3). |
+| NameRoles | Set role names (redix-api #208 R3). |
+| DisableUsers | Disable and enable users (redix-api #208 R3). |
+| SeePermissionRequests | See permission requests (redix-api #208 R3). |
+| ApprovePermissionRequests | Notified of a new one (redix-api #208 R3). |
+| RejectPermissionRequests | Reject permission requests (redix-api #208 R3). |
+| SeeJoinRequests | See join requests (redix-api #208 R3). |
+| ApproveJoinRequests | Notified of a new one (redix-api #208 R3). |
+| RejectJoinRequests | Reject join requests (redix-api #208 R3). |
+| SeeStructure | The Items and Columns screens (redix-api #208 R3). |
+| AddCategories | Add categories (redix-api #208 R3). |
+| EditCategories | Name, order (redix-api #208 R3). |
+| DisableCategories | Disable and enable categories (redix-api #208 R3). |
+| DeleteCategories | Delete categories (redix-api #208 R3). |
+| AddItems | Add items (redix-api #208 R3). |
+| EditItems | Name, side, category, percentages, the tables' order (redix-api #208 R3). |
+| DisableItems | Disable and enable items (redix-api #208 R3). |
+| AddTables | Add tables (redix-api #208 R3). |
+| EditTables | The columns a table ticks (redix-api #208 R3). |
+| DeleteTables | Delete tables (redix-api #208 R3). |
+| AddColumns | Add columns (redix-api #208 R3). |
+| EditColumns | Name, order, choices (redix-api #208 R3). |
+| DeleteColumns | And see where a column is used (redix-api #208 R3). |
+| SeePaymentMethods | See payment methods (redix-api #208 R3). |
+| AddPaymentMethods | Add payment methods (redix-api #208 R3). |
+| EditPaymentMethods | Name (redix-api #208 R3). |
+| DisablePaymentMethods | Disable and enable payment methods (redix-api #208 R3). |
+| DeletePaymentMethods | Delete payment methods (redix-api #208 R3). |
+| EditProject | Name, description, location, time zone (redix-api #208 R3). |
+| AddUnits | Add units (redix-api #208 R3). |
+| EditUnits | Name (redix-api #208 R3). |
+| DeleteUnits | Delete units (redix-api #208 R3). |
+| CloseProject | Close the project (redix-api #208 R3). |
+| SeeDocuments | The project's documents, to open and download (redix-api #208 R3). |
+| AddDocuments | Add documents (redix-api #208 R3). |
+| DeleteDocuments | Delete documents (redix-api #208 R3). |
+| ExportProjectFile | Export the project file (redix-api #208 R3). |
+| ImportProjectFile | Load a project file (redix-api #208 R3). |
+| ArchiveProject | Archive the project (redix-api #208 R3). |
+| RetrieveProject | Retrieve the project (redix-api #208 R3). |
 
 ### lk_time_zone
 

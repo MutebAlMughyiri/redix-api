@@ -51,9 +51,9 @@ func (s methodsShown) paysFromLine(p page, method settings.PaymentMethod) string
 	return p.words.Of("paymentMethods.paysFrom") + ": " + strings.Join(names, "، ")
 }
 
-// mayKeepMethods says whether p's caller may change the payment methods: ManageSettings, in a project not finished, as the app's
-// mayManageSettings (AC-04.1).
-func (p page) mayKeepMethods() bool { return !p.finished() && p.may(access.ManageSettings) }
+// methodNeeds is the permission each of a payment method's actions and forms asks (redix-api #208 R3).
+var methodNeeds = map[string]access.Permission{"add": access.AddPaymentMethods, "rename": access.EditPaymentMethods,
+	"disable": access.DisablePaymentMethods, "enable": access.DisablePaymentMethods, "delete": access.DeletePaymentMethods}
 
 // methodsOf is Payment methods, read through the rules the app's routes answer (settings.MethodsOf, accounts.ListOf). The error is the
 // database's.
@@ -64,20 +64,25 @@ func (s site) methodsOf(ctx context.Context, p page) (methodsShown, error) {
 	return methodsShown{all: methods, accounts: listed}, errors.Join(err, accountsErr)
 }
 
-// paymentMethodsTab is Payment methods in its tab (AC-40.1, redix-api #174), for whoever manages the project's settings.
+// paymentMethodsTab is Payment methods in its tab (AC-40.1, redix-api #174), for whoever sees the payment methods.
 func (s site) paymentMethodsTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.methodsOf(r.Context(), p)
 	return methodsList(p, shown), err
 }
 
 // methodDetails is a payment method in the details panel, or its form as the app's dialog asks it: New payment method (id new), Rename
-// (asking=rename) and Delete asked first (asking=delete). 404 without ManageSettings, or for a method the project does not hold.
+// (asking=rename) and Delete asked first (asking=delete). 403 without SeePaymentMethods; 404 for a form without its own permission
+// (methodNeeds), or for a method the project does not hold.
 func (s site) methodDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
+	p, ok := s.workingIn(w, r, "paymentMethods")
 	if !ok {
 		return
 	}
-	if !p.inProject() || !p.may(access.ManageSettings) {
+	asking := r.URL.Query().Get("asking")
+	if r.PathValue("id") == "new" {
+		asking = "add"
+	}
+	if needs, asks := methodNeeds[asking]; !p.inProject() || asks && p.refusal(needs) != "" {
 		http.NotFound(w, r)
 		return
 	}
@@ -99,10 +104,10 @@ func (s site) methodDetails(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case !found:
 		http.NotFound(w, r)
-	case r.URL.Query().Get("asking") == "rename":
+	case asking == "rename":
 		draw(w, r, http.StatusOK, methodForm(p, shown, method, method.Name, ""))
 	default:
-		draw(w, r, http.StatusOK, methodPanel(p, shown, method, said{asking: r.URL.Query().Get("asking")}))
+		draw(w, r, http.StatusOK, methodPanel(p, shown, method, said{asking: asking}))
 	}
 }
 
@@ -119,7 +124,8 @@ func tickedAccounts(r *http.Request) []uuid.UUID {
 
 // keepMethod keeps New payment method (POST /payment-method/new/add), Rename (…/{id}/rename), Disable, Enable or Delete (…/{id}/disable,
 // …/enable, …/delete) through the rule the app's route runs, and answers the method's panel, Payment methods beside it, or Payment methods alone
-// once deleted; refused, the form or the panel says why in the app's words. 403 without ManageSettings; 404 for an action there is none of, or for
+// once deleted; refused, the form or the panel says why in the app's words. 403 without the action's own permission (methodNeeds); 404 for an
+// action there is none of, or for
 // a method the project does not hold; a finished project changes nothing (AC-04.1).
 func (s site) keepMethod(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
@@ -132,7 +138,7 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.ManageSettings) {
+	if !p.may(methodNeeds[action]) {
 		forbidden(w)
 		return
 	}

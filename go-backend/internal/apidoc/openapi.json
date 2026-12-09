@@ -3825,7 +3825,7 @@
     },
     "/join-requests": {
       "post": {
-        "description": "Asks to join the project whose UUID is sent, replacing the caller's request waiting there, and tells whoever manages its users.\n\nAccess: any session.",
+        "description": "Asks to join the project whose UUID is sent, replacing the caller's request waiting there, and tells whoever approves join requests.\n\nAccess: any session.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3898,7 +3898,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Asks to join the project whose UUID is sent, replacing the caller's request waiting there, and tells whoever manages its users.",
+        "summary": "Asks to join the project whose UUID is sent, replacing the caller's request waiting there, and tells whoever approves join requests.",
         "tags": [
           "users"
         ]
@@ -4513,7 +4513,7 @@
     },
     "/projects/{projectId}": {
       "put": {
-        "description": "Renames the project.\n\nAccess: needs the ManageProject permission.",
+        "description": "Renames the project.\n\nAccess: needs the EditProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -4595,7 +4595,7 @@
     },
     "/projects/{projectId}/accounts": {
       "get": {
-        "description": "Lists the project's accounts, banks first, then in the order they were added.\n\nAccess: needs the ReadProject permission; its rule also checks ChargeAnyAccount.",
+        "description": "Lists the project's accounts, banks first, then in the order they were added.\n\nAccess: needs the SeeAccounts permission; its rule also checks ChargeAnyAccount.",
         "parameters": [
           {
             "in": "path",
@@ -4638,7 +4638,7 @@
         ]
       },
       "post": {
-        "description": "Adds an account to the project; it holds nothing until an entry or a transfer moves money into it.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Adds an account to the project; it holds nothing until an entry or a transfer moves money into it.\n\nAccess: needs the AddAccounts permission.",
         "parameters": [
           {
             "in": "path",
@@ -4693,7 +4693,7 @@
     },
     "/projects/{projectId}/accounts/history": {
       "get": {
-        "description": "Reads a page of the project's account history: accounts changed, transfers, entries approved or reversed, and checks. account keeps one account's lines, by one person's, text those holding it, and before, the last line's id, reads the next page.\n\nAccess: needs the ReadProject permission.",
+        "description": "Reads a page of the project's account history: accounts changed, transfers, entries approved or reversed, and checks. account keeps one account's lines, by one person's, text those holding it, and before, the last line's id, reads the next page.\n\nAccess: needs the SeeAccountHistory permission.",
         "parameters": [
           {
             "in": "path",
@@ -4821,7 +4821,7 @@
     },
     "/projects/{projectId}/accounts/{accountId}": {
       "delete": {
-        "description": "Deletes an account nothing names; one an entry, a check or a transfer names is refused, and can be disabled instead.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Deletes an account nothing names; one an entry, a check or a transfer names is refused, and can be disabled instead.\n\nAccess: needs the DeleteAccounts permission.",
         "parameters": [
           {
             "in": "path",
@@ -4883,7 +4883,7 @@
         ]
       },
       "put": {
-        "description": "Changes an account's name and who holds it; its type never changes.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Changes an account's name and who holds it; its type never changes.\n\nAccess: needs the EditAccounts permission.",
         "parameters": [
           {
             "in": "path",
@@ -4957,7 +4957,7 @@
     },
     "/projects/{projectId}/accounts/{accountId}/disable": {
       "post": {
-        "description": "Disables an account: it leaves entry and every choice of account, and stays in the reports.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Disables an account: it leaves entry and every choice of account, and stays in the reports.\n\nAccess: needs the DisableAccounts permission.",
         "parameters": [
           {
             "in": "path",
@@ -5011,7 +5011,7 @@
     },
     "/projects/{projectId}/accounts/{accountId}/enable": {
       "post": {
-        "description": "Enables a disabled account again.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Enables a disabled account again.\n\nAccess: needs the DisableAccounts permission.",
         "parameters": [
           {
             "in": "path",
@@ -5065,7 +5065,7 @@
     },
     "/projects/{projectId}/approvals/history": {
       "get": {
-        "description": "Reads a page of the project's approval history: every entry approved or rejected, by whom and when, a rejection with its reason. kind keeps one kind of entry, by one person's lines, text those holding it, and before, the last line's id, reads the next page.\n\nAccess: needs the ApproveEntries permission.",
+        "description": "Reads a page of the project's approval history: every entry approved or rejected, by whom and when, a rejection with its reason. kind keeps one kind of entry, by one person's lines, text those holding it, and before, the last line's id, reads the next page.\n\nAccess: needs the SeeApprovalHistory permission.",
         "parameters": [
           {
             "in": "path",
@@ -5193,7 +5193,7 @@
     },
     "/projects/{projectId}/archive/json": {
       "get": {
-        "description": "Downloads the project's archive: one JSON file holding every row of the project, read at one moment.\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "Downloads the project's archive: one JSON file holding every row of the project, read at one moment.\n\nAccess: needs the ArchiveProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -5228,7 +5228,7 @@
     },
     "/projects/{projectId}/attachments": {
       "post": {
-        "description": "Uploads an entry's file, an invoice or a receipt, and answers it as kept. The same file from the same person answers the one already kept (200), so a retried upload keeps it once; a new one answers 201.\n\nAccess: needs the AttachFiles permission.",
+        "description": "Uploads an entry's file, an invoice or a receipt, and answers it as kept. The same file from the same person answers the one already kept (200), so a retried upload keeps it once; a new one answers 201.\n\nAccess: needs the AttachInvoices permission.",
         "parameters": [
           {
             "in": "path",
@@ -5306,7 +5306,7 @@
     },
     "/projects/{projectId}/attachments/document": {
       "post": {
-        "description": "Uploads a document's file, of any kind, and answers it as kept. The same file from the same person answers the one already kept (200), so a retried upload keeps it once; a new one answers 201.\n\nAccess: needs the AttachFiles permission.",
+        "description": "Uploads a document's file, of any kind, and answers it as kept. The same file from the same person answers the one already kept (200), so a retried upload keeps it once; a new one answers 201.\n\nAccess: needs the ReadProject permission; its rule also checks AddDocuments, AttachContractDocuments.",
         "parameters": [
           {
             "in": "path",
@@ -5364,6 +5364,16 @@
               }
             },
             "description": "Refused: fileRequired, fileTooLarge, imageTooLarge, invalidFileType."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
           },
           "default": {
             "content": {
@@ -5481,7 +5491,7 @@
         ]
       },
       "post": {
-        "description": "Adds a category for expenses or revenue.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Adds a category for expenses or revenue.\n\nAccess: needs the AddCategories permission.",
         "parameters": [
           {
             "in": "path",
@@ -5605,7 +5615,7 @@
     },
     "/projects/{projectId}/categories/reorder": {
       "post": {
-        "description": "Puts one side's categories, and its items standing alone, in the order given: their order in the summary and the periodic report.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Puts one side's categories, and its items standing alone, in the order given: their order in the summary and the periodic report.\n\nAccess: needs the EditCategories permission.",
         "parameters": [
           {
             "in": "path",
@@ -5670,7 +5680,7 @@
     },
     "/projects/{projectId}/categories/{categoryId}": {
       "delete": {
-        "description": "Deletes a category that holds no item.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Deletes a category that holds no item.\n\nAccess: needs the DeleteCategories permission.",
         "parameters": [
           {
             "in": "path",
@@ -5732,7 +5742,7 @@
         ]
       },
       "put": {
-        "description": "Renames a category.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Renames a category.\n\nAccess: needs the EditCategories permission.",
         "parameters": [
           {
             "in": "path",
@@ -5806,7 +5816,7 @@
     },
     "/projects/{projectId}/categories/{categoryId}/disable": {
       "post": {
-        "description": "Disables a category: it and its items leave entry, and stay in the reports.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Disables a category: it and its items leave entry, and stay in the reports.\n\nAccess: needs the DisableCategories permission.",
         "parameters": [
           {
             "in": "path",
@@ -5860,7 +5870,7 @@
     },
     "/projects/{projectId}/categories/{categoryId}/enable": {
       "post": {
-        "description": "Enables a disabled category again.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Enables a disabled category again.\n\nAccess: needs the DisableCategories permission.",
         "parameters": [
           {
             "in": "path",
@@ -5914,7 +5924,7 @@
     },
     "/projects/{projectId}/categories/{categoryId}/items/reorder": {
       "post": {
-        "description": "Puts a category's items in the order given, their order in the periodic report.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Puts a category's items in the order given, their order in the periodic report.\n\nAccess: needs the EditItems permission.",
         "parameters": [
           {
             "in": "path",
@@ -5988,7 +5998,7 @@
     },
     "/projects/{projectId}/close": {
       "post": {
-        "description": "Finishes the project, which can then only be read; refused while an entry waits for approval.\n\nAccess: needs the ManageProject permission.",
+        "description": "Finishes the project, which can then only be read; refused while an entry waits for approval.\n\nAccess: needs the CloseProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -6093,7 +6103,7 @@
         ]
       },
       "post": {
-        "description": "Adds a column after the project's last, a list column with its choices.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Adds a column after the project's last, a list column with its choices.\n\nAccess: needs the AddColumns permission.",
         "parameters": [
           {
             "in": "path",
@@ -6179,7 +6189,7 @@
     },
     "/projects/{projectId}/columns/reorder": {
       "post": {
-        "description": "Puts the project's columns in the order given: the order of every table.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Puts the project's columns in the order given: the order of every table.\n\nAccess: needs the EditColumns permission.",
         "parameters": [
           {
             "in": "path",
@@ -6234,7 +6244,7 @@
     },
     "/projects/{projectId}/columns/{columnId}": {
       "delete": {
-        "description": "Deletes a column from every table that ticks it, and its values from their entries.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Deletes a column from every table that ticks it, and its values from their entries.\n\nAccess: needs the DeleteColumns permission.",
         "parameters": [
           {
             "in": "path",
@@ -6296,7 +6306,7 @@
         ]
       },
       "put": {
-        "description": "Changes a column's name, in every table that ticks it, and whether reports print it; what it holds never changes.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Changes a column's name, in every table that ticks it, and whether reports print it; what it holds never changes.\n\nAccess: needs the EditColumns permission.",
         "parameters": [
           {
             "in": "path",
@@ -6380,7 +6390,7 @@
     },
     "/projects/{projectId}/columns/{columnId}/choices": {
       "post": {
-        "description": "Adds a choice at the end of a list column.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Adds a choice at the end of a list column.\n\nAccess: needs the EditColumns permission.",
         "parameters": [
           {
             "in": "path",
@@ -6464,7 +6474,7 @@
     },
     "/projects/{projectId}/columns/{columnId}/choices/reorder": {
       "post": {
-        "description": "Puts a list column's choices in the order given.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Puts a list column's choices in the order given.\n\nAccess: needs the EditColumns permission.",
         "parameters": [
           {
             "in": "path",
@@ -6538,7 +6548,7 @@
     },
     "/projects/{projectId}/columns/{columnId}/choices/{choiceId}": {
       "put": {
-        "description": "Changes a choice's name, and whether a new entry is offered it.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Changes a choice's name, and whether a new entry is offered it.\n\nAccess: needs the EditColumns permission.",
         "parameters": [
           {
             "in": "path",
@@ -6631,7 +6641,7 @@
     },
     "/projects/{projectId}/columns/{columnId}/use": {
       "get": {
-        "description": "Counts the tables that tick a column and the entries that hold a value in it; of one table alone when tableId names it.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Counts the tables that tick a column and the entries that hold a value in it; of one table alone when tableId names it.\n\nAccess: needs the DeleteColumns permission.",
         "parameters": [
           {
             "in": "path",
@@ -6699,7 +6709,7 @@
     },
     "/projects/{projectId}/contracts": {
       "get": {
-        "description": "Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains.\n\nAccess: needs the SeeContracts permission.",
         "parameters": [
           {
             "in": "path",
@@ -6742,7 +6752,7 @@
         ]
       },
       "post": {
-        "description": "Adds a contract as the last table of its item.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Adds a contract as the last table of its item.\n\nAccess: needs the AddContracts permission.",
         "parameters": [
           {
             "in": "path",
@@ -6817,7 +6827,7 @@
     },
     "/projects/{projectId}/contracts/{contractId}": {
       "put": {
-        "description": "Amends a contract: its name and terms, its documents, and its item, its payments moving with it.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Amends a contract: its name and terms, its documents, and its item, its payments moving with it.\n\nAccess: needs the EditContracts permission.",
         "parameters": [
           {
             "in": "path",
@@ -6901,7 +6911,7 @@
     },
     "/projects/{projectId}/contracts/{contractId}/disable": {
       "post": {
-        "description": "Disables a contract: no new payment may name it, and it stays in the reports.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Disables a contract: no new payment may name it, and it stays in the reports.\n\nAccess: needs the DisableContracts permission.",
         "parameters": [
           {
             "in": "path",
@@ -6955,7 +6965,7 @@
     },
     "/projects/{projectId}/contracts/{contractId}/enable": {
       "post": {
-        "description": "Enables a disabled contract again.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Enables a disabled contract again.\n\nAccess: needs the DisableContracts permission.",
         "parameters": [
           {
             "in": "path",
@@ -7061,7 +7071,7 @@
     },
     "/projects/{projectId}/description": {
       "put": {
-        "description": "Sets the project's description, up to 2,000 characters.\n\nAccess: needs the ManageProject permission.",
+        "description": "Sets the project's description, up to 2,000 characters.\n\nAccess: needs the EditProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -7143,7 +7153,7 @@
     },
     "/projects/{projectId}/documents": {
       "get": {
-        "description": "Lists the project's documents: those in no group first, then each group, newest first within each.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's documents: those in no group first, then each group, newest first within each.\n\nAccess: needs the SeeDocuments permission.",
         "parameters": [
           {
             "in": "path",
@@ -7186,7 +7196,7 @@
         ]
       },
       "post": {
-        "description": "Adds a file of any kind as a document of the project, under its name and group.\n\nAccess: needs the ManageProject permission.",
+        "description": "Adds a file of any kind as a document of the project, under its name and group.\n\nAccess: needs the AddDocuments permission.",
         "parameters": [
           {
             "in": "path",
@@ -7260,7 +7270,7 @@
     },
     "/projects/{projectId}/documents/{documentId}": {
       "delete": {
-        "description": "Takes a document off the project's list; its file is kept.\n\nAccess: needs the ManageProject permission.",
+        "description": "Takes a document off the project's list; its file is kept.\n\nAccess: needs the DeleteDocuments permission.",
         "parameters": [
           {
             "in": "path",
@@ -7321,7 +7331,7 @@
     },
     "/projects/{projectId}/entries": {
       "get": {
-        "description": "Lists the project's entries the caller may see, newest first. text, from, to and number narrow it and mine keeps the caller's own; take keeps that many, after the entry before names, and attachable keeps those a file can still go on.\n\nAccess: needs the ReadProject permission; its rule also checks DeleteEntries, ManageAnyEntry, RemoveApprovedEntries.",
+        "description": "Lists the project's entries the caller may see, newest first. text, from, to and number narrow it and mine keeps the caller's own; take keeps that many, after the entry before names, and attachable keeps those a file can still go on.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry, SeeOthersEntries.",
         "parameters": [
           {
             "in": "path",
@@ -7465,7 +7475,7 @@
         ]
       },
       "post": {
-        "description": "Records an entry as a draft, or with submit true sends it for approval. The caller chooses the entry's id, so a retried send lands once.\n\nAccess: needs the ReadProject permission; its rule also checks ChargeAnyAccount, ManageSettings, MoveMoney, RecordEntries.",
+        "description": "Records an entry as a draft, or with submit true sends it for approval. The caller chooses the entry's id, so a retried send lands once.\n\nAccess: needs the ReadProject permission; its rule also checks ApproveSuppliers, ChargeAnyAccount, RecordEntries, RecordRevenue.",
         "parameters": [
           {
             "in": "path",
@@ -7607,7 +7617,7 @@
     },
     "/projects/{projectId}/entries/count": {
       "get": {
-        "description": "Counts the entries the caller sees, and how many of them a search keeps, with the search parameters the list takes.\n\nAccess: needs the ReadProject permission; its rule also checks DeleteEntries, ManageAnyEntry, RemoveApprovedEntries.",
+        "description": "Counts the entries the caller sees, and how many of them a search keeps, with the search parameters the list takes.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry, SeeOthersEntries.",
         "parameters": [
           {
             "in": "path",
@@ -7724,7 +7734,7 @@
     },
     "/projects/{projectId}/entries/mine": {
       "get": {
-        "description": "Lists the caller's own entries and where each stands, newest first.\n\nAccess: needs the ReadProject permission; its rule also checks DeleteEntries, ManageAnyEntry, RemoveApprovedEntries.",
+        "description": "Lists the caller's own entries and where each stands, newest first.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry, SeeOthersEntries.",
         "parameters": [
           {
             "in": "path",
@@ -7789,7 +7799,7 @@
     },
     "/projects/{projectId}/entries/pending": {
       "get": {
-        "description": "Lists the entries waiting for approval, oldest first, each with its file when it has one.\n\nAccess: needs the ApproveEntries permission.",
+        "description": "Lists the entries waiting for approval, oldest first, each with its file when it has one.\n\nAccess: needs the SeeApprovals permission.",
         "parameters": [
           {
             "in": "path",
@@ -7834,7 +7844,7 @@
     },
     "/projects/{projectId}/entries/{entryId}": {
       "delete": {
-        "description": "Deletes an entry: one never approved goes with all it holds, and an approved one is removed softly and can be restored.\n\nAccess: needs the ReadProject permission; its rule also checks DeleteEntries, ManageAnyEntry, RemoveApprovedEntries.",
+        "description": "Deletes an entry: one never approved goes with all it holds, and an approved one is removed softly and can be restored.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry.",
         "parameters": [
           {
             "in": "path",
@@ -7906,7 +7916,7 @@
         ]
       },
       "get": {
-        "description": "Reads one entry of the project with everything its kind holds.\n\nAccess: needs the ReadProject permission; its rule also checks DeleteEntries, ManageAnyEntry, RemoveApprovedEntries.",
+        "description": "Reads one entry of the project with everything its kind holds.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry.",
         "parameters": [
           {
             "in": "path",
@@ -7985,7 +7995,7 @@
         ]
       },
       "put": {
-        "description": "Changes an entry before it is approved, through every check a new one passes; it may move to another table.\n\nAccess: needs the ReadProject permission; its rule also checks ChargeAnyAccount, ManageAnyEntry, ManageSettings, MoveMoney, RecordEntries.",
+        "description": "Changes an entry before it is approved, through every check a new one passes; it may move to another table.\n\nAccess: needs the ReadProject permission; its rule also checks ApproveSuppliers, ChargeAnyAccount, ManageAnyEntry, RecordEntries, RecordRevenue.",
         "parameters": [
           {
             "in": "path",
@@ -8084,7 +8094,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/description": {
       "put": {
-        "description": "Changes an entry's description, even once it is approved.\n\nAccess: needs the RecordEntries permission; its rule also checks ManageAnyEntry.",
+        "description": "Changes an entry's description, even once it is approved.\n\nAccess: needs the DescribeEntries permission; its rule also checks ManageAnyEntry.",
         "parameters": [
           {
             "in": "path",
@@ -8168,7 +8178,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/invoice": {
       "post": {
-        "description": "Attaches an uploaded file to an entry as its invoice or receipt, beside any it already has.\n\nAccess: needs the RecordEntries permission; its rule also checks ManageAnyEntry.",
+        "description": "Attaches an uploaded file to an entry as its invoice or receipt, beside any it already has.\n\nAccess: needs the AttachInvoices permission; its rule also checks ManageAnyEntry.",
         "parameters": [
           {
             "in": "path",
@@ -8269,7 +8279,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/reject": {
       "post": {
-        "description": "Rejects an entry with a reason; it returns to whoever entered it, to fix and send again.\n\nAccess: needs the ApproveEntries permission.",
+        "description": "Rejects an entry with a reason; it returns to whoever entered it, to fix and send again.\n\nAccess: needs the RejectEntries permission.",
         "parameters": [
           {
             "in": "path",
@@ -8353,7 +8363,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/restore": {
       "post": {
-        "description": "Restores an approved entry that was removed, approved again with all it held.\n\nAccess: needs the RemoveApprovedEntries permission.",
+        "description": "Restores an approved entry that was removed, approved again with all it held.\n\nAccess: needs the RestoreEntries permission.",
         "parameters": [
           {
             "in": "path",
@@ -8407,7 +8417,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/row": {
       "get": {
-        "description": "Reads one entry as the lists of entries show it.\n\nAccess: needs the ReadProject permission; its rule also checks DeleteEntries, ManageAnyEntry, RemoveApprovedEntries.",
+        "description": "Reads one entry as the lists of entries show it.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry.",
         "parameters": [
           {
             "in": "path",
@@ -8488,7 +8498,7 @@
     },
     "/projects/{projectId}/entries/{entryId}/submit": {
       "post": {
-        "description": "Sends a draft or a rejected entry for approval, and answers it.\n\nAccess: needs the RecordEntries permission; its rule also checks ManageAnyEntry.",
+        "description": "Sends a draft or a rejected entry for approval, and answers it.\n\nAccess: needs the SendEntries permission; its rule also checks ManageAnyEntry.",
         "parameters": [
           {
             "in": "path",
@@ -8579,7 +8589,7 @@
     },
     "/projects/{projectId}/entry-tables": {
       "get": {
-        "description": "Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.\n\nAccess: needs the ReadProject permission; its rule also checks MoveMoney, RecordEntries.",
+        "description": "Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.\n\nAccess: needs the ReadProject permission; its rule also checks RecordEntries, RecordRevenue.",
         "parameters": [
           {
             "in": "path",
@@ -8697,7 +8707,7 @@
     },
     "/projects/{projectId}/items": {
       "post": {
-        "description": "Adds an item, in a category of its side or standing alone, with its tables.\n\nAccess: needs the ManageStructure permission; its rule also checks ManageSettings.",
+        "description": "Adds an item, in a category of its side or standing alone, with its tables.\n\nAccess: needs the AddItems permission; its rule also checks AddContracts.",
         "parameters": [
           {
             "in": "path",
@@ -8779,7 +8789,7 @@
     },
     "/projects/{projectId}/items/{itemId}": {
       "put": {
-        "description": "Renames an item.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Renames an item.\n\nAccess: needs the EditItems permission.",
         "parameters": [
           {
             "in": "path",
@@ -8853,7 +8863,7 @@
     },
     "/projects/{projectId}/items/{itemId}/category": {
       "put": {
-        "description": "Moves an item into a category of its side, or out to stand alone.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Moves an item into a category of its side, or out to stand alone.\n\nAccess: needs the EditItems permission.",
         "parameters": [
           {
             "in": "path",
@@ -8927,7 +8937,7 @@
     },
     "/projects/{projectId}/items/{itemId}/disable": {
       "post": {
-        "description": "Disables an item: it leaves entry, and stays in the reports.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Disables an item: it leaves entry, and stays in the reports.\n\nAccess: needs the DisableItems permission.",
         "parameters": [
           {
             "in": "path",
@@ -8981,7 +8991,7 @@
     },
     "/projects/{projectId}/items/{itemId}/enable": {
       "post": {
-        "description": "Enables a disabled item again.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Enables a disabled item again.\n\nAccess: needs the DisableItems permission.",
         "parameters": [
           {
             "in": "path",
@@ -9035,7 +9045,7 @@
     },
     "/projects/{projectId}/items/{itemId}/side": {
       "put": {
-        "description": "Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables.\n\nAccess: needs the EditItems permission.",
         "parameters": [
           {
             "in": "path",
@@ -9109,7 +9119,7 @@
     },
     "/projects/{projectId}/items/{itemId}/table-percentages": {
       "put": {
-        "description": "Sets whether the item's sheet shows each table's share of the item's total.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Sets whether the item's sheet shows each table's share of the item's total.\n\nAccess: needs the EditItems permission.",
         "parameters": [
           {
             "in": "path",
@@ -9235,7 +9245,7 @@
         ]
       },
       "post": {
-        "description": "Adds a table, or a contract, as the item's last.\n\nAccess: needs the ManageStructure permission; its rule also checks ManageSettings.",
+        "description": "Adds a table, or a contract, as the item's last.\n\nAccess: needs the AddTables permission; its rule also checks AddContracts.",
         "parameters": [
           {
             "in": "path",
@@ -9391,7 +9401,7 @@
     },
     "/projects/{projectId}/items/{itemId}/tables/reorder": {
       "post": {
-        "description": "Puts an item's tables, contracts included, in the order given: the order of its sheet.\n\nAccess: needs the ManageStructure permission.",
+        "description": "Puts an item's tables, contracts included, in the order given: the order of its sheet.\n\nAccess: needs the EditItems permission.",
         "parameters": [
           {
             "in": "path",
@@ -9465,7 +9475,7 @@
     },
     "/projects/{projectId}/items/{itemId}/tables/{tableId}": {
       "delete": {
-        "description": "Deletes a table that holds no entry.\n\nAccess: needs the ManageStructure permission; its rule also checks ManageSettings.",
+        "description": "Deletes a table that holds no entry.\n\nAccess: needs the DeleteTables permission; its rule also checks EditContracts.",
         "parameters": [
           {
             "in": "path",
@@ -9536,7 +9546,7 @@
         ]
       },
       "put": {
-        "description": "Changes a table: its name, its item, whether it is a contract, and the columns it ticks; a column unticked takes its values off the table's entries.\n\nAccess: needs the ManageStructure permission; its rule also checks ManageSettings.",
+        "description": "Changes a table: its name, its item, whether it is a contract, and the columns it ticks; a column unticked takes its values off the table's entries.\n\nAccess: needs the EditTables permission.",
         "parameters": [
           {
             "in": "path",
@@ -9629,7 +9639,7 @@
     },
     "/projects/{projectId}/join-requests": {
       "get": {
-        "description": "Lists the join requests waiting in the project, oldest first, each with who asks.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Lists the join requests waiting in the project, oldest first, each with who asks.\n\nAccess: needs the SeeJoinRequests permission.",
         "parameters": [
           {
             "in": "path",
@@ -9674,7 +9684,7 @@
     },
     "/projects/{projectId}/join-requests/{requestId}/approve": {
       "post": {
-        "description": "Lets in the person whose join request waits, holding ReadProject and the permissions, tables and role name ticked; the person is told.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Lets in the person whose join request waits, holding ReadProject and the permissions, tables and role name ticked; the person is told.\n\nAccess: needs the ApproveJoinRequests permission; its rule also checks GrantPermissions, NameRoles, TickTables.",
         "parameters": [
           {
             "in": "path",
@@ -9758,7 +9768,7 @@
     },
     "/projects/{projectId}/join-requests/{requestId}/reject": {
       "post": {
-        "description": "Rejects a waiting join request with a reason; the person is told, naming no project.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Rejects a waiting join request with a reason; the person is told, naming no project.\n\nAccess: needs the RejectJoinRequests permission.",
         "parameters": [
           {
             "in": "path",
@@ -9832,7 +9842,7 @@
     },
     "/projects/{projectId}/location": {
       "put": {
-        "description": "Sets where the project's real estate is, a map link, up to 2,000 characters; empty clears it.\n\nAccess: needs the ManageProject permission.",
+        "description": "Sets where the project's real estate is, a map link, up to 2,000 characters; empty clears it.\n\nAccess: needs the EditProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -10002,7 +10012,7 @@
         ]
       },
       "post": {
-        "description": "Adds a payment method, paying from the accounts given.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Adds a payment method, paying from the accounts given.\n\nAccess: needs the AddPaymentMethods permission.",
         "parameters": [
           {
             "in": "path",
@@ -10102,7 +10112,7 @@
     },
     "/projects/{projectId}/payment-methods/{paymentMethodId}": {
       "delete": {
-        "description": "Deletes a payment method no expense was paid with; one an expense keeps is refused, and can be disabled instead.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Deletes a payment method no expense was paid with; one an expense keeps is refused, and can be disabled instead.\n\nAccess: needs the DeletePaymentMethods permission.",
         "parameters": [
           {
             "in": "path",
@@ -10164,7 +10174,7 @@
         ]
       },
       "put": {
-        "description": "Renames a payment method and, when they are sent, changes the accounts it pays from.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Renames a payment method and, when they are sent, changes the accounts it pays from.\n\nAccess: needs the EditPaymentMethods permission.",
         "parameters": [
           {
             "in": "path",
@@ -10238,7 +10248,7 @@
     },
     "/projects/{projectId}/payment-methods/{paymentMethodId}/disable": {
       "post": {
-        "description": "Disables a payment method: it leaves entry and stays on the entries that used it.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Disables a payment method: it leaves entry and stays on the entries that used it.\n\nAccess: needs the DisablePaymentMethods permission.",
         "parameters": [
           {
             "in": "path",
@@ -10292,7 +10302,7 @@
     },
     "/projects/{projectId}/payment-methods/{paymentMethodId}/enable": {
       "post": {
-        "description": "Enables a disabled payment method again.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Enables a disabled payment method again.\n\nAccess: needs the DisablePaymentMethods permission.",
         "parameters": [
           {
             "in": "path",
@@ -10543,7 +10553,7 @@
     },
     "/projects/{projectId}/periodic-reports/{number}/pdf": {
       "get": {
-        "description": "Downloads a periodic report as a PDF.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads a periodic report as a PDF.\n\nAccess: needs the DownloadReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -10596,7 +10606,7 @@
     },
     "/projects/{projectId}/periodic-reports/{number}/xlsx": {
       "get": {
-        "description": "Downloads a periodic report as an Excel workbook with live totals.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads a periodic report as an Excel workbook with live totals.\n\nAccess: needs the DownloadReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -10649,7 +10659,7 @@
     },
     "/projects/{projectId}/permission-requests": {
       "get": {
-        "description": "Lists the permission requests waiting in the project, oldest first, each with who asked.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Lists the permission requests waiting in the project, oldest first, each with who asked.\n\nAccess: needs the SeePermissionRequests permission.",
         "parameters": [
           {
             "in": "path",
@@ -10692,7 +10702,7 @@
         ]
       },
       "post": {
-        "description": "Asks for permissions in the project, replacing the caller's waiting request, and tells whoever manages the project's people.\n\nAccess: needs the ReadProject permission.",
+        "description": "Asks for permissions in the project, replacing the caller's waiting request, and tells whoever approves permission requests.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -10746,7 +10756,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Asks for permissions in the project, replacing the caller's waiting request, and tells whoever manages the project's people.",
+        "summary": "Asks for permissions in the project, replacing the caller's waiting request, and tells whoever approves permission requests.",
         "tags": [
           "users"
         ]
@@ -10842,7 +10852,7 @@
     },
     "/projects/{projectId}/permission-requests/{requestId}/approve": {
       "post": {
-        "description": "Approves a waiting permission request, giving what it asks; the project keeps at least one manager of its people.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Approves a waiting permission request, giving what it asks; the project keeps at least one manager of its people.\n\nAccess: needs the ApprovePermissionRequests permission.",
         "parameters": [
           {
             "in": "path",
@@ -10906,7 +10916,7 @@
     },
     "/projects/{projectId}/permission-requests/{requestId}/reject": {
       "post": {
-        "description": "Rejects a waiting permission request with a reason, changing no permission; the person who asked is told.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Rejects a waiting permission request with a reason, changing no permission; the person who asked is told.\n\nAccess: needs the RejectPermissionRequests permission.",
         "parameters": [
           {
             "in": "path",
@@ -10980,7 +10990,7 @@
     },
     "/projects/{projectId}/project-file": {
       "post": {
-        "description": "Imports a project file into the project. With preview=true it answers what it would add and changes nothing.\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "Imports a project file into the project. With preview=true it answers what it would add and changes nothing.\n\nAccess: needs the ImportProjectFile permission.",
         "parameters": [
           {
             "in": "path",
@@ -11085,7 +11095,7 @@
     },
     "/projects/{projectId}/project-file/json": {
       "get": {
-        "description": "Downloads the project's setup as a project file: its columns, categories, items and tables, accounts, payment methods and approved suppliers, and no entry or person.\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "Downloads the project's setup as a project file: its columns, categories, items and tables, accounts, payment methods and approved suppliers, and no entry or person.\n\nAccess: needs the ExportProjectFile permission.",
         "parameters": [
           {
             "in": "path",
@@ -11120,7 +11130,7 @@
     },
     "/projects/{projectId}/reconciliations": {
       "post": {
-        "description": "Records a reconciliation, and answers each account's balance as typed against the books.\n\nAccess: needs the MoveMoney permission.",
+        "description": "Records a reconciliation, and answers each account's balance as typed against the books.\n\nAccess: needs the ReconcileAccounts permission.",
         "parameters": [
           {
             "in": "path",
@@ -11182,7 +11192,7 @@
     },
     "/projects/{projectId}/reconciliations/latest": {
       "get": {
-        "description": "Reads the project's latest reconciliation: the surplus, the latest balances and their difference.\n\nAccess: needs the ReadProject permission.",
+        "description": "Reads the project's latest reconciliation: the surplus, the latest balances and their difference.\n\nAccess: needs the SeeAccounts permission.",
         "parameters": [
           {
             "in": "path",
@@ -11299,7 +11309,7 @@
     },
     "/projects/{projectId}/reports/contracts/{contractId}": {
       "get": {
-        "description": "Reads one contract's report: its item's report holding that contract's table alone.\n\nAccess: needs the SeeReports permission.",
+        "description": "Reads one contract's report: its item's report holding that contract's table alone.\n\nAccess: needs the SeeContractReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -11360,7 +11370,7 @@
     },
     "/projects/{projectId}/reports/contracts/{contractId}/pdf": {
       "get": {
-        "description": "Downloads one contract's report as a PDF.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads one contract's report as a PDF.\n\nAccess: needs the DownloadReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -11414,7 +11424,7 @@
     },
     "/projects/{projectId}/reports/contracts/{contractId}/xlsx": {
       "get": {
-        "description": "Downloads one contract's report as an Excel workbook.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads one contract's report as an Excel workbook.\n\nAccess: needs the DownloadReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -11468,7 +11478,7 @@
     },
     "/projects/{projectId}/reports/items/{itemId}": {
       "get": {
-        "description": "Reads an item's report: its tables and their entries, as the item's sheet prints them.\n\nAccess: needs the SeeReports permission.",
+        "description": "Reads an item's report: its tables and their entries, as the item's sheet prints them.\n\nAccess: needs the SeeItemReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -11529,7 +11539,7 @@
     },
     "/projects/{projectId}/reports/items/{itemId}/pdf": {
       "get": {
-        "description": "Downloads an item's report as a PDF.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads an item's report as a PDF.\n\nAccess: needs the DownloadReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -11583,7 +11593,7 @@
     },
     "/projects/{projectId}/reports/items/{itemId}/xlsx": {
       "get": {
-        "description": "Downloads an item's report as an Excel workbook.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads an item's report as an Excel workbook.\n\nAccess: needs the DownloadReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -11637,7 +11647,7 @@
     },
     "/projects/{projectId}/retrieve": {
       "post": {
-        "description": "Restores the project from an archive file: every table's rows replaced with the archive's, each as it was, in one transaction. With preview=true it answers what it would do and changes nothing; an archive of another project or of a newer release is refused.\n\nAccess: needs the ManageProjectFiles permission.",
+        "description": "Restores the project from an archive file: every table's rows replaced with the archive's, each as it was, in one transaction. With preview=true it answers what it would do and changes nothing; an archive of another project or of a newer release is refused.\n\nAccess: needs the RetrieveProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -11722,7 +11732,7 @@
     },
     "/projects/{projectId}/summary": {
       "get": {
-        "description": "Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its items'.\n\nAccess: needs the ReadProject permission.",
+        "description": "Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its items'.\n\nAccess: needs the SeeSummary permission.",
         "parameters": [
           {
             "in": "path",
@@ -11764,7 +11774,7 @@
     },
     "/projects/{projectId}/suppliers": {
       "get": {
-        "description": "Lists the project's suppliers by name, disabled ones included.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the project's suppliers by name, disabled ones included.\n\nAccess: needs the SeeSuppliers permission.",
         "parameters": [
           {
             "in": "path",
@@ -11807,7 +11817,7 @@
         ]
       },
       "post": {
-        "description": "Adds a supplier to the project.\n\nAccess: needs the AddSupplier permission; its rule also checks ManageSettings.",
+        "description": "Adds a supplier to the project.\n\nAccess: needs the AddSupplier permission; its rule also checks ApproveSuppliers.",
         "parameters": [
           {
             "in": "path",
@@ -11869,7 +11879,7 @@
     },
     "/projects/{projectId}/suppliers/search": {
       "get": {
-        "description": "Finds the suppliers the caller's entry may pick whose name or VAT number holds text, at most twenty, those on most of the caller's purchases first. Fewer than three letters narrow nothing.\n\nAccess: needs the ReadProject permission; its rule also checks ManageSettings.",
+        "description": "Finds the suppliers the caller's entry may pick whose name or VAT number holds text, at most twenty, those on most of the caller's purchases first. Fewer than three letters narrow nothing.\n\nAccess: needs the ReadProject permission; its rule also checks ApproveSuppliers.",
         "parameters": [
           {
             "in": "path",
@@ -11921,7 +11931,7 @@
     },
     "/projects/{projectId}/suppliers/{supplierId}": {
       "put": {
-        "description": "Changes a supplier's name, VAT number and mobile.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Changes a supplier's name, VAT number and mobile.\n\nAccess: needs the EditSuppliers permission.",
         "parameters": [
           {
             "in": "path",
@@ -11995,7 +12005,7 @@
     },
     "/projects/{projectId}/suppliers/{supplierId}/disable": {
       "post": {
-        "description": "Disables a supplier: it leaves entry and stays in the reports; the general cash supplier cannot be disabled.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Disables a supplier: it leaves entry and stays in the reports; the general cash supplier cannot be disabled.\n\nAccess: needs the DisableSuppliers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12059,7 +12069,7 @@
     },
     "/projects/{projectId}/suppliers/{supplierId}/enable": {
       "post": {
-        "description": "Enables a disabled supplier again.\n\nAccess: needs the ManageSettings permission.",
+        "description": "Enables a disabled supplier again.\n\nAccess: needs the DisableSuppliers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12172,7 +12182,7 @@
     },
     "/projects/{projectId}/tables": {
       "get": {
-        "description": "Lists the project's tables by category and item, in the report's order, finished ones included; one the caller does not see is listed only to whoever manages the project's people.\n\nAccess: needs the ReadProject permission; its rule also checks ManageUsers.",
+        "description": "Lists the project's tables by category and item, in the report's order, finished ones included; one the caller does not see is listed only to whoever ticks tables (redix-api #208 R3).\n\nAccess: needs the ReadProject permission; its rule also checks TickTables.",
         "parameters": [
           {
             "in": "path",
@@ -12209,7 +12219,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Lists the project's tables by category and item, in the report's order, finished ones included; one the caller does not see is listed only to whoever manages the project's people.",
+        "summary": "Lists the project's tables by category and item, in the report's order, finished ones included; one the caller does not see is listed only to whoever ticks tables (redix-api #208 R3).",
         "tags": [
           "entries"
         ]
@@ -12217,7 +12227,7 @@
     },
     "/projects/{projectId}/time-zone": {
       "put": {
-        "description": "Puts the project in a time zone from the list, the one its entries' dates are counted in.\n\nAccess: needs the ManageProject permission.",
+        "description": "Puts the project in a time zone from the list, the one its entries' dates are counted in.\n\nAccess: needs the EditProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -12299,7 +12309,7 @@
     },
     "/projects/{projectId}/transfers": {
       "post": {
-        "description": "Moves an amount from one account of the project to another, counted at once in both balances.\n\nAccess: needs the MoveMoney permission.",
+        "description": "Moves an amount from one account of the project to another, counted at once in both balances.\n\nAccess: needs the TransferMoney permission.",
         "parameters": [
           {
             "in": "path",
@@ -12354,7 +12364,7 @@
     },
     "/projects/{projectId}/units": {
       "post": {
-        "description": "Adds a unit to the project, after the last.\n\nAccess: needs the ManageProject permission.",
+        "description": "Adds a unit to the project, after the last.\n\nAccess: needs the AddUnits permission.",
         "parameters": [
           {
             "in": "path",
@@ -12436,7 +12446,7 @@
     },
     "/projects/{projectId}/units/{unitId}": {
       "delete": {
-        "description": "Deletes one of the project's units.\n\nAccess: needs the ManageProject permission.",
+        "description": "Deletes one of the project's units.\n\nAccess: needs the DeleteUnits permission.",
         "parameters": [
           {
             "in": "path",
@@ -12505,7 +12515,7 @@
         ]
       },
       "put": {
-        "description": "Renames one of the project's units.\n\nAccess: needs the ManageProject permission.",
+        "description": "Renames one of the project's units.\n\nAccess: needs the EditUnits permission.",
         "parameters": [
           {
             "in": "path",
@@ -12596,7 +12606,7 @@
     },
     "/projects/{projectId}/users": {
       "get": {
-        "description": "Lists everyone in the project, inactive ones last, by name, each with what they hold here.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Lists everyone in the project, inactive ones last, by name, each with what they hold here.\n\nAccess: needs the SeeUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12639,7 +12649,7 @@
         ]
       },
       "post": {
-        "description": "Adds a person to the project by their email, an account made for one no account holds, with the permissions, tables and role name given.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Adds a person to the project by their email, an account made for one no account holds, with the permissions, tables and role name given.\n\nAccess: needs the AddUsers permission; its rule also checks GrantPermissions, NameRoles, TickTables.",
         "parameters": [
           {
             "in": "path",
@@ -12711,7 +12721,7 @@
     },
     "/projects/{projectId}/users/{userId}/disable": {
       "post": {
-        "description": "Makes someone inactive in the project; its only active manager of people cannot be.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Makes someone inactive in the project; its only active holder of GrantPermissions cannot be.\n\nAccess: needs the DisableUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12774,7 +12784,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Makes someone inactive in the project; its only active manager of people cannot be.",
+        "summary": "Makes someone inactive in the project; its only active holder of GrantPermissions cannot be.",
         "tags": [
           "users"
         ]
@@ -12782,7 +12792,7 @@
     },
     "/projects/{projectId}/users/{userId}/enable": {
       "post": {
-        "description": "Makes someone active in the project again.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Makes someone active in the project again.\n\nAccess: needs the DisableUsers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12843,7 +12853,7 @@
     },
     "/projects/{projectId}/users/{userId}/permissions/{permission}": {
       "delete": {
-        "description": "Takes a permission from someone in the project; taking ReadProject takes them out of the project.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Takes a permission from someone in the project; taking ReadProject takes them out of the project.\n\nAccess: needs the GrantPermissions permission.",
         "parameters": [
           {
             "in": "path",
@@ -12930,7 +12940,7 @@
         ]
       },
       "post": {
-        "description": "Gives someone in the project a permission.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Gives someone in the project a permission.\n\nAccess: needs the GrantPermissions permission.",
         "parameters": [
           {
             "in": "path",
@@ -13009,7 +13019,7 @@
     },
     "/projects/{projectId}/users/{userId}/role-name": {
       "put": {
-        "description": "Gives someone in the project a free-text role name, up to 50 characters; an empty one takes it away.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Gives someone in the project a free-text role name, up to 50 characters; an empty one takes it away.\n\nAccess: needs the NameRoles permission.",
         "parameters": [
           {
             "in": "path",
@@ -13090,7 +13100,7 @@
     },
     "/projects/{projectId}/users/{userId}/tables": {
       "post": {
-        "description": "Sets whether someone in the project sees the tables named, by seen true or false, all in one request; a table they do not see hides its entries from them.\n\nAccess: needs the ManageUsers permission.",
+        "description": "Sets whether someone in the project sees the tables named, by seen true or false, all in one request; a table they do not see hides its entries from them.\n\nAccess: needs the TickTables permission.",
         "parameters": [
           {
             "in": "path",
@@ -13161,7 +13171,7 @@
     },
     "/projects/{projectId}/vat-statement/xlsx": {
       "get": {
-        "description": "Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.\n\nAccess: needs the GenerateReports permission.",
+        "description": "Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.\n\nAccess: needs the DownloadVatStatement permission.",
         "parameters": [
           {
             "in": "path",
@@ -13372,7 +13382,7 @@
     },
     "/users/{userId}": {
       "put": {
-        "description": "Changes a person's name, mobile and email.\n\nAccess: any session; its rule also checks ManageUsers.",
+        "description": "Changes a person's name, mobile and email.\n\nAccess: any session; its rule also checks EditUsers.",
         "parameters": [
           {
             "in": "path",

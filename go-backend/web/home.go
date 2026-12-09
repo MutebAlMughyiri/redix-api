@@ -32,12 +32,17 @@ func (s site) homeTab(r *http.Request, p page) (templ.Component, error) {
 	return home(p, summary, custody), nil
 }
 
-// mayEnterExpenses says whether p's caller may record an entry here now: RecordEntries, in a project not finished, as the app's
-// mayEnterExpenses; the home's Add entry and Entries' New entry both ask it.
-func (p page) mayEnterExpenses() bool { return !p.finished() && p.may(access.RecordEntries) }
+// addEntryRefusal is why p's caller may not record an entry here now, "" while they may: the project finished, or holding neither
+// RecordEntries nor RecordRevenue (redix-api #208 D16); the home's Add entry and Entries' New entry both ask it.
+func (p page) addEntryRefusal() string {
+	if p.finished() {
+		return p.words.Of("projects.projectFinished")
+	}
+	return p.tabRefusal("addEntry")
+}
 
 // waitsForMe says whether the summary shows what waits for p's caller's approval: something waits, and they may approve it, as the app's
 // summary card shows it.
 func (p page) waitsForMe(summary reports.Summary) bool {
-	return summary.Waiting.Count() > 0 && p.may(access.ApproveEntries)
+	return summary.Waiting.Count() > 0 && p.may(access.SeeApprovals)
 }

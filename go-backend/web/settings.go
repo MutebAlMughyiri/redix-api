@@ -6,8 +6,6 @@ package web
 import (
 	"net/http"
 	"slices"
-
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 )
 
 // themeCookie keeps the appearance a person chose in Settings, light or dark; none follows the system, as the app's choice does (#175 D1).
@@ -38,9 +36,4 @@ func (s site) chooseTheme(w http.ResponseWriter, r *http.Request) {
 	}
 	setPreference(w, themeCookie, theme)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
-}
-
-// mayApproveProjects says whether p's caller approves the projects people register, as the app's session.may(approveProjects).
-func (p page) mayApproveProjects() bool {
-	return slices.Contains(p.caller.Access.Everywhere(), access.ApproveProjects)
 }

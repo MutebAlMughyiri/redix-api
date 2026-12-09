@@ -4,10 +4,12 @@
 package web
 
 import (
+	"cmp"
 	"strconv"
 
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
@@ -47,9 +49,9 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 				<label id="table.name.label" for="table.name">{ p.words.Of("tables.name") }</label>
 				<input id="table.name" name="name" maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name } placeholder={ asked.item.Name } autofocus/>
 			</div>
-			if asked.asksContract(p) {
+			if asked.asksContract() {
 				<label id="table.contract" class="tick">
-					<input id="table.contract.input" type="checkbox" name="contract" value="on" checked?={ typed.isContract } hx-get={ "/popup" + asked.path() } hx-include="closest form" hx-target={ popupTarget }/>
+					<input id="table.contract.input" type="checkbox" name="contract" value="on" checked?={ typed.isContract } hx-get={ "/popup" + asked.path() } hx-include="closest form" hx-target={ popupTarget } { gray(asked.contractRefusal(p))... }/>
 					<span id="table.contract.label">{ p.words.Of("tables.isContract") }</span>
 				</label>
 				if typed.isContract {
@@ -83,19 +85,23 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 			}
 			@saidRefused(p, "table.form", answer)
 			<span id="table.formActions" class="details-actions">
-				<button id="table.save" class="primary small" type="submit" disabled?={ !mayKeepTable(p, asked) }>{ p.words.Of("columns.save") }</button>
+				<button id="table.save" class="primary small" type="submit" { gray(tableRefusal(p, asked, asked.saveNeeds()))... }>{ p.words.Of("columns.save") }</button>
 				<button id="table.cancel" class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(closePopup) }>{ p.words.Of("common.cancel") }</button>
 				if asked.table.ID != uuid.Nil {
-					<button id="table.delete" class="quiet-button" type="button" hx-get={ "/popup" + asked.path() + "?asking=delete" } hx-target={ popupTarget } disabled?={ !mayKeepTable(p, asked) }>{ p.words.Of("swipe.remove") }</button>
+					<button id="table.delete" class="quiet-button" type="button" hx-get={ "/popup" + asked.path() + "?asking=delete" } hx-target={ popupTarget } { gray(tableRefusal(p, asked, access.DeleteTables))... }>{ p.words.Of("swipe.remove") }</button>
 				}
 			</span>
 		</form>
 	}
 }
 
-// mayKeepTable says whether the table is changed and removed by p's caller: a contract's by whoever keeps the settings alone (D29).
-func mayKeepTable(p page, asked tableAsked) bool {
-	return asked.table.Kind != structure.ContractTable || p.mayKeepContracts()
+// tableRefusal is why p's caller may not do to the table what needs allows, "" while they may: a contract's also asks EditContracts (D29,
+// redix-api #208 R3).
+func tableRefusal(p page, asked tableAsked, needs access.Permission) string {
+	if asked.table.Kind == structure.ContractTable {
+		return cmp.Or(p.refusal(needs), p.refusal(access.EditContracts))
+	}
+	return p.refusal(needs)
 }
 
 // tickRow is a column of the project in a table's popup: its name and kind, whether the table has it and whether it asks it. A fixed column is in the

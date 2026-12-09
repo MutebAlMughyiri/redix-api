@@ -111,7 +111,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `invalidRoleName` (400) | a role name over 50 characters | «المسمى الوظيفي 50 حرفاً على الأكثر.» (`users.invalidRoleName`) | `users/people.go:192`, `users/membership.go:302` | users/person_rules.dart:48, through `Users` | users.templ:120, :160 (`maxlength` from `users.RoleNameMaxLength`) | the owner, 9 Nov 2026 |
 | `invalidPermission` (400) | ApproveProjects, a retired capital permission, an unknown name, or ReadProject in a request | «هذه الصلاحية لا تُطلب» (`permissionRequests.invalidPermission`)<br>«لا تُمنح هذه الصلاحية داخل مشروع.» (`users.invalidPermission`) | `users/requests.go:358`, `users/people.go:195`, `users/membership.go:248` and 1 more | new_user_screen.dart; permission_request_screen.dart:57 | requests.go:139 | FR-02, #112 R10 |
 | `unknownTable` (400) | an unseen table not the project's | «اختر جدولاً متاحاً لك.» (`expenses.unknownTable`)<br>«جدول ليس من جداول المشروع» (`users.unknownTable`) | `users/people.go:203`, `entries/recording.go:80`, `entries/recording.go:229` | picker entries/table_sheet.dart:40 | picker addentry.templ:48 | #106 |
-| `lastManager` (409) | removing the last active ManageUsers | «لا يُزال آخر من يدير المستخدمين في المشروع» (`permissionRequests.lastManager`)<br>«يحتاج المشروع إلى شخص واحد على الأقل يدير مستخدميه.» (`users.lastManager`) | `users/membership.go:77`, `users/membership.go:318` | - | - | BR-29, #126, #112 R4 |
+| `lastManager` (409) | removing the last active holder of GrantPermissions (redix-api #208 D7) | «لا يُزال آخر من يدير المستخدمين في المشروع» (`permissionRequests.lastManager`)<br>«يحتاج المشروع إلى شخص واحد على الأقل يدير مستخدميه.» (`users.lastManager`) | `users/membership.go:77`, `users/membership.go:318` | - | - | BR-29, #126, #112 R4 |
 | `nothingAsked` (400) | a request that gives and takes nothing | «لم تطلب تغيير شيء» (`permissionRequests.nothingAsked`) | `users/requests.go:172` | new_user_screen.dart; permission_request_screen.dart:57 | requests.go:139 | #112 R10 |
 | `alreadyHeld` (400) | asking for a permission already held | «تطلب صلاحية تملكها» (`permissionRequests.alreadyHeld`) | `users/requests.go:167` | new_user_screen.dart; permission_request_screen.dart:57 | requests.go:139 | #112 R10 |
 | `notHeld` (400) | asking to give up a permission not held | «تطلب إزالة صلاحية لا تملكها» (`permissionRequests.notHeld`) | `users/requests.go:168` | new_user_screen.dart; permission_request_screen.dart:57 | requests.go:139 | #112 R10 |
@@ -168,7 +168,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `columnHoldsOther` (in rows) | a column that holds something else in the project | «العمود «{0}» يحمل شيئًا آخر في هذا المشروع.» (`projects.loadFile.columnHoldsOther`) | `projectfile/parts.go:164` | - | - | #193 G7 |
 | `unknownColumn` (in rows) | a table ticking a column neither the file nor the project holds | ««{1}» ليس من أعمدة المشروع.» (`categories.unknownColumn`) | `projectfile/parts.go:431` | - | - | #196 R3 |
 
-## Structure (needs ManageStructure)
+## Structure (each change needs its own permission of the Structure group)
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
