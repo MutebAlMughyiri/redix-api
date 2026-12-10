@@ -50,23 +50,29 @@ var All = []Zone{
 	{"America/Los_Angeles", "timeZone.losAngeles"},
 }
 
-// Offered is whether name is on the list.
-func Offered(name string) bool {
+// locations is every zone on the list, loaded once from the database built in (redix-api #160 B12).
+var locations = loaded()
+
+func loaded() map[string]*time.Location {
+	loaded := map[string]*time.Location{}
 	for _, zone := range All {
-		if zone.Name == name {
-			return true
-		}
+		loaded[zone.Name], _ = time.LoadLocation(zone.Name)
 	}
-	return false
+	return loaded
 }
 
-// Location is the zone named name, Riyadh's for a name not on the list. Every zone on it loads from the database built in.
+// Offered is whether name is on the list.
+func Offered(name string) bool {
+	_, offered := locations[name]
+	return offered
+}
+
+// Location is the zone named name, Riyadh's for a name not on the list.
 func Location(name string) *time.Location {
-	if !Offered(name) {
-		name = Riyadh
+	if location, offered := locations[name]; offered {
+		return location
 	}
-	location, _ := time.LoadLocation(name)
-	return location
+	return locations[Riyadh]
 }
 
 // OffsetMinutes is how far the zone named name is ahead of UTC at now, in minutes: what the app adds to its corrected clock (G1).
