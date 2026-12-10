@@ -122,10 +122,11 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 		}
 		form.file = file
 	}
-	var err error
-	if form.tables, err = entries.Offered(c); err != nil {
+	recorder, err := entries.RecorderOf(c)
+	if err != nil {
 		return form, err
 	}
+	form.tables = recorder.Lines()
 	for _, line := range form.tables {
 		for _, item := range line.Items {
 			for _, table := range item.Tables {
@@ -138,7 +139,7 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	if form.table.ID == uuid.Nil {
 		return form, nil
 	}
-	if form.columns, err = entries.AskedColumns(c, form.item.ID, form.table.ID); err != nil {
+	if form.columns, err = recorder.AskedColumns(form.item.ID, form.table.ID); err != nil {
 		return form, err
 	}
 	offering := accounts.ForExpense

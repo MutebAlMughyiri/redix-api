@@ -58,6 +58,10 @@ func (i *importing) record(places []place) ([]kept, error) {
 		inFile  int
 		refusal Refusal
 	}
+	recorder, err := entries.RecorderOf(i.c)
+	if err != nil {
+		return nil, err
+	}
 	var rows []asked
 	var refusals []found
 	inFile := 0
@@ -65,7 +69,7 @@ func (i *importing) record(places []place) ([]kept, error) {
 		if len(at.table.Rows) == 0 {
 			continue
 		}
-		columns, err := entries.AskedColumns(i.c, at.item.ID, at.tableID)
+		columns, err := recorder.AskedColumns(at.item.ID, at.tableID)
 		if code, err := codeOf(err); err != nil {
 			return nil, err
 		} else if code != "" {
@@ -86,10 +90,6 @@ func (i *importing) record(places []place) ([]kept, error) {
 	}
 	slices.SortStableFunc(rows, func(a, b asked) int { return a.request.Date.Compare(b.request.Date.Time) })
 	var recorded []kept
-	recorder, err := entries.RecorderOf(i.c)
-	if err != nil {
-		return nil, err
-	}
 	for _, row := range rows {
 		entry, err := recorder.Record(row.request, false)
 		var refused changes.Refusal

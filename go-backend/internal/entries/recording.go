@@ -195,6 +195,9 @@ func RecorderOf(c changes.Change) (Recorder, error) {
 	return Recorder{c: c, tables: tables}, err
 }
 
+// Lines is the tables r read by their line and item, as Offered answers them.
+func (r Recorder) Lines() []OfferedLine { return linesOf(r.tables) }
+
 // Record records typed as Record does, among the tables r read.
 func (r Recorder) Record(typed Request, tellDeciders bool) (store.Entry, error) {
 	t, err := tableAmong(r.tables, typed)
@@ -208,10 +211,10 @@ func (r Recorder) Record(typed Request, tellDeciders bool) (store.Entry, error) 
 	return add(r.c, entry, typed, t, tellDeciders)
 }
 
-// AskedColumns is the columns the table tableID of the item asks an entry, when the actor is offered it: unknownTable
-// (400) for a table they are not offered.
-func AskedColumns(c changes.Change, itemID, tableID uuid.UUID) ([]structure.Column, error) {
-	t, err := tableOf(c, Request{ItemID: itemID, TableID: tableID})
+// AskedColumns is the columns the table tableID of the item asks an entry, among the tables r read: unknownTable (400) for a table its actor is
+// not offered.
+func (r Recorder) AskedColumns(itemID, tableID uuid.UUID) ([]structure.Column, error) {
+	t, err := tableAmong(r.tables, Request{ItemID: itemID, TableID: tableID})
 	if err != nil {
 		return nil, err
 	}
