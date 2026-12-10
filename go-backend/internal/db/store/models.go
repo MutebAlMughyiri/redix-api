@@ -84,16 +84,13 @@ type Document struct {
 }
 
 type EmailCode struct {
-	ID          uuid.UUID
-	Login       string
-	Address     string
-	Install     string
-	IsNewcomers bool
-	CodeHash    string
-	AskedAt     moment.Moment
-	ExpiresAt   moment.Moment
-	Tries       int64
-	UsedAt      moment.Moment
+	ID        uuid.UUID
+	Address   string
+	CodeHash  string
+	AskedAt   moment.Moment
+	ExpiresAt moment.Moment
+	Tries     int64
+	UsedAt    moment.Moment
 }
 
 type Entry struct {

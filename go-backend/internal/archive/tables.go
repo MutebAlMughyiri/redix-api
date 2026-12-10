@@ -81,8 +81,6 @@ var shared = map[string]string{
 	"users":                 "a person signs in once, whatever projects they belong to",
 	"devices":               "a person's signed-in phones",
 	"email_codes":           "a code emailed to an address",
-	"blocked_installs":      "a device that asked for too many codes (redix-api #190)",
-	"emails_sent":           "how many emails left each day (redix-api #190)",
 	"google_codes":          "a Google sign-in on its way back to the app (redix-api #188)",
 	"system_permissions":    "what a person holds everywhere",
 	"user_default_projects": "the project a person opens straight into, their own choice",

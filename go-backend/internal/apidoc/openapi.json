@@ -276,15 +276,11 @@
       },
       "auth.askRequest": {
         "properties": {
-          "install": {
-            "type": "string"
-          },
           "login": {
             "type": "string"
           }
         },
         "required": [
-          "install",
           "login"
         ],
         "type": "object"
@@ -3420,16 +3416,6 @@
             },
             "description": "Refused: invalidLogin."
           },
-          "429": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: codesPaused, deviceBlocked, tooManyCodes."
-          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -4073,16 +4059,6 @@
               }
             },
             "description": "Refused: emailTaken."
-          },
-          "429": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: codesPaused, deviceBlocked, tooManyCodes."
           },
           "default": {
             "content": {

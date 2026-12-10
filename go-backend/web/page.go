@@ -453,9 +453,6 @@ const listSelects = selectRow + `const row = event.target.closest('tr[hx-get]');
 // (findings row 386).
 const sayNoConnection = `const message = this.querySelector('.refusal'); message.textContent = this.dataset.noConnection; message.hidden = false`
 
-// countDown counts the minute after a code down on the button that asks for another, which waits for its end (redix-api #190 B1).
-const countDown = `const button = this.querySelector('[data-again]'); let left = 60; const tick = () => { button.disabled = left > 0; button.textContent = left > 0 ? button.dataset.againIn.replace('{0}', '0:' + String(left).padStart(2, '0')) : button.dataset.again; if (left-- > 0) setTimeout(tick, 1000) }; tick()`
-
 // foldGroup folds a category's row open onto its items, or shut, on a side's item reports (the owner's redesign, 23 Nov 2026); foldKeys does it
 // for Enter and Space.
 const foldGroup = `const group = this.closest('tbody'); group.toggleAttribute('data-open'); this.setAttribute('aria-expanded', group.hasAttribute('data-open'))`

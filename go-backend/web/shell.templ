@@ -372,9 +372,9 @@ templ googleBack(p page, message string, link string) {
 }
 
 // codeForm is the code a sign-in waits for, in the sign-in's place, as the app's screen has it (redix-api #190 R6, R14, R18): Back to the email,
-// where the code went, the code, and another one once the last is a minute old (B1).
+// where the code went, the code, and another one whenever asked for (the owner, 11 Dec 2026).
 templ codeForm(p page, login string) {
-	<div class="signin" hx-on::load={ templ.JSUnsafeFuncCall(countDown) }>
+	<div class="signin">
 		<form
 			id="signIn.codeForm"
 			hx-post="/sign-in/code"
@@ -399,17 +399,7 @@ templ codeForm(p page, login string) {
 			</div>
 			@signInMessage(p, "")
 			<button id="signIn.submit" class="primary" type="submit">{ p.words.Of("signIn.submit") }</button>
-			<button
-				id="signIn.anotherCode"
-				class="quiet-button"
-				type="button"
-				disabled
-				hx-post="/sign-in"
-				hx-include="closest form"
-				hx-params="login"
-				data-again={ p.words.Of("signIn.anotherCode") }
-				data-again-in={ p.words.Of("signIn.anotherCodeIn") }
-			></button>
+			<button id="signIn.anotherCode" class="quiet-button" type="button" hx-post="/sign-in" hx-include="closest form" hx-params="login">{ p.words.Of("signIn.anotherCode") }</button>
 		</form>
 	</div>
 }

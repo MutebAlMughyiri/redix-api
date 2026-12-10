@@ -10,7 +10,7 @@
 
 | Endpoint | Purpose | Answers |
 | --- | --- | --- |
-| `POST /auth/email-code` | `{ login, install }`: an email, or a mobile an account holds, and the id the app keeps of its own install; sends a code of four digits to the account's email, or to the email typed, in the language of `Accept-Language`, once the answer has left (R6, R16) | `202` whoever the login names; `400` `invalidLogin`; `429` `tooManyCodes`, `codesPaused` or `deviceBlocked` |
+| `POST /auth/email-code` | `{ login }`: an email, or a mobile an account holds; sends a code of four digits to the account's email, or to the email typed, in the language of `Accept-Language`, once the answer has left, every time it is asked (R6, R16) | `202` whoever the login names; `400` `invalidLogin` |
 | `POST /auth/email-code/finish` | `{ login, install, code }`: opens a session on a new device, for the account holding the address the code went to, made now for an email none holds (R19) | `200` a session; `400` `codeWrong` |
 | `GET /auth/google/start` | `?app=&challenge=&language=`, opened by the app in the phone's browser: the app's id, the S256 challenge of a verifier only the app holds, and its language; on to Google's page (redix-api #188) | `303` to Google; `400` for an app that is not REDIX or no S256 challenge; `404` where the instance offers no Google sign-in |
 | `GET /auth/google/callback` | Google's return for the app: a page that sends the browser on to the app's own link, `<app id>:/google-signed-in?code=`, or with no code when the sign-in did not finish | `200` the page |
@@ -33,24 +33,16 @@ All are open without a session. A session is a JWT access token valid 15 minutes
 | --- | --- |
 | `users` | The person's email (unique), mobile (unique when there is one) and name |
 | `devices` | One row per sign-in: the user, the SHA-256 of its refresh token (unique), when it expires, revoked, last seen, the install it was made on |
-| `email_codes` | Each code asked for in the last day: the login typed, the address it went to, the install, the code's hash, when it was asked, when it stops working, its tries, when it was spent |
-| `blocked_installs` | An install that asked for too many logins, and when its block ends |
-| `emails_sent` | How many emails the instance sent each day |
+| `email_codes` | Each code asked for in the last day: the address it went to, the code's hash, when it was asked, when it stops working, its tries, when it was spent |
 | `google_codes` | The code Google's return handed the app, its hash bound to the app's PKCE challenge, the email Google proved, and when it stops working; gone as it is traded (redix-api #188 R8) |
 
-## The rations
+## Sending and typing a code
 
-How many codes leave is each instance's settings (`REDIX_EmailCodes__…`, `REDIX_Email__…`, in go-backend/README.md), so nobody sends many and the mail service's budget is never spent (R11). A refused ask sends nothing.
+Every ask makes a code and mails it, in every environment, however many came before: the rations of B1 to B5 and B7 are gone (the owner, 11 Dec 2026). A new code ends the one before.
 
-| | The ration | Past it |
+| | The rule | Past it |
 | --- | --- | --- |
-| B1 | A minute between two codes to one address; a new code ends the one before | Answered as if it were sent, and nothing is |
-| B2 | 5 codes an hour and 10 a day to one address | `tooManyCodes` |
-| B3 | 5 asks an hour from one network address | `tooManyCodes` |
-| B4 | Newcomers, the emails no account holds, take only their part of the day's emails: 20 on prod, 5 on qa, 3 on dev | `codesPaused` |
-| B5 | The day's emails, counted from midnight UTC: 70 on prod, 20 on qa, 10 on dev | `codesPaused`, until midnight |
 | B6 | 5 tries of a code, in 15 minutes | `codeWrong` |
-| B7 | 5 different logins an hour from one install; the sixth blocks it for an hour | `deviceBlocked` |
 
 ## Rules and where they live
 
@@ -69,13 +61,7 @@ How many codes leave is each instance's settings (`REDIX_EmailCodes__…`, `REDI
 | The code handed to the app works once, for 2 minutes, and only for the app that began (#188 R8, findings row 426) | `auth.Sessions.HandOff`, the `TakeGoogleCode` query | `SignInWithACodeSentToTheEmailTest.aCodeTheAppWasNotHandedOpensNoSession` |
 | A sign-in by Google is in the History table as `SignInByGoogle` (R8) | `auth.Sessions.open` | - |
 | Only an instance whose settings name its Google client offers it: `GET /config` answers `googleSignIn`, and the steps answer `404` elsewhere (#188 R7) | `auth.Google.Ready`, `server.fixedLimits` | `SignInWithACodeSentToTheEmailTest.anInstanceSetUpForGoogleOffersItAndItsStartSendsTheBrowserToGoogle`, `SignInWithACodeSentToTheEmailTest.googlesStartRefusesAnAppThatIsNotRedixOrAChallengeThatIsNoS256One` |
-| One live code to an address, and a minute between two (B1) | `auth.Codes.Ask`, the `LastCode` query | `SignInWithACodeSentToTheEmailTest.aNewCodeEndsTheEarlierOne` |
-| An address gets 5 codes an hour and 10 a day (B2) | `auth.Codes.rationed` | - |
-| A caller asks for 5 codes an hour (B3) | `limits.PerHour`, `limits.Window.AllowsCaller` | - |
-| Newcomers take only their part of the day's emails (B4) | `auth.Codes.rationed` | - |
-| Past the day's emails none leaves until midnight (B5, D8) | `email.Rationed` | - |
-| An install that asks with six logins in an hour is blocked for an hour (B7, D14) | `auth.Codes.blocks` | - |
-| The rations are each instance's settings, and a value that is no number above zero stops the API from starting (R11) | `environment.Rations` | - |
+| Every ask mails a new code, which ends the one before (the owner, 11 Dec 2026) | `auth.Codes.Ask`, the `LastCode` query | `SignInWithACodeSentToTheEmailTest.aNewCodeEndsTheEarlierOne` |
 | Only a code's hash is kept, and a code older than a day is deleted (R6) | `auth.Codes.make`, `auth.hashOf` | - |
 | The email is in the language the phone asked in, Arabic for any other (AC-02.10) | `web.Language`, `email.Send` | `SignInWithACodeSentToTheEmailTest.theEmailIsInTheLanguageThePhoneAskedInAndArabicForAnyOther`, `SignInWithACodeSentToTheEmailTest.anEmailsSubjectAndBodyAreTheTranslationsWordsInTheLanguageAskedWithItsCode` |
 | With no mail server named, each email is kept in a folder and none is sent (#127 D7) | `email.Folder` | `SignInWithACodeSentToTheEmailTest.developmentKeepsEachEmailAsAFileInItsFolderAndSendsNothing` |
@@ -89,7 +75,7 @@ How many codes leave is each instance's settings (`REDIX_EmailCodes__…`, `REDI
 
 ## On the web (redix-api #161, #190 R14)
 
-The web signs a person in through the same rules, `auth.Codes.Ask`, `auth.Sessions.SignIn`, `Renew` and `SignOut`, with the same rations, inside the shell every web page lives in ([the web's design](../web/DESIGN.md)). A browser keeps an install id of its own in a cookie (D14). Its pages are in `go-backend/web`, on the web's own port.
+The web signs a person in through the same rules, `auth.Codes.Ask`, `auth.Sessions.SignIn`, `Renew` and `SignOut`, inside the shell every web page lives in ([the web's design](../web/DESIGN.md)). A browser keeps an install id of its own in a cookie (D14). Its pages are in `go-backend/web`, on the web's own port.
 
 | Page | Purpose | Answers |
 | --- | --- | --- |
@@ -109,7 +95,7 @@ The web signs a person in through the same rules, `auth.Codes.Ask`, `auth.Sessio
 | The right code opens the shell, its parts arriving once; a refusal answers the app's words under the form | `web.site.askForCode`, `web.site.signIn` | `redixweb.SignInWithACodeSentToTheEmailTest.theRightCodeOpensTheShellItsPartsArriving`, `redixweb.SignInWithACodeSentToTheEmailTest.aWrongCodeIsRefusedWithTheAppsWords`, `redixweb.SignInWithACodeSentToTheEmailTest.backFromTheCodeKeepsTheEmailTyped`, `redixweb.SignInWithACodeSentToTheEmailTest.whatIsNeitherAnEmailNorAMobileIsRefusedWithTheAppsWords` |
 | One line under Send code, for everyone, says signing in agrees to the terms of use and the privacy policy, each name a link to its page in a tab of its own, as on the app (findings row 441, the owner, 5 Dec 2026; the word `signIn.agreement`, migration 00049) | `web.signInAgreement`, `web.agreementParts` | - |
 | Google signs in under the code's button, only where the instance is set up for it (R20, #188 R7) | `web.signInForm`, `web.site.googleCallback` | `redixweb.SignInWithACodeSentToTheEmailTest.theSignInOffersGoogleUnderOrWhereTheInstanceIsSetUpForIt`, `redixweb.SignInWithACodeSentToTheEmailTest.aReturnFromGoogleTheBrowserDidNotBeginSaysItDidNotFinish`, `redixweb.SignInWithACodeSentToTheEmailTest.aGoogleAccountOpensTheShellForTheAccountHoldingItsEmail` |
-| A mobile signs in, and another code is offered after a minute (R16, B1) | `web.site.askForCode` | `redixweb.SignInWithACodeSentToTheEmailTest.aMobileSignsInItsCodeSentToTheEmailOfItsAccount`, `redixweb.SignInWithACodeSentToTheEmailTest.anotherCodeWaitsForAMinute` |
+| A mobile signs in, and another code may be asked for at once (R16; the owner, 11 Dec 2026) | `web.site.askForCode` | `redixweb.SignInWithACodeSentToTheEmailTest.aMobileSignsInItsCodeSentToTheEmailOfItsAccount` |
 | A newcomer signs in to an empty list of projects, with Register new project (R15, R19) | `auth.Sessions.SignIn` | `redixweb.SignInWithACodeSentToTheEmailTest.anEmailNobodyHasBecomesAnAccountWhenItsCodeIsTyped` |
 | The sign-in form asks for an email or a mobile alone, the cursor waiting in it, then in the code's field, which takes four digits | `web.signInForm`, `web.codeForm` | `redixweb.SignInWithACodeSentToTheEmailTest.theSignInFormAsksForAnEmailOrAMobileAndNothingElse`, `redixweb.SignInWithACodeSentToTheEmailTest.theEmailTakesTheFocusThenTheCodeAndEnterDoesEachStep`, `redixweb.SignInWithACodeSentToTheEmailTest.theSignInCodeTakesFourDigitsAndNothingElse` |
 | The session lives in two cookies a page's script cannot read, sent to this site alone; a form another site posts is refused | `web.site.keep`, `http.CrossOriginProtection` | `redixweb.SignInWithACodeSentToTheEmailTest.theSessionsCookiesCannotBeReadByThePagesScript` |

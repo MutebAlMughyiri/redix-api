@@ -14,29 +14,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
-
-// Rations is how many emails REDIX sends, so nobody sends many and the mail service's budget is never spent (redix-api #190 R11, B1 to B5, B7).
-type Rations struct {
-	// CodesPerCaller is how many codes one network address may ask for an hour (EmailCodes__PermitsPerHour, B3).
-	CodesPerCaller int
-	// CodesPerAddressAnHour and CodesPerAddressADay are how many one email may get (EmailCodes__PerAddressAnHour, EmailCodes__PerAddressADay, B2).
-	CodesPerAddressAnHour, CodesPerAddressADay int
-	// LoginsPerInstall is how many emails and mobiles one device may ask codes for within an hour (EmailCodes__AddressesPerDevice, B7).
-	LoginsPerInstall int
-	// CodesWait is how long after a code the next one waits (EmailCodes__Wait, B1).
-	CodesWait time.Duration
-	// EmailsADay is how many emails leave a UTC day, and NewcomerEmailsADay how many of them may go to an email no account holds
-	// (Email__DailyLimit, Email__NewcomerDailyLimit, B4, B5).
-	EmailsADay, NewcomerEmailsADay int
-}
-
-// RationsDefaults are the rations an instance that names none has: a PC's, whose emails are files, sends as many a day as it likes.
-var RationsDefaults = Rations{CodesPerCaller: 5, CodesPerAddressAnHour: 5, CodesPerAddressADay: 10, LoginsPerInstall: 5, CodesWait: time.Minute,
-	EmailsADay: 100000, NewcomerEmailsADay: 100000}
 
 // SessionIdleDefault is how long a session lasts unused on an instance that names no other (NFR-09), on the web as on the phone (redix-api #190 Q1).
 const SessionIdleDefault = 12 * time.Hour
@@ -67,8 +47,6 @@ type Settings struct {
 	SigningKey []byte
 	// AdminEmail is the first admin's, made when there is no user (Admin__Email, redix-api #190 D2).
 	AdminEmail string
-	// Rations is how many emails the instance sends (redix-api #190 R11).
-	Rations Rations
 	// SessionIdle is how long a session lasts unused on a phone, and WebSessionIdle on the web (Sessions__IdleTimeout, Sessions__WebIdleTimeout,
 	// NFR-09).
 	SessionIdle, WebSessionIdle time.Duration
@@ -97,19 +75,17 @@ type Settings struct {
 var neverKept = []string{"Database__Path"}
 
 // named is what each environment's settings name that is not a secret, as appsettings.{Environment}.json did: where it listens and, for
-// Dev, which Patrol signs in on without end, the codes' rations lifted. Dev and QA each keep their own
+// Dev. Dev and QA each keep their own
 // database file, Redix{Environment}.db, as each had its own database; Prod is the published server, answering HTTPS on its domain itself
 // (#145 D1) and keeping its database and files under /var/lib/redix/prod and its certificate in /var/lib/redix/certificates, which the server's
 // qa and dev instances share (#145 D-R25), as deploy/setup.sh lays them out; its ports are its server's own, REDIX_Urls in its database (#186),
 // where the firewall reads them too. Its secrets are the server's own, in its database too (deploy/prod.env.example).
 // A variable set in the environment wins over all of it.
 var named = map[string]map[string]string{
-	"Dev": {"Urls": "http://127.0.0.1:5010", "Web__Urls": "http://127.0.0.1:5020", "EmailCodes__PermitsPerHour": "100000", "EmailCodes__PerAddressAnHour": "100000",
-		"EmailCodes__PerAddressADay": "100000", "EmailCodes__AddressesPerDevice": "100000", "EmailCodes__Wait": "0s"},
-	"QA": {"Urls": "http://127.0.0.1:5012", "Web__Urls": "http://127.0.0.1:5022"},
+	"Dev": {"Urls": "http://127.0.0.1:5010", "Web__Urls": "http://127.0.0.1:5020"},
+	"QA":  {"Urls": "http://127.0.0.1:5012", "Web__Urls": "http://127.0.0.1:5022"},
 	"Prod": {"Database__Path": "/var/lib/redix/prod/redix.db", "Attachments__Folder": "/var/lib/redix/prod/attachments",
-		"Email__Folder": "/var/lib/redix/prod/emails", "Email__Smtp": "127.0.0.1:25", "Email__DailyLimit": "70", "Email__NewcomerDailyLimit": "20",
-		"Certificates__Folder": "/var/lib/redix/certificates"},
+		"Email__Folder": "/var/lib/redix/prod/emails", "Email__Smtp": "127.0.0.1:25", "Certificates__Folder": "/var/lib/redix/certificates"},
 }
 
 // Read is the settings: of each, an environment's own variable, then the shared one, then the row stored keeps (the instance's database, #186 R1),
@@ -123,15 +99,11 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 	if err != nil || len(key) == 0 {
 		return Settings{}, errors.New("set the REDIX_Jwt__SigningKey environment variable to a key written in base64")
 	}
-	rations, err := rationsOf(get)
+	idle, err := durationOf(get, "Sessions__IdleTimeout", SessionIdleDefault)
 	if err != nil {
 		return Settings{}, err
 	}
-	idle, err := durationOf(get, "Sessions__IdleTimeout", SessionIdleDefault, time.Nanosecond)
-	if err != nil {
-		return Settings{}, err
-	}
-	webIdle, err := durationOf(get, "Sessions__WebIdleTimeout", SessionIdleDefault, time.Nanosecond)
+	webIdle, err := durationOf(get, "Sessions__WebIdleTimeout", SessionIdleDefault)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -148,7 +120,6 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		IncidentsPath:      get("Incidents__Path", filepath.Join(filepath.Dir(databasePath), "incidents.db")),
 		SigningKey:         key,
 		AdminEmail:         get("Admin__Email", ""),
-		Rations:            rations,
 		SessionIdle:        idle,
 		WebSessionIdle:     webIdle,
 		AttachmentsFolder:  get("Attachments__Folder", filepath.Join(data, "Attachments")),
@@ -208,28 +179,10 @@ func getter(lookup func(string) (string, bool), environment string, stored, give
 	}
 }
 
-// rationsOf reads how many emails the instance sends, RationsDefaults for what is not set; a value that is no number above zero, or no duration,
-// stops the server, naming its variable.
-func rationsOf(get func(key, fallback string) string) (Rations, error) {
-	rations := RationsDefaults
-	for key, into := range map[string]*int{"EmailCodes__PermitsPerHour": &rations.CodesPerCaller, "EmailCodes__PerAddressAnHour": &rations.CodesPerAddressAnHour,
-		"EmailCodes__PerAddressADay": &rations.CodesPerAddressADay, "EmailCodes__AddressesPerDevice": &rations.LoginsPerInstall,
-		"Email__DailyLimit": &rations.EmailsADay, "Email__NewcomerDailyLimit": &rations.NewcomerEmailsADay} {
-		number, err := strconv.Atoi(get(key, strconv.Itoa(*into)))
-		if err != nil || number <= 0 {
-			return Rations{}, fmt.Errorf("REDIX_%s: a whole number above zero: %q", key, get(key, ""))
-		}
-		*into = number
-	}
-	wait, err := durationOf(get, "EmailCodes__Wait", rations.CodesWait, 0)
-	rations.CodesWait = wait
-	return rations, err
-}
-
-// durationOf reads key's duration, fallback for one not set; one below shortest stops the server, naming its variable.
-func durationOf(get func(key, fallback string) string, key string, fallback, shortest time.Duration) (time.Duration, error) {
+// durationOf reads key's duration, fallback for one not set; one not above zero stops the server, naming its variable.
+func durationOf(get func(key, fallback string) string, key string, fallback time.Duration) (time.Duration, error) {
 	length, err := time.ParseDuration(get(key, fallback.String()))
-	if err != nil || length < shortest {
+	if err != nil || length <= 0 {
 		return 0, fmt.Errorf("REDIX_%s: a duration, such as 12h or 30m: %q", key, get(key, ""))
 	}
 	return length, nil

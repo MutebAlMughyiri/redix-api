@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00061, the last to change a table being 00060, one permission per action, 9 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00062, the last to change a table being 00062, codes sent without limits, 11 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -20,7 +20,7 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 | A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `notification_entries.notification_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
 | History is never changed | Triggers refuse an update or a delete of a `history` row (AC-21.1, `KeepTheHistoryTest.noRecordOfTheTrailCanBeChangedOrDeletedByAnyone`) |
 
-50 tables hold the business, 13 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
+48 tables hold the business, 13 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
 
 ## Incidents, a file of their own
 
@@ -50,7 +50,7 @@ One SQLite file holds both sides (N9). A table whose rows belong to one project,
 
 | Side | Tables |
 | --- | --- |
-| Core (20, with the 13 lookup tables) | blocked_installs, config_values, devices, email_codes, emails_sent, google_codes, history, inactive_members, join_requests, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, system_permissions, translation_keys, translations, user_default_projects, users |
+| Core (18, with the 13 lookup tables) | config_values, devices, email_codes, google_codes, history, inactive_members, join_requests, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, system_permissions, translation_keys, translations, user_default_projects, users |
 | A project's (30) | account_custodians, accounts, attachments, categories, column_choices, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, item_categories, item_tables, items, payment_method_accounts, payment_methods, periodic_reports, project_columns, project_time_zones, reconciliation_balances, reconciliations, suppliers, table_columns, transfers, units, unticked_tables |
 
 The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole until release 2, and the notifications stay core, since the bell spans projects (D6).
@@ -425,40 +425,19 @@ Other indexes: `user_id`.
 
 ### email_codes
 
-The codes sent by email in the last day, each kept as its hash (redix-api #190): an address's latest works once, for 15 minutes and 5 tries. Who asked - the login typed and the install it was typed on - is what the rations count (UC-002).
+The codes sent by email in the last day, each kept as its hash (redix-api #190): an address's latest works once, for 15 minutes and 5 tries. Every ask makes one, however many came before (the owner, 11 Dec 2026).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
-| login | TEXT (at most 254) | not null |  | The email or mobile typed |
 | address | TEXT (at most 254) | not null |  | The email it went to, or a mobile no account holds, which nothing is mailed to |
-| install | TEXT (at most 64) | not null |  |  |
-| is_newcomers | INTEGER (0 or 1) | not null |  | An email no account held |
 | code_hash | TEXT (at most 64) | not null |  |  |
 | asked_at | TEXT (a UTC moment) | not null |  |  |
 | expires_at | TEXT (a UTC moment) | not null |  |  |
 | tries | INTEGER | not null |  |  |
 | used_at | TEXT (a UTC moment) | not null |  |  |
 
-Other indexes: `address, asked_at`; `install, asked_at`.
-
-### blocked_installs
-
-An install that asked codes for too many logins, until its block ends (redix-api #190 B7).
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| install | TEXT (at most 64) | not null | PK |  |
-| ends_at | TEXT (a UTC moment) | not null |  |  |
-
-### emails_sent
-
-How many emails left each UTC day (redix-api #190 B5, D8).
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| day | TEXT (yyyy-mm-dd) | not null | PK |  |
-| count | INTEGER | not null |  |  |
+Other indexes: `address, asked_at`.
 
 ### google_codes
 

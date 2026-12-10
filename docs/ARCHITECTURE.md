@@ -13,7 +13,7 @@ go-backend/
   internal/db/store/      the code sqlc generates from every domain's queries.sql, each query prepared once as the server starts
   internal/changes/       what every change inside a project shares: one transaction, the refusal it rolls back with, a History line for every row
   internal/access/        what each person may do, everywhere and in each project, and the gate every route passes
-  internal/auth/          sign-in by a code sent to the email, the codes' rations, sessions and devices, and the first admin
+  internal/auth/          sign-in by a code sent to the email, sessions and devices, and the first admin
   internal/users/         people: their names, mobiles and emails, their role names, who is inactive in which project
   internal/projects/      projects and their units, registration and approval, each person's default project
   internal/structure/     what entries are recorded against: categories, items and their tables, the project's columns they tick, Add entry's tables
@@ -37,7 +37,7 @@ go-backend/
   internal/legal/         the privacy policy and the terms, served at /privacy and /terms, and the copyright notice every source file opens with
   internal/apidoc/        the OpenAPI document and Swagger UI on it, at /openapi/v1.json and /swagger, in Dev and QA only
   internal/incidents/     one log line per request, every failure kept 90 days in incidents.db with its trace id, a panic answered 500
-  internal/email/         the one sender of every email, and how many leave a day (redix-api #127, #190 B5)
+  internal/email/         the one sender of every email (redix-api #127, #190)
   internal/naming/        what a name may be
   internal/platform/      what every domain shares: the router (web), problem answers (problem), tokens (credentials),
                           money (fixed), moments (moment), the clock, the limits, the environment's settings, Arabic spelling

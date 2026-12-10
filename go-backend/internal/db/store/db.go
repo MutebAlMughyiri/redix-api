@@ -153,9 +153,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.balancesOfStmt, err = db.PrepareContext(ctx, balancesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query BalancesOf: %w", err)
 	}
-	if q.blockInstallStmt, err = db.PrepareContext(ctx, blockInstall); err != nil {
-		return nil, fmt.Errorf("error preparing query BlockInstall: %w", err)
-	}
 	if q.categoriesOfStmt, err = db.PrepareContext(ctx, categoriesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query CategoriesOf: %w", err)
 	}
@@ -164,9 +161,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.chosenTimeZonesStmt, err = db.PrepareContext(ctx, chosenTimeZones); err != nil {
 		return nil, fmt.Errorf("error preparing query ChosenTimeZones: %w", err)
-	}
-	if q.codesSinceStmt, err = db.PrepareContext(ctx, codesSince); err != nil {
-		return nil, fmt.Errorf("error preparing query CodesSince: %w", err)
 	}
 	if q.columnChoicesOfStmt, err = db.PrepareContext(ctx, columnChoicesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ColumnChoicesOf: %w", err)
@@ -182,9 +176,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.contractsOfStmt, err = db.PrepareContext(ctx, contractsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ContractsOf: %w", err)
-	}
-	if q.countEmailStmt, err = db.PrepareContext(ctx, countEmail); err != nil {
-		return nil, fmt.Errorf("error preparing query CountEmail: %w", err)
 	}
 	if q.countTryStmt, err = db.PrepareContext(ctx, countTry); err != nil {
 		return nil, fmt.Errorf("error preparing query CountTry: %w", err)
@@ -233,9 +224,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.emailTakenStmt, err = db.PrepareContext(ctx, emailTaken); err != nil {
 		return nil, fmt.Errorf("error preparing query EmailTaken: %w", err)
-	}
-	if q.emailsSentOnStmt, err = db.PrepareContext(ctx, emailsSentOn); err != nil {
-		return nil, fmt.Errorf("error preparing query EmailsSentOn: %w", err)
 	}
 	if q.entriesBeforeStmt, err = db.PrepareContext(ctx, entriesBefore); err != nil {
 		return nil, fmt.Errorf("error preparing query EntriesBefore: %w", err)
@@ -312,9 +300,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.inactiveProjectsOfStmt, err = db.PrepareContext(ctx, inactiveProjectsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query InactiveProjectsOf: %w", err)
 	}
-	if q.installIsBlockedStmt, err = db.PrepareContext(ctx, installIsBlocked); err != nil {
-		return nil, fmt.Errorf("error preparing query InstallIsBlocked: %w", err)
-	}
 	if q.isAdminStmt, err = db.PrepareContext(ctx, isAdmin); err != nil {
 		return nil, fmt.Errorf("error preparing query IsAdmin: %w", err)
 	}
@@ -378,9 +363,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.mobileTakenStmt, err = db.PrepareContext(ctx, mobileTaken); err != nil {
 		return nil, fmt.Errorf("error preparing query MobileTaken: %w", err)
 	}
-	if q.newcomerCodesSinceStmt, err = db.PrepareContext(ctx, newcomerCodesSince); err != nil {
-		return nil, fmt.Errorf("error preparing query NewcomerCodesSince: %w", err)
-	}
 	if q.nextEntryNumberStmt, err = db.PrepareContext(ctx, nextEntryNumber); err != nil {
 		return nil, fmt.Errorf("error preparing query NextEntryNumber: %w", err)
 	}
@@ -392,9 +374,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.otherActiveManagersStmt, err = db.PrepareContext(ctx, otherActiveManagers); err != nil {
 		return nil, fmt.Errorf("error preparing query OtherActiveManagers: %w", err)
-	}
-	if q.otherLoginsSinceStmt, err = db.PrepareContext(ctx, otherLoginsSince); err != nil {
-		return nil, fmt.Errorf("error preparing query OtherLoginsSince: %w", err)
 	}
 	if q.paymentMethodAccountsOfStmt, err = db.PrepareContext(ctx, paymentMethodAccountsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query PaymentMethodAccountsOf: %w", err)
@@ -650,9 +629,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.spendCodeStmt, err = db.PrepareContext(ctx, spendCode); err != nil {
 		return nil, fmt.Errorf("error preparing query SpendCode: %w", err)
-	}
-	if q.startEmailsDayStmt, err = db.PrepareContext(ctx, startEmailsDay); err != nil {
-		return nil, fmt.Errorf("error preparing query StartEmailsDay: %w", err)
 	}
 	if q.supplierOfStmt, err = db.PrepareContext(ctx, supplierOf); err != nil {
 		return nil, fmt.Errorf("error preparing query SupplierOf: %w", err)
@@ -964,11 +940,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing balancesOfStmt: %w", cerr)
 		}
 	}
-	if q.blockInstallStmt != nil {
-		if cerr := q.blockInstallStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing blockInstallStmt: %w", cerr)
-		}
-	}
 	if q.categoriesOfStmt != nil {
 		if cerr := q.categoriesOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing categoriesOfStmt: %w", cerr)
@@ -982,11 +953,6 @@ func (q *Queries) Close() error {
 	if q.chosenTimeZonesStmt != nil {
 		if cerr := q.chosenTimeZonesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing chosenTimeZonesStmt: %w", cerr)
-		}
-	}
-	if q.codesSinceStmt != nil {
-		if cerr := q.codesSinceStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing codesSinceStmt: %w", cerr)
 		}
 	}
 	if q.columnChoicesOfStmt != nil {
@@ -1012,11 +978,6 @@ func (q *Queries) Close() error {
 	if q.contractsOfStmt != nil {
 		if cerr := q.contractsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing contractsOfStmt: %w", cerr)
-		}
-	}
-	if q.countEmailStmt != nil {
-		if cerr := q.countEmailStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing countEmailStmt: %w", cerr)
 		}
 	}
 	if q.countTryStmt != nil {
@@ -1097,11 +1058,6 @@ func (q *Queries) Close() error {
 	if q.emailTakenStmt != nil {
 		if cerr := q.emailTakenStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing emailTakenStmt: %w", cerr)
-		}
-	}
-	if q.emailsSentOnStmt != nil {
-		if cerr := q.emailsSentOnStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing emailsSentOnStmt: %w", cerr)
 		}
 	}
 	if q.entriesBeforeStmt != nil {
@@ -1229,11 +1185,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing inactiveProjectsOfStmt: %w", cerr)
 		}
 	}
-	if q.installIsBlockedStmt != nil {
-		if cerr := q.installIsBlockedStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing installIsBlockedStmt: %w", cerr)
-		}
-	}
 	if q.isAdminStmt != nil {
 		if cerr := q.isAdminStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing isAdminStmt: %w", cerr)
@@ -1339,11 +1290,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing mobileTakenStmt: %w", cerr)
 		}
 	}
-	if q.newcomerCodesSinceStmt != nil {
-		if cerr := q.newcomerCodesSinceStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing newcomerCodesSinceStmt: %w", cerr)
-		}
-	}
 	if q.nextEntryNumberStmt != nil {
 		if cerr := q.nextEntryNumberStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing nextEntryNumberStmt: %w", cerr)
@@ -1362,11 +1308,6 @@ func (q *Queries) Close() error {
 	if q.otherActiveManagersStmt != nil {
 		if cerr := q.otherActiveManagersStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing otherActiveManagersStmt: %w", cerr)
-		}
-	}
-	if q.otherLoginsSinceStmt != nil {
-		if cerr := q.otherLoginsSinceStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing otherLoginsSinceStmt: %w", cerr)
 		}
 	}
 	if q.paymentMethodAccountsOfStmt != nil {
@@ -1794,11 +1735,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing spendCodeStmt: %w", cerr)
 		}
 	}
-	if q.startEmailsDayStmt != nil {
-		if cerr := q.startEmailsDayStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing startEmailsDayStmt: %w", cerr)
-		}
-	}
 	if q.supplierOfStmt != nil {
 		if cerr := q.supplierOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing supplierOfStmt: %w", cerr)
@@ -2031,17 +1967,14 @@ type Queries struct {
 	attachmentWithIDStmt                *sql.Stmt
 	attachmentsInProjectStmt            *sql.Stmt
 	balancesOfStmt                      *sql.Stmt
-	blockInstallStmt                    *sql.Stmt
 	categoriesOfStmt                    *sql.Stmt
 	categoryOfStmt                      *sql.Stmt
 	chosenTimeZonesStmt                 *sql.Stmt
-	codesSinceStmt                      *sql.Stmt
 	columnChoicesOfStmt                 *sql.Stmt
 	contractDocumentsStmt               *sql.Stmt
 	contractMoneyStmt                   *sql.Stmt
 	contractOfStmt                      *sql.Stmt
 	contractsOfStmt                     *sql.Stmt
-	countEmailStmt                      *sql.Stmt
 	countTryStmt                        *sql.Stmt
 	custodianOfStmt                     *sql.Stmt
 	decideJoinRequestStmt               *sql.Stmt
@@ -2058,7 +1991,6 @@ type Queries struct {
 	documentsOfStmt                     *sql.Stmt
 	documentsOfContractStmt             *sql.Stmt
 	emailTakenStmt                      *sql.Stmt
-	emailsSentOnStmt                    *sql.Stmt
 	entriesBeforeStmt                   *sql.Stmt
 	entriesNamedStmt                    *sql.Stmt
 	entriesOfStmt                       *sql.Stmt
@@ -2084,7 +2016,6 @@ type Queries struct {
 	holdersOfStmt                       *sql.Stmt
 	inactiveOfStmt                      *sql.Stmt
 	inactiveProjectsOfStmt              *sql.Stmt
-	installIsBlockedStmt                *sql.Stmt
 	isAdminStmt                         *sql.Stmt
 	isJoinableStmt                      *sql.Stmt
 	isMemberStmt                        *sql.Stmt
@@ -2106,12 +2037,10 @@ type Queries struct {
 	membersStmt                         *sql.Stmt
 	methodPaysFromStmt                  *sql.Stmt
 	mobileTakenStmt                     *sql.Stmt
-	newcomerCodesSinceStmt              *sql.Stmt
 	nextEntryNumberStmt                 *sql.Stmt
 	notificationsAboutStmt              *sql.Stmt
 	notificationsOfStmt                 *sql.Stmt
 	otherActiveManagersStmt             *sql.Stmt
-	otherLoginsSinceStmt                *sql.Stmt
 	paymentMethodAccountsOfStmt         *sql.Stmt
 	paymentMethodOfStmt                 *sql.Stmt
 	paymentMethodUsedStmt               *sql.Stmt
@@ -2197,7 +2126,6 @@ type Queries struct {
 	setRoleNameStmt                     *sql.Stmt
 	setUnitNameStmt                     *sql.Stmt
 	spendCodeStmt                       *sql.Stmt
-	startEmailsDayStmt                  *sql.Stmt
 	supplierOfStmt                      *sql.Stmt
 	suppliersOfStmt                     *sql.Stmt
 	suppliersOfEntryStmt                *sql.Stmt
@@ -2277,17 +2205,14 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		attachmentWithIDStmt:                q.attachmentWithIDStmt,
 		attachmentsInProjectStmt:            q.attachmentsInProjectStmt,
 		balancesOfStmt:                      q.balancesOfStmt,
-		blockInstallStmt:                    q.blockInstallStmt,
 		categoriesOfStmt:                    q.categoriesOfStmt,
 		categoryOfStmt:                      q.categoryOfStmt,
 		chosenTimeZonesStmt:                 q.chosenTimeZonesStmt,
-		codesSinceStmt:                      q.codesSinceStmt,
 		columnChoicesOfStmt:                 q.columnChoicesOfStmt,
 		contractDocumentsStmt:               q.contractDocumentsStmt,
 		contractMoneyStmt:                   q.contractMoneyStmt,
 		contractOfStmt:                      q.contractOfStmt,
 		contractsOfStmt:                     q.contractsOfStmt,
-		countEmailStmt:                      q.countEmailStmt,
 		countTryStmt:                        q.countTryStmt,
 		custodianOfStmt:                     q.custodianOfStmt,
 		decideJoinRequestStmt:               q.decideJoinRequestStmt,
@@ -2304,7 +2229,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		documentsOfStmt:                     q.documentsOfStmt,
 		documentsOfContractStmt:             q.documentsOfContractStmt,
 		emailTakenStmt:                      q.emailTakenStmt,
-		emailsSentOnStmt:                    q.emailsSentOnStmt,
 		entriesBeforeStmt:                   q.entriesBeforeStmt,
 		entriesNamedStmt:                    q.entriesNamedStmt,
 		entriesOfStmt:                       q.entriesOfStmt,
@@ -2330,7 +2254,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		holdersOfStmt:                       q.holdersOfStmt,
 		inactiveOfStmt:                      q.inactiveOfStmt,
 		inactiveProjectsOfStmt:              q.inactiveProjectsOfStmt,
-		installIsBlockedStmt:                q.installIsBlockedStmt,
 		isAdminStmt:                         q.isAdminStmt,
 		isJoinableStmt:                      q.isJoinableStmt,
 		isMemberStmt:                        q.isMemberStmt,
@@ -2352,12 +2275,10 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		membersStmt:                         q.membersStmt,
 		methodPaysFromStmt:                  q.methodPaysFromStmt,
 		mobileTakenStmt:                     q.mobileTakenStmt,
-		newcomerCodesSinceStmt:              q.newcomerCodesSinceStmt,
 		nextEntryNumberStmt:                 q.nextEntryNumberStmt,
 		notificationsAboutStmt:              q.notificationsAboutStmt,
 		notificationsOfStmt:                 q.notificationsOfStmt,
 		otherActiveManagersStmt:             q.otherActiveManagersStmt,
-		otherLoginsSinceStmt:                q.otherLoginsSinceStmt,
 		paymentMethodAccountsOfStmt:         q.paymentMethodAccountsOfStmt,
 		paymentMethodOfStmt:                 q.paymentMethodOfStmt,
 		paymentMethodUsedStmt:               q.paymentMethodUsedStmt,
@@ -2443,7 +2364,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		setRoleNameStmt:                     q.setRoleNameStmt,
 		setUnitNameStmt:                     q.setUnitNameStmt,
 		spendCodeStmt:                       q.spendCodeStmt,
-		startEmailsDayStmt:                  q.startEmailsDayStmt,
 		supplierOfStmt:                      q.supplierOfStmt,
 		suppliersOfStmt:                     q.suppliersOfStmt,
 		suppliersOfEntryStmt:                q.suppliersOfEntryStmt,

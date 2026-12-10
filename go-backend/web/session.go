@@ -114,7 +114,7 @@ func (s site) askForCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	login := loginOf(r)
-	asked, err := s.Codes.Ask(r, login, installOf(w, r))
+	asked, err := s.Codes.Ask(r.Context(), login)
 	if s.signInRefused(w, r, p, err) {
 		return
 	}

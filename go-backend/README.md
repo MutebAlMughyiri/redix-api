@@ -28,7 +28,7 @@ keeps the settings file on its standard input.
 
 | Variable | What | Default |
 | --- | --- | --- |
-| `REDIX_Environment` | Which environment's settings: `Dev` takes port 5010, no asking limits and `RedixDev.db`; `QA` port 5012 and `RedixQA.db`; `Prod`, the published server, HTTPS on its domain on 8443 and 80 (443 is the web front end's) and its data under `/var/lib/redix`, its secrets in its own database, those `deploy/prod.env.example` names; a variable set wins | `Production` |
+| `REDIX_Environment` | Which environment's settings: `Dev` takes port 5010 and `RedixDev.db`; `QA` port 5012 and `RedixQA.db`; `Prod`, the published server, HTTPS on its domain on 8443 and 80 (443 is the web front end's) and its data under `/var/lib/redix`, its secrets in its own database, those `deploy/prod.env.example` names; a variable set wins | `Production` |
 | `REDIX_Urls` | Where the API listens: with no domain, plain HTTP on the first; with one, HTTPS on the first and, for production, HTTP on the second, which only proves the names and sends everyone to HTTPS; qa and dev on the server name no second (#145 D-R25) | `http://0.0.0.0:5012`; Prod: `https://:8443;http://:80`, set in its database, where `setup.sh` reads the firewall's ports too |
 | `REDIX_Domain` | The name the API answers HTTPS on, with the certificate Let's Encrypt gives it; empty for plain HTTP (#145) | |
 | `REDIX_Certificates__Folder` | Where the domain's certificate is kept | `Redix/Certificates`; Prod: `/var/lib/redix/certificates` |
@@ -42,8 +42,6 @@ keeps the settings file on its standard input.
 | `REDIX_Admin__Email` | The first user's email, made on an empty database, who signs in with a code sent to it (#190 D2) | |
 | `REDIX_Email__Smtp`, `REDIX_Email__From` | The mail server every email is handed to, as host:port, and the address it comes from; Prod hands it to Postfix on the same machine (#127, #145). With none, each email is written to `REDIX_Email__Folder` | Prod: `127.0.0.1:25` |
 | `REDIX_Google__ClientId`, `REDIX_Google__ClientSecret` | The Google client that signs people in with their Google account, the app and the web alike (#188 R7); with both set, `GET /config` answers `googleSignIn` 1 and the sign-in screens show the button | empty: no Google sign-in |
-| `REDIX_EmailCodes__PermitsPerHour`, `REDIX_EmailCodes__PerAddressAnHour`, `REDIX_EmailCodes__PerAddressADay`, `REDIX_EmailCodes__AddressesPerDevice`, `REDIX_EmailCodes__Wait` | The codes' rations (#190 R11): from one network address an hour, to one email an hour and a day, the logins one install may ask for an hour, and how long between two codes (a Go duration) | `5`, `5`, `10`, `5`, `1m`; Dev on the PC: no end |
-| `REDIX_Email__DailyLimit`, `REDIX_Email__NewcomerDailyLimit` | How many emails leave a UTC day, and how many of them may go to an email no account holds (#190 B4, B5) | `100000`; Prod `70`, `20`; on the server qa `20`, `5` and dev `10`, `3` |
 | `REDIX_Sessions__IdleTimeout` | The session timeout: how long a session lasts unused before its person signs in again, on the web and on a phone without biometrics (NFR-09), as a Go duration (`12h`, `30m`); each instance's database keeps it | `12h` |
 | `REDIX_Sessions__WebIdleTimeout` | The web's session timeout: a web session ends after this long unused, every request renewing it (NFR-09, #190 Q1) | `12h` |
 | `REDIX_Typst__Path` | The typst binary that makes the report PDFs | `typst` on the path |

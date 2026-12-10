@@ -27,7 +27,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
@@ -48,8 +47,6 @@ type Parts struct {
 	Clock      clock.Clock
 	SigningKey []byte
 	Sender     email.Sender
-	// Rations is how many emails the instance sends (redix-api #190 R11).
-	Rations environment.Rations
 	// SessionIdle is how long a session lasts unused on a phone, and WebSessionIdle on the web (NFR-09).
 	SessionIdle, WebSessionIdle time.Duration
 	// Documented serves the OpenAPI document and Swagger UI, as Dev and QA do (redix-api #142 R4).
@@ -79,7 +76,7 @@ func Routes(parts Parts) Doors {
 	tokens := credentials.NewTokens(parts.SigningKey, now)
 	book := access.NewBook(database)
 	gate := access.NewGate(tokens, database, book, parts.Log)
-	codes := auth.NewCodes(database, now, parts.Sender, parts.Rations, parts.Log)
+	codes := auth.NewCodes(database, now, parts.Sender, parts.Log)
 	sessions := auth.NewSessions(database, tokens, book, now, codes, parts.SessionIdle)
 
 	router := web.NewRouter(parts.WebFolder)

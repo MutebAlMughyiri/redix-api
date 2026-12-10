@@ -18,9 +18,6 @@ import (
 // The refusals asking for a code, typing one or renewing a session answers with (redix-api #190).
 const (
 	invalidLogin   = "invalidLogin"
-	tooManyCodes   = "tooManyCodes"
-	codesPaused    = "codesPaused"
-	deviceBlocked  = "deviceBlocked"
 	codeWrong      = "codeWrong"
 	sessionExpired = "sessionExpired"
 	// googleFailed is a sign-in with Google whose code is wrong, spent, too late or another app's (redix-api #188 R8).

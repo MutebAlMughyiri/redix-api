@@ -41,7 +41,7 @@ Settings › «بريدي» changes the signed-in person's own email (redix-api 
 
 | Endpoint | Purpose | Answers |
 | --- | --- | --- |
-| `POST /me/email` with `{ email }` | Sends a code of four digits to the new address, in the language of `Accept-Language`, with the sign-in's rations (UC-002); the email stays as it was | `202`; `400` `emailInvalid`; `409` `emailTaken`; `429` `tooManyCodes`, `codesPaused` or `deviceBlocked` |
+| `POST /me/email` with `{ email }` | Sends a code of four digits to the new address, in the language of `Accept-Language`, every time it is asked (UC-002); the email stays as it was | `202`; `400` `emailInvalid`; `409` `emailTaken` |
 | `POST /me/email/confirm` with `{ email, code }` | Makes the address the code went to the person's email | `204`; `400` `codeWrong` or `emailInvalid`; `409` `emailTaken` |
 | `PUT /me` with `{ displayName, mobile }` | Keeps the person's own name and mobile, each empty for none | `204`; `400` `invalidName` or `invalidMobile`; `409` `mobileTaken` |
 
