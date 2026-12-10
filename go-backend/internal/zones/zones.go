@@ -50,7 +50,7 @@ var All = []Zone{
 	{"America/Los_Angeles", "timeZone.losAngeles"},
 }
 
-// locations is every zone on the list, loaded once from the database built in (redix-api #160 B12).
+// locations holds every zone on the list, loaded once from the database built in (redix-api #160 B12).
 var locations = loaded()
 
 func loaded() map[string]*time.Location {

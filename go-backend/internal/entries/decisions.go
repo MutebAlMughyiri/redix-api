@@ -97,11 +97,11 @@ func approveItsSupplier(c changes.Change, entry store.Entry) error {
 // supplierIDOf is the supplier entry names, read from the entry's own rows rather than
 // every pending entry's facts, so approving many grows with them alone (findings row 348); uuid.Nil for an entry that names none.
 func supplierIDOf(c changes.Change, entry store.Entry) (uuid.UUID, error) {
-	suppliers, err := c.Q.SuppliersOfEntry(c.Ctx, entry.ID)
-	if err != nil || len(suppliers) == 0 {
+	supplierIDs, err := c.Q.SuppliersOfEntry(c.Ctx, entry.ID)
+	if err != nil || len(supplierIDs) == 0 {
 		return uuid.Nil, err
 	}
-	return suppliers[0], nil
+	return supplierIDs[0], nil
 }
 
 // Reject rejects the entry entryID of c's project as caller, saying why, as reject answers it (AC-19.1): the rule both doors call, the app's

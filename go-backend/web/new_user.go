@@ -48,7 +48,7 @@ func (s site) newUserOf(ctx context.Context, p page, typed users.NewPerson, refu
 // everyMemberTicked is a person as New user's form and a join request's approval open: the seven every member holds ticked (redix-api #208
 // R5, Q3).
 func everyMemberTicked() users.NewPerson {
-	return users.NewPerson{Ticks: users.Ticks{Permissions: slices.Clone(access.EveryMember)}}
+	return users.NewPerson{Permissions: slices.Clone(access.EveryMember)}
 }
 
 // newUserTab is New user in its tab (UC-008, redix-api #173), opened from Users.
