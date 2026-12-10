@@ -27,6 +27,8 @@ type Reconciliation struct {
 	ActualTotal fixed.Number     `json:"actualTotal"`
 	Difference  fixed.Number     `json:"difference"`
 	Balances    []AccountBalance `json:"balances"`
+	// Figures is what the surplus was worked out from, which the periodic report shows beside it (redix-api #160 B2).
+	Figures Figures `json:"-"`
 }
 
 // AccountBalance is one account in a reconciliation: what the books say it holds, and what it really held.
@@ -59,7 +61,7 @@ func LatestOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Recon
 				BooksBalance: moved[account.ID], ActualBalance: held, WasChecked: checked})
 		}
 	}
-	view.Surplus = figures.Surplus()
+	view.Figures, view.Surplus = figures, figures.Surplus()
 	view.Difference = view.ActualTotal - view.Surplus
 	return view, errors.Join(err, movedErr)
 }

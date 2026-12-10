@@ -62,8 +62,8 @@ type Report struct {
 	Expenses fixed.Number  `json:"expenses"`
 }
 
-// latestOf is the project's latest report; while none was issued, one numbered 0, of no expenses, issued before anything was approved.
-func latestOf(c changes.Change) (store.LatestPeriodicReportRow, error) {
+// LatestOf is the project's latest report; while none was issued, one numbered 0, of no expenses, issued before anything was approved.
+func LatestOf(c changes.Change) (store.LatestPeriodicReportRow, error) {
 	latest, err := c.Q.LatestPeriodicReport(c.Ctx, c.ProjectID)
 	for _, report := range latest {
 		return report, err
@@ -76,13 +76,13 @@ func latestOf(c changes.Change) (store.LatestPeriodicReportRow, error) {
 // first, then the revenue's.
 func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed.Number) (Snapshot, error) {
 	project, err := changes.Found(c.Q.ProjectWithID(c.Ctx, c.ProjectID))
-	figures, figuresErr := accounts.FiguresOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
 	expenses, revenue, categoriesErr := categoriesOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
 	reconciliation, reconciliationErr := accounts.LatestOf(c.Ctx, c.Q, c.ProjectID)
 	waiting, waitingErr := WaitingOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
-	if err := errors.Join(err, figuresErr, categoriesErr, reconciliationErr, waitingErr); err != nil {
+	if err := errors.Join(err, categoriesErr, reconciliationErr, waitingErr); err != nil {
 		return Snapshot{}, err
 	}
+	figures := reconciliation.Figures
 	report := Snapshot{ProjectName: project.Name, Number: number, IssuedAt: at, PreviousExpenses: previous, Expenses: figures.Expenses,
 		Surplus: figures.Surplus(), Categories: expenses, AccountsTotal: reconciliation.ActualTotal,
 		ReconciliationDifference: reconciliation.Difference, PendingCount: waiting.ExpensesCount, PendingAmount: waiting.ExpensesAmount,
@@ -125,22 +125,18 @@ func (s Routes) issue(w http.ResponseWriter, r *http.Request, caller access.Call
 // IssueNext issues the change's project's next report now, numbered after the latest so numbering has no gaps (AC-29.3), as issue does: the rule
 // both doors call, the app's route and the web's Reports (redix-api #171). The error is the database's.
 func IssueNext(c changes.Change) (Report, error) {
-	latest, err := latestOf(c)
+	latest, err := LatestOf(c)
 	if err != nil {
 		return Report{}, err
 	}
-	return Issue(c, latest.Number+1, c.Now)
+	return Issue(c, latest, latest.Number+1, c.Now)
 }
 
 // Issue issues the change's project's report that number names at the moment at, from what is approved now: a numbered Snapshot that never
 // changes (BR-26). What was approved since the previous one is marked new, whatever its date, and the
 // expenses' difference starts from the previous report's (BR-09). The route issues the next number now; a project file's load, the file's number
 // at the file's time (redix-api #132 D9).
-func Issue(c changes.Change, number int64, at moment.Moment) (Report, error) {
-	previous, err := latestOf(c)
-	if err != nil {
-		return Report{}, err
-	}
+func Issue(c changes.Change, previous store.LatestPeriodicReportRow, number int64, at moment.Moment) (Report, error) {
 	report, err := snapshotOf(c, number, at, fixedTotalOf(previous))
 	if err != nil {
 		return Report{}, err
@@ -201,7 +197,7 @@ func (s Routes) nextPeriodicReport(w http.ResponseWriter, r *http.Request, _ acc
 // NextOf is the number projectID's next report takes and what waits for approval, as nextPeriodicReport answers it: the rule both doors call, the
 // app's route and the web's Reports (redix-api #171). The error is the database's.
 func NextOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (Next, error) {
-	latest, err := latestOf(changes.Change{Ctx: ctx, Q: read, ProjectID: projectID})
+	latest, err := LatestOf(changes.Change{Ctx: ctx, Q: read, ProjectID: projectID})
 	if err != nil {
 		return Next{}, err
 	}

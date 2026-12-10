@@ -237,7 +237,10 @@ func (i *importing) settle(recorded []kept, balances []accounts.Actual) (int, er
 		}
 	}
 	if i.file.Report.Number > 0 {
-		_, err = reports.Issue(i.c, i.file.Report.Number, reportedAt)
+		var previous store.LatestPeriodicReportRow
+		if previous, err = reports.LatestOf(i.c); err == nil {
+			_, err = reports.Issue(i.c, previous, i.file.Report.Number, reportedAt)
+		}
 	}
 	return len(tables), err
 }
