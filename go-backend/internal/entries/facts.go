@@ -44,17 +44,18 @@ type facts struct {
 	supplierIDs map[uuid.UUID]uuid.UUID
 }
 
-// factsOf reads the facts of entries with what every entry's facts share (#87).
+// factsOf reads the facts of entries with the project's names (#87): all a view of them shows but what their accounts hold and what waits to
+// leave them, which only the lists and the pending show, through sharedFactsOf (redix-api #160 B5).
 func factsOf(c changes.Change, entries []store.Entry) (facts, error) {
-	f, err := sharedFactsOf(c)
+	f, err := namesOf(c)
 	if err != nil {
 		return f, err
 	}
 	return f, f.readEntries(c, entries)
 }
 
-// sharedFactsOf reads what every entry's facts share: the project's names, its accounts' balances, and the money waiting to leave each account,
-// whose entries' own facts it reads too. A list reads it once, then each batch's own (#87).
+// sharedFactsOf reads what the lists and the pending show beside each entry's own facts: the project's names, its accounts' balances, and the
+// money waiting to leave each account, whose entries' own facts it reads too. A list reads it once, then each batch's own (#87); the pending list needs no more.
 func sharedFactsOf(c changes.Change) (facts, error) {
 	f, err := namesOf(c)
 	if err != nil {

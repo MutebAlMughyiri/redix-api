@@ -232,7 +232,7 @@ func PendingOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, ca
 	if err != nil {
 		return nil, err
 	}
-	known, err := factsOf(c, waiting)
+	known, err := sharedFactsOf(c)
 	if err != nil {
 		return nil, err
 	}
