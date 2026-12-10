@@ -54,7 +54,7 @@ func AddFixedColumns(c changes.Change) error {
 			continue
 		}
 		fixed.ID, fixed.Key, fixed.ShowInReports, fixed.sortOrder = uuid.Must(uuid.NewV7()), NewKey(), true, nextPlace(columns, placeOfColumn)
-		if err := (change{c}).saveColumn(Column{}, fixed); err != nil {
+		if err := saveColumn(c, Column{}, fixed); err != nil {
 			return err
 		}
 		columns = append(columns, fixed)
@@ -99,7 +99,7 @@ func AddColumn(c changes.Change, typed ColumnRequest) (uuid.UUID, error) {
 	}
 	column := Column{ID: uuid.Must(uuid.NewV7()), Key: NewKey(), Name: name, Holds: typed.Holds, ShowInReports: typed.ShowInReports || typed.Holds.IsFixed(),
 		sortOrder: nextPlace(columns, placeOfColumn)}
-	if err := (change{c}).saveColumn(Column{}, column); err != nil {
+	if err := saveColumn(c, Column{}, column); err != nil {
 		return uuid.Nil, err
 	}
 	for _, choice := range typed.Choices {
@@ -127,7 +127,8 @@ func ReorderColumns(c changes.Change, ids []uuid.UUID) error {
 		return err
 	}
 	return reorder(columns, ids, func(column Column) uuid.UUID { return column.ID },
-		func(column Column, place int64) Column { column.sortOrder = place; return column }, change{c}.saveColumn)
+		func(column Column, place int64) Column { column.sortOrder = place; return column },
+		func(before, after Column) error { return saveColumn(c, before, after) })
 }
 
 // EditColumn names columnID as typed, in every table ticking it (D5), and says whether reports print it, as editColumn does: the rule both doors
@@ -150,7 +151,7 @@ func EditColumn(c changes.Change, columnID uuid.UUID, typed EditRequest) error {
 	}
 	after := before
 	after.Name, after.ShowInReports = name, typed.ShowInReports
-	return change{c}.saveColumn(before, after)
+	return saveColumn(c, before, after)
 }
 
 // RemoveColumn takes columnID off every table ticking it and removes it with its choices, each with its History line, and is the column removed,
@@ -175,17 +176,17 @@ func RemoveColumn(c changes.Change, columnID uuid.UUID) (Column, error) {
 			if len(after.Columns) == len(table.Columns) {
 				continue
 			}
-			if err := (change{c}).saveTable(table, after); err != nil {
+			if err := saveTable(c, table, after); err != nil {
 				return column, err
 			}
 		}
 	}
 	for _, choice := range column.Choices {
-		if err := (change{c}).removeChoice(columnID, choice); err != nil {
+		if err := removeChoice(c, columnID, choice); err != nil {
 			return column, err
 		}
 	}
-	return column, change{c}.removeColumn(column)
+	return column, removeColumn(c, column)
 }
 
 // listColumnIn is columnID of the change's project when it holds a list: NotFound for a column the project does not hold, invalidHolds (400) for
@@ -215,7 +216,7 @@ func CreateChoice(c changes.Change, columnID uuid.UUID, typed ChoiceRequest) err
 		return err
 	}
 	choice := Choice{ID: uuid.Must(uuid.NewV7()), Name: name, IsOffered: true, sortOrder: nextPlace(column.Choices, func(one Choice) int64 { return one.sortOrder })}
-	return change{c}.saveChoice(columnID, Choice{}, choice)
+	return saveChoice(c, columnID, Choice{}, choice)
 }
 
 // EditChoice names choiceID of columnID as typed and says whether a new entry is offered it, stopped rather than deleted, so an entry never points at
@@ -239,7 +240,7 @@ func EditChoice(c changes.Change, columnID, choiceID uuid.UUID, typed ChoiceRequ
 	}
 	after := column.Choices[at]
 	after.Name, after.IsOffered = name, typed.IsOffered
-	return change{c}.saveChoice(columnID, column.Choices[at], after)
+	return saveChoice(c, columnID, column.Choices[at], after)
 }
 
 // ReorderChoices puts columnID's choices in the order ids gives, as reorderChoices does: the rule both doors call. The refusals of listColumnIn;
@@ -251,5 +252,5 @@ func ReorderChoices(c changes.Change, columnID uuid.UUID, ids []uuid.UUID) error
 	}
 	return reorder(column.Choices, ids, func(choice Choice) uuid.UUID { return choice.ID },
 		func(choice Choice, place int64) Choice { choice.sortOrder = place; return choice },
-		func(before, after Choice) error { return change{c}.saveChoice(columnID, before, after) })
+		func(before, after Choice) error { return saveChoice(c, columnID, before, after) })
 }

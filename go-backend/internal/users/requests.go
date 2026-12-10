@@ -182,14 +182,13 @@ func Ask(c changes.Change, gives, takes []string, reason string) (RequestView, e
 	takesText, _ := encode.JSON(taken)
 	row := store.PermissionRequest{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, UserID: c.Actor, Gives: string(givesText),
 		Takes: string(takesText), Reason: why, Status: int64(waiting), AskedAt: c.Now}
-	made := change{c}
-	if err := made.withdrawWaiting(c.Actor); err != nil {
+	if err := withdrawWaiting(c, c.Actor); err != nil {
 		return RequestView{}, err
 	}
 	if err := c.Q.AddPermissionRequest(c.Ctx, store.AddPermissionRequestParams(row)); err != nil {
 		return RequestView{}, err
 	}
-	if err := made.record(history.Create, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, After: requestFields(row)}); err != nil {
+	if err := record(c, history.Create, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, After: requestFields(row)}); err != nil {
 		return RequestView{}, err
 	}
 	err := notifications.TellHolders(c.Ctx, c.Q, c.ProjectID, access.ApprovePermissionRequests, notifications.PermissionRequested, c.Now)
@@ -216,18 +215,18 @@ func Withdraw(c changes.Change) error {
 	if len(rows) == 0 {
 		return changes.NotFound
 	}
-	return change{c}.withdrawWaiting(c.Actor)
+	return withdrawWaiting(c, c.Actor)
 }
 
 // withdrawWaiting removes userID's request waiting in the change's project, if any.
-func (c change) withdrawWaiting(userID uuid.UUID) error {
+func withdrawWaiting(c changes.Change, userID uuid.UUID) error {
 	rows, err := c.Q.WaitingPermissionRequestOf(c.Ctx, store.WaitingPermissionRequestOfParams{ProjectID: c.ProjectID, UserID: userID})
 	for _, row := range rows {
 		if err == nil {
 			err = c.Q.RemovePermissionRequest(c.Ctx, row.ID)
 		}
 		if err == nil {
-			err = c.record(history.Delete, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row)})
+			err = record(c, history.Delete, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row)})
 		}
 	}
 	return err
@@ -268,19 +267,19 @@ func (u Routes) approve(w http.ResponseWriter, r *http.Request, caller access.Ca
 // Approve applies the request requestID waiting in the change's project and closes it, as approve does: the rule both doors call, the app's
 // route and the web's Permission requests (redix-api #173). NotFound for no such request waiting; lastManager (409).
 func Approve(c changes.Change, requestID uuid.UUID) error {
-	return decide(c, requestID, approved, "", func(c change, row store.PermissionRequest) error {
+	return decide(c, requestID, approved, "", func(c changes.Change, row store.PermissionRequest) error {
 		gives, givesErr := permissionsIn(row.Gives)
 		takes, takesErr := permissionsIn(row.Takes)
 		if err := errors.Join(givesErr, takesErr); err != nil {
 			return err
 		}
 		for _, given := range gives {
-			if err := c.give(row.UserID, given); err != nil {
+			if err := give(c, row.UserID, given); err != nil {
 				return err
 			}
 		}
 		for _, taken := range takes {
-			if err := c.take(row.UserID, taken); err != nil {
+			if err := take(c, row.UserID, taken); err != nil {
 				return err
 			}
 		}
@@ -312,19 +311,18 @@ func Reject(c changes.Change, requestID uuid.UUID, reason string) error {
 	if code != "" {
 		return changes.Refuse(http.StatusBadRequest, code)
 	}
-	return decide(c, requestID, rejected, why, func(change, store.PermissionRequest) error { return nil })
+	return decide(c, requestID, rejected, why, func(changes.Change, store.PermissionRequest) error { return nil })
 }
 
 // decide closes the request requestID waiting in the change's project as status, with reason when rejected, after apply, and tells the person
 // who asked. NotFound for no such request waiting.
-func decide(c changes.Change, requestID uuid.UUID, status requestStatus, reason string, apply func(change, store.PermissionRequest) error) error {
+func decide(c changes.Change, requestID uuid.UUID, status requestStatus, reason string, apply func(changes.Change, store.PermissionRequest) error) error {
 	row, err := changes.Found(c.Q.PermissionRequestWithID(c.Ctx, requestID))
 	if err == nil && (row.ProjectID != c.ProjectID || requestStatus(row.Status) != waiting) {
 		err = changes.NotFound
 	}
-	made := change{c}
 	if err == nil {
-		err = apply(made, row)
+		err = apply(c, row)
 	}
 	if err != nil {
 		return err
@@ -334,7 +332,7 @@ func decide(c changes.Change, requestID uuid.UUID, status requestStatus, reason 
 	if err := c.Q.DecidePermissionRequest(c.Ctx, store.DecidePermissionRequestParams{ID: row.ID, Status: decided.Status, RejectionReason: reason}); err != nil {
 		return err
 	}
-	if err := made.record(status.action(), history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row), After: requestFields(decided)}); err != nil {
+	if err := record(c, status.action(), history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row), After: requestFields(decided)}); err != nil {
 		return err
 	}
 	kind := notifications.PermissionRequestApproved

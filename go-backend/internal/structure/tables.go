@@ -122,7 +122,7 @@ func AddTable(c changes.Change, item Item, name string, ticked []Ticked) (Table,
 		return Table{}, err
 	}
 	table := Table{ItemTable: next, Title: cmp.Or(next.Name, item.Name), Kind: NamedTable, IsActive: true, Columns: columns}
-	return table, change{c}.saveTable(Table{}, table)
+	return table, saveTable(c, Table{}, table)
 }
 
 // TickNewContract gives tableID, a contract just added, the columns ticked, refused as TableColumns says, in the contract's own line of creation:
@@ -132,7 +132,7 @@ func TickNewContract(c changes.Change, tableID uuid.UUID, ticked []Ticked) error
 	if err != nil {
 		return err
 	}
-	return change{c}.tick(Table{}, Table{ID: tableID, Columns: columns})
+	return tick(c, Table{}, Table{ID: tableID, Columns: columns})
 }
 
 // TickColumns gives tableID the columns ticked, refused as TableColumns says: what a contract's table ticks, its row the contract's own to keep.
@@ -145,7 +145,7 @@ func TickColumns(c changes.Change, itemID, tableID uuid.UUID, ticked []Ticked) e
 	if after.Columns, err = TableColumns(c, ticked); err != nil {
 		return err
 	}
-	return change{c}.saveTable(before, after)
+	return saveTable(c, before, after)
 }
 
 // EditTable gives the table before the columns ticked; a column unticked leaves the entries its value, which entries.EditTable takes off (redix-api
@@ -162,7 +162,7 @@ func EditTable(c changes.Change, item Item, before Table, kind TableKind, name s
 	if after.ItemTable, err = Placed(item, before.ItemTable, name); err != nil {
 		return err
 	}
-	return change{c}.saveTable(before, after)
+	return saveTable(c, before, after)
 }
 
 // TableIn is tableID of itemID with the item, or changes.NotFound for either not the project's.
@@ -196,5 +196,6 @@ func ReorderTables(c changes.Change, itemID uuid.UUID, ids []uuid.UUID) error {
 		return err
 	}
 	return reorder(item.Tables, ids, func(table Table) uuid.UUID { return table.ID },
-		func(table Table, place int64) Table { table.SortOrder = place; return table }, change{c}.saveTable)
+		func(table Table, place int64) Table { table.SortOrder = place; return table },
+		func(before, after Table) error { return saveTable(c, before, after) })
 }

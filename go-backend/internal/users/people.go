@@ -97,7 +97,7 @@ func EditDetails(c changes.Change, caller access.Caller, userID uuid.UUID, displ
 	if !mayChange {
 		return changes.Refuse(http.StatusForbidden, "otherProject")
 	}
-	return change{c}.details(user, displayName, mobile, strings.TrimSpace(email), caller.DeviceID)
+	return details(c, user, displayName, mobile, strings.TrimSpace(email), caller.DeviceID)
 }
 
 // EditMine changes the change's actor's own name and mobile (redix-api #190 R2, D12): the rule both doors call, the app's route and the web's
@@ -107,12 +107,12 @@ func EditMine(c changes.Change, displayName, mobile string) error {
 	if err != nil {
 		return err
 	}
-	return change{c}.details(user, displayName, mobile, user.Email, uuid.Nil)
+	return details(c, user, displayName, mobile, user.Email, uuid.Nil)
 }
 
 // details keeps user's name, their email when none is typed (NameOf), mobile and email, and records them; a new email signs user out of every
 // device but keep (ChangeEmail).
-func (c change) details(user store.User, displayName, mobile, email string, keep uuid.UUID) error {
+func details(c changes.Change, user store.User, displayName, mobile, email string, keep uuid.UUID) error {
 	name, phone := strings.TrimSpace(displayName), strings.TrimSpace(mobile)
 	if err := refusalOfDetails(c.Ctx, c.Q, name, phone, user.ID); err != nil {
 		return err
@@ -126,7 +126,7 @@ func (c change) details(user store.User, displayName, mobile, email string, keep
 	if err != nil {
 		return err
 	}
-	return c.record(history.Update, Change(user, changed))
+	return record(c, history.Update, Change(user, changed))
 }
 
 // mayChange says whether the caller may change userID: not an admin, in at least one project, and every one of them one whose users the caller
@@ -222,35 +222,34 @@ func Create(c changes.Change, typed NewPerson) (uuid.UUID, error) {
 	if err != nil {
 		return uuid.Nil, err
 	}
-	made := change{c}
-	userID, err := made.holderOf(typed)
+	userID, err := holderOf(c, typed)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	return userID, made.join(userID, ticks)
+	return userID, join(c, userID, ticks)
 }
 
 // join puts userID in the change's project holding ReadProject and what ticks gives, already checked: the one way into a project, New user's and
 // an approved join request's (redix-api #202).
-func (c change) join(userID uuid.UUID, ticks Ticks) error {
+func join(c changes.Change, userID uuid.UUID, ticks Ticks) error {
 	ticked := append([]access.Permission{access.ReadProject}, ticks.Permissions...)
 	for i, permission := range ticked {
 		if !slices.Contains(ticked[:i], permission) {
-			if err := c.addPermission(userID, permission); err != nil {
+			if err := addPermission(c, userID, permission); err != nil {
 				return err
 			}
 		}
 	}
 	for _, tableID := range ticks.UnseenTableIDs {
-		if err := c.unsee(userID, tableID); err != nil {
+		if err := unsee(c, userID, tableID); err != nil {
 			return err
 		}
 	}
-	return c.nameRole(userID, ticks.RoleName)
+	return nameRole(c, userID, ticks.RoleName)
 }
 
 // holderOf is the account holding the email typed, made when none does: alreadyInProject or adminNotAdded (409) for one not to be added.
-func (c change) holderOf(typed NewPerson) (uuid.UUID, error) {
+func holderOf(c changes.Change, typed NewPerson) (uuid.UUID, error) {
 	found, err := c.Q.UserWithEmail(c.Ctx, strings.TrimSpace(typed.Email))
 	if errors.Is(err, sql.ErrNoRows) {
 		user, err := New(c.Ctx, c.Q, typed.DisplayName, typed.Mobile, typed.Email, c.Now)
@@ -266,7 +265,7 @@ func (c change) holderOf(typed NewPerson) (uuid.UUID, error) {
 	if admin {
 		return uuid.Nil, changes.Refuse(http.StatusConflict, "adminNotAdded")
 	}
-	return found.ID, outside(c.Change, found.ID)
+	return found.ID, outside(c, found.ID)
 }
 
 // outside is alreadyInProject (409) when userID holds anything in the change's project, active or not: someone is let in once (redix-api #202

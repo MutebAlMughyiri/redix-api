@@ -117,15 +117,14 @@ func AskToJoin(c changes.Change, typed string) (JoinRequestView, error) {
 	if err := outside(c, c.Actor); err != nil {
 		return JoinRequestView{}, err
 	}
-	made := change{c}
-	if err := made.withdrawWaitingJoin(c.Actor); err != nil {
+	if err := withdrawWaitingJoin(c, c.Actor); err != nil {
 		return JoinRequestView{}, err
 	}
 	row := store.JoinRequest{ID: uuid.Must(uuid.NewV7()), ProjectID: projectID, UserID: c.Actor, AskedAt: c.Now, Status: int64(waiting)}
 	if err := c.Q.AddJoinRequest(c.Ctx, store.AddJoinRequestParams(row)); err != nil {
 		return JoinRequestView{}, err
 	}
-	if err := made.record(history.Create, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: projectID, After: joinFields(row)}); err != nil {
+	if err := record(c, history.Create, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: projectID, After: joinFields(row)}); err != nil {
 		return JoinRequestView{}, err
 	}
 	if err := notifications.TellHolders(c.Ctx, c.Q, projectID, access.ApproveJoinRequests, notifications.JoinRequested, c.Now); err != nil {
@@ -135,22 +134,22 @@ func AskToJoin(c changes.Change, typed string) (JoinRequestView, error) {
 }
 
 // withdrawWaitingJoin removes userID's join request waiting in the change's project, if any (R12).
-func (c change) withdrawWaitingJoin(userID uuid.UUID) error {
+func withdrawWaitingJoin(c changes.Change, userID uuid.UUID) error {
 	rows, err := c.Q.WaitingJoinRequestOf(c.Ctx, store.WaitingJoinRequestOfParams{ProjectID: c.ProjectID, UserID: userID})
 	for _, row := range rows {
 		if err == nil {
-			err = c.removeJoin(row)
+			err = removeJoin(c, row)
 		}
 	}
 	return err
 }
 
 // removeJoin removes the join request row, as History keeps it.
-func (c change) removeJoin(row store.JoinRequest) error {
+func removeJoin(c changes.Change, row store.JoinRequest) error {
 	if err := c.Q.RemoveJoinRequest(c.Ctx, row.ID); err != nil {
 		return err
 	}
-	return c.record(history.Delete, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row)})
+	return record(c, history.Delete, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row)})
 }
 
 // myJoinRequests is the person's join requests waiting or rejected, newest first (D4).
@@ -189,7 +188,7 @@ func RemoveJoinRequest(c changes.Change, requestID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	return change{c}.removeJoin(row)
+	return removeJoin(c, row)
 }
 
 // waitingJoins is every join request waiting in the project, oldest first, each with who asks (R13).
@@ -236,11 +235,10 @@ func ApproveJoin(c changes.Change, requestID uuid.UUID, ticks Ticks) error {
 	if err != nil {
 		return err
 	}
-	made := change{c}
-	if err := made.join(row.UserID, checked); err != nil {
+	if err := join(c, row.UserID, checked); err != nil {
 		return err
 	}
-	return made.closeJoin(row, approved, "")
+	return closeJoin(c, row, approved, "")
 }
 
 // rejectJoin refuses a waiting join request with its reason; the person is told, naming no project (G6).
@@ -265,7 +263,7 @@ func RejectJoin(c changes.Change, requestID uuid.UUID, reason string) error {
 	if err != nil {
 		return err
 	}
-	return change{c}.closeJoin(row, rejected, why)
+	return closeJoin(c, row, rejected, why)
 }
 
 // waitingJoin is the join request requestID waiting in the change's project: NotFound for none.
@@ -278,13 +276,13 @@ func waitingJoin(c changes.Change, requestID uuid.UUID) (store.JoinRequest, erro
 }
 
 // closeJoin closes the waiting request row as status, with reason when rejected, and tells the person who asked (R14).
-func (c change) closeJoin(row store.JoinRequest, status requestStatus, reason string) error {
+func closeJoin(c changes.Change, row store.JoinRequest, status requestStatus, reason string) error {
 	closed := row
 	closed.Status, closed.RejectionReason = int64(status), reason
 	if err := c.Q.DecideJoinRequest(c.Ctx, store.DecideJoinRequestParams{ID: row.ID, Status: closed.Status, RejectionReason: reason}); err != nil {
 		return err
 	}
-	if err := c.record(status.action(), history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row), After: joinFields(closed)}); err != nil {
+	if err := record(c, status.action(), history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row), After: joinFields(closed)}); err != nil {
 		return err
 	}
 	kind := notifications.JoinRequestApproved

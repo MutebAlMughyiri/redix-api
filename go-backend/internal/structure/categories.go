@@ -24,7 +24,7 @@ func AddCategory(c changes.Change, name string, isRevenue bool) (store.Category,
 		return store.Category{}, err
 	}
 	category := store.Category{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Name: name, SortOrder: place, IsActive: true, IsRevenue: isRevenue}
-	return category, change{c}.saveCategory(store.Category{}, category)
+	return category, saveCategory(c, store.Category{}, category)
 }
 
 // CreateCategory adds the category typed as name after the lines of its side, as addCategory does: invalidName for a name not 1 to 100 letters.
@@ -45,7 +45,7 @@ func changeCategory(c changes.Change, categoryID uuid.UUID, apply func(*store.Ca
 	}
 	after := before
 	apply(&after)
-	return change{c}.saveCategory(before, after)
+	return saveCategory(c, before, after)
 }
 
 // RenameCategory names categoryID name, refusing a name the naming rule refuses as invalidName (UC-012): the rule both doors call, the app's

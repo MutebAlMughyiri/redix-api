@@ -37,7 +37,7 @@ func AddItem(c changes.Change, typed NewItem, showsPercentages bool) (Item, erro
 	if err != nil {
 		return Item{}, err
 	}
-	return item, change{c}.saveItem(Item{}, item)
+	return item, saveItem(c, Item{}, item)
 }
 
 // placed is item at the end of categoryID, or standing alone after the lines of its side for uuid.Nil: NotFound for a category the project does not
@@ -73,7 +73,7 @@ func MoveItem(c changes.Change, itemID, categoryID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	return change{c}.saveItem(before, after)
+	return saveItem(c, before, after)
 }
 
 // ReorderItems puts categoryID's items in the order ids gives, as reorderItems does: the rule both doors call, the app's route and the web's
@@ -88,7 +88,8 @@ func ReorderItems(c changes.Change, categoryID uuid.UUID, ids []uuid.UUID) error
 		return err
 	}
 	return reorder(items, ids, func(item Item) uuid.UUID { return item.ID },
-		func(item Item, place int64) Item { item.SortOrder = place; return item }, change{c}.saveItem)
+		func(item Item, place int64) Item { item.SortOrder = place; return item },
+		func(before, after Item) error { return saveItem(c, before, after) })
 }
 
 // ItemIn is itemID in the change's project, or changes.NotFound for one it does not hold (BR-33).
@@ -112,7 +113,7 @@ func changeItem(c changes.Change, itemID uuid.UUID, apply func(*Item)) error {
 	}
 	after := before
 	apply(&after)
-	return change{c}.saveItem(before, after)
+	return saveItem(c, before, after)
 }
 
 // RenameItem names itemID name, refusing a name the naming rule refuses as invalidName (UC-012): the rule both doors call, the app's route and
@@ -139,7 +140,7 @@ func ChangeItemSide(c changes.Change, itemID uuid.UUID, to ItemType) error {
 	if err != nil || ItemType(before.Type) == to {
 		return err
 	}
-	if err := (change{c}).refuseSideChange(before); err != nil {
+	if err := refuseSideChange(c, before); err != nil {
 		return err
 	}
 	after := before
@@ -147,11 +148,11 @@ func ChangeItemSide(c changes.Change, itemID uuid.UUID, to ItemType) error {
 	if after, err = placed(c, after, before.CategoryID); err != nil {
 		return err
 	}
-	return change{c}.saveItem(before, after)
+	return saveItem(c, before, after)
 }
 
 // refuseSideChange refuses to take item off its side: itemHasEntries and itemHasContract (409) for one whose entries or contract are of it.
-func (c change) refuseSideChange(item Item) error {
+func refuseSideChange(c changes.Change, item Item) error {
 	holds, err := c.Q.ItemHasEntries(c.Ctx, item.ID)
 	hasContract := slices.ContainsFunc(item.Tables, func(table Table) bool { return table.Kind == ContractTable })
 	return cmp.Or(err, conflictIf(holds, itemHasEntries), conflictIf(hasContract, itemHasContract))

@@ -14,23 +14,20 @@ import (
 
 // Saving a row of the structure with its History line: the one write path of categories, items, tables, columns and choices (redix-api #148).
 
-// change is one write to a project's structure, with the writers of its rows.
-type change struct{ changes.Change }
-
-func (c change) saveCategory(before, after store.Category) error {
+func saveCategory(c changes.Change, before, after store.Category) error {
 	return c.Save("Categories", after.ID, before.ID == uuid.Nil, categoryFields(before), categoryFields(after),
 		func() error { return c.Q.SaveCategory(c.Ctx, store.SaveCategoryParams(after)) })
 }
 
 // saveItem saves the item with the category it is in, which is the item's own to History.
-func (c change) saveItem(before, after Item) error {
+func saveItem(c changes.Change, before, after Item) error {
 	return c.Save("Items", after.ID, before.ID == uuid.Nil, itemFields(before), itemFields(after), func() error {
-		return errors.Join(c.Q.SaveItem(c.Ctx, store.SaveItemParams(after.Item)), c.placeItem(after))
+		return errors.Join(c.Q.SaveItem(c.Ctx, store.SaveItemParams(after.Item)), placeItem(c, after))
 	})
 }
 
 // placeItem keeps the category item is in, or that it stands alone.
-func (c change) placeItem(item Item) error {
+func placeItem(c changes.Change, item Item) error {
 	if item.CategoryID == uuid.Nil {
 		return c.Q.RemoveItemCategory(c.Ctx, item.ID)
 	}
@@ -38,15 +35,15 @@ func (c change) placeItem(item Item) error {
 }
 
 // saveTable saves the table's row with the columns it ticks, which are a contract's own to History, but as it is turned into a contract or back.
-func (c change) saveTable(before, after Table) error {
+func saveTable(c changes.Change, before, after Table) error {
 	return c.Save([]string{"ItemTables", "Contracts"}[min(before.Kind, after.Kind)], after.ID, before.ID == uuid.Nil, tableFields(before), tableFields(after),
 		func() error {
-			return errors.Join(c.Q.SaveTable(c.Ctx, store.SaveTableParams(after.ItemTable)), c.tick(before, after))
+			return errors.Join(c.Q.SaveTable(c.Ctx, store.SaveTableParams(after.ItemTable)), tick(c, before, after))
 		})
 }
 
 // tick keeps the columns after ticks, the ones only before ticked taken off.
-func (c change) tick(before, after Table) error {
+func tick(c changes.Change, before, after Table) error {
 	var err error
 	for _, was := range before.Columns {
 		if !slices.ContainsFunc(after.Columns, func(tick Ticked) bool { return tick.ColumnID == was.ColumnID }) {
@@ -59,25 +56,25 @@ func (c change) tick(before, after Table) error {
 	return err
 }
 
-func (c change) saveColumn(before, after Column) error {
+func saveColumn(c changes.Change, before, after Column) error {
 	return c.Save("ProjectColumns", after.ID, before.ID == uuid.Nil, columnFields(before), columnFields(after), func() error {
 		return c.Q.SaveProjectColumn(c.Ctx, store.SaveProjectColumnParams{ID: after.ID, ProjectID: c.ProjectID, Key: after.Key, Name: after.Name,
 			Holds: int64(after.Holds), ShowInReports: after.ShowInReports, SortOrder: after.sortOrder})
 	})
 }
 
-func (c change) removeColumn(column Column) error {
+func removeColumn(c changes.Change, column Column) error {
 	return c.Remove("ProjectColumns", column.ID, columnFields(column), func() error { return c.Q.RemoveProjectColumn(c.Ctx, column.ID) })
 }
 
-func (c change) saveChoice(columnID uuid.UUID, before, after Choice) error {
+func saveChoice(c changes.Change, columnID uuid.UUID, before, after Choice) error {
 	return c.Save("ColumnChoices", after.ID, before.ID == uuid.Nil, choiceFields(columnID, before), choiceFields(columnID, after), func() error {
 		return c.Q.SaveColumnChoice(c.Ctx, store.SaveColumnChoiceParams{ID: after.ID, ColumnID: columnID, Name: after.Name, SortOrder: after.sortOrder,
 			IsOffered: after.IsOffered})
 	})
 }
 
-func (c change) removeChoice(columnID uuid.UUID, choice Choice) error {
+func removeChoice(c changes.Change, columnID uuid.UUID, choice Choice) error {
 	return c.Remove("ColumnChoices", choice.ID, choiceFields(columnID, choice), func() error { return c.Q.RemoveColumnChoice(c.Ctx, choice.ID) })
 }
 

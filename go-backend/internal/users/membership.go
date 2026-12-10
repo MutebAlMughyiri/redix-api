@@ -24,28 +24,24 @@ import (
 // browser to and the app reads (redix-api #107 R8).
 const RoleNameMaxLength = 50
 
-// change is one write to who is in a project, the change both doors run (changes.Change: its transaction's queries, and who makes it and when,
-// which every line it adds to History names), with the membership's own writes as its methods (findings row 364).
-type change struct{ changes.Change }
-
-func (c change) record(action history.Action, line history.Change) error {
+func record(c changes.Change, action history.Action, line history.Change) error {
 	return history.Write(c.Ctx, c.Q, c.Now, c.Actor, action, line)
 }
 
 // addPermission ticks permission for userID in the change's project.
-func (c change) addPermission(userID uuid.UUID, permission access.Permission) error {
+func addPermission(c changes.Change, userID uuid.UUID, permission access.Permission) error {
 	row := store.ProjectPermission{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, UserID: userID, Permission: string(permission)}
 	if err := c.Q.AddPermission(c.Ctx, store.AddPermissionParams{ID: row.ID, ProjectID: c.ProjectID, UserID: userID, Permission: row.Permission}); err != nil {
 		return err
 	}
-	return c.record(history.AssignProject, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: c.ProjectID, After: permissionFields(row)})
+	return record(c, history.AssignProject, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: c.ProjectID, After: permissionFields(row)})
 }
 
-func (c change) removePermission(row store.ProjectPermission) error {
+func removePermission(c changes.Change, row store.ProjectPermission) error {
 	if err := c.Q.RemovePermission(c.Ctx, row.ID); err != nil {
 		return err
 	}
-	return c.record(history.RemoveProject, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: row.ProjectID, Before: permissionFields(row)})
+	return record(c, history.RemoveProject, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: row.ProjectID, Before: permissionFields(row)})
 }
 
 func permissionFields(row store.ProjectPermission) map[string]any {
@@ -54,18 +50,18 @@ func permissionFields(row store.ProjectPermission) map[string]any {
 }
 
 // give ticks given unless held already.
-func (c change) give(userID uuid.UUID, given access.Permission) error {
+func give(c changes.Change, userID uuid.UUID, given access.Permission) error {
 	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: userID})
 	if err != nil || slices.ContainsFunc(held, func(row store.ProjectPermission) bool { return row.Permission == string(given) }) {
 		return err
 	}
-	return c.addPermission(userID, given)
+	return addPermission(c, userID, given)
 }
 
 // take removes taking from userID in the change's project; taking ReadProject takes them out of it, with every permission, their role name and their being
 // inactive. lastManager (409) when it would leave the project with no active holder of GrantPermissions (BR-29, #208 D7). Taking
 // a permission they lack changes nothing.
-func (c change) take(userID uuid.UUID, taking access.Permission) error {
+func take(c changes.Change, userID uuid.UUID, taking access.Permission) error {
 	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: userID})
 	if err != nil {
 		return err
@@ -79,17 +75,17 @@ func (c change) take(userID uuid.UUID, taking access.Permission) error {
 		}
 	}
 	for _, row := range taken {
-		if err := c.removePermission(row); err != nil {
+		if err := removePermission(c, row); err != nil {
 			return err
 		}
 	}
 	if taking != access.ReadProject {
 		return nil
 	}
-	if err := c.nameRole(userID, ""); err != nil {
+	if err := nameRole(c, userID, ""); err != nil {
 		return err
 	}
-	return c.endInactive(userID, history.RemoveProject)
+	return endInactive(c, userID, history.RemoveProject)
 }
 
 // areTables says whether every one of tableIDs is a table of the change's project, asked in one query however many (#106, #184, redix-api
@@ -101,7 +97,7 @@ func areTables(c changes.Change, tableIDs []uuid.UUID) (bool, error) {
 
 // unsee unticks tableID, a table of the change's project its callers checked, for userID: they no longer see its entries nor count them (#106,
 // #184); one already unticked changes nothing.
-func (c change) unsee(userID, tableID uuid.UUID) error {
+func unsee(c changes.Change, userID, tableID uuid.UUID) error {
 	row := store.UntickedTable{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, UserID: userID, TableID: tableID}
 	held, err := c.Q.UntickedTableOf(c.Ctx, store.UntickedTableOfParams{ProjectID: c.ProjectID, UserID: userID, TableID: tableID})
 	if err != nil || len(held) > 0 {
@@ -110,11 +106,11 @@ func (c change) unsee(userID, tableID uuid.UUID) error {
 	if err := c.Q.UntickTable(c.Ctx, store.UntickTableParams(row)); err != nil {
 		return err
 	}
-	return c.record(history.RemoveProject, history.Change{Table: "UntickedTables", RecordID: row.ID, ProjectID: c.ProjectID, After: untickedFields(row)})
+	return record(c, history.RemoveProject, history.Change{Table: "UntickedTables", RecordID: row.ID, ProjectID: c.ProjectID, After: untickedFields(row)})
 }
 
 // see ticks tableID for userID again in the change's project, as every table is until unticked (#106 D1).
-func (c change) see(userID, tableID uuid.UUID) error {
+func see(c changes.Change, userID, tableID uuid.UUID) error {
 	held, err := c.Q.UntickedTableOf(c.Ctx, store.UntickedTableOfParams{ProjectID: c.ProjectID, UserID: userID, TableID: tableID})
 	if err != nil || len(held) == 0 {
 		return err
@@ -122,7 +118,7 @@ func (c change) see(userID, tableID uuid.UUID) error {
 	if err := c.Q.TickTable(c.Ctx, held[0].ID); err != nil {
 		return err
 	}
-	return c.record(history.AssignProject, history.Change{Table: "UntickedTables", RecordID: held[0].ID, ProjectID: c.ProjectID, Before: untickedFields(held[0])})
+	return record(c, history.AssignProject, history.Change{Table: "UntickedTables", RecordID: held[0].ID, ProjectID: c.ProjectID, Before: untickedFields(held[0])})
 }
 
 func untickedFields(row store.UntickedTable) map[string]any {
@@ -130,7 +126,7 @@ func untickedFields(row store.UntickedTable) map[string]any {
 }
 
 // nameRole gives userID the free-text role name roleName in the change's project, "" taking it away.
-func (c change) nameRole(userID uuid.UUID, roleName string) error {
+func nameRole(c changes.Change, userID uuid.UUID, roleName string) error {
 	named, err := c.Q.RoleNameOf(c.Ctx, store.RoleNameOfParams{ProjectID: c.ProjectID, UserID: userID})
 	if err != nil {
 		return err
@@ -143,7 +139,7 @@ func (c change) nameRole(userID uuid.UUID, roleName string) error {
 		if err := c.Q.AddRoleName(c.Ctx, store.AddRoleNameParams{ID: row.ID, ProjectID: c.ProjectID, UserID: userID, RoleName: roleName}); err != nil {
 			return err
 		}
-		return c.record(history.Create, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: c.ProjectID, After: roleFields(row)})
+		return record(c, history.Create, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: c.ProjectID, After: roleFields(row)})
 	}
 	row := named[0]
 	switch {
@@ -153,12 +149,12 @@ func (c change) nameRole(userID uuid.UUID, roleName string) error {
 		if err := c.Q.RemoveRoleName(c.Ctx, row.ID); err != nil {
 			return err
 		}
-		return c.record(history.Delete, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: c.ProjectID, Before: roleFields(row)})
+		return record(c, history.Delete, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: c.ProjectID, Before: roleFields(row)})
 	default:
 		if err := c.Q.SetRoleName(c.Ctx, store.SetRoleNameParams{ID: row.ID, RoleName: roleName}); err != nil {
 			return err
 		}
-		return c.record(history.Update, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: c.ProjectID,
+		return record(c, history.Update, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: c.ProjectID,
 			Before: map[string]any{"RoleName": row.RoleName}, After: map[string]any{"RoleName": roleName}})
 	}
 }
@@ -168,7 +164,7 @@ func roleFields(row store.ProjectRoleName) map[string]any {
 }
 
 // disable makes userID inactive in the change's project, unless they are already (#126).
-func (c change) disable(userID uuid.UUID) error {
+func disable(c changes.Change, userID uuid.UUID) error {
 	inactive, err := c.Q.InactiveOf(c.Ctx, store.InactiveOfParams{ProjectID: c.ProjectID, UserID: userID})
 	if err != nil || len(inactive) > 0 {
 		return err
@@ -177,11 +173,11 @@ func (c change) disable(userID uuid.UUID) error {
 	if err := c.Q.AddInactive(c.Ctx, store.AddInactiveParams{ID: row.ID, ProjectID: c.ProjectID, UserID: userID}); err != nil {
 		return err
 	}
-	return c.record(history.Disable, history.Change{Table: "InactiveMembers", RecordID: row.ID, ProjectID: c.ProjectID, After: inactiveFields(row)})
+	return record(c, history.Disable, history.Change{Table: "InactiveMembers", RecordID: row.ID, ProjectID: c.ProjectID, After: inactiveFields(row)})
 }
 
 // endInactive makes userID active in the change's project again, recording action.
-func (c change) endInactive(userID uuid.UUID, action history.Action) error {
+func endInactive(c changes.Change, userID uuid.UUID, action history.Action) error {
 	inactive, err := c.Q.InactiveOf(c.Ctx, store.InactiveOfParams{ProjectID: c.ProjectID, UserID: userID})
 	if err != nil {
 		return err
@@ -190,7 +186,7 @@ func (c change) endInactive(userID uuid.UUID, action history.Action) error {
 		if err := c.Q.RemoveInactive(c.Ctx, row.ID); err != nil {
 			return err
 		}
-		if err := c.record(action, history.Change{Table: "InactiveMembers", RecordID: row.ID, ProjectID: c.ProjectID, Before: inactiveFields(row)}); err != nil {
+		if err := record(c, action, history.Change{Table: "InactiveMembers", RecordID: row.ID, ProjectID: c.ProjectID, Before: inactiveFields(row)}); err != nil {
 			return err
 		}
 	}
@@ -224,12 +220,12 @@ func isTheLastManager(ctx context.Context, q *store.Queries, projectID, userID u
 // of it (redix-api #208 R5), SeeProjectHistory among them (UC-069 D7), each recorded as theirs (ProjectsEndpoints.AddWithManager,
 // ProjectPermission.OfWhoeverStarts). They count once the admin approves the project (BR-34).
 func TickStarter(ctx context.Context, q *store.Queries, projectID, managerID uuid.UUID, now moment.Moment) error {
-	c := change{changes.Change{Ctx: ctx, Q: q, ProjectID: projectID, Actor: managerID, Now: now}}
+	c := changes.Change{Ctx: ctx, Q: q, ProjectID: projectID, Actor: managerID, Now: now}
 	for _, permission := range access.All {
 		if !permission.InAProject() || permission == access.RemoveApprovedEntries || permission == access.RestoreEntries {
 			continue
 		}
-		if err := c.addPermission(managerID, permission); err != nil {
+		if err := addPermission(c, managerID, permission); err != nil {
 			return err
 		}
 	}
@@ -246,7 +242,7 @@ func Give(c changes.Change, userID uuid.UUID, permission string) error {
 	if !ok || !given.InAProject() {
 		return changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
-	return change{c}.give(userID, given)
+	return give(c, userID, given)
 }
 
 // Take removes the permission named permission from userID in the change's project, as take does: the rule both doors call, the app's route and
@@ -259,7 +255,7 @@ func Take(c changes.Change, userID uuid.UUID, permission string) error {
 	if !ok || !taking.InAProject() {
 		return changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
-	return change{c}.take(userID, taking)
+	return take(c, userID, taking)
 }
 
 // SeeTables ticks tableIDs for userID in the change's project when seen, or unticks them, as seeTables does: the rule both doors call, the app's
@@ -276,12 +272,12 @@ func SeeTables(c changes.Change, userID uuid.UUID, seen bool, tableIDs []uuid.UU
 	if !known {
 		return changes.NotFound
 	}
-	apply := change{c}.unsee
+	apply := unsee
 	if seen {
-		apply = change{c}.see
+		apply = see
 	}
 	for _, tableID := range tableIDs {
-		if err := apply(userID, tableID); err != nil {
+		if err := apply(c, userID, tableID); err != nil {
 			return err
 		}
 	}
@@ -298,7 +294,7 @@ func NameRole(c changes.Change, userID uuid.UUID, roleName string) error {
 	if utf8.RuneCountInString(roleName) > RoleNameMaxLength {
 		return changes.Refuse(http.StatusBadRequest, "invalidRoleName")
 	}
-	return change{c}.nameRole(userID, roleName)
+	return nameRole(c, userID, roleName)
 }
 
 // Disable makes userID inactive in the change's project (#126), as disable does: the rule both doors call, the app's route and the web's Users
@@ -314,7 +310,7 @@ func Disable(c changes.Change, userID uuid.UUID) error {
 	if last {
 		return changes.Refuse(http.StatusConflict, "lastManager")
 	}
-	return change{c}.disable(userID)
+	return disable(c, userID)
 }
 
 // Enable makes userID active in the change's project again (#126), as enable does: the rule both doors call (redix-api #173). NotFound when they
@@ -323,5 +319,5 @@ func Enable(c changes.Change, userID uuid.UUID) error {
 	if err := inProject(c, userID); err != nil {
 		return err
 	}
-	return change{c}.endInactive(userID, history.Enable)
+	return endInactive(c, userID, history.Enable)
 }
