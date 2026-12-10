@@ -34,8 +34,8 @@ type Routes struct {
 }
 
 // Map routes the summary, for whoever holds SeeSummary, and the periodic reports: read by whoever holds SeeReports, issued by whoever holds
-// GenerateReports (redix-api #131 D2), every report's files for whoever holds DownloadReports and the VAT statement for whoever holds
-// DownloadVatStatement (#208 R3).
+// GenerateReports (redix-api #131 D2), every report's files for whoever holds DownloadReports, whichever tables they see (findings row 498), and
+// the VAT statement for whoever holds DownloadVatStatement and sees every table (#208 R3, #106 R12).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, links attachments.Links, typst statement.Typst) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, links: links, typst: typst}
 	const project = "/projects/{projectId:guid}"
@@ -45,17 +45,17 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	// items'.
 	router.Handle("GET", "/projects/{projectId:guid}/summary", gate.Needs(access.SeeSummary, s.summary))
 	// Lists the periodic reports issued, newest first.
-	router.Handle("GET", reports, gate.Needs(access.SeeReports, access.Whole(s.periodicReports)))
+	router.Handle("GET", reports, gate.Needs(access.SeeReports, s.periodicReports))
 	// Answers the number the next periodic report takes, and what waits for approval.
-	router.Handle("GET", reports+"/next", gate.Needs(access.SeeReports, access.Whole(s.nextPeriodicReport)))
+	router.Handle("GET", reports+"/next", gate.Needs(access.SeeReports, s.nextPeriodicReport))
 	// Reads a periodic report as it was issued.
-	router.Handle("GET", reports+"/{number:int}", gate.Needs(access.SeeReports, access.Whole(s.periodicReport)))
+	router.Handle("GET", reports+"/{number:int}", gate.Needs(access.SeeReports, s.periodicReport))
 	// Issues the next periodic report now, numbered after the latest, and answers it.
-	router.Handle("POST", reports, gate.Changes(access.GenerateReports, access.Whole(s.issue)))
+	router.Handle("POST", reports, gate.Changes(access.GenerateReports, s.issue))
 	// Downloads a periodic report as an Excel workbook with live totals.
-	router.Handle("GET", reports+"/{number:int}/xlsx", files(access.Whole(s.periodicWorkbook)))
+	router.Handle("GET", reports+"/{number:int}/xlsx", files(s.periodicWorkbook))
 	// Downloads a periodic report as a PDF.
-	router.Handle("GET", reports+"/{number:int}/pdf", files(access.Whole(s.periodicPdf)))
+	router.Handle("GET", reports+"/{number:int}/pdf", files(s.periodicPdf))
 	// Downloads an item's report as an Excel workbook.
 	router.Handle("GET", project+"/reports/items/{itemId:guid}/xlsx", files(s.itemFile(false)))
 	// Downloads an item's report as a PDF.

@@ -72,8 +72,8 @@ One permission for each action a screen offers, in sixteen groups as the permiss
 | `SeeRevenue` | A project | يرى الإيرادات | The Revenue screen |
 | `SeeItemReports` | A project | يرى تقارير البنود | See items' reports |
 | `SeeContractReports` | A project | يرى تقارير العقود | See contracts' reports |
-| `SeeReports` | A project | يرى التقارير الدورية | The Reports screen: the periodic reports (also needs every table) |
-| `GenerateReports` | A project | إصدار التقارير الدورية | Issue the next periodic report (also needs every table) |
+| `SeeReports` | A project | يرى التقارير الدورية | The Reports screen: the periodic reports, whichever tables are seen (findings row 498) |
+| `GenerateReports` | A project | إصدار التقارير الدورية | Issue the next periodic report |
 | `DownloadReports` | A project | تنزيل التقارير | The Excel and PDF of every report |
 | `SeeVat` | A project | يرى الضريبة | The VAT screen |
 | `DownloadVatStatement` | A project | تنزيل كشف الضريبة | (also needs every table) |
@@ -244,7 +244,8 @@ A manager unticks, for one person in one project, the tables they may not see: a
 | --- | --- |
 | #106 R5, R6, R9: an unticked table's entries are neither listed nor found, and nothing changes before anything is unticked | `entries.ChooseTheTablesAPersonSeesTest.anUntickedTablesEntriesAreNeitherListedNorFound` |
 | #106 R6, D6: the summary, the balances and the item report count only the tables one sees | `entries.ChooseTheTablesAPersonSeesTest.theSummaryTheBalancesAndTheItemReportCountOnlyTheTablesOneSees` |
-| #106 R7, R12: the periodic report, its files, the contracts' and the VAT statement are for whoever sees every table | `entries.ChooseTheTablesAPersonSeesTest.theWholeDocumentsAreForWhoeverSeesEveryTable` |
+| #106 R12: the VAT statement is for whoever sees every table | `ChooseTheTablesAPersonSeesTest.theVatStatementIsForWhoeverSeesEveryTable` |
+| Findings row 498 (the owner, 10 Dec 2026): the periodic report is read, issued and downloaded by whoever holds SeeReports, GenerateReports and DownloadReports, each its own, whichever tables they see | `ChooseTheTablesAPersonSeesTest.thePeriodicReportIsReadIssuedAndDownloadedByWhoeverHoldsEachPermissionWhateverTablesTheySee` |
 | #106 R6, R8, R10, D1: a table is offered until unticked, recording into it is then refused, and ticking it brings it back | `entries.ChooseTheTablesAPersonSeesTest.aTableIsOfferedUntilUntickedAndATickBringsItBack` |
 | #106 R11: only those who see an entry's table are told of it | `entries.ChooseTheTablesAPersonSeesTest.onlyThoseWhoSeeAnEntrysTableAreToldOfIt` |
 | #106 R9, findings row 496: an unticked table's files, an entry's invoice or a contract's document, are not found | `entries.ChooseTheTablesAPersonSeesTest.anUntickedTablesFilesAreNotFound` |

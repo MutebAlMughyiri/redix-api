@@ -20,14 +20,10 @@ import (
 // A report's files: the periodic report's and an item's or a contract's, as a PDF or a workbook (UC-053, redix-api #171, #148).
 
 // periodicFile hands the periodic report the path numbers as a PDF or a workbook, through the rules the app's routes answer
-// (reports.PeriodicPdfOf, reports.PeriodicWorkbookOf). 403 without DownloadReports or every table; 404 for a number not issued.
+// (reports.PeriodicPdfOf, reports.PeriodicWorkbookOf). 403 without DownloadReports; 404 for a number not issued.
 func (s site) periodicFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.filing(w, r)
 	if !ok {
-		return
-	}
-	if !p.caller.Access.SeesEveryTable(p.project.ID) {
-		forbidden(w)
 		return
 	}
 	number, _ := strconv.ParseInt(r.PathValue("number"), 10, 64)

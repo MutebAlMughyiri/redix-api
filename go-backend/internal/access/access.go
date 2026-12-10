@@ -232,8 +232,8 @@ func (a Access) Sees(projectID, tableID uuid.UUID) bool {
 	return !slices.Contains(a.unseen[projectID], tableID)
 }
 
-// SeesEveryTable says whether nothing is unticked for the person in projectID, so the periodic report, its files and the VAT statement are theirs
-// (#106 R7, R12).
+// SeesEveryTable says whether nothing is unticked for the person in projectID, so the VAT statement and the actual-balances check are theirs
+// (#106 R12).
 func (a Access) SeesEveryTable(projectID uuid.UUID) bool { return len(a.unseen[projectID]) == 0 }
 
 // UnseenIn is the tables unticked for the person in projectID, which صلاحياتي shows unticked (#106 D9).

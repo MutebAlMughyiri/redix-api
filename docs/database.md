@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00058, the last to change a table being 00058, a person's request to join a project, 8 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00061, the last to change a table being 00060, one permission per action, 9 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -238,8 +238,8 @@ An item's side of the summary (redix-api #193 R21).
 | AttachFiles | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders `AttachInvoices`, `AttachContractDocuments` and `AddDocuments`, each beside the permission it was held with; kept in the enum only for the History lines that name it, and no row holds it. |
 | ApproveEntries | Approves one entry waiting in one project, or the selected ones; the list, rejecting and the history each need their own (FR-18, redix-api #208 R3). |
 | MoveMoney | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders `RecordRevenue`, `TransferMoney` and `ReconcileAccounts`; kept in the enum only for the History lines that name it, and no row holds it. |
-| SeeReports | «يرى التقارير الدورية»: opens one project's Reports screen, its periodic reports, also needing every table; the other reports each need their own (redix-api #131, #208 R3). |
-| GenerateReports | «إصدار التقارير الدورية»: issues one project's next periodic report, also needing every table; the files need `DownloadReports` (redix-api #131, #208 R3). |
+| SeeReports | «يرى التقارير الدورية»: opens one project's Reports screen, its periodic reports, whichever tables the person sees (findings row 498); the other reports each need their own (redix-api #131, #208 R3). |
+| GenerateReports | «إصدار التقارير الدورية»: issues one project's next periodic report; the files need `DownloadReports` (redix-api #131, #208 R3). |
 | SeeProjectHistory | «يرى سجل المشروع»: reads one project's history, every action in it, each line only for whoever may see its record (UC-069). |
 | ManageProjectFiles | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders the Project files group; kept in the enum only for the History lines that name it, and no row holds it. |
 | SeeSummary | The home summary's figures: surplus, completion, the balances' difference, totals by category (redix-api #208 R3). |

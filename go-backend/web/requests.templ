@@ -46,7 +46,7 @@ templ myPermissionsPage(p page, shown myPermissionsShown) {
 		<fieldset id="myPermissions.permissions" class="permission-ticks">
 			@permissionTickList(p, "myPermissions", shown.shows(p), p.may, readOnlyTick)
 		</fieldset>
-		@tableTicks(p, p.words.Of("permissions.mineTables"), mineTablesHint(p), shown.tables, p.sees, readOnlyTables)
+		@tableTicks(p, p.words.Of("permissions.mineTables"), "", shown.tables, p.sees, readOnlyTables)
 	</div>
 }
 

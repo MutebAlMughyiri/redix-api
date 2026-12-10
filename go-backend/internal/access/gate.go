@@ -81,8 +81,8 @@ func (g *Gate) Changes(permission Permission, next Handler) http.HandlerFunc {
 	})
 }
 
-// Whole lets next answer only someone who sees every table of the route's {projectId}: the periodic report, its files, the contracts' and VAT
-// statements and the actual-balances check are one document for everyone (#106 R7, R12, BRS BR-26); 403 for anyone narrowed.
+// Whole lets next answer only someone who sees every table of the route's {projectId}: the VAT statement and the actual-balances check are one
+// document for everyone (#106 R12, BRS BR-26); 403 for anyone narrowed. The periodic report is not: it asks its permissions alone (findings row 498).
 func Whole(next Handler) Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller Caller) {
 		projectID, _ := uuid.Parse(r.PathValue("projectId"))

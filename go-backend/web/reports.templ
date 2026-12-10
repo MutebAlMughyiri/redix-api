@@ -25,7 +25,7 @@ templ reportsPage(p page, shown reportsShown) {
 				id="reports.issue"
 				class="primary small"
 				type="button"
-				{ gray(p.issueRefusal(shown))... }
+				{ gray(p.refusal(access.GenerateReports))... }
 				hx-get="/tab/reports?asking=issue"
 				hx-target="[id='web.content']"
 			>{ p.words.Of("reports.issue", strconv.FormatInt(shown.next.Number, 10)) }</button>
@@ -45,8 +45,6 @@ templ reportsPage(p page, shown reportsShown) {
 	@refusalLine(p, "reports.refusal", shown.said.refusal)
 	<h3 id="reports.periodicHeading" class="section-title">{ p.words.Of("reports.periodic") }</h3>
 	switch  {
-		case !shown.whole:
-			<p id="reports.periodicNotForYou" class="empty">{ p.words.Of("reports.periodicNotForYou") }</p>
 		case len(shown.issued) == 0:
 			<p id="reports.noneIssued" class="empty">{ p.words.Of("reports.noneIssued") }</p>
 		default:
@@ -316,11 +314,9 @@ templ reportGrid(p page, id string, rows []entries.ReportRow, columns []entries.
 }
 
 // periodicReportPage is a periodic report as the app's screen shows it (UC-053): its number and the day it was issued, its PDF and Excel - gray
-// until they open on the web -, then each section with its lines, a total strong; or that it is for whoever sees every table.
+// until they open on the web -, then each section with its lines, a total strong.
 templ periodicReportPage(p page, shown periodicReportShown) {
 	switch  {
-		case !shown.whole:
-			<p id="periodicReport.notForYou" class="empty">{ p.words.Of("reports.periodicNotForYou") }</p>
 		case !shown.found:
 			<p id="periodicReport.notFound" class="empty">{ p.words.Of("reports.refused") }</p>
 		default:

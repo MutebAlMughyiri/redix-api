@@ -76,20 +76,13 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 type periodicReportShown struct {
 	report   reports.Snapshot
 	found    bool
-	whole    bool
 	location *time.Location
 }
 
 // periodicReportTab is the periodic report ?number= in its tab, as the app's screen shows it (UC-053), through the rule the app's route answers
-// (reports.PeriodicReportOf), for whoever sees every table.
+// (reports.PeriodicReportOf).
 func (s site) periodicReportTab(r *http.Request, p page) (templ.Component, error) {
-	shown := periodicReportShown{whole: p.caller.Access.SeesEveryTable(p.project.ID)}
-	if !shown.whole {
-		return periodicReportPage(p, shown), nil
-	}
-	read := s.Database.Queries()
 	number, _ := strconv.ParseInt(r.URL.Query().Get("number"), 10, 64)
-	report, found, err := reports.PeriodicReportOf(r.Context(), read, p.project.ID, number)
-	shown.report, shown.found, shown.location = report, found, p.location()
-	return periodicReportPage(p, shown), err
+	report, found, err := reports.PeriodicReportOf(r.Context(), s.Database.Queries(), p.project.ID, number)
+	return periodicReportPage(p, periodicReportShown{report: report, found: found, location: p.location()}), err
 }

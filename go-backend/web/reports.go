@@ -18,11 +18,10 @@ import (
 )
 
 // reportsShown is Reports as the app's screen shows it (UC-053): the periodic reports issued, newest first, the number the next one takes and what
-// waits, for whoever sees every table; whether Issue is being asked, and what came of it.
+// waits; whether Issue is being asked, and what came of it.
 type reportsShown struct {
 	issued   []reports.Report
 	next     reports.Next
-	whole    bool
 	asking   bool
 	location *time.Location
 	said     said
@@ -33,22 +32,10 @@ func (s reportsShown) waitingCount() string {
 	return strconv.FormatInt(s.next.Waiting.Count(), 10)
 }
 
-// issueRefusal is why p's caller may not issue the next report, "" while they may: not seeing every table, the project finished, or without
-// GenerateReports, as the app's button and the route's gate say.
-func (p page) issueRefusal(shown reportsShown) string {
-	if !shown.whole {
-		return p.words.Of("reports.periodicNotForYou")
-	}
-	return p.refusal(access.GenerateReports)
-}
-
 // reportsOf is Reports for p's caller, through the rules the app's routes answer (reports.Issued, reports.NextOf). The error is the database's.
 func (s site) reportsOf(ctx context.Context, p page, said said) (reportsShown, error) {
 	read := s.Database.Queries()
-	shown := reportsShown{whole: p.caller.Access.SeesEveryTable(p.project.ID), said: said}
-	if !shown.whole {
-		return shown, nil
-	}
+	shown := reportsShown{said: said}
 	issued, err := reports.Issued(ctx, read, p.project.ID)
 	next, nextErr := reports.NextOf(ctx, read, p.project.ID)
 	shown.issued, shown.next, shown.location = issued, next, p.location()
@@ -61,7 +48,7 @@ func (s site) reportsTab(r *http.Request, p page) (templ.Component, error) {
 	if err != nil {
 		return nil, err
 	}
-	shown.asking = shown.said.asking == "issue" && p.issueRefusal(shown) == ""
+	shown.asking = shown.said.asking == "issue" && p.refusal(access.GenerateReports) == ""
 	return reportsPage(p, shown), nil
 }
 
@@ -76,7 +63,7 @@ func (s site) issueReport(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(access.GenerateReports) || !p.caller.Access.SeesEveryTable(p.project.ID) {
+	if !p.may(access.GenerateReports) {
 		forbidden(w)
 		return
 	}

@@ -320,14 +320,6 @@ func (s site) decideRequest(w http.ResponseWriter, r *http.Request) {
 // sees says whether p's caller sees tableID's entries.
 func (p page) sees(tableID uuid.UUID) bool { return p.caller.Access.Sees(p.project.ID, tableID) }
 
-// mineTablesHint is what My permissions says under its tables: that some are not the caller's, as the app says it, or nothing.
-func mineTablesHint(p page) string {
-	if p.caller.Access.SeesEveryTable(p.project.ID) {
-		return ""
-	}
-	return p.words.Of("reports.periodicNotForYou")
-}
-
 // readOnlyTick and readOnlyTables are what a tick does on My permissions: nothing, it only shows.
 func readOnlyTick(_ access.Permission) templ.Attributes { return templ.Attributes{"disabled": true} }
 
