@@ -137,10 +137,10 @@ ORDER BY join_requests.asked_at;
 -- name: DecideJoinRequest :exec
 UPDATE join_requests SET status = ?, rejection_reason = ? WHERE id = ?;
 
--- name: TableInProject :one
--- Whether a table is the project's.
-SELECT EXISTS (SELECT 1 FROM item_tables JOIN items ON items.id = item_tables.item_id
-    WHERE item_tables.id = sqlc.arg(table_id) AND items.project_id = sqlc.arg(project_id));
+-- name: TablesInProject :many
+-- Those of the tables named, a JSON list of ids, that are the project's.
+SELECT item_tables.id FROM json_each(sqlc.arg(tables)) AS named JOIN item_tables ON item_tables.id = named.value
+    JOIN items ON items.id = item_tables.item_id WHERE items.project_id = sqlc.arg(project_id);
 
 -- name: UntickedTableOf :many
 SELECT * FROM unticked_tables WHERE project_id = ? AND user_id = ? AND table_id = ?;

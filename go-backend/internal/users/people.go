@@ -204,14 +204,12 @@ func (t Ticks) checked(c changes.Change) (Ticks, error) {
 		t.RoleName != "" && !c.Access.Holds(c.ProjectID, access.NameRoles) {
 		return Ticks{}, changes.Refusal{Status: http.StatusForbidden}
 	}
-	for _, tableID := range t.UnseenTableIDs {
-		known, err := isTable(c, tableID)
-		if err != nil {
-			return Ticks{}, err
-		}
-		if !known {
-			return Ticks{}, changes.Refuse(http.StatusBadRequest, "unknownTable")
-		}
+	known, err := areTables(c, t.UnseenTableIDs)
+	if err != nil {
+		return Ticks{}, err
+	}
+	if !known {
+		return Ticks{}, changes.Refuse(http.StatusBadRequest, "unknownTable")
 	}
 	return t, nil
 }

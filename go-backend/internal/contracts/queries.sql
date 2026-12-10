@@ -28,8 +28,10 @@ WHERE entries.project_id = sqlc.arg(project_id) AND entries.kind = 1 AND entries
     AND entries.status IN (1, 2)
 GROUP BY entry_tables.table_id, entries.status;
 
--- name: AttachmentExists :one
-SELECT EXISTS (SELECT 1 FROM attachments WHERE id = sqlc.arg(id) AND project_id = sqlc.arg(project_id));
+-- name: AttachmentsInProject :many
+-- Those of the attachments named, a JSON list of ids, that are the project's.
+SELECT attachments.id FROM json_each(sqlc.arg(attachments)) AS named JOIN attachments ON attachments.id = named.value
+WHERE attachments.project_id = sqlc.arg(project_id);
 
 -- name: DocumentsOfContract :many
 SELECT attachment_id FROM contract_attachments WHERE contract_id = ?;

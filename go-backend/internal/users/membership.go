@@ -13,6 +13,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -91,9 +92,11 @@ func (c change) take(userID uuid.UUID, taking access.Permission) error {
 	return c.endInactive(userID, history.RemoveProject)
 }
 
-// isTable says whether tableID is a table of the change's project (#106, #184).
-func isTable(c changes.Change, tableID uuid.UUID) (bool, error) {
-	return c.Q.TableInProject(c.Ctx, store.TableInProjectParams{TableID: tableID, ProjectID: c.ProjectID})
+// areTables says whether every one of tableIDs is a table of the change's project, asked in one query however many (#106, #184, redix-api
+// #160 B8).
+func areTables(c changes.Change, tableIDs []uuid.UUID) (bool, error) {
+	found, err := c.Q.TablesInProject(c.Ctx, store.TablesInProjectParams{Tables: db.IDList(tableIDs), ProjectID: c.ProjectID})
+	return db.AllFound(tableIDs, found), err
 }
 
 // unsee unticks tableID, a table of the change's project its callers checked, for userID: they no longer see its entries nor count them (#106,
@@ -266,14 +269,12 @@ func SeeTables(c changes.Change, userID uuid.UUID, seen bool, tableIDs []uuid.UU
 	if err := inProject(c, userID); err != nil {
 		return err
 	}
-	for _, tableID := range tableIDs {
-		known, err := isTable(c, tableID)
-		if err != nil {
-			return err
-		}
-		if !known {
-			return changes.NotFound
-		}
+	known, err := areTables(c, tableIDs)
+	if err != nil {
+		return err
+	}
+	if !known {
+		return changes.NotFound
 	}
 	apply := change{c}.unsee
 	if seen {

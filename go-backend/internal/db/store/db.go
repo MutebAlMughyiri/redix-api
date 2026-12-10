@@ -138,9 +138,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.arabicWordStmt, err = db.PrepareContext(ctx, arabicWord); err != nil {
 		return nil, fmt.Errorf("error preparing query ArabicWord: %w", err)
 	}
-	if q.attachmentExistsStmt, err = db.PrepareContext(ctx, attachmentExists); err != nil {
-		return nil, fmt.Errorf("error preparing query AttachmentExists: %w", err)
-	}
 	if q.attachmentOfStmt, err = db.PrepareContext(ctx, attachmentOf); err != nil {
 		return nil, fmt.Errorf("error preparing query AttachmentOf: %w", err)
 	}
@@ -149,6 +146,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.attachmentWithIDStmt, err = db.PrepareContext(ctx, attachmentWithID); err != nil {
 		return nil, fmt.Errorf("error preparing query AttachmentWithID: %w", err)
+	}
+	if q.attachmentsInProjectStmt, err = db.PrepareContext(ctx, attachmentsInProject); err != nil {
+		return nil, fmt.Errorf("error preparing query AttachmentsInProject: %w", err)
 	}
 	if q.balancesOfStmt, err = db.PrepareContext(ctx, balancesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query BalancesOf: %w", err)
@@ -669,11 +669,11 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.tableHasEntriesStmt, err = db.PrepareContext(ctx, tableHasEntries); err != nil {
 		return nil, fmt.Errorf("error preparing query TableHasEntries: %w", err)
 	}
-	if q.tableInProjectStmt, err = db.PrepareContext(ctx, tableInProject); err != nil {
-		return nil, fmt.Errorf("error preparing query TableInProject: %w", err)
-	}
 	if q.tableOfEntryStmt, err = db.PrepareContext(ctx, tableOfEntry); err != nil {
 		return nil, fmt.Errorf("error preparing query TableOfEntry: %w", err)
+	}
+	if q.tablesInProjectStmt, err = db.PrepareContext(ctx, tablesInProject); err != nil {
+		return nil, fmt.Errorf("error preparing query TablesInProject: %w", err)
 	}
 	if q.tablesOfStmt, err = db.PrepareContext(ctx, tablesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query TablesOf: %w", err)
@@ -939,11 +939,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing arabicWordStmt: %w", cerr)
 		}
 	}
-	if q.attachmentExistsStmt != nil {
-		if cerr := q.attachmentExistsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing attachmentExistsStmt: %w", cerr)
-		}
-	}
 	if q.attachmentOfStmt != nil {
 		if cerr := q.attachmentOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing attachmentOfStmt: %w", cerr)
@@ -957,6 +952,11 @@ func (q *Queries) Close() error {
 	if q.attachmentWithIDStmt != nil {
 		if cerr := q.attachmentWithIDStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing attachmentWithIDStmt: %w", cerr)
+		}
+	}
+	if q.attachmentsInProjectStmt != nil {
+		if cerr := q.attachmentsInProjectStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing attachmentsInProjectStmt: %w", cerr)
 		}
 	}
 	if q.balancesOfStmt != nil {
@@ -1824,14 +1824,14 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing tableHasEntriesStmt: %w", cerr)
 		}
 	}
-	if q.tableInProjectStmt != nil {
-		if cerr := q.tableInProjectStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing tableInProjectStmt: %w", cerr)
-		}
-	}
 	if q.tableOfEntryStmt != nil {
 		if cerr := q.tableOfEntryStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing tableOfEntryStmt: %w", cerr)
+		}
+	}
+	if q.tablesInProjectStmt != nil {
+		if cerr := q.tablesInProjectStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing tablesInProjectStmt: %w", cerr)
 		}
 	}
 	if q.tablesOfStmt != nil {
@@ -2026,10 +2026,10 @@ type Queries struct {
 	approvedEntriesByTableStmt          *sql.Stmt
 	approvedTotalsByKindStmt            *sql.Stmt
 	arabicWordStmt                      *sql.Stmt
-	attachmentExistsStmt                *sql.Stmt
 	attachmentOfStmt                    *sql.Stmt
 	attachmentSentStmt                  *sql.Stmt
 	attachmentWithIDStmt                *sql.Stmt
+	attachmentsInProjectStmt            *sql.Stmt
 	balancesOfStmt                      *sql.Stmt
 	blockInstallStmt                    *sql.Stmt
 	categoriesOfStmt                    *sql.Stmt
@@ -2203,8 +2203,8 @@ type Queries struct {
 	suppliersOfEntryStmt                *sql.Stmt
 	tableColumnsOfStmt                  *sql.Stmt
 	tableHasEntriesStmt                 *sql.Stmt
-	tableInProjectStmt                  *sql.Stmt
 	tableOfEntryStmt                    *sql.Stmt
+	tablesInProjectStmt                 *sql.Stmt
 	tablesOfStmt                        *sql.Stmt
 	tablesOfAttachmentStmt              *sql.Stmt
 	takeGoogleCodeStmt                  *sql.Stmt
@@ -2272,10 +2272,10 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		approvedEntriesByTableStmt:          q.approvedEntriesByTableStmt,
 		approvedTotalsByKindStmt:            q.approvedTotalsByKindStmt,
 		arabicWordStmt:                      q.arabicWordStmt,
-		attachmentExistsStmt:                q.attachmentExistsStmt,
 		attachmentOfStmt:                    q.attachmentOfStmt,
 		attachmentSentStmt:                  q.attachmentSentStmt,
 		attachmentWithIDStmt:                q.attachmentWithIDStmt,
+		attachmentsInProjectStmt:            q.attachmentsInProjectStmt,
 		balancesOfStmt:                      q.balancesOfStmt,
 		blockInstallStmt:                    q.blockInstallStmt,
 		categoriesOfStmt:                    q.categoriesOfStmt,
@@ -2449,8 +2449,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		suppliersOfEntryStmt:                q.suppliersOfEntryStmt,
 		tableColumnsOfStmt:                  q.tableColumnsOfStmt,
 		tableHasEntriesStmt:                 q.tableHasEntriesStmt,
-		tableInProjectStmt:                  q.tableInProjectStmt,
 		tableOfEntryStmt:                    q.tableOfEntryStmt,
+		tablesInProjectStmt:                 q.tablesInProjectStmt,
 		tablesOfStmt:                        q.tablesOfStmt,
 		tablesOfAttachmentStmt:              q.tablesOfAttachmentStmt,
 		takeGoogleCodeStmt:                  q.takeGoogleCodeStmt,

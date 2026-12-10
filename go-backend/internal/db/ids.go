@@ -4,6 +4,8 @@
 package db
 
 import (
+	"slices"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/google/uuid"
 )
@@ -21,4 +23,10 @@ func IDList(ids []uuid.UUID) string {
 	}
 	named, _ := encode.JSON(listed)
 	return string(named)
+}
+
+// AllFound is whether every one of ids is among found, the rows a query through IDList read: one query asks whether many ids are a project's
+// (redix-api #160 B8).
+func AllFound(ids, found []uuid.UUID) bool {
+	return !slices.ContainsFunc(ids, func(id uuid.UUID) bool { return !slices.Contains(found, id) })
 }

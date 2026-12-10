@@ -949,22 +949,6 @@ func (q *Queries) ArabicWord(ctx context.Context, key string) (string, error) {
 	return value, err
 }
 
-const attachmentExists = `-- name: AttachmentExists :one
-SELECT EXISTS (SELECT 1 FROM attachments WHERE id = ?1 AND project_id = ?2)
-`
-
-type AttachmentExistsParams struct {
-	ID        uuid.UUID
-	ProjectID uuid.UUID
-}
-
-func (q *Queries) AttachmentExists(ctx context.Context, arg AttachmentExistsParams) (bool, error) {
-	row := q.queryRow(ctx, q.attachmentExistsStmt, attachmentExists, arg.ID, arg.ProjectID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const attachmentOf = `-- name: AttachmentOf :one
 SELECT id, project_id, storage_path, file_name, content_type, size_bytes, sha256, uploaded_by_user_id, uploaded_at FROM attachments WHERE id = ?1 AND project_id = ?2
 `
@@ -1058,6 +1042,40 @@ func (q *Queries) AttachmentWithID(ctx context.Context, id uuid.UUID) (Attachmen
 		&i.UploadedAt,
 	)
 	return i, err
+}
+
+const attachmentsInProject = `-- name: AttachmentsInProject :many
+SELECT attachments.id FROM json_each(?1) AS named JOIN attachments ON attachments.id = named.value
+WHERE attachments.project_id = ?2
+`
+
+type AttachmentsInProjectParams struct {
+	Attachments interface{}
+	ProjectID   uuid.UUID
+}
+
+// Those of the attachments named, a JSON list of ids, that are the project's.
+func (q *Queries) AttachmentsInProject(ctx context.Context, arg AttachmentsInProjectParams) ([]uuid.UUID, error) {
+	rows, err := q.query(ctx, q.attachmentsInProjectStmt, attachmentsInProject, arg.Attachments, arg.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const balancesOf = `-- name: BalancesOf :many
@@ -5216,24 +5234,6 @@ func (q *Queries) TableHasEntries(ctx context.Context, tableID uuid.UUID) (bool,
 	return exists, err
 }
 
-const tableInProject = `-- name: TableInProject :one
-SELECT EXISTS (SELECT 1 FROM item_tables JOIN items ON items.id = item_tables.item_id
-    WHERE item_tables.id = ?1 AND items.project_id = ?2)
-`
-
-type TableInProjectParams struct {
-	TableID   uuid.UUID
-	ProjectID uuid.UUID
-}
-
-// Whether a table is the project's.
-func (q *Queries) TableInProject(ctx context.Context, arg TableInProjectParams) (bool, error) {
-	row := q.queryRow(ctx, q.tableInProjectStmt, tableInProject, arg.TableID, arg.ProjectID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const tableOfEntry = `-- name: TableOfEntry :one
 SELECT table_id FROM entry_tables WHERE entry_id = ?1
 `
@@ -5243,6 +5243,40 @@ func (q *Queries) TableOfEntry(ctx context.Context, entryID uuid.UUID) (uuid.UUI
 	var table_id uuid.UUID
 	err := row.Scan(&table_id)
 	return table_id, err
+}
+
+const tablesInProject = `-- name: TablesInProject :many
+SELECT item_tables.id FROM json_each(?1) AS named JOIN item_tables ON item_tables.id = named.value
+    JOIN items ON items.id = item_tables.item_id WHERE items.project_id = ?2
+`
+
+type TablesInProjectParams struct {
+	Tables    interface{}
+	ProjectID uuid.UUID
+}
+
+// Those of the tables named, a JSON list of ids, that are the project's.
+func (q *Queries) TablesInProject(ctx context.Context, arg TablesInProjectParams) ([]uuid.UUID, error) {
+	rows, err := q.query(ctx, q.tablesInProjectStmt, tablesInProject, arg.Tables, arg.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const tablesOf = `-- name: TablesOf :many

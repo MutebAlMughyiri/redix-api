@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
@@ -129,11 +130,9 @@ func refusalOfItem(c changes.Change, itemID uuid.UUID) error {
 
 // refusalOfDocuments is unknownAttachment for a document that is no file of the project.
 func refusalOfDocuments(c changes.Change, attachmentIDs []uuid.UUID) error {
-	for _, id := range attachmentIDs {
-		kept, err := c.Q.AttachmentExists(c.Ctx, store.AttachmentExistsParams{ID: id, ProjectID: c.ProjectID})
-		if err != nil || !kept {
-			return orRefused(err, "unknownAttachment")
-		}
+	kept, err := c.Q.AttachmentsInProject(c.Ctx, store.AttachmentsInProjectParams{Attachments: db.IDList(attachmentIDs), ProjectID: c.ProjectID})
+	if err != nil || !db.AllFound(attachmentIDs, kept) {
+		return orRefused(err, "unknownAttachment")
 	}
 	return nil
 }
