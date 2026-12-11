@@ -84,7 +84,7 @@ done
 for key in REDIX_Email__RelayLogin REDIX_Email__RelayKey; do
   [[ -n $(setting prod "$key") ]] || stop "$key is not set for prod: the mail leaves through Resend's relay (step 7)"
 done
-# The mail leaves under production's name, whichever instance sends it.
+# Postfix and OpenDKIM work under production's name; qa and dev send under their own, which Resend's relay signs (step 7).
 domain=$(setting prod REDIX_Domain)
 readonly domain
 
@@ -202,10 +202,10 @@ fi
 say "10. The DNS records: each instance's name (R25), the mail's (R13), and this server's reverse DNS, set in the company's panel"
 for instance in "${instances[@]}"; do
   printf '%s.  A  %s\n' "$(setting "$instance" REDIX_Domain)" "$(hostname -I | awk '{print $1}')"
+  printf '_dmarc.%s.  TXT  "v=DMARC1; p=quarantine"\n' "$(setting "$instance" REDIX_Domain)"
 done
 cat <<EOF
 $(hostname -I | awk '{print $1}')  PTR  $domain.
 $domain.         TXT  "v=spf1 a:$domain include:_spf.mx.cloudflare.net -all"
-_dmarc.$domain.  TXT  "v=DMARC1; p=quarantine"
 EOF
 cat "$keys/redix.txt"
