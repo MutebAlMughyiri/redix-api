@@ -284,8 +284,8 @@ templ accountWho(p page, outOfBand bool) {
 }
 
 // signInForm is the sign-in, in the content area: what the app's sign-in has - the email or mobile a code is sent for, and Google beside it for a
-// day the mail is down (redix-api #190 R1, R16, R20) - with the language at its foot, since Settings cannot be reached before signing in (#161 R2, R12, R19). message is the word key of a refusal, or
-// "".
+// day the mail is down (redix-api #190 R1, R16, R20) - with the language at its foot, since Settings cannot be reached before signing in (#161 R2, R12, R19). No
+// REDIX heading: the frame's bar already names it beside the logo (the owner, 11 Dec 2026). message is the word key of a refusal, or "".
 templ signInForm(p page, message string, login string) {
 	<div class="signin">
 		<form
@@ -296,7 +296,6 @@ templ signInForm(p page, message string, login string) {
 			data-no-connection={ p.words.Of("signIn.noConnection") }
 			hx-on::send-error={ templ.JSUnsafeFuncCall(sayNoConnection) }
 		>
-			<h1 id="signIn.title">{ p.words.Of("app.title") }</h1>
 			<p id="signIn.hint" class="hint">{ p.words.Of("signIn.hint") }</p>
 			<div class="field">
 				<label id="signIn.login.label" for="signIn.login">{ p.words.Of("signIn.emailOrMobile") }</label>
