@@ -71,6 +71,10 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	if err != nil {
 		return err
 	}
+	paging, err := config.PagingOf(ctx, database)
+	if err != nil {
+		return err
+	}
 	now := clock.System{}
 	if err := auth.SeedAdmin(ctx, database, settings.AdminEmail, moment.Of(now.Now())); err != nil {
 		return err
@@ -79,7 +83,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 		Database: database, Clock: now, SigningKey: settings.SigningKey, Sender: email.SenderOf(settings.ResendKey, settings.EmailFrom, settings.EmailFolder),
 		Mails: email.Mails{SignIn: email.Kind{Arabic: settings.SignInTemplateArabic, English: settings.SignInTemplateEnglish},
 			Confirm: email.Kind{Arabic: settings.ConfirmTemplateArabic, English: settings.ConfirmTemplateEnglish}},
-		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, WebFolder: settings.WebFolder,
+		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, WebFolder: settings.WebFolder, Paging: paging,
 		AttachmentsFolder: settings.AttachmentsFolder, TypstPath: settings.TypstPath, Documented: settings.Documented, Log: logger,
 		Google: auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, logger),
 	})

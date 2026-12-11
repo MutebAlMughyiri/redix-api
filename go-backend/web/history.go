@@ -30,29 +30,29 @@ type historyRow struct {
 }
 
 // history is a page of one of the project's histories as the app's history screens show it (redix-api #167, #168): its name - its tab's and the
-// prefix of its ids -, its rows, the query that chose them, the people to narrow it by, where its next page is asked, and the project's time
-// zone its times are told in. Every history page is drawn from it.
+// prefix of its ids -, its rows, the query that chose them, the people to narrow it by, where its next page is asked, how many rows a full page
+// holds, the config value pageSize (redix-api #212 R7), and the project's time zone its times are told in. Every history page is drawn from it.
 type history struct {
 	name     string
 	rows     []historyRow
 	query    url.Values
 	members  []store.MembersRow
 	next     string
-	full     bool
+	pageSize int
 	location *time.Location
 }
 
-// historyOf is a history page named name, its next page asked at next, for query: the project's members and time zone, its rows to come. The
-// error is the database's.
+// historyOf is a history page named name, its next page asked at next, for query: the project's members, its page size and time zone, its rows
+// to come. The error is the database's.
 func (s site) historyOf(ctx context.Context, p page, name, next string, query url.Values) (history, error) {
 	read := s.Database.Queries()
 	members, err := read.Members(ctx, p.project.ID)
-	return history{name: name, query: query, members: members, next: next, location: p.location()}, err
+	return history{name: name, query: query, members: members, next: next, pageSize: s.Paging.Size, location: p.location()}, err
 }
 
 // more is where the page after this one is asked when this one is full - the same filters, after its last line -; "" when it is the last.
 func (h history) more() string {
-	if !h.full || len(h.rows) == 0 {
+	if len(h.rows) != h.pageSize {
 		return ""
 	}
 	next := url.Values{}
@@ -133,11 +133,10 @@ func (s site) approvalHistoryOf(ctx context.Context, p page, query url.Values) (
 	if err != nil {
 		return history{}, err
 	}
-	lines, err := entries.ApprovalHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
+	lines, err := entries.ApprovalHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query, s.Paging.Size)
 	if err != nil {
 		return history{}, err
 	}
-	shown.full = len(lines) == entries.PageSize
 	for _, line := range lines {
 		key := "history.entryApproved"
 		if line.Kind.Name() == "rejected" {
@@ -157,11 +156,10 @@ func (s site) accountHistoryOf(ctx context.Context, p page, query url.Values) (h
 	if err != nil {
 		return history{}, err
 	}
-	lines, err := entries.AccountHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
+	lines, err := entries.AccountHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query, s.Paging.Size)
 	if _, isRefusal := errors.AsType[changes.Refusal](err); !isRefusal && err != nil {
 		return history{}, err
 	}
-	shown.full = len(lines) == entries.PageSize
 	for _, line := range lines {
 		kind := line.Kind.Name()
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: kind, what: p.words.Of("history."+kind, accountLineValues(p, line)...),
@@ -208,11 +206,10 @@ func (s site) projectHistoryOf(ctx context.Context, p page, query url.Values) (h
 	if err != nil {
 		return history{}, err
 	}
-	lines, err := entries.ProjectHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
+	lines, err := entries.ProjectHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query, s.Paging.Size)
 	if err != nil {
 		return history{}, err
 	}
-	shown.full = len(lines) == entries.PageSize
 	for _, line := range lines {
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: line.Action.Name(), what: projectLineText(p, line, shown.location),
 			who: shown.when(p, line.By, false, line.At)})
@@ -249,9 +246,8 @@ func projectLineText(p page, line entries.ProjectLine, location *time.Location) 
 // login, whoever wrote it, in the project's time when one is chosen, Riyadh's otherwise. The error is the database's.
 func (s site) myHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
 	read := s.Database.Queries()
-	shown := history{name: "myHistory", query: query, next: "/my-history", location: p.location()}
-	lines, linesErr := entries.MyHistoryOf(ctx, read, p.caller, query)
-	shown.full = len(lines) == entries.PageSize
+	shown := history{name: "myHistory", query: query, next: "/my-history", pageSize: s.Paging.Size, location: p.location()}
+	lines, linesErr := entries.MyHistoryOf(ctx, read, p.caller, query, s.Paging.Size)
 	for _, line := range lines {
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: line.Kind.Name(), what: parts(p.words.Of("history.login."+line.Kind.Name()), line.About),
 			who: shown.when(p, line.By, false, line.At)})

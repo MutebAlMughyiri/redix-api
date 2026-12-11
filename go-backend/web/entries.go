@@ -17,10 +17,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 )
 
-// entriesShown is how many entries a page of the list holds; Show more adds as many again, as the app's list pages (redix-app #105). A
-// computer's screen holds more rows than a phone's ten.
-const entriesShown = 30
-
 // entryKinds and entryStatuses are the kinds and statuses the list's filters offer, by the names the API knows them, with their words, as the
 // app's chips name them (redix-app #104).
 var (
@@ -33,11 +29,18 @@ var (
 // the API, a page at a time; the project list while the caller chooses a project. The error is the database's.
 func (s site) entriesTab(r *http.Request, p page) (templ.Component, error) {
 	query := r.URL.Query()
-	rows, err := entries.Listed(r.Context(), s.Database.Queries(), p.project.ID, p.caller, query, entriesShown+1)
+	shown, more, err := s.entriesPageOf(r, p)
 	if err != nil {
 		return nil, err
 	}
-	return entriesList(p, query, rows[:min(len(rows), entriesShown)], len(rows) > entriesShown), nil
+	return entriesList(p, query, shown, more), nil
+}
+
+// entriesPageOf is a page of the entries r's query asks, as many as the config value pageSize says (redix-api #212 R4, R7), and whether more
+// follow it: one more is read to know. The error is a refusal for a before the project does not hold, or the database's.
+func (s site) entriesPageOf(r *http.Request, p page) ([]entries.Row, bool, error) {
+	rows, err := entries.Listed(r.Context(), s.Database.Queries(), p.project.ID, p.caller, r.URL.Query(), s.Paging.Size+1)
+	return rows[:min(len(rows), s.Paging.Size)], len(rows) > s.Paging.Size, err
 }
 
 // entriesMore is Show more's answer (findings row 383): the page after the entry its before names, as the list's filters keep them, added under
@@ -51,7 +54,7 @@ func (s site) entriesMore(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	rows, err := entries.Listed(r.Context(), s.Database.Queries(), p.project.ID, p.caller, r.URL.Query(), entriesShown+1)
+	shown, more, err := s.entriesPageOf(r, p)
 	var refused changes.Refusal
 	switch {
 	case errors.As(err, &refused):
@@ -61,8 +64,7 @@ func (s site) entriesMore(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 		return
 	}
-	shown := rows[:min(len(rows), entriesShown)]
-	draw(w, r, http.StatusOK, entriesPage(p, shown), entriesMoreButton(p, shown, len(rows) > entriesShown, true))
+	draw(w, r, http.StatusOK, entriesPage(p, shown), entriesMoreButton(p, shown, more, true))
 }
 
 // entriesCount is the line under Entries' filters, «عدد القيود: 12 من 48»: the entries the search keeps of those the person sees, asked on its

@@ -7307,7 +7307,7 @@
     },
     "/projects/{projectId}/entries": {
       "get": {
-        "description": "Lists the project's entries the caller may see, newest first. text, from, to and number narrow it and mine keeps the caller's own; take keeps that many, after the entry before names, and attachable keeps those a file can still go on.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry, SeeOthersEntries.",
+        "description": "Lists the project's entries the caller may see, newest first, a page at a time. text, from, to and number narrow it and mine keeps the caller's own; take keeps that many, the config value pageSize when it is not sent and pageMost at most, after the entry before names, and attachable keeps those a file can still go on.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry, SeeOthersEntries.",
         "parameters": [
           {
             "in": "path",
@@ -7362,14 +7362,14 @@
           },
           {
             "in": "query",
-            "name": "take",
+            "name": "before",
             "schema": {
               "type": "string"
             }
           },
           {
             "in": "query",
-            "name": "before",
+            "name": "take",
             "schema": {
               "type": "string"
             }
@@ -7445,7 +7445,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Lists the project's entries the caller may see, newest first.",
+        "summary": "Lists the project's entries the caller may see, newest first, a page at a time.",
         "tags": [
           "entries"
         ]
@@ -7703,71 +7703,6 @@
           }
         },
         "summary": "Counts the entries the caller sees, and how many of them a search keeps, with the search parameters the list takes.",
-        "tags": [
-          "entries"
-        ]
-      }
-    },
-    "/projects/{projectId}/entries/mine": {
-      "get": {
-        "description": "Lists the caller's own entries and where each stands, newest first.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry, SeeOthersEntries.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/entries.Row"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: notYourEntry."
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused: entryApproved, entryWaitingForDecision."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "Lists the caller's own entries and where each stands, newest first.",
         "tags": [
           "entries"
         ]

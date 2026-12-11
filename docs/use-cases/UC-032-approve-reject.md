@@ -48,5 +48,5 @@ The web's Approvals is the app's screen in the shell, its side-menu item left ou
 | Approvals is left out for whoever may not approve, and its actions refused (REDIX rule of 7 Nov) | `web.page.offers`, `web.actionNeeds` | - |
 | A failing database answers 500 and keeps nothing | `changes.Writer.Run` | - |
 | The approval history tells each decision as the app's line does - what on which entry, a rejection's reason, who and when in the project's time - searched and narrowed by kind and person (the owner, 12 Nov 2026) | `entries.ApprovalHistoryOf` | `redixweb.ApprovalsTest.theApprovalHistoryTellsWhatWasApprovedAndByWhom` |
-| Show more adds the next page after the last line | `entries.PageSize`, `web.approvalHistory.more` | - |
+| Show more adds the next page after the last line | `web.history.more`, by `pageSize` (UC-070) | - |
 | The history is left out for whoever may not approve; a failing database answers 500 | `web.page.offers` | - |

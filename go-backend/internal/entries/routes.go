@@ -7,11 +7,11 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
@@ -26,13 +26,14 @@ import (
 type Routes struct {
 	database db.DB
 	writer   changes.Writer
+	paging   config.Paging
 }
 
 // Map routes the ledger, each action for whoever holds its own permission (redix-api #208 R3). Recording and changing an entry ask only that the
 // caller reads the project, since its kind says which of RecordEntries and RecordRevenue it needs; deleting follows the entry, DeleteEntries
 // before approval and RemoveApprovedEntries after it (redix-api #119).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, paging config.Paging) {
+	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, paging: paging}
 	const project = "/projects/{projectId:guid}"
 	reads := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ReadProject, handler) }
 	// Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.
@@ -75,12 +76,11 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", project+"/entries/{entryId:guid}", reads(s.read))
 	// Reads one entry as the lists of entries show it.
 	router.Handle("GET", project+"/entries/{entryId:guid}/row", reads(s.row))
-	// Lists the caller's own entries and where each stands, newest first.
-	router.Handle("GET", project+"/entries/mine", reads(s.mine))
 	// Counts the entries the caller sees, and how many of them a search keeps, with the search parameters the list takes.
 	router.Handle("GET", project+"/entries/count", reads(s.count))
-	// Lists the project's entries the caller may see, newest first. text, from, to and number narrow it and mine keeps the caller's own; take keeps
-	// that many, after the entry before names, and attachable keeps those a file can still go on.
+	// Lists the project's entries the caller may see, newest first, a page at a time. text, from, to and number narrow it and mine keeps the caller's
+	// own; take keeps that many, the config value pageSize when it is not sent and pageMost at most, after the entry before names, and attachable keeps
+	// those a file can still go on.
 	router.Handle("GET", project+"/entries", reads(s.list))
 	// Sends a draft or a rejected entry for approval, and answers it.
 	router.Handle("POST", project+"/entries/{entryId:guid}/submit", gate.Changes(access.SendEntries, s.submit))
@@ -196,12 +196,6 @@ func (s Routes) reject(w http.ResponseWriter, r *http.Request, caller access.Cal
 	s.writer.Done(w, r, caller, func(c changes.Change) error { return Reject(c, caller, entryID, typed.Reason) })
 }
 
-// mine is where the caller's own entries stand, newest first (UC-030).
-func (s Routes) mine(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := rowsOf(r.Context(), s.database.Queries(), first(web.ID(r, "projectId")), caller, func(entry store.Entry, _ facts) bool { return entry.CreatedByUserID == caller.UserID }, everyRow, 0)
-	s.answer(w, r, views, err)
-}
-
 // row is one entry as the lists show it (findings row 201): 404 for one the caller does not see (BR-31, BR-42), or none.
 func (s Routes) row(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	view, found, err := RowOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, web.ID(r, "entryId"))
@@ -217,20 +211,20 @@ func (s Routes) row(w http.ResponseWriter, r *http.Request, caller access.Caller
 }
 
 // list is the entries of the project the caller may see, newest first (the owner, 8 Nov 2026), those a search keeps when anything narrows them
-// (redix-app #104), the newest take of them when take is above 0 (redix-app #105), after the entry before names when it names one (findings row
-// 383), and with attachable only those a shared file can go on (redix-app #115 D6); unknownEntry (400) for a before the project does not hold.
+// (redix-app #104), a page of them, as many as take asks as config.Paging.TakeOf bounds it (redix-app #105, redix-api #212 R1, R2, R6), after the
+// entry before names when it names one (findings row 383), and with attachable only those a shared file can go on (redix-app #115 D6);
+// unknownEntry (400) for a before the project does not hold.
 func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	query := r.URL.Query()
 	search := searchOf(query)
 	attachableOnly := strings.EqualFold(query.Get("attachable"), "true")
-	take, _ := strconv.Atoi(query.Get("take"))
 	start, err := startOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), query)
 	if err != nil {
 		s.answer(w, r, nil, err)
 		return
 	}
 	kept, err := rowsOf(r.Context(), s.database.Queries(), start, caller, func(entry store.Entry, _ facts) bool { return !attachableOnly || attachableBy(entry, caller) }, search.keeps,
-		max(take, 0))
+		s.paging.TakeOf(query))
 	web.Reply(w, r, kept, err)
 }
 
@@ -311,14 +305,14 @@ func (s Routes) sightTables(w http.ResponseWriter, r *http.Request, caller acces
 // projectHistory is a page of «سجل المشروع» (UC-069 R1-R5): every action in the project, one line per request, newest first, each only for
 // someone who may see its record; area keeps one kind of record, any other text every kind.
 func (s Routes) projectHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	lines, err := ProjectHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
+	lines, err := ProjectHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query(), s.paging.Size)
 	web.Reply(w, r, lines, err)
 }
 
 // myHistory is a page of «سجلي» (UC-069 R6): every line of the caller's own login, whoever wrote it, newest first; what a change set shows
 // only as the name, mobile and email it gave, never a code or a token. area keeps one kind, any other text every kind.
 func (s Routes) myHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	lines, err := MyHistoryOf(r.Context(), s.database.Queries(), caller, r.URL.Query())
+	lines, err := MyHistoryOf(r.Context(), s.database.Queries(), caller, r.URL.Query(), s.paging.Size)
 	web.Reply(w, r, lines, err)
 }
 
@@ -326,7 +320,7 @@ func (s Routes) myHistory(w http.ResponseWriter, r *http.Request, caller access.
 // deleted, a custodian changed, transfers, entries once approved or reversed, and checks; account keeps one account's lines, unknownAccount (400)
 // for one not in the project.
 func (s Routes) accountHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	lines, err := AccountHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
+	lines, err := AccountHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query(), s.paging.Size)
 	if changes.Answered(w, r, err) {
 		return
 	}
@@ -336,7 +330,7 @@ func (s Routes) accountHistory(w http.ResponseWriter, r *http.Request, caller ac
 // approvalHistory is a page of the project's approval history (ApprovalHistory, the owner 12 Nov 2026): every entry approved or rejected, by whom and
 // when, a rejection with its reason; kind keeps the decisions on entries of one kind, any other text every kind.
 func (s Routes) approvalHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	lines, err := ApprovalHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query())
+	lines, err := ApprovalHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query(), s.paging.Size)
 	web.Reply(w, r, lines, err)
 }
 

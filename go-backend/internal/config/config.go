@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
@@ -103,6 +104,39 @@ func FileLimitsOf(ctx context.Context, q *store.Queries) (FileLimits, error) {
 	picture, pictureErr := wholeOf(rows, pictureLimit)
 	file, fileErr := wholeOf(rows, fileLimit)
 	return FileLimits{Picture: picture, Any: file}, errors.Join(pictureErr, fileErr)
+}
+
+// The keys of how many rows a page of the entries or of a history holds when none is asked, and the most one read of the entries may ask (the
+// owner, 11 Dec 2026, redix-api #212 R5, R6).
+const (
+	pageSize = "pageSize"
+	pageMost = "pageMost"
+)
+
+// Paging is how many rows a page holds when none is asked, Size, and the most a read of the entries may ask, Most (redix-api #212).
+type Paging struct{ Size, Most int }
+
+// PagingOf is the paging the database's config values name, read once as the server starts, as RequestSize is, so no page reads it again and a
+// change holds from the instance's next start (redix-api #212 D3); a value missing or that is no whole number above 0 stops the server there,
+// naming its key.
+func PagingOf(ctx context.Context, database db.DB) (Paging, error) {
+	rows, err := database.Queries().Values(ctx)
+	if err != nil {
+		return Paging{}, err
+	}
+	size, sizeErr := wholeOf(rows, pageSize)
+	most, mostErr := wholeOf(rows, pageMost)
+	return Paging{Size: int(size), Most: int(most)}, errors.Join(sizeErr, mostErr)
+}
+
+// TakeOf is how many rows a read of the entries takes for query: its take when that is a whole number above 0, Size when not, and Most at most,
+// so no read answers every entry at once (redix-api #212 R2, R6).
+func (p Paging) TakeOf(query url.Values) int {
+	take, err := strconv.Atoi(query.Get("take"))
+	if err != nil || take <= 0 {
+		take = p.Size
+	}
+	return min(take, p.Most)
 }
 
 // Megabytes is a limit of bytes as the words say it, in megabytes of a million bytes: «25», or «2.5» for a part of one.

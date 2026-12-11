@@ -32,7 +32,7 @@ func Map(router *web.Router, gate *access.Gate) {
 		project := "/projects/" + web.ID(r, "projectId").String()
 		lists := map[string]json.RawMessage{}
 		for _, address := range []string{"/categories/offered?itemType=expenses", "/entry-tables", "/columns", "/suppliers", "/suppliers/search?text=",
-			"/contracts", "/accounts", "/accounts/offered", "/payment-methods", "/payment-methods/offered", "/entries/mine"} {
+			"/contracts", "/accounts", "/accounts/offered", "/payment-methods", "/payment-methods/offered"} {
 			answer, status := read(router, r, project+address)
 			if status == http.StatusForbidden {
 				continue

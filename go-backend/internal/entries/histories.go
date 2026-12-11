@@ -27,9 +27,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// PageSize is how many lines a page of a history holds (HistoryPage.Size): a full page is where the web's Show more asks for the next.
-const PageSize = 50
-
 // The history screens beside one another (redix-app #101): the accounts' and the approvals', each read from the History table by
 // its project alone (D11), newest first and a page at a time.
 
@@ -60,10 +57,10 @@ func recordList(records [][2]string) string {
 	return string(named)
 }
 
-// page is a page of a history screen: its lines read newest first a batch at a time, after the line before (0 for the
-// newest), linesOf keeping the ones the screen shows and making them; only those the person by wrote when one is named (UC-069 R5) and, once
-// something was typed, only those that hold it, until the page is full or the lines run out (#87).
-func page[T historyLine](query url.Values, read historyLines, linesOf func(batch []store.History) ([]T, error)) ([]T, error) {
+// page is a page of a history screen, size lines, the config value pageSize (redix-api #212 R1, R7): its lines read newest first a batch at a
+// time, after the line before (0 for the newest), linesOf keeping the ones the screen shows and making them; only those the person by wrote when
+// one is named (UC-069 R5) and, once something was typed, only those that hold it, until the page is full or the lines run out (#87).
+func page[T historyLine](size int, query url.Values, read historyLines, linesOf func(batch []store.History) ([]T, error)) ([]T, error) {
 	by, _ := uuid.Parse(query.Get("by"))
 	before, _ := strconv.ParseInt(query.Get("before"), 10, 64)
 	if before <= 0 {
@@ -71,7 +68,7 @@ func page[T historyLine](query url.Values, read historyLines, linesOf func(batch
 	}
 	text := query.Get("text")
 	var lines []T
-	for take := int64(PageSize); ; take = min(2*take, historyBatch) {
+	for take := int64(size); ; take = min(2*take, historyBatch) {
 		batch, err := read(before, take)
 		if err != nil || len(batch) == 0 {
 			return lines, err
@@ -89,7 +86,7 @@ func page[T historyLine](query url.Values, read historyLines, linesOf func(batch
 				continue
 			}
 			lines = append(lines, line)
-			if len(lines) == PageSize {
+			if len(lines) == size {
 				return lines, nil
 			}
 		}
@@ -164,9 +161,9 @@ func (l AccountLine) holds(text string) bool {
 }
 
 // AccountHistoryOf is a page of projectID's account history as caller sees it, as accountHistory answers it, paged and narrowed by query's
-// account, by, before and text: the rule both doors call, the app's route and the web's (redix-api #168). unknownAccount (400) for an account
-// not in the project; otherwise the error is the database's.
-func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) ([]AccountLine, error) {
+// account, by, before and text, pageSize lines: the rule both doors call, the app's route and the web's (redix-api #168, #212). unknownAccount
+// (400) for an account not in the project; otherwise the error is the database's.
+func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values, pageSize int) ([]AccountLine, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID}
 	accountID, _ := uuid.Parse(query.Get("account"))
 	accounts, err := c.Q.AccountsOf(c.Ctx, c.ProjectID)
@@ -218,7 +215,7 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 		return row.RecordID == accountID || (isTransfer && (transfer.FromAccountID == accountID || transfer.ToAccountID == accountID)) ||
 			(isEntry && known.accountOf[entry.ID] == accountID) || slices.Contains(checks[row.RecordID], accountID)
 	}
-	return page(query, projectLines(c), eachAbout(c, known, seenOf, keep, func(row store.History) AccountLine {
+	return page(pageSize, query, projectLines(c), eachAbout(c, known, seenOf, keep, func(row store.History) AccountLine {
 		line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], EntryKind: kindOf(ledger.Purchase)}
 		switch row.TableName {
 		case "Accounts":
@@ -270,8 +267,9 @@ func (l ApprovalLine) holds(text string) bool {
 }
 
 // ApprovalHistoryOf is a page of projectID's approval history as caller sees it, as approvalHistory answers it, paged and narrowed by query's
-// kind, by, before and text: the rule both doors call, the app's route and the web's (redix-api #167). The error is the database's.
-func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) ([]ApprovalLine, error) {
+// kind, by, before and text, pageSize lines: the rule both doors call, the app's route and the web's (redix-api #167, #212). The error is the
+// database's.
+func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values, pageSize int) ([]ApprovalLine, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access}
 	chosen, chosenErr := ledger.Kinds.Parse(query.Get("kind"))
 	known, err := namesOf(c)
@@ -294,7 +292,7 @@ func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.
 		_, decided := entryOf[row.RecordID]
 		return decided && row.TableName == "Entries" && (row.Action == "Approve" || row.Action == "Reject")
 	}
-	return page(query, projectLines(c), eachAbout(c, known, decidedOf, keep, func(row store.History) ApprovalLine {
+	return page(pageSize, query, projectLines(c), eachAbout(c, known, decidedOf, keep, func(row store.History) ApprovalLine {
 		entry := entryOf[row.RecordID]
 		line := ApprovalLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], Kind: named{0, approvalKinds}, Table: known.tableNameOf(entry),
 			Party: known.supplierOf(entry).Name, Amount: entry.Amount}

@@ -364,15 +364,15 @@ func (l ProjectLine) holds(text string) bool {
 }
 
 // ProjectHistoryOf is a page of projectID's «سجل المشروع» as caller may see it, as projectHistory answers it, paged and narrowed by query's area,
-// by, before and text: the rule both doors call, the app's route and the web's (redix-api #172). The error is the database's.
-func ProjectHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) ([]ProjectLine, error) {
+// by, before and text, pageSize lines: the rule both doors call, the app's route and the web's (redix-api #172, #212). The error is the database's.
+func ProjectHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values, pageSize int) ([]ProjectLine, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID}
 	area, areaErr := areas.Parse(query.Get("area"))
 	known, err := namesOf(c)
 	if err != nil {
 		return nil, err
 	}
-	return page(query, wholeRequests(c, projectLines(c)), func(batch []store.History) ([]ProjectLine, error) {
+	return page(pageSize, query, wholeRequests(c, projectLines(c)), func(batch []store.History) ([]ProjectLine, error) {
 		rows, err := shownOf(c, batch)
 		if err != nil {
 			return nil, err
@@ -452,12 +452,15 @@ func shownOf(c changes.Change, batch []store.History) ([]store.History, error) {
 	return slices.DeleteFunc(shown(append(newer, batch...)), func(row store.History) bool { return !inBatch[row.ID] }), nil
 }
 
-// restOfRequest is the lines of row's request beyond it, the newer ones when newer and the older ones otherwise, read until the request ends: a
-// page's worth first, since most requests write a few lines, then twice as many each time, as a page reads its batches (#87).
+// requestBatch is how many lines restOfRequest reads first: most requests write a few.
+const requestBatch = 50
+
+// restOfRequest is the lines of row's request beyond it, the newer ones when newer and the older ones otherwise, read until the request ends:
+// requestBatch first, then twice as many each time, as a page reads its batches (#87).
 func restOfRequest(c changes.Change, row store.History, newer bool) ([]store.History, error) {
 	request := requestOf(row)
 	var rest []store.History
-	for from, take := row.ID, int64(PageSize); ; take = min(2*take, historyBatch) {
+	for from, take := row.ID, int64(requestBatch); ; take = min(2*take, historyBatch) {
 		var lines []store.History
 		var err error
 		if newer {
@@ -567,9 +570,9 @@ func peopleNames(ctx context.Context, q *store.Queries) (map[uuid.UUID]string, e
 	return names, err
 }
 
-// MyHistoryOf is a page of caller's «سجلي», as myHistory answers it, paged and narrowed by query's area, before and text: the rule both doors
-// call, the app's route and the web's (redix-api #172). The error is the database's.
-func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, query url.Values) ([]LoginLine, error) {
+// MyHistoryOf is a page of caller's «سجلي», as myHistory answers it, paged and narrowed by query's area, before and text, pageSize lines: the
+// rule both doors call, the app's route and the web's (redix-api #172, #212). The error is the database's.
+func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, query url.Values, pageSize int) ([]LoginLine, error) {
 	area, areaErr := areas.Parse(query.Get("area"))
 	rows, err := q.HistoryOfLogin(ctx, caller.UserID)
 	names, namesErr := peopleNames(ctx, q)
@@ -584,7 +587,7 @@ func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, qu
 	mine := func(before, _ int64) ([]store.History, error) {
 		return slices.DeleteFunc(slices.Clone(rows), func(row store.History) bool { return row.ID >= before }), nil
 	}
-	return page(query, mine, each(keep, func(row store.History) LoginLine {
+	return page(pageSize, query, mine, each(keep, func(row store.History) LoginLine {
 		kind, gave := loginKindOf[row.Action], valuesIn(row.After)
 		var about []string
 		for _, field := range []string{"DisplayName", "Mobile", "Email"} {

@@ -16,6 +16,8 @@
 | `fileTimeoutSeconds` | `120` | How long it waits for a file sent or read: an invoice, a document, a report's PDF or workbook |
 | `vatRatePercent` | `15` | The VAT rate, as a percentage, the VAT statement's workbook works the VAT out of each total at; REDIX stores no VAT (redix-api #96, D18) |
 | `requestSizeMegabytes` | `30` | The largest request the API and the web read, in megabytes: a larger one is refused (400) before any route reads it, so no upload holds more of the server's memory; the largest file a person may send, 25 MB (`fileTooLarge`), fits with its form (redix-api #145 R17). The server reads it as it starts, so a change holds from the instance's next start |
+| `pageSize` | `50` | How many rows a page of the entries or of a history holds when none is asked: the API's answer, the web's page and the app's, so the app and the web know a full page, after which another may follow, by the API's own number; read as the server starts, as `requestSizeMegabytes` is, so a change holds from the instance's next start (redix-api #212 R1, R5, R7, D3) |
+| `pageMost` | `200` | The most rows one read of the entries may ask: a larger `take` is answered this many, so no read answers every entry at once (redix-api #212 R6) |
 | `pictureLimitBytes`, `fileLimitBytes` | `1000000`, `25000000` | The largest picture an entry keeps (under it, `imageTooLarge`) and the largest other file, a document's (at most it, `fileTooLarge`), in bytes, read as each file is kept; every word naming one - «يجب أن يكون الملف أقل من 25 ميجابايت.» - says the limit that holds, `translations.Words` filling `{pictureMegabytes}` and `{fileMegabytes}`, and the app shrinks a picture to it (the owner, 24 Nov 2026, redix-api #97 D2). `fileLimitBytes` stays under `requestSizeMegabytes`, or a larger file is refused before its route reads it |
 
 Beside the rows, `GET /config` answers the fixed limits the API's checks hold to, each by its key. They are no configuration value and change only with a release. The app checks a field against the API's own number before it sends anything (redix-api #107 R8):
@@ -37,7 +39,6 @@ Beside the rows, `GET /config` answers the fixed limits the API's checks hold to
 | `vatNumberMaxLength` | `20`, `suppliers.VatNumberMaxLength` | The most digits a supplier's VAT number has (`invalidVatNumber`, BR-16) |
 | `documentNameMaxLength`, `documentGroupMaxLength` | `200`, `100`, `documents.NameMaxLength`, `GroupMaxLength` | The longest name and group a document keeps (`invalidName`, `invalidGroup`) |
 | `columnValueMaxLength` | `1000`, `structure.ValueMaxLength` | The longest value an entry gives a text column (`invalidColumnValue`) |
-| `historyPageSize` | `50`, `entries.PageSize` | How many lines a page of a history holds, so the app knows a full page, after which another may follow, from the last (redix-api #97 row 6) |
 
 The owner, 7 November 2026: "add time out 10 second for all request. add config table in db to set the time out. later we will use this config table to add any configurable value"; files wait longer, since a 25 MB document or a report built on the server cannot answer in 10 seconds on a phone's network.
 
@@ -61,3 +62,6 @@ UPDATE ConfigValues SET Value = '15' WHERE [Key] = 'requestTimeoutSeconds';
 | Every other setting an instance needs is a hidden row of its own database, read as the server starts after a `REDIX_` variable, which wins and is kept (#186 R1, R6) | `environment.Read`, `config.Stored`, `config.Save` | - |
 | Where the database lies comes from the environment alone, and is never kept (#186 R5, R7) | `environment.DatabasePathOf`, `neverKept` | - |
 | `redix-server settings export` writes an instance's settings as a settings file holds them, and `settings import` keeps the file on its standard input, so a copied database gets its instance's settings back (#186 R8, R9) | `environment.Lines`, `environment.Kept`, `command` in `cmd/server` | - |
+| `pageSize` and `pageMost` are read once as the server starts; a value that is no whole number above 0, or none, stops it there, naming the key (redix-api #212 D3) | `config.PagingOf` in `cmd/server` | - |
+| The entries answer `pageSize` rows when no `take` is sent, or one that is no whole number above 0, and `pageMost` at most, after the entry `before` names (redix-api #212 R1, R2, R6) | `config.Paging.TakeOf`, `entries.Routes.list` | `PagedListsTest.theEntriesAnswerAPageOfPageSizeWhenNoTakeIsSentAndBeforeReadsTheNext`, `PagedListsTest.aTakeAbovePageMostIsCutToItAndATakeThatIsNoNumberAnswersPageSize` |
+| Every history answers `pageSize` lines a page, the app's and the web's Show more counting a full page by it (#212 R1, R7) | `entries.page`, `web.history.more` | `PagedListsTest.eachHistoryAnswersAPageOfPageSize` |

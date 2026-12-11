@@ -60,6 +60,9 @@ type Parts struct {
 	TypstPath string
 	// Google signs people in with their Google account, where the instance names its client (redix-api #188 R7).
 	Google auth.Google
+	// Paging is how many rows a page of the entries or a history holds, and the most a read of the entries may ask, read as the server starts
+	// (redix-api #212 D3).
+	Paging config.Paging
 	Log    *slog.Logger
 }
 
@@ -108,7 +111,7 @@ func Routes(parts Parts) Doors {
 	suppliers.Map(router, gate, database, now)
 	accounts.Map(router, gate, database, now)
 	contracts.Map(router, gate, database, now)
-	entries.Map(router, gate, database, now)
+	entries.Map(router, gate, database, now, parts.Paging)
 	notifications.Map(router, gate, database)
 	attachments.Map(router, gate, database, now, parts.AttachmentsFolder, links)
 	documents.Map(router, gate, database, now, parts.AttachmentsFolder)
@@ -118,7 +121,7 @@ func Routes(parts Parts) Doors {
 	sync.Map(router, gate)
 	pages := site.Parts{Database: database, Sessions: auth.NewSessions(database, tokens, book, now, codes, parts.WebSessionIdle),
 		Codes: codes, Gate: gate, Book: book, Clock: now, Typst: statement.Typst{Path: parts.TypstPath}, Links: links,
-		ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links), AttachmentsFolder: parts.AttachmentsFolder, Google: parts.Google}
+		ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links), AttachmentsFolder: parts.AttachmentsFolder, Google: parts.Google, Paging: parts.Paging}
 	start, callback := site.GoogleForTheApp(pages)
 	// Starts the app's sign-in with Google: opened in the phone's browser with the app's id, a PKCE challenge and its language, it sends the browser
 	// on to Google. Not found where the instance offers no Google sign-in.
@@ -130,9 +133,9 @@ func Routes(parts Parts) Doors {
 }
 
 // fixedLimits is every limit a check holds to that is no configuration value, by the key GET /config answers it under, so the app checks a
-// field against the API's own number before it sends (redix-api #107 R8); how many lines a history's page holds, so the app knows a full page
-// from the last (#97 row 6); googleSignIn, 1 where the instance offers signing in with Google, so the app shows its button only there
-// (redix-api #188 R7); and how many minutes a code may be typed, so the app reopens at the code screen only while it may (findings row 445).
+// field against the API's own number before it sends (redix-api #107 R8); googleSignIn, 1 where the instance offers signing in with Google, so
+// the app shows its button only there (redix-api #188 R7); and how many minutes a code may be typed, so the app reopens at the code screen only
+// while it may (findings row 445). How many rows a page holds is the configuration value pageSize (redix-api #212 R7).
 func fixedLimits(google auth.Google) map[string]int {
 	googleSignIn := 0
 	if google.Ready() {
@@ -158,7 +161,6 @@ func fixedLimits(google auth.Google) map[string]int {
 		"documentNameMaxLength":       documents.NameMaxLength,
 		"documentGroupMaxLength":      documents.GroupMaxLength,
 		"columnValueMaxLength":        structure.ValueMaxLength,
-		"historyPageSize":             entries.PageSize,
 		"googleSignIn":                googleSignIn,
 	}
 }
