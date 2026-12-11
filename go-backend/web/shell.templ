@@ -301,7 +301,7 @@ templ signInForm(p page, message string, login string) {
 				<label id="signIn.login.label" for="signIn.login">{ p.words.Of("signIn.emailOrMobile") }</label>
 				<input id="signIn.login" name="login" autocomplete="username" autofocus required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ login }/>
 			</div>
-			@signInMessage(p, message)
+			@formMessage(p, "signIn.message", message)
 			<button id="signIn.sendCode" class="primary" type="submit">{ p.words.Of("signIn.sendCode") }</button>
 			@signInAgreement(p)
 			if p.google {
@@ -393,28 +393,35 @@ templ codeForm(p page, login string) {
 					{ p.words.Of("signIn.codeSent", login) }
 				}
 			</p>
-			<p
-				id="signIn.codeTimer"
-				class="hint"
-				data-seconds={ strconv.Itoa(int(auth.CodeLifetime / time.Second)) }
-				data-expires-in={ p.words.Of("signIn.codeExpiresIn") }
-				data-expired={ p.words.Of("signIn.codeExpired") }
-			></p>
+			@codeTimer(p, "signIn.codeTimer")
 			<input id="signIn.codeLogin" type="hidden" name="login" value={ login }/>
 			<div class="field">
 				<label id="signIn.code.label" for="signIn.code">{ p.words.Of("signIn.codeTitle") }</label>
 				<input id="signIn.code" name="code" inputmode="numeric" autocomplete="one-time-code" autofocus required { codeField()... }/>
 			</div>
-			@signInMessage(p, "")
+			@formMessage(p, "signIn.message", "")
 			<button id="signIn.submit" class="primary" type="submit">{ p.words.Of("signIn.submit") }</button>
 			<button id="signIn.anotherCode" class="quiet-button" type="button" hx-post="/sign-in" hx-include="closest form" hx-params="login">{ p.words.Of("signIn.anotherCode") }</button>
 		</form>
 	</div>
 }
 
-// signInMessage is the line that says why a sign-in's step was refused; hidden while nothing is. message is its word key.
-templ signInMessage(p page, message string) {
-	<p id="signIn.message" class="refusal" role="alert" hidden?={ message == "" }>{ p.words.Of(message) }</p>
+// codeTimer is the line under a code that countCodeDown counts down, and that then says the code has expired (the owner, 11 Dec 2026): one line
+// for sign-in and My email, so the two count alike (redix-api findings row 508).
+templ codeTimer(p page, id string) {
+	<p
+		id={ id }
+		class="hint"
+		data-seconds={ strconv.Itoa(int(auth.CodeLifetime / time.Second)) }
+		data-expires-in={ p.words.Of("signIn.codeExpiresIn") }
+		data-expired={ p.words.Of("signIn.codeExpired") }
+	></p>
+}
+
+// formMessage is the line that says why a form's step was refused, hidden while nothing is, so a refusal swaps only it and the rest of the form,
+// a code's countdown among it, stands. message is its word key.
+templ formMessage(p page, id, message string) {
+	<p id={ id } class="refusal" role="alert" hidden?={ message == "" }>{ p.words.Of(message) }</p>
 }
 
 // languageChoice is the two languages, the one in use marked; choosing one draws the page again in it (#161 S6).

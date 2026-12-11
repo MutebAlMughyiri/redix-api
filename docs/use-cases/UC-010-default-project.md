@@ -63,10 +63,11 @@ Settings shows the email the person's account holds, and My email asks for a new
 | --- | --- | --- |
 | `GET /details/my-email` | My email's first step | `200` the form |
 | `POST /my-email` | Sends a code to the `email` typed | `200` the code's step, or the form saying why not |
-| `POST /my-email/confirm` | Keeps the `email` the `code` was sent to | `200` the panel closed, Settings beside it; or the code's step saying why not |
+| `POST /my-email/confirm` | Keeps the `email` the `code` was sent to | `200` the panel closed, Settings beside it; or the code's refusal line alone saying why not, the rest of the step standing (`HX-Retarget`) |
 | `GET /details/my-details`, `POST /my-details` | My name and mobile; keeps `name` and `mobile` | `200` the form; then the panel closed, Settings beside it; or the form saying why not |
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | My email sends a code to the new email and keeps it once the code comes back; an email another account holds, or a wrong code, is refused (AC-56.1) | `auth.Codes.AskToConfirmEmail`, `auth.Codes.ConfirmEmail` | `redixweb.SettingsTest.myEmailAsksForTheCodeSentToTheNewEmailAndAWrongCodeIsRefusedWithTheAppsWords` |
+| My email's code counts down the 2 minutes it may be typed, as sign-in's does, from the same line; once they are out it says the code has expired, as a refusal, and Save is gray. A wrong code swaps only the refusal line, so the count runs on (redix-api findings row 508) | `web.codeTimer`, `web.countCodeDown`, `web.formMessage` | `redixweb.SettingsTest.myEmailsCodeCountsItsTwoMinutesDownThenSaysTheCodeHasExpiredAndGraysSave` |
 | My name and mobile are kept from Settings, in the app's words when refused (redix-api #190 R2, D12) | `users.EditMine` | `redixweb.SettingsTest.myNameAndMobileAreKeptShownAtOnceInMyAccount` |

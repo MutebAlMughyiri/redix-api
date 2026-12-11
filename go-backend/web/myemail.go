@@ -38,15 +38,15 @@ func (s site) askToConfirmEmail(w http.ResponseWriter, r *http.Request) {
 	case refusal != "":
 		draw(w, r, http.StatusOK, myEmailForm(p, typed, refusal))
 	default:
-		draw(w, r, http.StatusOK, myEmailCodeForm(p, typed, ""))
+		draw(w, r, http.StatusOK, myEmailCodeForm(p, typed))
 		_ = http.NewResponseController(w).Flush()
 		s.Codes.MailToConfirm(r, asked, p.language)
 	}
 }
 
 // confirmEmail makes the email the code was sent to the person's through auth.Codes.ConfirmEmail, the rule the app's route runs, and closes the
-// details panel, Settings' list showing the new email (findings row 321); refused, the code's form says why in the app's words: another account took the email,
-// or the code is not the one sent.
+// details panel, Settings' list showing the new email (findings row 321); refused, its line alone says why in the app's words, so the code's countdown runs on
+// (redix-api findings row 508): another account took the email, or the code is not the one sent.
 func (s site) confirmEmail(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -59,7 +59,9 @@ func (s site) confirmEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if refusal != "" {
-		draw(w, r, http.StatusOK, myEmailCodeForm(p, typed, refusal))
+		w.Header().Set("HX-Retarget", "[id='myEmail.refusal']")
+		w.Header().Set("HX-Reswap", "outerHTML")
+		draw(w, r, http.StatusOK, formMessage(p, "myEmail.refusal", refusal))
 		return
 	}
 	s.saidOfMe(w, r, p)

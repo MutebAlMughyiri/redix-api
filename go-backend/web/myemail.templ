@@ -24,17 +24,19 @@ templ myEmailForm(p page, typed, refusal string) {
 	</form>
 }
 
-// myEmailCodeForm is My email's second step, as the app's dialog asks it: the code sent to the email, and Save; why it could not be kept.
-templ myEmailCodeForm(p page, email, refusal string) {
+// myEmailCodeForm is My email's second step, as the app's dialog asks it: the code sent to the email, the minutes it may still be typed, counted
+// down, and Save, gray once they are out (redix-api findings row 508); why it could not be kept.
+templ myEmailCodeForm(p page, email string) {
 	@panelHead(p, "myEmail", p.words.Of("settings.myEmail"))
-	<form id="myEmail.codeForm" class="details-form" hx-post="/my-email/confirm" hx-target="[id='web.details']">
+	<form id="myEmail.codeForm" class="details-form" hx-post="/my-email/confirm" hx-target="[id='web.details']" hx-on::load={ templ.JSUnsafeFuncCall(countCodeDown) }>
 		<p id="myEmail.sentTo" class="hint">{ p.words.Of("settings.emailConfirm", email) }</p>
+		@codeTimer(p, "myEmail.codeTimer")
 		<input id="myEmail.sentEmail" type="hidden" name="email" value={ email }/>
 		<div class="field">
 			<label id="myEmail.code.label" for="myEmail.code">{ p.words.Of("auth.code") }</label>
 			<input id="myEmail.code" name="code" inputmode="numeric" autocomplete="one-time-code" required { codeField()... } autofocus/>
 		</div>
-		@refusalLine(p, "myEmail.refusal", refusal)
+		@formMessage(p, "myEmail.refusal", "")
 		<span id="myEmail.codeActions" class="details-actions">
 			<button id="myEmail.save" class="primary small" type="submit">{ p.words.Of("users.save") }</button>
 		</span>

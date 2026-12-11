@@ -148,7 +148,7 @@ func (s site) signInRefused(w http.ResponseWriter, r *http.Request, p page, err 
 	case refusal != "":
 		w.Header().Set("HX-Retarget", "[id='signIn.message']")
 		w.Header().Set("HX-Reswap", "outerHTML")
-		draw(w, r, http.StatusUnprocessableEntity, signInMessage(p, refusal))
+		draw(w, r, http.StatusUnprocessableEntity, formMessage(p, "signIn.message", refusal))
 	default:
 		return false
 	}
