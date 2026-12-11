@@ -56,6 +56,7 @@ An entry the person may change shows Change in the details panel, Fix for a reje
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Change fills the form with the entry and saves through the app's rule (UC-033) | `entries.Typed`, `entries.Change` | `redixweb.EntriesTest.changeFillsTheFormWithAWaitingEntryAndSavingChangesItsAmount` |
+| Change keeps the entry's supplier, picked though it is not among the twenty suppliers Add entry offers, so saving keeps it too | `suppliers.Search` | `redixweb.EntriesTest.changeKeepsTheEntrysSupplierThoughItIsNotAmongTheTwentySuppliersAddEntryOffers` |
 | An approved entry is not changed (BR-11) | `entries.refusalOfChange` | - |
 | A rejected entry opens as Fix, its columns filled | `web.entryForm.title`, `entries.Typed` | - |
 | A failing database answers 500 and keeps nothing | `changes.Writer.Run` | - |

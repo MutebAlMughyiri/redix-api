@@ -130,7 +130,7 @@ func (v View) Pending() bool { return int64(v.Status) == pendingApproval }
 // approves suppliers, whose name - read as spelling reads it - or VAT number holds text; those on most of the caller's purchases first, then by
 // name, at most twenty. Fewer than three letters narrow nothing down.
 func (s Routes) search(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := Search(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query().Get("text"))
+	views, err := Search(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query().Get("text"), uuid.Nil)
 	web.Reply(w, r, views, err)
 }
 
@@ -154,9 +154,10 @@ func MayName(ctx context.Context, read *store.Queries, projectID, supplierID, ac
 	return offered(supplier.IsActive, supplier.Status, supplier.CreatedByUserID, actor, held.Holds(projectID, access.ApproveSuppliers)), nil
 }
 
-// Search is the suppliers caller may name in projectID's purchase whose name or VAT number holds text, as search answers them: the rule both
-// doors call, the app's route and the web's Add entry (redix-api #166). The error is the database's.
-func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, text string) ([]View, error) {
+// Search is the suppliers caller may name in projectID's purchase whose name or VAT number holds text, as search answers them, after the one
+// chosen names whatever text holds, so a form drawn again keeps the supplier it holds: a changed entry's, though it is not among the twenty
+// offered. The rule both doors call, the app's route and the web's Add entry (redix-api #166). The error is the database's.
+func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, text string, chosen uuid.UUID) ([]View, error) {
 	rows, err := read.SuppliersOf(ctx, store.SuppliersOfParams{ProjectID: projectID, UserID: caller.UserID})
 	if err != nil {
 		return nil, err
@@ -166,7 +167,12 @@ func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 	normalized := strings.ToLower(spelling.Normalize(typed))
 	narrowsNothing := utf8.RuneCountInString(normalized) < searchMinLength
 	var found []store.SuppliersOfRow
+	var views []View
 	for _, row := range rows {
+		if row.ID == chosen {
+			views = append(views, viewOf(row, true))
+			continue
+		}
 		mayName := offered(row.IsActive, row.Status, row.CreatedByUserID, caller.UserID, approves)
 		holds := narrowsNothing || strings.Contains(strings.ToLower(row.NormalizedName), normalized) || strings.Contains(row.VatNumber, typed)
 		if mayName && holds {
@@ -174,7 +180,6 @@ func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 		}
 	}
 	slices.SortStableFunc(found, func(a, b store.SuppliersOfRow) int { return int(b.TimesUsed - a.TimesUsed) })
-	var views []View
 	for _, row := range found[:min(len(found), searchLimit)] {
 		views = append(views, viewOf(row, true))
 	}

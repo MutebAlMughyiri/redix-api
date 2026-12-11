@@ -168,7 +168,8 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 		}
 	}
 	if form.asks(structure.Supplier) {
-		form.suppliers, err = suppliers.Search(ctx, read, p.project.ID, p.caller, typed.Get("supplierText"))
+		supplier, _ := uuid.Parse(typed.Get("supplier"))
+		form.suppliers, err = suppliers.Search(ctx, read, p.project.ID, p.caller, typed.Get("supplierText"), supplier)
 	}
 	if form.asksContract() && err == nil {
 		amount, _ := typedIn(typed.Get("amount"))
