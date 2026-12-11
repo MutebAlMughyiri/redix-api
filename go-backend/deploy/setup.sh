@@ -14,7 +14,7 @@
 #   ssh -i ~/.ssh/redix root@<ip> bash /opt/redix-setup/deploy/setup.sh [<instance>...]
 # Each instance runs its own copy of the server program, so naming one, dev, brings its program alone to this version; naming none brings all.
 #
-# It installs only what REDIX needs (R15): the API, Typst for the PDFs, Postfix and OpenDKIM for the email.
+# It installs only what REDIX needs (R15): the API and Typst for the PDFs; the mail leaves through Resend's API (redix-api #191).
 # The API holds its own HTTPS certificate (D1), so there is no web server in front of it.
 set -euo pipefail
 
@@ -76,15 +76,12 @@ for instance in "${instances[@]}"; do
   runuser -u redix -- env "${start[@]}" "$(program "$instance")" settings export > "$work/$instance.env"
 done
 for instance in "${updated[@]}"; do
-  for key in REDIX_Urls REDIX_Domain REDIX_Jwt__SigningKey REDIX_Admin__Email REDIX_Email__From; do
+  for key in REDIX_Urls REDIX_Domain REDIX_Jwt__SigningKey REDIX_Admin__Email REDIX_Email__From REDIX_Email__ResendKey; do
     [[ -n $(setting "$instance" "$key") ]] || stop "$key is not set for $instance: name it in a filled $instance.env beside deploy/ (deploy/$instance.env.example)"
   done
 done
 [[ -n $(setting prod REDIX_Certificates__Proves) ]] || stop "REDIX_Certificates__Proves is not set for prod: production's port 80 proves qa's and dev's names"
-for key in REDIX_Email__RelayLogin REDIX_Email__RelayKey; do
-  [[ -n $(setting prod "$key") ]] || stop "$key is not set for prod: the mail leaves through Resend's relay (step 7)"
-done
-# Postfix and OpenDKIM work under production's name; qa and dev send under their own, which Resend's relay signs (step 7).
+# Production's name, which this server's reverse DNS gives (step 10).
 domain=$(setting prod REDIX_Domain)
 readonly domain
 
@@ -92,13 +89,9 @@ say "2. The clock reads UTC (R14)"
 timedatectl set-timezone UTC
 
 say "3. Ubuntu's packages, and its security updates every day (R7, R9)"
-debconf-set-selections <<EOF
-postfix postfix/main_mailer_type select Internet Site
-postfix postfix/mailname string $domain
-EOF
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q --no-install-recommends openssh-server ufw unattended-upgrades postfix libsasl2-modules opendkim opendkim-tools
+apt-get install -y -q --no-install-recommends openssh-server ufw unattended-upgrades
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
@@ -139,38 +132,11 @@ if [[ $(typst --version 2>/dev/null) != "typst $typst_version "* ]]; then
   install -m 755 "$download/typst" /usr/local/bin/typst
 fi
 
-say "7. Email: Postfix sends from this machine alone, OpenDKIM signs it (R12), Resend's relay carries it"
-# The company blocks port 25 out (#147, Q7), the one way a mail server reaches another, so Postfix hands each signed message to Resend's
-# relay on 587, which delivers it (the owner, 29 Nov 2026: Resend's free plan, Brevo asking an SMS code he could not receive). Its login is
-# the word resend, its key an API key with sending access. Should port 25 open, the relay's four settings go and mail leaves directly.
-relay='[smtp.resend.com]:587'
-(umask 077 && printf '%s %s:%s\n' "$relay" "$(setting prod REDIX_Email__RelayLogin)" "$(setting prod REDIX_Email__RelayKey)" > /etc/postfix/sasl_passwd.new)
-installs /etc/postfix/sasl_passwd.new /etc/postfix/sasl_passwd 600 && postmap /etc/postfix/sasl_passwd
-rm /etc/postfix/sasl_passwd.new
-postconf -e "inet_interfaces = loopback-only" "inet_protocols = ipv4" "myhostname = $domain" "mydomain = $domain" 'myorigin = $mydomain' \
-  "mydestination = localhost" "smtpd_tls_security_level = none" "smtp_tls_security_level = encrypt" \
-  "relayhost = $relay" "smtp_sasl_auth_enable = yes" "smtp_sasl_password_maps = hash:/etc/postfix/sasl_passwd" "smtp_sasl_security_options = noanonymous" \
-  "smtpd_milters = inet:127.0.0.1:8891" 'non_smtpd_milters = $smtpd_milters' "milter_default_action = accept"
-keys=/etc/opendkim/keys/$domain
-if [[ ! -s $keys/redix.private ]]; then
-  install -d -m 700 -o opendkim -g opendkim "$keys"
-  opendkim-genkey -b 2048 -d "$domain" -D "$keys" -s redix
-  chown opendkim:opendkim "$keys"/redix.*
-fi
-cat > /etc/opendkim.conf <<EOF
-# redix-api #145: signs every message this machine sends for $domain with the selector redix.
-Syslog yes
-UserID opendkim
-UMask 007
-Mode s
-Domain $domain
-Selector redix
-KeyFile $keys/redix.private
-Socket inet:8891@127.0.0.1
-PidFile /run/opendkim/opendkim.pid
-EOF
-systemctl enable opendkim postfix
-systemctl restart opendkim postfix
+say "7. Email: each instance hands its mail to Resend's API, which fills its template and signs it; nothing here handles mail"
+# Until redix-api #191 (11 Dec 2026) Postfix and OpenDKIM sent it through Resend's relay; a server they were installed on loses them, their
+# settings and OpenDKIM's key with them. Nothing else depends on them.
+apt-get purge -y -q postfix libsasl2-modules opendkim opendkim-tools
+rm -rf /etc/postfix /etc/opendkim /etc/opendkim.conf
 
 say "8. The services: the three instances of the API"
 installs "$here/deploy/redix@.service" /etc/systemd/system/redix@.service 644 && for instance in "${instances[@]}"; do restarts[$instance]=true; done
@@ -180,7 +146,7 @@ systemctl enable --now "${services[@]}"
 for instance in "${!restarts[@]}"; do systemctl restart "redix@$instance"; done
 
 say "9. What runs now (R10: no request is sent to the API)"
-for service in "${services[@]}" postfix opendkim; do
+for service in "${services[@]}"; do
   printf '%-26s %s\n' "$service" "$(systemctl is-active "$service")"
 done
 for instance in "${instances[@]}"; do
@@ -193,10 +159,10 @@ for instance in "${instances[@]}"; do
   web_url=$(setting "$instance" REDIX_Web__Urls)
   if [[ -n $web_url ]]; then printf '%s web, https://%s:%s\n' "$instance" "$name" "${web_url##*:}"; fi
 done
-if timeout 5 bash -c "exec 3<>/dev/tcp/smtp.resend.com/587" 2>/dev/null; then
-  echo "The mail relay: smtp.resend.com:587 reached"
+if timeout 5 bash -c "exec 3<>/dev/tcp/api.resend.com/443" 2>/dev/null; then
+  echo "The mail: api.resend.com:443 reached"
 else
-  echo "The mail relay: smtp.resend.com:587 NOT reached - every message waits in Postfix's queue"
+  echo "The mail: api.resend.com:443 NOT reached - no code is mailed"
 fi
 
 say "10. The DNS records: each instance's name (R25), the mail's (R13), and this server's reverse DNS, set in the company's panel"
@@ -208,4 +174,3 @@ cat <<EOF
 $(hostname -I | awk '{print $1}')  PTR  $domain.
 $domain.         TXT  "v=spf1 a:$domain include:_spf.mx.cloudflare.net -all"
 EOF
-cat "$keys/redix.txt"

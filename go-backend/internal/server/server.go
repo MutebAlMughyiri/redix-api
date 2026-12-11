@@ -47,6 +47,8 @@ type Parts struct {
 	Clock      clock.Clock
 	SigningKey []byte
 	Sender     email.Sender
+	// Mails are the code mails' templates at the mail provider, as the instance's settings name them (redix-api #191).
+	Mails email.Mails
 	// SessionIdle is how long a session lasts unused on a phone, and WebSessionIdle on the web (NFR-09).
 	SessionIdle, WebSessionIdle time.Duration
 	// Documented serves the OpenAPI document and Swagger UI, as Dev and QA do (redix-api #142 R4).
@@ -76,7 +78,7 @@ func Routes(parts Parts) Doors {
 	tokens := credentials.NewTokens(parts.SigningKey, now)
 	book := access.NewBook(database)
 	gate := access.NewGate(tokens, database, book, parts.Log)
-	codes := auth.NewCodes(database, now, parts.Sender, parts.Log)
+	codes := auth.NewCodes(database, now, parts.Sender, parts.Mails, parts.Log)
 	sessions := auth.NewSessions(database, tokens, book, now, codes, parts.SessionIdle)
 
 	router := web.NewRouter(parts.WebFolder)
@@ -124,6 +126,10 @@ func Routes(parts Parts) Doors {
 	// Google's return for the app: a page sending the browser on to the app's own link with a code good once for 2 minutes, or with none when the
 	// sign-in did not finish.
 	router.Handle("GET", "/auth/google/callback", callback)
+	// A mail's Copy code button: a page showing the code in its address and copying it, and the logo the mails draw; production's serves every
+	// instance's mails, as Resend's templates name its address (redix-api #191 D4-D6).
+	router.Handle("GET", "/code/{code}", site.CopyCodePage(pages))
+	router.Handle("GET", "/mail-logo.png", site.MailLogo)
 	return Doors{API: router, Pages: site.Routes(pages)}
 }
 

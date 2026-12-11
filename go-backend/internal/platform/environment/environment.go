@@ -54,8 +54,12 @@ type Settings struct {
 	AttachmentsFolder string
 	// TypstPath is the typst binary that makes the report PDFs (Typst__Path, #140 D2); typst on the path by default.
 	TypstPath string
-	// EmailSmtp is the mail server every email is handed to, as host:port, and EmailFrom the address it comes from (Email__Smtp, Email__From).
-	EmailSmtp, EmailFrom string
+	// ResendKey is the Resend key the instance's mails are sent with, as Resend's templates (redix-api #191 D7); "" keeps each one in the folder,
+	// as on the owner's PC. EmailFrom is the address they come from (Email__ResendKey, Email__From).
+	ResendKey, EmailFrom string
+	// SignInTemplateArabic and the three beside it name the code mails' templates at the mail provider, as rows of the instance's database, so a
+	// move to another provider changes only these (Email__Templates__SignIn__ar, ..., redix-api #191, the owner, 11 Dec 2026).
+	SignInTemplateArabic, SignInTemplateEnglish, ConfirmTemplateArabic, ConfirmTemplateEnglish string
 	// EmailFolder keeps each email instead of sending it where no mail server is named (Email__Folder).
 	EmailFolder string
 	// GoogleClientID and GoogleClientSecret are the instance's Google client, the second way in (redix-api #190 R20); "" where it offers no Google
@@ -85,7 +89,7 @@ var named = map[string]map[string]string{
 	"Dev": {"Urls": "http://127.0.0.1:5010", "Web__Urls": "http://127.0.0.1:5020"},
 	"QA":  {"Urls": "http://127.0.0.1:5012", "Web__Urls": "http://127.0.0.1:5022"},
 	"Prod": {"Database__Path": "/var/lib/redix/prod/redix.db", "Attachments__Folder": "/var/lib/redix/prod/attachments",
-		"Email__Folder": "/var/lib/redix/prod/emails", "Email__Smtp": "127.0.0.1:25", "Certificates__Folder": "/var/lib/redix/certificates"},
+		"Email__Folder": "/var/lib/redix/prod/emails", "Certificates__Folder": "/var/lib/redix/certificates"},
 }
 
 // Read is the settings: of each, an environment's own variable, then the shared one, then the row stored keeps (the instance's database, #186 R1),
@@ -109,28 +113,32 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 	}
 	databasePath := DatabasePathOf(lookup)
 	return Settings{
-		Environment:        environment,
-		Urls:               get("Urls", "http://0.0.0.0:5012"),
-		WebUrls:            get("Web__Urls", ""),
-		Domain:             get("Domain", ""),
-		CertificatesFolder: get("Certificates__Folder", filepath.Join(data, "Certificates")),
-		CertificatesProves: strings.FieldsFunc(get("Certificates__Proves", ""), func(separator rune) bool { return separator == ';' }),
-		DatabasePath:       databasePath,
-		Documented:         environment == "Dev" || environment == "QA",
-		IncidentsPath:      get("Incidents__Path", filepath.Join(filepath.Dir(databasePath), "incidents.db")),
-		SigningKey:         key,
-		AdminEmail:         get("Admin__Email", ""),
-		SessionIdle:        idle,
-		WebSessionIdle:     webIdle,
-		AttachmentsFolder:  get("Attachments__Folder", filepath.Join(data, "Attachments")),
-		TypstPath:          get("Typst__Path", "typst"),
-		EmailSmtp:          get("Email__Smtp", ""),
-		EmailFrom:          get("Email__From", ""),
-		EmailFolder:        get("Email__Folder", filepath.Join(data, "Emails")),
-		GoogleClientID:     get("Google__ClientId", ""),
-		GoogleClientSecret: get("Google__ClientSecret", ""),
-		WebFolder:          get("Web__Folder", ""),
-		Given:              given,
+		Environment:            environment,
+		Urls:                   get("Urls", "http://0.0.0.0:5012"),
+		WebUrls:                get("Web__Urls", ""),
+		Domain:                 get("Domain", ""),
+		CertificatesFolder:     get("Certificates__Folder", filepath.Join(data, "Certificates")),
+		CertificatesProves:     strings.FieldsFunc(get("Certificates__Proves", ""), func(separator rune) bool { return separator == ';' }),
+		DatabasePath:           databasePath,
+		Documented:             environment == "Dev" || environment == "QA",
+		IncidentsPath:          get("Incidents__Path", filepath.Join(filepath.Dir(databasePath), "incidents.db")),
+		SigningKey:             key,
+		AdminEmail:             get("Admin__Email", ""),
+		SessionIdle:            idle,
+		WebSessionIdle:         webIdle,
+		AttachmentsFolder:      get("Attachments__Folder", filepath.Join(data, "Attachments")),
+		TypstPath:              get("Typst__Path", "typst"),
+		ResendKey:              get("Email__ResendKey", ""),
+		EmailFrom:              get("Email__From", ""),
+		SignInTemplateArabic:   get("Email__Templates__SignIn__ar", ""),
+		SignInTemplateEnglish:  get("Email__Templates__SignIn__en", ""),
+		ConfirmTemplateArabic:  get("Email__Templates__Confirm__ar", ""),
+		ConfirmTemplateEnglish: get("Email__Templates__Confirm__en", ""),
+		EmailFolder:            get("Email__Folder", filepath.Join(data, "Emails")),
+		GoogleClientID:         get("Google__ClientId", ""),
+		GoogleClientSecret:     get("Google__ClientSecret", ""),
+		WebFolder:              get("Web__Folder", ""),
+		Given:                  given,
 	}, nil
 }
 

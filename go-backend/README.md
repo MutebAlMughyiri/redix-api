@@ -40,7 +40,8 @@ keeps the settings file on its standard input.
 | `REDIX_Web__Urls` | Where the web's pages listen, read as `REDIX_Urls` is: the first address, HTTPS with the domain's certificate when there is a domain; empty for no web (#161) | Dev `http://127.0.0.1:5020`, QA `http://127.0.0.1:5022`; Prod `https://:443`, in its database |
 | `REDIX_Jwt__SigningKey` | The tokens' key, base64 | required |
 | `REDIX_Admin__Email` | The first user's email, made on an empty database, who signs in with a code sent to it (#190 D2) | |
-| `REDIX_Email__Smtp`, `REDIX_Email__From` | The mail server every email is handed to, as host:port, and the address it comes from; Prod hands it to Postfix on the same machine (#127, #145). With none, each email is written to `REDIX_Email__Folder` | Prod: `127.0.0.1:25` |
+| `REDIX_Email__ResendKey`, `REDIX_Email__From` | The Resend key each mail is sent with, as one of Resend's templates, and the address it comes from (#191). With no key, each email is written to `REDIX_Email__Folder` | none |
+| `REDIX_Email__Templates__SignIn__ar`, `__SignIn__en`, `__Confirm__ar`, `__Confirm__en` | The mail provider's template each code mail goes out as, so a move to another provider changes only these (#191) | `sign-in-ar`, `sign-in-en`, `confirm-ar`, `confirm-en`, rows migration 00064 adds |
 | `REDIX_Google__ClientId`, `REDIX_Google__ClientSecret` | The Google client that signs people in with their Google account, the app and the web alike (#188 R7); with both set, `GET /config` answers `googleSignIn` 1 and the sign-in screens show the button | empty: no Google sign-in |
 | `REDIX_Sessions__IdleTimeout` | The session timeout: how long a session lasts unused before its person signs in again, on the web and on a phone without biometrics (NFR-09), as a Go duration (`12h`, `30m`); each instance's database keeps it | `12h` |
 | `REDIX_Sessions__WebIdleTimeout` | The web's session timeout: a web session ends after this long unused, every request renewing it (NFR-09, #190 Q1) | `12h` |
@@ -66,8 +67,8 @@ Every row a change adds, changes or removes has its History line.
 ## Deploying (redix-api #145)
 
 `deploy/setup.sh` prepares a fresh Ubuntu 24.04 server, or brings one up to date, and is the record of every step: at a new company, run it
-on the new server. It installs only what REDIX runs: the API, which holds its own HTTPS certificate, Typst, Postfix and OpenDKIM for the
-email. Running it twice changes nothing the second time. There is no backup yet (the owner, 20 Nov 2026; #157 plans it for release 2): each
+on the new server. It installs only what REDIX runs: the API, which holds its own HTTPS certificate, and Typst; the email leaves
+through Resend's API (#191). Running it twice changes nothing the second time. There is no backup yet (the owner, 20 Nov 2026; #157 plans it for release 2): each
 instance's data stays on the server, copied by hand (below).
 
 The server runs three instances of the API, each a `redix@` service with its own name, port and folder, and its settings in its own
@@ -109,12 +110,12 @@ while qa and prod keep theirs; naming none brings all three.
 Before a version goes to prod, GoLand's Inspect Code runs over the whole project and every finding is fixed (redix-api #125 R6, the owner,
 9 Dec 2026): CI gates typos, gofmt, go vet and staticcheck on every push, and the IDE's own inspections are this sweep.
 
-It ends by listing the services, each instance's certificate and whether the mail relay is reached, and prints the DNS records the names and
+It ends by listing the services, each instance's certificate and whether Resend's API is reached, and prints the DNS records the names and
 the mail need. It sends no request to the API.
 
-The mail leaves through Resend's relay (redix-api #147, the owner, 29 Nov 2026), since the company blocks port 25 out: Resend's free account
-holds the domain, verified with the records it adds under it (its own return path and DKIM, so the domain's SPF record stays as the script
-prints it), and prod's settings carry its login, the word `resend`, and an API key with sending access.
+The mail leaves through Resend's API (redix-api #191, the owner, 11 Dec 2026), which fills the template a setting names and signs it: Resend's
+free account holds each instance's name, verified with the records it adds under it (its own return path and DKIM, so the domain's SPF record
+stays as the script prints it), and each instance's `Email__ResendKey` is the key it sends with.
 
 ### Copying an instance by hand
 

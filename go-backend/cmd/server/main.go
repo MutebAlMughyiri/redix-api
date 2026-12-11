@@ -76,7 +76,9 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 		return err
 	}
 	doors := server.Routes(server.Parts{
-		Database: database, Clock: now, SigningKey: settings.SigningKey, Sender: email.SenderOf(settings.EmailSmtp, settings.EmailFrom, settings.EmailFolder),
+		Database: database, Clock: now, SigningKey: settings.SigningKey, Sender: email.SenderOf(settings.ResendKey, settings.EmailFrom, settings.EmailFolder),
+		Mails: email.Mails{SignIn: email.Kind{Arabic: settings.SignInTemplateArabic, English: settings.SignInTemplateEnglish},
+			Confirm: email.Kind{Arabic: settings.ConfirmTemplateArabic, English: settings.ConfirmTemplateEnglish}},
 		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, WebFolder: settings.WebFolder,
 		AttachmentsFolder: settings.AttachmentsFolder, TypstPath: settings.TypstPath, Documented: settings.Documented, Log: logger,
 		Google: auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, logger),

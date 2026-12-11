@@ -50,12 +50,13 @@ type Codes struct {
 	database db.DB
 	clock    clock.Clock
 	sender   email.Sender
+	mails    email.Mails
 	log      *slog.Logger
 }
 
-// NewCodes is the codes of database, mailed through sender, their failures logged to log.
-func NewCodes(database db.DB, clock clock.Clock, sender email.Sender, log *slog.Logger) Codes {
-	return Codes{database: database, clock: clock, sender: sender, log: log}
+// NewCodes is the codes of database, mailed through sender as mails' templates, their failures logged to log.
+func NewCodes(database db.DB, clock clock.Clock, sender email.Sender, mails email.Mails, log *slog.Logger) Codes {
+	return Codes{database: database, clock: clock, sender: sender, mails: mails, log: log}
 }
 
 // MapCodes routes POST /auth/email-code, open with no session; and POST /me/email and /me/email/confirm, for a signed-in person.
@@ -116,21 +117,22 @@ func (c Codes) Ask(ctx context.Context, typed string) (Asked, error) {
 	return asked, err
 }
 
-// MailToSignIn mails asked's code to sign in with, in language; a failure is logged, since the answer is already out.
+// MailToSignIn mails asked's code to sign in with as the sign-in template in language; a failure is logged, since the answer is already out.
 func (c Codes) MailToSignIn(r *http.Request, asked Asked, language string) {
-	c.mail(r, asked, language, "email.signInSubject", "email.signInBody")
+	c.mail(r, asked, c.mails.SignIn.Template(language))
 }
 
-// MailToConfirm mails asked's code to confirm an email with, in language; a failure is logged, since the answer is already out.
+// MailToConfirm mails asked's code to confirm an email with as the confirmation template in language; a failure is logged, since the answer is
+// already out.
 func (c Codes) MailToConfirm(r *http.Request, asked Asked, language string) {
-	c.mail(r, asked, language, "email.confirmSubject", "email.confirmBody")
+	c.mail(r, asked, c.mails.Confirm.Template(language))
 }
 
-func (c Codes) mail(r *http.Request, asked Asked, language, subjectKey, bodyKey string) {
+func (c Codes) mail(r *http.Request, asked Asked, template string) {
 	if asked.to == "" {
 		return
 	}
-	if err := email.Send(context.WithoutCancel(r.Context()), c.database, c.sender, asked.to, language, subjectKey, bodyKey, asked.code); err != nil {
+	if err := c.sender.Deliver(context.WithoutCancel(r.Context()), asked.to, template, asked.code); err != nil {
 		c.log.Error("a code was not sent", "error", err)
 	}
 }

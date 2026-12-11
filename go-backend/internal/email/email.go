@@ -1,85 +1,113 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package email sends what REDIX emails - a code to sign in or to confirm an email - in the asker's language (redix-api #127, #190). Sending waits on the network or a file, so it runs after the change that made the code has committed (R14).
+// Package email sends what REDIX emails - a code to sign in or to confirm an email - as one of Resend's templates in the asker's language
+// (redix-api #127, #190, #191). The template owns everything the reader sees; REDIX names it and hands it the code. Sending waits on the network or
+// a file, so it runs after the change that made the code has committed (R14).
 package email
 
 import (
+	"bytes"
 	"context"
-	"encoding/base64"
 	"fmt"
-	"mime"
-	"net/smtp"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/google/uuid"
 )
 
-// Sender delivers one email.
-type Sender interface {
-	Deliver(ctx context.Context, to, subject, body string) error
+// Kind is a mail that carries a code: its template at the mail provider in Arabic and in English, as the instance's settings name them, so a move
+// to another provider changes only those rows (redix-api #191 D1, the owner, 11 Dec 2026).
+type Kind struct {
+	Arabic, English string
 }
 
-// SenderOf is the sender the settings name: the mail server at smtpAddress when one is named, otherwise the folder, as on the owner's PC.
-func SenderOf(smtpAddress, from, folder string) Sender {
-	if smtpAddress != "" {
-		return SMTP{Address: smtpAddress, From: from}
+// Template is k's template in language: English for en, Arabic for any other, as REDIX's mails have always fallen back (AC-02.10, #191 R8).
+func (k Kind) Template(language string) string {
+	if language == "en" {
+		return k.English
+	}
+	return k.Arabic
+}
+
+// Mails are the two mails that carry a code: to sign in (UC-002) and to confirm a new email (UC-010).
+type Mails struct {
+	SignIn, Confirm Kind
+}
+
+// Sender delivers one mail: the template named, with code as its one variable.
+type Sender interface {
+	Deliver(ctx context.Context, to, template, code string) error
+}
+
+// SenderOf is the sender the settings name: Resend when the instance holds a Resend key, otherwise the folder, as on the owner's PC (#191 D7).
+func SenderOf(resendKey, from, folder string) Sender {
+	if resendKey != "" {
+		return Resend{Key: resendKey, From: from}
 	}
 	return Folder{Path: folder}
 }
 
-// SMTP hands each email to the mail server at Address, sent from the address in From: on the published server, Postfix on that same machine, which
-// sends it on (the owner, 17 Nov 2026, redix-api #127 and #145). It listens there alone, so it asks for no password and offers no TLS.
-type SMTP struct {
-	Address, From string
+// Resend hands each mail to Resend's API, which fills the named template, signs it for the sender's name and delivers it (redix-api #191 D7).
+type Resend struct {
+	Key, From string
 }
 
-// Deliver sends the email as UTF-8 text, its subject encoded so an Arabic one arrives whole.
-func (s SMTP) Deliver(_ context.Context, to, subject, body string) error {
-	encoded := base64.StdEncoding.EncodeToString([]byte(body))
-	var lines []string
-	for len(encoded) > 76 {
-		lines, encoded = append(lines, encoded[:76]), encoded[76:]
+// resendClient gives up after 10 seconds, so a slow Resend holds nothing for long; the person asks for another code (#191 G4).
+var resendClient = &http.Client{Timeout: 10 * time.Second}
+
+// resendMail is the body of Resend's POST /emails for a template.
+type resendMail struct {
+	From     string         `json:"from"`
+	To       []string       `json:"to"`
+	Template resendTemplate `json:"template"`
+}
+
+// resendTemplate names a published template, by its id or its alias, with the values of its variables.
+type resendTemplate struct {
+	ID        string            `json:"id"`
+	Variables map[string]string `json:"variables"`
+}
+
+// Deliver asks Resend to send template to to from REDIX, code its CODE variable. The error names Resend's answer and the template, never the key.
+func (r Resend) Deliver(ctx context.Context, to, template, code string) error {
+	body, err := encode.JSON(resendMail{From: "REDIX <" + r.From + ">", To: []string{to},
+		Template: resendTemplate{ID: template, Variables: map[string]string{"CODE": code}}})
+	if err != nil {
+		return err
 	}
-	lines = append(lines, encoded)
-	message := "From: " + s.From + "\r\nTo: " + to + "\r\nSubject: " + mime.QEncoding.Encode("utf-8", subject) + "\r\nDate: " +
-		time.Now().UTC().Format(time.RFC1123Z) + "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n" +
-		"Content-Transfer-Encoding: base64\r\n\r\n" + strings.Join(lines, "\r\n") + "\r\n"
-	return smtp.SendMail(s.Address, nil, s.From, []string{to}, []byte(message))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.resend.com/emails", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Authorization", "Bearer "+r.Key)
+	request.Header.Set("Content-Type", "application/json")
+	answer, err := resendClient.Do(request)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = answer.Body.Close() }()
+	if answer.StatusCode/100 != 2 {
+		return fmt.Errorf("email: Resend answered %s for template %s", answer.Status, template)
+	}
+	return nil
 }
 
-// Folder keeps each email as a text file instead of sending it, where no mail server is named (FolderEmailSender).
+// Folder keeps each mail as a file instead of sending it, where no Resend key is set: to whom, which template, and the code alone, which the test
+// repositories read (FolderEmailSender, redix-api #191 R10).
 type Folder struct {
 	Path string
 }
 
-// Deliver writes the email to its own file in the folder.
-func (f Folder) Deliver(_ context.Context, to, subject, body string) error {
+// Deliver writes the mail to its own file in the folder.
+func (f Folder) Deliver(_ context.Context, to, template, code string) error {
 	if err := os.MkdirAll(f.Path, 0o755); err != nil {
 		return err
 	}
 	name := strings.ReplaceAll(uuid.Must(uuid.NewV7()).String(), "-", "") + ".txt"
-	return os.WriteFile(filepath.Join(f.Path, name), []byte("To: "+to+"\nSubject: "+subject+"\n\n"+body+"\n"), 0o644)
-}
-
-// Send writes the email whose words are subjectKey and bodyKey in language, with code in the body's {0}, and delivers it to the address to.
-func Send(ctx context.Context, database db.DB, sender Sender, to, language, subjectKey, bodyKey, code string) error {
-	rows, err := database.Queries().WordsOf(ctx, store.WordsOfParams{Language: language, SubjectKey: subjectKey, BodyKey: bodyKey})
-	if err != nil {
-		return err
-	}
-	words := map[string]string{}
-	for _, row := range rows {
-		words[row.Key] = row.Value
-	}
-	if words[subjectKey] == "" || words[bodyKey] == "" {
-		return fmt.Errorf("email: no words %s and %s in %s", subjectKey, bodyKey, language)
-	}
-	return sender.Deliver(ctx, to, words[subjectKey], translations.Fill(words[bodyKey], code))
+	return os.WriteFile(filepath.Join(f.Path, name), []byte("To: "+to+"\nTemplate: "+template+"\n\n"+code+"\n"), 0o644)
 }
