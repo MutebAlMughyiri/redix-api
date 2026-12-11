@@ -2,13 +2,15 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package email sends what REDIX emails - a code to sign in or to confirm an email - as one of Resend's templates in the asker's language
-// (redix-api #127, #190, #191). The template owns everything the reader sees; REDIX names it and hands it the code. Sending waits on the network or
-// a file, so it runs after the change that made the code has committed (R14).
+// (redix-api #127, #190, #191). The template owns everything the reader sees; REDIX names it and hands it the code and the logo. Sending waits on
+// the network or a file, so it runs after the change that made the code has committed (R14).
 package email
 
 import (
 	"bytes"
 	"context"
+	_ "embed"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"os"
@@ -62,10 +64,25 @@ var resendClient = &http.Client{Timeout: 10 * time.Second}
 
 // resendMail is the body of Resend's POST /emails for a template.
 type resendMail struct {
-	From     string         `json:"from"`
-	To       []string       `json:"to"`
-	Template resendTemplate `json:"template"`
+	From        string             `json:"from"`
+	To          []string           `json:"to"`
+	Template    resendTemplate     `json:"template"`
+	Attachments []resendAttachment `json:"attachments"`
 }
+
+// resendAttachment is a file sent with a mail; its content id lets the template show it in place, as cid:.
+type resendAttachment struct {
+	Filename  string `json:"filename"`
+	Content   string `json:"content"`
+	ContentID string `json:"content_id"`
+}
+
+//go:embed logo.png
+var logo []byte
+
+// logoAttachment is REDIX's logo, the app icon at 96 pixels, sent inside every mail, which the templates draw as cid:redix-logo: a picture on a
+// server's address shows only where that server answers, and Gmail hides one written into the page (the owner, 11 Dec 2026, #191).
+var logoAttachment = resendAttachment{Filename: "redix.png", Content: base64.StdEncoding.EncodeToString(logo), ContentID: "redix-logo"}
 
 // resendTemplate names a published template, by its id or its alias, with the values of its variables.
 type resendTemplate struct {
@@ -73,10 +90,11 @@ type resendTemplate struct {
 	Variables map[string]string `json:"variables"`
 }
 
-// Deliver asks Resend to send template to to from REDIX, code its CODE variable. The error names Resend's answer and the template, never the key.
+// Deliver asks Resend to send template to to from REDIX, code its CODE variable, the logo inside. The error names Resend's answer and the template,
+// never the key.
 func (r Resend) Deliver(ctx context.Context, to, template, code string) error {
 	body, err := encode.JSON(resendMail{From: "REDIX <" + r.From + ">", To: []string{to},
-		Template: resendTemplate{ID: template, Variables: map[string]string{"CODE": code}}})
+		Template: resendTemplate{ID: template, Variables: map[string]string{"CODE": code}}, Attachments: []resendAttachment{logoAttachment}})
 	if err != nil {
 		return err
 	}

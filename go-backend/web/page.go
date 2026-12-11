@@ -88,14 +88,6 @@ func languageOf(r *http.Request) string {
 	return web.Language(r)
 }
 
-// languageCarried is the language a link carried: English for en, Arabic for any other (AC-02.10).
-func languageCarried(value string) string {
-	if value == "en" {
-		return value
-	}
-	return "ar"
-}
-
 // page is the shell for r before anyone is known: its language and words, its view, and the host it answers on.
 func (s site) page(r *http.Request) (page, error) {
 	return s.pageIn(r, languageOf(r))

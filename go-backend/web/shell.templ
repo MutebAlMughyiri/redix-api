@@ -338,59 +338,39 @@ templ googleMark() {
 	</svg>
 }
 
-// alone is a page of its own, outside the shell, drawn on the API's address too, where the web's stylesheet is not, so it carries its few lines of
-// style: Google's return and a mail's copy page share it, so the two look alike (redix-api #188 D9, #191 D5). The browser goes on to refresh by
-// itself when one is named.
-templ alone(p page, id string, refresh string) {
+// googleBack is the page Google's return answers in the browser for a moment (redix-api #188 D9): message, and the browser sent on to link by
+// itself, the button there for a browser that waits for a tap; no button when there is nowhere to go. It is drawn on the API's address too,
+// where the web's stylesheet is not, so it carries its few lines of style.
+templ googleBack(p page, message string, link string) {
 	<!DOCTYPE html>
 	<html lang={ p.language } dir={ p.direction() }>
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>REDIX</title>
-			if refresh != "" {
-				<meta http-equiv="refresh" content={ "0;url=" + refresh }/>
+			if link != "" {
+				<meta http-equiv="refresh" content={ "0;url=" + link }/>
 			}
 			<style>
-				:root { --accent: #006A67; --on-accent: #FFFFFF; --content: #FBFDFC; --text: #161D1C; --code: #E3F2F0; color-scheme: light dark; }
-				@media (prefers-color-scheme: dark) { :root { --accent: #80D5D0; --on-accent: #003735; --content: #141918; --text: #DDE4E2; --code: #1F3B39; } }
+				:root { --accent: #006A67; --on-accent: #FFFFFF; --content: #FBFDFC; --text: #161D1C; color-scheme: light dark; }
+				@media (prefers-color-scheme: dark) { :root { --accent: #80D5D0; --on-accent: #003735; --content: #141918; --text: #DDE4E2; } }
 				body { margin: 0; background: var(--content); color: var(--text); font: 15px/1.6 system-ui, "Segoe UI", "Noto Sans Arabic", sans-serif; }
 				.back { max-width: 360px; margin: 0 auto; padding: 32px 20px; display: flex; flex-direction: column; gap: 16px; }
 				.back svg { width: 40px; height: 40px; border-radius: 9px; }
 				.back p { margin: 0; }
-				.back a, .back button { display: grid; place-items: center; height: 40px; border: 0; border-radius: 6px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
-				.back .code { padding: 16px; border-radius: 6px; background: var(--code); color: var(--accent); text-align: center; font: 600 36px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.32em; text-indent: 0.32em; user-select: all; }
+				.back a { display: grid; place-items: center; height: 40px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
 			</style>
 		</head>
 		<body>
-			<main id={ id } class="back">
+			<main id="googleBack" class="back">
 				@logo()
-				{ children... }
+				<p id="googleBack.message">{ p.words.Of(message) }</p>
+				if link != "" {
+					<a id="signIn.googleOpenApp" href={ templ.SafeURL(link) }>{ p.words.Of("signIn.googleOpenApp") }</a>
+				}
 			</main>
 		</body>
 	</html>
-}
-
-// googleBack is the page Google's return answers in the browser for a moment (redix-api #188 D9): message, and the browser sent on to link by
-// itself, the button there for a browser that waits for a tap; no button when there is nowhere to go.
-templ googleBack(p page, message string, link string) {
-	@alone(p, "googleBack", link) {
-		<p id="googleBack.message">{ p.words.Of(message) }</p>
-		if link != "" {
-			<a id="signIn.googleOpenApp" href={ templ.SafeURL(link) }>{ p.words.Of("signIn.googleOpenApp") }</a>
-		}
-	}
-}
-
-// copyCodePage is the page a mail's Copy code button opens (redix-api #191 D5): code, large, copied as the page opens where the browser lets a page
-// write the clipboard, and by its button anywhere; then it says so.
-templ copyCodePage(p page, code string) {
-	@alone(p, "copyCode", "") {
-		<p id="copyCode.code" class="code" dir="ltr">{ code }</p>
-		<button id="copyCode.copy" type="button" onclick={ templ.JSUnsafeFuncCall(copyTheCode) }>{ p.words.Of("copyCode.copy") }</button>
-		<p id="copyCode.copied" hidden>{ p.words.Of("copyCode.copied") }</p>
-		@templ.Raw("<script>" + copyTheCode + "</script>")
-	}
 }
 
 // codeForm is the code a sign-in waits for, in the sign-in's place, as the app's screen has it (redix-api #190 R6, R14, R18): Back to the email,

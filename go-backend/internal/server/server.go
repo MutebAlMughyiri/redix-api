@@ -126,10 +126,6 @@ func Routes(parts Parts) Doors {
 	// Google's return for the app: a page sending the browser on to the app's own link with a code good once for 2 minutes, or with none when the
 	// sign-in did not finish.
 	router.Handle("GET", "/auth/google/callback", callback)
-	// A mail's Copy code button: a page showing the code in its address and copying it, and the logo the mails draw; production's serves every
-	// instance's mails, as Resend's templates name its address (redix-api #191 D4-D6).
-	router.Handle("GET", "/code/{code}", site.CopyCodePage(pages))
-	router.Handle("GET", "/mail-logo.png", site.MailLogo)
 	return Doors{API: router, Pages: site.Routes(pages)}
 }
 

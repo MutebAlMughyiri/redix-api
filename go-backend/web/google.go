@@ -81,7 +81,11 @@ func (s site) appGoogleStart(w http.ResponseWriter, r *http.Request) {
 // session, or with none for the app to say it did not finish; the button is there for a browser that waits for a tap (D9).
 func (s site) appGoogleCallback(w http.ResponseWriter, r *http.Request) {
 	back := s.Google.Return(w, r, appCallback)
-	p, err := s.pageIn(r, languageCarried(back.Carried.Get("language")))
+	language := back.Carried.Get("language")
+	if language != "en" {
+		language = "ar"
+	}
+	p, err := s.pageIn(r, language)
 	if err != nil {
 		failed(w)
 		return

@@ -16,8 +16,6 @@
 | `GET /auth/google/callback` | Google's return for the app: a page that sends the browser on to the app's own link, `<app id>:/google-signed-in?code=`, or with no code when the sign-in did not finish | `200` the page |
 | `POST /auth/google/finish` | `{ code, verifier, install }`: trades the code the page handed the app for a session on a new device (redix-api #188 R8) | `200` a session; `401` `googleFailed` |
 | `POST /auth/refresh` | Renews a session with the device's refresh token, which it replaces | `200` a session; `401` `sessionExpired` |
-| `GET /code/{code}` | The page a mail's Copy code opens, `?language=en` in English, Arabic for any other: the code and its own Copy code button, copying as it opens where the browser allows; it reads and keeps nothing (redix-api #191 D5) | `200` the page; `404` for anything but up to eight digits |
-| `GET /mail-logo.png` | The logo the mails draw, the app icon at 96 pixels (redix-api #191 D6) | `200` the picture |
 
 All are open without a session. A session is a JWT access token valid 15 minutes, the moment it expires (`accessTokenExpiresAt`, UTC, which the app renews before, redix-api #126), a refresh token, and the user: their name, email and mobile. Full requests and responses are in Swagger.
 
@@ -48,7 +46,7 @@ Every ask makes a code and mails it, in every environment, however many came bef
 
 ## The mail (redix-api #191)
 
-A code goes out as one of the mail provider's templates, by the asker's language, Arabic for any other: the one the instance's setting `Email__Templates__SignIn__ar` or `Email__Templates__SignIn__en` names, `sign-in-ar` and `sign-in-en` at Resend, rows of its `config_values`, so a move to another provider changes only those rows (the owner, 11 Dec 2026). REDIX sends the template and the code, nothing else; the template owns the subject, the words and the look. Under the code, Copy code opens `/code/{code}` on prod's API, which shows the code and copies it. With no `Email__ResendKey`, as on the owner's PC, the mail is a file in the folder naming its template and the code.
+A code goes out as one of the mail provider's templates, by the asker's language, Arabic for any other: the one the instance's setting `Email__Templates__SignIn__ar` or `Email__Templates__SignIn__en` names, `sign-in-ar` and `sign-in-en` at Resend, rows of its `config_values`, so a move to another provider changes only those rows (the owner, 11 Dec 2026). REDIX sends the template, the code and its logo, which goes inside the mail as an inline picture the template draws (`cid:redix-logo`), so it shows whatever server answers; the template owns the subject, the words and the look. The code stands alone, large and selectable, which a long press or a double click copies: a mail cannot put anything on the clipboard (the owner, 11 Dec 2026). With no `Email__ResendKey`, as on the owner's PC, the mail is a file in the folder naming its template and the code.
 
 ## Rules and where they live
 
@@ -72,7 +70,6 @@ A code goes out as one of the mail provider's templates, by the asker's language
 | The email is the template of the language the phone asked in, Arabic for any other, as the instance's settings name it (AC-02.10, redix-api #191) | `web.Language`, `email.Kind.Template`, `auth.Codes.MailToSignIn` | `SignInWithACodeSentToTheEmailTest.theEmailIsInTheLanguageThePhoneAskedInAndArabicForAnyOther` |
 | An email names its template and carries the code alone; the template owns its words (redix-api #191 R5) | `email.Resend`, `email.Folder` | `SignInWithACodeSentToTheEmailTest.anEmailNamesItsResendTemplateAndCarriesTheCodeAlone` |
 | With no Resend key, each email is kept in a folder and none is sent (#127 D7, #191 D7) | `email.SenderOf`, `email.Folder` | `SignInWithACodeSentToTheEmailTest.developmentKeepsEachEmailAsAFileInItsFolderAndSendsNothing` |
-| A mail's Copy code page shows the code it names, for up to eight digits, and the mails' logo is the API's own (redix-api #191 D5, D6) | `web.CopyCodePage`, `web.MailLogo` | `SignInWithACodeSentToTheEmailTest.aMailsCopyCodePageShowsTheCodeItNamesAndNothingElse`, `SignInWithACodeSentToTheEmailTest.theMailsLogoIsAPictureOnTheApisOwnAddress` |
 | An access token works for 15 minutes, by the server's clock, and a session says when it expires (redix-api #126, R6) | `credentials.Tokens.Check`, `auth.Sessions.answer` | `SignInWithACodeSentToTheEmailTest.theCodeSentToTheEmailOpensASessionWithA15MinuteAccessToken` |
 | A refresh replaces the refresh token, the old one stops working, and one unused for 12 hours expires (NFR-09) | `auth.renew`, `auth.canRefresh` | `SignInWithACodeSentToTheEmailTest.aRefreshReplacesTheRefreshToken` |
 | The session timeout is each instance's `REDIX_Sessions__IdleTimeout`, a Go duration such as `12h` or `30m`, 12 hours unless set; a value that is no duration above zero stops the API from starting (NFR-09) | `environment.Read`, `auth.renew` | `SignInWithACodeSentToTheEmailTest.aSessionSaysWhenItsAccessTokenExpiresAtSignInAndAtEachRenewal` |
