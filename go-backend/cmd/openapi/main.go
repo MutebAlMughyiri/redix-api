@@ -31,8 +31,8 @@ func main() {
 
 // Generate is the OpenAPI document of every route the API's packages register with web.Router.Handle: the method and path the call names; the
 // permission of the gate around its handler; the doc comment over the call, or else the handler's, as its description; and from the handler's
-// code and the helpers it calls, what web.Read reads, what web.JSON answers with each status, and the codes that problem.Refuse and changes.Refuse
-// answer with.
+// code and the helpers it calls, what web.Read reads, what web.JSON and web.Reply answer with each status, the content type web.Served or a
+// Content-Type header gives, and the codes that problem.Refuse and changes.Refuse answer with.
 func Generate() ([]byte, error) {
 	loaded, err := packages.Load(&packages.Config{Mode: packages.NeedName | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo}, module+"/internal/...")
 	if err != nil {

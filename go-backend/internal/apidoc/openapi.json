@@ -4319,11 +4319,8 @@
         "responses": {
           "200": {
             "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "format": "binary",
-                  "type": "string"
-                }
+              "application/json": {
+                "schema": {}
               }
             },
             "description": "OK."
@@ -13184,9 +13181,8 @@
         "responses": {
           "200": {
             "content": {
-              "application/octet-stream": {
+              "text/html": {
                 "schema": {
-                  "format": "binary",
                   "type": "string"
                 }
               }

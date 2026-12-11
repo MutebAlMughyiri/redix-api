@@ -34,6 +34,8 @@ jobs:
       - name: staticcheck, which reports deprecated calls, unused code and simpler forms (redix-api #125)
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - run: make build
+      - name: The API document is what its generator reads from the code today, so no route loses its answer unseen (redix-api #76 row 514)
+        run: go generate ./internal/apidoc && git diff --exit-code internal/apidoc/openapi.json
       - name: The integration guide, refused when a worked example names a route or a field the API document lacks (redix-api #179 R9)
         run: go run ./cmd/guide -out /tmp/guide.html
 

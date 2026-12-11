@@ -107,6 +107,8 @@ func (g *generator) handler(expression ast.Node, p *packages.Package, r *route, 
 				r.access = "needs the " + r.gate + " permission"
 			case "access.Gate.SignedIn":
 				r.access = "any session"
+			case "web.Served":
+				r.serves(p.TypesInfo.Types[n.Args[0]].Value)
 			}
 			if variable, isVariable := typeutil.Callee(p.TypesInfo, n).(*types.Var); isVariable && g.literals[variable] != nil {
 				g.handler(g.literals[variable].Body, p, r, reading)
@@ -205,9 +207,9 @@ func (g *generator) body(body *ast.BlockStmt, p *packages.Package, r *route, bin
 		case "web.Read":
 			r.request = dereference(given(arguments[2]).t)
 		case "web.JSON":
-			if status, answer := statusOf(given(arguments[2])), given(arguments[3]).t; r.answers[status] == nil || types.IsInterface(r.answers[status]) {
-				r.answers[status] = answer
-			}
+			r.answer(statusOf(given(arguments[2])), given(arguments[3]).t)
+		case "web.Reply":
+			r.answer(200, given(arguments[2]).t)
 		case "http.ResponseWriter.WriteHeader":
 			if status := statusOf(given(arguments[0])); status > 0 {
 				if _, known := r.answers[status]; !known {
@@ -216,12 +218,10 @@ func (g *generator) body(body *ast.BlockStmt, p *packages.Package, r *route, bin
 			}
 		case "http.Header.Set":
 			if name := given(arguments[0]).value; name != nil && constant.StringVal(name) == "Content-Type" {
-				contentType := "application/octet-stream"
-				if value := given(arguments[1]).value; value != nil {
-					contentType = strings.Split(constant.StringVal(value), ";")[0]
-				}
-				r.contentTypes = appendText(r.contentTypes, constant.MakeString(contentType))
+				r.serves(given(arguments[1]).value)
 			}
+		case "web.Served":
+			r.serves(given(arguments[0]).value)
 		case "url.Values.Get":
 			r.query = appendText(r.query, given(arguments[0]).value)
 		case "access.Access.Holds":
@@ -319,6 +319,23 @@ func appendText(texts []string, value constant.Value) []string {
 		}
 	}
 	return append(texts, constant.StringVal(value))
+}
+
+// answer notes what the route answers with status: the first concrete type found, an interface only until one is.
+func (r *route) answer(status int, t types.Type) {
+	if r.answers[status] == nil || types.IsInterface(r.answers[status]) {
+		r.answers[status] = t
+	}
+}
+
+// serves notes a content type the route answers with, without its parameters: text/html of "text/html; charset=utf-8"; a type that is no
+// constant is any bytes.
+func (r *route) serves(contentType constant.Value) {
+	text := "application/octet-stream"
+	if contentType != nil {
+		text = strings.Split(constant.StringVal(contentType), ";")[0]
+	}
+	r.contentTypes = appendText(r.contentTypes, constant.MakeString(text))
 }
 
 // refuse notes a refusal the code answers with a constant status from 400 to 499, with its codes; a status passed on is answered by whoever chose
