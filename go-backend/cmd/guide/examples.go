@@ -61,7 +61,7 @@ var examples = []example{
 		Title: "Sign in",
 		Says:  "Once, when the system starts for the first time: someone reads it the code from the account's email.",
 		Calls: []call{
-			{Method: "POST", Path: "/auth/email-code", Body: []sent{{"login", `"erp-system@example.com"`}, {"install", `"example-erp"`}},
+			{Method: "POST", Path: "/auth/email-code", Body: []sent{{"login", `"erp-system@example.com"`}},
 				Answers: "202, whatever the login. The code goes to the account's email."},
 			{Method: "POST", Path: "/auth/email-code/finish", Body: []sent{{"login", `"erp-system@example.com"`}, {"install", `"example-erp"`}, {"code", `"4821"`}},
 				Answers: "200 with the session: accessToken, accessTokenExpiresAt, refreshToken, permissions and defaultProjectId. Keep the refresh token, and renew before the idle time runs out."},
