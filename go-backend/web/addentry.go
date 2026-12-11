@@ -502,7 +502,7 @@ func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request) {
 	}
 	var added store.Supplier
 	err := s.change(r, p, func(c changes.Change) (err error) {
-		added, err = suppliers.Add(c, suppliers.Request{Name: typed.Get("quickAddName"), VatNumber: typed.Get("quickAddVatNumber")})
+		added, err = suppliers.Add(c, suppliers.Request{Name: typed.Get("quickAddName"), VatNumber: westernDigits(typed.Get("quickAddVatNumber"))})
 		return err
 	})
 	refusal, err := refusalOf("suppliers", err)
