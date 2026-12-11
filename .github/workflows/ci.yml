@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: No typo, in code, docs or words (redix-api #125); the words right as written are in _typos.toml
-        uses: crate-ci/typos@v1.52.2
+        uses: crate-ci/typos@v1.53.0
       - uses: actions/setup-go@v7
         with:
           go-version-file: go-backend/go.mod
@@ -55,7 +55,7 @@ jobs:
         with:
           go-version-file: redix-api/go-backend/go.mod
           cache-dependency-path: redix-api/go-backend/go.sum
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
