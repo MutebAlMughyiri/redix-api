@@ -425,7 +425,7 @@ Other indexes: `user_id`.
 
 ### email_codes
 
-The codes sent by email in the last day, each kept as its hash (redix-api #190): an address's latest works once, for 15 minutes and 5 tries. Every ask makes one, however many came before (the owner, 11 Dec 2026).
+The codes sent by email in the last day, each kept as its hash (redix-api #190): an address's latest works once, for 2 minutes and 5 tries. Every ask makes one, however many came before (the owner, 11 Dec 2026).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |

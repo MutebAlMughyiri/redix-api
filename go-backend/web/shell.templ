@@ -5,7 +5,9 @@ package web
 
 import (
 	"strconv"
+	"time"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -372,9 +374,9 @@ templ googleBack(p page, message string, link string) {
 }
 
 // codeForm is the code a sign-in waits for, in the sign-in's place, as the app's screen has it (redix-api #190 R6, R14, R18): Back to the email,
-// where the code went, the code, and another one whenever asked for (the owner, 11 Dec 2026).
+// where the code went, the minutes it may still be typed, counted down, the code, and another one whenever asked for (the owner, 11 Dec 2026).
 templ codeForm(p page, login string) {
-	<div class="signin">
+	<div class="signin" hx-on::load={ templ.JSUnsafeFuncCall(countCodeDown) }>
 		<form
 			id="signIn.codeForm"
 			hx-post="/sign-in/code"
@@ -392,6 +394,13 @@ templ codeForm(p page, login string) {
 					{ p.words.Of("signIn.codeSent", login) }
 				}
 			</p>
+			<p
+				id="signIn.codeTimer"
+				class="hint"
+				data-seconds={ strconv.Itoa(int(auth.CodeLifetime / time.Second)) }
+				data-expires-in={ p.words.Of("signIn.codeExpiresIn") }
+				data-expired={ p.words.Of("signIn.codeExpired") }
+			></p>
 			<input id="signIn.codeLogin" type="hidden" name="login" value={ login }/>
 			<div class="field">
 				<label id="signIn.code.label" for="signIn.code">{ p.words.Of("signIn.codeTitle") }</label>

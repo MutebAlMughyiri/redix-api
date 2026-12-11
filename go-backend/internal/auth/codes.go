@@ -37,9 +37,10 @@ const (
 	CodeDigits = 4
 	// InstallMaxLength is the longest id an app or a browser may name itself by (redix-api #190 D14).
 	InstallMaxLength = 64
-	// CodeLifetime is how long a code may be typed (redix-api #190 R6), which the app reads to reopen at the code screen while its code may
-	// still be typed (findings row 445); triesAllowed is how many times, right or wrong (B6).
-	CodeLifetime = 15 * time.Minute
+	// CodeLifetime is how long a code may be typed (redix-api #190 R6; 2 minutes since the owner's 11 Dec 2026), which the app and the web count
+	// down on the code's screen, and the app reads to reopen at it while its code may still be typed (findings row 445); triesAllowed is how many
+	// times, right or wrong (B6).
+	CodeLifetime = 2 * time.Minute
 	triesAllowed = 5
 )
 

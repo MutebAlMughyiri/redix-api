@@ -7,7 +7,7 @@
   <ol>
     <li><code>POST /api/v1/auth/email-code</code> with <code>{"login": "&lt;email or mobile&gt;"}</code>. It answers 202 whatever the login, so the answer never says whether an account holds it. The code goes to the account's email.</li>
     <li><code>install</code>, sent with the code below, is the name your system gives itself, the same on every call, at most 64 characters.</li>
-    <li>The code is 4 digits. It may be typed for 15 minutes and tried 5 times; asking again sends a new code, which ends the one before.</li>
+    <li>The code is 4 digits. It may be typed for 2 minutes and tried 5 times; asking again sends a new code, which ends the one before.</li>
     <li><code>POST /api/v1/auth/email-code/finish</code> with <code>{"login", "install", "code"}</code> answers the session: <code>accessToken</code>, <code>accessTokenExpiresAt</code>, <code>refreshToken</code>, <code>permissions</code>, <code>defaultProjectId</code>, <code>userId</code>, <code>displayName</code>, <code>email</code>, <code>mobile</code>, <code>usesBiometrics</code>. A wrong or spent code is refused <code>codeWrong</code> (400).</li>
   </ol>
 

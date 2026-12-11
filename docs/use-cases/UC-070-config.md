@@ -29,7 +29,7 @@ Beside the rows, `GET /config` answers the fixed limits the API's checks hold to
 | `roleNameMaxLength` | `50`, `users.RoleNameMaxLength` | The longest role name a person has in a project (`invalidRoleName`) |
 | `permissionReasonMaxLength` | `500`, `users.ReasonMaxLength` | The longest reason a permission request or its refusal gives (`invalidReason`) |
 | `codeDigits` | `4`, `auth.CodeDigits` | How many digits a code an email carries has, so a code that cannot be right spends none of the tries the API counts (`codeWrong`) |
-| `codeLifetimeMinutes` | `15`, `auth.CodeLifetime` | How many minutes a code may be typed, so the app reopens at the code screen only while the code it asked for may still be typed (findings row 445) |
+| `codeLifetimeMinutes` | `2`, `auth.CodeLifetime` | How many minutes a code may be typed, which the app's code screen counts down, and so the app reopens at the code screen only while the code it asked for may still be typed (findings row 445) |
 | `projectDescriptionMaxLength`, `projectReasonMaxLength` | `2000`, `500`, `projects.DescriptionMaxLength`, `ReasonMaxLength` | The longest description a project keeps, and the longest reason its rejection gives (`invalidDescription`, `invalidReason`) |
 | `projectLocationMaxLength` | `2000`, `projects.LocationMaxLength` | The longest map link a project keeps as its location (`invalidLocation`, redix-api #194) |
 | `approvalReasonMaxLength` | `500`, `entries.ApprovalReasonMaxLength` | The longest reason an entry's rejection gives (`invalidReason`) |

@@ -453,6 +453,15 @@ const listSelects = selectRow + `const row = event.target.closest('tr[hx-get]');
 // (findings row 386).
 const sayNoConnection = `const message = this.querySelector('.refusal'); message.textContent = this.dataset.noConnection; message.hidden = false`
 
+// countCodeDown counts down, in the code form's timer line, the minutes its code may still be typed (the owner, 11 Dec 2026); once they are out
+// the line says the code has expired, as a refusal, and Sign in grays until another code's form takes its place. It stops when its line is gone.
+const countCodeDown = `const timer = this.querySelector('[id="signIn.codeTimer"]'), ends = Date.now() + timer.dataset.seconds * 1000; ` +
+	`const tick = () => { const left = Math.ceil((ends - Date.now()) / 1000); ` +
+	`if (left > 0 && timer.isConnected) { timer.textContent = timer.dataset.expiresIn.replace('{0}', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')); return } ` +
+	`clearInterval(ticking); if (!timer.isConnected) return; ` +
+	`timer.textContent = timer.dataset.expired; timer.className = 'refusal'; this.querySelector('[id="signIn.submit"]').disabled = true }; ` +
+	`const ticking = setInterval(tick, 1000); tick()`
+
 // foldGroup folds a category's row open onto its items, or shut, on a side's item reports (the owner's redesign, 23 Nov 2026); foldKeys does it
 // for Enter and Space.
 const foldGroup = `const group = this.closest('tbody'); group.toggleAttribute('data-open'); this.setAttribute('aria-expanded', group.hasAttribute('data-open'))`
