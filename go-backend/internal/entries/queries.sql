@@ -103,9 +103,11 @@ DELETE FROM entry_attachments WHERE entry_id = sqlc.arg(entry_id) AND attachment
 INSERT INTO entry_decisions (entry_id, action, user_id, at, reason) VALUES (?, ?, ?, ?, ?);
 
 -- name: RejectionsOf :many
--- The reasons the entries named, a JSON list of the project's own ids, were rejected, in the order given (#87).
+-- The reasons the entries named, a JSON list of the project's own ids, were rejected, in the order given (#87). Each entry's decisions are found
+-- through its own id; the + keeps SQLite from reading every rejection of every project for each entry instead (findings row 515: 10,000 entries
+-- among 4,000 rejections, 17 s to 7 ms).
 SELECT entry_decisions.entry_id, entry_decisions.reason FROM json_each(sqlc.arg(entries)) AS named
-CROSS JOIN entry_decisions ON entry_decisions.entry_id = named.value WHERE entry_decisions.action = 2 ORDER BY entry_decisions.id;
+CROSS JOIN entry_decisions ON entry_decisions.entry_id = named.value WHERE +entry_decisions.action = 2 ORDER BY entry_decisions.id;
 
 -- name: RemoveDecisions :exec
 DELETE FROM entry_decisions WHERE entry_id = ?;

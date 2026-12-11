@@ -3985,7 +3985,7 @@ func (q *Queries) RegisterNames(ctx context.Context, projectID uuid.UUID) ([]Reg
 
 const rejectionsOf = `-- name: RejectionsOf :many
 SELECT entry_decisions.entry_id, entry_decisions.reason FROM json_each(?1) AS named
-CROSS JOIN entry_decisions ON entry_decisions.entry_id = named.value WHERE entry_decisions.action = 2 ORDER BY entry_decisions.id
+CROSS JOIN entry_decisions ON entry_decisions.entry_id = named.value WHERE +entry_decisions.action = 2 ORDER BY entry_decisions.id
 `
 
 type RejectionsOfRow struct {
@@ -3993,7 +3993,9 @@ type RejectionsOfRow struct {
 	Reason  string
 }
 
-// The reasons the entries named, a JSON list of the project's own ids, were rejected, in the order given (#87).
+// The reasons the entries named, a JSON list of the project's own ids, were rejected, in the order given (#87). Each entry's decisions are found
+// through its own id; the + keeps SQLite from reading every rejection of every project for each entry instead (findings row 515: 10,000 entries
+// among 4,000 rejections, 17 s to 7 ms).
 func (q *Queries) RejectionsOf(ctx context.Context, entries interface{}) ([]RejectionsOfRow, error) {
 	rows, err := q.query(ctx, q.rejectionsOfStmt, rejectionsOf, entries)
 	if err != nil {
