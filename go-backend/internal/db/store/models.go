@@ -106,6 +106,7 @@ type Entry struct {
 	ApprovedAt      moment.Moment
 	ColumnValues    string
 	Number          int64
+	Movement        int64
 }
 
 type EntryAccount struct {
@@ -232,6 +233,7 @@ type ProjectColumn struct {
 	Holds         int64
 	ShowInReports bool
 	SortOrder     int64
+	Action        int64
 }
 
 type ProjectPermission struct {

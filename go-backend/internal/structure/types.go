@@ -4,6 +4,7 @@
 package structure
 
 import (
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
@@ -72,8 +73,8 @@ func (k *TableKind) UnmarshalJSON(data []byte) error {
 // entry asks which column holds it, never what the column is called.
 type Holds int64
 
-// What a column may hold, as the database keeps it: the first five are kept under the column's key, any number of them in a project; each of the rest
-// is one fact of the entry, kept in its own place, and one column of the project holds it (D3).
+// What a column may hold, as the database keeps it: the first five and a toggle are kept under the column's key, any number of them in a project;
+// each of the rest is one fact of the entry, kept in its own place, and one column of the project holds it (D3).
 const (
 	Text Holds = iota
 	Number
@@ -89,9 +90,14 @@ const (
 	Agreement
 	File
 	Movement
+	Toggle
 )
 
-var holds = web.Enum{"text", "number", "money", "date", "list", "entryDate", "entryAmount", "description", "supplier", "account", "paymentMethod", "agreement", "file", "movement"}
+var holds = web.Enum{"text", "number", "money", "date", "list", "entryDate", "entryAmount", "description", "supplier", "account", "paymentMethod", "agreement", "file",
+	"movement", "toggle"}
+
+// On is what an entry keeps under a toggle's key while it is on; off, it keeps nothing (redix-api #211 D9).
+const On = "true"
 
 // Name is what it holds by its name, as the API writes it and the app's words key it.
 func (h Holds) Name() string { return holds[h] }
@@ -113,14 +119,62 @@ func (h *Holds) UnmarshalJSON(data []byte) error {
 }
 
 // IsValue says whether an entry keeps the column's value under its key, so removing the column takes the value off the entry (D2).
-func (h Holds) IsValue() bool { return h <= List }
+func (h Holds) IsValue() bool { return h <= List || h == Toggle }
 
-// IsFixed says whether every table ticks a column holding it, renamed and moved and never removed: the entry's date, its description, its movement
-// type, its account and its amount (R47, R60, BR-20; redix-api #196 R7).
+// IsFixed says whether every table ticks a column holding it, renamed and moved and never removed: the entry's date, its description, its account
+// and its amount (R60, BR-20; redix-api #196 R7). The movement type is not, since a table ticks it or not (redix-api #211 D2, D7).
 func (h Holds) IsFixed() bool { return h.IsAlwaysRequired() || h == Description }
 
 // IsAlwaysRequired says whether every table asks it, whatever it ticks: the fixed columns but the description, which each table may ask or not
 // (redix-api #196 R8, R13).
 func (h Holds) IsAlwaysRequired() bool {
-	return h == EntryDate || h == Movement || h == Account || h == EntryAmount
+	return h == EntryDate || h == Account || h == EntryAmount
+}
+
+// MayAct says whether a column holding it may carry an action: a toggle and the movement type, the two an entry sets on or off (redix-api #211
+// R17, D10).
+func (h Holds) MayAct() bool { return h == Toggle || h == Movement }
+
+// Action is what a column does to its entry's amount while the entry sets it on (redix-api #211 R2, R15, D6): nothing, or the amount × −1.
+type Action int64
+
+// The actions, as lk_column_action keeps them.
+const (
+	NoAction Action = iota
+	Negate
+)
+
+var actions = web.Enum{"none", "negate"}
+
+// Actions are the actions a column is offered, in their order.
+var Actions = []Action{NoAction, Negate}
+
+// ActionNamed is the action name names, NoAction when it names none.
+func ActionNamed(name string) Action {
+	value, _ := actions.Parse(name)
+	return Action(value)
+}
+
+// Applied is amount turned by the action.
+func (a Action) Applied(amount fixed.Number) fixed.Number {
+	if a == Negate {
+		return -amount
+	}
+	return amount
+}
+
+// Name is the action's name, as the API writes it.
+func (a Action) Name() string { return actions[a] }
+
+// Word is the key of the action's word: action.negate.
+func (a Action) Word() string { return "action." + a.Name() }
+
+// MarshalJSON writes the action by its name.
+func (a Action) MarshalJSON() ([]byte, error) { return actions.Write(int64(a)) }
+
+// UnmarshalJSON reads the action by its name or its number.
+func (a *Action) UnmarshalJSON(data []byte) error {
+	value, err := actions.Read(data)
+	*a = Action(value)
+	return err
 }

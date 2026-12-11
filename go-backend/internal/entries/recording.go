@@ -149,9 +149,11 @@ func askedOf(c changes.Change, entry store.Entry, known facts) ([]structure.Colu
 
 // askedFor is the entry holding only what columns ask. What a column removed since held stays on the entry kept, not on the one typed again (D2).
 func (r Request) askedFor(columns []structure.Column) Request {
-	asked := Request{ID: r.ID, ItemID: r.ItemID, TableID: r.TableID, Date: r.Date, Amount: r.Amount, Movement: r.Movement, AccountID: r.AccountID}
+	asked := Request{ID: r.ID, ItemID: r.ItemID, TableID: r.TableID, Date: r.Date, Amount: r.Amount, AccountID: r.AccountID}
 	for _, column := range columns {
 		switch column.Holds {
+		case structure.Movement:
+			asked.Movement = r.Movement
 		case structure.Description:
 			asked.Description = r.Description
 		case structure.Supplier:
@@ -244,7 +246,8 @@ func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store
 	if err := refusal(c, typed, t, editing); err != nil {
 		return store.Entry{}, err
 	}
-	entry := store.Entry{ID: typed.ID, ProjectID: c.ProjectID, Kind: t.entryKind(), Status: ledger.Draft, EntryDate: typed.Date, Amount: typed.Movement.Kept(typed.Amount),
+	entry := store.Entry{ID: typed.ID, ProjectID: c.ProjectID, Kind: t.entryKind(), Status: ledger.Draft, EntryDate: typed.Date, Amount: typed.Counted(t.columns),
+		Movement:    int64(typed.Movement),
 		Description: typed.description(), ColumnValues: typed.kept().KeptText(), CreatedByUserID: c.Actor, CreatedAt: typed.enteredAt(c.Now),
 		ApprovedAt: notApproved}
 	if typed.Submit {
@@ -254,8 +257,8 @@ func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store
 }
 
 // refusal is why typed cannot go into t: the facts - unknownColumn for one its columns do not ask (R8, G10),
-// unknownPaymentMethod, accountNotOffered, accountNotForMethod, unknownAttachment; what was typed - invalidDescription, movementNeeded (R47),
-// deductionNeedsDescription, invalidAmount for one not above zero (R48); the date, invalidDate (BR-12); unknownSupplier; the columns - unknownColumn, invalidColumnValue, requiredColumnMissing on sending
+// unknownPaymentMethod, accountNotOffered, accountNotForMethod, unknownAttachment; what was typed - invalidDescription, invalidAmount for one
+// not above zero (R48); the date, invalidDate (BR-12); unknownSupplier; the columns - unknownColumn, invalidColumnValue, requiredColumnMissing on sending
 // (FR-41); and invoiceAlreadyAttached (409) for a file on another entry (BR-22). Each names its column, "" for none.
 func refusal(c changes.Change, typed Request, t table, editing uuid.UUID) error {
 	code, err := refusalOfFacts(c, typed, t)
@@ -263,7 +266,7 @@ func refusal(c changes.Change, typed Request, t table, editing uuid.UUID) error 
 		return err
 	}
 	if code == "" {
-		code = refusalOfTyped(typed, t)
+		code = refusalOfTyped(typed)
 	}
 	if code == "" {
 		dated, err := zones.MayDate(c.Ctx, c.Q, c.ProjectID, typed.Date.Time, c.Now.Time)
@@ -373,18 +376,11 @@ func refusalOfSupplier(c changes.Change, typed Request) (string, error) {
 	return "unknownSupplier", nil
 }
 
-// refusalOfTyped is why what was typed into t cannot be kept, the second of refusal's checks: invalidDescription, movementNeeded (R47),
-// deductionNeedsDescription for an expense taken out with no description, and invalidAmount for one not above zero (R48).
-func refusalOfTyped(typed Request, t table) string {
-	description := typed.description()
-	if tooLong(description, DescriptionMaxLength) {
+// refusalOfTyped is why what was typed cannot be kept, the second of refusal's checks: invalidDescription, and invalidAmount for one not above
+// zero (R48). No sign asks a description, and a table that needs the movement type requires its column (redix-api #211 D2, D5).
+func refusalOfTyped(typed Request) string {
+	if tooLong(typed.description(), DescriptionMaxLength) {
 		return "invalidDescription"
-	}
-	if typed.Movement == structure.NotChosen {
-		return "movementNeeded"
-	}
-	if !t.isRevenue() && typed.Movement == structure.Minus && description == "" {
-		return "deductionNeedsDescription"
 	}
 	if !typed.Amount.IsAcceptableMoney() || typed.Amount <= 0 {
 		return "invalidAmount"

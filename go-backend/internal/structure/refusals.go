@@ -25,6 +25,7 @@ const (
 	fixedColumn      = "fixedColumn"
 	columnNameTaken  = "columnNameTaken"
 	holdsTaken       = "holdsTaken"
+	invalidAction    = "invalidAction"
 	choiceNameTaken  = "choiceNameTaken"
 	unknownColumn    = "unknownColumn"
 )

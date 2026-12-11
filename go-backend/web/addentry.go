@@ -172,10 +172,8 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 		form.suppliers, err = suppliers.Search(ctx, read, p.project.ID, p.caller, typed.Get("supplierText"), supplier)
 	}
 	if form.asksContract() && err == nil {
-		amount, _ := typedIn(typed.Get("amount"))
-		typedPayment := entries.Request{Amount: amount, Movement: structure.MovementNamed(typed.Get("movement")), IsOutsideContract: typed.Get("outside") == "true"}
 		leftOut, _ := uuid.Parse(typed.Get("entry"))
-		form.contract, form.standing, err = contracts.StandingIn(ctx, read, p.project.ID, form.table.ID, leftOut, typedPayment.ContractPayment())
+		form.contract, form.standing, err = contracts.StandingIn(ctx, read, p.project.ID, form.table.ID, leftOut, form.request(leftOut, false).ContractPayment(form.columns))
 	}
 	return form, err
 }
@@ -234,7 +232,7 @@ func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 	amount, _ := typedIn(typed.Get("amount"))
 	values := web.Ordered{Values: map[string]string{}}
 	request := entries.Request{ID: entryID, ItemID: f.item.ID, TableID: f.table.ID, Date: moment.Date{Time: date}, Amount: amount, Submit: send,
-		Movement: structure.MovementNamed(typed.Get("movement")), AccountID: f.account()}
+		AccountID: f.account()}
 	for _, column := range f.columns {
 		value := typed.Get("column." + column.Key)
 		switch column.Holds {
@@ -250,9 +248,11 @@ func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 			request.AttachmentID = f.file.ID
 		case structure.Number, structure.Money:
 			values.Set(column.Key, westernDigits(value))
-		case structure.Text, structure.Date, structure.List:
+		case structure.Text, structure.Date, structure.List, structure.Toggle:
 			values.Set(column.Key, value)
-		case structure.EntryDate, structure.EntryAmount, structure.Movement, structure.Account:
+		case structure.Movement:
+			request.Movement = structure.MovementNamed(typed.Get("movement"))
+		case structure.EntryDate, structure.EntryAmount, structure.Account:
 		}
 	}
 	request.ColumnValues = values

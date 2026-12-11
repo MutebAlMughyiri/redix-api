@@ -76,8 +76,8 @@ SELECT column_choices.* FROM column_choices JOIN project_columns ON project_colu
 WHERE project_columns.project_id = ? ORDER BY column_choices.sort_order, column_choices.id;
 
 -- name: SaveProjectColumn :exec
-INSERT INTO project_columns (id, project_id, key, name, holds, show_in_reports, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, show_in_reports = excluded.show_in_reports, sort_order = excluded.sort_order;
+INSERT INTO project_columns (id, project_id, key, name, holds, show_in_reports, sort_order, action) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, show_in_reports = excluded.show_in_reports, sort_order = excluded.sort_order, action = excluded.action;
 
 -- name: RemoveProjectColumn :exec
 DELETE FROM project_columns WHERE id = ?;

@@ -176,7 +176,7 @@ func (f facts) readLinks(c changes.Change, named string) error {
 
 // given is entry as the request that would record it as it stands: every fact and value it keeps. The error is of values that are not JSON.
 func (f facts) given(entry store.Entry) (Request, error) {
-	given := Request{ID: entry.ID, ItemID: f.itemOf(entry).ID, TableID: f.tableOf(entry).ID, Date: entry.EntryDate, Amount: max(entry.Amount, -entry.Amount), Movement: structure.MovementOf(entry.Amount), AccountID: f.accountOf[entry.ID],
+	given := Request{ID: entry.ID, ItemID: f.itemOf(entry).ID, TableID: f.tableOf(entry).ID, Date: entry.EntryDate, Amount: max(entry.Amount, -entry.Amount), Movement: structure.MovementType(entry.Movement), AccountID: f.accountOf[entry.ID],
 		PaymentMethodID: f.methodOf[entry.ID], Description: entry.Description, AttachmentID: f.firstFile(entry).AttachmentID,
 		SupplierID: f.supplierIDs[entry.ID], IsOutsideContract: f.places[entry.ID].IsOutsideContract}
 	return given, given.ColumnValues.UnmarshalJSON([]byte(entry.ColumnValues))
@@ -326,21 +326,22 @@ func (f facts) pending(entry store.Entry) Pending {
 // entryView is an entry, the item and table it is in, and its files (EntryView).
 type entryView struct {
 	Entry struct {
-		ID              uuid.UUID     `json:"id"`
-		ProjectID       uuid.UUID     `json:"projectId"`
-		Number          int64         `json:"number"`
-		Kind            named         `json:"kind"`
-		Status          named         `json:"status"`
-		EntryDate       moment.Date   `json:"entryDate"`
-		Amount          fixed.Number  `json:"amount"`
-		AccountID       uuid.UUID     `json:"accountId,omitzero"`
-		PaymentMethodID uuid.UUID     `json:"paymentMethodId,omitzero"`
-		SupplierID      uuid.UUID     `json:"supplierId,omitzero"`
-		Description     string        `json:"description"`
-		ColumnValues    string        `json:"columnValues"`
-		CreatedByUserID uuid.UUID     `json:"createdByUserId"`
-		CreatedAt       moment.Moment `json:"createdAt"`
-		ApprovedAt      moment.Moment `json:"approvedAt"`
+		ID              uuid.UUID              `json:"id"`
+		ProjectID       uuid.UUID              `json:"projectId"`
+		Number          int64                  `json:"number"`
+		Kind            named                  `json:"kind"`
+		Status          named                  `json:"status"`
+		EntryDate       moment.Date            `json:"entryDate"`
+		Amount          fixed.Number           `json:"amount"`
+		Movement        structure.MovementType `json:"movement"`
+		AccountID       uuid.UUID              `json:"accountId,omitzero"`
+		PaymentMethodID uuid.UUID              `json:"paymentMethodId,omitzero"`
+		SupplierID      uuid.UUID              `json:"supplierId,omitzero"`
+		Description     string                 `json:"description"`
+		ColumnValues    string                 `json:"columnValues"`
+		CreatedByUserID uuid.UUID              `json:"createdByUserId"`
+		CreatedAt       moment.Moment          `json:"createdAt"`
+		ApprovedAt      moment.Moment          `json:"approvedAt"`
 	} `json:"entry"`
 	ItemID            uuid.UUID  `json:"itemId"`
 	TableID           uuid.UUID  `json:"tableId"`
@@ -360,7 +361,8 @@ type fileView struct {
 func (f facts) view(entry store.Entry) entryView {
 	var view entryView
 	view.Entry.ID, view.Entry.ProjectID, view.Entry.Number, view.Entry.Kind, view.Entry.Status = entry.ID, entry.ProjectID, entry.Number, kindOf(entry.Kind), statusOf(entry.Status)
-	view.Entry.EntryDate, view.Entry.Amount, view.Entry.Description = entry.EntryDate, entry.Amount, entry.Description
+	view.Entry.EntryDate, view.Entry.Amount, view.Entry.Movement, view.Entry.Description = entry.EntryDate, entry.Amount, structure.MovementType(entry.Movement),
+		entry.Description
 	view.Entry.AccountID, view.Entry.PaymentMethodID, view.Entry.SupplierID = f.accountOf[entry.ID], f.methodOf[entry.ID], f.supplierIDs[entry.ID]
 	view.Entry.ColumnValues, view.Entry.CreatedByUserID, view.Entry.CreatedAt, view.Entry.ApprovedAt = entry.ColumnValues, entry.CreatedByUserID, entry.CreatedAt, entry.ApprovedAt
 	view.ItemID, view.TableID, view.IsOutsideContract = f.itemOf(entry).ID, f.tableOf(entry).ID, f.places[entry.ID].IsOutsideContract

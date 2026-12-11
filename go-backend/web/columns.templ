@@ -148,6 +148,16 @@ templ columnForm(p page, shown columnsShown, column structure.Column, typed colu
 					<span id="column.holds">{ p.words.Of(holdsWord(column.Holds)) }</span>
 				}
 			</div>
+			if typed.holds.MayAct() {
+				<div class="field">
+					<label id="column.action.label" for="column.action">{ p.words.Of("columns.action") }</label>
+					<select id="column.action" name="action">
+						for _, action := range structure.Actions {
+							<option id={ "column.action." + action.Name() } value={ action.Name() } selected?={ action == typed.action }>{ p.words.Of(action.Word()) }</option>
+						}
+					</select>
+				</div>
+			}
 			if typed.holds == structure.List {
 				@choiceFields(p, column, typed)
 			}

@@ -835,6 +835,9 @@
       },
       "entries.ColumnUse": {
         "properties": {
+          "counting": {
+            "type": "integer"
+          },
           "entries": {
             "type": "integer"
           },
@@ -843,6 +846,7 @@
           }
         },
         "required": [
+          "counting",
           "entries",
           "tables"
         ],
@@ -1241,7 +1245,8 @@
               "paymentMethod",
               "agreement",
               "file",
-              "movement"
+              "movement",
+              "toggle"
             ],
             "type": "string"
           },
@@ -1626,6 +1631,14 @@
               "kind": {
                 "type": "string"
               },
+              "movement": {
+                "enum": [
+                  "none",
+                  "plus",
+                  "minus"
+                ],
+                "type": "string"
+              },
               "number": {
                 "type": "integer"
               },
@@ -1655,6 +1668,7 @@
               "entryDate",
               "id",
               "kind",
+              "movement",
               "number",
               "projectId",
               "status"
@@ -2552,6 +2566,13 @@
       },
       "structure.Column": {
         "properties": {
+          "action": {
+            "enum": [
+              "none",
+              "negate"
+            ],
+            "type": "string"
+          },
           "choices": {
             "items": {
               "$ref": "#/components/schemas/structure.Choice"
@@ -2573,7 +2594,8 @@
               "paymentMethod",
               "agreement",
               "file",
-              "movement"
+              "movement",
+              "toggle"
             ],
             "type": "string"
           },
@@ -2595,6 +2617,7 @@
           }
         },
         "required": [
+          "action",
           "choices",
           "holds",
           "id",
@@ -2607,6 +2630,13 @@
       },
       "structure.ColumnRequest": {
         "properties": {
+          "action": {
+            "enum": [
+              "none",
+              "negate"
+            ],
+            "type": "string"
+          },
           "choices": {
             "items": {
               "type": "string"
@@ -2628,7 +2658,8 @@
               "paymentMethod",
               "agreement",
               "file",
-              "movement"
+              "movement",
+              "toggle"
             ],
             "type": "string"
           },
@@ -2648,6 +2679,13 @@
       },
       "structure.EditRequest": {
         "properties": {
+          "action": {
+            "enum": [
+              "none",
+              "negate"
+            ],
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -2656,6 +2694,7 @@
           }
         },
         "required": [
+          "action",
           "name",
           "showInReports"
         ],
@@ -6124,7 +6163,7 @@
                 }
               }
             },
-            "description": "Refused: invalidHolds, invalidName."
+            "description": "Refused: invalidAction, invalidHolds, invalidName."
           },
           "404": {
             "content": {
@@ -6263,7 +6302,7 @@
                 }
               }
             },
-            "description": "Refused: fixedColumn."
+            "description": "Refused: actionCounted, fixedColumn."
           },
           "default": {
             "content": {
@@ -6282,7 +6321,7 @@
         ]
       },
       "put": {
-        "description": "Changes a column's name, in every table that ticks it, and whether reports print it; what it holds never changes.\n\nAccess: needs the EditColumns permission.",
+        "description": "Changes a column's name, in every table that ticks it, whether reports print it, and its action; what it holds never changes.\n\nAccess: needs the EditColumns permission.",
         "parameters": [
           {
             "in": "path",
@@ -6325,7 +6364,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName."
+            "description": "Refused: invalidAction, invalidName."
           },
           "404": {
             "content": {
@@ -6345,7 +6384,7 @@
                 }
               }
             },
-            "description": "Refused: columnNameTaken, fixedColumn."
+            "description": "Refused: actionCounted, columnNameTaken, fixedColumn."
           },
           "default": {
             "content": {
@@ -6358,9 +6397,9 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Changes a column's name, in every table that ticks it, and whether reports print it; what it holds never changes.",
+        "summary": "Changes a column's name, in every table that ticks it, whether reports print it, and its action; what it holds never changes.",
         "tags": [
-          "structure"
+          "entries"
         ]
       }
     },
@@ -7500,7 +7539,7 @@
                 }
               }
             },
-            "description": "Refused: accountNotForMethod, accountNotOffered, deductionNeedsDescription, invalidAmount, invalidColumnValue, invalidDate, invalidDescription, invalidEntryId, movementNeeded, requiredColumnMissing, unknownAttachment, unknownColumn, unknownPaymentMethod, unknownSupplier, unknownTable."
+            "description": "Refused: accountNotForMethod, accountNotOffered, invalidAmount, invalidColumnValue, invalidDate, invalidDescription, invalidEntryId, requiredColumnMissing, unknownAttachment, unknownColumn, unknownPaymentMethod, unknownSupplier, unknownTable."
           },
           "409": {
             "content": {
@@ -7954,7 +7993,7 @@
                 }
               }
             },
-            "description": "Refused: accountNotForMethod, accountNotOffered, deductionNeedsDescription, invalidAmount, invalidColumnValue, invalidDate, invalidDescription, movementNeeded, requiredColumnMissing, unknownAttachment, unknownColumn, unknownPaymentMethod, unknownSupplier, unknownTable."
+            "description": "Refused: accountNotForMethod, accountNotOffered, invalidAmount, invalidColumnValue, invalidDate, invalidDescription, requiredColumnMissing, unknownAttachment, unknownColumn, unknownPaymentMethod, unknownSupplier, unknownTable."
           },
           "403": {
             "content": {
@@ -9529,7 +9568,7 @@
                 }
               }
             },
-            "description": "Refused: tableNameTaken."
+            "description": "Refused: actionCounted, tableNameTaken."
           },
           "default": {
             "content": {

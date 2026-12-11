@@ -75,8 +75,8 @@ type Request struct {
 	TableID uuid.UUID    `json:"tableId,omitzero"`
 	Date    moment.Date  `json:"date,omitzero"`
 	Amount  fixed.Number `json:"amount,omitzero" refuse:"invalidAmount"`
-	// Movement is whether Amount, typed above zero, is added to the table or taken out (redix-api #193 R47, R48).
-	Movement          structure.MovementType `json:"movement,omitzero" refuse:"movementNeeded"`
+	// Movement is «نوع الحركة» as chosen, none when the table does not ask it; it turns Amount only through its column's action (redix-api #211 D8).
+	Movement          structure.MovementType `json:"movement,omitzero"`
 	AccountID         uuid.UUID              `json:"accountId,omitzero"`
 	PaymentMethodID   uuid.UUID              `json:"paymentMethodId,omitzero"`
 	Description       string                 `json:"description,omitzero"`
@@ -90,13 +90,37 @@ type Request struct {
 	EnteredAt moment.Moment `json:"enteredAt,omitzero"`
 }
 
-// ContractPayment is how much r counts toward its contract: its amount as its movement keeps it, nothing for a payment outside the contract
-// (BR-04): what a contract's payment answers once recorded, and what Add entry's form shows while it is typed.
-func (r Request) ContractPayment() fixed.Number {
+// ContractPayment is how much r counts toward its contract in a table asking columns: the amount it counts, nothing for a payment outside the
+// contract (BR-04, redix-api #211 G8): what a contract's payment answers once recorded, and what Add entry's form shows while it is typed.
+func (r Request) ContractPayment(columns []structure.Column) fixed.Number {
 	if r.IsOutsideContract {
 		return 0
 	}
-	return r.Movement.Kept(r.Amount)
+	return r.Counted(columns)
+}
+
+// Counted is the amount r counts in a table asking columns: as typed, turned by the action of every column r sets on, the signs multiplying
+// (redix-api #211 R2, R5, R12): what the entry keeps, and what every total reads.
+func (r Request) Counted(columns []structure.Column) fixed.Number {
+	counted := r.Amount
+	for _, column := range columns {
+		if r.setsOn(column) {
+			counted = column.Action.Applied(counted)
+		}
+	}
+	return counted
+}
+
+// setsOn says whether r sets column on: «سحب مبلغ» for the movement type, ticked for a toggle; no other column is ever on (redix-api #211 D10).
+func (r Request) setsOn(column structure.Column) bool {
+	switch column.Holds {
+	case structure.Movement:
+		return r.Movement == structure.Minus
+	case structure.Toggle:
+		return r.ColumnValues.Values[column.Key] == structure.On
+	default:
+		return false
+	}
 }
 
 // kept is the column values that hold something, trimmed, in the order typed (EntryRequest.ColumnValuesKept).
@@ -113,12 +137,14 @@ func (r Request) kept() web.Ordered {
 
 func (r Request) description() string { return strings.TrimSpace(r.Description) }
 
-// gives says whether the entry gives column something: the fact it holds, or a value under its key. The date, the movement type, the amount and
-// inside or outside the contract are always given.
+// gives says whether the entry gives column something: the fact it holds, or a value under its key. The date, the amount and inside or outside
+// the contract are always given; the movement type once chosen (redix-api #211 D2).
 func (r Request) gives(column structure.Column) bool {
 	switch column.Holds {
-	case structure.EntryDate, structure.Movement, structure.EntryAmount, structure.Agreement:
+	case structure.EntryDate, structure.EntryAmount, structure.Agreement:
 		return true
+	case structure.Movement:
+		return r.Movement != structure.NotChosen
 	case structure.Description:
 		return r.description() != ""
 	case structure.Supplier:
@@ -136,7 +162,7 @@ func (r Request) gives(column structure.Column) bool {
 
 // givesMoreThan says whether the entry gives a fact none of columns, those it is asked, holds.
 func (r Request) givesMoreThan(columns []structure.Column) bool {
-	facts := map[structure.Holds]bool{structure.Description: r.description() != "", structure.Supplier: r.SupplierID != uuid.Nil,
+	facts := map[structure.Holds]bool{structure.Movement: r.Movement != structure.NotChosen, structure.Description: r.description() != "", structure.Supplier: r.SupplierID != uuid.Nil,
 		structure.Account: r.AccountID != uuid.Nil, structure.PaymentMethod: r.PaymentMethodID != uuid.Nil, structure.File: r.AttachmentID != uuid.Nil,
 		structure.Agreement: r.IsOutsideContract}
 	for what, given := range facts {
@@ -150,7 +176,7 @@ func (r Request) givesMoreThan(columns []structure.Column) bool {
 // fields is an entry as History keeps it, under the C# property names.
 func fields(entry store.Entry) map[string]any {
 	return map[string]any{"ProjectId": entry.ProjectID, "Number": entry.Number, "Kind": entry.Kind, "Status": entry.Status, "EntryDate": entry.EntryDate,
-		"Amount": entry.Amount, "Description": entry.Description, "ColumnValues": entry.ColumnValues,
+		"Amount": entry.Amount, "Movement": entry.Movement, "Description": entry.Description, "ColumnValues": entry.ColumnValues,
 		"CreatedByUserId": entry.CreatedByUserID, "CreatedAt": entry.CreatedAt, "ApprovedAt": entry.ApprovedAt}
 }
 

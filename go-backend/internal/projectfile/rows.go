@@ -34,10 +34,11 @@ type asked struct {
 	request        entries.Request
 }
 
-// words are what a row's words mean: inside or outside its contract, and its movement type.
+// words are what a row's words mean: inside or outside its contract, its movement type, and a toggle that is on, «نعم» (redix-api #211 D9).
 type words struct {
 	isOutside map[string]bool
 	movements map[string]structure.MovementType
+	on        string
 }
 
 // record records every row of every table through Add entry's own checks, telling no decider (D7): a table not offered to the caller is listed
@@ -50,10 +51,12 @@ func (i *importing) record(places []place) ([]kept, error) {
 	outside, outsideErr := i.c.Q.ArabicWord(i.c.Ctx, "contractorPayments.outside")
 	plus, plusErr := i.c.Q.ArabicWord(i.c.Ctx, structure.Plus.Word())
 	minus, minusErr := i.c.Q.ArabicWord(i.c.Ctx, structure.Minus.Word())
-	if err := errors.Join(err, outsideErr, plusErr, minusErr); err != nil {
+	on, onErr := i.c.Q.ArabicWord(i.c.Ctx, "toggle.on")
+	if err := errors.Join(err, outsideErr, plusErr, minusErr, onErr); err != nil {
 		return nil, err
 	}
-	says := words{isOutside: map[string]bool{inside: false, outside: true}, movements: map[string]structure.MovementType{plus: structure.Plus, minus: structure.Minus}}
+	says := words{isOutside: map[string]bool{inside: false, outside: true}, movements: map[string]structure.MovementType{plus: structure.Plus, minus: structure.Minus},
+		on: on}
 	type found struct {
 		inFile  int
 		refusal Refusal
@@ -157,6 +160,10 @@ func (i *importing) requestOf(row fileRow, at place, columns []structure.Column,
 			request.Movement, known = says.movements[value]
 		case structure.File:
 			refused.Code, known = "attachmentNotInFile", false
+		case structure.Toggle:
+			if known = value == says.on; known {
+				request.ColumnValues.Set(column.Key, structure.On)
+			}
 		case structure.List:
 			choice := slices.IndexFunc(column.Choices, func(choice structure.Choice) bool { return choice.Name == value })
 			if known = choice >= 0; known {

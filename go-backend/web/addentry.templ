@@ -85,8 +85,8 @@ templ tableOptions(form entryForm, items []entries.OfferedItem) {
 	}
 }
 
-// entryField is a column of the form, by what it holds: the entry's date, its movement type - none chosen yet in a new one
-// (R47) -, its amount, with a contract's figures under it, its description, its
+// entryField is a column of the form, by what it holds: the entry's date, its movement type - none chosen yet in a new one, and none
+// to choose where its table does not require it (redix-api #211 D2) -, its amount, with a contract's figures under it, its description, its
 // supplier, its account, its payment method, inside or outside its contract; a value of its own as valueField draws it. The file stands above the
 // form.
 templ entryField(p page, form entryForm, column structure.Column) {
@@ -98,8 +98,11 @@ templ entryField(p page, form entryForm, column structure.Column) {
 				<input id="addEntry.date" name="date" type="date" min={ form.days.first } max={ form.days.last } value={ form.typed.Get("date") } { refusedWhen(form.refused == column.Key)... }/>
 			</div>
 		case structure.Movement:
-			<fieldset id="addEntry.movement" class="picks wide" { refusedWhen(form.said.refusal == "expenses.movementNeeded")... }>
-				<legend id="addEntry.movement.label" class="required">{ column.Name }</legend>
+			<fieldset id="addEntry.movement" class="picks wide" { refusedWhen(form.refused == column.Key)... }>
+				<legend id="addEntry.movement.label" class={ templ.KV("required", column.IsRequired) }>{ column.Name }</legend>
+				if !column.IsRequired {
+					<label id="addEntry.movement.none" class="pick"><input id="addEntry.movement.none.input" type="radio" name="movement" value="" checked?={ form.typed.Get("movement") == "" || form.typed.Get("movement") == structure.NotChosen.Name() } { form.figuresFollow()... }/>{ p.words.Of("expenses.none") }</label>
+				}
 				for _, movement := range structure.MovementTypes {
 					<label id={ "addEntry.movement." + movement.Name() } class="pick"><input id={ "addEntry.movement." + movement.Name() + ".input" } type="radio" name="movement" value={ movement.Name() } checked?={ movement.Name() == form.typed.Get("movement") } { form.figuresFollow()... }/>{ p.words.Of(movement.Word()) }</label>
 				}
@@ -195,6 +198,8 @@ templ valueField(form entryForm, column structure.Column) {
 						}
 					}
 				</select>
+			case structure.Toggle:
+				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } type="checkbox" value={ structure.On } checked?={ form.typed.Get("column." + column.Key) == structure.On } { form.figuresFollow()... }/>
 			case structure.Date:
 				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } type="date" value={ form.typed.Get("column." + column.Key) } { refusedWhen(form.refused == column.Key)... }/>
 			case structure.Number, structure.Money:

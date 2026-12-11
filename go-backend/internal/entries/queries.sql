@@ -32,10 +32,11 @@ SELECT * FROM entries WHERE project_id = ? AND status = 1 ORDER BY created_at, n
 UPDATE projects SET last_entry_number = last_entry_number + 1 WHERE id = ? RETURNING last_entry_number;
 
 -- name: SaveEntry :exec
-INSERT INTO entries (id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO entries (id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number,
+    movement)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, status = excluded.status, entry_date = excluded.entry_date, amount = excluded.amount,
-    description = excluded.description, approved_at = excluded.approved_at, column_values = excluded.column_values;
+    description = excluded.description, approved_at = excluded.approved_at, column_values = excluded.column_values, movement = excluded.movement;
 
 -- name: RemoveEntry :exec
 DELETE FROM entries WHERE id = ?;

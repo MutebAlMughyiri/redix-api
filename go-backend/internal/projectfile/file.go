@@ -62,13 +62,14 @@ func (r fileReport) at(zone string) (moment.Moment, bool) {
 	return moment.Of(local), true
 }
 
-// fileColumn is one of the project's columns, in their order: what it holds, whether reports print it, and a list column's choices (redix-api #196
-// D4).
+// fileColumn is one of the project's columns, in their order: what it holds, whether reports print it, its action (redix-api #211 R9), and a list
+// column's choices (redix-api #196 D4).
 type fileColumn struct {
-	Name          string          `json:"name"`
-	Holds         structure.Holds `json:"holds"`
-	ShowInReports bool            `json:"showInReports"`
-	Choices       []fileChoice    `json:"choices,omitzero"`
+	Name          string           `json:"name"`
+	Holds         structure.Holds  `json:"holds"`
+	ShowInReports bool             `json:"showInReports"`
+	Action        structure.Action `json:"action,omitzero"`
+	Choices       []fileChoice     `json:"choices,omitzero"`
 }
 
 type fileChoice struct {

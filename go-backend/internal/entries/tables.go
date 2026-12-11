@@ -79,7 +79,7 @@ func (t table) answer(c changes.Change, r Request, entry store.Entry) (any, erro
 	if t.Kind != structure.ContractTable {
 		return recordedViewOf(entry), nil
 	}
-	_, standing, err := contracts.StandingIn(c.Ctx, c.Q, c.ProjectID, t.ID, entry.ID, r.ContractPayment())
+	_, standing, err := contracts.StandingIn(c.Ctx, c.Q, c.ProjectID, t.ID, entry.ID, r.ContractPayment(t.columns))
 	if err != nil {
 		return nil, err
 	}

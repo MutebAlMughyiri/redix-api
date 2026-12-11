@@ -24,8 +24,8 @@ import (
 
 // A table's popup (UC-012, UC-020, redix-api #196 R3, R5, R7, R8, G1, G11): New table on an item, and the same popup to edit one, asking its item
 // (redix-api #200 R4), its name, whether it is a contract with its value, empty while none is set (redix-api #197), and the project's columns in
-// their one order, each ticked in the table or not and «إلزامي» or not; the five fixed ones always in it, the four besides the description always
-// required.
+// their one order, each ticked in the table or not and «إلزامي» or not; the four fixed ones always in it, the three besides the description always
+// required, and a toggle never (redix-api #211 R16).
 
 // tableAsked is what a table's popup is about: the item, its tables, the table the path names, an empty one for a new one, the project's columns,
 // and the enabled items of the item's side it may move to.

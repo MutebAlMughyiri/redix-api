@@ -59,7 +59,7 @@ func tick(c changes.Change, before, after Table) error {
 func saveColumn(c changes.Change, before, after Column) error {
 	return c.Save("ProjectColumns", after.ID, before.ID == uuid.Nil, columnFields(before), columnFields(after), func() error {
 		return c.Q.SaveProjectColumn(c.Ctx, store.SaveProjectColumnParams{ID: after.ID, ProjectID: c.ProjectID, Key: after.Key, Name: after.Name,
-			Holds: int64(after.Holds), ShowInReports: after.ShowInReports, SortOrder: after.sortOrder})
+			Holds: int64(after.Holds), ShowInReports: after.ShowInReports, SortOrder: after.sortOrder, Action: int64(after.Action)})
 	})
 }
 
@@ -94,7 +94,8 @@ func tableFields(row Table) map[string]any {
 }
 
 func columnFields(row Column) map[string]any {
-	return map[string]any{"Key": row.Key, "Name": row.Name, "Holds": int64(row.Holds), "ShowInReports": row.ShowInReports, "SortOrder": row.sortOrder}
+	return map[string]any{"Key": row.Key, "Name": row.Name, "Holds": int64(row.Holds), "ShowInReports": row.ShowInReports, "SortOrder": row.sortOrder,
+		"Action": int64(row.Action)}
 }
 
 func choiceFields(columnID uuid.UUID, row Choice) map[string]any {

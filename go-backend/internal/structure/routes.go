@@ -67,8 +67,6 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", project+"/columns", gate.Changes(access.AddColumns, s.addColumn))
 	// Puts the project's columns in the order given: the order of every table.
 	router.Handle("POST", project+"/columns/reorder", gate.Changes(access.EditColumns, s.reorderColumns))
-	// Changes a column's name, in every table that ticks it, and whether reports print it; what it holds never changes.
-	router.Handle("PUT", project+"/columns/{columnId:guid}", gate.Changes(access.EditColumns, s.editColumn))
 	// Adds a choice at the end of a list column.
 	router.Handle("POST", project+"/columns/{columnId:guid}/choices", gate.Changes(access.EditColumns, s.addChoice))
 	// Puts a list column's choices in the order given.
@@ -270,16 +268,6 @@ func (s Routes) reorderColumns(w http.ResponseWriter, r *http.Request, caller ac
 	var request reorderRequest
 	if web.Read(w, r, &request) {
 		s.writer.Done(w, r, caller, func(c changes.Change) error { return ReorderColumns(c, request.IDs) })
-	}
-}
-
-// editColumn changes a column's name, in every table ticking it, and whether reports print it; what it holds never changes (BR-20, BR-21,
-// redix-api #196 D5, D6): 404 for a column not the project's; invalidName (400); columnNameTaken, and fixedColumn for a fixed one left out of
-// reports (409).
-func (s Routes) editColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request EditRequest
-	if web.Read(w, r, &request) {
-		s.writer.Done(w, r, caller, func(c changes.Change) error { return EditColumn(c, web.ID(r, "columnId"), request) })
 	}
 }
 

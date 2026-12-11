@@ -1781,7 +1781,7 @@ func (q *Queries) EmailTaken(ctx context.Context, arg EmailTakenParams) (bool, e
 }
 
 const entriesBefore = `-- name: EntriesBefore :many
-SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number FROM entries WHERE project_id = ?1 AND status <> 4 AND (created_at, number) < (?2, CAST(?3 AS INTEGER))
+SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries WHERE project_id = ?1 AND status <> 4 AND (created_at, number) < (?2, CAST(?3 AS INTEGER))
 ORDER BY created_at DESC, number DESC LIMIT ?4
 `
 
@@ -1821,6 +1821,7 @@ func (q *Queries) EntriesBefore(ctx context.Context, arg EntriesBeforeParams) ([
 			&i.ApprovedAt,
 			&i.ColumnValues,
 			&i.Number,
+			&i.Movement,
 		); err != nil {
 			return nil, err
 		}
@@ -1836,7 +1837,7 @@ func (q *Queries) EntriesBefore(ctx context.Context, arg EntriesBeforeParams) ([
 }
 
 const entriesNamed = `-- name: EntriesNamed :many
-SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number FROM json_each(?1) AS named CROSS JOIN entries ON entries.id = named.value
+SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number, entries.movement FROM json_each(?1) AS named CROSS JOIN entries ON entries.id = named.value
 WHERE entries.project_id = ?2 AND entries.status <> 4
 `
 
@@ -1869,6 +1870,7 @@ func (q *Queries) EntriesNamed(ctx context.Context, arg EntriesNamedParams) ([]E
 			&i.ApprovedAt,
 			&i.ColumnValues,
 			&i.Number,
+			&i.Movement,
 		); err != nil {
 			return nil, err
 		}
@@ -1884,7 +1886,7 @@ func (q *Queries) EntriesNamed(ctx context.Context, arg EntriesNamedParams) ([]E
 }
 
 const entriesOf = `-- name: EntriesOf :many
-SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number FROM entries WHERE project_id = ? AND status <> 4 ORDER BY created_at DESC, number DESC
+SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries WHERE project_id = ? AND status <> 4 ORDER BY created_at DESC, number DESC
 `
 
 // A project's entries but those removed (redix-api #119), newest first.
@@ -1910,6 +1912,7 @@ func (q *Queries) EntriesOf(ctx context.Context, projectID uuid.UUID) ([]Entry, 
 			&i.ApprovedAt,
 			&i.ColumnValues,
 			&i.Number,
+			&i.Movement,
 		); err != nil {
 			return nil, err
 		}
@@ -1925,7 +1928,7 @@ func (q *Queries) EntriesOf(ctx context.Context, projectID uuid.UUID) ([]Entry, 
 }
 
 const entriesOfTable = `-- name: EntriesOfTable :many
-SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number FROM entry_tables JOIN entries ON entries.id = entry_tables.entry_id WHERE entry_tables.table_id = ?1 ORDER BY entries.id
+SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number, entries.movement FROM entry_tables JOIN entries ON entries.id = entry_tables.entry_id WHERE entry_tables.table_id = ?1 ORDER BY entries.id
 `
 
 // The entries in a table: what unticking a column of it takes the column's value off (redix-api #196 G1).
@@ -1951,6 +1954,7 @@ func (q *Queries) EntriesOfTable(ctx context.Context, tableID uuid.UUID) ([]Entr
 			&i.ApprovedAt,
 			&i.ColumnValues,
 			&i.Number,
+			&i.Movement,
 		); err != nil {
 			return nil, err
 		}
@@ -1966,7 +1970,7 @@ func (q *Queries) EntriesOfTable(ctx context.Context, tableID uuid.UUID) ([]Entr
 }
 
 const entriesTicking = `-- name: EntriesTicking :many
-SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number FROM table_columns JOIN entry_tables ON entry_tables.table_id = table_columns.table_id JOIN entries ON entries.id = entry_tables.entry_id
+SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number, entries.movement FROM table_columns JOIN entry_tables ON entry_tables.table_id = table_columns.table_id JOIN entries ON entries.id = entry_tables.entry_id
 WHERE table_columns.column_id = ?1 ORDER BY entries.id
 `
 
@@ -1994,6 +1998,7 @@ func (q *Queries) EntriesTicking(ctx context.Context, columnID uuid.UUID) ([]Ent
 			&i.ApprovedAt,
 			&i.ColumnValues,
 			&i.Number,
+			&i.Movement,
 		); err != nil {
 			return nil, err
 		}
@@ -2117,7 +2122,7 @@ func (q *Queries) EntryHiddenFrom(ctx context.Context, arg EntryHiddenFromParams
 
 const entryOf = `-- name: EntryOf :one
 
-SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number FROM entries WHERE id = ?1 AND project_id = ?2
+SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries WHERE id = ?1 AND project_id = ?2
 `
 
 type EntryOfParams struct {
@@ -2143,6 +2148,7 @@ func (q *Queries) EntryOf(ctx context.Context, arg EntryOfParams) (Entry, error)
 		&i.ApprovedAt,
 		&i.ColumnValues,
 		&i.Number,
+		&i.Movement,
 	)
 	return i, err
 }
@@ -3403,7 +3409,7 @@ func (q *Queries) PaymentMethodsOf(ctx context.Context, projectID uuid.UUID) ([]
 }
 
 const pendingEntriesOf = `-- name: PendingEntriesOf :many
-SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number FROM entries WHERE project_id = ? AND status = 1 ORDER BY created_at, number
+SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries WHERE project_id = ? AND status = 1 ORDER BY created_at, number
 `
 
 func (q *Queries) PendingEntriesOf(ctx context.Context, projectID uuid.UUID) ([]Entry, error) {
@@ -3428,6 +3434,7 @@ func (q *Queries) PendingEntriesOf(ctx context.Context, projectID uuid.UUID) ([]
 			&i.ApprovedAt,
 			&i.ColumnValues,
 			&i.Number,
+			&i.Movement,
 		); err != nil {
 			return nil, err
 		}
@@ -3603,7 +3610,7 @@ func (q *Queries) PermissionsOf(ctx context.Context, arg PermissionsOfParams) ([
 }
 
 const projectColumnsOf = `-- name: ProjectColumnsOf :many
-SELECT id, project_id, "key", name, holds, show_in_reports, sort_order FROM project_columns WHERE project_id = ? ORDER BY sort_order, id
+SELECT id, project_id, "key", name, holds, show_in_reports, sort_order, "action" FROM project_columns WHERE project_id = ? ORDER BY sort_order, id
 `
 
 // A project's columns, in the one order every table and Add entry follow (redix-api #196 R2, D3).
@@ -3624,6 +3631,7 @@ func (q *Queries) ProjectColumnsOf(ctx context.Context, projectID uuid.UUID) ([]
 			&i.Holds,
 			&i.ShowInReports,
 			&i.SortOrder,
+			&i.Action,
 		); err != nil {
 			return nil, err
 		}
@@ -4544,10 +4552,11 @@ func (q *Queries) SaveCustodian(ctx context.Context, arg SaveCustodianParams) er
 }
 
 const saveEntry = `-- name: SaveEntry :exec
-INSERT INTO entries (id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO entries (id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number,
+    movement)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, status = excluded.status, entry_date = excluded.entry_date, amount = excluded.amount,
-    description = excluded.description, approved_at = excluded.approved_at, column_values = excluded.column_values
+    description = excluded.description, approved_at = excluded.approved_at, column_values = excluded.column_values, movement = excluded.movement
 `
 
 type SaveEntryParams struct {
@@ -4563,6 +4572,7 @@ type SaveEntryParams struct {
 	ApprovedAt      moment.Moment
 	ColumnValues    string
 	Number          int64
+	Movement        int64
 }
 
 func (q *Queries) SaveEntry(ctx context.Context, arg SaveEntryParams) error {
@@ -4579,6 +4589,7 @@ func (q *Queries) SaveEntry(ctx context.Context, arg SaveEntryParams) error {
 		arg.ApprovedAt,
 		arg.ColumnValues,
 		arg.Number,
+		arg.Movement,
 	)
 	return err
 }
@@ -4651,8 +4662,8 @@ func (q *Queries) SavePaymentMethod(ctx context.Context, arg SavePaymentMethodPa
 }
 
 const saveProjectColumn = `-- name: SaveProjectColumn :exec
-INSERT INTO project_columns (id, project_id, key, name, holds, show_in_reports, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, show_in_reports = excluded.show_in_reports, sort_order = excluded.sort_order
+INSERT INTO project_columns (id, project_id, key, name, holds, show_in_reports, sort_order, action) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, show_in_reports = excluded.show_in_reports, sort_order = excluded.sort_order, action = excluded.action
 `
 
 type SaveProjectColumnParams struct {
@@ -4663,6 +4674,7 @@ type SaveProjectColumnParams struct {
 	Holds         int64
 	ShowInReports bool
 	SortOrder     int64
+	Action        int64
 }
 
 func (q *Queries) SaveProjectColumn(ctx context.Context, arg SaveProjectColumnParams) error {
@@ -4674,6 +4686,7 @@ func (q *Queries) SaveProjectColumn(ctx context.Context, arg SaveProjectColumnPa
 		arg.Holds,
 		arg.ShowInReports,
 		arg.SortOrder,
+		arg.Action,
 	)
 	return err
 }

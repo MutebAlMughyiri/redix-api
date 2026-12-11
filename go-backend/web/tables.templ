@@ -18,7 +18,8 @@ import (
 // item's popup lists it anymore (the owner, 7 Dec 2026), and «البند», its own first, then the enabled items of its side it may move to (redix-api
 // #200 R4); its name, the item's own when left empty (R30); for an expense item's, whether it is a contract, ticking it drawing the popup again, and
 // a contract's value, left empty while it has none (R24, redix-api #197); then the project's columns in their one order, each with «في الجدول» and
-// «إلزامي» - the five fixed ones in it and locked, the four besides the description required and locked -, and a link to Columns for one missing. An Edit taking values from entries says so first and asks again (G1);
+// «إلزامي» - the four fixed ones in it and locked, the three besides the description required and locked, a toggle never required (redix-api #211
+// R16) -, and a link to Columns for one missing. An Edit taking values from entries says so first and asks again (G1);
 // why it could not be kept; Delete on an Edit, asked first.
 templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 	@popup(p, "table", formTitle(p, asked.table.ID == uuid.Nil, "tables.new", "tables.edit")) {
@@ -120,7 +121,7 @@ templ tickRow(p page, column structure.Column, typed tableTyped) {
 			<input id={ "table.column." + column.ID.String() + ".in.input" } type="checkbox" name="column" value={ column.ID.String() } checked?={ inTable } disabled?={ column.Holds.IsFixed() } aria-label={ p.words.Of("tables.inTable") }/>
 		</td>
 		<td id={ "table.column." + column.ID.String() + ".required" }>
-			<input id={ "table.column." + column.ID.String() + ".required.input" } type="checkbox" name="required" value={ column.ID.String() } checked?={ required } disabled?={ column.Holds.IsAlwaysRequired() } aria-label={ p.words.Of("columns.required") }/>
+			<input id={ "table.column." + column.ID.String() + ".required.input" } type="checkbox" name="required" value={ column.ID.String() } checked?={ required } disabled?={ column.Holds.IsAlwaysRequired() || column.Holds == structure.Toggle } aria-label={ p.words.Of("columns.required") }/>
 		</td>
 	</tr>
 }

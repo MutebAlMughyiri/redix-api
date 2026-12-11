@@ -11,7 +11,7 @@
 | Endpoint | Purpose | Answers |
 | --- | --- | --- |
 | `GET /projects` | The caller's projects with their units, running ones first, then the newest (UC-008); each says `isInactive`, true for one he is inactive in, which holds no permissions (redix-api #126) | `200` the projects |
-| `POST /projects` | Registers a project from a name, a start date and its units, all or nothing, with the caller as its first manager, waiting for approval. It starts with no item; approving it adds the five fixed columns (UC-012, UC-013, redix-api #193 R34, #196 R7) | `201` the project; `400` `invalidName`; `400` for a missing field |
+| `POST /projects` | Registers a project from a name, a start date and its units, all or nothing, with the caller as its first manager, waiting for approval. It starts with no item; approving it adds the four fixed columns and the movement type (UC-012, UC-013, redix-api #193 R34, #196 R7, #211 D7) | `201` the project; `400` `invalidName`; `400` for a missing field |
 | `POST /projects/{projectId}/units` | Adds a unit at the end of the project's list | `200` the project; `400` `invalidName`; `409` `projectFinished` or `unitNameTaken`; `403` without `AddUnits` in it |
 | `PUT /projects/{projectId}` with `{ name }` | Renames the project while it is open (BR-38) | `200` the project; `400` `invalidName`; `409` `projectFinished`; `403` without `EditProject` in it |
 | `PUT /projects/{projectId}/description` with `{ description }` | Keeps the project's description while it is open, trimmed; empty clears it (redix-api 93) | `200` the project; `400` `invalidDescription` over 2,000 characters; `409` `projectFinished`; `403` without `EditProject` in it |

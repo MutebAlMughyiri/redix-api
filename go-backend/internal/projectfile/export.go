@@ -45,7 +45,7 @@ func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]by
 	names := map[uuid.UUID]string{}
 	for _, column := range columns {
 		names[column.ID] = column.Name
-		one := fileColumn{Name: column.Name, Holds: column.Holds, ShowInReports: column.ShowInReports}
+		one := fileColumn{Name: column.Name, Holds: column.Holds, ShowInReports: column.ShowInReports, Action: column.Action}
 		for _, choice := range column.Choices {
 			one.Choices = append(one.Choices, fileChoice{Name: choice.Name, IsDisabled: !choice.IsOffered})
 		}

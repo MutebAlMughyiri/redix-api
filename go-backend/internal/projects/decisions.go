@@ -49,7 +49,7 @@ func WaitingOf(ctx context.Context, read *store.Queries) ([]RegisteredView, erro
 }
 
 // ApproveProject approves the change's project while it waits for the admin, as approve does: the rule both doors call, the app's route and the
-// web's Registered projects (redix-api #175). It starts with the general cash supplier and the five fixed columns (redix-api #196 D7), and its
+// web's Registered projects (redix-api #175). It starts with the general cash supplier, the four fixed columns and the movement type (redix-api #196 D7, #211 D7), and its
 // manager is told.
 // NotFound for no such project; notPending (409) for one decided already.
 func ApproveProject(c changes.Change) error {
@@ -60,7 +60,7 @@ func ApproveProject(c changes.Change) error {
 	after := before
 	after.Status = active
 	return decideProject(c, history.ApproveProject, notifications.ProjectApproved, before, after, func(ctx context.Context, q *store.Queries) error {
-		return errors.Join(suppliers.AddGeneralCash(ctx, q, after.ID, c.Actor), structure.AddFixedColumns(c))
+		return errors.Join(suppliers.AddGeneralCash(ctx, q, after.ID, c.Actor), structure.AddStartingColumns(c))
 	})
 }
 

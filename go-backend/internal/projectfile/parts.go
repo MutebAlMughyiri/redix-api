@@ -78,7 +78,7 @@ func (i *importing) addColumns() error {
 		}
 		column, named := columnNamed(columns, name)
 		if !named {
-			typed := structure.ColumnRequest{Name: name, Holds: wanted.Holds, ShowInReports: wanted.ShowInReports}
+			typed := structure.ColumnRequest{Name: name, Holds: wanted.Holds, ShowInReports: wanted.ShowInReports, Action: wanted.Action}
 			added, err := structure.AddColumn(i.c, typed)
 			if took, err := i.took("columns", where, err); err != nil || !took {
 				if err != nil {

@@ -62,6 +62,7 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | Lookup table | `id` type | Held by |
 | --- | --- | --- |
 | [lk_account_type](#lk_account_type) | INTEGER | `accounts.type` |
+| [lk_column_action](#lk_column_action) | INTEGER | `project_columns.action` |
 | [lk_column_holds](#lk_column_holds) | INTEGER | `project_columns.holds` |
 | [lk_entry_attachment_role](#lk_entry_attachment_role) | INTEGER | `entry_attachments.role` |
 | [lk_entry_decision_action](#lk_entry_decision_action) | INTEGER | `entry_decisions.action` |
@@ -69,6 +70,7 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | [lk_entry_status](#lk_entry_status) | INTEGER | `entries.status` |
 | [lk_history_action](#lk_history_action) | INTEGER | `history.action` |
 | [lk_item_type](#lk_item_type) | INTEGER | `items.type` |
+| [lk_movement_type](#lk_movement_type) | INTEGER | `entries.movement` |
 | [lk_permission_request_status](#lk_permission_request_status) | INTEGER | `permission_requests.status`, `join_requests.status` |
 | [lk_notification_kind](#lk_notification_kind) | INTEGER | `notifications.kind` |
 | [lk_project_status](#lk_project_status) | INTEGER | `projects.status` |
@@ -82,9 +84,18 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | 0 | Bank | A bank account (حساب بنكي). |
 | 1 | CashCustody | Cash held by one person (عهدة نقدية). |
 
+### lk_column_action
+
+What a column does to its entry's amount when the entry sets it on, a toggle ticked or the movement type at «سحب مبلغ» (redix-api #211 R2, D6).
+
+| id | name | Meaning |
+| --- | --- | --- |
+| 0 | None | Nothing: the column is a label |
+| 1 | Negate | The amount × −1 |
+
 ### lk_column_holds
 
-What a column of a project holds: the first five are values kept under its key, the rest facts of the entry kept in its own place, one column of each in a project (redix-api #193 R8, #196 G4).
+What a column of a project holds: the first five and Toggle are values kept under its key, the rest facts of the entry kept in its own place, one column of each in a project (redix-api #193 R8, #196 G4).
 
 | id | name | Meaning |
 | --- | --- | --- |
@@ -101,7 +112,8 @@ What a column of a project holds: the first five are values kept under its key, 
 | 10 | PaymentMethod | The method it was paid by |
 | 11 | Agreement | Inside or outside its contract |
 | 12 | File | The entry's file |
-| 13 | Movement | Its movement type, added or taken out, which every table has (redix-api #193 R47) |
+| 13 | Movement | Its movement type, added or taken out, which a table asks or not (redix-api #211 D2) |
+| 14 | Toggle | On or off, kept as `true` under its key when on (redix-api #211 D9) |
 
 ### lk_entry_attachment_role
 
@@ -174,6 +186,16 @@ An item's side of the summary (redix-api #193 R21).
 | --- | --- | --- |
 | 0 | Expenses | What is spent. |
 | 1 | Revenue | What comes in, «رأس المال» as any other (R33). |
+
+### lk_movement_type
+
+An entry's «نوع الحركة», kept as chosen (redix-api #211 D8).
+
+| id | name | Meaning |
+| --- | --- | --- |
+| 0 | None | Not chosen, or its table does not ask it. |
+| 1 | Plus | «إضافة مبلغ». |
+| 2 | Minus | «سحب مبلغ». |
 
 ### lk_notification_kind
 
@@ -709,7 +731,7 @@ Other indexes: `table_id`; `user_id`.
 
 ### project_columns
 
-Each project's columns, in the one order every table, Add entry and the reports follow (FR-41, redix-api #196 R2, D3): what each holds, never changed, whether reports print it, and its place. An approved project has the five fixed ones, the date, the description, the movement type, the account and the amount (R7).
+Each project's columns, in the one order every table, Add entry and the reports follow (FR-41, redix-api #196 R2, D3): what each holds, never changed, whether reports print it, and its place. An approved project has the four fixed ones, the date, the description, the account and the amount (R7), and the movement type, which carries the action × −1 (redix-api #211 D7).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
@@ -717,13 +739,14 @@ Each project's columns, in the one order every table, Add entry and the reports 
 | project_id | TEXT (UUID) | not null | FK | `projects.id` |
 | key | TEXT (at most 50) | not null |  | Drawn at random when the column is made; what an entry keeps its value under |
 | name | TEXT (at most 100) | not null |  | One name in every table that ticks it (D5) |
-| holds | INTEGER | not null | FK | `lk_column_holds.id`: 0 Text, 1 Number, 2 Money, 3 Date, 4 List, 5 EntryDate, 6 EntryAmount, 7 Description, 8 Supplier, 9 Account, 10 PaymentMethod, 11 Agreement, 12 File, 13 Movement |
+| holds | INTEGER | not null | FK | `lk_column_holds.id`: 0 Text, 1 Number, 2 Money, 3 Date, 4 List, 5 EntryDate, 6 EntryAmount, 7 Description, 8 Supplier, 9 Account, 10 PaymentMethod, 11 Agreement, 12 File, 13 Movement, 14 Toggle |
 | show_in_reports | INTEGER (0 or 1) | not null |  |  |
 | sort_order | INTEGER | not null |  |  |
+| action | INTEGER | not null | FK | `lk_column_action.id`: 0 None, 1 Negate; only a toggle and the movement type carry one (redix-api #211 D10) |
 
-Unique: the key; `project_id, holds` where it is a fact of the entry (G4); `project_id, key`; `project_id, name`.
+Unique: the key; `project_id, holds` where it is a fact of the entry, holds 5 to 13 (G4); `project_id, key`; `project_id, name`.
 
-Other indexes: `holds`.
+Other indexes: `action`; `holds`.
 
 ### column_choices
 
@@ -741,7 +764,7 @@ Unique: the key; `column_id, name`.
 
 ### table_columns
 
-The columns each table ticks, and whether its entries must give each (redix-api #196 R3, R8); every table has the five fixed ones, the four besides the description required.
+The columns each table ticks, and whether its entries must give each (redix-api #196 R3, R8); every table has the four fixed ones, the three besides the description required, and a toggle is never required (redix-api #211 R16).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
@@ -924,17 +947,18 @@ The ledger: every movement of money, of any kind; the table it is in is its row 
 | kind | INTEGER | not null | FK | `lk_entry_kind.id`: 0 Purchase, 1 ContractorPayment, 2 Revenue |
 | status | INTEGER | not null | FK | `lk_entry_status.id`: 0 Draft, 1 PendingApproval, 2 Approved, 3 Rejected, 4 Removed |
 | entry_date | TEXT (a date) | not null |  |  |
-| amount | INTEGER (money, in ten-thousandths) | not null |  |  |
+| amount | INTEGER (money, in ten-thousandths) | not null |  | As counted: the amount typed turned by the action of every column the entry sets on (redix-api #211 R2) |
 | description | TEXT (at most 2000) | not null |  |  |
 | created_by_user_id | TEXT (UUID) | not null | FK | `users.id` |
 | created_at | TEXT (a UTC moment) | not null |  |  |
 | approved_at | TEXT (a UTC moment) | not null |  |  |
 | column_values | TEXT (JSON) | not null |  |  |
 | number | INTEGER | not null |  | «رقم القيد», its number in its project, never changed (redix-api #128) |
+| movement | INTEGER | not null | FK | `lk_movement_type.id`: 0 None, 1 Plus, 2 Minus, as chosen (redix-api #211 D8) |
 
 Unique: the key; `project_id, number`.
 
-Other indexes: `created_by_user_id`; `kind`; `project_id, created_at, number` (a page of entries in their order, #87); `project_id, status, created_at, number, kind, amount, id` (the entries of one status in their order, and what a balance sums, #87); `status`.
+Other indexes: `created_by_user_id`; `kind`; `movement`; `project_id, created_at, number` (a page of entries in their order, #87); `project_id, status, created_at, number, kind, amount, id` (the entries of one status in their order, and what a balance sums, #87); `status`.
 
 ### entry_tables
 

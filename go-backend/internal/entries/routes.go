@@ -44,6 +44,8 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", project+"/columns/{columnId:guid}/use", gate.Needs(access.DeleteColumns, s.columnUse))
 	// Deletes a column from every table that ticks it, and its values from their entries.
 	router.Handle("DELETE", project+"/columns/{columnId:guid}", gate.Changes(access.DeleteColumns, s.deleteColumn))
+	// Changes a column's name, in every table that ticks it, whether reports print it, and its action; what it holds never changes.
+	router.Handle("PUT", project+"/columns/{columnId:guid}", gate.Changes(access.EditColumns, s.editColumn))
 	// Changes a table: its name, its item, whether it is a contract, and the columns it ticks; a column unticked takes its values off the table's
 	// entries.
 	router.Handle("PUT", project+"/items/{itemId:guid}/tables/{tableId:guid}", gate.Changes(access.EditTables, s.editTable))

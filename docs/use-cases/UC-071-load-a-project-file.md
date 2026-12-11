@@ -53,7 +53,7 @@ Every part names another by its name, so a file fits any project. What is worked
 | Part | How it is read |
 | --- | --- |
 | `categories` | A main category with its items; with no name, an item standing alone (R19) |
-| `columns` | The project's columns in their order, a list column with its choices (redix-api #196 R2, D4); a table ticks them by name, and holds the five fixed ones whether it names them or not (R7) |
+| `columns` | The project's columns in their order, a list column with its choices (redix-api #196 R2, D4); a table ticks them by name, and holds the four fixed ones whether it names them or not (R7); the movement type only when it names it, and a column's action as `action` (redix-api #211 D7, R9) |
 | `rows` | A value under each column's name; of a list, its choice's name; of «نوع الحركة», «إضافة مبلغ» or «سحب مبلغ», and the amount above zero (redix-api #193 R47, R48) |
 | `report` | Its number, and its date and time in the project's zone; a file with none, or numbered 0, issues no report (D9) |
 | `project` | Not read: the project is the one the manager chose (G1) |

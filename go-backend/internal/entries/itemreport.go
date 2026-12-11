@@ -94,6 +94,8 @@ func amountNameOf(columns []structure.Column) string {
 type registers struct {
 	names     map[structure.Holds][]string
 	movements map[structure.MovementType]string
+	// on is what a toggle that is on prints, «نعم»; off, it prints nothing (redix-api #211 D9).
+	on string
 }
 
 func (g registers) viewsOf(columns []structure.Column) []ReportColumn {
@@ -144,6 +146,11 @@ func (g registers) valueOf(column structure.Column, entry store.Entry, known fac
 		return g.names[structure.Agreement][0]
 	case structure.Movement:
 		return g.movements[given.Movement]
+	case structure.Toggle:
+		if given.ColumnValues.Values[column.Key] == structure.On {
+			return g.on
+		}
+		return ""
 	case structure.File:
 		if given.AttachmentID != uuid.Nil {
 			return attachmentWord
@@ -202,11 +209,12 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	money, moneyErr := contracts.MoneyOf(ctx, q, projectID, uuid.Nil)
 	plus, plusErr := q.ArabicWord(ctx, structure.Plus.Word())
 	minus, minusErr := q.ArabicWord(ctx, structure.Minus.Word())
-	if err := errors.Join(err, linesErr, columnsErr, namesErr, insideErr, outsideErr, moneyErr, plusErr, minusErr); err != nil {
+	on, onErr := q.ArabicWord(ctx, "toggle.on")
+	if err := errors.Join(err, linesErr, columnsErr, namesErr, insideErr, outsideErr, moneyErr, plusErr, minusErr, onErr); err != nil {
 		return ItemReports{}, err
 	}
 	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {inside, outside}, structure.Movement: {plus, minus}},
-		movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}}
+		movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}, on: on}
 	for _, row := range names {
 		choices.names[structure.Holds(row.Register)] = append(choices.names[structure.Holds(row.Register)], row.Name)
 	}

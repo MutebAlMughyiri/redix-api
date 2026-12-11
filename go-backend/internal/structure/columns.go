@@ -16,18 +16,22 @@ import (
 // The project's columns, made once on Columns and ticked by its tables: adding, naming, ordering and removing them, and a list column's choices
 // (UC-013, FR-41, BR-20, BR-21, redix-api #196 R2, D2 to D6).
 
-// ColumnRequest is a new column as the app sends it: its name, what it holds and whether reports print it; a list column's choices, in order (D4).
+// ColumnRequest is a new column as the app sends it: its name, what it holds, whether reports print it and its action (redix-api #211 R3); a list
+// column's choices, in order (D4).
 type ColumnRequest struct {
 	Name          string   `json:"name"`
 	Holds         Holds    `json:"holds"`
 	ShowInReports bool     `json:"showInReports"`
+	Action        Action   `json:"action,omitzero"`
 	Choices       []string `json:"choices,omitzero"`
 }
 
-// EditRequest is what a column becomes; what it holds is not here, because it never changes (BR-21, D6).
+// EditRequest is what a column becomes, its action always sent so an edit never drops one (redix-api #211 R3); what it holds is not here, because
+// it never changes (BR-21, D6).
 type EditRequest struct {
 	Name          string `json:"name"`
 	ShowInReports bool   `json:"showInReports"`
+	Action        Action `json:"action"`
 }
 
 // ChoiceRequest is a choice as the app sends it, new or edited; a new one is offered whatever IsOffered says.
@@ -36,28 +40,37 @@ type ChoiceRequest struct {
 	IsOffered bool   `json:"isOffered,omitzero"`
 }
 
-// FixedColumns is the five columns every project has from its approval and every table ticks (BR-20, redix-api #196 R7, D7): the entry's date, its
-// description, its movement type, its account and its amount, each printed.
-func FixedColumns() []Column {
-	return []Column{{Name: "التاريخ", Holds: EntryDate}, {Name: "الوصف", Holds: Description}, {Name: "نوع الحركة", Holds: Movement},
+// StartingColumns is the columns every project has from its approval, each printed (BR-20, redix-api #196 R7, D7): the four fixed ones every table
+// ticks, the entry's date, its description, its account and its amount, and the movement type, which counts «سحب مبلغ» × −1 and a table ticks
+// or not (redix-api #211 D7).
+func StartingColumns() []Column {
+	return []Column{{Name: "التاريخ", Holds: EntryDate}, {Name: "الوصف", Holds: Description}, {Name: "نوع الحركة", Holds: Movement, Action: Negate},
 		{Name: "الحساب", Holds: Account}, {Name: "المبلغ", Holds: EntryAmount}}
 }
 
-// AddFixedColumns gives the change's project the fixed columns it does not have yet, after its own: what an approved project starts with (D7).
-func AddFixedColumns(c changes.Change) error {
+// AddStartingColumns gives the change's project the starting columns it does not have yet, after its own: what an approved project starts with (D7).
+func AddStartingColumns(c changes.Change) error {
 	columns, err := ProjectColumnsOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
 		return err
 	}
-	for _, fixed := range FixedColumns() {
-		if _, held := Held(columns, fixed.Holds); held {
+	for _, starting := range StartingColumns() {
+		if _, held := Held(columns, starting.Holds); held {
 			continue
 		}
-		fixed.ID, fixed.Key, fixed.ShowInReports, fixed.sortOrder = uuid.Must(uuid.NewV7()), NewKey(), true, nextPlace(columns, placeOfColumn)
-		if err := saveColumn(c, Column{}, fixed); err != nil {
+		starting.ID, starting.Key, starting.ShowInReports, starting.sortOrder = uuid.Must(uuid.NewV7()), NewKey(), true, nextPlace(columns, placeOfColumn)
+		if err := saveColumn(c, Column{}, starting); err != nil {
 			return err
 		}
-		columns = append(columns, fixed)
+		columns = append(columns, starting)
+	}
+	return nil
+}
+
+// refuseAction refuses invalidAction (400) for an action on a column holding what never acts (redix-api #211 R17, D10).
+func refuseAction(holds Holds, action Action) error {
+	if action != NoAction && !holds.MayAct() {
+		return changes.Refuse(http.StatusBadRequest, invalidAction)
 	}
 	return nil
 }
@@ -80,12 +93,15 @@ func ColumnIn(c changes.Change, columnID uuid.UUID) (Column, []Column, error) {
 }
 
 // AddColumn adds the column typed last among the project's, a list column with its choices, a blank one left out (D4), all of it or nothing, as
-// addColumn does: the rule both doors call, and how a project file's import adds one. invalidName (400); columnNameTaken, holdsTaken for a fact
-// of the entry a column of the project holds already, as it holds each fixed one, and choiceNameTaken (409).
+// addColumn does: the rule both doors call, and how a project file's import adds one. invalidName, invalidAction (400); columnNameTaken,
+// holdsTaken for a fact of the entry a column of the project holds already, as it holds each fixed one, and choiceNameTaken (409).
 func AddColumn(c changes.Change, typed ColumnRequest) (uuid.UUID, error) {
 	name, named := naming.Named(typed.Name)
 	if !named {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, naming.Invalid)
+	}
+	if err := refuseAction(typed.Holds, typed.Action); err != nil {
+		return uuid.Nil, err
 	}
 	columns, err := ProjectColumnsOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
@@ -98,7 +114,7 @@ func AddColumn(c changes.Change, typed ColumnRequest) (uuid.UUID, error) {
 		return uuid.Nil, changes.Refuse(http.StatusConflict, holdsTaken)
 	}
 	column := Column{ID: uuid.Must(uuid.NewV7()), Key: NewKey(), Name: name, Holds: typed.Holds, ShowInReports: typed.ShowInReports || typed.Holds.IsFixed(),
-		sortOrder: nextPlace(columns, placeOfColumn)}
+		Action: typed.Action, sortOrder: nextPlace(columns, placeOfColumn)}
 	if err := saveColumn(c, Column{}, column); err != nil {
 		return uuid.Nil, err
 	}
@@ -131,9 +147,9 @@ func ReorderColumns(c changes.Change, ids []uuid.UUID) error {
 		func(before, after Column) error { return saveColumn(c, before, after) })
 }
 
-// EditColumn names columnID as typed, in every table ticking it (D5), and says whether reports print it, as editColumn does: the rule both doors
-// call. NotFound for a column the project does not hold; invalidName (400); columnNameTaken, and fixedColumn for more than a new name on a fixed
-// one (409, BR-20).
+// EditColumn names columnID as typed, in every table ticking it (D5), says whether reports print it and sets its action, as editColumn does: the
+// rule both doors call, entries.EditColumn first refusing an action its entries count (redix-api #211 D4). NotFound for a column the project does
+// not hold; invalidName, invalidAction (400); columnNameTaken, and fixedColumn for more than a new name on a fixed one (409, BR-20).
 func EditColumn(c changes.Change, columnID uuid.UUID, typed EditRequest) error {
 	name, named := naming.Named(typed.Name)
 	if !named {
@@ -143,6 +159,9 @@ func EditColumn(c changes.Change, columnID uuid.UUID, typed EditRequest) error {
 	if err != nil {
 		return err
 	}
+	if err := refuseAction(before.Holds, typed.Action); err != nil {
+		return err
+	}
 	if err := refuseTaken(columns, columnID, name, columnNameTaken, nameOfColumn); err != nil {
 		return err
 	}
@@ -150,7 +169,7 @@ func EditColumn(c changes.Change, columnID uuid.UUID, typed EditRequest) error {
 		return changes.Refuse(http.StatusConflict, fixedColumn)
 	}
 	after := before
-	after.Name, after.ShowInReports = name, typed.ShowInReports
+	after.Name, after.ShowInReports, after.Action = name, typed.ShowInReports, typed.Action
 	return saveColumn(c, before, after)
 }
 
