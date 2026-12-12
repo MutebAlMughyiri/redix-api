@@ -10,7 +10,7 @@
 | --- | --- |
 | `GET /projects/{id}/reconciliations/latest` | The surplus, the latest balances, the difference |
 | `POST /projects/{id}/reconciliations` | Keeps what each account really holds |
-| `POST /projects/{id}/entries` | Keeps money put in, or taken out when `movement` is `minus`, as a draft or sent for approval, in any table of a revenue item (redix-api #110, #193 R36, R47) |
+| `POST /projects/{id}/entries` | Keeps money put in, or taken out when `movement` is `minus`, as a draft or sent for approval, in any table of a revenue item (redix-api #110, #193 R36, findings row 517 R3) |
 
 `accounts.FiguresOf` is the one owner of revenue and surplus. `entries.Record` is the one way every entry is recorded, revenue as an expense (redix-api #110). An approved movement is removed as any approved entry is (redix-api #119), and nothing is reversed.
 
@@ -36,7 +36,7 @@
 | A revenue table is entered only by whoever holds `recordRevenue`, and an expense table only by whoever holds `recordEntries` (BR-30, redix-api #193 G24); anything else answers `unknownTable` | `entries.offered` | `RecordAVatRefundOrSaleRevenueTest.addEntryOffersRevenueTablesOnlyToWhoeverRecordsRevenue` |
 | A movement waits for approval and counts only once approved; a rejected one never counts (BR-30, redix-api #101) | `entries.Record` | `KeepCapitalAsTablesTest.aMovementCountsOnlyOnceApprovedAndARejectedOneNever` |
 | What waits names each entry's table and item, and a movement sent tells whoever approves, not who sent it (redix-api #101, #193 R38) | `structure.TableName`, `entries.facts.pending` | `KeepCapitalAsTablesTest.whatWaitsNamesEachEntrysTableAndAMovementSentTellsWhoeverApproves`, `KeepCapitalAsTablesTest.anEntryIsNamedByItsTableAndItsItemAndByOneNameWhenTheyAreTheSame` |
-| «نوع الحركة», where a table ticks it, decides whether money is put in or taken out, «سحب مبلغ» counting × −1 (findings row 517), and an entry answers its amount below zero when it was taken out (redix-api #129, #211 R12, D3) | `entries.Request.Counted` | `KeepCapitalAsTablesTest.aMovementsRowNamesItsMovementTypeAndSignsItsAmount` |
+| «نوع الحركة», where a table ticks it, decides whether money is put in or taken out, «سحب مبلغ» counting × −1 (findings row 517), and an entry answers its amount below zero when it was taken out (redix-api #129, findings row 517 R3) | `entries.Request.Counted` | `KeepCapitalAsTablesTest.aMovementsRowNamesItsMovementTypeAndSignsItsAmount` |
 | Money in and out is an entry, and the old routes are gone (redix-api #101, #193 R35) | `entries.Record` | `KeepCapitalAsTablesTest.moneyInAndOutIsAnEntryAndTheOldRoutesAreGone` |
 | Whoever moves money is offered the revenue items, رأس المال among them, with their tables in their order; anyone else none (redix-api #101, #109) | `entries.Routes.entryTables`, `entries.offered` | `ManageCategoriesAndItemsTest.theTablesOfRasAlMalShowToWhoeverTicksTablesAndToAnyoneElseThoseTickedForThem`, `ManageCategoriesAndItemsTest.revenueGoesIntoEveryRevenueItemAndRasAlMalIsOneOfThem`, `ManageCategoriesAndItemsTest.anItemsTablesAreReorderedAsOneListContractsToo`, `RecordAVatRefundOrSaleRevenueTest.addEntryOffersRevenueTablesOnlyToWhoeverRecordsRevenue` |
 | AC-25.3, BR-25: an expense paid with a partner's own money makes, once approved, a capital movement or an amount owed to them. **Retired 7 Nov 2026** with the partners' pockets: a partner paying with their own money is a capital movement entered as one (the owner, redix-api #99) | - | - |

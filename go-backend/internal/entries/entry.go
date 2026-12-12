@@ -109,7 +109,7 @@ func (r Request) Counted(columns []structure.Column) fixed.Number {
 	return r.Amount
 }
 
-// setsOn says whether r sets column on: «سحب مبلغ» for the movement type, ticked for a toggle; no other column is ever on (redix-api #211 D10).
+// setsOn says whether r sets column on: «سحب مبلغ» for the movement type, ticked for a toggle; no other column is ever on (redix-api findings row 517 R3).
 func (r Request) setsOn(column structure.Column) bool {
 	switch column.Holds {
 	case structure.Movement:

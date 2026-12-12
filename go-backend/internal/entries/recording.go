@@ -119,7 +119,7 @@ func kept(c changes.Change, typed Request, existing store.Entry) (any, error) {
 }
 
 // Typed is the entry entryID of c's project as caller would type it again: the request that records it as it stands, its amount and its
-// movement type as typed, which the web's Change fills Add entry with (redix-api #166, #193 R48). changes.NotFound for an
+// movement type as typed, which the web's Change fills Add entry with (redix-api #166, UC-013). changes.NotFound for an
 // entry caller does not see; otherwise the error is the database's.
 func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, error) {
 	entry, err := seenEntry(c, caller, entryID)
@@ -258,7 +258,7 @@ func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store
 
 // refusal is why typed cannot go into t: the facts - unknownColumn for one its columns do not ask (R8, G10),
 // unknownPaymentMethod, accountNotOffered, accountNotForMethod, unknownAttachment; what was typed - invalidDescription, invalidAmount for one
-// not above zero (R48); the date, invalidDate (BR-12); unknownSupplier; the columns - unknownColumn, invalidColumnValue, requiredColumnMissing on sending
+// not above zero (UC-013); the date, invalidDate (BR-12); unknownSupplier; the columns - unknownColumn, invalidColumnValue, requiredColumnMissing on sending
 // (FR-41); and invoiceAlreadyAttached (409) for a file on another entry (BR-22). Each names its column, "" for none.
 func refusal(c changes.Change, typed Request, t table, editing uuid.UUID) error {
 	code, err := refusalOfFacts(c, typed, t)
@@ -377,7 +377,7 @@ func refusalOfSupplier(c changes.Change, typed Request) (string, error) {
 }
 
 // refusalOfTyped is why what was typed cannot be kept, the second of refusal's checks: invalidDescription, and invalidAmount for one not above
-// zero (R48). No sign asks a description, and a table that needs the movement type requires its column (redix-api #211 D2, D5).
+// zero (UC-013). No sign asks a description, and a table that needs the movement type requires its column (redix-api #211 D2, D5).
 func refusalOfTyped(typed Request) string {
 	if tooLong(typed.description(), DescriptionMaxLength) {
 		return "invalidDescription"

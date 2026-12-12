@@ -16,7 +16,7 @@ import (
 // The project's columns, made once on Columns and ticked by its tables: adding, naming, ordering and removing them, and a list column's choices
 // (UC-013, FR-41, BR-20, BR-21, redix-api #196 R2, D2 to D6).
 
-// ColumnRequest is a new column as the app sends it: its name, what it holds, whether reports print it and its action (redix-api #211 R3); a list
+// ColumnRequest is a new column as the app sends it: its name, what it holds and whether reports print it, with no action (findings row 517 R5); a list
 // column's choices, in order (D4).
 type ColumnRequest struct {
 	Name          string   `json:"name"`

@@ -23,7 +23,7 @@ import (
 // What an entry is asked and what its table prints, from the columns its table ticks (R23, redix-api #196 R3), and what unticking a column or removing
 // it takes off the entries (redix-api #193 R7, D2, redix-api #196 G1, G3).
 
-// minusCounted refuses a minus column unticked with nothing in its place, or removed, while entries count it (redix-api #211 D4, findings row 517).
+// minusCounted refuses a minus column unticked with nothing in its place, or removed, while entries count it (findings row 517 R10).
 const minusCounted = "minusCounted"
 
 // shownIn is the columns t ticks, of which only a contract's table says inside or outside the contract (G19).
@@ -50,7 +50,7 @@ func without(columns []structure.Column, what structure.Holds) []structure.Colum
 // its History line, as the warning before it said (redix-api #196 G1): the rule both doors call, the app's route and the web's table popup. A table
 // turned into a contract makes its entries its payments, and turned back makes them purchases again, each with its History line (the owner, 7 Dec
 // 2026). What an entry keeps in its own place - its account, its supplier, its file - stays on it (D2). A minus column swapped for another hands
-// its entries over (findings row 517); one unticked with nothing in its place, while entries count it, is refused minusCounted (redix-api #211 D4).
+// its entries over (findings row 517); one unticked with nothing in its place, while entries count it, is refused minusCounted (findings row 517 R10).
 func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed contracts.NewTable) error {
 	_, before, err := structure.TableIn(c, itemID, tableID)
 	if err != nil {
@@ -131,7 +131,7 @@ func minusOf(columns []structure.Column, ticks []structure.Ticked) (structure.Co
 }
 
 // refuseUnticking refuses minusCounted (409) for a minus column the table ticked before and no longer does while its entries count it (redix-api
-// #211 R13, D4): handOver has moved them when another took its place.
+// findings row 517 R10): handOver has moved them when another took its place.
 func refuseUnticking(c changes.Change, before, after structure.Table) error {
 	for _, tick := range before.Columns {
 		if slices.ContainsFunc(after.Columns, func(kept structure.Ticked) bool { return kept.ColumnID == tick.ColumnID }) {
@@ -145,7 +145,7 @@ func refuseUnticking(c changes.Change, before, after structure.Table) error {
 }
 
 // refuseCounted refuses minusCounted (409), with how many, while entries not removed set the minus column columnID on, of tableID alone when it is
-// given (redix-api #211 R13, D4), as the column leaves a table or the project: nothing would show why their amounts are below zero.
+// given (findings row 517 R10), as the column leaves a table or the project: nothing would show why their amounts are below zero.
 func refuseCounted(c changes.Change, columnID, tableID uuid.UUID) error {
 	column, _, err := structure.ColumnIn(c, columnID)
 	if err != nil || !column.Holds.IsMinus() {
@@ -163,7 +163,7 @@ func refuseCounted(c changes.Change, columnID, tableID uuid.UUID) error {
 
 // DeleteColumn takes columnID off every table ticking it and removes it, as structure.RemoveColumn does, with its values on the entries, each with
 // its History line (R7, D2, redix-api #196 G3): the rule both doors call, the app's route and the web's Columns.
-// NotFound for a column not the project's; fixedColumn (409) for a fixed one; minusCounted (409) while entries count it (redix-api #211 D4).
+// NotFound for a column not the project's; fixedColumn (409) for a fixed one; minusCounted (409) while entries count it (findings row 517 R10).
 func DeleteColumn(c changes.Change, columnID uuid.UUID) error {
 	if err := refuseCounted(c, columnID, uuid.Nil); err != nil {
 		return err
@@ -219,7 +219,7 @@ func saveEntry(c changes.Change, before, after store.Entry) error {
 }
 
 // ColumnUse is how many tables tick a column and how many of their entries hold a value of it, which the question before unticking or removing it
-// names (R7, redix-api #196 G1, G3), and how many of those not removed set it on, whose amounts are below zero by it (redix-api #211 D4).
+// names (R7, redix-api #196 G1, G3), and how many of those not removed set it on, whose amounts are below zero by it (findings row 517 R10).
 type ColumnUse struct {
 	Tables   int `json:"tables"`
 	Entries  int `json:"entries"`
@@ -294,7 +294,7 @@ func (s Routes) columnUse(w http.ResponseWriter, r *http.Request, _ access.Calle
 }
 
 // deleteColumn removes a column from every table ticking it and its values from their entries (R7, redix-api #196 G3). fixedColumn (409) for a
-// fixed one, which every table ticks (BR-20); minusCounted (409) while entries count it (redix-api #211 D4).
+// fixed one, which every table ticks (BR-20); minusCounted (409) while entries count it (findings row 517 R10).
 func (s Routes) deleteColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	s.writer.Done(w, r, caller, func(c changes.Change) error { return DeleteColumn(c, web.ID(r, "columnId")) })
 }
