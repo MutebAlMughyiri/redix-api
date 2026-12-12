@@ -233,7 +233,6 @@ type ProjectColumn struct {
 	Holds         int64
 	ShowInReports bool
 	SortOrder     int64
-	Action        int64
 }
 
 type ProjectPermission struct {

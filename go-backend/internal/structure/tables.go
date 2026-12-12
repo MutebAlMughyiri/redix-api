@@ -50,7 +50,8 @@ func Placed(item Item, table store.ItemTable, name string) (store.ItemTable, err
 
 // TableColumns is the columns of the change's project a table with the columns ticked takes, in the project's order: every fixed one whether ticked
 // or not (R7), the three besides the description required whatever was typed (R8, R13), a toggle never (redix-api #211 R16). unknownColumn (400)
-// for a column the project does not hold.
+// for a column the project does not hold; oneMinus (400) for two minus columns, the movement type and a toggle or two toggles, so no entry
+// counts two minuses as a plus (findings row 517).
 func TableColumns(c changes.Change, ticked []Ticked) ([]Ticked, error) {
 	columns, err := ProjectColumnsOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
@@ -61,15 +62,22 @@ func TableColumns(c changes.Change, ticked []Ticked) ([]Ticked, error) {
 		chosen[tick.ColumnID] = tick
 	}
 	var taken []Ticked
+	minuses := 0
 	for _, column := range columns {
 		tick, isTicked := chosen[column.ID]
 		delete(chosen, column.ID)
+		if isTicked && column.Holds.IsMinus() {
+			minuses++
+		}
 		if isTicked || column.Holds.IsFixed() {
 			taken = append(taken, Ticked{ColumnID: column.ID, IsRequired: (tick.IsRequired && column.Holds != Toggle) || column.Holds.IsAlwaysRequired()})
 		}
 	}
 	if len(chosen) > 0 {
 		return nil, changes.Refuse(http.StatusBadRequest, unknownColumn)
+	}
+	if minuses > 1 {
+		return nil, changes.Refuse(http.StatusBadRequest, oneMinus)
 	}
 	return taken, nil
 }

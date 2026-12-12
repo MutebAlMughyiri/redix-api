@@ -3610,7 +3610,7 @@ func (q *Queries) PermissionsOf(ctx context.Context, arg PermissionsOfParams) ([
 }
 
 const projectColumnsOf = `-- name: ProjectColumnsOf :many
-SELECT id, project_id, "key", name, holds, show_in_reports, sort_order, "action" FROM project_columns WHERE project_id = ? ORDER BY sort_order, id
+SELECT id, project_id, "key", name, holds, show_in_reports, sort_order FROM project_columns WHERE project_id = ? ORDER BY sort_order, id
 `
 
 // A project's columns, in the one order every table and Add entry follow (redix-api #196 R2, D3).
@@ -3631,7 +3631,6 @@ func (q *Queries) ProjectColumnsOf(ctx context.Context, projectID uuid.UUID) ([]
 			&i.Holds,
 			&i.ShowInReports,
 			&i.SortOrder,
-			&i.Action,
 		); err != nil {
 			return nil, err
 		}
@@ -4664,8 +4663,8 @@ func (q *Queries) SavePaymentMethod(ctx context.Context, arg SavePaymentMethodPa
 }
 
 const saveProjectColumn = `-- name: SaveProjectColumn :exec
-INSERT INTO project_columns (id, project_id, key, name, holds, show_in_reports, sort_order, action) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, show_in_reports = excluded.show_in_reports, sort_order = excluded.sort_order, action = excluded.action
+INSERT INTO project_columns (id, project_id, key, name, holds, show_in_reports, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, show_in_reports = excluded.show_in_reports, sort_order = excluded.sort_order
 `
 
 type SaveProjectColumnParams struct {
@@ -4676,7 +4675,6 @@ type SaveProjectColumnParams struct {
 	Holds         int64
 	ShowInReports bool
 	SortOrder     int64
-	Action        int64
 }
 
 func (q *Queries) SaveProjectColumn(ctx context.Context, arg SaveProjectColumnParams) error {
@@ -4688,7 +4686,6 @@ func (q *Queries) SaveProjectColumn(ctx context.Context, arg SaveProjectColumnPa
 		arg.Holds,
 		arg.ShowInReports,
 		arg.SortOrder,
-		arg.Action,
 	)
 	return err
 }

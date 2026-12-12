@@ -2566,13 +2566,6 @@
       },
       "structure.Column": {
         "properties": {
-          "action": {
-            "enum": [
-              "none",
-              "negate"
-            ],
-            "type": "string"
-          },
           "choices": {
             "items": {
               "$ref": "#/components/schemas/structure.Choice"
@@ -2617,7 +2610,6 @@
           }
         },
         "required": [
-          "action",
           "choices",
           "holds",
           "id",
@@ -2630,13 +2622,6 @@
       },
       "structure.ColumnRequest": {
         "properties": {
-          "action": {
-            "enum": [
-              "none",
-              "negate"
-            ],
-            "type": "string"
-          },
           "choices": {
             "items": {
               "type": "string"
@@ -2679,13 +2664,6 @@
       },
       "structure.EditRequest": {
         "properties": {
-          "action": {
-            "enum": [
-              "none",
-              "negate"
-            ],
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -2694,7 +2672,6 @@
           }
         },
         "required": [
-          "action",
           "name",
           "showInReports"
         ],
@@ -6160,7 +6137,7 @@
                 }
               }
             },
-            "description": "Refused: invalidAction, invalidHolds, invalidName."
+            "description": "Refused: invalidHolds, invalidName."
           },
           "404": {
             "content": {
@@ -6299,7 +6276,7 @@
                 }
               }
             },
-            "description": "Refused: actionCounted, fixedColumn."
+            "description": "Refused: fixedColumn, minusCounted."
           },
           "default": {
             "content": {
@@ -6318,7 +6295,7 @@
         ]
       },
       "put": {
-        "description": "Changes a column's name, in every table that ticks it, whether reports print it, and its action; what it holds never changes.\n\nAccess: needs the EditColumns permission.",
+        "description": "Changes a column's name, in every table that ticks it, and whether reports print it; what it holds never changes.\n\nAccess: needs the EditColumns permission.",
         "parameters": [
           {
             "in": "path",
@@ -6361,7 +6338,7 @@
                 }
               }
             },
-            "description": "Refused: invalidAction, invalidName."
+            "description": "Refused: invalidName."
           },
           "404": {
             "content": {
@@ -6381,7 +6358,7 @@
                 }
               }
             },
-            "description": "Refused: actionCounted, columnNameTaken, fixedColumn."
+            "description": "Refused: columnNameTaken, fixedColumn."
           },
           "default": {
             "content": {
@@ -6394,9 +6371,9 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Changes a column's name, in every table that ticks it, whether reports print it, and its action; what it holds never changes.",
+        "summary": "Changes a column's name, in every table that ticks it, and whether reports print it; what it holds never changes.",
         "tags": [
-          "entries"
+          "structure"
         ]
       }
     },
@@ -6798,7 +6775,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownColumn."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, oneMinus, unknownAttachment, unknownColumn."
           },
           "404": {
             "content": {
@@ -8695,7 +8672,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownColumn."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, oneMinus, unknownAttachment, unknownColumn."
           },
           "404": {
             "content": {
@@ -9246,7 +9223,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, unknownAttachment, unknownColumn."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, oneMinus, unknownAttachment, unknownColumn."
           },
           "404": {
             "content": {
@@ -9545,7 +9522,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, tableItemNotOffered, unknownAttachment, unknownColumn."
+            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, oneMinus, tableItemNotOffered, unknownAttachment, unknownColumn."
           },
           "404": {
             "content": {
@@ -9565,7 +9542,7 @@
                 }
               }
             },
-            "description": "Refused: actionCounted, tableNameTaken."
+            "description": "Refused: minusCounted, tableNameTaken."
           },
           "default": {
             "content": {

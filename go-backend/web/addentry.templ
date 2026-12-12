@@ -184,30 +184,35 @@ templ supplierField(p page, form entryForm, column structure.Column) {
 
 // valueField is a column that holds a value of its own, as the app's ColumnValueField draws it: a list a dropdown of the choices offered, and the
 // one an entry chose before it was stopped (D4), a date a date, a number typed as a decimal, anything else as text; the column the last save
-// refused is marked.
+// refused is marked. A toggle is a checkbox with its name beside it, as every checkbox in the web is (findings row 517).
 templ valueField(form entryForm, column structure.Column) {
-	<div class="field">
-		@entryLabel("addEntry.column."+column.Key, column)
-		switch column.Holds {
-			case structure.List:
-				<select id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } { refusedWhen(form.refused == column.Key)... }>
-					<option id={ "addEntry.column." + column.Key + ".option.none" } value=""></option>
-					for _, choice := range column.Choices {
-						if choice.IsOffered || choice.ID.String() == form.typed.Get("column." + column.Key) {
-							<option id={ "addEntry.columnOption." + column.Key + "." + choice.ID.String() } value={ choice.ID.String() } selected?={ choice.ID.String() == form.typed.Get("column." + column.Key) }>{ choice.Name }</option>
+	if column.Holds == structure.Toggle {
+		<label id={ "addEntry.column." + column.Key + ".tick" } class="tick">
+			<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } type="checkbox" value={ structure.On } checked?={ form.typed.Get("column." + column.Key) == structure.On } { form.figuresFollow()... }/>
+			<span id={ "addEntry.column." + column.Key + ".label" }>{ column.Name }</span>
+		</label>
+	} else {
+		<div class="field">
+			@entryLabel("addEntry.column."+column.Key, column)
+			switch column.Holds {
+				case structure.List:
+					<select id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } { refusedWhen(form.refused == column.Key)... }>
+						<option id={ "addEntry.column." + column.Key + ".option.none" } value=""></option>
+						for _, choice := range column.Choices {
+							if choice.IsOffered || choice.ID.String() == form.typed.Get("column." + column.Key) {
+								<option id={ "addEntry.columnOption." + column.Key + "." + choice.ID.String() } value={ choice.ID.String() } selected?={ choice.ID.String() == form.typed.Get("column." + column.Key) }>{ choice.Name }</option>
+							}
 						}
-					}
-				</select>
-			case structure.Toggle:
-				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } type="checkbox" value={ structure.On } checked?={ form.typed.Get("column." + column.Key) == structure.On } { form.figuresFollow()... }/>
-			case structure.Date:
-				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } type="date" value={ form.typed.Get("column." + column.Key) } { refusedWhen(form.refused == column.Key)... }/>
-			case structure.Number, structure.Money:
-				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } { moneyField(false)... } value={ form.typed.Get("column." + column.Key) } { refusedWhen(form.refused == column.Key)... }/>
-			default:
-				<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } maxlength={ strconv.Itoa(structure.ValueMaxLength) } value={ form.typed.Get("column." + column.Key) } { refusedWhen(form.refused == column.Key)... }/>
-		}
-	</div>
+					</select>
+				case structure.Date:
+					<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } type="date" value={ form.typed.Get("column." + column.Key) } { refusedWhen(form.refused == column.Key)... }/>
+				case structure.Number, structure.Money:
+					<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } { moneyField(false)... } value={ form.typed.Get("column." + column.Key) } { refusedWhen(form.refused == column.Key)... }/>
+				default:
+					<input id={ "addEntry.column." + column.Key } name={ "column." + column.Key } required?={ column.IsRequired } maxlength={ strconv.Itoa(structure.ValueMaxLength) } value={ form.typed.Get("column." + column.Key) } { refusedWhen(form.refused == column.Key)... }/>
+			}
+		</div>
+	}
 }
 
 // panelBeside is an entry in the details panel, carried out of band beside the answer that recorded it.

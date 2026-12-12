@@ -25,9 +25,9 @@ const (
 	fixedColumn      = "fixedColumn"
 	columnNameTaken  = "columnNameTaken"
 	holdsTaken       = "holdsTaken"
-	invalidAction    = "invalidAction"
 	choiceNameTaken  = "choiceNameTaken"
 	unknownColumn    = "unknownColumn"
+	oneMinus         = "oneMinus"
 )
 
 // refuseTaken refuses code, a conflict, when a row of rows other than id already holds name.

@@ -3,10 +3,7 @@
 
 package structure
 
-import (
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-)
+import "github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 
 // The structure's fixed words: an item's type, a table's kind and what a column holds, written and read by name (R11 of redix-api #111,
 // redix-api #148).
@@ -131,50 +128,6 @@ func (h Holds) IsAlwaysRequired() bool {
 	return h == EntryDate || h == Account || h == EntryAmount
 }
 
-// MayAct says whether a column holding it may carry an action: a toggle and the movement type, the two an entry sets on or off (redix-api #211
-// R17, D10).
-func (h Holds) MayAct() bool { return h == Toggle || h == Movement }
-
-// Action is what a column does to its entry's amount while the entry sets it on (redix-api #211 R2, R15, D6): nothing, or the amount × −1.
-type Action int64
-
-// The actions, as lk_column_action keeps them.
-const (
-	NoAction Action = iota
-	Negate
-)
-
-var actions = web.Enum{"none", "negate"}
-
-// Actions are the actions a column is offered, in their order.
-var Actions = []Action{NoAction, Negate}
-
-// ActionNamed is the action name names, NoAction when it names none.
-func ActionNamed(name string) Action {
-	value, _ := actions.Parse(name)
-	return Action(value)
-}
-
-// Applied is amount turned by the action.
-func (a Action) Applied(amount fixed.Number) fixed.Number {
-	if a == Negate {
-		return -amount
-	}
-	return amount
-}
-
-// Name is the action's name, as the API writes it.
-func (a Action) Name() string { return actions[a] }
-
-// Word is the key of the action's word: action.negate.
-func (a Action) Word() string { return "action." + a.Name() }
-
-// MarshalJSON writes the action by its name.
-func (a Action) MarshalJSON() ([]byte, error) { return actions.Write(int64(a)) }
-
-// UnmarshalJSON reads the action by its name or its number.
-func (a *Action) UnmarshalJSON(data []byte) error {
-	value, err := actions.Read(data)
-	*a = Action(value)
-	return err
-}
+// IsMinus says whether a column holding it counts its entry's amount × −1 while the entry sets it on: the movement type at «سحب مبلغ»
+// and a toggle ticked, by what they are (findings row 517); a table ticks one at most.
+func (h Holds) IsMinus() bool { return h == Toggle || h == Movement }

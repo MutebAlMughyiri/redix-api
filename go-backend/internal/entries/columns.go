@@ -23,8 +23,8 @@ import (
 // What an entry is asked and what its table prints, from the columns its table ticks (R23, redix-api #196 R3), and what unticking a column or removing
 // it takes off the entries (redix-api #193 R7, D2, redix-api #196 G1, G3).
 
-// actionCounted refuses a column's action changed, or the column unticked or removed, while entries count it (redix-api #211 D4).
-const actionCounted = "actionCounted"
+// minusCounted refuses a minus column unticked with nothing in its place, or removed, while entries count it (redix-api #211 D4, findings row 517).
+const minusCounted = "minusCounted"
 
 // shownIn is the columns t ticks, of which only a contract's table says inside or outside the contract (G19).
 func shownIn(columns structure.Columns, t structure.Table) []structure.Column {
@@ -49,9 +49,11 @@ func without(columns []structure.Column, what structure.Holds) []structure.Colum
 // EditTable makes tableID of itemID as typed, as contracts.EditTable does, and takes off its entries the value of every column unticked, each with
 // its History line, as the warning before it said (redix-api #196 G1): the rule both doors call, the app's route and the web's table popup. A table
 // turned into a contract makes its entries its payments, and turned back makes them purchases again, each with its History line (the owner, 7 Dec
-// 2026). What an entry keeps in its own place - its account, its supplier, its file - stays on it (D2).
+// 2026). What an entry keeps in its own place - its account, its supplier, its file - stays on it (D2). A minus column swapped for another hands
+// its entries over (findings row 517); one unticked with nothing in its place, while entries count it, is refused minusCounted (redix-api #211 D4).
 func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed contracts.NewTable) error {
-	if err := refuseUnticking(c, itemID, tableID, typed.Columns); err != nil {
+	_, before, err := structure.TableIn(c, itemID, tableID)
+	if err != nil {
 		return err
 	}
 	if err := contracts.EditTable(c, itemID, tableID, typed); err != nil {
@@ -59,6 +61,12 @@ func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed contracts.NewT
 	}
 	item, edited, err := structure.TableIn(c, cmp.Or(typed.ItemID, itemID), tableID)
 	if err != nil {
+		return err
+	}
+	if err := handOver(c, before, edited); err != nil {
+		return err
+	}
+	if err := refuseUnticking(c, before, edited); err != nil {
 		return err
 	}
 	held, err := c.Q.EntriesOfTable(c.Ctx, tableID)
@@ -77,30 +85,70 @@ func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed contracts.NewT
 	return keepAskedValues(c, held)
 }
 
-// refuseUnticking refuses actionCounted (409) for a column with an action the table no longer ticks while its entries count it (redix-api #211
-// R13, D4).
-func refuseUnticking(c changes.Change, itemID, tableID uuid.UUID, ticked []structure.Ticked) error {
-	_, before, err := structure.TableIn(c, itemID, tableID)
+// handOver gives the minus column a table takes in place of the one it drops every entry the dropped one turned, removed ones too, each with its
+// History line, so no total moves (findings row 517): «سحب مبلغ» goes as «مرتجع» is ticked, or the other way. A table takes one minus column at
+// most (structure.TableColumns), so a swap is the only way a minus changes hands.
+func handOver(c changes.Change, before, after structure.Table) error {
+	columns, err := structure.ProjectColumnsOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
 		return err
 	}
-	for _, tick := range before.Columns {
-		if slices.ContainsFunc(ticked, func(kept structure.Ticked) bool { return kept.ColumnID == tick.ColumnID }) {
+	dropped, had := minusOf(columns, before.Columns)
+	taker, takes := minusOf(columns, after.Columns)
+	if !had || !takes || dropped.ID == taker.ID {
+		return nil
+	}
+	held, err := c.Q.EntriesOfTable(c.Ctx, after.ID)
+	if err != nil {
+		return err
+	}
+	for _, entry := range held {
+		given := Request{Movement: structure.MovementType(entry.Movement)}
+		if err := given.ColumnValues.UnmarshalJSON([]byte(entry.ColumnValues)); err != nil {
+			return err
+		}
+		if !given.setsOn(dropped) {
 			continue
 		}
-		if err := refuseCounted(c, tick.ColumnID, tableID, true); err != nil {
+		moved := given.minusMoved(dropped, taker)
+		handed := entry
+		handed.Movement, handed.ColumnValues = int64(moved.Movement), moved.ColumnValues.KeptText()
+		if err := saveEntry(c, entry, handed); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// refuseCounted refuses actionCounted (409), with how many, while entries not removed set columnID on, of tableID alone when it is given (redix-api #211 R13, D4):
-// whatever its action when it is to change, and only for an action when the column leaves a table or the project, since then nothing turned the
-// amounts.
-func refuseCounted(c changes.Change, columnID, tableID uuid.UUID, leaving bool) error {
+// minusOf is the minus column of columns ticks takes, and whether it takes one.
+func minusOf(columns []structure.Column, ticks []structure.Ticked) (structure.Column, bool) {
+	for _, column := range columns {
+		if column.Holds.IsMinus() && slices.ContainsFunc(ticks, func(tick structure.Ticked) bool { return tick.ColumnID == column.ID }) {
+			return column, true
+		}
+	}
+	return structure.Column{}, false
+}
+
+// refuseUnticking refuses minusCounted (409) for a minus column the table ticked before and no longer does while its entries count it (redix-api
+// #211 R13, D4): handOver has moved them when another took its place.
+func refuseUnticking(c changes.Change, before, after structure.Table) error {
+	for _, tick := range before.Columns {
+		if slices.ContainsFunc(after.Columns, func(kept structure.Ticked) bool { return kept.ColumnID == tick.ColumnID }) {
+			continue
+		}
+		if err := refuseCounted(c, tick.ColumnID, after.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// refuseCounted refuses minusCounted (409), with how many, while entries not removed set the minus column columnID on, of tableID alone when it is
+// given (redix-api #211 R13, D4), as the column leaves a table or the project: nothing would show why their amounts are below zero.
+func refuseCounted(c changes.Change, columnID, tableID uuid.UUID) error {
 	column, _, err := structure.ColumnIn(c, columnID)
-	if err != nil || (leaving && column.Action == structure.NoAction) {
+	if err != nil || !column.Holds.IsMinus() {
 		return err
 	}
 	use, err := UseOf(c, columnID, tableID)
@@ -108,31 +156,16 @@ func refuseCounted(c changes.Change, columnID, tableID uuid.UUID, leaving bool) 
 		return err
 	}
 	if use.Counting > 0 {
-		return changes.RefuseOver(http.StatusConflict, actionCounted, "counting", strconv.Itoa(use.Counting))
+		return changes.RefuseOver(http.StatusConflict, minusCounted, "counting", strconv.Itoa(use.Counting))
 	}
 	return nil
 }
 
-// EditColumn edits columnID as structure.EditColumn does, refusing actionCounted (409) for an action changed while entries count it (redix-api
-// #211 R13, D4): the rule both doors call.
-func EditColumn(c changes.Change, columnID uuid.UUID, typed structure.EditRequest) error {
-	column, _, err := structure.ColumnIn(c, columnID)
-	if err != nil {
-		return err
-	}
-	if typed.Action != column.Action {
-		if err := refuseCounted(c, columnID, uuid.Nil, false); err != nil {
-			return err
-		}
-	}
-	return structure.EditColumn(c, columnID, typed)
-}
-
 // DeleteColumn takes columnID off every table ticking it and removes it, as structure.RemoveColumn does, with its values on the entries, each with
 // its History line (R7, D2, redix-api #196 G3): the rule both doors call, the app's route and the web's Columns.
-// NotFound for a column not the project's; fixedColumn (409) for a fixed one; actionCounted (409) while entries count its action (redix-api #211 D4).
+// NotFound for a column not the project's; fixedColumn (409) for a fixed one; minusCounted (409) while entries count it (redix-api #211 D4).
 func DeleteColumn(c changes.Change, columnID uuid.UUID) error {
-	if err := refuseCounted(c, columnID, uuid.Nil, true); err != nil {
+	if err := refuseCounted(c, columnID, uuid.Nil); err != nil {
 		return err
 	}
 	held, err := c.Q.EntriesTicking(c.Ctx, columnID)
@@ -186,7 +219,7 @@ func saveEntry(c changes.Change, before, after store.Entry) error {
 }
 
 // ColumnUse is how many tables tick a column and how many of their entries hold a value of it, which the question before unticking or removing it
-// names (R7, redix-api #196 G1, G3), and how many of those not removed set it on, whose amounts count its action (redix-api #211 D4).
+// names (R7, redix-api #196 G1, G3), and how many of those not removed set it on, whose amounts are below zero by it (redix-api #211 D4).
 type ColumnUse struct {
 	Tables   int `json:"tables"`
 	Entries  int `json:"entries"`
@@ -260,18 +293,8 @@ func (s Routes) columnUse(w http.ResponseWriter, r *http.Request, _ access.Calle
 	}
 }
 
-// editColumn changes a column's name, in every table ticking it, whether reports print it and its action; what it holds never changes (BR-20, BR-21,
-// redix-api #196 D5, D6, #211 R3): 404 for a column not the project's; invalidName, invalidAction (400); columnNameTaken, fixedColumn for a fixed
-// one left out of reports, and actionCounted for an action changed while entries count it (409).
-func (s Routes) editColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request structure.EditRequest
-	if web.Read(w, r, &request) {
-		s.writer.Done(w, r, caller, func(c changes.Change) error { return EditColumn(c, web.ID(r, "columnId"), request) })
-	}
-}
-
 // deleteColumn removes a column from every table ticking it and its values from their entries (R7, redix-api #196 G3). fixedColumn (409) for a
-// fixed one, which every table ticks (BR-20); actionCounted (409) while entries count its action (redix-api #211 D4).
+// fixed one, which every table ticks (BR-20); minusCounted (409) while entries count it (redix-api #211 D4).
 func (s Routes) deleteColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	s.writer.Done(w, r, caller, func(c changes.Change) error { return DeleteColumn(c, web.ID(r, "columnId")) })
 }

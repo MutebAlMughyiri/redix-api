@@ -62,7 +62,6 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | Lookup table | `id` type | Held by |
 | --- | --- | --- |
 | [lk_account_type](#lk_account_type) | INTEGER | `accounts.type` |
-| [lk_column_action](#lk_column_action) | INTEGER | `project_columns.action` |
 | [lk_column_holds](#lk_column_holds) | INTEGER | `project_columns.holds` |
 | [lk_entry_attachment_role](#lk_entry_attachment_role) | INTEGER | `entry_attachments.role` |
 | [lk_entry_decision_action](#lk_entry_decision_action) | INTEGER | `entry_decisions.action` |
@@ -83,15 +82,6 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | --- | --- | --- |
 | 0 | Bank | A bank account (حساب بنكي). |
 | 1 | CashCustody | Cash held by one person (عهدة نقدية). |
-
-### lk_column_action
-
-What a column does to its entry's amount when the entry sets it on, a toggle ticked or the movement type at «سحب مبلغ» (redix-api #211 R2, D6).
-
-| id | name | Meaning |
-| --- | --- | --- |
-| 0 | None | Nothing: the column is a label |
-| 1 | Negate | The amount × −1 |
 
 ### lk_column_holds
 
@@ -731,7 +721,7 @@ Other indexes: `table_id`; `user_id`.
 
 ### project_columns
 
-Each project's columns, in the one order every table, Add entry and the reports follow (FR-41, redix-api #196 R2, D3): what each holds, never changed, whether reports print it, and its place. An approved project has the four fixed ones, the date, the description, the account and the amount (R7), and the movement type, which carries the action × −1 (redix-api #211 D7).
+Each project's columns, in the one order every table, Add entry and the reports follow (FR-41, redix-api #196 R2, D3): what each holds, never changed, whether reports print it, and its place. An approved project has the four fixed ones, the date, the description, the account and the amount (R7), and the movement type (redix-api #211 D7). The movement type at «سحب مبلغ» and a toggle ticked count the entry's amount × −1, a table ticking one of them at most (findings row 517).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
@@ -742,11 +732,10 @@ Each project's columns, in the one order every table, Add entry and the reports 
 | holds | INTEGER | not null | FK | `lk_column_holds.id`: 0 Text, 1 Number, 2 Money, 3 Date, 4 List, 5 EntryDate, 6 EntryAmount, 7 Description, 8 Supplier, 9 Account, 10 PaymentMethod, 11 Agreement, 12 File, 13 Movement, 14 Toggle |
 | show_in_reports | INTEGER (0 or 1) | not null |  |  |
 | sort_order | INTEGER | not null |  |  |
-| action | INTEGER | not null | FK | `lk_column_action.id`: 0 None, 1 Negate; only a toggle and the movement type carry one (redix-api #211 D10) |
 
 Unique: the key; `project_id, holds` where it is a fact of the entry, holds 5 to 13 (G4); `project_id, key`; `project_id, name`.
 
-Other indexes: `action`; `holds`.
+Other indexes: `holds`.
 
 ### column_choices
 
@@ -947,7 +936,7 @@ The ledger: every movement of money, of any kind; the table it is in is its row 
 | kind | INTEGER | not null | FK | `lk_entry_kind.id`: 0 Purchase, 1 ContractorPayment, 2 Revenue |
 | status | INTEGER | not null | FK | `lk_entry_status.id`: 0 Draft, 1 PendingApproval, 2 Approved, 3 Rejected, 4 Removed |
 | entry_date | TEXT (a date) | not null |  |  |
-| amount | INTEGER (money, in ten-thousandths) | not null |  | As counted: the amount typed turned by the action of every column the entry sets on (redix-api #211 R2) |
+| amount | INTEGER (money, in ten-thousandths) | not null |  | As counted: the amount typed, × −1 while the entry sets its table's minus column on (findings row 517) |
 | description | TEXT (at most 2000) | not null |  |  |
 | created_by_user_id | TEXT (UUID) | not null | FK | `users.id` |
 | created_at | TEXT (a UTC moment) | not null |  |  |

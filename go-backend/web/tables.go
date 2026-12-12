@@ -167,20 +167,27 @@ func (s site) tablePopup(w http.ResponseWriter, r *http.Request) {
 	draw(w, r, http.StatusOK, tableForm(p, asked, typedTableOf(r.Form, asked), said{}))
 }
 
-// untickWarnings are the values the typed table's columns take from its entries once kept (G1): one line for each value column it no longer ticks
-// that some of its entries hold a value of. A fact of the entry stays on it (D2), so unticking one warns of nothing. The error is the database's.
+// untickWarnings are what the typed table's columns take from its entries once kept (G1): one line for each value column it no longer ticks that
+// some of its entries hold a value of, and for a minus column it swaps for another, how many entries the new one takes over (findings row 517);
+// with none in its place the save refuses it. A fact of the entry stays on it (D2), so unticking one warns of nothing. The error is the database's.
 func untickWarnings(c changes.Change, p page, asked tableAsked, typed tableTyped) ([]string, error) {
+	taker := slices.IndexFunc(asked.columns, func(column structure.Column) bool { is, _ := typed.ticks(column); return is && column.Holds.IsMinus() })
 	var warnings []string
 	for _, column := range asked.columns {
 		was := slices.ContainsFunc(asked.table.Columns, func(tick structure.Ticked) bool { return tick.ColumnID == column.ID })
-		if is, _ := typed.ticks(column); !was || is || !column.Holds.IsValue() {
+		if is, _ := typed.ticks(column); !was || is || (!column.Holds.IsValue() && !column.Holds.IsMinus()) {
 			continue
 		}
 		use, err := entries.UseOf(c, column.ID, asked.table.ID)
 		if err != nil {
 			return nil, err
 		}
-		if use.Entries > 0 {
+		switch {
+		case column.Holds.IsMinus() && use.Counting > 0:
+			if taker >= 0 {
+				warnings = append(warnings, p.words.Of("tables.handOverWarning", column.Name, strconv.Itoa(use.Counting), asked.columns[taker].Name))
+			}
+		case column.Holds.IsValue() && use.Entries > 0:
 			warnings = append(warnings, p.words.Of("tables.untickWarning", column.Name, strconv.Itoa(use.Entries)))
 		}
 	}

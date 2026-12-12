@@ -8,7 +8,7 @@
 
 ## How it fits together
 
-**A credit note**, a مرتجع (BR-18), is a purchase whose movement type is «سحب مبلغ» (redix-api #193 R47). It is typed as a plain amount and kept as a negative `entries.amount`: its own row, as in the owner's statement, so anything that adds up totals, an item total or the VAT statement, takes it away by itself. It names no bill (the owner, 12 Nov 2026, redix-api #119 D4), so nothing caps it by what a bill counted, and it is approved like any entry, alone, whatever its supplier's bills stand at. The workbook prints its row negative in `#,##0.00;(#,##0.00)`, as his original statement does.
+**A credit note**, a مرتجع (BR-18), is a purchase that sets its table's minus column on: «مرتجع» ticked, or «سحب مبلغ» where the table asks the movement type (findings row 517). It is typed as a plain amount and kept as a negative `entries.amount`: its own row, as in the owner's statement, so anything that adds up totals, an item total or the VAT statement, takes it away by itself. It names no bill (the owner, 12 Nov 2026, redix-api #119 D4), so nothing caps it by what a bill counted, and it is approved like any entry, alone, whatever its supplier's bills stand at. The workbook prints its row negative in `#,##0.00;(#,##0.00)`, as his original statement does.
 
 **A deduction** (FR-14) is the same: money taken out of an expense's table. It says why in its description, where its table's set holds one (D14), and its negative amount reduces the item total.
 
@@ -25,8 +25,8 @@ The tests are in redix-api-automation, `redixapi.RecordACreditNoteOrADeductionTe
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | AC-14.2, D4: a credit note is a negative total of its own that takes from the item | `entries.Request.Counted` | `RecordACreditNoteOrADeductionTest.aCreditNoteIsANegativeTotalOfItsOwnThatTakesFromTheItem`, `RecordACreditNoteOrADeductionTest.aCreditNoteIsTypedAsAPlainAmountAboveZero` |
-| A purchase's movement type decides its total's direction through its column's action, × −1 at «سحب مبلغ» (redix-api #211 R12, D3); a movement type naming neither is refused | `entries.Request.Counted` | `RecordACreditNoteOrADeductionTest.theMovementTypeDecidesTheTotalsDirection`, `RecordAPurchaseExpenseTest.aMovementTypeThatNamesNeitherAddedNorTakenOutIsRefused` |
-| A list's choice, as «مرتجع» of «نوع القيد», moves no amount (redix-api #193 R49) | `structure.Column.Accepts` | - |
+| A purchase counts below zero when it sets its table's minus column on: «مرتجع» ticked, or «سحب مبلغ» where the table asks the movement type (findings row 517); a movement type naming neither is refused | `entries.Request.Counted` | `MinusColumnsTest.aToggleTickedTurnsTheAmountBelowZero`, `RecordACreditNoteOrADeductionTest.theMovementTypeDecidesTheTotalsDirection`, `RecordAPurchaseExpenseTest.aMovementTypeThatNamesNeitherAddedNorTakenOutIsRefused` |
+| A list's choice moves no amount (redix-api #193 R49) | `structure.Column.Accepts` | - |
 | The sign of the choice taken decides the total's direction. **Retired by redix-api #193 R49**, read the two rows above | | |
 | D4: a credit note needs no bill and is held to no bill's total | `entries.refusalOfTyped` | `RecordACreditNoteOrADeductionTest.aCreditNoteNeedsNoBillAndIsNotHeldToWhatAnyBillCounted`, `RecordACreditNoteOrADeductionTest.aCreditNoteIsApprovedAloneWhereverItsBillStands`, `RecordACreditNoteOrADeductionTest.whatACreditNoteCouldReturnIsNoLongerAsked` |
 | D4: a credit note is approved alone, wherever its bill stands | `entries.Routes.approve` | `RecordACreditNoteOrADeductionTest.aCreditNoteNeedsNoBillAndIsNotHeldToWhatAnyBillCounted`, `RecordACreditNoteOrADeductionTest.aCreditNoteIsApprovedAloneWhereverItsBillStands`, `RecordACreditNoteOrADeductionTest.whatACreditNoteCouldReturnIsNoLongerAsked` |

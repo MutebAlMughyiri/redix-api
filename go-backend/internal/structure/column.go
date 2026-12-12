@@ -36,7 +36,6 @@ type Column struct {
 	Holds         Holds     `json:"holds"`
 	IsRequired    bool      `json:"isRequired"`
 	ShowInReports bool      `json:"showInReports"`
-	Action        Action    `json:"action"`
 	Choices       []Choice  `json:"choices"`
 	sortOrder     int64
 }
@@ -52,7 +51,7 @@ func ProjectColumnsOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	columns := make([]Column, 0, len(rows))
 	for _, row := range rows {
 		columns = append(columns, Column{ID: row.ID, Key: row.Key, Name: row.Name, Holds: Holds(row.Holds), IsRequired: Holds(row.Holds).IsAlwaysRequired(),
-			ShowInReports: row.ShowInReports, Action: Action(row.Action), Choices: choices[row.ID], sortOrder: row.SortOrder})
+			ShowInReports: row.ShowInReports, Choices: choices[row.ID], sortOrder: row.SortOrder})
 	}
 	return columns, errors.Join(err, choicesErr)
 }

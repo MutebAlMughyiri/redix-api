@@ -112,13 +112,11 @@ func (s site) columnDetails(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// columnTyped is a column as its popup typed it: its name, what it holds, whether reports print it, its action (redix-api #211 R3), and a list
-// column's choices in order.
+// columnTyped is a column as its popup typed it: its name, what it holds, whether reports print it, and a list column's choices in order.
 type columnTyped struct {
 	name          string
 	holds         structure.Holds
 	showInReports bool
-	action        structure.Action
 	choices       []structure.Choice
 }
 
@@ -126,11 +124,10 @@ type columnTyped struct {
 // list column opens with one empty choice, as the app's dialog does (findings row 464).
 func typedColumnOf(form url.Values, column structure.Column) columnTyped {
 	if form.Get("typed") != "on" {
-		return columnTyped{name: column.Name, holds: column.Holds, showInReports: column.ShowInReports || column.ID == uuid.Nil, action: column.Action,
+		return columnTyped{name: column.Name, holds: column.Holds, showInReports: column.ShowInReports || column.ID == uuid.Nil,
 			choices: column.Choices}
 	}
-	typed := columnTyped{name: form.Get("name"), holds: column.Holds, showInReports: form.Get("reports") == "on" || column.Holds.IsFixed(),
-		action: structure.ActionNamed(form.Get("action"))}
+	typed := columnTyped{name: form.Get("name"), holds: column.Holds, showInReports: form.Get("reports") == "on" || column.Holds.IsFixed()}
 	if column.ID == uuid.Nil {
 		typed.holds, _ = structure.HoldsNamed(form.Get("holds"))
 	}
@@ -215,7 +212,7 @@ func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
 	answer, err := s.shape(r, p, "columns", func(c changes.Change) (err error) {
 		switch action {
 		case "add":
-			id, err = structure.AddColumn(c, structure.ColumnRequest{Name: typed.name, Holds: typed.holds, ShowInReports: typed.showInReports, Action: typed.action,
+			id, err = structure.AddColumn(c, structure.ColumnRequest{Name: typed.name, Holds: typed.holds, ShowInReports: typed.showInReports,
 				Choices: typed.choiceNames()})
 			return err
 		case "edit":
@@ -252,10 +249,10 @@ func (t columnTyped) choiceNames() []string {
 	return names
 }
 
-// editColumn keeps column as typed: its name, whether reports print it and its action, each choice it holds renamed or stopped, and the new ones
-// added after them (D4, D5, redix-api #211 R3).
+// editColumn keeps column as typed: its name and whether reports print it, each choice it holds renamed or stopped, and the new ones added after them
+// (D4, D5).
 func editColumn(c changes.Change, column structure.Column, typed columnTyped) error {
-	if err := entries.EditColumn(c, column.ID, structure.EditRequest{Name: typed.name, ShowInReports: typed.showInReports, Action: typed.action}); err != nil {
+	if err := structure.EditColumn(c, column.ID, structure.EditRequest{Name: typed.name, ShowInReports: typed.showInReports}); err != nil {
 		return err
 	}
 	for _, choice := range typed.choices {

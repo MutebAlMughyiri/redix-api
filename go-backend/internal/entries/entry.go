@@ -7,6 +7,7 @@
 package entries
 
 import (
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -99,16 +100,13 @@ func (r Request) ContractPayment(columns []structure.Column) fixed.Number {
 	return r.Counted(columns)
 }
 
-// Counted is the amount r counts in a table asking columns: as typed, turned by the action of every column r sets on, the signs multiplying
-// (redix-api #211 R2, R5, R12): what the entry keeps, and what every total reads.
+// Counted is the amount r counts in a table asking columns: as typed, below zero when r sets on the table's one minus column, «سحب مبلغ» or a
+// toggle ticked (findings row 517): what the entry keeps, and what every total reads.
 func (r Request) Counted(columns []structure.Column) fixed.Number {
-	counted := r.Amount
-	for _, column := range columns {
-		if r.setsOn(column) {
-			counted = column.Action.Applied(counted)
-		}
+	if slices.ContainsFunc(columns, r.setsOn) {
+		return -r.Amount
 	}
-	return counted
+	return r.Amount
 }
 
 // setsOn says whether r sets column on: «سحب مبلغ» for the movement type, ticked for a toggle; no other column is ever on (redix-api #211 D10).
@@ -120,6 +118,30 @@ func (r Request) setsOn(column structure.Column) bool {
 		return r.ColumnValues.Values[column.Key] == structure.On
 	default:
 		return false
+	}
+}
+
+// minusMoved is r with its minus moved from the minus column dropped to taker (findings row 517): taker set on, dropped off.
+func (r Request) minusMoved(dropped, taker structure.Column) Request {
+	r.turn(dropped, false)
+	r.turn(taker, true)
+	r.ColumnValues = r.kept()
+	return r
+}
+
+// turn sets the minus column on or off: «سحب مبلغ» or none for the movement type, ticked or not for a toggle.
+func (r *Request) turn(column structure.Column, on bool) {
+	switch column.Holds {
+	case structure.Movement:
+		r.Movement = structure.NotChosen
+		if on {
+			r.Movement = structure.Minus
+		}
+	case structure.Toggle:
+		r.ColumnValues.Set(column.Key, "")
+		if on {
+			r.ColumnValues.Set(column.Key, structure.On)
+		}
 	}
 }
 
