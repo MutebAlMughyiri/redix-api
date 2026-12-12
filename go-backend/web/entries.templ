@@ -87,7 +87,8 @@ templ entriesMoreButton(p page, rows []entries.Row, more, outOfBand bool) {
 }
 
 // entryPanel is an entry in the details panel: its number and status, why it was rejected, and what the lists know of it, as the app's read-only
-// entry shows it, with what the caller may do to it - Approve or Reject one that waits, Send a draft, Change, and Remove, asked first, each gray
+// entry shows it, with what the caller may do to it - Approve or Reject one that waits, Send a draft, Change, «تعديل الوصف» (findings row 525) and
+// Remove, asked first, each gray
 // with its reason while the caller may not (redix-api #208 R1) - and what shown says (redix-api #166); ✕ and Esc hide it.
 templ entryPanel(p page, row entries.Row, shown said) {
 	@panelHead(p, "entry", p.words.Of("entries.numberOf", strconv.FormatInt(row.Number, 10))) {
@@ -119,6 +120,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 				{ p.words.Of("entries.edit") }
 			}
 		</button>
+		<button id="entry.describe" class="quiet-button" type="button" { gray(p.describeRefusal(row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=describe" } hx-target="[id='web.details']">{ p.words.Of("entries.editDescription") }</button>
 		<button id="entry.remove" class="quiet-button" type="button" { gray(p.removeRefusal(row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of("entries.remove") }</button>
 	}
 	<dl class="facts">
@@ -161,6 +163,14 @@ templ entryPanel(p page, row entries.Row, shown said) {
 	@panelSaid(p, "entry", shown)
 	if shown.asking == "reject" && row.Status.Name() == "pendingApproval" && p.refusal(access.RejectEntries) == "" {
 		@rejectForm(p, row)
+	} else if shown.asking == "describe" && p.describeRefusal(row) == "" {
+		<form id="entry.describeForm" class="details-say ask reason" hx-post={ "/entry/" + row.ID.String() + "/describe" } hx-target="[id='web.details']">
+			<textarea id="entry.describeText" name="description" maxlength={ strconv.Itoa(entries.DescriptionMaxLength) } aria-label={ p.words.Of("expenses.description") }>{ row.Description }</textarea>
+			<span id="entry.describeActions" class="details-actions">
+				<button id="entry.describeSave" class="primary small" type="submit">{ p.words.Of("users.save") }</button>
+				<button id="entry.describeCancel" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() } hx-target="[id='web.details']">{ p.words.Of("common.cancel") }</button>
+			</span>
+		</form>
 	} else if shown.asking == "remove" && p.removeRefusal(row) == "" {
 		<div id="entry.ask" class="details-say ask">
 			<span id="entry.askQuestion">

@@ -144,7 +144,7 @@ type said struct {
 	values []string
 }
 
-// entryAction runs an action on the entry the path names - approve, reject, send or remove - through the rule the app's route runs, behind the same gate,
+// entryAction runs an action on the entry the path names - approve, reject, send, describe or remove - through the rule the app's route runs, behind the same gate,
 // in one change, and answers the panel again saying what it did or why it could not, the entry's row in the list beside it; a removed entry
 // leaves the list (redix-api #166). 404 for an action there is none of, or with no project; 403 without the permission the action needs; in a
 // finished project the panel says it cannot change (AC-04.1).
@@ -181,6 +181,8 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request) {
 			return entries.Submit(c, p.caller, entryID)
 		case "reject":
 			return entries.Reject(c, p.caller, entryID, rejectionReason(r))
+		case "describe":
+			return entries.Describe(c, p.caller, entryID, r.FormValue("description"))
 		default:
 			return entries.Remove(c, p.caller, entryID)
 		}
@@ -216,10 +218,10 @@ func (s site) answerEntry(w http.ResponseWriter, r *http.Request, p page, entryI
 // actionNeeds is the permission each of an entry's actions needs before its own rule runs, as the app's route gate asks it (access.Gate.Changes):
 // each its own (redix-api #208 R3), and removing only that the project is read, the entry deciding the rest.
 var actionNeeds = map[string]access.Permission{"approve": access.ApproveEntries, "reject": access.RejectEntries, "send": access.SendEntries,
-	"remove": access.ReadProject}
+	"describe": access.DescribeEntries, "remove": access.ReadProject}
 
 // refusalWord is the word of a refusal of an entry's action, as the app says it: an entry no longer there, one the caller may not take away, or
-// the refusal's own code - under Approvals' words for a rejection, as the app's reason sheet says it.
+// the refusal's own code - under Approvals' words for a rejection, as the app's reason sheet says it, and the form's for a description.
 func refusalWord(refused changes.Refusal, action string) string {
 	switch {
 	case refused.Status == http.StatusNotFound:
@@ -228,6 +230,8 @@ func refusalWord(refused changes.Refusal, action string) string {
 		return "entries.notYours"
 	case action == "reject":
 		return "approvals." + refused.Code
+	case action == "describe":
+		return "expenses." + refused.Code
 	default:
 		return "entries." + refused.Code
 	}
@@ -251,6 +255,15 @@ func (p page) changeRefusal(row entries.Row) string {
 		return ""
 	}
 	return p.words.Of("expenses." + row.ChangeRefusal)
+}
+
+// describeRefusal is why p's caller may not change row's description, "" while they may, as entries.Describe decides it: the project finished or
+// DescribeEntries missing, then someone else's entry without ManageAnyEntry (AC-50.2, findings row 525).
+func (p page) describeRefusal(row entries.Row) string {
+	if reason := p.refusal(access.DescribeEntries); reason != "" || row.IsMine {
+		return reason
+	}
+	return p.refusal(access.ManageAnyEntry)
 }
 
 // removeRefusal is why p's caller may not take row away, "" while they may, as entries.Remove decides it, the row says (findings row 376): the

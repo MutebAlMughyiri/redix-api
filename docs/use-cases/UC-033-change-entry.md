@@ -24,7 +24,8 @@
 | The field cannot change what waits, or someone else's | `entries.refusalOfChange` | `EditOrDeleteAnUnapprovedEntryTest.theFieldChangesTheirOwnDraftAndNotSomeoneElses`, `EditOrDeleteAnUnapprovedEntryTest.anEditGoesThroughTheChecksOfANewEntry`, `EditOrDeleteAnUnapprovedEntryTest.whatWaitsForADecisionIsNeitherChangedNorDeletedByTheField` |
 | Finance changes anything before approval | `entries.refusalOfChange` | `EditOrDeleteAnUnapprovedEntryTest.someoneWhoReadsSeesEverySentEntryWithItsStatusAndNoOneElsesDraft`, `EditOrDeleteAnUnapprovedEntryTest.nobodyButItsAuthorSendsChangesDescribesDeletesOrAttachesToADraft`, `EditOrDeleteAnUnapprovedEntryTest.onceSentTheManagerReadsAndChangesItBeforeApproval`, `SubmitAnEntryForApprovalTest.aDraftIsItsAuthorsAloneUntilItIsSent` |
 | AC-16.2: an edit arriving after approval is refused, and the server's version stays | `entries.refusalOfChange` | `EditOrDeleteAnUnapprovedEntryTest.notesHoldTwoThousandCharactersAndChangeOnAnApprovedEntry`, `EditOrDeleteAnUnapprovedEntryTest.anApprovedEntryStaysAsTheServerKeepsIt` |
-| AC-50.2: an approved entry's description may change, and deleting is not enough to remove it | `entries.describeEntry`, `Delete` | `EditOrDeleteAnUnapprovedEntryTest.notesHoldTwoThousandCharactersAndChangeOnAnApprovedEntry`, `EditOrDeleteAnUnapprovedEntryTest.anApprovedEntryStaysAsTheServerKeepsIt` |
+| AC-50.2: an approved entry's description may change, and deleting is not enough to remove it | `entries.Describe`, `Delete` | `EditOrDeleteAnUnapprovedEntryTest.notesHoldTwoThousandCharactersAndChangeOnAnApprovedEntry`, `EditOrDeleteAnUnapprovedEntryTest.anApprovedEntryStaysAsTheServerKeepsIt` |
+| Findings row 525 (the owner, 12 Dec 2026): «وصف القيود» has its control, «تعديل الوصف» on an opened entry in the app and the web, which changes the description alone, an approved entry's too; it stands gray without the permission and, on another's entry, without ManageAnyEntry, as `Describe` decides (redix-api #208 R1) | `entries.Describe`, `web.site.entryAction`, `web.page.describeRefusal` | `redixweb.EntriesTest.editDescriptionChangesAnApprovedEntrysDescriptionAloneAndTheEntryStaysApproved`, `redixweb.EntriesTest.withoutDescribeEntriesEditDescriptionStandsGraySayingItNeedsThatPermission`, `redixweb.EntriesTest.anotherPersonsEntryAsksManageAnyEntryBesideDescribeEntriesBeforeEditDescriptionWorks` |
 | A deleted entry leaves only the History table | `entries.Delete` | `EditOrDeleteAnUnapprovedEntryTest.aBillNotApprovedIsDeletedDraftWaitingOrRejectedAndItsHistoryStays`, `EditOrDeleteAnUnapprovedEntryTest.deletingIsAPermissionOfItsOwn` |
 | A bill not approved is removed, whether a draft, waiting or rejected | `entries.Routes.delete` | `EditOrDeleteAnUnapprovedEntryTest.aBillNotApprovedIsDeletedDraftWaitingOrRejectedAndItsHistoryStays`, `EditOrDeleteAnUnapprovedEntryTest.deletingIsAPermissionOfItsOwn` |
 | Deleting is its own permission | `entries.Routes.delete` | `EditOrDeleteAnUnapprovedEntryTest.aBillNotApprovedIsDeletedDraftWaitingOrRejectedAndItsHistoryStays`, `EditOrDeleteAnUnapprovedEntryTest.deletingIsAPermissionOfItsOwn` |
@@ -42,7 +43,7 @@
 | D2: a report issued before keeps the removed entry, and the next shows the difference | BR-26 | `RemoveAnApprovedEntryTest.aReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference` |
 | D3: nothing is reversed any more | No route | `RemoveAnApprovedEntryTest.nothingIsReversedAnyMore` |
 | D5: an entry reversed before reads as an ordinary approved entry: migration 00047 made its History line an approval, and the action Reverse is gone (findings row 437) | `00047_no_reverse.sql` | - |
-| A description longer than 2,000 characters answers `invalidDescription`; one of 2,000 is kept (redix-api #129) | `entries.describeEntry`, `entries.DescriptionMaxLength` | `EditOrDeleteAnUnapprovedEntryTest.notesHoldTwoThousandCharactersAndChangeOnAnApprovedEntry`, `EditOrDeleteAnUnapprovedEntryTest.anApprovedEntryStaysAsTheServerKeepsIt` |
+| A description longer than 2,000 characters answers `invalidDescription`; one of 2,000 is kept (redix-api #129) | `entries.Describe`, `entries.DescriptionMaxLength` | `EditOrDeleteAnUnapprovedEntryTest.notesHoldTwoThousandCharactersAndChangeOnAnApprovedEntry`, `EditOrDeleteAnUnapprovedEntryTest.anApprovedEntryStaysAsTheServerKeepsIt` |
 
 ## On the web: Change and Fix (redix-api #166)
 
@@ -57,6 +58,6 @@ An entry the person may change shows Change in the details panel, Fix for a reje
 | --- | --- | --- |
 | Change fills the form with the entry and saves through the app's rule (UC-033) | `entries.Typed`, `entries.Change` | `redixweb.EntriesTest.changeFillsTheFormWithAWaitingEntryAndSavingChangesItsAmount` |
 | Change keeps the entry's supplier, picked though it is not among the twenty suppliers Add entry offers, so saving keeps it too | `suppliers.Search` | `redixweb.EntriesTest.changeKeepsTheEntrysSupplierThoughItIsNotAmongTheTwentySuppliersAddEntryOffers` |
-| An approved entry is not changed (BR-11) | `entries.refusalOfChange` | - |
-| A rejected entry opens as Fix, its columns filled | `web.entryForm.title`, `entries.Typed` | - |
+| An approved entry is not changed (BR-11) | `entries.refusalOfChange` | `redixweb.EntriesTest.anApprovedEntrysChangeStaysGraySayingTheEntryIsApproved` |
+| A rejected entry opens as Fix, its columns filled | `web.entryForm.title`, `entries.Typed` | `redixweb.EntriesTest.aRejectedEntrySaysWhyInItsPanelAndItsChangeReadsFixAndOpensTheFormWithItsAmount` |
 | A failing database answers 500 and keeps nothing | `changes.Writer.Run` | - |

@@ -120,12 +120,12 @@ type describeEntryRequest struct {
 	Description string `json:"description"`
 }
 
-// describe changes an entry's description through describeEntry (UC-033).
+// describe changes an entry's description through Describe (UC-033).
 func (s Routes) describe(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var typed describeEntryRequest
 	if web.Read(w, r, &typed) {
 		entryID := web.ID(r, "entryId")
-		s.writer.Done(w, r, caller, func(c changes.Change) error { return describeEntry(c, caller, entryID, typed.Description) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return Describe(c, caller, entryID, typed.Description) })
 	}
 }
 
