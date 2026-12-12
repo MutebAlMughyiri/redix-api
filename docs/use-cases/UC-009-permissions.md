@@ -68,14 +68,14 @@ One permission for each action a screen offers, in sixteen groups as the permiss
 | `DisableContracts` | A project | تعطيل العقود وتفعيلها | Disable and enable contracts |
 | `AttachContractDocuments` | A project | إرفاق مستندات العقود | Attach contracts' documents |
 | **Reports** | | | |
-| `SeeExpenses` | A project | يرى المصروفات | The Expenses screen |
-| `SeeRevenue` | A project | يرى الإيرادات | The Revenue screen |
+| `SeeExpenses` | A project | يرى المصروفات | The Expenses screen, and each expense category's items in the summary (findings row 522) |
+| `SeeRevenue` | A project | يرى الإيرادات | The Revenue screen, and each revenue category's items in the summary (findings row 522) |
 | `SeeItemReports` | A project | يرى تقارير البنود | See items' reports |
 | `SeeContractReports` | A project | يرى تقارير العقود | See contracts' reports |
 | `SeeReports` | A project | يرى التقارير الدورية | The Reports screen: the periodic reports, whichever tables are seen (findings row 498) |
 | `GenerateReports` | A project | إصدار التقارير الدورية | Issue the next periodic report |
 | `DownloadReports` | A project | تنزيل التقارير | The Excel and PDF of every report |
-| `SeeVat` | A project | يرى الضريبة | The VAT screen |
+| `SeeVat` | A project | يرى الضريبة | The VAT screen, and its file beside `DownloadVatStatement` (findings row 522) |
 | `DownloadVatStatement` | A project | تنزيل كشف الضريبة | (also needs every table) |
 | **Project history** | | | |
 | `SeeProjectHistory` | A project | يرى سجل المشروع | Sees the project history |
@@ -95,7 +95,7 @@ One permission for each action a screen offers, in sixteen groups as the permiss
 | `ApproveJoinRequests` | A project | قبول طلبات الانضمام | Notified of a new one |
 | `RejectJoinRequests` | A project | رفض طلبات الانضمام | Reject join requests |
 | **Structure** | | | |
-| `SeeStructure` | A project | يرى الهيكل | The Items and Columns screens |
+| `SeeStructure` | A project | يرى الهيكل | The Items and Columns screens; the lists themselves stay open to every member, Add entry picking from them (findings row 522) |
 | `AddCategories` | A project | إضافة التصنيفات | Add categories |
 | `EditCategories` | A project | تعديل التصنيفات | Name, order |
 | `DisableCategories` | A project | تعطيل التصنيفات وتفعيلها | Disable and enable categories |
@@ -110,7 +110,7 @@ One permission for each action a screen offers, in sixteen groups as the permiss
 | `EditColumns` | A project | تعديل الأعمدة | Name, order, choices |
 | `DeleteColumns` | A project | حذف الأعمدة | And see where a column is used |
 | **Payment methods** | | | |
-| `SeePaymentMethods` | A project | يرى طرق الدفع | See payment methods |
+| `SeePaymentMethods` | A project | يرى طرق الدفع | The Payment methods screen; the list itself stays open to every member, Add entry picking from it (findings row 522) |
 | `AddPaymentMethods` | A project | إضافة طرق الدفع | Add payment methods |
 | `EditPaymentMethods` | A project | تعديل طرق الدفع | Name |
 | `DisablePaymentMethods` | A project | تعطيل طرق الدفع وتفعيلها | Disable and enable payment methods |
@@ -191,7 +191,7 @@ A session answers `permissions`, what the user holds everywhere.
 | redix-api #208 D7: the project keeps one active holder of `GrantPermissions`, refused `409` `lastManager` | `users.membership` | `AddPeopleToAProjectAndTickTheirPermissionsTest.theLastWhoGrantsPermissionsCannotLoseIt`, `AddPeopleToAProjectAndTickTheirPermissionsTest.withASecondManagerTheFirstCanLeave` |
 | redix-api #208 R14: the app reads a permission name it does not know as nothing, instead of failing | the app's `Permission` | - : only a widget test can send an unknown name, and the app adds no new widget test |
 | Every control the web offers by a permission - each side-menu item and tab of `tabNeeds`, and each button a page grays or leaves out - is usable with it and not without, as the app's own sweep (redix-app findings row 134) | `web.page.offers`, `web.page.may`, `web.gray` | `redixweb.WorkInTheShellTest.everySideMenuItemAPersonMayNotOpenIsGrayWithThePermissionItNeeds`, `redixweb.WorkInTheShellTest.everyControlOfAPageAPersonMayNotUseIsGrayWithThePermissionItNeeds` , `redixweb.WorkInTheShellTest.everyActionOfARecordsPanelAPersonMayNotUseIsGrayWithThePermissionItNeeds` (the gray half) |
-| Every permission gates a control of the web, but reading the project, charging any account and the two capital ticks | the same | - |
+| Every permission gates a control of the web, but reading the project, charging any account and the two capital ticks | the same | `redixweb.WorkInTheShellTest.everySideMenuItemAPersonMayNotOpenIsGrayWithThePermissionItNeeds`, `redixweb.WorkInTheShellTest.everyControlOfAPageAPersonMayNotUseIsGrayWithThePermissionItNeeds` |
 | Add entry opens only for whoever holds recordEntries or recordRevenue, as the app's button (#208 D16) | `web.tabNeeds` | `redixweb.ProjectsAndTheHomeTest.theHomeListsNoEntriesAndAddEntryStandsGrayForWhoeverMayNotEnterThem` |
 | A tab open without its permission, as one left open when the permission was taken, shows only why: the permission it needs, none of its page (#208 R9) | `web.site.front`, `web.refusedTab` | `redixweb.WorkInTheShellTest.aTabLeftOpenWhenItsPermissionIsTakenShowsOnlyWhyOnTheNextVisit` |
 | Another project answers 403 (AC-36.1) | `PermissionHandler` | `ManageProjectsAndUnitsTest.onlyWhoeverHoldsItsPermissionRenamesDeletesOrCloses`, `AddPeopleToAProjectAndTickTheirPermissionsTest.aUserSeesOnlyTheirProjects` |

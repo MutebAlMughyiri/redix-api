@@ -20,9 +20,9 @@ import (
 // A report's files: the periodic report's and an item's or a contract's, as a PDF or a workbook (UC-053, redix-api #171, #148).
 
 // periodicFile hands the periodic report the path numbers as a PDF or a workbook, through the rules the app's routes answer
-// (reports.PeriodicPdfOf, reports.PeriodicWorkbookOf). 403 without DownloadReports; 404 for a number not issued.
+// (reports.PeriodicPdfOf, reports.PeriodicWorkbookOf). 403 without SeeReports or DownloadReports; 404 for a number not issued.
 func (s site) periodicFile(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.filing(w, r)
+	p, ok := s.filing(w, r, access.SeeReports)
 	if !ok {
 		return
 	}
@@ -48,20 +48,21 @@ func (s site) periodicFile(w http.ResponseWriter, r *http.Request) {
 }
 
 // reportFile hands an item's report, or a contract's, as a PDF or a workbook, through the rules the app's routes answer (entries.ItemReportIn,
-// entries.ContractReportOf, reports.ReportFileOf). 403 without DownloadReports; 404 for one the caller may not see.
+// entries.ContractReportOf, reports.ReportFileOf). 403 without the permission that sees the report or DownloadReports; 404 for one the caller may
+// not see.
 func (s site) reportFile(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.filing(w, r)
+	kind, known := reportsOfKind[r.PathValue("kind")]
+	if !known {
+		http.NotFound(w, r)
+		return
+	}
+	p, ok := s.filing(w, r, kind.see)
 	if !ok {
 		return
 	}
 	c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access}
 	id, _ := uuid.Parse(r.PathValue("id"))
-	reportOf, known := reportsOfKind[r.PathValue("kind")]
-	if !known {
-		http.NotFound(w, r)
-		return
-	}
-	report, err := reportOf(c, id)
+	report, err := kind.of(c, id)
 	isPdf := r.PathValue("format") == "pdf"
 	var file []byte
 	if err == nil {
@@ -79,13 +80,19 @@ func (s site) reportFile(w http.ResponseWriter, r *http.Request) {
 	web.SendFile(w, contentType, r.PathValue("kind")+extension, file)
 }
 
+// reportKind is a report a file is asked of: how it is read, and the permission that sees it, which its file asks too (findings row 527).
+type reportKind struct {
+	of  func(c changes.Change, id uuid.UUID) (entries.ItemReport, error)
+	see access.Permission
+}
+
 // reportsOfKind is the report a file is asked of, by its kind in the path: an item's or a contract's; any other kind is not found (findings row
 // 388).
-var reportsOfKind = map[string]func(c changes.Change, id uuid.UUID) (entries.ItemReport, error){"item": entries.ItemReportIn, "contract": entries.ContractReportOf}
+var reportsOfKind = map[string]reportKind{"item": {entries.ItemReportIn, access.SeeItemReports}, "contract": {entries.ContractReportOf, access.SeeContractReports}}
 
-// filing is the page a report file is asked from, for whoever downloads reports; false once it has answered 404 outside a project or for a
-// format there is none of, or 403.
-func (s site) filing(w http.ResponseWriter, r *http.Request) (page, bool) {
+// filing is the page a report file is asked from, for whoever holds see, the permission that sees the report, and downloads reports (findings
+// row 527); false once it has answered 404 outside a project or for a format there is none of, or 403.
+func (s site) filing(w http.ResponseWriter, r *http.Request, see access.Permission) (page, bool) {
 	p, ok := s.working(w, r)
 	if !ok {
 		return p, false
@@ -94,7 +101,7 @@ func (s site) filing(w http.ResponseWriter, r *http.Request) (page, bool) {
 		http.NotFound(w, r)
 		return p, false
 	}
-	if !p.may(access.DownloadReports) {
+	if !p.may(see) || !p.may(access.DownloadReports) {
 		forbidden(w)
 		return p, false
 	}

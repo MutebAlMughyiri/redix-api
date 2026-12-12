@@ -66,7 +66,7 @@ func (shown itemReports) itemsOf(category reports.CategoryTotal) ([]reports.Item
 
 // itemReportsIn is side's item reports in its tab, from the summary the app's screen reads (reports.SummaryOf), as the caller sees it (BR-31).
 func (s site) itemReportsIn(side reportSide, r *http.Request, p page) (templ.Component, error) {
-	summary, err := reports.SummaryOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller.Access.Unseen(p.project.ID))
+	summary, err := reports.SummaryOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller.Access)
 	categories, total := side.of(summary)
 	return itemReportsPage(p, itemReports{side: side, categories: categories, total: total, text: strings.TrimSpace(r.URL.Query().Get("text"))}), err
 }

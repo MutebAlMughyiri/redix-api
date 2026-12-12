@@ -503,10 +503,10 @@ func home(p page, summary reports.Summary, custody []accounts.View) templ.Compon
 }
 
 // summarySide is Revenue or Expenses with its total and every category with its share, always shown: the owner's web home folds no side (23 Nov
-// 2026, findings row 310), where the app's tiles open one at a time. For whoever may see reports, a line opens what it shows: a line of one
-// sheet, a category holding one or a sheet standing alone, opens that sheet's report at once; a category of several unfolds on them with
-// their totals, each opening its report; no arrow marks either (redix-api #201, the owner 8 Dec 2026; the web only: the app's categories
-// open nothing).
+// 2026, findings row 310), where the app's tiles open one at a time. For whoever may see item reports and the side's items, which the summary
+// holds back from anyone without SeeExpenses or SeeRevenue (findings row 522), a line opens what it shows: a line of one sheet, a category
+// holding one or a sheet standing alone, opens that sheet's report at once; a category of several unfolds on them with their totals, each
+// opening its report; no arrow marks either (redix-api #201, the owner 8 Dec 2026; the web only: the app's categories open nothing).
 func summarySide(p page, side string, total fixed.Number, categories []reports.CategoryTotal) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

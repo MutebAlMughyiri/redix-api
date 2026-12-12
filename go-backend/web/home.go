@@ -18,7 +18,7 @@ import (
 // they choose a project. Every figure comes from the owner the app's routes call. The error is the database's.
 func (s site) homeTab(r *http.Request, p page) (templ.Component, error) {
 	read, projectID := s.Database.Queries(), p.project.ID
-	summary, err := reports.SummaryOf(r.Context(), read, projectID, p.caller.Access.Unseen(projectID))
+	summary, err := reports.SummaryOf(r.Context(), read, projectID, p.caller.Access)
 	listed, accountsErr := accounts.ListOf(r.Context(), read, projectID, p.caller, accounts.EveryAccount)
 	if err := errors.Join(err, accountsErr); err != nil {
 		return nil, err

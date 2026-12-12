@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -260,7 +261,7 @@ templ reportHead(p page, shown itemReportShown, title string) {
 		<h2 id="itemReport.title">{ title }</h2>
 		<span id="itemReport.actions" class="head-actions">
 			@searchToggle(p, "itemReport.searchToggle", "/tab/itemReport?"+shown.recordQuery())
-			@reportFiles(p, "itemReport.file", shown.fileAddress())
+			@reportFiles(p, "itemReport.file", shown.fileAddress(), "")
 		</span>
 	</div>
 }
@@ -323,7 +324,7 @@ templ periodicReportPage(p page, shown periodicReportShown) {
 			<div class="view-head">
 				<h2 id="periodicReport.title">{ p.words.Of("reports.reportNumber") + " " + strconv.FormatInt(shown.report.Number, 10) + " · " + dayText(shown.report.IssuedAt, shown.location) }</h2>
 				<span id="periodicReport.actions" class="head-actions">
-					@reportFiles(p, "periodicReport.file", "/report-file/periodic/"+strconv.FormatInt(shown.report.Number, 10))
+					@reportFiles(p, "periodicReport.file", "/report-file/periodic/"+strconv.FormatInt(shown.report.Number, 10), "")
 				</span>
 			</div>
 			<div id="periodicReport.sections" class="report-sections">
@@ -342,10 +343,11 @@ templ periodicReportPage(p page, shown periodicReportShown) {
 	}
 }
 
-// reportFiles are a report's PDF and Excel for whoever downloads reports, the browser saving or opening each as it does any file (#171 D1);
-// gray with their reason for anyone else, as the app's file buttons. Each format's file is under the report's address.
-templ reportFiles(p page, idPrefix, address string) {
+// reportFiles are a report's PDF and Excel for whoever sees the report and downloads reports, the browser saving or opening each as it does any
+// file (#171 D1); gray with their reason for anyone else, as the app's file buttons: unseen, why the report itself is refused, first (findings
+// row 527). Each format's file is under the report's address.
+templ reportFiles(p page, idPrefix, address, unseen string) {
 	for _, format := range reportFormats {
-		@fileLink(idPrefix+"."+format.name, address+"/"+format.path, p.words.Of("reports."+format.name), p.lacking(access.DownloadReports))
+		@fileLink(idPrefix+"."+format.name, address+"/"+format.path, p.words.Of("reports."+format.name), cmp.Or(unseen, p.lacking(access.DownloadReports)))
 	}
 }

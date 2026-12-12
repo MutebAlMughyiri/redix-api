@@ -34,13 +34,15 @@ type Routes struct {
 }
 
 // Map routes the summary, for whoever holds SeeSummary, and the periodic reports: read by whoever holds SeeReports, issued by whoever holds
-// GenerateReports (redix-api #131 D2), every report's files for whoever holds DownloadReports, whichever tables they see (findings row 498), and
-// the VAT statement for whoever holds DownloadVatStatement and sees every table (#208 R3, #106 R12).
+// GenerateReports (redix-api #131 D2), every report's files for whoever sees that report and holds DownloadReports, whichever tables they see
+// (findings rows 498, 527), and the VAT statement for whoever holds SeeVat and DownloadVatStatement and sees every table (#208 R3, #106 R12).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, links attachments.Links, typst statement.Typst) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, links: links, typst: typst}
 	const project = "/projects/{projectId:guid}"
 	const reports = project + "/periodic-reports"
-	files := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.DownloadReports, handler) }
+	files := func(see access.Permission, handler access.Handler) http.HandlerFunc {
+		return gate.Needs(see, gate.Holding(access.DownloadReports, handler))
+	}
 	// Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its
 	// items'.
 	router.Handle("GET", "/projects/{projectId:guid}/summary", gate.Needs(access.SeeSummary, s.summary))
@@ -53,19 +55,19 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	// Issues the next periodic report now, numbered after the latest, and answers it.
 	router.Handle("POST", reports, gate.Changes(access.GenerateReports, s.issue))
 	// Downloads a periodic report as an Excel workbook with live totals.
-	router.Handle("GET", reports+"/{number:int}/xlsx", files(s.periodicWorkbook))
+	router.Handle("GET", reports+"/{number:int}/xlsx", files(access.SeeReports, s.periodicWorkbook))
 	// Downloads a periodic report as a PDF.
-	router.Handle("GET", reports+"/{number:int}/pdf", files(s.periodicPdf))
+	router.Handle("GET", reports+"/{number:int}/pdf", files(access.SeeReports, s.periodicPdf))
 	// Downloads an item's report as an Excel workbook.
-	router.Handle("GET", project+"/reports/items/{itemId:guid}/xlsx", files(s.itemFile(false)))
+	router.Handle("GET", project+"/reports/items/{itemId:guid}/xlsx", files(access.SeeItemReports, s.itemFile(false)))
 	// Downloads an item's report as a PDF.
-	router.Handle("GET", project+"/reports/items/{itemId:guid}/pdf", files(s.itemFile(true)))
+	router.Handle("GET", project+"/reports/items/{itemId:guid}/pdf", files(access.SeeItemReports, s.itemFile(true)))
 	// Downloads one contract's report as an Excel workbook.
-	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/xlsx", files(s.contractFile(false)))
+	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/xlsx", files(access.SeeContractReports, s.contractFile(false)))
 	// Downloads one contract's report as a PDF.
-	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/pdf", files(s.contractFile(true)))
+	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/pdf", files(access.SeeContractReports, s.contractFile(true)))
 	// Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.
-	router.Handle("GET", project+"/vat-statement/xlsx", gate.Needs(access.DownloadVatStatement, access.Whole(s.vatWorkbook)))
+	router.Handle("GET", project+"/vat-statement/xlsx", gate.Needs(access.SeeVat, gate.Holding(access.DownloadVatStatement, access.Whole(s.vatWorkbook))))
 }
 
 // Waiting is what waits for approval, as two figures (WaitingFigures, findings row 147): expenses, which lower the surplus once approved, and
@@ -179,13 +181,15 @@ type Summary struct {
 // and the completion (UC-049, UC-063), read on every request so an approval shows at once (AC-34.1).
 func (s Routes) summary(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	projectID := web.ID(r, "projectId")
-	summary, err := SummaryOf(r.Context(), s.database.Queries(), projectID, caller.Access.Unseen(projectID))
+	summary, err := SummaryOf(r.Context(), s.database.Queries(), projectID, caller.Access)
 	web.Reply(w, r, summary, err)
 }
 
-// SummaryOf is the project's summary, but the entries of the tables in unseen (#106 R6): the rule both doors call, the app's route and the web's
-// home (redix-api #165, #80 D7). The error is the database's.
-func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, unseen string) (Summary, error) {
+// SummaryOf is the project's summary as held sees it: without the entries of the tables hidden from them (#106 R6), and each side's categories
+// without their items unless they see that side's report (findings row 522): the rule both doors call, the app's route and the web's home
+// (redix-api #165, #80 D7). The error is the database's.
+func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, held access.Access) (Summary, error) {
+	unseen := held.Unseen(projectID)
 	figures, err := accounts.FiguresOf(ctx, read, projectID, unseen)
 	if err != nil {
 		return Summary{}, err
@@ -200,5 +204,18 @@ func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, un
 	}
 	expenses, revenue, err := categoriesOf(ctx, read, projectID, unseen)
 	return Summary{figures.Revenue, figures.Expenses, figures.Surplus(), !at.IsZero(), difference, waiting,
-		fixed.Percent(figures.Expenses, figures.Revenue), expenses, revenue}, err
+		fixed.Percent(figures.Expenses, figures.Revenue), detailFor(held, projectID, access.SeeExpenses, expenses),
+		detailFor(held, projectID, access.SeeRevenue, revenue)}, err
+}
+
+// detailFor is categories as held sees them: each with its items, the detail its side's report shows, only while held holds see; the category
+// lines stay, the home showing them to whoever holds SeeSummary (findings row 522, the owner 12 Dec 2026).
+func detailFor(held access.Access, projectID uuid.UUID, see access.Permission, categories []CategoryTotal) []CategoryTotal {
+	if held.Holds(projectID, see) {
+		return categories
+	}
+	for i := range categories {
+		categories[i].Items = []ItemTotal{}
+	}
+	return categories
 }

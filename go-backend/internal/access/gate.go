@@ -52,7 +52,14 @@ func (g *Gate) SignedIn(next Handler) http.HandlerFunc {
 
 // Needs lets through a signed-in caller who holds permission in the route's {projectId}, or everywhere when the route names no project (FR-03).
 func (g *Gate) Needs(permission Permission, next Handler) http.HandlerFunc {
-	return g.SignedIn(func(w http.ResponseWriter, r *http.Request, caller Caller) {
+	return g.SignedIn(g.Holding(permission, next))
+}
+
+// Holding lets next answer only a caller who holds permission in the route's {projectId}, or everywhere when the route names no project: Needs's
+// check, which a route asking a second permission puts inside Needs, as a report's file asks to see the report and to download it (findings rows 522,
+// 527).
+func (g *Gate) Holding(permission Permission, next Handler) Handler {
+	return func(w http.ResponseWriter, r *http.Request, caller Caller) {
 		projectID, _ := uuid.Parse(r.PathValue("projectId"))
 		if !caller.Access.Holds(projectID, permission) {
 			g.log.Info("refused", "userId", caller.UserID, "projectId", projectID, "path", r.URL.Path, "permission", permission)
@@ -60,7 +67,7 @@ func (g *Gate) Needs(permission Permission, next Handler) http.HandlerFunc {
 			return
 		}
 		next(w, r, caller)
-	})
+	}
 }
 
 // Changes lets through a signed-in caller who holds permission in the route's {projectId}, as Needs does, unless the project is finished: a finished

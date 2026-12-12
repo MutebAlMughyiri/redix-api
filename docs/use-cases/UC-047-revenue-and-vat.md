@@ -11,7 +11,7 @@
 | Route | What it does |
 | --- | --- |
 | `POST /projects/{id}/entries` with `{ id, itemId, tableId, date, amount, accountId, description, attachmentId, submit }` | Records revenue on any table of a revenue item (redix-api #193 R27), as a draft or sent for approval; anything but a table on offer to the caller answers `unknownTable` (redix-api #110) |
-| `GET /projects/{id}/vat-statement/xlsx?from=&to=` | The statement's workbook (UC-053) |
+| `GET /projects/{id}/vat-statement/xlsx?from=&to=` | The statement's workbook (UC-053), for whoever holds `SeeVat` and `DownloadVatStatement` and sees every table (findings row 522) |
 
 **REDIX stores no VAT** (redix-api #96, D4; the owner, 7 November 2026: "store only the invoice amount; the VAT is printed in the report without storing it"). `VatStatement` is the one owner of what the statement holds: the period's approved purchases and approved sales invoices, quarter by quarter, each a total with its date, its party, its party's VAT number and what it was. The workbook works the VAT out of each total with a formula at the configured rate, `vatRatePercent` (D18, D19): `VAT = total × rate ÷ (100 + rate)`, on every row, whether its party has a VAT number or not: an empty number means nothing (the owner, 7 Nov 2026: "if no vat number added when adding new supplier that is means nothing").
 
@@ -41,6 +41,7 @@
 | Revenue takes its item as the table list offers it: an item of a disabled category answers `unknownItem` | `structure.Offers` | `RecordAVatRefundOrSaleRevenueTest.addEntryOffersRevenueTablesOnlyToWhoeverRecordsRevenue`, `RecordAVatRefundOrSaleRevenueTest.anItemOfADisabledCategoryTakesNoRevenue` |
 | AC-28.1: a VAT refund is plain revenue, raising revenue and the surplus; it has no quarter, so no difference with a quarter's VAT is shown (redix-api #96 D23) | `accounts.FiguresOf` | `RecordAVatRefundOrSaleRevenueTest.revenueWaitsForApprovalCountsOnceApprovedAndReachesItsAccount` |
 | FR-32, FR-47: the VAT statement is its workbook, for the period asked, a sheet per quarter in Excel's own look, each approved purchase with its supplier's VAT number, and its VAT and its amount before VAT formulas on its total at the configured rate; a period ending before it starts answers `invalidPeriod` (redix-api #96 D5, D18, D19) | `reports.Routes.vatWorkbook`, `reports.vatWorkbookOf` | `reports.ExportTheVatStatementToExcelAndPdfTest.theVatWorkbookIsInExcelsOwnLookCalibri11WithNoPageSetup, `BuildTheVatStatementForAPeriodTest.aPurchaseWithNoSupplierIsOnTheVatStatementWithNoPartyAndNoVatNumber` |
+| Findings row 522 (the owner, 12 Dec 2026): the VAT statement's file asks `SeeVat` beside `DownloadVatStatement`, as the screen it is taken from does | `reports.Map`, `access.Gate.Holding` | `BuildTheVatStatementForAPeriodTest.theVatStatementsFileAsksSeeVatBesideDownloadVatStatement` |
 | BR-17, AC-32.3: a bill declared in a later quarter, and the exceptions list. **Retired 7 Nov 2026:** a bill is in the quarter of its date and there is no exceptions list; the workbook works the VAT out of every total, whatever its party's number, and the accountant clears a row a seller charged none on (the owner, redix-api #96 D18 to D20) | - | - |
 | FR-42, AC-42.1: the sales invoice. **Retired 8 Nov 2026:** the Revenue screen and the sales invoice were removed completely (the owner) | - | - |
 

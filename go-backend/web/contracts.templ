@@ -103,7 +103,7 @@ templ contractPanel(p page, contract contracts.View, refusal string) {
 			hx-get={ "/tab/itemReport?contract=" + contract.ID.String() }
 			hx-target="[id='web.content']"
 		>{ p.words.Of("reports.title") }</button>
-		@reportFiles(p, "contracts.file", "/report-file/contract/"+contract.ID.String())
+		@reportFiles(p, "contracts.file", "/report-file/contract/"+contract.ID.String(), p.contractReportRefusal(contract.ID))
 	}
 	<dl class="facts">
 		<dt id="contract.item.label">{ p.words.Of("contracts.item") }</dt>
