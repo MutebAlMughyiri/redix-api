@@ -22,3 +22,4 @@
 | Each person keeps only their own entries' status. **Retired 11 Dec 2026:** the sync carries no entries, a list that grows with them (the owner, redix-api #212 R3, D6); the app reads the caller's own through the entries list with `mine=true` (UC-028) | - | - |
 | The sync carries no entries, and `GET /projects/{id}/entries/mine` is gone (redix-api #212 R3, R9) | `sync.Map` | `SendChangesSinceTheLastSyncTest.theSyncCarriesNoEntries` |
 | Someone outside the project gets nothing | The `ReadProject` policy | `SendChangesSinceTheLastSyncTest.someoneOutsideTheProjectGetsNothing` |
+| redix-api #208 D18: a list the person may not read is left out, and the rest answered | `sync.Map`, each list through its own route | `SendChangesSinceTheLastSyncTest.theSyncLeavesOutAListThePersonMayNotReadAndAnswersTheRest` |

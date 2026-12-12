@@ -16,7 +16,7 @@
 
 | Route | Who | Does |
 | --- | --- | --- |
-| `POST /projects/{id}/entries` | `RecordEntries` | Takes `movement` `minus` and a plain `amount`. Answers `movementNeeded` for none, `invalidAmount` for an amount not above zero, and `deductionNeedsDescription` |
+| `POST /projects/{id}/entries` | `RecordEntries` | Takes `movement` `minus` and a plain `amount`. Answers `invalidAmount` for an amount not above zero, and `requiredColumnMissing` on sending with no movement type where the table requires it (redix-api #211 D2); a deduction needs no description (#211 R14) |
 
 ## Rules
 
@@ -26,7 +26,7 @@ The tests are in redix-api-automation, `redixapi.RecordACreditNoteOrADeductionTe
 | --- | --- | --- |
 | AC-14.2, D4: a credit note is a negative total of its own that takes from the item | `entries.Request.Counted` | `RecordACreditNoteOrADeductionTest.aCreditNoteIsANegativeTotalOfItsOwnThatTakesFromTheItem`, `RecordACreditNoteOrADeductionTest.aCreditNoteIsTypedAsAPlainAmountAboveZero` |
 | A purchase counts below zero when it sets its table's minus column on: «مرتجع» ticked, or «سحب مبلغ» where the table asks the movement type (findings row 517); a movement type naming neither is refused | `entries.Request.Counted` | `MinusColumnsTest.aToggleTickedTurnsTheAmountBelowZero`, `RecordACreditNoteOrADeductionTest.theMovementTypeDecidesTheTotalsDirection`, `RecordAPurchaseExpenseTest.aMovementTypeThatNamesNeitherAddedNorTakenOutIsRefused` |
-| A list's choice moves no amount (redix-api #193 R49) | `structure.Column.Accepts` | - |
+| A list's choice moves no amount (redix-api #193 R49) | `structure.Column.Accepts` | `ManageColumnsTest.aChoiceOfAListMovesNoAmount` |
 | The sign of the choice taken decides the total's direction. **Retired by redix-api #193 R49**, read the two rows above | | |
 | D4: a credit note needs no bill and is held to no bill's total | `entries.refusalOfTyped` | `RecordACreditNoteOrADeductionTest.aCreditNoteNeedsNoBillAndIsNotHeldToWhatAnyBillCounted`, `RecordACreditNoteOrADeductionTest.aCreditNoteIsApprovedAloneWhereverItsBillStands`, `RecordACreditNoteOrADeductionTest.whatACreditNoteCouldReturnIsNoLongerAsked` |
 | D4: a credit note is approved alone, wherever its bill stands | `entries.Routes.approve` | `RecordACreditNoteOrADeductionTest.aCreditNoteNeedsNoBillAndIsNotHeldToWhatAnyBillCounted`, `RecordACreditNoteOrADeductionTest.aCreditNoteIsApprovedAloneWhereverItsBillStands`, `RecordACreditNoteOrADeductionTest.whatACreditNoteCouldReturnIsNoLongerAsked` |

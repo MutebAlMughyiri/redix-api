@@ -40,6 +40,7 @@ A user's answer has `projects: [{ projectId, permissions, roleName, unseenTables
 | The people of a project are listed those active there first, by name | `users.Routes.list` | `AddPeopleToAProjectAndTickTheirPermissionsTest.thePeopleOfAProjectAreListedThoseActiveThereFirstByName` |
 | Each person says when they were last seen, on any device - their latest sign-in or renewal -, or `1900-01-01T00:00:00Z` before their first; the app's Users rows and the web's say «آخر دخول …» or «لم يدخل بعد» (redix-api #182) | `users.lastSeenOf` | `ManageUsersTest.eachPersonSaysWhenTheyWereLastSeenOrNeverBeforeTheirFirstSignIn` |
 | Every permission ticked or unticked is in the History table | `history.Write` | `AddPeopleToAProjectAndTickTheirPermissionsTest.tickingGivesOnePermissionAndUntickingTakesOne`, `AddPeopleToAProjectAndTickTheirPermissionsTest.everyPermissionChangeIsInTheHistory` |
+| redix-api #208 D20, R3: adding a person holding a permission past the seven every member holds asks `GrantPermissions`, a table left unticked `TickTables`, a role name `NameRoles`, beside `AddUsers`; `403` without it | `users.Ticks.checked` | `AddPeopleToAProjectAndTickTheirPermissionsTest.addingAPersonPastTheSevenAsksToGrantPermissionsATableLeftUntickedToTickTablesAndARoleNameToNameRoles` |
 
 ## On the web: Users (redix-api #173)
 
@@ -65,6 +66,7 @@ The web's Users is the app's screen in the shell, its item in the side menu, gra
 | A person's Permissions shows what they hold here: the permissions, the tables they see | `users.ListOf`, `entries.SightTablesOf`, `web.permissionTickList`, `web.tableTicks` | `redixweb.UsersTest.eachTickOnAPersonsPermissionsIsKeptAtOnceAndTheirPanelCountsIt` |
 | Each tick is kept at once as the app's: an item's tables in one change and its tick between while some are seen, the last manager of the users kept, Approve projects never given, Read project taken taking them out | `users.Give`, `users.Take`, `users.SeeTables` | `redixweb.UsersTest.eachTickOnAPersonsPermissionsIsKeptAtOnceAndTheirPanelCountsIt` |
 | Permissions opens for whoever holds seeUsers, and a tick changes for whoever holds grantPermissions (#208 D20); a failing database answers 500 | `web.site.keepTick`, `web.tabNeeds` | - |
+| New user grays every tick past the seven every member holds for whoever may not grant permissions, each table for whoever may not tick tables, and the role name for whoever may not name roles, each saying what it needs (#208 D20); its ticks stand under sixteen group headings (#208 R15) | `web.holdingTick`, `web.holdingTableTick`, `web.permissionTickList` | `redixweb.UsersTest.whoeverMayAddPeopleButNotGrantFindsTheSevenFreeAndTheRestGrayEachSayingWhatItNeeds`, `redixweb.UsersTest.newUserHoldsTheProjectsPermissionsUnderSixteenGroupHeadings` |
 | Users is for whoever holds seeUsers, each change for whoever holds its own permission; a failing database answers 500 | `web.site.keepUser`, `web.tabNeeds` | - |
 
 ## Left to later use cases

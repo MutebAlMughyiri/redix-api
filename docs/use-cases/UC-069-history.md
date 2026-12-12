@@ -52,13 +52,13 @@ An entry's Create is said as `drafted`; every other action as `actionOf` says it
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | R1 «سجل المشروع» needs `SeeProjectHistory`; whoever registers or starts a project holds it | `gate.Needs`, `users.TickStarter` | `ReadTheHistoryTest.theProjectHistoryOpensByItsPermissionWhichAProjectsStarterHolds` |
-| R2 One request is one line: a part whose owner wrote in the same request shows through it; a file never alone; every table is a thing or says why it shows nowhere | `entries.shown`, `entries.things` | `ReadTheHistoryTest.oneRequestIsOneLineOfTheRecordItActedOn` |
+| R2 One request is one line: a part whose owner wrote in the same request shows through it; a file never alone; every table is a thing or says why it shows nowhere | `entries.shown`, `entries.things` | `ReadTheHistoryTest.oneRequestIsOneLineOfTheRecordItActedOn`, `ReadTheHistoryTest.aChoiceAddedToAListColumnIsALineOfItsOwnAColumnsChoice`, `redixweb.HistoryTest.aChoiceAddedToAListColumnOnItsOwnIsALineOfItsOwn` (findings row 465) |
 | R3 A line shows only to whoever may see its record | `things[...].seen` | `ReadTheHistoryTest.aLineShowsOnlyToWhoeverMaySeeItsRecord` |
 | R4 A line names its record from History's own values, so a deleted record keeps its name | `entries.knowledgeOf` | `ReadTheHistoryTest.aLineNamesItsRecordEvenAfterItIsDeleted` |
-| R5 Newest first, `pageSize` at a time (UC-070), filtered by kind and person, searched by its words | `entries.page` | `ReadTheHistoryTest.aHistoryIsFilteredByKindAndPersonAndSearched` |
+| R5 Newest first, `pageSize` at a time (UC-070), filtered by kind and person, searched by its words | `entries.page` | `ReadTheHistoryTest.aHistoryIsFilteredByKindAndPersonAndSearched`, `PagedListsTest.eachHistoryAnswersAPageOfPageSize` |
 | R6 «سجلي» reads the lines of the caller's own login alone, never a hash, a code or a token | `entries.myHistory`, the query `HistoryOfLogin` | `ReadTheHistoryTest.myHistoryIsMyOwnLoginsLinesAlone` |
 | R7 Every line keeps the trace id of the request that wrote it; a new permission takes no older one's number | `history.Write`, `access.All` | `ReadTheHistoryTest.everyRequestIsItsOwnLineAndAnswersItsTraceId` |
-| R8 A line only when something changed: a save that changes nothing - an account disabled again, an entry's description or a contract saved as it was - writes no line (findings row 493, 9 Dec 2026) | `changes.SaveAs` | `ReadTheHistoryTest.aSaveThatChangesNothingWritesNoLine` |
+| R8 A line only when something changed: a save that changes nothing - an account disabled again, an entry's description or a contract saved as it was - writes no line (findings row 493, 9 Dec 2026) | `changes.SaveAs` | `ReadTheHistoryTest.aSaveThatChangesNothingWritesNoLine`, `ReadTheHistoryTest.anEntrySavedAgainAsItIsWritesNoLine` |
 
 ## On the web: the project history and My history (redix-api #172)
 
@@ -75,3 +75,4 @@ An entry's Create is said as `drafted`; every other action as `actionOf` says it
 | --- | --- | --- |
 | The project history says each line as the app's does, narrowed by kind, person and search; only whoever holds SeeProjectHistory reads it; a failing database answers 500 (UC-069 R1-R5) | `entries.ProjectHistoryOf`, `web.projectLineText` | `redixweb.HistoryTest.theProjectHistoryListsTheEntriesApprovedAndNarrowsToAKind` |
 | My history tells every line of the person's own login, opened from the top bar with or without a project; a failing database answers 500 (UC-069 R6) | `entries.MyHistoryOf`, `web.site.myHistoryOf` | `redixweb.HistoryTest.myHistoryFromTheTopBarListsMySigningIn` |
+| My history narrows to signing in, the fingerprint and the details, and offers no password kind, since no password exists (redix-api #190 R3) | `web.loginAreas` | `redixweb.HistoryTest.myHistoryNarrowsToSigningInTheFingerprintAndTheDetailsAndOffersNoPasswordKind` |

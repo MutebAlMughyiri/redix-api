@@ -66,7 +66,7 @@ The web's More info is the app's screen in the shell, its item in the side menu 
 | --- | --- | --- |
 | More info shows the project as the app's screen, each change gray without its permission | `web.projectInfoNeeds` | `redixweb.ProjectInfoTest.moreInfosRenameAddUnitAndTheDescriptionAreKeptAsTheAppsDialogs` |
 | Rename, the time zone, the location, Add unit, a unit's Rename and Delete, the description and Close as the app's dialogs: a name of 1 to 100 letters, a time zone REDIX offers, a location an https link the field holds the browser to, no two units of one name, at most 2,000 letters of description, no close while an entry waits (AC-04.1) | `projects.RenameProject`, `SetTimeZone`, `AddUnit`, `RenameUnit`, `DeleteUnit`, `DescribeProject`, `CloseProject` | `redixweb.ProjectInfoTest.moreInfosRenameAddUnitAndTheDescriptionAreKeptAsTheAppsDialogs`, `redixweb.ProjectInfoTest.aProjectsTimeZoneIsChosenAmongTheApisOwn` |
-| A closed project reads only, and More info offers no change (AC-04.1) | `projects.changeProject` | `redixweb.ProjectInfoTest.closeTheProjectAskedFirstLeavesItReadOnly` |
+| A closed project reads only, and More info offers no change, its location's Change gray (AC-04.1, redix-api #194 R6) | `projects.changeProject` | `redixweb.ProjectInfoTest.closeTheProjectAskedFirstLeavesItReadOnly` |
 | Each of More info's changes asks its own permission; a failing database answers 500 | `web.site.keepProjectInfo`, `web.projectInfoNeeds` | - |
 
 ## On the web: Registered projects (redix-api #175)
@@ -81,6 +81,7 @@ Registered projects is the app's screen in a tab, from Settings, for whoever app
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
+| Registered projects stands gray in Settings for anyone but whoever approves projects, saying it needs «اعتماد المشاريع»; opened by its address it shows only that (redix-api #208 R1) | `web.settingsMenu`, `web.site.registeredTab` | `redixweb.SettingsTest.registeredProjectsStandsGrayInSettingsForAProjectsManagerSayingItNeedsApprovingProjects` |
 | Registered projects lists each project waiting; Approve approves it, Reject asks a reason of 1 to 500 letters and rejects it; both are for whoever approves projects (BR-34) | `projects.WaitingOf`, `projects.ApproveProject`, `projects.RejectProject` | `redixweb.RegisterAProjectTest.aRegistrationWaitsForTheAdminAndItsManagerFollowsItInTheirList`, `redixweb.RegisterAProjectTest.rejectingARegisteredProjectAsksForAReason` |
 
 ## Left to later use cases

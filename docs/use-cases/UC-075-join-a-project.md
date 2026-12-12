@@ -23,11 +23,17 @@
 | --- | --- |
 | A request asks; it gives nothing until approved | `users.AskToJoin`, `access.Book.Of` |
 | A UUID that is not one, one naming no project, a project waiting for the admin and a rejected one answer alike, and nothing is kept, so a UUID tells nothing of what is behind it | `users.AskToJoin`, the `IsJoinable` query |
-| Someone already in the project, active or not, is refused; so is the admin | `users.AskToJoin`, `users.outside` |
+| Someone already in the project, active or not, is refused; so is the admin | `users.AskToJoin`, `users.outside`; proven by `JoinAProjectTest.aUuidOutsideAnswersAlikeAndNothingIsKept`, `JoinAProjectTest.anInactiveMemberIsRefusedAsOneAlreadyInTheProject` (#202 R11) |
 | One waiting request per person and project; asking again replaces it | `ix_join_requests_project_id_user_id_waiting`, `users.AskToJoin` |
 | Whoever holds `ApproveJoinRequests` approves and `RejectJoinRequests` rejects; approving lets the person in exactly as adding them by email does | `users.ApproveJoin`, the one write path `users.change.join` that `users.Create` shares |
-| Asking tells the project's user managers; approving and rejecting tell the person; a rejection names no project | `notifications.JoinRequested`, `JoinRequestApproved`, `JoinRequestRejected`; the `NotificationsOf` query |
-| Asking, withdrawing, approving and rejecting each write a History line | `history.Write`, table `JoinRequests` |
+| Asking tells the holders of `ApproveJoinRequests` and no one else (redix-api #208 D8); approving and rejecting tell the person; a rejection names no project | `notifications.JoinRequested`, `JoinRequestApproved`, `JoinRequestRejected`; the `NotificationsOf` query; proven by `JoinAProjectTest.aJoinRequestTellsTheHoldersOfApprovingJoinsAndNoOneElse` |
+| Asking, withdrawing, approving and rejecting each write a History line | `history.Write`, table `JoinRequests`; proven by `JoinAProjectTest.approvingLetsThePersonInHoldingWhatWasTickedAsAddingThemByEmailDoes`, `JoinAProjectTest.withdrawingAndRejectingEachWriteAHistoryLine` (#202 R15) |
+| redix-api #208 D20: approving asks what adding a person asks for what it ticks: `GrantPermissions` for a permission past the seven, `TickTables` for a table left unticked, `NameRoles` for a role name; `403` without it | `users.Ticks.checked`, proven by `JoinAProjectTest.approvingAJoinPastTheSevenAsksToGrantPermissionsATableLeftUntickedToTickTablesAndARoleNameToNameRoles` |
+| redix-api #202 G1: a finished project still accepts requests, its records staying readable as its More info does | `users.AskToJoin`, the `IsJoinable` query; proven by `JoinAProjectTest.aFinishedProjectStillAcceptsRequestsToJoin` |
+| redix-api #202 G3: someone added by email while their request waits is refused on approval `409` `alreadyInProject`, and a rejection still closes the request | `users.ApproveJoin`; proven by `JoinAProjectTest.someoneAddedByEmailWhileTheirRequestWaitsIsNotApprovedAgainAndARejectionStillClosesIt` |
+| redix-api #202 R13: the approver sees who asks: their name, email and mobile, and when | `users.WaitingJoinsOf`; proven by `JoinAProjectTest.approvingLetsThePersonInHoldingWhatWasTickedAsAddingThemByEmailDoes` |
+| redix-api #202 R16: the app and the web check the UUID's form before sending, and the API checks it again, `400` `invalidProjectId` | `users.AskToJoin`; proven by `JoinAProjectTest.aUuidOutsideAnswersAlikeAndNothingIsKept`, `redixweb.JoinAProjectTest.accessExistingProjectSendsAUuidAMalformedOneRefusedBeforeSendingAndTheMenuShowsItWaitingWithNoName` |
+| redix-api #202 G2: approving keeps the role name typed and the tables left unticked, on the web as through the API | `users.ApproveJoin`, `web.holdingTicks`; proven by `redixweb.JoinAProjectTest.approvingKeepsTheRoleNameTypedAndTheTableLeftUnticked` |
 
 A request keeps its statuses in `lk_permission_request_status`, as a permission request does (UC-009). An approved request stays as History reads it; the person's list shows only the waiting and the rejected, and a dismissed one is deleted.
 
