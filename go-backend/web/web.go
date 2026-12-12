@@ -206,10 +206,12 @@ func Routes(parts Parts) http.Handler {
 	return http.NewCrossOriginProtection().Handler(mux)
 }
 
-// draw answers status with components, one after another: a page holds a person's data, so no answer is kept by a cache.
+// draw answers status with components, one after another: a page holds a person's data, so no answer is kept by a cache, and no other site shows
+// it in a frame, where a page laid over it could take a person's click on Approve or Delete (findings row 520).
 func draw(w http.ResponseWriter, r *http.Request, status int, components ...templ.Component) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
 	w.WriteHeader(status)
 	for _, component := range components {
 		_ = component.Render(r.Context(), w)

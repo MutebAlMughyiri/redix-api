@@ -136,13 +136,13 @@ func serve(ctx context.Context, logger *slog.Logger, settings environment.Settin
 	if err != nil {
 		return err
 	}
-	servers := []*http.Server{{Addr: addresses[0], Handler: http.MaxBytesHandler(api, requestSize), ReadHeaderTimeout: 10 * time.Second}}
+	servers := []*http.Server{newServer(addresses[0], http.MaxBytesHandler(api, requestSize))}
 	if settings.WebUrls != "" {
 		web, err := listenAddresses(settings.WebUrls)
 		if err != nil {
 			return err
 		}
-		servers = append(servers, &http.Server{Addr: web[0], Handler: http.MaxBytesHandler(pages, requestSize), ReadHeaderTimeout: 10 * time.Second})
+		servers = append(servers, newServer(web[0], http.MaxBytesHandler(pages, requestSize)))
 	}
 	logger.Info("the API is listening", "address", servers[0].Addr, "web", settings.WebUrls, "domain", settings.Domain, "environment", settings.Environment,
 		"database", settings.DatabasePath)
@@ -162,7 +162,7 @@ func serve(ctx context.Context, logger *slog.Logger, settings environment.Settin
 		if err != nil {
 			return fmt.Errorf("the HTTP port proves the domain to Let's Encrypt: %w", err)
 		}
-		challenges := &http.Server{Handler: proofs, ReadHeaderTimeout: 10 * time.Second}
+		challenges := newServer("", proofs)
 		go func() {
 			if err := until(ctx, challenges, func() error { return challenges.Serve(httpPort) }); err != nil {
 				logger.Error("the HTTP port stopped proving the domain to Let's Encrypt", "error", err)
@@ -173,6 +173,13 @@ func serve(ctx context.Context, logger *slog.Logger, settings environment.Settin
 		door.TLSConfig = certificates.TLSConfig()
 	}
 	return serveAll(ctx, servers, func(door *http.Server) error { return door.ListenAndServeTLS("", "") })
+}
+
+// newServer serves handler at address: a request's headers arrive within 10 seconds, and a connection left open between requests closes after two
+// idle minutes, so idle connections never pile up on the small server (findings row 520). A body has no deadline: a phone on a slow network may
+// take minutes to send a file of requestSize.
+func newServer(address string, handler http.Handler) *http.Server {
+	return &http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 }
 
 // serveAll runs every one of servers with listen until ctx ends, or until one stops with an error, which stops the others and is answered.
