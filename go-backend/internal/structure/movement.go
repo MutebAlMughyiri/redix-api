@@ -8,7 +8,7 @@ import (
 )
 
 // MovementType is «نوع الحركة», whether an entry adds its amount to its table or takes it out, as lk_movement_type keeps it in the entry's own place
-// (redix-api #211 D8). It moves the amount's sign only through its column's action, on at «سحب مبلغ» (R12, D3).
+// (redix-api #211 D8). At «سحب مبلغ» it counts the amount × −1 while it is its table's minus column (findings row 517 R3).
 type MovementType int64
 
 // The movement types: none chosen yet, and the two an entry chooses from.

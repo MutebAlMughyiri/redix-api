@@ -76,7 +76,7 @@ type Request struct {
 	TableID uuid.UUID    `json:"tableId,omitzero"`
 	Date    moment.Date  `json:"date,omitzero"`
 	Amount  fixed.Number `json:"amount,omitzero" refuse:"invalidAmount"`
-	// Movement is «نوع الحركة» as chosen, none when the table does not ask it; it turns Amount only through its column's action (redix-api #211 D8).
+	// Movement is «نوع الحركة» as chosen, none when the table does not ask it; at «سحب مبلغ» it turns Amount × −1 while it is the table's minus column (redix-api #211 D8, findings row 517 R3).
 	Movement          structure.MovementType `json:"movement,omitzero"`
 	AccountID         uuid.UUID              `json:"accountId,omitzero"`
 	PaymentMethodID   uuid.UUID              `json:"paymentMethodId,omitzero"`
