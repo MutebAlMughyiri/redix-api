@@ -17,7 +17,7 @@ templ registeredList(p page, waiting []projects.RegisteredView, said said) {
 		<h2 id="registered.title">{ p.words.Of("registered.title") }</h2>
 	</div>
 	if said.refusal != "" {
-		<p id="registered.refusal" class="refusal wide" role="alert">{ p.words.Of(said.refusal) }</p>
+		<p id="registered.refusal" class="refusal" role="alert">{ p.words.Of(said.refusal) }</p>
 	}
 	if len(waiting) == 0 {
 		<p id="registered.empty" class="empty">{ p.words.Of("registered.empty") }</p>

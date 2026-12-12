@@ -25,10 +25,10 @@ templ itemsList(p page, shown structureShown, refusal string) {
 		</span>
 	</div>
 	if shown.mayMove(p) {
-		<p id="items.hint" class="hint wide">{ p.words.Of("categories.hint") }</p>
+		<p id="items.hint" class="hint">{ p.words.Of("categories.hint") }</p>
 	}
 	if refusal != "" {
-		<p id="items.refusal" class="refusal wide" role="alert">{ p.words.Of(refusal) }</p>
+		<p id="items.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
 	}
 	if p.searching {
 		<form id="items.filters" class="filters" hx-get="/tab/items" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">

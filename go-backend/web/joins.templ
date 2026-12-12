@@ -74,7 +74,7 @@ templ joinRequestsList(p page, shown joinsShown) {
 		<h2 id="joinRequests.title">{ p.words.Of("joinRequests.title") }</h2>
 	</div>
 	if shown.said.notice != "" {
-		<p id="joinRequests.notice" class="notice wide" role="status">{ p.words.Of(shown.said.notice, shown.said.values...) }</p>
+		<p id="joinRequests.notice" class="notice" role="status">{ p.words.Of(shown.said.notice, shown.said.values...) }</p>
 	}
 	if len(shown.waiting) == 0 {
 		<p id="joinRequests.empty" class="empty">{ p.words.Of("joinRequests.empty") }</p>

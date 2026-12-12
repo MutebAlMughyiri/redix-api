@@ -25,10 +25,10 @@ templ columnsList(p page, shown columnsShown, refusal string) {
 		</span>
 	</div>
 	if p.refusal(access.EditColumns) == "" {
-		<p id="columns.hint" class="hint wide">{ p.words.Of("columns.hint") }</p>
+		<p id="columns.hint" class="hint">{ p.words.Of("columns.hint") }</p>
 	}
 	if refusal != "" {
-		<p id="columns.refusal" class="refusal wide" role="alert">{ p.words.Of(refusal) }</p>
+		<p id="columns.refusal" class="refusal" role="alert">{ p.words.Of(refusal) }</p>
 	}
 	<div class="grid-wrap">
 		<table

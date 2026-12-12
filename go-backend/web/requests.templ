@@ -91,10 +91,10 @@ templ requestsList(p page, shown requestsShown) {
 		<h2 id="permissionRequests.title">{ p.words.Of("permissionRequests.listTitle") }</h2>
 	</div>
 	if shown.said.notice != "" {
-		<p id="permissionRequests.notice" class="notice wide" role="status">{ p.words.Of(shown.said.notice, shown.decided) }</p>
+		<p id="permissionRequests.notice" class="notice" role="status">{ p.words.Of(shown.said.notice, shown.decided) }</p>
 	}
 	if shown.said.refusal != "" {
-		<p id="permissionRequests.refusal" class="refusal wide" role="alert">{ p.words.Of(shown.said.refusal) }</p>
+		<p id="permissionRequests.refusal" class="refusal" role="alert">{ p.words.Of(shown.said.refusal) }</p>
 	}
 	if len(shown.waiting) == 0 {
 		<p id="permissionRequests.empty" class="empty">{ p.words.Of("permissionRequests.empty") }</p>
