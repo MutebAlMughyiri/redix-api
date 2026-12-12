@@ -201,7 +201,8 @@ func Named(name string) (Permission, bool) {
 	return "", false
 }
 
-// UnmarshalJSON reads a permission by its name, whatever its case, as the app sends it; anything else is no permission.
+// UnmarshalJSON reads a permission by its name, whatever its case, as the app sends it; any other name, a retired one too, is refused, so the body
+// naming it is not read (400 badRequest).
 func (p *Permission) UnmarshalJSON(data []byte) error {
 	var name string
 	if err := json.Unmarshal(data, &name); err != nil {

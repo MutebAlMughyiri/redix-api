@@ -44,5 +44,5 @@ The web's Notifications is the app's bell and screen: Notifications in the top b
 | --- | --- | --- |
 | Notifications lists what the person was told as the app's screen, counts the unread in the top bar, and opening one marks it read and brings what it is about in front | `notifications.ListOf`, `notifications.MarkRead`, `web.noticeTabs` | `redixweb.NotificationsTest.aProjectsApprovalShowsInNotificationsCountedInTheTopBarAndOpeningItBringsTheProjectsHomeInFront` |
 | The top bar's unread count is named «الإشعارات» for a screen reader, and keeps the name once a notification is opened and the count is drawn again (findings row 500) | `web.noticesCount` | `redixweb.NotificationsTest.theUnreadCountKeepsItsNameForAScreenReaderOnceANotificationIsOpened` |
-| A notification about an entry opens Entries with the entry in the details panel | `entries.RowOf`, `web.page.details` | - |
+| A notification about an entry opens Entries with the entry in the details panel | `entries.RowOf`, `web.page.details` | `redixweb.NotificationsTest.aNotificationAboutAnEntryOpensEntriesWithTheEntryInTheDetailsPanel` |
 | A failing database answers 500 | `web.site.openNotification` | - |
