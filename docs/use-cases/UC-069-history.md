@@ -15,7 +15,7 @@
 
 `area` keeps one kind (any other text, every kind), `by` one person's lines, `before` the lines older than the one named, `text` those holding what was typed. The accounts' and approvals' histories take the same `by`, `before` and `text`.
 
-A line of the project history is what was done (`action`), to what (`thing`), the record's `name`, what else it names (`about`), its old name after a rename (`nameWas`), the accounts money went `from` and `to`, and its `amount` (0 for none). A line of «سجلي» is what happened to the login (`kind`), and the name, mobile and email a change of it gave (`about`).
+A line of the project history is what was done (`action`), to what (`thing`), the record's `name`, what else it names (`about`), its old name after a rename (`nameWas`), the accounts money went `from` and `to` or the items a moved table went from and to, and its `amount` (0 for none). A changed project location is a `thing` of its own, `projectLocation` «موقع المشروع» (findings row 523). A line of «سجلي» is what happened to the login (`kind`), and the name, mobile and email a change of it gave (`about`).
 
 ## One request is one line
 
@@ -58,7 +58,8 @@ An entry's Create is said as `drafted`; every other action as `actionOf` says it
 | R5 Newest first, `pageSize` at a time (UC-070), filtered by kind and person, searched by its words | `entries.page` | `ReadTheHistoryTest.aHistoryIsFilteredByKindAndPersonAndSearched`, `PagedListsTest.eachHistoryAnswersAPageOfPageSize` |
 | R6 «سجلي» reads the lines of the caller's own login alone, never a hash, a code or a token | `entries.myHistory`, the query `HistoryOfLogin` | `ReadTheHistoryTest.myHistoryIsMyOwnLoginsLinesAlone` |
 | R7 Every line keeps the trace id of the request that wrote it; a new permission takes no older one's number | `history.Write`, `access.All` | `ReadTheHistoryTest.everyRequestIsItsOwnLineAndAnswersItsTraceId` |
-| R8 A line only when something changed: a save that changes nothing - an account disabled again, an entry's description or a contract saved as it was - writes no line (findings row 493, 9 Dec 2026) | `changes.SaveAs` | `ReadTheHistoryTest.aSaveThatChangesNothingWritesNoLine`, `ReadTheHistoryTest.anEntrySavedAgainAsItIsWritesNoLine` |
+| Findings row 523 (the owner, 12 Dec 2026): a table moved to another item says the item it left and the item it went to, «من … إلى …»; a changed project location is a line of its own kind, «موقع المشروع», since a map link reads as no text (redix-api #194 R8, #200 R8) | `entries.projectLineOf`, `entries.knownAbout` | `ReadTheHistoryTest.aMovedTablesLineNamesTheItemItLeftAndTheItemItWentToAndARenamedOneNamesNone`, `ReadTheHistoryTest.aChangedLocationIsALineOfItsOwnKindAndAChangedDescriptionStaysAChangeOfTheProject`, `ManageProjectsAndUnitsTest.moreInfoALocationIsKeptForEveryoneInTheProjectAndInTheHistory` |
+| R8 A line only when something changed: a save that changes nothing - an account disabled again, an entry's description or a contract saved as it was - writes no line (findings row 493, 9 Dec 2026) | `changes.SaveAs` | `ReadTheHistoryTest.aSaveThatChangesNothingWritesNoLine`, `ReadTheHistoryTest.anEntrysDescriptionSavedAgainAsItIsWritesNoLine` |
 
 ## On the web: the project history and My history (redix-api #172)
 

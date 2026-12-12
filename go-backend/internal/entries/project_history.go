@@ -39,7 +39,7 @@ var actions = web.Enum{"created", "changed", "deleted", "disabled", "enabled", "
 
 // What a line of the project history says it was done to (D5).
 var thingNames = web.Enum{"entry", "invoice", "file", "account", "custody", "transfer", "reconciliation", "paymentMethod", "supplier",
-	"contract", "contractDocument", "category", "item", "table", "column", "columnSet", "list", "listChoice", "columnChoice", "project", "unit", "timeZone", "document",
+	"contract", "contractDocument", "category", "item", "table", "column", "columnSet", "list", "listChoice", "columnChoice", "project", "projectLocation", "unit", "timeZone", "document",
 	"periodicReport", "permission", "person", "roleName", "permissionRequest", "tableSight", "joinRequest"}
 
 // What a line of one's own history says happened to one's login (R6).
@@ -400,7 +400,8 @@ func ProjectHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	})
 }
 
-// projectLineOf is the line of «سجل المشروع» row stands for, described from its own values and what History knows of its records (UC-069 R1-R4).
+// projectLineOf is the line of «سجل المشروع» row stands for, described from its own values and what History knows of its records (UC-069 R1-R4):
+// a change says the name it had, the items a moved record went from and to, and a project's location is a kind of its own (findings row 523).
 func projectLineOf(row store.History, own values, records knowledge, decisions []store.EntryDecision) ProjectLine {
 	kind := things[row.TableName]
 	action := actionOf[row.Action]
@@ -409,8 +410,16 @@ func projectLineOf(row store.History, own values, records knowledge, decisions [
 	}
 	var said described
 	kind.describe(&said, own, records)
+	thing := kind.name
 	if row.Action == "Update" {
-		said.nameWas = valuesIn(row.Before).text("Name")
+		before, after := valuesIn(row.Before), valuesIn(row.After)
+		if _, located := after["Location"]; located && row.TableName == "Projects" {
+			thing = "projectLocation"
+		}
+		said.nameWas = before.text("Name")
+		if movedFrom := before.id("ItemId"); movedFrom != uuid.Nil {
+			said.from, said.to = records.nameOf("Items", movedFrom), records.nameOf("Items", after.id("ItemId"))
+		}
 	}
 	if row.Action == "Reject" {
 		said.about = reasonOf(decisions, row.RecordID, row.At)
@@ -419,7 +428,7 @@ func projectLineOf(row store.History, own values, records knowledge, decisions [
 		said.about = valuesIn(row.After).text("ArchivedAt")
 	}
 	return ProjectLine{ID: row.ID, At: row.At, By: records.people[row.UserID], Area: one(areas, kind.area), Action: one(actions, action),
-		Thing: one(thingNames, kind.name), Name: said.name, About: said.about, NameWas: said.nameWas, From: said.from, To: said.to, Amount: said.amount}
+		Thing: one(thingNames, thing), Name: said.name, About: said.about, NameWas: said.nameWas, From: said.from, To: said.to, Amount: said.amount}
 }
 
 // wholeRequests reads as read does, each full batch read on to the end of its last request: a request's lines sit together, and one can hold
@@ -502,8 +511,18 @@ func knownAbout(c changes.Change, rows []store.History, names facts) (knowledge,
 			fresh = append(fresh, one)
 		}
 	}
+	askNamed := func(kept values) {
+		for name := range kept {
+			if id := kept.id(name); id != uuid.Nil {
+				for _, table := range namedTables {
+					ask(record{table, id})
+				}
+			}
+		}
+	}
 	for _, row := range rows {
 		ask(record{row.TableName, row.RecordID})
+		askNamed(valuesIn(row.Before))
 	}
 	for step := 0; step < 3 && len(fresh) > 0; step++ {
 		pairs := make([][2]string, 0, len(fresh))
@@ -518,13 +537,7 @@ func knownAbout(c changes.Change, rows []store.History, names facts) (knowledge,
 		maps.Copy(known.records, learnt)
 		fresh = nil
 		for _, kept := range learnt {
-			for name := range kept {
-				if id := kept.id(name); id != uuid.Nil {
-					for _, table := range namedTables {
-						ask(record{table, id})
-					}
-				}
-			}
+			askNamed(kept)
 		}
 	}
 	return known, nil
