@@ -99,7 +99,7 @@ func AddColumn(c changes.Change, typed ColumnRequest) (uuid.UUID, error) {
 	if _, taken := Held(columns, typed.Holds); taken && !typed.Holds.IsValue() {
 		return uuid.Nil, changes.Refuse(http.StatusConflict, holdsTaken)
 	}
-	column := Column{ID: uuid.Must(uuid.NewV7()), Key: NewKey(), Name: name, Holds: typed.Holds, ShowInReports: typed.ShowInReports || typed.Holds.IsFixed(),
+	column := Column{ID: uuid.Must(uuid.NewV7()), Key: NewKey(), Name: name, Holds: typed.Holds, ShowInReports: typed.ShowInReports || typed.Holds.IsAlwaysPrinted(),
 		sortOrder: nextPlace(columns, placeOfColumn)}
 	if err := saveColumn(c, Column{}, column); err != nil {
 		return uuid.Nil, err
@@ -134,8 +134,8 @@ func ReorderColumns(c changes.Change, ids []uuid.UUID) error {
 }
 
 // EditColumn names columnID as typed, in every table ticking it (D5), and says whether reports print it, as editColumn does: the rule both doors
-// call. NotFound for a column the project does not hold; invalidName (400); columnNameTaken, and fixedColumn for more than a new name on a fixed
-// one (409, BR-20).
+// call. NotFound for a column the project does not hold; invalidName (400); columnNameTaken, and fixedColumn for leaving the reports with a column
+// always printed, every fixed one but the account (409, BR-20; findings row 519).
 func EditColumn(c changes.Change, columnID uuid.UUID, typed EditRequest) error {
 	name, named := naming.Named(typed.Name)
 	if !named {
@@ -148,7 +148,7 @@ func EditColumn(c changes.Change, columnID uuid.UUID, typed EditRequest) error {
 	if err := refuseTaken(columns, columnID, name, columnNameTaken, nameOfColumn); err != nil {
 		return err
 	}
-	if before.Holds.IsFixed() && !typed.ShowInReports {
+	if before.Holds.IsAlwaysPrinted() && !typed.ShowInReports {
 		return changes.Refuse(http.StatusConflict, fixedColumn)
 	}
 	after := before

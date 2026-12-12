@@ -122,6 +122,10 @@ func (h Holds) IsValue() bool { return h <= List || h == Toggle }
 // and its amount (R60, BR-20; redix-api #196 R7). The movement type is not, since a table ticks it or not (redix-api #211 D2, D7).
 func (h Holds) IsFixed() bool { return h.IsAlwaysRequired() || h == Description }
 
+// IsAlwaysPrinted says whether every report prints it: a fixed column but the account, which a manager may leave out of the reports (BR-20;
+// findings row 519, the owner, 12 Dec 2026).
+func (h Holds) IsAlwaysPrinted() bool { return h.IsFixed() && h != Account }
+
 // IsAlwaysRequired says whether every table asks it, whatever it ticks: the fixed columns but the description, which each table may ask or not
 // (redix-api #196 R8, R13).
 func (h Holds) IsAlwaysRequired() bool {

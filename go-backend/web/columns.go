@@ -127,7 +127,7 @@ func typedColumnOf(form url.Values, column structure.Column) columnTyped {
 		return columnTyped{name: column.Name, holds: column.Holds, showInReports: column.ShowInReports || column.ID == uuid.Nil,
 			choices: column.Choices}
 	}
-	typed := columnTyped{name: form.Get("name"), holds: column.Holds, showInReports: form.Get("reports") == "on" || column.Holds.IsFixed()}
+	typed := columnTyped{name: form.Get("name"), holds: column.Holds, showInReports: form.Get("reports") == "on" || column.Holds.IsAlwaysPrinted()}
 	if column.ID == uuid.Nil {
 		typed.holds, _ = structure.HoldsNamed(form.Get("holds"))
 	}

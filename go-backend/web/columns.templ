@@ -152,7 +152,7 @@ templ columnForm(p page, shown columnsShown, column structure.Column, typed colu
 				@choiceFields(p, column, typed)
 			}
 			<label id="column.reports" class="tick">
-				<input id="column.reports.input" type="checkbox" name="reports" value="on" checked?={ typed.showInReports } disabled?={ column.Holds.IsFixed() }/>
+				<input id="column.reports.input" type="checkbox" name="reports" value="on" checked?={ typed.showInReports } disabled?={ column.Holds.IsAlwaysPrinted() }/>
 				<span id="column.reports.label">{ p.words.Of("columns.inReports") }</span>
 			</label>
 			@saidRefused(p, "column.form", answer)

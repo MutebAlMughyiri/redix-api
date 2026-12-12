@@ -1153,7 +1153,7 @@ func columnForm(p page, shown columnsShown, column structure.Column, typed colum
 					return templ_7745c5c3_Err
 				}
 			}
-			if column.Holds.IsFixed() {
+			if column.Holds.IsAlwaysPrinted() {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 101, " disabled")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
