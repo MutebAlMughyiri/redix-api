@@ -3,7 +3,7 @@
 # UC-075: Join a project by its UUID
 
 **What it is for:** letting someone into a project that already exists, once whoever manages its people agrees (redix-api #202).
-**Who uses it:** anyone signed in asks; whoever holds `ApproveJoinRequests` or `RejectJoinRequests` in the project decides, each its own (redix-api #208 R3). The admin neither asks nor is added (BR-29).
+**Who uses it:** anyone signed in asks; whoever holds `ApproveJoinRequests` or `RejectJoinRequests` in the project decides, each its own (redix-api #208 R3). The admin neither asks nor is added (BR-29), and decides only in a project it registered, which it manages with every permission (findings row 524).
 **Issue:** redix-api #202; the app side is redix-app's UC-075.
 
 ## Endpoints
