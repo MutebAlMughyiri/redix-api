@@ -144,7 +144,7 @@ The device's own font (`system-ui`), no web font. 13 px in the shell; a scale of
 | `--chrome` | `#EFF5F3` | `#1B2120` | The frame: bars, side menu, tabs |
 | `--chrome-line` | `#D5DEDC` | `#2C3533` | The frame's lines |
 | `--content` | `#FBFDFC` | `#141918` | The content area |
-| `--text`, `--quiet`, `--faint` | `#161D1C`, `#56615F`, `#7F8A88` | `#DDE4E2`, `#A7B2B0`, `#7F8A88` | Text, its quieter forms, a parked item |
+| `--text`, `--quiet`, `--faint` | `#161D1C`, `#56615F`, `#667170` | `#DDE4E2`, `#A7B2B0`, `#7F8A88` | Text, its quieter forms, a parked item; `--faint` stands at 4.5:1 or more against `--content` and `--chrome` in both themes (findings row 553) |
 | `--refusal`, `--refusal-bg` | `#BA1A1A`, `#FFDAD6` | `#FFB4AB`, `#5C0F0A` | A refusal, and Sign out |
 
 The stylesheet is their one owner; this table names them.
