@@ -53,10 +53,12 @@ func (s noticesShown) lineOf(notice notifications.View) string {
 }
 
 // noticeTabs are the tabs a notification opens, as the app's _screens choose its screen: an entry sent for approval opens Approvals, a request
-// for permissions Permission requests, a request decided My permissions; any other about an entry opens Entries with the entry in the details
-// panel; one about a project itself opens its Home.
+// for permissions Permission requests, a request decided My permissions, a request to join Join requests, and a join approved the project's
+// Home; any other about an entry opens Entries with the entry in the details panel; one about a project itself opens its Home. A rejected join
+// names no project the person may open, so it stays on Notifications.
 var noticeTabs = map[string]string{"entrySubmitted": "approvals", "permissionRequested": "requests", "permissionRequestApproved": "myPermissions",
-	"permissionRequestRejected": "myPermissions", "projectApproved": "home", "projectRejected": "home"}
+	"permissionRequestRejected": "myPermissions", "joinRequested": "joinRequests", "joinRequestApproved": "home", "projectApproved": "home",
+	"projectRejected": "home"}
 
 // noticesOf is Notifications with the search text, read through notifications.ListOf, the rule the app's route answers. The error is the
 // database's.
