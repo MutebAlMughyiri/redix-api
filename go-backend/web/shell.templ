@@ -156,10 +156,10 @@ templ tree(p page) {
 templ treeItems(p page, items []menuItem) {
 	for _, item := range items {
 		<li id={ "web.tree." + item.name }>
-			if item.built() && p.tabRefusal(item.name) == "" {
+			if p.itemRefusal(item) == "" {
 				@itemLink(p, item, false)
 			} else {
-				<span id={ "web.item." + item.name } class="parked" aria-disabled="true" title={ p.tabRefusal(item.name) }>{ p.words.Of(item.title) }</span>
+				<span id={ "web.item." + item.name } class="parked" aria-disabled="true" title={ p.itemRefusal(item) }>{ p.words.Of(item.title) }</span>
 			}
 		</li>
 	}
@@ -178,7 +178,7 @@ templ itemLink(p page, item menuItem, outOfBand bool) {
 // itemLinks are every built item's link, carried beside a tab's content so the one in front is marked; the items themselves stay in place.
 templ itemLinks(p page) {
 	for _, item := range sideMenu {
-		if item.built() && p.tabRefusal(item.name) == "" {
+		if p.itemRefusal(item) == "" {
 			@itemLink(p, item, true)
 		}
 	}

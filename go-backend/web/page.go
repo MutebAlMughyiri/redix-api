@@ -218,6 +218,15 @@ func (item menuItem) built() bool {
 	return built
 }
 
+// itemRefusal is why p's caller may not open item, or "" while they may: the permission they lack, or, for an item parked until its feature
+// is built, that it comes in the next release (redix-api #208 R1, findings row 536). The side menu draws a refused item gray with it.
+func (p page) itemRefusal(item menuItem) string {
+	if refusal := p.tabRefusal(item.name); refusal != "" || item.built() {
+		return refusal
+	}
+	return p.words.Of("common.nextRelease")
+}
+
 // dailyMenu are the side menu's items used every day, and foldedMenu those used now and then, folded under More until it is opened (the owner,
 // 23 Nov 2026, findings row 307); together, sideMenu, in the order the app's drawer lists them (#161, the shell). Expenses and Revenue, each
 // side's item reports, are items of their own, and VAT refund, gray until its release, stands under More, where the app keeps all three on its
