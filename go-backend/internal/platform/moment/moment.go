@@ -37,12 +37,9 @@ func (m *Moment) Scan(src any) error {
 // Value is the text the column keeps.
 func (m Moment) Value() (driver.Value, error) { return m.UTC().Format(column), nil }
 
-// MarshalJSON writes the moment in UTC: decimals only as far as they are not zero, then Z; the zero moment as "0001-01-01T00:00:00", with no zone -
-// what a view of something not yet done says, as the latest reconciliation before the first.
+// MarshalJSON writes the moment in UTC: decimals only as far as they are not zero, then Z; the zero moment too, "0001-01-01T00:00:00Z", what a view
+// of something not yet done says, as the latest reconciliation before the first (findings row 552).
 func (m Moment) MarshalJSON() ([]byte, error) {
-	if m.IsZero() {
-		return []byte(`"0001-01-01T00:00:00"`), nil
-	}
 	return []byte(`"` + m.UTC().Format(time.RFC3339Nano) + `"`), nil
 }
 
