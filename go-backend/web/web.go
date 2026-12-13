@@ -231,15 +231,24 @@ func forbidden(w http.ResponseWriter) {
 	http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 }
 
-// refusalOf is why a change was refused, in the words of the screen whose words start with screen: its code, refused for one without; "" when
-// it was kept. The error is the database's.
+// refusalOf is why a change was refused, in the words of the screen whose words start with screen, as refusalKey names them; "" when it was
+// kept. The error is the database's.
 func refusalOf(screen string, err error) (string, error) {
 	var refused changes.Refusal
-	switch {
-	case errors.As(err, &refused) && refused.Code == "":
-		return screen + ".refused", nil
-	case errors.As(err, &refused):
-		return screen + "." + refused.Code, nil
+	if errors.As(err, &refused) {
+		return refusalKey(screen, refused.Code), nil
 	}
 	return "", err
+}
+
+// refusalKey is the word of the refusal code on the screen whose words start with screen: a finished project's one sentence whatever refused,
+// as the app's refusalOf says it (findings row 529); screen's refused for no code; otherwise screen's word for the code.
+func refusalKey(screen, code string) string {
+	switch code {
+	case "projectFinished":
+		return "projects.projectFinished"
+	case "":
+		return screen + ".refused"
+	}
+	return screen + "." + code
 }

@@ -174,7 +174,7 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request) {
 		case "approve":
 			_, notApproved, err := entries.ApproveEach(c, p.caller, []uuid.UUID{entryID})
 			if err == nil && len(notApproved) > 0 {
-				shown = said{refusal: "approvals." + notApproved[0].Code}
+				shown = said{refusal: refusalKey("approvals", notApproved[0].Code)}
 			}
 			return err
 		case "send":
@@ -229,11 +229,11 @@ func refusalWord(refused changes.Refusal, action string) string {
 	case refused.Code == "":
 		return "entries.notYours"
 	case action == "reject":
-		return "approvals." + refused.Code
+		return refusalKey("approvals", refused.Code)
 	case action == "describe":
-		return "expenses." + refused.Code
+		return refusalKey("expenses", refused.Code)
 	default:
-		return "entries." + refused.Code
+		return refusalKey("entries", refused.Code)
 	}
 }
 
@@ -254,7 +254,7 @@ func (p page) changeRefusal(row entries.Row) string {
 	if row.ChangeRefusal == "" {
 		return ""
 	}
-	return p.words.Of("expenses." + row.ChangeRefusal)
+	return p.words.Of(refusalKey("expenses", row.ChangeRefusal))
 }
 
 // describeRefusal is why p's caller may not change row's description, "" while they may, as entries.Describe decides it: the project finished or
@@ -272,5 +272,5 @@ func (p page) removeRefusal(row entries.Row) string {
 	if reason := p.refusal(row.RemovedWith); reason != "" || row.Removable {
 		return reason
 	}
-	return p.words.Of("expenses." + row.ChangeRefusal)
+	return p.words.Of(refusalKey("expenses", row.ChangeRefusal))
 }

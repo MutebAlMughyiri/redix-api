@@ -36,7 +36,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `projectFinished` (409) | any change to a finished project | each screen its own, as «هذا المشروع منتهٍ، فلا يتغير فيه شيء.» (`<area>.projectFinished`) | `access/gate.go:77`, `projects/rules.go:38`, `entries/recording.go:74` | - | - | AC-04.1 |
+| `projectFinished` (409) | any change to a finished project | one sentence on every screen, whatever refused: «هذا المشروع منتهٍ، فلا يمكن تغييره.» (`projects.projectFinished`, findings row 529) | `access/gate.go:77`, `projects/rules.go:38`, `entries/recording.go:74` | - | - | AC-04.1 |
 | `badRequest` (400) | no body, bad JSON, a missing required field, a value of the wrong type in a field with no word of its own, an unreadable query; since #107 D6 a figure that is no number answers its field's word (`invalidAmount`, `invalidValue`, `invalidUnitPrice`, `invalidQuantity`, through the field's `refuse` tag that `web.Read` reads) and a missing file `fileRequired` | - | `platform/problem/problem.go:59` | - | - | - |
 | `unsupportedMediaType` (415) | a body not sent as JSON | - | `platform/problem/problem.go:63` | - | - | - |
 | `signInRequired` (401) | no token, a bad or expired one, or a closed device | - | `platform/problem/problem.go:60` | - | - | - |
@@ -138,7 +138,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `reasonRequired` (400) | a registered project rejected with no reason (#107 R4, 27 Nov), where `invalidReason` answered before | «اذكر سبب الرفض.» (`registered.reasonRequired`) | `projects/rules.go:44`, `users/requests.go:373`, `entries/decisions.go:129` | projects/registered_projects.dart, `refusalOfReason` | registered.templ (`required`) | AC-52.2 |
 | `invalidLocation` (400) | a project's location that is not an https link with no space, or is over 2,000 characters (redix-api #194) | «رابط الموقع يبدأ بـ https:// ولا يتجاوز 2000 حرف.» (`projects.invalidLocation`) | `projects/details.go`, `LocateProject` | projects/projects.dart `locate`, before sending | the field's `type="url"`, `pattern` (`projects.LinkPattern`) and `maxlength` | redix-api #194 R9 |
 | `unknownTimeZone` (400) | a time zone not on the list | «هذه المنطقة الزمنية غير متاحة» (`projects.unknownTimeZone`) | `details.go:23` | picker | picker | redix-app #107 D1, D3 |
-| `projectFinished` (409) | a finished project (these routes use `Needs`, not the gate's check) | «هذا المشروع منتهٍ، فلا يتغير فيه شيء.» (`accounts.projectFinished`)<br>«هذا المشروع منتهٍ، ولا يمكن تغيير شيء فيه.» (`attachments.projectFinished`)<br>«هذا المشروع منتهٍ، فلا يتغير فيه شيء.» (`categories.projectFinished`) | `access/gate.go:77`, `projects/rules.go:38`, `entries/recording.go:74` | - | - | AC-04.1 |
+| `projectFinished` (409) | a finished project (these routes use `Needs`, not the gate's check) | «هذا المشروع منتهٍ، فلا يمكن تغييره.» (`projects.projectFinished`, findings row 529) | `access/gate.go:77`, `projects/rules.go:38`, `entries/recording.go:74` | - | - | AC-04.1 |
 | `pendingEntries` (409) | an entry still waiting for approval | «في هذا المشروع قيود بانتظار الاعتماد. اعتمدها أو ارفضها أولاً.» (`projects.pendingEntries`) | `projects/rules.go:42` | - | - | AC-04.1 |
 
 ## Projects: their files (archive, retrieve, import)

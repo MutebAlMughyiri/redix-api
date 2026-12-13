@@ -148,7 +148,7 @@ func (s site) approveSelected(w http.ResponseWriter, r *http.Request) {
 	}
 	shown.failed = map[uuid.UUID]string{}
 	for _, failure := range notApproved {
-		shown.failed[failure.EntryID] = "approvals." + failure.Code
+		shown.failed[failure.EntryID] = refusalKey("approvals", failure.Code)
 	}
 	draw(w, r, http.StatusOK, approvalsList(p, shown))
 }

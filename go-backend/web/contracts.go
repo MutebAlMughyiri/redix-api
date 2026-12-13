@@ -313,7 +313,7 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request) {
 		terms, _ = typed.terms()
 	}
 	if p.finished() {
-		refusal = "contracts.projectFinished"
+		refusal = "projects.projectFinished"
 	}
 	if refusal == "" {
 		contractID := contract.ID
