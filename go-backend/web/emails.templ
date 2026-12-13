@@ -1,0 +1,36 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package web
+
+import "github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
+
+// emailsLine is how many kinds of notification are mailed, under Settings' email (redix-api #124).
+templ emailsLine(p page, choices users.EmailChoices, outOfBand bool) {
+	<small id="sharedSettings.emails.subtitle" class="hint" { swapOutOfBand(outOfBand)... }>{ emailsText(p, choices) }</small>
+}
+
+// emailsPanel is Settings' email in the details panel (redix-api #124 R7, G6): what it is for, a tick for each kind the bell tells, named by the
+// bell's own words, why only the welcome is mailed while the address is unproven, and why a change was refused.
+templ emailsPanel(p page, choices users.EmailChoices, refusal string) {
+	@panelHead(p, "emails", p.words.Of("emails.title"))
+	<form id="emails.form" class="details-form" hx-post="/emails" hx-target="[id='web.details']">
+		<p id="emails.explain" class="hint">{ p.words.Of("emails.explain") }</p>
+		if !choices.IsProven {
+			<p id="emails.notProven" class="hint">{ p.words.Of("emails.notProven") }</p>
+		}
+		for _, choice := range choices.Kinds {
+			<label id={ "emails.kind." + choice.Kind } class="filter-button toggle-filter"><input id={ "emails.kind." + choice.Kind + ".input" } type="checkbox" name="byEmail" value={ choice.Kind } checked?={ choice.ByEmail }/>{ p.words.Of("notifications." + choice.Kind) }</label>
+		}
+		@refusalLine(p, "emails.refusal", refusal)
+		<span id="emails.formActions" class="details-actions">
+			<button id="emails.save" class="primary small" type="submit">{ p.words.Of("emails.save") }</button>
+		</span>
+	</form>
+}
+
+// emailsKept is the panel again after a change, and the line under Settings' email, out of band.
+templ emailsKept(p page, choices users.EmailChoices) {
+	@emailsPanel(p, choices, "")
+	@emailsLine(p, choices, true)
+}

@@ -31,7 +31,17 @@ UPDATE devices SET is_revoked = 1 WHERE user_id = sqlc.arg(user_id) AND id <> sq
 SELECT project_id FROM user_default_projects WHERE user_id = sqlc.arg(user_id);
 
 -- name: SetEmail :exec
-UPDATE users SET email = sqlc.arg(email) WHERE id = sqlc.arg(id);
+-- A person's email; a new one unproven until a code reaches it, so another person's typing never proves it (redix-api #124 D11).
+UPDATE users SET email_is_proven = CASE WHEN lower(email) = lower(sqlc.arg(email)) THEN email_is_proven ELSE 0 END, email = sqlc.arg(email)
+WHERE id = sqlc.arg(id);
+
+-- name: ProveEmail :exec
+-- A person's email proven: a code to it or Google opened a session, or a code confirmed it (redix-api #124 R10, D11).
+UPDATE users SET email_is_proven = 1 WHERE id = sqlc.arg(id);
+
+-- name: SetLanguage :exec
+-- The language a person last signed in with, their emails' (redix-api #124 D6).
+UPDATE users SET language = sqlc.arg(language) WHERE id = sqlc.arg(id);
 
 -- name: CountTry :execrows
 -- Counts one try of a code, only while it has tries left, so two tries at once never both count as the last.

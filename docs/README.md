@@ -69,4 +69,5 @@ Numbered in build order; the same number in the app's documentation is the same 
 | [UC-074](use-cases/UC-074-templates.md) | Retired: templates, replaced by export and import (UC-071) | - |
 | [UC-075](use-cases/UC-075-join-a-project.md) | Ask to join an existing project by its UUID; whoever approves join requests lets the person in, or whoever rejects them refuses | Anyone signed in asks; whoever holds `ApproveJoinRequests` or `RejectJoinRequests` decides |
 | [UC-076](use-cases/UC-076-tell-the-days-withdrawals.md) | Tell each person of the day's withdrawals at the time they chose, opening the entries entered that day | Everyone active in a project, on by default |
+| [UC-077](use-cases/UC-077-email-the-notices.md) | Email each person what the bell tells them: the welcome to a project and the day's withdrawals until turned off, any other kind once turned on | Everyone with an account, each choosing |
 | [UC-062](use-cases/UC-062-sign-out.md) | Sign out of one device | Every signed-in user |

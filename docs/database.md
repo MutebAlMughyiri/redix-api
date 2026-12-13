@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00084, the last to change a table being 00084, the day's withdrawals notice, 14 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00085, the last to change a table being 00085, the notices by email, 14 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -17,7 +17,7 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 | Money | `INTEGER` ten-thousandths (N6), so four decimals stay exact, rounded only in totals (BR-13) |
 | Free JSON | `TEXT` holding JSON: an entry's column values, a report's snapshot, a History row's before and after |
 | An enum column points at its lookup table | It stores the member's number, `INTEGER`, with a foreign key to `lk_{enum}.id`; `history.action` stores the name, with its foreign key to `lk_history_action.name`, so no History row changed |
-| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `notification_days.notification_id`, `notification_entries.notification_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
+| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `email_choices.user_id`, `notification_days.notification_id`, `notification_entries.notification_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
 | History is never changed | Triggers refuse an update or a delete of a `history` row (AC-21.1, `KeepTheHistoryTest.noRecordOfTheTrailCanBeChangedOrDeletedByAnyone`) |
 
 48 tables hold the business, 13 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
@@ -50,7 +50,7 @@ One SQLite file holds both sides (N9). A table whose rows belong to one project,
 
 | Side | Tables |
 | --- | --- |
-| Core (19, with the 13 lookup tables) | config_values, devices, email_codes, google_codes, history, inactive_members, join_requests, notification_days, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, system_permissions, translation_keys, translations, user_default_projects, users |
+| Core (20, with the 13 lookup tables) | config_values, devices, email_choices, email_codes, google_codes, history, inactive_members, join_requests, notification_days, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, system_permissions, translation_keys, translations, user_default_projects, users |
 | A project's (30) | account_custodians, accounts, attachments, categories, column_choices, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, item_categories, item_tables, items, payment_method_accounts, payment_methods, periodic_reports, project_columns, project_time_zones, reconciliation_balances, reconciliations, suppliers, table_columns, transfers, units, unticked_tables |
 
 The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole until release 2, and the notifications stay core, since the bell spans projects (D6).
@@ -203,6 +203,7 @@ An entry's «نوع الحركة», kept as chosen (redix-api #211 D8).
 | 9 | JoinRequestApproved | The person's request to join was approved, and they are in the project (redix-api #202). |
 | 10 | JoinRequestRejected | The person's request to join was refused; it names no project, the person never having been let in (redix-api #202 G6). |
 | 11 | DayWithdrawals | Withdrawals the person may see were entered in the project that day, told at the person's minute (redix-api #121). |
+| 12 | AddedToProject | The person was added to the project by New user, and is welcomed, by email too (redix-api #124). |
 
 ### lk_permission_request_status
 
@@ -366,6 +367,7 @@ erDiagram
     lk_account_type ||--o{ accounts : "type"
     lk_history_action ||--o{ history : "action"
     lk_notification_kind ||--o{ notifications : "kind"
+    lk_notification_kind ||--o{ email_choices : "kind"
     lk_permission_request_status ||--o{ permission_requests : "status"
     lk_time_zone ||--o{ project_time_zones : "time_zone"
 ```
@@ -377,6 +379,7 @@ Who signs in, the projects, and who may do what in each.
 ```mermaid
 erDiagram
     users ||--o{ devices : "user_id"
+    users ||--o{ email_choices : "user_id"
     users ||--o{ system_permissions : "user_id"
     projects ||--o{ units : "project_id"
     projects ||--o{ project_permissions : "project_id"
@@ -409,10 +412,12 @@ Everyone who signs in to REDIX.
 | telegram_chat | INTEGER (0 while none is linked) | not null |  |  |
 | daily_notice_is_on | INTEGER (0 or 1, 1 by default) | not null |  |  |
 | daily_notice_minute | INTEGER (0 to 1439, 0 by default) | not null |  |  |
+| language | TEXT (`ar` or `en`, `ar` by default) | not null |  |  |
+| email_is_proven | INTEGER (0 or 1, 0 by default) | not null |  |  |
 
 Unique: the key; `email`; `mobile` where `mobile<>''`.
 
-`telegram_chat` is the person's Telegram chat, where a sign-in code for their mobile is sent (redix-api #215). `daily_notice_is_on` and `daily_notice_minute` say whether the person is told of the day's withdrawals and at which minute of the day, in each project's zone (redix-api #121).
+`telegram_chat` is the person's Telegram chat, where a sign-in code for their mobile is sent (redix-api #215). `daily_notice_is_on` and `daily_notice_minute` say whether the person is told of the day's withdrawals and at which minute of the day, in each project's zone (redix-api #121). `language` is the one the person last signed in with, their emails' language; `email_is_proven` is 1 once a code to `email` or Google signed them in, or they confirmed it in My email, and 0 again when `email` changes: until then only the welcome is mailed to it (redix-api #124 R10, D11).
 
 ### devices
 
@@ -432,6 +437,18 @@ The phones signed in, one per sign-in, each with its refresh token's hash.
 Unique: `refresh_token_hash`.
 
 Other indexes: `user_id`.
+
+### email_choices
+
+A person's choice for a kind of notification, kept only where it differs from the kind's default: the welcome and the day's withdrawals are mailed until turned off, every other kind once turned on (redix-api #124 D7, `Kind.EmailsByDefault`).
+
+| Column | Type | Null | Key | Points at |
+| --- | --- | --- | --- | --- |
+| user_id | TEXT (UUID) | not null | PK, FK | `users.id`, cascade |
+| kind | INTEGER | not null | PK, FK | `lk_notification_kind.id` |
+| by_email | INTEGER (0 or 1) | not null |  |  |
+
+Unique: the key only.
 
 ### email_codes
 
@@ -1197,7 +1214,7 @@ What each person was told about an entry or a project (UC-036).
 | id | TEXT (UUID) | not null | PK |  |
 | user_id | TEXT (UUID) | not null | FK | `users.id` |
 | project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| kind | INTEGER | not null | FK | `lk_notification_kind.id`: 0 EntrySubmitted, 1 EntryApproved, 2 EntryRejected, 3 ProjectApproved, 4 ProjectRejected |
+| kind | INTEGER | not null | FK | `lk_notification_kind.id`, 0 to 12 |
 | at | TEXT (a UTC moment) | not null |  |  |
 | is_read | INTEGER (0 or 1) | not null |  |  |
 

@@ -328,6 +328,8 @@ type User struct {
 	TelegramChat      int64
 	DailyNoticeIsOn   bool
 	DailyNoticeMinute int64
+	Language          string
+	EmailIsProven     bool
 }
 
 type UserProject struct {

@@ -1,9 +1,9 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package email sends what REDIX emails - a code to sign in or to confirm an email - as one of Resend's templates in the asker's language
-// (redix-api #127, #190, #191). The template owns everything the reader sees; REDIX names it and hands it the code and the logo. Sending waits on
-// the network or a file, so it runs after the change that made the code has committed (R14).
+// Package email sends what REDIX emails - a code to sign in or to confirm an email, and a notice the bell told (redix-api #124) - as one of
+// Resend's templates in its reader's language (redix-api #127, #190, #191). The template owns its look; REDIX names it and hands it its
+// variables and the logo. Sending waits on the network or a file, so it runs after the change that made the mail has committed (R14).
 package email
 
 import (
@@ -12,9 +12,11 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,8 +24,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Kind is a mail that carries a code: its template at the mail provider in Arabic and in English, as the instance's settings name them, so a move
-// to another provider changes only those rows (redix-api #191 D1, the owner, 11 Dec 2026).
+// Kind is a mail: its template at the mail provider in Arabic and in English, as the instance's settings name them, so a move to another provider
+// changes only those rows (redix-api #191 D1, the owner, 11 Dec 2026).
 type Kind struct {
 	Arabic, English string
 }
@@ -36,14 +38,15 @@ func (k Kind) Template(language string) string {
 	return k.Arabic
 }
 
-// Mails are the two mails that carry a code: to sign in (UC-002) and to confirm a new email (UC-010).
+// Mails are REDIX's mails: the two that carry a code, to sign in (UC-002) and to confirm a new email (UC-010), and the notice, a notification
+// the bell told, as its TITLE, TEXT and LINK (redix-api #124 D4).
 type Mails struct {
-	SignIn, Confirm Kind
+	SignIn, Confirm, Notice Kind
 }
 
-// Sender delivers one mail: the template named, with code as its one variable.
+// Sender delivers one mail: the template named, with its variables, such as a code's CODE (redix-api #124 D9).
 type Sender interface {
-	Deliver(ctx context.Context, to, template, code string) error
+	Deliver(ctx context.Context, to, template string, variables map[string]string) error
 }
 
 // SenderOf is the sender the settings name: Resend when the instance holds a Resend key, otherwise the folder, as on the owner's PC (#191 D7).
@@ -90,11 +93,11 @@ type resendTemplate struct {
 	Variables map[string]string `json:"variables"`
 }
 
-// Deliver asks Resend to send template to to from REDIX, code its CODE variable, the logo inside. The error names Resend's answer and the template,
-// never the key.
-func (r Resend) Deliver(ctx context.Context, to, template, code string) error {
+// Deliver asks Resend to send template to to from REDIX, filled with variables, the logo inside. The error names Resend's answer and the
+// template, never the key.
+func (r Resend) Deliver(ctx context.Context, to, template string, variables map[string]string) error {
 	body, err := encode.JSON(resendMail{From: "REDIX <" + r.From + ">", To: []string{to},
-		Template: resendTemplate{ID: template, Variables: map[string]string{"CODE": code}}, Attachments: []resendAttachment{logoAttachment}})
+		Template: resendTemplate{ID: template, Variables: variables}, Attachments: []resendAttachment{logoAttachment}})
 	if err != nil {
 		return err
 	}
@@ -115,17 +118,21 @@ func (r Resend) Deliver(ctx context.Context, to, template, code string) error {
 	return nil
 }
 
-// Folder keeps each mail as a file instead of sending it, where no Resend key is set: to whom, which template, and the code alone, which the test
-// repositories read (FolderEmailSender, redix-api #191 R10).
+// Folder keeps each mail as a file instead of sending it, where no Resend key is set: to whom, which template, and each variable on its own line
+// as NAME: value, in name order, which the test repositories read (FolderEmailSender, redix-api #191 R10, #124 D9).
 type Folder struct {
 	Path string
 }
 
 // Deliver writes the mail to its own file in the folder.
-func (f Folder) Deliver(_ context.Context, to, template, code string) error {
+func (f Folder) Deliver(_ context.Context, to, template string, variables map[string]string) error {
 	if err := os.MkdirAll(f.Path, 0o755); err != nil {
 		return err
 	}
+	text := "To: " + to + "\nTemplate: " + template + "\n\n"
+	for _, name := range slices.Sorted(maps.Keys(variables)) {
+		text += name + ": " + variables[name] + "\n"
+	}
 	name := strings.ReplaceAll(uuid.Must(uuid.NewV7()).String(), "-", "") + ".txt"
-	return os.WriteFile(filepath.Join(f.Path, name), []byte("To: "+to+"\nTemplate: "+template+"\n\n"+code+"\n"), 0o644)
+	return os.WriteFile(filepath.Join(f.Path, name), []byte(text), 0o644)
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/email"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/incidents"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -88,10 +89,18 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	}
 	book := access.NewBook(database)
 	go entries.NewDayNotice(database, book, now, logger).Run(ctx)
+	sender := email.SenderOf(settings.ResendKey, settings.EmailFrom, settings.EmailFolder)
+	mails := email.Mails{SignIn: email.Kind{Arabic: settings.SignInTemplateArabic, English: settings.SignInTemplateEnglish},
+		Confirm: email.Kind{Arabic: settings.ConfirmTemplateArabic, English: settings.ConfirmTemplateEnglish},
+		Notice:  email.Kind{Arabic: settings.NoticeTemplateArabic, English: settings.NoticeTemplateEnglish}}
+	courier, err := notifications.NewCourier(ctx, database, sender, mails.Notice, settings.WebAddress(), logger)
+	if err != nil {
+		return err
+	}
+	database.AfterEveryWrite(courier.Wake)
+	go courier.Run(ctx)
 	doors := server.Routes(server.Parts{
-		Database: database, Book: book, Clock: now, SigningKey: settings.SigningKey, Sender: email.SenderOf(settings.ResendKey, settings.EmailFrom, settings.EmailFolder),
-		Mails: email.Mails{SignIn: email.Kind{Arabic: settings.SignInTemplateArabic, English: settings.SignInTemplateEnglish},
-			Confirm: email.Kind{Arabic: settings.ConfirmTemplateArabic, English: settings.ConfirmTemplateEnglish}},
+		Database: database, Book: book, Clock: now, SigningKey: settings.SigningKey, Sender: sender, Mails: mails,
 		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, WebFolder: settings.WebFolder, Paging: paging,
 		AttachmentsFolder: settings.AttachmentsFolder, TypstPath: settings.TypstPath, Documented: settings.Documented, Log: logger,
 		Google:   auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, logger),

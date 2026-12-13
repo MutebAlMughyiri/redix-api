@@ -48,6 +48,8 @@ type page struct {
 	defaultProject uuid.UUID
 	// joins are the caller's join requests waiting or rejected, under their projects in the project menu (redix-api #202 D4).
 	joins []users.JoinRequestView
+	// emails are the caller's email choices, counted under Settings' email (redix-api #124).
+	emails users.EmailChoices
 	// vatRate is the VAT rate in force, 15 for 15%, under Settings' VAT rate (redix-api #198).
 	vatRate string
 	// in shows the side menu and the tabs: someone is signed in.
@@ -168,6 +170,9 @@ func (s site) identify(r *http.Request, p page, caller access.Caller) (page, err
 		return p, err
 	}
 	if p.vatRate, err = config.VatRateOf(r.Context(), s.Database.Queries()); err != nil {
+		return p, err
+	}
+	if p.emails, err = users.EmailChoicesOf(r.Context(), s.Database.Queries(), caller.UserID); err != nil {
 		return p, err
 	}
 	p.project = p.projectOf()

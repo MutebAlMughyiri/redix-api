@@ -313,6 +313,21 @@ func (q *Queries) AddDocument(ctx context.Context, arg AddDocumentParams) error 
 	return err
 }
 
+const addEmailChoice = `-- name: AddEmailChoice :exec
+INSERT INTO email_choices (user_id, kind, by_email) VALUES (?, ?, ?)
+`
+
+type AddEmailChoiceParams struct {
+	UserID  uuid.UUID
+	Kind    int64
+	ByEmail bool
+}
+
+func (q *Queries) AddEmailChoice(ctx context.Context, arg AddEmailChoiceParams) error {
+	_, err := q.exec(ctx, q.addEmailChoiceStmt, addEmailChoice, arg.UserID, arg.Kind, arg.ByEmail)
+	return err
+}
+
 const addEntryAccount = `-- name: AddEntryAccount :exec
 INSERT INTO entry_accounts (entry_id, account_id) VALUES (?, ?)
 `
@@ -1934,6 +1949,39 @@ func (q *Queries) DocumentsOfContract(ctx context.Context, contractID uuid.UUID)
 	return items, nil
 }
 
+const emailChoicesOf = `-- name: EmailChoicesOf :many
+SELECT kind, by_email FROM email_choices WHERE user_id = ?1
+`
+
+type EmailChoicesOfRow struct {
+	Kind    int64
+	ByEmail bool
+}
+
+// The kinds a person changed from their default, and whether each is emailed (redix-api #124 D7).
+func (q *Queries) EmailChoicesOf(ctx context.Context, userID uuid.UUID) ([]EmailChoicesOfRow, error) {
+	rows, err := q.query(ctx, q.emailChoicesOfStmt, emailChoicesOf, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmailChoicesOfRow
+	for rows.Next() {
+		var i EmailChoicesOfRow
+		if err := rows.Scan(&i.Kind, &i.ByEmail); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const emailTaken = `-- name: EmailTaken :one
 SELECT EXISTS (SELECT 1 FROM users WHERE email = ?1 AND id <> ?2) AS taken
 `
@@ -1948,6 +1996,60 @@ func (q *Queries) EmailTaken(ctx context.Context, arg EmailTakenParams) (bool, e
 	var taken bool
 	err := row.Scan(&taken)
 	return taken, err
+}
+
+const emailsAfter = `-- name: EmailsAfter :many
+SELECT notifications.id AS notification_id, notifications.kind,
+    CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
+    users.email, users.language, users.email_is_proven,
+    CAST(COALESCE((SELECT email_choices.by_email FROM email_choices WHERE email_choices.user_id = users.id AND email_choices.kind = notifications.kind), 2) AS INTEGER) AS chosen
+FROM notifications JOIN users ON users.id = notifications.user_id JOIN projects ON projects.id = notifications.project_id
+WHERE notifications.id > ?1 AND users.email <> ''
+ORDER BY notifications.id
+`
+
+type EmailsAfterRow struct {
+	NotificationID uuid.UUID
+	Kind           int64
+	ProjectName    string
+	Email          string
+	Language       string
+	EmailIsProven  bool
+	Chosen         int64
+}
+
+// The notifications told after the one named, oldest first, with what their person's email needs: the address, whether a code or Google ever
+// reached it, the language they last signed in with, and their choice for the kind, 2 where they never chose (redix-api #124 D7, R10). A rejected
+// request to join names no project, as the bell shows it (redix-api #202 G6).
+func (q *Queries) EmailsAfter(ctx context.Context, after uuid.UUID) ([]EmailsAfterRow, error) {
+	rows, err := q.query(ctx, q.emailsAfterStmt, emailsAfter, after)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmailsAfterRow
+	for rows.Next() {
+		var i EmailsAfterRow
+		if err := rows.Scan(
+			&i.NotificationID,
+			&i.Kind,
+			&i.ProjectName,
+			&i.Email,
+			&i.Language,
+			&i.EmailIsProven,
+			&i.Chosen,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const entriesBefore = `-- name: EntriesBefore :many
@@ -2383,6 +2485,15 @@ func (q *Queries) FileOnAnotherEntry(ctx context.Context, arg FileOnAnotherEntry
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const forgetEmailChoices = `-- name: ForgetEmailChoices :exec
+DELETE FROM email_choices WHERE user_id = ?1
+`
+
+func (q *Queries) ForgetEmailChoices(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.exec(ctx, q.forgetEmailChoicesStmt, forgetEmailChoices, userID)
+	return err
 }
 
 const hasEntriesWaiting = `-- name: HasEntriesWaiting :one
@@ -3334,6 +3445,18 @@ func (q *Queries) MobileTaken(ctx context.Context, arg MobileTakenParams) (bool,
 	return taken, err
 }
 
+const newestNotification = `-- name: NewestNotification :one
+SELECT id FROM notifications ORDER BY id DESC LIMIT 1
+`
+
+// The newest notification, where the email courier starts, so a restart mails nothing told before it (redix-api #124 G4).
+func (q *Queries) NewestNotification(ctx context.Context) (uuid.UUID, error) {
+	row := q.queryRow(ctx, q.newestNotificationStmt, newestNotification)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const nextEntryNumber = `-- name: NextEntryNumber :one
 UPDATE projects SET last_entry_number = last_entry_number + 1 WHERE id = ? RETURNING last_entry_number
 `
@@ -4030,6 +4153,16 @@ func (q *Queries) ProjectsOfUserWithRows(ctx context.Context, userID uuid.UUID) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const proveEmail = `-- name: ProveEmail :exec
+UPDATE users SET email_is_proven = 1 WHERE id = ?1
+`
+
+// A person's email proven: a code to it or Google opened a session, or a code confirmed it (redix-api #124 R10, D11).
+func (q *Queries) ProveEmail(ctx context.Context, id uuid.UUID) error {
+	_, err := q.exec(ctx, q.proveEmailStmt, proveEmail, id)
+	return err
 }
 
 const publicValues = `-- name: PublicValues :many
@@ -4979,7 +5112,8 @@ func (q *Queries) SetDetails(ctx context.Context, arg SetDetailsParams) error {
 }
 
 const setEmail = `-- name: SetEmail :exec
-UPDATE users SET email = ?1 WHERE id = ?2
+UPDATE users SET email_is_proven = CASE WHEN lower(email) = lower(?1) THEN email_is_proven ELSE 0 END, email = ?1
+WHERE id = ?2
 `
 
 type SetEmailParams struct {
@@ -4987,8 +5121,24 @@ type SetEmailParams struct {
 	ID    uuid.UUID
 }
 
+// A person's email; a new one unproven until a code reaches it, so another person's typing never proves it (redix-api #124 D11).
 func (q *Queries) SetEmail(ctx context.Context, arg SetEmailParams) error {
 	_, err := q.exec(ctx, q.setEmailStmt, setEmail, arg.Email, arg.ID)
+	return err
+}
+
+const setLanguage = `-- name: SetLanguage :exec
+UPDATE users SET language = ?1 WHERE id = ?2
+`
+
+type SetLanguageParams struct {
+	Language string
+	ID       uuid.UUID
+}
+
+// The language a person last signed in with, their emails' (redix-api #124 D6).
+func (q *Queries) SetLanguage(ctx context.Context, arg SetLanguageParams) error {
+	_, err := q.exec(ctx, q.setLanguageStmt, setLanguage, arg.Language, arg.ID)
 	return err
 }
 
@@ -5616,7 +5766,7 @@ func (q *Queries) UserNames(ctx context.Context) ([]UserNamesRow, error) {
 }
 
 const userWithEmail = `-- name: UserWithEmail :one
-SELECT id, display_name, mobile, created_at, email, telegram_chat, daily_notice_is_on, daily_notice_minute FROM users WHERE email = ?1
+SELECT id, display_name, mobile, created_at, email, telegram_chat, daily_notice_is_on, daily_notice_minute, language, email_is_proven FROM users WHERE email = ?1
 `
 
 // The user whose email this is, in any case of its letters (redix-api #91 R7).
@@ -5632,12 +5782,14 @@ func (q *Queries) UserWithEmail(ctx context.Context, email string) (User, error)
 		&i.TelegramChat,
 		&i.DailyNoticeIsOn,
 		&i.DailyNoticeMinute,
+		&i.Language,
+		&i.EmailIsProven,
 	)
 	return i, err
 }
 
 const userWithID = `-- name: UserWithID :one
-SELECT id, display_name, mobile, created_at, email, telegram_chat, daily_notice_is_on, daily_notice_minute FROM users WHERE id = ?1
+SELECT id, display_name, mobile, created_at, email, telegram_chat, daily_notice_is_on, daily_notice_minute, language, email_is_proven FROM users WHERE id = ?1
 `
 
 func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -5652,12 +5804,14 @@ func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.TelegramChat,
 		&i.DailyNoticeIsOn,
 		&i.DailyNoticeMinute,
+		&i.Language,
+		&i.EmailIsProven,
 	)
 	return i, err
 }
 
 const userWithMobile = `-- name: UserWithMobile :one
-SELECT id, display_name, mobile, created_at, email, telegram_chat, daily_notice_is_on, daily_notice_minute FROM users WHERE mobile = ?1 AND mobile <> ''
+SELECT id, display_name, mobile, created_at, email, telegram_chat, daily_notice_is_on, daily_notice_minute, language, email_is_proven FROM users WHERE mobile = ?1 AND mobile <> ''
 `
 
 // The user whose mobile this is (redix-api #190 R16); an empty mobile names nobody.
@@ -5673,12 +5827,14 @@ func (q *Queries) UserWithMobile(ctx context.Context, mobile string) (User, erro
 		&i.TelegramChat,
 		&i.DailyNoticeIsOn,
 		&i.DailyNoticeMinute,
+		&i.Language,
+		&i.EmailIsProven,
 	)
 	return i, err
 }
 
 const usersInProject = `-- name: UsersInProject :many
-SELECT users.id, users.display_name, users.mobile, users.created_at, users.email, users.telegram_chat, users.daily_notice_is_on, users.daily_notice_minute FROM users JOIN user_projects ON user_projects.user_id = users.id
+SELECT users.id, users.display_name, users.mobile, users.created_at, users.email, users.telegram_chat, users.daily_notice_is_on, users.daily_notice_minute, users.language, users.email_is_proven FROM users JOIN user_projects ON user_projects.user_id = users.id
 WHERE user_projects.project_id = ?1
 ORDER BY user_projects.is_inactive, users.display_name COLLATE names
 `
@@ -5702,6 +5858,8 @@ func (q *Queries) UsersInProject(ctx context.Context, projectID uuid.UUID) ([]Us
 			&i.TelegramChat,
 			&i.DailyNoticeIsOn,
 			&i.DailyNoticeMinute,
+			&i.Language,
+			&i.EmailIsProven,
 		); err != nil {
 			return nil, err
 		}

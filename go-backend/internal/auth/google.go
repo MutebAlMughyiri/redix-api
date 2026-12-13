@@ -226,19 +226,20 @@ func (s Sessions) finishGoogle(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		opened, err = s.open(ctx, q, address, request.Install, history.SignInByGoogle, now)
+		opened, err = s.open(ctx, q, signedIn{address: address, install: request.Install, by: history.SignInByGoogle, language: web.Language(r), proves: true}, now)
 		return err
 	})
 	s.reply(w, r, opened, err)
 }
 
 // SignInByGoogle opens a session on a new device, install's, for whoever holds address, the email Google proved (redix-api #188 R4, #190 R20): the
-// web's way in by Google.
-func (s Sessions) SignInByGoogle(ctx context.Context, address, install string) (Opened, error) {
+// web's way in by Google, in language.
+func (s Sessions) SignInByGoogle(ctx context.Context, address, install, language string) (Opened, error) {
 	var opened Opened
 	err := s.database.InTx(ctx, func(q *store.Queries) error {
 		var err error
-		opened, err = s.open(ctx, q, address, install, history.SignInByGoogle, moment.Of(s.clock.Now()))
+		opened, err = s.open(ctx, q, signedIn{address: address, install: install, by: history.SignInByGoogle, language: language, proves: true},
+			moment.Of(s.clock.Now()))
 		return err
 	})
 	return opened, err

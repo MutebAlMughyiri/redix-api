@@ -49,6 +49,10 @@ templ settingsMenu(p page) {
 				{ p.words.Of("dailyNotice.title") }
 				@dailyNoticeLine(p, false)
 			</button>
+			<button id="sharedSettings.emails" class="choice sub-choice" type="button" hx-get="/details/emails" hx-target="[id='web.details']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">
+				{ p.words.Of("emails.title") }
+				@emailsLine(p, p.emails, false)
+			</button>
 			<button id="sharedSettings.registered" class="choice" type="button" { gray(p.lacking(access.ApproveProjects))... } hx-get="/tab/registered" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("registered.title") }</button>
 			<a id="legal.privacy" class="choice" href="/privacy" target="_blank" rel="noopener">{ p.words.Of("legal.privacy") }</a>
 			<a id="legal.terms" class="choice" href="/terms" target="_blank" rel="noopener">{ p.words.Of("legal.terms") }</a>

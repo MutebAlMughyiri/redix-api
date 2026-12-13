@@ -85,6 +85,7 @@ var shared = map[string]string{
 	"google_codes":          "a Google sign-in on its way back to the app (redix-api #188)",
 	"system_permissions":    "what a person holds everywhere",
 	"user_default_projects": "the project a person opens straight into, their own choice",
+	"email_choices":         "a person's own email choices (redix-api #124)",
 	"config_values":         "the server's settings",
 	"translation_keys":      "the words",
 	"translations":          "the words",

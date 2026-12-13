@@ -1818,7 +1818,8 @@
               "joinRequested",
               "joinRequestApproved",
               "joinRequestRejected",
-              "dayWithdrawals"
+              "dayWithdrawals",
+              "addedToProject"
             ],
             "type": "string"
           },
@@ -2970,6 +2971,39 @@
         ],
         "type": "object"
       },
+      "users.EmailChoice": {
+        "properties": {
+          "byEmail": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "byEmail",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "users.EmailChoices": {
+        "properties": {
+          "isProven": {
+            "type": "boolean"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/users.EmailChoice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "isProven",
+          "kinds"
+        ],
+        "type": "object"
+      },
       "users.JoinRequestView": {
         "properties": {
           "askedAt": {
@@ -3287,6 +3321,20 @@
           "displayName",
           "email",
           "mobile"
+        ],
+        "type": "object"
+      },
+      "users.emailChoicesRequest": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/users.EmailChoice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds"
         ],
         "type": "object"
       },
@@ -4270,6 +4318,79 @@
         "summary": "Makes the new email the caller's own with the code sent to it, unless another account took it meanwhile.",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/me/emails": {
+      "get": {
+        "description": "Answers which kinds of notification also reach the caller by email, every kind with theirs or its default, and whether their email is proven (redix-api #124).\n\nAccess: any session.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/users.EmailChoices"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Answers which kinds of notification also reach the caller by email, every kind with theirs or its default, and whether their email is proven (redix-api #124).",
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "description": "Keeps which kinds of notification also reach the caller by email, for the kinds named.\n\nAccess: any session.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/users.emailChoicesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done; nothing to answer."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: unknownKind."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Keeps which kinds of notification also reach the caller by email, for the kinds named.",
+        "tags": [
+          "users"
         ]
       }
     },

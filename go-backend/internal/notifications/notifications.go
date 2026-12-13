@@ -39,6 +39,9 @@ const (
 	JoinRequestRejected
 	// DayWithdrawals tells a person, at the time they chose, of the day's withdrawals in a project, which tapping it opens (redix-api #121 D1).
 	DayWithdrawals
+	// AddedToProject welcomes a person whom New user added to a project, which tapping it opens, and is emailed even before their first sign-in
+	// (redix-api #124 R3).
+	AddedToProject
 )
 
 // TellHolders tells everyone holding permission in projectID kind, at the moment at: a request waiting, its decider's, or the admin's decision, the
@@ -106,10 +109,30 @@ func told(ctx context.Context, q *store.Queries, userID, projectID uuid.UUID, ki
 }
 
 var kinds = web.Enum{"entrySubmitted", "entryApproved", "entryRejected", "projectApproved", "projectRejected", "permissionRequested",
-	"permissionRequestApproved", "permissionRequestRejected", "joinRequested", "joinRequestApproved", "joinRequestRejected", "dayWithdrawals"}
+	"permissionRequestApproved", "permissionRequestRejected", "joinRequested", "joinRequestApproved", "joinRequestRejected", "dayWithdrawals",
+	"addedToProject"}
 
 // Name is the kind's name, as the API writes it and the app's words key it: notifications.entrySubmitted.
 func (k Kind) Name() string { return kinds[k] }
+
+// Kinds is every kind, in the order the database numbers them: what a person chooses to have emailed (redix-api #124 R4).
+func Kinds() []Kind {
+	all := make([]Kind, len(kinds))
+	for i := range all {
+		all[i] = Kind(i)
+	}
+	return all
+}
+
+// KindNamed is the kind name names, as Name writes it; false for none.
+func KindNamed(name string) (Kind, bool) {
+	value, err := kinds.Parse(name)
+	return Kind(value), err == nil
+}
+
+// EmailsByDefault says whether k is emailed to someone who never chose: the welcome and the day's withdrawals, which the owner asked for by
+// name; every other kind waits for the person to turn it on (redix-api #124 R12, D7).
+func (k Kind) EmailsByDefault() bool { return k == AddedToProject || k == DayWithdrawals }
 
 // MarshalJSON writes the kind by its name.
 func (k Kind) MarshalJSON() ([]byte, error) { return kinds.Write(int64(k)) }

@@ -54,6 +54,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.addDocumentStmt, err = db.PrepareContext(ctx, addDocument); err != nil {
 		return nil, fmt.Errorf("error preparing query AddDocument: %w", err)
 	}
+	if q.addEmailChoiceStmt, err = db.PrepareContext(ctx, addEmailChoice); err != nil {
+		return nil, fmt.Errorf("error preparing query AddEmailChoice: %w", err)
+	}
 	if q.addEntryAccountStmt, err = db.PrepareContext(ctx, addEntryAccount); err != nil {
 		return nil, fmt.Errorf("error preparing query AddEntryAccount: %w", err)
 	}
@@ -234,8 +237,14 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.documentsOfContractStmt, err = db.PrepareContext(ctx, documentsOfContract); err != nil {
 		return nil, fmt.Errorf("error preparing query DocumentsOfContract: %w", err)
 	}
+	if q.emailChoicesOfStmt, err = db.PrepareContext(ctx, emailChoicesOf); err != nil {
+		return nil, fmt.Errorf("error preparing query EmailChoicesOf: %w", err)
+	}
 	if q.emailTakenStmt, err = db.PrepareContext(ctx, emailTaken); err != nil {
 		return nil, fmt.Errorf("error preparing query EmailTaken: %w", err)
+	}
+	if q.emailsAfterStmt, err = db.PrepareContext(ctx, emailsAfter); err != nil {
+		return nil, fmt.Errorf("error preparing query EmailsAfter: %w", err)
 	}
 	if q.entriesBeforeStmt, err = db.PrepareContext(ctx, entriesBefore); err != nil {
 		return nil, fmt.Errorf("error preparing query EntriesBefore: %w", err)
@@ -275,6 +284,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.fileOnAnotherEntryStmt, err = db.PrepareContext(ctx, fileOnAnotherEntry); err != nil {
 		return nil, fmt.Errorf("error preparing query FileOnAnotherEntry: %w", err)
+	}
+	if q.forgetEmailChoicesStmt, err = db.PrepareContext(ctx, forgetEmailChoices); err != nil {
+		return nil, fmt.Errorf("error preparing query ForgetEmailChoices: %w", err)
 	}
 	if q.hasEntriesWaitingStmt, err = db.PrepareContext(ctx, hasEntriesWaiting); err != nil {
 		return nil, fmt.Errorf("error preparing query HasEntriesWaiting: %w", err)
@@ -375,6 +387,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.mobileTakenStmt, err = db.PrepareContext(ctx, mobileTaken); err != nil {
 		return nil, fmt.Errorf("error preparing query MobileTaken: %w", err)
 	}
+	if q.newestNotificationStmt, err = db.PrepareContext(ctx, newestNotification); err != nil {
+		return nil, fmt.Errorf("error preparing query NewestNotification: %w", err)
+	}
 	if q.nextEntryNumberStmt, err = db.PrepareContext(ctx, nextEntryNumber); err != nil {
 		return nil, fmt.Errorf("error preparing query NextEntryNumber: %w", err)
 	}
@@ -446,6 +461,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.projectsOfUserWithRowsStmt, err = db.PrepareContext(ctx, projectsOfUserWithRows); err != nil {
 		return nil, fmt.Errorf("error preparing query ProjectsOfUserWithRows: %w", err)
+	}
+	if q.proveEmailStmt, err = db.PrepareContext(ctx, proveEmail); err != nil {
+		return nil, fmt.Errorf("error preparing query ProveEmail: %w", err)
 	}
 	if q.publicValuesStmt, err = db.PrepareContext(ctx, publicValues); err != nil {
 		return nil, fmt.Errorf("error preparing query PublicValues: %w", err)
@@ -621,6 +639,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.setEmailStmt, err = db.PrepareContext(ctx, setEmail); err != nil {
 		return nil, fmt.Errorf("error preparing query SetEmail: %w", err)
 	}
+	if q.setLanguageStmt, err = db.PrepareContext(ctx, setLanguage); err != nil {
+		return nil, fmt.Errorf("error preparing query SetLanguage: %w", err)
+	}
 	if q.setProjectDescriptionStmt, err = db.PrepareContext(ctx, setProjectDescription); err != nil {
 		return nil, fmt.Errorf("error preparing query SetProjectDescription: %w", err)
 	}
@@ -791,6 +812,11 @@ func (q *Queries) Close() error {
 	if q.addDocumentStmt != nil {
 		if cerr := q.addDocumentStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing addDocumentStmt: %w", cerr)
+		}
+	}
+	if q.addEmailChoiceStmt != nil {
+		if cerr := q.addEmailChoiceStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing addEmailChoiceStmt: %w", cerr)
 		}
 	}
 	if q.addEntryAccountStmt != nil {
@@ -1093,9 +1119,19 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing documentsOfContractStmt: %w", cerr)
 		}
 	}
+	if q.emailChoicesOfStmt != nil {
+		if cerr := q.emailChoicesOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing emailChoicesOfStmt: %w", cerr)
+		}
+	}
 	if q.emailTakenStmt != nil {
 		if cerr := q.emailTakenStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing emailTakenStmt: %w", cerr)
+		}
+	}
+	if q.emailsAfterStmt != nil {
+		if cerr := q.emailsAfterStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing emailsAfterStmt: %w", cerr)
 		}
 	}
 	if q.entriesBeforeStmt != nil {
@@ -1161,6 +1197,11 @@ func (q *Queries) Close() error {
 	if q.fileOnAnotherEntryStmt != nil {
 		if cerr := q.fileOnAnotherEntryStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing fileOnAnotherEntryStmt: %w", cerr)
+		}
+	}
+	if q.forgetEmailChoicesStmt != nil {
+		if cerr := q.forgetEmailChoicesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing forgetEmailChoicesStmt: %w", cerr)
 		}
 	}
 	if q.hasEntriesWaitingStmt != nil {
@@ -1328,6 +1369,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing mobileTakenStmt: %w", cerr)
 		}
 	}
+	if q.newestNotificationStmt != nil {
+		if cerr := q.newestNotificationStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing newestNotificationStmt: %w", cerr)
+		}
+	}
 	if q.nextEntryNumberStmt != nil {
 		if cerr := q.nextEntryNumberStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing nextEntryNumberStmt: %w", cerr)
@@ -1446,6 +1492,11 @@ func (q *Queries) Close() error {
 	if q.projectsOfUserWithRowsStmt != nil {
 		if cerr := q.projectsOfUserWithRowsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing projectsOfUserWithRowsStmt: %w", cerr)
+		}
+	}
+	if q.proveEmailStmt != nil {
+		if cerr := q.proveEmailStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing proveEmailStmt: %w", cerr)
 		}
 	}
 	if q.publicValuesStmt != nil {
@@ -1738,6 +1789,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing setEmailStmt: %w", cerr)
 		}
 	}
+	if q.setLanguageStmt != nil {
+		if cerr := q.setLanguageStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setLanguageStmt: %w", cerr)
+		}
+	}
 	if q.setProjectDescriptionStmt != nil {
 		if cerr := q.setProjectDescriptionStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing setProjectDescriptionStmt: %w", cerr)
@@ -1982,6 +2038,7 @@ type Queries struct {
 	addDecisionStmt                     *sql.Stmt
 	addDeviceStmt                       *sql.Stmt
 	addDocumentStmt                     *sql.Stmt
+	addEmailChoiceStmt                  *sql.Stmt
 	addEntryAccountStmt                 *sql.Stmt
 	addEntryFileStmt                    *sql.Stmt
 	addEntryPaymentMethodStmt           *sql.Stmt
@@ -2042,7 +2099,9 @@ type Queries struct {
 	documentOfStmt                      *sql.Stmt
 	documentsOfStmt                     *sql.Stmt
 	documentsOfContractStmt             *sql.Stmt
+	emailChoicesOfStmt                  *sql.Stmt
 	emailTakenStmt                      *sql.Stmt
+	emailsAfterStmt                     *sql.Stmt
 	entriesBeforeStmt                   *sql.Stmt
 	entriesNamedStmt                    *sql.Stmt
 	entriesOfTableStmt                  *sql.Stmt
@@ -2056,6 +2115,7 @@ type Queries struct {
 	entrySuppliersOfStmt                *sql.Stmt
 	entryTablesOfStmt                   *sql.Stmt
 	fileOnAnotherEntryStmt              *sql.Stmt
+	forgetEmailChoicesStmt              *sql.Stmt
 	hasEntriesWaitingStmt               *sql.Stmt
 	hasUsersStmt                        *sql.Stmt
 	heldEverywhereStmt                  *sql.Stmt
@@ -2089,6 +2149,7 @@ type Queries struct {
 	membersStmt                         *sql.Stmt
 	methodPaysFromStmt                  *sql.Stmt
 	mobileTakenStmt                     *sql.Stmt
+	newestNotificationStmt              *sql.Stmt
 	nextEntryNumberStmt                 *sql.Stmt
 	notificationsAboutStmt              *sql.Stmt
 	notificationsOfStmt                 *sql.Stmt
@@ -2113,6 +2174,7 @@ type Queries struct {
 	projectWithIDStmt                   *sql.Stmt
 	projectsOfUserStmt                  *sql.Stmt
 	projectsOfUserWithRowsStmt          *sql.Stmt
+	proveEmailStmt                      *sql.Stmt
 	publicValuesStmt                    *sql.Stmt
 	reconciliationBalancesOfStmt        *sql.Stmt
 	registerNamesStmt                   *sql.Stmt
@@ -2171,6 +2233,7 @@ type Queries struct {
 	setDefaultProjectStmt               *sql.Stmt
 	setDetailsStmt                      *sql.Stmt
 	setEmailStmt                        *sql.Stmt
+	setLanguageStmt                     *sql.Stmt
 	setProjectDescriptionStmt           *sql.Stmt
 	setProjectLocationStmt              *sql.Stmt
 	setProjectNameStmt                  *sql.Stmt
@@ -2226,6 +2289,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		addDecisionStmt:                     q.addDecisionStmt,
 		addDeviceStmt:                       q.addDeviceStmt,
 		addDocumentStmt:                     q.addDocumentStmt,
+		addEmailChoiceStmt:                  q.addEmailChoiceStmt,
 		addEntryAccountStmt:                 q.addEntryAccountStmt,
 		addEntryFileStmt:                    q.addEntryFileStmt,
 		addEntryPaymentMethodStmt:           q.addEntryPaymentMethodStmt,
@@ -2286,7 +2350,9 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		documentOfStmt:                      q.documentOfStmt,
 		documentsOfStmt:                     q.documentsOfStmt,
 		documentsOfContractStmt:             q.documentsOfContractStmt,
+		emailChoicesOfStmt:                  q.emailChoicesOfStmt,
 		emailTakenStmt:                      q.emailTakenStmt,
+		emailsAfterStmt:                     q.emailsAfterStmt,
 		entriesBeforeStmt:                   q.entriesBeforeStmt,
 		entriesNamedStmt:                    q.entriesNamedStmt,
 		entriesOfTableStmt:                  q.entriesOfTableStmt,
@@ -2300,6 +2366,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		entrySuppliersOfStmt:                q.entrySuppliersOfStmt,
 		entryTablesOfStmt:                   q.entryTablesOfStmt,
 		fileOnAnotherEntryStmt:              q.fileOnAnotherEntryStmt,
+		forgetEmailChoicesStmt:              q.forgetEmailChoicesStmt,
 		hasEntriesWaitingStmt:               q.hasEntriesWaitingStmt,
 		hasUsersStmt:                        q.hasUsersStmt,
 		heldEverywhereStmt:                  q.heldEverywhereStmt,
@@ -2333,6 +2400,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		membersStmt:                         q.membersStmt,
 		methodPaysFromStmt:                  q.methodPaysFromStmt,
 		mobileTakenStmt:                     q.mobileTakenStmt,
+		newestNotificationStmt:              q.newestNotificationStmt,
 		nextEntryNumberStmt:                 q.nextEntryNumberStmt,
 		notificationsAboutStmt:              q.notificationsAboutStmt,
 		notificationsOfStmt:                 q.notificationsOfStmt,
@@ -2357,6 +2425,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		projectWithIDStmt:                   q.projectWithIDStmt,
 		projectsOfUserStmt:                  q.projectsOfUserStmt,
 		projectsOfUserWithRowsStmt:          q.projectsOfUserWithRowsStmt,
+		proveEmailStmt:                      q.proveEmailStmt,
 		publicValuesStmt:                    q.publicValuesStmt,
 		reconciliationBalancesOfStmt:        q.reconciliationBalancesOfStmt,
 		registerNamesStmt:                   q.registerNamesStmt,
@@ -2415,6 +2484,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		setDefaultProjectStmt:               q.setDefaultProjectStmt,
 		setDetailsStmt:                      q.setDetailsStmt,
 		setEmailStmt:                        q.setEmailStmt,
+		setLanguageStmt:                     q.setLanguageStmt,
 		setProjectDescriptionStmt:           q.setProjectDescriptionStmt,
 		setProjectLocationStmt:              q.setProjectLocationStmt,
 		setProjectNameStmt:                  q.setProjectNameStmt,

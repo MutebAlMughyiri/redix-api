@@ -165,7 +165,7 @@ func (c Codes) mail(r *http.Request, asked Asked, template string) {
 	if !users.IsEmail(asked.to) {
 		return
 	}
-	if err := c.sender.Deliver(context.WithoutCancel(r.Context()), asked.to, template, asked.code); err != nil {
+	if err := c.sender.Deliver(context.WithoutCancel(r.Context()), asked.to, template, map[string]string{"CODE": asked.code}); err != nil {
 		c.log.Error("a code was not sent", "error", err)
 	}
 }
@@ -241,6 +241,9 @@ func (c Codes) ConfirmEmail(ctx context.Context, session credentials.Session, ty
 		}
 		changed, err := users.ChangeEmail(ctx, q, user, address, session.DeviceID)
 		if err != nil {
+			return err
+		}
+		if err := q.ProveEmail(ctx, user.ID); err != nil {
 			return err
 		}
 		return history.Write(ctx, q, now, session.UserID, history.Update, users.Change(user, changed))

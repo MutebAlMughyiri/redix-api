@@ -90,10 +90,12 @@ type signInRequest struct {
 // SignIn opens a session on a new device, install's, for whoever holds the address the code for login was sent to, typed (redix-api #190 R1): the
 // rule signIn answers the app with, which the web's sign-in shares (#161 S1). An email no account holds becomes a new account's as the code is
 // typed, never before (R19, D13). Refused codeWrong (400) for a code that is not the latest sent, unused and unexpired with a try left, and for a
-// mobile no account holds.
-func (s Sessions) SignIn(ctx context.Context, login, typed, install string) (Opened, error) {
+// mobile no account holds. language is the one asked in, kept as the person's emails' (redix-api #124 D6); a code to an email proves it, a code
+// to a mobile proves nothing of the email (D11).
+func (s Sessions) SignIn(ctx context.Context, login, typed, install, language string) (Opened, error) {
 	now := moment.Of(s.clock.Now())
-	account, err := accountOf(ctx, s.database.Queries(), strings.TrimSpace(login))
+	login = strings.TrimSpace(login)
+	account, err := accountOf(ctx, s.database.Queries(), login)
 	if err != nil {
 		return Opened{}, err
 	}
@@ -107,23 +109,37 @@ func (s Sessions) SignIn(ctx context.Context, login, typed, install string) (Ope
 		if err := spend(ctx, q, code, now); err != nil {
 			return err
 		}
-		opened, err = s.open(ctx, q, address, install, history.SignIn, now)
+		opened, err = s.open(ctx, q, signedIn{address: address, install: install, by: history.SignIn, language: language, proves: users.IsEmail(login)}, now)
 		return err
 	})
 	return opened, err
 }
 
-// open is a session opened on a new device, install's, for whoever holds address, which a code or Google proved, and recorded as by says.
-func (s Sessions) open(ctx context.Context, q *store.Queries, address, install string, by history.Action, now moment.Moment) (Opened, error) {
-	user, err := holderOf(ctx, q, address, now)
+// signedIn is how a session is opened: for whoever holds address, which a code or Google proved, on install's device, recorded as by says, in
+// language, the person's emails' from then on (redix-api #124 D6); proves when what proved it reached the email itself (D11).
+type signedIn struct {
+	address, install string
+	by               history.Action
+	language         string
+	proves           bool
+}
+
+// open is a session opened on a new device as how says.
+func (s Sessions) open(ctx context.Context, q *store.Queries, how signedIn, now moment.Moment) (Opened, error) {
+	user, err := holderOf(ctx, q, how.address, now)
 	if err != nil {
 		return Opened{}, err
 	}
-	opened := Opened{User: user, Device: store.Device{ID: uuid.Must(uuid.NewV7()), UserID: user.ID, Install: install}}
+	opened := Opened{User: user, Device: store.Device{ID: uuid.Must(uuid.NewV7()), UserID: user.ID, Install: how.install}}
 	opened.RefreshToken = renew(&opened.Device, now, s.idle)
-	return opened, errors.Join(q.AddDevice(ctx, store.AddDeviceParams{ID: opened.Device.ID, UserID: user.ID, RefreshTokenHash: opened.Device.RefreshTokenHash,
-		RefreshExpiresAt: opened.Device.RefreshExpiresAt, LastSeenAt: now, Install: install}),
-		history.Write(ctx, q, now, user.ID, by, history.Change{Table: "Users", RecordID: user.ID}))
+	err = errors.Join(q.AddDevice(ctx, store.AddDeviceParams{ID: opened.Device.ID, UserID: user.ID, RefreshTokenHash: opened.Device.RefreshTokenHash,
+		RefreshExpiresAt: opened.Device.RefreshExpiresAt, LastSeenAt: now, Install: how.install}),
+		q.SetLanguage(ctx, store.SetLanguageParams{Language: how.language, ID: user.ID}),
+		history.Write(ctx, q, now, user.ID, how.by, history.Change{Table: "Users", RecordID: user.ID}))
+	if how.proves {
+		err = errors.Join(err, q.ProveEmail(ctx, user.ID))
+	}
+	return opened, err
 }
 
 // holderOf is the account holding address, made for an email none holds (redix-api #190 R19), or codeWrong for a mobile none holds.
@@ -151,7 +167,7 @@ func (s Sessions) signIn(w http.ResponseWriter, r *http.Request) {
 		problem.Status(w, r, http.StatusBadRequest)
 		return
 	}
-	opened, err := s.SignIn(r.Context(), request.Login, request.Code, request.Install)
+	opened, err := s.SignIn(r.Context(), request.Login, request.Code, request.Install, web.Language(r))
 	s.reply(w, r, opened, err)
 }
 

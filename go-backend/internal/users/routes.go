@@ -24,7 +24,7 @@ type Routes struct {
 	writer   changes.Writer
 }
 
-// Map routes PUT /users/{userId}, PUT /me and GET and PUT /me/daily-notice for a signed-in person; GET /projects/{projectId}/members for whoever reads the project; and the
+// Map routes PUT /users/{userId}, PUT /me, and GET and PUT /me/daily-notice and /me/emails for a signed-in person; GET /projects/{projectId}/members for whoever reads the project; and the
 // project's users routes, each for whoever holds its own permission (redix-api #208 R3).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	u := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
@@ -38,6 +38,11 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", "/me/daily-notice", gate.SignedIn(u.dailyNotice))
 	// Keeps whether the caller is told of the day's withdrawals, and at what time, HH:mm.
 	router.Handle("PUT", "/me/daily-notice", gate.SignedIn(u.setDailyNotice))
+	// Answers which kinds of notification also reach the caller by email, every kind with theirs or its default, and whether their email is
+	// proven (redix-api #124).
+	router.Handle("GET", "/me/emails", gate.SignedIn(u.emailChoices))
+	// Keeps which kinds of notification also reach the caller by email, for the kinds named.
+	router.Handle("PUT", "/me/emails", gate.SignedIn(u.setEmailChoices))
 	// Lists everyone active in the project, by name.
 	router.Handle("GET", "/projects/{projectId:guid}/members", gate.Needs(access.ReadProject, u.members))
 	// Lists everyone in the project, inactive ones last, by name, each with what they hold here.
@@ -108,6 +113,28 @@ func (u Routes) setDailyNotice(w http.ResponseWriter, r *http.Request, caller ac
 		return
 	}
 	if !changes.Answered(w, r, u.writer.Run(r.Context(), uuid.Nil, caller, func(c changes.Change) error { return SetDailyNotice(c, notice) })) {
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// emailChoices answers the caller's email choices (UC-077 R2).
+func (u Routes) emailChoices(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	choices, err := EmailChoicesOf(r.Context(), u.database.Queries(), caller.UserID)
+	web.Reply(w, r, choices, err)
+}
+
+// emailChoicesRequest is the body PUT /me/emails reads: the kinds whose choice changes.
+type emailChoicesRequest struct {
+	Kinds []EmailChoice `json:"kinds"`
+}
+
+// setEmailChoices keeps the caller's email choices; unknownKind (400) for a kind that is not one (UC-077 R2).
+func (u Routes) setEmailChoices(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	var request emailChoicesRequest
+	if !web.Read(w, r, &request) {
+		return
+	}
+	if !changes.Answered(w, r, u.writer.Run(r.Context(), uuid.Nil, caller, func(c changes.Change) error { return SetEmailChoices(c, request.Kinds) })) {
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

@@ -45,7 +45,7 @@ func (s site) googleCallback(w http.ResponseWriter, r *http.Request) {
 		draw(w, r, http.StatusOK, document(p))
 		return
 	}
-	opened, err := s.Sessions.SignInByGoogle(r.Context(), back.Email, installOf(w, r))
+	opened, err := s.Sessions.SignInByGoogle(r.Context(), back.Email, installOf(w, r), p.language)
 	if err != nil {
 		failed(w)
 		return

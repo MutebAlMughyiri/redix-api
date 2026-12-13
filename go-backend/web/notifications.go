@@ -53,12 +53,12 @@ func (s noticesShown) lineOf(notice notifications.View) string {
 }
 
 // noticeTabs are the tabs a notification opens, as the app's _screens choose its screen: an entry sent for approval opens Approvals, a request
-// for permissions Permission requests, a request decided My permissions, a request to join Join requests, a join approved the project's Home,
-// and a day's notice Entries searched as it says (redix-api #121 R2); any other about an entry opens Entries with the entry in the details
+// for permissions Permission requests, a request decided My permissions, a request to join Join requests, a join approved or a welcome the
+// project's Home (redix-api #124), and a day's notice Entries searched as it says (redix-api #121 R2); any other about an entry opens Entries with the entry in the details
 // panel; one about a project itself opens its Home. A rejected join names no project the person may open, so it stays on Notifications.
 var noticeTabs = map[string]string{"entrySubmitted": "approvals", "permissionRequested": "requests", "permissionRequestApproved": "myPermissions",
 	"permissionRequestRejected": "myPermissions", "joinRequested": "joinRequests", "joinRequestApproved": "home", "projectApproved": "home",
-	"projectRejected": "home", "dayWithdrawals": "entries"}
+	"projectRejected": "home", "dayWithdrawals": "entries", "addedToProject": "home"}
 
 // searchedBy is r asking for the search a day's notice opens, the filters shown on it, so the tab it opens lists the entries the notice was told
 // on (UC-076 R5); r as it is for any other notice.

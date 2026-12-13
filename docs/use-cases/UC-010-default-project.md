@@ -42,7 +42,7 @@ Settings › «بريدي» changes the signed-in person's own email (redix-api 
 | Endpoint | Purpose | Answers |
 | --- | --- | --- |
 | `POST /me/email` with `{ email }` | Sends a code of four digits to the new address, in the language of `Accept-Language`, every time it is asked (UC-002); the email stays as it was | `202`; `400` `emailInvalid`; `409` `emailTaken` |
-| `POST /me/email/confirm` with `{ email, code }` | Makes the address the code went to the person's email | `204`; `400` `codeWrong` or `emailInvalid`; `409` `emailTaken` |
+| `POST /me/email/confirm` with `{ email, code }` | Makes the address the code went to the person's email, proven: every notice the person chose is mailed to it (UC-077 R4) | `204`; `400` `codeWrong` or `emailInvalid`; `409` `emailTaken` |
 | `PUT /me` with `{ displayName, mobile }` | Keeps the person's own name and mobile, each empty for none | `204`; `400` `invalidName` or `invalidMobile`; `409` `mobileTaken` |
 
 A session answers `email`, `displayName` and `mobile`, which Settings shows. The codes are kept in `email_codes` (UC-002). The code goes out as the template the instance's setting `Email__Templates__Confirm__ar` or `Email__Templates__Confirm__en` names, `confirm-ar` and `confirm-en` at Resend, as UC-002's mail does (redix-api #191).

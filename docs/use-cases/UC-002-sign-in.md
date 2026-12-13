@@ -46,6 +46,8 @@ Every ask makes a code and mails it, in every environment, however many came bef
 
 ## The mail (redix-api #191)
 
+Each sign-in keeps the language it asked in on the account, the language of the person's notices by email, and a sign-in by an emailed code or by Google proves the address, so every notice they chose reaches it; a sign-in by a mobile proves nothing about the email (UC-077 R4, R5).
+
 A code goes out as one of the mail provider's templates, by the asker's language, Arabic for any other: the one the instance's setting `Email__Templates__SignIn__ar` or `Email__Templates__SignIn__en` names, `sign-in-ar` and `sign-in-en` at Resend, rows of its `config_values`, so a move to another provider changes only those rows (the owner, 11 Dec 2026). REDIX sends the template, the code and its logo, which goes inside the mail as an inline picture the template draws (`cid:redix-logo`), so it shows whatever server answers; the template owns the subject, the words and the look. The code stands alone, large and selectable, which a long press or a double click copies: a mail cannot put anything on the clipboard (the owner, 11 Dec 2026). With no `Email__ResendKey`, as on the owner's PC, the mail is a file in the folder naming its template and the code.
 
 ## Rules and where they live

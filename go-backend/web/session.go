@@ -142,7 +142,7 @@ func (s site) signIn(w http.ResponseWriter, r *http.Request) {
 		failed(w)
 		return
 	}
-	opened, err := s.Sessions.SignIn(r.Context(), loginOf(r), westernDigits(r.PostFormValue("code")), installOf(w, r))
+	opened, err := s.Sessions.SignIn(r.Context(), loginOf(r), westernDigits(r.PostFormValue("code")), installOf(w, r), p.language)
 	if s.signInRefused(w, r, p, err) {
 		return
 	}

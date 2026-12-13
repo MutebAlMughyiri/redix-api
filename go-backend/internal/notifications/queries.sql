@@ -34,3 +34,19 @@ WHERE users.daily_notice_is_on = 1 AND users.daily_notice_minute = sqlc.arg(minu
     AND COALESCE((SELECT time_zone FROM project_time_zones WHERE project_time_zones.project_id = project_permissions.project_id), sqlc.arg(default_zone)) = sqlc.arg(time_zone)
     AND NOT EXISTS (SELECT 1 FROM inactive_members
         WHERE inactive_members.project_id = project_permissions.project_id AND inactive_members.user_id = project_permissions.user_id);
+
+-- name: NewestNotification :one
+-- The newest notification, where the email courier starts, so a restart mails nothing told before it (redix-api #124 G4).
+SELECT id FROM notifications ORDER BY id DESC LIMIT 1;
+
+-- name: EmailsAfter :many
+-- The notifications told after the one named, oldest first, with what their person's email needs: the address, whether a code or Google ever
+-- reached it, the language they last signed in with, and their choice for the kind, 2 where they never chose (redix-api #124 D7, R10). A rejected
+-- request to join names no project, as the bell shows it (redix-api #202 G6).
+SELECT notifications.id AS notification_id, notifications.kind,
+    CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
+    users.email, users.language, users.email_is_proven,
+    CAST(COALESCE((SELECT email_choices.by_email FROM email_choices WHERE email_choices.user_id = users.id AND email_choices.kind = notifications.kind), 2) AS INTEGER) AS chosen
+FROM notifications JOIN users ON users.id = notifications.user_id JOIN projects ON projects.id = notifications.project_id
+WHERE notifications.id > sqlc.arg(after) AND users.email <> ''
+ORDER BY notifications.id;

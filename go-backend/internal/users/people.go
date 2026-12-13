@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/stored"
 	"github.com/google/uuid"
@@ -215,8 +216,9 @@ func (t Ticks) checked(c changes.Change) (Ticks, error) {
 }
 
 // Create adds the person whose email is typed to the change's project, an account made for an email none holds (redix-api #190 D11), holding
-// what is ticked, as create does: the rule both doors call, the app's route and the web's New user (redix-api #173). Refused with invalidRoleName,
-// invalidPermission, unknownTable, New's refusals, or alreadyInProject or adminNotAdded (409); it is the person's id.
+// what is ticked, as create does: the rule both doors call, the app's route and the web's New user (redix-api #173); the person is welcomed, by
+// the bell and by email (redix-api #124 R3). Refused with invalidRoleName, invalidPermission, unknownTable, New's refusals, or alreadyInProject
+// or adminNotAdded (409); it is the person's id.
 func Create(c changes.Change, typed NewPerson) (uuid.UUID, error) {
 	ticks, err := typed.checked(c)
 	if err != nil {
@@ -226,7 +228,10 @@ func Create(c changes.Change, typed NewPerson) (uuid.UUID, error) {
 	if err != nil {
 		return uuid.Nil, err
 	}
-	return userID, join(c, userID, ticks)
+	if err := join(c, userID, ticks); err != nil {
+		return uuid.Nil, err
+	}
+	return userID, notifications.Tell(c.Ctx, c.Q, userID, c.ProjectID, notifications.AddedToProject, c.Now)
 }
 
 // join puts userID in the change's project holding ReadProject and what ticks gives, already checked: the one way into a project, New user's and

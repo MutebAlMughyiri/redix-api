@@ -60,6 +60,9 @@ type Settings struct {
 	// SignInTemplateArabic and the three beside it name the code mails' templates at the mail provider, as rows of the instance's database, so a
 	// move to another provider changes only these (Email__Templates__SignIn__ar, ..., redix-api #191, the owner, 11 Dec 2026).
 	SignInTemplateArabic, SignInTemplateEnglish, ConfirmTemplateArabic, ConfirmTemplateEnglish string
+	// NoticeTemplateArabic and NoticeTemplateEnglish name the template a notification is mailed as (Email__Templates__Notice__ar, ...,
+	// redix-api #124 D4).
+	NoticeTemplateArabic, NoticeTemplateEnglish string
 	// EmailFolder keeps each email instead of sending it where no mail server is named (Email__Folder).
 	EmailFolder string
 	// GoogleClientID and GoogleClientSecret are the instance's Google client, the second way in (redix-api #190 R20); "" where it offers no Google
@@ -148,6 +151,8 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		SignInTemplateEnglish:  get("Email__Templates__SignIn__en", ""),
 		ConfirmTemplateArabic:  get("Email__Templates__Confirm__ar", ""),
 		ConfirmTemplateEnglish: get("Email__Templates__Confirm__en", ""),
+		NoticeTemplateArabic:   get("Email__Templates__Notice__ar", ""),
+		NoticeTemplateEnglish:  get("Email__Templates__Notice__en", ""),
 		EmailFolder:            get("Email__Folder", filepath.Join(data, "Emails")),
 		GoogleClientID:         get("Google__ClientId", ""),
 		GoogleClientSecret:     get("Google__ClientSecret", ""),
@@ -269,4 +274,14 @@ func localData(goos string, lookup func(string) (string, bool)) string {
 		return folder
 	}
 	return filepath.Join(valueOr(lookup, "HOME", "."), ".local", "share")
+}
+
+// WebAddress is the web's address as a person opens it, for a link in an email (redix-api #124 D10): HTTPS on the domain at the port Web__Urls
+// names where there is a domain, as setup.sh prints it, else Web__Urls' first address; "" for no web.
+func (s Settings) WebAddress() string {
+	first, _, _ := strings.Cut(s.WebUrls, ";")
+	if s.Domain == "" || first == "" {
+		return first
+	}
+	return "https://" + s.Domain + ":" + first[strings.LastIndex(first, ":")+1:]
 }
