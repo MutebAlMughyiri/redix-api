@@ -348,6 +348,9 @@ a.share-line:focus-visible, summary.share-line:focus-visible, .share-items a:foc
 .pair { display: flex; gap: 8px; } .pair > * { flex: 1 1 0; min-width: 0; }
 .section-title { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--quiet); } .grid-wrap + .section-title, .empty + .section-title { margin-block-start: 16px; }
 .form-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.form-actions.held { position: sticky; bottom: 0; padding-block: 10px; border-block-start: 1px solid var(--chrome-line); background: var(--content); }
+input[type="file"].drop { box-sizing: border-box; width: 100%; padding: 18px 12px; border: 1px dashed var(--outline); border-radius: 6px; color: var(--quiet); cursor: pointer; }
+input[type="file"].drop:hover:not(:disabled), input[type="file"].drop:focus-visible { border-color: var(--accent); }
 .quick-add { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 10px 16px; margin: 0; padding: 10px 12px;
   border: 1px solid var(--chrome-line); border-radius: 6px; }
 .quick-add legend { padding-inline: 4px; color: var(--quiet); font-size: 12px; }

@@ -17,9 +17,11 @@ import (
 
 // addEntry is Add entry as the app's screen asks it (UC-022, redix-api #166, #193 D7): the table, then every column of the set in its order, in
 // one column (findings row 518), the file among them where its column stands, gray for whoever may not attach invoices (#175 D3, #208 R1); then
-// Save draft and Send. Changing the table, the method or the supplier search draws the form again with what was typed, the file field kept by
-// htmx's hx-preserve, so a file chosen stays chosen. hx-preserve sits on the field's holder, whose id has no dot: htmx 2.0.11 finds a kept
-// element again by "#" and its id, which a dot turns into a class, and the redraw stopped half done in Chrome (findings row 518).
+// Save draft and Send, held at the bottom of the tab while a long form scrolls; the file field is a zone a file can be dropped on, as the
+// browser takes it with no script, its hint naming the two limits (redix-api #218 P2, P3). Changing the table, the method or the supplier
+// search draws the form again with what was typed, the file field kept by htmx's hx-preserve, so a file chosen stays chosen. hx-preserve sits
+// on the field's holder, whose id has no dot: htmx 2.0.11 finds a kept element again by "#" and its id, which a dot turns into a class, and the
+// redraw stopped half done in Chrome (findings row 518).
 templ addEntry(p page, form entryForm) {
 	<div class="view-head">
 		<h2 id="addEntry.title">{ p.words.Of(form.title()) }</h2>
@@ -57,7 +59,7 @@ templ addEntry(p page, form entryForm) {
 			if form.said.refusal != "" {
 				<p id="addEntry.message" class="refusal" role="alert">{ p.words.Of(form.said.refusal) }</p>
 			}
-			<div class="form-actions">
+			<div class="form-actions held">
 				<button id="addEntry.draft" class="quiet-button" type="submit" name="submit" value="draft" formnovalidate>{ p.words.Of("expenses.saveDraft") }</button>
 				<button id="addEntry.send" class="primary small" type="submit" name="submit" value="send">{ p.words.Of("expenses.send") }</button>
 			</div>
@@ -84,8 +86,9 @@ templ entryField(p page, form entryForm, column structure.Column) {
 			<div class="field">
 				@entryLabel("addEntry.file", column)
 				<div id="addEntryChosenFile" hx-preserve="true">
-					<input id="addEntry.file" name="file" type="file" accept="image/jpeg,image/png,application/pdf" { gray(p.lacking(access.AttachInvoices))... }/>
+					<input id="addEntry.file" class="drop" name="file" type="file" accept="image/jpeg,image/png,application/pdf" { gray(p.lacking(access.AttachInvoices))... }/>
 				</div>
+				<small id="addEntry.fileLimits" class="hint">{ p.words.Of("attachments.fileLimits", megabytes(form.limits.Picture), megabytes(form.limits.Any)) }</small>
 				if form.file.ID != uuid.Nil {
 					<input type="hidden" name="attachment" value={ form.file.ID.String() }/>
 					<small id="addEntry.fileKept" class="hint">{ form.file.FileName }</small>
