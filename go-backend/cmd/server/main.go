@@ -182,11 +182,12 @@ func serve(ctx context.Context, logger *slog.Logger, settings environment.Settin
 	return serveAll(ctx, servers, func(door *http.Server) error { return door.ListenAndServeTLS("", "") })
 }
 
-// newServer serves handler at address: a request's headers arrive within 10 seconds, and a connection left open between requests closes after two
-// idle minutes, so idle connections never pile up on the small server (findings row 520). A body has no deadline: a phone on a slow network may
-// take minutes to send a file of requestSize.
+// newServer serves handler at address: a request's headers arrive within 10 seconds, the whole request within 5 minutes and its answer within 5
+// more, and a connection left open between requests closes after two idle minutes, so no connection holds the small server for good (findings
+// rows 520, 549). Five minutes carry a file of requestSize, 30 MB, at 0.8 Mbit/s, and an invoice's picture, 1 MB, at 30 kbit/s.
 func newServer(address string, handler http.Handler) *http.Server {
-	return &http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	return &http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 5 * time.Minute, WriteTimeout: 5 * time.Minute,
+		IdleTimeout: 2 * time.Minute}
 }
 
 // serveAll runs every one of servers with listen until ctx ends, or until one stops with an error, which stops the others and is answered.
