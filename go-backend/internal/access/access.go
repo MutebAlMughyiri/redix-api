@@ -26,26 +26,17 @@ type Permission string
 // The permissions, as the database keeps their names.
 const (
 	ApproveProjects           Permission = "ApproveProjects"
-	ManageUsers               Permission = "ManageUsers"
 	ReadProject               Permission = "ReadProject"
-	SeeAllCapital             Permission = "SeeAllCapital"
-	SeeChosenCapital          Permission = "SeeChosenCapital"
-	ManageProject             Permission = "ManageProject"
-	ManageStructure           Permission = "ManageStructure"
-	ManageSettings            Permission = "ManageSettings"
 	AddSupplier               Permission = "AddSupplier"
 	ChargeAnyAccount          Permission = "ChargeAnyAccount"
 	RecordEntries             Permission = "RecordEntries"
 	ManageAnyEntry            Permission = "ManageAnyEntry"
 	DeleteEntries             Permission = "DeleteEntries"
 	RemoveApprovedEntries     Permission = "RemoveApprovedEntries"
-	AttachFiles               Permission = "AttachFiles"
 	ApproveEntries            Permission = "ApproveEntries"
-	MoveMoney                 Permission = "MoveMoney"
 	SeeReports                Permission = "SeeReports"
 	GenerateReports           Permission = "GenerateReports"
 	SeeProjectHistory         Permission = "SeeProjectHistory"
-	ManageProjectFiles        Permission = "ManageProjectFiles"
 	SeeSummary                Permission = "SeeSummary"
 	SeeOthersEntries          Permission = "SeeOthersEntries"
 	RecordRevenue             Permission = "RecordRevenue"
@@ -126,31 +117,22 @@ const (
 	RetrieveProject           Permission = "RetrieveProject"
 )
 
-// All is every permission in the order of its number, which History keeps as its place here: a new one goes last (SeeProjectHistory,
-// UC-069; ManageProjectFiles, redix-api #130), and a retired one keeps its place, so a line given or taken before still names it. A list of
-// them is ordered so.
-var All = []Permission{ApproveProjects, ManageUsers, ReadProject, SeeAllCapital, SeeChosenCapital, ManageProject, ManageStructure, ManageSettings, AddSupplier,
-	ChargeAnyAccount, RecordEntries, ManageAnyEntry, DeleteEntries, RemoveApprovedEntries, AttachFiles, ApproveEntries, MoveMoney, SeeReports, GenerateReports,
-	SeeProjectHistory, ManageProjectFiles, SeeSummary, SeeOthersEntries, RecordRevenue, SendEntries, DescribeEntries, AttachInvoices, RestoreEntries,
-	SeeApprovals, RejectEntries, SeeApprovalHistory, SeeAccounts, SeeAccountHistory, AddAccounts, EditAccounts, DisableAccounts, DeleteAccounts,
-	TransferMoney, ReconcileAccounts, SeeSuppliers, EditSuppliers, DisableSuppliers, ApproveSuppliers, SeeContracts, AddContracts, EditContracts,
-	DisableContracts, AttachContractDocuments, SeeExpenses, SeeRevenue, SeeItemReports, SeeContractReports, DownloadReports, SeeVat,
-	DownloadVatStatement, SeeUsers, AddUsers, EditUsers, GrantPermissions, TickTables, NameRoles, DisableUsers, SeePermissionRequests,
-	ApprovePermissionRequests, RejectPermissionRequests, SeeJoinRequests, ApproveJoinRequests, RejectJoinRequests, SeeStructure, AddCategories,
-	EditCategories, DisableCategories, DeleteCategories, AddItems, EditItems, DisableItems, AddTables, EditTables, DeleteTables, AddColumns,
-	EditColumns, DeleteColumns, SeePaymentMethods, AddPaymentMethods, EditPaymentMethods, DisablePaymentMethods, DeletePaymentMethods, EditProject,
-	AddUnits, EditUnits, DeleteUnits, CloseProject, SeeDocuments, AddDocuments, DeleteDocuments, ExportProjectFile, ImportProjectFile, ArchiveProject,
-	RetrieveProject}
+// All is every permission, in the order a list of them is shown: a new one goes last.
+var All = []Permission{ApproveProjects, ReadProject, AddSupplier, ChargeAnyAccount, RecordEntries, ManageAnyEntry, DeleteEntries,
+	RemoveApprovedEntries, ApproveEntries, SeeReports, GenerateReports, SeeProjectHistory, SeeSummary, SeeOthersEntries, RecordRevenue, SendEntries,
+	DescribeEntries, AttachInvoices, RestoreEntries, SeeApprovals, RejectEntries, SeeApprovalHistory, SeeAccounts, SeeAccountHistory, AddAccounts,
+	EditAccounts, DisableAccounts, DeleteAccounts, TransferMoney, ReconcileAccounts, SeeSuppliers, EditSuppliers, DisableSuppliers, ApproveSuppliers,
+	SeeContracts, AddContracts, EditContracts, DisableContracts, AttachContractDocuments, SeeExpenses, SeeRevenue, SeeItemReports, SeeContractReports,
+	DownloadReports, SeeVat, DownloadVatStatement, SeeUsers, AddUsers, EditUsers, GrantPermissions, TickTables, NameRoles, DisableUsers,
+	SeePermissionRequests, ApprovePermissionRequests, RejectPermissionRequests, SeeJoinRequests, ApproveJoinRequests, RejectJoinRequests, SeeStructure,
+	AddCategories, EditCategories, DisableCategories, DeleteCategories, AddItems, EditItems, DisableItems, AddTables, EditTables, DeleteTables,
+	AddColumns, EditColumns, DeleteColumns, SeePaymentMethods, AddPaymentMethods, EditPaymentMethods, DisablePaymentMethods, DeletePaymentMethods,
+	EditProject, AddUnits, EditUnits, DeleteUnits, CloseProject, SeeDocuments, AddDocuments, DeleteDocuments, ExportProjectFile, ImportProjectFile,
+	ArchiveProject, RetrieveProject}
 
 // EveryMember is what the form adding a person to a project ticks, and the one thing ticking asks nothing more than adding: the seven features
 // every member reached before each had its own permission (redix-api #208 R5, Q3).
 var EveryMember = []Permission{SeeSummary, SeeOthersEntries, SeeAccounts, SeeAccountHistory, SeeSuppliers, SeeContracts, SeeDocuments}
-
-// retired are the permissions History may still name but nobody holds and no route takes: SeeAllCapital and SeeChosenCapital, a partner being
-// a table each person sees when it is ticked for them (the owner, 24 Nov 2026, redix-api #184 D1), and the seven a broad permission was, each
-// action now having its own (the owner, 9 Dec 2026, redix-api #208 R3).
-var retired = []Permission{SeeAllCapital, SeeChosenCapital, ManageUsers, ManageProject, ManageStructure, ManageSettings, AttachFiles, MoveMoney,
-	ManageProjectFiles}
 
 // Group is a heading the ticks list a project's permissions under, its word permissions.group.<Name>, with its permissions in the order they
 // are ticked: the feature they open (redix-api #208 R7).
@@ -184,24 +166,24 @@ var Groups = []Group{
 	{"projectFiles", []Permission{ExportProjectFile, ImportProjectFile, ArchiveProject, RetrieveProject}},
 }
 
-// Number is the permission's place in All, as History keeps it.
+// Number is the permission's place in All, the order a list of them is shown in.
 func (p Permission) Number() int { return slices.Index(All, p) }
 
 // InAProject says whether p is ticked in a project: every permission but approving projects, which someone holds everywhere or not at all
-// (BR-29, findings row 362), and a retired one (#184).
-func (p Permission) InAProject() bool { return p != ApproveProjects && !slices.Contains(retired, p) }
+// (BR-29, findings row 362).
+func (p Permission) InAProject() bool { return p != ApproveProjects }
 
-// Named is the permission name names, whatever its case; none for a retired one (#184).
+// Named is the permission name names, whatever its case; none for a name no permission has, a retired one's too (#184, findings row 551).
 func Named(name string) (Permission, bool) {
 	for _, permission := range All {
-		if strings.EqualFold(string(permission), name) && !slices.Contains(retired, permission) {
+		if strings.EqualFold(string(permission), name) {
 			return permission, true
 		}
 	}
 	return "", false
 }
 
-// UnmarshalJSON reads a permission by its name, whatever its case, as the app sends it; any other name, a retired one too, is refused, so the body
+// UnmarshalJSON reads a permission by its name, whatever its case, as the app sends it; any other name, a retired one's too, is refused, so the body
 // naming it is not read (400 badRequest).
 func (p *Permission) UnmarshalJSON(data []byte) error {
 	var name string

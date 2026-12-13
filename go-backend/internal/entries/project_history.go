@@ -270,10 +270,7 @@ func periodicReport(d *described, record values, _ knowledge) {
 }
 
 func permission(d *described, record values, known knowledge) {
-	if number := record.whole("Permission"); number >= 0 && number < int64(len(access.All)) {
-		d.name = web.Camel(string(access.All[number]))
-	}
-	d.about = known.people[record.id("UserId")]
+	d.name, d.about = web.Camel(record.text("Permission")), known.people[record.id("UserId")]
 }
 
 func person(d *described, record values, known knowledge) { d.name = known.people[record.id("UserId")] }

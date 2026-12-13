@@ -229,31 +229,22 @@ An entry's «نوع الحركة», kept as chosen (redix-api #211 D8).
 
 ### Not a lookup table yet: Permission
 
-`project_permissions.permission` and `system_permissions.permission` store a permission by name, which a CHECK holds to the names below; `project_permissions` was rebuilt by migrations 00008, 00009 and 00060 when `SeeProjectHistory`, `ManageProjectFiles` and the 78 of redix-api #208 joined, since SQLite cannot change a CHECK in place. In Go, `access.All` holds them, a new one last, since History keeps a permission as its place there. They have no lookup table, because redix-api #120 replaces them with a true/false column per permission. Their names:
+`project_permissions.permission` and `system_permissions.permission` store a permission by name, which a CHECK holds to the names below; `project_permissions` was rebuilt by migrations 00008, 00009 and 00060 when `SeeProjectHistory`, `ManageProjectFiles` and the 78 of redix-api #208 joined, since SQLite cannot change a CHECK in place. In Go, `access.All` holds them, in the order a list of them is shown, a new one last. History keeps a permission given or taken by its name, as these columns do, so a line still reads after its permission is retired; migration 00076 rewrote the lines that kept a number, its place in `access.All` then (findings row 551). They have no lookup table, because redix-api #120 replaces them with a true/false column per permission. Their names:
 
 | Name | Meaning |
 | --- | --- |
 | ApproveProjects | Sees the registered projects, and approves or rejects them (BR-29, BR-34). |
-| ManageUsers | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders the Users and Requests groups; kept in the enum only for the History lines that name it, and no row holds it. |
 | ReadProject | Being in one project: its name, More info, the pickers Add entry reads, asking for permissions; each screen besides needs its own see permission (BR-31, redix-api #208 R3). |
-| SeeAllCapital | Retired 24 Nov 2026 (redix-api #184 D1): kept in the enum only for the History lines that name it; no row holds it. |
-| SeeChosenCapital | Retired 24 Nov 2026 (redix-api #184 D1), as SeeAllCapital. |
-| ManageProject | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders `EditProject`, `AddUnits`, `EditUnits`, `DeleteUnits`, `CloseProject`, `DeleteDocuments`, and with `AttachFiles` `AddDocuments`; kept in the enum only for the History lines that name it, and no row holds it. |
-| ManageStructure | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders the Structure group; kept in the enum only for the History lines that name it, and no row holds it. |
-| ManageSettings | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders the accounts, suppliers, contracts and payment methods permissions that change them; kept in the enum only for the History lines that name it, and no row holds it. |
 | AddSupplier | Adds a supplier to one project's register; without `ApproveSuppliers` it waits for approval (FR-44, BR-30, redix-api #208). |
 | ChargeAnyAccount | Spends from any active account of one project; without it, only from those the user holds (BRS open question 4). The entry use cases refuse the rest. |
 | RecordEntries | Records a purchase or a contractor payment in one project's ledger (FR-08, FR-12). |
 | ManageAnyEntry | Changes, sends again and deletes an entry someone else sent in one project, before approval; without it, only one's own (UC-028). Never someone else's draft (BR-42). |
 | DeleteEntries | Deletes an entry of one project that is not approved: one's own draft or rejected entry, or with `manage_any_entry` anyone's sent entry or one waiting (UC-033, BR-42). |
 | RemoveApprovedEntries | Removes an approved entry of one project softly (redix-api #119): it leaves every list and figure as if never approved, and stays in the database with its history. |
-| AttachFiles | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders `AttachInvoices`, `AttachContractDocuments` and `AddDocuments`, each beside the permission it was held with; kept in the enum only for the History lines that name it, and no row holds it. |
 | ApproveEntries | Approves one entry waiting in one project, or the selected ones; the list, rejecting and the history each need their own (FR-18, redix-api #208 R3). |
-| MoveMoney | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders `RecordRevenue`, `TransferMoney` and `ReconcileAccounts`; kept in the enum only for the History lines that name it, and no row holds it. |
 | SeeReports | «يرى التقارير الدورية»: opens one project's Reports screen, its periodic reports, whichever tables the person sees (findings row 498); the other reports each need their own (redix-api #131, #208 R3). |
 | GenerateReports | «إصدار التقارير الدورية»: issues one project's next periodic report; the files need `DownloadReports` (redix-api #131, #208 R3). |
 | SeeProjectHistory | «يرى سجل المشروع»: reads one project's history, every action in it, each line only for whoever may see its record (UC-069). |
-| ManageProjectFiles | Retired 9 Dec 2026 (redix-api #208 R4): migration 00060 gave its holders the Project files group; kept in the enum only for the History lines that name it, and no row holds it. |
 | SeeSummary | The home summary's figures: surplus, completion, the balances' difference, totals by category (redix-api #208 R3). |
 | SeeOthersEntries | Others' entries in the entries list and Latest entries, of the tables one sees; one's own always show (redix-api #208 R3). |
 | RecordRevenue | Record and change one's own revenue entry (redix-api #208 R3). |

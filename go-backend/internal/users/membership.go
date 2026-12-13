@@ -44,9 +44,9 @@ func removePermission(c changes.Change, row store.ProjectPermission) error {
 	return record(c, history.RemoveProject, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: row.ProjectID, Before: permissionFields(row)})
 }
 
+// permissionFields is what History keeps of a permission given or taken: the permission by its name, as the database keeps it (findings row 551).
 func permissionFields(row store.ProjectPermission) map[string]any {
-	permission, _ := access.Named(row.Permission)
-	return map[string]any{"ProjectId": row.ProjectID, "UserId": row.UserID, "Permission": permission.Number()}
+	return map[string]any{"ProjectId": row.ProjectID, "UserId": row.UserID, "Permission": row.Permission}
 }
 
 // give ticks given unless held already.
