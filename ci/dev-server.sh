@@ -1,6 +1,7 @@
 #!/bin/bash
 # Starts this checkout's Go server as every CI tests it (redix-api-automation, redix-web-automation, redix-app's Patrol): Dev, a fresh database, the admin in
-# REDIX_ADMIN_EMAIL, the emails it would send kept in REDIX_EMAIL_FOLDER, where the tests read the codes; its API on 5010 and its web on 5020. Never qa.
+# REDIX_ADMIN_EMAIL, the emails it would send kept in REDIX_EMAIL_FOLDER, where the tests read the codes, its files in REDIX_ATTACHMENTS_FOLDER, where
+# a case sees what stays on disk; its API on 5010 and its web on 5020. Never qa.
 # $1 switches on the ways beside the email a mobile's code goes by - telegram, whatsApp, both or none (redix-api #215 D11) - with
 # made-up settings pointed at the stand-ins the channel cases start on 5031 and 5032, never a real bot, as the PC's dev-api.ps1 -Channels does.
 # The rest of the arguments, a command, then run with those settings too, since the channel cases read them as the server does; run again, it stops
@@ -18,8 +19,10 @@ rm -f "$RUNNER_TEMP"/RedixDev.db*
 typst="$RUNNER_TEMP/typst-x86_64-unknown-linux-musl/typst"
 [ -x "$typst" ] || curl -sSfL https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz | tar -xJ -C "$RUNNER_TEMP"
 [ -x "$server" ] || (cd "$backend" && GOEXPERIMENT=jsonv2 go build -o "$server" ./cmd/server)
-mkdir -p "$REDIX_EMAIL_FOLDER"
+export REDIX_ATTACHMENTS_FOLDER="$RUNNER_TEMP/attachments"
+mkdir -p "$REDIX_EMAIL_FOLDER" "$REDIX_ATTACHMENTS_FOLDER"
 export REDIX_Environment=Dev REDIX_Admin__Email="$REDIX_ADMIN_EMAIL" REDIX_Email__Folder="$REDIX_EMAIL_FOLDER" REDIX_Typst__Path="$typst"
+export REDIX_Attachments__Folder="$REDIX_ATTACHMENTS_FOLDER"
 export REDIX_Jwt__SigningKey="$(openssl rand -base64 64 | tr -d '\n')" REDIX_Database__Path="$RUNNER_TEMP/RedixDev.db"
 # A made-up Google client, so this instance offers Google sign-in as qa and prod do and the cases of redix-api #188 R1 and R7 run; no case goes on to
 # Google's own page, which would refuse it.
