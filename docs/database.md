@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00062, the last to change a table being 00062, codes sent without limits, 11 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00084, the last to change a table being 00084, the day's withdrawals notice, 14 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -406,12 +406,13 @@ Everyone who signs in to REDIX.
 | mobile | TEXT (at most 20) | not null |  |  |
 | created_at | TEXT (a UTC moment) | not null |  |  |
 | email | TEXT | not null |  |  |
+| telegram_chat | INTEGER (0 while none is linked) | not null |  |  |
 | daily_notice_is_on | INTEGER (0 or 1, 1 by default) | not null |  |  |
 | daily_notice_minute | INTEGER (0 to 1439, 0 by default) | not null |  |  |
 
 Unique: the key; `email`; `mobile` where `mobile<>''`.
 
-`daily_notice_is_on` and `daily_notice_minute` say whether the person is told of the day's withdrawals and at which minute of the day, in each project's zone (redix-api #121).
+`telegram_chat` is the person's Telegram chat, where a sign-in code for their mobile is sent (redix-api #215). `daily_notice_is_on` and `daily_notice_minute` say whether the person is told of the day's withdrawals and at which minute of the day, in each project's zone (redix-api #121).
 
 ### devices
 
