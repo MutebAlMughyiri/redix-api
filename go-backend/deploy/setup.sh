@@ -80,6 +80,9 @@ for instance in "${updated[@]}"; do
     [[ -n $(setting "$instance" "$key") ]] || stop "$key is not set for $instance: name it in a filled $instance.env beside deploy/ (deploy/$instance.env.example)"
   done
 done
+# Telegram hands a bot's messages to one reader, so one instance at a time holds the bot's token (redix-api #215 R20, G7).
+for instance in "${instances[@]}"; do setting "$instance" REDIX_Telegram__Token; done | grep . | sort | uniq -d | grep -q . &&
+  stop "two instances hold one Telegram bot's token, and Telegram answers one of them only: keep it in one instance's settings (redix-api #215 G7)"
 [[ -n $(setting prod REDIX_Certificates__Proves) ]] || stop "REDIX_Certificates__Proves is not set for prod: production's port 80 proves qa's and dev's names"
 # Production's name, which this server's reverse DNS gives (step 10).
 domain=$(setting prod REDIX_Domain)

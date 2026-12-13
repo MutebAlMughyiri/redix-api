@@ -1,16 +1,16 @@
 [Documentation](../README.md) › UC-002
 
-# UC-002: Sign in with a code sent to the email
+# UC-002: Sign in with a code sent to the email, Telegram or WhatsApp
 
-**What it is for:** opening a session, so the app can act for a user, with a code sent to their email, or, the second way, with the Google account that holds it, for a day the mail is down (redix-api #190 R1, R20); and renewing it while they keep working.
+**What it is for:** opening a session, so the app can act for a user, with a code sent to their email, to their mobile's Telegram or back in its WhatsApp chat where the instance has them (redix-api #215), or, the second way, with the Google account that holds it, for a day the mail is down (redix-api #190 R1, R20); and renewing it while they keep working.
 **Who uses it:** everyone. An email no account holds gets an account as its code is typed, or as Google proves it (R19, R20). The first user, the admin (BR-29), is made from the email the settings name (D2).
-**Issue:** redix-api #21, and #190 "Sign in by a code sent to the email, Google the second way: every account gets an email and a mobile first, then the password goes"; the app side is redix-app #23. The Google sign-in is #188. The password, the username, the forgotten and the changed password (#91, #113, #127) went with #190 (R3).
+**Issue:** redix-api #21, and #190 "Sign in by a code sent to the email, Google the second way: every account gets an email and a mobile first, then the password goes"; the app side is redix-app #23. The Google sign-in is #188; Telegram and WhatsApp are #215 "Sign in by mobile with the code on Telegram or WhatsApp, each switched on in configuration, free only". The password, the username, the forgotten and the changed password (#91, #113, #127) went with #190 (R3).
 
 ## Endpoints
 
 | Endpoint | Purpose | Answers |
 | --- | --- | --- |
-| `POST /auth/email-code` | `{ login }`: an email, or a mobile an account holds; sends a code of four digits to the account's email, or to the email typed, in the language of `Accept-Language`, once the answer has left, every time it is asked (R6, R16) | `202` whoever the login names; `400` `invalidLogin` |
+| `POST /auth/email-code` | `{ login }`: an email, or a mobile an account holds; sends a code of four digits to the account's email, or to the email typed, or a mobile's to its Telegram where the instance has its bot (#215), in the language of `Accept-Language`, once the answer has left, every time it is asked (R6, R16) | `202` whoever the login names; `400` `invalidLogin` |
 | `POST /auth/email-code/finish` | `{ login, install, code }`: opens a session on a new device, for the account holding the address the code went to, made now for an email none holds (R19) | `200` a session; `400` `codeWrong` |
 | `GET /auth/google/start` | `?app=&challenge=&language=`, opened by the app in the phone's browser: the app's id, the S256 challenge of a verifier only the app holds, and its language; on to Google's page (redix-api #188) | `303` to Google; `400` for an app that is not REDIX or no S256 challenge; `404` where the instance offers no Google sign-in |
 | `GET /auth/google/callback` | Google's return for the app: a page that sends the browser on to the app's own link, `<app id>:/google-signed-in?code=`, or with no code when the sign-in did not finish | `200` the page |
@@ -58,7 +58,7 @@ A code goes out as one of the mail provider's templates, by the asker's language
 | A code serves once even when requests carry it at the same moment: spending it marks only an unspent code, and a request that finds it spent answers as a wrong code (findings row 426) | `auth.spend`, the `SpendCode` query | `SignInWithACodeSentToTheEmailTest.aCodeServesOnceEvenWhenRequestsCarryItAtTheSameMoment` |
 | Asking never says whether an account holds the login: each is answered 202, before the code is mailed, so how long it takes says nothing either (R6) | `auth.Codes.askToSignIn`, `auth.Codes.Ask` | `SignInWithACodeSentToTheEmailTest.anUnknownEmailGetsTheSameAnswerAsAKnownOne`, `SignInWithACodeSentToTheEmailTest.theAnswerLeavesBeforeTheCodeIsSentSoHowLongItTakesSaysNothing` |
 | Only an email or a mobile asks for a code (R16) | `auth.Codes.Ask`, `users.IsEmail`, `users.IsMobile` | `SignInWithACodeSentToTheEmailTest.onlyAnEmailOrAMobileAsksForACode` |
-| A mobile signs in once its account keeps it, and its code goes to the account's email; one no account holds gets no code and makes no account (R16, R17) | `auth.addressOf`, `auth.holderOf` | `SignInWithACodeSentToTheEmailTest.aMobileSignsInOnceItsAccountKeepsItAndItsCodeGoesToTheEmail`, `SignInWithACodeSentToTheEmailTest.aMobileNoAccountHoldsGetsNoCodeAndMakesNoAccount` |
+| A mobile signs in once its account keeps it, and its code goes to the account's email where the instance has no Telegram bot; one no account holds gets no code and makes no account (R16, R17, #215 R17) | `auth.accountOf`, `auth.holderOf` | `SignInWithACodeSentToTheEmailTest.aMobileSignsInOnceItsAccountKeepsItAndItsCodeGoesToTheEmail`, `SignInWithACodeSentToTheEmailTest.aMobileNoAccountHoldsGetsNoCodeAndMakesNoAccount` |
 | An email no account holds becomes one as its code is typed, never before, holding no project (R19, D13) | `auth.holderOf`, `users.New` | `SignInWithACodeSentToTheEmailTest.anEmailNoAccountHoldsBecomesOneAsItsCodeIsTypedAndNeverBefore`, `SignInWithACodeSentToTheEmailTest.askingForACodeMakesNoAccountSoThePersonAddedByThatEmailLaterTakesTheNameTypedForThem` |
 | Google's page opens in the browser, so a phone needs no Google services, and REDIX's server trades Google's code for the email itself, with its secret and a PKCE verifier, for the state it began with (redix-api #188 R1, R2, R3, R5) | `auth.Google.Begin`, `auth.Google.Return`, `web.GoogleForTheApp`, the web's `googleStart` and `googleCallback` | `SignInWithACodeSentToTheEmailTest.googlesReturnThatNoStartBeganHasNowhereToGoAndOpensNothing` |
 | Google's email opens the account holding it, in any case of its letters, or makes it, as a typed code does; an email Google has not verified opens nothing (#190 R20, #188 R4) | `auth.holderOf`, `auth.Google.emailOf` | - |
@@ -78,6 +78,31 @@ A code goes out as one of the mail provider's templates, by the asker's language
 | The first user is the admin, made on an empty database from the email the settings name, who signs in as anyone does (BR-29, D2) | `auth.SeedAdmin`, as the server starts | `SignInWithACodeSentToTheEmailTest.theFirstUserIsTheAdminFromConfigurationWhoApprovesProjects` |
 | Whoever lost their mailbox gets back in through whoever manages their users, who changes their email (R7) | `users.EditDetails` (UC-007) | `ManageUsersTest.theManagerChangesAPersonsEmailOrKeepsIt`, `ManageUsersTest.theManagerChangingAPersonsEmailSendsTheNextCodeThereAndTheOneBeforeOpensNothingOfTheirs`, `ManageUsersTest.theManagerCannotGiveAnEmailAnotherAccountHoldsNorOneNotWellFormed` |
 
+## By Telegram and WhatsApp (redix-api #215)
+
+A mobile's code also goes where it is free, by an app that proved the person holds the number: REDIX's own Telegram bot, and back in a WhatsApp chat the person writes to REDIX's number from (R1, R2, R5, R14). Each is on in an instance whose settings name it, as Google is: Telegram with `Telegram__Token` and `Telegram__Bot`, WhatsApp with `WhatsApp__Token`, `WhatsApp__PhoneNumberId`, `WhatsApp__Number`, `WhatsApp__AppSecret` and `WhatsApp__VerifyToken` (R3, D3). With both on, the person chooses; with one, it goes that way with nothing to choose; with neither, a mobile's code goes to its account's email as before (R4, R17).
+
+- **Telegram:** the first time, the person opens REDIX's bot, taps Start, then Telegram's own Share my number; the bot links that chat to the account holding the number. From then on, a mobile's asked code arrives there. The server reads the bot's messages by long polling, so it needs no open port, and one instance at a time holds the bot (D5, R20).
+- **WhatsApp:** nothing is asked. The person taps Open WhatsApp and Send, and REDIX replies with a new code to the number that wrote, which costs nothing because they wrote first (D2). Meta posts each message to the web door, signed with the app's secret (R13, D6).
+
+| Endpoint | Purpose | Answers |
+| --- | --- | --- |
+| `GET /auth/telegram` | On to the instance's bot, `t.me/<Telegram__Bot>` (D13) | `302`; `404` where Telegram is off |
+| `GET /auth/whatsapp` | `?language=`: on to a chat with the instance's number, `signIn.whatsAppMessage` written in `en` or, for any other, `ar` (D13) | `302`; `404` where WhatsApp is off |
+
+| Rule | Enforced by | Proved by |
+| --- | --- | --- |
+| Each way is on where its settings are set, and `GET /config` says so as `telegramSignIn` and `whatsAppSignIn` (#215 R3, D3) | `auth.Telegram.Ready`, `auth.WhatsApp.Ready`, `server.fixedLimits` | `ChannelsTest.configSaysWhichWaysAreOn` |
+| A mobile's asked code goes to its account's Telegram chat where the instance has its bot, else to its account's email; WhatsApp asks for nothing, since the message brings the code back (#215 R1, R4, R17) | `auth.Codes.Ask` | `SignInByTelegramTest.aLinkedMobileGetsItsCodeInTelegramInTheLanguageItWasAskedIn`, `ChannelsTest.withoutTelegramAMobilesCodeGoesToItsAccountsEmail` |
+| A mobile not linked yet is sent nothing, not even an email, and answers as any other does (#215 G1, R18) | `auth.Telegram.sendCode` | `SignInByTelegramTest.aMobileNotLinkedYetIsSentNothingNotEvenAnEmail`, `SignInByTelegramTest.anUnknownMobileGetsTheSameAnswerAsALinkedOne` |
+| The bot links only a number its sender shares as their own; someone else's contact, or a number no account holds, links nothing; it answers in the sender's Telegram language (#215 R14, D7, D9) | `auth.Telegram.replyTo`, the `LinkTelegram` query | `SignInByTelegramTest.theBotAsksForTheNumberWithTelegramsOwnButtonInTheSendersLanguage`, `SignInByTelegramTest.aNumberSharedThatIsNotTheSharersOwnLinksNothing`, `SignInByTelegramTest.aNumberNoAccountHoldsLinksNothing` |
+| Changing a mobile ends its Telegram link; saving the same one keeps it (#215 R16) | the `SetDetails` query | `SignInByTelegramTest.changingTheMobileEndsTheTelegramLinkAndKeepingItKeepsTheLink` |
+| A mobile is kept in its international form; `05XXXXXXXX` is `+9665XXXXXXXX`, any other form as typed (#215 R15, D12) | `users.MobileOf` | `SignInByTelegramTest.aLocalAndAnInternationalNumberAreOneMobile` |
+| A message Meta signed from a number an account holds gets a new code back, Arabic then English; a number no account holds gets `signIn.noAccountForNumber` and no code; an unsigned post answers `401` (#215 R2, R13, G3, G5, D9) | `auth.Codes.ReceiveWhatsApp`, `auth.WhatsApp.signed` | `SignInByWhatsAppTest.aMessageFromTheMobileGetsItsCodeBackInArabicAndEnglish`, `SignInByWhatsAppTest.aMessageWithoutMetasSignatureGetsNoCode`, `SignInByWhatsAppTest.aNumberNoAccountHoldsGetsNoCode` |
+| A Telegram or WhatsApp code keeps the email code's rules: four digits, once, 5 tries in 2 minutes, a new one ends the one before (#215 R8) | `auth.Codes.make`, `auth.Codes.check` | `SignInByTelegramTest.aTelegramCodeWorksOnceAndANewOneEndsTheOneBefore`, `SignInByWhatsAppTest.aWhatsAppCodeWorksOnceAndANewMessageEndsTheOneBefore` |
+| Each way's links answer `404` where it is off (#215 D13) | `auth.Codes.toTelegram`, `auth.Codes.toWhatsApp`, `auth.Codes.ConfirmWhatsApp` | `ChannelsTest.withoutTelegramItsLinkIsNotFound`, `ChannelsTest.withoutWhatsAppItsLinkAndMetasAddressAreNotFound`, `SignInByTelegramTest.theBotsLinkOpensRedixsBotInTelegram`, `SignInByWhatsAppTest.theWhatsAppLinkOpensAChatWithRedixsNumberAndTheMessageWrittenInTheLanguageAsked` |
+| The bot's token never reaches a log (#215 R11) | `auth.Telegram.call` | - |
+
 ## On the web (redix-api #161, #190 R14)
 
 The web signs a person in through the same rules, `auth.Codes.Ask`, `auth.Sessions.SignIn`, `Renew` and `SignOut`, inside the shell every web page lives in ([the web's design](../web/DESIGN.md)). A browser keeps an install id of its own in a cookie (D14). Its pages are in `go-backend/web`, on the web's own port.
@@ -85,8 +110,9 @@ The web signs a person in through the same rules, `auth.Codes.Ask`, `auth.Sessio
 | Page | Purpose | Answers |
 | --- | --- | --- |
 | `GET /` | The shell, signed in, or with the sign-in form in its content area | `200` the page |
-| `POST /sign-in` | Asks for a code: `login`, an email or a mobile | `200` the code's form, whatever the login names; `422` the refusal's words under the form |
+| `POST /sign-in` | Asks for a code: `login`, an email or a mobile, and `way`, `telegram` or `whatsApp`, where the instance offers both (#215 R4) | `200` the code's form, whatever the login names, or for a mobile where both ways are on, the choice of way; `422` the refusal's words under the form |
 | `POST /sign-in/code` | Signs in: `login`, `code` | `200` the whole shell, its parts arriving; `422` the refusal's words under the form |
+| `GET /whatsapp`, `POST /whatsapp` | Meta's webhook (#215 D6): its check of the address, which echoes `hub.challenge` for REDIX's verify token, and the messages people send, signed | `200`; `401` unsigned; `403` another verify token; `404` where WhatsApp is off |
 | `POST /sign-in/back` | The sign-in form again, the `login` as typed | `200` the form |
 | `GET /google/start` | On to Google's page, in the page's language (redix-api #188) | `303` to Google; `404` where the instance offers no Google sign-in |
 | `GET /google/callback` | Google's return: signs in the account holding the email it proved, or makes it | `200` a page that sends the browser on to `/`; `200` the sign-in form saying it did not finish |

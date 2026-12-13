@@ -110,10 +110,10 @@ func EditMine(c changes.Change, displayName, mobile string) error {
 	return details(c, user, displayName, mobile, user.Email, uuid.Nil)
 }
 
-// details keeps user's name, their email when none is typed (NameOf), mobile and email, and records them; a new email signs user out of every
-// device but keep (ChangeEmail).
+// details keeps user's name, their email when none is typed (NameOf), mobile in its one form (MobileOf) and email, and records them; a new
+// email signs user out of every device but keep (ChangeEmail).
 func details(c changes.Change, user store.User, displayName, mobile, email string, keep uuid.UUID) error {
-	name, phone := strings.TrimSpace(displayName), strings.TrimSpace(mobile)
+	name, phone := strings.TrimSpace(displayName), MobileOf(strings.TrimSpace(mobile))
 	if err := refusalOfDetails(c.Ctx, c.Q, name, phone, user.ID); err != nil {
 		return err
 	}

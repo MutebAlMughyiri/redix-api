@@ -41,7 +41,7 @@ UPDATE email_codes SET tries = tries + 1 WHERE id = sqlc.arg(id) AND tries < sql
 UPDATE email_codes SET used_at = sqlc.arg(used_at) WHERE id = sqlc.arg(id) AND used_at = sqlc.arg(unused);
 
 -- name: AddUser :exec
-INSERT INTO users (id, display_name, mobile, created_at, email) VALUES (?, ?, ?, ?, ?);
+INSERT INTO users (id, display_name, mobile, created_at, email, telegram_chat) VALUES (?, ?, ?, ?, ?, ?);
 
 -- name: AddDevice :exec
 INSERT INTO devices (id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at, install)
@@ -54,6 +54,10 @@ SELECT * FROM users WHERE email = sqlc.arg(email);
 -- name: UserWithMobile :one
 -- The user whose mobile this is (redix-api #190 R16); an empty mobile names nobody.
 SELECT * FROM users WHERE mobile = sqlc.arg(mobile) AND mobile <> '';
+
+-- name: LinkTelegram :execrows
+-- The Telegram chat whose holder shared their own number, linked to the account holding it (redix-api #215 R14); none holds it, nothing changes.
+UPDATE users SET telegram_chat = sqlc.arg(chat) WHERE mobile = sqlc.arg(mobile) AND mobile <> '';
 
 -- name: EmailTaken :one
 SELECT EXISTS (SELECT 1 FROM users WHERE email = sqlc.arg(email) AND id <> sqlc.arg(user_id)) AS taken;

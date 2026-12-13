@@ -123,13 +123,14 @@ body { background: var(--content); color: var(--text); font-family: system-ui, -
 .field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
 .refusal { margin: 0; padding: 8px 10px; border-radius: 5px; background: var(--refusal-bg); color: var(--refusal); font-size: 13px; }
 .primary { font: inherit; font-weight: 600; height: 34px; border: 0; border-radius: 5px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+a.primary, a.quiet-button, .primary:has(> .mark) { display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; }
 /* Sign in with Google: its line «أو», and Google's own button, white or near-black with a gray edge, in its colors on both themes (#188 D6). */
 .signin .or { margin: 0; display: flex; align-items: center; gap: 10px; color: var(--quiet); font-size: 12px; }
 .signin .or::before, .signin .or::after { content: ""; flex: 1; border-block-start: 1px solid var(--chrome-line); }
 .google { display: flex; align-items: center; justify-content: center; gap: 10px; height: 34px; box-sizing: border-box; border: 1px solid var(--google-line);
   border-radius: 5px; background: var(--google-fill); color: var(--google-text); font-weight: 500; text-decoration: none; }
 .google:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.google-mark { width: 18px; height: 18px; }
+.mark { width: 18px; height: 18px; flex: none; }
 .notice { margin: 0; padding: 8px 10px; border-radius: 5px; background: var(--select); color: var(--text); font-size: 13px; }
 .form-links { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .form-links span { color: var(--faint); cursor: not-allowed; }

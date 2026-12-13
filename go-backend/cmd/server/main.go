@@ -79,13 +79,20 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	if err := auth.SeedAdmin(ctx, database, settings.AdminEmail, moment.Of(now.Now())); err != nil {
 		return err
 	}
+	telegram := auth.NewTelegram(settings.TelegramToken, settings.TelegramBot, settings.TelegramURL, database, logger)
+	if telegram.Ready() {
+		go telegram.Listen(ctx)
+	}
 	doors := server.Routes(server.Parts{
 		Database: database, Clock: now, SigningKey: settings.SigningKey, Sender: email.SenderOf(settings.ResendKey, settings.EmailFrom, settings.EmailFolder),
 		Mails: email.Mails{SignIn: email.Kind{Arabic: settings.SignInTemplateArabic, English: settings.SignInTemplateEnglish},
 			Confirm: email.Kind{Arabic: settings.ConfirmTemplateArabic, English: settings.ConfirmTemplateEnglish}},
 		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, WebFolder: settings.WebFolder, Paging: paging,
 		AttachmentsFolder: settings.AttachmentsFolder, TypstPath: settings.TypstPath, Documented: settings.Documented, Log: logger,
-		Google: auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, logger),
+		Google:   auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, logger),
+		Telegram: telegram,
+		WhatsApp: auth.NewWhatsApp(settings.WhatsAppToken, settings.WhatsAppPhoneNumberID, settings.WhatsAppNumber, settings.WhatsAppAppSecret,
+			settings.WhatsAppVerifyToken, settings.WhatsAppURL),
 	})
 	failures, err := incidents.Open(settings.IncidentsPath)
 	if err != nil {

@@ -93,10 +93,11 @@ type signInRequest struct {
 // mobile no account holds.
 func (s Sessions) SignIn(ctx context.Context, login, typed, install string) (Opened, error) {
 	now := moment.Of(s.clock.Now())
-	address, err := addressOf(ctx, s.database.Queries(), strings.TrimSpace(login))
+	account, err := accountOf(ctx, s.database.Queries(), strings.TrimSpace(login))
 	if err != nil {
 		return Opened{}, err
 	}
+	address := account.Email
 	code, err := s.codes.check(ctx, address, typed, now)
 	if err != nil {
 		return Opened{}, err

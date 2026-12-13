@@ -26,7 +26,9 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/google/uuid"
 )
@@ -44,19 +46,22 @@ const (
 	triesAllowed = 5
 )
 
-// Codes mails the codes that prove a person reads an address: to sign in (redix-api #190 R1), and to confirm a new email
-// (redix-api #127, AC-56.1).
+// Codes sends the codes that prove a person reads an address: to sign in (redix-api #190 R1), by email, Telegram or WhatsApp (redix-api #215),
+// and to confirm a new email (redix-api #127, AC-56.1).
 type Codes struct {
 	database db.DB
 	clock    clock.Clock
 	sender   email.Sender
 	mails    email.Mails
+	telegram Telegram
+	whatsApp WhatsApp
 	log      *slog.Logger
 }
 
-// NewCodes is the codes of database, mailed through sender as mails' templates, their failures logged to log.
-func NewCodes(database db.DB, clock clock.Clock, sender email.Sender, mails email.Mails, log *slog.Logger) Codes {
-	return Codes{database: database, clock: clock, sender: sender, mails: mails, log: log}
+// NewCodes is the codes of database, mailed through sender as mails' templates, or carried by the instance's telegram and whatsApp, their failures
+// logged to log.
+func NewCodes(database db.DB, clock clock.Clock, sender email.Sender, mails email.Mails, telegram Telegram, whatsApp WhatsApp, log *slog.Logger) Codes {
+	return Codes{database: database, clock: clock, sender: sender, mails: mails, telegram: telegram, whatsApp: whatsApp, log: log}
 }
 
 // MapCodes routes POST /auth/email-code, open with no session; and POST /me/email and /me/email/confirm, for a signed-in person.
@@ -68,6 +73,56 @@ func MapCodes(router *web.Router, gate *access.Gate, c Codes) {
 	router.Handle("POST", "/me/email", gate.SignedIn(c.askToConfirm))
 	// Makes the new email the caller's own with the code sent to it, unless another account took it meanwhile.
 	router.Handle("POST", "/me/email/confirm", gate.SignedIn(c.confirm))
+	// On to the instance's Telegram bot, for the first-time steps; not found where it has none (redix-api #215 D13).
+	router.Handle("GET", "/auth/telegram", c.toTelegram)
+	// On to a chat with the instance's WhatsApp number, the message written in the language asked, ar or en, as the app opens it in the phone's
+	// browser; not found where it has none (D13).
+	router.Handle("GET", "/auth/whatsapp", c.toWhatsApp)
+}
+
+// toTelegram sends the asker on to the instance's bot, 404 where it has none.
+func (c Codes) toTelegram(w http.ResponseWriter, r *http.Request) {
+	if !c.telegram.Ready() {
+		http.NotFound(w, r)
+		return
+	}
+	http.Redirect(w, r, c.telegram.Link(), http.StatusFound)
+}
+
+// toWhatsApp sends the asker on to a chat with the instance's number, signIn.whatsAppMessage written in the language its query asks, English for
+// en and Arabic for any other, as Google's start reads it; 404 where the instance has no number.
+func (c Codes) toWhatsApp(w http.ResponseWriter, r *http.Request) {
+	if !c.whatsApp.Ready() {
+		http.NotFound(w, r)
+		return
+	}
+	language := "ar"
+	if r.URL.Query().Get("language") == "en" {
+		language = "en"
+	}
+	link, err := c.WhatsAppLink(r.Context(), language)
+	if err != nil {
+		problem.Status(w, r, http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, link, http.StatusFound)
+}
+
+// Ways says which ways beside the email the instance sends a code by: Telegram and WhatsApp, each on where its settings are set (redix-api #215
+// R3, D3). The app reads them from GET /config, the web from here.
+func (c Codes) Ways() (telegram, whatsApp bool) {
+	return c.telegram.Ready(), c.whatsApp.Ready()
+}
+
+// TelegramLink is the instance's bot, which the code screen's «افتح بوت REDIX» opens (D13).
+func (c Codes) TelegramLink() string {
+	return c.telegram.Link()
+}
+
+// WhatsAppLink is a chat with the instance's number, signIn.whatsAppMessage written in language, which «افتح واتساب» opens (D13, step 3).
+func (c Codes) WhatsAppLink(ctx context.Context, language string) (string, error) {
+	words, err := translations.Words(ctx, c.database.Queries(), language)
+	return c.whatsApp.Link(words["signIn.whatsAppMessage"]), err
 }
 
 // askRequest is the body POST /auth/email-code (UC-002) reads: the email or mobile typed.
@@ -75,8 +130,8 @@ type askRequest struct {
 	Login string `json:"login"`
 }
 
-// askToSignIn answers 202 whoever the login names, so the answer never says whether an account holds it, then mails the code in the asker's
-// language (redix-api #190 R6). invalidLogin (400) for neither an email nor a mobile.
+// askToSignIn answers 202 whoever the login names, so the answer never says whether an account holds it, then sends the code in the asker's
+// language (redix-api #190 R6, #215 R18). invalidLogin (400) for neither an email nor a mobile.
 func (c Codes) askToSignIn(w http.ResponseWriter, r *http.Request) {
 	var request askRequest
 	if !web.Read(w, r, &request) {
@@ -88,15 +143,21 @@ func (c Codes) askToSignIn(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusAccepted)
 	_ = http.NewResponseController(w).Flush()
-	c.MailToSignIn(r, asked, web.Language(r))
+	c.SendToSignIn(r, asked, web.Language(r))
 }
 
-// Asked is a code to mail once the answer is out; nothing is mailed to no address.
-type Asked struct{ to, code string }
+// Asked is a code to send once the answer is out: to an email, or to a Telegram chat (redix-api #215 R1). Nothing is sent to what is not an email
+// or to no chat.
+type Asked struct {
+	to   string
+	chat int64
+	code string
+}
 
-// Ask makes a code for the address typed names - an email, or the email of the account whose mobile it is: the rule both doors call, the app's
-// route and the web's sign-in. Every ask makes a code and mails it, in every environment, however many came before (the owner, 11 Dec 2026). A
-// mobile no account holds makes a code mailed to nobody, so it answers as any other does.
+// Ask makes a code for the account the login typed names, an email's or a mobile's (accountOf): the rule both doors call, the app's route and the
+// web's sign-in. Every ask makes a code and sends it, in every environment, however many came before (the owner, 11 Dec 2026). A mobile's goes to
+// its account's Telegram chat where the instance has its bot, and otherwise to its account's email (redix-api #215 R1, R17); a mobile no account
+// holds, or with no Telegram linked yet, makes a code sent nowhere, so it answers as any other does (R18).
 func (c Codes) Ask(ctx context.Context, typed string) (Asked, error) {
 	login := strings.TrimSpace(typed)
 	if !users.IsEmail(login) && !users.IsMobile(login) {
@@ -104,21 +165,24 @@ func (c Codes) Ask(ctx context.Context, typed string) (Asked, error) {
 	}
 	var asked Asked
 	err := c.database.InTx(ctx, func(q *store.Queries) error {
-		address, err := addressOf(ctx, q, login)
+		account, err := accountOf(ctx, q, login)
 		if err != nil {
 			return err
 		}
-		code, err := c.make(ctx, q, address, moment.Of(c.clock.Now()))
-		if users.IsEmail(address) {
-			asked = Asked{to: address, code: code}
+		asked = Asked{to: account.Email}
+		if users.IsMobile(login) && c.telegram.Ready() {
+			asked = Asked{chat: account.TelegramChat}
 		}
+		asked.code, err = c.make(ctx, q, account.Email, moment.Of(c.clock.Now()))
 		return err
 	})
 	return asked, err
 }
 
-// MailToSignIn mails asked's code to sign in with as the sign-in template in language; a failure is logged, since the answer is already out.
-func (c Codes) MailToSignIn(r *http.Request, asked Asked, language string) {
+// SendToSignIn sends asked's code to sign in with, in language: to its Telegram chat, or mailed as the sign-in template (redix-api #215 R1). A
+// failure is logged, since the answer is already out.
+func (c Codes) SendToSignIn(r *http.Request, asked Asked, language string) {
+	c.telegram.sendCode(context.WithoutCancel(r.Context()), asked.chat, asked.code, language)
 	c.mail(r, asked, c.mails.SignIn.Template(language))
 }
 
@@ -129,7 +193,7 @@ func (c Codes) MailToConfirm(r *http.Request, asked Asked, language string) {
 }
 
 func (c Codes) mail(r *http.Request, asked Asked, template string) {
-	if asked.to == "" {
+	if !users.IsEmail(asked.to) {
 		return
 	}
 	if err := c.sender.Deliver(context.WithoutCancel(r.Context()), asked.to, template, asked.code); err != nil {
@@ -214,18 +278,18 @@ func (c Codes) ConfirmEmail(ctx context.Context, session credentials.Session, ty
 	})
 }
 
-// addressOf is the address a code login asks for goes to: the email itself, or the email of the account whose mobile it is (redix-api #190 R16);
-// a mobile no account holds is its own address, which nothing is mailed to.
-func addressOf(ctx context.Context, read *store.Queries, login string) (string, error) {
-	find := read.UserWithEmail
+// accountOf is the account login names (redix-api #190 R16): the one holding the email, or the mobile in its one form (#215 R15). For a login no
+// account holds, an account of that login as its email and no Telegram chat: its code is kept for the login, and mailed only to an email.
+func accountOf(ctx context.Context, read *store.Queries, login string) (store.User, error) {
+	find, key := read.UserWithEmail, login
 	if users.IsMobile(login) {
-		find = read.UserWithMobile
+		find, key = read.UserWithMobile, users.MobileOf(login)
 	}
-	user, err := find(ctx, login)
+	account, err := find(ctx, key)
 	if errors.Is(err, sql.ErrNoRows) {
-		return login, nil
+		return store.User{Email: login}, nil
 	}
-	return user.Email, err
+	return account, err
 }
 
 // make keeps a new code of CodeDigits digits for address, asked at askedAt, and is the code; only its hash is kept. The codes asked more than a day

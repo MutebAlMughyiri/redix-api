@@ -60,6 +60,9 @@ type Parts struct {
 	TypstPath string
 	// Google signs people in with their Google account, where the instance names its client (redix-api #188 R7).
 	Google auth.Google
+	// Telegram and WhatsApp carry a mobile's sign-in code, where the instance names its bot and its number (redix-api #215 R3, D3).
+	Telegram auth.Telegram
+	WhatsApp auth.WhatsApp
 	// Paging is how many rows a page of the entries or a history holds, and the most a read of the entries may ask, read as the server starts
 	// (redix-api #212 D3).
 	Paging config.Paging
@@ -81,7 +84,7 @@ func Routes(parts Parts) Doors {
 	tokens := credentials.NewTokens(parts.SigningKey, now)
 	book := access.NewBook(database)
 	gate := access.NewGate(tokens, database, book, parts.Log)
-	codes := auth.NewCodes(database, now, parts.Sender, parts.Mails, parts.Log)
+	codes := auth.NewCodes(database, now, parts.Sender, parts.Mails, parts.Telegram, parts.WhatsApp, parts.Log)
 	sessions := auth.NewSessions(database, tokens, book, now, codes, parts.SessionIdle)
 
 	router := web.NewRouter(parts.WebFolder)
@@ -100,7 +103,7 @@ func Routes(parts Parts) Doors {
 	if parts.Documented {
 		apidoc.Map(router)
 	}
-	config.Map(router, database, fixedLimits(parts.Google))
+	config.Map(router, database, fixedLimits(parts.Google, codes))
 	auth.MapSessions(router, gate, sessions)
 	auth.MapCodes(router, gate, codes)
 	auth.MapGoogle(router, sessions)
@@ -134,13 +137,11 @@ func Routes(parts Parts) Doors {
 
 // fixedLimits is every limit a check holds to that is no configuration value, by the key GET /config answers it under, so the app checks a
 // field against the API's own number before it sends (redix-api #107 R8); googleSignIn, 1 where the instance offers signing in with Google, so
-// the app shows its button only there (redix-api #188 R7); and how many minutes a code may be typed, so the app reopens at the code screen only
+// the app shows its button only there (redix-api #188 R7); telegramSignIn and whatsAppSignIn, 1 where the instance sends a code that way, so the
+// app offers it only there (redix-api #215 R3, R4); and how many minutes a code may be typed, so the app reopens at the code screen only
 // while it may (findings row 445). How many rows a page holds is the configuration value pageSize (redix-api #212 R7).
-func fixedLimits(google auth.Google) map[string]int {
-	googleSignIn := 0
-	if google.Ready() {
-		googleSignIn = 1
-	}
+func fixedLimits(google auth.Google, codes auth.Codes) map[string]int {
+	telegram, whatsApp := codes.Ways()
 	return map[string]int{
 		"entryDescriptionMaxLength":   entries.DescriptionMaxLength,
 		"nameMaxLength":               naming.MaxLength,
@@ -161,6 +162,16 @@ func fixedLimits(google auth.Google) map[string]int {
 		"documentNameMaxLength":       documents.NameMaxLength,
 		"documentGroupMaxLength":      documents.GroupMaxLength,
 		"columnValueMaxLength":        structure.ValueMaxLength,
-		"googleSignIn":                googleSignIn,
+		"googleSignIn":                oneWhere(google.Ready()),
+		"telegramSignIn":              oneWhere(telegram),
+		"whatsAppSignIn":              oneWhere(whatsApp),
 	}
+}
+
+// oneWhere is 1 where on, 0 where not, as GET /config answers whether the instance offers a way to sign in.
+func oneWhere(on bool) int {
+	if on {
+		return 1
+	}
+	return 0
 }

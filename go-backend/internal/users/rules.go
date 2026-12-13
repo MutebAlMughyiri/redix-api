@@ -30,6 +30,18 @@ const (
 
 var acceptableMobile = regexp.MustCompile(`^(\+?[0-9]+)?$`)
 
+// localMobile is a Saudi mobile as it is dialled at home: 05 and eight digits (redix-api #215 D12).
+var localMobile = regexp.MustCompile(`^05[0-9]{8}$`)
+
+// MobileOf is mobile, already trimmed, in the one form REDIX keeps a person's mobile and finds it in: a Saudi one dialled at home, 05XXXXXXXX, as
+// +9665XXXXXXXX, the form Telegram and WhatsApp give; any other as it is (redix-api #215 R15, D12).
+func MobileOf(mobile string) string {
+	if localMobile.MatchString(mobile) {
+		return "+966" + mobile[1:]
+	}
+	return mobile
+}
+
 // NameOf is what a person is called everywhere: the name typed, or their email until one is (redix-api #190 D12).
 func NameOf(typed, email string) string {
 	if typed != "" {
@@ -115,10 +127,10 @@ func fields(user store.User) map[string]any {
 	return map[string]any{"DisplayName": user.DisplayName, "Mobile": user.Mobile, "Email": user.Email, "CreatedAt": user.CreatedAt}
 }
 
-// New is a new user as typed, every text trimmed, called by their email when no name was (NameOf), or its refusal: refusalOfDetails' and
-// RefusalOfEmail's. Nothing is kept until Add.
+// New is a new user as typed, every text trimmed and the mobile in its one form (MobileOf), called by their email when no name was (NameOf),
+// or its refusal: refusalOfDetails' and RefusalOfEmail's. Nothing is kept until Add.
 func New(ctx context.Context, read *store.Queries, displayName, mobile, email string, now moment.Moment) (store.User, error) {
-	name, phone, address := strings.TrimSpace(displayName), strings.TrimSpace(mobile), strings.TrimSpace(email)
+	name, phone, address := strings.TrimSpace(displayName), MobileOf(strings.TrimSpace(mobile)), strings.TrimSpace(email)
 	if err := refusalOfDetails(ctx, read, name, phone, uuid.Nil); err != nil {
 		return store.User{}, err
 	}

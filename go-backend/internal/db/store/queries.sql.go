@@ -759,15 +759,16 @@ func (q *Queries) AddUnit(ctx context.Context, arg AddUnitParams) error {
 }
 
 const addUser = `-- name: AddUser :exec
-INSERT INTO users (id, display_name, mobile, created_at, email) VALUES (?, ?, ?, ?, ?)
+INSERT INTO users (id, display_name, mobile, created_at, email, telegram_chat) VALUES (?, ?, ?, ?, ?, ?)
 `
 
 type AddUserParams struct {
-	ID          uuid.UUID
-	DisplayName string
-	Mobile      string
-	CreatedAt   moment.Moment
-	Email       string
+	ID           uuid.UUID
+	DisplayName  string
+	Mobile       string
+	CreatedAt    moment.Moment
+	Email        string
+	TelegramChat int64
 }
 
 func (q *Queries) AddUser(ctx context.Context, arg AddUserParams) error {
@@ -777,6 +778,7 @@ func (q *Queries) AddUser(ctx context.Context, arg AddUserParams) error {
 		arg.Mobile,
 		arg.CreatedAt,
 		arg.Email,
+		arg.TelegramChat,
 	)
 	return err
 }
@@ -3058,6 +3060,24 @@ func (q *Queries) LatestReconciliation(ctx context.Context, projectID uuid.UUID)
 	return items, nil
 }
 
+const linkTelegram = `-- name: LinkTelegram :execrows
+UPDATE users SET telegram_chat = ?1 WHERE mobile = ?2 AND mobile <> ''
+`
+
+type LinkTelegramParams struct {
+	Chat   int64
+	Mobile string
+}
+
+// The Telegram chat whose holder shared their own number, linked to the account holding it (redix-api #215 R14); none holds it, nothing changes.
+func (q *Queries) LinkTelegram(ctx context.Context, arg LinkTelegramParams) (int64, error) {
+	result, err := q.exec(ctx, q.linkTelegramStmt, linkTelegram, arg.Chat, arg.Mobile)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const managersOfPending = `-- name: ManagersOfPending :many
 SELECT project_permissions.project_id, users.display_name, users.email, users.mobile
 FROM project_permissions JOIN users ON users.id = project_permissions.user_id JOIN projects ON projects.id = project_permissions.project_id
@@ -4796,7 +4816,9 @@ func (q *Queries) SetDefaultProject(ctx context.Context, arg SetDefaultProjectPa
 }
 
 const setDetails = `-- name: SetDetails :exec
-UPDATE users SET display_name = ?1, mobile = ?2 WHERE id = ?3
+UPDATE users SET display_name = ?1, mobile = ?2,
+    telegram_chat = CASE WHEN mobile = ?2 THEN telegram_chat ELSE 0 END
+WHERE id = ?3
 `
 
 type SetDetailsParams struct {
@@ -4805,6 +4827,7 @@ type SetDetailsParams struct {
 	ID          uuid.UUID
 }
 
+// A new mobile ends the Telegram link the old one made, so its codes never reach the old number's Telegram (redix-api #215 R16).
 func (q *Queries) SetDetails(ctx context.Context, arg SetDetailsParams) error {
 	_, err := q.exec(ctx, q.setDetailsStmt, setDetails, arg.DisplayName, arg.Mobile, arg.ID)
 	return err
@@ -5448,7 +5471,7 @@ func (q *Queries) UserNames(ctx context.Context) ([]UserNamesRow, error) {
 }
 
 const userWithEmail = `-- name: UserWithEmail :one
-SELECT id, display_name, mobile, created_at, email FROM users WHERE email = ?1
+SELECT id, display_name, mobile, created_at, email, telegram_chat FROM users WHERE email = ?1
 `
 
 // The user whose email this is, in any case of its letters (redix-api #91 R7).
@@ -5461,12 +5484,13 @@ func (q *Queries) UserWithEmail(ctx context.Context, email string) (User, error)
 		&i.Mobile,
 		&i.CreatedAt,
 		&i.Email,
+		&i.TelegramChat,
 	)
 	return i, err
 }
 
 const userWithID = `-- name: UserWithID :one
-SELECT id, display_name, mobile, created_at, email FROM users WHERE id = ?1
+SELECT id, display_name, mobile, created_at, email, telegram_chat FROM users WHERE id = ?1
 `
 
 func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -5478,12 +5502,13 @@ func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Mobile,
 		&i.CreatedAt,
 		&i.Email,
+		&i.TelegramChat,
 	)
 	return i, err
 }
 
 const userWithMobile = `-- name: UserWithMobile :one
-SELECT id, display_name, mobile, created_at, email FROM users WHERE mobile = ?1 AND mobile <> ''
+SELECT id, display_name, mobile, created_at, email, telegram_chat FROM users WHERE mobile = ?1 AND mobile <> ''
 `
 
 // The user whose mobile this is (redix-api #190 R16); an empty mobile names nobody.
@@ -5496,12 +5521,13 @@ func (q *Queries) UserWithMobile(ctx context.Context, mobile string) (User, erro
 		&i.Mobile,
 		&i.CreatedAt,
 		&i.Email,
+		&i.TelegramChat,
 	)
 	return i, err
 }
 
 const usersInProject = `-- name: UsersInProject :many
-SELECT users.id, users.display_name, users.mobile, users.created_at, users.email FROM users JOIN user_projects ON user_projects.user_id = users.id
+SELECT users.id, users.display_name, users.mobile, users.created_at, users.email, users.telegram_chat FROM users JOIN user_projects ON user_projects.user_id = users.id
 WHERE user_projects.project_id = ?1
 ORDER BY user_projects.is_inactive, users.display_name COLLATE names
 `
@@ -5522,6 +5548,7 @@ func (q *Queries) UsersInProject(ctx context.Context, projectID uuid.UUID) ([]Us
 			&i.Mobile,
 			&i.CreatedAt,
 			&i.Email,
+			&i.TelegramChat,
 		); err != nil {
 			return nil, err
 		}

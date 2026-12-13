@@ -44,7 +44,10 @@ SELECT DISTINCT project_id FROM project_permissions WHERE user_id = sqlc.arg(use
 
 
 -- name: SetDetails :exec
-UPDATE users SET display_name = sqlc.arg(display_name), mobile = sqlc.arg(mobile) WHERE id = sqlc.arg(id);
+-- A new mobile ends the Telegram link the old one made, so its codes never reach the old number's Telegram (redix-api #215 R16).
+UPDATE users SET display_name = sqlc.arg(display_name), mobile = sqlc.arg(mobile),
+    telegram_chat = CASE WHEN mobile = sqlc.arg(mobile) THEN telegram_chat ELSE 0 END
+WHERE id = sqlc.arg(id);
 
 
 -- name: PermissionsOf :many
