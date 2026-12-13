@@ -21,7 +21,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
@@ -53,8 +52,6 @@ type entryForm struct {
 	refused   string
 	file      store.Attachment
 	days      datable
-	// limits are how large the file may be, read with the form where its table asks for one, for the field's hint (redix-api #218 P3).
-	limits config.FileLimits
 }
 
 // title is the form's title: Add entry, or the change of the entry it edits - Fix for a rejected one - as the app's screen is titled.
@@ -104,11 +101,6 @@ func (f entryForm) requires(what structure.Holds) bool {
 	return asks && column.IsRequired
 }
 
-// megabytes is a size in bytes as the file hint writes it, in megabytes of a million bytes: 1000000 is 1, 2500000 is 2.5 (redix-api #218 P3).
-func megabytes(bytes int64) string {
-	return strconv.FormatFloat(float64(bytes)/1_000_000, 'f', -1, 64)
-}
-
 // tableValue is how a table is named in the form: its item's id and its own (findings row 386).
 func tableValue(itemID, tableID uuid.UUID) string { return itemID.String() + ":" + tableID.String() }
 
@@ -149,11 +141,6 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	}
 	if form.columns, err = recorder.AskedColumns(form.item.ID, form.table.ID); err != nil {
 		return form, err
-	}
-	if form.asks(structure.File) {
-		if form.limits, err = config.FileLimitsOf(ctx, read); err != nil {
-			return form, err
-		}
 	}
 	offering := accounts.ForExpense
 	if form.item.IsRevenue {
