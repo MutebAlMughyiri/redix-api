@@ -893,6 +893,114 @@ func (q *Queries) ApprovedEntriesByTable(ctx context.Context, arg ApprovedEntrie
 	return items, nil
 }
 
+const approvedEntriesOf = `-- name: ApprovedEntriesOf :many
+SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries WHERE project_id = ?1 AND status = ?2 ORDER BY entry_date, number
+`
+
+type ApprovedEntriesOfParams struct {
+	ProjectID uuid.UUID
+	Approved  int64
+}
+
+// A project's approved entries, oldest first by their date then their number: what the item reports count (#106), read in the database rather
+// than by reading every entry (findings row 547).
+func (q *Queries) ApprovedEntriesOf(ctx context.Context, arg ApprovedEntriesOfParams) ([]Entry, error) {
+	rows, err := q.query(ctx, q.approvedEntriesOfStmt, approvedEntriesOf, arg.ProjectID, arg.Approved)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Entry
+	for rows.Next() {
+		var i Entry
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Kind,
+			&i.Status,
+			&i.EntryDate,
+			&i.Amount,
+			&i.Description,
+			&i.CreatedByUserID,
+			&i.CreatedAt,
+			&i.ApprovedAt,
+			&i.ColumnValues,
+			&i.Number,
+			&i.Movement,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const approvedPurchasesBetween = `-- name: ApprovedPurchasesBetween :many
+SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries
+WHERE project_id = ?1 AND status = ?2 AND kind = ?3 AND entry_date >= ?4
+    AND entry_date <= ?5
+ORDER BY entry_date, number
+`
+
+type ApprovedPurchasesBetweenParams struct {
+	ProjectID uuid.UUID
+	Approved  int64
+	Purchase  int64
+	First     moment.Date
+	Last      moment.Date
+}
+
+// A project's approved purchases dated from first to last, oldest first by their date then their number: what the VAT statement lists (UC-056),
+// read in the database rather than by reading every entry (findings row 547).
+func (q *Queries) ApprovedPurchasesBetween(ctx context.Context, arg ApprovedPurchasesBetweenParams) ([]Entry, error) {
+	rows, err := q.query(ctx, q.approvedPurchasesBetweenStmt, approvedPurchasesBetween,
+		arg.ProjectID,
+		arg.Approved,
+		arg.Purchase,
+		arg.First,
+		arg.Last,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Entry
+	for rows.Next() {
+		var i Entry
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Kind,
+			&i.Status,
+			&i.EntryDate,
+			&i.Amount,
+			&i.Description,
+			&i.CreatedByUserID,
+			&i.CreatedAt,
+			&i.ApprovedAt,
+			&i.ColumnValues,
+			&i.Number,
+			&i.Movement,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const approvedTotalsByKind = `-- name: ApprovedTotalsByKind :many
 SELECT entries.kind, CAST(SUM(entries.amount) AS INTEGER) AS total FROM entries
 WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value) GROUP BY entries.kind
@@ -1852,48 +1960,6 @@ type EntriesNamedParams struct {
 // its key, whatever the project's size (#87).
 func (q *Queries) EntriesNamed(ctx context.Context, arg EntriesNamedParams) ([]Entry, error) {
 	rows, err := q.query(ctx, q.entriesNamedStmt, entriesNamed, arg.Entries, arg.ProjectID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Entry
-	for rows.Next() {
-		var i Entry
-		if err := rows.Scan(
-			&i.ID,
-			&i.ProjectID,
-			&i.Kind,
-			&i.Status,
-			&i.EntryDate,
-			&i.Amount,
-			&i.Description,
-			&i.CreatedByUserID,
-			&i.CreatedAt,
-			&i.ApprovedAt,
-			&i.ColumnValues,
-			&i.Number,
-			&i.Movement,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const entriesOf = `-- name: EntriesOf :many
-SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries WHERE project_id = ? AND status <> 4 ORDER BY created_at DESC, number DESC
-`
-
-// A project's entries but those removed (redix-api #119), newest first.
-func (q *Queries) EntriesOf(ctx context.Context, projectID uuid.UUID) ([]Entry, error) {
-	rows, err := q.query(ctx, q.entriesOfStmt, entriesOf, projectID)
 	if err != nil {
 		return nil, err
 	}

@@ -4,7 +4,6 @@
 package entries
 
 import (
-	"slices"
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -31,22 +30,11 @@ type VatQuarter struct {
 // approved purchases dated inside the period, oldest first, each a total with its party's VAT number; a purchase not described says its item.
 // REDIX keeps no VAT: the workbook works it out of each total at the configured rate (D19).
 func VatQuarters(c changes.Change, first, last time.Time) ([]VatQuarter, error) {
-	all, err := c.Q.EntriesOf(c.Ctx, c.ProjectID)
+	purchases, err := c.Q.ApprovedPurchasesBetween(c.Ctx, store.ApprovedPurchasesBetweenParams{ProjectID: c.ProjectID, Approved: ledger.Approved,
+		Purchase: ledger.Purchase, First: moment.Date{Time: first}, Last: moment.Date{Time: last}})
 	if err != nil {
 		return nil, err
 	}
-	var purchases []store.Entry
-	for _, entry := range all {
-		if entry.Kind == ledger.Purchase && entry.Status == ledger.Approved && !entry.EntryDate.Before(first) && !entry.EntryDate.After(last) {
-			purchases = append(purchases, entry)
-		}
-	}
-	slices.SortStableFunc(purchases, func(a, b store.Entry) int {
-		if !a.EntryDate.Equal(b.EntryDate.Time) {
-			return a.EntryDate.Compare(b.EntryDate.Time)
-		}
-		return int(a.Number - b.Number)
-	})
 	known, err := factsOf(c, purchases)
 	if err != nil {
 		return nil, err

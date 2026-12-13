@@ -181,17 +181,15 @@ type ItemReports struct {
 // ItemReportsOf reads what the item reports of c's project share, the tables c.Access sees alone counting (#106 R6). The error is the database's.
 func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
-	all, err := q.EntriesOf(ctx, projectID)
+	approved, err := q.ApprovedEntriesOf(ctx, store.ApprovedEntriesOfParams{ProjectID: projectID, Approved: ledger.Approved})
 	if err != nil {
 		return ItemReports{}, err
 	}
-	known, err := factsOf(c, all)
+	known, err := factsOf(c, approved)
 	if err != nil {
 		return ItemReports{}, err
 	}
-	all = slices.DeleteFunc(all, func(entry store.Entry) bool {
-		return entry.Status != ledger.Approved || !known.tableSeen(c.Access, projectID, entry.ID)
-	})
+	approved = slices.DeleteFunc(approved, func(entry store.Entry) bool { return !known.tableSeen(c.Access, projectID, entry.ID) })
 	latest, err := q.LatestPeriodicReport(ctx, projectID)
 	if err != nil {
 		return ItemReports{}, err
@@ -218,17 +216,11 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	for _, row := range names {
 		choices.names[structure.Holds(row.Register)] = append(choices.names[structure.Holds(row.Register)], row.Name)
 	}
-	slices.SortStableFunc(all, func(a, b store.Entry) int {
-		if !a.EntryDate.Equal(b.EntryDate.Time) {
-			return a.EntryDate.Compare(b.EntryDate.Time)
-		}
-		return int(a.Number - b.Number)
-	})
 	contractOf := map[uuid.UUID]store.Contract{}
 	for _, row := range contractRows {
 		contractOf[row.Contract.ID] = row.Contract
 	}
-	return ItemReports{c: c, known: known, approvedOldestFirst: all, newSince: newSince, lines: lines, columns: columns, contracts: contractOf, registers: choices,
+	return ItemReports{c: c, known: known, approvedOldestFirst: approved, newSince: newSince, lines: lines, columns: columns, contracts: contractOf, registers: choices,
 		money: money}, nil
 }
 

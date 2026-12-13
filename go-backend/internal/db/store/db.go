@@ -132,6 +132,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.approvedEntriesByTableStmt, err = db.PrepareContext(ctx, approvedEntriesByTable); err != nil {
 		return nil, fmt.Errorf("error preparing query ApprovedEntriesByTable: %w", err)
 	}
+	if q.approvedEntriesOfStmt, err = db.PrepareContext(ctx, approvedEntriesOf); err != nil {
+		return nil, fmt.Errorf("error preparing query ApprovedEntriesOf: %w", err)
+	}
+	if q.approvedPurchasesBetweenStmt, err = db.PrepareContext(ctx, approvedPurchasesBetween); err != nil {
+		return nil, fmt.Errorf("error preparing query ApprovedPurchasesBetween: %w", err)
+	}
 	if q.approvedTotalsByKindStmt, err = db.PrepareContext(ctx, approvedTotalsByKind); err != nil {
 		return nil, fmt.Errorf("error preparing query ApprovedTotalsByKind: %w", err)
 	}
@@ -230,9 +236,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.entriesNamedStmt, err = db.PrepareContext(ctx, entriesNamed); err != nil {
 		return nil, fmt.Errorf("error preparing query EntriesNamed: %w", err)
-	}
-	if q.entriesOfStmt, err = db.PrepareContext(ctx, entriesOf); err != nil {
-		return nil, fmt.Errorf("error preparing query EntriesOf: %w", err)
 	}
 	if q.entriesOfTableStmt, err = db.PrepareContext(ctx, entriesOfTable); err != nil {
 		return nil, fmt.Errorf("error preparing query EntriesOfTable: %w", err)
@@ -905,6 +908,16 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing approvedEntriesByTableStmt: %w", cerr)
 		}
 	}
+	if q.approvedEntriesOfStmt != nil {
+		if cerr := q.approvedEntriesOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing approvedEntriesOfStmt: %w", cerr)
+		}
+	}
+	if q.approvedPurchasesBetweenStmt != nil {
+		if cerr := q.approvedPurchasesBetweenStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing approvedPurchasesBetweenStmt: %w", cerr)
+		}
+	}
 	if q.approvedTotalsByKindStmt != nil {
 		if cerr := q.approvedTotalsByKindStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing approvedTotalsByKindStmt: %w", cerr)
@@ -1068,11 +1081,6 @@ func (q *Queries) Close() error {
 	if q.entriesNamedStmt != nil {
 		if cerr := q.entriesNamedStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing entriesNamedStmt: %w", cerr)
-		}
-	}
-	if q.entriesOfStmt != nil {
-		if cerr := q.entriesOfStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing entriesOfStmt: %w", cerr)
 		}
 	}
 	if q.entriesOfTableStmt != nil {
@@ -1960,6 +1968,8 @@ type Queries struct {
 	allProjectsStmt                     *sql.Stmt
 	allUnitsStmt                        *sql.Stmt
 	approvedEntriesByTableStmt          *sql.Stmt
+	approvedEntriesOfStmt               *sql.Stmt
+	approvedPurchasesBetweenStmt        *sql.Stmt
 	approvedTotalsByKindStmt            *sql.Stmt
 	arabicWordStmt                      *sql.Stmt
 	attachmentOfStmt                    *sql.Stmt
@@ -1993,7 +2003,6 @@ type Queries struct {
 	emailTakenStmt                      *sql.Stmt
 	entriesBeforeStmt                   *sql.Stmt
 	entriesNamedStmt                    *sql.Stmt
-	entriesOfStmt                       *sql.Stmt
 	entriesOfTableStmt                  *sql.Stmt
 	entriesTickingStmt                  *sql.Stmt
 	entryAccountsOfStmt                 *sql.Stmt
@@ -2198,6 +2207,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		allProjectsStmt:                     q.allProjectsStmt,
 		allUnitsStmt:                        q.allUnitsStmt,
 		approvedEntriesByTableStmt:          q.approvedEntriesByTableStmt,
+		approvedEntriesOfStmt:               q.approvedEntriesOfStmt,
+		approvedPurchasesBetweenStmt:        q.approvedPurchasesBetweenStmt,
 		approvedTotalsByKindStmt:            q.approvedTotalsByKindStmt,
 		arabicWordStmt:                      q.arabicWordStmt,
 		attachmentOfStmt:                    q.attachmentOfStmt,
@@ -2231,7 +2242,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		emailTakenStmt:                      q.emailTakenStmt,
 		entriesBeforeStmt:                   q.entriesBeforeStmt,
 		entriesNamedStmt:                    q.entriesNamedStmt,
-		entriesOfStmt:                       q.entriesOfStmt,
 		entriesOfTableStmt:                  q.entriesOfTableStmt,
 		entriesTickingStmt:                  q.entriesTickingStmt,
 		entryAccountsOfStmt:                 q.entryAccountsOfStmt,

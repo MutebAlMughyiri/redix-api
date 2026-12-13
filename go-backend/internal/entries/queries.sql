@@ -19,9 +19,18 @@ SELECT entry_tables.table_id AS table_id, COUNT(*) AS entries FROM entry_tables 
 WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(approved)
 GROUP BY entry_tables.table_id;
 
--- name: EntriesOf :many
--- A project's entries but those removed (redix-api #119), newest first.
-SELECT * FROM entries WHERE project_id = ? AND status <> 4 ORDER BY created_at DESC, number DESC;
+-- name: ApprovedEntriesOf :many
+-- A project's approved entries, oldest first by their date then their number: what the item reports count (#106), read in the database rather
+-- than by reading every entry (findings row 547).
+SELECT * FROM entries WHERE project_id = sqlc.arg(project_id) AND status = sqlc.arg(approved) ORDER BY entry_date, number;
+
+-- name: ApprovedPurchasesBetween :many
+-- A project's approved purchases dated from first to last, oldest first by their date then their number: what the VAT statement lists (UC-056),
+-- read in the database rather than by reading every entry (findings row 547).
+SELECT * FROM entries
+WHERE project_id = sqlc.arg(project_id) AND status = sqlc.arg(approved) AND kind = sqlc.arg(purchase) AND entry_date >= sqlc.arg(first)
+    AND entry_date <= sqlc.arg(last)
+ORDER BY entry_date, number;
 
 -- name: PendingEntriesOf :many
 SELECT * FROM entries WHERE project_id = ? AND status = 1 ORDER BY created_at, number;
