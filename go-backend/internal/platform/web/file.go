@@ -16,9 +16,8 @@ func SendFile(w http.ResponseWriter, contentType, name string, content []byte) {
 }
 
 // ShowFile answers content as SendFile does, for the browser to show where a page puts it - a picture, a PDF in its own viewer - rather than
-// keep; a link with a download attribute still keeps it. The browser takes contentType as said, never guessing another from the bytes.
+// keep; a link with a download attribute still keeps it. The browser takes contentType as said, as it takes every answer's (Guarded).
 func ShowFile(w http.ResponseWriter, contentType, name string, content []byte) {
-	w.Header().Set("X-Content-Type-Options", "nosniff")
 	sendFile(w, "inline", contentType, name, content)
 }
 

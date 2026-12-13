@@ -209,12 +209,13 @@ func Routes(parts Parts) http.Handler {
 	return http.NewCrossOriginProtection().Handler(mux)
 }
 
-// draw answers status with components, one after another: a page holds a person's data, so no answer is kept by a cache, and no other site shows
-// it in a frame, where a page laid over it could take a person's click on Approve or Delete (findings row 520).
+// draw answers status with components, one after another: a page holds a person's data, so no answer is kept by a cache; no other site shows
+// it in a frame, where a page laid over it could take a person's click on Approve or Delete (findings row 520); and the page sets no base address,
+// sends a form only to the web itself and embeds no plugin (findings row 550). Its files stay free to show in its own frames, as a PDF does.
 func draw(w http.ResponseWriter, r *http.Request, status int, components ...templ.Component) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
 	w.WriteHeader(status)
 	for _, component := range components {
 		_ = component.Render(r.Context(), w)

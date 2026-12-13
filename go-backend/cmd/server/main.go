@@ -28,6 +28,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/server"
 	"golang.org/x/crypto/acme/autocert"
 )
@@ -137,23 +138,25 @@ func command(ctx context.Context, logger *slog.Logger, database db.DB, databaseP
 // Encrypt gives the domain, which autocert keeps in the certificates folder and renews (redix-api #145, D1, R21). Let's Encrypt checks a name over
 // HTTP on port 80, which one process alone can hold: the instance whose Urls name a second, HTTP address, production, proves its own name there
 // and those of Certificates__Proves, and sends every other request to HTTPS; qa and dev name none, and their tokens reach port 80 through the
-// certificates folder the three share (D-R25). Without a domain, as Dev and QA run on a PC, plain HTTP. No request's body passes requestSize bytes (R17, config.RequestSize).
+// certificates folder the three share (D-R25). Without a domain, as Dev and QA run on a PC, plain HTTP. No request's body passes requestSize bytes (R17, config.RequestSize), and every answer
+// carries the headers web.Guarded sets.
 func serve(ctx context.Context, logger *slog.Logger, settings environment.Settings, requestSize int64, api, pages http.Handler) error {
 	addresses, err := listenAddresses(settings.Urls)
 	if err != nil {
 		return err
 	}
-	servers := []*http.Server{newServer(addresses[0], http.MaxBytesHandler(api, requestSize))}
+	https := settings.Domain != ""
+	servers := []*http.Server{newServer(addresses[0], web.Guarded(http.MaxBytesHandler(api, requestSize), https))}
 	if settings.WebUrls != "" {
-		web, err := listenAddresses(settings.WebUrls)
+		pagesAt, err := listenAddresses(settings.WebUrls)
 		if err != nil {
 			return err
 		}
-		servers = append(servers, newServer(web[0], http.MaxBytesHandler(pages, requestSize)))
+		servers = append(servers, newServer(pagesAt[0], web.Guarded(http.MaxBytesHandler(pages, requestSize), https)))
 	}
 	logger.Info("the API is listening", "address", servers[0].Addr, "web", settings.WebUrls, "domain", settings.Domain, "environment", settings.Environment,
 		"database", settings.DatabasePath)
-	if settings.Domain == "" {
+	if !https {
 		return serveAll(ctx, servers, (*http.Server).ListenAndServe)
 	}
 	certificates := &autocert.Manager{

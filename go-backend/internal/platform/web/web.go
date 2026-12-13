@@ -109,6 +109,21 @@ func (r *Router) serveFile(w http.ResponseWriter, request *http.Request) bool {
 	return true
 }
 
+// Guarded is next with the headers every answer of the API and the web carries: the browser takes each answer's type as said, never guessing
+// another from its bytes; no other site is told the address a person came from; and served over HTTPS, the browser asks for nothing but HTTPS
+// for a year (findings row 550).
+func Guarded(next http.Handler, https bool) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := w.Header()
+		header.Set("X-Content-Type-Options", "nosniff")
+		header.Set("Referrer-Policy", "same-origin")
+		if https {
+			header.Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // problemOnly turns the mux's own plain-text 404 and 405 into problem details, keeping its Allow header.
 type problemOnly struct {
 	http.ResponseWriter
@@ -120,7 +135,6 @@ type problemOnly struct {
 func (p *problemOnly) WriteHeader(status int) {
 	p.written = true
 	p.ResponseWriter.Header().Del("Content-Type")
-	p.ResponseWriter.Header().Del("X-Content-Type-Options")
 	problem.Status(p.ResponseWriter, p.request, status)
 }
 
