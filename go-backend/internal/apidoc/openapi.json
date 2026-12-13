@@ -3419,6 +3419,14 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK."
+          },
           "202": {
             "description": "Accepted; the work goes on after the answer."
           },
@@ -3705,6 +3713,65 @@
           }
         },
         "summary": "Signs out this install only; the account's other devices stay signed in.",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/telegram": {
+      "get": {
+        "description": "On to the instance's Telegram bot, for the first-time steps; not found where it has none (redix-api #215 D13).",
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "security": [],
+        "summary": "On to the instance's Telegram bot, for the first-time steps; not found where it has none (redix-api #215 D13).",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/whatsapp": {
+      "get": {
+        "description": "On to a chat with the instance's WhatsApp number, the message written in the language asked, ar or en, as the app opens it in the phone's browser; not found where it has none (D13).",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "language",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "security": [],
+        "summary": "On to a chat with the instance's WhatsApp number, the message written in the language asked, ar or en, as the app opens it in the phone's browser; not found where it has none (D13).",
         "tags": [
           "auth"
         ]
@@ -10477,7 +10544,7 @@
     },
     "/projects/{projectId}/periodic-reports/{number}/pdf": {
       "get": {
-        "description": "Downloads a periodic report as a PDF.\n\nAccess: needs the DownloadReports permission.",
+        "description": "Downloads a periodic report as a PDF.\n\nAccess: needs the SeeReports permission; its rule also checks DownloadReports.",
         "parameters": [
           {
             "in": "path",
@@ -10530,7 +10597,7 @@
     },
     "/projects/{projectId}/periodic-reports/{number}/xlsx": {
       "get": {
-        "description": "Downloads a periodic report as an Excel workbook with live totals.\n\nAccess: needs the DownloadReports permission.",
+        "description": "Downloads a periodic report as an Excel workbook with live totals.\n\nAccess: needs the SeeReports permission; its rule also checks DownloadReports.",
         "parameters": [
           {
             "in": "path",
@@ -11294,7 +11361,7 @@
     },
     "/projects/{projectId}/reports/contracts/{contractId}/pdf": {
       "get": {
-        "description": "Downloads one contract's report as a PDF.\n\nAccess: needs the DownloadReports permission.",
+        "description": "Downloads one contract's report as a PDF.\n\nAccess: needs the SeeContractReports permission; its rule also checks DownloadReports.",
         "parameters": [
           {
             "in": "path",
@@ -11348,7 +11415,7 @@
     },
     "/projects/{projectId}/reports/contracts/{contractId}/xlsx": {
       "get": {
-        "description": "Downloads one contract's report as an Excel workbook.\n\nAccess: needs the DownloadReports permission.",
+        "description": "Downloads one contract's report as an Excel workbook.\n\nAccess: needs the SeeContractReports permission; its rule also checks DownloadReports.",
         "parameters": [
           {
             "in": "path",
@@ -11463,7 +11530,7 @@
     },
     "/projects/{projectId}/reports/items/{itemId}/pdf": {
       "get": {
-        "description": "Downloads an item's report as a PDF.\n\nAccess: needs the DownloadReports permission.",
+        "description": "Downloads an item's report as a PDF.\n\nAccess: needs the SeeItemReports permission; its rule also checks DownloadReports.",
         "parameters": [
           {
             "in": "path",
@@ -11517,7 +11584,7 @@
     },
     "/projects/{projectId}/reports/items/{itemId}/xlsx": {
       "get": {
-        "description": "Downloads an item's report as an Excel workbook.\n\nAccess: needs the DownloadReports permission.",
+        "description": "Downloads an item's report as an Excel workbook.\n\nAccess: needs the SeeItemReports permission; its rule also checks DownloadReports.",
         "parameters": [
           {
             "in": "path",
@@ -11656,7 +11723,7 @@
     },
     "/projects/{projectId}/summary": {
       "get": {
-        "description": "Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its items'.\n\nAccess: needs the SeeSummary permission.",
+        "description": "Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its items'.\n\nAccess: needs the SeeSummary permission; its rule also checks SeeExpenses, SeeRevenue.",
         "parameters": [
           {
             "in": "path",
@@ -13095,7 +13162,7 @@
     },
     "/projects/{projectId}/vat-statement/xlsx": {
       "get": {
-        "description": "Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.\n\nAccess: needs the DownloadVatStatement permission.",
+        "description": "Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.\n\nAccess: needs the SeeVat permission; its rule also checks DownloadVatStatement.",
         "parameters": [
           {
             "in": "path",

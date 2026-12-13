@@ -40,9 +40,6 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, links: links, typst: typst}
 	const project = "/projects/{projectId:guid}"
 	const reports = project + "/periodic-reports"
-	files := func(see access.Permission, handler access.Handler) http.HandlerFunc {
-		return gate.Needs(see, gate.Holding(access.DownloadReports, handler))
-	}
 	// Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its
 	// items'.
 	router.Handle("GET", "/projects/{projectId:guid}/summary", gate.Needs(access.SeeSummary, s.summary))
@@ -55,17 +52,17 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	// Issues the next periodic report now, numbered after the latest, and answers it.
 	router.Handle("POST", reports, gate.Changes(access.GenerateReports, s.issue))
 	// Downloads a periodic report as an Excel workbook with live totals.
-	router.Handle("GET", reports+"/{number:int}/xlsx", files(access.SeeReports, s.periodicWorkbook))
+	router.Handle("GET", reports+"/{number:int}/xlsx", gate.Needs(access.SeeReports, gate.Holding(access.DownloadReports, s.periodicWorkbook)))
 	// Downloads a periodic report as a PDF.
-	router.Handle("GET", reports+"/{number:int}/pdf", files(access.SeeReports, s.periodicPdf))
+	router.Handle("GET", reports+"/{number:int}/pdf", gate.Needs(access.SeeReports, gate.Holding(access.DownloadReports, s.periodicPdf)))
 	// Downloads an item's report as an Excel workbook.
-	router.Handle("GET", project+"/reports/items/{itemId:guid}/xlsx", files(access.SeeItemReports, s.itemFile(false)))
+	router.Handle("GET", project+"/reports/items/{itemId:guid}/xlsx", gate.Needs(access.SeeItemReports, gate.Holding(access.DownloadReports, s.itemFile(false))))
 	// Downloads an item's report as a PDF.
-	router.Handle("GET", project+"/reports/items/{itemId:guid}/pdf", files(access.SeeItemReports, s.itemFile(true)))
+	router.Handle("GET", project+"/reports/items/{itemId:guid}/pdf", gate.Needs(access.SeeItemReports, gate.Holding(access.DownloadReports, s.itemFile(true))))
 	// Downloads one contract's report as an Excel workbook.
-	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/xlsx", files(access.SeeContractReports, s.contractFile(false)))
+	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/xlsx", gate.Needs(access.SeeContractReports, gate.Holding(access.DownloadReports, s.contractFile(false))))
 	// Downloads one contract's report as a PDF.
-	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/pdf", files(access.SeeContractReports, s.contractFile(true)))
+	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/pdf", gate.Needs(access.SeeContractReports, gate.Holding(access.DownloadReports, s.contractFile(true))))
 	// Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.
 	router.Handle("GET", project+"/vat-statement/xlsx", gate.Needs(access.SeeVat, gate.Holding(access.DownloadVatStatement, access.Whole(s.vatWorkbook))))
 }

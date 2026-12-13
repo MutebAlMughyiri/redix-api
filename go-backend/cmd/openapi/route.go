@@ -91,9 +91,10 @@ func nameOf(function *types.Func) string {
 // platform are the packages whose code a route runs but does not describe: the gate, the router, problem details, the database.
 var platform = map[string]bool{"access": true, "web": true, "problem": true, "store": true, "db": true}
 
-// handler reads the expression a route is registered with: the gate wrapping it says the access it needs, and every function of the API's own it
-// names - the handler, a local wrapper such as keeps, a method that makes the handler - is read for what it does. The innermost function with a
-// doc comment, the handler itself rather than a limit around it, describes the route when the call has none over it.
+// handler reads the expression a route is registered with: the gate wrapping it says the access it needs, a Holding inside it a permission its rule
+// also checks (findings rows 498, 527), and every function of the API's own it names - the handler, a local wrapper such as keeps, a method that
+// makes the handler - is read for what it does. The innermost function with a doc comment, the handler itself rather than a limit around it,
+// describes the route when the call has none over it.
 func (g *generator) handler(expression ast.Node, p *packages.Package, r *route, reading map[string]bool) {
 	ast.Inspect(expression, func(node ast.Node) bool {
 		switch n := node.(type) {
@@ -105,6 +106,8 @@ func (g *generator) handler(expression ast.Node, p *packages.Package, r *route, 
 			case "access.Gate.Needs", "access.Gate.Changes":
 				r.gate = constant.StringVal(p.TypesInfo.Types[n.Args[0]].Value)
 				r.access = "needs the " + r.gate + " permission"
+			case "access.Gate.Holding":
+				r.checks = appendText(r.checks, p.TypesInfo.Types[n.Args[0]].Value)
 			case "access.Gate.SignedIn":
 				r.access = "any session"
 			case "web.Served":
