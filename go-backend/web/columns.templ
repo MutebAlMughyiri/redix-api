@@ -100,7 +100,7 @@ templ columnPanel(p page, shown columnsShown, column structure.Column) {
 	}
 	<dl id="column.facts" class="facts">
 		<dt id="column.kind.label">{ p.words.Of("columns.kind") }</dt>
-		<dd id="column.kind">{ p.words.Of(holdsWord(column.Holds)) }</dd>
+		<dd id="column.kind">{ p.words.Of(column.Holds.Word()) }</dd>
 		<dt id="column.inReports.label">{ p.words.Of("columns.inReports") }</dt>
 		<dd id="column.inReports">{ ticked(column.ShowInReports) }</dd>
 		<dt id="column.tables.label">{ p.words.Of("columns.tables") }</dt>
@@ -141,11 +141,11 @@ templ columnForm(p page, shown columnsShown, column structure.Column, typed colu
 				if column.ID == uuid.Nil {
 					<select id="column.holds" name="holds" hx-get="/popup/column/new" hx-include="closest form" hx-target={ popupTarget }>
 						for _, kind := range shown.kinds() {
-							<option id={ "column.holds." + kind.Name() } value={ kind.Name() } selected?={ kind == typed.holds }>{ p.words.Of(holdsWord(kind)) }</option>
+							<option id={ "column.holds." + kind.Name() } value={ kind.Name() } selected?={ kind == typed.holds }>{ p.words.Of(kind.Word()) }</option>
 						}
 					</select>
 				} else {
-					<span id="column.holds">{ p.words.Of(holdsWord(column.Holds)) }</span>
+					<span id="column.holds">{ p.words.Of(column.Holds.Word()) }</span>
 				}
 			</div>
 			if typed.holds == structure.List {

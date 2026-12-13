@@ -26,6 +26,9 @@ const (
 	Green = "B6D7A8"
 )
 
+// WorkbookType is what a workbook is, as its download names it.
+const WorkbookType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
 // How a number and a date are written in a workbook (ReportFormats, NFR-13): an amount with separators, two decimals and a negative in brackets;
 // a date of the periodic report, and of the VAT statement as the accountant's file has it (FR-47).
 const (
@@ -98,7 +101,7 @@ func (b *Book) AddSheet(name string, widths ...float64) *Worksheet {
 
 // addNamed adds a sheet of a name already taken for it.
 func (b *Book) addNamed(name string, widths ...float64) *Worksheet {
-	sheet := &Worksheet{Name: name, cells: map[[2]int]*Cell{}, widths: map[int]float64{}}
+	sheet := &Worksheet{Name: name, cells: map[[2]int]*Cell{}, widths: map[int]float64{}, formats: map[int]string{}}
 	for column, width := range widths {
 		sheet.widths[column+1] = width
 	}
@@ -146,6 +149,9 @@ type Worksheet struct {
 	landscape   bool
 	printArea   [4]int
 	hidden      bool
+	formats     map[int]string
+	headers     int
+	rows        int
 }
 
 // Cell is the cell on row and column, counted from 1.
@@ -156,6 +162,31 @@ func (s *Worksheet) Cell(row, column int) *Cell {
 	}
 	return s.cells[key]
 }
+
+// Head writes header, bold, as the next header of a list sheet's first row (redix-api #199).
+func (s *Worksheet) Head(header string) {
+	s.headers++
+	s.Range(1, s.headers, 1, s.headers).Bold()
+	s.widen(s.Cell(1, s.headers).Set(header))
+}
+
+// Append writes values as the next row of a list sheet under its headers, a cell for each that is not empty.
+func (s *Worksheet) Append(values ...string) {
+	s.rows++
+	for column, value := range values {
+		if value != "" {
+			s.widen(s.Cell(s.rows+1, column+1).Set(value))
+		}
+	}
+}
+
+// widen makes the column of cell as wide as its content, at most 45 characters, as Fit does.
+func (s *Worksheet) widen(cell *Cell) {
+	s.widths[cell.Column] = min(maxWidth, max(s.widths[cell.Column], cell.width()+padding))
+}
+
+// FormatColumn shows every cell of column in format, those typed into it later too.
+func (s *Worksheet) FormatColumn(column int, format string) { s.formats[column] = format }
 
 // Range is the cells from row1, column1 to row2, column2.
 func (s *Worksheet) Range(row1, column1, row2, column2 int) Range {
@@ -209,6 +240,10 @@ func (s *Worksheet) writeTo(file *excelize.File, styles map[look]int, plain bool
 	for column, width := range s.widths {
 		letter := ColumnLetter(column)
 		errs = append(errs, file.SetColWidth(s.Name, letter, letter, width))
+	}
+	for column, format := range s.formats {
+		style, err := file.NewStyle(&excelize.Style{CustomNumFmt: &format})
+		errs = append(errs, err, file.SetColStyle(s.Name, ColumnLetter(column), style))
 	}
 	for _, cell := range s.cells {
 		errs = append(errs, cell.writeTo(file, s.Name, styles, plain))

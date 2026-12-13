@@ -9,8 +9,11 @@ import (
 
 // An account's type, a bank account or a cash custody, written and read by name (FR-22, redix-api #148).
 
-// CashCustody is cash a custodian holds (AccountType, FR-22); 0, the first of accountTypes, is a bank account, which nothing asks for by name.
-const CashCustody AccountType = 1
+// The account types: a bank account, and cash a custodian holds (AccountType, FR-21, FR-22).
+const (
+	Bank AccountType = iota
+	CashCustody
+)
 
 var accountTypes = web.Enum{"bank", "cashCustody"}
 
@@ -22,6 +25,9 @@ func (t AccountType) MarshalJSON() ([]byte, error) { return accountTypes.Write(i
 
 // Name is the type's name, as the API writes it: bank or cashCustody.
 func (t AccountType) Name() string { return accountTypes[t] }
+
+// Word is the key of the type's word: accounts.typeBank.
+func (t AccountType) Word() string { return accountTypes.Word("accounts.type", int64(t)) }
 
 // UnmarshalJSON reads the account type by its name or its number.
 func (t *AccountType) UnmarshalJSON(data []byte) error {

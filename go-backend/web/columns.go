@@ -48,12 +48,9 @@ func (s columnsShown) kinds() []structure.Holds {
 	})
 }
 
-// holdsWord is the word of what a column holds: text is columns.typeText.
-func holdsWord(holds structure.Holds) string { return wordOf("columns.type", holds.Name()) }
-
 // kindOf says what column holds, a list with its choices' names.
 func kindOf(p page, column structure.Column) string {
-	said := p.words.Of(holdsWord(column.Holds))
+	said := p.words.Of(column.Holds.Word())
 	if column.Holds != structure.List || len(column.Choices) == 0 {
 		return said
 	}

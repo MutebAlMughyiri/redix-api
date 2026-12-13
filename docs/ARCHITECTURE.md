@@ -31,7 +31,7 @@ go-backend/
   internal/reports/       the summary, the contracts and the numbered periodic report, their workbooks and PDFs
   internal/statement/     the workbook every report file shares (excelize), and the report PDFs' pages, laid out by Typst
   internal/sync/          what a phone keeps so it can work with no network (UC-030)
-  internal/projectfile/   a project's file (UC-071): its tables exported, and a file imported through the owner of each part
+  internal/projectfile/   a project's file (UC-071): its tables exported, as JSON or a workbook, and a file imported through the owner of each part
   internal/history/       the History table
   internal/translations/  the words the app shows, by language, with an ETag
   internal/legal/         the privacy policy and the terms, served at /privacy and /terms, and the copyright notice every source file opens with

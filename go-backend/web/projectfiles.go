@@ -16,6 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
 // ownerWords are where each owner's words start, so a refused row says why in the words of the rule that refused it, as the app's
@@ -119,8 +120,8 @@ func (p page) loadedWords(done projectfile.Loaded) string {
 	return parts(said, records)
 }
 
-// tablesFile hands over the project's tables as a project file (GET /project-file/tables, redix-api #193 R13) through the rule the app's route runs,
-// named as the app names it. 404 without ExportProjectFile, as More info grays Export tables.
+// tablesFile hands over the project's tables as a project workbook (GET /project-file/tables, redix-api #193 R13, #199 R6) through the rule the
+// app's route runs, named as the app names it. 404 without ExportProjectFile, as More info grays Export tables.
 func (s site) tablesFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.working(w, r)
 	if !ok {
@@ -130,12 +131,12 @@ func (s site) tablesFile(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	content, projectName, err := projectfile.Export(r.Context(), s.Database.Queries(), p.project.ID)
+	content, projectName, err := projectfile.ExportWorkbook(r.Context(), s.Database.Queries(), p.project.ID)
 	if err != nil {
 		failed(w)
 		return
 	}
-	web.SendFile(w, "application/json", p.words.Of("projects.tablesFileName", projectName)+".json", content)
+	web.SendFile(w, statement.WorkbookType, p.words.Of("projects.tablesFileName", projectName)+".xlsx", content)
 }
 
 // archiveFile hands over the project's archive (GET /project-file/archive, AC-58.1) through the rule the app's route runs, named as the app names

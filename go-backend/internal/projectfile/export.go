@@ -15,8 +15,10 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
 )
 
@@ -28,10 +30,40 @@ func (s Routes) export(w http.ResponseWriter, r *http.Request, _ access.Caller) 
 	}
 }
 
-// Export is projectID's tables as a project file, and the project's name (R13): its columns, lines with their items and tables, its
-// bank accounts, payment methods and approved suppliers, the disabled ones too, each saying so (T19). No entry, contract, person,
-// permission, balance or report is in it (D11). The rule both doors call.
+// exportWorkbook hands over the project's tables as ExportWorkbook writes them (redix-api #199 R6).
+func (s Routes) exportWorkbook(w http.ResponseWriter, r *http.Request, _ access.Caller) {
+	content, projectName, err := ExportWorkbook(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
+	if !changes.Answered(w, r, err) {
+		web.SendFile(w, statement.WorkbookType, projectName+".xlsx", content)
+	}
+}
+
+// Export is projectID's tables as a project file, and the project's name (R13).
 func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]byte, string, error) {
+	exported, err := exportedOf(ctx, read, projectID)
+	if err != nil {
+		return nil, "", err
+	}
+	content, err := encode.Indented(exported, " ")
+	return content, exported.Project, err
+}
+
+// ExportWorkbook is projectID's tables as a project workbook, and the project's name (redix-api #199 R6, R7): the template to fill, which a
+// workbook that came out of REDIX goes back in as; the rule both doors call.
+func ExportWorkbook(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]byte, string, error) {
+	exported, err := exportedOf(ctx, read, projectID)
+	says, wordsErr := translations.Words(ctx, read, "ar")
+	if err := errors.Join(err, wordsErr); err != nil {
+		return nil, "", err
+	}
+	content, err := writeWorkbook(exported, says)
+	return content, exported.Project, err
+}
+
+// exportedOf is projectID's tables as a project file holds them: its columns, lines with their items and tables, its bank accounts, payment
+// methods and approved suppliers, the disabled ones too, each saying so (T19). No entry, contract, person, permission, balance or report is in it
+// (D11).
+func exportedOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (file, error) {
 	project, projectErr := read.ProjectWithID(ctx, projectID)
 	columns, columnsErr := structure.ProjectColumnsOf(ctx, read, projectID)
 	lines, linesErr := structure.ListOf(ctx, read, projectID)
@@ -39,7 +71,7 @@ func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]by
 	methods, methodsErr := settings.MethodsOf(ctx, read, projectID, false)
 	supplierRows, suppliersErr := read.SuppliersOf(ctx, store.SuppliersOfParams{ProjectID: projectID})
 	if err := errors.Join(projectErr, columnsErr, linesErr, accountsErr, methodsErr, suppliersErr); err != nil {
-		return nil, "", err
+		return file{}, err
 	}
 	exported := file{Format: formatName, Version: version, Project: project.Name}
 	names := map[uuid.UUID]string{}
@@ -84,8 +116,7 @@ func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]by
 		}
 		exported.Suppliers = append(exported.Suppliers, fileSupplier{Name: row.Name, VatNumber: row.VatNumber, Mobile: row.Mobile, IsDisabled: !row.IsActive})
 	}
-	content, err := encode.Indented(exported, " ")
-	return content, project.Name, err
+	return exported, nil
 }
 
 // fileItemOf is item as a file writes it: its named tables alone (D11), with each column they tick written by its name in names.

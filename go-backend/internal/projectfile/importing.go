@@ -20,6 +20,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/google/uuid"
 )
@@ -38,6 +39,8 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	// Downloads the project's setup as a project file: its columns, categories, items and tables, accounts, payment methods and approved suppliers,
 	// and no entry or person.
 	router.Handle("GET", "/projects/{projectId:guid}/project-file/json", gate.Needs(access.ExportProjectFile, s.export))
+	// Downloads the same as a project workbook, a sheet per table headed by its columns, to fill and import (redix-api #199).
+	router.Handle("GET", "/projects/{projectId:guid}/project-file/xlsx", gate.Needs(access.ExportProjectFile, s.exportWorkbook))
 	// Imports a project file into the project. With preview=true it answers what it would add and changes nothing.
 	router.Handle("POST", "/projects/{projectId:guid}/project-file", gate.Changes(access.ImportProjectFile, s.load))
 }
@@ -146,9 +149,13 @@ type importing struct {
 	ownNames                     map[string]string
 }
 
-// load imports content into c's project, as Import says.
+// load imports content into c's project, as Import says: a JSON project file, or a project workbook read in the Arabic words (redix-api #199 R9).
 func load(c changes.Change, content []byte) (Loaded, error) {
-	projectFile, err := read(content)
+	says, err := translations.Words(c.Ctx, c.Q, "ar")
+	if err != nil {
+		return Loaded{}, err
+	}
+	projectFile, refused, err := read(content, says)
 	if err != nil {
 		return Loaded{}, err
 	}
@@ -157,7 +164,7 @@ func load(c changes.Change, content []byte) (Loaded, error) {
 			return Loaded{}, err
 		}
 	}
-	i := &importing{c: c, file: projectFile, adds: map[string]int{}, ownNames: map[string]string{}}
+	i := &importing{c: c, file: projectFile, adds: map[string]int{}, refused: refused, ownNames: map[string]string{}}
 	if err := i.refuseTheReport(); err != nil {
 		return Loaded{}, err
 	}

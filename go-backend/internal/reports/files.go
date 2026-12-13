@@ -23,11 +23,8 @@ import (
 // The report files besides the periodic report's (FR-33, UC-057, UC-058, ReportFilesEndpoints): an item's report and one contract's, each as a
 // PDF or a workbook, for whoever holds GenerateReports; a file holds only the tables its reader sees (BR-31).
 
-const (
-	excelType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-	// contractTitlePrefix starts the title of a contract's table of payments (Contract.TableTitlePrefix).
-	contractTitlePrefix = "دفعات "
-)
+// contractTitlePrefix starts the title of a contract's table of payments (Contract.TableTitlePrefix).
+const contractTitlePrefix = "دفعات "
 
 // sheetOf is an item's sheet (ItemReportFiles.SheetOf, FR-46): its tables in order (AC-46.8), a contract's titled as its payments, with its value and
 // what remains under it (AC-46.2, R32). Every table prints its own columns (redix-api #129, R1), its amount column last; the item's choice says whether
@@ -157,7 +154,7 @@ func FileType(isPdf bool) (contentType, extension string) {
 	if isPdf {
 		return pdfType, ".pdf"
 	}
-	return excelType, ".xlsx"
+	return statement.WorkbookType, ".xlsx"
 }
 
 // ReportFileOf is an item's or a contract's report as a PDF, or as a workbook of c's project whose «المرفق» cells open their receipts by links

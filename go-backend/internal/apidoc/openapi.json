@@ -11085,6 +11085,41 @@
         ]
       }
     },
+    "/projects/{projectId}/project-file/xlsx": {
+      "get": {
+        "description": "Downloads the same as a project workbook, a sheet per table headed by its columns, to fill and import (redix-api #199).\n\nAccess: needs the ExportProjectFile permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Downloads the same as a project workbook, a sheet per table headed by its columns, to fill and import (redix-api #199).",
+        "tags": [
+          "projectfile"
+        ]
+      }
+    },
     "/projects/{projectId}/reconciliations": {
       "post": {
         "description": "Records a reconciliation, and answers each account's balance as typed against the books.\n\nAccess: needs the ReconcileAccounts permission.",

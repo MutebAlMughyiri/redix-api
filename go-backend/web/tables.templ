@@ -112,7 +112,7 @@ templ tickRow(p page, column structure.Column, typed tableTyped) {
 	<tr id={ "table.column." + column.ID.String() }>
 		<td id={ "table.column." + column.ID.String() + ".name" }>
 			{ column.Name }
-			<small id={ "table.column." + column.ID.String() + ".kind" } class="hint">{ p.words.Of(holdsWord(column.Holds)) }</small>
+			<small id={ "table.column." + column.ID.String() + ".kind" } class="hint">{ p.words.Of(column.Holds.Word()) }</small>
 		</td>
 		<td id={ "table.column." + column.ID.String() + ".in" }>
 			if column.Holds.IsFixed() {

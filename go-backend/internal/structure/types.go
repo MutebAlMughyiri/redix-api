@@ -33,6 +33,9 @@ func (t *ItemType) UnmarshalJSON(data []byte) error {
 // Name is the type's name, as the API writes it and the app's words key it.
 func (t ItemType) Name() string { return itemTypes[t] }
 
+// Word is the key of the side's word: categories.sideExpenses.
+func (t ItemType) Word() string { return itemTypes.Word("categories.side", int64(t)) }
+
 // ItemTypeNamed is the type name names, and whether one does.
 func ItemTypeNamed(name string) (ItemType, bool) {
 	value, err := itemTypes.Parse(name)
@@ -55,6 +58,9 @@ var tableKinds = web.Enum{"table", "contract"}
 
 // Name is the kind's name, as the API writes it and the app's words key it.
 func (k TableKind) Name() string { return tableKinds[k] }
+
+// Word is the key of the kind's word: tables.kindContract.
+func (k TableKind) Word() string { return tableKinds.Word("tables.kind", int64(k)) }
 
 // MarshalJSON writes the kind by its name.
 func (k TableKind) MarshalJSON() ([]byte, error) { return tableKinds.Write(int64(k)) }
@@ -98,6 +104,18 @@ const On = "true"
 
 // Name is what it holds by its name, as the API writes it and the app's words key it.
 func (h Holds) Name() string { return holds[h] }
+
+// Word is the key of the word of what it holds: columns.typeText.
+func (h Holds) Word() string { return holds.Word("columns.type", int64(h)) }
+
+// EveryHolds is everything a column may hold, in its order.
+func EveryHolds() []Holds {
+	every := make([]Holds, len(holds))
+	for value := range every {
+		every[value] = Holds(value)
+	}
+	return every
+}
 
 // HoldsNamed is what name names, and whether it names one.
 func HoldsNamed(name string) (Holds, bool) {

@@ -164,10 +164,24 @@ func textOf(value json.RawMessage) string {
 	return ""
 }
 
-// read reads text as a project file (AC-57.9): one that does not say it is a REDIX project file, or is not laid out as one, a report with no date
-// and time among it, answers notAProjectFile, one of a newer version newerVersion, and one of an older version, whose tables named column sets,
-// projectFileTooOld, all before anything else is read: an older file is not read (D14, redix-api #196 D9).
-func read(text []byte) (file, error) {
+// read reads content as a project file, a workbook as readWorkbook reads it in the words says (redix-api #199 D1), with the rows it lists; a report
+// with no date and time among it is notAProjectFile.
+func read(content []byte, says arabic) (read file, refused []Refusal, err error) {
+	if isWorkbook(content) {
+		read, refused, err = readWorkbook(content, says)
+	} else {
+		read, err = readJSON(content)
+	}
+	if _, timed := read.Report.at(zones.Riyadh); err == nil && read.Report.Number > 0 && !timed {
+		err = changes.Refuse(http.StatusBadRequest, "notAProjectFile")
+	}
+	return read, refused, err
+}
+
+// readJSON reads text as a JSON project file (AC-57.9): one that does not say it is a REDIX project file, or is not laid out as one, answers
+// notAProjectFile, one of a newer version newerVersion, and one of an older version, whose tables named column sets, projectFileTooOld, all before
+// anything else is read: an older file is not read (D14, redix-api #196 D9).
+func readJSON(text []byte) (file, error) {
 	var header struct {
 		Format  string `json:"format"`
 		Version int    `json:"version"`
@@ -183,9 +197,6 @@ func read(text []byte) (file, error) {
 	}
 	var read file
 	if json.Unmarshal(text, &read) != nil {
-		return file{}, changes.Refuse(http.StatusBadRequest, "notAProjectFile")
-	}
-	if _, timed := read.Report.at(zones.Riyadh); read.Report.Number > 0 && !timed {
 		return file{}, changes.Refuse(http.StatusBadRequest, "notAProjectFile")
 	}
 	return read, nil

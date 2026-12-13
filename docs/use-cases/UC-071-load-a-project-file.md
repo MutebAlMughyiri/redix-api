@@ -2,7 +2,7 @@
 
 # UC-071: Export a project's tables, and import a file
 
-**What it is for:** moving a project's tables to another project, and bringing in a project that lived in Excel (FR-57, BR-43, redix-api #193 R13). Export hands over the project's tables as one JSON file. Import adds to a project everything in a file that it lacks, and changes or removes nothing it holds (R16). A file may also carry entries: their rows are recorded and approved through the same rules as Add entry, its actual balances are entered and its report is issued. One refusal, and nothing is saved.
+**What it is for:** moving a project's tables to another project, and bringing in a project that lived in Excel, as a JSON project file or as a project workbook (FR-57, BR-43, redix-api #193 R13, #199). Export hands over the project's tables as one JSON file, or as a workbook to fill. Import adds to a project everything in a file that it lacks, and changes or removes nothing it holds (R16). A file may also carry entries: their rows are recorded and approved through the same rules as Add entry, its actual balances are entered and its report is issued. One refusal, and nothing is saved.
 **Who uses it:** whoever holds `ImportProjectFile` to import and `ExportProjectFile` to export, which migration 00060 gave every holder of the retired `ManageProjectFiles` (D1; UC-073 D2; redix-api #208 R3), into an approved project not finished. A file that carries entries, contracts, balances or a report also needs what recording them by hand does - `RecordEntries`, `RecordRevenue`, `ChargeAnyAccount`, `ApproveEntries`, `ReconcileAccounts` and `GenerateReports`, over every table (the owner, 24 Nov 2026, findings row 342) - and a project that holds no entry yet (D4, D10).
 **Issue:** redix-api #132 "Load a project's JSON file into REDIX: its structure, entries, actual balances and last report", and #193 "Templates and columns: their logic reviewed against what the owner needs, then refactored"; the file's first shape is redix-api #130's.
 
@@ -11,8 +11,9 @@
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
 | `GET /projects/{projectId}/project-file/json` | `ExportProjectFile` | `200` the project's tables, `application/json`; `403` |
+| `GET /projects/{projectId}/project-file/xlsx` | `ExportProjectFile` | `200` the project's tables as a project workbook (redix-api #199 R6); `403` |
 | `POST /projects/{projectId}/project-file?preview=true` with the file as a form's `file` | `ImportProjectFile` | What the import would answer, with nothing saved |
-| `POST /projects/{projectId}/project-file` with the file as a form's `file`, as every file the app sends, so its upload waits as long as a file may (UC-070) | `ImportProjectFile` (D1) | `200` `{ adds: [{ part, count }], entries, tables, report }`: how many of each part it added, how many entries were recorded and approved, in how many tables, and the report issued, 0 for none; `400` `notAProjectFile`, `projectFileTooOld` or `newerVersion`, nothing read (AC-57.9); `403` `needsWhatLoadingDoes` for a file that carries entries and a caller who may not record them; `409` `projectHasEntries` for such a file into a project holding an entry (AC-57.3); `400` `rowsRefused` with every refusal under `rows`, nothing saved (AC-57.5); `403` without `ImportProjectFile` (AC-57.2); `409` `projectFinished` |
+| `POST /projects/{projectId}/project-file` with the file as a form's `file`, as every file the app sends, so its upload waits as long as a file may (UC-070) | `ImportProjectFile` (D1) | the file a JSON project file or a project workbook (`.xlsx`, told by its first bytes, redix-api #199 G1); `200` `{ adds: [{ part, count }], entries, tables, report }`: how many of each part it added, how many entries were recorded and approved, in how many tables, and the report issued, 0 for none; `400` `notAProjectFile`, `projectFileTooOld` or `newerVersion`, nothing read (AC-57.9), and `notAProjectFile` for a workbook not laid out as one; `403` `needsWhatLoadingDoes` for a file that carries entries and a caller who may not record them; `409` `projectHasEntries` for such a file into a project holding an entry (AC-57.3); `400` `rowsRefused` with every refusal under `rows`, nothing saved (AC-57.5); `403` without `ImportProjectFile` (AC-57.2); `409` `projectFinished` |
 
 A part is `categories`, `items`, `tables`, `columns`, `choices`, `accounts`, `paymentMethods`, `suppliers` or `actualBalances`.
 
@@ -60,6 +61,22 @@ Every part names another by its name, so a file fits any project. What is worked
 
 An export writes the project's columns, lines, tables with the columns each ticks, bank accounts, payment methods and approved suppliers, the disabled ones too, each saying so. It writes no entry, contract, person, custody or balance. A file of version 1 to 4 is refused `projectFileTooOld`, since it names column sets and lists (D14, redix-api #196 AC-11).
 
+### The workbook (redix-api #199)
+
+A project workbook is the project file written as sheets: it is read into the same file and brought in by the same Import, so it holds no rule of its own. Every sheet is one list of the file, a header row of the translations' Arabic words whatever the app's language (R9), then one row per member; a list inside a part is one row per member, its part's names repeated. A yes is «نعم», empty is no; a side, a table's kind, what a column holds and an account's type are the words the app shows for them. Sheets the layout does not name are ignored, so a person may keep notes in the workbook. Export writes it with the project's tables, a sheet per table headed by «#» and its columns, a list's cells choosing from its offered choices (the hidden «القوائم»), a date's showing `yyyy-mm-dd`, and an empty «التقرير». A workbook that unzips past 64 MB, or past 16 MB in one part, is `notAProjectFile` before any sheet is read (R8).
+
+| Sheet | Columns, in order | One row per | The file's part |
+| --- | --- | --- | --- |
+| «البنود» (required) | التصنيف الرئيسي · إيراد · التصنيف معطل · البند · الجانب · تظهر النسب · البند معطل · الجدول · النوع · قيمة العقد · العمود · مطلوب · الورقة | Column a table ticks (a table ticking none, an item with no table or a category with no item: one row, the rest empty) | `categories[].items[].tables[].columns[]` |
+| one sheet per table, named in «الورقة» | # · then a header per column, by the column's name | Row of the table | `tables[].rows` |
+| «الأعمدة» | العمود · يحمل · يظهر في التقارير · الخيار · الخيار معطل | Choice of a list column (any other column: one row, «الخيار» empty) | `columns[]` |
+| «الحسابات» | الحساب · النوع · معطل · الرصيد الفعلي | Account | `accounts[]` |
+| «طرق الدفع» | طريقة الدفع · معطلة · تدفع من | Account it pays from (none: one row, «تدفع من» empty) | `paymentMethods[]` |
+| «الموردون» | المورد · الرقم الضريبي · الجوال · معطل | Supplier | `suppliers[]` |
+| «التقرير» | رقم التقرير · التاريخ · الوقت | The report, one row, or none | `report` |
+
+A workbook with no «البنود», a sheet of the layout lacking one of its headers, or a value written in a word no value has, is `notAProjectFile`. A table's ticks and required flags are carried by «البنود»; its sheet's header only says where each value is, so a header its table does not tick is `unknownColumn`, as a JSON row's unknown name is (D7). A sheet «البنود» names that the workbook lacks is `sheetMissing`, and a sheet heading a column twice `columnTwice`, each listed under `rows` with its category, item and table (D8). A date is read as its cell shows it: one typed another way than `yyyy-mm-dd` is refused on its row by Add entry's `invalidDate`, whose words name the date, as a JSON row's is; a value a column refuses names that column.
+
 ## Rules and where they live
 
 | Rule | Enforced by | Proved by |
@@ -86,6 +103,12 @@ An export writes the project's columns, lines, tables with the columns each tick
 | AC-57.8, D6: an account of the actual balances the project lacks is `accountNotInProject`, and nothing is saved | `projectfile.Import` | `LoadAProjectFileTest.aRowAddEntryRefusesKeepsItsCodeEveryRefusedRowIsListedAndNothingIsSaved`, `LoadAProjectFileTest.aChoiceASupplierAMethodOrAnAgreementNobodyHasIsAnUnknownChoiceNamingItsColumn`, `LoadAProjectFileTest.aPartItsOwnerRefusesIsListedWithItsOwnersCodeAndNothingIsSaved` |
 | #125: an actual balance that is not an amount is `invalidAmount`, owned by the reconciliation and naming its account, where it was read as 0; nothing is saved | `projectfile.Import` | `LoadAProjectFileTest.anActualBalanceThatIsNotAnAmountIsRefusedNamingItsAccountAndNothingIsSaved` |
 | AC-29.3: a file whose report the project already issued is `reportAlreadyIssued`, listed before anything is saved; one whose number it has not issued loads beside the reports before it | `projectfile.Import` | `LoadAProjectFileTest.aFileWhoseReportNumberTheProjectHasNotIssuedLoadsBesideTheReportsBeforeIt`, `LoadAProjectFileTest.aFileWhoseReportTheProjectAlreadyIssuedIsRefusedBeforeAnythingIsSaved` |
+| #199 R1, R2, R7: a workbook brings what the JSON file brings, through the same owners, and the summary after it equals the file's; a sheet the layout does not name is ignored | `projectfile.readWorkbook`, `projectfile.Import` | `LoadAProjectFileTest.aWorkbookBringsItsRowsItsBalancesAndItsReportAsTheProjectFileDoes` |
+| #199 R6, R7: a project's tables exported as a workbook, a sheet per table with its lists as drop-downs, imported elsewhere are the same there, and add nothing the second time | `projectfile.writeWorkbook`, `projectfile.Import` | `LoadAProjectFileTest.aProjectsTablesExportedAsAWorkbookImportedElsewhereAreTheSameAndAddNothingTheSecondTime` |
+| #199 R3, G2: a workbook without «البنود», a list sheet lacking one of its headers, a value in a word no value has, or a file that is not a workbook, is `notAProjectFile`, and nothing is read | `projectfile.readWorkbook` | `LoadAProjectFileTest.aWorkbookNotLaidOutAsAProjectWorkbookIsRefusedAndNothingIsRead` |
+| #199 R3, R4: a refused row of a workbook names its category, item, table and «#», and the column whose value was refused, and nothing is saved | `projectfile.Import` | `LoadAProjectFileTest.aRefusedRowOfAWorkbookNamesItsTableItsRowAndItsColumn` |
+| #199 D8: a sheet «البنود» names that the workbook lacks is `sheetMissing`; a sheet heading a column twice is `columnTwice`; nothing is saved | `projectfile.readWorkbook` | `LoadAProjectFileTest.aMissingSheetOrAColumnHeadedTwiceIsListedAndNothingIsSaved` |
+| #199 R8: a workbook that unzips past 64 MB is `notAProjectFile` before any sheet is read; one under it loads | `projectfile.workbookLimits` | `LoadAProjectFileTest.aWorkbookPastTheUnzippedLimitIsRefusedBeforeAnySheetIsRead` |
 
 ## On the web: Export tables and Import a file (redix-api #175 D3, #193 R13)
 
@@ -93,7 +116,7 @@ Both stand in More info under Close the project, as they do on the app's More in
 
 | Page | Purpose | Answers |
 | --- | --- | --- |
-| `GET /project-file/tables` | Export tables | `200` the file; `404` without `ExportProjectFile` |
+| `GET /project-file/tables` | Export tables | `200` the project workbook (redix-api #199 R6); `404` without `ExportProjectFile` |
 | `GET /tab/loadFile` | Import a file | `200` the tab's content |
 | `POST /load-file/preview`, `POST /load-file/import` | What the form's `file` would add, or the import itself | `200` the question, or what it brought, or why not with every refusal; `403` without `ImportProjectFile`; `404` with no project open |
 
@@ -101,3 +124,5 @@ Both stand in More info under Close the project, as they do on the app's More in
 | --- | --- | --- |
 | Import a file asks what it would add, then adds it, and lists every refusal with its place and its owner's words, nothing saved; its file is gray in a finished project, and each button is gray for whoever lacks its permission (AC-57.5, AC-58.8, redix-api #193 R13, #208 R1) | `projectfile.Import`, `web.site.loadFile` | `redixweb.ProjectFilesTest.importAFileListsEveryRowItWasRefusedForAndSaysWhenThereIsNothingToAdd`, `redixweb.ProjectFilesTest.aFileIsImportedOnceItsPreviewIsConfirmedAndAddsNothingTheSecondTime` |
 | Each of the project's files on More info follows its own permission: Export tables and Import work for whoever holds `ExportProjectFile` and `ImportProjectFile`, Archive and Retrieve stay gray without theirs, each saying what it needs (redix-api #208 R1, R3) | `web.projectInfoPage`, `web.fileLink` | `redixweb.ProjectFilesTest.eachOfTheProjectsFilesFollowsItsOwnPermission` |
+| #199 R6, web: Export tables hands the workbook, and Import a file, which takes `.json` and `.xlsx`, reads it back adding nothing | `web.site.tablesFile`, `web.site.loadFile` | `redixweb.ProjectFilesTest.exportTablesHandsTheWorkbookAndImportReadsItBackAddingNothing`, `redixweb.ProjectFilesTest.loadFileTakesAJsonFileOrAWorkbookAndRefusesOneThatIsNoProjectFileWithItsWords` |
+| #199 R4, web: a refused workbook lists every row with its place | `web.site.loadFile` | `redixweb.ProjectFilesTest.importAWorkbookListsEveryRefusedRowWithItsPlace` |

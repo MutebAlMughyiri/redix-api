@@ -205,7 +205,7 @@ func (s Routes) periodicWorkbook(w http.ResponseWriter, r *http.Request, _ acces
 		problem.Status(w, r, http.StatusNotFound)
 		return
 	}
-	s.sendFile(w, r, file, excelType, PeriodicFileName(number, false), err)
+	s.sendFile(w, r, file, statement.WorkbookType, PeriodicFileName(number, false), err)
 }
 
 // PeriodicWorkbookOf is projectID's report that number names, as a workbook with live totals (UC-055), each receipt linked on the address r came to, as periodicWorkbook answers it: the rule both doors call, the

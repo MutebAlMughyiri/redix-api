@@ -49,3 +49,9 @@ func (e Enum) Parse(text string) (int64, error) {
 	}
 	return 0, fmt.Errorf("web: %q names none of %v", text, e)
 }
+
+// Word is the key of value's word: its name after prefix, its first letter capital - columns.typeText for text - as the app keys it.
+func (e Enum) Word(prefix string, value int64) string {
+	name := e[value]
+	return prefix + strings.ToUpper(name[:1]) + name[1:]
+}

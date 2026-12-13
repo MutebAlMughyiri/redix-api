@@ -94,5 +94,5 @@ func (s Routes) vatWorkbook(w http.ResponseWriter, r *http.Request, _ access.Cal
 		return
 	}
 	file, err := vatWorkbookOf(quarters, rate)
-	s.sendFile(w, r, file, excelType, fmt.Sprintf("vat-%s-%s.xlsx", from.Format(time.DateOnly), to.Format(time.DateOnly)), err)
+	s.sendFile(w, r, file, statement.WorkbookType, fmt.Sprintf("vat-%s-%s.xlsx", from.Format(time.DateOnly), to.Format(time.DateOnly)), err)
 }
