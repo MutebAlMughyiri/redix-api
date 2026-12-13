@@ -13,14 +13,14 @@ jobs:
         working-directory: go-backend
     steps:
       - uses: actions/checkout@v7
-      - name: No typo, in code, docs or words (redix-api #125); the words right as written are in _typos.toml
+      - name: "No typo, in code, docs or words (redix-api #125); the words right as written are in _typos.toml"
         uses: crate-ci/typos@v1.53.0
       - uses: actions/setup-go@v7
         with:
           go-version-file: go-backend/go.mod
           cache-dependency-path: go-backend/go.sum
       - run: test -z "$(gofmt -l .)"
-      - name: Every Go, SQL and templ file written by hand opens with the copyright notice (redix-api #143 R6); a generated file is its tool's
+      - name: "Every Go, SQL and templ file written by hand opens with the copyright notice (redix-api #143 R6); a generated file is its tool's"
         run: |
           missing=""
           for f in $(git ls-files '*.go' '*.sql' '*.templ'); do
@@ -31,12 +31,12 @@ jobs:
           done
           test -z "$missing" || { echo "no notice:$missing"; false; }
       - run: go vet ./...
-      - name: staticcheck, which reports deprecated calls, unused code and simpler forms (redix-api #125)
+      - name: "staticcheck, which reports deprecated calls, unused code and simpler forms (redix-api #125)"
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - run: make build
-      - name: The API document is what its generator reads from the code today, so no route loses its answer unseen (redix-api #76 row 514)
+      - name: "The API document is what its generator reads from the code today, so no route loses its answer unseen (redix-api #76 row 514)"
         run: go generate ./internal/apidoc && git diff --exit-code internal/apidoc/openapi.json
-      - name: The integration guide, refused when a worked example names a route or a field the API document lacks (redix-api #179 R9)
+      - name: "The integration guide, refused when a worked example names a route or a field the API document lacks (redix-api #179 R9)"
         run: go run ./cmd/guide -out /tmp/guide.html
 
   api-tests:
