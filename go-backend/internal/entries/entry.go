@@ -121,8 +121,10 @@ func (r Request) setsOn(column structure.Column) bool {
 	}
 }
 
-// minusMoved is r with its minus moved from the minus column dropped to taker (findings row 517): taker set on, dropped off.
+// minusMoved is r with its minus moved from the minus column dropped to taker (findings row 517): taker set on, dropped off, on a copy of
+// the column values, so the caller's request keeps its own.
 func (r Request) minusMoved(dropped, taker structure.Column) Request {
+	r.ColumnValues = r.kept()
 	r.turn(dropped, false)
 	r.turn(taker, true)
 	r.ColumnValues = r.kept()
