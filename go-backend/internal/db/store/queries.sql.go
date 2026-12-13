@@ -5665,6 +5665,72 @@ func (q *Queries) UsersOfProject(ctx context.Context, projectID uuid.UUID) ([]Us
 	return items, nil
 }
 
+const valueHistory = `-- name: ValueHistory :many
+SELECT history.id, history.at, users.display_name, history.before, history.after FROM history JOIN users ON users.id = history.user_id
+WHERE history.project_id = ?1 AND history.record_id = (SELECT id FROM config_values WHERE key = ?2)
+ORDER BY history.id DESC
+`
+
+type ValueHistoryParams struct {
+	ProjectID uuid.UUID
+	Key       string
+}
+
+type ValueHistoryRow struct {
+	ID          int64
+	At          moment.Moment
+	DisplayName string
+	Before      string
+	After       string
+}
+
+// A setting's changes, newest first, each with the name of who made it: the server's own, so no project's (#198 R9).
+func (q *Queries) ValueHistory(ctx context.Context, arg ValueHistoryParams) ([]ValueHistoryRow, error) {
+	rows, err := q.query(ctx, q.valueHistoryStmt, valueHistory, arg.ProjectID, arg.Key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ValueHistoryRow
+	for rows.Next() {
+		var i ValueHistoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.At,
+			&i.DisplayName,
+			&i.Before,
+			&i.After,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const valueNamed = `-- name: ValueNamed :one
+SELECT id, "key", value, is_public FROM config_values WHERE key = ?1
+`
+
+// One setting, by its key: the VAT rate's row, which a change of it records its History line on (redix-api #198 R2).
+func (q *Queries) ValueNamed(ctx context.Context, key string) (ConfigValue, error) {
+	row := q.queryRow(ctx, q.valueNamedStmt, valueNamed, key)
+	var i ConfigValue
+	err := row.Scan(
+		&i.ID,
+		&i.Key,
+		&i.Value,
+		&i.IsPublic,
+	)
+	return i, err
+}
+
 const values = `-- name: Values :many
 
 SELECT key, value FROM config_values

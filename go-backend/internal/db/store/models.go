@@ -52,6 +52,13 @@ type ColumnChoice struct {
 	IsOffered bool
 }
 
+type ConfigValue struct {
+	ID       uuid.UUID
+	Key      string
+	Value    string
+	IsPublic bool
+}
+
 type Contract struct {
 	ID        uuid.UUID
 	ProjectID uuid.UUID

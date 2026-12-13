@@ -11,6 +11,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -26,13 +27,13 @@ var (
 	vatTitles       = []string{"التاريخ", "اسم الشركة", "البيان", "الرقم الضريبي", "إجمالي قيمة الفاتورة", "الضريبة", "أصل المبلغ قبل الضريبة"}
 )
 
-// vatWorkbookOf is the workbook of quarters at ratePercent, as the config value writes it: 15 for 15%.
+// vatWorkbookOf is the workbook of quarters at ratePercent, as the config value writes it: 15 for 15%, each sheet's title naming it (#198 R8).
 func vatWorkbookOf(quarters []entries.VatQuarter, ratePercent string) ([]byte, error) {
 	book := statement.NewWorkbook()
 	for _, quarter := range quarters {
 		ordinal := quarterOrdinals[(quarter.Start.Month()-1)/3]
 		sheet := book.AddSheet(fmt.Sprintf("ضريبة الربع %s %d", ordinal, quarter.Start.Year()))
-		sheet.Cell(1, 1).Set(fmt.Sprintf("ضريبة المشتريات عن الربع %s سنة %d", ordinal, quarter.Start.Year()))
+		sheet.Cell(1, 1).Set(fmt.Sprintf("ضريبة المشتريات عن الربع %s سنة %d بنسبة %s%%", ordinal, quarter.Start.Year(), ratePercent))
 		sheet.Range(1, 1, 1, len(vatTitles)).Merge().Bold().Center()
 		for column, title := range vatTitles {
 			sheet.Cell(2, column+1).Set(title)
@@ -72,7 +73,7 @@ func vatSection(sheet *statement.Worksheet, first int, rows []entries.VatRow, ra
 	return row
 }
 
-// vatWorkbook is the كشف الضريبة from the query's from to its to as the accountant's workbook, at the rate of the config value vatRatePercent
+// vatWorkbook is the كشف الضريبة from the query's from to its to as the accountant's workbook, at the VAT rate in force, older periods too (#198 R3)
 // (D18, D19); a period ending before it starts answers invalidPeriod.
 func (s Routes) vatWorkbook(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	from, fromErr := time.Parse(time.DateOnly, r.URL.Query().Get("from"))
@@ -87,14 +88,8 @@ func (s Routes) vatWorkbook(w http.ResponseWriter, r *http.Request, _ access.Cal
 	}
 	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}
 	quarters, err := entries.VatQuarters(c, from, to)
-	values, valuesErr := c.Q.Values(c.Ctx)
-	rate := ""
-	for _, value := range values {
-		if value.Key == "vatRatePercent" {
-			rate = value.Value
-		}
-	}
-	if _, rateErr := strconv.ParseFloat(rate, 64); err != nil || valuesErr != nil || rateErr != nil {
+	rate, rateErr := config.VatRateOf(c.Ctx, c.Q)
+	if _, numberErr := strconv.ParseFloat(rate, 64); err != nil || rateErr != nil || numberErr != nil {
 		problem.Status(w, r, http.StatusInternalServerError)
 		return
 	}

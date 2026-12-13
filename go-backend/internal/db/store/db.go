@@ -702,6 +702,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.usersOfProjectStmt, err = db.PrepareContext(ctx, usersOfProject); err != nil {
 		return nil, fmt.Errorf("error preparing query UsersOfProject: %w", err)
 	}
+	if q.valueHistoryStmt, err = db.PrepareContext(ctx, valueHistory); err != nil {
+		return nil, fmt.Errorf("error preparing query ValueHistory: %w", err)
+	}
+	if q.valueNamedStmt, err = db.PrepareContext(ctx, valueNamed); err != nil {
+		return nil, fmt.Errorf("error preparing query ValueNamed: %w", err)
+	}
 	if q.valuesStmt, err = db.PrepareContext(ctx, values); err != nil {
 		return nil, fmt.Errorf("error preparing query Values: %w", err)
 	}
@@ -1858,6 +1864,16 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing usersOfProjectStmt: %w", cerr)
 		}
 	}
+	if q.valueHistoryStmt != nil {
+		if cerr := q.valueHistoryStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing valueHistoryStmt: %w", cerr)
+		}
+	}
+	if q.valueNamedStmt != nil {
+		if cerr := q.valueNamedStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing valueNamedStmt: %w", cerr)
+		}
+	}
 	if q.valuesStmt != nil {
 		if cerr := q.valuesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing valuesStmt: %w", cerr)
@@ -2158,6 +2174,8 @@ type Queries struct {
 	userWithMobileStmt                  *sql.Stmt
 	usersInProjectStmt                  *sql.Stmt
 	usersOfProjectStmt                  *sql.Stmt
+	valueHistoryStmt                    *sql.Stmt
+	valueNamedStmt                      *sql.Stmt
 	valuesStmt                          *sql.Stmt
 	waitingByKindStmt                   *sql.Stmt
 	waitingJoinRequestOfStmt            *sql.Stmt
@@ -2397,6 +2415,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		userWithMobileStmt:                  q.userWithMobileStmt,
 		usersInProjectStmt:                  q.usersInProjectStmt,
 		usersOfProjectStmt:                  q.usersOfProjectStmt,
+		valueHistoryStmt:                    q.valueHistoryStmt,
+		valueNamedStmt:                      q.valueNamedStmt,
 		valuesStmt:                          q.valuesStmt,
 		waitingByKindStmt:                   q.waitingByKindStmt,
 		waitingJoinRequestOfStmt:            q.waitingJoinRequestOfStmt,

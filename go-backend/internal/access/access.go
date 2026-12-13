@@ -115,6 +115,7 @@ const (
 	ImportProjectFile         Permission = "ImportProjectFile"
 	ArchiveProject            Permission = "ArchiveProject"
 	RetrieveProject           Permission = "RetrieveProject"
+	ChangeVatRate             Permission = "ChangeVatRate"
 )
 
 // All is every permission, in the order a list of them is shown: a new one goes last.
@@ -128,7 +129,7 @@ var All = []Permission{ApproveProjects, ReadProject, AddSupplier, ChargeAnyAccou
 	AddCategories, EditCategories, DisableCategories, DeleteCategories, AddItems, EditItems, DisableItems, AddTables, EditTables, DeleteTables,
 	AddColumns, EditColumns, DeleteColumns, SeePaymentMethods, AddPaymentMethods, EditPaymentMethods, DisablePaymentMethods, DeletePaymentMethods,
 	EditProject, AddUnits, EditUnits, DeleteUnits, CloseProject, SeeDocuments, AddDocuments, DeleteDocuments, ExportProjectFile, ImportProjectFile,
-	ArchiveProject, RetrieveProject}
+	ArchiveProject, RetrieveProject, ChangeVatRate}
 
 // EveryMember is what the form adding a person to a project ticks, and the one thing ticking asks nothing more than adding: the seven features
 // every member reached before each had its own permission (redix-api #208 R5, Q3).
@@ -169,9 +170,12 @@ var Groups = []Group{
 // Number is the permission's place in All, the order a list of them is shown in.
 func (p Permission) Number() int { return slices.Index(All, p) }
 
-// InAProject says whether p is ticked in a project: every permission but approving projects, which someone holds everywhere or not at all
-// (BR-29, findings row 362).
-func (p Permission) InAProject() bool { return p != ApproveProjects }
+// ServerWide are the permissions someone holds everywhere or not at all, the first admin both: approving projects (BR-29, findings row 362) and
+// the VAT rate, one per server (redix-api #198 R7).
+var ServerWide = []Permission{ApproveProjects, ChangeVatRate}
+
+// InAProject says whether p is ticked in a project: every permission but the server-wide ones.
+func (p Permission) InAProject() bool { return !slices.Contains(ServerWide, p) }
 
 // Named is the permission name names, whatever its case; none for a name no permission has, a retired one's too (#184, findings row 551).
 func Named(name string) (Permission, bool) {

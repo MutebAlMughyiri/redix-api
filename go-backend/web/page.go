@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
@@ -47,6 +48,8 @@ type page struct {
 	defaultProject uuid.UUID
 	// joins are the caller's join requests waiting or rejected, under their projects in the project menu (redix-api #202 D4).
 	joins []users.JoinRequestView
+	// vatRate is the VAT rate in force, 15 for 15%, under Settings' VAT rate (redix-api #198).
+	vatRate string
 	// in shows the side menu and the tabs: someone is signed in.
 	in bool
 	// arriving plays the parts' motion once, in the answer to signing in (#161 R6).
@@ -162,6 +165,9 @@ func (s site) identify(r *http.Request, p page, caller access.Caller) (page, err
 		return p, err
 	}
 	if p.joins, err = users.JoinRequestsOf(r.Context(), s.Database.Queries(), caller.UserID); err != nil {
+		return p, err
+	}
+	if p.vatRate, err = config.VatRateOf(r.Context(), s.Database.Queries()); err != nil {
 		return p, err
 	}
 	p.project = p.projectOf()

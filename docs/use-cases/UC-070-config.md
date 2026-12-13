@@ -3,7 +3,7 @@
 # UC-070: Configurable values, and how long the app waits
 
 **What it is for:** keeping values that change without a release in one table, starting with how long the app waits for an answer before it says there is no connection.
-**Who uses it:** the app, at start, before anyone signs in, and the server as it starts, for the largest request it reads. The values are changed in the database.
+**Who uses it:** the app, at start, before anyone signs in, and the server as it starts, for the largest request it reads. The values are changed in the database, the VAT rate on the web, in Settings › VAT rate (redix-api #198).
 **Issue:** redix-api #94 "UC-070: Request timeouts from a config table".
 
 ## How it works
@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | `requestTimeoutSeconds` | `10` | How long the app waits for any answer before it says there is no connection and offers to try again |
 | `fileTimeoutSeconds` | `120` | How long it waits for a file sent or read: an invoice, a document, a report's PDF or workbook |
-| `vatRatePercent` | `15` | The VAT rate, as a percentage, the VAT statement's workbook works the VAT out of each total at; REDIX stores no VAT (redix-api #96, D18) |
+| `vatRatePercent` | `15` | The VAT rate, as a percentage, every VAT workbook works the VAT out of each total at, older periods too; changed on the web in Settings › VAT rate by whoever holds ChangeVatRate, each change a History line listed under the field (redix-api #198); REDIX stores no VAT (redix-api #96, D18) |
 | `requestSizeMegabytes` | `30` | The largest request the API and the web read, in megabytes: a larger one is refused (400) before any route reads it, so no upload holds more of the server's memory; the largest file a person may send, 25 MB (`fileTooLarge`), fits with its form (redix-api #145 R17). The server reads it as it starts, so a change holds from the instance's next start |
 | `pageSize` | `50` | How many rows a page of the entries or of a history holds when none is asked: the API's answer, the web's page and the app's, so the app and the web know a full page, after which another may follow, by the API's own number; read as the server starts, as `requestSizeMegabytes` is, so a change holds from the instance's next start (redix-api #212 R1, R5, R7, D3) |
 | `pageMost` | `200` | The most rows one read of the entries may ask: a larger `take` is answered this many, so no read answers every entry at once (redix-api #212 R6) |
@@ -54,7 +54,11 @@ UPDATE ConfigValues SET Value = '15' WHERE [Key] = 'requestTimeoutSeconds';
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | The app reads the values before anyone signs in | `config.Map` | `ConfigurableValuesAndHowLongTheAppWaitsTest.theAppReadsHowLongToWaitBeforeAnyoneSignsIn` (.NET's answer held no `requestSizeMegabytes`, so its replay is ported by hand) |
-| A value changed in the database is read at the next request | `config.Map` | Read, not run: no route changes a kept value, so `ConfigurableValuesAndHowLongTheAppWaitsTest.aValueChangedInTheDatabaseIsReadAtTheNextRequest` stays disabled |
+| A value changed in the database is read at the next request | `config.Map`, `config.VatRateOf` | The VAT rate: `redixweb.VatRateTest.whoeverHoldsChangeVatRateChangesTheRateAndItsLineSaysFromAndTo` and `ExportTheVatStatementToExcelAndPdfTest.everySheetOfTheVatWorkbookWorksAtTheRateInForceAndNamesItInItsTitleAnOlderQuartersToo`; the rest read, not run: no route changes them, so `ConfigurableValuesAndHowLongTheAppWaitsTest.aValueChangedInTheDatabaseIsReadAtTheNextRequest` stays disabled |
+| The VAT rate is a number from 0 to 100 with at most two decimals; anything else is refused invalidVatRate and the rate stays (#198 R4), checked by the field in the browser too (R6) | `config.ChangeVatRate`, `web.moneyField` | `redixweb.VatRateTest.aRateOver100OrWithThreeDecimalsIsRefusedAndTheRateStays` |
+| Only a holder of ChangeVatRate, a server-wide permission the first admin holds, changes it; anyone signed in sees it and its changes, the field and Save gray saying why (#198 R7, D2) | `config.ChangeVatRate`, `web.vatRatePanel`, `auth.SeedAdmin` | `redixweb.VatRateTest.withoutChangeVatRateTheRateAndItsChangesShowAndSaveIsGray`, `PermissionsTest.theAdminHoldsApprovingProjectsAndChangingTheVatRateFromTheFirstStart` |
+| Each change writes one History line, from and to, listed under the field newest first; the same rate saved again writes none (#198 R2, R9, G3) | `config.ChangeVatRate`, `config.VatRateChangesOf` | `redixweb.VatRateTest.whoeverHoldsChangeVatRateChangesTheRateAndItsLineSaysFromAndTo` |
+| The next VAT workbook works every period at the rate in force and names it in each sheet's title (#198 R3, R8) | `reports.vatWorkbookOf` | `ExportTheVatStatementToExcelAndPdfTest.everySheetOfTheVatWorkbookWorksAtTheRateInForceAndNamesItInItsTitleAnOlderQuartersToo` |
 | The app reads each fixed limit a check holds to, the API's own constant (#107 R8) | `config.Map`, `server.fixedLimits` | `ConfigurableValuesAndHowLongTheAppWaitsTest.theAppReadsTheFixedLimitsTheChecksHoldToAndThePublicSettingsAlone` |
 | The largest request the server reads is `requestSizeMegabytes`, 30 to start with, read as it starts (the owner, 23 Nov 2026: "make this value 30 MB is configurable in db config table") | `config.RequestSize` | - |
 | The largest picture and file are `pictureLimitBytes` and `fileLimitBytes`, a changed value holding at the next file, and every word naming one says it (#97 D2) | `config.FileLimitsOf`, `attachments.Keep`, `translations.Words` | `ConfigurableValuesAndHowLongTheAppWaitsTest.theAppReadsTheFixedLimitsTheChecksHoldToAndThePublicSettingsAlone` |

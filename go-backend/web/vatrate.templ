@@ -1,0 +1,49 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package web
+
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
+)
+
+// vatRateLine is the VAT rate in force, under Settings' VAT rate (redix-api #198).
+templ vatRateLine(p page, outOfBand bool) {
+	<small id="sharedSettings.vatRate.subtitle" class="hint" { swapOutOfBand(outOfBand)... }>{ p.words.Of("vatRate.percent", p.vatRate) }</small>
+}
+
+// vatRatePanel is Settings' VAT rate in the details panel (redix-api #198): its field, typed or the rate in force, with the line saying every VAT
+// statement downloaded from now on is worked out at it, older periods too (R5), and Save, both gray saying which permission they need without
+// ChangeVatRate (R7); then its changes, newest first (R9).
+templ vatRatePanel(p page, typed, refusal string, changed []config.VatRateChange) {
+	@panelHead(p, "vatRate", p.words.Of("sharedSettings.vatRate"))
+	<form id="vatRate.form" class="details-form" hx-post="/vat-rate" hx-target="[id='web.details']">
+		<div class="field">
+			<label id="vatRate.rate.label" for="vatRate.rate">{ p.words.Of("vatRate.rate") }</label>
+			<input id="vatRate.rate" name="rate" required value={ typed } aria-describedby="vatRate.rate.hint" { moneyField(false)... } { refusedWhen(refusal != "")... } { gray(p.lacking(access.ChangeVatRate))... } autofocus/>
+			<small id="vatRate.rate.hint" class="hint">{ p.words.Of("vatRate.explain") }</small>
+		</div>
+		@refusalLine(p, "vatRate.refusal", refusal)
+		<span id="vatRate.formActions" class="details-actions">
+			<button id="vatRate.save" class="primary small" type="submit" { gray(p.lacking(access.ChangeVatRate))... }>{ p.words.Of("vatRate.save") }</button>
+		</span>
+		<p id="vatRate.changes.label" class="section-title">{ p.words.Of("vatRate.changes") }</p>
+		if len(changed) == 0 {
+			<p id="vatRate.noChanges" class="hint">{ p.words.Of("vatRate.noChanges") }</p>
+		}
+		<ul id="vatRate.changes" class="plain-list">
+			for _, change := range changed {
+				<li id={ "vatRate.change." + strconv.FormatInt(change.ID, 10) }>{ parts(change.By, p.words.Of("history.fromTo", change.From, change.To), momentText(change.At, p.location())) }</li>
+			}
+		</ul>
+	</form>
+}
+
+// vatRateKept is the VAT rate's panel again after a change, and the rate under Settings' VAT rate, out of band (#198).
+templ vatRateKept(p page, changed []config.VatRateChange) {
+	@vatRatePanel(p, p.vatRate, "", changed)
+	@vatRateLine(p, true)
+}

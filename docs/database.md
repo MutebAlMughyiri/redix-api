@@ -229,7 +229,7 @@ An entry's «نوع الحركة», kept as chosen (redix-api #211 D8).
 
 ### Not a lookup table yet: Permission
 
-`project_permissions.permission` and `system_permissions.permission` store a permission by name, which a CHECK holds to the names below; `project_permissions` was rebuilt by migrations 00008, 00009 and 00060 when `SeeProjectHistory`, `ManageProjectFiles` and the 78 of redix-api #208 joined, since SQLite cannot change a CHECK in place. In Go, `access.All` holds them, in the order a list of them is shown, a new one last. History keeps a permission given or taken by its name, as these columns do, so a line still reads after its permission is retired; migration 00076 rewrote the lines that kept a number, its place in `access.All` then (findings row 551). They have no lookup table, because redix-api #120 replaces them with a true/false column per permission. Their names:
+`project_permissions.permission` and `system_permissions.permission` store a permission by name, which a CHECK holds to the names below; `project_permissions` was rebuilt by migrations 00008, 00009 and 00060 when `SeeProjectHistory`, `ManageProjectFiles` and the 78 of redix-api #208 joined, and `system_permissions` by 00081 to hold the two server-wide ones alone, `ApproveProjects` and `ChangeVatRate` (redix-api #198), since SQLite cannot change a CHECK in place. In Go, `access.All` holds them, in the order a list of them is shown, a new one last. History keeps a permission given or taken by its name, as these columns do, so a line still reads after its permission is retired; migration 00076 rewrote the lines that kept a number, its place in `access.All` then (findings row 551). They have no lookup table, because redix-api #120 replaces them with a true/false column per permission. Their names:
 
 | Name | Meaning |
 | --- | --- |
@@ -323,6 +323,7 @@ An entry's «نوع الحركة», kept as chosen (redix-api #211 D8).
 | ImportProjectFile | Load a project file (redix-api #208 R3). |
 | ArchiveProject | Archive the project (redix-api #208 R3). |
 | RetrieveProject | Retrieve the project (redix-api #208 R3). |
+| ChangeVatRate | Changes the VAT rate, one per server, on the web in Settings › VAT rate; server-wide, as ApproveProjects is, and given to its holders (redix-api #198 R7, D2). |
 
 ### lk_time_zone
 
@@ -454,17 +455,17 @@ The code Google's return handed the app, kept as its hash bound to the app's cha
 
 ### system_permissions
 
-What a user may do across the system, such as the admin's approving projects.
+What a user may do across the system: the admin's approving projects and changing the VAT rate (redix-api #198).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | user_id | TEXT (UUID) | not null | FK | `users.id` |
-| permission | TEXT (at most 30) | not null |  | no foreign key: a `permission` name, held by the check `CK_SystemPermissions_Permission` (until redix-api #120) |
+| permission | TEXT (at most 30) | not null |  | no foreign key: a `permission` name, held by the check below (until redix-api #120) |
 
 Unique: `user_id, permission`.
 
-Check `CK_SystemPermissions_Permission`: `([permission]='generate_reports' OR [permission]='see_reports' OR [permission]='move_money' OR [permission]='approve_entries' OR [permission]='attach_files' OR [permission]='remove_approved_entries' OR [permission]='delete_entries' OR [permission]='manage_any_entry' OR [permission]='record_entries' OR [permission]='charge_any_account' OR [permission]='add_supplier' OR [permission]='manage_settings' OR [permission]='manage_structure' OR [permission]='manage_project' OR [permission]='see_chosen_capital' OR [permission]='see_all_capital' OR [permission]='read_project' OR [permission]='manage_users' OR [permission]='approve_projects')`.
+Check: `permission IN ('ApproveProjects', 'ChangeVatRate')`, the server-wide permissions alone (migration 00081, redix-api #198).
 
 ### projects
 

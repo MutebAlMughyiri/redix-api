@@ -17,7 +17,7 @@ import (
 // The permission and table ticks New user, a person's Permissions and Ask for permissions draw (redix-api #173, #184, #148).
 
 // permissionTicks are a project's permissions in the order the ticks list them, group by group (access.Groups): ReadProject first, every person
-// holding it; never ApproveProjects, which is no project's.
+// holding it; never a server-wide one (access.ServerWide), which is no project's.
 var permissionTicks = slices.Concat(groupPermissions()...)
 
 // groupPermissions are the permissions of each of access.Groups.

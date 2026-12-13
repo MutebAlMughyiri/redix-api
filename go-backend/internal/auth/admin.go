@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -16,7 +17,7 @@ import (
 )
 
 // SeedAdmin makes the first user, the admin (BR-29), when the database has no user and the settings name an email, REDIX_Admin__Email: they sign in
-// by a code sent to it and may approve projects (redix-api #190 D2). An email that is not one stops the server, naming the variable.
+// by a code sent to it, approve projects (redix-api #190 D2) and change the VAT rate (#198 D2). An email that is not one stops the server, naming the variable.
 func SeedAdmin(ctx context.Context, database db.DB, email string, now moment.Moment) error {
 	if email == "" {
 		return nil
@@ -32,6 +33,12 @@ func SeedAdmin(ctx context.Context, database db.DB, email string, now moment.Mom
 		if err := users.Add(ctx, q, admin, admin.ID, now); err != nil {
 			return err
 		}
-		return q.AddSystemPermission(ctx, store.AddSystemPermissionParams{ID: uuid.Must(uuid.NewV7()), UserID: admin.ID, Permission: "ApproveProjects"})
+		for _, permission := range access.ServerWide {
+			given := store.AddSystemPermissionParams{ID: uuid.Must(uuid.NewV7()), UserID: admin.ID, Permission: string(permission)}
+			if err := q.AddSystemPermission(ctx, given); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }

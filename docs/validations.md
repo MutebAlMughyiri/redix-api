@@ -107,7 +107,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `adminNotAdded` (409) | adding the admin to a project | «لا يُضاف مسؤول النظام إلى مشروع.» (`users.adminNotAdded`) | `users/people.go:243` | no | no | #190 G1, BR-29 |
 | `emailTaken` (409) | an email another account holds | «هذا البريد لحساب آخر.» (`users.emailTaken`) | `users/rules.go:81` | no | no | #127 |
 | `invalidRoleName` (400) | a role name over 50 characters | «المسمى الوظيفي 50 حرفاً على الأكثر.» (`users.invalidRoleName`) | `users/people.go:192`, `users/membership.go:302` | users/person_rules.dart:48, through `Users` | users.templ:120, :160 (`maxlength` from `users.RoleNameMaxLength`) | the owner, 9 Nov 2026 |
-| `invalidPermission` (400) | ApproveProjects, a retired capital permission, an unknown name, or ReadProject in a request | «هذه الصلاحية لا تُطلب» (`permissionRequests.invalidPermission`)<br>«لا تُمنح هذه الصلاحية داخل مشروع.» (`users.invalidPermission`) | `users/requests.go:358`, `users/people.go:195`, `users/membership.go:248` and 1 more | new_user_screen.dart; permission_request_screen.dart:57 | requests.go:139 | FR-02, #112 R10 |
+| `invalidPermission` (400) | a server-wide permission (ApproveProjects, ChangeVatRate), a retired capital permission, an unknown name, or ReadProject in a request | «هذه الصلاحية لا تُطلب» (`permissionRequests.invalidPermission`)<br>«لا تُمنح هذه الصلاحية داخل مشروع.» (`users.invalidPermission`) | `users/requests.go:358`, `users/people.go:195`, `users/membership.go:248` and 1 more | new_user_screen.dart; permission_request_screen.dart:57 | requests.go:139 | FR-02, #112 R10 |
 | `unknownTable` (400) | an unseen table not the project's | «اختر جدولاً متاحاً لك.» (`expenses.unknownTable`)<br>«جدول ليس من جداول المشروع» (`users.unknownTable`) | `users/people.go:203`, `entries/recording.go:80`, `entries/recording.go:229` | picker entries/table_sheet.dart:40 | picker addentry.templ:48 | #106 |
 | `lastManager` (409) | removing the last active holder of GrantPermissions (redix-api #208 D7) | «لا يُزال آخر من يدير المستخدمين في المشروع» (`permissionRequests.lastManager`)<br>«يحتاج المشروع إلى شخص واحد على الأقل يدير مستخدميه.» (`users.lastManager`) | `users/membership.go:77`, `users/membership.go:318` | - | - | BR-29, #126, #112 R4 |
 | `nothingAsked` (400) | a request that gives and takes nothing | «لم تطلب تغيير شيء» (`permissionRequests.nothingAsked`) | `users/requests.go:172` | new_user_screen.dart; permission_request_screen.dart:57 | requests.go:139 | #112 R10 |
@@ -193,6 +193,12 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `paysFromNothing` (400) | an empty account list while the project has accounts | «اختر حسابًا واحدًا على الأقل تدفع منه هذه الطريقة» (`paymentMethods.paysFromNothing`) | `settings/routes.go:181` | settings/payment_methods.dart, `_refusalOf`, no account ticked while the project holds some | no (HTML cannot ask a tick of a list) | redix-app #109 R10 |
 | `unknownAccount` (400) | an account the project does not hold | «هذا الحساب ليس في هذا المشروع.» (`history.unknownAccount`)<br>«هذا الحساب ليس من حسابات المشروع» (`paymentMethods.unknownAccount`)<br>«لم يعد أحد الحسابات في المشروع.» (`reconciliations.unknownAccount`) | `accounts/transfers.go:42`, `accounts/reconciliation.go:87`, `entries/histories.go:192` | picker / transfer_dialog.dart:71 | picker / accounts.templ:247 | redix-app #109 |
 | `paymentMethodUsed` (409) | a method an expense used | «دُفع بهذه الطريقة مصروف، فلا تُحذف. عطّلها بدلاً من ذلك.» (`paymentMethods.paymentMethodUsed`) | `settings/routes.go:319` | - | - | AC-40.1 |
+
+## Settings: the VAT rate
+
+| Code | Refuses | The words a person reads | API today | App | Web | Rule |
+| --- | --- | --- | --- | --- | --- | --- |
+| `invalidVatRate` (400) | a rate below 0 or over 100, with more than 2 decimals, or no number | «النسبة رقم من 0 إلى 100، بمنزلتين عشريتين على الأكثر.» (`vatRate.invalidVatRate`) | `config/vatrate.go:66` | - (the app never changes the rate: setup is the web's, redix-app #126) | vatrate.templ (`moneyField`; from 0 to 100 only the API checks) | #198 R4, R6 |
 
 ## Contracts
 
