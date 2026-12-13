@@ -50,6 +50,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: MutebAlMughyiri/redix-api-automation
+          ref: main
           path: redix-api-automation
       - uses: actions/setup-go@v7
         with:
