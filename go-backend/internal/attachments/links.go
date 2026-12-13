@@ -55,7 +55,7 @@ func (l Links) OfEntries(ctx context.Context, q *store.Queries, entryIDs []uuid.
 // AttachmentOf is the file link opens; uuid.Nil for one expired, changed or never made.
 func (l Links) AttachmentOf(link string) uuid.UUID {
 	payload, signature, found := strings.Cut(link, ".")
-	given, err := base64.RawURLEncoding.DecodeString(signature)
+	given, err := base64.RawURLEncoding.Strict().DecodeString(signature)
 	if !found || err != nil || !hmac.Equal(given, l.signatureOf(payload)) {
 		return uuid.Nil
 	}
