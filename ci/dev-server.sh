@@ -27,6 +27,8 @@ export REDIX_Jwt__SigningKey="$(openssl rand -base64 64 | tr -d '\n')" REDIX_Dat
 # A made-up Google client, so this instance offers Google sign-in as qa and prod do and the cases of redix-api #188 R1 and R7 run; no case goes on to
 # Google's own page, which would refuse it.
 export REDIX_Google__ClientId=ci-made-up.apps.googleusercontent.com REDIX_Google__ClientSecret=ci-made-up-secret
+# A made-up Google Play listing, the other two stores left empty, so one run proves a set store is a link and an empty one stands gray (redix-api #162).
+export REDIX_Stores__GooglePlay=https://play.google.com/store/apps/details?id=redix.made.up
 if [ "$channels" = telegram ]; then
   export REDIX_Telegram__Token=100000001:dev-stand-in REDIX_Telegram__Bot=redix_dev_bot REDIX_Telegram__Url=http://127.0.0.1:5031
 fi

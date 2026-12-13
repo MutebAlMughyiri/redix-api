@@ -24,6 +24,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/legal"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
@@ -61,6 +62,8 @@ type Parts struct {
 	Google auth.Google
 	// Paging is how many rows a page of the entries or a history holds, read as the server starts (redix-api #212 R4, R7, D3).
 	Paging config.Paging
+	// Stores is REDIX's page in each store the sign-in names, "" for a store that does not list REDIX yet (redix-api #162 R4, R5).
+	Stores environment.Stores
 }
 
 // site draws the pages.

@@ -105,6 +105,16 @@ func agreementParts(word string) (before, between, after string) {
 	return before, between, after
 }
 
+// storeLink is one store the sign-in names: its word's key after "stores.", and REDIX's page there, "" while the store does not list REDIX.
+type storeLink struct {
+	name, address string
+}
+
+// stores are the stores the sign-in names, in the owner's order: the App Store, Google Play, AppGallery (redix-api #162 R2).
+func (s site) stores() []storeLink {
+	return []storeLink{{"appStore", s.Stores.AppStore}, {"googlePlay", s.Stores.GooglePlay}, {"appGallery", s.Stores.AppGallery}}
+}
+
 // askForCode sends a sign-in code through the rule the app's route uses (UC-002, #190 R1): the code's form in the sign-in's place, whoever the
 // login names; a refusal says why in the app's words, the form kept as typed. The code leaves once the answer is out, as the app's route sends it
 // after answering 202: a mobile's to its Telegram where the instance has its bot (redix-api #215 R4).

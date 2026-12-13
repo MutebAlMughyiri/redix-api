@@ -68,6 +68,8 @@ type Settings struct {
 	// TelegramToken and TelegramBot are the instance's Telegram bot, which carries a mobile's sign-in code; "" where it has none. TelegramURL is
 	// where the Bot API answers, Telegram's own by default (Telegram__Token, Telegram__Bot, Telegram__Url, redix-api #215 D3, D10).
 	TelegramToken, TelegramBot, TelegramURL string
+	// Stores is REDIX's page in each store the web's sign-in names (Stores__AppStore, Stores__GooglePlay, Stores__AppGallery, redix-api #162 D6).
+	Stores Stores
 	// Documented says whether the API serves its OpenAPI document and Swagger UI: in Dev and QA, never in Prod or an environment no settings
 	// name, since the document lists every route to anyone who asks (redix-api #142 R4).
 	Documented bool
@@ -76,6 +78,11 @@ type Settings struct {
 	// Given is every value a REDIX_ variable gave, by key, which the server keeps in its database as it starts, so the database holds every
 	// setting (#186 R6); never where the database is (neverKept).
 	Given map[string]string
+}
+
+// Stores is REDIX's page in the App Store, Google Play and AppGallery, "" for a store that does not list REDIX (redix-api #162 R5, R8).
+type Stores struct {
+	AppStore, GooglePlay, AppGallery string
 }
 
 // neverKept are the settings no database keeps: where it is.
@@ -114,6 +121,10 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 	if err != nil {
 		return Settings{}, err
 	}
+	stores, err := storesOf(get)
+	if err != nil {
+		return Settings{}, err
+	}
 	databasePath := DatabasePathOf(lookup)
 	return Settings{
 		Environment:            environment,
@@ -143,6 +154,7 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		TelegramToken:          get("Telegram__Token", ""),
 		TelegramBot:            get("Telegram__Bot", ""),
 		TelegramURL:            get("Telegram__Url", "https://api.telegram.org"),
+		Stores:                 stores,
 		WebFolder:              get("Web__Folder", ""),
 		Given:                  given,
 	}, nil
@@ -191,6 +203,18 @@ func getter(lookup func(string) (string, bool), environment string, stored, give
 		}
 		return fallback
 	}
+}
+
+// storesOf reads REDIX's page in each store; anything but empty or an https:// address stops the server, naming its variable (redix-api #162 R8,
+// G6).
+func storesOf(get func(key, fallback string) string) (Stores, error) {
+	stores := Stores{AppStore: get("Stores__AppStore", ""), GooglePlay: get("Stores__GooglePlay", ""), AppGallery: get("Stores__AppGallery", "")}
+	for key, address := range map[string]string{"Stores__AppStore": stores.AppStore, "Stores__GooglePlay": stores.GooglePlay, "Stores__AppGallery": stores.AppGallery} {
+		if address != "" && !strings.HasPrefix(address, "https://") {
+			return Stores{}, fmt.Errorf("REDIX_%s: empty, or REDIX's page in the store as an https:// address: %q", key, address)
+		}
+	}
+	return stores, nil
 }
 
 // durationOf reads key's duration, fallback for one not set; one not above zero stops the server, naming its variable.

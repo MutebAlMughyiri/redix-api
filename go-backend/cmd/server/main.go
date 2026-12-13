@@ -92,6 +92,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 		AttachmentsFolder: settings.AttachmentsFolder, TypstPath: settings.TypstPath, Documented: settings.Documented, Log: logger,
 		Google:   auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, logger),
 		Telegram: telegram,
+		Stores:   settings.Stores,
 	})
 	failures, err := incidents.Open(settings.IncidentsPath)
 	if err != nil {

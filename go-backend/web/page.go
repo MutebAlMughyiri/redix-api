@@ -61,7 +61,9 @@ type page struct {
 	// owner, 23 Nov 2026).
 	recordTitles map[string]string
 	// google offers signing in with Google, where the instance is set up for it (redix-api #188 R7).
-	google  bool
+	google bool
+	// stores are the stores the sign-in names, each a link once it lists REDIX (redix-api #162).
+	stores  []storeLink
 	content templ.Component
 }
 
@@ -104,7 +106,7 @@ func (s site) pageIn(r *http.Request, language string) (page, error) {
 		host = r.Host
 	}
 	p := page{words: found, language: language, theme: themeOf(r), host: host, view: viewOf(r), assets: s.assets, details: templ.NopComponent,
-		google: s.Google.Ready()}
+		google: s.Google.Ready(), stores: s.stores()}
 	p.content = emptyContent(p)
 	return p, nil
 }

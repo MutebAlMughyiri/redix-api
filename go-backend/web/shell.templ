@@ -311,11 +311,30 @@ templ signInForm(p page, message string, login string) {
 					<span id="signIn.google.label">{ p.words.Of("signIn.google") }</span>
 				</a>
 			}
+			@storesLine(p)
 			<div class="form-language">
 				@languageChoice(p)
 			</div>
 		</form>
 	</div>
+}
+
+// storesLine is the line under the sign-in form naming every store REDIX's app is meant for, each opening REDIX's page there once the instance's
+// settings name it, gray saying why until then (redix-api #162 R1, R4, R5).
+templ storesLine(p page) {
+	<p id="signIn.stores" class="hint stores">
+		{ p.words.Of("signIn.stores") }
+		for i, store := range p.stores {
+			if i > 0 {
+				<span aria-hidden="true">{ " · " }</span>
+			}
+			if store.address != "" {
+				<a id={ "stores." + store.name } href={ templ.SafeURL(store.address) } target="_blank" rel="noopener"><bdi>{ p.words.Of("stores." + store.name) }</bdi></a>
+			} else {
+				<span id={ "stores." + store.name } class="parked" aria-disabled="true" title={ p.words.Of("stores.notYet") }><bdi>{ p.words.Of("stores." + store.name) }</bdi></span>
+			}
+		}
+	</p>
 }
 
 // signInAgreement is the line under Send code, for everyone: signing in agrees to the terms of use and the privacy policy, each name a link to its
