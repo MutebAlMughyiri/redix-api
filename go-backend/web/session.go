@@ -6,7 +6,6 @@ package web
 import (
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -108,8 +107,7 @@ func agreementParts(word string) (before, between, after string) {
 
 // askForCode sends a sign-in code through the rule the app's route uses (UC-002, #190 R1): the code's form in the sign-in's place, whoever the
 // login names; a refusal says why in the app's words, the form kept as typed. The code leaves once the answer is out, as the app's route sends it
-// after answering 202. A mobile's code goes the way codeWay says (redix-api #215 R4): with both ways on, the choice comes first; by WhatsApp, the
-// person writes to get it, so none is asked for here.
+// after answering 202: a mobile's to its Telegram where the instance has its bot (redix-api #215 R4).
 func (s site) askForCode(w http.ResponseWriter, r *http.Request) {
 	p, err := s.page(r)
 	if err != nil {
@@ -117,57 +115,13 @@ func (s site) askForCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	login := loginOf(r)
-	way := s.codeWay(login, r.PostFormValue("way"))
-	if way == wayChoice {
-		draw(w, r, http.StatusOK, channelChoice(p, login))
-		return
-	}
-	if way == wayWhatsApp {
-		link, err := s.Codes.WhatsAppLink(r.Context(), p.language)
-		if err != nil {
-			failed(w)
-			return
-		}
-		draw(w, r, http.StatusOK, codeForm(p, login, way, link))
-		return
-	}
 	asked, err := s.Codes.Ask(r.Context(), login)
 	if s.signInRefused(w, r, p, err) {
 		return
 	}
-	draw(w, r, http.StatusOK, codeForm(p, login, way, s.Codes.TelegramLink()))
+	draw(w, r, http.StatusOK, codeForm(p, login, users.IsMobile(login) && s.Codes.ByTelegram(), s.Codes.TelegramLink()))
 	_ = http.NewResponseController(w).Flush()
 	s.Codes.SendToSignIn(r, asked, p.language)
-}
-
-// The ways a sign-in's code reaches the person, as the code form says it (redix-api #215 R4), and the choice between Telegram and WhatsApp.
-const (
-	wayEmail    = "email"
-	wayTelegram = "telegram"
-	wayWhatsApp = "whatsApp"
-	wayChoice   = "choice"
-)
-
-// codeWay is the way login's code goes (redix-api #215 R4, R17, D4): an email's by email; a mobile's by the way chosen when it is on, else by the one
-// way on, else the choice when both are; by email where neither is.
-func (s site) codeWay(login, chosen string) string {
-	telegram, whatsApp := s.Codes.Ways()
-	var ways []string
-	if telegram {
-		ways = append(ways, wayTelegram)
-	}
-	if whatsApp {
-		ways = append(ways, wayWhatsApp)
-	}
-	switch {
-	case !users.IsMobile(login) || len(ways) == 0:
-		return wayEmail
-	case slices.Contains(ways, chosen):
-		return chosen
-	case len(ways) == 2:
-		return wayChoice
-	}
-	return ways[0]
 }
 
 // signIn signs in with the code the email brought, through the rule the app's route uses (UC-002, #190 R1, R19): the shell's parts arrive, the name

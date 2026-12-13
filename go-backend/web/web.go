@@ -106,9 +106,6 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("POST /sign-in", s.askForCode)
 	mux.HandleFunc("POST /sign-in/code", s.signIn)
 	mux.HandleFunc("POST /sign-in/back", s.backToSignIn)
-	// Meta's check that this address is the instance's, and the WhatsApp messages people send it, signed (redix-api #215 D6, R13).
-	mux.HandleFunc("GET /whatsapp", s.Codes.ConfirmWhatsApp)
-	mux.HandleFunc("POST /whatsapp", s.Codes.ReceiveWhatsApp)
 	mux.HandleFunc("GET /google/start", s.googleStart)
 	mux.HandleFunc("GET /google/callback", s.googleCallback)
 	mux.HandleFunc("POST /register", s.register)

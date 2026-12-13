@@ -34,7 +34,7 @@ var acceptableMobile = regexp.MustCompile(`^(\+?[0-9]+)?$`)
 var localMobile = regexp.MustCompile(`^05[0-9]{8}$`)
 
 // MobileOf is mobile, already trimmed, in the one form REDIX keeps a person's mobile and finds it in: a Saudi one dialled at home, 05XXXXXXXX, as
-// +9665XXXXXXXX, the form Telegram and WhatsApp give; any other as it is (redix-api #215 R15, D12).
+// +9665XXXXXXXX, the form Telegram gives; any other as it is (redix-api #215 R15, D12).
 func MobileOf(mobile string) string {
 	if localMobile.MatchString(mobile) {
 		return "+966" + mobile[1:]

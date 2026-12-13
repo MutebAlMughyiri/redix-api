@@ -204,7 +204,7 @@ func (t Telegram) call(ctx context.Context, method string, body, result any) err
 	return json.Unmarshal(answered.Result, result)
 }
 
-// internationalMobile is a number as Telegram or WhatsApp gives it, with or without its plus, in the one form REDIX keeps a mobile in (R15).
+// internationalMobile is a number as Telegram gives it, with or without its plus, in the one form REDIX keeps a mobile in (R15).
 func internationalMobile(number string) string {
 	return users.MobileOf("+" + strings.TrimPrefix(number, "+"))
 }

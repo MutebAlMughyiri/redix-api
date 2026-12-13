@@ -26,9 +26,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/google/uuid"
 )
@@ -46,7 +44,7 @@ const (
 	triesAllowed = 5
 )
 
-// Codes sends the codes that prove a person reads an address: to sign in (redix-api #190 R1), by email, Telegram or WhatsApp (redix-api #215),
+// Codes sends the codes that prove a person reads an address: to sign in (redix-api #190 R1), by email or Telegram (redix-api #215),
 // and to confirm a new email (redix-api #127, AC-56.1).
 type Codes struct {
 	database db.DB
@@ -54,14 +52,13 @@ type Codes struct {
 	sender   email.Sender
 	mails    email.Mails
 	telegram Telegram
-	whatsApp WhatsApp
 	log      *slog.Logger
 }
 
-// NewCodes is the codes of database, mailed through sender as mails' templates, or carried by the instance's telegram and whatsApp, their failures
-// logged to log.
-func NewCodes(database db.DB, clock clock.Clock, sender email.Sender, mails email.Mails, telegram Telegram, whatsApp WhatsApp, log *slog.Logger) Codes {
-	return Codes{database: database, clock: clock, sender: sender, mails: mails, telegram: telegram, whatsApp: whatsApp, log: log}
+// NewCodes is the codes of database, mailed through sender as mails' templates, or carried by the instance's telegram, their failures logged to
+// log.
+func NewCodes(database db.DB, clock clock.Clock, sender email.Sender, mails email.Mails, telegram Telegram, log *slog.Logger) Codes {
+	return Codes{database: database, clock: clock, sender: sender, mails: mails, telegram: telegram, log: log}
 }
 
 // MapCodes routes POST /auth/email-code, open with no session; and POST /me/email and /me/email/confirm, for a signed-in person.
@@ -75,9 +72,6 @@ func MapCodes(router *web.Router, gate *access.Gate, c Codes) {
 	router.Handle("POST", "/me/email/confirm", gate.SignedIn(c.confirm))
 	// On to the instance's Telegram bot, for the first-time steps; not found where it has none (redix-api #215 D13).
 	router.Handle("GET", "/auth/telegram", c.toTelegram)
-	// On to a chat with the instance's WhatsApp number, the message written in the language asked, ar or en, as the app opens it in the phone's
-	// browser; not found where it has none (D13).
-	router.Handle("GET", "/auth/whatsapp", c.toWhatsApp)
 }
 
 // toTelegram sends the asker on to the instance's bot, 404 where it has none.
@@ -89,40 +83,15 @@ func (c Codes) toTelegram(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, c.telegram.Link(), http.StatusFound)
 }
 
-// toWhatsApp sends the asker on to a chat with the instance's number, signIn.whatsAppMessage written in the language its query asks, English for
-// en and Arabic for any other, as Google's start reads it; 404 where the instance has no number.
-func (c Codes) toWhatsApp(w http.ResponseWriter, r *http.Request) {
-	if !c.whatsApp.Ready() {
-		http.NotFound(w, r)
-		return
-	}
-	language := "ar"
-	if r.URL.Query().Get("language") == "en" {
-		language = "en"
-	}
-	link, err := c.WhatsAppLink(r.Context(), language)
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	http.Redirect(w, r, link, http.StatusFound)
-}
-
-// Ways says which ways beside the email the instance sends a code by: Telegram and WhatsApp, each on where its settings are set (redix-api #215
-// R3, D3). The app reads them from GET /config, the web from here.
-func (c Codes) Ways() (telegram, whatsApp bool) {
-	return c.telegram.Ready(), c.whatsApp.Ready()
+// ByTelegram says whether the instance sends a mobile's code by Telegram beside the email, where its bot's settings are set (redix-api #215 R3,
+// D3). The app reads it from GET /config, the web from here.
+func (c Codes) ByTelegram() bool {
+	return c.telegram.Ready()
 }
 
 // TelegramLink is the instance's bot, which the code screen's «افتح بوت REDIX» opens (D13).
 func (c Codes) TelegramLink() string {
 	return c.telegram.Link()
-}
-
-// WhatsAppLink is a chat with the instance's number, signIn.whatsAppMessage written in language, which «افتح واتساب» opens (D13, step 3).
-func (c Codes) WhatsAppLink(ctx context.Context, language string) (string, error) {
-	words, err := translations.Words(ctx, c.database.Queries(), language)
-	return c.whatsApp.Link(words["signIn.whatsAppMessage"]), err
 }
 
 // askRequest is the body POST /auth/email-code (UC-002) reads: the email or mobile typed.

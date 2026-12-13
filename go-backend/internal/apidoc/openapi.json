@@ -3743,40 +3743,6 @@
         ]
       }
     },
-    "/auth/whatsapp": {
-      "get": {
-        "description": "On to a chat with the instance's WhatsApp number, the message written in the language asked, ar or en, as the app opens it in the phone's browser; not found where it has none (D13).",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "language",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "security": [],
-        "summary": "On to a chat with the instance's WhatsApp number, the message written in the language asked, ar or en, as the app opens it in the phone's browser; not found where it has none (D13).",
-        "tags": [
-          "auth"
-        ]
-      }
-    },
     "/config": {
       "get": {
         "description": "Every public setting and every fixed limit, by its key, open to anyone.",

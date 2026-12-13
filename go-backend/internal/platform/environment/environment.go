@@ -68,10 +68,6 @@ type Settings struct {
 	// TelegramToken and TelegramBot are the instance's Telegram bot, which carries a mobile's sign-in code; "" where it has none. TelegramURL is
 	// where the Bot API answers, Telegram's own by default (Telegram__Token, Telegram__Bot, Telegram__Url, redix-api #215 D3, D10).
 	TelegramToken, TelegramBot, TelegramURL string
-	// WhatsAppToken, WhatsAppPhoneNumberID, WhatsAppNumber, WhatsAppAppSecret and WhatsAppVerifyToken are the instance's WhatsApp number, which
-	// brings a code back to whoever writes to it; "" where it has none. WhatsAppURL is where Meta's Cloud API answers (WhatsApp__Token,
-	// WhatsApp__PhoneNumberId, WhatsApp__Number, WhatsApp__AppSecret, WhatsApp__VerifyToken, WhatsApp__Url, redix-api #215 D3, D10).
-	WhatsAppToken, WhatsAppPhoneNumberID, WhatsAppNumber, WhatsAppAppSecret, WhatsAppVerifyToken, WhatsAppURL string
 	// Documented says whether the API serves its OpenAPI document and Swagger UI: in Dev and QA, never in Prod or an environment no settings
 	// name, since the document lists every route to anyone who asks (redix-api #142 R4).
 	Documented bool
@@ -147,12 +143,6 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		TelegramToken:          get("Telegram__Token", ""),
 		TelegramBot:            get("Telegram__Bot", ""),
 		TelegramURL:            get("Telegram__Url", "https://api.telegram.org"),
-		WhatsAppToken:          get("WhatsApp__Token", ""),
-		WhatsAppPhoneNumberID:  get("WhatsApp__PhoneNumberId", ""),
-		WhatsAppNumber:         get("WhatsApp__Number", ""),
-		WhatsAppAppSecret:      get("WhatsApp__AppSecret", ""),
-		WhatsAppVerifyToken:    get("WhatsApp__VerifyToken", ""),
-		WhatsAppURL:            get("WhatsApp__Url", "https://graph.facebook.com/v23.0"),
 		WebFolder:              get("Web__Folder", ""),
 		Given:                  given,
 	}, nil
