@@ -105,6 +105,7 @@ func Routes(parts Parts) http.Handler {
 	s := newSite(parts)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.home)
+	mux.HandleFunc("GET /web-anyway", s.webAnyway)
 	mux.HandleFunc("GET /assets/{file}", s.assets.serve)
 	mux.HandleFunc("POST /sign-in", s.askForCode)
 	mux.HandleFunc("POST /sign-in/code", s.signIn)

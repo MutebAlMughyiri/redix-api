@@ -5,12 +5,19 @@ package web
 
 import (
 	"net/http"
+	"strings"
 )
 
-// home is the whole page: the shell as its cookies leave it, signed in, or with the sign-in form in its content area (#161 R5, R6).
+// phoneCookie keeps a phone's choice of the web over the app (redix-api #176 R7).
+const phoneCookie = "redix_phone"
+
+// home is the whole page: on a phone that has not chosen the web, the page sending it to the app (redix-api #176 R1, R7); otherwise the shell as
+// its cookies leave it, signed in, or with the sign-in form in its content area (#161 R5, R6).
 func (s site) home(w http.ResponseWriter, r *http.Request) {
 	p, err := s.page(r)
-	if err == nil {
+	if err == nil && onAPhone(r) && !choseTheWeb(r) {
+		p.content = phonePage(p)
+	} else if err == nil {
 		p, err = s.shellFor(w, r, p)
 	}
 	if err != nil {
@@ -18,6 +25,24 @@ func (s site) home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	draw(w, r, http.StatusOK, document(p))
+}
+
+// onAPhone says whether r comes from a phone's browser, as the browser says it: a phone's client hint, or "Mobi" in its User-Agent, which every
+// phone browser sends and no computer's or tablet's does (redix-api #176 R4, R5, D2).
+func onAPhone(r *http.Request) bool {
+	return r.Header.Get("Sec-CH-UA-Mobile") == "?1" || strings.Contains(r.UserAgent(), "Mobi")
+}
+
+// choseTheWeb says whether the person on this phone chose the web over the app (redix-api #176 R7).
+func choseTheWeb(r *http.Request) bool {
+	chosen, err := r.Cookie(phoneCookie)
+	return err == nil && chosen.Value == "web"
+}
+
+// webAnyway keeps, on this phone, its person's choice of the web over the app for a year, and opens it (redix-api #176 R7).
+func (s site) webAnyway(w http.ResponseWriter, r *http.Request) {
+	setPreference(w, phoneCookie, "web")
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 // shellFor is p as r's session leaves it: open for a signed-in caller, the sign-in form otherwise. The error is the database's.

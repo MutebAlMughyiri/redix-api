@@ -106,7 +106,8 @@ The web signs a person in through the same rules, `auth.Codes.Ask`, `auth.Sessio
 
 | Page | Purpose | Answers |
 | --- | --- | --- |
-| `GET /` | The shell, signed in, or with the sign-in form in its content area | `200` the page |
+| `GET /` | The shell, signed in, or with the sign-in form in its content area; on a phone that has not chosen the web, the phone page in the sign-in's place (redix-api #176) | `200` the page |
+| `GET /web-anyway` | Keeps a phone's choice of the web over the app for a year, in the `redix_phone` cookie (redix-api #176 R7) | `303` to `/` |
 | `POST /sign-in` | Asks for a code: `login`, an email or a mobile | `200` the code's form, whatever the login names, which says the code went to Telegram for a mobile where the instance has its bot; `422` the refusal's words under the form |
 | `POST /sign-in/code` | Signs in: `login`, `code` | `200` the whole shell, its parts arriving; `422` the refusal's words under the form |
 | `POST /sign-in/back` | The sign-in form again, the `login` as typed | `200` the form |
@@ -132,4 +133,7 @@ The web signs a person in through the same rules, `auth.Codes.Ask`, `auth.Sessio
 | The language is chosen at the sign-in form's foot and in Settings, never in the top bar | `web.site.chooseLanguage`, `web.languageChoice` | `redixweb.WorkInTheShellTest.theLanguageIsChosenInSettingsNotInTheTopBar`, `redixweb.SignInWithACodeSentToTheEmailTest.theLanguageIsChosenAtTheSignInFormsFoot` |
 | The sign-in names the App Store, Google Play and AppGallery under its form; a store whose address the instance's settings name opens REDIX's page there in a new tab (#162 R1, R2, R4) | `web.storesLine`, `environment.Read` | `redixweb.AppInTheStoresTest.theSignInNamesTheThreeStoresAndASetLinkOpensItsStore` |
 | A store with no address stands gray, no link, saying «لم يُنشر REDIX في هذا المتجر بعد» (#162 R5) | `web.storesLine` | `redixweb.AppInTheStoresTest.aStoreWithNoLinkStandsGrayAndSaysWhy` |
+| A phone's browser opening the web's address gets the phone page: the stores of #162, why, and «فتح موقع الويب على أي حال» (#176 R1, R2, R4) | `web.home`, `web.onAPhone` | `redixweb.PhoneGetsTheAppPageTest.aPhoneBrowserGetsThePhonePageNotTheSignIn` |
+| A computer's browser and a tablet get the sign-in, as before (#176 R3, R5) | `web.onAPhone` | `redixweb.PhoneGetsTheAppPageTest.aComputerBrowserGetsTheSignIn` |
+| «فتح موقع الويب على أي حال» opens the sign-in and keeps the choice on that phone for a year (#176 R7) | `web.webAnyway`, `web.choseTheWeb` | `redixweb.PhoneGetsTheAppPageTest.openTheWebAnywayOpensTheSignInAndKeepsTheChoice` |
 | Every side-menu item opens its tab | `web.contents` | `redixweb.WorkInTheShellTest.settingsOpensInATabFromMyAccountAndNoSideMenuItemStandsGray` |
