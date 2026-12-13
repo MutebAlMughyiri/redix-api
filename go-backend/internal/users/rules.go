@@ -142,7 +142,7 @@ func New(ctx context.Context, read *store.Queries, displayName, mobile, email st
 
 // Add keeps a user New made, recorded as created by actor.
 func Add(ctx context.Context, q *store.Queries, user store.User, actor uuid.UUID, now moment.Moment) error {
-	err := q.AddUser(ctx, store.AddUserParams(user))
+	err := q.AddUser(ctx, store.AddUserParams{ID: user.ID, DisplayName: user.DisplayName, Mobile: user.Mobile, CreatedAt: user.CreatedAt, Email: user.Email, TelegramChat: user.TelegramChat})
 	if err != nil {
 		return err
 	}

@@ -17,7 +17,7 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 | Money | `INTEGER` ten-thousandths (N6), so four decimals stay exact, rounded only in totals (BR-13) |
 | Free JSON | `TEXT` holding JSON: an entry's column values, a report's snapshot, a History row's before and after |
 | An enum column points at its lookup table | It stores the member's number, `INTEGER`, with a foreign key to `lk_{enum}.id`; `history.action` stores the name, with its foreign key to `lk_history_action.name`, so no History row changed |
-| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `notification_entries.notification_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
+| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `notification_days.notification_id`, `notification_entries.notification_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
 | History is never changed | Triggers refuse an update or a delete of a `history` row (AC-21.1, `KeepTheHistoryTest.noRecordOfTheTrailCanBeChangedOrDeletedByAnyone`) |
 
 48 tables hold the business, 13 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
@@ -50,7 +50,7 @@ One SQLite file holds both sides (N9). A table whose rows belong to one project,
 
 | Side | Tables |
 | --- | --- |
-| Core (18, with the 13 lookup tables) | config_values, devices, email_codes, google_codes, history, inactive_members, join_requests, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, system_permissions, translation_keys, translations, user_default_projects, users |
+| Core (19, with the 13 lookup tables) | config_values, devices, email_codes, google_codes, history, inactive_members, join_requests, notification_days, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, system_permissions, translation_keys, translations, user_default_projects, users |
 | A project's (30) | account_custodians, accounts, attachments, categories, column_choices, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, item_categories, item_tables, items, payment_method_accounts, payment_methods, periodic_reports, project_columns, project_time_zones, reconciliation_balances, reconciliations, suppliers, table_columns, transfers, units, unticked_tables |
 
 The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole until release 2, and the notifications stay core, since the bell spans projects (D6).
@@ -202,6 +202,7 @@ An entry's «نوع الحركة», kept as chosen (redix-api #211 D8).
 | 8 | JoinRequested | Someone asked to join the project by its UUID; told to whoever approves the project's join requests (redix-api #202, #208). |
 | 9 | JoinRequestApproved | The person's request to join was approved, and they are in the project (redix-api #202). |
 | 10 | JoinRequestRejected | The person's request to join was refused; it names no project, the person never having been let in (redix-api #202 G6). |
+| 11 | DayWithdrawals | Withdrawals the person may see were entered in the project that day, told at the person's minute (redix-api #121). |
 
 ### lk_permission_request_status
 
@@ -405,8 +406,12 @@ Everyone who signs in to REDIX.
 | mobile | TEXT (at most 20) | not null |  |  |
 | created_at | TEXT (a UTC moment) | not null |  |  |
 | email | TEXT | not null |  |  |
+| daily_notice_is_on | INTEGER (0 or 1, 1 by default) | not null |  |  |
+| daily_notice_minute | INTEGER (0 to 1439, 0 by default) | not null |  |  |
 
 Unique: the key; `email`; `mobile` where `mobile<>''`.
+
+`daily_notice_is_on` and `daily_notice_minute` say whether the person is told of the day's withdrawals and at which minute of the day, in each project's zone (redix-api #121).
 
 ### devices
 
@@ -1137,6 +1142,7 @@ erDiagram
     users ||--o{ notifications : "user_id"
     projects ||--o{ notifications : "project_id"
     notifications ||--o| notification_entries : "notification_id"
+    notifications ||--o| notification_days : "notification_id"
     entries ||--o{ notification_entries : "entry_id"
 ```
 
@@ -1210,6 +1216,17 @@ The entry each notification about one opens (findings row 214); a notification a
 Unique: the key only.
 
 Other indexes: `entry_id`.
+
+### notification_days
+
+The day, yyyy-MM-dd in the project's zone, a day's notice is about, which its tap opens the entries of (redix-api #121 D7).
+
+| Column | Type | Null | Key | Points at |
+| --- | --- | --- | --- | --- |
+| notification_id | TEXT (UUID) | not null | PK FK | `notifications.id` (cascade delete) |
+| day | TEXT (10) | not null |  |  |
+
+Unique: the key only.
 
 ## Words and configuration
 

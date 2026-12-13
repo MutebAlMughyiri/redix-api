@@ -76,6 +76,7 @@ Every entry, whatever its table, is recorded by `entries.Record` through one rou
 | Settings and secrets are rows of `config_values` in each instance's own database (redix-api #186), never a file in the repo. A variable prefixed `REDIX_` wins and is kept: on the owner's PC Windows user variables; on the server `/etc/redix/{prod,qa,dev}.env` names only which instance it is and where its database lies. An environment's own, prefixed `REDIX_{name}_`, win over the shared ones: `REDIX_QA_Admin__Email` | `internal/platform/environment` |
 | Every email leaves through one sender, its words the translations' in the language the request asked in | `internal/email` |
 | A business value someone may change while the API runs is a row of `config_values` (UC-070), never a setting in a file | `internal/config` |
+| Work at a set time runs in one loop per instance, started beside Telegram's in `cmd/server/main.go`, that wakes each minute and keeps no catch-up state: a minute the server was down is not done later (redix-api #121 D6) | `entries.DayNotice` |
 | A file serves one purpose, and its name says which: a package's `routes.go` maps its routes and answers them; each rule both doors call lives in a file named for its purpose (redix-api #148) | Every package |
 
 The full data model is the pinned **Database design** issue. The database as it stands is mapped in [Database](database.md).

@@ -1791,6 +1791,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "day": {
+            "type": "string"
+          },
           "entryId": {
             "format": "uuid",
             "type": "string"
@@ -1814,7 +1817,8 @@
               "permissionRequestRejected",
               "joinRequested",
               "joinRequestApproved",
-              "joinRequestRejected"
+              "joinRequestRejected",
+              "dayWithdrawals"
             ],
             "type": "string"
           },
@@ -1828,6 +1832,7 @@
         },
         "required": [
           "at",
+          "day",
           "entryId",
           "id",
           "isRead",
@@ -2950,6 +2955,21 @@
         ],
         "type": "object"
       },
+      "users.DailyNotice": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "isOn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "isOn"
+        ],
+        "type": "object"
+      },
       "users.JoinRequestView": {
         "properties": {
           "askedAt": {
@@ -4067,6 +4087,79 @@
           }
         },
         "summary": "Changes the caller's own name and mobile.",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/me/daily-notice": {
+      "get": {
+        "description": "Answers whether the caller is told of the day's withdrawals, and at what time (redix-api #121).\n\nAccess: any session.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/users.DailyNotice"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Answers whether the caller is told of the day's withdrawals, and at what time (redix-api #121).",
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "description": "Keeps whether the caller is told of the day's withdrawals, and at what time, HH:mm.\n\nAccess: any session.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/users.DailyNotice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done; nothing to answer."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidTime."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Keeps whether the caller is told of the day's withdrawals, and at what time, HH:mm.",
         "tags": [
           "users"
         ]
@@ -7366,6 +7459,20 @@
           },
           {
             "in": "query",
+            "name": "attachable",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "text",
             "schema": {
               "type": "string"
@@ -7394,21 +7501,21 @@
           },
           {
             "in": "query",
+            "name": "enteredFrom",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "enteredTo",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "number",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "attachable",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "before",
             "schema": {
               "type": "string"
             }
@@ -7674,6 +7781,20 @@
           {
             "in": "query",
             "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "enteredFrom",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "enteredTo",
             "schema": {
               "type": "string"
             }

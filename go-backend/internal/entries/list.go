@@ -66,15 +66,19 @@ var newest = moment.Of(time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC))
 // everyRow shows every row a list keeps.
 func everyRow(Row) bool { return true }
 
-// Listed is the entries of projectID that caller sees and query's search keeps - kinds, statuses, text, mine, from, to, number, as the app's
-// list sends them - newest first from where its before begins, take of them, every one when take is 0: the list both doors show (UC-028,
+// Listed is the entries of projectID that caller sees and query's search keeps - kinds, statuses, text, mine, from, to, enteredFrom, enteredTo,
+// number, as the app's list sends them - newest first from where its before begins, take of them, every one when take is 0: the list both doors show (UC-028,
 // redix-app #104, redix-api #166). unknownEntry (400) for a before the project does not hold; the error is the database's otherwise.
 func Listed(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values, take int) ([]Row, error) {
 	start, err := startOf(ctx, read, projectID, query)
 	if err != nil {
 		return nil, err
 	}
-	return rowsOf(ctx, read, start, caller, func(store.Entry, facts) bool { return true }, searchOf(query).keeps, take)
+	search, err := searchOf(ctx, read, projectID, query)
+	if err != nil {
+		return nil, err
+	}
+	return rowsOf(ctx, read, start, caller, func(store.Entry, facts) bool { return true }, search.keeps, take)
 }
 
 // first is where a list of projectID's entries begins: before every one of them.
@@ -207,17 +211,21 @@ type Count struct {
 	Seen  int `json:"seen"`
 }
 
-// Counted is how many of projectID's entries caller sees query's search keeps - kinds, statuses, text, mine, from, to, number, as Listed reads
-// them - and how many they see, in one read of every entry they see (findings row 337). The error is the database's.
+// Counted is how many of projectID's entries caller sees query's search keeps - kinds, statuses, text, mine, from, to, enteredFrom, enteredTo,
+// number, as Listed reads them - and how many they see, in one read of every entry they see (findings row 337), the count a day's notice is told
+// on (redix-api #121 R11). The error is the database's.
 func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) (Count, error) {
+	search, err := searchOf(ctx, read, projectID, query)
+	if err != nil {
+		return Count{}, err
+	}
 	seen, err := rowsOf(ctx, read, first(projectID), caller, func(store.Entry, facts) bool { return true }, everyRow, 0)
 	if err != nil {
 		return Count{}, err
 	}
-	keeps := searchOf(query).keeps
 	counted := Count{Seen: len(seen)}
 	for _, row := range seen {
-		if keeps(row) {
+		if search.keeps(row) {
 			counted.Shown++
 		}
 	}

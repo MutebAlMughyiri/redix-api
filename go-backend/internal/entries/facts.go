@@ -4,6 +4,7 @@
 package entries
 
 import (
+	"context"
 	"errors"
 	"net/url"
 	"slices"
@@ -21,6 +22,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/google/uuid"
 )
 
@@ -373,36 +375,57 @@ func (f facts) view(entry store.Entry) entryView {
 	return view
 }
 
-// search is what narrows the list of entries (EntrySearch, redix-app #104): text, the caller's own, kinds, statuses, a day range and a number.
+// search is what narrows the list of entries (EntrySearch, redix-app #104): text, the caller's own, kinds, statuses, a range of the entry's own
+// date, a range of the day it was entered in its project's zone (redix-api #121 D8), and a number.
 type search struct {
-	text           string
-	mine           bool
-	kinds          []string
-	statuses       []string
-	from, to       time.Time
-	number         int64
-	narrowsNothing bool
+	text                   string
+	mine                   bool
+	kinds                  []string
+	statuses               []string
+	from, to               time.Time
+	enteredFrom, enteredTo time.Time
+	zone                   string
+	number                 int64
+	narrowsNothing         bool
 }
 
-// searchOf is the search query asks for, by the names the app's list sends and the web's filters use: kinds, statuses, text, mine, from, to and
-// number.
-func searchOf(query url.Values) search {
+// searchOf is the search query asks for in projectID, by the names the app's list sends and the web's filters use: kinds, statuses, text, mine,
+// from, to, enteredFrom, enteredTo and number, the entered days counted in the project's zone (redix-api #121 R10). The error is the database's.
+func searchOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, query url.Values) (search, error) {
 	s := search{text: strings.TrimSpace(query.Get("text")), mine: strings.EqualFold(query.Get("mine"), "true"), kinds: query["kinds"], statuses: query["statuses"]}
 	s.from, _ = time.Parse(time.DateOnly, query.Get("from"))
 	s.to, _ = time.Parse(time.DateOnly, query.Get("to"))
+	s.enteredFrom, _ = time.Parse(time.DateOnly, query.Get("enteredFrom"))
+	s.enteredTo, _ = time.Parse(time.DateOnly, query.Get("enteredTo"))
 	s.number, _ = strconv.ParseInt(query.Get("number"), 10, 64)
-	s.narrowsNothing = s.text == "" && !s.mine && len(s.kinds) == 0 && len(s.statuses) == 0 && s.from.IsZero() && s.to.IsZero() && s.number == 0
-	return s
+	s.narrowsNothing = s.text == "" && !s.mine && len(s.kinds) == 0 && len(s.statuses) == 0 && s.from.IsZero() && s.to.IsZero() && s.enteredFrom.IsZero() &&
+		s.enteredTo.IsZero() && s.number == 0
+	var err error
+	s.zone, err = zones.Of(ctx, read, projectID)
+	return s, err
 }
 
 func (s search) keeps(row Row) bool {
 	if s.narrowsNothing {
 		return true
 	}
+	entered := zones.Today(s.zone, row.EnteredAt.Time)
 	return (!s.mine || row.IsMine) && (s.number == 0 || row.Number == s.number) && (len(s.kinds) == 0 || slices.Contains(s.kinds, row.Kind.Name())) &&
 		(len(s.statuses) == 0 || slices.Contains(s.statuses, row.Status.Name())) && !row.EntryDate.Before(s.from) &&
-		(s.to.IsZero() || !row.EntryDate.After(s.to)) &&
+		(s.to.IsZero() || !row.EntryDate.After(s.to)) && !entered.Before(s.enteredFrom) && (s.enteredTo.IsZero() || !entered.After(s.enteredTo)) &&
 		spelling.Holds(s.text, row.Amount, row.TableName, row.SupplierName, row.AuthorName)
+}
+
+// Opens is the search a day's notice opens (redix-api #121 R3, R11): the expense kinds' entries entered on day, yyyy-MM-dd, in any status the
+// list holds, every one but removed.
+func Opens(day string) url.Values {
+	query := url.Values{"enteredFrom": {day}, "enteredTo": {day}}
+	for kind, name := range ledger.Kinds {
+		if ledger.IsExpense(int64(kind)) {
+			query.Add("kinds", name)
+		}
+	}
+	return query
 }
 
 // tableSeen says whether held sees entryID's table in projectID (#106 R9, BR-31).

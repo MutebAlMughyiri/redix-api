@@ -108,7 +108,7 @@ func statusFilter(p page, query url.Values) filter {
 
 // narrows says whether query narrows the list at all, so Clear has something to clear.
 func narrows(query url.Values) bool {
-	for _, name := range []string{"text", "mine", "kinds", "statuses", "from", "to", "number"} {
+	for _, name := range []string{"text", "mine", "kinds", "statuses", "from", "to", "enteredFrom", "enteredTo", "number"} {
 		if query.Get(name) != "" {
 			return true
 		}

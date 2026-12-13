@@ -39,6 +39,8 @@ overrides:
         go_type: "bool"
       - column: "devices.uses_biometrics"
         go_type: "bool"
+      - column: "users.daily_notice_is_on"
+        go_type: "bool"
       - column: "items.shows_table_percentages"
         go_type: "bool"
       - column: "*.amount"

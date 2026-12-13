@@ -153,3 +153,7 @@ INSERT INTO unticked_tables (id, project_id, user_id, table_id) VALUES (?, ?, ?,
 
 -- name: TickTable :exec
 DELETE FROM unticked_tables WHERE id = ?;
+
+-- name: SetDailyNotice :exec
+-- Whether a person is told of the day's withdrawals, and the minute of the day they are told at (redix-api #121 D5).
+UPDATE users SET daily_notice_is_on = sqlc.arg(is_on), daily_notice_minute = sqlc.arg(minute) WHERE id = sqlc.arg(id);

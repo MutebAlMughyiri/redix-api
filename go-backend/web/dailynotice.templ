@@ -1,0 +1,35 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package web
+
+import "github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
+
+// dailyNoticeLine is the day's notice setting, under Settings' day's notice (redix-api #121).
+templ dailyNoticeLine(p page, outOfBand bool) {
+	<small id="sharedSettings.dailyNotice.subtitle" class="hint" { swapOutOfBand(outOfBand)... }>{ dailyNoticeText(p) }</small>
+}
+
+// dailyNoticePanel is Settings' day's notice in the details panel (redix-api #121 R5): what it is for, whether it is on and its time, typed or
+// kept, and why a time was refused.
+templ dailyNoticePanel(p page, notice users.DailyNotice, refusal string) {
+	@panelHead(p, "dailyNotice", p.words.Of("dailyNotice.title"))
+	<form id="dailyNotice.form" class="details-form" hx-post="/daily-notice" hx-target="[id='web.details']">
+		<p id="dailyNotice.explain" class="hint">{ p.words.Of("dailyNotice.explain") }</p>
+		<label id="dailyNotice.isOn" class="filter-button toggle-filter"><input id="dailyNotice.isOn.input" type="checkbox" name="isOn" value="true" checked?={ notice.IsOn }/>{ p.words.Of("dailyNotice.on") }</label>
+		<div class="field">
+			<label id="dailyNotice.at.label" for="dailyNotice.at">{ p.words.Of("dailyNotice.at") }</label>
+			<input id="dailyNotice.at" type="time" name="at" required value={ notice.At } { refusedWhen(refusal != "")... }/>
+		</div>
+		@refusalLine(p, "dailyNotice.refusal", refusal)
+		<span id="dailyNotice.formActions" class="details-actions">
+			<button id="dailyNotice.save" class="primary small" type="submit">{ p.words.Of("dailyNotice.save") }</button>
+		</span>
+	</form>
+}
+
+// dailyNoticeKept is the day's notice's panel again after a change, and its line under Settings' day's notice, out of band.
+templ dailyNoticeKept(p page) {
+	@dailyNoticePanel(p, users.NoticeOf(p.me), "")
+	@dailyNoticeLine(p, true)
+}
