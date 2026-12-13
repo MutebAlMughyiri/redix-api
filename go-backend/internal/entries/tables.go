@@ -34,9 +34,14 @@ func (t table) entryKind() int64 {
 	}
 }
 
+// placeOf is the row saying that the entry entryID is in the table, a contract's inside it or outside as r says (FR-13).
+func (t table) placeOf(r Request, entryID uuid.UUID) store.EntryTable {
+	return store.EntryTable{EntryID: entryID, TableID: t.ID, IsOutsideContract: t.Kind == structure.ContractTable && r.IsOutsideContract}
+}
+
 // keep keeps that entry is in the table, a contract's inside it or outside (FR-13).
 func (t table) keep(c changes.Change, r Request, entry store.Entry) error {
-	row := store.EntryTable{EntryID: entry.ID, TableID: t.ID, IsOutsideContract: t.Kind == structure.ContractTable && r.IsOutsideContract}
+	row := t.placeOf(r, entry.ID)
 	return addDetail(c, "EntryTables", entry.ID, placeFields(row), func() error { return c.Q.AddEntryTable(c.Ctx, store.AddEntryTableParams(row)) })
 }
 

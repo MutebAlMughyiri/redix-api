@@ -538,11 +538,18 @@ func replace(c changes.Change, existing, edited store.Entry, typed Request, t ta
 	if err != nil {
 		return existing, err
 	}
-	if err := removeRows(c, existing.ID, files[:min(1, len(files))]); err != nil {
-		return existing, err
-	}
 	if slices.ContainsFunc(files[min(1, len(files)):], func(file store.EntryFilesOfRow) bool { return file.AttachmentID == typed.AttachmentID }) {
 		typed.AttachmentID = uuid.Nil
+	}
+	oldest := files[:min(1, len(files))]
+	held, err := rowsHeld(c, typed, existing.ID, t, oldest)
+	if err != nil {
+		return existing, err
+	}
+	if !held {
+		if err := removeRows(c, existing.ID, oldest); err != nil {
+			return existing, err
+		}
 	}
 	sending := edited.Status == ledger.PendingApproval && existing.Status != ledger.PendingApproval
 	after := existing
@@ -560,10 +567,36 @@ func replace(c changes.Change, existing, edited store.Entry, typed Request, t ta
 	}); err != nil {
 		return after, err
 	}
-	if err := keepRows(c, typed, after, t); err != nil || !sending {
-		return after, err
+	if !held {
+		if err := keepRows(c, typed, after, t); err != nil {
+			return after, err
+		}
+	}
+	if !sending {
+		return after, nil
 	}
 	return after, sendOff(c, after, true)
+}
+
+// rowsHeld says whether the entry entryID already holds every row typed names - the table it is in, the account, payment method and supplier, and
+// as its oldest file the one the edit form sends back - so a save as it was removes and adds none of them, writing no History line (UC-069 R8,
+// findings row 528).
+func rowsHeld(c changes.Change, typed Request, entryID uuid.UUID, t table, oldest []store.EntryFilesOfRow) (bool, error) {
+	named := db.IDList([]uuid.UUID{entryID})
+	places, err := c.Q.EntryTablesOf(c.Ctx, named)
+	if err != nil {
+		return false, err
+	}
+	held := linkedFacts()
+	if err := held.readLinks(c, named); err != nil {
+		return false, err
+	}
+	file := uuid.Nil
+	for _, kept := range oldest {
+		file = kept.AttachmentID
+	}
+	return slices.Equal(places, []store.EntryTable{t.placeOf(typed, entryID)}) && held.accountOf[entryID] == typed.AccountID &&
+		held.methodOf[entryID] == typed.PaymentMethodID && held.supplierIDs[entryID] == typed.SupplierID && file == typed.AttachmentID, nil
 }
 
 // filesOf is the entry's files, the oldest first.
