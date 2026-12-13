@@ -185,8 +185,8 @@ type rejectEntryRequest struct {
 	Reason string `json:"reason"`
 }
 
-// reject rejects an entry, saying why (AC-19.1): it returns to who entered it, to fix and send again. reasonRequired (400) for no reason or one
-// past 500 characters, entryNotPending (409) for one nobody waits on.
+// reject rejects an entry, saying why (AC-19.1): it returns to who entered it, to fix and send again. reasonRequired (400) for no reason,
+// invalidReason (400) for one past 500 characters, entryNotPending (409) for one nobody waits on.
 func (s Routes) reject(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var typed rejectEntryRequest
 	if !web.Read(w, r, &typed) {
