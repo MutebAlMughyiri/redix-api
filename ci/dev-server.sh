@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts this checkout's Go server as the automation's CIs test it (redix-api-automation, redix-web-automation): Dev, a fresh database, the admin in
+# Starts this checkout's Go server as every CI tests it (redix-api-automation, redix-web-automation, redix-app's Patrol): Dev, a fresh database, the admin in
 # REDIX_ADMIN_EMAIL, the emails it would send kept in REDIX_EMAIL_FOLDER, where the tests read the codes; its API on 5010 and its web on 5020. Never qa.
 # $1 switches on the ways beside the email a mobile's code goes by - telegram, whatsApp, both or none (redix-api #215 D11) - with
 # made-up settings pointed at the stand-ins the channel cases start on 5031 and 5032, never a real bot, as the PC's dev-api.ps1 -Channels does.
