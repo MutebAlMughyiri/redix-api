@@ -188,12 +188,14 @@ func (f entryForm) progress() string {
 	return strconv.FormatInt(min(max(int64(reached)*100/int64(f.contract.Value), 0), 100), 10)
 }
 
-// figuresFollow makes a contract payment's field draw the contract's figures again as it changes, as the app's figures follow what is typed.
+// figuresFollow makes a contract payment's field draw the contract's figures again as it changes, as the app's figures follow what is typed. A
+// Send pressed while they load cancels them rather than being dropped, since leaving the amount is what asks for them (findings row 534).
 func (f entryForm) figuresFollow() templ.Attributes {
 	if !f.asksContract() {
 		return templ.Attributes{}
 	}
-	return templ.Attributes{"hx-get": "/entry-figures", "hx-include": "closest form", "hx-trigger": "change", "hx-target": "[id='addEntry.figures']", "hx-swap": "outerHTML"}
+	return templ.Attributes{"hx-get": "/entry-figures", "hx-include": "closest form", "hx-trigger": "change", "hx-target": "[id='addEntry.figures']", "hx-swap": "outerHTML",
+		"hx-sync": "closest form:abort"}
 }
 
 // entryFigures is a contract payment's figures as the form now stands: the contract's value, what is paid, what remains after this payment, what
