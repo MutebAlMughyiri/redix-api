@@ -265,7 +265,7 @@ func amount(written string) json.RawMessage {
 	return json.RawMessage(strings.ReplaceAll(written, ",", ""))
 }
 
-// placeIn is the place in list of the member same finds, wanted added at its end when there is none.
+// placeIn is the place in list of the member same finds, to be added at its end when there is none.
 func placeIn[T any](list *[]T, wanted T, same func(T) bool) int {
 	if at := slices.IndexFunc(*list, same); at >= 0 {
 		return at

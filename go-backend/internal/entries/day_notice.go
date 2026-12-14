@@ -13,7 +13,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/google/uuid"
@@ -73,7 +72,7 @@ func (d DayNotice) tell(ctx context.Context, userID, projectID uuid.UUID, day st
 	if err != nil {
 		return err
 	}
-	caller := access.Caller{Session: credentials.Session{UserID: userID}, Access: held}
+	caller := access.Caller{UserID: userID, Access: held}
 	counted, err := Counted(ctx, d.database.Queries(), projectID, caller, Opens(day))
 	if err != nil || counted.Shown == 0 {
 		return err

@@ -90,8 +90,11 @@ func (g *grant) current(ctx context.Context, ask func(context.Context) (accessTo
 		return g.token, nil
 	}
 	asked, err := ask(ctx)
+	if err != nil {
+		return "", err
+	}
 	*g = grant{token: asked.Token, until: time.Now().Add(time.Duration(asked.ExpiresIn)*time.Second - time.Minute)}
-	return asked.Token, err
+	return asked.Token, nil
 }
 
 // accessToken is a service's answer to a request for an access token, Google's and Huawei's alike.
@@ -118,7 +121,7 @@ func post(ctx context.Context, url, contentType, bearer string, body []byte, ans
 	if err != nil {
 		return 0, err
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode == http.StatusNotFound {
 		return response.StatusCode, nil
 	}

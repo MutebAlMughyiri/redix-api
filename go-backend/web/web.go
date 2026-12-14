@@ -242,8 +242,7 @@ func forbidden(w http.ResponseWriter) {
 // refusalOf is why a change was refused, in the words of the screen whose words start with screen, as refusalKey names them; "" when it was
 // kept. The error is the database's.
 func refusalOf(screen string, err error) (string, error) {
-	var refused changes.Refusal
-	if errors.As(err, &refused) {
+	if refused, ok := errors.AsType[changes.Refusal](err); ok {
 		return refusalKey(screen, refused.Code), nil
 	}
 	return "", err

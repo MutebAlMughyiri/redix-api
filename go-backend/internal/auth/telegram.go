@@ -176,7 +176,6 @@ func (t Telegram) sendCode(ctx context.Context, chat int64, code, language strin
 	t.send(ctx, chat, translations.Fill(words["signIn.codeMessage"], code), map[string]bool{"remove_keyboard": true})
 }
 
-// send sends text to chat with buttons under it, logging a failure.
 // Message writes text to chat with rows of buttons under it, each opening its link, as the courier carries the welcome to a project
 // (notifications.Messenger, redix-api #219 R2); nothing on an instance that does not hold the bot (R7). The error is Telegram's answer.
 func (t Telegram) Message(ctx context.Context, chat int64, text string, rows [][]notifications.Button) error {
@@ -194,6 +193,7 @@ func (t Telegram) Message(ctx context.Context, chat int64, text string, rows [][
 	return t.call(ctx, "sendMessage", map[string]any{"chat_id": chat, "text": text, "reply_markup": map[string]any{"inline_keyboard": keyboard}}, nil)
 }
 
+// send sends text to chat with buttons under it, logging a failure.
 func (t Telegram) send(ctx context.Context, chat int64, text string, buttons any) {
 	if err := t.call(ctx, "sendMessage", map[string]any{"chat_id": chat, "text": text, "reply_markup": buttons}, nil); err != nil {
 		t.log.Error("a Telegram message was not sent", "error", err)
@@ -213,8 +213,7 @@ func (t Telegram) call(ctx context.Context, method string, body, result any) err
 	}
 	request.Header.Set("Content-Type", "application/json")
 	response, err := t.client.Do(request)
-	var failed *url.Error
-	if errors.As(err, &failed) {
+	if failed, ok := errors.AsType[*url.Error](err); ok {
 		return failed.Err
 	}
 	if err != nil {

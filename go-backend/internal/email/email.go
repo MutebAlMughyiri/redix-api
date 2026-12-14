@@ -166,10 +166,11 @@ func (f Folder) Deliver(_ context.Context, to, template string, variables map[st
 	for _, picture := range pictures {
 		drawn = append(drawn, picture.ContentID)
 	}
-	text := "To: " + to + "\nTemplate: " + template + "\nPictures: " + strings.Join(drawn, ", ") + "\n\n"
+	var text strings.Builder
+	text.WriteString("To: " + to + "\nTemplate: " + template + "\nPictures: " + strings.Join(drawn, ", ") + "\n\n")
 	for _, name := range slices.Sorted(maps.Keys(variables)) {
-		text += name + ": " + variables[name] + "\n"
+		text.WriteString(name + ": " + variables[name] + "\n")
 	}
 	name := strings.ReplaceAll(uuid.Must(uuid.NewV7()).String(), "-", "") + ".txt"
-	return os.WriteFile(filepath.Join(f.Path, name), []byte(text), 0o644)
+	return os.WriteFile(filepath.Join(f.Path, name), []byte(text.String()), 0o644)
 }

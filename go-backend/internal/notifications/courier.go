@@ -202,10 +202,10 @@ func (c *Courier) message(ctx context.Context, rows []store.TelegramAfterRow, wo
 // appButtons are the welcome's buttons for the stores set, in the owner's order: the iPhone's, Android's and Huawei's (#219 R13).
 func (c *Courier) appButtons(words map[string]string) []Button {
 	var buttons []Button
-	for _, store := range []Button{{words["notifications.iphoneApp"], c.Stores.AppStore}, {words["notifications.androidApp"], c.Stores.GooglePlay},
+	for _, app := range []Button{{words["notifications.iphoneApp"], c.Stores.AppStore}, {words["notifications.androidApp"], c.Stores.GooglePlay},
 		{words["notifications.huaweiApp"], c.Stores.AppGallery}} {
-		if store.Link != "" {
-			buttons = append(buttons, store)
+		if app.Link != "" {
+			buttons = append(buttons, app)
 		}
 	}
 	return buttons

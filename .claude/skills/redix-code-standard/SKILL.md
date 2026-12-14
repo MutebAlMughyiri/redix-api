@@ -27,7 +27,7 @@ The API is Go with SQLite, in `go-backend/`, since 17 November 2026 (redix-api #
 - Every shared rule has one owner, and every caller uses it. Example: money is one type, `fixed.Number`, never a float or a column's own rounding.
 - Names come from the translations glossary (redix-app issue "Translations: English terms and their Arabic"). Its "In code" column is the Go name.
 - No NULL. No nullable column or field: an optional value is an empty value of its own type (`""`, `0`, `1900-01-01`, an empty constant) or a row in a link table.
-- Behaviour that depends on which member a value is lives on the member (redix-api #156): its facts in one array indexed by the enum's constants, beside them, read by a method (`kind.FileRole()`), never a switch at the caller. An enum kept as a number is a type of its own, and sqlc's override types its column. A switch whose arms read the request, not the member, stays. `if err != nil` stays Go's own form.
+- Behavior that depends on which member a value is lives on the member (redix-api #156): its facts in one array indexed by the enum's constants, beside them, read by a method (`kind.FileRole()`), never a switch at the caller. An enum kept as a number is a type of its own, and sqlc's override types its column. A switch whose arms read the request, not the member, stays. `if err != nil` stays Go's own form.
 - A web route that needs a signed-in person is wrapped where it is listed (`web.go`): `s.working(handler)`, `s.workingIn(tab, handler)`, `s.inProjectForm(handler)`, `s.shaper(permission, handler)`; the handler takes the page as a parameter and never opens or checks it itself (redix-api #156, batch 3).
 
 ## Documented
