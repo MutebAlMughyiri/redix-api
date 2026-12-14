@@ -69,11 +69,7 @@ func (s site) paymentMethodsTab(r *http.Request, p page) (templ.Component, error
 // methodDetails is a payment method in the details panel, or its form as the app's dialog asks it: New payment method (id new), Rename
 // (asking=rename) and Delete asked first (asking=delete). 403 without SeePaymentMethods; 404 for a form without its own permission
 // (methodNeeds), or for a method the project does not hold.
-func (s site) methodDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.workingIn(w, r, "paymentMethods")
-	if !ok {
-		return
-	}
+func (s site) methodDetails(w http.ResponseWriter, r *http.Request, p page) {
 	asking := r.URL.Query().Get("asking")
 	if r.PathValue("id") == "new" {
 		asking = "add"
@@ -123,11 +119,7 @@ func tickedAccounts(r *http.Request) []uuid.UUID {
 // once deleted; refused, the form or the panel says why in the app's words. 403 without the action's own permission (methodNeeds); 404 for an
 // action there is none of, or for
 // a method the project does not hold; a finished project changes nothing (AC-04.1).
-func (s site) keepMethod(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) keepMethod(w http.ResponseWriter, r *http.Request, p page) {
 	action, adding := r.PathValue("action"), r.PathValue("id") == "new"
 	known := (adding && action == "add") || (!adding && slices.Contains([]string{"rename", "disable", "enable", "delete"}, action))
 	if !p.inProject() || r.ParseForm() != nil || !known {

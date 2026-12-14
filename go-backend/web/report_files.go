@@ -93,7 +93,7 @@ var reportsOfKind = map[string]reportKind{"item": {entries.ItemReportIn, access.
 // filing is the page a report file is asked from, for whoever holds see, the permission that sees the report, and downloads reports (findings
 // row 527); false once it has answered 404 outside a project or for a format there is none of, or 403.
 func (s site) filing(w http.ResponseWriter, r *http.Request, see access.Permission) (page, bool) {
-	p, ok := s.working(w, r)
+	p, ok := s.workingPage(w, r)
 	if !ok {
 		return p, false
 	}

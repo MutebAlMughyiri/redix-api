@@ -80,11 +80,7 @@ func (s site) countTab(r *http.Request, p page) (templ.Component, error) {
 }
 
 // countFigures is the count's total and difference as typed, drawn again as a balance changes.
-func (s site) countFigures(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) countFigures(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() || p.countRefusal() != "" {
 		http.NotFound(w, r)
 		return
@@ -100,15 +96,7 @@ func (s site) countFigures(w http.ResponseWriter, r *http.Request) {
 // keepCount keeps the balances typed as one check, through the rule the app's route runs (accounts.Enter, FR-24): the count's tab closes and
 // Accounts comes to the front with the new figures; a balance left empty or refused, the page again says why in the app's words. 403 for
 // whoever may not update them.
-func (s site) keepCount(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
-	if !p.inProject() || r.ParseForm() != nil {
-		http.NotFound(w, r)
-		return
-	}
+func (s site) keepCount(w http.ResponseWriter, r *http.Request, p page) {
 	if p.countRefusal() != "" {
 		forbidden(w)
 		return

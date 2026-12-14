@@ -93,11 +93,7 @@ func (a accountsShown) accountOf(accountID uuid.UUID) (accounts.View, bool) {
 // accountDetails is an account in the details panel: its type, custodian, balance and last count, with Disable or Enable and Delete, each gray
 // without its permission (redix-api #208 R1), Delete asked first and gray with its reason for an account in use (#168). 404 for one not in the
 // list.
-func (s site) accountDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.workingIn(w, r, "accounts")
-	if !ok {
-		return
-	}
+func (s site) accountDetails(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.accountsOf(r.Context(), p)
 	if err != nil {
 		failed(w)
@@ -129,11 +125,7 @@ var accountActions = map[string]struct {
 // accountAction disables, enables or deletes the account the path names, through the rule the app's route runs, behind its gate - 403 without
 // the action's permission - in one change: the panel again saying what it did or why not, the account's row beside it; a deleted account leaves the
 // list. A finished project changes nothing (AC-04.1); 404 for an action there is none of.
-func (s site) accountAction(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) accountAction(w http.ResponseWriter, r *http.Request, p page) {
 	action, known := accountActions[r.PathValue("action")]
 	if !p.inProject() || !known {
 		http.NotFound(w, r)
@@ -221,11 +213,7 @@ func (s site) accountFormOf(w http.ResponseWriter, r *http.Request, p page, edit
 }
 
 // newAccountForm is New account in the details panel, for whoever adds accounts (UC-015, redix-api #168, #208 R3).
-func (s site) newAccountForm(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) newAccountForm(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() || p.refusal(access.AddAccounts) != "" {
 		http.NotFound(w, r)
 		return
@@ -236,11 +224,7 @@ func (s site) newAccountForm(w http.ResponseWriter, r *http.Request) {
 // keepAccount keeps the form posted: a new account through accounts.Add, or the account the path names through accounts.Edit - the rules the
 // app's routes run - in one change. Kept, the panel shows the account and the list beside it holds it; refused, the form again says why in the
 // app's words. 403 without AddAccounts for a new one or EditAccounts for one kept; a finished project keeps nothing (AC-04.1).
-func (s site) keepAccount(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) keepAccount(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() || r.ParseForm() != nil {
 		http.NotFound(w, r)
 		return

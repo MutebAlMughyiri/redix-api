@@ -97,11 +97,7 @@ func (s site) columnAsked(w http.ResponseWriter, r *http.Request, p page) (shown
 }
 
 // columnDetails is a column in the details panel (GET /details/column/{id}). 404 as shaper and columnAsked say.
-func (s site) columnDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r, access.SeeStructure)
-	if !ok {
-		return
-	}
+func (s site) columnDetails(w http.ResponseWriter, r *http.Request, p page) {
 	if shown, column, ok := s.columnAsked(w, r, p); ok && column.ID != uuid.Nil {
 		draw(w, r, http.StatusOK, columnPanel(p, shown, column))
 	} else if ok {
@@ -153,11 +149,7 @@ func typedColumnOf(form url.Values, column structure.Column) columnTyped {
 
 // columnPopup is a column's popup (GET /popup/column/{id}): New column (id new), its Edit, or, asking=remove, its removal asked first with what it
 // takes (R7, G3); drawn again as typed once its kind changes or a choice is added or taken away. 404 as shaper and columnAsked say.
-func (s site) columnPopup(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r, access.SeeStructure)
-	if !ok {
-		return
-	}
+func (s site) columnPopup(w http.ResponseWriter, r *http.Request, p page) {
 	shown, column, ok := s.columnAsked(w, r, p)
 	if !ok {
 		return
@@ -193,7 +185,7 @@ var columnNeeds = map[string]access.Permission{"add": access.AddColumns, "edit":
 // runs, in one change, and closes the popup, Columns beside it and the column's panel, none once removed; refused, the popup says why, as typed. 404
 // for an action there is none of.
 func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r, columnNeeds[r.PathValue("action")])
+	p, ok := s.shaperPage(w, r, columnNeeds[r.PathValue("action")])
 	if !ok {
 		return
 	}
@@ -271,11 +263,7 @@ func editColumn(c changes.Change, column structure.Column, typed columnTyped) er
 // reorderColumns keeps the order a drag or Alt+Up and Alt+Down left the project's columns in (POST /column/reorder), or a list column's choices
 // (POST /column/{id}/choices/reorder), through structure.ReorderColumns and structure.ReorderChoices (redix-api #174 D1, #196 D3), and draws Columns
 // again; refused, it says why above the rows.
-func (s site) reorderColumns(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r, access.EditColumns)
-	if !ok {
-		return
-	}
+func (s site) reorderColumns(w http.ResponseWriter, r *http.Request, p page) {
 	columnID, err := uuid.Parse(r.PathValue("id"))
 	ofChoices := r.PathValue("id") != ""
 	if ofChoices && err != nil {

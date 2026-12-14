@@ -100,7 +100,7 @@ func (h history) when(p page, by string, approved bool, at moment.Moment) string
 // historyMore answers the next page of the history its tab names, added after the last line, with Show more again while there is more; 404
 // for a history the caller may not read.
 func (s site) historyMore(w http.ResponseWriter, r *http.Request, name string, of func(context.Context, page, url.Values) (history, error)) {
-	p, ok := s.working(w, r)
+	p, ok := s.workingPage(w, r)
 	if !ok {
 		return
 	}

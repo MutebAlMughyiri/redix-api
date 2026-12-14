@@ -223,10 +223,32 @@ func (s site) signOut(w http.ResponseWriter, r *http.Request) {
 	reshell(w, r, p)
 }
 
-// working is r's page for its signed-in caller, their projects and the one they work in, with no tab drawn: the action reads only what it
+// working is a route for a signed-in person at work: handle gets the page workingPage opens, and runs only when it opens (redix-api #156): the
+// one check of the 55 routes the web lists with it, where each once opened its page itself.
+func (s site) working(handle func(http.ResponseWriter, *http.Request, page)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if p, ok := s.workingPage(w, r); ok {
+			handle(w, r, p)
+		}
+	}
+}
+
+// inProjectForm is working for a route that changes the project open in the page with what its form sends: 404 with no project open or a form
+// that cannot be read, before handle runs (redix-api #156).
+func (s site) inProjectForm(handle func(http.ResponseWriter, *http.Request, page)) http.HandlerFunc {
+	return s.working(func(w http.ResponseWriter, r *http.Request, p page) {
+		if !p.inProject() || r.ParseForm() != nil {
+			http.NotFound(w, r)
+			return
+		}
+		handle(w, r, p)
+	})
+}
+
+// workingPage is r's page for its signed-in caller, their projects and the one they work in, with no tab drawn: the action reads only what it
 // answers (findings row 300); false once it has answered - 500 for a failing database, the sign-in form in the whole shell for a session that
 // ended.
-func (s site) working(w http.ResponseWriter, r *http.Request) (page, bool) {
+func (s site) workingPage(w http.ResponseWriter, r *http.Request) (page, bool) {
 	p, caller, ok := s.signedIn(w, r)
 	if !ok {
 		return p, false
@@ -240,17 +262,18 @@ func (s site) working(w http.ResponseWriter, r *http.Request) (page, bool) {
 
 // workingIn is working for a route that reads what the tab named tab shows: 403 for whoever may not open that tab, as the tab asked for by its
 // address refuses them (redix-api #208 R10).
-func (s site) workingIn(w http.ResponseWriter, r *http.Request, tab string) (page, bool) {
-	p, ok := s.working(w, r)
-	if ok && p.tabRefusal(tab) != "" {
-		forbidden(w)
-		return p, false
-	}
-	return p, ok
+func (s site) workingIn(tab string, handle func(http.ResponseWriter, *http.Request, page)) http.HandlerFunc {
+	return s.working(func(w http.ResponseWriter, r *http.Request, p page) {
+		if p.tabRefusal(tab) != "" {
+			forbidden(w)
+			return
+		}
+		handle(w, r, p)
+	})
 }
 
-// signedIn is r's page and its signed-in caller, before anything about them is read: the one opening of working and of the actions that change
-// the view before opening it; false once it has answered, as working does.
+// signedIn is r's page and its signed-in caller, before anything about them is read: the one opening of workingPage and of the actions that
+// change the view before opening it; false once it has answered, as workingPage does.
 func (s site) signedIn(w http.ResponseWriter, r *http.Request) (page, access.Caller, bool) {
 	p, err := s.page(r)
 	if err != nil {

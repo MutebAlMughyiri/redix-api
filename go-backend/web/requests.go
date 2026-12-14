@@ -98,11 +98,7 @@ func (s site) myPermissionsTab(r *http.Request, p page) (templ.Component, error)
 
 // withdrawRequest takes back the caller's waiting request through users.Withdraw, the rule the app's route runs, and draws My permissions again
 // saying so, or why not.
-func (s site) withdrawRequest(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) withdrawRequest(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() {
 		http.NotFound(w, r)
 		return
@@ -165,30 +161,14 @@ func (s site) askTab(_ *http.Request, p page) (templ.Component, error) {
 }
 
 // askDialog is Ask for permissions' Send in the details panel, as the app's dialog asks it: the reason, below it what the ticks ask.
-func (s site) askDialog(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
-	if !p.inProject() || r.ParseForm() != nil {
-		http.NotFound(w, r)
-		return
-	}
+func (s site) askDialog(w http.ResponseWriter, r *http.Request, p page) {
 	gives, takes := wanted(p, r)
 	draw(w, r, http.StatusOK, askForm(p, askedFor(p, namedPermissions(gives), namedPermissions(takes)), "", ""))
 }
 
 // sendRequest keeps what Ask for permissions ticked, with its reason, through users.Ask, the rule the app's route runs, and brings My
 // permissions to the front saying it was sent, Ask closed, as the app's screen pops; refused, the dialog says why in the app's words.
-func (s site) sendRequest(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
-	if !p.inProject() || r.ParseForm() != nil {
-		http.NotFound(w, r)
-		return
-	}
+func (s site) sendRequest(w http.ResponseWriter, r *http.Request, p page) {
 	gives, takes := wanted(p, r)
 	saying, err := s.askingChange(p, r, func(c changes.Change) error {
 		_, err := users.Ask(c, gives, takes, r.PostFormValue("reason"))
@@ -236,11 +216,7 @@ func (s site) requestsTab(r *http.Request, p page) (templ.Component, error) {
 
 // rejectDialog is a request's Reject in the details panel, as the app's sheet asks it: who asked and what, and the reason. 404 without
 // RejectPermissionRequests, or for no request waiting with that id.
-func (s site) rejectDialog(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) rejectDialog(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() || !p.may(access.RejectPermissionRequests) {
 		http.NotFound(w, r)
 		return
@@ -266,11 +242,7 @@ var requestNeeds = map[string]access.Permission{"approve": access.ApprovePermiss
 // routes run, and draws Permission requests again saying so, the details panel closed; a rejection refused keeps its sheet, saying why. 403
 // without the action's own permission, ApprovePermissionRequests or RejectPermissionRequests (redix-api #208 R3); 404 for an action there is
 // none of, or no request waiting with that id.
-func (s site) decideRequest(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) decideRequest(w http.ResponseWriter, r *http.Request, p page) {
 	action := r.PathValue("action")
 	needs, known := requestNeeds[action]
 	if !p.inProject() || r.ParseForm() != nil || !known {

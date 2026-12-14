@@ -66,11 +66,7 @@ func (s site) registerUnits(w http.ResponseWriter, r *http.Request) {
 // register starts the project the form describes for the person signed in, its manager, through the rule the app's route runs (projects.Create,
 // UC-004): the form again, emptied and saying the project waits for the admin, the project menu beside it holding it; or as typed, saying why not
 // in the app's words (redix-api #164).
-func (s site) register(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) register(w http.ResponseWriter, r *http.Request, p page) {
 	typed := s.registeringOf(r)
 	startDate, _ := time.Parse(time.DateOnly, typed.startDate)
 	_, refusal, err := projects.Create(r.Context(), s.Database, s.Clock.Now(), p.caller, projects.Start{Name: typed.name, StartDate: moment.Date{Time: startDate},

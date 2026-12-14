@@ -49,11 +49,7 @@ func (s site) joinTab(_ *http.Request, p page) (templ.Component, error) {
 
 // askToJoin sends the UUID typed through users.AskToJoin, the rule the app's route runs: the form again, emptied and saying the request waits,
 // the project menu beside it holding it; or as typed, saying why not in the app's words.
-func (s site) askToJoin(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) askToJoin(w http.ResponseWriter, r *http.Request, p page) {
 	typed := r.PostFormValue("projectId")
 	err := s.writer().Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error {
 		_, err := users.AskToJoin(c, typed)
@@ -76,11 +72,7 @@ func (s site) askToJoin(w http.ResponseWriter, r *http.Request) {
 
 // removeJoinRequest withdraws the caller's waiting join request or dismisses their rejected one through users.RemoveJoinRequest, the rule the
 // app's route runs, and answers the project menu in place; one already gone shows gone.
-func (s site) removeJoinRequest(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) removeJoinRequest(w http.ResponseWriter, r *http.Request, p page) {
 	requestID, _ := uuid.Parse(r.PathValue("id"))
 	err := s.writer().Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error {
 		return users.RemoveJoinRequest(c, requestID)
@@ -162,7 +154,7 @@ func (s site) joinRequestTab(r *http.Request, p page) (templ.Component, error) {
 // deciding is the page and the request the path names for whoever decides it: 404 without a project or for no request waiting with that id, 403
 // without needs, ApproveJoinRequests or RejectJoinRequests (redix-api #208 R3); false once answered.
 func (s site) deciding(w http.ResponseWriter, r *http.Request, needs access.Permission) (page, joinRequestShown, bool) {
-	p, ok := s.working(w, r)
+	p, ok := s.workingPage(w, r)
 	if !ok {
 		return p, joinRequestShown{}, false
 	}

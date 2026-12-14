@@ -89,11 +89,7 @@ func (s site) documentsTab(r *http.Request, p page) (templ.Component, error) {
 
 // documentDetails is a document in the details panel, Remove asked first (asking=remove) as the app's swipe asks it, or Add document's form
 // (id new). 403 without SeeDocuments; 404 for a document the project does not hold, or Add document without AddDocuments.
-func (s site) documentDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.workingIn(w, r, "documents")
-	if !ok {
-		return
-	}
+func (s site) documentDetails(w http.ResponseWriter, r *http.Request, p page) {
 	adding := r.PathValue("id") == "new"
 	if !p.inProject() || (adding && p.refusal(access.AddDocuments) != "") {
 		http.NotFound(w, r)
@@ -120,11 +116,7 @@ func (s site) documentDetails(w http.ResponseWriter, r *http.Request) {
 // addDocument keeps Add document (POST /document/new/add): the file the form sent under its name and group, through the rule the app's route
 // runs, and answers the new document's panel saying it was saved, Documents beside it; refused, the form says why in the app's words, as a form
 // with no file does. 403 without AddDocuments; a finished project keeps nothing (AC-04.1).
-func (s site) addDocument(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) addDocument(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() {
 		http.NotFound(w, r)
 		return
@@ -164,11 +156,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request) {
 // removeDocument takes a document off the list (POST /document/{id}/remove) through the rule the app's route runs, and answers the panel closed
 // with Documents beside it; refused, the panel says why. 403 without DeleteDocuments; 404 for a document the project does not hold; a finished
 // project changes nothing (AC-04.1).
-func (s site) removeDocument(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) removeDocument(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() {
 		http.NotFound(w, r)
 		return
@@ -208,11 +196,7 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request) {
 // attachmentFile is a file the project keeps (GET /attachment/{id}), handed over under its own name through the rule the app's route reads it
 // with (attachments.FileOf), for the page to show when it is a picture or a PDF (shownInPage); 404 for one of another project (BR-33), the file
 // of an entry or a contract of a table the person does not see (BR-31), or one whose file is not kept.
-func (s site) attachmentFile(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) attachmentFile(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() {
 		http.NotFound(w, r)
 		return

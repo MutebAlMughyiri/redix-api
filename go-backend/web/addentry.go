@@ -24,6 +24,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
@@ -59,7 +60,7 @@ func (f entryForm) title() string {
 	switch {
 	case f.editing.ID == uuid.Nil:
 		return "entries.new"
-	case f.editing.Status.Name() == "rejected":
+	case f.editing.Status == ledger.Rejected:
 		return "entries.fix"
 	}
 	return "entries.edit"
@@ -200,11 +201,7 @@ func (f entryForm) figuresFollow() templ.Attributes {
 
 // entryFigures is a contract payment's figures as the form now stands: the contract's value, what is paid, what remains after this payment, what
 // waits, and whether it goes beyond the value (BR-04, redix-api #166).
-func (s site) entryFigures(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) entryFigures(w http.ResponseWriter, r *http.Request, p page) {
 	form, err := s.entryFormOf(r.Context(), p, r.URL.Query())
 	if err != nil {
 		failed(w)
@@ -348,11 +345,7 @@ func valuesOf(saved entries.Request) url.Values {
 
 // changeEntry changes the entry the path names to the form, through the checks the app's route makes (entries.Change), as a draft or sent for
 // approval as the button pressed says (UC-033, redix-api #166).
-func (s site) changeEntry(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) changeEntry(w http.ResponseWriter, r *http.Request, p page) {
 	entryID, _ := uuid.Parse(r.PathValue("id"))
 	row, found, err := entries.RowOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, entryID)
 	if err != nil {
@@ -373,11 +366,7 @@ func (s site) changeEntry(w http.ResponseWriter, r *http.Request) {
 // sent for approval as the button pressed says: the form again, empty but for its table, method, account and date, saying it was kept, with the
 // new entry in the details panel; or the form as typed, saying why not and marking the column refused (UC-022, redix-api #166). A finished
 // project records nothing, as the app's route refuses it at its gate (AC-04.1).
-func (s site) recordEntry(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) recordEntry(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() || parsedForm(r) != nil {
 		http.NotFound(w, r)
 		return
@@ -485,11 +474,7 @@ func (f entryForm) quickAddVatNumber() string {
 // caller approves suppliers -, and picks it: Add entry, or Change, drawn again with what was typed and the supplier chosen. Refused, Quick add
 // says why in the app's words (UC-019). 403 without AddSupplier
 // or in a finished project, as the app hides the button there (AC-04.1).
-func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() || parsedForm(r) != nil {
 		http.NotFound(w, r)
 		return

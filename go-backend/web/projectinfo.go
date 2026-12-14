@@ -67,11 +67,7 @@ func (s site) projectInfoTab(_ *http.Request, p page) (templ.Component, error) {
 // (timeZone), the location (location), Add unit (unit), a unit's Rename (unit and its id) and Delete asked first (deleteUnit), and Close the
 // project asked first (close).
 // 404 without the form's own permission (projectInfoNeeds), or for a form or a unit there is none of.
-func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request, p page) {
 	asking := r.PathValue("asking")
 	unitID, _ := uuid.Parse(r.URL.Query().Get("unit"))
 	unit, unitFound := unitOf(p.project, unitID)
@@ -89,11 +85,7 @@ func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request) {
 // kept from More info itself, answers it in place saying it was saved, as the app does, or why not. 403 without the form's own permission
 // (projectInfoNeeds); 404 for a form or
 // a unit there is none of.
-func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request, p page) {
 	asking := r.PathValue("asking")
 	unitID, _ := uuid.Parse(r.PostFormValue("unit"))
 	unit, unitFound := unitOf(p.project, unitID)

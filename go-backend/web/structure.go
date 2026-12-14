@@ -146,11 +146,7 @@ var itemAskings = map[string]itemAsking{
 // structurePopup is a category's or an item's popup (GET /popup/structure/{kind}/{id}, R10): New main category (category/new), a category's Rename
 // (asking=rename) and its deletion asked first (asking=delete); New item (item/new), in a category when one is named, drawn again as its side
 // changes, and an item's Rename, Change side and Main category (asking). 404 without SeeStructure, or for one the project does not hold.
-func (s site) structurePopup(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r, access.SeeStructure)
-	if !ok {
-		return
-	}
+func (s site) structurePopup(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.structureOf(r.Context(), p, "")
 	if err != nil {
 		failed(w)
@@ -248,7 +244,7 @@ func typedItem(form url.Values) structure.NewItem {
 // drawItems says. Refused, the popup's form says why in the app's words, or Items above its lines for an action of a row's ⋮. A new category is POST
 // /structure/category/new/add, a new item POST /structure/item/new/add. 404 for an action there is none of, or for one the project does not hold.
 func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r, structureNeeds[r.PathValue("kind")+"."+r.PathValue("action")])
+	p, ok := s.shaperPage(w, r, structureNeeds[r.PathValue("kind")+"."+r.PathValue("action")])
 	if !ok {
 		return
 	}
@@ -332,7 +328,7 @@ func (s site) reorderStructure(w http.ResponseWriter, r *http.Request) {
 	if r.PathValue("id") != "" {
 		needs = access.EditItems
 	}
-	p, ok := s.shaper(w, r, needs)
+	p, ok := s.shaperPage(w, r, needs)
 	if !ok {
 		return
 	}

@@ -48,11 +48,7 @@ func (s site) transferTypedOf(p page, shown accountsShown, query url.Values) tra
 
 // transferDetails is Transfer in the details panel, drawn again with what was typed when the account it moves from changes (FR-23); 404 for
 // whoever may not transfer.
-func (s site) transferDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) transferDetails(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.accountsOf(r.Context(), p)
 	if err != nil {
 		failed(w)
@@ -68,15 +64,7 @@ func (s site) transferDetails(w http.ResponseWriter, r *http.Request) {
 // transfer moves the amount the form names, through the rule the app's route runs (accounts.Transfer, FR-23), in one change: the panel closes
 // and Accounts beside it shows the balances after; refused, the form again says why in the app's words, a finished project among them
 // (AC-04.1). 403 without TransferMoney, as the route's gate refuses it.
-func (s site) transfer(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
-	if !p.inProject() || r.ParseForm() != nil {
-		http.NotFound(w, r)
-		return
-	}
+func (s site) transfer(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.may(access.TransferMoney) {
 		forbidden(w)
 		return

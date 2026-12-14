@@ -112,15 +112,7 @@ func (s site) approvalsTab(r *http.Request, p page) (templ.Component, error) {
 // approveSelected approves the entries ticked, each on its own, through the rule the app's route runs (entries.ApproveEach, FR-19, AC-19.2), in
 // one change: Approvals again, without those approved, saying beside each other why it was not. 403 without ApproveEntries, as the route's
 // gate refuses it; a finished project approves nothing (AC-04.1).
-func (s site) approveSelected(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
-	if !p.inProject() || r.ParseForm() != nil {
-		http.NotFound(w, r)
-		return
-	}
+func (s site) approveSelected(w http.ResponseWriter, r *http.Request, p page) {
 	if p.refusal(access.ApproveEntries) != "" {
 		forbidden(w)
 		return

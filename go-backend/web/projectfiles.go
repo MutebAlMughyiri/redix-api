@@ -85,7 +85,7 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
 // bringsIn is the page and the step, one of two, of a file r brings into the project, ok false once the answer says why not: 404 with no project
 // open or for another step, 403 without needs, ImportProjectFile or RetrieveProject (redix-api #208 R3).
 func (s site) bringsIn(w http.ResponseWriter, r *http.Request, needs access.Permission, preview, brings string) (p page, step string, ok bool) {
-	if p, ok = s.working(w, r); !ok {
+	if p, ok = s.workingPage(w, r); !ok {
 		return p, "", false
 	}
 	if step = r.PathValue("step"); !p.inProject() || (step != preview && step != brings) {
@@ -122,11 +122,7 @@ func (p page) loadedWords(done projectfile.Loaded) string {
 
 // tablesFile hands over the project's tables as a project workbook (GET /project-file/tables, redix-api #193 R13, #199 R6) through the rule the
 // app's route runs, named as the app names it. 404 without ExportProjectFile, as More info grays Export tables.
-func (s site) tablesFile(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) tablesFile(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() || !p.may(access.ExportProjectFile) {
 		http.NotFound(w, r)
 		return
@@ -141,11 +137,7 @@ func (s site) tablesFile(w http.ResponseWriter, r *http.Request) {
 
 // archiveFile hands over the project's archive (GET /project-file/archive, AC-58.1) through the rule the app's route runs, named as the app names
 // it, «{project} - أرشيف {date time}» by the project's clock. 404 without ArchiveProject, as More info grays Archive.
-func (s site) archiveFile(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) archiveFile(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() || !p.may(access.ArchiveProject) {
 		http.NotFound(w, r)
 		return

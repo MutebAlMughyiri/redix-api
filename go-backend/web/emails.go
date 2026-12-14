@@ -17,11 +17,7 @@ import (
 
 // emailsDialog is Settings' email in the details panel, for everyone signed in: each kind of notification, ticked when it also reaches them by
 // email (redix-api #124 R7).
-func (s site) emailsDialog(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) emailsDialog(w http.ResponseWriter, r *http.Request, p page) {
 	choices, err := users.EmailChoicesOf(r.Context(), s.Database.Queries(), p.caller.UserID)
 	if err != nil {
 		failed(w)
@@ -32,11 +28,7 @@ func (s site) emailsDialog(w http.ResponseWriter, r *http.Request) {
 
 // keepEmails keeps the kinds ticked, every other kind off, through users.SetEmailChoices, the rule PUT /me/emails runs, and draws the panel again,
 // the line under Settings' email beside it (UC-077 R2).
-func (s site) keepEmails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) keepEmails(w http.ResponseWriter, r *http.Request, p page) {
 	if err := r.ParseForm(); err != nil {
 		failed(w)
 		return

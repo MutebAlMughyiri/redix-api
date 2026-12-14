@@ -13,21 +13,13 @@ import (
 )
 
 // dailyNoticeDialog is Settings' day's notice in the details panel, for everyone signed in: on or off, and its time (redix-api #121 R5, R12).
-func (s site) dailyNoticeDialog(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) dailyNoticeDialog(w http.ResponseWriter, r *http.Request, p page) {
 	draw(w, r, http.StatusOK, dailyNoticePanel(p, users.NoticeOf(p.me), ""))
 }
 
 // keepDailyNotice keeps the setting typed through users.SetDailyNotice, the rule PUT /me/daily-notice runs, and draws the panel again, the line
 // under Settings' day's notice beside it; refused, the panel keeps what was typed and says why (UC-076 R6).
-func (s site) keepDailyNotice(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) keepDailyNotice(w http.ResponseWriter, r *http.Request, p page) {
 	typed := users.DailyNotice{IsOn: r.PostFormValue("isOn") == "true", At: r.PostFormValue("at")}
 	err := s.writer().Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error { return users.SetDailyNotice(c, typed) })
 	refusal, err := refusalOf("dailyNotice", err)

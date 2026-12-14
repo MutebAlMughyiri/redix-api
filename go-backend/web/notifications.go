@@ -102,11 +102,7 @@ func (s site) notificationsTab(r *http.Request, p page) (templ.Component, error)
 
 // notificationsButton is the top bar's Notifications with how many are unread, which the shell asks once it is drawn (D2): the list alone, no
 // project's time zone, which only the list's days need (findings row 384).
-func (s site) notificationsButton(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) notificationsButton(w http.ResponseWriter, r *http.Request, p page) {
 	all, err := notifications.ListOf(r.Context(), s.Database.Queries(), p.caller.UserID)
 	if err != nil {
 		failed(w)
@@ -118,11 +114,7 @@ func (s site) notificationsButton(w http.ResponseWriter, r *http.Request) {
 // openNotification marks the notification the path names as opened, through notifications.MarkRead, and opens what it is about, as the app's
 // row does: its project chosen, the tab noticeTabs names in front, an entry's panel beside Entries, in the whole shell. A notification about a
 // project the person may no longer open stays on Notifications, opened. 404 for one that is not theirs.
-func (s site) openNotification(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.noticesOf(r.Context(), p, "")
 	if err != nil {
 		failed(w)

@@ -27,11 +27,20 @@ const popupFollows = `if (event.detail.target !== this) return; if (!this.hasChi
 // closePopup closes the popup it is pressed in, as Escape does: its ✕ and Cancel. A constant of our own, holding no person's data.
 const closePopup = `this.closest('dialog').close()`
 
-// shaper is r's page for whoever shapes the project open in it, ok false once the answer says why not: 404 with no project open or a form that
+// shaper is a route for whoever shapes the project open in it: handle gets the page shaperPage opens, and runs only when it opens (redix-api #156).
+func (s site) shaper(needs access.Permission, handle func(http.ResponseWriter, *http.Request, page)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if p, ok := s.shaperPage(w, r, needs); ok {
+			handle(w, r, p)
+		}
+	}
+}
+
+// shaperPage is r's page for whoever shapes the project open in it, ok false once the answer says why not: 404 with no project open or a form that
 // cannot be read, 404 to a page asked for without SeeStructure, and 403 to a change without needs, the action's own permission (redix-api #208
 // R3).
-func (s site) shaper(w http.ResponseWriter, r *http.Request, needs access.Permission) (p page, ok bool) {
-	if p, ok = s.working(w, r); !ok {
+func (s site) shaperPage(w http.ResponseWriter, r *http.Request, needs access.Permission) (p page, ok bool) {
+	if p, ok = s.workingPage(w, r); !ok {
 		return p, false
 	}
 	if r.Method == http.MethodGet {

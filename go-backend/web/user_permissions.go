@@ -135,7 +135,7 @@ func (s site) keepTables(w http.ResponseWriter, r *http.Request) {
 // person beside it in the details panel, as the app's screen keeps each tick; refused, the page says why in the app's words. 403 without
 // needs, GrantPermissions or TickTables (redix-api #208 R3); 404 for someone not in the project.
 func (s site) keepTick(w http.ResponseWriter, r *http.Request, needs access.Permission, act func(c changes.Change, userID uuid.UUID, held bool) error) {
-	p, ok := s.working(w, r)
+	p, ok := s.workingPage(w, r)
 	if !ok {
 		return
 	}

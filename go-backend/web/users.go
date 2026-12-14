@@ -95,11 +95,7 @@ func userTypedOf(person users.View) userTyped {
 
 // userDetails is a person in the details panel, or one of its forms for ?asking=edit; 403 without SeeUsers, 404 for someone not in the project
 // or Edit without EditUsers.
-func (s site) userDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.workingIn(w, r, "users")
-	if !ok {
-		return
-	}
+func (s site) userDetails(w http.ResponseWriter, r *http.Request, p page) {
 	asking := r.URL.Query().Get("asking")
 	if !p.inProject() || asking == "edit" && !p.may(access.EditUsers) {
 		http.NotFound(w, r)
@@ -131,11 +127,7 @@ var userNeeds = map[string]access.Permission{"edit": access.EditUsers, "disable"
 // (users.Enable), in one change. The panel shows the person and Users beside it follows; refused, the panel says why in the app's words. 403
 // without the action's own permission (userNeeds), or a role name changed without NameRoles (redix-api #208 R3); as the app's routes, a
 // finished project's users stay manageable.
-func (s site) keepUser(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) keepUser(w http.ResponseWriter, r *http.Request, p page) {
 	action := r.PathValue("action")
 	if !p.inProject() || r.ParseForm() != nil || !slices.Contains([]string{"edit", "disable", "enable"}, action) {
 		http.NotFound(w, r)

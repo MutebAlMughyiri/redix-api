@@ -12,6 +12,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
@@ -99,7 +100,7 @@ templ entriesMoreButton(p page, rows []entries.Row, more, outOfBand bool) {
 // with its reason while the caller may not (redix-api #208 R1) - and what shown says (redix-api #166); ✕ and Esc hide it.
 templ entryPanel(p page, row entries.Row, shown said) {
 	@panelHead(p, "entry", p.words.Of("entries.numberOf", strconv.FormatInt(row.Number, 10))) {
-		if row.Status.Name() == "pendingApproval" {
+		if row.Status == ledger.PendingApproval {
 			<button
 				id="entry.approve"
 				class="primary small"
@@ -117,11 +118,11 @@ templ entryPanel(p page, row entries.Row, shown said) {
 				hx-target="[id='web.details']"
 			>{ p.words.Of("approvals.reject") }</button>
 		}
-		if row.Status.Name() == "draft" {
+		if row.Status == ledger.Draft {
 			<button id="entry.send" class="primary small" type="button" { gray(cmp.Or(p.refusal(access.SendEntries), p.changeRefusal(row)))... } hx-post={ "/entry/" + row.ID.String() + "/send" } hx-target="[id='web.details']">{ p.words.Of("entries.send") }</button>
 		}
 		<button id="entry.change" class="quiet-button" type="button" { gray(p.changeRefusal(row))... } hx-get={ "/tab/changeEntry?entry=" + row.ID.String() } hx-target="[id='web.content']">
-			if row.Status.Name() == "rejected" {
+			if row.Status == ledger.Rejected {
 				{ p.words.Of("entries.fix") }
 			} else {
 				{ p.words.Of("entries.edit") }
@@ -168,7 +169,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 	</dl>
 	<p id="entry.enteredBy" class="hint details-foot">{ p.words.Of("entries.enteredBy", row.AuthorName) }</p>
 	@panelSaid(p, "entry", shown)
-	if shown.asking == "reject" && row.Status.Name() == "pendingApproval" && p.refusal(access.RejectEntries) == "" {
+	if shown.asking == "reject" && row.Status == ledger.PendingApproval && p.refusal(access.RejectEntries) == "" {
 		@rejectForm(p, row)
 	} else if shown.asking == "describe" && p.describeRefusal(row) == "" {
 		<form id="entry.describeForm" class="details-say ask reason" hx-post={ "/entry/" + row.ID.String() + "/describe" } hx-target="[id='web.details']">
@@ -181,7 +182,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 	} else if shown.asking == "remove" && p.removeRefusal(row) == "" {
 		<div id="entry.ask" class="details-say ask">
 			<span id="entry.askQuestion">
-				if row.Status.Name() == "approved" {
+				if row.Status == ledger.Approved {
 					{ p.words.Of("entries.removeQuestion") }
 				} else {
 					{ p.words.Of("swipe.question") }
@@ -235,7 +236,7 @@ templ rowBeside(p page, row entries.Row) {
 	<template>
 		if p.view.Active != "approvals" {
 			@entryRow(p, row, true)
-		} else if row.Status.Name() != "pendingApproval" {
+		} else if row.Status != ledger.PendingApproval {
 			<tr id={ p.rowID(row.ID) } hx-swap-oob="delete"></tr>
 		}
 	</template>

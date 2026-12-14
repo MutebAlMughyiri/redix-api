@@ -45,11 +45,7 @@ func (s site) entriesPageOf(r *http.Request, p page) ([]entries.Row, bool, error
 
 // entriesMore is Show more's answer (findings row 383): the page after the entry its before names, as the list's filters keep them, added under
 // the rows shown, and Show more again out of band while a page was full; 404 outside a project, and for an entry the project no longer holds.
-func (s site) entriesMore(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) entriesMore(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() {
 		http.NotFound(w, r)
 		return
@@ -69,11 +65,7 @@ func (s site) entriesMore(w http.ResponseWriter, r *http.Request) {
 
 // entriesCount is the line under Entries' filters, «عدد القيود: 12 من 48»: the entries the search keeps of those the person sees, asked on its
 // own once the list is drawn, so the list never waits for the count (the owner, 24 Nov 2026, findings row 337); 404 outside a project.
-func (s site) entriesCount(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) entriesCount(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() {
 		http.NotFound(w, r)
 		return
@@ -118,11 +110,7 @@ func narrows(query url.Values) bool {
 
 // entryDetails is an entry of the project in the details panel, as the lists show it (redix-api #166): 404 for one the caller does not see, and
 // the sign-in form in the whole shell for a session that ended.
-func (s site) entryDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) entryDetails(w http.ResponseWriter, r *http.Request, p page) {
 	entryID, _ := uuid.Parse(r.PathValue("id"))
 	row, found, err := entries.RowOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, entryID)
 	if err != nil {
@@ -148,11 +136,7 @@ type said struct {
 // in one change, and answers the panel again saying what it did or why it could not, the entry's row in the list beside it; a removed entry
 // leaves the list (redix-api #166). 404 for an action there is none of, or with no project; 403 without the permission the action needs; in a
 // finished project the panel says it cannot change (AC-04.1).
-func (s site) entryAction(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) entryAction(w http.ResponseWriter, r *http.Request, p page) {
 	action := r.PathValue("action")
 	needs, known := actionNeeds[action]
 	if !p.inProject() || !known {

@@ -209,11 +209,7 @@ func (s site) contractFormOf(w http.ResponseWriter, r *http.Request, p page, edi
 }
 
 // contractDetails is a contract in the details panel, or Edit's form for ?asking=edit; 404 for one the project does not hold.
-func (s site) contractDetails(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.workingIn(w, r, "contracts")
-	if !ok {
-		return
-	}
+func (s site) contractDetails(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.contractsOf(r.Context(), p, nil)
 	if err != nil {
 		failed(w)
@@ -233,11 +229,7 @@ func (s site) contractDetails(w http.ResponseWriter, r *http.Request) {
 }
 
 // newContractForm is New contract in the details panel, for whoever adds contracts (UC-020, redix-api #170, #208 R3).
-func (s site) newContractForm(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) newContractForm(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() || p.refusal(access.AddContracts) != "" {
 		http.NotFound(w, r)
 		return
@@ -267,11 +259,7 @@ var contractChanges = map[string]func(c changes.Change, contractID uuid.UUID, ty
 // Contracts beside it follows; refused, the panel says why in the app's words. 403 without the action's own permission (contractNeeds); a
 // finished project changes nothing
 // (AC-04.1).
-func (s site) keepContract(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) keepContract(w http.ResponseWriter, r *http.Request, p page) {
 	action := r.PathValue("action")
 	act, known := contractChanges[action]
 	if !p.inProject() || parsedForm(r) != nil || (action != "" && !known) {

@@ -151,11 +151,7 @@ func (s site) tableAskedOf(w http.ResponseWriter, r *http.Request, p page) (tabl
 
 // tablePopup is a table's popup (GET /popup/table/{item}/{id}): New table (id new) or its Edit, drawn again as typed once its contract tick changes;
 // or, asking=delete, its deletion asked first. 404 as shaper and tableAskedOf say.
-func (s site) tablePopup(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r, access.SeeStructure)
-	if !ok {
-		return
-	}
+func (s site) tablePopup(w http.ResponseWriter, r *http.Request, p page) {
 	asked, ok := s.tableAskedOf(w, r, p)
 	if !ok {
 		return
@@ -203,7 +199,7 @@ var tableNeeds = map[string]access.Permission{"add": access.AddTables, "edit": a
 // Refused, the popup says why, as typed, Items drawn again beside it, so a chip dropped on another item's row goes back to its own (redix-api #200
 // R5). 404 for an action there is none of.
 func (s site) keepTable(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r, tableNeeds[r.PathValue("action")])
+	p, ok := s.shaperPage(w, r, tableNeeds[r.PathValue("action")])
 	if !ok {
 		return
 	}
@@ -269,11 +265,7 @@ var errAskedFirst = errors.New("asked first")
 
 // reorderTables keeps the order a drag or Alt+Up and Alt+Down left an item's tables in, its chips on Items (POST /table/{item}/reorder), through
 // structure.ReorderTables (redix-api #174 D1), and draws Items again; refused, it says why above the lines.
-func (s site) reorderTables(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.shaper(w, r, access.EditItems)
-	if !ok {
-		return
-	}
+func (s site) reorderTables(w http.ResponseWriter, r *http.Request, p page) {
 	itemID, err := uuid.Parse(r.PathValue("item"))
 	if err != nil {
 		http.NotFound(w, r)

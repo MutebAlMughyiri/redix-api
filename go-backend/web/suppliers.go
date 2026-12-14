@@ -69,11 +69,7 @@ var supplierNeeds = map[string]access.Permission{"": access.AddSupplier, "edit":
 	"enable": access.DisableSuppliers}
 
 // supplierDetailsPanel is a supplier in the details panel, or Edit's form for ?asking=edit; 404 for one the register does not hold.
-func (s site) supplierDetailsPanel(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.workingIn(w, r, "suppliers")
-	if !ok {
-		return
-	}
+func (s site) supplierDetailsPanel(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.suppliersOf(r.Context(), p, nil)
 	if err != nil {
 		failed(w)
@@ -113,11 +109,7 @@ func supplierFormOf(w http.ResponseWriter, r *http.Request, p page, editing supp
 }
 
 // newSupplierForm is New supplier in the details panel, for whoever adds suppliers (UC-017, redix-api #170, #208 R3).
-func (s site) newSupplierForm(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) newSupplierForm(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() || p.refusal(access.AddSupplier) != "" {
 		http.NotFound(w, r)
 		return
@@ -142,11 +134,7 @@ var supplierChanges = map[string]func(c changes.Change, supplierID uuid.UUID, ty
 // or enables that supplier through suppliers.Activate - the rules the app's routes run -, in one change: the panel shows the supplier and
 // Suppliers beside it follows; refused, the panel says why in the app's words. 403 without the action's own permission (supplierNeeds); a
 // finished project changes nothing (AC-04.1).
-func (s site) keepSupplier(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) keepSupplier(w http.ResponseWriter, r *http.Request, p page) {
 	action := r.PathValue("action")
 	act, known := supplierChanges[action]
 	if !p.inProject() || r.ParseForm() != nil || (action != "" && !known) {

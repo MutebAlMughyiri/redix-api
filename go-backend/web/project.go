@@ -111,11 +111,7 @@ func statusWord(status string) string {
 
 // starProject makes the project the path names the one the person's sign-in opens straight into, or clears it when it already is, as the app's
 // star does (AC-37.1, redix-api #165); the list answers in place, still open, saying so: 404 for a project they may not open.
-func (s site) starProject(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) starProject(w http.ResponseWriter, r *http.Request, p page) {
 	starred, _ := uuid.Parse(r.PathValue("id"))
 	project, found := p.openable(starred)
 	if !found {

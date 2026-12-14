@@ -38,11 +38,7 @@ func (s site) registeredTab(r *http.Request, p page) (templ.Component, error) {
 
 // rejectProjectDialog is a registered project's Reject in the details panel, as the app's sheet asks it: the project's name and the reason. 404
 // without ApproveProjects, or for no project waiting with that id.
-func (s site) rejectProjectDialog(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) rejectProjectDialog(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.may(access.ApproveProjects) {
 		http.NotFound(w, r)
 		return
@@ -57,11 +53,7 @@ func (s site) rejectProjectDialog(w http.ResponseWriter, r *http.Request) {
 // decideRegistered approves the registered project the path names, or rejects it with its reason, through projects.ApproveProject and
 // projects.RejectProject, the rules the app's routes run, and draws Registered projects again; a rejection keeps its sheet, saying why, when
 // refused. 403 without ApproveProjects; 404 for an action there is none of, or no project waiting with that id.
-func (s site) decideRegistered(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
+func (s site) decideRegistered(w http.ResponseWriter, r *http.Request, p page) {
 	action := r.PathValue("action")
 	if r.ParseForm() != nil || (action != "approve" && action != "reject") {
 		http.NotFound(w, r)

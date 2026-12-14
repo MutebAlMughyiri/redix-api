@@ -60,15 +60,7 @@ func (s site) newUserTab(r *http.Request, p page) (templ.Component, error) {
 // createUser adds the person New user typed through users.Create, the rule the app's route runs: ReadProject and the permissions ticked, the
 // tables left unticked unseen (#184), an account made for an email none holds (#190 D11). Kept, the form starts again and the
 // person shows in the details panel; refused, the form says why in the app's words. 403 without AddUsers.
-func (s site) createUser(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.working(w, r)
-	if !ok {
-		return
-	}
-	if !p.inProject() || r.ParseForm() != nil {
-		http.NotFound(w, r)
-		return
-	}
+func (s site) createUser(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.may(access.AddUsers) {
 		forbidden(w)
 		return
