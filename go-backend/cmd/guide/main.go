@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // This command writes the integration guide, one HTML page for a developer integrating with REDIX from outside (redix-api #179): what every
-// call shares, written by hand in shared.html (R2, R7); six worked examples, checked against the document (R4, R9); and every route, made from
+// call shares, written by hand in shared.gohtml (R2, R7); six worked examples, checked against the document (R4, R9); and every route, made from
 // internal/apidoc/openapi.json (R1, R3), each refusal code beside the words the app shows for it, read from a database the server's own
 // migrations make (R5). The page names the commit it was made from (R8). Run it from go-backend: go run ./cmd/guide -out guide.html.
 package main
@@ -28,7 +28,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
-//go:embed guide.html shared.html
+//go:embed guide.gohtml shared.gohtml
 var templates embed.FS
 
 func main() {
@@ -73,12 +73,12 @@ func guide(ctx context.Context) ([]byte, error) {
 	if len(shown.Codes) == 0 {
 		return nil, errors.New(`no refusal code read: cmd/openapi no longer writes a refusal as "Refused: code, code.", which refusedCodes reads`)
 	}
-	layout, err := template.ParseFS(templates, "guide.html", "shared.html")
+	layout, err := template.ParseFS(templates, "guide.gohtml", "shared.gohtml")
 	if err != nil {
 		return nil, err
 	}
 	var page bytes.Buffer
-	err = layout.ExecuteTemplate(&page, "guide.html", shown)
+	err = layout.ExecuteTemplate(&page, "guide.gohtml", shown)
 	return page.Bytes(), err
 }
 

@@ -109,14 +109,13 @@ func (r Request) setsOn(column structure.Column) bool {
 // the column values, so the caller's request keeps its own.
 func (r Request) minusMoved(dropped, taker structure.Column) Request {
 	r.ColumnValues = r.kept()
-	r.turn(dropped, false)
-	r.turn(taker, true)
+	r = r.turned(dropped, false).turned(taker, true)
 	r.ColumnValues = r.kept()
 	return r
 }
 
-// turn sets the minus column on or off: «سحب مبلغ» or none for the movement type, ticked or not for a toggle.
-func (r *Request) turn(column structure.Column, on bool) {
+// turned is r with the minus column set on or off: «سحب مبلغ» or none for the movement type, ticked or not for a toggle.
+func (r Request) turned(column structure.Column, on bool) Request {
 	switch column.Holds {
 	case structure.Movement:
 		r.Movement = structure.NotChosen
@@ -129,6 +128,7 @@ func (r *Request) turn(column structure.Column, on bool) {
 			r.ColumnValues.Set(column.Key, structure.On)
 		}
 	}
+	return r
 }
 
 // kept is the column values that hold something, trimmed, in the order typed (EntryRequest.ColumnValuesKept).

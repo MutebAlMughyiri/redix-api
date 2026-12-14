@@ -4,29 +4,17 @@
 /* REDIX web: the shell every page lives in, as the owner approved it on 21 Nov 2026 (redix-api #80, #161). The app's colors, the device's own
    font, logical properties only, so one sheet serves Arabic and English. What the shell shows is the state of three checkboxes in its View menu. */
 :root {
-  --accent: #006A67; --on-accent: #FFFFFF; --select: #CDEDEA;
-  --chrome: #EFF5F3; --chrome-line: #D5DEDC; --content: #FBFDFC; --text: #161D1C; --quiet: #56615F; --faint: #667170;
-  --input: #FFFFFF; --outline: #8F9998; --refusal: #BA1A1A; --refusal-bg: #FFDAD6; --ok: #2F6E4E;
-  --google-fill: #FFFFFF; --google-line: #747775; --google-text: #1F1F1F;
-  color-scheme: light;
+  --accent: light-dark(#006A67, #80D5D0); --on-accent: light-dark(#FFFFFF, #003735); --select: light-dark(#CDEDEA, #1F3B39);
+  --chrome: light-dark(#EFF5F3, #1B2120); --chrome-line: light-dark(#D5DEDC, #2C3533); --content: light-dark(#FBFDFC, #141918);
+  --text: light-dark(#161D1C, #DDE4E2); --quiet: light-dark(#56615F, #A7B2B0); --faint: light-dark(#667170, #7F8A88);
+  --input: light-dark(#FFFFFF, #0E1514); --outline: light-dark(#8F9998, #5C6766); --refusal: light-dark(#BA1A1A, #FFB4AB);
+  --refusal-bg: light-dark(#FFDAD6, #5C0F0A); --ok: light-dark(#2F6E4E, #8FD1AC); --google-fill: light-dark(#FFFFFF, #131314);
+  --google-line: light-dark(#747775, #8E918F); --google-text: light-dark(#1F1F1F, #E3E3E3);
+  color-scheme: light dark;
 }
-/* Dark follows the system unless Settings chose light, or is chosen there (#175 D1): one set of dark tokens, named twice. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --accent: #80D5D0; --on-accent: #003735; --select: #1F3B39;
-    --chrome: #1B2120; --chrome-line: #2C3533; --content: #141918; --text: #DDE4E2; --quiet: #A7B2B0; --faint: #7F8A88;
-    --input: #0E1514; --outline: #5C6766; --refusal: #FFB4AB; --refusal-bg: #5C0F0A; --ok: #8FD1AC;
-    --google-fill: #131314; --google-line: #8E918F; --google-text: #E3E3E3;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --accent: #80D5D0; --on-accent: #003735; --select: #1F3B39;
-  --chrome: #1B2120; --chrome-line: #2C3533; --content: #141918; --text: #DDE4E2; --quiet: #A7B2B0; --faint: #7F8A88;
-  --input: #0E1514; --outline: #5C6766; --refusal: #FFB4AB; --refusal-bg: #5C0F0A; --ok: #8FD1AC;
-  --google-fill: #131314; --google-line: #8E918F; --google-text: #E3E3E3;
-  color-scheme: dark;
-}
+/* Dark follows the system unless Settings chose light or dark (#175 D1): the scheme picks each token's side (redix-api #158). */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--content); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic", "Noto Sans", Tahoma, sans-serif; font-size: 13px; }
 
