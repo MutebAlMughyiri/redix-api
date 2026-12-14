@@ -6,21 +6,19 @@
 # stand-in the Telegram cases start on 5031, never a real bot, as the PC's dev-api.ps1 -Channels does.
 # The rest of the arguments, a command, then run with those settings too, since the Telegram cases read them as the server does; run again, it stops
 # the server it started and starts it fresh, since the server keeps what a setting gave.
+# With GOCOVERDIR set, as redix-api's CI sets it, the server is built for coverage and writes there what it ran when stopped (redix-api #141).
 set -euo pipefail
 channels="$1"
 shift
 backend="$(cd "$(dirname "$0")/../go-backend" && pwd)"
 server="$RUNNER_TEMP/redix-server"
-if [ -f "$server.pid" ]; then
-  kill "$(cat "$server.pid")" 2> /dev/null || true
-  sleep 1
-fi
+bash "$(dirname "$0")/stop-server.sh"
 rm -f "$RUNNER_TEMP"/RedixDev.db*
 typst="$RUNNER_TEMP/typst-x86_64-unknown-linux-musl/typst"
 [ -x "$typst" ] || curl -sSfL https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz | tar -xJ -C "$RUNNER_TEMP"
-[ -x "$server" ] || (cd "$backend" && GOEXPERIMENT=jsonv2 go build -o "$server" ./cmd/server)
+[ -x "$server" ] || (cd "$backend" && GOEXPERIMENT=jsonv2 go build ${GOCOVERDIR:+-cover} -o "$server" ./cmd/server)
 export REDIX_ATTACHMENTS_FOLDER="$RUNNER_TEMP/attachments"
-mkdir -p "$REDIX_EMAIL_FOLDER" "$REDIX_ATTACHMENTS_FOLDER"
+mkdir -p "$REDIX_EMAIL_FOLDER" "$REDIX_ATTACHMENTS_FOLDER" ${GOCOVERDIR:+"$GOCOVERDIR"}
 export REDIX_Environment=Dev REDIX_Admin__Email="$REDIX_ADMIN_EMAIL" REDIX_Email__Folder="$REDIX_EMAIL_FOLDER" REDIX_Typst__Path="$typst"
 export REDIX_Attachments__Folder="$REDIX_ATTACHMENTS_FOLDER"
 export REDIX_Jwt__SigningKey="$(openssl rand -base64 64 | tr -d '\n')" REDIX_Database__Path="$RUNNER_TEMP/RedixDev.db"

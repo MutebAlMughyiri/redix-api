@@ -6,6 +6,7 @@ Newest first. Each says what was decided and why; the code and the issues hold t
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-15 | The server's coverage comes from the server built with -cover and run under the API and web suites, merged by one CI job that fails below the Makefile's floor (redix-api #141) | redix-api holds no test code since 6 Dec 2026; Go's coverage build measures the program the suites drive, with Go's own tools |
 | 2026-12-15 | Release 1's 74 migration steps are one, `00074_baseline.sql`, generated from a database they built and compared with one it builds: the same 224 schema entries and 3,838 rows; a database at 74 or beyond, as every server's, skips it, and a copy of qa's reaches 88 the same either way (redix-api #158) | The owner's rule of 13 Nov 2026: each release's steps merge into one before it is published |
 | 2026-12-15 | The integration guide's templates are guide.gohtml and shared.gohtml, which GoLand reads as Go templates; the web's colour tokens are each one light-dark() pair; Request has one receiver kind (turned); CI regenerates the store with sqlc 1.31.1 and fails on any difference (redix-api #158, batches 2 and 3) | The inspection sweep's clean fixes; a query changed without its store, or SQL headless GoLand cannot resolve, now fails at its push |
 | 2026-12-15 | Kept (counted 9 Dec 2026): SqlResolve, 5,382 | Headless GoLand never loads a data source's schema; sqlc compiles every query against the schema on every push (redix-api #158) |

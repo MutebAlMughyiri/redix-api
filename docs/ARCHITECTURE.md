@@ -85,3 +85,5 @@ The full data model is the pinned **Database design** issue. The database as it 
 ## Tests
 
 The API's tests are in [redix-api-automation](https://github.com/MutebAlMughyiri/redix-api-automation) (Java, TestNG, RestAssured), each a case in [redix-api-test-cases](https://github.com/MutebAlMughyiri/redix-api-test-cases); the web's pages are tested by [redix-web-automation](https://github.com/MutebAlMughyiri/redix-web-automation). Both run against a Dev server built from this repository's branch of the same name; redix-api holds no test code.
+
+Coverage is the share of the server's own statements those suites run (redix-app #117, redix-api #141). On every push this repository's CI runs both, each from its `main`, against this push's server built with `go build -cover`; each server writes what it ran when `ci/stop-server.sh` stops it, and the `coverage` job merges the two with `make cover`, leaving out the generated store and templ's generated pages. It fails below `FLOOR` in `go-backend/Makefile`, which only rises, until it is 100. Production's binary is `make build`'s, never the coverage build.

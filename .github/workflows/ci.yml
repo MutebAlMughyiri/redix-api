@@ -67,4 +67,72 @@ jobs:
           java-version: 21
           cache: maven
           cache-dependency-path: redix-api-automation/pom.xml
-      - run: bash redix-api-automation/ci/run-against-api.sh
+      - name: Every API case, against this push's server built for coverage (redix-api #141)
+        env:
+          GOCOVERDIR: ${{ runner.temp }}/cover
+        run: bash redix-api-automation/ci/run-against-api.sh
+      - name: The server stopped, so it writes what it ran
+        run: bash redix-api/ci/stop-server.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cover-api
+          path: ${{ runner.temp }}/cover
+
+  web-tests:
+    # The web automation, from its main, against this push's server built for coverage, as its own CI runs it (its ci/run-against-api.sh): a
+    # change that breaks a web case fails at its own push, and the web's statements count (redix-api #141).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: redix-api
+      - uses: actions/checkout@v7
+        with:
+          repository: MutebAlMughyiri/redix-web-automation
+          ref: main
+          path: redix-web-automation
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: redix-api/go-backend/go.mod
+          cache-dependency-path: redix-api/go-backend/go.sum
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: redix-web-automation/pom.xml
+      - name: Every web case, against this push's server built for coverage
+        env:
+          GOCOVERDIR: ${{ runner.temp }}/cover
+        run: bash redix-web-automation/ci/run-against-api.sh
+      - name: The server stopped, so it writes what it ran
+        run: bash redix-api/ci/stop-server.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cover-web
+          path: ${{ runner.temp }}/cover
+
+  coverage:
+    # One figure per push, from what both suites ran, failing below the floor (redix-api #141, redix-app #117).
+    needs: [api-tests, web-tests]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go-backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go-backend/go.mod
+          cache-dependency-path: go-backend/go.sum
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cover-*
+          path: ${{ runner.temp }}
+      - name: The share of the server's own statements both suites ran, against the floor
+        shell: bash
+        run: make cover COVERDIRS="$RUNNER_TEMP/cover-api,$RUNNER_TEMP/cover-web" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: go-backend/coverage.html

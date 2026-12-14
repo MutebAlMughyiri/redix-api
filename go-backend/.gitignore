@@ -3,3 +3,7 @@
 *.db-shm
 *.db-wal
 bin/
+# What make cover writes (redix-api #141).
+cover.out
+cover.kept.out
+coverage.html

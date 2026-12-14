@@ -4,7 +4,7 @@
 # (redix-api #125); redix-api #155 takes it away once Go publishes the package.
 export GOEXPERIMENT := jsonv2
 
-.PHONY: build sqlc migrate
+.PHONY: build sqlc migrate cover
 
 # A Linux binary for the server, with no C toolchain: modernc's SQLite is pure Go.
 build:
@@ -20,3 +20,16 @@ sqlc:
 # Brings the database named by REDIX_Database__Path up to date, and stops.
 migrate:
 	go run ./cmd/server migrate
+
+# The share of the server's own statements the API and web suites ran (redix-app #117, redix-api #141): the counters its coverage build wrote in
+# each directory COVERDIRS names, comma-separated, merged; the generated store and templ's generated pages left out. It prints each package and
+# the total, writes coverage.html, and fails below the floor, which only rises, until it is 100.
+FLOOR := 0
+cover:
+	go tool covdata textfmt -i=$(COVERDIRS) -o cover.out
+	grep -v -E '/internal/db/store/|_templ\.go:' cover.out > cover.kept.out
+	go tool cover -html=cover.kept.out -o coverage.html
+	@printf '| Package | Covered | Of | %% |\n| --- | --- | --- | --- |\n'
+	@awk -F'[: ,]' 'NR > 1 { p = $$1; sub("/[^/]*$$", "", p); sub(".*/go-backend/", "", p); all[p] += $$4; if ($$5 > 0) ran[p] += $$4 } \
+		END { for (p in all) printf "| %s | %d | %d | %.1f |\n", p, ran[p], all[p], 100 * ran[p] / all[p] }' cover.kept.out | sort -t'|' -k5 -n
+	@go tool cover -func=cover.kept.out | awk -v floor=$(FLOOR) '/^total:/ { sub("%", "", $$3); print "coverage " $$3 "%, floor " floor "%"; exit ($$3 + 0 < floor) }'

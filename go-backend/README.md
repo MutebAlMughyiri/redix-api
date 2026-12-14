@@ -66,6 +66,7 @@ The Makefile and CI set it; on a PC, once, `go env -w GOEXPERIMENT=jsonv2`, so p
 | `go tool templ generate` | Writes the web's pages from their `.templ` files (templ, a tool in go.mod), after any change to one; the generated `_templ.go` files are committed (#80 D14) |
 | `make sqlc` | Generates the store, with two guards: query files stay ASCII, and no `sqlc.arg` is left unreplaced (G15) |
 | `make build` | The Linux binary, `bin/redix-server` |
+| `make cover COVERDIRS=a,b` | The share of the server's own statements the suites ran (redix-api #141): the counters a server built with `-cover` wrote in each directory, merged, the store and templ's pages left out; prints each package and the total, writes coverage.html, and fails below `FLOOR`, which only rises. CI runs it on every push after both suites |
 | `make migrate` | Brings the database up to date and stops |
 
 Every row a change adds, changes or removes has its History line.
