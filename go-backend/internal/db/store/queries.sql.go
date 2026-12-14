@@ -2004,9 +2004,14 @@ SELECT notifications.id AS notification_id, notifications.kind,
     users.email, users.language, users.email_is_proven,
     CAST(COALESCE((SELECT email_choices.by_email FROM email_choices WHERE email_choices.user_id = users.id AND email_choices.kind = notifications.kind), 2) AS INTEGER) AS chosen
 FROM notifications JOIN users ON users.id = notifications.user_id JOIN projects ON projects.id = notifications.project_id
-WHERE notifications.id > ?1 AND users.email <> ''
+WHERE notifications.id > ?1 AND notifications.id <= ?2 AND users.email <> ''
 ORDER BY notifications.id
 `
+
+type EmailsAfterParams struct {
+	After uuid.UUID
+	UpTo  uuid.UUID
+}
 
 type EmailsAfterRow struct {
 	NotificationID uuid.UUID
@@ -2018,11 +2023,11 @@ type EmailsAfterRow struct {
 	Chosen         int64
 }
 
-// The notifications told after the one named, oldest first, with what their person's email needs: the address, whether a code or Google ever
+// The notifications told after the one named, up to the other, oldest first, with what their person's email needs: the address, whether a code or Google ever
 // reached it, the language they last signed in with, and their choice for the kind, 2 where they never chose (redix-api #124 D7, R10). A rejected
 // request to join names no project, as the bell shows it (redix-api #202 G6).
-func (q *Queries) EmailsAfter(ctx context.Context, after uuid.UUID) ([]EmailsAfterRow, error) {
-	rows, err := q.query(ctx, q.emailsAfterStmt, emailsAfter, after)
+func (q *Queries) EmailsAfter(ctx context.Context, arg EmailsAfterParams) ([]EmailsAfterRow, error) {
+	rows, err := q.query(ctx, q.emailsAfterStmt, emailsAfter, arg.After, arg.UpTo)
 	if err != nil {
 		return nil, err
 	}
@@ -2493,6 +2498,16 @@ DELETE FROM email_choices WHERE user_id = ?1
 
 func (q *Queries) ForgetEmailChoices(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.exec(ctx, q.forgetEmailChoicesStmt, forgetEmailChoices, userID)
+	return err
+}
+
+const forgetPushToken = `-- name: ForgetPushToken :exec
+DELETE FROM push_tokens WHERE token = ?
+`
+
+// Forgets a token its service says is gone, the app removed or its data cleared (redix-api #53 R6).
+func (q *Queries) ForgetPushToken(ctx context.Context, token string) error {
+	_, err := q.exec(ctx, q.forgetPushTokenStmt, forgetPushToken, token)
 	return err
 }
 
@@ -3105,6 +3120,32 @@ func (q *Queries) JoinRequestsOf(ctx context.Context, userID uuid.UUID) ([]JoinR
 	return items, nil
 }
 
+const keepPushToken = `-- name: KeepPushToken :exec
+
+INSERT OR REPLACE INTO push_tokens (device_id, service, token, language) VALUES (?, ?, ?, ?)
+`
+
+type KeepPushTokenParams struct {
+	DeviceID uuid.UUID
+	Service  int64
+	Token    string
+	Language string
+}
+
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+// Keeps a phone's push token with its service and its app's language, in place of what the phone kept before; a token another device held is
+// moved here, the same phone signed in again (redix-api #53 G6).
+func (q *Queries) KeepPushToken(ctx context.Context, arg KeepPushTokenParams) error {
+	_, err := q.exec(ctx, q.keepPushTokenStmt, keepPushToken,
+		arg.DeviceID,
+		arg.Service,
+		arg.Token,
+		arg.Language,
+	)
+	return err
+}
+
 const lastCode = `-- name: LastCode :many
 SELECT id, address, code_hash, asked_at, expires_at, tries, used_at FROM email_codes WHERE address = ?1 ORDER BY id DESC LIMIT 1
 `
@@ -3449,7 +3490,8 @@ const newestNotification = `-- name: NewestNotification :one
 SELECT id FROM notifications ORDER BY id DESC LIMIT 1
 `
 
-// The newest notification, where the email courier starts, so a restart mails nothing told before it (redix-api #124 G4).
+// The newest notification: where the courier starts, so a restart sends nothing told before it, and how far each pass reads, so its email and
+// its pushes read the same rows (redix-api #124 G4, #53 D2).
 func (q *Queries) NewestNotification(ctx context.Context) (uuid.UUID, error) {
 	row := q.queryRow(ctx, q.newestNotificationStmt, newestNotification)
 	var id uuid.UUID
@@ -4185,6 +4227,76 @@ func (q *Queries) PublicValues(ctx context.Context) ([]PublicValuesRow, error) {
 	for rows.Next() {
 		var i PublicValuesRow
 		if err := rows.Scan(&i.Key, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pushesAfter = `-- name: PushesAfter :many
+SELECT notifications.id, notifications.kind, notifications.project_id,
+    CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
+    COALESCE(notification_entries.entry_id, '') AS entry_id, CAST(COALESCE(notification_days.day, '') AS TEXT) AS day, notifications.at,
+    push_tokens.service, push_tokens.token, push_tokens.language
+FROM notifications JOIN projects ON projects.id = notifications.project_id
+    JOIN devices ON devices.user_id = notifications.user_id AND devices.is_revoked = 0 AND devices.refresh_expires_at > ?1
+    JOIN push_tokens ON push_tokens.device_id = devices.id
+    LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
+    LEFT JOIN notification_days ON notification_days.notification_id = notifications.id
+WHERE notifications.id > ?2 AND notifications.id <= ?3
+ORDER BY notifications.id
+`
+
+type PushesAfterParams struct {
+	Now   moment.Moment
+	After uuid.UUID
+	UpTo  uuid.UUID
+}
+
+type PushesAfterRow struct {
+	ID          uuid.UUID
+	Kind        int64
+	ProjectID   uuid.UUID
+	ProjectName string
+	EntryID     uuid.UUID
+	Day         string
+	At          moment.Moment
+	Service     int64
+	Token       string
+	Language    string
+}
+
+// The notifications told after the one named, up to the other, oldest first, once for each phone of their person signed in now, its device not
+// revoked and its session not expired (redix-api #53 R11): the bell row as GET /notifications answers it, and the phone's service, token and
+// language (D5, D6).
+func (q *Queries) PushesAfter(ctx context.Context, arg PushesAfterParams) ([]PushesAfterRow, error) {
+	rows, err := q.query(ctx, q.pushesAfterStmt, pushesAfter, arg.Now, arg.After, arg.UpTo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PushesAfterRow
+	for rows.Next() {
+		var i PushesAfterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.ProjectID,
+			&i.ProjectName,
+			&i.EntryID,
+			&i.Day,
+			&i.At,
+			&i.Service,
+			&i.Token,
+			&i.Language,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

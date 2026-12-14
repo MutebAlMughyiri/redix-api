@@ -71,6 +71,11 @@ type Settings struct {
 	// TelegramToken and TelegramBot are the instance's Telegram bot, which carries a mobile's sign-in code; "" where it has none. TelegramURL is
 	// where the Bot API answers, Telegram's own by default (Telegram__Token, Telegram__Bot, Telegram__Url, redix-api #215 D3, D10).
 	TelegramToken, TelegramBot, TelegramURL string
+	// PushFirebaseKey is the JSON key of the Google service account that sends the instance's pushes through Firebase Cloud Messaging, and
+	// PushHuaweiApp and PushHuaweiSecret are its Huawei Push Kit app; "" where it holds none, so pushes through that service are off (redix-api #53
+	// D8). PushURL stands for both services' every address, the tests' stand-in; "" is the services' own (Push__FirebaseKey, Push__HuaweiApp,
+	// Push__HuaweiSecret, Push__Url, R18).
+	PushFirebaseKey, PushHuaweiApp, PushHuaweiSecret, PushURL string
 	// Stores is REDIX's page in each store the web's sign-in names (Stores__AppStore, Stores__GooglePlay, Stores__AppGallery, redix-api #162 D6).
 	Stores Stores
 	// Documented says whether the API serves its OpenAPI document and Swagger UI: in Dev and QA, never in Prod or an environment no settings
@@ -159,6 +164,10 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		TelegramToken:          get("Telegram__Token", ""),
 		TelegramBot:            get("Telegram__Bot", ""),
 		TelegramURL:            get("Telegram__Url", "https://api.telegram.org"),
+		PushFirebaseKey:        get("Push__FirebaseKey", ""),
+		PushHuaweiApp:          get("Push__HuaweiApp", ""),
+		PushHuaweiSecret:       get("Push__HuaweiSecret", ""),
+		PushURL:                get("Push__Url", ""),
 		Stores:                 stores,
 		WebFolder:              get("Web__Folder", ""),
 		Given:                  given,

@@ -288,6 +288,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.forgetEmailChoicesStmt, err = db.PrepareContext(ctx, forgetEmailChoices); err != nil {
 		return nil, fmt.Errorf("error preparing query ForgetEmailChoices: %w", err)
 	}
+	if q.forgetPushTokenStmt, err = db.PrepareContext(ctx, forgetPushToken); err != nil {
+		return nil, fmt.Errorf("error preparing query ForgetPushToken: %w", err)
+	}
 	if q.hasEntriesWaitingStmt, err = db.PrepareContext(ctx, hasEntriesWaiting); err != nil {
 		return nil, fmt.Errorf("error preparing query HasEntriesWaiting: %w", err)
 	}
@@ -350,6 +353,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.joinRequestsOfStmt, err = db.PrepareContext(ctx, joinRequestsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query JoinRequestsOf: %w", err)
+	}
+	if q.keepPushTokenStmt, err = db.PrepareContext(ctx, keepPushToken); err != nil {
+		return nil, fmt.Errorf("error preparing query KeepPushToken: %w", err)
 	}
 	if q.lastCodeStmt, err = db.PrepareContext(ctx, lastCode); err != nil {
 		return nil, fmt.Errorf("error preparing query LastCode: %w", err)
@@ -467,6 +473,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.publicValuesStmt, err = db.PrepareContext(ctx, publicValues); err != nil {
 		return nil, fmt.Errorf("error preparing query PublicValues: %w", err)
+	}
+	if q.pushesAfterStmt, err = db.PrepareContext(ctx, pushesAfter); err != nil {
+		return nil, fmt.Errorf("error preparing query PushesAfter: %w", err)
 	}
 	if q.reconciliationBalancesOfStmt, err = db.PrepareContext(ctx, reconciliationBalancesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ReconciliationBalancesOf: %w", err)
@@ -1204,6 +1213,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing forgetEmailChoicesStmt: %w", cerr)
 		}
 	}
+	if q.forgetPushTokenStmt != nil {
+		if cerr := q.forgetPushTokenStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing forgetPushTokenStmt: %w", cerr)
+		}
+	}
 	if q.hasEntriesWaitingStmt != nil {
 		if cerr := q.hasEntriesWaitingStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing hasEntriesWaitingStmt: %w", cerr)
@@ -1307,6 +1321,11 @@ func (q *Queries) Close() error {
 	if q.joinRequestsOfStmt != nil {
 		if cerr := q.joinRequestsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing joinRequestsOfStmt: %w", cerr)
+		}
+	}
+	if q.keepPushTokenStmt != nil {
+		if cerr := q.keepPushTokenStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing keepPushTokenStmt: %w", cerr)
 		}
 	}
 	if q.lastCodeStmt != nil {
@@ -1502,6 +1521,11 @@ func (q *Queries) Close() error {
 	if q.publicValuesStmt != nil {
 		if cerr := q.publicValuesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing publicValuesStmt: %w", cerr)
+		}
+	}
+	if q.pushesAfterStmt != nil {
+		if cerr := q.pushesAfterStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing pushesAfterStmt: %w", cerr)
 		}
 	}
 	if q.reconciliationBalancesOfStmt != nil {
@@ -2116,6 +2140,7 @@ type Queries struct {
 	entryTablesOfStmt                   *sql.Stmt
 	fileOnAnotherEntryStmt              *sql.Stmt
 	forgetEmailChoicesStmt              *sql.Stmt
+	forgetPushTokenStmt                 *sql.Stmt
 	hasEntriesWaitingStmt               *sql.Stmt
 	hasUsersStmt                        *sql.Stmt
 	heldEverywhereStmt                  *sql.Stmt
@@ -2137,6 +2162,7 @@ type Queries struct {
 	itemsOfStmt                         *sql.Stmt
 	joinRequestWithIDStmt               *sql.Stmt
 	joinRequestsOfStmt                  *sql.Stmt
+	keepPushTokenStmt                   *sql.Stmt
 	lastCodeStmt                        *sql.Stmt
 	lastSeenInProjectStmt               *sql.Stmt
 	lastSeenOfStmt                      *sql.Stmt
@@ -2176,6 +2202,7 @@ type Queries struct {
 	projectsOfUserWithRowsStmt          *sql.Stmt
 	proveEmailStmt                      *sql.Stmt
 	publicValuesStmt                    *sql.Stmt
+	pushesAfterStmt                     *sql.Stmt
 	reconciliationBalancesOfStmt        *sql.Stmt
 	registerNamesStmt                   *sql.Stmt
 	rejectionsOfStmt                    *sql.Stmt
@@ -2367,6 +2394,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		entryTablesOfStmt:                   q.entryTablesOfStmt,
 		fileOnAnotherEntryStmt:              q.fileOnAnotherEntryStmt,
 		forgetEmailChoicesStmt:              q.forgetEmailChoicesStmt,
+		forgetPushTokenStmt:                 q.forgetPushTokenStmt,
 		hasEntriesWaitingStmt:               q.hasEntriesWaitingStmt,
 		hasUsersStmt:                        q.hasUsersStmt,
 		heldEverywhereStmt:                  q.heldEverywhereStmt,
@@ -2388,6 +2416,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		itemsOfStmt:                         q.itemsOfStmt,
 		joinRequestWithIDStmt:               q.joinRequestWithIDStmt,
 		joinRequestsOfStmt:                  q.joinRequestsOfStmt,
+		keepPushTokenStmt:                   q.keepPushTokenStmt,
 		lastCodeStmt:                        q.lastCodeStmt,
 		lastSeenInProjectStmt:               q.lastSeenInProjectStmt,
 		lastSeenOfStmt:                      q.lastSeenOfStmt,
@@ -2427,6 +2456,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		projectsOfUserWithRowsStmt:          q.projectsOfUserWithRowsStmt,
 		proveEmailStmt:                      q.proveEmailStmt,
 		publicValuesStmt:                    q.publicValuesStmt,
+		pushesAfterStmt:                     q.pushesAfterStmt,
 		reconciliationBalancesOfStmt:        q.reconciliationBalancesOfStmt,
 		registerNamesStmt:                   q.registerNamesStmt,
 		rejectionsOfStmt:                    q.rejectionsOfStmt,

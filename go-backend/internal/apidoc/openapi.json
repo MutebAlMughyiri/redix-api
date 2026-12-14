@@ -2179,6 +2179,21 @@
         ],
         "type": "object"
       },
+      "push.keepRequest": {
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "token"
+        ],
+        "type": "object"
+      },
       "reports.CategoryTotal": {
         "properties": {
           "entryCount": {
@@ -4455,6 +4470,50 @@
         "summary": "Reads a page of the caller's own history: every action under their sign-in, newest first.",
         "tags": [
           "entries"
+        ]
+      }
+    },
+    "/me/push": {
+      "put": {
+        "description": "Keeps the push token of the caller's phone, its pushes in the language Accept-Language asks (D6): invalidPushService or invalidPushToken (400); 204.\n\nAccess: any session.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/push.keepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done; nothing to answer."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidPushService, invalidPushToken."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Keeps the push token of the caller's phone, its pushes in the language Accept-Language asks (D6): invalidPushService or invalidPushToken (400); 204.",
+        "tags": [
+          "push"
         ]
       }
     },

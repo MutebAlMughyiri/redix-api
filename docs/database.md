@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00085, the last to change a table being 00085, the notices by email, 14 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00086, the last to change a table being 00086, the phones' push tokens and a setting's longer value, 14 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -17,10 +17,10 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 | Money | `INTEGER` ten-thousandths (N6), so four decimals stay exact, rounded only in totals (BR-13) |
 | Free JSON | `TEXT` holding JSON: an entry's column values, a report's snapshot, a History row's before and after |
 | An enum column points at its lookup table | It stores the member's number, `INTEGER`, with a foreign key to `lk_{enum}.id`; `history.action` stores the name, with its foreign key to `lk_history_action.name`, so no History row changed |
-| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `email_choices.user_id`, `notification_days.notification_id`, `notification_entries.notification_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
+| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `email_choices.user_id`, `notification_days.notification_id`, `notification_entries.notification_id`, `push_tokens.device_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
 | History is never changed | Triggers refuse an update or a delete of a `history` row (AC-21.1, `KeepTheHistoryTest.noRecordOfTheTrailCanBeChangedOrDeletedByAnyone`) |
 
-48 tables hold the business, 13 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
+51 tables hold the business, 15 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
 
 ## Incidents, a file of their own
 
@@ -50,7 +50,7 @@ One SQLite file holds both sides (N9). A table whose rows belong to one project,
 
 | Side | Tables |
 | --- | --- |
-| Core (20, with the 13 lookup tables) | config_values, devices, email_choices, email_codes, google_codes, history, inactive_members, join_requests, notification_days, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, system_permissions, translation_keys, translations, user_default_projects, users |
+| Core (21, with the 15 lookup tables) | config_values, devices, email_choices, email_codes, google_codes, history, inactive_members, join_requests, notification_days, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, push_tokens, system_permissions, translation_keys, translations, user_default_projects, users |
 | A project's (30) | account_custodians, accounts, attachments, categories, column_choices, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, item_categories, item_tables, items, payment_method_accounts, payment_methods, periodic_reports, project_columns, project_time_zones, reconciliation_balances, reconciliations, suppliers, table_columns, transfers, units, unticked_tables |
 
 The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole until release 2, and the notifications stay core, since the bell spans projects (D6).
@@ -73,6 +73,7 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | [lk_permission_request_status](#lk_permission_request_status) | INTEGER | `permission_requests.status`, `join_requests.status` |
 | [lk_notification_kind](#lk_notification_kind) | INTEGER | `notifications.kind` |
 | [lk_project_status](#lk_project_status) | INTEGER | `projects.status` |
+| [lk_push_service](#lk_push_service) | INTEGER | `push_tokens.service` |
 | [lk_supplier_status](#lk_supplier_status) | INTEGER | `suppliers.status` |
 | [lk_time_zone](#lk_time_zone) | TEXT | `project_time_zones.time_zone` |
 
@@ -222,6 +223,15 @@ An entry's «نوع الحركة», kept as chosen (redix-api #211 D8).
 | 2 | PendingApproval | Registered, and waiting for the admin; no permission counts in it yet (BR-34). |
 | 3 | Rejected | The admin refused it, saying why; no permission counts in it (BR-34). |
 
+### lk_push_service
+
+How a phone is reached (redix-api #53 R2, D7).
+
+| id | name | Meaning |
+| --- | --- | --- |
+| 0 | Firebase | Firebase Cloud Messaging, on a phone with Google's services. |
+| 1 | Huawei | Huawei Push Kit, on a phone without them. |
+
 ### lk_supplier_status
 
 | id | name | Meaning |
@@ -368,6 +378,7 @@ erDiagram
     lk_history_action ||--o{ history : "action"
     lk_notification_kind ||--o{ notifications : "kind"
     lk_notification_kind ||--o{ email_choices : "kind"
+    lk_push_service ||--o{ push_tokens : "service"
     lk_permission_request_status ||--o{ permission_requests : "status"
     lk_time_zone ||--o{ project_time_zones : "time_zone"
 ```
@@ -379,6 +390,7 @@ Who signs in, the projects, and who may do what in each.
 ```mermaid
 erDiagram
     users ||--o{ devices : "user_id"
+    devices ||--o| push_tokens : "device_id"
     users ||--o{ email_choices : "user_id"
     users ||--o{ system_permissions : "user_id"
     projects ||--o{ units : "project_id"
@@ -437,6 +449,19 @@ The phones signed in, one per sign-in, each with its refresh token's hash.
 Unique: `refresh_token_hash`.
 
 Other indexes: `user_id`.
+
+### push_tokens
+
+The push token of a phone signed in, one per device, with the service it was handed by and the language its app is set to, which its pushes are written in (redix-api #53 D6, D7). It goes with its device; the same token kept by another device moves there, the phone signed in again (G6); a token its service calls gone is deleted (R6).
+
+| Column | Type | Null | Key | Points at |
+| --- | --- | --- | --- | --- |
+| device_id | TEXT (UUID) | not null | PK, FK | `devices.id`, cascade |
+| service | INTEGER | not null | FK | `lk_push_service.id` |
+| token | TEXT (1 to 4,096) | not null |  |  |
+| language | TEXT (ar or en) | not null |  |  |
+
+Unique: `token`.
 
 ### email_choices
 
@@ -1290,7 +1315,7 @@ The configurable values, such as how long the app waits for an answer (UC-070), 
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | key | TEXT (at most 100) | not null |  |  |
-| value | TEXT (at most 500) | not null |  |  |
+| value | TEXT (at most 4,096, since 00086: a Google service account's key, redix-api #53) | not null |  |  |
 | is_public | INTEGER (0 or 1) | not null |  |  |
 
 Unique: `key`.

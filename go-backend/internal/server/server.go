@@ -31,6 +31,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/push"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
@@ -120,6 +121,7 @@ func Routes(parts Parts) Doors {
 	contracts.Map(router, gate, database, now)
 	entries.Map(router, gate, database, now, parts.Paging)
 	notifications.Map(router, gate, database)
+	push.Map(router, gate, database)
 	attachments.Map(router, gate, database, now, parts.AttachmentsFolder, links)
 	documents.Map(router, gate, database, now, parts.AttachmentsFolder)
 	reports.Map(router, gate, database, now, links, statement.Typst{Path: parts.TypstPath})

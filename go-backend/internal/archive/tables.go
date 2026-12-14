@@ -86,6 +86,7 @@ var shared = map[string]string{
 	"system_permissions":    "what a person holds everywhere",
 	"user_default_projects": "the project a person opens straight into, their own choice",
 	"email_choices":         "a person's own email choices (redix-api #124)",
+	"push_tokens":           "a signed-in phone's push token (redix-api #53)",
 	"config_values":         "the server's settings",
 	"translation_keys":      "the words",
 	"translations":          "the words",

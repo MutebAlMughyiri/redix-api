@@ -32,6 +32,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/push"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/server"
 	"golang.org/x/crypto/acme/autocert"
 )
@@ -93,7 +94,11 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	mails := email.Mails{SignIn: email.Kind{Arabic: settings.SignInTemplateArabic, English: settings.SignInTemplateEnglish},
 		Confirm: email.Kind{Arabic: settings.ConfirmTemplateArabic, English: settings.ConfirmTemplateEnglish},
 		Notice:  email.Kind{Arabic: settings.NoticeTemplateArabic, English: settings.NoticeTemplateEnglish}}
-	courier, err := notifications.NewCourier(ctx, database, sender, mails.Notice, settings.WebAddress(), logger)
+	pushers, err := push.SendersOf(settings.PushFirebaseKey, settings.PushHuaweiApp, settings.PushHuaweiSecret, settings.PushURL)
+	if err != nil {
+		return err
+	}
+	courier, err := notifications.NewCourier(ctx, database, sender, mails.Notice, settings.WebAddress(), pushers, now, logger)
 	if err != nil {
 		return err
 	}

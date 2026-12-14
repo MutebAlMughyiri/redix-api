@@ -36,11 +36,12 @@ WHERE users.daily_notice_is_on = 1 AND users.daily_notice_minute = sqlc.arg(minu
         WHERE inactive_members.project_id = project_permissions.project_id AND inactive_members.user_id = project_permissions.user_id);
 
 -- name: NewestNotification :one
--- The newest notification, where the email courier starts, so a restart mails nothing told before it (redix-api #124 G4).
+-- The newest notification: where the courier starts, so a restart sends nothing told before it, and how far each pass reads, so its email and
+-- its pushes read the same rows (redix-api #124 G4, #53 D2).
 SELECT id FROM notifications ORDER BY id DESC LIMIT 1;
 
 -- name: EmailsAfter :many
--- The notifications told after the one named, oldest first, with what their person's email needs: the address, whether a code or Google ever
+-- The notifications told after the one named, up to the other, oldest first, with what their person's email needs: the address, whether a code or Google ever
 -- reached it, the language they last signed in with, and their choice for the kind, 2 where they never chose (redix-api #124 D7, R10). A rejected
 -- request to join names no project, as the bell shows it (redix-api #202 G6).
 SELECT notifications.id AS notification_id, notifications.kind,
@@ -48,5 +49,25 @@ SELECT notifications.id AS notification_id, notifications.kind,
     users.email, users.language, users.email_is_proven,
     CAST(COALESCE((SELECT email_choices.by_email FROM email_choices WHERE email_choices.user_id = users.id AND email_choices.kind = notifications.kind), 2) AS INTEGER) AS chosen
 FROM notifications JOIN users ON users.id = notifications.user_id JOIN projects ON projects.id = notifications.project_id
-WHERE notifications.id > sqlc.arg(after) AND users.email <> ''
+WHERE notifications.id > sqlc.arg(after) AND notifications.id <= sqlc.arg(up_to) AND users.email <> ''
 ORDER BY notifications.id;
+
+-- name: PushesAfter :many
+-- The notifications told after the one named, up to the other, oldest first, once for each phone of their person signed in now, its device not
+-- revoked and its session not expired (redix-api #53 R11): the bell row as GET /notifications answers it, and the phone's service, token and
+-- language (D5, D6).
+SELECT notifications.id, notifications.kind, notifications.project_id,
+    CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
+    COALESCE(notification_entries.entry_id, '') AS entry_id, CAST(COALESCE(notification_days.day, '') AS TEXT) AS day, notifications.at,
+    push_tokens.service, push_tokens.token, push_tokens.language
+FROM notifications JOIN projects ON projects.id = notifications.project_id
+    JOIN devices ON devices.user_id = notifications.user_id AND devices.is_revoked = 0 AND devices.refresh_expires_at > sqlc.arg(now)
+    JOIN push_tokens ON push_tokens.device_id = devices.id
+    LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
+    LEFT JOIN notification_days ON notification_days.notification_id = notifications.id
+WHERE notifications.id > sqlc.arg(after) AND notifications.id <= sqlc.arg(up_to)
+ORDER BY notifications.id;
+
+-- name: ForgetPushToken :exec
+-- Forgets a token its service says is gone, the app removed or its data cleared (redix-api #53 R6).
+DELETE FROM push_tokens WHERE token = ?;

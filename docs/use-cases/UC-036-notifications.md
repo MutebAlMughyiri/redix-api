@@ -13,7 +13,7 @@
 
 A notification holds a kind, not text, so its words come from the app in the reader's language. `entryId` is empty when it is about the project itself: only a notification about an entry has a row of `notification_entries`, so the database refuses one naming an entry that is not (findings row 214).
 
-**Not built:** sending to the phone through Firebase or Huawei Push Kit, which needs those accounts. Until then the phone learns when it reads this list, so AC-20.1's minute holds only once push exists. Findings row 114 "UC-036, push to a closed phone" says what is missing.
+Each notification is also pushed to its person's signed-in phones (below, redix-api #53), and mailed as they choose (UC-077).
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
@@ -29,6 +29,29 @@ A notification holds a kind, not text, so its words come from the app in the rea
 | Nobody reads them without signing in | The fallback policy | `TellPeopleWhatHappenedTest.nobodyReadsThemWithoutSigningIn` |
 | A notification about an entry names it in a row of its own, and one about the project has none; the database refuses an entry that is not (findings row 214) | `entries.tell`, `notification_entries` | `TellPeopleWhatHappenedTest.theAdminsDecisionTellsTheManagerOfTheProject` |
 | A notification names a project the database knows (findings row 213) | The foreign key `notifications.project_id` → `projects.id`, `db/migrations/00001_schema.sql` | - |
+
+## Pushed to the phone (redix-api #53)
+
+A push is the bell's notification delivered to its person's signed-in phones once the change that told it commits: the same words, and tapping it does what its row does. Each phone keeps its token with the service it was handed it by, Firebase Cloud Messaging on a phone with Google's services and Huawei Push Kit on one without, and the language its app is set to, sent as `Accept-Language` with the token. The push's title is the project's name, its text the kind's words from the translations in that language, and its data the bell row as `GET /notifications` answers it, so the app opens it as the row (D3, D4, D5). Only `push` names either service (R5).
+
+| Route | Needs | Answers |
+| --- | --- | --- |
+| `PUT /me/push` with `{ service: firebase \| huawei, token }` and the app's language as `Accept-Language` | Any session | `204`, the token kept as the calling phone's, moved from another device that kept it (G6); `400` `invalidPushService` for another service; `400` `invalidPushToken` for an empty token or one over 4,096 characters |
+
+| Rule | Text | Enforced by | Proved by |
+| --- | --- | --- | --- |
+| R1 | When an entry is sent, whoever decides it is told on their phone; when it is approved or rejected, whoever recorded it (FR-20) | `notifications.told`, `notifications.Courier` | `PushNotificationsTest.anEntrySentIsPushedToWhoeverDecidesIt`, `aDecisionIsPushedToWhoeverRecordedTheEntry` |
+| R2 | Every kind the bell keeps is pushed, through Firebase or Huawei Push Kit as the phone kept its token | `notifications.Courier`, `push.SendersOf` | `aDecisionIsPushedToWhoeverRecordedTheEntry`, `aTokenMovesToThePhoneThatKeepsItLast` |
+| R3 | A push leaves only after the change that told it commits; a refused change sends nothing | `db.AfterEveryWrite`, `notifications.Courier` | `aRefusedChangePushesNothing` |
+| R4 | Only a signed-in phone is pushed: a revoked device or an expired session gets nothing | the `PushesAfter` query | `aPhoneSignedOutIsPushedNothing` |
+| R5 | The title is the project's name and the text the bell's words, in the language of the phone's app, Arabic for one the words do not hold | `Courier.push`, `translations.Words`, `web.Language` | `anEntrySentIsPushedToWhoeverDecidesIt`, `eachPhoneIsPushedInItsAppsLanguage` |
+| R6 | A token its service calls gone is deleted; the person's other phones still get the push | `Courier.push`, the `ForgetPushToken` query | `aTokenItsServiceCallsGoneIsForgotten` |
+| R7 | Tapping a push opens what its bell row opens, after sign-in when the session ended | the app, redix-app #52 | not built: waits for the owner's Firebase and Huawei accounts |
+| R8 | With the app open, a push refreshes the bell's count instead of showing a banner | the app, redix-app #52 | not built, as R7 |
+
+A notification told while the server was down is not pushed later: the courier starts at the newest row, the bell is the record and the push a nudge (G1). A service failing, other than calling a token gone, is logged and not retried (G3). An instance holding no keys for a service pushes nothing through it, and runs as before (D8): its settings are `Push__FirebaseKey`, the JSON key of a service account allowed to send pushes only, and `Push__HuaweiApp` with `Push__HuaweiSecret`, a Push Kit app's. `Push__Url` stands for both services' addresses, which the PC's dev and CI point at the tests' stand-in, never at Google or Huawei (R18). The web is not pushed, its bell being its own; the iPhone waits for REDIX's Apple team and its push key (D11).
+
+Stored: `push_tokens`, one row per signed-in phone that kept a token, core side, gone with its device; the archive keeps it with the shared tables.
 
 ## On the web: Notifications (redix-api #175)
 
