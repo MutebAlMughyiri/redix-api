@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"go/ast"
 	"go/constant"
 	"go/token"
@@ -586,14 +587,7 @@ func (r *route) operation(g *generator) map[string]any {
 	}
 	var parameters []any
 	for _, value := range routeValue.FindAllStringSubmatch(r.path, -1) {
-		schema := map[string]any{"type": "string"}
-		switch value[2] {
-		case "guid":
-			schema["format"] = "uuid"
-		case "int":
-			schema = map[string]any{"type": "integer"}
-		}
-		parameters = append(parameters, map[string]any{"name": value[1], "in": "path", "required": true, "schema": schema})
+		parameters = append(parameters, map[string]any{"name": value[1], "in": "path", "required": true, "schema": pathSchemas[value[2]]})
 	}
 	for _, name := range r.query {
 		parameters = append(parameters, map[string]any{"name": name, "in": "query", "schema": map[string]any{"type": "string"}})
@@ -635,6 +629,9 @@ func (r *route) alsoChecked() string {
 func (r *route) openPath() string { return routeValue.ReplaceAllString(r.path, "{$1}") }
 
 var routeValue = regexp.MustCompile(`\{(\w+)(?::(guid|int))?}`)
+
+// pathSchemas is a path value's schema by the type its route gives it, each one routeValue reads: any text, a GUID or a whole number.
+var pathSchemas = map[string]map[string]any{"": {"type": "string"}, "guid": {"type": "string", "format": "uuid"}, "int": {"type": "integer"}}
 
 func (r *route) responses(g *generator) map[string]any {
 	responses := map[string]any{}
@@ -680,19 +677,10 @@ func (r *route) responses(g *generator) map[string]any {
 
 var problemContent = map[string]any{"application/problem+json": map[string]any{"schema": map[string]any{"$ref": "#/components/schemas/problem"}}}
 
-func statusText(status int) string {
-	switch status {
-	case 200:
-		return "OK."
-	case 201:
-		return "Created."
-	case 202:
-		return "Accepted; the work goes on after the answer."
-	case 204:
-		return "Done; nothing to answer."
-	}
-	return strconv.Itoa(status) + "."
-}
+// statusTexts says what an answer's status means where its number alone does not.
+var statusTexts = map[int]string{200: "OK.", 201: "Created.", 202: "Accepted; the work goes on after the answer.", 204: "Done; nothing to answer."}
+
+func statusText(status int) string { return cmp.Or(statusTexts[status], strconv.Itoa(status)+".") }
 
 // firstSentence is a doc comment's first sentence, which says what the route does.
 func firstSentence(doc string) string {
