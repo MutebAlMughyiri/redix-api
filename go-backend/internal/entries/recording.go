@@ -30,10 +30,10 @@ func refusedOver(status int, code, column string) error {
 
 // statusView is where an entry stands (EntryStatusView): what putting an invoice on it answers.
 type statusView struct {
-	ID              uuid.UUID `json:"id"`
-	Number          int64     `json:"number"`
-	Status          named     `json:"status"`
-	RejectionReason string    `json:"rejectionReason"`
+	ID              uuid.UUID     `json:"id"`
+	Number          int64         `json:"number"`
+	Status          ledger.Status `json:"status"`
+	RejectionReason string        `json:"rejectionReason"`
 }
 
 // Change changes the entry entryID of c's project to typed as caller, and is the entry as kept (UC-033): changes.NotFound for an entry caller
@@ -83,8 +83,8 @@ func changeRefusal(entry store.Entry, caller access.Caller, finished bool) strin
 
 // recordedWith is the permission an entry of kind is recorded with, which offers its tables (offered): RecordEntries for a purchase or a
 // contractor payment, RecordRevenue for revenue (redix-api #208 R3).
-func recordedWith(kind int64) access.Permission {
-	if ledger.IsExpense(kind) {
+func recordedWith(kind ledger.Kind) access.Permission {
+	if kind.IsExpense() {
 		return access.RecordEntries
 	}
 	return access.RecordRevenue
@@ -471,7 +471,7 @@ func keepRows(c changes.Change, typed Request, entry store.Entry, t table) error
 	if typed.AttachmentID == uuid.Nil {
 		return nil
 	}
-	role := fileRole(entry.Kind)
+	role := entry.Kind.FileRole()
 	return addDetail(c, "EntryAttachments", entry.ID, map[string]any{"AttachmentId": typed.AttachmentID, "Role": role},
 		func() error {
 			return c.Q.AddEntryFile(c.Ctx, store.AddEntryFileParams{EntryID: entry.ID, AttachmentID: typed.AttachmentID, Role: role})

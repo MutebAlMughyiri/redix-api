@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/google/uuid"
@@ -891,7 +892,7 @@ GROUP BY entry_tables.table_id
 
 type ApprovedEntriesByTableParams struct {
 	ProjectID uuid.UUID
-	Approved  int64
+	Approved  ledger.Status
 }
 
 type ApprovedEntriesByTableRow struct {
@@ -929,7 +930,7 @@ SELECT id, project_id, kind, status, entry_date, amount, description, created_by
 
 type ApprovedEntriesOfParams struct {
 	ProjectID uuid.UUID
-	Approved  int64
+	Approved  ledger.Status
 }
 
 // A project's approved entries, oldest first by their date then their number: what the item reports count (#106), read in the database rather
@@ -980,8 +981,8 @@ ORDER BY entry_date, number
 
 type ApprovedPurchasesBetweenParams struct {
 	ProjectID uuid.UUID
-	Approved  int64
-	Purchase  int64
+	Approved  ledger.Status
+	Purchase  ledger.Kind
 	First     moment.Date
 	Last      moment.Date
 }
@@ -1042,7 +1043,7 @@ type ApprovedTotalsByKindParams struct {
 }
 
 type ApprovedTotalsByKindRow struct {
-	Kind  int64
+	Kind  ledger.Kind
 	Total int64
 }
 
@@ -1421,7 +1422,7 @@ type ContractMoneyParams struct {
 
 type ContractMoneyRow struct {
 	TableID uuid.UUID
-	Status  int64
+	Status  ledger.Status
 	Total   int64
 }
 
@@ -4957,8 +4958,8 @@ ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, status = excluded.status, e
 type SaveEntryParams struct {
 	ID              uuid.UUID
 	ProjectID       uuid.UUID
-	Kind            int64
-	Status          int64
+	Kind            ledger.Kind
+	Status          ledger.Status
 	EntryDate       moment.Date
 	Amount          fixed.Number
 	Description     string
@@ -6148,7 +6149,7 @@ type WaitingByKindParams struct {
 }
 
 type WaitingByKindRow struct {
-	Kind    int64
+	Kind    ledger.Kind
 	Entries int64
 	Total   int64
 }

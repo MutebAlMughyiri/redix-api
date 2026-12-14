@@ -151,7 +151,7 @@ type AccountLine struct {
 	Account      string        `json:"account"`
 	OtherAccount string        `json:"otherAccount"`
 	Amount       fixed.Number  `json:"amount"`
-	EntryKind    named         `json:"entryKind"`
+	EntryKind    ledger.Kind   `json:"entryKind"`
 	NameWas      string        `json:"nameWas"`
 	Custodian    string        `json:"custodian"`
 }
@@ -216,7 +216,7 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 			(isEntry && known.accountOf[entry.ID] == accountID) || slices.Contains(checks[row.RecordID], accountID)
 	}
 	return page(pageSize, query, projectLines(c), eachAbout(c, known, seenOf, keep, func(row store.History) AccountLine {
-		line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], EntryKind: kindOf(ledger.Purchase)}
+		line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], EntryKind: ledger.Purchase}
 		switch row.TableName {
 		case "Accounts":
 			kinds := map[string]string{"Create": "accountCreated", "Disable": "accountDisabled", "Enable": "accountEnabled", "Delete": "accountDeleted"}
@@ -238,10 +238,10 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 		default:
 			entry := entryOf[row.RecordID]
 			line.Kind = one(accountKinds, "entryIn")
-			if ledger.Signed(entry.Kind, entry.Amount) < 0 {
+			if entry.Kind.Signed(entry.Amount) < 0 {
 				line.Kind = one(accountKinds, "entryOut")
 			}
-			line.Account, line.Amount, line.EntryKind = names[known.accountOf[entry.ID]], max(entry.Amount, -entry.Amount), kindOf(entry.Kind)
+			line.Account, line.Amount, line.EntryKind = names[known.accountOf[entry.ID]], max(entry.Amount, -entry.Amount), entry.Kind
 		}
 		return line
 	}))
@@ -280,7 +280,7 @@ func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.
 	var decisions []store.EntryDecision
 	decidedOf := func(about []store.Entry) error {
 		for _, entry := range about {
-			if (chosenErr != nil || entry.Kind == chosen) && known.tableSeen(caller.Access, c.ProjectID, entry.ID) {
+			if (chosenErr != nil || entry.Kind == ledger.Kind(chosen)) && known.tableSeen(caller.Access, c.ProjectID, entry.ID) {
 				entryOf[entry.ID] = entry
 			}
 		}

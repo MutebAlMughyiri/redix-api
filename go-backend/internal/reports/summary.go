@@ -16,7 +16,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -86,7 +85,7 @@ func WaitingOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unsee
 	var waiting Waiting
 	for _, row := range rows {
 		amount := fixed.Number(row.Total)
-		if ledger.IsExpense(row.Kind) {
+		if row.Kind.IsExpense() {
 			waiting.ExpensesCount += row.Entries
 			waiting.ExpensesAmount += amount
 		} else {

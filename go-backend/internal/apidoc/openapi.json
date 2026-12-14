@@ -747,6 +747,11 @@
             "type": "string"
           },
           "entryKind": {
+            "enum": [
+              "purchase",
+              "contractorPayment",
+              "revenue"
+            ],
             "type": "string"
           },
           "id": {
@@ -1122,6 +1127,11 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "purchase",
+              "contractorPayment",
+              "revenue"
+            ],
             "type": "string"
           },
           "number": {
@@ -1412,6 +1422,11 @@
             "type": "boolean"
           },
           "kind": {
+            "enum": [
+              "purchase",
+              "contractorPayment",
+              "revenue"
+            ],
             "type": "string"
           },
           "number": {
@@ -1424,6 +1439,13 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "draft",
+              "pendingApproval",
+              "approved",
+              "rejected",
+              "removed"
+            ],
             "type": "string"
           },
           "supplierName": {
@@ -1629,6 +1651,11 @@
                 "type": "string"
               },
               "kind": {
+                "enum": [
+                  "purchase",
+                  "contractorPayment",
+                  "revenue"
+                ],
                 "type": "string"
               },
               "movement": {
@@ -1651,6 +1678,13 @@
                 "type": "string"
               },
               "status": {
+                "enum": [
+                  "draft",
+                  "pendingApproval",
+                  "approved",
+                  "rejected",
+                  "removed"
+                ],
                 "type": "string"
               },
               "supplierId": {
@@ -1739,6 +1773,13 @@
             "type": "integer"
           },
           "status": {
+            "enum": [
+              "draft",
+              "pendingApproval",
+              "approved",
+              "rejected",
+              "removed"
+            ],
             "type": "string"
           }
         },
@@ -1774,6 +1815,13 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "draft",
+              "pendingApproval",
+              "approved",
+              "rejected",
+              "removed"
+            ],
             "type": "string"
           }
         },

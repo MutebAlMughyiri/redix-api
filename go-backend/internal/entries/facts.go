@@ -75,7 +75,7 @@ func sharedFactsOf(c changes.Change) (facts, error) {
 	}
 	for _, entry := range waiting {
 		account, moves := f.accountOf[entry.ID]
-		if moved := ledger.Signed(entry.Kind, entry.Amount); moves && moved < 0 && f.tableSeen(c.Access, c.ProjectID, entry.ID) {
+		if moved := entry.Kind.Signed(entry.Amount); moves && moved < 0 && f.tableSeen(c.Access, c.ProjectID, entry.ID) {
 			f.waitingOut[account] = f.waitingOut[account] - moved
 		}
 	}
@@ -218,7 +218,7 @@ func (f facts) accountWaitingOf(entry store.Entry) fixed.Number {
 		return 0
 	}
 	waiting := f.waitingOut[account]
-	if moved := ledger.Signed(entry.Kind, entry.Amount); entry.Status == ledger.Draft && moved < 0 {
+	if moved := entry.Kind.Signed(entry.Amount); entry.Status == ledger.Draft && moved < 0 {
 		return waiting - moved
 	}
 	return waiting
@@ -227,7 +227,7 @@ func (f facts) accountWaitingOf(entry store.Entry) fixed.Number {
 // accountShortByOf is how much more what waits to leave the entry's account takes than it holds, for an entry taking money out not yet decided;
 // nothing for any other (R5, R6, D4, D6).
 func (f facts) accountShortByOf(entry store.Entry) fixed.Number {
-	takesOut := ledger.Signed(entry.Kind, entry.Amount) < 0
+	takesOut := entry.Kind.Signed(entry.Amount) < 0
 	if _, moves := f.accountOf[entry.ID]; !moves || !takesOut || (entry.Status != ledger.Draft && entry.Status != ledger.PendingApproval) {
 		return 0
 	}
@@ -247,21 +247,21 @@ func (f facts) firstFile(entry store.Entry) store.EntryFilesOfRow {
 
 // Row is an entry on a list (EntryRowView), the app's and the web's.
 type Row struct {
-	ID                uuid.UUID    `json:"id"`
-	Number            int64        `json:"number"`
-	Kind              named        `json:"kind"`
-	Status            named        `json:"status"`
-	RejectionReason   string       `json:"rejectionReason"`
-	EntryDate         moment.Date  `json:"entryDate"`
-	Amount            fixed.Number `json:"amount"`
-	TableName         string       `json:"tableName"`
-	SupplierName      string       `json:"supplierName"`
-	AuthorName        string       `json:"authorName"`
-	IsMine            bool         `json:"isMine"`
-	Description       string       `json:"description"`
-	AccountName       string       `json:"accountName"`
-	PaymentMethodName string       `json:"paymentMethodName"`
-	AccountShortBy    fixed.Number `json:"accountShortBy"`
+	ID                uuid.UUID     `json:"id"`
+	Number            int64         `json:"number"`
+	Kind              ledger.Kind   `json:"kind"`
+	Status            ledger.Status `json:"status"`
+	RejectionReason   string        `json:"rejectionReason"`
+	EntryDate         moment.Date   `json:"entryDate"`
+	Amount            fixed.Number  `json:"amount"`
+	TableName         string        `json:"tableName"`
+	SupplierName      string        `json:"supplierName"`
+	AuthorName        string        `json:"authorName"`
+	IsMine            bool          `json:"isMine"`
+	Description       string        `json:"description"`
+	AccountName       string        `json:"accountName"`
+	PaymentMethodName string        `json:"paymentMethodName"`
+	AccountShortBy    fixed.Number  `json:"accountShortBy"`
 	// ChangeRefusal is the code a change of the entry by the caller would be refused with now (changeRefusal), empty while they may change it:
 	// whether Edit is offered and the reason under it when gray, the app's and the web's, decided here once (the owner, 24 Nov 2026, findings
 	// row 398).
@@ -286,7 +286,7 @@ type File struct {
 
 func (f facts) row(entry store.Entry, userID uuid.UUID) Row {
 	supplier := f.supplierOf(entry)
-	return Row{ID: entry.ID, Number: entry.Number, Kind: kindOf(entry.Kind), Status: statusOf(entry.Status), EntryDate: entry.EntryDate, EnteredAt: entry.CreatedAt, Amount: entry.Amount,
+	return Row{ID: entry.ID, Number: entry.Number, Kind: entry.Kind, Status: entry.Status, EntryDate: entry.EntryDate, EnteredAt: entry.CreatedAt, Amount: entry.Amount,
 		TableName: f.tableNameOf(entry), SupplierName: supplier.Name,
 		AuthorName: f.authors[entry.CreatedByUserID], IsMine: entry.CreatedByUserID == userID,
 		Description: entry.Description, AccountName: f.accounts[f.accountOf[entry.ID]], PaymentMethodName: f.paymentMethods[f.methodOf[entry.ID]],
@@ -297,7 +297,7 @@ func (f facts) row(entry store.Entry, userID uuid.UUID) Row {
 type Pending struct {
 	ID             uuid.UUID    `json:"id"`
 	Number         int64        `json:"number"`
-	Kind           named        `json:"kind"`
+	Kind           ledger.Kind  `json:"kind"`
 	EntryDate      moment.Date  `json:"entryDate"`
 	Amount         fixed.Number `json:"amount"`
 	TableName      string       `json:"tableName"`
@@ -315,7 +315,7 @@ type Pending struct {
 
 func (f facts) pending(entry store.Entry) Pending {
 	file := f.firstFile(entry)
-	view := Pending{ID: entry.ID, Number: entry.Number, Kind: kindOf(entry.Kind), EntryDate: entry.EntryDate, Amount: entry.Amount, TableName: f.tableNameOf(entry),
+	view := Pending{ID: entry.ID, Number: entry.Number, Kind: entry.Kind, EntryDate: entry.EntryDate, Amount: entry.Amount, TableName: f.tableNameOf(entry),
 		SupplierName: f.supplierOf(entry).Name, AccountName: f.accounts[f.accountOf[entry.ID]], Description: entry.Description,
 		ContentType: file.ContentType, FileName: file.FileName, AuthorName: f.authors[entry.CreatedByUserID],
 		AccountBalance: f.balances[f.accountOf[entry.ID]], AccountWaiting: f.accountWaitingOf(entry), AccountShortBy: f.accountShortByOf(entry)}
@@ -331,8 +331,8 @@ type entryView struct {
 		ID              uuid.UUID              `json:"id"`
 		ProjectID       uuid.UUID              `json:"projectId"`
 		Number          int64                  `json:"number"`
-		Kind            named                  `json:"kind"`
-		Status          named                  `json:"status"`
+		Kind            ledger.Kind            `json:"kind"`
+		Status          ledger.Status          `json:"status"`
 		EntryDate       moment.Date            `json:"entryDate"`
 		Amount          fixed.Number           `json:"amount"`
 		Movement        structure.MovementType `json:"movement"`
@@ -362,7 +362,7 @@ type fileView struct {
 
 func (f facts) view(entry store.Entry) entryView {
 	var view entryView
-	view.Entry.ID, view.Entry.ProjectID, view.Entry.Number, view.Entry.Kind, view.Entry.Status = entry.ID, entry.ProjectID, entry.Number, kindOf(entry.Kind), statusOf(entry.Status)
+	view.Entry.ID, view.Entry.ProjectID, view.Entry.Number, view.Entry.Kind, view.Entry.Status = entry.ID, entry.ProjectID, entry.Number, entry.Kind, entry.Status
 	view.Entry.EntryDate, view.Entry.Amount, view.Entry.Movement, view.Entry.Description = entry.EntryDate, entry.Amount, structure.MovementType(entry.Movement),
 		entry.Description
 	view.Entry.AccountID, view.Entry.PaymentMethodID, view.Entry.SupplierID = f.accountOf[entry.ID], f.methodOf[entry.ID], f.supplierIDs[entry.ID]
@@ -421,7 +421,7 @@ func (s search) keeps(row Row) bool {
 func Opens(day string) url.Values {
 	query := url.Values{"enteredFrom": {day}, "enteredTo": {day}}
 	for kind, name := range ledger.Kinds {
-		if ledger.IsExpense(int64(kind)) {
+		if ledger.Kind(kind).IsExpense() {
 			query.Add("kinds", name)
 		}
 	}

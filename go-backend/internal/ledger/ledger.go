@@ -10,19 +10,48 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
-// What an entry is (EntryKind).
+// Kind is what an entry is (EntryKind).
+type Kind int64
+
+// The kinds, in the order the database keeps them.
 const (
-	Purchase int64 = iota
+	Purchase Kind = iota
 	ContractorPayment
 	Revenue
 )
 
+// kinds is what each kind does: the role its own file takes (EntryKinds.FileRole) and the sign it moves its account's money by (EntryKinds.Signed).
+var kinds = [...]struct{ fileRole, sign int64 }{
+	Purchase:          {fileRole: 0, sign: -1},
+	ContractorPayment: {fileRole: 1, sign: -1},
+	Revenue:           {fileRole: 2, sign: 1},
+}
+
 // Kinds names the kinds as the API writes and reads them.
 var Kinds = web.Enum{"purchase", "contractorPayment", "revenue"}
 
-// Where an entry stands (EntryStatus).
+// Name is the kind's name, as the API writes it and the web's words key it.
+func (k Kind) Name() string { return Kinds[k] }
+
+// MarshalJSON writes the kind by its name.
+func (k Kind) MarshalJSON() ([]byte, error) { return Kinds.Write(int64(k)) }
+
+// FileRole is what an entry of the kind's own file is: an invoice, a receipt or another file (EntryKinds.FileRole).
+func (k Kind) FileRole() int64 { return kinds[k].fileRole }
+
+// IsExpense says whether an entry of the kind is an expense: a purchase or a contractor payment, every kind but revenue (BR-07).
+func (k Kind) IsExpense() bool { return kinds[k].sign < 0 }
+
+// Signed is amount as an entry of the kind moves its account: revenue brings money in, the rest take it out, and an amount below zero the other
+// way (EntryKinds.Signed, BR-10, redix-api #193 R36).
+func (k Kind) Signed(amount fixed.Number) fixed.Number { return amount * fixed.Number(kinds[k].sign) }
+
+// Status is where an entry stands (EntryStatus).
+type Status int64
+
+// The statuses, in the order the database keeps them.
 const (
-	Draft int64 = iota
+	Draft Status = iota
 	PendingApproval
 	Approved
 	Rejected
@@ -32,14 +61,8 @@ const (
 // Statuses names the statuses as the API writes and reads them.
 var Statuses = web.Enum{"draft", "pendingApproval", "approved", "rejected", "removed"}
 
-// IsExpense says whether an entry of kind is an expense: a purchase or a contractor payment, every kind but revenue (BR-07).
-func IsExpense(kind int64) bool { return kind != Revenue }
+// Name is the status's name, as the API writes it: "pendingApproval"; the web shows the word keyed by it (redix-api #165).
+func (s Status) Name() string { return Statuses[s] }
 
-// Signed is an amount of kind as it moves its account: revenue brings money in, the rest take it out, and an amount below zero the other way
-// (EntryKinds.Signed, BR-10, redix-api #193 R36).
-func Signed(kind int64, amount fixed.Number) fixed.Number {
-	if kind == Revenue {
-		return amount
-	}
-	return -amount
-}
+// MarshalJSON writes the status by its name.
+func (s Status) MarshalJSON() ([]byte, error) { return Statuses.Write(int64(s)) }

@@ -10,7 +10,6 @@ import (
 	"context"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/google/uuid"
 )
@@ -41,7 +40,7 @@ func FiguresOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unsee
 	kinds, err := q.ApprovedTotalsByKind(ctx, store.ApprovedTotalsByKindParams{ProjectID: projectID, Unseen: unseen})
 	var figures Figures
 	for _, row := range kinds {
-		if ledger.IsExpense(row.Kind) {
+		if row.Kind.IsExpense() {
 			figures.Expenses += fixed.Number(row.Total)
 		} else {
 			figures.Revenue += fixed.Number(row.Total)

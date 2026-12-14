@@ -60,13 +60,13 @@ func (s Routes) attach(w http.ResponseWriter, r *http.Request, caller access.Cal
 		if onAnother {
 			return changes.Refuse(http.StatusConflict, "invoiceAlreadyAttached")
 		}
-		role := fileRole(entry.Kind)
+		role := entry.Kind.FileRole()
 		return addDetail(c, "EntryAttachments", entry.ID, map[string]any{"AttachmentId": typed.AttachmentID, "Role": role},
 			func() error {
 				return c.Q.AddEntryFile(c.Ctx, store.AddEntryFileParams{EntryID: entry.ID, AttachmentID: typed.AttachmentID, Role: role})
 			})
 	})
 	if attached {
-		web.JSON(w, r, http.StatusOK, statusView{ID: entry.ID, Number: entry.Number, Status: statusOf(entry.Status)})
+		web.JSON(w, r, http.StatusOK, statusView{ID: entry.ID, Number: entry.Number, Status: entry.Status})
 	}
 }

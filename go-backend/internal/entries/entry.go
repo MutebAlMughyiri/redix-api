@@ -12,7 +12,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -45,21 +44,6 @@ func (n named) Name() string {
 		return ""
 	}
 	return n.enum[n.value]
-}
-
-func kindOf(value int64) named   { return named{value, ledger.Kinds} }
-func statusOf(value int64) named { return named{value, ledger.Statuses} }
-
-// fileRole is what an entry of kind's own file is (EntryKinds.FileRole).
-func fileRole(kind int64) int64 {
-	switch kind {
-	case ledger.Purchase:
-		return 0
-	case ledger.ContractorPayment:
-		return 1
-	default:
-		return 2
-	}
 }
 
 // DescriptionMaxLength is the longest description an entry keeps (Entry.DescriptionMaxLength): the API's check, and the number the web's field

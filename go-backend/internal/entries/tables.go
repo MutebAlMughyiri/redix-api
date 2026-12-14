@@ -23,7 +23,7 @@ type table struct {
 }
 
 // entryKind is the kind an entry of the table is: a payment in a contract, and in a named table the kind its item's side gives.
-func (t table) entryKind() int64 {
+func (t table) entryKind() ledger.Kind {
 	switch {
 	case t.Kind == structure.ContractTable:
 		return ledger.ContractorPayment
@@ -59,15 +59,15 @@ func addDetail(c changes.Change, table string, entryID uuid.UUID, values map[str
 
 // recordedView is a recorded entry, as the API kept it (RecordedEntryView): what recording it answers, and sending it again (redix-api #76 row 486).
 type recordedView struct {
-	ID     uuid.UUID    `json:"id"`
-	Number int64        `json:"number"`
-	Status named        `json:"status"`
-	Amount fixed.Number `json:"amount"`
+	ID     uuid.UUID     `json:"id"`
+	Number int64         `json:"number"`
+	Status ledger.Status `json:"status"`
+	Amount fixed.Number  `json:"amount"`
 }
 
 // recordedViewOf is entry as recordedView answers it.
 func recordedViewOf(entry store.Entry) recordedView {
-	return recordedView{ID: entry.ID, Number: entry.Number, Status: statusOf(entry.Status), Amount: entry.Amount}
+	return recordedView{ID: entry.ID, Number: entry.Number, Status: entry.Status, Amount: entry.Amount}
 }
 
 // paymentView is a recorded contractor payment and what its contract stands at with it (ContractorPaymentView, BR-04).

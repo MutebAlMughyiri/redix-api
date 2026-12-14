@@ -5,6 +5,7 @@
 package store
 
 import (
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/google/uuid"
@@ -103,8 +104,8 @@ type EmailCode struct {
 type Entry struct {
 	ID              uuid.UUID
 	ProjectID       uuid.UUID
-	Kind            int64
-	Status          int64
+	Kind            ledger.Kind
+	Status          ledger.Status
 	EntryDate       moment.Date
 	Amount          fixed.Number
 	Description     string

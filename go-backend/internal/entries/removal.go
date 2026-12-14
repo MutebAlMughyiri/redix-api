@@ -84,7 +84,7 @@ func Delete(c changes.Change, entry store.Entry) error {
 }
 
 // setStatus moves entry to status with its line of action.
-func setStatus(c changes.Change, entry store.Entry, status int64, action history.Action) error {
+func setStatus(c changes.Change, entry store.Entry, status ledger.Status, action history.Action) error {
 	after := entry
 	after.Status = status
 	if err := c.Q.SaveEntry(c.Ctx, store.SaveEntryParams(after)); err != nil {
