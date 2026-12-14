@@ -28,7 +28,7 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | R3: a transfer's date checked in the API | 24 Nov 2026 | `invalidDate`, the app alone checked it before |
 | R4: one word for one check | 27 Nov 2026 | A rejection's reason answers `reasonRequired` when empty and `invalidReason` when too long, on an entry and a registered project as on a permission request; a form with no file answers `fileRequired` in place of a bare 400 |
 | D6: a figure that is no number answers its field's word | 27 Nov 2026 | An entry's amount, a transfer's, a count's balance `invalidAmount`; a contract's value, unit price and quantity their own: each request field carries a `refuse` tag, which `web.Read` answers when the field cannot be read |
-| D7: the hint of a method that pays from no account says `accountNotOffered` | 27 Nov 2026 | One check, one word, as #150 stores every failure by its code; `expenses.noAccountForMethod` goes (migration 00031) |
+| D7: the hint of a method that pays from no account says `accountNotOffered` | 27 Nov 2026 | One check, one word, as #150 stores every failure by its code; `expenses.noAccountForMethod` goes (the release 1 baseline (00074)) |
 | R6: the web reads Arabic digits | 27 Nov 2026 | `westernDigits` in `web/fields.go`, as the app reads them; the API keeps Western digits only |
 
 

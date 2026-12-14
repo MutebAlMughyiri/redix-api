@@ -100,7 +100,7 @@ The API's tests are in redix-api-automation, the web's in redix-web-automation (
 | A name has 1 to 100 characters, spaces around it trimmed; a table's may be empty | `naming.Named` | `ManageCategoriesAndItemsTest.aCategoryOrAnItemNeedsANameOfAtMost100CharactersAndATableMayHaveNone`, `ManageCategoriesAndItemsTest.noItemIsEverDeleted` |
 | Everyone with access reads; each change needs its own permission | `structure.Map` | `ManageCategoriesAndItemsTest.everyoneWithAccessReadsTheStructureAndOnlyFinanceChangesIt`, `ManageCategoriesAndItemsTest.aFinishedProjectRefusesEveryChangeAndStaysReadable`, `ManageCategoriesAndItemsTest.aChangeInOneProjectLeavesOtherProjectsAlone`, `ManageCategoriesAndItemsTest.aRouteOfOneProjectNeverReachesAnothersRows` |
 | A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes`, an endpoint filter | `ManageCategoriesAndItemsTest.everyoneWithAccessReadsTheStructureAndOnlyFinanceChangesIt`, `ManageCategoriesAndItemsTest.aFinishedProjectRefusesEveryChangeAndStaysReadable`, `ManageCategoriesAndItemsTest.aChangeInOneProjectLeavesOtherProjectsAlone`, `ManageCategoriesAndItemsTest.aRouteOfOneProjectNeverReachesAnothersRows` |
-| R28, R29, R30, R39, R41, R42: the upgrade kept every table and entry where it was, every issued figure and who sees what | `internal/db/migrations/00042_sheet_tables.sql` | Read, not run |
+| R28, R29, R30, R39, R41, R42: the upgrade kept every table and entry where it was, every issued figure and who sees what | `internal/db/migrations/00074_baseline.sql` | Read, not run |
 
 ## On the web: Items (redix-api #174, #196, #200)
 

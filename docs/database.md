@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`, 00001 to 00086, the last to change a table being 00086, the phones' push tokens and a setting's longer value, 14 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`: release 1's 74 steps as one baseline, 00074, then 00075 to 00088, the last to change a table being 00086, the phones' push tokens and a setting's longer value, 14 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -241,7 +241,7 @@ How a phone is reached (redix-api #53 R2, D7).
 
 ### Not a lookup table yet: Permission
 
-`project_permissions.permission` and `system_permissions.permission` store a permission by name, which a CHECK holds to the names below; `project_permissions` was rebuilt by migrations 00008, 00009 and 00060 when `SeeProjectHistory`, `ManageProjectFiles` and the 78 of redix-api #208 joined, and `system_permissions` by 00081 to hold the two server-wide ones alone, `ApproveProjects` and `ChangeVatRate` (redix-api #198), since SQLite cannot change a CHECK in place. In Go, `access.All` holds them, in the order a list of them is shown, a new one last. History keeps a permission given or taken by its name, as these columns do, so a line still reads after its permission is retired; migration 00076 rewrote the lines that kept a number, its place in `access.All` then (findings row 551). They have no lookup table, because redix-api #120 replaces them with a true/false column per permission. Their names:
+`project_permissions.permission` and `system_permissions.permission` store a permission by name, which a CHECK holds to the names below; `project_permissions` was rebuilt by the release 1 baseline (00074) when `SeeProjectHistory`, `ManageProjectFiles` and the 78 of redix-api #208 joined, and `system_permissions` by 00081 to hold the two server-wide ones alone, `ApproveProjects` and `ChangeVatRate` (redix-api #198), since SQLite cannot change a CHECK in place. In Go, `access.All` holds them, in the order a list of them is shown, a new one last. History keeps a permission given or taken by its name, as these columns do, so a line still reads after its permission is retired; migration 00076 rewrote the lines that kept a number, its place in `access.All` then (findings row 551). They have no lookup table, because redix-api #120 replaces them with a true/false column per permission. Their names:
 
 | Name | Meaning |
 | --- | --- |
@@ -528,7 +528,7 @@ The real-estate development projects.
 | rejection_reason | TEXT (at most 500) | not null |  |  |
 | description | TEXT (at most 2000) | not null |  |  |
 | last_entry_number | INTEGER | not null |  | The last «رقم القيد» the project gave, 0 before its first entry; moved up by one atomic update as an entry is first kept (redix-api #128, D3) |
-| location | TEXT (at most 2000) | not null |  | The real estate's location, one https map link; empty while it has none (redix-api #194, migration 00057) |
+| location | TEXT (at most 2000) | not null |  | The real estate's location, one https map link; empty while it has none (redix-api #194, the release 1 baseline (00074)) |
 
 Unique: the key only.
 
@@ -876,7 +876,7 @@ Other indexes: `created_by_user_id`; `project_id, name`; `status`.
 
 ### contracts
 
-What each project's contracts promise (FR-07): a table ticked «عقد» (redix-api #193 R24), whose name, item, place and columns its row of `item_tables` holds. It names no contractor, and a value of 0 is one with no value set yet (redix-api #197 R5, migration 00052).
+What each project's contracts promise (FR-07): a table ticked «عقد» (redix-api #193 R24), whose name, item, place and columns its row of `item_tables` holds. It names no contractor, and a value of 0 is one with no value set yet (redix-api #197 R5, the release 1 baseline (00074)).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |

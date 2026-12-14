@@ -50,7 +50,7 @@ Inside the write that makes its change, the endpoint records it with `changes.Ch
 | A sign-in is recorded with the user and the time | `auth.Sessions.SignIn` | `SignInWithACodeSentToTheEmailTest.theCodeSentToTheEmailOpensASessionWithA15MinuteAccessToken`, `SignInWithACodeSentToTheEmailTest.aSignInIsInTheHistoryWithTheUserAndTheTime` |
 | A sign-in by fingerprint or face is its own line (redix-api #190 R8) | `auth.Sessions.Renew` | `KeepAPhoneWithFingerprintOrFaceSignedInTest.turningBiometricsOnIsAnswered`, `KeepAPhoneWithFingerprintOrFaceSignedInTest.turningBiometricsOnAndOffIsInHistory`, `KeepAPhoneWithFingerprintOrFaceSignedInTest.aNewSignInStartsWithBiometricsOff` |
 | A record is built from the values the save changes | `accounts.custodianFields`, and each domain's `fields` | `AddPeopleToAProjectAndTickTheirPermissionsTest.addingAPersonKeepsTheEmailTheManagerTyped`, `ManageUsersTest.aManagerAddsAPersonHoldingWhatWasTickedWhoSignsInWithACodeAndSeesTheProject`, `ReadTheHistoryTest.myHistoryIsMyOwnLoginsLinesAlone` |
-| No record can be changed or deleted, through the API or any query (AC-21.1) | The triggers `history_is_append_only_update` and `history_is_append_only_delete`, in migration 00001 | `KeepTheHistoryTest.noRecordOfTheTrailCanBeChangedOrDeletedByAnyone` |
+| No record can be changed or deleted, through the API or any query (AC-21.1) | The triggers `history_is_append_only_update` and `history_is_append_only_delete`, in the release 1 baseline (00074) | `KeepTheHistoryTest.noRecordOfTheTrailCanBeChangedOrDeletedByAnyone` |
 
 ## Read by
 

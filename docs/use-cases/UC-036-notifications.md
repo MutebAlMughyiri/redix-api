@@ -28,7 +28,7 @@ Each notification is also pushed to its person's signed-in phones (below, redix-
 | Someone who left a project no longer sees it (BR-33) | `notifications.Map` | `TellPeopleWhatHappenedTest.someoneWhoLeftAProjectIsNoLongerToldOfIt` |
 | Nobody reads them without signing in | The fallback policy | `TellPeopleWhatHappenedTest.nobodyReadsThemWithoutSigningIn` |
 | A notification about an entry names it in a row of its own, and one about the project has none; the database refuses an entry that is not (findings row 214) | `entries.tell`, `notification_entries` | `TellPeopleWhatHappenedTest.theAdminsDecisionTellsTheManagerOfTheProject` |
-| A notification names a project the database knows (findings row 213) | The foreign key `notifications.project_id` → `projects.id`, `db/migrations/00001_schema.sql` | - |
+| A notification names a project the database knows (findings row 213) | The foreign key `notifications.project_id` → `projects.id`, `db/migrations/00074_baseline.sql` | - |
 
 ## Pushed to the phone (redix-api #53)
 

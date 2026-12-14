@@ -3,7 +3,7 @@
 # UC-073: Archive a project and retrieve it
 
 **What it is for:** keeping the whole project in one file and putting it back. «أرشفة المشروع» hands over every row of the project with its id and times, its History among them; «استرجاع المشروع» makes the project what such a file holds, after showing what will change.
-**Who uses it:** whoever holds `ArchiveProject` to archive and `RetrieveProject` to retrieve, which migration 00060 gave every holder of the retired `ManageProjectFiles` and whoever registers or starts a project holds (D2, redix-api #208 R3).
+**Who uses it:** whoever holds `ArchiveProject` to archive and `RetrieveProject` to retrieve, which the release 1 baseline (00074) gave every holder of the retired `ManageProjectFiles` and whoever registers or starts a project holds (D2, redix-api #208 R3).
 **Issue:** redix-api #130 "UC-073: Archive a project to one file, and retrieve it over the project"; it replaced #115 and #114, the export and import of settings. UC-073, since the app's UC-072 is the launcher's. The design: https://claude.ai/artifact/PriQGhLBP9V2437o8Fcu9n (private to the owner's Claude account).
 
 ## Endpoints
