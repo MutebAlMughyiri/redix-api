@@ -9,6 +9,7 @@ import (
 	"regexp"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
 // Where Google sends the person back: the web's own page, and the API's, for the app (redix-api #188 D7). Each is one of the Google client's
@@ -81,11 +82,7 @@ func (s site) appGoogleStart(w http.ResponseWriter, r *http.Request) {
 // session, or with none for the app to say it did not finish; the button is there for a browser that waits for a tap (D9).
 func (s site) appGoogleCallback(w http.ResponseWriter, r *http.Request) {
 	back := s.Google.Return(w, r, appCallback)
-	language := back.Carried.Get("language")
-	if language != "en" {
-		language = "ar"
-	}
-	p, err := s.pageIn(r, language)
+	p, err := s.pageIn(r, web.LanguageOf(back.Carried.Get("language")))
 	if err != nil {
 		failed(w)
 		return

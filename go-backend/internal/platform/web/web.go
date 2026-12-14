@@ -266,6 +266,18 @@ func Camel(name string) string {
 	return strings.ToLower(name[:1]) + name[1:]
 }
 
+// Languages are the languages REDIX speaks, Arabic first: the one a choice naming neither falls back to (redix-api #156).
+var Languages = []string{"ar", "en"}
+
+// LanguageOf is the language REDIX speaks that code names exactly, Arabic for any other: a Telegram user's language, a language carried through
+// Google's sign-in (redix-api #215 D9, #188).
+func LanguageOf(code string) string {
+	if slices.Contains(Languages, code) {
+		return code
+	}
+	return Languages[0]
+}
+
 // Language is the language the caller asked for, as RequestLocalization chose it: "en" when English comes first among Accept-Language's first three
 // tags by preference, "ar" otherwise - Arabic is the default.
 func Language(r *http.Request) string {
@@ -286,11 +298,11 @@ func Language(r *http.Request) string {
 	}
 	slices.SortStableFunc(tags, func(a, b tag) int { return cmp.Compare(b.quality, a.quality) })
 	for _, asked := range tags[:min(3, len(tags))] {
-		for _, language := range []string{"ar", "en"} {
+		for _, language := range Languages {
 			if asked.name == language || strings.HasPrefix(asked.name, language+"-") {
 				return language
 			}
 		}
 	}
-	return "ar"
+	return Languages[0]
 }

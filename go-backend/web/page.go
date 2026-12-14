@@ -89,7 +89,7 @@ const languageCookie = "redix_language"
 
 // languageOf is the language r asks in: the one its person chose, else the browser's, Arabic for any but English (web.Language).
 func languageOf(r *http.Request) string {
-	if chosen, err := r.Cookie(languageCookie); err == nil && (chosen.Value == "ar" || chosen.Value == "en") {
+	if chosen, err := r.Cookie(languageCookie); err == nil && slices.Contains(web.Languages, chosen.Value) {
 		return chosen.Value
 	}
 	return web.Language(r)

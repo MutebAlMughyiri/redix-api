@@ -41,12 +41,14 @@ var requestStatuses = web.Enum{"waiting", "approved", "rejected"}
 // MarshalJSON writes the request's status by its name.
 func (s requestStatus) MarshalJSON() ([]byte, error) { return requestStatuses.Write(int64(s)) }
 
-// action is what History says was done to a request closed as s: approved or rejected.
-func (s requestStatus) action() history.Action {
-	if s == rejected {
-		return history.Reject
-	}
-	return history.Approve
+// closings is what closing a request as each status writes (redix-api #156): History's action, and the notice its asker is told, of a permission
+// request (redix-api #112) and of a join request (redix-api #202).
+var closings = [...]struct {
+	action           history.Action
+	permission, join notifications.Kind
+}{
+	approved: {history.Approve, notifications.PermissionRequestApproved, notifications.JoinRequestApproved},
+	rejected: {history.Reject, notifications.PermissionRequestRejected, notifications.JoinRequestRejected},
 }
 
 // RequestView is a request as the app and the web show it: the person who asked, the permissions given and taken, the reason, the time, and where it stands.
@@ -332,14 +334,10 @@ func decide(c changes.Change, requestID uuid.UUID, status requestStatus, reason 
 	if err := c.Q.DecidePermissionRequest(c.Ctx, store.DecidePermissionRequestParams{ID: row.ID, Status: decided.Status, RejectionReason: reason}); err != nil {
 		return err
 	}
-	if err := record(c, status.action(), history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row), After: requestFields(decided)}); err != nil {
+	if err := record(c, closings[status].action, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row), After: requestFields(decided)}); err != nil {
 		return err
 	}
-	kind := notifications.PermissionRequestApproved
-	if status == rejected {
-		kind = notifications.PermissionRequestRejected
-	}
-	return notifications.Tell(c.Ctx, c.Q, row.UserID, c.ProjectID, kind, c.Now)
+	return notifications.Tell(c.Ctx, c.Q, row.UserID, c.ProjectID, closings[status].permission, c.Now)
 }
 
 // permissionsNamed is the project permissions that names lists, each once, when every one is one of them, but ReadProject, and fits; otherwise the

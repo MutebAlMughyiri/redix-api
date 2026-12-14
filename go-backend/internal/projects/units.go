@@ -5,6 +5,7 @@ package projects
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -39,8 +40,8 @@ func AddUnit(c changes.Change, name string) error {
 // (redix-api #175). Refused as changeProject refuses; NotFound for a unit it does not have, invalidName (400) or unitNameTaken (409).
 func RenameUnit(c changes.Change, unitID uuid.UUID, name string) error {
 	return changeProject(c, history.Update, func(project projectChangeContext) error {
-		unit := project.unit(unitID)
-		if unit == nil {
+		at := project.unitAt(unitID)
+		if at < 0 {
 			return changes.NotFound
 		}
 		named, ok := naming.Named(name)
@@ -50,7 +51,7 @@ func RenameUnit(c changes.Change, unitID uuid.UUID, name string) error {
 		case project.unitNamed(named, unitID):
 			return changes.Refuse(http.StatusConflict, unitNameTaken)
 		}
-		unit.Name = named
+		(*project.units)[at].Name = named
 		return nil
 	})
 }
@@ -59,34 +60,21 @@ func RenameUnit(c changes.Change, unitID uuid.UUID, name string) error {
 // (redix-api #175). Refused as changeProject refuses; NotFound for a unit it does not have.
 func DeleteUnit(c changes.Change, unitID uuid.UUID) error {
 	return changeProject(c, history.Delete, func(project projectChangeContext) error {
-		if project.unit(unitID) == nil {
+		at := project.unitAt(unitID)
+		if at < 0 {
 			return changes.NotFound
 		}
-		var kept []store.Unit
-		for _, unit := range *project.units {
-			if unit.ID != unitID {
-				kept = append(kept, unit)
-			}
-		}
-		*project.units = kept
+		*project.units = slices.Delete(*project.units, at, at+1)
 		return nil
 	})
 }
 
-func (c projectChangeContext) unit(id uuid.UUID) *store.Unit {
-	for i := range *c.units {
-		if (*c.units)[i].ID == id {
-			return &(*c.units)[i]
-		}
-	}
-	return nil
+// unitAt is where id stands among the project's units, -1 for none.
+func (c projectChangeContext) unitAt(id uuid.UUID) int {
+	return slices.IndexFunc(*c.units, func(unit store.Unit) bool { return unit.ID == id })
 }
 
+// unitNamed says whether a unit but other is called name.
 func (c projectChangeContext) unitNamed(name string, other uuid.UUID) bool {
-	for _, unit := range *c.units {
-		if unit.Name == name && unit.ID != other {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(*c.units, func(unit store.Unit) bool { return unit.Name == name && unit.ID != other })
 }

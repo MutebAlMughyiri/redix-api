@@ -26,24 +26,18 @@ import (
 // minusCounted refuses a minus column unticked with nothing in its place, or removed, while entries count it (findings row 517 R10).
 const minusCounted = "minusCounted"
 
-// shownIn is the columns t ticks, of which only a contract's table says inside or outside the contract (G19).
+// shownIn is the columns t ticks but what its kind never shows: only a contract's table says inside or outside the contract (G19).
 func shownIn(columns structure.Columns, t structure.Table) []structure.Column {
-	if t.Kind == structure.ContractTable {
-		return columns[t.ID]
-	}
-	return without(columns[t.ID], structure.Agreement)
+	return without(columns[t.ID], t.Kind.NotShown()...)
 }
 
-// askedIn is the columns of shownIn an entry is asked: all but a contract payment's supplier, which it never carries (redix-api #197 D1).
+// askedIn is the columns t ticks but what its kind never asks: a contract payment's supplier as well (redix-api #197 D1).
 func askedIn(columns structure.Columns, t structure.Table) []structure.Column {
-	if t.Kind == structure.ContractTable {
-		return without(shownIn(columns, t), structure.Supplier)
-	}
-	return shownIn(columns, t)
+	return without(columns[t.ID], t.Kind.NotAsked()...)
 }
 
-func without(columns []structure.Column, what structure.Holds) []structure.Column {
-	return slices.DeleteFunc(slices.Clone(columns), func(column structure.Column) bool { return column.Holds == what })
+func without(columns []structure.Column, left ...structure.Holds) []structure.Column {
+	return slices.DeleteFunc(slices.Clone(columns), func(column structure.Column) bool { return slices.Contains(left, column.Holds) })
 }
 
 // EditTable makes tableID of itemID as typed, as contracts.EditTable does, and takes off its entries the value of every column unticked, each with

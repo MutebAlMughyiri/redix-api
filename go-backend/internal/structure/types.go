@@ -72,6 +72,19 @@ func (k *TableKind) UnmarshalJSON(data []byte) error {
 	return err
 }
 
+// leftOut is what each kind of table leaves out of an entry: of what the entry shows, inside or outside the contract, which only a contract's
+// table says (G19); of what it is asked, also the supplier a contract's payment never carries (redix-api #197 D1).
+var leftOut = [...]struct{ shown, asked []Holds }{
+	NamedTable:    {shown: []Holds{Agreement}, asked: []Holds{Agreement}},
+	ContractTable: {asked: []Holds{Supplier}},
+}
+
+// NotShown is what an entry in a table of the kind never shows, whatever the table ticks.
+func (k TableKind) NotShown() []Holds { return leftOut[k].shown }
+
+// NotAsked is what an entry in a table of the kind is never asked, whatever the table ticks.
+func (k TableKind) NotAsked() []Holds { return leftOut[k].asked }
+
 // Holds is what a column holds (redix-api #193): values of its own, the entry's date or amount, or another fact of the entry. Everything about an
 // entry asks which column holds it, never what the column is called.
 type Holds int64

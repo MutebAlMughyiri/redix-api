@@ -19,13 +19,15 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
 // Telegram carries sign-in codes through the instance's own bot, free (redix-api #215 R1, R6, D1): it reads the bot's messages by long polling,
 // which needs no open port (D5), links the chat of whoever shares their own number to the account holding it (R14) and answers with a code at
-// once (findings row 565), and sends that chat its codes. Telegram hands a bot's messages to one reader, so one instance at a time holds the bot's token (R20, G7).
+// once (findings row 565), and sends that chat its codes. Telegram hands a bot's messages to one reader, so one instance at a time holds the
+// bot's token (R20, G7).
 type Telegram struct {
 	token, bot, address string
 	database            db.DB
@@ -103,11 +105,7 @@ type telegramMessage struct {
 // answer answers one message in its sender's Telegram language, English for en and Arabic for any other (D9), with what replyTo says: with
 // Telegram's own «شارك رقمي» button until a number is linked, and without it once one is.
 func (t Telegram) answer(ctx context.Context, message telegramMessage) {
-	language := "ar"
-	if message.From.LanguageCode == "en" {
-		language = "en"
-	}
-	words, err := translations.Words(ctx, t.database.Queries(), language)
+	words, err := translations.Words(ctx, t.database.Queries(), web.LanguageOf(message.From.LanguageCode))
 	if err != nil {
 		t.log.Error("a Telegram message was not answered", "error", err)
 		return

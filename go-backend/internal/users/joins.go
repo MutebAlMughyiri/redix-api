@@ -282,12 +282,8 @@ func closeJoin(c changes.Change, row store.JoinRequest, status requestStatus, re
 	if err := c.Q.DecideJoinRequest(c.Ctx, store.DecideJoinRequestParams{ID: row.ID, Status: closed.Status, RejectionReason: reason}); err != nil {
 		return err
 	}
-	if err := record(c, status.action(), history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row), After: joinFields(closed)}); err != nil {
+	if err := record(c, closings[status].action, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row), After: joinFields(closed)}); err != nil {
 		return err
 	}
-	kind := notifications.JoinRequestApproved
-	if status == rejected {
-		kind = notifications.JoinRequestRejected
-	}
-	return notifications.Tell(c.Ctx, c.Q, row.UserID, row.ProjectID, kind, c.Now)
+	return notifications.Tell(c.Ctx, c.Q, row.UserID, row.ProjectID, closings[status].join, c.Now)
 }

@@ -5,7 +5,10 @@ package web
 
 import (
 	"net/http"
+	"slices"
 	"strings"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
 // phoneCookie keeps a phone's choice of the web over the app (redix-api #176 R7).
@@ -118,7 +121,7 @@ func (s site) keepView(w http.ResponseWriter, r *http.Request) {
 // changes, so the whole page is drawn again, once.
 func (s site) chooseLanguage(w http.ResponseWriter, r *http.Request) {
 	language := r.PathValue("language")
-	if language != "ar" && language != "en" {
+	if !slices.Contains(web.Languages, language) {
 		http.NotFound(w, r)
 		return
 	}
