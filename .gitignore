@@ -1,6 +1,8 @@
 # The IDEs' own files; the backend's own ignores are in go-backend/.gitignore.
 .idea/*
 !.idea/copyright/
+# The inspection profile every sweep runs with, every inspection on as GoLand ships it: one switched off is a diff (redix-api #158).
+!.idea/inspectionProfiles/
 # The qa database as GoLand's data source, and SQLite as the SQL dialect, on every machine; dataSources.local.xml stays each person's own.
 !.idea/dataSources.xml
 !.idea/sqldialects.xml

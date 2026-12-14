@@ -113,8 +113,10 @@ Every run, the first or a new version, from go-backend in Git Bash (`make build`
 Each instance runs its own copy of the program, `/usr/local/lib/redix/<instance>/redix-server`: naming `dev` brings dev alone to this version,
 while qa and prod keep theirs; naming none brings all three.
 
-Before a version goes to prod, GoLand's Inspect Code runs over the whole project and every finding is fixed (redix-api #125 R6, the owner,
-9 Dec 2026): CI gates typos, gofmt, go vet and staticcheck on every push, and the IDE's own inspections are this sweep.
+Before a version goes to prod, GoLand's inspections run headless over the whole repo with the committed profile (redix-api #125 R6, #158):
+`"<GoLand>\bin\inspect.bat" <repo> <repo>\.idea\inspectionProfiles\Project_Default.xml <out> -v0`, GoLand closed. Each inspection's file in
+`<out>` is counted and compared with its kept count in docs/decisions.md; one above it is fixed before the version, or shown to the owner with
+its evidence. CI gates typos, gofmt, go vet, staticcheck and the store sqlc makes on every push; the IDE's own inspections are this sweep.
 
 It ends by listing the services, each instance's certificate and whether Resend's API is reached, and prints the DNS records the names and
 the mail need. It sends no request to the API.
