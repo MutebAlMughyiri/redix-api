@@ -5752,6 +5752,16 @@ func (q *Queries) UnitsOf(ctx context.Context, projectID uuid.UUID) ([]Unit, err
 	return items, nil
 }
 
+const unlinkTelegram = `-- name: UnlinkTelegram :exec
+UPDATE users SET telegram_chat = 0 WHERE telegram_chat = ?1 AND telegram_chat <> 0
+`
+
+// The Telegram chat its holder asked, by /stop, to receive nothing more from REDIX (findings row 566).
+func (q *Queries) UnlinkTelegram(ctx context.Context, chat int64) error {
+	_, err := q.exec(ctx, q.unlinkTelegramStmt, unlinkTelegram, chat)
+	return err
+}
+
 const unseenTables = `-- name: UnseenTables :many
 SELECT project_id, table_id FROM unseen_tables WHERE user_id = ?1
 `

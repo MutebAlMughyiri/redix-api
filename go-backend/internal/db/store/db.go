@@ -714,6 +714,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.unitsOfStmt, err = db.PrepareContext(ctx, unitsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query UnitsOf: %w", err)
 	}
+	if q.unlinkTelegramStmt, err = db.PrepareContext(ctx, unlinkTelegram); err != nil {
+		return nil, fmt.Errorf("error preparing query UnlinkTelegram: %w", err)
+	}
 	if q.unseenTablesStmt, err = db.PrepareContext(ctx, unseenTables); err != nil {
 		return nil, fmt.Errorf("error preparing query UnseenTables: %w", err)
 	}
@@ -1923,6 +1926,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing unitsOfStmt: %w", cerr)
 		}
 	}
+	if q.unlinkTelegramStmt != nil {
+		if cerr := q.unlinkTelegramStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing unlinkTelegramStmt: %w", cerr)
+		}
+	}
 	if q.unseenTablesStmt != nil {
 		if cerr := q.unseenTablesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing unseenTablesStmt: %w", cerr)
@@ -2282,6 +2290,7 @@ type Queries struct {
 	tickTableStmt                       *sql.Stmt
 	transfersOfStmt                     *sql.Stmt
 	unitsOfStmt                         *sql.Stmt
+	unlinkTelegramStmt                  *sql.Stmt
 	unseenTablesStmt                    *sql.Stmt
 	untickTableStmt                     *sql.Stmt
 	untickedTableOfStmt                 *sql.Stmt
@@ -2536,6 +2545,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		tickTableStmt:                       q.tickTableStmt,
 		transfersOfStmt:                     q.transfersOfStmt,
 		unitsOfStmt:                         q.unitsOfStmt,
+		unlinkTelegramStmt:                  q.unlinkTelegramStmt,
 		unseenTablesStmt:                    q.unseenTablesStmt,
 		untickTableStmt:                     q.untickTableStmt,
 		untickedTableOfStmt:                 q.untickedTableOfStmt,

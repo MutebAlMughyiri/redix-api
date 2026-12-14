@@ -84,7 +84,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	if err := auth.SeedAdmin(ctx, database, settings.AdminEmail, moment.Of(now.Now())); err != nil {
 		return err
 	}
-	telegram := auth.NewTelegram(settings.TelegramToken, settings.TelegramBot, settings.TelegramURL, database, logger)
+	telegram := auth.NewTelegram(settings.TelegramToken, settings.TelegramBot, settings.TelegramURL, database, now, logger)
 	if telegram.Ready() {
 		go telegram.Listen(ctx)
 	}

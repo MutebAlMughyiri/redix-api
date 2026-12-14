@@ -65,6 +65,10 @@ SELECT * FROM users WHERE email = sqlc.arg(email);
 -- The user whose mobile this is (redix-api #190 R16); an empty mobile names nobody.
 SELECT * FROM users WHERE mobile = sqlc.arg(mobile) AND mobile <> '';
 
+-- name: UnlinkTelegram :exec
+-- The Telegram chat its holder asked, by /stop, to receive nothing more from REDIX (findings row 566).
+UPDATE users SET telegram_chat = 0 WHERE telegram_chat = sqlc.arg(chat) AND telegram_chat <> 0;
+
 -- name: LinkTelegram :execrows
 -- The Telegram chat whose holder shared their own number, linked to the account holding it (redix-api #215 R14); none holds it, nothing changes.
 UPDATE users SET telegram_chat = sqlc.arg(chat) WHERE mobile = sqlc.arg(mobile) AND mobile <> '';

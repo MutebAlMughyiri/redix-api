@@ -142,7 +142,7 @@ func (c Codes) Ask(ctx context.Context, typed string) (Asked, error) {
 		if users.IsMobile(login) && c.telegram.Ready() {
 			asked = Asked{chat: account.TelegramChat}
 		}
-		asked.code, err = c.make(ctx, q, account.Email, moment.Of(c.clock.Now()))
+		asked.code, err = makeCode(ctx, q, account.Email, moment.Of(c.clock.Now()))
 		return err
 	})
 	return asked, err
@@ -264,9 +264,9 @@ func accountOf(ctx context.Context, read *store.Queries, login string) (store.Us
 	return account, err
 }
 
-// make keeps a new code of CodeDigits digits for address, asked at askedAt, and is the code; only its hash is kept. The codes asked more than a day
-// ago, long expired, go.
-func (c Codes) make(ctx context.Context, q *store.Queries, address string, askedAt moment.Moment) (string, error) {
+// makeCode keeps a new code of CodeDigits digits for address, asked at askedAt, and is the code; only its hash is kept. The codes asked more than a
+// day ago, long expired, go. The one maker of a code, asked for or answering a number linked on Telegram (findings row 565).
+func makeCode(ctx context.Context, q *store.Queries, address string, askedAt moment.Moment) (string, error) {
 	number, err := rand.Int(rand.Reader, big.NewInt(int64(math.Pow10(CodeDigits))))
 	if err != nil {
 		return "", err

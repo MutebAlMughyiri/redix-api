@@ -6,6 +6,7 @@ package auth
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -16,16 +17,19 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
 // Telegram carries sign-in codes through the instance's own bot, free (redix-api #215 R1, R6, D1): it reads the bot's messages by long polling,
-// which needs no open port (D5), links the chat of whoever shares their own number to the account holding it (R14), and sends that chat its
-// codes. Telegram hands a bot's messages to one reader, so one instance at a time holds the bot's token (R20, G7).
+// which needs no open port (D5), links the chat of whoever shares their own number to the account holding it (R14) and answers with a code at
+// once (findings row 565), and sends that chat its codes. Telegram hands a bot's messages to one reader, so one instance at a time holds the bot's token (R20, G7).
 type Telegram struct {
 	token, bot, address string
 	database            db.DB
+	clock               clock.Clock
 	client              *http.Client
 	log                 *slog.Logger
 }
@@ -34,9 +38,9 @@ type Telegram struct {
 const pollSeconds = 50
 
 // NewTelegram is the bot the instance's settings name, Telegram__Token and Telegram__Bot, reached at address, Telegram__Url, which the PC's dev
-// points at a stand-in (D10); a failed call is logged to log.
-func NewTelegram(token, bot, address string, database db.DB, log *slog.Logger) Telegram {
-	return Telegram{token: token, bot: bot, address: address, database: database,
+// points at a stand-in (D10); the codes it answers with are asked at clock's time, and a failed call is logged to log.
+func NewTelegram(token, bot, address string, database db.DB, clock clock.Clock, log *slog.Logger) Telegram {
+	return Telegram{token: token, bot: bot, address: address, database: database, clock: clock,
 		client: &http.Client{Timeout: (pollSeconds + 10) * time.Second}, log: log}
 }
 
@@ -79,8 +83,10 @@ type telegramUpdate struct {
 	Message telegramMessage `json:"message"`
 }
 
-// telegramMessage is what the bot reads of a message: who sent it, in which language, from which chat, and the contact it shares, if any.
+// telegramMessage is what the bot reads of a message: who sent it, in which language, from which chat, its text, and the contact it shares, if
+// any.
 type telegramMessage struct {
+	Text string `json:"text"`
 	From struct {
 		ID           int64  `json:"id"`
 		LanguageCode string `json:"language_code"`
@@ -94,7 +100,7 @@ type telegramMessage struct {
 	} `json:"contact"`
 }
 
-// answer answers one message in its sender's Telegram language, English for en and Arabic for any other (D9), with the word replyTo chooses: with
+// answer answers one message in its sender's Telegram language, English for en and Arabic for any other (D9), with what replyTo says: with
 // Telegram's own «شارك رقمي» button until a number is linked, and without it once one is.
 func (t Telegram) answer(ctx context.Context, message telegramMessage) {
 	language := "ar"
@@ -106,43 +112,55 @@ func (t Telegram) answer(ctx context.Context, message telegramMessage) {
 		t.log.Error("a Telegram message was not answered", "error", err)
 		return
 	}
-	key, err := t.replyTo(ctx, message)
+	text, linked, err := t.replyTo(ctx, message, words)
 	if err != nil {
 		t.log.Error("a Telegram message was not answered", "error", err)
 		return
 	}
 	buttons := any(map[string]any{"keyboard": [][]map[string]any{{{"text": words["telegram.shareNumber"], "request_contact": true}}},
 		"resize_keyboard": true})
-	if key == "telegram.linked" {
+	if linked {
 		buttons = map[string]bool{"remove_keyboard": true}
 	}
-	t.send(ctx, message.Chat.ID, words[key], buttons)
+	t.send(ctx, message.Chat.ID, text, buttons)
 }
 
-// replyTo is the word that answers message (R14, D7): a contact its sender shares as their own links their chat to the account holding that number,
-// telegram.linked, or signIn.noAccountForNumber when none holds it; someone else's contact links nothing, telegram.shareYourOwn; anything else,
-// /start among it, asks for the number, telegram.start.
-func (t Telegram) replyTo(ctx context.Context, message telegramMessage) (string, error) {
+// replyTo is the text that answers message in words, and whether it linked a number (R14, D7): a contact its sender shares as their own links their
+// chat to the account holding that number and is answered with a new sign-in code, signIn.codeMessage, so they need not go back and ask for one
+// (findings row 565, the owner, 14 Dec 2026), or signIn.noAccountForNumber when none holds it; someone else's contact links nothing,
+// telegram.shareYourOwn; /stop unlinks the chat, telegram.stopped, as Telegram's terms ask consent to be revocable (findings row 566); anything
+// else, /start among it, asks for the number and says what it is kept for, telegram.start.
+func (t Telegram) replyTo(ctx context.Context, message telegramMessage, words map[string]string) (string, bool, error) {
 	contact := message.Contact
+	if strings.TrimSpace(message.Text) == "/stop" {
+		return words["telegram.stopped"], false, t.database.InTx(ctx, func(q *store.Queries) error { return q.UnlinkTelegram(ctx, message.Chat.ID) })
+	}
 	if contact.UserID == 0 {
-		return "telegram.start", nil
+		return words["telegram.start"], false, nil
 	}
 	if contact.UserID != message.From.ID {
-		return "telegram.shareYourOwn", nil
+		return words["telegram.shareYourOwn"], false, nil
 	}
-	var linked int64
+	code := ""
 	err := t.database.InTx(ctx, func(q *store.Queries) error {
-		var err error
-		linked, err = q.LinkTelegram(ctx, store.LinkTelegramParams{Chat: message.Chat.ID, Mobile: internationalMobile(contact.PhoneNumber)})
+		mobile := internationalMobile(contact.PhoneNumber)
+		account, err := q.UserWithMobile(ctx, mobile)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := q.LinkTelegram(ctx, store.LinkTelegramParams{Chat: message.Chat.ID, Mobile: mobile}); err != nil {
+			return err
+		}
+		code, err = makeCode(ctx, q, account.Email, moment.Of(t.clock.Now()))
 		return err
 	})
-	if err != nil {
-		return "", err
+	if err != nil || code == "" {
+		return words["signIn.noAccountForNumber"], false, err
 	}
-	if linked == 0 {
-		return "signIn.noAccountForNumber", nil
-	}
-	return "telegram.linked", nil
+	return translations.Fill(words["signIn.codeMessage"], code), true, nil
 }
 
 // sendCode sends code to chat in language, as signIn.codeMessage (R1, R8); nothing to no chat, as a number with no Telegram linked yet has (G1).
