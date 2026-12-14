@@ -4,16 +4,19 @@
 package notifications
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"log/slog"
+	"maps"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/email"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/push"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
@@ -22,31 +25,50 @@ import (
 
 // Courier carries each notification beyond the bell once the change that told it has committed (redix-api #124 R1, R11, #53 R10): one goroutine,
 // woken after every commit, reading the notifications after its cursor, so a refused change sends nothing and no request waits on a mail
-// provider or a push service (#124 G8, #53 G3). It mails each to its person's address and pushes each to their signed-in phones (#53 D2, #124 D8).
+// provider or a push service (#124 G8, #53 G3). It mails each to its person's address, pushes each to their signed-in phones, and writes the
+// welcome to their linked Telegram chat (#53 D2, #124 D8, #219 R6).
 type Courier struct {
-	database   db.DB
-	sender     email.Sender
-	notice     email.Kind
-	webAddress string
-	pushers    push.Senders
-	clock      clock.Clock
-	wake       chan struct{} // one slot: a wake while it works leaves one more pass
-	after      uuid.UUID     // the newest notification already passed; at start the newest there is, so a restart sends nothing older (#124 G4, #53 G1)
-	log        *slog.Logger
+	database db.DB
+	Channels
+	clock clock.Clock
+	wake  chan struct{} // one slot: a wake while it works leaves one more pass
+	after uuid.UUID     // the newest notification already passed; at start the newest there is, so a restart sends nothing older (#124 G4, #53 G1)
+	log   *slog.Logger
+}
+
+// Channels are what the courier carries a notification by, and the server's own links the welcome carries (redix-api #219 R10-R12): its web
+// address, which every link opens, and the app's page in each store, "" for a store not set.
+type Channels struct {
+	Sender     email.Sender
+	Mails      email.Mails
+	Pushers    push.Senders
+	Messenger  Messenger
+	WebAddress string
+	Stores     environment.Stores
+}
+
+// Messenger writes to a person's linked Telegram chat: text, and under it rows of buttons each opening its link. It sends nothing on an instance
+// that does not hold the bot (redix-api #219 R7).
+type Messenger interface {
+	Message(ctx context.Context, chat int64, text string, rows [][]Button) error
+}
+
+// Button is a button under a Telegram message: its words, and the link it opens.
+type Button struct {
+	Text, Link string
 }
 
 // notChosen is the choice EmailsAfter reads for a kind the person never chose: its default holds (D7).
 const notChosen = 2
 
-// NewCourier is the courier of database, mailing through sender as notice's template, its links on webAddress, and pushing through pushers to the
-// phones signed in at clock's time, from the newest notification on.
-func NewCourier(ctx context.Context, database db.DB, sender email.Sender, notice email.Kind, webAddress string, pushers push.Senders, clock clock.Clock, log *slog.Logger) (*Courier, error) {
+// NewCourier is the courier of database, carrying each notification by channels, pushing to the phones signed in at clock's time, from the newest
+// notification on.
+func NewCourier(ctx context.Context, database db.DB, channels Channels, clock clock.Clock, log *slog.Logger) (*Courier, error) {
 	newest, err := database.Queries().NewestNotification(ctx)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-	return &Courier{database: database, sender: sender, notice: notice, webAddress: webAddress, pushers: pushers, clock: clock, wake: make(chan struct{}, 1),
-		after: newest, log: log}, nil
+	return &Courier{database: database, Channels: channels, clock: clock, wake: make(chan struct{}, 1), after: newest, log: log}, nil
 }
 
 // Wake asks for one more pass; it is called after each commit, and it never waits.
@@ -69,8 +91,9 @@ func (c *Courier) Run(ctx context.Context) {
 	}
 }
 
-// deliver reads the notifications after the cursor up to the newest, its emails and its pushes alike, then sends them, the bell's words of each
-// in the language its reader chose: a person's emails in the one they last signed in with, a phone's pushes in its app's (#124 D4, #53 R12).
+// deliver reads the notifications after the cursor up to the newest, its emails, its pushes and its Telegram messages alike, then sends them,
+// the bell's words of each in the language its reader chose: a person's emails and messages in the one they last signed in with, a phone's
+// pushes in its app's (#124 D4, #53 R12, #219 R8).
 // A read that fails leaves the cursor, so the next pass reads them again; a send that fails is logged and not sent again, the bell keeping the row
 // (#124 G2, #53 G3).
 func (c *Courier) deliver(ctx context.Context) {
@@ -93,24 +116,35 @@ func (c *Courier) deliver(ctx context.Context) {
 		c.log.Error("the pushes waiting were not read", "error", err)
 		return
 	}
+	messages, err := read.TelegramAfter(ctx, store.TelegramAfterParams{After: c.after, UpTo: newest})
+	if err != nil {
+		c.log.Error("the Telegram messages waiting were not read", "error", err)
+		return
+	}
 	c.after = newest
 	said := map[string]map[string]string{}
-	textOf := func(kind Kind, language string) (string, error) {
+	wordsIn := func(language string) (map[string]string, error) {
 		words, known := said[language]
 		if !known {
 			var err error
 			if words, err = translations.Words(ctx, read, language); err != nil {
-				return "", err
+				return nil, err
 			}
 			said[language] = words
 		}
-		return words["notifications."+kind.Name()], nil
+		return words, nil
+	}
+	textOf := func(kind Kind, language string) (string, error) {
+		words, err := wordsIn(language)
+		return words["notifications."+kind.Name()], err
 	}
 	c.mail(ctx, emails, textOf)
 	c.push(ctx, pushes, textOf)
+	c.message(ctx, messages, wordsIn)
 }
 
-// mail sends each email row to its person when wanted says so, laid out by the notice template (#124 R5, D4).
+// mail sends each email row to its person when wanted says so, laid out by the notice template (#124 R5, D4); the welcome by its own, with the
+// server's links and the stores' badges (#219 R10).
 func (c *Courier) mail(ctx context.Context, rows []store.EmailsAfterRow, textOf func(Kind, string) (string, error)) {
 	for _, row := range rows {
 		kind := Kind(row.Kind)
@@ -119,13 +153,62 @@ func (c *Courier) mail(ctx context.Context, rows []store.EmailsAfterRow, textOf 
 		}
 		text, err := textOf(kind, row.Language)
 		if err == nil {
-			err = c.sender.Deliver(ctx, row.Email, c.notice.Template(row.Language), map[string]string{"TITLE": row.ProjectName, "TEXT": text,
-				"LINK": c.webAddress + "/notification/" + row.NotificationID.String() + "/open"})
+			variables := map[string]string{"TITLE": row.ProjectName, "TEXT": text, "LINK": c.linkOf(row.NotificationID)}
+			if kind == AddedToProject {
+				maps.Copy(variables, c.welcomeLinks())
+				err = c.Sender.Deliver(ctx, row.Email, c.Mails.Welcome.Template(row.Language), variables, email.StoreBadges(row.Language)...)
+			} else {
+				err = c.Sender.Deliver(ctx, row.Email, c.Mails.Notice.Template(row.Language), variables)
+			}
 		}
 		if err != nil {
 			c.log.Error("an email was not sent", "kind", kind.Name(), "error", err)
 		}
 	}
+}
+
+// linkOf is the address that opens the notification notificationID: on a computer the web at it, on a phone the page of the app's stores
+// (#124 D10, #176).
+func (c *Courier) linkOf(notificationID uuid.UUID) string {
+	return c.WebAddress + "/notification/" + notificationID.String() + "/open"
+}
+
+// welcomeLinks are the server's links the welcome email carries: its web address, and each store's page, the web address for a store not set,
+// since a template cannot leave its badge out (#219 R12, R13, G1).
+func (c *Courier) welcomeLinks() map[string]string {
+	return map[string]string{"WEB": c.WebAddress, "IPHONE": cmp.Or(c.Stores.AppStore, c.WebAddress), "ANDROID": cmp.Or(c.Stores.GooglePlay, c.WebAddress),
+		"HUAWEI": cmp.Or(c.Stores.AppGallery, c.WebAddress)}
+}
+
+// message writes each Telegram row of a kind that goes by Telegram to its person's chat in their language: the welcome naming its project, and
+// under it the web's button and a button for each store set; a store not set has none (#219 R2, R10, R13).
+func (c *Courier) message(ctx context.Context, rows []store.TelegramAfterRow, wordsIn func(string) (map[string]string, error)) {
+	for _, row := range rows {
+		kind := Kind(row.Kind)
+		if !kind.ByTelegram() {
+			continue
+		}
+		words, err := wordsIn(row.Language)
+		if err == nil {
+			text := translations.Fill(words["notifications.addedToProjectTelegram"], row.ProjectName) + "\n" + words["notifications.buttonsBelow"]
+			err = c.Messenger.Message(ctx, row.TelegramChat, text, [][]Button{{{words["notifications.openOnWeb"], c.linkOf(row.NotificationID)}}, c.appButtons(words)})
+		}
+		if err != nil {
+			c.log.Error("a Telegram message was not sent", "kind", kind.Name(), "error", err)
+		}
+	}
+}
+
+// appButtons are the welcome's buttons for the stores set, in the owner's order: the iPhone's, Android's and Huawei's (#219 R13).
+func (c *Courier) appButtons(words map[string]string) []Button {
+	var buttons []Button
+	for _, store := range []Button{{words["notifications.iphoneApp"], c.Stores.AppStore}, {words["notifications.androidApp"], c.Stores.GooglePlay},
+		{words["notifications.huaweiApp"], c.Stores.AppGallery}} {
+		if store.Link != "" {
+			buttons = append(buttons, store)
+		}
+	}
+	return buttons
 }
 
 // push sends each push row to its phone through the phone's service: the project's name as its title, the bell's words as its text, and the bell
@@ -144,7 +227,7 @@ func (c *Courier) push(ctx context.Context, rows []store.PushesAfterRow, textOf 
 			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)
 			continue
 		}
-		gone, err := c.pushers[row.Service].Send(ctx, row.Token, push.Message{Title: row.ProjectName, Text: text, Row: string(data)})
+		gone, err := c.Pushers[row.Service].Send(ctx, row.Token, push.Message{Title: row.ProjectName, Text: text, Row: string(data)})
 		if err != nil {
 			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)
 		}

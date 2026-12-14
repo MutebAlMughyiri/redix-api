@@ -17,6 +17,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -176,6 +177,23 @@ func (t Telegram) sendCode(ctx context.Context, chat int64, code, language strin
 }
 
 // send sends text to chat with buttons under it, logging a failure.
+// Message writes text to chat with rows of buttons under it, each opening its link, as the courier carries the welcome to a project
+// (notifications.Messenger, redix-api #219 R2); nothing on an instance that does not hold the bot (R7). The error is Telegram's answer.
+func (t Telegram) Message(ctx context.Context, chat int64, text string, rows [][]notifications.Button) error {
+	if !t.Ready() {
+		return nil
+	}
+	var keyboard [][]map[string]string
+	for _, row := range rows {
+		var line []map[string]string
+		for _, button := range row {
+			line = append(line, map[string]string{"text": button.Text, "url": button.Link})
+		}
+		keyboard = append(keyboard, line)
+	}
+	return t.call(ctx, "sendMessage", map[string]any{"chat_id": chat, "text": text, "reply_markup": map[string]any{"inline_keyboard": keyboard}}, nil)
+}
+
 func (t Telegram) send(ctx context.Context, chat int64, text string, buttons any) {
 	if err := t.call(ctx, "sendMessage", map[string]any{"chat_id": chat, "text": text, "reply_markup": buttons}, nil); err != nil {
 		t.log.Error("a Telegram message was not sent", "error", err)

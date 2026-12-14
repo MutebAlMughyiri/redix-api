@@ -204,7 +204,7 @@ An entry's «نوع الحركة», kept as chosen (redix-api #211 D8).
 | 9 | JoinRequestApproved | The person's request to join was approved, and they are in the project (redix-api #202). |
 | 10 | JoinRequestRejected | The person's request to join was refused; it names no project, the person never having been let in (redix-api #202 G6). |
 | 11 | DayWithdrawals | Withdrawals the person may see were entered in the project that day, told at the person's minute (redix-api #121). |
-| 12 | AddedToProject | The person was added to the project by New user, and is welcomed, by email too (redix-api #124). |
+| 12 | AddedToProject | The person was added to the project by New user, and is welcomed, by email too (redix-api #124) and on their linked Telegram (redix-api #219). |
 
 ### lk_permission_request_status
 

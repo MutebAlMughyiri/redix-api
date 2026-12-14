@@ -93,12 +93,14 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	sender := email.SenderOf(settings.ResendKey, settings.EmailFrom, settings.EmailFolder)
 	mails := email.Mails{SignIn: email.Kind{Arabic: settings.SignInTemplateArabic, English: settings.SignInTemplateEnglish},
 		Confirm: email.Kind{Arabic: settings.ConfirmTemplateArabic, English: settings.ConfirmTemplateEnglish},
-		Notice:  email.Kind{Arabic: settings.NoticeTemplateArabic, English: settings.NoticeTemplateEnglish}}
+		Notice:  email.Kind{Arabic: settings.NoticeTemplateArabic, English: settings.NoticeTemplateEnglish},
+		Welcome: email.Kind{Arabic: settings.WelcomeTemplateArabic, English: settings.WelcomeTemplateEnglish}}
 	pushers, err := push.SendersOf(settings.PushFirebaseKey, settings.PushHuaweiApp, settings.PushHuaweiSecret, settings.PushURL)
 	if err != nil {
 		return err
 	}
-	courier, err := notifications.NewCourier(ctx, database, sender, mails.Notice, settings.WebAddress(), pushers, now, logger)
+	courier, err := notifications.NewCourier(ctx, database, notifications.Channels{Sender: sender, Mails: mails, Pushers: pushers, Messenger: telegram,
+		WebAddress: settings.WebAddress(), Stores: settings.Stores}, now, logger)
 	if err != nil {
 		return err
 	}

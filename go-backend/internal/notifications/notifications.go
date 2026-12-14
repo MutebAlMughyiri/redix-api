@@ -134,6 +134,10 @@ func KindNamed(name string) (Kind, bool) {
 // name; every other kind waits for the person to turn it on (redix-api #124 R12, D7).
 func (k Kind) EmailsByDefault() bool { return k == AddedToProject || k == DayWithdrawals }
 
+// ByTelegram says whether k also goes to its person's linked Telegram chat: the welcome alone, which the owner asked for by name (redix-api #219
+// R2, R3).
+func (k Kind) ByTelegram() bool { return k == AddedToProject }
+
 // MarshalJSON writes the kind by its name.
 func (k Kind) MarshalJSON() ([]byte, error) { return kinds.Write(int64(k)) }
 

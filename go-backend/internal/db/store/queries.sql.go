@@ -5675,6 +5675,57 @@ func (q *Queries) TakeGoogleCode(ctx context.Context, arg TakeGoogleCodeParams) 
 	return address, err
 }
 
+const telegramAfter = `-- name: TelegramAfter :many
+SELECT notifications.id AS notification_id, notifications.kind, projects.name AS project_name, users.telegram_chat, users.language
+FROM notifications JOIN users ON users.id = notifications.user_id JOIN projects ON projects.id = notifications.project_id
+WHERE notifications.id > ?1 AND notifications.id <= ?2 AND users.telegram_chat <> 0
+ORDER BY notifications.id
+`
+
+type TelegramAfterParams struct {
+	After uuid.UUID
+	UpTo  uuid.UUID
+}
+
+type TelegramAfterRow struct {
+	NotificationID uuid.UUID
+	Kind           int64
+	ProjectName    string
+	TelegramChat   int64
+	Language       string
+}
+
+// The notifications told after the one named, up to the other, oldest first, whose person has a linked Telegram chat, with the chat, the language
+// they last signed in with and the project's name (redix-api #219 R5, R8).
+func (q *Queries) TelegramAfter(ctx context.Context, arg TelegramAfterParams) ([]TelegramAfterRow, error) {
+	rows, err := q.query(ctx, q.telegramAfterStmt, telegramAfter, arg.After, arg.UpTo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TelegramAfterRow
+	for rows.Next() {
+		var i TelegramAfterRow
+		if err := rows.Scan(
+			&i.NotificationID,
+			&i.Kind,
+			&i.ProjectName,
+			&i.TelegramChat,
+			&i.Language,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const tickTable = `-- name: TickTable :exec
 DELETE FROM unticked_tables WHERE id = ?
 `

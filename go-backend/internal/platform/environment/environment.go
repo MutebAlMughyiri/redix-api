@@ -63,6 +63,9 @@ type Settings struct {
 	// NoticeTemplateArabic and NoticeTemplateEnglish name the template a notification is mailed as (Email__Templates__Notice__ar, ...,
 	// redix-api #124 D4).
 	NoticeTemplateArabic, NoticeTemplateEnglish string
+	// WelcomeTemplateArabic and WelcomeTemplateEnglish name the template the welcome to a project is mailed as, with the app's store badges
+	// (Email__Templates__Welcome__ar, ..., redix-api #219).
+	WelcomeTemplateArabic, WelcomeTemplateEnglish string
 	// EmailFolder keeps each email instead of sending it where no mail server is named (Email__Folder).
 	EmailFolder string
 	// GoogleClientID and GoogleClientSecret are the instance's Google client, the second way in (redix-api #190 R20); "" where it offers no Google
@@ -158,6 +161,8 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		ConfirmTemplateEnglish: get("Email__Templates__Confirm__en", ""),
 		NoticeTemplateArabic:   get("Email__Templates__Notice__ar", ""),
 		NoticeTemplateEnglish:  get("Email__Templates__Notice__en", ""),
+		WelcomeTemplateArabic:  get("Email__Templates__Welcome__ar", ""),
+		WelcomeTemplateEnglish: get("Email__Templates__Welcome__en", ""),
 		EmailFolder:            get("Email__Folder", filepath.Join(data, "Emails")),
 		GoogleClientID:         get("Google__ClientId", ""),
 		GoogleClientSecret:     get("Google__ClientSecret", ""),

@@ -1,9 +1,9 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package email sends what REDIX emails - a code to sign in or to confirm an email, and a notice the bell told (redix-api #124) - as one of
-// Resend's templates in its reader's language (redix-api #127, #190, #191). The template owns its look; REDIX names it and hands it its
-// variables and the logo. Sending waits on the network or a file, so it runs after the change that made the mail has committed (R14).
+// Package email sends what REDIX emails - a code to sign in or to confirm an email, a notice the bell told (redix-api #124) and the welcome to
+// a project (redix-api #219) - as one of Resend's templates in its reader's language (redix-api #127, #190, #191). The template owns its look;
+// REDIX names it and hands it its variables, the logo and any other picture it draws. Sending waits on the network or a file, so it runs after the change that made the mail has committed (R14).
 package email
 
 import (
@@ -38,15 +38,24 @@ func (k Kind) Template(language string) string {
 	return k.Arabic
 }
 
-// Mails are REDIX's mails: the two that carry a code, to sign in (UC-002) and to confirm a new email (UC-010), and the notice, a notification
-// the bell told, as its TITLE, TEXT and LINK (redix-api #124 D4).
+// Mails are REDIX's mails: the two that carry a code, to sign in (UC-002) and to confirm a new email (UC-010); the notice, a notification
+// the bell told, as its TITLE, TEXT and LINK (redix-api #124 D4); and the welcome, the notice of a person New user added, which also carries the
+// server's web address and the app's store badges, WEB, IPHONE, ANDROID and HUAWEI (redix-api #219).
 type Mails struct {
-	SignIn, Confirm, Notice Kind
+	SignIn, Confirm, Notice, Welcome Kind
 }
 
-// Sender delivers one mail: the template named, with its variables, such as a code's CODE (redix-api #124 D9).
+// Sender delivers one mail: the template named, with its variables, such as a code's CODE (redix-api #124 D9), and the pictures it draws
+// besides the logo.
 type Sender interface {
-	Deliver(ctx context.Context, to, template string, variables map[string]string) error
+	Deliver(ctx context.Context, to, template string, variables map[string]string, pictures ...Picture) error
+}
+
+// Picture is an image a mail carries inside, which its template draws as cid: and its content id: a picture on a server's address shows only
+// where that server answers, and Gmail hides one written into the page (the owner, 11 Dec 2026, #191).
+type Picture struct {
+	Filename, ContentID string
+	Content             []byte
 }
 
 // SenderOf is the sender the settings name: Resend when the instance holds a Resend key, otherwise the folder, as on the owner's PC (#191 D7).
@@ -80,12 +89,30 @@ type resendAttachment struct {
 	ContentID string `json:"content_id"`
 }
 
-//go:embed logo.png
-var logo []byte
+var (
+	//go:embed logo.png
+	logo []byte
+	//go:embed app-store.png
+	appStore []byte
+	//go:embed google-play-ar.png
+	googlePlayArabic []byte
+	//go:embed google-play-en.png
+	googlePlayEnglish []byte
+)
 
-// logoAttachment is REDIX's logo, the app icon at 96 pixels, sent inside every mail, which the templates draw as cid:redix-logo: a picture on a
-// server's address shows only where that server answers, and Gmail hides one written into the page (the owner, 11 Dec 2026, #191).
-var logoAttachment = resendAttachment{Filename: "redix.png", Content: base64.StdEncoding.EncodeToString(logo), ContentID: "redix-logo"}
+// theLogo is REDIX's logo, the app icon at 96 pixels, inside every mail, which the templates draw as cid:redix-logo.
+var theLogo = Picture{Filename: "redix.png", ContentID: "redix-logo", Content: logo}
+
+// StoreBadges are the stores' own badges the welcome draws, in language as Template chooses it (redix-api #219, the owner, 14 Dec 2026): Apple's,
+// which its badge service gives in English only, as cid:app-store, and Google's in the reader's language as cid:google-play. AppGallery's comes
+// from the owner's AppGallery Connect account once it exists.
+func StoreBadges(language string) []Picture {
+	googlePlay := Picture{Filename: "google-play.png", ContentID: "google-play", Content: googlePlayArabic}
+	if language == "en" {
+		googlePlay.Content = googlePlayEnglish
+	}
+	return []Picture{{Filename: "app-store.png", ContentID: "app-store", Content: appStore}, googlePlay}
+}
 
 // resendTemplate names a published template, by its id or its alias, with the values of its variables.
 type resendTemplate struct {
@@ -93,11 +120,16 @@ type resendTemplate struct {
 	Variables map[string]string `json:"variables"`
 }
 
-// Deliver asks Resend to send template to to from REDIX, filled with variables, the logo inside. The error names Resend's answer and the
-// template, never the key.
-func (r Resend) Deliver(ctx context.Context, to, template string, variables map[string]string) error {
+// Deliver asks Resend to send template to to from REDIX, filled with variables, the logo and pictures inside. The error names Resend's answer
+// and the template, never the key.
+func (r Resend) Deliver(ctx context.Context, to, template string, variables map[string]string, pictures ...Picture) error {
+	var attachments []resendAttachment
+	for _, picture := range append([]Picture{theLogo}, pictures...) {
+		attachments = append(attachments, resendAttachment{Filename: picture.Filename, Content: base64.StdEncoding.EncodeToString(picture.Content),
+			ContentID: picture.ContentID})
+	}
 	body, err := encode.JSON(resendMail{From: "REDIX <" + r.From + ">", To: []string{to},
-		Template: resendTemplate{ID: template, Variables: variables}, Attachments: []resendAttachment{logoAttachment}})
+		Template: resendTemplate{ID: template, Variables: variables}, Attachments: attachments})
 	if err != nil {
 		return err
 	}
@@ -118,18 +150,23 @@ func (r Resend) Deliver(ctx context.Context, to, template string, variables map[
 	return nil
 }
 
-// Folder keeps each mail as a file instead of sending it, where no Resend key is set: to whom, which template, and each variable on its own line
-// as NAME: value, in name order, which the test repositories read (FolderEmailSender, redix-api #191 R10, #124 D9).
+// Folder keeps each mail as a file instead of sending it, where no Resend key is set: to whom, which template, the pictures it draws besides the
+// logo by their content ids, and each variable on its own line as NAME: value, in name order, which the test repositories read
+// (FolderEmailSender, redix-api #191 R10, #124 D9, #219).
 type Folder struct {
 	Path string
 }
 
 // Deliver writes the mail to its own file in the folder.
-func (f Folder) Deliver(_ context.Context, to, template string, variables map[string]string) error {
+func (f Folder) Deliver(_ context.Context, to, template string, variables map[string]string, pictures ...Picture) error {
 	if err := os.MkdirAll(f.Path, 0o755); err != nil {
 		return err
 	}
-	text := "To: " + to + "\nTemplate: " + template + "\n\n"
+	var drawn []string
+	for _, picture := range pictures {
+		drawn = append(drawn, picture.ContentID)
+	}
+	text := "To: " + to + "\nTemplate: " + template + "\nPictures: " + strings.Join(drawn, ", ") + "\n\n"
 	for _, name := range slices.Sorted(maps.Keys(variables)) {
 		text += name + ": " + variables[name] + "\n"
 	}

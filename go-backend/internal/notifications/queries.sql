@@ -40,6 +40,14 @@ WHERE users.daily_notice_is_on = 1 AND users.daily_notice_minute = sqlc.arg(minu
 -- its pushes read the same rows (redix-api #124 G4, #53 D2).
 SELECT id FROM notifications ORDER BY id DESC LIMIT 1;
 
+-- name: TelegramAfter :many
+-- The notifications told after the one named, up to the other, oldest first, whose person has a linked Telegram chat, with the chat, the language
+-- they last signed in with and the project's name (redix-api #219 R5, R8).
+SELECT notifications.id AS notification_id, notifications.kind, projects.name AS project_name, users.telegram_chat, users.language
+FROM notifications JOIN users ON users.id = notifications.user_id JOIN projects ON projects.id = notifications.project_id
+WHERE notifications.id > sqlc.arg(after) AND notifications.id <= sqlc.arg(up_to) AND users.telegram_chat <> 0
+ORDER BY notifications.id;
+
 -- name: EmailsAfter :many
 -- The notifications told after the one named, up to the other, oldest first, with what their person's email needs: the address, whether a code or Google ever
 -- reached it, the language they last signed in with, and their choice for the kind, 2 where they never chose (redix-api #124 D7, R10). A rejected
