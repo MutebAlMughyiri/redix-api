@@ -248,6 +248,15 @@ if installs "$work/grafana.env" /etc/grafana/redix.env 600; then
   [[ ! -s /var/lib/grafana/grafana.db ]] || setting prod REDIX_Grafana__Password | runuser -u grafana -- grafana cli --homepath /usr/share/grafana \
     --config /etc/grafana/grafana.ini admin reset-admin-password --password-from-stdin > /dev/null
 fi
+# journal-upload starts at the journal's end the first time, not at its first line: a server's weeks of journal sent at once took VictoriaLogs
+# past its memory cap again and again (the first deploy, 15 Dec 2026). Later it resumes from the cursor it saves there itself.
+upload=/var/lib/private/systemd/journal-upload
+if [[ ! -s $upload/state ]]; then
+  mkdir -p "$upload" && chmod 700 /var/lib/private
+  printf 'LAST_CURSOR=%s\n' "$(journalctl -n 1 --show-cursor -o cat | sed -n 's/^-- cursor: //p')" > "$upload/state"
+  chown --reference="$upload" "$upload/state"
+  changed[systemd-journal-upload]=true
+fi
 systemctl daemon-reload
 systemctl enable --now "${monitoring[@]}"
 for unit in "${!changed[@]}"; do systemctl restart "$unit"; done
