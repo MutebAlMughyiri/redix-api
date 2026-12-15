@@ -211,13 +211,10 @@ func (f facts) supplierOf(entry store.Entry) store.Supplier {
 }
 
 // accountWaitingOf is what waits to leave the entry's account: every entry taking money out of it that waits for approval, and the entry itself
-// while it is a draft (the owner, 10 Nov 2026); nothing for an entry that moves no account.
+// while it is a draft (the owner, 10 Nov 2026). Asked only of an entry that names its account: one waiting for approval always does, the account
+// being asked of every table (redix-api #196 R8).
 func (f facts) accountWaitingOf(entry store.Entry) fixed.Number {
-	account, moves := f.accountOf[entry.ID]
-	if !moves {
-		return 0
-	}
-	waiting := f.waitingOut[account]
+	waiting := f.waitingOut[f.accountOf[entry.ID]]
 	if moved := entry.Kind.Signed(entry.Amount); entry.Status == ledger.Draft && moved < 0 {
 		return waiting - moved
 	}
