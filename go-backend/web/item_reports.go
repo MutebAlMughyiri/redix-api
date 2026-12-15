@@ -149,11 +149,9 @@ func lastDate(rows []entries.ReportRow) string {
 	return dateText(slices.MaxFunc(rows, func(a, b entries.ReportRow) int { return a.Date.Compare(b.Date.Time) }).Date.Time)
 }
 
-// reportValue is a row's value in column, the at-th of its table, an amount column's written as money, as the app's report writes it.
+// reportValue is a row's value in column, the at-th of its table, an amount column's written as money, as the app's report writes it. A row
+// holds a value for each column its table prints (entries.ItemReports.tableOf).
 func reportValue(row entries.ReportRow, at int, column entries.ReportColumn) string {
-	if at >= len(row.Values) {
-		return ""
-	}
 	if number, err := fixed.Parse(row.Values[at]); err == nil && column.Holds == structure.Money {
 		return statement.Money(number)
 	}

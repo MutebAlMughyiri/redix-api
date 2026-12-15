@@ -69,7 +69,7 @@ func periodicWorkbookOf(report Snapshot, fileLinks map[uuid.UUID]string, words w
 }
 
 // inReadingOrder is the report's items in the order الخلاصة reads them (redix-api #129): the revenue side's categories, then the expense side's,
-// each category's items in order; any other last.
+// each category's items in order. Every item of a report is one of its categories' (snapshotOf).
 func inReadingOrder(report Snapshot) []entries.ItemReport {
 	var listed []uuid.UUID
 	for _, category := range append(slices.Clone(report.RevenueCategories), report.Categories...) {
@@ -77,14 +77,10 @@ func inReadingOrder(report Snapshot) []entries.ItemReport {
 			listed = append(listed, item.ID)
 		}
 	}
-	placeOf := func(item entries.ItemReport) int {
-		if place := slices.Index(listed, item.ItemID); place >= 0 {
-			return place
-		}
-		return len(listed)
-	}
 	ordered := slices.Clone(report.Items)
-	slices.SortStableFunc(ordered, func(a, b entries.ItemReport) int { return placeOf(a) - placeOf(b) })
+	slices.SortStableFunc(ordered, func(a, b entries.ItemReport) int {
+		return slices.Index(listed, a.ItemID) - slices.Index(listed, b.ItemID)
+	})
 	return ordered
 }
 
