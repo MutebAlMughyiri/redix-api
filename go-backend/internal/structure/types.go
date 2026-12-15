@@ -30,9 +30,6 @@ func (t *ItemType) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-// Name is the type's name, as the API writes it and the app's words key it.
-func (t ItemType) Name() string { return itemTypes[t] }
-
 // Word is the key of the side's word: categories.sideExpenses.
 func (t ItemType) Word() string { return itemTypes.Word("categories.side", int64(t)) }
 
@@ -55,9 +52,6 @@ const (
 )
 
 var tableKinds = web.Enum{"table", "contract"}
-
-// Name is the kind's name, as the API writes it and the app's words key it.
-func (k TableKind) Name() string { return tableKinds[k] }
 
 // Word is the key of the kind's word: tables.kindContract.
 func (k TableKind) Word() string { return tableKinds.Word("tables.kind", int64(k)) }

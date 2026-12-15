@@ -38,7 +38,7 @@ var actions = web.Enum{"created", "changed", "deleted", "disabled", "enabled", "
 	"closed", "attached", "given", "taken", "issued", "archived", "retrieved"}
 
 // What a line of the project history says it was done to (D5).
-var thingNames = web.Enum{"entry", "invoice", "file", "account", "custody", "transfer", "reconciliation", "paymentMethod", "supplier",
+var thingNames = web.Enum{"entry", "file", "account", "custody", "transfer", "reconciliation", "paymentMethod", "supplier",
 	"contract", "contractDocument", "category", "item", "table", "column", "columnSet", "list", "listChoice", "columnChoice", "project", "projectLocation", "unit", "timeZone", "document",
 	"periodicReport", "permission", "person", "roleName", "permissionRequest", "tableSight", "joinRequest"}
 
@@ -76,7 +76,6 @@ var things = map[string]thing{
 	"EntryAccounts":       {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
 	"EntryPaymentMethods": {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
 	"EntrySuppliers":      {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"Invoices":            {name: "invoice", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: invoice},
 	"EntryAttachments":    {name: "file", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: fileOfEntry},
 	"Attachments":         {name: "file", area: "entries", owners: always, seen: sight.everyone, describe: nameIn("FileName")},
 	"Accounts":            {name: "account", area: "accounts", seen: sight.everyone, describe: nameIn("Name")},
@@ -86,8 +85,6 @@ var things = map[string]thing{
 	"PaymentMethods":      {name: "paymentMethod", area: "accounts", seen: sight.everyone, describe: nameIn("Name")},
 	"Partners":            {name: "table", area: "structure", seen: sight.table, describe: nameIn("Name")},
 	"Suppliers":           {name: "supplier", area: "suppliers", seen: sight.everyone, describe: nameIn("Name")},
-	"SupplierDefaultItems": {name: "supplier", area: "suppliers", owners: []string{"Suppliers"},
-		saidAs: map[string]string{"Create": "changed", "Update": "changed", "Delete": "changed"}, seen: sight.everyone, describe: supplierOfItem},
 	"Contracts":           {name: "contract", area: "suppliers", seen: sight.everyone, describe: contract},
 	"ContractAttachments": {name: "contractDocument", area: "suppliers", owners: []string{"Contracts"}, seen: sight.everyone, describe: contractDocument},
 	"Categories":          {name: "category", area: "structure", seen: sight.everyone, describe: nameIn("Name")},
@@ -109,7 +106,6 @@ var things = map[string]thing{
 	"ProjectPermissions": {name: "permission", area: "people", owners: []string{"Projects"}, seen: sight.seesUsers, describe: permission},
 	"InactiveMembers":    {name: "person", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: person},
 	"ProjectRoleNames":   {name: "roleName", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: roleName},
-	"ChosenPartners":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: partnerSight},
 	"UntickedTables":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: tableSight},
 	"PermissionRequests": {name: "permissionRequest", area: "people", saidAs: map[string]string{"Create": "sent"}, seen: sight.seesUsers,
 		describe: person},
@@ -222,17 +218,6 @@ func entryOfPart(d *described, record values, known knowledge) {
 	entry(d, known.of("Entries", record.id("Id")), known)
 }
 
-// invoice names an invoice number, and the entry it is of, which its line names as its own record.
-func invoice(d *described, record values, known knowledge) {
-	entryOfPart(d, record, known)
-	d.name, d.amount = record.text("Number"), 0
-}
-
-// supplierOfItem names the supplier a default item is of, which its line names as its own record.
-func supplierOfItem(d *described, record values, known knowledge) {
-	d.name = known.nameOf("Suppliers", record.id("Id"))
-}
-
 func fileOfEntry(d *described, record values, known knowledge) {
 	entryOfPart(d, record, known)
 	d.name, d.amount = known.of("Attachments", record.id("AttachmentId")).text("FileName"), 0
@@ -277,10 +262,6 @@ func person(d *described, record values, known knowledge) { d.name = known.peopl
 
 func roleName(d *described, record values, known knowledge) {
 	d.name, d.about = record.text("RoleName"), known.people[record.id("UserId")]
-}
-
-func partnerSight(d *described, record values, known knowledge) {
-	d.name, d.about = known.nameOf("Partners", record.id("PartnerId")), known.people[record.id("UserId")]
 }
 
 // tableNameOf names a table as it shows now, one removed since by the name it had.
