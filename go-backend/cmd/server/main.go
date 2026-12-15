@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/archive"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
@@ -60,6 +61,9 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	defer func() { _ = database.Close() }()
 	if len(args) > 0 {
 		return command(ctx, logger, database, databasePath, args)
+	}
+	if err := archive.Placed(ctx, database.Read); err != nil {
+		return err
 	}
 	stored, err := config.Stored(ctx, database)
 	if err != nil {

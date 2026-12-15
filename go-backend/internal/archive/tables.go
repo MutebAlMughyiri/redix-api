@@ -9,6 +9,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -113,6 +114,35 @@ var tablesByName = func() map[string]table {
 	}
 	return byName
 }()
+
+// Placed refuses a database holding a table that neither tables nor shared names, the lookups aside, so a table added without its place in an
+// archive stops the server at its start, naming it (AC-58.7).
+func Placed(ctx context.Context, q querier) error {
+	found, err := q.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'lk!_%' ESCAPE '!'")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = found.Close() }()
+	var unplaced []string
+	for found.Next() {
+		var name string
+		if err := found.Scan(&name); err != nil {
+			return err
+		}
+		_, isProjects := tablesByName[name]
+		_, isShared := shared[name]
+		if !isProjects && !isShared {
+			unplaced = append(unplaced, name)
+		}
+	}
+	if err := found.Err(); err != nil {
+		return err
+	}
+	if len(unplaced) > 0 {
+		return fmt.Errorf("every table is a project's, in its archive, or shared (AC-58.7); internal/archive/tables.go places neither of: %s", strings.Join(unplaced, ", "))
+	}
+	return nil
+}
 
 // row is one row by its columns' names, each value as stored: text, or a whole number (D4).
 type row map[string]any

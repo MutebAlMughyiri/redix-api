@@ -61,7 +61,7 @@ One JSON file. The app names it «{project} - أرشيف {yyyy-MM-dd HH.mm}.json
 | AC-58.5, R12: another project's archive is refused, naming that project | `archive.Routes.retrieve` | `ArchiveAndRetrieveAProjectTest.anotherProjectsArchiveIsRefusedNamingThatProject` |
 | AC-58.5, R17: a finished project is archived, never retrieved | `archive.Map` | `ArchiveAndRetrieveAProjectTest.aFinishedProjectIsArchivedButNeverRetrieved` |
 | AC-58.6: an archive of an earlier release is brought up by the server's migrations, every table as it was, and retrieves; one of a release before column sets is refused `archiveDoesNotFit` (redix-api #193 D16) | `db.OpenScratch`, `archive.broughtUp` | `ArchiveAndRetrieveAProjectTest.anArchiveOfAReleaseBeforeTheProjectsOwnColumnsDoesNotFitAndNothingIsSaved` |
-| AC-58.7: every table of the database is the project's own, kept, or shared with its reason | `archive.tables`, `archive.shared` | - |
+| AC-58.7: every table of the database is the project's own, kept, or shared with its reason; the server refuses to start on a table placed in neither, naming it | `archive.tables`, `archive.shared`, `archive.Placed` in `cmd/server` | every suite: each starts the server on a fresh database |
 | AC-58.8: without its own permission neither the archive, the retrieve nor UC-071's export and import answers (redix-api #208 R3) | `archive.Map`, `projectfile.Map` | `ArchiveAndRetrieveAProjectTest.withoutTheirPermissionsNeitherTheArchiveNorTheRetrieveAnswers` |
 | redix-api #141 D1: the database failing at any call of the archive or the retrieve answers 500 and changes nothing | `archive` | - |
 
