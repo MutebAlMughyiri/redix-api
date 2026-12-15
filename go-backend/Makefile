@@ -24,7 +24,7 @@ migrate:
 # The share of the server's own statements the API and web suites ran (redix-app #117, redix-api #141): the counters its coverage build wrote in
 # each directory COVERDIRS names, comma-separated, merged; the generated store and templ's generated pages left out. It prints each package and
 # the total, writes coverage.html, and fails below the floor, which only rises, until it is 100.
-FLOOR := 89.8
+FLOOR := 90.7
 cover:
 	go tool covdata textfmt -i=$(COVERDIRS) -o cover.out
 	grep -v -E '/internal/db/store/|_templ\.go:' cover.out > cover.kept.out
