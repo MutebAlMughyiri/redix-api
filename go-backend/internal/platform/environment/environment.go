@@ -85,8 +85,6 @@ type Settings struct {
 	// Documented says whether the API serves its OpenAPI document and Swagger UI: in Dev and QA, never in Prod or an environment no settings
 	// name, since the document lists every route to anyone who asks (redix-api #142 R4).
 	Documented bool
-	// WebFolder holds the web front end's files, served for every path that is not a route; "" while there is no front end (Web__Folder, R18).
-	WebFolder string
 	// Given is every value a REDIX_ variable gave, by key, which the server keeps in its database as it starts, so the database holds every
 	// setting (#186 R6); never where the database is (neverKept).
 	Given map[string]string
@@ -176,7 +174,6 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		PushHuaweiSecret:       get("Push__HuaweiSecret", ""),
 		PushURL:                get("Push__Url", ""),
 		Stores:                 stores,
-		WebFolder:              get("Web__Folder", ""),
 		Given:                  given,
 	}, nil
 }

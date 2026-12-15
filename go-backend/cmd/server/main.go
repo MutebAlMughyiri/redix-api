@@ -108,7 +108,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	go courier.Run(ctx)
 	doors := server.Routes(server.Parts{
 		Database: database, Book: book, Clock: now, SigningKey: settings.SigningKey, Sender: sender, Mails: mails,
-		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, WebFolder: settings.WebFolder, Paging: paging,
+		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, Paging: paging,
 		AttachmentsFolder: settings.AttachmentsFolder, TypstPath: settings.TypstPath, Documented: settings.Documented, Log: logger,
 		Google:   auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, logger),
 		Telegram: telegram,

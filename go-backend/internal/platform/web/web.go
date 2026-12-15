@@ -1,8 +1,8 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package web owns how requests reach the API: every route at its old path and again under /api/v1 (R6), the front end's files for any other path
-// (R18, G1), and the answer to a path or a method it does not know (redix-api #140).
+// Package web owns how requests reach the API: every route at its old path and again under /api/v1 (R6), and the answer to a path or a method it
+// does not know (redix-api #140).
 package web
 
 import (
@@ -11,9 +11,6 @@ import (
 	"io"
 	"mime"
 	"net/http"
-	"os"
-	"path"
-	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -28,17 +25,15 @@ import (
 // version is the prefix every route is also served under.
 const version = "/api/v1"
 
-// Router holds the API's routes and the front end's folder.
+// Router holds the API's routes.
 type Router struct {
-	mux      *http.ServeMux
-	frontEnd string
-	files    http.Handler
-	checks   map[string]map[string]func(string) bool
+	mux    *http.ServeMux
+	checks map[string]map[string]func(string) bool
 }
 
-// NewRouter is a router serving every other path as a file of frontEnd, the web front end's folder; "" when there is none yet.
-func NewRouter(frontEnd string) *Router {
-	return &Router{mux: http.NewServeMux(), frontEnd: frontEnd, files: http.FileServer(http.Dir(frontEnd)), checks: map[string]map[string]func(string) bool{}}
+// NewRouter is a router holding no route yet.
+func NewRouter() *Router {
+	return &Router{mux: http.NewServeMux(), checks: map[string]map[string]func(string) bool{}}
 }
 
 // Handle routes method and path at the path and under /api/v1. A path names its values with their constraints: "/projects/{projectId:guid}",
@@ -80,33 +75,13 @@ func constrained(path string) (string, map[string]func(string) bool) {
 
 var routeValue = regexp.MustCompile(`\{(\w+)(?::(guid|int))?}`)
 
-// ServeHTTP answers a route, then a front end file, then 405 for a known path with another method, 404 for the rest.
+// ServeHTTP answers a route, then 405 for a known path with another method, 404 for the rest.
 func (r *Router) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	if _, pattern := r.mux.Handler(request); pattern != "" {
 		r.mux.ServeHTTP(w, request)
 		return
 	}
-	if r.serveFile(w, request) {
-		return
-	}
 	r.mux.ServeHTTP(&problemOnly{ResponseWriter: w, request: request}, request)
-}
-
-// serveFile serves the front end's file at the request's path, or a folder's index.html, when there is one.
-func (r *Router) serveFile(w http.ResponseWriter, request *http.Request) bool {
-	if r.frontEnd == "" || (request.Method != http.MethodGet && request.Method != http.MethodHead) {
-		return false
-	}
-	file := filepath.Join(r.frontEnd, filepath.FromSlash(path.Clean("/"+request.URL.Path)))
-	info, err := os.Stat(file)
-	if err == nil && info.IsDir() {
-		_, err = os.Stat(filepath.Join(file, "index.html"))
-	}
-	if err != nil {
-		return false
-	}
-	r.files.ServeHTTP(w, request)
-	return true
 }
 
 // Guarded is next with the headers every answer of the API and the web carries: the browser takes each answer's type as said, never guessing
@@ -124,27 +99,21 @@ func Guarded(next http.Handler, https bool) http.Handler {
 	})
 }
 
-// problemOnly turns the mux's own plain-text 404 and 405 into problem details, keeping its Allow header.
+// problemOnly turns the mux's own plain-text 404 and 405 into problem details, keeping its Allow header. The mux writes them with http.Error,
+// which sets the status before the body.
 type problemOnly struct {
 	http.ResponseWriter
 	request *http.Request
-	written bool
 }
 
 // WriteHeader answers the mux's status as problem details in place of its plain text, keeping its other headers.
 func (p *problemOnly) WriteHeader(status int) {
-	p.written = true
 	p.ResponseWriter.Header().Del("Content-Type")
 	problem.Status(p.ResponseWriter, p.request, status)
 }
 
 // Write drops the mux's plain-text body, the problem details having been written in its place.
-func (p *problemOnly) Write(body []byte) (int, error) {
-	if !p.written {
-		p.WriteHeader(http.StatusOK)
-	}
-	return len(body), nil
-}
+func (p *problemOnly) Write(body []byte) (int, error) { return len(body), nil }
 
 // ID is the GUID route value name, which the route's {name:guid} constraint has already checked.
 func ID(r *http.Request, name string) uuid.UUID { return uuid.MustParse(r.PathValue(name)) }

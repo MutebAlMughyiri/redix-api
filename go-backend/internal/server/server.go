@@ -57,7 +57,6 @@ type Parts struct {
 	SessionIdle, WebSessionIdle time.Duration
 	// Documented serves the OpenAPI document and Swagger UI, as Dev and QA do (redix-api #142 R4).
 	Documented bool
-	WebFolder  string
 	// AttachmentsFolder keeps the files people send (REDIX_Attachments__Folder, NFR-10).
 	AttachmentsFolder string
 	// TypstPath is the typst binary that makes the report PDFs (REDIX_Typst__Path, #140 D2).
@@ -92,7 +91,7 @@ func Routes(parts Parts) Doors {
 	codes := auth.NewCodes(database, now, parts.Sender, parts.Mails, parts.Telegram, parts.Log)
 	sessions := auth.NewSessions(database, tokens, book, now, codes, parts.SessionIdle)
 
-	router := web.NewRouter(parts.WebFolder)
+	router := web.NewRouter()
 	// Answers Healthy while the API runs and reaches its database, otherwise 503 Unhealthy.
 	router.Handle("GET", "/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
