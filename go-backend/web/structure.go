@@ -6,7 +6,6 @@ package web
 import (
 	"cmp"
 	"context"
-	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -19,7 +18,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
@@ -116,16 +114,6 @@ func (s site) structureOf(ctx context.Context, p page, text string) (structureSh
 func (s site) itemsTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.structureOf(r.Context(), p, r.URL.Query().Get("text"))
 	return itemsList(p, shown, ""), err
-}
-
-// itemTables is itemID's tables as a table's popup reads them, through entries.ItemTablesOf, the rule the app's route answers. The error is the
-// database's.
-func (s site) itemTables(ctx context.Context, p page, itemID uuid.UUID) ([]entries.ItemTableView, error) {
-	tables, err := entries.ItemTablesOf(changes.Change{Ctx: ctx, Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access}, itemID)
-	if errors.Is(err, changes.NotFound) {
-		return nil, nil
-	}
-	return tables, err
 }
 
 // itemAsking is a form of an item's, as the app's dialogs ask it: its title, and which of its parts it asks.

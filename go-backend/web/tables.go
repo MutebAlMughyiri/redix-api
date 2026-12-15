@@ -128,7 +128,7 @@ func (s site) tableOf(ctx context.Context, p page, itemID, tableID uuid.UUID) (t
 	if err != nil || !found {
 		return tableAsked{}, false, err
 	}
-	tables, err := s.itemTables(ctx, p, itemID)
+	tables, err := entries.ItemTablesOf(changes.Change{Ctx: ctx, Q: read, ProjectID: p.project.ID, Access: p.caller.Access}, itemID)
 	columns, columnsErr := structure.ProjectColumnsOf(ctx, read, p.project.ID)
 	items, itemsErr := structure.ItemsOf(ctx, read, p.project.ID)
 	offered, offeredErr := structure.OfferedOf(ctx, read, p.project.ID, item.Type)

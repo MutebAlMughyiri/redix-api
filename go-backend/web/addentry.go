@@ -179,12 +179,9 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	return form, err
 }
 
-// progress is how far the contract is reached with this payment, as a percent from 0 to 100, as the app's bar draws it: full for a contract of
-// no value.
+// progress is how far the contract is reached with this payment, as a percent from 0 to 100, as the app's bar draws it; only a contract with a
+// value draws one.
 func (f entryForm) progress() string {
-	if f.contract.Value <= 0 {
-		return "100"
-	}
 	reached := f.contract.Value - f.standing.RemainingAfter
 	return strconv.FormatInt(min(max(int64(reached)*100/int64(f.contract.Value), 0), 100), 10)
 }

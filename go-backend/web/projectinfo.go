@@ -39,12 +39,9 @@ func utcOffset(minutes int) string {
 	return text
 }
 
-// zoneWord is the word of the time zone named name, as the app's city names it; the name itself for one REDIX does not offer.
+// zoneWord is the word of the time zone named name, as the app's city names it: a project holds only a zone REDIX offers (SetTimeZone).
 func zoneWord(p page, name string) string {
 	at := slices.IndexFunc(zones.All, func(zone zones.Zone) bool { return zone.Name == name })
-	if at < 0 {
-		return name
-	}
 	return p.words.Of(zones.All[at].WordKey)
 }
 

@@ -38,12 +38,7 @@ func (s usersShown) lastSeen(p page, person users.View) string {
 }
 
 // heldHere is what person holds in the project Users lists: the one line of theirs users.ListOf answers.
-func heldHere(person users.View) users.ProjectView {
-	if len(person.Projects) == 0 {
-		return users.ProjectView{}
-	}
-	return person.Projects[0]
-}
+func heldHere(person users.View) users.ProjectView { return person.Projects[0] }
 
 // shown is what the search keeps: as the app's, it finds a person's name, email, mobile and role name.
 func (s usersShown) shown() []users.View {
