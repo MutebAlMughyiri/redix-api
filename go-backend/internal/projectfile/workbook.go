@@ -72,8 +72,9 @@ const (
 	textFormat   = "@"
 )
 
-// writeWorkbook is exported written as a project workbook (R6, R7): each list sheet, «البنود» with a row for each column a table ticks, and a sheet
-// per table headed by «#» and its columns, where a list's cells choose from its choices and a date's show yyyy-mm-dd, then an empty «التقرير».
+// writeWorkbook is exported written as a project workbook (R6, R7): each list sheet, «البنود» with a row for each column a table ticks - every
+// table ticks the fixed columns (structure.TableColumns) - and a sheet per table headed by «#» and its columns, where a list's cells choose from
+// its choices and a date's show yyyy-mm-dd, then an empty «التقرير».
 func writeWorkbook(exported file, says arabic) ([]byte, error) {
 	book := statement.NewWorkbook()
 	items := sheetOf(book, says, itemsSheet)
@@ -122,9 +123,6 @@ func writeWorkbook(exported file, says arabic) ([]byte, error) {
 			for _, table := range item.Tables {
 				tableLine := slices.Concat(itemLine, []string{table.Name, says[table.Kind.Word()], string(table.ContractAmount)})
 				sheet := tableSheet(book, table, columnNamed)
-				if len(table.Columns) == 0 {
-					items.Append(slices.Concat(tableLine, []string{"", "", sheet})...)
-				}
 				for _, tick := range table.Columns {
 					items.Append(slices.Concat(tableLine, []string{tick.Name, says.yes(tick.IsRequired), sheet})...)
 				}
