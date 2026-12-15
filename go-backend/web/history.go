@@ -171,9 +171,6 @@ func accountLineValues(p page, line entries.AccountLine) []string {
 	money := statement.Money(line.Amount)
 	switch line.Kind.Name() {
 	case "accountChanged":
-		if line.NameWas == "" {
-			return []string{line.Account, ""}
-		}
 		return []string{line.Account, p.words.Of("history.nameWas", line.NameWas)}
 	case "custodianChanged":
 		if line.Custodian == "" {
