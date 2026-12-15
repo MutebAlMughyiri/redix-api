@@ -442,7 +442,7 @@ func (i *importing) ticksOf(table fileTable) ([]structure.Ticked, error) {
 }
 
 // balances is what each account of the file that says so really held, by the project's account of its name (D8); an account the project lacks is
-// listed as accountNotInProject (D6).
+// listed as accountNotInProject (D6), and a balance that is no amount of at most two decimals as invalidAmount, naming its account.
 //
 //apidoc:gathers
 func (i *importing) balances() []accounts.Actual {
@@ -457,7 +457,7 @@ func (i *importing) balances() []accounts.Actual {
 			continue
 		}
 		var held fixed.Number
-		if json.Unmarshal(account.ActualBalance, &held) != nil {
+		if json.Unmarshal(account.ActualBalance, &held) != nil || !held.IsAcceptableMoney() {
 			i.refused = append(i.refused, Refusal{Owner: OwnerReconciliation, Code: "invalidAmount", Value: account.Name})
 			continue
 		}
