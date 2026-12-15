@@ -213,10 +213,10 @@ func (t Telegram) call(ctx context.Context, method string, body, result any) err
 	}
 	request.Header.Set("Content-Type", "application/json")
 	response, err := t.client.Do(request)
-	if failed, ok := errors.AsType[*url.Error](err); ok {
-		return failed.Err
-	}
 	if err != nil {
+		if failed, ok := errors.AsType[*url.Error](err); ok {
+			return failed.Err
+		}
 		return err
 	}
 	defer func() { _ = response.Body.Close() }()

@@ -172,10 +172,13 @@ func read(content []byte, says arabic) (read file, refused []Refusal, err error)
 	} else {
 		read, err = readJSON(content)
 	}
-	if _, timed := read.Report.at(zones.Riyadh); err == nil && read.Report.Number > 0 && !timed {
-		err = changes.Refuse(http.StatusBadRequest, "notAProjectFile")
+	if err != nil {
+		return read, refused, err
 	}
-	return read, refused, err
+	if _, timed := read.Report.at(zones.Riyadh); read.Report.Number > 0 && !timed {
+		return read, refused, changes.Refuse(http.StatusBadRequest, "notAProjectFile")
+	}
+	return read, refused, nil
 }
 
 // readJSON reads text as a JSON project file (AC-57.9): one that does not say it is a REDIX project file, or is not laid out as one, answers

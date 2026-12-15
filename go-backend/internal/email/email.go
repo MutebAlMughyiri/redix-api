@@ -122,7 +122,7 @@ type resendTemplate struct {
 	Variables map[string]string `json:"variables"`
 }
 
-// Deliver asks Resend to send template to to from REDIX, filled with variables, the logo and pictures inside. The error names Resend's answer
+// Deliver asks Resend to send template from REDIX to the address to, filled with variables, the logo and pictures inside. The error names Resend's answer
 // and the template, never the key.
 func (r Resend) Deliver(ctx context.Context, to, template string, variables map[string]string, pictures ...Picture) error {
 	var attachments []resendAttachment

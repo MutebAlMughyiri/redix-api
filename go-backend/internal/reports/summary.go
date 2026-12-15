@@ -204,7 +204,7 @@ func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, he
 		detailFor(held, projectID, access.SeeRevenue, revenue)}, err
 }
 
-// detailFor is categories as held sees them: each with its items, the detail its side's report shows, only while held holds see; the category
+// detailFor is categories as held sees them: each with its items, the detail its side's report shows, kept only while see is held; the category
 // lines stay, the home showing them to whoever holds SeeSummary (findings row 522, the owner 12 Dec 2026).
 func detailFor(held access.Access, projectID uuid.UUID, see access.Permission, categories []CategoryTotal) []CategoryTotal {
 	if held.Holds(projectID, see) {

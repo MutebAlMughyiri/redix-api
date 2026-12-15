@@ -38,7 +38,10 @@ type vatRateKept struct{ VatRatePercent string }
 // (#198 D7).
 func VatRateOf(ctx context.Context, q *store.Queries) (string, error) {
 	kept, err := q.ValueNamed(ctx, vatRate)
-	return kept.Value, err
+	if err != nil {
+		return "", err
+	}
+	return kept.Value, nil
 }
 
 // VatRateChangesOf is every change of the VAT rate, newest first (#198 R9).
