@@ -24,14 +24,14 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 
 ## Core and project tables
 
-One SQLite file holds both sides (N9). A table whose rows belong to one project, by a `project_id` of its own or through the row it hangs from, is a project's table; every other table is REDIX's core. Each table's side is written over its `CREATE TABLE` in the migrations (`-- project.Accounts`, `-- dbo.Users`), as SQL Server's `project` and `dbo` schemas held them (redix-api #123), so that in release 2 the project tables can move to each project's own database.
+One SQLite file holds both sides (N9). A table whose rows belong to one project, by a `project_id` of its own or through the row it hangs from, is a project's table; every other table is REDIX's core. The table below places each, the lookup tables with the core, and CI fails a table it does not place (redix-api #123 step 1). Every project stays in the one file, kept apart by its id and its people's permissions: a database of each project's own was dropped (the owner, 15 Dec 2026), since SQLite has none a manager could point to.
 
 | Side | Tables |
 | --- | --- |
 | Core (21, with the 15 lookup tables) | config_values, devices, email_choices, email_codes, google_codes, history, inactive_members, join_requests, notification_days, notification_entries, notifications, permission_requests, project_permissions, project_role_names, projects, push_tokens, system_permissions, translation_keys, translations, user_default_projects, users |
 | A project's (30) | account_custodians, accounts, attachments, categories, column_choices, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, item_categories, item_tables, items, payment_method_accounts, payment_methods, periodic_reports, project_columns, project_time_zones, reconciliation_balances, reconciliations, suppliers, table_columns, transfers, units, unticked_tables |
 
-The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole until release 2, and the notifications stay core, since the bell spans projects (D6).
+The core tables that name a project stay core: who may do what in which project is what lets a person sign in once and see the projects they belong to; History stays whole, and the notifications stay core, since the bell spans projects (D6).
 
 ## Lookup tables
 

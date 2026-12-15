@@ -39,6 +39,17 @@ jobs:
       - name: "staticcheck, which reports deprecated calls, unused code and simpler forms (redix-api #125)"
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - run: make build
+      - name: "Every table stands on its side in docs/database.md, REDIX's core or a project's, so a new table placed on neither fails here (redix-api #123 step 1)"
+        run: |
+          REDIX_Database__Path=/tmp/sides.db bin/redix-server migrate > /dev/null
+          python3 - /tmp/sides.db ../docs/database.md <<'EOF'
+          import re, sqlite3, sys
+          rows = re.findall(r"^\| (?:Core|A project's) [^|]*\| ([^|]+) \|", open(sys.argv[2], encoding="utf-8").read(), re.M)
+          placed = {name.strip() for row in rows for name in row.split(",")}
+          tables = {name for (name,) in sqlite3.connect(sys.argv[1]).execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+          missing = sorted(table for table in tables if table not in placed and not table.startswith(("lk_", "sqlite_", "goose_")))
+          sys.exit("no side in docs/database.md: " + ", ".join(missing) if missing else 0)
+          EOF
       - name: "The API document is what its generator reads from the code today, so no route loses its answer unseen (redix-api #76 row 514)"
         run: go generate ./internal/apidoc && git diff --exit-code internal/apidoc/openapi.json
       - name: "The integration guide, refused when a worked example names a route or a field the API document lacks (redix-api #179 R9)"
