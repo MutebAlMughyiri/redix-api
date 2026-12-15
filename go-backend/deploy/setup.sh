@@ -122,7 +122,8 @@ timedatectl set-timezone UTC
 say "3. Ubuntu's packages, its security updates every day, and a week of logs and temporary files, kept by Ubuntu's own jobs (R7, R9, redix-api #220)"
 export DEBIAN_FRONTEND=noninteractive
 packages update -q
-packages install -y -q --no-install-recommends openssh-server ufw unattended-upgrades
+# sqlite3 reads an instance's database by hand; the server program carries its own SQLite (modernc.org/sqlite) and needs no library.
+packages install -y -q --no-install-recommends openssh-server ufw unattended-upgrades sqlite3
 # apt-daily also deletes the packages it downloaded, every 7 days.
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
