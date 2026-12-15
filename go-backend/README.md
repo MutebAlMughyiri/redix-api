@@ -35,7 +35,6 @@ keeps the settings file on its standard input.
 | `REDIX_Certificates__Proves` | The names of the server's other instances, `;` between them, that production's port 80 proves to Let's Encrypt for them (#145 D-R25) | Prod: qa's and dev's names, in its database |
 | `REDIX_Database__Path` | The SQLite file | `Redix/redix.db` in local application data |
 | `REDIX_Attachments__Folder` | The uploaded files | `Redix/Attachments` |
-| `REDIX_Incidents__Path` | The failed requests, kept 90 days (redix-api #150) | `incidents.db` beside the database |
 | `REDIX_Web__Urls` | Where the web's pages listen, read as `REDIX_Urls` is: the first address, HTTPS with the domain's certificate when there is a domain; empty for no web (#161) | Dev `http://127.0.0.1:5020`, QA `http://127.0.0.1:5022`; Prod `https://:443`, in its database |
 | `REDIX_Jwt__SigningKey` | The tokens' key, base64 | required |
 | `REDIX_Admin__Email` | The first user's email, made on an empty database, who signs in with a code sent to it (#190 D2) | |

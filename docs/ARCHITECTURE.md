@@ -36,7 +36,7 @@ go-backend/
   internal/translations/  the words the app shows, by language, with an ETag
   internal/legal/         the privacy policy and the terms, served at /privacy and /terms, and the copyright notice every source file opens with
   internal/apidoc/        the OpenAPI document and Swagger UI on it, at /openapi/v1.json and /swagger, in Dev and QA only
-  internal/incidents/     one log line per request, every failure kept 90 days in incidents.db with its trace id, a panic answered 500
+  internal/incidents/     one log line per request with its trace id, which Grafana reads; a panic answered 500
   internal/email/         the one sender of every email (redix-api #127, #190)
   internal/naming/        what a name may be
   internal/platform/      what every domain shares: the router (web), problem answers (problem), tokens (credentials),

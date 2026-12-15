@@ -82,6 +82,8 @@ trap 'rm -rf "$work"' EXIT
 declare -A environment_of=([prod]=Prod [qa]=QA [dev]=Dev)
 for instance in "${instances[@]}"; do
   install -d -m 750 -o redix -g redix "/var/lib/redix/$instance" "/var/lib/redix/$instance/attachments"
+  # The failed requests' own file, which nothing read, went for the journal line Grafana reads (findings row 569).
+  rm -f "/var/lib/redix/$instance"/incidents.db*
   printf 'REDIX_Environment=%s\nREDIX_Database__Path=/var/lib/redix/%s/redix.db\n' "${environment_of[$instance]}" "$instance" > "$work/$instance.start"
   mapfile -t start < "$work/$instance.start"
   # A filled settings file beside deploy/ (a new server, or a value to change) is kept in the database (D4), then deleted.

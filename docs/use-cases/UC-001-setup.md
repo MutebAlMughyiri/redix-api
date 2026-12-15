@@ -44,7 +44,4 @@
 | Every error answer carries a code, a bare status's too: `notFound`, `unexpected`, ... (#150 R1, R7) | `problem.Status` | `SetUpTheEnvironmentAndBaseCodeTest.aRouteAnswersAtItsPathAndUnderApiV1AndAnUnknownPathOrMethodIsRefusedAsAProblem`, `ReadTheHistoryTest.everyRequestIsItsOwnLineAndAnswersItsTraceId` |
 | Every answer carries its trace id as `X-Trace-Id`, a problem's in its body too; the app's own `traceparent` keeps its trace id (#150 R2, R10) | `problem.Traced` | `SetUpTheEnvironmentAndBaseCodeTest.anAnswerKeepsTheTraceIdOfTheAppsTraceparent` |
 | Every request writes one log line: method, route with its ids named `{id}`, status, code, time taken, user, project, trace id (#150 R5) | `incidents.Recorded` | - |
-| Every answer of 400 or more is kept in `incidents.db`, refusals included, with its trace id, route, code and who asked; never a code or a file (#150 R3, R11, D1) | `incidents.Recorded` | `ReadTheHistoryTest.everyRequestIsItsOwnLineAndAnswersItsTraceId` |
-| A panic is answered 500 with its code and trace id, and kept with its stack (#150 R6) | `incidents.Recorded` | - |
-| An incident the file cannot take is still in the log (#150 R8) | `incidents.Recorded` | - |
-| An incident is kept 90 days (#150 R12) | `incidents.Store` | - |
+| A panic is answered 500 with its code and trace id, its stack in its log line (#150 R6) | `incidents.Recorded` | - |

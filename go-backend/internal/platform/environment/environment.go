@@ -41,8 +41,6 @@ type Settings struct {
 	CertificatesProves []string
 	// DatabasePath is the SQLite file (Database__Path).
 	DatabasePath string
-	// IncidentsPath is the SQLite file of the requests that failed, beside the database unless set (Incidents__Path, redix-api #150).
-	IncidentsPath string
 	// SigningKey signs access tokens; at least 256 bits, kept base64 (Jwt__SigningKey).
 	SigningKey []byte
 	// AdminEmail is the first admin's, made when there is no user (Admin__Email, redix-api #190 D2).
@@ -149,7 +147,6 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		CertificatesProves:     strings.FieldsFunc(get("Certificates__Proves", ""), func(separator rune) bool { return separator == ';' }),
 		DatabasePath:           databasePath,
 		Documented:             environment == "Dev" || environment == "QA",
-		IncidentsPath:          get("Incidents__Path", filepath.Join(filepath.Dir(databasePath), "incidents.db")),
 		SigningKey:             key,
 		AdminEmail:             get("Admin__Email", ""),
 		SessionIdle:            idle,

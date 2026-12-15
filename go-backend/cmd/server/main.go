@@ -115,13 +115,8 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 		Stores:        settings.Stores,
 		MonitoringURL: settings.MonitoringURL,
 	})
-	failures, err := incidents.Open(settings.IncidentsPath)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = failures.Close() }()
 	recorded := func(door http.Handler) http.Handler {
-		return problem.Traced(incidents.Recorded(door, failures, logger, now))
+		return problem.Traced(incidents.Recorded(door, logger, now))
 	}
 	return serve(ctx, logger, settings, requestSize, recorded(doors.API), recorded(doors.Pages))
 }
