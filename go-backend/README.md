@@ -81,8 +81,10 @@ on the new server. It installs only what REDIX runs: the API, which holds its ow
 sqlite3, to read a database by hand; the email leaves through Resend's API (#191); and the monitoring, separate from the API (#151,
 below). Running it twice changes nothing the second time. Logs and temporary files keep a week, by Ubuntu's own jobs (#220): the journal
 by journald, `/tmp` and `/var/tmp` by the daily `systemd-tmpfiles-clean`, apt's downloaded packages by `apt-daily`; rsyslog, which wrote
-the journal a second time into `/var/log`, is removed. There is no backup (the owner, 15 Dec 2026, closing #157): a lost server is a new
-one, each project imported from its Excel report or JSON file; each instance's data stays on the server, copied by hand (below).
+the journal a second time into `/var/log`, is removed. Ubuntu's security updates install every day, and one that needs a reboot, a kernel
+or libc, takes effect at the next 00:00 UTC, 03:00 in Riyadh, when unattended-upgrades restarts the server, about a minute down (the owner,
+15 Dec 2026). There is no backup (the owner, 15 Dec 2026, closing #157): a lost server is a new one, each project imported from its
+Excel report or JSON file; each instance's data stays on the server, copied by hand (below).
 
 The server runs three instances of the API, each a `redix@` service with its own name, port and folder, and its settings in its own
 database (R25, #186). Its start file in `/etc/redix` holds two lines, which instance it is and where its database lies:

@@ -124,11 +124,14 @@ export DEBIAN_FRONTEND=noninteractive
 packages update -q
 # sqlite3 reads an instance's database by hand; the server program carries its own SQLite (modernc.org/sqlite) and needs no library.
 packages install -y -q --no-install-recommends openssh-server ufw unattended-upgrades sqlite3
-# apt-daily also deletes the packages it downloaded, every 7 days.
+# apt-daily also deletes the packages it downloaded, every 7 days. An update that needs a reboot, a kernel or libc, takes effect at the next
+# 00:00 UTC, 03:00 in Riyadh: unattended-upgrades restarts the server then, about a minute down (the owner, 15 Dec 2026).
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 APT::Periodic::CleanInterval "7";
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "00:00";
 EOF
 # rsyslog wrote every journal line a second time into /var/log; the journal keeps them, a week (deploy/monitoring/journald.conf).
 packages purge -y -q rsyslog
