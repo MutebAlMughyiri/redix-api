@@ -147,7 +147,7 @@ answers on https://&lt;the domain&gt;:3000 with production's certificate, signed
 | VictoriaMetrics | asks both every 30 seconds and keeps the figures | 127.0.0.1:8428 | 90 days |
 | systemd-journal-upload | hands every journal line to VictoriaLogs | - | - |
 | VictoriaLogs | keeps the lines: REDIX's one line per request, with its trace id | 127.0.0.1:9428 | 90 days, 1 GB |
-| Grafana | the dashboard REDIX, and the alerts by email | 3000, HTTPS | its own database |
+| Grafana | the dashboard REDIX, and the alerts by email | 3000, HTTPS | its own database, in write-ahead mode so a rule's read never waits on a write |
 
 Its dashboard, data sources and alert rules are the files in `deploy/monitoring/`: change them there and run the script, never in
 Grafana. The alerts go to production's `Admin__Email`, from its `Email__From`, through Resend's SMTP with its `Email__ResendKey`. Grafana
