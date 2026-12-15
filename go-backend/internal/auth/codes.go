@@ -278,14 +278,15 @@ func makeCode(ctx context.Context, q *store.Queries, address string, askedAt mom
 	return code, errors.Join(q.DeleteCodesBefore(ctx, moment.Of(askedAt.Add(-24*time.Hour))), q.AddCode(ctx, asked))
 }
 
-// check is the latest code sent to address when typed is it, unused, unexpired and with a try left, or codeWrong (400); each check counts a try,
-// right or wrong (redix-api #190 R6). A database that fails is its error, never a wrong code.
+// check is the latest code sent to address when typed is it, unexpired and with a try left, or codeWrong (400); each check counts a try, right or
+// wrong (redix-api #190 R6). Whether it was used is spend's alone to say, at the moment it spends it. A database that fails is its error, never a
+// wrong code.
 func (c Codes) check(ctx context.Context, address, typed string, now moment.Moment) (store.EmailCode, error) {
 	last, err := c.database.Queries().LastCode(ctx, address)
 	if err != nil {
 		return store.EmailCode{}, err
 	}
-	if len(last) == 0 || !last[0].UsedAt.Equal(moment.Never.Time) || !last[0].ExpiresAt.After(now.Time) {
+	if len(last) == 0 || !last[0].ExpiresAt.After(now.Time) {
 		return store.EmailCode{}, changes.Refuse(http.StatusBadRequest, codeWrong)
 	}
 	var counted int64
@@ -304,8 +305,8 @@ func (c Codes) check(ctx context.Context, address, typed string, now moment.Mome
 	return last[0], nil
 }
 
-// spend marks code used at now, or refuses codeWrong when a request carrying it at the same moment spent it first, so a code opens once however
-// many requests carry it (findings row 426).
+// spend marks code used at now, or refuses codeWrong when it was spent already, by an earlier request or one carrying it at the same moment, so a
+// code opens once however many requests carry it (findings row 426): the one place a used code is refused.
 func spend(ctx context.Context, q *store.Queries, code store.EmailCode, now moment.Moment) error {
 	spent, err := q.SpendCode(ctx, store.SpendCodeParams{ID: code.ID, UsedAt: now, Unused: moment.Never})
 	if err == nil && spent == 0 {
