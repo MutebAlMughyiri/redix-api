@@ -105,15 +105,14 @@ var retrieved = func() []table {
 	return replaced
 }()
 
-// tableNamed is the table of tables called name.
-func tableNamed(name string) (table, bool) {
+// tablesByName is every table of tables by its name.
+var tablesByName = func() map[string]table {
+	byName := map[string]table{}
 	for _, t := range tables {
-		if t.name == name {
-			return t, true
-		}
+		byName[t.name] = t
 	}
-	return table{}, false
-}
+	return byName
+}()
 
 // row is one row by its columns' names, each value as stored: text, or a whole number (D4).
 type row map[string]any

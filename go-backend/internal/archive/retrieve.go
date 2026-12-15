@@ -190,7 +190,7 @@ func put(ctx context.Context, tx *sql.Tx, table string, r row, columns map[strin
 func (s Routes) counted(ctx context.Context, projectID uuid.UUID) (map[string]int64, error) {
 	counts := map[string]int64{}
 	for _, part := range Parts {
-		t, _ := tableNamed(part)
+		t := tablesByName[part]
 		var count int64
 		if err := s.database.Read.QueryRowContext(ctx, "SELECT count(*) FROM "+t.name+" WHERE "+t.scope, sql.Named("project", projectID)).Scan(&count); err != nil {
 			return nil, err
