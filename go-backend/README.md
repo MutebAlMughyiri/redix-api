@@ -78,8 +78,11 @@ Every row a change adds, changes or removes has its History line.
 
 `deploy/setup.sh` prepares a fresh Ubuntu 24.04 server, or brings one up to date, and is the record of every step: at a new company, run it
 on the new server. It installs only what REDIX runs: the API, which holds its own HTTPS certificate, and Typst; the email leaves
-through Resend's API (#191); and the monitoring, separate from the API (#151, below). Running it twice changes nothing the second time. There is no backup yet (the owner, 20 Nov 2026; #157 plans it for release 2): each
-instance's data stays on the server, copied by hand (below).
+through Resend's API (#191); and the monitoring, separate from the API (#151, below). Running it twice changes nothing the second time.
+Logs and temporary files keep a week, by Ubuntu's own jobs (#220): the journal by journald, `/tmp` and `/var/tmp` by the daily
+`systemd-tmpfiles-clean`, apt's downloaded packages by `apt-daily`; rsyslog, which wrote the journal a second time into `/var/log`, is
+removed. There is no backup (the owner, 15 Dec 2026, closing #157): a lost server is a new one, each project imported from its Excel
+report or JSON file; each instance's data stays on the server, copied by hand (below).
 
 The server runs three instances of the API, each a `redix@` service with its own name, port and folder, and its settings in its own
 database (R25, #186). Its start file in `/etc/redix` holds two lines, which instance it is and where its database lies:

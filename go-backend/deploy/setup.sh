@@ -5,8 +5,9 @@
 # Prepares an Ubuntu 24.04 server for REDIX, or brings one up to date (redix-api #145). It is the record of every step: on a new server, at any
 # company, copy this folder over and run it again. Running it twice changes nothing the second time (R4). The server runs three instances of
 # the API, prod, qa and dev, each with its own name, port, database and files (R25), and its settings kept in its own database (#186). There is
-# no backup yet (the owner, 20 Nov 2026; redix-api #157 plans it for release 2): each instance's data stays in /var/lib/redix/<instance>,
-# copied by hand (README.md). Moving to a new server is that folder copied over, then this script (#186 R2).
+# no backup (the owner, 15 Dec 2026, closing redix-api #157): a lost server is a new one, each project imported from its Excel report or JSON
+# file; each instance's data stays in /var/lib/redix/<instance>, copied by hand (README.md). Moving to a new server is that folder copied
+# over, then this script (#186 R2).
 #
 # From the PC, in go-backend (README.md, "Deploying"); a filled <instance>.env is copied only for a new server or a value to change:
 #   GOEXPERIMENT=jsonv2 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o bin/redix-server ./cmd/server
@@ -118,13 +119,23 @@ done
 say "2. The clock reads UTC (R14)"
 timedatectl set-timezone UTC
 
-say "3. Ubuntu's packages, and its security updates every day (R7, R9)"
+say "3. Ubuntu's packages, its security updates every day, and a week of logs and temporary files, kept by Ubuntu's own jobs (R7, R9, redix-api #220)"
 export DEBIAN_FRONTEND=noninteractive
 packages update -q
 packages install -y -q --no-install-recommends openssh-server ufw unattended-upgrades
+# apt-daily also deletes the packages it downloaded, every 7 days.
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::CleanInterval "7";
+EOF
+# rsyslog wrote every journal line a second time into /var/log; the journal keeps them, a week (deploy/monitoring/journald.conf).
+packages purge -y -q rsyslog
+rm -f /var/log/{syslog,kern.log,auth.log,mail.log,mail.err,user.log,cron.log,ufw.log}*
+# The daily systemd-tmpfiles-clean deletes what in /tmp and /var/tmp is older than a week; /tmp is also emptied at boot, as Ubuntu's own line says.
+cat > /etc/tmpfiles.d/tmp.conf <<'EOF'
+D /tmp 1777 root root 7d
+d /var/tmp 1777 root root 7d
 EOF
 
 say "4. SSH takes keys only (R7)"
