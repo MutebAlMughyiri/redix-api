@@ -61,7 +61,7 @@ The web's Notifications is the app's bell and screen: Notifications in the top b
 | --- | --- | --- |
 | `GET /tab/notifications?text=` | Notifications, searched | `200` the tab's content |
 | `GET /notifications/count` | The top bar's count of what is unread | `200` the count, hidden at none |
-| `GET /notification/{id}/open` | Opens a notification, marked read | `200` the whole shell (`HX-Retarget`) with what it is about in front, or Notifications again; `404` for one not the person's |
+| `GET /notification/{id}/open` | Opens a notification, marked read | `200` the whole shell (`HX-Retarget`) with what it is about in front, or Notifications again, and the whole page to a browser opening it from an email; signed out, the sign-in, which opens it once signed in (UC-077 R10); `404` for one not the person's |
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |

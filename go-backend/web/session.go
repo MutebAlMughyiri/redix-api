@@ -199,8 +199,22 @@ func (s site) arrive(w http.ResponseWriter, r *http.Request, p page, opened auth
 		failed(w)
 		return
 	}
+	if link := notificationArrivedAt(r); link != "" {
+		w.Header().Set("HX-Redirect", link)
+		return
+	}
 	p.arriving = true
 	reshell(w, r, p)
+}
+
+// notificationArrivedAt is the emailed notification link this tab was opened at signed out, so the sign-in goes on to open it (redix-api #124
+// AC4); "" at the web's first page, where every other sign-in starts, reshell having put the address back there.
+func notificationArrivedAt(r *http.Request) string {
+	_, link, opened := strings.Cut(r.Header.Get("HX-Current-URL"), "/notification/")
+	if !opened {
+		return ""
+	}
+	return "/notification/" + link
 }
 
 // signOut ends this browser's session through the rule the app's route uses (UC-062, #161 R16), clears its cookies, and answers the sign-in form.
@@ -292,9 +306,16 @@ func (s site) signedIn(w http.ResponseWriter, r *http.Request) (page, access.Cal
 	return p, caller, signedIn
 }
 
-// reshell answers the whole shell in place of whatever part asked, without loading the page again (#161 R5, R6).
+// reshell answers the whole shell in place of whatever part asked, without loading the page again (#161 R5, R6), the address back at the web's
+// first page, so a sign-in later in this tab goes home and not to an emailed link opened before it; to a browser opening an address itself, as
+// an emailed notification's link opens it, the whole page (redix-api #124 AC4).
 func reshell(w http.ResponseWriter, r *http.Request, p page) {
+	if r.Header.Get("HX-Request") != "true" {
+		draw(w, r, http.StatusOK, document(p))
+		return
+	}
 	w.Header().Set("HX-Retarget", "[id='web.shell']")
 	w.Header().Set("HX-Reswap", "outerHTML")
+	w.Header().Set("HX-Replace-Url", "/")
 	draw(w, r, http.StatusOK, shell(p))
 }
