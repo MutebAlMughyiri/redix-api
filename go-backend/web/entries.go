@@ -15,13 +15,14 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 )
 
 // entryKinds and entryStatuses are the kinds and statuses the list's filters offer, by the names the API knows them, with their words, as the
-// app's chips name them (redix-app #104).
+// app's chips name them (redix-app #104); a kind's word is also how an account's history names an entry of it.
 var (
-	entryKinds = []struct{ name, word string }{{"purchase", "entries.purchases"}, {"contractorPayment", "entries.contractorPayments"},
-		{"revenue", "categories.sideRevenue"}}
+	entryKinds = [...]struct{ name, word string }{ledger.Purchase: {"purchase", "entries.purchases"},
+		ledger.ContractorPayment: {"contractorPayment", "entries.contractorPayments"}, ledger.Revenue: {"revenue", "categories.sideRevenue"}}
 	entryStatuses = []string{"pendingApproval", "approved", "rejected", "draft"}
 )
 

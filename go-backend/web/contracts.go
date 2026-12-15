@@ -359,9 +359,6 @@ func (s site) keepContractDocuments(r *http.Request, p page, carried []store.Att
 	}
 	err = s.change(r, p, func(c changes.Change) error {
 		for _, file := range files {
-			if len(file.Content) == 0 {
-				continue
-			}
 			kept, _, err := attachments.Keep(c, s.AttachmentsFolder, file.Content, file.Name, true)
 			if err != nil {
 				return err

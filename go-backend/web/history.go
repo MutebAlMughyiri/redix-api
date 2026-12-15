@@ -114,16 +114,6 @@ func (s site) historyMore(name string, of func(context.Context, page, url.Values
 	})
 }
 
-// kindWord is the word of an entry's kind, as the Entries filter names it.
-func kindWord(kind string) string {
-	for _, known := range entryKinds {
-		if known.name == kind {
-			return known.word
-		}
-	}
-	return ""
-}
-
 // approvalHistoryOf is the page of the approval history query asks, through the rule the app's route answers (entries.ApprovalHistoryOf): each
 // decision as the app's line says it - the entry's item, supplier and amount, and a rejection's reason. The error is the database's.
 func (s site) approvalHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
@@ -180,7 +170,7 @@ func accountLineValues(p page, line entries.AccountLine) []string {
 	case "transfer":
 		return []string{money, line.Account, line.OtherAccount}
 	case "entryIn", "entryOut":
-		return []string{p.words.Of(kindWord(line.EntryKind.Name())), money, line.Account}
+		return []string{p.words.Of(entryKinds[line.EntryKind].word), money, line.Account}
 	case "check":
 		return []string{money}
 	}
