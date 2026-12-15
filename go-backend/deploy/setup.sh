@@ -54,6 +54,10 @@ installs() {
   install -D -m "$3" "$1" "$2"
 }
 
+# packages runs apt-get, waiting up to ten minutes for Ubuntu's own daily upgrade to let go of the package lock instead of stopping at it
+# (found on WSL, redix-api #151).
+packages() { apt-get -o DPkg::Lock::Timeout=600 "$@"; }
+
 # program answers where instance $1's own copy of the server program lies.
 program() { printf '/usr/local/lib/redix/%s/redix-server' "$1"; }
 
@@ -114,8 +118,8 @@ timedatectl set-timezone UTC
 
 say "3. Ubuntu's packages, and its security updates every day (R7, R9)"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -q
-apt-get install -y -q --no-install-recommends openssh-server ufw unattended-upgrades
+packages update -q
+packages install -y -q --no-install-recommends openssh-server ufw unattended-upgrades
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
@@ -159,7 +163,7 @@ fi
 say "7. Email: each instance hands its mail to Resend's API, which fills its template and signs it; nothing here handles mail"
 # Until redix-api #191 (11 Dec 2026) Postfix and OpenDKIM sent it through Resend's relay; a server they were installed on loses them, their
 # settings and OpenDKIM's key with them. Nothing else depends on them.
-apt-get purge -y -q postfix libsasl2-modules opendkim opendkim-tools
+packages purge -y -q postfix libsasl2-modules opendkim opendkim-tools
 rm -rf /etc/postfix /etc/opendkim /etc/opendkim.conf
 
 say "8. The services: the three instances of the API"
@@ -170,7 +174,7 @@ systemctl enable --now "${services[@]}"
 for instance in "${!restarts[@]}"; do systemctl restart "redix@$instance"; done
 
 say "9. Monitoring (redix-api #151): Grafana on https://$domain:3000 reads the server's figures and the journal; nothing in REDIX reads them"
-apt-get install -y -q --no-install-recommends prometheus-node-exporter prometheus-blackbox-exporter systemd-journal-remote
+packages install -y -q --no-install-recommends prometheus-node-exporter prometheus-blackbox-exporter systemd-journal-remote
 monitoring=(prometheus-node-exporter prometheus-blackbox-exporter victoria-metrics victoria-logs systemd-journal-upload grafana-server)
 declare -A changed=()
 # fetch downloads $2 as $1 and checks it against its pinned SHA-256 $3 (D16).
@@ -191,7 +195,7 @@ victoria victoria-metrics "$victoria_metrics_version" VictoriaMetrics "$victoria
 victoria victoria-logs "$victoria_logs_version" VictoriaLogs "$victoria_logs_sha256"
 if [[ $(dpkg-query -W -f='${Version}' grafana 2>/dev/null) != "$grafana_version" ]]; then
   fetch grafana.deb "$grafana_url" "$grafana_sha256"
-  apt-get install -y -q --no-install-recommends "$download/grafana.deb"
+  packages install -y -q --no-install-recommends "$download/grafana.deb"
   changed[grafana-server]=true
 fi
 plugins=/var/lib/grafana/plugins
