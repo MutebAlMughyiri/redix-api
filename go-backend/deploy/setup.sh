@@ -8,10 +8,9 @@
 # no backup yet (the owner, 20 Nov 2026; redix-api #157 plans it for release 2): each instance's data stays in /var/lib/redix/<instance>,
 # copied by hand (README.md). Moving to a new server is that folder copied over, then this script (#186 R2).
 #
-# From the PC, in go-backend (README.md, "Deploying"); a filled <instance>.env is copied only for a new server or a value to change, and a
-# filled grafana.env for Grafana's first start or a new password (redix-api #151 D4):
+# From the PC, in go-backend (README.md, "Deploying"); a filled <instance>.env is copied only for a new server or a value to change:
 #   GOEXPERIMENT=jsonv2 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o bin/redix-server ./cmd/server
-#   scp -i ~/.ssh/redix -r deploy bin/redix-server [<prod.env> <qa.env> <dev.env>] [grafana.env] root@<ip>:/opt/redix-setup/
+#   scp -i ~/.ssh/redix -r deploy bin/redix-server [<prod.env> <qa.env> <dev.env>] root@<ip>:/opt/redix-setup/
 #   ssh -i ~/.ssh/redix root@<ip> bash /opt/redix-setup/deploy/setup.sh [<instance>...]
 # Each instance runs its own copy of the server program, so naming one, dev, brings its program alone to this version; naming none brings all.
 #
@@ -102,6 +101,9 @@ done
 for instance in "${instances[@]}"; do setting "$instance" REDIX_Telegram__Token; done | grep . | sort | uniq -d | grep -q . &&
   stop "two instances hold one Telegram bot's token, and Telegram answers one of them only: keep it in one instance's settings (redix-api #215 G7)"
 [[ -n $(setting prod REDIX_Certificates__Proves) ]] || stop "REDIX_Certificates__Proves is not set for prod: production's port 80 proves qa's and dev's names"
+for key in REDIX_Grafana__User REDIX_Grafana__Password; do
+  [[ -n $(setting prod "$key") ]] || stop "$key is not set for prod: Grafana's username and password, in a filled prod.env beside deploy/ (redix-api #151 D4)"
+done
 # Production's name, which this server's reverse DNS gives (step 11).
 domain=$(setting prod REDIX_Domain)
 readonly domain
@@ -214,8 +216,11 @@ for instance in "${instances[@]}"; do
   [[ -z $(setting "$instance" REDIX_Web__Urls) ]] ||
     printf -- '- targets: [https://%s:%s/]\n  labels: {environment: %s, door: web, module: web}\n' "$name" "$(port "$instance" REDIX_Web__Urls)" "$instance"
 done > "$work/doors.yml"
-# Grafana's mail leaves through Resend's SMTP with production's key, from its address, to its admin (D8), in a file root alone reads.
-printf 'GF_SMTP_PASSWORD=%s\nGF_SMTP_FROM_ADDRESS=%s\nREDIX_ALERT_TO=%s\n' "$(setting prod REDIX_Email__ResendKey)" \
+# What Grafana takes from production's settings, in a file root alone reads: its admin's username and password, which it reads at its first
+# start, so admin/admin never answers (D4); and its mail, leaving through Resend's SMTP with production's key, from its address, to its admin
+# (D8).
+printf 'GF_SECURITY_ADMIN_USER=%s\nGF_SECURITY_ADMIN_PASSWORD=%s\nGF_SMTP_PASSWORD=%s\nGF_SMTP_FROM_ADDRESS=%s\nREDIX_ALERT_TO=%s\n' \
+  "$(setting prod REDIX_Grafana__User)" "$(setting prod REDIX_Grafana__Password)" "$(setting prod REDIX_Email__ResendKey)" \
   "$(setting prod REDIX_Email__From)" "$(setting prod REDIX_Admin__Email)" > "$work/grafana.env"
 sed "s/{domain}/$domain/g" "$here/deploy/monitoring/grafana.conf" > "$work/grafana.conf"
 source=$here/deploy/monitoring
@@ -232,27 +237,18 @@ $source/victoria-logs.service    /etc/systemd/system/victoria-logs.service      
 $source/journald.conf            /etc/systemd/journald.conf.d/redix.conf                                644 systemd-journald
 $source/journal-upload.conf      /etc/systemd/system/systemd-journal-upload.service.d/redix.conf        644 systemd-journal-upload
 $work/grafana.conf               /etc/systemd/system/grafana-server.service.d/redix.conf                644 grafana-server
-$work/grafana.env                /etc/grafana/redix.env                                                 600 grafana-server
 $source/datasources.yaml         /etc/grafana/provisioning/datasources/redix.yaml                       644 grafana-server
 $source/dashboards.yaml          /etc/grafana/provisioning/dashboards/redix.yaml                        644 grafana-server
 $source/alerts.yaml              /etc/grafana/provisioning/alerting/redix.yaml                          644 grafana-server
 $source/redix.json               /etc/grafana/dashboards/redix.json                                     644 grafana-server
 FILES
-systemctl daemon-reload
-# Grafana starts the first time holding the owner's username and password, never admin/admin, and keeps no copy of them outside its
-# database (D4): systemd hands them to that start alone. A grafana.env on a later run gives it a new password.
-if [[ ! -s /var/lib/grafana/grafana.db ]]; then
-  [[ -s $here/grafana.env ]] || stop "Grafana's first start needs a filled grafana.env beside deploy/ (deploy/grafana.env.example)"
-  mapfile -t owner < <(tr -d '\r' < "$here/grafana.env" | sed -n 's/^GRAFANA_USER=/GF_SECURITY_ADMIN_USER=/p; s/^GRAFANA_PASSWORD=/GF_SECURITY_ADMIN_PASSWORD=/p')
-  systemctl set-environment "${owner[@]}"
-  systemctl enable --now grafana-server
-  systemctl unset-environment GF_SECURITY_ADMIN_USER GF_SECURITY_ADMIN_PASSWORD
-  unset 'changed[grafana-server]'
-elif [[ -s $here/grafana.env ]]; then
-  tr -d '\r' < "$here/grafana.env" | sed -n 's/^GRAFANA_PASSWORD=//p' | runuser -u grafana -- grafana cli --homepath /usr/share/grafana \
-    --config /etc/grafana/grafana.ini admin reset-admin-password --password-from-stdin
+# Past its first start Grafana keeps its admin's password in its own database, so a password changed in production's settings is set there.
+if installs "$work/grafana.env" /etc/grafana/redix.env 600; then
+  changed[grafana-server]=true
+  [[ ! -s /var/lib/grafana/grafana.db ]] || setting prod REDIX_Grafana__Password | runuser -u grafana -- grafana cli --homepath /usr/share/grafana \
+    --config /etc/grafana/grafana.ini admin reset-admin-password --password-from-stdin > /dev/null
 fi
-rm -f "$here/grafana.env"
+systemctl daemon-reload
 systemctl enable --now "${monitoring[@]}"
 for unit in "${!changed[@]}"; do systemctl restart "$unit"; done
 
