@@ -23,9 +23,9 @@ mkdir -p "$REDIX_EMAIL_FOLDER" "$REDIX_ATTACHMENTS_FOLDER" ${GOCOVERDIR:+"$GOCOV
 export REDIX_Environment=Dev REDIX_Admin__Email="$REDIX_ADMIN_EMAIL" REDIX_Email__Folder="$REDIX_EMAIL_FOLDER" REDIX_Typst__Path="$typst"
 export REDIX_Attachments__Folder="$REDIX_ATTACHMENTS_FOLDER"
 export REDIX_Jwt__SigningKey="$(openssl rand -base64 64 | tr -d '\n')" REDIX_Database__Path="$RUNNER_TEMP/RedixDev.db"
-# A made-up Google client, so this instance offers Google sign-in as qa and prod do and the cases of redix-api #188 R1 and R7 run; no case goes on to
-# Google's own page, which would refuse it.
-export REDIX_Google__ClientId=ci-made-up.apps.googleusercontent.com REDIX_Google__ClientSecret=ci-made-up-secret
+# A made-up Google client, so this instance offers Google sign-in as qa and prod do and the cases of redix-api #188 run; its Google is the stand-in
+# the Google cases start on 5035, never Google's own page, which would refuse it (redix-api #141 D10).
+export REDIX_Google__ClientId=ci-made-up.apps.googleusercontent.com REDIX_Google__ClientSecret=ci-made-up-secret REDIX_Google__Url=http://127.0.0.1:5035
 # A made-up Google Play listing, the other two stores left empty, so one run proves a set store is a link and an empty one stands gray (redix-api #162).
 export REDIX_Stores__GooglePlay=https://play.google.com/store/apps/details?id=redix.made.up
 # Pushes go to the stand-in the push cases start on 5033, never to Google or Huawei (redix-api #53 R18): a made-up Firebase project, its service

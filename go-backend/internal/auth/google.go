@@ -4,6 +4,7 @@
 package auth
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -44,17 +45,21 @@ type GoogleEndpoints struct {
 	Authorize, Token, UserInfo string
 }
 
-// googleEndpoints are Google's own, as its OpenID Connect discovery document names them.
-var googleEndpoints = GoogleEndpoints{
-	Authorize: "https://accounts.google.com/o/oauth2/v2/auth",
-	Token:     "https://oauth2.googleapis.com/token",
-	UserInfo:  "https://openidconnect.googleapis.com/v1/userinfo",
+// googleEndpointsAt are Google's own, as its OpenID Connect discovery document names them, or each of their paths at address, the tests' stand-in
+// (Google__Url, redix-api #141 D10).
+func googleEndpointsAt(address string) GoogleEndpoints {
+	return GoogleEndpoints{
+		Authorize: cmp.Or(address, "https://accounts.google.com") + "/o/oauth2/v2/auth",
+		Token:     cmp.Or(address, "https://oauth2.googleapis.com") + "/token",
+		UserInfo:  cmp.Or(address, "https://openidconnect.googleapis.com") + "/v1/userinfo",
+	}
 }
 
-// NewGoogle is the Google sign-in of the client the instance's settings name, Google__ClientId and Google__ClientSecret (R7); a failed trade
-// with Google is logged to log.
-func NewGoogle(clientID, clientSecret string, log *slog.Logger) Google {
-	return Google{clientID: clientID, clientSecret: clientSecret, endpoints: googleEndpoints, client: &http.Client{Timeout: 15 * time.Second}, log: log}
+// NewGoogle is the Google sign-in of the client the instance's settings name, Google__ClientId and Google__ClientSecret (R7), at Google's own
+// addresses or the stand-in address names; a failed trade with Google is logged to log.
+func NewGoogle(clientID, clientSecret, address string, log *slog.Logger) Google {
+	return Google{clientID: clientID, clientSecret: clientSecret, endpoints: googleEndpointsAt(address), client: &http.Client{Timeout: 15 * time.Second},
+		log: log}
 }
 
 // Ready says whether the instance is set up for Google: both its settings are set. Where it is not, no button shows and no step answers (R7).

@@ -49,6 +49,7 @@ keeps the settings file on its standard input.
 | `REDIX_Push__Url` | Stands for every address of both push services, the tests' stand-in (#53 R18) | empty: Google's and Huawei's own; the PC's dev and CI `http://127.0.0.1:5033` |
 | `REDIX_Stores__AppStore`, `REDIX_Stores__GooglePlay`, `REDIX_Stores__AppGallery` | REDIX's page in each store the web's sign-in names (redix-api #162): set on prod once the store lists REDIX, a link from the next start; empty, the store's name stands gray saying REDIX is not there yet. Anything but empty or an https:// address stops the server at start, naming the key | empty |
 | `REDIX_Google__ClientId`, `REDIX_Google__ClientSecret` | The Google client that signs people in with their Google account, the app and the web alike (#188 R7); with both set, `GET /config` answers `googleSignIn` 1 and the sign-in screens show the button | empty: no Google sign-in |
+| `REDIX_Google__Url` | Stands for Google's three addresses, the tests' stand-in (#141 D10) | empty: Google's own; CI's and the PC's dev `http://127.0.0.1:5035` |
 | `REDIX_Sessions__IdleTimeout` | The session timeout: how long a session lasts unused before its person signs in again, on the web and on a phone without biometrics (NFR-09), as a Go duration (`12h`, `30m`); each instance's database keeps it | `12h` |
 | `REDIX_Sessions__WebIdleTimeout` | The web's session timeout: a web session ends after this long unused, every request renewing it (NFR-09, #190 Q1) | `12h` |
 | `REDIX_Typst__Path` | The typst binary that makes the report PDFs | `typst` on the path |

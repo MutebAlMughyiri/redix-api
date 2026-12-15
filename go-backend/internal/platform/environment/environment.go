@@ -70,8 +70,9 @@ type Settings struct {
 	// EmailFolder keeps each email instead of sending it where no mail server is named (Email__Folder).
 	EmailFolder string
 	// GoogleClientID and GoogleClientSecret are the instance's Google client, the second way in (redix-api #190 R20); "" where it offers no Google
-	// sign-in (Google__ClientId, Google__ClientSecret, redix-api #188 R7).
-	GoogleClientID, GoogleClientSecret string
+	// sign-in (Google__ClientId, Google__ClientSecret, redix-api #188 R7). GoogleURL stands for Google's three addresses, the tests' stand-in; "" is
+	// Google's own (Google__Url, redix-api #141 D10).
+	GoogleClientID, GoogleClientSecret, GoogleURL string
 	// TelegramToken and TelegramBot are the instance's Telegram bot, which carries a mobile's sign-in code; "" where it has none. TelegramURL is
 	// where the Bot API answers, Telegram's own by default (Telegram__Token, Telegram__Bot, Telegram__Url, redix-api #215 D3, D10).
 	TelegramToken, TelegramBot, TelegramURL string
@@ -166,6 +167,7 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		EmailFolder:            get("Email__Folder", filepath.Join(data, "Emails")),
 		GoogleClientID:         get("Google__ClientId", ""),
 		GoogleClientSecret:     get("Google__ClientSecret", ""),
+		GoogleURL:              get("Google__Url", ""),
 		TelegramToken:          get("Telegram__Token", ""),
 		TelegramBot:            get("Telegram__Bot", ""),
 		TelegramURL:            get("Telegram__Url", "https://api.telegram.org"),

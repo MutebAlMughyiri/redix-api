@@ -110,7 +110,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 		Database: database, Book: book, Clock: now, SigningKey: settings.SigningKey, Sender: sender, Mails: mails,
 		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, Paging: paging,
 		AttachmentsFolder: settings.AttachmentsFolder, TypstPath: settings.TypstPath, Documented: settings.Documented, Log: logger,
-		Google:   auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, logger),
+		Google:   auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, settings.GoogleURL, logger),
 		Telegram: telegram,
 		Stores:   settings.Stores,
 	})
