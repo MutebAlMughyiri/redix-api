@@ -49,13 +49,11 @@ func approvalKindFilter(p page, shown history) filter {
 	return kinds
 }
 
-// approvals holds what Approvals shows: what waits that the caller sees, the filter and the search chosen, and why each entry that could not be
-// approved was not.
+// approvals holds what Approvals shows: what waits that the caller sees, and the filter and the search chosen.
 type approvals struct {
 	waiting []entries.Pending
 	filter  approvalFilter
 	text    string
-	failed  map[uuid.UUID]string
 }
 
 // keeps says whether entry is among those the filter and the search keep: the search finds the entry's number, its item, its supplier, who
@@ -110,8 +108,8 @@ func (s site) approvalsTab(r *http.Request, p page) (templ.Component, error) {
 }
 
 // approveSelected approves the entries ticked, each on its own, through the rule the app's route runs (entries.ApproveEach, FR-19, AC-19.2), in
-// one change: Approvals again, without those approved, saying beside each other why it was not. 403 without ApproveEntries, as the route's
-// gate refuses it; a finished project approves nothing (AC-04.1).
+// one change: Approvals again, without those approved; one that could not be is no longer waiting or not the caller's to see, so Approvals does
+// not list it either. 403 without ApproveEntries, as the route's gate refuses it; a finished project approves nothing (AC-04.1).
 func (s site) approveSelected(w http.ResponseWriter, r *http.Request, p page) {
 	if p.refusal(access.ApproveEntries) != "" {
 		forbidden(w)
@@ -123,10 +121,8 @@ func (s site) approveSelected(w http.ResponseWriter, r *http.Request, p page) {
 			ticked = append(ticked, id)
 		}
 	}
-	var notApproved []entries.ApprovalFailure
 	err := s.change(r, p, func(c changes.Change) error {
-		var err error
-		_, notApproved, err = entries.ApproveEach(c, p.caller, ticked)
+		_, _, err := entries.ApproveEach(c, p.caller, ticked)
 		return err
 	})
 	if err != nil {
@@ -137,10 +133,6 @@ func (s site) approveSelected(w http.ResponseWriter, r *http.Request, p page) {
 	if err != nil {
 		failed(w)
 		return
-	}
-	shown.failed = map[uuid.UUID]string{}
-	for _, failure := range notApproved {
-		shown.failed[failure.EntryID] = refusalKey("approvals", failure.Code)
 	}
 	draw(w, r, http.StatusOK, approvalsList(p, shown))
 }
