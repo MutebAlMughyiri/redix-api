@@ -80,11 +80,8 @@ func (i *importing) addColumns() error {
 		if !named {
 			typed := structure.ColumnRequest{Name: name, Holds: wanted.Holds, ShowInReports: wanted.ShowInReports}
 			added, err := structure.AddColumn(i.c, typed)
-			if took, err := i.took("columns", where, err); err != nil || !took {
-				if err != nil {
-					return err
-				}
-				continue
+			if _, err := i.took("columns", where, err); err != nil {
+				return err
 			}
 			column = structure.Column{ID: added, Name: name, Holds: wanted.Holds}
 		}
