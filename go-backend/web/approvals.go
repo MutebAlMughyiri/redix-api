@@ -159,8 +159,3 @@ func (s site) approvalHistoryTab(r *http.Request, p page) (templ.Component, erro
 	history, err := s.approvalHistoryOf(r.Context(), p, r.URL.Query())
 	return approvalHistoryPage(p, history), err
 }
-
-// approvalHistoryMore is the next page of the approval history, added after the last line, with Show more again while there is more.
-func (s site) approvalHistoryMore(w http.ResponseWriter, r *http.Request) {
-	s.historyMore(w, r, "approvalHistory", s.approvalHistoryOf)
-}

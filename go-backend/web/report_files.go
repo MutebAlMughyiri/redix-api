@@ -21,9 +21,8 @@ import (
 
 // periodicFile hands the periodic report the path numbers as a PDF or a workbook, through the rules the app's routes answer
 // (reports.PeriodicPdfOf, reports.PeriodicWorkbookOf). 403 without SeeReports or DownloadReports; 404 for a number not issued.
-func (s site) periodicFile(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.filing(w, r, access.SeeReports)
-	if !ok {
+func (s site) periodicFile(w http.ResponseWriter, r *http.Request, p page) {
+	if !filing(w, r, p, access.SeeReports) {
 		return
 	}
 	number, _ := strconv.ParseInt(r.PathValue("number"), 10, 64)
@@ -50,14 +49,13 @@ func (s site) periodicFile(w http.ResponseWriter, r *http.Request) {
 // reportFile hands an item's report, or a contract's, as a PDF or a workbook, through the rules the app's routes answer (entries.ItemReportIn,
 // entries.ContractReportOf, reports.ReportFileOf). 403 without the permission that sees the report or DownloadReports; 404 for one the caller may
 // not see.
-func (s site) reportFile(w http.ResponseWriter, r *http.Request) {
+func (s site) reportFile(w http.ResponseWriter, r *http.Request, p page) {
 	kind, known := reportsOfKind[r.PathValue("kind")]
 	if !known {
 		http.NotFound(w, r)
 		return
 	}
-	p, ok := s.filing(w, r, kind.see)
-	if !ok {
+	if !filing(w, r, p, kind.see) {
 		return
 	}
 	c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access}
@@ -90,22 +88,18 @@ type reportKind struct {
 // 388).
 var reportsOfKind = map[string]reportKind{"item": {entries.ItemReportIn, access.SeeItemReports}, "contract": {entries.ContractReportOf, access.SeeContractReports}}
 
-// filing is the page a report file is asked from, for whoever holds see, the permission that sees the report, and downloads reports (findings
+// filing says whether p's caller may take a report file, holding see, the permission that sees the report, and downloading reports (findings
 // row 527); false once it has answered 404 outside a project or for a format there is none of, or 403.
-func (s site) filing(w http.ResponseWriter, r *http.Request, see access.Permission) (page, bool) {
-	p, ok := s.workingPage(w, r)
-	if !ok {
-		return p, false
-	}
+func filing(w http.ResponseWriter, r *http.Request, p page, see access.Permission) bool {
 	if format := r.PathValue("format"); !p.inProject() || (format != "pdf" && format != "xlsx") {
 		http.NotFound(w, r)
-		return p, false
+		return false
 	}
 	if !p.may(see) || !p.may(access.DownloadReports) {
 		forbidden(w)
-		return p, false
+		return false
 	}
-	return p, true
+	return true
 }
 
 // fileAddress is where the report shown is taken as a file: a contract's for a query naming one, otherwise its item's.

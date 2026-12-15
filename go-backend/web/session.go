@@ -224,7 +224,7 @@ func (s site) signOut(w http.ResponseWriter, r *http.Request) {
 }
 
 // working is a route for a signed-in person at work: handle gets the page workingPage opens, and runs only when it opens (redix-api #156): the
-// one check of the 55 routes the web lists with it, where each once opened its page itself.
+// one check of every route the web lists with it, where each once opened its page itself.
 func (s site) working(handle func(http.ResponseWriter, *http.Request, page)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if p, ok := s.workingPage(w, r); ok {

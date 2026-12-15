@@ -21,8 +21,3 @@ func (s site) accountHistoryTab(r *http.Request, p page) (templ.Component, error
 	listed, err := s.accountsOf(r.Context(), p)
 	return accountHistoryPage(p, shown, listed), err
 }
-
-// accountHistoryMore is the next page of the account history, added after the last line.
-func (s site) accountHistoryMore(w http.ResponseWriter, r *http.Request) {
-	s.historyMore(w, r, "accountHistory", s.accountHistoryOf)
-}

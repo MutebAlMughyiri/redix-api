@@ -97,23 +97,21 @@ func (h history) when(p page, by string, approved bool, at moment.Moment) string
 	return parts(by, momentText(at, h.location))
 }
 
-// historyMore answers the next page of the history its tab names, added after the last line, with Show more again while there is more; 404
-// for a history the caller may not read.
-func (s site) historyMore(w http.ResponseWriter, r *http.Request, name string, of func(context.Context, page, url.Values) (history, error)) {
-	p, ok := s.workingPage(w, r)
-	if !ok {
-		return
-	}
-	if (!p.inProject() && name != "myHistory") || p.tabRefusal(name) != "" {
-		http.NotFound(w, r)
-		return
-	}
-	shown, err := of(r.Context(), p, r.URL.Query())
-	if err != nil {
-		failed(w)
-		return
-	}
-	draw(w, r, http.StatusOK, historyRows(shown), historyMoreButton(p, shown, true))
+// historyMore is the route answering the next page of the history its tab names, which of reads, added after the last line, with Show more
+// again while there is more; 404 for a history the caller may not read.
+func (s site) historyMore(name string, of func(context.Context, page, url.Values) (history, error)) http.HandlerFunc {
+	return s.working(func(w http.ResponseWriter, r *http.Request, p page) {
+		if (!p.inProject() && name != "myHistory") || p.tabRefusal(name) != "" {
+			http.NotFound(w, r)
+			return
+		}
+		shown, err := of(r.Context(), p, r.URL.Query())
+		if err != nil {
+			failed(w)
+			return
+		}
+		draw(w, r, http.StatusOK, historyRows(shown), historyMoreButton(p, shown, true))
+	})
 }
 
 // kindWord is the word of an entry's kind, as the Entries filter names it.
@@ -261,18 +259,8 @@ func (s site) projectHistoryTab(r *http.Request, p page) (templ.Component, error
 	return projectHistoryPage(p, shown), err
 }
 
-// projectHistoryMore is the next page of «سجل المشروع», added after the last line.
-func (s site) projectHistoryMore(w http.ResponseWriter, r *http.Request) {
-	s.historyMore(w, r, "projectHistory", s.projectHistoryOf)
-}
-
 // myHistoryTab is «سجلي» in its tab (UC-069 R6, redix-api #172), opened from the top bar, for everyone signed in.
 func (s site) myHistoryTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.myHistoryOf(r.Context(), p, r.URL.Query())
 	return myHistoryPage(p, shown), err
-}
-
-// myHistoryMore is the next page of «سجلي», added after the last line.
-func (s site) myHistoryMore(w http.ResponseWriter, r *http.Request) {
-	s.historyMore(w, r, "myHistory", s.myHistoryOf)
 }
