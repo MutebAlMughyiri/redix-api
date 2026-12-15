@@ -7,7 +7,6 @@ import (
 	"context"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/google/uuid"
@@ -33,12 +32,9 @@ func DefaultOf(ctx context.Context, read *store.Queries, userID uuid.UUID, held 
 }
 
 // SetDefault makes projectID the project userID's sign-in opens straight into (AC-37.1): the rule both doors call, the app's star and the web's
-// (redix-api #165). changes.NotFound for a project there is none of; any other error is the database's.
+// (redix-api #165), each of which lets through only a project the caller may open. The error is the database's.
 func SetDefault(ctx context.Context, database db.DB, userID, projectID uuid.UUID) error {
 	return database.InTx(ctx, func(q *store.Queries) error {
-		if _, err := changes.Found(q.ProjectWithID(ctx, projectID)); err != nil {
-			return err
-		}
 		return q.SetDefaultProject(ctx, store.SetDefaultProjectParams{UserID: userID, ProjectID: projectID})
 	})
 }

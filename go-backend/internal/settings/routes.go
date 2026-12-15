@@ -75,9 +75,6 @@ func (p *PaysFrom) UnmarshalJSON(data []byte) error {
 // PaysFromAccounts is a method paying from exactly ids, as a dialog's ticks name them.
 func PaysFromAccounts(ids []uuid.UUID) PaysFrom { return PaysFrom{ids: ids, named: true} }
 
-// IsZero is a request that named no accounts.
-func (p PaysFrom) IsZero() bool { return !p.named }
-
 // methodRequest is a payment method as its dialog sends it: its name, and the accounts it pays from.
 type methodRequest struct {
 	Name     string   `json:"name"`

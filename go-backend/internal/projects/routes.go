@@ -4,7 +4,6 @@
 package projects
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -233,12 +232,7 @@ func (p Routes) change(w http.ResponseWriter, r *http.Request, caller access.Cal
 // setDefault makes the project the one sign-in opens straight into (AC-37.1).
 func (p Routes) setDefault(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	projectID := web.ID(r, "projectId")
-	err := SetDefault(r.Context(), p.database, caller.UserID, projectID)
-	if errors.Is(err, changes.NotFound) {
-		problem.Status(w, r, http.StatusNotFound)
-		return
-	}
-	web.Reply(w, r, defaultProjectView{projectID.String()}, err)
+	web.Reply(w, r, defaultProjectView{projectID.String()}, SetDefault(r.Context(), p.database, caller.UserID, projectID))
 }
 
 // removeDefault lets sign-in open the project list again.
