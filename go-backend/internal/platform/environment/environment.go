@@ -135,11 +135,7 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 	if err != nil {
 		return Settings{}, err
 	}
-	stores, err := storesOf(get)
-	if err != nil {
-		return Settings{}, err
-	}
-	monitoringURL, err := addressOf(get, "Monitoring__Url", "https://localhost:3000")
+	stores, monitoringURL, err := linksOf(get)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -233,28 +229,20 @@ func getter(lookup func(string) (string, bool), environment string, stored, give
 	}
 }
 
-// storesOf reads REDIX's page in each store, "" for a store that does not list it (redix-api #162 R8, G6).
-func storesOf(get func(key, fallback string) string) (Stores, error) {
-	appStore, err := addressOf(get, "Stores__AppStore", "")
-	if err != nil {
-		return Stores{}, err
+// linksOf reads the addresses the web's links open: REDIX's page in each store, "" for a store that does not list it (redix-api #162 R8, G6),
+// and the Grafana Shared settings › Monitoring opens (#151 D11). Anything but empty or an https:// address stops the server, naming its
+// variable, so no link opens a script.
+func linksOf(get func(key, fallback string) string) (Stores, string, error) {
+	stores := Stores{AppStore: get("Stores__AppStore", ""), GooglePlay: get("Stores__GooglePlay", ""), AppGallery: get("Stores__AppGallery", "")}
+	monitoring := get("Monitoring__Url", "https://localhost:3000")
+	for key, address := range map[string]string{
+		"Stores__AppStore": stores.AppStore, "Stores__GooglePlay": stores.GooglePlay, "Stores__AppGallery": stores.AppGallery, "Monitoring__Url": monitoring,
+	} {
+		if address != "" && !strings.HasPrefix(address, "https://") {
+			return Stores{}, "", fmt.Errorf("REDIX_%s: empty, or an https:// address: %q", key, address)
+		}
 	}
-	googlePlay, err := addressOf(get, "Stores__GooglePlay", "")
-	if err != nil {
-		return Stores{}, err
-	}
-	appGallery, err := addressOf(get, "Stores__AppGallery", "")
-	return Stores{AppStore: appStore, GooglePlay: googlePlay, AppGallery: appGallery}, err
-}
-
-// addressOf reads the address a link of the web opens, fallback for one not set; anything but empty or an https:// address stops the server,
-// naming its variable, so no link opens a script (redix-api #162 R8, #151 D11).
-func addressOf(get func(key, fallback string) string, key, fallback string) (string, error) {
-	address := get(key, fallback)
-	if address != "" && !strings.HasPrefix(address, "https://") {
-		return "", fmt.Errorf("REDIX_%s: empty, or an https:// address: %q", key, address)
-	}
-	return address, nil
+	return stores, monitoring, nil
 }
 
 // durationOf reads key's duration, fallback for one not set; one not above zero stops the server, naming its variable.
