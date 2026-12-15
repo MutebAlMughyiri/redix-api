@@ -30,6 +30,7 @@
 | An item's own columns print when they show in reports (FR-41, row 60) | `entries.ItemReportsOf` | `ItemReportTest.aPurchaseTablePrintsItsItemsColumnsInTheirOrderEachUnderItsOwnNameAndNoInvoiceNumber`, `MinusColumnsTest.aToggleOutOfTheReportsLeavesTheItemReport`, `redixweb.ColumnsTest.aColumnTakenOutOfTheReportsLeavesTheReportOfTheItem` |
 | BR-03, FR-34: a category's total is the sum of its items, the expenses the sum of the categories, and an approval shows at once in the surplus, in what waits and in the categories | `reports.SummaryOf` | `DashboardFiguresTest.anApprovalShowsAtOnceInTheSurplusThePendingAndTheCategories`, `IssueANumberedPeriodicReportTest.aReportsSummaryAddsUpAsTheStatementDoes` |
 | FR-30: an item's report holds each of its tables, contracts among them, adding up to its total | `entries.ItemReportsOf` | `ItemReportTest.anItemsTablesAndItsContractsAmongThemAddUpToItsTotal` |
+| A table shows in its item's report with an approved row or a value; a contract's own report holds that contract even with neither, its value and remaining a dash, rather than the item with no table (findings row 568) | `entries.ItemReports.Of`, `entries.ContractReportOf` | `RecordAContractorPaymentTest.aContractWithNoValueAndNoPaymentYetHasItsOwnReportHoldingItsTable`, `RecordAContractorPaymentTest.anItemsReportLeavesOutAContractWithNoValueAndNoPaymentYet` |
 
 ## On the web: projects and the home (redix-api #165)
 
