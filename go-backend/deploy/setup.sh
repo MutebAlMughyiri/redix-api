@@ -15,9 +15,9 @@
 #   ssh -i ~/.ssh/redix root@<ip> bash /opt/redix-setup/deploy/setup.sh [<instance>...]
 # Each instance runs its own copy of the server program, so naming one, dev, brings its program alone to this version; naming none brings all.
 #
-# It installs only what REDIX needs (R15): the API and Typst for the PDFs; the mail leaves through Resend's API (redix-api #191); and the
-# monitoring, separate from the API, which Grafana shows on production's name, port 3000 (redix-api #151). The API holds its own HTTPS
-# certificate (D1), so there is no web server in front of it.
+# It installs only what REDIX needs (R15): the API, Typst for the PDFs and sqlite3 to read a database by hand; the mail leaves through
+# Resend's API (redix-api #191); and the monitoring, separate from the API, which Grafana shows on production's name, port 3000 (redix-api
+# #151). The API holds its own HTTPS certificate (D1), so there is no web server in front of it.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -105,7 +105,7 @@ for instance in "${instances[@]}"; do setting "$instance" REDIX_Telegram__Token;
 for key in REDIX_Grafana__User REDIX_Grafana__Password; do
   [[ -n $(setting prod "$key") ]] || stop "$key is not set for prod: Grafana's username and password, in a filled prod.env beside deploy/ (redix-api #151 D4)"
 done
-# Production's name, which this server's reverse DNS gives (step 11).
+# Production's name, which Grafana answers on (step 9).
 domain=$(setting prod REDIX_Domain)
 readonly domain
 # Every instance's web links to the one Grafana, on production's name (redix-api #151 D11).
@@ -291,12 +291,10 @@ else
   echo "The mail: api.resend.com:443 NOT reached - no code is mailed"
 fi
 
-say "11. The DNS records: each instance's name (R25), the mail's (R13), and this server's reverse DNS, set in the company's panel"
+say "11. The DNS records each instance's name (R25) and the mail (R13) need, set in the company's panel"
 for instance in "${instances[@]}"; do
   printf '%s.  A  %s\n' "$(setting "$instance" REDIX_Domain)" "$(hostname -I | awk '{print $1}')"
   printf '_dmarc.%s.  TXT  "v=DMARC1; p=quarantine"\n' "$(setting "$instance" REDIX_Domain)"
 done
-cat <<EOF
-$(hostname -I | awk '{print $1}')  PTR  $domain.
-$domain.         TXT  "v=spf1 a:$domain include:_spf.mx.cloudflare.net -all"
-EOF
+# The server sends no mail since redix-api #191, so the domain's SPF names only Cloudflare, which forwards what arrives; Resend signs its own.
+printf '%s.  TXT  "v=spf1 include:_spf.mx.cloudflare.net -all"\n' "$domain"

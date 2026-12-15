@@ -99,10 +99,10 @@ production's port 80 reads the token Let's Encrypt asks for (D-R25).
 
 Before the first run:
 
-1. The three names' A records point at the server, and the server's reverse DNS names the domain (the company's panel).
+1. The three names' A records point at the server (the company's panel).
    Mail to REDIX is received by Cloudflare's Email Routing, free, and forwarded to the owner's inbox (redix-api #147): in Cloudflare, Email ›
    Email Routing › Settings › Subdomains adds the domain; Destination addresses holds the owner's inbox, confirmed by its link; Routing
-   rules send info@ and no-reply@ to it. The domain keeps one SPF record, the value the script prints, naming this server and Cloudflare.
+   rules send info@ and no-reply@ to it. The domain keeps one SPF record, the value the script prints, naming Cloudflare alone: the server sends no mail (#191).
 2. For a new server with no data, on the PC, outside the repo: filled copies of `deploy/prod.env.example` named `prod.env`, of
    `deploy/qa.env.example` named `qa.env` and again, for dev, `dev.env`; the script keeps them in each instance's database and deletes
    them. To move REDIX to another server, copy `/var/lib/redix` over instead, and no file is filled (#186 R2). To change one value later,
