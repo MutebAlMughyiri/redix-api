@@ -45,16 +45,11 @@ func StartingColumns() []Column {
 		{Name: "الحساب", Holds: Account}, {Name: "المبلغ", Holds: EntryAmount}}
 }
 
-// AddStartingColumns gives the change's project the starting columns it does not have yet, after its own: what an approved project starts with (D7).
+// AddStartingColumns gives the change's project, approved this moment, the starting columns: what an approved project starts with (D7). It holds
+// none before, since a project waiting for the admin takes no change.
 func AddStartingColumns(c changes.Change) error {
-	columns, err := ProjectColumnsOf(c.Ctx, c.Q, c.ProjectID)
-	if err != nil {
-		return err
-	}
+	var columns []Column
 	for _, starting := range StartingColumns() {
-		if _, held := Held(columns, starting.Holds); held {
-			continue
-		}
 		starting.ID, starting.Key, starting.ShowInReports, starting.sortOrder = uuid.Must(uuid.NewV7()), NewKey(), true, nextPlace(columns, placeOfColumn)
 		if err := saveColumn(c, Column{}, starting); err != nil {
 			return err
