@@ -33,6 +33,8 @@
 | An unchanged bundle answers `304` | `translations.bundle` | `SetUpTheEnvironmentAndBaseCodeTest.unchangedBundleAnswersNotModified` |
 | Another language answers `404` | `translations.bundle` | `SetUpTheEnvironmentAndBaseCodeTest.unknownLanguageIsNotFound` |
 | Swagger UI and the OpenAPI document are served in Dev and QA only, never Prod or an environment no settings name (#142 R4) | `environment.Read` (`Documented`), `server.Routes` | `SetUpTheEnvironmentAndBaseCodeTest.swaggerIsServedOutsideProductionOnly` |
+| No signing key, or one not written in base64, stops the server at its start, naming `REDIX_Jwt__SigningKey` (#186) | `environment.Read` | `SetUpTheEnvironmentAndBaseCodeTest.noSigningKeyOrOneNotInBase64StopsTheServerAtItsStart` |
+| A link the web opens, a store's or Monitoring's, that is neither empty nor `https://` stops the server at its start, naming its variable, so no link opens a script (#162 R8, AC5; #151 D11) | `environment.Read` (`linksOf`) | `SetUpTheEnvironmentAndBaseCodeTest.aLinkTheWebOpensThatIsNotHttpsStopsTheServerAtItsStartNamingItsVariable` |
 | The document describes every route from its code: the doc comment over its `Handle` call or on its handler, the permission of its gate, what `web.Read` reads, what `web.JSON` answers with each status, the codes `problem.Refuse` and `changes.Refuse` refuse with (#142 R1, Q1, Q4) | `cmd/openapi` (`go generate ./internal/apidoc`) | - |
 | A route with no description, or a document the code has moved past, fails the build (#142 R3) | `cmd/openapi` | - |
 | Fields are named as the API answers them, camelCase, and an enum is the list of its names (#142 R5) | `cmd/openapi` | - |
