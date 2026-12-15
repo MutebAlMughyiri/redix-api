@@ -1,0 +1,17 @@
+# VictoriaMetrics keeps the server's figures 90 days for Grafana, asking node_exporter and blackbox_exporter every 30 seconds (redix-api #151
+# D2, D7). It listens on this machine alone (D5) and is held to its memory (D6).
+[Unit]
+Description=VictoriaMetrics: the server's figures, for Grafana (redix-api #151)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=victoria-metrics
+ExecStart=/usr/local/bin/victoria-metrics-prod -httpListenAddr=127.0.0.1:8428 -storageDataPath=/var/lib/victoria-metrics -retentionPeriod=90d \
+  -promscrape.config=/etc/redix-monitoring/scrape.yml -memory.allowedBytes=48MiB
+MemoryMax=120M
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

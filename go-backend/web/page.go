@@ -68,8 +68,10 @@ type page struct {
 	// google offers signing in with Google, where the instance is set up for it (redix-api #188 R7).
 	google bool
 	// stores are the stores the sign-in names, each a link once it lists REDIX (redix-api #162).
-	stores  []storeLink
-	content templ.Component
+	stores []storeLink
+	// monitoringURL is the Grafana Shared settings › Monitoring opens (redix-api #151).
+	monitoringURL string
+	content       templ.Component
 }
 
 // words are one language's words by key (translations); a key with no word shows itself, so a missing word is seen, never hidden.
@@ -111,7 +113,7 @@ func (s site) pageIn(r *http.Request, language string) (page, error) {
 		host = r.Host
 	}
 	p := page{words: found, language: language, theme: themeOf(r), host: host, view: viewOf(r), assets: s.assets, details: templ.NopComponent,
-		google: s.Google.Ready(), stores: s.stores()}
+		google: s.Google.Ready(), stores: s.stores(), monitoringURL: s.MonitoringURL}
 	p.content = emptyContent(p)
 	return p, nil
 }

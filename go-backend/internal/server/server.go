@@ -67,6 +67,8 @@ type Parts struct {
 	Telegram auth.Telegram
 	// Stores is REDIX's page in each store the web's sign-in names (redix-api #162).
 	Stores environment.Stores
+	// MonitoringURL is the Grafana the web's Shared settings › Monitoring opens (redix-api #151 D11).
+	MonitoringURL string
 	// Paging is how many rows a page of the entries or a history holds, and the most a read of the entries may ask, read as the server starts
 	// (redix-api #212 D3).
 	Paging config.Paging
@@ -130,7 +132,7 @@ func Routes(parts Parts) Doors {
 	pages := site.Parts{Database: database, Sessions: auth.NewSessions(database, tokens, book, now, codes, parts.WebSessionIdle),
 		Codes: codes, Gate: gate, Book: book, Clock: now, Typst: statement.Typst{Path: parts.TypstPath}, Links: links,
 		ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links), AttachmentsFolder: parts.AttachmentsFolder, Google: parts.Google, Paging: parts.Paging,
-		Stores: parts.Stores}
+		Stores: parts.Stores, MonitoringURL: parts.MonitoringURL}
 	start, callback := site.GoogleForTheApp(pages)
 	// Starts the app's sign-in with Google: opened in the phone's browser with the app's id, a PKCE challenge and its language, it sends the browser
 	// on to Google. Not found where the instance offers no Google sign-in.

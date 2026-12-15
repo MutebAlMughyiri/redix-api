@@ -83,6 +83,9 @@ type Settings struct {
 	PushFirebaseKey, PushHuaweiApp, PushHuaweiSecret, PushURL string
 	// Stores is REDIX's page in each store the web's sign-in names (Stores__AppStore, Stores__GooglePlay, Stores__AppGallery, redix-api #162 D6).
 	Stores Stores
+	// MonitoringURL is the Grafana Shared settings › Monitoring opens in a tab of its own: the server's own, https://localhost:3000, unless set;
+	// setup.sh sets production's name on port 3000 in every instance, the three sharing one Grafana (Monitoring__Url, redix-api #151 D11).
+	MonitoringURL string
 	// Documented says whether the API serves its OpenAPI document and Swagger UI: in Dev and QA, never in Prod or an environment no settings
 	// name, since the document lists every route to anyone who asks (redix-api #142 R4).
 	Documented bool
@@ -136,6 +139,10 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 	if err != nil {
 		return Settings{}, err
 	}
+	monitoringURL, err := addressOf(get, "Monitoring__Url", "https://localhost:3000")
+	if err != nil {
+		return Settings{}, err
+	}
 	databasePath := DatabasePathOf(lookup)
 	return Settings{
 		Environment:            environment,
@@ -176,6 +183,7 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		PushHuaweiSecret:       get("Push__HuaweiSecret", ""),
 		PushURL:                get("Push__Url", ""),
 		Stores:                 stores,
+		MonitoringURL:          monitoringURL,
 		Given:                  given,
 	}, nil
 }
@@ -225,16 +233,28 @@ func getter(lookup func(string) (string, bool), environment string, stored, give
 	}
 }
 
-// storesOf reads REDIX's page in each store; anything but empty or an https:// address stops the server, naming its variable (redix-api #162 R8,
-// G6).
+// storesOf reads REDIX's page in each store, "" for a store that does not list it (redix-api #162 R8, G6).
 func storesOf(get func(key, fallback string) string) (Stores, error) {
-	stores := Stores{AppStore: get("Stores__AppStore", ""), GooglePlay: get("Stores__GooglePlay", ""), AppGallery: get("Stores__AppGallery", "")}
-	for key, address := range map[string]string{"Stores__AppStore": stores.AppStore, "Stores__GooglePlay": stores.GooglePlay, "Stores__AppGallery": stores.AppGallery} {
-		if address != "" && !strings.HasPrefix(address, "https://") {
-			return Stores{}, fmt.Errorf("REDIX_%s: empty, or REDIX's page in the store as an https:// address: %q", key, address)
-		}
+	appStore, err := addressOf(get, "Stores__AppStore", "")
+	if err != nil {
+		return Stores{}, err
 	}
-	return stores, nil
+	googlePlay, err := addressOf(get, "Stores__GooglePlay", "")
+	if err != nil {
+		return Stores{}, err
+	}
+	appGallery, err := addressOf(get, "Stores__AppGallery", "")
+	return Stores{AppStore: appStore, GooglePlay: googlePlay, AppGallery: appGallery}, err
+}
+
+// addressOf reads the address a link of the web opens, fallback for one not set; anything but empty or an https:// address stops the server,
+// naming its variable, so no link opens a script (redix-api #162 R8, #151 D11).
+func addressOf(get func(key, fallback string) string, key, fallback string) (string, error) {
+	address := get(key, fallback)
+	if address != "" && !strings.HasPrefix(address, "https://") {
+		return "", fmt.Errorf("REDIX_%s: empty, or an https:// address: %q", key, address)
+	}
+	return address, nil
 }
 
 // durationOf reads key's duration, fallback for one not set; one not above zero stops the server, naming its variable.

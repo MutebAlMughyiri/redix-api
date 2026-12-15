@@ -8,20 +8,31 @@
 # no backup yet (the owner, 20 Nov 2026; redix-api #157 plans it for release 2): each instance's data stays in /var/lib/redix/<instance>,
 # copied by hand (README.md). Moving to a new server is that folder copied over, then this script (#186 R2).
 #
-# From the PC, in go-backend (README.md, "Deploying"); a filled <instance>.env is copied only for a new server or a value to change:
+# From the PC, in go-backend (README.md, "Deploying"); a filled <instance>.env is copied only for a new server or a value to change, and a
+# filled grafana.env for Grafana's first start or a new password (redix-api #151 D4):
 #   GOEXPERIMENT=jsonv2 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o bin/redix-server ./cmd/server
-#   scp -i ~/.ssh/redix -r deploy bin/redix-server [<prod.env> <qa.env> <dev.env>] root@<ip>:/opt/redix-setup/
+#   scp -i ~/.ssh/redix -r deploy bin/redix-server [<prod.env> <qa.env> <dev.env>] [grafana.env] root@<ip>:/opt/redix-setup/
 #   ssh -i ~/.ssh/redix root@<ip> bash /opt/redix-setup/deploy/setup.sh [<instance>...]
 # Each instance runs its own copy of the server program, so naming one, dev, brings its program alone to this version; naming none brings all.
 #
-# It installs only what REDIX needs (R15): the API and Typst for the PDFs; the mail leaves through Resend's API (redix-api #191).
-# The API holds its own HTTPS certificate (D1), so there is no web server in front of it.
+# It installs only what REDIX needs (R15): the API and Typst for the PDFs; the mail leaves through Resend's API (redix-api #191); and the
+# monitoring, separate from the API, which Grafana shows on production's name, port 3000 (redix-api #151). The API holds its own HTTPS
+# certificate (D1), so there is no web server in front of it.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 readonly here
 readonly typst_version=0.15.1
 readonly typst_sha256=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
+readonly victoria_metrics_version=1.158.0
+readonly victoria_metrics_sha256=e79ed8a7f4c83d5ec11f14e701120ed79d6724a8d613b82c3bcc1505edb0c311
+readonly victoria_logs_version=1.56.0
+readonly victoria_logs_sha256=6b6dd5d6a19ea0402d1919a5326061b17203612b6d393574c4458920d179a69f
+readonly grafana_version=13.4.0
+readonly grafana_url=https://dl.grafana.com/grafana/release/13.4.0/grafana_13.4.0_47910217634_linux_amd64.deb
+readonly grafana_sha256=9166bed5a2579e2f03d21b346b39aca4a5ea9ff622427f47f2442b6d751d887d
+readonly logs_plugin_version=0.36.1
+readonly logs_plugin_sha256=df4348621321aa69f146c7d9583b740338eaef24a55f4fac9f9d1de03ee81cc8
 readonly instances=(prod qa dev)
 readonly updated=("${@:-${instances[@]}}")
 declare -A restarts=()
@@ -33,6 +44,9 @@ stop() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
 # first =, whatever it holds. Read as shell, the ; between two Urls ended the line, so production's port 80 was left out of the firewall and
 # no name could prove itself to Let's Encrypt (found on WSL, R11); a $ in a password would have been expanded.
 setting() { sed -n "s/^$2=//p" "$work/$1.env" | tail -n 1; }
+
+# port answers the port of the first address instance $1's setting $2 names, such as REDIX_Urls.
+port() { local url; url=$(setting "$1" "$2"); url=${url%%;*}; printf '%s' "${url##*:}"; }
 
 # installs copies $1 to $2 with mode $3 when it differs, and answers whether it did.
 installs() {
@@ -84,9 +98,16 @@ done
 for instance in "${instances[@]}"; do setting "$instance" REDIX_Telegram__Token; done | grep . | sort | uniq -d | grep -q . &&
   stop "two instances hold one Telegram bot's token, and Telegram answers one of them only: keep it in one instance's settings (redix-api #215 G7)"
 [[ -n $(setting prod REDIX_Certificates__Proves) ]] || stop "REDIX_Certificates__Proves is not set for prod: production's port 80 proves qa's and dev's names"
-# Production's name, which this server's reverse DNS gives (step 10).
+# Production's name, which this server's reverse DNS gives (step 11).
 domain=$(setting prod REDIX_Domain)
 readonly domain
+# Every instance's web links to the one Grafana, on production's name (redix-api #151 D11).
+for instance in "${instances[@]}"; do
+  [[ $(setting "$instance" REDIX_Monitoring__Url) == "https://$domain:3000" ]] && continue
+  mapfile -t start < "/etc/redix/$instance.env"
+  echo "REDIX_Monitoring__Url=https://$domain:3000" | runuser -u redix -- env "${start[@]}" "$(program "$instance")" settings import
+  restarts[$instance]=true
+done
 
 say "2. The clock reads UTC (R14)"
 timedatectl set-timezone UTC
@@ -113,9 +134,9 @@ install -d -m 755 /run/sshd
 sshd -t
 systemctl try-reload-or-restart ssh
 
-say "5. The firewall lets in SSH and the ports each instance's REDIX_Urls and REDIX_Web__Urls name, and closes any other it had opened"
-# (R7, R21, R25; the web's, redix-api #161: 443, 9444 and 9445 once each instance's settings open its web)
-open="22/tcp"
+say "5. The firewall lets in SSH, Grafana and the ports each instance's REDIX_Urls and REDIX_Web__Urls name, and closes any other it had opened"
+# (R7, R21, R25; the web's, redix-api #161: 443, 9444 and 9445 once each instance's settings open its web; Grafana's, redix-api #151 D5)
+open="22/tcp 3000/tcp"
 for instance in "${instances[@]}"; do
   urls="$(setting "$instance" REDIX_Urls);$(setting "$instance" REDIX_Web__Urls)"
   for url in ${urls//;/ }; do open+=" ${url##*:}/tcp"; done
@@ -148,27 +169,108 @@ services=("${instances[@]/#/redix@}")
 systemctl enable --now "${services[@]}"
 for instance in "${!restarts[@]}"; do systemctl restart "redix@$instance"; done
 
-say "9. What runs now (R10: no request is sent to the API)"
-for service in "${services[@]}"; do
-  printf '%-26s %s\n' "$service" "$(systemctl is-active "$service")"
+say "9. Monitoring (redix-api #151): Grafana on https://$domain:3000 reads the server's figures and the journal; nothing in REDIX reads them"
+apt-get install -y -q --no-install-recommends prometheus-node-exporter prometheus-blackbox-exporter systemd-journal-remote
+monitoring=(prometheus-node-exporter prometheus-blackbox-exporter victoria-metrics victoria-logs systemd-journal-upload grafana-server)
+declare -A changed=()
+# fetch downloads $2 as $1 and checks it against its pinned SHA-256 $3 (D16).
+fetch() {
+  curl -fsSL -o "$download/$1" "$2"
+  echo "$3  $download/$1" | sha256sum -c -
+}
+# victoria installs VictoriaMetrics' program $1 (victoria-metrics or victoria-logs) at version $2, from its GitHub project $3, checked against
+# $4, when it differs.
+victoria() {
+  [[ $("/usr/local/bin/$1-prod" -version 2>/dev/null) == *"-v$2-"* ]] && return
+  fetch "$1.tar.gz" "https://github.com/VictoriaMetrics/$3/releases/download/v$2/$1-linux-amd64-v$2.tar.gz" "$4"
+  tar -xzf "$download/$1.tar.gz" -C "$download" "$1-prod"
+  install -m 755 "$download/$1-prod" "/usr/local/bin/$1-prod"
+  changed[$1]=true
+}
+victoria victoria-metrics "$victoria_metrics_version" VictoriaMetrics "$victoria_metrics_sha256"
+victoria victoria-logs "$victoria_logs_version" VictoriaLogs "$victoria_logs_sha256"
+if [[ $(dpkg-query -W -f='${Version}' grafana 2>/dev/null) != "$grafana_version" ]]; then
+  fetch grafana.deb "$grafana_url" "$grafana_sha256"
+  apt-get install -y -q --no-install-recommends "$download/grafana.deb"
+  changed[grafana-server]=true
+fi
+plugins=/var/lib/grafana/plugins
+if ! grep -qs "\"version\": *\"$logs_plugin_version\"" "$plugins/victoriametrics-logs-datasource/plugin.json"; then
+  fetch logs-plugin.tar.gz "https://github.com/VictoriaMetrics/victorialogs-datasource/releases/download/v$logs_plugin_version/victoriametrics-logs-datasource-v$logs_plugin_version.tar.gz" "$logs_plugin_sha256"
+  rm -rf "$plugins/victoriametrics-logs-datasource"
+  install -d -o grafana -g grafana "$plugins"
+  tar -xzf "$download/logs-plugin.tar.gz" -C "$plugins"
+  chown -R grafana:grafana "$plugins"
+  changed[grafana-server]=true
+fi
+# The doors blackbox_exporter asks, from each instance's settings: its API's /health, and its web where it opens one (G4).
+for instance in "${instances[@]}"; do
+  name=$(setting "$instance" REDIX_Domain)
+  printf -- '- targets: [https://%s:%s/health]\n  labels: {environment: %s, door: api, module: health}\n' "$name" "$(port "$instance" REDIX_Urls)" "$instance"
+  [[ -z $(setting "$instance" REDIX_Web__Urls) ]] ||
+    printf -- '- targets: [https://%s:%s/]\n  labels: {environment: %s, door: web, module: web}\n' "$name" "$(port "$instance" REDIX_Web__Urls)" "$instance"
+done > "$work/doors.yml"
+# Grafana's mail leaves through Resend's SMTP with production's key, from its address, to its admin (D8), in a file root alone reads.
+printf 'GF_SMTP_PASSWORD=%s\nGF_SMTP_FROM_ADDRESS=%s\nREDIX_ALERT_TO=%s\n' "$(setting prod REDIX_Email__ResendKey)" \
+  "$(setting prod REDIX_Email__From)" "$(setting prod REDIX_Admin__Email)" > "$work/grafana.env"
+sed "s/{domain}/$domain/g" "$here/deploy/monitoring/grafana.conf" > "$work/grafana.conf"
+source=$here/deploy/monitoring
+while read -r file target mode unit; do
+  installs "$file" "$target" "$mode" && changed[$unit]=true
+done <<FILES
+$source/node-exporter.conf       /etc/systemd/system/prometheus-node-exporter.service.d/redix.conf      644 prometheus-node-exporter
+$source/blackbox-exporter.conf   /etc/systemd/system/prometheus-blackbox-exporter.service.d/redix.conf  644 prometheus-blackbox-exporter
+$source/blackbox.yml             /etc/redix-monitoring/blackbox.yml                                     644 prometheus-blackbox-exporter
+$source/victoria-metrics.service /etc/systemd/system/victoria-metrics.service                           644 victoria-metrics
+$source/scrape.yml               /etc/redix-monitoring/scrape.yml                                       644 victoria-metrics
+$work/doors.yml                  /etc/redix-monitoring/doors.yml                                        644 victoria-metrics
+$source/victoria-logs.service    /etc/systemd/system/victoria-logs.service                              644 victoria-logs
+$source/journald.conf            /etc/systemd/journald.conf.d/redix.conf                                644 systemd-journald
+$source/journal-upload.conf      /etc/systemd/system/systemd-journal-upload.service.d/redix.conf        644 systemd-journal-upload
+$work/grafana.conf               /etc/systemd/system/grafana-server.service.d/redix.conf                644 grafana-server
+$work/grafana.env                /etc/grafana/redix.env                                                 600 grafana-server
+$source/datasources.yaml         /etc/grafana/provisioning/datasources/redix.yaml                       644 grafana-server
+$source/dashboards.yaml          /etc/grafana/provisioning/dashboards/redix.yaml                        644 grafana-server
+$source/alerts.yaml              /etc/grafana/provisioning/alerting/redix.yaml                          644 grafana-server
+$source/redix.json               /etc/grafana/dashboards/redix.json                                     644 grafana-server
+FILES
+systemctl daemon-reload
+# Grafana starts the first time holding the owner's username and password, never admin/admin, and keeps no copy of them outside its
+# database (D4): systemd hands them to that start alone. A grafana.env on a later run gives it a new password.
+if [[ ! -s /var/lib/grafana/grafana.db ]]; then
+  [[ -s $here/grafana.env ]] || stop "Grafana's first start needs a filled grafana.env beside deploy/ (deploy/grafana.env.example)"
+  mapfile -t owner < <(tr -d '\r' < "$here/grafana.env" | sed -n 's/^GRAFANA_USER=/GF_SECURITY_ADMIN_USER=/p; s/^GRAFANA_PASSWORD=/GF_SECURITY_ADMIN_PASSWORD=/p')
+  systemctl set-environment "${owner[@]}"
+  systemctl enable --now grafana-server
+  systemctl unset-environment GF_SECURITY_ADMIN_USER GF_SECURITY_ADMIN_PASSWORD
+  unset 'changed[grafana-server]'
+elif [[ -s $here/grafana.env ]]; then
+  tr -d '\r' < "$here/grafana.env" | sed -n 's/^GRAFANA_PASSWORD=//p' | runuser -u grafana -- grafana cli --homepath /usr/share/grafana \
+    --config /etc/grafana/grafana.ini admin reset-admin-password --password-from-stdin
+fi
+rm -f "$here/grafana.env"
+systemctl enable --now "${monitoring[@]}"
+for unit in "${!changed[@]}"; do systemctl restart "$unit"; done
+
+say "10. What runs now (R10: no request is sent to the API)"
+for service in "${services[@]}" "${monitoring[@]}"; do
+  printf '%-30s %s\n' "$service" "$(systemctl is-active "$service")"
 done
 for instance in "${instances[@]}"; do
   name=$(setting "$instance" REDIX_Domain)
-  https_url=$(setting "$instance" REDIX_Urls)
-  https_url=${https_url%%;*}
-  printf '%s, %s:%s\n' "$instance" "$name" "${https_url##*:}"
-  echo | timeout 20 openssl s_client -connect "$name:${https_url##*:}" -servername "$name" 2>/dev/null \
+  printf '%s, %s:%s\n' "$instance" "$name" "$(port "$instance" REDIX_Urls)"
+  echo | timeout 20 openssl s_client -connect "$name:$(port "$instance" REDIX_Urls)" -servername "$name" 2>/dev/null \
     | openssl x509 -noout -issuer -enddate 2>/dev/null || echo "HTTPS: no certificate yet - is the A record $name -> this server?"
-  web_url=$(setting "$instance" REDIX_Web__Urls)
-  if [[ -n $web_url ]]; then printf '%s web, https://%s:%s\n' "$instance" "$name" "${web_url##*:}"; fi
+  if [[ -n $(setting "$instance" REDIX_Web__Urls) ]]; then printf '%s web, https://%s:%s\n' "$instance" "$name" "$(port "$instance" REDIX_Web__Urls)"; fi
 done
+echo "Monitoring: https://$domain:3000"
 if timeout 5 bash -c "exec 3<>/dev/tcp/api.resend.com/443" 2>/dev/null; then
   echo "The mail: api.resend.com:443 reached"
 else
   echo "The mail: api.resend.com:443 NOT reached - no code is mailed"
 fi
 
-say "10. The DNS records: each instance's name (R25), the mail's (R13), and this server's reverse DNS, set in the company's panel"
+say "11. The DNS records: each instance's name (R25), the mail's (R13), and this server's reverse DNS, set in the company's panel"
 for instance in "${instances[@]}"; do
   printf '%s.  A  %s\n' "$(setting "$instance" REDIX_Domain)" "$(hostname -I | awk '{print $1}')"
   printf '_dmarc.%s.  TXT  "v=DMARC1; p=quarantine"\n' "$(setting "$instance" REDIX_Domain)"

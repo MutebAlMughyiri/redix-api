@@ -116,6 +116,7 @@ const (
 	ArchiveProject            Permission = "ArchiveProject"
 	RetrieveProject           Permission = "RetrieveProject"
 	ChangeVatRate             Permission = "ChangeVatRate"
+	SeeMonitoring             Permission = "SeeMonitoring"
 )
 
 // All is every permission, in the order a list of them is shown: a new one goes last.
@@ -129,7 +130,7 @@ var All = []Permission{ApproveProjects, ReadProject, AddSupplier, ChargeAnyAccou
 	AddCategories, EditCategories, DisableCategories, DeleteCategories, AddItems, EditItems, DisableItems, AddTables, EditTables, DeleteTables,
 	AddColumns, EditColumns, DeleteColumns, SeePaymentMethods, AddPaymentMethods, EditPaymentMethods, DisablePaymentMethods, DeletePaymentMethods,
 	EditProject, AddUnits, EditUnits, DeleteUnits, CloseProject, SeeDocuments, AddDocuments, DeleteDocuments, ExportProjectFile, ImportProjectFile,
-	ArchiveProject, RetrieveProject, ChangeVatRate}
+	ArchiveProject, RetrieveProject, ChangeVatRate, SeeMonitoring}
 
 // EveryMember is what the form adding a person to a project ticks, and the one thing ticking asks nothing more than adding: the seven features
 // every member reached before each had its own permission (redix-api #208 R5, Q3).
@@ -170,9 +171,9 @@ var Groups = []Group{
 // Number is the permission's place in All, the order a list of them is shown in.
 func (p Permission) Number() int { return slices.Index(All, p) }
 
-// ServerWide are the permissions someone holds everywhere or not at all, the first admin both: approving projects (BR-29, findings row 362) and
-// the VAT rate, one per server (redix-api #198 R7).
-var ServerWide = []Permission{ApproveProjects, ChangeVatRate}
+// ServerWide are the permissions someone holds everywhere or not at all, the first admin each: approving projects (BR-29, findings row 362), the
+// VAT rate, one per server (redix-api #198 R7), and opening the server's monitoring (redix-api #151 D12).
+var ServerWide = []Permission{ApproveProjects, ChangeVatRate, SeeMonitoring}
 
 // InAProject says whether p is ticked in a project: every permission but the server-wide ones.
 func (p Permission) InAProject() bool { return !slices.Contains(ServerWide, p) }

@@ -13,10 +13,10 @@ There are no roles. A route names a permission, and a database row says who hold
 
 | Table | Holds |
 | --- | --- |
-| `system_permissions` | What a user holds everywhere: the admin's `ApproveProjects` and `ChangeVatRate`, made with the admin at the first start (redix-api #198) |
+| `system_permissions` | What a user holds everywhere: the admin's `ApproveProjects`, `ChangeVatRate` and `SeeMonitoring`, made with the admin at the first start (redix-api #198, #151) |
 | `project_permissions` | What a user holds in one project, one row per permission ticked |
 
-Holding `ReadProject` is being in the project. Whoever registers a project holds every permission of a project in it. `ApproveProjects` and `ChangeVatRate`, the server-wide permissions (`access.ServerWide`), are never held in a project: the API refuses them and the database's check refuses them too.
+Holding `ReadProject` is being in the project. Whoever registers a project holds every permission of a project in it. `ApproveProjects`, `ChangeVatRate` and `SeeMonitoring`, the server-wide permissions (`access.ServerWide`), are never held in a project: the API refuses them and the database's check refuses them too.
 
 ## The permissions
 
@@ -26,6 +26,7 @@ One permission for each action a screen offers, in sixteen groups as the permiss
 | --- | --- | --- | --- |
 | `ApproveProjects` | The system | يعتمد المشاريع | Seeing the registered projects, and approving or rejecting them |
 | `ChangeVatRate` | The system | تغيير نسبة ضريبة القيمة المضافة | Changing the VAT rate, one per server, on the web in Settings › VAT rate (redix-api #198) |
+| `SeeMonitoring` | The system | يرى المراقبة | Opening the server's monitoring, Grafana, from the web's Shared settings › Monitoring, in a tab of its own (redix-api #151) |
 | **The project** | | | |
 | `ReadProject` | A project | يرى المشروع | Being in the project: its name, More info, the pickers Add entry reads, asking for permissions |
 | **Home** | | | |
@@ -177,10 +178,10 @@ A session answers `permissions`, what the user holds everywhere.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| The admin holds approving projects and changing the VAT rate from the first start (#198 D2) | `auth.SeedAdmin`, `access.ServerWide` | `SignInWithACodeSentToTheEmailTest.theFirstUserIsTheAdminFromConfigurationWhoApprovesProjects`, `PermissionsTest.theAdminHoldsApprovingProjectsAndChangingTheVatRateFromTheFirstStart` |
+| The admin holds every server-wide permission from the first start: approving projects, changing the VAT rate (#198 D2) and opening the monitoring (#151 D12) | `auth.SeedAdmin`, `access.ServerWide` | `SignInWithACodeSentToTheEmailTest.theFirstUserIsTheAdminFromConfigurationWhoApprovesProjects`, `PermissionsTest.theAdminHoldsEveryServerWidePermissionFromTheFirstStart` |
 | A change in the database counts at the next request (BR-32) | `access.Book.Of` | `PermissionsTest.aNewRowGivesAPermissionAtTheNextRequest` |
 | A project someone is inactive in gives him nothing, so every route of it refuses him (redix-api #126) | `access.Book.Of` | `ManageUsersTest.everyRouteOfAProjectHeIsInactiveInRefusesHimAsForAProjectHeIsNotIn`, `ManageUsersTest.inactiveInOneProjectHeWorksInAnotherWithTheSameSession` |
-| A permission held everywhere reaches every project, and a project that is not there is not found (BR-29) | `access.Access.In` | `PermissionsTest.aPermissionHeldEverywhereReachesEveryProjectAndAnUnknownOneIsNotFound`, `PermissionsTest.theAdminHoldsApprovingProjectsAndChangingTheVatRateFromTheFirstStart` |
+| A permission held everywhere reaches every project, and a project that is not there is not found (BR-29) | `access.Access.In` | `PermissionsTest.aPermissionHeldEverywhereReachesEveryProjectAndAnUnknownOneIsNotFound`, `PermissionsTest.theAdminHoldsEveryServerWidePermissionFromTheFirstStart` |
 | The database refuses an unknown permission, and the admin's in a project (BR-32) | The `CHECK` on `project_permissions.permission`, the release 1 baseline (00074) | - |
 | #184 D1-D3 (the owner, 24 Nov 2026, redix-api #184): whoever manages the users (since #208 D6, whoever holds tickTables) sees every table, whatever is ticked, standing gray on their Permissions with why; a person's capital sight before became ticks of the tables, nobody gaining or losing any. A partner's own table, always theirs, went with partners' logins (redix-api #193 R35) | `access.Access.Sees`, the view `unseen_tables`, the release 1 baseline (00074) | `ChooseTheTablesAPersonSeesTest.theTablesListHoldsEveryTableForAManagerAndTheSeenOnesForAnyoneElse`, `ChooseTheTablesAPersonSeesTest.aTableIsOfferedUntilUntickedAndATickBringsItBack` |
 | Every route of a project names a permission, as the API document says | the gates `access.Gate.Needs` and `Changes` | `PermissionsTest.everyRouteOfAProjectNamesAPermission`, `PermissionsTest.everyChangingRouteNamesAPolicy` |

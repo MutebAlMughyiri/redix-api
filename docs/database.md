@@ -241,7 +241,7 @@ How a phone is reached (redix-api #53 R2, D7).
 
 ### Not a lookup table yet: Permission
 
-`project_permissions.permission` and `system_permissions.permission` store a permission by name, which a CHECK holds to the names below; `project_permissions` was rebuilt by the release 1 baseline (00074) when `SeeProjectHistory`, `ManageProjectFiles` and the 78 of redix-api #208 joined, and `system_permissions` by 00081 to hold the two server-wide ones alone, `ApproveProjects` and `ChangeVatRate` (redix-api #198), since SQLite cannot change a CHECK in place. In Go, `access.All` holds them, in the order a list of them is shown, a new one last. History keeps a permission given or taken by its name, as these columns do, so a line still reads after its permission is retired; migration 00076 rewrote the lines that kept a number, its place in `access.All` then (findings row 551). They have no lookup table, because redix-api #120 replaces them with a true/false column per permission. Their names:
+`project_permissions.permission` and `system_permissions.permission` store a permission by name, which a CHECK holds to the names below; `project_permissions` was rebuilt by the release 1 baseline (00074) when `SeeProjectHistory`, `ManageProjectFiles` and the 78 of redix-api #208 joined, and `system_permissions` by 00081 and 00089 to hold the server-wide ones alone, `ApproveProjects`, `ChangeVatRate` (redix-api #198) and `SeeMonitoring` (redix-api #151), since SQLite cannot change a CHECK in place. In Go, `access.All` holds them, in the order a list of them is shown, a new one last. History keeps a permission given or taken by its name, as these columns do, so a line still reads after its permission is retired; migration 00076 rewrote the lines that kept a number, its place in `access.All` then (findings row 551). They have no lookup table, because redix-api #120 replaces them with a true/false column per permission. Their names:
 
 | Name | Meaning |
 | --- | --- |
@@ -336,6 +336,7 @@ How a phone is reached (redix-api #53 R2, D7).
 | ArchiveProject | Archive the project (redix-api #208 R3). |
 | RetrieveProject | Retrieve the project (redix-api #208 R3). |
 | ChangeVatRate | Changes the VAT rate, one per server, on the web in Settings › VAT rate; server-wide, as ApproveProjects is, and given to its holders (redix-api #198 R7, D2). |
+| SeeMonitoring | Opens the server's monitoring, Grafana, from the web's Shared settings › Monitoring; server-wide, as ApproveProjects is, and given to its holders (redix-api #151 D12). |
 
 ### lk_time_zone
 
@@ -503,7 +504,7 @@ The code Google's return handed the app, kept as its hash bound to the app's cha
 
 ### system_permissions
 
-What a user may do across the system: the admin's approving projects and changing the VAT rate (redix-api #198).
+What a user may do across the system: the admin's approving projects, changing the VAT rate (redix-api #198) and opening the monitoring (redix-api #151).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
@@ -513,7 +514,7 @@ What a user may do across the system: the admin's approving projects and changin
 
 Unique: `user_id, permission`.
 
-Check: `permission IN ('ApproveProjects', 'ChangeVatRate')`, the server-wide permissions alone (migration 00081, redix-api #198).
+Check: `permission IN ('ApproveProjects', 'ChangeVatRate', 'SeeMonitoring')`, the server-wide permissions alone (migrations 00081 and 00089, redix-api #198, #151).
 
 ### projects
 

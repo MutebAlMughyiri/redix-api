@@ -1,0 +1,218 @@
+# Grafana's alerts, each emailed to the owner (redix-api #151 D8, R22): REDIX_ALERT_TO is production's Admin__Email, which setup.sh hands
+# Grafana in /etc/grafana/redix.env, and Grafana reads a provisioning file's variables from its environment. A1 to A7 also fire when their
+# figure stops arriving; A8 is quiet while no request fails.
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: The owner
+    receivers:
+      - uid: the-owner
+        type: email
+        settings:
+          addresses: $REDIX_ALERT_TO
+          singleEmail: true
+policies:
+  - orgId: 1
+    receiver: The owner
+    group_by: [alertname, environment]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 12h
+groups:
+  - orgId: 1
+    name: REDIX
+    folder: REDIX
+    interval: 1m
+    rules:
+      - uid: instance-stopped
+        title: An instance stopped
+        condition: C
+        for: 2m
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          summary: "A REDIX service has not been active for 2 minutes."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              instant: true
+              expr: 'node_systemd_unit_state{environment!="",state="active"}'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+      - uid: door-silent
+        title: A door does not answer
+        condition: C
+        for: 3m
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          summary: "A door has not answered for 3 minutes: an API's /health, or a web door."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              instant: true
+              expr: 'probe_success'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+      - uid: certificate-ending
+        title: A certificate ends within 14 days
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Alerting
+        annotations:
+          summary: "A door's certificate ends within 14 days: autocert has not renewed it."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              instant: true
+              expr: '(probe_ssl_earliest_cert_expiry - time()) / 86400'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [14]}
+      - uid: memory-short
+        title: Memory available is under 300 MB
+        condition: C
+        for: 5m
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          summary: "The server has had under 300 MB of memory available for 5 minutes."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              instant: true
+              expr: 'node_memory_MemAvailable_bytes / 1e6'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [300]}
+      - uid: disk-full
+        title: The disk is over 80% full
+        condition: C
+        for: 5m
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          summary: "The disk has been over 80% full for 5 minutes."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              instant: true
+              expr: '100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [80]}
+      - uid: processor-busy
+        title: The processor is over its cores
+        condition: C
+        for: 10m
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          summary: "The 5-minute load has been over the 2 cores for 10 minutes."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              instant: true
+              expr: 'node_load5'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [2]}
+      - uid: network-heavy
+        title: Over 100 MB in or out in a minute
+        condition: C
+        for: 2m
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          summary: "Over 100 MB has gone in or out in a minute, for 2 minutes."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              instant: true
+              expr: 'max by (device) (rate({__name__=~"node_network_(receive|transmit)_bytes_total",device!="lo"}[1m])) * 60 / 1e6'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [100]}
+      - uid: request-failed
+        title: A request failed
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Alerting
+        annotations:
+          summary: "A request failed (5xx) in the last 5 minutes: its trace id is in the dashboard's Failures."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victorialogs
+            model:
+              refId: A
+              queryType: stats
+              expr: '_time:5m _stream:{_SYSTEMD_UNIT=~"redix@.+"} | unpack_json from _msg | filter msg:="request" status:>=500 | stats by (_SYSTEMD_UNIT) count() failures'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}

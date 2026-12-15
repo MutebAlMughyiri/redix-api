@@ -11,7 +11,7 @@ import (
 
 // settingsMenu is Settings as My account opens it, a list beside its menu on hover or focus, where the app has a screen (the owner, 23 Nov
 // 2026, findings row 321): the language and the appearance, switched at once; My name and mobile, and My email, with what the account holds, in the details
-// panel; the VAT rate, in the details panel (redix-api #198); the day's notice, on or off and its time, in the details panel (redix-api #121); Registered projects, gray without ApproveProjects (redix-api #208 R1), in their tab; the privacy policy and the terms of use, each an
+// panel; the VAT rate, in the details panel (redix-api #198); the day's notice, on or off and its time, in the details panel (redix-api #121); Registered projects, gray without ApproveProjects (redix-api #208 R1), in their tab; Monitoring, the server's Grafana in a tab of the browser's own, gray without SeeMonitoring (redix-api #151); the privacy policy and the terms of use, each an
 // item of its own; and the version - switching project and the default are the top bar's project list's (findings row 323). Who is signed in, My history and Sign out are My account's own. No
 // fingerprint row (D1); no count of the home's entries (findings row 306).
 templ settingsMenu(p page) {
@@ -54,6 +54,11 @@ templ settingsMenu(p page) {
 				@emailsLine(p, p.emails, false)
 			</button>
 			<button id="sharedSettings.registered" class="choice" type="button" { gray(p.lacking(access.ApproveProjects))... } hx-get="/tab/registered" hx-target="[id='web.content']" hx-on:click="document.getElementById('web.accountMenu').hidePopover()">{ p.words.Of("registered.title") }</button>
+			if reason := p.lacking(access.SeeMonitoring); reason == "" {
+				<a id="sharedSettings.monitoring" class="choice" href={ templ.SafeURL(p.monitoringURL) } target="_blank" rel="noopener">{ p.words.Of("sharedSettings.monitoring") }</a>
+			} else {
+				<span id="sharedSettings.monitoring" class="parked" aria-disabled="true" title={ reason }>{ p.words.Of("sharedSettings.monitoring") }</span>
+			}
 			<a id="legal.privacy" class="choice" href="/privacy" target="_blank" rel="noopener">{ p.words.Of("legal.privacy") }</a>
 			<a id="legal.terms" class="choice" href="/terms" target="_blank" rel="noopener">{ p.words.Of("legal.terms") }</a>
 			<p id="sharedSettings.version" class="hint sub-version">{ p.words.Of("app.version") + " " + Version }<bdi>{ build }</bdi></p>

@@ -48,6 +48,7 @@ keeps the settings file on its standard input.
 | `REDIX_Push__FirebaseKey`, `REDIX_Push__HuaweiApp`, `REDIX_Push__HuaweiSecret` | What pushes the bell's notifications to the phones (#53): the JSON key of the Google service account allowed to send through Firebase Cloud Messaging and nothing else, and the Huawei Push Kit app's id and secret, each set by the owner on the instance; a service with none pushes nothing (D8) | empty: no pushes |
 | `REDIX_Push__Url` | Stands for every address of both push services, the tests' stand-in (#53 R18) | empty: Google's and Huawei's own; the PC's dev and CI `http://127.0.0.1:5033` |
 | `REDIX_Stores__AppStore`, `REDIX_Stores__GooglePlay`, `REDIX_Stores__AppGallery` | REDIX's page in each store the web's sign-in names (redix-api #162): set on prod once the store lists REDIX, a link from the next start; empty, the store's name stands gray saying REDIX is not there yet. Anything but empty or an https:// address stops the server at start, naming the key | empty |
+| `REDIX_Monitoring__Url` | The Grafana the web's Shared settings › Monitoring opens in a tab of its own, for whoever holds SeeMonitoring (redix-api #151 D11); `setup.sh` sets production's name on port 3000 in every instance. Anything but empty or an https:// address stops the server at start, naming the key | `https://localhost:3000` |
 | `REDIX_Google__ClientId`, `REDIX_Google__ClientSecret` | The Google client that signs people in with their Google account, the app and the web alike (#188 R7); with both set, `GET /config` answers `googleSignIn` 1 and the sign-in screens show the button | empty: no Google sign-in |
 | `REDIX_Google__Url` | Stands for Google's three addresses, the tests' stand-in (#141 D10) | empty: Google's own; CI's and the PC's dev `http://127.0.0.1:5035` |
 | `REDIX_Sessions__IdleTimeout` | The session timeout: how long a session lasts unused before its person signs in again, on the web and on a phone without biometrics (NFR-09), as a Go duration (`12h`, `30m`); each instance's database keeps it | `12h` |
@@ -76,7 +77,7 @@ Every row a change adds, changes or removes has its History line.
 
 `deploy/setup.sh` prepares a fresh Ubuntu 24.04 server, or brings one up to date, and is the record of every step: at a new company, run it
 on the new server. It installs only what REDIX runs: the API, which holds its own HTTPS certificate, and Typst; the email leaves
-through Resend's API (#191). Running it twice changes nothing the second time. There is no backup yet (the owner, 20 Nov 2026; #157 plans it for release 2): each
+through Resend's API (#191); and the monitoring, separate from the API (#151, below). Running it twice changes nothing the second time. There is no backup yet (the owner, 20 Nov 2026; #157 plans it for release 2): each
 instance's data stays on the server, copied by hand (below).
 
 The server runs three instances of the API, each a `redix@` service with its own name, port and folder, and its settings in its own
@@ -87,6 +88,7 @@ database (R25, #186). Its start file in `/etc/redix` holds two lines, which inst
 | prod | the domain | API 8443, and 80, which proves the three names to Let's Encrypt; web 443, closed until opened | `/etc/redix/prod.env` | `/var/lib/redix/prod` |
 | qa | qa.&lt;domain&gt; | API 8444; web 9444, open since 23 Nov 2026 | `/etc/redix/qa.env` | `/var/lib/redix/qa` |
 | dev | dev.&lt;domain&gt; | API 8445; web 9445 | `/etc/redix/dev.env` | `/var/lib/redix/dev` |
+| Grafana | the domain | 3000, the monitoring of all three (#151) | - | `/var/lib/grafana` |
 
 Only one process can hold port 80, so qa and dev keep their certificates in `/var/lib/redix/certificates` with production's, where
 production's port 80 reads the token Let's Encrypt asks for (D-R25).
@@ -100,7 +102,7 @@ Before the first run:
 2. For a new server with no data, on the PC, outside the repo: filled copies of `deploy/prod.env.example` named `prod.env`, of
    `deploy/qa.env.example` named `qa.env` and again, for dev, `dev.env`; the script keeps them in each instance's database and deletes
    them. To move REDIX to another server, copy `/var/lib/redix` over instead, and no file is filled (#186 R2). To change one value later,
-   a file holding that line alone.
+   a file holding that line alone. For Grafana's first start, a filled copy of `deploy/grafana.env.example` named `grafana.env` (below).
 3. The PC's key on the server, put there with the company's root password, once; then change that password in the panel:
 
        ssh-keygen -t ed25519 -f ~/.ssh/redix
@@ -109,7 +111,7 @@ Before the first run:
 Every run, the first or a new version, from go-backend in Git Bash (`make build` is the first line, where make is installed):
 
     GOEXPERIMENT=jsonv2 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o bin/redix-server ./cmd/server
-    scp -i ~/.ssh/redix -r deploy bin/redix-server <prod.env> <qa.env> <dev.env> root@<ip>:/opt/redix-setup/
+    scp -i ~/.ssh/redix -r deploy bin/redix-server <prod.env> <qa.env> <dev.env> <grafana.env> root@<ip>:/opt/redix-setup/
     ssh -i ~/.ssh/redix root@<ip> bash /opt/redix-setup/deploy/setup.sh [<instance>...]
 
 Each instance runs its own copy of the program, `/usr/local/lib/redix/<instance>/redix-server`: naming `dev` brings dev alone to this version,
@@ -120,12 +122,39 @@ Before a version goes to prod, GoLand's inspections run headless over the whole 
 `<out>` is counted and compared with its kept count in docs/decisions.md; one above it is fixed before the version, or shown to the owner with
 its evidence. CI gates typos, gofmt, go vet, staticcheck and the store sqlc makes on every push; the IDE's own inspections are this sweep.
 
-It ends by listing the services, each instance's certificate and whether Resend's API is reached, and prints the DNS records the names and
+It ends by listing the services, the monitoring's among them, each instance's certificate and whether Resend's API is reached, and prints the DNS records the names and
 the mail need. It sends no request to the API.
 
 The mail leaves through Resend's API (redix-api #191, the owner, 11 Dec 2026), which fills the template a setting names and signs it: Resend's
 free account holds each instance's name, verified with the records it adds under it (its own return path and DKIM, so the domain's SPF record
 stays as the script prints it), and each instance's `Email__ResendKey` is the key it sends with.
+
+### Monitoring (redix-api #151)
+
+One Grafana on the server watches the three instances, separate from them: it reads the machine's counters, each door's answer and the
+journal, never REDIX's databases, and REDIX knows it only as the address behind Shared settings › Monitoring, `REDIX_Monitoring__Url`. It
+answers on https://&lt;the domain&gt;:3000 with production's certificate, signed in with its own username and password.
+
+| Part | Does | Listens | Kept |
+| --- | --- | --- | --- |
+| node_exporter (Ubuntu's) | the processor, memory, disk, network, and whether each redix@ service runs | 127.0.0.1:9100 | - |
+| blackbox_exporter (Ubuntu's) | asks each API's /health and each open web door, by name, and reads its certificate's end | 127.0.0.1:9115 | - |
+| VictoriaMetrics | asks both every 30 seconds and keeps the figures | 127.0.0.1:8428 | 90 days |
+| systemd-journal-upload | hands every journal line to VictoriaLogs | - | - |
+| VictoriaLogs | keeps the lines: REDIX's one line per request, with its trace id | 127.0.0.1:9428 | 90 days, 1 GB |
+| Grafana | the dashboard REDIX, and the alerts by email | 3000, HTTPS | its own database |
+
+Its dashboard, data sources and alert rules are the files in `deploy/monitoring/`: change them there and run the script, never in
+Grafana. The alerts go to production's `Admin__Email`, from its `Email__From`, through Resend's SMTP with its `Email__ResendKey`. Grafana
+reports nothing to Grafana Labs and checks for no update; of the data sources it bundles, only Prometheus's runs (VictoriaMetrics answers
+as one), each of the others being a process of its own held for nothing.
+
+Before the first run with it, on the PC, outside the repo: a filled copy of `deploy/grafana.env.example` named `grafana.env`, copied over
+with the rest. Grafana starts the first time holding that username and password, never admin/admin, and the script deletes the file. To
+give it a new password later, the same file again.
+
+Each part is capped in memory (`MemoryMax`); `systemctl status <part>` shows what it holds. Grafana's certificate is the file autocert
+keeps for production's name, handed over by systemd; Grafana restarts every week to take the one autocert renews 30 days before the end.
 
 ### Copying an instance by hand
 

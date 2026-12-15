@@ -64,6 +64,8 @@ type Parts struct {
 	Paging config.Paging
 	// Stores is REDIX's page in each store the sign-in names, "" for a store that does not list REDIX yet (redix-api #162 R4, R5).
 	Stores environment.Stores
+	// MonitoringURL is the Grafana Shared settings › Monitoring opens in a tab of its own, for whoever holds SeeMonitoring (redix-api #151 D11).
+	MonitoringURL string
 }
 
 // site draws the pages.
