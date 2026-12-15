@@ -55,8 +55,9 @@ type Settings struct {
 	// TypstPath is the typst binary that makes the report PDFs (Typst__Path, #140 D2); typst on the path by default.
 	TypstPath string
 	// ResendKey is the Resend key the instance's mails are sent with, as Resend's templates (redix-api #191 D7); "" keeps each one in the folder,
-	// as on the owner's PC. EmailFrom is the address they come from (Email__ResendKey, Email__From).
-	ResendKey, EmailFrom string
+	// as on the owner's PC. EmailFrom is the address they come from. ResendURL stands for Resend's address, the tests' stand-in; "" is Resend's
+	// own (Email__ResendKey, Email__From, Email__ResendUrl, redix-api #141).
+	ResendKey, EmailFrom, ResendURL string
 	// SignInTemplateArabic and the three beside it name the code mails' templates at the mail provider, as rows of the instance's database, so a
 	// move to another provider changes only these (Email__Templates__SignIn__ar, ..., redix-api #191, the owner, 11 Dec 2026).
 	SignInTemplateArabic, SignInTemplateEnglish, ConfirmTemplateArabic, ConfirmTemplateEnglish string
@@ -155,6 +156,7 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		TypstPath:              get("Typst__Path", "typst"),
 		ResendKey:              get("Email__ResendKey", ""),
 		EmailFrom:              get("Email__From", ""),
+		ResendURL:              get("Email__ResendUrl", ""),
 		SignInTemplateArabic:   get("Email__Templates__SignIn__ar", ""),
 		SignInTemplateEnglish:  get("Email__Templates__SignIn__en", ""),
 		ConfirmTemplateArabic:  get("Email__Templates__Confirm__ar", ""),

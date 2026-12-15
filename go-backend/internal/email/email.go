@@ -8,6 +8,7 @@ package email
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	_ "embed"
 	"encoding/base64"
@@ -59,16 +60,17 @@ type Picture struct {
 }
 
 // SenderOf is the sender the settings name: Resend when the instance holds a Resend key, otherwise the folder, as on the owner's PC (#191 D7).
-func SenderOf(resendKey, from, folder string) Sender {
+// url, when set, stands for Resend's address, as the tests' stand-in answers it (redix-api #141); "" is Resend's own.
+func SenderOf(resendKey, from, url, folder string) Sender {
 	if resendKey != "" {
-		return Resend{Key: resendKey, From: from}
+		return Resend{Key: resendKey, From: from, URL: cmp.Or(url, "https://api.resend.com")}
 	}
 	return Folder{Path: folder}
 }
 
 // Resend hands each mail to Resend's API, which fills the named template, signs it for the sender's name and delivers it (redix-api #191 D7).
 type Resend struct {
-	Key, From string
+	Key, From, URL string
 }
 
 // resendClient gives up after 10 seconds, so a slow Resend holds nothing for long; the person asks for another code (#191 G4).
@@ -133,7 +135,7 @@ func (r Resend) Deliver(ctx context.Context, to, template string, variables map[
 	if err != nil {
 		return err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.resend.com/emails", bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, r.URL+"/emails", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}

@@ -90,7 +90,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	}
 	book := access.NewBook(database)
 	go entries.NewDayNotice(database, book, now, logger).Run(ctx)
-	sender := email.SenderOf(settings.ResendKey, settings.EmailFrom, settings.EmailFolder)
+	sender := email.SenderOf(settings.ResendKey, settings.EmailFrom, settings.ResendURL, settings.EmailFolder)
 	mails := email.Mails{SignIn: email.Kind{Arabic: settings.SignInTemplateArabic, English: settings.SignInTemplateEnglish},
 		Confirm: email.Kind{Arabic: settings.ConfirmTemplateArabic, English: settings.ConfirmTemplateEnglish},
 		Notice:  email.Kind{Arabic: settings.NoticeTemplateArabic, English: settings.NoticeTemplateEnglish},
