@@ -23,7 +23,7 @@ func (s site) emailsDialog(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w)
 		return
 	}
-	draw(w, r, http.StatusOK, emailsPanel(p, choices, ""))
+	draw(w, r, http.StatusOK, emailsPanel(p, choices))
 }
 
 // keepEmails keeps the kinds ticked, every other kind off, through users.SetEmailChoices, the rule PUT /me/emails runs, and draws the panel again,
@@ -38,16 +38,12 @@ func (s site) keepEmails(w http.ResponseWriter, r *http.Request, p page) {
 		ticked = append(ticked, users.EmailChoice{Kind: kind.Name(), ByEmail: slices.Contains(r.PostForm["byEmail"], kind.Name())})
 	}
 	err := s.writer().Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error { return users.SetEmailChoices(c, ticked) })
-	refusal, err := refusalOf("emails", err)
 	choices, readErr := users.EmailChoicesOf(r.Context(), s.Database.Queries(), p.caller.UserID)
-	switch {
-	case err != nil || readErr != nil:
+	if err != nil || readErr != nil {
 		failed(w)
-	case refusal != "":
-		draw(w, r, http.StatusOK, emailsPanel(p, choices, refusal))
-	default:
-		draw(w, r, http.StatusOK, emailsKept(p, choices))
+		return
 	}
+	draw(w, r, http.StatusOK, emailsKept(p, choices))
 }
 
 // emailsText is what the line under Settings' email says: how many kinds are mailed (redix-api #124).
