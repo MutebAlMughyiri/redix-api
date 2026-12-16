@@ -191,8 +191,6 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("POST /my-email/confirm", s.working(s.confirmEmail))
 	mux.HandleFunc("GET /details/vat-rate", s.working(s.vatRateDialog))
 	mux.HandleFunc("POST /vat-rate", s.working(s.keepVatRate))
-	mux.HandleFunc("GET /details/daily-notice", s.working(s.dailyNoticeDialog))
-	mux.HandleFunc("POST /daily-notice", s.working(s.keepDailyNotice))
 	mux.HandleFunc("GET /details/emails", s.working(s.emailsDialog))
 	mux.HandleFunc("POST /emails", s.working(s.keepEmails))
 	mux.HandleFunc("GET /details/registered/{id}/reject", s.working(s.rejectProjectDialog))

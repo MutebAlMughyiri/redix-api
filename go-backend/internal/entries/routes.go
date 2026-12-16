@@ -215,14 +215,10 @@ func (s Routes) row(w http.ResponseWriter, r *http.Request, caller access.Caller
 // entry before names when it names one (findings row 383), and with attachable only those a shared file can go on (redix-app #115 D6);
 // unknownEntry (400) for a before the project does not hold.
 func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	query, projectID := r.URL.Query(), web.ID(r, "projectId")
+	query := r.URL.Query()
+	search := searchOf(query)
 	attachableOnly := strings.EqualFold(query.Get("attachable"), "true")
-	start, err := startOf(r.Context(), s.database.Queries(), projectID, query)
-	if err != nil {
-		s.answer(w, r, nil, err)
-		return
-	}
-	search, err := searchOf(r.Context(), s.database.Queries(), projectID, query)
+	start, err := startOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), query)
 	if err != nil {
 		s.answer(w, r, nil, err)
 		return

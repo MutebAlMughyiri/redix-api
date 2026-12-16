@@ -222,7 +222,7 @@ func (c *Courier) push(ctx context.Context, rows []store.PushesAfterRow, textOf 
 			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)
 			continue
 		}
-		data, err := encode.JSON(View{ID: row.ID, Kind: kind, ProjectID: row.ProjectID, ProjectName: row.ProjectName, EntryID: row.EntryID, Day: row.Day, At: row.At})
+		data, err := encode.JSON(View{ID: row.ID, Kind: kind, ProjectID: row.ProjectID, ProjectName: row.ProjectName, EntryID: row.EntryID, At: row.At})
 		if err != nil {
 			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)
 			continue

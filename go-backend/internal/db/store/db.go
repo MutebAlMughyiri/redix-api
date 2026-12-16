@@ -87,9 +87,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.addNotificationStmt, err = db.PrepareContext(ctx, addNotification); err != nil {
 		return nil, fmt.Errorf("error preparing query AddNotification: %w", err)
 	}
-	if q.addNotificationDayStmt, err = db.PrepareContext(ctx, addNotificationDay); err != nil {
-		return nil, fmt.Errorf("error preparing query AddNotificationDay: %w", err)
-	}
 	if q.addNotificationEntryStmt, err = db.PrepareContext(ctx, addNotificationEntry); err != nil {
 		return nil, fmt.Errorf("error preparing query AddNotificationEntry: %w", err)
 	}
@@ -194,9 +191,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.custodianOfStmt, err = db.PrepareContext(ctx, custodianOf); err != nil {
 		return nil, fmt.Errorf("error preparing query CustodianOf: %w", err)
-	}
-	if q.dailyNoticesDueStmt, err = db.PrepareContext(ctx, dailyNoticesDue); err != nil {
-		return nil, fmt.Errorf("error preparing query DailyNoticesDue: %w", err)
 	}
 	if q.decideJoinRequestStmt, err = db.PrepareContext(ctx, decideJoinRequest); err != nil {
 		return nil, fmt.Errorf("error preparing query DecideJoinRequest: %w", err)
@@ -636,9 +630,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.saveValueStmt, err = db.PrepareContext(ctx, saveValue); err != nil {
 		return nil, fmt.Errorf("error preparing query SaveValue: %w", err)
 	}
-	if q.setDailyNoticeStmt, err = db.PrepareContext(ctx, setDailyNotice); err != nil {
-		return nil, fmt.Errorf("error preparing query SetDailyNotice: %w", err)
-	}
 	if q.setDefaultProjectStmt, err = db.PrepareContext(ctx, setDefaultProject); err != nil {
 		return nil, fmt.Errorf("error preparing query SetDefaultProject: %w", err)
 	}
@@ -884,11 +875,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing addNotificationStmt: %w", cerr)
 		}
 	}
-	if q.addNotificationDayStmt != nil {
-		if cerr := q.addNotificationDayStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing addNotificationDayStmt: %w", cerr)
-		}
-	}
 	if q.addNotificationEntryStmt != nil {
 		if cerr := q.addNotificationEntryStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing addNotificationEntryStmt: %w", cerr)
@@ -1062,11 +1048,6 @@ func (q *Queries) Close() error {
 	if q.custodianOfStmt != nil {
 		if cerr := q.custodianOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing custodianOfStmt: %w", cerr)
-		}
-	}
-	if q.dailyNoticesDueStmt != nil {
-		if cerr := q.dailyNoticesDueStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing dailyNoticesDueStmt: %w", cerr)
 		}
 	}
 	if q.decideJoinRequestStmt != nil {
@@ -1799,11 +1780,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing saveValueStmt: %w", cerr)
 		}
 	}
-	if q.setDailyNoticeStmt != nil {
-		if cerr := q.setDailyNoticeStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing setDailyNoticeStmt: %w", cerr)
-		}
-	}
 	if q.setDefaultProjectStmt != nil {
 		if cerr := q.setDefaultProjectStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing setDefaultProjectStmt: %w", cerr)
@@ -2089,7 +2065,6 @@ type Queries struct {
 	addInactiveStmt                     *sql.Stmt
 	addJoinRequestStmt                  *sql.Stmt
 	addNotificationStmt                 *sql.Stmt
-	addNotificationDayStmt              *sql.Stmt
 	addNotificationEntryStmt            *sql.Stmt
 	addPaymentMethodAccountStmt         *sql.Stmt
 	addPeriodicReportStmt               *sql.Stmt
@@ -2125,7 +2100,6 @@ type Queries struct {
 	contractsOfStmt                     *sql.Stmt
 	countTryStmt                        *sql.Stmt
 	custodianOfStmt                     *sql.Stmt
-	dailyNoticesDueStmt                 *sql.Stmt
 	decideJoinRequestStmt               *sql.Stmt
 	decidePermissionRequestStmt         *sql.Stmt
 	decisionsOfStmt                     *sql.Stmt
@@ -2272,7 +2246,6 @@ type Queries struct {
 	saveTableStmt                       *sql.Stmt
 	saveTableColumnStmt                 *sql.Stmt
 	saveValueStmt                       *sql.Stmt
-	setDailyNoticeStmt                  *sql.Stmt
 	setDefaultProjectStmt               *sql.Stmt
 	setDetailsStmt                      *sql.Stmt
 	setEmailStmt                        *sql.Stmt
@@ -2345,7 +2318,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		addInactiveStmt:                     q.addInactiveStmt,
 		addJoinRequestStmt:                  q.addJoinRequestStmt,
 		addNotificationStmt:                 q.addNotificationStmt,
-		addNotificationDayStmt:              q.addNotificationDayStmt,
 		addNotificationEntryStmt:            q.addNotificationEntryStmt,
 		addPaymentMethodAccountStmt:         q.addPaymentMethodAccountStmt,
 		addPeriodicReportStmt:               q.addPeriodicReportStmt,
@@ -2381,7 +2353,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		contractsOfStmt:                     q.contractsOfStmt,
 		countTryStmt:                        q.countTryStmt,
 		custodianOfStmt:                     q.custodianOfStmt,
-		dailyNoticesDueStmt:                 q.dailyNoticesDueStmt,
 		decideJoinRequestStmt:               q.decideJoinRequestStmt,
 		decidePermissionRequestStmt:         q.decidePermissionRequestStmt,
 		decisionsOfStmt:                     q.decisionsOfStmt,
@@ -2528,7 +2499,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		saveTableStmt:                       q.saveTableStmt,
 		saveTableColumnStmt:                 q.saveTableColumnStmt,
 		saveValueStmt:                       q.saveValueStmt,
-		setDailyNoticeStmt:                  q.setDailyNoticeStmt,
 		setDefaultProjectStmt:               q.setDefaultProjectStmt,
 		setDetailsStmt:                      q.setDetailsStmt,
 		setEmailStmt:                        q.setEmailStmt,

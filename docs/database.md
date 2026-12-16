@@ -17,10 +17,10 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 | Money | `INTEGER` ten-thousandths (N6), so four decimals stay exact, rounded only in totals (BR-13) |
 | Free JSON | `TEXT` holding JSON: an entry's column values, a report's snapshot, a History row's before and after |
 | An enum column points at its lookup table | It stores the member's number, `INTEGER`, with a foreign key to `lk_{enum}.id`; `history.action` stores the name, with its foreign key to `lk_history_action.name`, so no History row changed |
-| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `email_choices.user_id`, `notification_days.notification_id`, `notification_entries.notification_id`, `push_tokens.device_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
+| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `email_choices.user_id`, `notification_entries.notification_id`, `push_tokens.device_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
 | History is never changed | Triggers refuse an update or a delete of a `history` row (AC-21.1, `KeepTheHistoryTest.noRecordOfTheTrailCanBeChangedOrDeletedByAnyone`) |
 
-51 tables hold the business, 15 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
+50 tables hold the business, 15 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
 
 ## Core and project tables
 
@@ -28,7 +28,7 @@ One SQLite file holds every project (N9), each kept apart by its id and its peop
 
 | Side | Tables |
 | --- | --- |
-| A project's, in its archive (40) | account_custodians, accounts, attachments, categories, column_choices, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, history, inactive_members, item_categories, item_tables, items, join_requests, notification_days, notification_entries, notifications, payment_method_accounts, payment_methods, periodic_reports, permission_requests, project_columns, project_permissions, project_role_names, project_time_zones, projects, reconciliation_balances, reconciliations, suppliers, table_columns, transfers, units, unticked_tables |
+| A project's, in its archive (39) | account_custodians, accounts, attachments, categories, column_choices, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, history, inactive_members, item_categories, item_tables, items, join_requests, notification_entries, notifications, payment_method_accounts, payment_methods, periodic_reports, permission_requests, project_columns, project_permissions, project_role_names, project_time_zones, projects, reconciliation_balances, reconciliations, suppliers, table_columns, transfers, units, unticked_tables |
 | Shared (13, and the lookups) | config_values, devices, email_choices, email_codes, google_codes, goose_db_version, push_tokens, sqlite_sequence, system_permissions, translation_keys, translations, user_default_projects, users |
 
 ## Lookup tables
@@ -179,8 +179,7 @@ An entry's «نوع الحركة», kept as chosen (redix-api #211 D8).
 | 8 | JoinRequested | Someone asked to join the project by its UUID; told to whoever approves the project's join requests (redix-api #202, #208). |
 | 9 | JoinRequestApproved | The person's request to join was approved, and they are in the project (redix-api #202). |
 | 10 | JoinRequestRejected | The person's request to join was refused; it names no project, the person never having been let in (redix-api #202 G6). |
-| 11 | DayWithdrawals | Withdrawals the person may see were entered in the project that day, told at the person's minute (redix-api #121). |
-| 12 | AddedToProject | The person was added to the project by New user, and is welcomed, by email too (redix-api #124) and on their linked Telegram (redix-api #219). |
+| 11 | AddedToProject | The person was added to the project by New user, and is welcomed, by email too (redix-api #124) and on their linked Telegram (redix-api #219). |
 
 ### lk_permission_request_status
 
@@ -399,14 +398,12 @@ Everyone who signs in to REDIX.
 | created_at | TEXT (a UTC moment) | not null |  |  |
 | email | TEXT | not null |  |  |
 | telegram_chat | INTEGER (0 while none is linked) | not null |  |  |
-| daily_notice_is_on | INTEGER (0 or 1, 1 by default) | not null |  |  |
-| daily_notice_minute | INTEGER (0 to 1439, 0 by default) | not null |  |  |
 | language | TEXT (`ar` or `en`, `ar` by default) | not null |  |  |
 | email_is_proven | INTEGER (0 or 1, 0 by default) | not null |  |  |
 
 Unique: the key; `email`; `mobile` where `mobile<>''`.
 
-`telegram_chat` is the person's Telegram chat, where a sign-in code for their mobile is sent (redix-api #215). `daily_notice_is_on` and `daily_notice_minute` say whether the person is told of the day's withdrawals and at which minute of the day, in each project's zone (redix-api #121). `language` is the one the person last signed in with, their emails' language; `email_is_proven` is 1 once a code to `email` or Google signed them in, or they confirmed it in My email, and 0 again when `email` changes: until then only the welcome is mailed to it (redix-api #124 R10, D11).
+`telegram_chat` is the person's Telegram chat, where a sign-in code for their mobile is sent (redix-api #215). `language` is the one the person last signed in with, their emails' language; `email_is_proven` is 1 once a code to `email` or Google signed them in, or they confirmed it in My email, and 0 again when `email` changes: until then only the welcome is mailed to it (redix-api #124 R10, D11).
 
 ### devices
 
@@ -442,7 +439,7 @@ Unique: `token`.
 
 ### email_choices
 
-A person's choice for a kind of notification, kept only where it differs from the kind's default: the welcome and the day's withdrawals are mailed until turned off, every other kind once turned on (redix-api #124 D7, `Kind.EmailsByDefault`).
+A person's choice for a kind of notification, kept only where it differs from the kind's default: the welcome is mailed until turned off, every other kind once turned on (redix-api #124 D7, `Kind.EmailsByDefault`).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
@@ -1162,7 +1159,6 @@ erDiagram
     users ||--o{ notifications : "user_id"
     projects ||--o{ notifications : "project_id"
     notifications ||--o| notification_entries : "notification_id"
-    notifications ||--o| notification_days : "notification_id"
     entries ||--o{ notification_entries : "entry_id"
 ```
 
@@ -1236,17 +1232,6 @@ The entry each notification about one opens (findings row 214); a notification a
 Unique: the key only.
 
 Other indexes: `entry_id`.
-
-### notification_days
-
-The day, yyyy-MM-dd in the project's zone, a day's notice is about, which its tap opens the entries of (redix-api #121 D7).
-
-| Column | Type | Null | Key | Points at |
-| --- | --- | --- | --- | --- |
-| notification_id | TEXT (UUID) | not null | PK FK | `notifications.id` (cascade delete) |
-| day | TEXT (10) | not null |  |  |
-
-Unique: the key only.
 
 ## Words and configuration
 

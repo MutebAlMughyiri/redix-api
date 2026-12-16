@@ -154,10 +154,6 @@ INSERT INTO unticked_tables (id, project_id, user_id, table_id) VALUES (?, ?, ?,
 -- name: TickTable :exec
 DELETE FROM unticked_tables WHERE id = ?;
 
--- name: SetDailyNotice :exec
--- Whether a person is told of the day's withdrawals, and the minute of the day they are told at (redix-api #121 D5).
-UPDATE users SET daily_notice_is_on = sqlc.arg(is_on), daily_notice_minute = sqlc.arg(minute) WHERE id = sqlc.arg(id);
-
 -- name: EmailChoicesOf :many
 -- The kinds a person changed from their default, and whether each is emailed (redix-api #124 D7).
 SELECT kind, by_email FROM email_choices WHERE user_id = sqlc.arg(user_id);

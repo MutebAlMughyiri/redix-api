@@ -40,8 +40,6 @@ overrides:
         go_type: "bool"
       - column: "devices.uses_biometrics"
         go_type: "bool"
-      - column: "users.daily_notice_is_on"
-        go_type: "bool"
       - column: "users.email_is_proven"
         go_type: "bool"
       - column: "email_choices.by_email"

@@ -45,9 +45,7 @@ import (
 
 // Parts are what the routes run on.
 type Parts struct {
-	Database db.DB
-	// Book is who holds what, the server's one, which the day's notice reads too (redix-api #121 step 5).
-	Book       *access.Book
+	Database   db.DB
 	Clock      clock.Clock
 	SigningKey []byte
 	Sender     email.Sender
@@ -88,7 +86,7 @@ func Routes(parts Parts) Doors {
 	database, now := parts.Database, parts.Clock
 	links := attachments.NewLinks(parts.SigningKey, now)
 	tokens := credentials.NewTokens(parts.SigningKey, now)
-	book := parts.Book
+	book := access.NewBook(database)
 	gate := access.NewGate(tokens, database, book, parts.Log)
 	codes := auth.NewCodes(database, now, parts.Sender, parts.Mails, parts.Telegram, parts.Log)
 	sessions := auth.NewSessions(database, tokens, book, now, codes, parts.SessionIdle)

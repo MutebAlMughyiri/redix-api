@@ -37,8 +37,6 @@ const (
 	JoinRequested
 	JoinRequestApproved
 	JoinRequestRejected
-	// DayWithdrawals tells a person, at the time they chose, of the day's withdrawals in a project, which tapping it opens (redix-api #121 D1).
-	DayWithdrawals
 	// AddedToProject welcomes a person whom New user added to a project, which tapping it opens, and is emailed even before their first sign-in
 	// (redix-api #124 R3).
 	AddedToProject
@@ -75,16 +73,6 @@ func TellOfEntry(ctx context.Context, q *store.Queries, userID, projectID, entry
 	return q.AddNotificationEntry(ctx, store.AddNotificationEntryParams{NotificationID: id, EntryID: entryID})
 }
 
-// TellOfDay tells userID of projectID's day, yyyy-MM-dd in its zone, at the moment at, which tapping it opens: the entries entered that day
-// (redix-api #121 D7). Whether there is anything to tell is the day's notice's own rule (entries.DayNotice).
-func TellOfDay(ctx context.Context, q *store.Queries, userID, projectID uuid.UUID, day string, at moment.Moment) error {
-	id, err := told(ctx, q, userID, projectID, DayWithdrawals, at)
-	if err != nil {
-		return err
-	}
-	return q.AddNotificationDay(ctx, store.AddNotificationDayParams{NotificationID: id, Day: day})
-}
-
 // ForgetEntry removes every notification that told anyone of entryID, which goes (findings row 363).
 func ForgetEntry(ctx context.Context, q *store.Queries, entryID uuid.UUID) error {
 	about, err := q.NotificationsAbout(ctx, entryID)
@@ -102,15 +90,14 @@ func ForgetEntry(ctx context.Context, q *store.Queries, entryID uuid.UUID) error
 	return nil
 }
 
-// told adds the notification Tell, TellOfEntry and TellOfDay make; its id.
+// told adds the notification Tell and TellOfEntry make; its id.
 func told(ctx context.Context, q *store.Queries, userID, projectID uuid.UUID, kind Kind, at moment.Moment) (uuid.UUID, error) {
 	id := uuid.Must(uuid.NewV7())
 	return id, q.AddNotification(ctx, store.AddNotificationParams{ID: id, UserID: userID, ProjectID: projectID, Kind: int64(kind), At: at})
 }
 
 var kinds = web.Enum{"entrySubmitted", "entryApproved", "entryRejected", "projectApproved", "projectRejected", "permissionRequested",
-	"permissionRequestApproved", "permissionRequestRejected", "joinRequested", "joinRequestApproved", "joinRequestRejected", "dayWithdrawals",
-	"addedToProject"}
+	"permissionRequestApproved", "permissionRequestRejected", "joinRequested", "joinRequestApproved", "joinRequestRejected", "addedToProject"}
 
 // Name is the kind's name, as the API writes it and the app's words key it: notifications.entrySubmitted.
 func (k Kind) Name() string { return kinds[k] }
@@ -130,9 +117,9 @@ func KindNamed(name string) (Kind, bool) {
 	return Kind(value), err == nil
 }
 
-// EmailsByDefault says whether k is emailed to someone who never chose: the welcome and the day's withdrawals, which the owner asked for by
-// name; every other kind waits for the person to turn it on (redix-api #124 R12, D7).
-func (k Kind) EmailsByDefault() bool { return k == AddedToProject || k == DayWithdrawals }
+// EmailsByDefault says whether k is emailed to someone who never chose: the welcome alone, which the owner asked for by name; every other kind
+// waits for the person to turn it on (redix-api #124 R12, D7).
+func (k Kind) EmailsByDefault() bool { return k == AddedToProject }
 
 // ByTelegram says whether k also goes to its person's linked Telegram chat: the welcome alone, which the owner asked for by name (redix-api #219
 // R2, R3).
@@ -143,15 +130,13 @@ func (k Kind) MarshalJSON() ([]byte, error) { return kinds.Write(int64(k)) }
 
 // View is one thing a person was told, as GET /notifications answers it (UC-036) and the web's Notifications lists it.
 type View struct {
-	ID          uuid.UUID `json:"id"`
-	Kind        Kind      `json:"kind"`
-	ProjectID   uuid.UUID `json:"projectId"`
-	ProjectName string    `json:"projectName"`
-	EntryID     uuid.UUID `json:"entryId"`
-	// Day is the day a day's notice is about, yyyy-MM-dd, which tapping it opens; empty for the other kinds (redix-api #121 D7).
-	Day    string        `json:"day"`
-	At     moment.Moment `json:"at"`
-	IsRead bool          `json:"isRead"`
+	ID          uuid.UUID     `json:"id"`
+	Kind        Kind          `json:"kind"`
+	ProjectID   uuid.UUID     `json:"projectId"`
+	ProjectName string        `json:"projectName"`
+	EntryID     uuid.UUID     `json:"entryId"`
+	At          moment.Moment `json:"at"`
+	IsRead      bool          `json:"isRead"`
 }
 
 // Map routes what the signed-in person was told, for them alone (UC-036, FR-20).
@@ -191,8 +176,7 @@ func ListOf(ctx context.Context, read *store.Queries, userID uuid.UUID) ([]View,
 	}
 	var views []View
 	for _, row := range rows {
-		views = append(views, View{ID: row.ID, Kind: Kind(row.Kind), ProjectID: row.ProjectID, ProjectName: row.ProjectName, EntryID: row.EntryID, Day: row.Day, At: row.At,
-			IsRead: row.IsRead})
+		views = append(views, View{ID: row.ID, Kind: Kind(row.Kind), ProjectID: row.ProjectID, ProjectName: row.ProjectName, EntryID: row.EntryID, At: row.At, IsRead: row.IsRead})
 	}
 	return views, nil
 }

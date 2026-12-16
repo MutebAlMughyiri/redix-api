@@ -72,7 +72,6 @@ var tables = []table{
 	{name: "reconciliation_balances", scope: "reconciliation_id IN (SELECT id FROM reconciliations WHERE project_id = :project)", retrieved: true},
 	{name: "notifications", scope: ofProject, retrieved: true},
 	{name: "notification_entries", scope: "notification_id IN (SELECT id FROM notifications WHERE project_id = :project)", retrieved: true},
-	{name: "notification_days", scope: "notification_id IN (SELECT id FROM notifications WHERE project_id = :project)", retrieved: true},
 	{name: "periodic_reports", scope: ofProject},
 	{name: "history", scope: ofProject},
 }

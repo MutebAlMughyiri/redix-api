@@ -19,13 +19,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/archive"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/email"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/incidents"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
@@ -92,8 +90,6 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	if telegram.Ready() {
 		go telegram.Listen(ctx)
 	}
-	book := access.NewBook(database)
-	go entries.NewDayNotice(database, book, now, logger).Run(ctx)
 	sender := email.SenderOf(settings.ResendKey, settings.EmailFrom, settings.ResendURL, settings.EmailFolder)
 	mails := email.Mails{SignIn: email.Kind{Arabic: settings.SignInTemplateArabic, English: settings.SignInTemplateEnglish},
 		Confirm: email.Kind{Arabic: settings.ConfirmTemplateArabic, English: settings.ConfirmTemplateEnglish},
@@ -111,7 +107,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	database.AfterEveryWrite(courier.Wake)
 	go courier.Run(ctx)
 	doors := server.Routes(server.Parts{
-		Database: database, Book: book, Clock: now, SigningKey: settings.SigningKey, Sender: sender, Mails: mails,
+		Database: database, Clock: now, SigningKey: settings.SigningKey, Sender: sender, Mails: mails,
 		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, Paging: paging,
 		AttachmentsFolder: settings.AttachmentsFolder, TypstPath: settings.TypstPath, Documented: settings.Documented, Log: logger,
 		Google:        auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, settings.GoogleURL, logger),

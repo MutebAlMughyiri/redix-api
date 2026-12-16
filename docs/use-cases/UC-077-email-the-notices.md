@@ -2,7 +2,7 @@
 
 # UC-077: Email the notices
 
-**What it is for:** each person learns by email what the bell tells them, as they choose: the welcome to a project, the day's withdrawals, and any other kind they turn on (redix-api #124).
+**What it is for:** each person learns by email what the bell tells them, as they choose: the welcome to a project, and any other kind they turn on (redix-api #124).
 **Who uses it:** everyone with an account; each chooses in Shared settings, or the web's settings menu. Receiving is not an action, so it needs no permission; the email is the person's own bell row, so it tells only what they may see (BR-31).
 **Issue:** redix-api #124.
 
@@ -18,11 +18,10 @@
 | Rule | Text | Enforced by | Proved by |
 | --- | --- | --- | --- |
 | R1 | An email is the bell's notification, mailed after the change that told it commits; a refused change tells nobody and mails nothing | `notifications.Courier` | `EmailTheNoticesTest.aRefusedChangeEmailsNothing`, `everyKindTheBellTellsCanBeEmailedAndIsOnlyWhenChosen` |
-| R2 | Each person chooses, kind by kind; the welcome and the day's withdrawals are on until turned off, every other kind off until turned on; one History line per change | `Kind.EmailsByDefault`, `users.SetEmailChoices` | `eachPersonsEmailChoicesAreKeptAndAKindTurnedOffSendsNothing`, `everyKindTheBellTellsCanBeEmailedAndIsOnlyWhenChosen`; `redixweb.EmailsTest.theEmailChoicesSetOnTheWebAreKept` |
+| R2 | Each person chooses, kind by kind; the welcome is on until turned off, every other kind off until turned on; one History line per change | `Kind.EmailsByDefault`, `users.SetEmailChoices` | `eachPersonsEmailChoicesAreKeptAndAKindTurnedOffSendsNothing`, `everyKindTheBellTellsCanBeEmailedAndIsOnlyWhenChosen`; `redixweb.EmailsTest.theEmailChoicesSetOnTheWebAreKept` |
 | R3 | A person added to a project by New user is told «أُضفت إلى هذا المشروع في REDIX…» and emailed it, by the welcome's own template (redix-api #219), even before their first sign-in; tapping it opens the project's Home | `users.Create`, `Courier` | `aPersonAddedToAProjectIsEmailedEvenBeforeTheyFirstSignIn`; `redixweb.EmailsTest.theWelcomeOpensTheProjectsHome` |
 | R4 | Every other email goes only to an address its person signed in with, by a code or Google, or confirmed in My email; an address another person types, or changes to, is unproven until then | `Sessions.open`, `ConfirmEmail`, the `SetEmail` query, `Courier.wanted` | `anAddressNeverSignedInWithGetsTheWelcomeAlone` |
 | R5 | The email carries the project's name, the kind's words in the language its person last signed in with, and the web's link to the notification; nothing else, but the welcome (R7) | `Courier.deliver` | `theEmailIsInTheLanguageThePersonLastSignedInWith`, `aPersonAddedToAProjectIsEmailedEvenBeforeTheyFirstSignIn` |
-| R6 | The day's withdrawals (UC-076) are emailed to whoever keeps them on | `Courier` | `theDaysWithdrawalsAreEmailedToWhoeverKeepsThemOn` |
 | R7 | The welcome email goes out by its own template, `welcome-ar` or `welcome-en`, carrying the server's web address and each store's page, WEB, IPHONE, ANDROID and HUAWEI, with the App Store's and Google Play's badges inside; a store not set carries the web address, since a template cannot leave a badge out (redix-api #219 R10-R13, G1) | `Courier.welcomeLinks`, `email.StoreBadges` | `theWelcomeCarriesTheServersLinksAndTheStoresBadges` |
 | R8 | A person whose Telegram is linked gets the welcome there too, in the language they last signed in with: the project's name, and the web's button and a button for each store the server sets; none for a store not set (redix-api #219 R2, R8, R13) | `Kind.ByTelegram`, `Courier.message`, `auth.Telegram.Message` | `WelcomeOnTelegramTest.aPersonWithALinkedTelegramGetsTheWelcomeThere`, `.theMessageIsInThePersonsLanguage`, `.aRefusedNewUserSendsNothing` |
 | R9 | A person with no linked Telegram, or on an instance that does not hold the bot, gets the email alone: a bot cannot write first, and one instance at a time holds it (redix-api #219 R5, R7) | the `TelegramAfter` query, `auth.Telegram.Message` | `WelcomeOnTelegramTest.anInstanceWithoutTheBotSendsTheEmailAlone` |
@@ -32,7 +31,7 @@ A notification told while the server was down, or before it started, is not mail
 
 ## Stored
 
-`users.language` (`ar` by default) is the language the person last signed in with; `users.email_is_proven` (0 by default) is 1 once a code to the address or Google signed them in, or they confirmed it in My email, and 0 again when their email changes. `email_choices` holds a row only where a person's choice differs from its kind's default (#124 D7), core side; the archive keeps it with the shared tables. The welcome is a bell row of kind 12, `AddedToProject`. The two templates at Resend are named by the settings `Email__Templates__Notice__ar` and `Email__Templates__Notice__en`, which hand them TITLE (the project), TEXT (the kind's words) and LINK.
+`users.language` (`ar` by default) is the language the person last signed in with; `users.email_is_proven` (0 by default) is 1 once a code to the address or Google signed them in, or they confirmed it in My email, and 0 again when their email changes. `email_choices` holds a row only where a person's choice differs from its kind's default (#124 D7), core side; the archive keeps it with the shared tables. The welcome is a bell row of kind 11, `AddedToProject`. The two templates at Resend are named by the settings `Email__Templates__Notice__ar` and `Email__Templates__Notice__en`, which hand them TITLE (the project), TEXT (the kind's words) and LINK.
 
 ## On the app and the web
 

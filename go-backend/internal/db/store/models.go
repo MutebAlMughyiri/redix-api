@@ -321,16 +321,14 @@ type UntickedTable struct {
 }
 
 type User struct {
-	ID                uuid.UUID
-	DisplayName       string
-	Mobile            string
-	CreatedAt         moment.Moment
-	Email             string
-	TelegramChat      int64
-	DailyNoticeIsOn   bool
-	DailyNoticeMinute int64
-	Language          string
-	EmailIsProven     bool
+	ID            uuid.UUID
+	DisplayName   string
+	Mobile        string
+	CreatedAt     moment.Moment
+	Email         string
+	TelegramChat  int64
+	Language      string
+	EmailIsProven bool
 }
 
 type UserProject struct {

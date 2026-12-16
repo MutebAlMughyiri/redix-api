@@ -39,7 +39,7 @@ templ entriesList(p page, query url.Values, rows []entries.Row, more bool) {
 		<form id="entries.filters" class="filters" hx-get="/tab/entries" hx-target="[id='web.content']" hx-trigger={ filtersTrigger }>
 			<input id="entries.searchOn" type="hidden" name="search" value="on"/>
 			<input id="entries.search" class="search" autofocus?={ p.searchOpened } type="search" name="text" placeholder={ p.words.Of("entries.searchHint") } aria-label={ p.words.Of("entries.searchHint") } value={ query.Get("text") }/>
-			@filterPanel(p, "entries.filter", active(kindFilter(p, query).on(p), statusFilter(p, query).on(p), periodSummary(p, query.Get("from"), query.Get("to")) != "", periodSummary(p, query.Get("enteredFrom"), query.Get("enteredTo")) != "", query.Get("mine") == "true", query.Get("number") != "")) {
+			@filterPanel(p, "entries.filter", active(kindFilter(p, query).on(p), statusFilter(p, query).on(p), periodSummary(p, query.Get("from"), query.Get("to")) != "", query.Get("mine") == "true", query.Get("number") != "")) {
 				@filterGroup(p, kindFilter(p, query))
 				@filterGroup(p, statusFilter(p, query))
 				<details id="entries.period" class="filter-group">
@@ -47,13 +47,6 @@ templ entriesList(p page, query url.Values, rows []entries.Row, more bool) {
 					<div id="entries.period.list" class="filter-choices">
 						<label id="entries.from.label" class="date-choice">{ p.words.Of("filters.from") }<input id="entries.from" type="date" name="from" value={ query.Get("from") }/></label>
 						<label id="entries.to.label" class="date-choice">{ p.words.Of("filters.to") }<input id="entries.to" type="date" name="to" value={ query.Get("to") }/></label>
-					</div>
-				</details>
-				<details id="entries.entered" class="filter-group">
-					@filterSummary(p, "entries.entered", "entries.enteredOn", periodSummary(p, query.Get("enteredFrom"), query.Get("enteredTo")))
-					<div id="entries.entered.list" class="filter-choices">
-						<label id="entries.enteredFrom.label" class="date-choice">{ p.words.Of("filters.from") }<input id="entries.enteredFrom" type="date" name="enteredFrom" value={ query.Get("enteredFrom") }/></label>
-						<label id="entries.enteredTo.label" class="date-choice">{ p.words.Of("filters.to") }<input id="entries.enteredTo" type="date" name="enteredTo" value={ query.Get("enteredTo") }/></label>
 					</div>
 				</details>
 				<div class="filter-foot">

@@ -518,21 +518,6 @@ func (q *Queries) AddNotification(ctx context.Context, arg AddNotificationParams
 	return err
 }
 
-const addNotificationDay = `-- name: AddNotificationDay :exec
-INSERT INTO notification_days (notification_id, day) VALUES (?, ?)
-`
-
-type AddNotificationDayParams struct {
-	NotificationID uuid.UUID
-	Day            string
-}
-
-// The day a day's notice is about, as notification_entries keeps the entry another kind is about (redix-api #121 D7).
-func (q *Queries) AddNotificationDay(ctx context.Context, arg AddNotificationDayParams) error {
-	_, err := q.exec(ctx, q.addNotificationDayStmt, addNotificationDay, arg.NotificationID, arg.Day)
-	return err
-}
-
 const addNotificationEntry = `-- name: AddNotificationEntry :exec
 INSERT INTO notification_entries (notification_id, entry_id) VALUES (?, ?)
 `
@@ -1573,51 +1558,6 @@ func (q *Queries) CustodianOf(ctx context.Context, accountID uuid.UUID) ([]Accou
 	for rows.Next() {
 		var i AccountCustodian
 		if err := rows.Scan(&i.AccountID, &i.UserID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const dailyNoticesDue = `-- name: DailyNoticesDue :many
-SELECT DISTINCT project_permissions.user_id, project_permissions.project_id
-FROM project_permissions JOIN users ON users.id = project_permissions.user_id
-WHERE users.daily_notice_is_on = 1 AND users.daily_notice_minute = ?1
-    AND COALESCE((SELECT time_zone FROM project_time_zones WHERE project_time_zones.project_id = project_permissions.project_id), ?2) = ?3
-    AND NOT EXISTS (SELECT 1 FROM inactive_members
-        WHERE inactive_members.project_id = project_permissions.project_id AND inactive_members.user_id = project_permissions.user_id)
-`
-
-type DailyNoticesDueParams struct {
-	Minute      int64
-	DefaultZone string
-	TimeZone    string
-}
-
-type DailyNoticesDueRow struct {
-	UserID    uuid.UUID
-	ProjectID uuid.UUID
-}
-
-// Who is told of a project's day at minute in zone: everyone active in a project of that zone, a project that chose none being in default_zone,
-// whose notice is on at that minute, each person and project once (redix-api #121 D4, D6, G3).
-func (q *Queries) DailyNoticesDue(ctx context.Context, arg DailyNoticesDueParams) ([]DailyNoticesDueRow, error) {
-	rows, err := q.query(ctx, q.dailyNoticesDueStmt, dailyNoticesDue, arg.Minute, arg.DefaultZone, arg.TimeZone)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []DailyNoticesDueRow
-	for rows.Next() {
-		var i DailyNoticesDueRow
-		if err := rows.Scan(&i.UserID, &i.ProjectID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3543,10 +3483,9 @@ func (q *Queries) NotificationsAbout(ctx context.Context, entryID uuid.UUID) ([]
 const notificationsOf = `-- name: NotificationsOf :many
 SELECT notifications.id, notifications.kind, notifications.project_id,
     CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
-    COALESCE(notification_entries.entry_id, '') AS entry_id, CAST(COALESCE(notification_days.day, '') AS TEXT) AS day, notifications.at, notifications.is_read
+    COALESCE(notification_entries.entry_id, '') AS entry_id, notifications.at, notifications.is_read
 FROM notifications JOIN projects ON projects.id = notifications.project_id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
-    LEFT JOIN notification_days ON notification_days.notification_id = notifications.id
 WHERE notifications.user_id = ?1
     AND (notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected')
         OR EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = ?1 AND project_permissions.project_id = notifications.project_id))
@@ -3564,7 +3503,6 @@ type NotificationsOfRow struct {
 	ProjectID   uuid.UUID
 	ProjectName string
 	EntryID     uuid.UUID
-	Day         string
 	At          moment.Moment
 	IsRead      bool
 }
@@ -3586,7 +3524,6 @@ func (q *Queries) NotificationsOf(ctx context.Context, arg NotificationsOfParams
 			&i.ProjectID,
 			&i.ProjectName,
 			&i.EntryID,
-			&i.Day,
 			&i.At,
 			&i.IsRead,
 		); err != nil {
@@ -4244,13 +4181,12 @@ func (q *Queries) PublicValues(ctx context.Context) ([]PublicValuesRow, error) {
 const pushesAfter = `-- name: PushesAfter :many
 SELECT notifications.id, notifications.kind, notifications.project_id,
     CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
-    COALESCE(notification_entries.entry_id, '') AS entry_id, CAST(COALESCE(notification_days.day, '') AS TEXT) AS day, notifications.at,
+    COALESCE(notification_entries.entry_id, '') AS entry_id, notifications.at,
     push_tokens.service, push_tokens.token, push_tokens.language
 FROM notifications JOIN projects ON projects.id = notifications.project_id
     JOIN devices ON devices.user_id = notifications.user_id AND devices.is_revoked = 0 AND devices.refresh_expires_at > ?1
     JOIN push_tokens ON push_tokens.device_id = devices.id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
-    LEFT JOIN notification_days ON notification_days.notification_id = notifications.id
 WHERE notifications.id > ?2 AND notifications.id <= ?3
 ORDER BY notifications.id
 `
@@ -4267,7 +4203,6 @@ type PushesAfterRow struct {
 	ProjectID   uuid.UUID
 	ProjectName string
 	EntryID     uuid.UUID
-	Day         string
 	At          moment.Moment
 	Service     int64
 	Token       string
@@ -4292,7 +4227,6 @@ func (q *Queries) PushesAfter(ctx context.Context, arg PushesAfterParams) ([]Pus
 			&i.ProjectID,
 			&i.ProjectName,
 			&i.EntryID,
-			&i.Day,
 			&i.At,
 			&i.Service,
 			&i.Token,
@@ -5176,22 +5110,6 @@ func (q *Queries) SaveValue(ctx context.Context, arg SaveValueParams) error {
 	return err
 }
 
-const setDailyNotice = `-- name: SetDailyNotice :exec
-UPDATE users SET daily_notice_is_on = ?1, daily_notice_minute = ?2 WHERE id = ?3
-`
-
-type SetDailyNoticeParams struct {
-	IsOn   bool
-	Minute int64
-	ID     uuid.UUID
-}
-
-// Whether a person is told of the day's withdrawals, and the minute of the day they are told at (redix-api #121 D5).
-func (q *Queries) SetDailyNotice(ctx context.Context, arg SetDailyNoticeParams) error {
-	_, err := q.exec(ctx, q.setDailyNoticeStmt, setDailyNotice, arg.IsOn, arg.Minute, arg.ID)
-	return err
-}
-
 const setDefaultProject = `-- name: SetDefaultProject :exec
 INSERT INTO user_default_projects (user_id, project_id) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET project_id = excluded.project_id
 `
@@ -5940,7 +5858,7 @@ func (q *Queries) UserNames(ctx context.Context) ([]UserNamesRow, error) {
 }
 
 const userWithEmail = `-- name: UserWithEmail :one
-SELECT id, display_name, mobile, created_at, email, telegram_chat, daily_notice_is_on, daily_notice_minute, language, email_is_proven FROM users WHERE email = ?1
+SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven FROM users WHERE email = ?1
 `
 
 // The user whose email this is, in any case of its letters (redix-api #91 R7).
@@ -5954,8 +5872,6 @@ func (q *Queries) UserWithEmail(ctx context.Context, email string) (User, error)
 		&i.CreatedAt,
 		&i.Email,
 		&i.TelegramChat,
-		&i.DailyNoticeIsOn,
-		&i.DailyNoticeMinute,
 		&i.Language,
 		&i.EmailIsProven,
 	)
@@ -5963,7 +5879,7 @@ func (q *Queries) UserWithEmail(ctx context.Context, email string) (User, error)
 }
 
 const userWithID = `-- name: UserWithID :one
-SELECT id, display_name, mobile, created_at, email, telegram_chat, daily_notice_is_on, daily_notice_minute, language, email_is_proven FROM users WHERE id = ?1
+SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven FROM users WHERE id = ?1
 `
 
 func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -5976,8 +5892,6 @@ func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.CreatedAt,
 		&i.Email,
 		&i.TelegramChat,
-		&i.DailyNoticeIsOn,
-		&i.DailyNoticeMinute,
 		&i.Language,
 		&i.EmailIsProven,
 	)
@@ -5985,7 +5899,7 @@ func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
 }
 
 const userWithMobile = `-- name: UserWithMobile :one
-SELECT id, display_name, mobile, created_at, email, telegram_chat, daily_notice_is_on, daily_notice_minute, language, email_is_proven FROM users WHERE mobile = ?1 AND mobile <> ''
+SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven FROM users WHERE mobile = ?1 AND mobile <> ''
 `
 
 // The user whose mobile this is (redix-api #190 R16); an empty mobile names nobody.
@@ -5999,8 +5913,6 @@ func (q *Queries) UserWithMobile(ctx context.Context, mobile string) (User, erro
 		&i.CreatedAt,
 		&i.Email,
 		&i.TelegramChat,
-		&i.DailyNoticeIsOn,
-		&i.DailyNoticeMinute,
 		&i.Language,
 		&i.EmailIsProven,
 	)
@@ -6008,7 +5920,7 @@ func (q *Queries) UserWithMobile(ctx context.Context, mobile string) (User, erro
 }
 
 const usersInProject = `-- name: UsersInProject :many
-SELECT users.id, users.display_name, users.mobile, users.created_at, users.email, users.telegram_chat, users.daily_notice_is_on, users.daily_notice_minute, users.language, users.email_is_proven FROM users JOIN user_projects ON user_projects.user_id = users.id
+SELECT users.id, users.display_name, users.mobile, users.created_at, users.email, users.telegram_chat, users.language, users.email_is_proven FROM users JOIN user_projects ON user_projects.user_id = users.id
 WHERE user_projects.project_id = ?1
 ORDER BY user_projects.is_inactive, users.display_name COLLATE names
 `
@@ -6030,8 +5942,6 @@ func (q *Queries) UsersInProject(ctx context.Context, projectID uuid.UUID) ([]Us
 			&i.CreatedAt,
 			&i.Email,
 			&i.TelegramChat,
-			&i.DailyNoticeIsOn,
-			&i.DailyNoticeMinute,
 			&i.Language,
 			&i.EmailIsProven,
 		); err != nil {
