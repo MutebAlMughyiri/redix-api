@@ -23,16 +23,18 @@ const (
 	huaweiTokenGone = "80300007"
 )
 
-// huaweiMessage is the body of messages:send: shown as a notification that opens the app, carrying the bell row as its data.
+// huaweiMessage is the body of messages:send: shown as a notification that opens the app, or handed to the app when it is open (redix-app #52 R13),
+// carrying the bell row as its data.
 type huaweiMessage struct {
 	Message struct {
 		Token   []string `json:"token"`
 		Data    string   `json:"data"`
 		Android struct {
 			Notification struct {
-				Title       string         `json:"title"`
-				Body        string         `json:"body"`
-				ClickAction map[string]int `json:"click_action"`
+				Title          string         `json:"title"`
+				Body           string         `json:"body"`
+				ClickAction    map[string]int `json:"click_action"`
+				ForegroundShow bool           `json:"foreground_show"`
 			} `json:"notification"`
 		} `json:"android"`
 	} `json:"message"`
@@ -50,9 +52,13 @@ func (h *huawei) Send(ctx context.Context, token string, message Message) (bool,
 	if err != nil {
 		return false, err
 	}
+	data, err := json.Marshal(message.data())
+	if err != nil {
+		return false, err
+	}
 	var body huaweiMessage
 	body.Message.Token = []string{token}
-	body.Message.Data = message.Row
+	body.Message.Data = string(data)
 	body.Message.Android.Notification.Title = message.Title
 	body.Message.Android.Notification.Body = message.Text
 	body.Message.Android.Notification.ClickAction = map[string]int{"type": 3}

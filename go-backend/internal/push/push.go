@@ -34,6 +34,11 @@ type Message struct {
 	Title, Text, Row string
 }
 
+// data is what the app reads from a push through either service: the bell row, under row.
+func (m Message) data() map[string]string {
+	return map[string]string{"row": m.Row}
+}
+
 // Sender sends one push to a phone's token; gone says the service no longer knows the token, the app removed or its data cleared (R6).
 type Sender interface {
 	Send(ctx context.Context, token string, message Message) (gone bool, err error)

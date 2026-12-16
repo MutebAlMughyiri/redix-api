@@ -117,8 +117,8 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 | `invalidReason` (400) | a reason over 500 characters | «السبب أطول من 500 حرف» (`permissionRequests.invalidReason`)<br>«اكتب السبب، في 500 حرف على الأكثر.» (`registered.invalidReason`) | `projects/rules.go:45`, `users/requests.go:375`, `entries/decisions.go:132` | users/permission_requests.dart, `_refusalOfReason` | requests.templ:75, :125 (`maxlength` from `users.ReasonMaxLength`) | #112 R8 |
 | `invalidTime` (400) | a day's notice time that is not HH:mm, 00:00 to 23:59 | «اختر وقتًا صحيحًا.» (`dailyNotice.invalidTime`) | `users/daily_notice.go` | settings/daily_notice_dialog.dart (the phone's clock picks only valid times) | dailynotice.templ (`type=time`, `required`) | #121, UC-076 R6 |
 | `unknownKind` (400) | an email choice for a kind of notification that is not one | «نوع الإشعار غير صحيح.» (`emails.unknownKind`) | `users/email_choices.go` | settings/emails_dialog.dart (a switch only for each kind the API lists) | emails.templ (a tick only for each kind) | #124, UC-077 R2 |
-| `invalidPushService` (400) | a phone's push token from a service that is neither firebase nor huawei | none yet: the app's half (redix-app #52) sends only the service it was handed a token by | `push/tokens.go` | - | - (the web is not pushed) | #53, UC-036 |
-| `invalidPushToken` (400) | a push token that is empty or over 4,096 characters | none yet, as above | `push/tokens.go` | - | - | #53, UC-036 |
+| `invalidPushService` (400) | a phone's push token from a service that is neither firebase nor huawei | none: the app sends only the service it was handed a token by, and a refusal is written in its log | `push/tokens.go` | push/pushes.dart | - (the web is not pushed) | #53, UC-036 |
+| `invalidPushToken` (400) | a push token that is empty or over 4,096 characters | none, as above | `push/tokens.go` | push/pushes.dart | - | #53, UC-036 |
 
 ## Sign-in, its codes and the email
 

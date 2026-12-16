@@ -40,10 +40,11 @@ func firebaseOf(key string, hosts hosts) (*firebase, error) {
 	return &firebase{account: account, key: private, hosts: hosts}, err
 }
 
-// firebaseMessage is the body of messages:send: shown as a notification by Android, carrying the bell row as its data.
+// firebaseMessage is the body of messages:send to one phone, named by its Firebase installation ID: shown as a notification by Android, carrying the
+// bell row as its data.
 type firebaseMessage struct {
 	Message struct {
-		Token        string            `json:"token"`
+		Fid          string            `json:"fid"`
 		Notification map[string]string `json:"notification"`
 		Data         map[string]string `json:"data"`
 		Android      map[string]string `json:"android"`
@@ -57,9 +58,9 @@ func (f *firebase) Send(ctx context.Context, token string, message Message) (boo
 		return false, err
 	}
 	var body firebaseMessage
-	body.Message.Token = token
+	body.Message.Fid = token
 	body.Message.Notification = map[string]string{"title": message.Title, "body": message.Text}
-	body.Message.Data = map[string]string{"row": message.Row}
+	body.Message.Data = message.data()
 	body.Message.Android = map[string]string{"priority": "HIGH"}
 	sent, err := json.Marshal(body)
 	if err != nil {
