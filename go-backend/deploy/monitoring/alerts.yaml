@@ -1,6 +1,7 @@
 # Grafana's alerts, each emailed to the owner (redix-api #151 D8, R22): REDIX_ALERT_TO is production's Admin__Email, which setup.sh hands
-# Grafana in /etc/grafana/redix.env, and Grafana reads a provisioning file's variables from its environment. A1 to A7 also fire when their
-# figure stops arriving; A8 is quiet while no request fails.
+# Grafana in /etc/grafana/redix.env, and Grafana reads a provisioning file's variables from its environment. A rule says only what it
+# measured: one that cannot read its figure, or whose figure stops arriving, keeps what it last knew, neither firing nor resolving; the
+# last two rules alone say that the monitoring itself cannot read (findings row 578). A3 and A8 have nothing to measure when all is well.
 apiVersion: 1
 contactPoints:
   - orgId: 1
@@ -11,6 +12,7 @@ contactPoints:
         settings:
           addresses: $REDIX_ALERT_TO
           singleEmail: true
+          subject: '{{ if eq .Status "resolved" }}Resolved: {{ end }}{{ .CommonLabels.alertname }}{{ with .CommonLabels.environment }}, {{ . }}{{ end }}'
 policies:
   - orgId: 1
     receiver: The owner
@@ -28,8 +30,8 @@ groups:
         title: An instance stopped
         condition: C
         for: 2m
-        noDataState: Alerting
-        execErrState: Alerting
+        noDataState: KeepLast
+        execErrState: KeepLast
         annotations:
           summary: "A REDIX service has not been active for 2 minutes."
         data:
@@ -52,8 +54,8 @@ groups:
         title: A door does not answer
         condition: C
         for: 3m
-        noDataState: Alerting
-        execErrState: Alerting
+        noDataState: KeepLast
+        execErrState: KeepLast
         annotations:
           summary: "A door has not answered for 3 minutes: an API's /health, or a web door."
         data:
@@ -77,7 +79,7 @@ groups:
         condition: C
         for: 0s
         noDataState: OK
-        execErrState: Alerting
+        execErrState: KeepLast
         annotations:
           summary: "A door's certificate ends within 14 days: autocert has not renewed it."
         data:
@@ -100,8 +102,8 @@ groups:
         title: Memory available is under 300 MB
         condition: C
         for: 5m
-        noDataState: Alerting
-        execErrState: Alerting
+        noDataState: KeepLast
+        execErrState: KeepLast
         annotations:
           summary: "The server has had under 300 MB of memory available for 5 minutes."
         data:
@@ -124,8 +126,8 @@ groups:
         title: The disk is over 80% full
         condition: C
         for: 5m
-        noDataState: Alerting
-        execErrState: Alerting
+        noDataState: KeepLast
+        execErrState: KeepLast
         annotations:
           summary: "The disk has been over 80% full for 5 minutes."
         data:
@@ -145,13 +147,13 @@ groups:
               conditions:
                 - evaluator: {type: gt, params: [80]}
       - uid: processor-busy
-        title: The processor is over its cores
+        title: The processor is over 90% busy
         condition: C
         for: 10m
-        noDataState: Alerting
-        execErrState: Alerting
+        noDataState: KeepLast
+        execErrState: KeepLast
         annotations:
-          summary: "The 5-minute load has been over the 2 cores for 10 minutes."
+          summary: "The processor has been over 90% busy for 10 minutes; waiting for the disk is not counted."
         data:
           - refId: A
             relativeTimeRange: {from: 600, to: 0}
@@ -159,7 +161,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: 'node_load5'
+              expr: '100 * sum(rate(node_cpu_seconds_total{mode!~"idle|iowait"}[5m])) / sum(rate(node_cpu_seconds_total[5m]))'
           - refId: C
             datasourceUid: __expr__
             model:
@@ -167,13 +169,37 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: {type: gt, params: [2]}
+                - evaluator: {type: gt, params: [90]}
+      - uid: disk-stalled
+        title: The disk is stalled
+        condition: C
+        for: 10m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        annotations:
+          summary: "Work has been stuck waiting for the disk over 30% of the time for 10 minutes (redix-api #221)."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              instant: true
+              expr: '100 * rate(node_pressure_io_stalled_seconds_total[5m])'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [30]}
       - uid: network-heavy
         title: Over 100 MB in or out in a minute
         condition: C
         for: 2m
-        noDataState: Alerting
-        execErrState: Alerting
+        noDataState: KeepLast
+        execErrState: KeepLast
         annotations:
           summary: "Over 100 MB has gone in or out in a minute, for 2 minutes."
         data:
@@ -197,7 +223,7 @@ groups:
         condition: C
         for: 0s
         noDataState: OK
-        execErrState: Alerting
+        execErrState: KeepLast
         annotations:
           summary: "A request failed (5xx) in the last 5 minutes: its trace id is in the dashboard's Failures."
         data:
@@ -216,3 +242,51 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [0]}
+      - uid: figures-unread
+        title: The monitoring cannot read its figures
+        condition: C
+        for: 5m
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          summary: "For 5 minutes the server's figures have not arrived or could not be read, so no other alert about them can fire or resolve."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victoriametrics
+            model:
+              refId: A
+              instant: true
+              expr: 'min(up)'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+      - uid: log-unread
+        title: The monitoring cannot read the log
+        condition: C
+        for: 5m
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          summary: "For 5 minutes REDIX's log lines have not arrived or could not be read, so a failed request cannot be seen."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: victorialogs
+            model:
+              refId: A
+              queryType: stats
+              expr: '_time:5m _stream:{_SYSTEMD_UNIT=~"redix@.+"} | stats count() lines'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}

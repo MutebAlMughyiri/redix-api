@@ -154,6 +154,11 @@ Grafana. The alerts go to production's `Admin__Email`, from its `Email__From`, t
 reports nothing to Grafana Labs and checks for no update; of the data sources it bundles, only Prometheus's runs (VictoriaMetrics answers
 as one), each of the others being a process of its own held for nothing.
 
+An alert says only what it measured. A rule that cannot read its figure, or whose figure stops arriving, keeps what it last knew, and two
+rules of their own say that the monitoring cannot read its figures, or the log, for 5 minutes: on 15 Dec 2026 a stalled disk sent 54 emails
+naming troubles that were not there (findings row 578). The processor's alert leaves out waiting for the disk, which has its own, "The disk
+is stalled": stuck over 30% of the time for 10 minutes (redix-api #221).
+
 Grafana's username and password are production's settings `Grafana__User` and `Grafana__Password`, which the script stops without: it hands
 them to Grafana's first start, so admin/admin never answers, in `/etc/grafana/redix.env`, which root alone reads, with the mail's key; a
 password changed in production's settings is set in Grafana at the next run.
