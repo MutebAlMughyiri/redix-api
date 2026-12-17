@@ -2,6 +2,10 @@ name: CI
 
 on: [push, pull_request]
 
+# The machine keeps Riyadh's time, as the PC and the phones do: the suites' "today" is the projects' own day, which turns at 21:00 UTC.
+env:
+  TZ: Asia/Riyadh
+
 jobs:
   go-backend:
     runs-on: ubuntu-latest
