@@ -35,7 +35,7 @@ jobs:
           done
           test -z "$missing" || { echo "no notice:$missing"; false; }
       - run: go vet ./...
-      - uses: sqlc-dev/setup-sqlc@v4
+      - uses: sqlc-dev/setup-sqlc@v5
         with:
           sqlc-version: '1.31.1'
       - name: "The store is what sqlc makes of every query against the schema, so a query changed without its store, or SQL GoLand cannot resolve headless, fails here (redix-api #158 R7)"
