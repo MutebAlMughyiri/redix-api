@@ -553,8 +553,8 @@ func replace(c changes.Change, existing, edited store.Entry, typed Request, t ta
 	}
 	sending := edited.Status == ledger.PendingApproval && existing.Status != ledger.PendingApproval
 	after := existing
-	after.Kind, after.EntryDate, after.Amount, after.Description, after.ColumnValues = edited.Kind, edited.EntryDate, edited.Amount, edited.Description,
-		edited.ColumnValues
+	after.Kind, after.EntryDate, after.Amount, after.Movement, after.Description, after.ColumnValues = edited.Kind, edited.EntryDate, edited.Amount,
+		edited.Movement, edited.Description, edited.ColumnValues
 	if edited.Status == ledger.PendingApproval {
 		after.Status = ledger.PendingApproval
 	}
