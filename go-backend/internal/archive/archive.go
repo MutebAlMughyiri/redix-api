@@ -56,11 +56,12 @@ type Routes struct {
 // project is archived, never retrieved (R17).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
-	// Downloads the project's archive: one JSON file holding every row of the project, read at one moment.
-	router.Handle("GET", "/projects/{projectId:guid}/archive/json", gate.Needs(access.ArchiveProject, s.archive))
+	// Downloads the project's archive: one JSON file holding every row of the project, read at one moment, for whoever sees every table.
+	router.Handle("GET", "/projects/{projectId:guid}/archive/json", gate.Needs(access.ArchiveProject, access.Whole(s.archive)))
 	// Restores the project from an archive file: every table's rows replaced with the archive's, each as it was, in one transaction. With
-	// preview=true it answers what it would do and changes nothing; an archive of another project or of a newer release is refused.
-	router.Handle("POST", "/projects/{projectId:guid}/retrieve", gate.Changes(access.RetrieveProject, s.retrieve))
+	// preview=true it answers what it would do and changes nothing; an archive of another project or of a newer release is refused. Like the download,
+	// it needs every table seen, since a retrieve replaces every entry (redix-api #225 row 585, findings row 342).
+	router.Handle("POST", "/projects/{projectId:guid}/retrieve", gate.Changes(access.RetrieveProject, access.Whole(s.retrieve)))
 }
 
 // archive hands over the project's archive (AC-58.1): one JSON file holding every row of its 44 tables, read in one snapshot; a History line,

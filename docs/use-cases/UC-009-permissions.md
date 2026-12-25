@@ -130,8 +130,8 @@ One permission for each action a screen offers, in sixteen groups as the permiss
 | **Project files** | | | |
 | `ExportProjectFile` | A project | تصدير ملف المشروع | Export the project file |
 | `ImportProjectFile` | A project | تحميل ملف المشروع | Load a project file |
-| `ArchiveProject` | A project | أرشفة المشروع | Archive the project |
-| `RetrieveProject` | A project | استرجاع المشروع | Retrieve the project |
+| `ArchiveProject` | A project | أرشفة المشروع | Archive the project (also needs every table) |
+| `RetrieveProject` | A project | استرجاع المشروع | Retrieve the project (also needs every table) |
 
 **Retired** (redix-api #208 R4, the release 1 baseline (00074)): each was split into the permissions of its actions, and whoever held it holds them. The names keep their places, so a History line that gave or took one still reads, and no route takes them.
 

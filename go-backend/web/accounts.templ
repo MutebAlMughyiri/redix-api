@@ -43,7 +43,7 @@ templ accountsList(p page, shown accountsShown) {
 				id="accounts.update"
 				class="quiet-button"
 				type="button"
-				{ gray(p.countRefusal())... }
+				{ gray(p.wholeRefusal(access.ReconcileAccounts))... }
 				hx-get="/tab/reconcile"
 				hx-target="[id='web.content']"
 			>{ p.words.Of("accounts.reconcile") }</button>

@@ -63,6 +63,24 @@ func (p page) refusal(permission access.Permission) string {
 	return p.lacking(permission)
 }
 
+// wholeLacking is why p's caller may not use what permission allows over the whole project, "" while they may: every table seen first, since
+// one document for everyone needs them all (access.Whole, #106 R12), then permission, as the app's Project.wholeLacking says it.
+func (p page) wholeLacking(permission access.Permission) string {
+	if !p.caller.Access.SeesEveryTable(p.project.ID) {
+		return p.words.Of("permissions.needsEveryTable")
+	}
+	return p.lacking(permission)
+}
+
+// wholeRefusal is why p's caller may not change what permission allows over the whole project now, "" while they may: every table seen first,
+// then the project finished, then permission, as the app's Project.wholeRefusal says it.
+func (p page) wholeRefusal(permission access.Permission) string {
+	if !p.caller.Access.SeesEveryTable(p.project.ID) {
+		return p.words.Of("permissions.needsEveryTable")
+	}
+	return p.refusal(permission)
+}
+
 // inUse is the word key's text while used, why a thing in use may not be deleted, and "" while it is not.
 func inUse(p page, used bool, key string) string {
 	if !used {

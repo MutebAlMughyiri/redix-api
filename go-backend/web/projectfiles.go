@@ -136,9 +136,9 @@ func (s site) tablesFile(w http.ResponseWriter, r *http.Request, p page) {
 }
 
 // archiveFile hands over the project's archive (GET /project-file/archive, AC-58.1) through the rule the app's route runs, named as the app names
-// it, «{project} - أرشيف {date time}» by the project's clock. 404 without ArchiveProject, as More info grays Archive.
+// it, «{project} - أرشيف {date time}» by the project's clock. 404 without ArchiveProject or every table seen, as More info grays Archive.
 func (s site) archiveFile(w http.ResponseWriter, r *http.Request, p page) {
-	if !p.inProject() || !p.may(access.ArchiveProject) {
+	if !p.inProject() || p.wholeLacking(access.ArchiveProject) != "" {
 		http.NotFound(w, r)
 		return
 	}
@@ -168,10 +168,14 @@ func (s site) retrieveTab(_ *http.Request, p page) (templ.Component, error) {
 // retrieveArchive answers the archive the form sent through the rule the app's route runs: its preview (POST /retrieve/preview) - when it was
 // taken, by whom, and how many of each part the project holds now and after - asking to retrieve it, as the app's question asks; or the
 // retrieve itself (POST /retrieve/archive), answering Retrieve again saying what it retrieved. Refused, it says why in the app's words, naming another
-// project's archive. 403 without RetrieveProject; 404 with no project open; a finished project retrieves nothing (R17).
+// project's archive. 403 without RetrieveProject or every table seen; 404 with no project open; a finished project retrieves nothing (R17).
 func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request) {
 	p, step, ok := s.bringsIn(w, r, access.RetrieveProject, "preview", "archive")
 	if !ok {
+		return
+	}
+	if !p.caller.Access.SeesEveryTable(p.project.ID) {
+		forbidden(w)
 		return
 	}
 	preview := step == "preview"

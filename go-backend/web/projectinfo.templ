@@ -86,8 +86,8 @@ templ projectInfoPage(p page, said said) {
 		<span id="projectInfo.fileActions" class="details-actions">
 			@fileLink("projectInfo.exportTables", "/project-file/tables", p.words.Of("projects.exportTables"), p.lacking(access.ExportProjectFile))
 			<button id="projectInfo.importFile" class="quiet-button" type="button" { gray(p.refusal(access.ImportProjectFile))... } hx-get="/tab/loadFile" hx-target="[id='web.content']">{ p.words.Of("projects.importFile") }</button>
-			@fileLink("projectInfo.archive", "/project-file/archive", p.words.Of("projects.archive"), p.lacking(access.ArchiveProject))
-			<button id="projectInfo.retrieve" class="quiet-button" type="button" { gray(p.refusal(access.RetrieveProject))... } hx-get="/tab/retrieve" hx-target="[id='web.content']">{ p.words.Of("projects.retrieve") }</button>
+			@fileLink("projectInfo.archive", "/project-file/archive", p.words.Of("projects.archive"), p.wholeLacking(access.ArchiveProject))
+			<button id="projectInfo.retrieve" class="quiet-button" type="button" { gray(p.wholeRefusal(access.RetrieveProject))... } hx-get="/tab/retrieve" hx-target="[id='web.content']">{ p.words.Of("projects.retrieve") }</button>
 		</span>
 	</div>
 }

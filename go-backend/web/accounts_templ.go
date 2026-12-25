@@ -149,7 +149,7 @@ func accountsList(p page, shown accountsShown) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", gray(p.countRefusal()))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", gray(p.wholeRefusal(access.ReconcileAccounts)))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

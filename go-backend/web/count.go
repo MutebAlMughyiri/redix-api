@@ -19,16 +19,6 @@ import (
 
 // Update the actual balances: each account's counted balance against what it should hold (UC-040, redix-api #148).
 
-// countRefusal is why p's caller may not update the actual balances, "" while they may, as the app's Update and its route's gate say: not
-// seeing every table, since the check is one document for everyone (access.Whole, #106 R12), the project finished, or without
-// ReconcileAccounts.
-func (p page) countRefusal() string {
-	if !p.caller.Access.SeesEveryTable(p.project.ID) {
-		return p.words.Of("permissions.needsEveryTable")
-	}
-	return p.refusal(access.ReconcileAccounts)
-}
-
 // count is Update the actual balances as typed: the last count, each account's balance as typed - as last counted when nothing was typed -,
 // and why it could not be kept.
 type count struct {
@@ -72,7 +62,7 @@ func (c count) difference() fixed.Number { return c.total() - c.latest.Surplus }
 
 // countTab is Update the actual balances in its tab (FR-24, redix-api #168), for whoever may update them.
 func (s site) countTab(r *http.Request, p page) (templ.Component, error) {
-	if reason := p.countRefusal(); reason != "" {
+	if reason := p.wholeRefusal(access.ReconcileAccounts); reason != "" {
 		return refusedTab(p, reason), nil
 	}
 	shown, err := s.countOf(r, p, r.URL.Query())
@@ -81,7 +71,7 @@ func (s site) countTab(r *http.Request, p page) (templ.Component, error) {
 
 // countFigures is the count's total and difference as typed, drawn again as a balance changes.
 func (s site) countFigures(w http.ResponseWriter, r *http.Request, p page) {
-	if !p.inProject() || p.countRefusal() != "" {
+	if !p.inProject() || p.wholeRefusal(access.ReconcileAccounts) != "" {
 		http.NotFound(w, r)
 		return
 	}
@@ -97,7 +87,7 @@ func (s site) countFigures(w http.ResponseWriter, r *http.Request, p page) {
 // Accounts comes to the front with the new figures; a balance left empty or refused, the page again says why in the app's words. 403 for
 // whoever may not update them.
 func (s site) keepCount(w http.ResponseWriter, r *http.Request, p page) {
-	if p.countRefusal() != "" {
+	if p.wholeRefusal(access.ReconcileAccounts) != "" {
 		forbidden(w)
 		return
 	}
