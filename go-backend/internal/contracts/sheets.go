@@ -136,7 +136,7 @@ func amendTable(c changes.Change, itemID, tableID uuid.UUID, typed NewTable) err
 	if err != nil {
 		return err
 	}
-	err = Amend(c, tableID, uuid.Nil, Terms{Name: typed.Name, Value: typed.Value,
+	err = Amend(c, tableID, itemID, Terms{Name: typed.Name, Value: typed.Value,
 		UnitPrice: contract.Contract.UnitPrice, Quantity: contract.Contract.Quantity, Notes: contract.Contract.Notes})
 	if err != nil {
 		return err
