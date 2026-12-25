@@ -409,7 +409,9 @@ func (c *Cell) writeTo(file *excelize.File, sheet string, styles map[look]int, p
 		if c.external {
 			kind = "External"
 		}
-		if err := file.SetCellHyperLink(sheet, address, c.link, kind); err != nil {
+		// The link carries the cell's own words, which Google Sheets shows in place of the link's address (#gid=...) when the link has none.
+		words := fmt.Sprint(c.Value)
+		if err := file.SetCellHyperLink(sheet, address, c.link, kind, excelize.HyperlinkOpts{Display: &words}); err != nil {
 			return err
 		}
 	}
