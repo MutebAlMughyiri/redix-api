@@ -238,6 +238,10 @@ func (a Access) Unseen(projectID uuid.UUID) string {
 // Everything is the JSON list leaving nothing out, for a figure that is everyone's: the periodic report and its files (#106 R7).
 const Everything = "[]"
 
+// SeeingEverything sees every table and holds no permission: what the periodic report reads its item sheets with, as its figures read
+// Everything, the report being everyone's (#106 R7, redix-api #225 row 584).
+var SeeingEverything = Access{}
+
 // Holds says whether the person holds permission in projectID, or everywhere: a permission counts only in the project it was ticked in, so one project
 // never opens another (BR-33).
 func (a Access) Holds(projectID uuid.UUID, permission Permission) bool {

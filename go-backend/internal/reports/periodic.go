@@ -73,7 +73,7 @@ func LatestOf(c changes.Change) (store.LatestPeriodicReportRow, error) {
 
 // snapshotOf is the report that number names, issued at from what is approved now: what was approved since the previous one is marked new, whatever
 // its date, and the expenses' difference starts from the previous report's (BR-09, BR-26). Every item with a total has its report, the expenses'
-// first, then the revenue's.
+// first, then the revenue's, each counting every table whoever issues it (#106 R7).
 func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed.Number) (Snapshot, error) {
 	project, err := changes.Found(c.Q.ProjectWithID(c.Ctx, c.ProjectID))
 	expenses, revenue, categoriesErr := categoriesOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
@@ -91,7 +91,9 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 	for _, balance := range reconciliation.Balances {
 		report.Accounts = append(report.Accounts, reportAccount{Name: balance.AccountName, Type: balance.Type, Balance: balance.ActualBalance})
 	}
-	itemReports, err := entries.ItemReportsOf(c)
+	whole := c
+	whole.Access = access.SeeingEverything
+	itemReports, err := entries.ItemReportsOf(whole)
 	if err != nil {
 		return Snapshot{}, err
 	}
