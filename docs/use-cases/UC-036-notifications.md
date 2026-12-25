@@ -26,6 +26,7 @@ Each notification is also pushed to its person's signed-in phones (below, redix-
 | Only your own can be marked seen | `notifications.Map` | `TellPeopleWhatHappenedTest.markingOneReadChangesOnlyYourOwn` |
 | Deleting an entry takes what was told about it | `entries.Delete` | `TellPeopleWhatHappenedTest.deletingADraftTakesWhatWasToldAboutIt` |
 | Someone who left a project no longer sees it (BR-33) | `notifications.Map` | `TellPeopleWhatHappenedTest.someoneWhoLeftAProjectIsNoLongerToldOfIt` |
+| Someone made inactive in a project is told nothing of it, as for a project they are not in (UC-007 R5, redix-api #225 row 586) | the `HoldersOf` query, which `notifications.TellHolders` and `entries.sendOff` read | `TellPeopleWhatHappenedTest.someoneMadeInactiveInAProjectIsNotToldOfIt` |
 | Nobody reads them without signing in | The fallback policy | `TellPeopleWhatHappenedTest.nobodyReadsThemWithoutSigningIn` |
 | A notification about an entry names it in a row of its own, and one about the project has none; the database refuses an entry that is not (findings row 214) | `entries.tell`, `notification_entries` | `TellPeopleWhatHappenedTest.theAdminsDecisionTellsTheManagerOfTheProject` |
 | A notification names a project the database knows (findings row 213) | The foreign key `notifications.project_id` → `projects.id`, `db/migrations/00074_baseline.sql` | - |

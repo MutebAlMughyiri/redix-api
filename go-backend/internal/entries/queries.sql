@@ -134,8 +134,11 @@ DELETE FROM notification_entries WHERE notification_id = ?;
 INSERT INTO notification_entries (notification_id, entry_id) VALUES (?, ?);
 
 -- name: HoldersOf :many
--- Who holds a permission in a project.
-SELECT user_id FROM project_permissions WHERE project_id = sqlc.arg(project_id) AND permission = sqlc.arg(permission) ORDER BY id;
+-- Who holds a permission in a project, leaving out whoever is inactive there, who is told nothing of it (UC-007 R5, redix-api #225 row 586).
+SELECT user_id FROM project_permissions WHERE project_permissions.project_id = sqlc.arg(project_id) AND permission = sqlc.arg(permission)
+  AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.project_id = project_permissions.project_id
+    AND inactive_members.user_id = project_permissions.user_id)
+ORDER BY id;
 
 -- name: ProjectSuppliers :many
 -- A project's suppliers, as an entry's facts name them (#87): what the supplier screens count for each is not read.

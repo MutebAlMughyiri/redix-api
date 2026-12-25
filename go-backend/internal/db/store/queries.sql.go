@@ -2724,7 +2724,10 @@ func (q *Queries) HistoryOfRecords(ctx context.Context, arg HistoryOfRecordsPara
 }
 
 const holdersOf = `-- name: HoldersOf :many
-SELECT user_id FROM project_permissions WHERE project_id = ?1 AND permission = ?2 ORDER BY id
+SELECT user_id FROM project_permissions WHERE project_permissions.project_id = ?1 AND permission = ?2
+  AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.project_id = project_permissions.project_id
+    AND inactive_members.user_id = project_permissions.user_id)
+ORDER BY id
 `
 
 type HoldersOfParams struct {
@@ -2732,7 +2735,7 @@ type HoldersOfParams struct {
 	Permission string
 }
 
-// Who holds a permission in a project.
+// Who holds a permission in a project, leaving out whoever is inactive there, who is told nothing of it (UC-007 R5, redix-api #225 row 586).
 func (q *Queries) HoldersOf(ctx context.Context, arg HoldersOfParams) ([]uuid.UUID, error) {
 	rows, err := q.query(ctx, q.holdersOfStmt, holdersOf, arg.ProjectID, arg.Permission)
 	if err != nil {
