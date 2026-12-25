@@ -80,7 +80,8 @@ func viewOfRequest(row store.PermissionRequest, displayName string) (RequestView
 		Reason: row.Reason, AskedAt: row.AskedAt, Status: requestStatus(row.Status), RejectionReason: row.RejectionReason}, nil
 }
 
-// permissionsIn is the permissions a request keeps as JSON, each by its name as the API writes it.
+// permissionsIn is the permissions a request keeps as JSON, each by its name as the API writes it, leaving out a name no permission has any more:
+// a request kept before a permission was retired neither shows it nor gives it (UC-009, redix-api #225 row 587).
 func permissionsIn(kept string) ([]access.Permission, error) {
 	var names []string
 	if err := json.Unmarshal([]byte(kept), &names); err != nil {
@@ -88,8 +89,9 @@ func permissionsIn(kept string) ([]access.Permission, error) {
 	}
 	var permissions []access.Permission
 	for _, name := range names {
-		permission, _ := access.Named(name)
-		permissions = append(permissions, permission)
+		if permission, found := access.Named(name); found {
+			permissions = append(permissions, permission)
+		}
 	}
 	return permissions, nil
 }
