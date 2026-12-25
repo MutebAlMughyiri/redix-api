@@ -68,8 +68,8 @@ A code goes out as one of the mail provider's templates, by the asker's language
 | A sign-in by Google is in the History table as `SignInByGoogle` (R8) | `auth.Sessions.open` | - |
 | Only an instance whose settings name its Google client offers it: `GET /config` answers `googleSignIn`, and the steps answer `404` elsewhere (#188 R7) | `auth.Google.Ready`, `server.fixedLimits` | `SignInWithACodeSentToTheEmailTest.anInstanceSetUpForGoogleOffersItAndItsStartSendsTheBrowserToGoogle`, `SignInWithACodeSentToTheEmailTest.googlesStartRefusesAnAppThatIsNotRedixOrAChallengeThatIsNoS256One` |
 | Every ask mails a new code, which ends the one before (the owner, 11 Dec 2026) | `auth.Codes.Ask`, the `LastCode` query | `SignInWithACodeSentToTheEmailTest.aNewCodeEndsTheEarlierOne` |
-| Only a code's hash is kept, and a code older than a day is deleted (R6) | `auth.Codes.make`, `auth.hashOf` | - |
-| The email is the template of the language the phone asked in, Arabic for any other, as the instance's settings name it (AC-02.10, redix-api #191) | `web.Language`, `email.Kind.Template`, `auth.Codes.MailToSignIn` | `SignInWithACodeSentToTheEmailTest.theEmailIsInTheLanguageThePhoneAskedInAndArabicForAnyOther` |
+| Only a code's hash is kept, and a code older than a day is deleted (R6) | `auth.makeCode`, `auth.hashOf` | - |
+| The email is the template of the language the phone asked in, Arabic for any other, as the instance's settings name it (AC-02.10, redix-api #191) | `web.Language`, `email.Kind.Template`, `auth.Codes.SendToSignIn` | `SignInWithACodeSentToTheEmailTest.theEmailIsInTheLanguageThePhoneAskedInAndArabicForAnyOther` |
 | An email names its template and carries the code alone; the template owns its words (redix-api #191 R5) | `email.Resend`, `email.Folder` | `SignInWithACodeSentToTheEmailTest.anEmailNamesItsResendTemplateAndCarriesTheCodeAlone` |
 | With no Resend key, each email is kept in a folder and none is sent (#127 D7, #191 D7) | `email.SenderOf`, `email.Folder` | `SignInWithACodeSentToTheEmailTest.developmentKeepsEachEmailAsAFileInItsFolderAndSendsNothing` |
 | An access token works for 15 minutes, by the server's clock, and a session says when it expires (redix-api #126, R6) | `credentials.Tokens.Check`, `auth.Sessions.answer` | `SignInWithACodeSentToTheEmailTest.theCodeSentToTheEmailOpensASessionWithA15MinuteAccessToken` |
@@ -120,6 +120,8 @@ The web signs a person in through the same rules, `auth.Codes.Ask`, `auth.Sessio
 | `GET /tab/{name}`, `DELETE /tab/{name}` | Opens or closes a tab: its content, beside the tabs and the side menu | `200`; `404` for an item no feature has built |
 | `POST /view` | Keeps the View menu's choices: `top`, `status`, `side`, `width` | `204` |
 | `GET /language/{language}` | Keeps `ar` or `en` and opens the page again in it | `303` to `/`; `404` for any other |
+| `GET /theme/{theme}` | Keeps Settings' appearance, `system`, `light` or `dark`, and opens the page again in it (#175 D1) | `303` to `/`; `404` for any other |
+| `POST /columns/{list}` | Keeps the columns a list's «الأعمدة» menu left shown, in their cookie, and draws the tab in front again with them | `200` the tab; `404` for a list with no choice of columns |
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`: release 1's 74 steps as one baseline, 00074, then 00075 to 00088, the last to change a table being 00086, the phones' push tokens and a setting's longer value, 14 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`: release 1's 74 steps as one baseline, 00074, then 00075 to 00092, the last to change a table being 00090, which dropped the day's withdrawals notice, 16 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -43,7 +43,7 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | [lk_entry_decision_action](#lk_entry_decision_action) | INTEGER | `entry_decisions.action` |
 | [lk_entry_kind](#lk_entry_kind) | INTEGER | `entries.kind` |
 | [lk_entry_status](#lk_entry_status) | INTEGER | `entries.status` |
-| [lk_history_action](#lk_history_action) | INTEGER | `history.action` |
+| [lk_history_action](#lk_history_action) | TEXT, by name | `history.action` |
 | [lk_item_type](#lk_item_type) | INTEGER | `items.type` |
 | [lk_movement_type](#lk_movement_type) | INTEGER | `entries.movement` |
 | [lk_permission_request_status](#lk_permission_request_status) | INTEGER | `permission_requests.status`, `join_requests.status` |
@@ -104,7 +104,7 @@ What a column of a project holds: the first five and Toggle are values kept unde
 | --- | --- | --- |
 | 0 | Purchase | A purchase from a supplier (FR-08). |
 | 1 | ContractorPayment | A payment to a contractor (FR-12). |
-| 2 | Revenue | Revenue: money that comes in, or with a choice marked (−) goes out (redix-api #193 R36). |
+| 2 | Revenue | Revenue: money that comes in, or, its movement type Minus, goes out (redix-api #211 D7). |
 
 ### lk_entry_status
 
@@ -941,7 +941,7 @@ erDiagram
 
 ### entries
 
-The ledger: every movement of money, of any kind; the table it is in is its row of `entry_tables`, and what its set's other columns hold is in `column_values`, under each column's key.
+The ledger: every movement of money, of any kind; the table it is in is its row of `entry_tables`, and what the other columns its table ticks hold is in `column_values`, under each column's key.
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
@@ -1010,6 +1010,7 @@ The supplier of an entry, a row only when it names one.
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
 | entry_id | TEXT (UUID) | not null | PK FK | `entries.id` |
+| supplier_id | TEXT (UUID) | not null | FK | `suppliers.id` |
 
 Unique: the key only.
 
@@ -1182,7 +1183,7 @@ Other indexes: `issued_by_user_id`.
 
 ### history
 
-Who did what to which record, when, and in which project (FR-21); append-only: the trigger `HistoryIsAppendOnly` refuses any UPDATE or DELETE (AC-21.1).
+Who did what to which record, when, and in which project (FR-21); append-only: the triggers `history_is_append_only_update` and `history_is_append_only_delete` refuse any UPDATE or DELETE (AC-21.1).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
@@ -1201,7 +1202,7 @@ Unique: the key only.
 
 Other indexes: `action`; `project_id, id`; `user_id`; `table_name, record_id`, for «سجلي».
 
-Trigger `HistoryIsAppendOnly`: refuses any UPDATE or DELETE.
+Triggers `history_is_append_only_update` and `history_is_append_only_delete`: refuse any UPDATE or DELETE.
 
 ### notifications
 

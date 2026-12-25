@@ -36,3 +36,8 @@ A notification told while the server was down, or before it started, is not mail
 ## On the app and the web
 
 Shared settings and the web's settings menu hold «البريد الإلكتروني», how many kinds are on under it, opening a switch for each kind named as the bell names it, and, while the address is unproven, why only the welcome reaches it.
+
+| Page | Purpose | Answers |
+| --- | --- | --- |
+| `GET /details/emails` | Settings' «البريد الإلكتروني» in the details panel: each kind, ticked when it also reaches the person by email | `200` the panel |
+| `POST /emails` | Keeps the kinds ticked, every other kind off, through `users.SetEmailChoices`, the rule `PUT /me/emails` runs | `200` the panel again, and the line under Settings' email beside it |

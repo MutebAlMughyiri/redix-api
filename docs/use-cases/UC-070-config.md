@@ -31,16 +31,23 @@ Beside the rows, `GET /config` answers the fixed limits the API's checks hold to
 | `transferNotesMaxLength` | `1000`, `accounts.NotesMaxLength` | The longest notes a transfer keeps (`invalidNotes`) |
 | `personNameMaxLength`, `mobileMaxLength`, `emailMaxLength` | `100`, `20`, `254`, `users.NameMaxLength` and the like | The longest name, mobile and email a person keeps (`invalidName`, `invalidMobile`, `emailInvalid`) |
 | `roleNameMaxLength` | `50`, `users.RoleNameMaxLength` | The longest role name a person has in a project (`invalidRoleName`) |
-| `permissionReasonMaxLength` | `500`, `users.ReasonMaxLength` | The longest reason a permission request or its refusal gives (`invalidReason`) |
+| `permissionReasonMaxLength` | `500`, `naming.ReasonMaxLength` | The longest reason a permission request or its refusal gives (`invalidReason`) |
 | `codeDigits` | `4`, `auth.CodeDigits` | How many digits a code an email carries has, so a code that cannot be right spends none of the tries the API counts (`codeWrong`) |
 | `codeLifetimeMinutes` | `2`, `auth.CodeLifetime` | How many minutes a code may be typed, which the app's code screen counts down, and so the app reopens at the code screen only while the code it asked for may still be typed (findings row 445) |
 | `projectDescriptionMaxLength`, `projectReasonMaxLength` | `2000`, `500`, `projects.DescriptionMaxLength`, `ReasonMaxLength` | The longest description a project keeps, and the longest reason its rejection gives (`invalidDescription`, `invalidReason`) |
 | `projectLocationMaxLength` | `2000`, `projects.LocationMaxLength` | The longest map link a project keeps as its location (`invalidLocation`, redix-api #194) |
-| `approvalReasonMaxLength` | `500`, `entries.ApprovalReasonMaxLength` | The longest reason an entry's rejection gives (`invalidReason`) |
+| `approvalReasonMaxLength` | `500`, `naming.ReasonMaxLength` | The longest reason an entry's rejection gives (`invalidReason`) |
 | `contractNotesMaxLength` | `1000`, `contracts.NotesMaxLength` | The longest notes a contract keeps (`invalidNotes`) |
 | `vatNumberMaxLength` | `20`, `suppliers.VatNumberMaxLength` | The most digits a supplier's VAT number has (`invalidVatNumber`, BR-16) |
 | `documentNameMaxLength`, `documentGroupMaxLength` | `200`, `100`, `documents.NameMaxLength`, `GroupMaxLength` | The longest name and group a document keeps (`invalidName`, `invalidGroup`) |
 | `columnValueMaxLength` | `1000`, `structure.ValueMaxLength` | The longest value an entry gives a text column (`invalidColumnValue`) |
+
+Beside them it answers the lists the app shows as the API keeps them, each member joined by commas, so no list is written out again in the app (findings rows 645, 646):
+
+| Key | Is | Means |
+| --- | --- | --- |
+| `everyMember` | `seeSummary,seeOthersEntries,seeAccounts,seeAccountHistory,seeSuppliers,seeContracts,seeDocuments`, `access.EveryMember` | The permissions every member holds, which the form adding a person and the one letting a join request in tick, and the only ones ticking asks nothing more than adding (redix-api #208 R5, Q3) |
+| `quickRejectionReasons` | `approvals.reasonUnclear,approvals.reasonAmount,approvals.reasonItem,approvals.reasonDuplicate`, `entries.QuickRejectionReasons` | The words a rejection offers to pick rather than type, in the app's reason sheet and the web's alike |
 
 The owner, 7 November 2026: "add time out 10 second for all request. add config table in db to set the time out. later we will use this config table to add any configurable value"; files wait longer, since a 25 MB document or a report built on the server cannot answer in 10 seconds on a phone's network.
 
@@ -49,6 +56,15 @@ The owner, 7 November 2026: "add time out 10 second for all request. add config 
 UPDATE ConfigValues SET Value = '15' WHERE [Key] = 'requestTimeoutSeconds';
 ```
 
+## On the web
+
+Settings' «نسبة ضريبة القيمة المضافة» opens the rate in force and its changes in the details panel, for everyone signed in; only a holder of ChangeVatRate changes it (redix-api #198).
+
+| Page | Purpose | Answers |
+| --- | --- | --- |
+| `GET /details/vat-rate` | The rate in force, its field and Save, and its changes | `200` the panel |
+| `POST /vat-rate` | Keeps `rate` through `config.ChangeVatRate`, the server's change, so no project's | `200` the panel again with its new line, and the rate under Settings' line beside it; `200` the panel as typed, saying why, when refused |
+
 ## Rules and where they are proven
 
 | Rule | Enforced by | Proved by |
@@ -56,10 +72,11 @@ UPDATE ConfigValues SET Value = '15' WHERE [Key] = 'requestTimeoutSeconds';
 | The app reads the values before anyone signs in | `config.Map` | `ConfigurableValuesAndHowLongTheAppWaitsTest.theAppReadsHowLongToWaitBeforeAnyoneSignsIn` (.NET's answer held no `requestSizeMegabytes`, so its replay is ported by hand) |
 | A value changed in the database is read at the next request | `config.Map`, `config.VatRateOf` | The VAT rate: `redixweb.VatRateTest.whoeverHoldsChangeVatRateChangesTheRateAndItsLineSaysFromAndTo` and `ExportTheVatStatementToExcelAndPdfTest.everySheetOfTheVatWorkbookWorksAtTheRateInForceAndNamesItInItsTitleAnOlderQuartersToo`; the rest read, not run: no route changes them, so `ConfigurableValuesAndHowLongTheAppWaitsTest.aValueChangedInTheDatabaseIsReadAtTheNextRequest` stays disabled |
 | The VAT rate is a number from 0 to 100 with at most two decimals; anything else is refused invalidVatRate and the rate stays (#198 R4), checked by the field in the browser too (R6) | `config.ChangeVatRate`, `web.moneyField` | `redixweb.VatRateTest.aRateOver100OrWithThreeDecimalsIsRefusedAndTheRateStays` |
-| Only a holder of ChangeVatRate, a server-wide permission the first admin holds, changes it; anyone signed in sees it and its changes, the field and Save gray saying why (#198 R7, D2) | `config.ChangeVatRate`, `web.vatRatePanel`, `auth.SeedAdmin` | `redixweb.VatRateTest.withoutChangeVatRateTheRateAndItsChangesShowAndSaveIsGray`, `PermissionsTest.theAdminHoldsApprovingProjectsAndChangingTheVatRateFromTheFirstStart` |
+| Only a holder of ChangeVatRate, a server-wide permission the first admin holds, changes it; anyone signed in sees it and its changes, the field and Save gray saying why (#198 R7, D2) | `config.ChangeVatRate`, `web.vatRatePanel`, `auth.SeedAdmin` | `redixweb.VatRateTest.withoutChangeVatRateTheRateAndItsChangesShowAndSaveIsGray`, `PermissionsTest.theAdminHoldsEveryServerWidePermissionFromTheFirstStart` |
 | Each change writes one History line, from and to, listed under the field newest first; the same rate saved again writes none (#198 R2, R9, G3) | `config.ChangeVatRate`, `config.VatRateChangesOf` | `redixweb.VatRateTest.whoeverHoldsChangeVatRateChangesTheRateAndItsLineSaysFromAndTo` |
 | The next VAT workbook works every period at the rate in force and names it in each sheet's title (#198 R3, R8) | `reports.vatWorkbookOf` | `ExportTheVatStatementToExcelAndPdfTest.everySheetOfTheVatWorkbookWorksAtTheRateInForceAndNamesItInItsTitleAnOlderQuartersToo` |
 | The app reads each fixed limit a check holds to, the API's own constant (#107 R8) | `config.Map`, `server.fixedLimits` | `ConfigurableValuesAndHowLongTheAppWaitsTest.theAppReadsTheFixedLimitsTheChecksHoldToAndThePublicSettingsAlone` |
+| The app reads the permissions every member holds and the quick rejection reasons from the API, the web from the same constants (findings rows 645, 646) | `config.Map`, `server.fixedLists`, the app's `AppConfig.everyMember` and `quickRejectionReasons` | `ConfigurableValuesAndHowLongTheAppWaitsTest.theAppReadsThePermissionsEveryMemberHoldsAndTheQuickRejectionReasons` |
 | The largest request the server reads is `requestSizeMegabytes`, 30 to start with, read as it starts (the owner, 23 Nov 2026: "make this value 30 MB is configurable in db config table") | `config.RequestSize` | - |
 | The largest picture and file are `pictureLimitBytes` and `fileLimitBytes`, a changed value holding at the next file, and every word naming one says it (#97 D2) | `config.FileLimitsOf`, `attachments.Keep`, `translations.Words` | `ConfigurableValuesAndHowLongTheAppWaitsTest.theAppReadsTheFixedLimitsTheChecksHoldToAndThePublicSettingsAlone` |
 | A body past it is refused before any route reads it, on the API and the web alike | `http.MaxBytesHandler` in `serve` | `KeepAProjectsDocumentsTest.findings137ADocumentsRequestMayHoldAsMuchAsAFormSoAFileOver25MbIsAnsweredRatherThanCutOff` |

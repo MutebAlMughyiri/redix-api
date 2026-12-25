@@ -45,7 +45,7 @@ One JSON file. The app names it «{project} - أرشيف {yyyy-MM-dd HH.mm}.json
 1. The file is read: one that is not JSON, or names another format or version, is `notAnArchive`; an archive of another project is `archiveOfAnotherProject`; one of a newer release than the server's is `newerArchive`.
 2. A scratch database in memory is made at the archive's release by the server's own migrations, checking no foreign key, and filled with the archive's rows; a table, a column or a value its release does not hold is `notAnArchive`. The migrations still to run then bring it, rows and all, to the server's release; rows they cannot bring up are `archiveDoesNotFit` (D7).
 3. A preview answers here.
-4. One transaction empties the 41 tables of the project's rows and fills them with the archive's, only names the schema gives reaching a statement; a row naming what this server lacks, such as a person, is `archiveDoesNotFit`, and nothing is saved. A History line, Retrieve, names when the archive was taken and by whom (`ArchivedAt`, `ArchivedByUserId`). The History net lets the rows of a retrieve pass under it (D9).
+4. One transaction empties the tables `archive.tables` marks retrieved of the project's rows and fills them with the archive's, only names the schema gives reaching a statement; a row naming what this server lacks, such as a person, is `archiveDoesNotFit`, and nothing is saved. A History line, Retrieve, names when the archive was taken and by whom (`ArchivedAt`, `ArchivedByUserId`). The History net lets the rows of a retrieve pass under it (D9).
 5. No file is written or removed: the storage keeps every file an archive may name.
 
 «سجل المشروع» shows the two lines under «المشروع»: `archived`, and `retrieved` with the archive's moment under `about`.
@@ -54,9 +54,9 @@ One JSON file. The app names it «{project} - أرشيف {yyyy-MM-dd HH.mm}.json
 
 | Rule | Where | Proven by |
 | --- | --- | --- |
-| AC-58.1: an archive is one JSON file of every row of the project's 49 tables as stored, a bill or a PDF as its attachment's row; taking it writes an Archive line in the taker's name | `archive.Routes.archive` | `ArchiveAndRetrieveAProjectTest.anArchiveHoldsEveryRowOfTheProjectAndNamesWhoTookIt` |
+| AC-58.1: an archive is one JSON file of every row of the project's tables `archive.tables` lists, as stored, a bill or a PDF as its attachment's row; taking it writes an Archive line in the taker's name | `archive.Routes.archive` | `ArchiveAndRetrieveAProjectTest.anArchiveHoldsEveryRowOfTheProjectAndNamesWhoTookIt` |
 | AC-58.2: a preview answers when and by whom the archive was taken and seven counts now and after, and changes nothing | `archive.Routes.retrieve` | `ArchiveAndRetrieveAProjectTest.aPreviewCountsWhatTheProjectHoldsNowAndAfterAndChangesNothing` |
-| AC-58.3, AC-58.4, AC-58.9: a retrieve makes the 41 tables the archive's again, and keeps History, the issued reports, the entry counter and the members; «سجل المشروع» says it was retrieved | `archive.override`, `archive.tables` | `ArchiveAndRetrieveAProjectTest.aRetrieveMakesTheProjectItsArchiveAgain`, `ArchiveAndRetrieveAProjectTest.aRetrieveKeepsTheHistoryTheIssuedReportsAndTheMembers` |
+| AC-58.3, AC-58.4, AC-58.9: a retrieve makes the tables `archive.tables` marks retrieved the archive's again, and keeps History, the issued reports, the entry counter and the members; «سجل المشروع» says it was retrieved | `archive.override`, `archive.tables` | `ArchiveAndRetrieveAProjectTest.aRetrieveMakesTheProjectItsArchiveAgain`, `ArchiveAndRetrieveAProjectTest.aRetrieveKeepsTheHistoryTheIssuedReportsAndTheMembers` |
 | AC-58.5: a file that is no archive, of a newer release, or naming a person the server lacks is refused, and nothing is saved | `archive.opened`, `archive.broughtUp`, `archive.override` | `ArchiveAndRetrieveAProjectTest.aFileThatIsNoArchiveOrOfANewerReleaseIsRefusedAndNothingIsSaved` |
 | AC-58.5, R12: another project's archive is refused, naming that project | `archive.Routes.retrieve` | `ArchiveAndRetrieveAProjectTest.anotherProjectsArchiveIsRefusedNamingThatProject` |
 | AC-58.5, R17: a finished project is archived, never retrieved | `archive.Map` | `ArchiveAndRetrieveAProjectTest.aFinishedProjectIsArchivedButNeverRetrieved` |
@@ -79,4 +79,4 @@ Archive and Retrieve stand in More info under Close the project, as they do on t
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Archive hands the archive over with a History line; Retrieve previews an archive, then retrieves it, refusing one that is no archive or another project's, and nothing in a finished project; each is gray for whoever lacks its permission (redix-api #208 R1, AC-58.1, AC-58.2, AC-58.3, AC-58.5, AC-58.8, R17) | `archive.Take`, `archive.Retrieve` | `redixweb.ProjectFilesTest.archiveHandsTheProjectsFileOverAndRetrievePreviewsItThenRetrievesIt` |
+| Archive hands the archive over with a History line; Retrieve previews an archive, then retrieves it, refusing one that is no archive or another project's, and nothing in a finished project; each is gray for whoever lacks its permission (redix-api #208 R1, AC-58.1, AC-58.2, AC-58.3, AC-58.5, AC-58.8, R17) | `archive.Take`, `archive.Retrieve` | `redixweb.ProjectFilesTest.archiveHandsTheProjectsFileOverAndRetrievePreviewsItThenRetrievesItTheHistorySayingWhenItWasTaken` |

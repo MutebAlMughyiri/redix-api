@@ -19,10 +19,10 @@ Each notification is also pushed to its person's signed-in phones (below, redix-
 | --- | --- | --- |
 | Findings row 363: a notification is written and forgotten by its own package alone - `Tell`, `TellOfEntry`, `ForgetEntry` - whichever package tells it; who may be told of an entry stays the entry's rule (#106 R11) | `notifications.Tell`, `notifications.TellOfEntry`, `notifications.ForgetEntry` | the entries', users' and projects' notification tests |
 | AC-20.1, FR-20: sending an entry tells whoever decides, and not who sent it | `entries.tell` | `TellPeopleWhatHappenedTest.sendingAnEntryTellsWhoeverDecidesAndNotWhoSentIt` |
-| A draft tells nobody; sending it later does | `EntryRecording`, `entries.Routes.submit` | `TellPeopleWhatHappenedTest.savingADraftTellsNobody`, `TellPeopleWhatHappenedTest.sendingADraftLaterTellsWhoeverDecides` |
+| A draft tells nobody; sending it later does | `entries.Record`, `entries.Routes.submit` | `TellPeopleWhatHappenedTest.savingADraftTellsNobody`, `TellPeopleWhatHappenedTest.sendingADraftLaterTellsWhoeverDecides` |
 | AC-20.1, FR-20: a decision tells the entry's author | `entries.tell` | `TellPeopleWhatHappenedTest.approvingTellsItsAuthor`, `TellPeopleWhatHappenedTest.rejectingTellsItsAuthor`, `TellPeopleWhatHappenedTest.nobodyIsToldOfTheirOwnDecision` |
 | Nobody is told of their own decision | `entries.tell` | `TellPeopleWhatHappenedTest.approvingTellsItsAuthor`, `TellPeopleWhatHappenedTest.rejectingTellsItsAuthor`, `TellPeopleWhatHappenedTest.nobodyIsToldOfTheirOwnDecision` |
-| The admin's decision tells the project's manager | `notifications.TellManagers` | `TellPeopleWhatHappenedTest.theAdminsDecisionTellsTheManagerOfTheProject` |
+| The admin's decision tells the project's manager | `notifications.TellHolders` | `TellPeopleWhatHappenedTest.theAdminsDecisionTellsTheManagerOfTheProject` |
 | Only your own can be marked seen | `notifications.Map` | `TellPeopleWhatHappenedTest.markingOneReadChangesOnlyYourOwn` |
 | Deleting an entry takes what was told about it | `entries.Delete` | `TellPeopleWhatHappenedTest.deletingADraftTakesWhatWasToldAboutIt` |
 | Someone who left a project no longer sees it (BR-33) | `notifications.Map` | `TellPeopleWhatHappenedTest.someoneWhoLeftAProjectIsNoLongerToldOfIt` |
@@ -66,7 +66,7 @@ The web's Notifications is the app's bell and screen: Notifications in the top b
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Notifications lists what the person was told as the app's screen, counts the unread in the top bar, and opening one marks it read and brings what it is about in front | `notifications.ListOf`, `notifications.MarkRead`, `web.noticeTabs` | `redixweb.NotificationsTest.aProjectsApprovalShowsInNotificationsCountedInTheTopBarAndOpeningItBringsTheProjectsHomeInFront` |
+| Notifications lists what the person was told as the app's screen, counts the unread in the top bar, and opening one marks it read and brings what it is about in front | `notifications.ListOf`, `notifications.MarkRead`, `web.noticeTabs` | `redixweb.NotificationsTest.aProjectsApprovalShowsInNotificationsCountedInTheTopBarAndOpeningItBringsTheProjectListInFrontAsTheAppsNotificationDoes` |
 | The top bar's unread count is named «الإشعارات» for a screen reader, and keeps the name once a notification is opened and the count is drawn again (findings row 500) | `web.noticesCount` | `redixweb.NotificationsTest.theUnreadCountKeepsItsNameForAScreenReaderOnceANotificationIsOpened` |
 | A notification about an entry opens Entries with the entry in the details panel | `entries.RowOf`, `web.page.details` | `redixweb.NotificationsTest.aNotificationAboutAnEntryOpensEntriesWithTheEntryInTheDetailsPanel` |
 | A request to join opens Join requests, and a join approved the project's Home, as the app's notification does; a rejected join, naming no project the person may open, stays on Notifications (findings row 535) | `web.noticeTabs` | `redixweb.NotificationsTest.aRequestToJoinOpensJoinRequestsWithTheRequestInItsList`, `redixweb.NotificationsTest.aJoinApprovedOpensTheProjectsHomeForThePersonLetIn` |

@@ -40,3 +40,13 @@ A request keeps its statuses in `lk_permission_request_status`, as a permission 
 ## On the web
 
 The project menu holds «الوصول لمشروع قائم» below «تسجيل مشروع جديد», opening the ask form, and the person's own requests under their projects: a waiting one says so over the UUID typed, with «سحب الطلب»; a rejected one says why, with «إخفاء». «طلبات الانضمام» stands in the side menu's More, gray without `SeeJoinRequests` (redix-api #208 R1); «موافقة» opens the request with New user's ticks, and «رفض» asks why in the details panel. More info shows the project's UUID with «نسخ رقم المشروع» for everyone in it.
+
+| Page | Purpose | Answers |
+| --- | --- | --- |
+| `GET /tab/joinProject` | Access existing project, from the project menu beside Register new project | `200` the tab |
+| `POST /join` | Sends `projectId` through `users.AskToJoin` | `200` the form emptied, saying the request waits, the project menu beside it holding it; `200` as typed, saying why not in the app's words |
+| `DELETE /join-request/{id}` | Withdraws the caller's waiting request, or dismisses a rejected one, through `users.RemoveJoinRequest` | `200` the project menu in place |
+| `GET /tab/joinRequests` | Join requests, under More, for whoever holds SeeJoinRequests | `200` the tab |
+| `GET /tab/joinRequest?request=` | A request's approval: who asks, the role name and the ticks | `200` the tab |
+| `POST /join-request/{id}/approve` | Lets the person in, holding what was ticked, through `users.ApproveJoin` | `200` Join requests in front, saying so; `200` the approval saying why, when refused; `403` without ApproveJoinRequests; `404` for a request gone |
+| `GET /details/join-request/{id}/reject`, `POST /join-request/{id}/reject` | Reject's sheet, then the reason through `users.RejectJoin` | `200` the sheet, then Join requests in front, saying so; `200` the sheet saying why, when refused; `403` without RejectJoinRequests; `404` for a request gone |

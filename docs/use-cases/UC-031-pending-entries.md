@@ -4,7 +4,7 @@
 
 **Purpose:** Finance's inbox of entries waiting for a decision.
 
-**Who uses it:** whoever holds `ApproveEntries`, which Finance does.
+**Who uses it:** whoever holds `SeeApprovals` reads what waits, and whoever holds `SeeApprovalHistory` what was decided (redix-api #208), which Finance does.
 
 | Route | What it answers |
 | --- | --- |

@@ -23,7 +23,7 @@ The `internal/entries` package is the shape to copy; each file says its job in o
 | `offered.go` | The tables an entry may be recorded on, an item's tables, the tables a person's sight ticks |
 | `history_sight.go` | Who sees which line of a project's history |
 | `facts.go` | What a list of entries shows of each, read at once: the one owner of joining an entry to its names |
-| `access.Access.SeesCapitalOf` | Who may see a partner's money (BR-31), asked by every list |
+| `access.Access.Sees` | Which tables a person sees (redix-api #106), asked by every list |
 
 When `routes.go` grows a calculation, or `recording.go` grows a query a report needs, the file has taken a second job.
 

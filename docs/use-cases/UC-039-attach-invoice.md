@@ -4,7 +4,7 @@
 
 **Purpose:** put a file that arrived later, shared to REDIX, on an entry already recorded: any entry its person may handle, of any kind, an approved one too, beside the files it has (redix-app #115).
 
-**Who uses it:** whoever holds `RecordEntries`, on the entries they may handle (`EntryChanges.MayHandle`): their own, and with `ManageAnyEntry` anyone's but a draft (BR-42).
+**Who uses it:** whoever holds `AttachInvoices`, on the entries they may handle (`entries.mayHandle`): their own, and with `ManageAnyEntry` anyone's but a draft (BR-42).
 
 | Route | What it does |
 | --- | --- |
@@ -21,7 +21,7 @@ An entry can take a file when it pays something, so no deduction or credit note,
 | AC-49.9, R7, R8: a person lists and attaches to their own; with `ManageAnyEntry` others' too, never their drafts; the list and the attach agree | `entries.mayHandle`, `entries.Routes.attach` | `AttachASharedFileToARecordedEntryTest._10fFieldListsAndAttachesToTheirOwnAlone`, `AttachASharedFileToARecordedEntryTest._10fWhoeverManagesAnyEntryListsAndAttachesToOthersButNeverToTheirDrafts` |
 | AC-49.5, R10, D15: a file goes on an approved entry, its figures stay, and a History line is written | `entries.Routes.attach` | `AttachASharedFileToARecordedEntryTest.aWaitingEntryStaysWaitingAndADraftStaysADraft`, `AttachASharedFileToARecordedEntryTest.anApprovedEntryStaysApprovedAndNobodyIsAskedAgain`, `AttachASharedFileToARecordedEntryTest._10aR10AFileGoesOnAnApprovedEntryItsFiguresStayAndAHistoryLineIsWritten` |
 | AC-49.8, R5, D1: an entry with a file is listed, and keeps both after the attach | `entries.attachableBy`, `Attach` | `AttachASharedFileToARecordedEntryTest._10eR5AnEntryWithAFileIsListedAndKeepsBothFilesAfterTheAttach`, `AttachASharedFileToARecordedEntryTest._10gR9TheEntrysPageCarriesEveryFileItHoldsTheOldestFirstEachWithItsRoleNameTypeAndDate` |
-| AC-49.10, R9: the entry's own route carries every file it holds, the oldest first, each with its role, name, type and date | `entries.facts.view`, `EntryAttachmentView` | `AttachASharedFileToARecordedEntryTest._10eR5AnEntryWithAFileIsListedAndKeepsBothFilesAfterTheAttach`, `AttachASharedFileToARecordedEntryTest._10gR9TheEntrysPageCarriesEveryFileItHoldsTheOldestFirstEachWithItsRoleNameTypeAndDate` |
+| AC-49.10, R9: the entry's own route carries every file it holds, the oldest first, each with its role, name, type and date | `entries.facts.view`, `entries.fileView` | `AttachASharedFileToARecordedEntryTest._10eR5AnEntryWithAFileIsListedAndKeepsBothFilesAfterTheAttach`, `AttachASharedFileToARecordedEntryTest._10gR9TheEntrysPageCarriesEveryFileItHoldsTheOldestFirstEachWithItsRoleNameTypeAndDate` |
 | AC-49.10: an entry with no file carries none, and none of another entry's | `entries.facts.view` | `AttachASharedFileToARecordedEntryTest._10gAnEntryWithNoFileCarriesNoneAndNoOtherEntrysFile` |
 | D5: each file takes its table's role | `ledger.Kind.FileRole` | `AttachASharedFileToARecordedEntryTest._10cD5EveryKindThatPaysSomethingIsListedWithOrWithoutAFile`, `AttachASharedFileToARecordedEntryTest.eachFileTakesItsTablesRole` |
 | D15: every entry keeps its status, and nobody is asked again | `entries.Routes.attach` | `AttachASharedFileToARecordedEntryTest.aWaitingEntryStaysWaitingAndADraftStaysADraft`, `AttachASharedFileToARecordedEntryTest.anApprovedEntryStaysApprovedAndNobodyIsAskedAgain`, `AttachASharedFileToARecordedEntryTest._10aR10AFileGoesOnAnApprovedEntryItsFiguresStayAndAHistoryLineIsWritten` |

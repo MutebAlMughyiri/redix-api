@@ -15,7 +15,7 @@ of the .NET API, at its old paths and again under `/api/v1` (redix-api #140).
 | `internal/statement` | The statement workbook every report file shares, written with excelize, and the report PDFs' pages, laid out by a Typst template with the Arabic font embedded |
 | `internal/platform` | What the domains share: the router, problem answers, tokens, money and moments |
 | `web` | The web front end, the second door (redix-api #161): its pages inside one shell, the stylesheet and htmx, calling the owners the app's routes call; see [the web's design](../docs/web/DESIGN.md) |
-| `deploy/` | The server setup script and the API's systemd unit; the backups' files, kept for #157 and not run |
+| `deploy/` | The server setup script and the API's systemd unit; the backups' files, not run: #157 "Backups" closed on 15 Dec 2026 with no backup |
 
 ## Settings
 

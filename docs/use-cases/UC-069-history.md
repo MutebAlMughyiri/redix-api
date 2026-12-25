@@ -34,10 +34,11 @@ A request often writes several History lines: an expense its entry, its details 
 | Suppliers, Contracts | `supplier`, `contract` | `suppliers` | - | Everyone holding the permission |
 | SupplierDefaultItems, old lines only: the usual item went on 5 Dec 2026 (findings row 446) | `supplier`, always `changed` | `suppliers` | Suppliers | Everyone holding the permission |
 | ContractAttachments | `contractDocument` | `suppliers` | Contracts | Everyone holding the permission |
-| Categories, ColumnSets, Lists | `category`, `columnSet`, `list` | `structure` | Projects, a set's and a list's | Everyone holding the permission |
+| Categories | `category` | `structure` | Projects | Everyone holding the permission |
+| ColumnSets, Lists, old lines only: the project's columns a table ticks replaced them on 6 Dec 2026 (redix-api #196) | `columnSet`, `list` | `structure` | a set's and a list's | Everyone holding the permission |
 | Items | `item` | `structure` | Projects | Everyone holding the permission |
 | ItemTables | `table` الجدول | `structure` | Items | Whoever sees the table (BR-31) |
-| SetColumns, ListChoices | `column`, `listChoice` | `structure` | ColumnSets, Lists | Everyone holding the permission |
+| SetColumns, ListChoices, old lines only (redix-api #196) | `column`, `listChoice` | `structure` | ColumnSets, Lists | Everyone holding the permission |
 | ProjectColumns, ColumnChoices | `column`, `columnChoice` خيار العمود | `structure` | Projects, ProjectColumns | Everyone holding the permission |
 | Projects, Units, ProjectTimeZones, Documents | `project`, `unit`, `timeZone`, `document` | `project` | - | Everyone holding the permission |
 | PeriodicReports | `periodicReport`, created as `issued` | `project` | - | `SeeReports` |
@@ -54,7 +55,7 @@ An entry's Create is said as `drafted`; every other action as `actionOf` says it
 | R1 «سجل المشروع» needs `SeeProjectHistory`; whoever registers or starts a project holds it | `gate.Needs`, `users.TickStarter` | `ReadTheHistoryTest.theProjectHistoryOpensByItsPermissionWhichAProjectsStarterHolds` |
 | R2 One request is one line: a part whose owner wrote in the same request shows through it; a file never alone; every table is a thing or says why it shows nowhere | `entries.shown`, `entries.things` | `ReadTheHistoryTest.oneRequestIsOneLineOfTheRecordItActedOn`, `ReadTheHistoryTest.aChoiceAddedToAListColumnIsALineOfItsOwnAColumnsChoice`, `redixweb.HistoryTest.aChoiceAddedToAListColumnOnItsOwnIsALineOfItsOwn` (findings row 465) |
 | R3 A line shows only to whoever may see its record | `things[...].seen` | `ReadTheHistoryTest.aLineShowsOnlyToWhoeverMaySeeItsRecord` |
-| R4 A line names its record from History's own values, so a deleted record keeps its name | `entries.knowledgeOf` | `ReadTheHistoryTest.aLineNamesItsRecordEvenAfterItIsDeleted` |
+| R4 A line names its record from History's own values, so a deleted record keeps its name | `entries.knowledge.ownValues` | `ReadTheHistoryTest.aLineNamesItsRecordEvenAfterItIsDeleted` |
 | R5 Newest first, `pageSize` at a time (UC-070), filtered by kind and person, searched by its words | `entries.page` | `ReadTheHistoryTest.aHistoryIsFilteredByKindAndPersonAndSearched`, `PagedListsTest.eachHistoryAnswersAPageOfPageSize` |
 | R6 «سجلي» reads the lines of the caller's own login alone, never a hash, a code or a token | `entries.myHistory`, the query `HistoryOfLogin` | `ReadTheHistoryTest.myHistoryIsMyOwnLoginsLinesAlone` |
 | R7 Every line keeps the trace id of the request that wrote it; a new permission takes no older one's number | `history.Write`, `access.All` | `ReadTheHistoryTest.everyRequestIsItsOwnLineAndAnswersItsTraceId` |

@@ -13,11 +13,12 @@ go-backend/
   internal/db/store/      the code sqlc generates from every domain's queries.sql, each query prepared once as the server starts
   internal/changes/       what every change inside a project shares: one transaction, the refusal it rolls back with, a History line for every row
   internal/access/        what each person may do, everywhere and in each project, and the gate every route passes
-  internal/auth/          sign-in by a code sent to the email, sessions and devices, and the first admin
+  internal/auth/          sign-in by a code sent to the email or by Telegram to the mobile, and with Google; sessions and devices, and the first admin
   internal/users/         people: their names, mobiles and emails, their role names, who is inactive in which project
   internal/projects/      projects and their units, registration and approval, each person's default project
+  internal/zones/         the time zones a project may be in, and the one answer to which a project is in (redix-app #107)
   internal/structure/     what entries are recorded against: categories, items and their tables, the project's columns they tick, Add entry's tables
-  internal/settings/      what a project keeps besides its structure: its payment methods
+  internal/paymentmethods/ a project's payment methods
   internal/config/        the configurable values (UC-070): request and file timeouts, the VAT rate
   internal/accounts/      where a project's money sits: its accounts and who holds them, transfers, the reconciliation
   internal/suppliers/     the supplier register, its search, and the rule of a VAT number
@@ -28,9 +29,11 @@ go-backend/
   internal/attachments/   a project's files: the record of each, the folder they live in, and the signed links that read them
   internal/documents/     a project's documents (UC-064): any file under a name, in optional groups
   internal/notifications/ who was told what happened to an entry or a project (UC-036)
+  internal/push/          the phones' push tokens, and the one place that names Firebase Cloud Messaging and Huawei Push Kit (redix-api #53)
   internal/reports/       the summary, the contracts and the numbered periodic report, their workbooks and PDFs
   internal/statement/     the workbook every report file shares (excelize), and the report PDFs' pages, laid out by Typst
   internal/sync/          what a phone keeps so it can work with no network (UC-030)
+  internal/archive/       a whole project in one file and back (UC-073, redix-api #130): its archive taken, and a retrieve that puts it back
   internal/projectfile/   a project's file (UC-071): its tables exported, as JSON or a workbook, and a file imported through the owner of each part
   internal/history/       the History table
   internal/translations/  the words the app shows, by language, with an ETag
@@ -44,7 +47,7 @@ go-backend/
   internal/server/        every domain's routes on one router, /health, and the web's pages beside them on the same rules
   web/                    the web front end, REDIX's second door (redix-api #80, #161): its pages inside one shell, the stylesheet and htmx;
                           every web file, calling the owners the app's routes call ([the web's design](web/DESIGN.md))
-  deploy/                 the server setup script (setup.sh) and the API's systemd unit; the backups' files, kept for #157 and not run
+  deploy/                 the server setup script (setup.sh) and the API's systemd unit; the backups' files, not run: #157 closed 15 Dec 2026 with no backup
 docs/                     these pages
 ```
 

@@ -10,7 +10,7 @@
 
 **A credit note**, a مرتجع (BR-18), is a purchase that sets its table's minus column on: «مرتجع» ticked, or «سحب مبلغ» where the table asks the movement type (findings row 517). It is typed as a plain amount and kept as a negative `entries.amount`: its own row, as in the owner's statement, so anything that adds up totals, an item total or the VAT statement, takes it away by itself. It names no bill (the owner, 12 Nov 2026, redix-api #119 D4), so nothing caps it by what a bill counted, and it is approved like any entry, alone, whatever its supplier's bills stand at. The workbook prints its row negative in `#,##0.00;(#,##0.00)`, as his original statement does.
 
-**A deduction** (FR-14) is the same: money taken out of an expense's table. It says why in its description, where its table's set holds one (D14), and its negative amount reduces the item total.
+**A deduction** (FR-14) is the same: money taken out of an expense's table. It says why in its description, where its table ticks one (D14), and its negative amount reduces the item total.
 
 ## Endpoints
 
@@ -33,6 +33,6 @@ The tests are in redix-api-automation, `redixapi.RecordACreditNoteOrADeductionTe
 | D4: what a credit note could return is no longer asked | No route | `RecordACreditNoteOrADeductionTest.aCreditNoteNeedsNoBillAndIsNotHeldToWhatAnyBillCounted`, `RecordACreditNoteOrADeductionTest.aCreditNoteIsApprovedAloneWhereverItsBillStands`, `RecordACreditNoteOrADeductionTest.whatACreditNoteCouldReturnIsNoLongerAsked` |
 | A credit note is typed as a plain amount | `entries.refusalOfTyped` | `RecordACreditNoteOrADeductionTest.aCreditNoteIsANegativeTotalOfItsOwnThatTakesFromTheItem`, `RecordACreditNoteOrADeductionTest.aCreditNoteIsTypedAsAPlainAmountAboveZero` |
 | AC-14.1: a deduction of 136 reduces the item total | `entries.Request.Counted` | `RecordACreditNoteOrADeductionTest.aDeductionOf136ReducesTheItemTotal` |
-| AC-04.1: a finished project records no credit note | `ProjectChanges` | `RecordACreditNoteOrADeductionTest.aFinishedProjectRecordsNoCreditNote` |
+| AC-04.1: a finished project records no credit note | `access.Gate.Changes` | `RecordACreditNoteOrADeductionTest.aFinishedProjectRecordsNoCreditNote` |
 
 D14, a deduction saying why in its description, was retired on 11 Dec 2026 (redix-api #211 R14, D5): a deduction is recorded with or without one. The checks that went with the bill, `creditNoteNeedsOriginal`, `unknownOriginalInvoice`, `creditNoteAboveOriginal` and `originalNotApproved`, are recorded in redix-api #107 "Review every validation: decide which checks stay".

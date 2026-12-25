@@ -4,7 +4,7 @@
 
 **Purpose:** decide on what waits, one at a time or many at once. Only what is approved counts (BR-10).
 
-**Who uses it:** whoever holds `ApproveEntries`, which Finance does.
+**Who uses it:** whoever holds `ApproveEntries` approves and whoever holds `RejectEntries` rejects, each its own permission (redix-api #208 R3), which Finance holds.
 
 | Route | What it does |
 | --- | --- |
@@ -16,13 +16,13 @@
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Approving marks when, and it counts | `entries.Routes.approve` | `ApproveOrRejectEntriesTest.aRejectedEntryIsSentAgainAndCountsOnlyOnceApproved`, `ApproveOrRejectEntriesTest.anApprovedEntryCountsAndMarksWhenItWasApproved` |
-| An account's balance moves only with what is approved | `AccountMoney` | `ApproveOrRejectEntriesTest.anAccountsBalanceMovesOnlyWithWhatIsApproved` |
+| An account's balance moves only with what is approved | `accounts.Balances` | `ApproveOrRejectEntriesTest.anAccountsBalanceMovesOnlyWithWhatIsApproved` |
 | AC-19.2: a bulk approval names every failure and approves the rest | `entries.Routes.approve` | `ApproveOrRejectEntriesTest.aBulkApprovalNamesEveryFailureAndApprovesTheRest`, `ApproveOrRejectEntriesTest.whatIsAlreadyDecidedCannotBeDecidedAgain` |
 | An entry of another project is unknown here (BR-33) | `entries.Routes.approve` | `ApproveOrRejectEntriesTest.anEntryOfAnotherProjectIsUnknownHere` |
-| AC-19.1: a rejection needs a reason, and returns to its author with it | `entries.Routes.reject`, `entries.Routes.mine` | `ApproveOrRejectEntriesTest.aRejectionNeedsAReasonAndReturnsTheEntryToItsAuthorWithIt` |
+| AC-19.1: a rejection needs a reason, and returns to its author with it | `entries.Routes.reject`, `entries.Reject` | `ApproveOrRejectEntriesTest.aRejectionNeedsAReasonAndReturnsTheEntryToItsAuthorWithIt` |
 | A rejected entry is sent again, and counts only once approved | `entries.Routes.submit` | `ApproveOrRejectEntriesTest.aRejectedEntryIsSentAgainAndCountsOnlyOnceApproved`, `ApproveOrRejectEntriesTest.anApprovedEntryCountsAndMarksWhenItWasApproved` |
 | What is decided cannot be decided again | `entries.Routes.approve`, `entries.Routes.reject` | `ApproveOrRejectEntriesTest.aBulkApprovalNamesEveryFailureAndApprovesTheRest`, `ApproveOrRejectEntriesTest.whatIsAlreadyDecidedCannotBeDecidedAgain` |
-| AC-44.1: approving the first expense on a pending supplier approves it too, and rejecting leaves it; the supplier is read from the entry's own rows (findings row 348) | `entries.Routes.approve`, `entries.approveItsSupplier`, `entries.supplierIDOf` | `entries.ApproveOrRejectEntriesTest.approvingTheFirstExpenseOnAPendingSupplierApprovesItToo`, `ApproveOrRejectEntriesTest.approvingTheFirstExpenseOnAPendingSupplierApprovesItToo`, `ApproveOrRejectEntriesTest.rejectingItLeavesTheSupplierPending`, `ApproveOrRejectEntriesTest.twoExpensesOnAPendingSupplierApprovedTogetherApproveIt` |
+| AC-44.1: approving the first expense on a pending supplier approves it too, and rejecting leaves it; the supplier is read from the entry's own rows (findings row 348) | `entries.Routes.approve`, `entries.approveItsSupplier`, `entries.supplierIDOf` | `ApproveOrRejectEntriesTest.approvingTheFirstExpenseOnAPendingSupplierApprovesItToo`, `ApproveOrRejectEntriesTest.approvingTheFirstExpenseOnAPendingSupplierApprovesItToo`, `ApproveOrRejectEntriesTest.rejectingItLeavesTheSupplierPending`, `ApproveOrRejectEntriesTest.twoExpensesOnAPendingSupplierApprovedTogetherApproveIt` |
 | A credit note waits for its invoice, or goes with it. **Retired by redix-api #119:** a credit note is a plain minus row naming no bill, approved on its own (BR-18) | - | - |
 | Each step is recorded, with who and why | the `entry_decisions` table, `history.Write` | `ApproveOrRejectEntriesTest.eachSendingAndDecisionIsRecordedWithWhoAndWhy`, `ApproveOrRejectEntriesTest.everyApprovalAndRejectionIsALineNewestFirstSayingWhoOnWhichItemAndForHowMuch`, `SubmitAnEntryForApprovalTest.sendingIsInTheHistoryAndARefusalIsNot` |
 | FR-18: the inbox lists what waits for approval, oldest first, each with its file when it has one | `entries.PendingOf` | `ListPendingEntriesWithTheirInvoicesTest.theInboxIsOldestFirstWithTheFileWhenThereIsOne`, `ListPendingEntriesWithTheirInvoicesTest.aDraftAndWhatIsDecidedAreNotInTheInbox` |

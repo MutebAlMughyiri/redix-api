@@ -3,7 +3,7 @@
 # UC-020: Manage contracts
 
 **What it is for:** recording what each contract of the project promises, to follow what was paid and what remains (BR-04).
-**Who uses it:** whoever holds `AddContracts`, `EditContracts`, `DisableContracts` or `AttachContractDocuments` in the project changes them, each its own change (redix-api #208 R3). Everyone with access reads them.
+**Who uses it:** whoever holds `AddContracts`, `EditContracts`, `DisableContracts` or `AttachContractDocuments` in the project changes them, each its own change (redix-api #208 R3). Whoever holds `SeeContracts` reads them; whoever records reads the standing contracts of the tables they see, for Add entry (findings row 637).
 **Issue:** redix-api #38; the app side is redix-app #39. redix-api #197 "A contract table asks no contractor and no open-value tick: an empty value is a contract with no value yet" took the contractor and the open-value tick away.
 
 ## How it fits together
@@ -12,7 +12,7 @@ A contract is a table ticked «عقد» of an expense item (redix-api #193 R24):
 
 A value left empty is 0, a contract with no value set yet: `contracts.HasNoValue` answers it, and such a contract has no remaining and no alert (#197 R2, R5).
 
-The remaining lives on the contract: `Contract.RemainingAfter(paid)` and `IsOverrunBy(paid)`. What was paid comes from the ledger through `ContractMoney`, since UC-027 "Record a contractor payment".
+The remaining is one rule, `contracts.Remaining` and `contracts.Overrun`, of what was paid, which comes from the ledger (`contracts.List`), since UC-027 "Record a contractor payment".
 
 An amendment is an edit of the terms: the name, the value, unit price, quantity and notes, sent whole. The item changes too, payments or not: the contract is its table, and a table moves to another item with its entries, so its payments go with it (redix-api #200 D1).
 
@@ -20,7 +20,8 @@ An amendment is an edit of the terms: the name, the value, unit price, quantity 
 
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
-| `GET /projects/{projectId}/contracts` | `ReadProject` | `200` in the order added, disabled ones included, as `{ id, itemId, name, itemName, value, hasNoValue, unitPrice, quantity, notes, paid, remaining, remainingAfterApproval, isOverrun, standingWordKey, isActive, documents }`, `hasNoValue` saying it has no value set |
+| `GET /projects/{projectId}/contracts` | `SeeContracts` | `200` in the order added, disabled ones included, as `{ id, itemId, name, itemName, value, hasNoValue, unitPrice, quantity, notes, paid, remaining, remainingAfterApproval, isOverrun, standingWordKey, isActive, documents }`, `hasNoValue` saying it has no value set |
+| `GET /projects/{projectId}/contracts/standing` | `ReadProject` | `200` the contracts the caller sees, as the list answers each, its `documents` empty: Add entry's figures, as the web's Add entry shows them to a recorder (findings row 637) |
 | `POST /projects/{projectId}/contracts` with `{ itemId, name, value, unitPrice, quantity, notes }` | `AddContracts` | `200`, its table named `name` and ticking what the newest contract's ticks, the fixed columns alone before the first (redix-api #196 G10); `400` `itemNotOffered`, `invalidName`, `invalidValue`, `invalidUnitPrice`, `invalidQuantity` or `invalidNotes`; `409` `tableNameTaken` |
 | `PUT /projects/{projectId}/contracts/{id}` with `{ name, value, unitPrice, quantity, notes }`, and `{ itemId }` when it is to change | `EditContracts` | `200`; `400` and `409` `tableNameTaken` as above; `400` `itemNotOffered` for an item that is disabled or not of expenses; `404` |
 | `POST /projects/{projectId}/contracts/{id}/disable`, `.../enable` | `DisableContracts` | `200`; `404` |
@@ -37,9 +38,10 @@ An amendment is an edit of the terms: the name, the value, unit price, quantity 
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
+| Findings row 637: whoever reads the project reads what each contract they see paid and what remains, without its documents, which `SeeContracts` opens; a contract unticked for them is left out | `contracts.Routes.standing` | `ManageContractsTest.whoeverReadsTheProjectReadsTheFiguresOfTheContractsTheySeeWithoutTheirDocuments` |
 | Finance adds a contract with its name, item and value, and no contractor (FR-07, redix-api #197 R1, R4) | `contracts.Add` | `ManageContractsTest.financeAddsAContractWithItsNameItemAndValue` |
 | A new contract has its whole value remaining | `contracts.Remaining` | `ManageContractsTest.aNewContractHasItsWholeValueRemaining` |
-| The remaining is the value less what was paid inside (AC-07.1, BR-04) | `contracts.Remaining` | `TheRemainingIsTheValueLessWhatWasPaidInsideTheContract` |
+| The remaining is the value less what was paid inside (AC-07.1, BR-04) | `contracts.Remaining` | `ManageContractsTest.theRemainingIsTheValueLessWhatWasPaidInsideTheContract` |
 | A payment beyond the value leaves a negative remaining, with an alert (AC-07.1) | `contracts.Overrun` | `APaymentBeyondTheValueLeavesANegativeRemainingWithAnAlert` |
 | A contract with no value adds up, with no remaining and no alert (AC-07.2, redix-api #197 R2) | `contracts.HasNoValue`, `contracts.Remaining`, `contracts.Overrun` | `ManageContractsTest.aContractWithNoValueAddsUpWithNoRemainingAndNoAlert` |
 | A value left empty, or 0, is a contract with no value set yet, answered `hasNoValue` (redix-api #197 R2, R5) | `contracts.HasNoValue`, `contracts.List` | `ManageContractsTest.aContractWhoseValueIsLeftEmptyOr0HasNoneSet`, `ManageContractsTest.anAmendmentWithTheValueLeftEmptyLeavesTheContractWithNone` |
@@ -75,7 +77,7 @@ The web's Contracts is the app's screen in the shell: every contract, disabled o
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Contracts lists each contract's name, value, paid and remaining, an overrun in brackets, no value as not set; the filters count and keep as the app's; the search finds name, item, notes or value; the panel says what waits and what will remain (BR-04) | `contracts.List`, `web.contractStanding`, `web.contractWaiting`, `web.searchHolds` | `redixweb.ContractsTest.contractsListsAContractWithItsValuePaidAndRemainingAndItsPanelSaysItHasNotStarted` |
+| Contracts lists each contract's name, value, paid and remaining, an overrun in brackets, no value as not set; the filters count and keep as the app's; the search finds name, item, notes or value; the panel says what waits and what will remain (BR-04) | `contracts.List`, `web.contractValue`, `web.contractRemaining`, `web.contractWaiting`, `web.searchHolds` | `redixweb.ContractsTest.contractsListsAContractWithItsValuePaidAndRemainingAndItsPanelSaysItHasNotStarted` |
 | New contract, Edit, Disable and Enable as the app's: the name, refused as a table's; no contractor and no open-value tick; a value left empty is none, figures that are numbers with at most two decimals; the item offered whatever the contract holds (redix-api #197, #200 D1) | `web.contractTyped.terms`, `contracts.Add`, `contracts.Amend`, `contracts.Activate` | `redixweb.ContractsTest.aContractDisabledFromItsPanelStaysInContractsSaidDisabledAndEnableBringsItBack`, `redixweb.ContractsTest.aContractsFormAsksItsNameAndNoContractorAndANameAnotherTableOfItsItemHasIsRefusedWithItsWords`, `redixweb.ContractsTest.aContractsValueTakesTwoDecimalsAtMostAndLeftEmptyTheContractHasNone` |
 | Each of a contract's changes needs its own permission; a finished project changes nothing (AC-04.1); a failing database answers 500 | `web.site.keepContract` | - |
 | New contract and Edit take the contract's documents for whoever holds attachContractDocuments, each kept before the contract through `attachments.Keep`, a refused form carrying those it kept; the panel hands each over (#175 D3) | `web.keepContractDocuments`, `contracts.Add`, `contracts.Amend` | `redixweb.ContractsTest.aContractsDocumentsAreKeptThroughARefusedFormAndItsPanelHandsEachOver`, `redixweb.ContractsTest.aContractsDocumentsStandGrayForWhoeverMayNotAttachThemSayingSo` |

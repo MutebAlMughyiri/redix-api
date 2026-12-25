@@ -3,7 +3,7 @@
 # UC-017: Manage suppliers
 
 **What it is for:** keeping one clean supplier register in each project, so a purchase can only name a supplier from the list (BR-19) and one VAT number is one supplier (BR-16).
-**Who uses it:** whoever holds `AddSupplier`, `EditSuppliers`, `DisableSuppliers` or `ApproveSuppliers` in the project changes it, each its own change (redix-api #208 R3). Everyone with access reads it.
+**Who uses it:** whoever holds `AddSupplier`, `EditSuppliers`, `DisableSuppliers` or `ApproveSuppliers` in the project changes it, each its own change (redix-api #208 R3). Whoever holds `SeeSuppliers` reads it; Add entry's search finds a supplier for whoever records (redix-api #208).
 **Issue:** redix-api #35; the app side is redix-app #36.
 
 ## How it fits together
@@ -20,7 +20,7 @@ The register starts with the general cash supplier (`Supplier.GeneralCashSupplie
 
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
-| `GET /projects/{projectId}/suppliers` | `ReadProject` | `200` by name, disabled ones included, as `{ id, name, vatNumber, mobile, status, isActive }`. The empty string stands for no number or mobile; `status` is `approved` or `pendingApproval` |
+| `GET /projects/{projectId}/suppliers` | `SeeSuppliers` | `200` by name, disabled ones included, as `{ id, name, vatNumber, mobile, status, isActive }`. The empty string stands for no number or mobile; `status` is `approved` or `pendingApproval` |
 | `POST /projects/{projectId}/suppliers` with `{ name, vatNumber, mobile }` | `AddSupplier` (UC-019) | `201` with the supplier; `400` `invalidName`, `invalidVatNumber` or `invalidMobile`. Two suppliers may share a VAT number since 24 Nov 2026 (the owner, redix-api #107 D1: `vatNumberTaken` dropped) |
 | `PUT /projects/{projectId}/suppliers/{id}` with the same | `EditSuppliers` | `200`; the same refusals, leaving a supplier its own number; `404` |
 | `POST /projects/{projectId}/suppliers/{id}/disable`, `.../enable` | `DisableSuppliers` | `200`; `404`; disabling the general cash supplier `409` `generalCashSupplier` |

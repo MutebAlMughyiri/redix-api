@@ -33,17 +33,17 @@ Reach for these; never build beside them.
 | Who may call a route | The gate, each route naming its permission | `access.Gate.Needs` |
 | A query | sqlc, generating Go from each domain's `queries.sql` | `internal/db/store` |
 | A change to the tables | goose migrations, embedded in the binary, run as the server starts | `internal/db/migrations` |
-| Rows every database starts with, the words | A migration's `INSERT`s | `internal/db/migrations/00002_seed.sql` |
+| Rows every database starts with, the words | A migration's `INSERT`s | `internal/db/migrations/00074_baseline.sql` and the numbered migrations after it |
 | A secret | A row of `config_values` in the instance's own database (redix-api #186); a variable prefixed `REDIX_` wins and is kept | On the PC Windows user variables; on the server a filled settings file `setup.sh` keeps and deletes; never the repo |
 | A rule the data must never break | A SQLite constraint or trigger | History is append-only (triggers `history_is_append_only_*`, AC-21.1) |
 | A workbook | excelize | `internal/statement` |
 | A PDF | Typst, from a template and the page as JSON | `internal/statement` |
-| A backup | Litestream for the database, rclone for the files | `deploy/` |
+| A lost server | No backup: a new deploy, then each project's Excel or JSON import (#157 "Backups" closed on 15 Dec 2026); the Litestream and rclone files in `deploy/` are not run | `deploy/setup.sh` |
 
 ## What this does not mean
 
 - **Not "never write our own".** The business is REDIX's own: an entry's rules, who sees a partner's money, the periodic report. When no library has the domain, the code is REDIX's, and that is correct.
-- **Not a reason to bypass an owner.** Where REDIX has one owner of a rule (`entries.Record`, `access.Access.SeesCapitalOf`), a feature calls it, never the tables directly.
+- **Not a reason to bypass an owner.** Where REDIX has one owner of a rule (`entries.Record`, `access.Access.Sees`), a feature calls it, never the tables directly.
 
 ## Checks before building a part
 

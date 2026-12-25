@@ -46,7 +46,7 @@ Every change also answers `409` `projectFinished` in a finished project.
 | Enabling brings it back | `settings.Routes.activate` | `ManagePaymentMethodsTest.aDisabledMethodLeavesEntryAndStaysOnTheList`, `ManagePaymentMethodsTest.enablingBringsAMethodBackIntoEntry` |
 | A method no expense was paid with is deleted; one an expense was paid with is refused and stays, to be disabled instead | `settings.Routes.delete` | `ManagePaymentMethodsTest.financeDeletesAMethodNoExpenseWasPaidWith`, `ManagePaymentMethodsTest.aMethodAnExpenseWasPaidWithIsNotDeleted` |
 | One project's methods change no other (BR-33) | `access.Gate.Needs` | `ManagePaymentMethodsTest.aChangeInOneProjectLeavesTheTemplateAndOtherProjectsAlone`, `ManagePaymentMethodsTest.aRouteOfOneProjectNeverReachesAnothersMethods` |
-| One project's route never reaches another's methods (BR-33) | `settings.Routes.change`, `PermissionHandler` | `ManagePaymentMethodsTest.aChangeInOneProjectLeavesTheTemplateAndOtherProjectsAlone`, `ManagePaymentMethodsTest.aRouteOfOneProjectNeverReachesAnothersMethods` |
+| One project's route never reaches another's methods (BR-33) | `paymentmethods.Routes.rename`, `access.Gate.Changes` | `ManagePaymentMethodsTest.aChangeInOneProjectLeavesTheTemplateAndOtherProjectsAlone`, `ManagePaymentMethodsTest.aRouteOfOneProjectNeverReachesAnothersMethods` |
 | Everyone with access reads; each change needs its own permission | `settings.Map` | `ManagePaymentMethodsTest.everyoneWithAccessReadsMethodsAndOnlyFinanceChangesThem` |
 | A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `ManagePaymentMethodsTest.aFinishedProjectRefusesEveryChangeAndStaysReadable` |
 | A method added after a delete goes last, and no two methods share a place | `settings.Routes.add` | `ManagePaymentMethodsTest.aMethodAddedAfterADeleteGoesLastAndNoTwoMethodsShareAPlace` |
@@ -69,7 +69,7 @@ The web's Payment methods is the app's screen in the shell, its item in the side
 | --- | --- | --- |
 | Payment methods lists every method in order with the accounts it pays from, said disabled when it is | `settings.MethodsOf`, `web.methodsShown` | `redixweb.PaymentMethodsTest.newPaymentMethodRenameDisableAndEnableAsTheAppsDialogAndMenu` |
 | New payment method, Rename, Disable, Enable and Delete as the app's dialog and menu: a name of 1 to 100 letters, at least one account it pays from, every active account ticked for a new one, Delete asked first, a method an expense used never deleted (AC-40.1) | `settings.CreatePaymentMethod`, `RenamePaymentMethod`, `ActivatePaymentMethod`, `DeletePaymentMethod` | `redixweb.PaymentMethodsTest.newPaymentMethodRenameDisableAndEnableAsTheAppsDialogAndMenu`, `redixweb.PaymentMethodsTest.aPaymentMethodsDeleteIsAskedFirstAndOneAnExpenseUsedIsRefused` |
-| Payment methods are for whoever manages the settings; a finished project changes nothing (AC-04.1); a failing database answers 500 | `web.page.mayKeepMethods`, `web.site.keepMethod` | - |
+| Payment methods are for whoever manages the settings; a finished project changes nothing (AC-04.1); a failing database answers 500 | `web.methodNeeds`, `web.page.may`, `web.site.keepMethod` | - |
 
 ## Left to later use cases
 

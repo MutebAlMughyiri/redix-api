@@ -45,5 +45,5 @@ The project menu's «تسجيل مشروع جديد», and a newcomer's empty li
 | --- | --- | --- |
 | Registering is a signed-in person's alone (redix-api #190 R15) | `web.site.working` | `redixweb.RegisterAProjectTest.signedInTheProjectMenuRegistersAProjectThePersonManages`, `redixweb.RegisterAProjectTest.registerNewProjectOpensItsFormInATabOfItsOwnAndCancelClosesIt` |
 | A refusal answers the app's words and keeps what was typed | `web.site.register` | `redixweb.RegisterAProjectTest.twoUnitsOfOneNameAreRefusedWithTheApisWordsAndWhatWasTypedStays` |
-| Add and Remove answer the list alone; a blank is not added | `web.site.listed` | `redixweb.RegisterAProjectTest.unitsAreAddedOneAtATimeByEnterOrAddAndRemoved` |
+| Add and Remove answer the list alone; a blank is not added | `web.site.registerUnits` | `redixweb.RegisterAProjectTest.unitsAreAddedOneAtATimeByEnterOrAddAndRemoved` |
 | A person registers a project they manage, holding no item; a name it may not have is refused in the app's words (UC-006, redix-api #193 R12) | `projects.Create` | `redixweb.RegisterAProjectTest.signedInTheProjectMenuRegistersAProjectThePersonManages`, `redixweb.RegisterAProjectTest.aRegistrationWaitsForTheAdminAndItsManagerFollowsItInTheirList` |

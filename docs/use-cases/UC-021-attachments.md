@@ -20,9 +20,9 @@ A contract's documents join here (UC-020 step 3): adding or amending a contract 
 
 | Route | Who | Does |
 | --- | --- | --- |
-| `POST /projects/{id}/attachments` | `AttachInvoices` | Keeps the multipart `file`, and answers its `AttachmentView` |
+| `POST /projects/{id}/attachments` | `AttachInvoices` | Keeps the multipart `file`, and answers it, an `attachments.view` |
 | `GET /projects/{id}/attachments/{attachmentId}` | `ReadProject` | Serves the file; one of another project is not found, nor an entry's or a contract's file of a table the person does not see (BR-31) |
-| `GET /files/{link}` | none: the signed link | Serves the file a workbook's «المرفق» cell links to, for 7 days from the workbook's download (`FileLinks`, the owner, 16 Nov 2026); a link expired, changed or never made is not found |
+| `GET /files/{link}` | none: the signed link | Serves the file a workbook's «المرفق» cell links to, for 7 days from the workbook's download (`attachments.Links`, the owner, 16 Nov 2026); a link expired, changed or never made is not found |
 | `POST /projects/{id}/contracts`, `PUT .../contracts/{contractId}` | `AddContracts` | Now also take `attachmentIds`; `GET .../contracts` answers each contract's `documents` |
 
 ## Tables
