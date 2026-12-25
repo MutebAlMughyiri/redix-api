@@ -411,7 +411,8 @@ type pair struct {
 }
 
 // paired is each status a call returns at statusAt with the codes it returns beside it at codeAt: a constant status with the codes its code can
-// be, or both passed on from one call, followed six calls deep - so a refusal whose status was chosen further down is told with that status.
+// be, or both passed on from one call - assigned first or returned as it is, return decide(...) - followed six calls deep, so a refusal whose
+// status was chosen further down is told with that status.
 func (g *generator) paired(p *packages.Package, call *ast.CallExpr, statusAt, codeAt, depth int) []pair {
 	code, declared := g.functions[fullName(typeutil.StaticCallee(p.TypesInfo, call))]
 	if !declared || depth > 6 {
@@ -424,7 +425,14 @@ func (g *generator) paired(p *packages.Package, call *ast.CallExpr, statusAt, co
 			return false
 		}
 		returned, isReturn := node.(*ast.ReturnStmt)
-		if !isReturn || len(returned.Results) <= max(statusAt, codeAt) {
+		if !isReturn {
+			return true
+		}
+		if handedOn, isCall := returnedCall(returned); isCall {
+			pairs = append(pairs, g.paired(in, handedOn, statusAt, codeAt, depth+1)...)
+			return true
+		}
+		if len(returned.Results) <= max(statusAt, codeAt) {
 			return true
 		}
 		status, codes := returned.Results[statusAt], returned.Results[codeAt]
@@ -437,6 +445,15 @@ func (g *generator) paired(p *packages.Package, call *ast.CallExpr, statusAt, co
 		return true
 	})
 	return pairs
+}
+
+// returnedCall is the one call a return hands on as all its results, return decide(...), the way a function passes on another's status and code.
+func returnedCall(returned *ast.ReturnStmt) (*ast.CallExpr, bool) {
+	if len(returned.Results) != 1 {
+		return nil, false
+	}
+	call, isCall := ast.Unparen(returned.Results[0]).(*ast.CallExpr)
+	return call, isCall
 }
 
 // sameCall is the call two variables are assigned from in one statement - status, refusal := decide(...) - with their places among its results.
