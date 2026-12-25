@@ -54,8 +54,9 @@ func (s noticesShown) lineOf(notice notifications.View) string {
 
 // noticeTabs are the tabs a notification opens, as the app's _screens choose its screen: an entry sent for approval opens Approvals, a request
 // for permissions Permission requests, a request decided My permissions, a request to join Join requests, a join approved or a welcome the
-// project's Home (redix-api #124); any other about an entry opens Entries with the entry in the details panel; one about a project itself opens its
-// Home. A rejected join names no project the person may open, so it stays on Notifications.
+// project's Home (redix-api #124); any other about an entry opens Entries with the entry in the details panel; one about a project itself opens
+// the project list, as the app's opening does, Home with no project chosen (Kind.IsAboutProject, redix-api #225 row 594). A rejected join names no
+// project the person may open, so it stays on Notifications.
 var noticeTabs = map[string]string{"entrySubmitted": "approvals", "permissionRequested": "requests", "permissionRequestApproved": "myPermissions",
 	"permissionRequestRejected": "myPermissions", "joinRequested": "joinRequests", "joinRequestApproved": "home", "projectApproved": "home",
 	"projectRejected": "home", "addedToProject": "home"}
@@ -100,7 +101,8 @@ func (s site) notificationsButton(w http.ResponseWriter, r *http.Request, p page
 
 // openNotification marks the notification the path names as opened, through notifications.MarkRead, and opens what it is about, as the app's
 // row does: its project chosen, the tab noticeTabs names in front, an entry's panel beside Entries, in the whole shell. A notification about a
-// project the person may no longer open stays on Notifications, opened. 404 for one that is not theirs.
+// project the person may no longer open stays on Notifications, opened; one about a project itself opens the project list. 404 for one that is
+// not theirs.
 func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.noticesOf(r.Context(), p, "")
 	if err != nil {
@@ -117,7 +119,11 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w)
 		return
 	}
-	if _, openable := p.openable(notice.ProjectID); !openable {
+	projectID := notice.ProjectID
+	if notice.Kind.IsAboutProject() {
+		projectID = uuid.Nil
+	}
+	if _, openable := p.openable(projectID); projectID != uuid.Nil && !openable {
 		if shown, err = s.noticesOf(r.Context(), p, ""); err != nil {
 			failed(w)
 			return
@@ -129,10 +135,10 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 	if !named {
 		tab = "entries"
 	}
-	if p.view.Project != notice.ProjectID {
+	if p.view.Project != projectID {
 		p.view.Tabs = []string{"home"}
 	}
-	p.view.Project = notice.ProjectID
+	p.view.Project = projectID
 	p.view = p.view.opening(tab)
 	if p, err = s.open(r, p, p.caller); err != nil {
 		failed(w)

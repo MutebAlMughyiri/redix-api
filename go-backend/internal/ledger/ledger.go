@@ -20,7 +20,7 @@ const (
 	Revenue
 )
 
-// kinds is what each kind does: the role its own file takes (EntryKinds.FileRole) and the sign it moves its account's money by (EntryKinds.Signed).
+// kinds is what each kind does: the role its own file takes and the sign it moves its account's money by.
 var kinds = [...]struct{ fileRole, sign int64 }{
 	Purchase:          {fileRole: 0, sign: -1},
 	ContractorPayment: {fileRole: 1, sign: -1},
@@ -36,17 +36,17 @@ func (k Kind) Name() string { return Kinds[k] }
 // MarshalJSON writes the kind by its name.
 func (k Kind) MarshalJSON() ([]byte, error) { return Kinds.Write(int64(k)) }
 
-// FileRole is what an entry of the kind's own file is: an invoice, a receipt or another file (EntryKinds.FileRole).
+// FileRole is what an entry of the kind's own file is: an invoice, a receipt or another file.
 func (k Kind) FileRole() int64 { return kinds[k].fileRole }
 
 // IsExpense says whether an entry of the kind is an expense: a purchase or a contractor payment, every kind but revenue (BR-07).
 func (k Kind) IsExpense() bool { return kinds[k].sign < 0 }
 
 // Signed is amount as an entry of the kind moves its account: revenue brings money in, the rest take it out, and an amount below zero the other
-// way (EntryKinds.Signed, BR-10, redix-api #193 R36).
+// way (BR-10, redix-api #193 R36).
 func (k Kind) Signed(amount fixed.Number) fixed.Number { return amount * fixed.Number(kinds[k].sign) }
 
-// Status is where an entry stands (EntryStatus).
+// Status is where an entry stands.
 type Status int64
 
 // The statuses, in the order the database keeps them.

@@ -30,7 +30,7 @@ type Table struct {
 	Columns  []Ticked
 }
 
-// TableName is a table as every list names it: its title with its item's name in brackets, as الجلاي (دفعات العظم); one called as its item, its title
+// TableName is a table as every list names it: its title with its item's name in brackets, as Contractor A (دفعات العظم); one called as its item, its title
 // alone (redix-api #193 R30, R38).
 func TableName(title, item string) string {
 	if title == item {

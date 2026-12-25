@@ -19,7 +19,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
-// The reports as PDFs (UC-054, FR-33, FR-45, PeriodicReportFiles): the periodic report's summary laid out as report 23, then every item
+// The reports as PDFs (UC-054, FR-33, FR-45): the periodic report's summary laid out as report 23, then every item
 // drawn from the very tables its workbook writes (findings row 130); an item's or a contract's report alone; and the contracts with what each
 // has left. Words are the statement's own Arabic, as report 23 prints them.
 

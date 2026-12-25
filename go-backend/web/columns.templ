@@ -90,13 +90,11 @@ func ticked(yes bool) string {
 }
 
 // columnPanel is a column in the details panel: what it holds, whether reports print it, the tables ticking it and a list column's choices, a stopped
-// one said so; Edit, and Remove on all but the fixed five (BR-20, R7), each in the popup and gray without its permission (redix-api #208 R1).
+// one said so; Edit and Remove, each in the popup and gray without its permission (redix-api #208 R1), Remove gray on a fixed column too (BR-20, R7).
 templ columnPanel(p page, shown columnsShown, column structure.Column) {
 	@panelHead(p, "column", column.Name) {
 		<button id="column.edit" class="quiet-button" type="button" { gray(p.refusal(access.EditColumns))... } hx-get={ "/popup/column/" + column.ID.String() } hx-target={ popupTarget }>{ p.words.Of("columns.edit") }</button>
-		if !column.Holds.IsFixed() {
-			<button id="column.remove" class="quiet-button" type="button" { gray(p.refusal(access.DeleteColumns))... } hx-get={ "/popup/column/" + column.ID.String() + "?asking=remove" } hx-target={ popupTarget }>{ p.words.Of("swipe.remove") }</button>
-		}
+		<button id="column.remove" class="quiet-button" type="button" { gray(columnRemoveRefusal(p, column))... } hx-get={ "/popup/column/" + column.ID.String() + "?asking=remove" } hx-target={ popupTarget }>{ p.words.Of("swipe.remove") }</button>
 	}
 	<dl id="column.facts" class="facts">
 		<dt id="column.kind.label">{ p.words.Of("columns.kind") }</dt>

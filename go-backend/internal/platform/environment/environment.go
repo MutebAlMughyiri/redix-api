@@ -48,7 +48,7 @@ type Settings struct {
 	// SessionIdle is how long a session lasts unused on a phone, and WebSessionIdle on the web (Sessions__IdleTimeout, Sessions__WebIdleTimeout,
 	// NFR-09).
 	SessionIdle, WebSessionIdle time.Duration
-	// AttachmentsFolder keeps uploaded files; the backup must include it (Attachments__Folder, NFR-10, R32).
+	// AttachmentsFolder keeps uploaded files (Attachments__Folder, NFR-10, R32); no backup copies it, #157 having closed on 15 Dec 2026 with none.
 	AttachmentsFolder string
 	// TypstPath is the typst binary that makes the report PDFs (Typst__Path, #140 D2); typst on the path by default.
 	TypstPath string
@@ -100,9 +100,8 @@ type Stores struct {
 // neverKept are the settings no database keeps: where it is.
 var neverKept = []string{"Database__Path"}
 
-// named is what each environment's settings name that is not a secret, as appsettings.{Environment}.json did: where it listens and, for
-// Dev. Dev and QA each keep their own
-// database file, Redix{Environment}.db, as each had its own database; Prod is the published server, answering HTTPS on its domain itself
+// named is what each environment's settings name that is not a secret: where Dev and QA listen, each keeping its own database file,
+// Redix{Environment}.db (DatabasePathOf); Prod is the published server, answering HTTPS on its domain itself
 // (#145 D1) and keeping its database and files under /var/lib/redix/prod and its certificate in /var/lib/redix/certificates, which the server's
 // qa and dev instances share (#145 D-R25), as deploy/setup.sh lays them out; its ports are its server's own, REDIX_Urls in its database (#186),
 // where the firewall reads them too. Its secrets are the server's own, in its database too (deploy/prod.env.example).

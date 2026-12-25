@@ -15,8 +15,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 	"github.com/google/uuid"
@@ -290,13 +290,13 @@ func (i *importing) addMethods() error {
 				ids = append(ids, id)
 			}
 		}
-		from := settings.EveryAccount
+		from := paymentmethods.EveryAccount
 		if len(ids) > 0 {
-			from = settings.PaysFromAccounts(ids)
+			from = paymentmethods.PaysFromAccounts(ids)
 		}
-		id, err := settings.CreatePaymentMethod(i.c, name, from)
+		id, err := paymentmethods.CreatePaymentMethod(i.c, name, from)
 		if err == nil && wanted.IsDisabled {
-			err = settings.ActivatePaymentMethod(i.c, id, false)
+			err = paymentmethods.ActivatePaymentMethod(i.c, id, false)
 		}
 		took, err := i.took("paymentMethods", Refusal{Owner: OwnerPaymentMethod, Value: name}, err)
 		if err != nil {

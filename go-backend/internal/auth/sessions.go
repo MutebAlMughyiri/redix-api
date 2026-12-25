@@ -241,7 +241,7 @@ type biometricsRequest struct {
 }
 
 // setBiometrics turns fingerprint or face on or off for this phone (UC-011, FR-35) and records it. The check runs on the phone; the server only
-// remembers it, so the session stops timing out; the token is renewed, so turning it off starts the 12 hours from now.
+// remembers it, so the session stops timing out; the token is renewed, so turning it off starts the session timeout, Sessions__IdleTimeout, from now.
 func (s Sessions) setBiometrics(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request biometricsRequest
 	if !web.Read(w, r, &request) {
@@ -299,8 +299,7 @@ func renewDevice(ctx context.Context, q *store.Queries, device store.Device) err
 	})
 }
 
-// answer is opened's session with a new access token, naming the default project as projects.DefaultOf decides it; one who holds Read project
-// everywhere and chose none is answered the zero id: no default project.
+// answer is opened's session with a new access token, naming the default project as projects.DefaultOf decides it, "" while there is none.
 func (s Sessions) answer(w http.ResponseWriter, r *http.Request, opened Opened) {
 	user, device := opened.User, opened.Device
 	held, err := s.book.Of(r.Context(), user.ID)
@@ -314,7 +313,7 @@ func (s Sessions) answer(w http.ResponseWriter, r *http.Request, opened Opened) 
 		return
 	}
 	defaultProjectID := ""
-	if held.Holds(defaultProject, access.ReadProject) {
+	if defaultProject != uuid.Nil {
 		defaultProjectID = defaultProject.String()
 	}
 	accessToken, expiresAt := s.AccessToken(opened)

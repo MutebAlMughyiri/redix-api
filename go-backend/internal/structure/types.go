@@ -39,7 +39,7 @@ func ItemTypeNamed(name string) (ItemType, bool) {
 	return ItemType(value), err == nil
 }
 
-// IsRevenue says whether an item of this type is on the revenue side: its entries are money coming in (ItemTypes.IsRevenue).
+// IsRevenue says whether an item of this type is on the revenue side: its entries are money coming in.
 func (t ItemType) IsRevenue() bool { return t == Revenue }
 
 // TableKind is what a table of an item is (redix-api #193 R22, R24): one a person named or a contract's payments.

@@ -32,6 +32,9 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	const contracts = "/projects/{projectId:guid}/contracts"
 	// Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains.
 	router.Handle("GET", contracts, gate.Needs(access.SeeContracts, s.list))
+	// Lists the contracts the caller sees, each with what it paid and what remains, without its documents: Add entry's figures, for whoever reads
+	// the project, as the web's Add entry shows them (findings row 637).
+	router.Handle("GET", contracts+"/standing", gate.Needs(access.ReadProject, s.standing))
 	// Adds a contract as the last table of its item.
 	router.Handle("POST", contracts, gate.Changes(access.AddContracts, s.add))
 	// Amends a contract: its name and terms, its documents, and its item, its payments moving with it.
@@ -55,6 +58,21 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := List(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
 	web.Reply(w, r, views, err)
+}
+
+// standing is the project's contracts caller sees, with what each paid and what remains, and none of their documents, which See contracts opens
+// (findings row 637).
+func (s Routes) standing(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	projectID := web.ID(r, "projectId")
+	views, err := List(r.Context(), s.database.Queries(), projectID)
+	seen := []View{}
+	for _, view := range views {
+		if caller.Access.Sees(projectID, view.ID) {
+			view.Documents = []documentView{}
+			seen = append(seen, view)
+		}
+	}
+	web.Reply(w, r, seen, err)
 }
 
 // addContractRequest is the body POST /projects/{projectId}/contracts (UC-020) reads.
@@ -125,8 +143,8 @@ type NewTableColumns struct {
 	Columns []structure.Ticked `json:"columns"`
 }
 
-// newTable answers the columns a new table of an item is offered first, as the web's popup offers them: what the last table of an item of its side
-// ticks, nothing before the first, the fixed ones being every table's (UC-012, redix-api #196 G10, G11); 404 for an item the project does not hold.
+// newTable answers the columns a new table of an item is offered first, as the web's popup offers them: what the last table of an item of its type
+// ticks (structure.LastTicked), nothing before the first, the fixed ones being every table's (UC-012, redix-api #196 G10, G11); 404 for an item the project does not hold.
 func (s Routes) newTable(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	read, projectID := s.database.Queries(), web.ID(r, "projectId")
 	item, _, found, err := structure.ViewOf(r.Context(), read, projectID, web.ID(r, "itemId"))

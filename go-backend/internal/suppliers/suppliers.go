@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package suppliers keeps a project's register of suppliers (UC-017, FR-06), the search of it (UC-018, FR-43), and a supplier added from the
-// field (UC-019, FR-44). There is no delete: what is no longer wanted is disabled (BR-15). (SuppliersEndpoints, redix-api #140.)
+// field (UC-019, FR-44). There is no delete: what is no longer wanted is disabled (BR-15). (redix-api #140.)
 package suppliers
 
 import (
@@ -28,7 +28,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Where a supplier stands (SupplierStatus): anyone may pick an approved one; one added from the field waits for whoever approves suppliers.
+// Where a supplier stands: anyone may pick an approved one; one added from the field waits for whoever approves suppliers.
 const (
 	approved int64 = iota
 	pendingApproval
@@ -37,7 +37,7 @@ const (
 var statuses = web.Enum{"approved", "pendingApproval"}
 
 const (
-	// generalCashName is the supplier every register starts with, for paying cash to no one in particular (Supplier.GeneralCashSupplierName).
+	// generalCashName is the supplier every register starts with, for paying cash to no one in particular.
 	generalCashName = "مورد نقدي عام"
 	// VatNumberMaxLength is the most digits a VAT number has (BR-16): the API's check, and the number the web's field holds the browser to and
 	// the app reads (redix-api #107 R8).
@@ -46,7 +46,7 @@ const (
 	searchLimit        = 20
 )
 
-// AddGeneralCash starts projectID's register with the general cash supplier, added in the name of createdBy (Supplier.GeneralCashSupplier). Like
+// AddGeneralCash starts projectID's register with the general cash supplier, added in the name of createdBy. Like
 // the structure it comes with, it has no History line of its own: the approval's line is the record.
 func AddGeneralCash(ctx context.Context, q *store.Queries, projectID, createdBy uuid.UUID) error {
 	return q.SaveSupplier(ctx, store.SaveSupplierParams{ID: uuid.Must(uuid.NewV7()), ProjectID: projectID, Name: generalCashName,
@@ -79,7 +79,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", suppliers+"/{supplierId:guid}/enable", gate.Changes(access.DisableSuppliers, s.activate(true)))
 }
 
-// View is a supplier as the app shows it (SupplierView); timesUsed counts the caller's purchases naming it, in a search.
+// View is a supplier as the app shows it; timesUsed counts the caller's purchases naming it, in a search.
 type View struct {
 	ID        uuid.UUID `json:"id"`
 	Name      string    `json:"name"`
@@ -128,9 +128,11 @@ func (v View) Pending() bool { return int64(v.Status) == pendingApproval }
 
 // search is what the caller's entry may pick (AC-43.1): the active suppliers that are approved, that they added, or any waiting one for whoever
 // approves suppliers, whose name - read as spelling reads it - or VAT number holds text; those on most of the caller's purchases first, then by
-// name, at most twenty. Fewer than three letters narrow nothing down.
+// name, at most twenty. Fewer than three letters narrow nothing down. The supplier the query's supplier names comes first whatever text holds, so
+// an entry being changed keeps the supplier it holds, as the web's Add entry keeps it (findings row 637).
 func (s Routes) search(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := Search(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query().Get("text"), uuid.Nil)
+	chosen, _ := uuid.Parse(r.URL.Query().Get("supplier"))
+	views, err := Search(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query().Get("text"), chosen)
 	web.Reply(w, r, views, err)
 }
 
@@ -186,14 +188,14 @@ func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 	return views, nil
 }
 
-// Request is a supplier as a person types it (SupplierRequest).
+// Request is a supplier as a person types it.
 type Request struct {
 	Name      string `json:"name"`
 	VatNumber string `json:"vatNumber,omitzero"`
 	Mobile    string `json:"mobile,omitzero"`
 }
 
-// refusalOf is why typed cannot be a supplier; nil when it can (Supplier.RefusalOf): invalidName, invalidVatNumber for anything but at most
+// refusalOf is why typed cannot be a supplier; nil when it can: invalidName, invalidVatNumber for anything but at most
 // twenty digits (BR-16), and invalidMobile (400). Two suppliers may share a VAT number (the owner, 24 Nov 2026, redix-api #107 D1).
 func refusalOf(typed Request) error {
 	_, named := naming.Named(typed.Name)

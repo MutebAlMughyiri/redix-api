@@ -22,7 +22,7 @@ import (
 
 // approvalsList is Approvals as the app's screen lists them (UC-032, redix-api #167): the filters with their counts and the search; then what
 // waits, oldest first, each with a tick, its item and supplier, who entered it from which account, an account that falls short saying so, why
-// it could not be approved; Approve selected in the head, shown while something is ticked (D1), and Select all over the ticks, ticking or clearing
+// it could not be approved; Approve selected in the head, gray with its reason without ApproveEntries (redix-api #208), and Select all over the ticks, ticking or clearing
 // every one shown.
 func approvalsList(p page, shown approvals) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {

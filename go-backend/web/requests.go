@@ -17,17 +17,16 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
-// permissionWords is permissions named as the app names them in a request, apart by its comma.
+// permissionWords is permissions named as the app names them in a request, joined by the list separator.
 func permissionWords(p page, permissions []access.Permission) string {
 	names := make([]string, 0, len(permissions))
 	for _, permission := range permissions {
-		names = append(names, p.words.Of("permissions."+web.Camel(string(permission))))
+		names = append(names, p.words.Of("permissions."+permission.Name()))
 	}
-	return strings.Join(names, "، ")
+	return strings.Join(names, p.words.Of("common.listSeparator"))
 }
 
 // askedFor is what a request asks as the app says it: a line naming the permissions given, a line naming those taken.
@@ -61,7 +60,7 @@ type myPermissionsShown struct {
 // shows is the permissions My permissions lists: those whose name or hint holds the search, as the app's ListSearch keeps them.
 func (s myPermissionsShown) shows(p page) []access.Permission {
 	return slices.DeleteFunc(slices.Clone(permissionTicks), func(permission access.Permission) bool {
-		name := web.Camel(string(permission))
+		name := permission.Name()
 		return !searchHolds(s.text, p.words.Of("permissions."+name), p.words.Of("permissions."+name+"Hint"))
 	})
 }

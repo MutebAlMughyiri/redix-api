@@ -153,8 +153,8 @@ func (c *Courier) mail(ctx context.Context, rows []store.EmailsAfterRow, textOf 
 		}
 		text, err := textOf(kind, row.Language)
 		if err == nil {
-			variables := map[string]string{"TITLE": row.ProjectName, "TEXT": text, "LINK": c.linkOf(row.NotificationID)}
-			if kind == AddedToProject {
+			variables := map[string]string{"TITLE": kind.ProjectNameOf(row.ProjectName), "TEXT": text, "LINK": c.linkOf(row.NotificationID)}
+			if kind.IsWelcome() {
 				maps.Copy(variables, c.welcomeLinks())
 				err = c.Sender.Deliver(ctx, row.Email, c.Mails.Welcome.Template(row.Language), variables, email.StoreBadges(row.Language)...)
 			} else {
@@ -190,7 +190,7 @@ func (c *Courier) message(ctx context.Context, rows []store.TelegramAfterRow, wo
 		}
 		words, err := wordsIn(row.Language)
 		if err == nil {
-			text := translations.Fill(words["notifications.addedToProjectTelegram"], row.ProjectName) + "\n" + words["notifications.buttonsBelow"]
+			text := translations.Fill(words[kind.TelegramWord()], kind.ProjectNameOf(row.ProjectName)) + "\n" + words["notifications.buttonsBelow"]
 			err = c.Messenger.Message(ctx, row.TelegramChat, text, [][]Button{{{words["notifications.openOnWeb"], c.linkOf(row.NotificationID)}}, c.appButtons(words)})
 		}
 		if err != nil {
@@ -222,12 +222,13 @@ func (c *Courier) push(ctx context.Context, rows []store.PushesAfterRow, textOf 
 			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)
 			continue
 		}
-		data, err := encode.JSON(View{ID: row.ID, Kind: kind, ProjectID: row.ProjectID, ProjectName: row.ProjectName, EntryID: row.EntryID, At: row.At})
+		projectName := kind.ProjectNameOf(row.ProjectName)
+		data, err := encode.JSON(View{ID: row.ID, Kind: kind, ProjectID: row.ProjectID, ProjectName: projectName, EntryID: row.EntryID, At: row.At})
 		if err != nil {
 			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)
 			continue
 		}
-		gone, err := c.Pushers[row.Service].Send(ctx, row.Token, push.Message{Title: row.ProjectName, Text: text, Row: string(data)})
+		gone, err := c.Pushers[row.Service].Send(ctx, row.Token, push.Message{Title: projectName, Text: text, Row: string(data)})
 		if err != nil {
 			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)
 		}
@@ -243,5 +244,5 @@ func (c *Courier) push(ctx context.Context, rows []store.PushesAfterRow, textOf 
 // chose, else the kind's default; and to an address no code or Google ever reached, only the welcome (R7, R10, D7).
 func wanted(kind Kind, chosen int64, isProven bool) bool {
 	byEmail := chosen == 1 || chosen == notChosen && kind.EmailsByDefault()
-	return byEmail && (isProven || kind == AddedToProject)
+	return byEmail && (isProven || kind.MailsUnproven())
 }

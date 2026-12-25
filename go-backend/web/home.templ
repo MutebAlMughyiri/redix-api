@@ -192,7 +192,7 @@ templ projectChoice(p page, project projects.View, idPrefix string) {
 		if project.IsInactive {
 			<small id={ idPrefix + project.ID.String() + ".inactive" }>{ p.words.Of("projects.inactive") }</small>
 		}
-		<span id={ idPrefix + project.ID.String() + ".status" } class={ "state", project.Status }>{ p.words.Of(statusWord(project.Status)) }</span>
+		<span id={ idPrefix + project.ID.String() + ".status" } class={ "state", project.Status.Name() }>{ p.words.Of(statusWord(project.Status)) }</span>
 	</button>
 }
 

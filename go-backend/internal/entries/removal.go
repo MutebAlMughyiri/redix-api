@@ -45,20 +45,26 @@ func removedWith(entry store.Entry) access.Permission {
 	return access.DeleteEntries
 }
 
-// refusalOfRemove is why caller may not take entry away, nil when they may: an approved one needs RemoveApprovedEntries (redix-api #119), any
-// other DeleteEntries and the entry's own rule allowing a change (BR-42). Remove refuses by it, and a row says by it whether it is removable,
-// for the web's panel to ask rather than decide again (findings row 376).
+// refusalOfRemove is why caller may not take entry away, nil when they may: the permission removedWith names (redix-api #119), then
+// removeRefusal's. Remove refuses by it.
 func refusalOfRemove(entry store.Entry, caller access.Caller) error {
 	if !caller.Access.Holds(entry.ProjectID, removedWith(entry)) {
 		return forbidden
 	}
-	if entry.Status == ledger.Approved {
-		return nil
-	}
-	if status, code := refusalOfChange(entry, caller); code != "" {
+	if status, code := removeRefusal(entry, caller); code != "" {
 		return changes.Refuse(status, code)
 	}
 	return nil
+}
+
+// removeRefusal is the status and code taking entry away would be refused with by caller beyond the permission it asks, an empty code while it
+// may: none for an approved one, any other the entry's own rule a change meets (refusalOfChange, BR-42). A row carries the code, for the app's
+// and the web's Remove to say rather than decide again (findings row 376, redix-api #225 row 595).
+func removeRefusal(entry store.Entry, caller access.Caller) (int, string) {
+	if entry.Status == ledger.Approved {
+		return 0, ""
+	}
+	return refusalOfChange(entry, caller)
 }
 
 // Delete removes an entry never approved, with all it holds - its rows, its files, its decisions and what anyone was told of it - History keeping

@@ -18,18 +18,18 @@ import (
 	"github.com/google/uuid"
 )
 
-// attachmentWord is what a file's cell says when the entry carries one, as the approved workbook writes it (ReportColumns.AttachmentWord).
+// attachmentWord is what a file's cell says when the entry carries one, as the approved workbook writes it.
 const attachmentWord = "فتح المرفق"
 
 // Everything in one item (UC-050, FR-30), a table each in its sheet's order: what was spent or came in, or a contract's payments
-// (ItemReportEndpoints, redix-api #109, #193).
+// (redix-api #109, #193).
 
-// ReportChoice is a choice of a list column in a report (ReportChoiceView).
+// ReportChoice is a choice of a list column in a report.
 type ReportChoice struct {
 	Name string `json:"name"`
 }
 
-// ReportColumn is a column of a table in a report, as the report keeps it (ReportColumnView, redix-api #129).
+// ReportColumn is a column of a table in a report, as the report keeps it (redix-api #129).
 type ReportColumn struct {
 	Name       string          `json:"name"`
 	Holds      structure.Holds `json:"holds"`
@@ -37,7 +37,7 @@ type ReportColumn struct {
 	Choices    []ReportChoice  `json:"choices"`
 }
 
-// ReportRow is one entry in an item's report, in its table's columns (ItemEntryRow, R1); Number is 0 in a report issued before entries had one (G6).
+// ReportRow is one entry in an item's report, in its table's columns (R1); Number is 0 in a report issued before entries had one (G6).
 type ReportRow struct {
 	EntryID           uuid.UUID    `json:"entryId"`
 	Date              moment.Date  `json:"date"`
@@ -48,7 +48,9 @@ type ReportRow struct {
 	Number            int64        `json:"number"`
 }
 
-// TableReport is one table's rows: what was spent or came in, or a contract's payments (SubgroupReportView, ContractReportView). A contract's has its value, what is paid inside it and what remains (R32); open when it has none.
+// TableReport is one table's rows: what was spent or came in, or a contract's payments (ContractReportView), and its total's share
+// of its item's, as fixed.Percent reckons it for every door (redix-api #225 row 606). A contract's has its value, what is paid inside it and what
+// remains (R32); open when it has none.
 type TableReport struct {
 	ID         uuid.UUID           `json:"id"`
 	Kind       structure.TableKind `json:"kind"`
@@ -57,6 +59,7 @@ type TableReport struct {
 	AmountName string              `json:"amountName"`
 	Rows       []ReportRow         `json:"rows"`
 	Total      fixed.Number        `json:"total"`
+	Share      fixed.Number        `json:"share"`
 	Value      fixed.Number        `json:"value"`
 	HasNoValue bool                `json:"hasNoValue"`
 	Paid       fixed.Number        `json:"paid"`
@@ -64,7 +67,7 @@ type TableReport struct {
 	IsOverrun  bool                `json:"isOverrun"`
 }
 
-// ItemReport is everything in one item, as its screen, its files and a periodic report show it (ItemReportView). CategoryHoldsOthers says whether
+// ItemReport is everything in one item, as its screen, its files and a periodic report show it. CategoryHoldsOthers says whether
 // its category holds other items too: one holding this item alone is this item, and its screen names no category (UC-050, the owner 8 Dec 2026).
 type ItemReport struct {
 	ItemID                uuid.UUID          `json:"itemId"`
@@ -77,19 +80,19 @@ type ItemReport struct {
 	Type                  structure.ItemType `json:"type"`
 }
 
-// printedOf is those of columns a table prints, in their order (ReportColumns.PrintedOf, R1): those that print in the reports, but its amount, the
+// printedOf is those of columns a table prints, in their order (R1): those that print in the reports, but its amount, the
 // table's last column.
 func printedOf(columns []structure.Column) []structure.Column {
 	return slices.DeleteFunc(without(columns, structure.EntryAmount), func(column structure.Column) bool { return !column.ShowInReports })
 }
 
-// amountNameOf is the name of the amount of columns, the header of a table's last column (ReportColumns.AmountNameOf).
+// amountNameOf is the name of the amount of columns, the header of a table's last column.
 func amountNameOf(columns []structure.Column) string {
 	amount, _ := structure.Held(columns, structure.EntryAmount)
 	return amount.Name
 }
 
-// registers is what a report's list columns choose from (ReportColumns): the project's suppliers, accounts and payment methods, a contract's two
+// registers is what a report's list columns choose from: the project's suppliers, accounts and payment methods, a contract's two
 // places, inside then outside, and the two movement types by their own names.
 type registers struct {
 	names     map[structure.Holds][]string
@@ -113,7 +116,7 @@ func (g registers) viewsOf(columns []structure.Column) []ReportColumn {
 	return views
 }
 
-// valuesOf is what entry shows under each of columns, as text (ReportColumns.ValuesOf): a date as yyyy-MM-dd, a number as it was kept, a list's
+// valuesOf is what entry shows under each of columns, as text: a date as yyyy-MM-dd, a number as it was kept, a list's
 // choice by its name.
 func (g registers) valuesOf(columns []structure.Column, entry store.Entry, known facts) ([]string, error) {
 	given, err := known.given(entry)
@@ -201,7 +204,8 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	lines, linesErr := structure.Lines(ctx, q, projectID)
 	columns, columnsErr := structure.ColumnsOf(ctx, q, projectID)
 	contractRows, err := q.ContractsOf(ctx, projectID)
-	names, namesErr := q.RegisterNames(ctx, projectID)
+	names, namesErr := q.RegisterNames(ctx, store.RegisterNamesParams{Supplier: int64(structure.Supplier), ProjectID: projectID, Account: int64(structure.Account),
+		PaymentMethod: int64(structure.PaymentMethod)})
 	inside, insideErr := q.ArabicWord(ctx, "contractorPayments.inside")
 	outside, outsideErr := q.ArabicWord(ctx, "contractorPayments.outside")
 	money, moneyErr := contracts.MoneyOf(ctx, q, projectID, uuid.Nil)
@@ -247,6 +251,9 @@ func (r ItemReports) holding(itemID uuid.UUID, shows func(TableReport) bool) (It
 		if r.c.Access.Sees(r.c.ProjectID, table.ID) && shows(one) {
 			report.Tables = append(report.Tables, one)
 		}
+	}
+	for index, table := range report.Tables {
+		report.Tables[index].Share = fixed.Percent(table.Total, report.Total)
 	}
 	return report, nil
 }

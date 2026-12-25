@@ -30,17 +30,19 @@ DELETE FROM account_custodians WHERE account_id = ?;
 -- Whether the user holds anything in the project.
 SELECT EXISTS (SELECT 1 FROM project_permissions WHERE project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id));
 
--- name: AccountMovements :many
--- What each account of the project that anything moved holds (AccountMoney): its approved entries by their kind's sign (BR-10) - revenue brings
--- money in, the rest take it out - plus the transfers it received, less those it sent. The entries of the tables in unseen, a JSON
--- list, are left out, for someone who does not see them (#106 D6). An entry with no account moves none (redix-api #193 R8). The entries are summed per
--- account first, and a hidden table's entries are looked up from the tables hidden, so none is looked up when none is (#87).
+-- name: AccountEntryTotals :many
+-- What the approved entries of each account of the project came to, by kind, which ledger.Kind.Signed moves in or out (BR-10). The
+-- entries of the tables in unseen, a JSON list, are left out, for someone who does not see them (#106 D6). An entry with no account moves none
+-- (redix-api #193 R8). A hidden table's entries are looked up from the tables hidden, so none is looked up when none is (#87).
+SELECT entry_accounts.account_id, entries.kind, CAST(SUM(entries.amount) AS INTEGER) AS total
+FROM entries JOIN entry_accounts ON entry_accounts.entry_id = entries.id WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(approved)
+    AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(sqlc.arg(unseen)) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
+GROUP BY entry_accounts.account_id, entries.kind;
+
+-- name: TransferTotals :many
+-- What the project's transfers moved for each account (FR-23): what it received less what it sent.
 SELECT moved.account_id, CAST(SUM(moved.amount) AS INTEGER) AS total FROM (
-    SELECT entry_accounts.account_id, SUM(CASE entries.kind WHEN 2 THEN entries.amount ELSE -entries.amount END) AS amount
-    FROM entries JOIN entry_accounts ON entry_accounts.entry_id = entries.id WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = 2
-        AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(sqlc.arg(unseen)) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
-    GROUP BY entry_accounts.account_id
-    UNION ALL SELECT transfers.to_account_id, transfers.amount FROM transfers WHERE transfers.project_id = sqlc.arg(project_id)
+    SELECT transfers.to_account_id AS account_id, transfers.amount FROM transfers WHERE transfers.project_id = sqlc.arg(project_id)
     UNION ALL SELECT transfers.from_account_id, -transfers.amount FROM transfers WHERE transfers.project_id = sqlc.arg(project_id)
 ) AS moved GROUP BY moved.account_id;
 
@@ -55,7 +57,7 @@ UNION SELECT transfers.to_account_id FROM transfers WHERE transfers.project_id =
 -- name: ApprovedTotalsByKind :many
 -- What the approved entries came to by kind, but those of the tables in unseen (#106).
 SELECT entries.kind, CAST(SUM(entries.amount) AS INTEGER) AS total FROM entries
-WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(sqlc.arg(unseen)) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value) GROUP BY entries.kind;
+WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(approved) AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(sqlc.arg(unseen)) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value) GROUP BY entries.kind;
 
 -- name: AddTransfer :exec
 INSERT INTO transfers (id, project_id, from_account_id, to_account_id, amount, date, notes, created_by_user_id, created_at)

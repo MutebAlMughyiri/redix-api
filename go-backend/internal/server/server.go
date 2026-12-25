@@ -25,6 +25,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/legal"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
@@ -33,7 +34,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/push"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
@@ -107,14 +107,14 @@ func Routes(parts Parts) Doors {
 	if parts.Documented {
 		apidoc.Map(router)
 	}
-	config.Map(router, database, fixedLimits(parts.Google, codes))
+	config.Map(router, database, fixedLimits(parts.Google, codes), fixedLists())
 	auth.MapSessions(router, gate, sessions)
 	auth.MapCodes(router, gate, codes)
 	auth.MapGoogle(router, sessions)
 	users.Map(router, gate, database, now)
 	projects.Map(router, gate, database, book, now)
 	structure.Map(router, gate, database, now)
-	settings.Map(router, gate, database, now)
+	paymentmethods.Map(router, gate, database, now)
 	suppliers.Map(router, gate, database, now)
 	accounts.Map(router, gate, database, now)
 	contracts.Map(router, gate, database, now)
@@ -170,6 +170,17 @@ func fixedLimits(google auth.Google, codes auth.Codes) map[string]int {
 		"googleSignIn":                oneWhere(google.Ready()),
 		"telegramSignIn":              oneWhere(codes.ByTelegram()),
 	}
+}
+
+// fixedLists is every list the app shows as the API keeps it, by the key GET /config answers it under: everyMember, the permissions every member
+// holds, which the form adding a person ticks (redix-api #208 R5), and quickRejectionReasons, the words a rejection offers to pick (findings rows
+// 645, 646).
+func fixedLists() map[string][]string {
+	everyMember := make([]string, 0, len(access.EveryMember))
+	for _, permission := range access.EveryMember {
+		everyMember = append(everyMember, permission.Name())
+	}
+	return map[string][]string{"everyMember": everyMember, "quickRejectionReasons": entries.QuickRejectionReasons}
 }
 
 // oneWhere is 1 where on, 0 where not, as GET /config answers whether the instance offers a way to sign in.

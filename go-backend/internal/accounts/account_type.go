@@ -26,6 +26,12 @@ func (t AccountType) MarshalJSON() ([]byte, error) { return accountTypes.Write(i
 // Name is the type's name, as the API writes it: bank or cashCustody.
 func (t AccountType) Name() string { return accountTypes[t] }
 
+// TypeNamed is the account type named name, as the API reads it: a bank, the type's zero, and false for a name no type has.
+func TypeNamed(name string) (AccountType, bool) {
+	value, err := accountTypes.Parse(name)
+	return AccountType(value), err == nil
+}
+
 // Word is the key of the type's word: accounts.typeBank.
 func (t AccountType) Word() string { return accountTypes.Word("accounts.type", int64(t)) }
 

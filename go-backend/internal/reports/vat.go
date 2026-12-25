@@ -18,7 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
-// The كشف الضريبة as the accountant's workbook (VatStatementFiles, redix-api #96, D5, D19): a sheet per quarter, its purchases, each row's VAT and
+// The كشف الضريبة as the accountant's workbook (redix-api #96, D5, D19): a sheet per quarter, its purchases, each row's VAT and
 // amount before VAT as formulas on its total at the configured rate, and the purchases' VAT at the foot; in Excel's own look, not the statement's (#76
 // row 267).
 

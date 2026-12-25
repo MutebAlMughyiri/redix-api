@@ -170,7 +170,7 @@ func accountLineValues(p page, line entries.AccountLine) []string {
 	case "transfer":
 		return []string{money, line.Account, line.OtherAccount}
 	case "entryIn", "entryOut":
-		return []string{p.words.Of(entryKinds[line.EntryKind].word), money, line.Account}
+		return []string{p.words.Of(entryKinds[line.EntryKind]), money, line.Account}
 	case "check":
 		return []string{money}
 	}

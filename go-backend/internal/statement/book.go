@@ -2,8 +2,8 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package statement is the statement workbook (FR-46, redix-api #129): how it looks, as the project's own statement does, and the one layout of
-// its sheets, which the periodic report, an item's report and the contracts report share (StatementStyle, StatementWriter, StatementBook,
-// ChoiceLists). A sheet is built cell by cell as ClosedXML built it - a value, a formula, a look added to - and written out once, each cell in
+// its sheets, which the periodic report, an item's report and the contracts report share. A
+// sheet is built cell by cell - a value, a formula, a look added to - and written out once, each cell in
 // the one style its looks add up to.
 package statement
 
@@ -29,7 +29,7 @@ const (
 // WorkbookType is what a workbook is, as its download names it.
 const WorkbookType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-// How a number and a date are written in a workbook (ReportFormats, NFR-13): an amount with separators, two decimals and a negative in brackets;
+// How a number and a date are written in a workbook (NFR-13): an amount with separators, two decimals and a negative in brackets;
 // a date of the periodic report, and of the VAT statement as the accountant's file has it (FR-47).
 const (
 	MoneyFormat   = "#,##0.00;(#,##0.00)"
@@ -45,7 +45,7 @@ const (
 	padding  = 1.5
 )
 
-// Book is one statement workbook and what its sheets share (StatementBook): the names taken, the hidden «القوائم» its list cells read, the footer
+// Book is one statement workbook and what its sheets share: the names taken, the hidden «القوائم» its list cells read, the footer
 // every sheet prints, and الخلاصة, which each sheet links back to when the workbook has one.
 type Book struct {
 	sheets      []*Worksheet
@@ -71,7 +71,7 @@ func NewWorkbook() *Book {
 	return book
 }
 
-// SheetName is a name Excel accepts for a sheet, not yet taken in the book (ReportFormats.SheetName): no forbidden character, at most 28 letters
+// SheetName is a name Excel accepts for a sheet, not yet taken in the book: no forbidden character, at most 28 letters
 // and a copy's number, taken now.
 func (b *Book) SheetName(name string) string {
 	clean := strings.TrimSpace(strings.Map(func(letter rune) rune {
@@ -193,7 +193,7 @@ func (s *Worksheet) Range(row1, column1, row2, column2 int) Range {
 	return Range{sheet: s, top: row1, left: column1, bottom: row2, right: column2}
 }
 
-// Print says how the sheet prints (StatementStyle.Print, redix-api #129): A4, one page wide and as many tall as it needs, and at its foot the
+// Print says how the sheet prints (redix-api #129): A4, one page wide and as many tall as it needs, and at its foot the
 // sheet's name on the left, the page of the pages in the center, and footer, the project and the report's number, on the right.
 func (s *Worksheet) Print(footer string) { s.footer = footer }
 
@@ -216,8 +216,8 @@ func (s *Worksheet) Validate(row1, row2, column int, source string, allowsBlank 
 	s.validations = append(s.validations, validation)
 }
 
-// Fit fits every column to its content, never narrower than it was set and at most 45 characters, past which its text wraps
-// (StatementStyle.Fit); rows keep no height of their own, so Excel grows each to its wrapped text.
+// Fit fits every column to its content, never narrower than it was set and at most 45 characters, past which its text wraps;
+// rows keep no height of their own, so Excel grows each to its wrapped text.
 func (s *Worksheet) Fit() {
 	content := map[int]float64{}
 	for key, cell := range s.cells {

@@ -11,6 +11,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
@@ -27,7 +28,7 @@ func SetTimeZone(c changes.Change, timeZone string) error {
 	if err != nil {
 		return err
 	}
-	if project.Status == finished {
+	if Status(project.Status) == Finished {
 		return changes.Refuse(http.StatusConflict, projectFinished)
 	}
 	before, err := zones.Of(c.Ctx, c.Q, c.ProjectID)
@@ -83,7 +84,7 @@ func LocateProject(c changes.Change, location string) error {
 // CloseProject finishes the change's project, which then only reads (AC-04.1), as close does: the rule both doors call, the app's route and the
 // web's More info (redix-api #175). Refused as changeProject refuses; pendingEntries (409) while an entry waits for approval.
 func CloseProject(c changes.Change) error {
-	waiting, err := c.Q.HasEntriesWaiting(c.Ctx, c.ProjectID)
+	waiting, err := c.Q.HasEntriesWaiting(c.Ctx, store.HasEntriesWaitingParams{ProjectID: c.ProjectID, PendingApproval: ledger.PendingApproval})
 	if err != nil {
 		return err
 	}
@@ -91,7 +92,7 @@ func CloseProject(c changes.Change) error {
 		if waiting {
 			return changes.Refuse(http.StatusConflict, pendingEntries)
 		}
-		project.project.Status = finished
+		project.project.Status = int64(Finished)
 		return nil
 	})
 }

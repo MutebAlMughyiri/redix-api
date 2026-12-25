@@ -21,7 +21,7 @@ import (
 
 // Moving money from one account to another (UC-040, redix-app #89 R3, redix-api #148).
 
-// NotesMaxLength is the longest notes a transfer keeps (Transfer.NotesMaxLength): the API's check, and the number the web's field holds the
+// NotesMaxLength is the longest notes a transfer keeps: the API's check, and the number the web's field holds the
 // browser to and the app reads (redix-api #107 R8).
 const NotesMaxLength = 1000
 

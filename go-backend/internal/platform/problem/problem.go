@@ -38,12 +38,12 @@ var standard = map[int]struct{ link, title string }{
 	504: {"https://tools.ietf.org/html/rfc9110#section-15.6.5", "Gateway Timeout"},
 }
 
-// Refuse answers with status and code, a camelCase reason such as "projectClosed" (Refusal.Of).
+// Refuse answers with status and code, a camelCase reason such as "projectClosed".
 func Refuse(w http.ResponseWriter, r *http.Request, status int, code string) {
 	write(w, r, status, field{"code", code})
 }
 
-// RefuseOver answers with status and code, and what the request was refused over under its own name, such as "rows" (Refusal.Of with a detail).
+// RefuseOver answers with status and code, and what the request was refused over under its own name, such as "rows".
 func RefuseOver(w http.ResponseWriter, r *http.Request, status int, code, name string, detail any) {
 	write(w, r, status, field{"code", code}, field{name, detail})
 }

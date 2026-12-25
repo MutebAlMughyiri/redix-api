@@ -4,7 +4,7 @@
 // Package contracts keeps what each contract of a project promises, for an item (UC-020, FR-07), to follow what is paid and what remains (BR-04),
 // and an item with its tables, any of which may be a contract's (redix-api #193 R24): a contract is named by its table, and asks no contractor
 // (redix-api #197). A contract a payment names is never deleted, and every
-// change is in History, because its remaining is money (ContractsEndpoints, redix-api #140).
+// change is in History, because its remaining is money (redix-api #140).
 package contracts
 
 import (
@@ -25,11 +25,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// NotesMaxLength is the longest notes a contract keeps (Contract.NotesMaxLength): the API's check, and the number the web's field holds the
+// NotesMaxLength is the longest notes a contract keeps: the API's check, and the number the web's field holds the
 // browser to and the app reads (redix-api #107 R8).
 const NotesMaxLength = 1000
 
-// documentView is a document as the app shows it (AttachmentView).
+// documentView is a document as the app shows it.
 type documentView struct {
 	ID          uuid.UUID `json:"id"`
 	FileName    string    `json:"fileName"`
@@ -37,7 +37,7 @@ type documentView struct {
 	SizeBytes   int64     `json:"sizeBytes"`
 }
 
-// View is a contract as its list shows it, with its value, paid and remaining (ContractView, BR-04), and what will remain once what waits
+// View is a contract as its list shows it, with its value, paid and remaining (BR-04), and what will remain once what waits
 // for approval is approved. It says the word of how it stands too (findings row 297).
 type View struct {
 	ID                     uuid.UUID      `json:"id"`
@@ -59,8 +59,8 @@ type View struct {
 	Documents              []documentView `json:"documents"`
 }
 
-// List is every contract of the project, disabled ones included, in the order they were added, each with its value, paid and remaining (BR-04,
-// ContractsEndpoints.List): the one owner of the contracts screen and the contracts report.
+// List is every contract of the project, disabled ones included, in the order they were added, each with its value, paid and remaining (BR-04):
+// the one owner of the contracts screen and the contracts report.
 func List(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]View, error) {
 	rows, err := q.ContractsOf(ctx, projectID)
 	documents, documentsErr := q.ContractDocuments(ctx, projectID)
@@ -86,7 +86,7 @@ func List(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]View, e
 	return views, nil
 }
 
-// Terms is what can change on a contract, which is what the app sends to amend it (ContractTerms): its name, its table's, "" for its item's own
+// Terms is what can change on a contract, which is what the app sends to amend it: its name, its table's, "" for its item's own
 // (R30), and its value, 0 while none is set (redix-api #197).
 type Terms struct {
 	Name          string       `json:"name,omitzero"`
@@ -97,7 +97,7 @@ type Terms struct {
 	AttachmentIDs []uuid.UUID  `json:"attachmentIds,omitzero"`
 }
 
-// refusal is why a contract cannot have these terms (Contract.RefusalOf): invalidValue, invalidUnitPrice or invalidQuantity below zero or with more
+// refusal is why a contract cannot have these terms: invalidValue, invalidUnitPrice or invalidQuantity below zero or with more
 // than two decimals, a value of 0 being none set yet (redix-api #197), invalidNotes past 1,000 characters; "" when it can.
 func (t Terms) refusal() string {
 	switch {
@@ -113,7 +113,7 @@ func (t Terms) refusal() string {
 	return ""
 }
 
-// into is contract with these terms (Contract.SetTerms).
+// into is contract with these terms.
 func (t Terms) into(contract store.Contract) store.Contract {
 	contract.Value, contract.UnitPrice, contract.Quantity, contract.Notes = t.Value, t.UnitPrice, t.Quantity, strings.TrimSpace(t.Notes)
 	return contract

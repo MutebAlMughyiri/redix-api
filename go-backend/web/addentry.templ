@@ -64,7 +64,7 @@ templ addEntry(p page, form entryForm) {
 				<button id="addEntry.send" class="primary small" type="submit" name="submit" value="send">{ p.words.Of("expenses.send") }</button>
 			</div>
 		</form>
-		<form id="addEntry.quickAddForm" hx-post="/entry/supplier" hx-include="[id='addEntry.form']" hx-target="[id='addEntry.quickAdd']" hx-swap="outerHTML"></form>
+		<form id="addEntry.quickAddForm" novalidate hx-post="/entry/supplier" hx-include="[id='addEntry.form']" hx-target="[id='addEntry.quickAdd']" hx-swap="outerHTML"></form>
 	}
 }
 
@@ -86,7 +86,7 @@ templ entryField(p page, form entryForm, column structure.Column) {
 			<div class="field">
 				@entryLabel("addEntry.file", column)
 				<div id="addEntryChosenFile" hx-preserve="true">
-					<input id="addEntry.file" class="drop" name="file" type="file" accept="image/jpeg,image/png,application/pdf" { gray(p.lacking(access.AttachInvoices))... }/>
+					<input id="addEntry.file" class="drop" name="file" type="file" accept="image/jpeg,image/png,application/pdf" required?={ column.IsRequired && form.file.ID == uuid.Nil } { gray(p.lacking(access.AttachInvoices))... }/>
 				</div>
 				<small id="addEntry.fileLimits" class="hint">{ p.words.Of("attachments.fileLimits") }</small>
 				if form.file.ID != uuid.Nil {
@@ -106,13 +106,13 @@ templ entryField(p page, form entryForm, column structure.Column) {
 					<label id="addEntry.movement.none" class="pick"><input id="addEntry.movement.none.input" type="radio" name="movement" value="" checked?={ form.typed.Get("movement") == "" || form.typed.Get("movement") == structure.NotChosen.Name() } { form.figuresFollow()... }/>{ p.words.Of("expenses.none") }</label>
 				}
 				for _, movement := range structure.MovementTypes {
-					<label id={ "addEntry.movement." + movement.Name() } class="pick"><input id={ "addEntry.movement." + movement.Name() + ".input" } type="radio" name="movement" value={ movement.Name() } checked?={ movement.Name() == form.typed.Get("movement") } { form.figuresFollow()... }/>{ p.words.Of(movement.Word()) }</label>
+					<label id={ "addEntry.movement." + movement.Name() } class="pick"><input id={ "addEntry.movement." + movement.Name() + ".input" } type="radio" name="movement" value={ movement.Name() } required?={ column.IsRequired } checked?={ movement.Name() == form.typed.Get("movement") } { form.figuresFollow()... }/>{ p.words.Of(movement.Word()) }</label>
 				}
 			</fieldset>
 		case structure.EntryAmount:
 			<div class="field">
 				@entryLabel("addEntry.amount", column)
-				<input id="addEntry.amount" name="amount" { moneyField(false)... } value={ form.typed.Get("amount") } { refusedWhen(form.said.refusal == "expenses.invalidAmount" || form.refused == column.Key)... } { form.figuresFollow()... }/>
+				<input id="addEntry.amount" name="amount" required { moneyField(false)... } value={ form.typed.Get("amount") } { refusedWhen(form.said.refusal == "expenses.invalidAmount" || form.refused == column.Key)... } { form.figuresFollow()... }/>
 			</div>
 			if form.asksContract() {
 				@contractFigures(p, form)
@@ -120,7 +120,7 @@ templ entryField(p page, form entryForm, column structure.Column) {
 		case structure.Description:
 			<div class="field">
 				@entryLabel("addEntry.description", column)
-				<input id="addEntry.description" name="description" maxlength={ strconv.Itoa(entries.DescriptionMaxLength) } value={ form.typed.Get("description") } { refusedWhen(form.refused == column.Key)... }/>
+				<input id="addEntry.description" name="description" required?={ column.IsRequired } maxlength={ strconv.Itoa(entries.DescriptionMaxLength) } value={ form.typed.Get("description") } { refusedWhen(form.refused == column.Key)... }/>
 			</div>
 		case structure.Supplier:
 			@supplierField(p, form, column)
@@ -131,14 +131,14 @@ templ entryField(p page, form entryForm, column structure.Column) {
 					<label id="payment.method.none" class="pick"><input id="payment.method.none.input" type="radio" name="method" value="" checked?={ form.method == uuid.Nil } hx-get={ form.tab() } hx-include="closest form" hx-target="[id='addEntry.form']" hx-select="[id='addEntry.form']" hx-swap="outerHTML"/>{ p.words.Of("expenses.none") }</label>
 				}
 				for _, method := range form.methods {
-					<label id={ "payment.method." + method.ID.String() } class="pick"><input id={ "payment.method." + method.ID.String() + ".input" } type="radio" name="method" value={ method.ID.String() } checked?={ method.ID == form.method } hx-get={ form.tab() } hx-include="closest form" hx-target="[id='addEntry.form']" hx-select="[id='addEntry.form']" hx-swap="outerHTML"/>{ method.Name }</label>
+					<label id={ "payment.method." + method.ID.String() } class="pick"><input id={ "payment.method." + method.ID.String() + ".input" } type="radio" name="method" value={ method.ID.String() } required?={ column.IsRequired } checked?={ method.ID == form.method } hx-get={ form.tab() } hx-include="closest form" hx-target="[id='addEntry.form']" hx-select="[id='addEntry.form']" hx-swap="outerHTML"/>{ method.Name }</label>
 				}
 			</fieldset>
 		case structure.Account:
 			<fieldset id="addEntry.paymentSection" class="picks" { refusedWhen(form.refused == column.Key)... }>
 				<legend id="addEntry.paymentSection.label" class="required">{ column.Name }</legend>
 				for _, account := range form.accounts {
-					<label id={ "payment.account." + account.ID.String() } class="pick"><input id={ "payment.account." + account.ID.String() + ".input" } type="radio" name="account" value={ account.ID.String() } checked?={ account.ID == form.account() }/>{ account.Name }</label>
+					<label id={ "payment.account." + account.ID.String() } class="pick"><input id={ "payment.account." + account.ID.String() + ".input" } type="radio" name="account" value={ account.ID.String() } required checked?={ account.ID == form.account() }/>{ account.Name }</label>
 				}
 				if len(form.accounts) == 0 {
 					<p id="payment.noAccount" class="hint">{ p.words.Of("expenses.noAccount") }</p>
@@ -168,7 +168,7 @@ templ supplierField(p page, form entryForm, column structure.Column) {
 		@entryLabel("addEntry.supplier", column)
 		<span id="addEntry.supplierChoice" class="pair">
 			<input id="addEntry.supplierSearch" class="search" type="search" name="supplierText" value={ form.typed.Get("supplierText") } placeholder={ p.words.Of("common.search") } aria-label={ p.words.Of("common.search") } hx-get={ form.tab() } hx-include="closest form" hx-target="[id='addEntry.form']" hx-select="[id='addEntry.form']" hx-swap="outerHTML" hx-trigger="input changed delay:400ms"/>
-			<select id="addEntry.supplier" name="supplier" { refusedWhen(form.refused == column.Key)... }>
+			<select id="addEntry.supplier" name="supplier" required?={ column.IsRequired } { refusedWhen(form.refused == column.Key)... }>
 				<option id="addEntry.supplier.option.none" value=""></option>
 				for _, supplier := range form.suppliers {
 					<option id={ "addEntry.supplier.option." + supplier.ID.String() } value={ supplier.ID.String() } selected?={ supplier.ID.String() == form.typed.Get("supplier") }>{ supplier.Name }</option>
@@ -266,7 +266,9 @@ templ contractFigures(p page, form entryForm) {
 // quickAddSupplier is Quick add under the supplier, as the app's dialog asks it (UC-019): the name and the VAT number, starting from what the
 // search held; why it was refused, naming the supplier a VAT number belongs to and offering that one when it is active; the hint that the
 // supplier waits for approval, for whoever does not approve suppliers. Its fields belong to addEntry.quickAddForm, so Enter adds the supplier,
-// not the entry; tab is the tab the form lives in, drawn again to pick the supplier or to close Quick add.
+// not the entry; that form is novalidate, as Save draft is formnovalidate, since adding a supplier sends no entry and htmx checks the fields of
+// the form it includes, whose required ones would stop it. tab is the tab the form lives in, drawn again to pick the supplier or to close Quick
+// add.
 templ quickAddSupplier(p page, tab, name, vatNumber, refusal string) {
 	<fieldset id="addEntry.quickAdd" class="quick-add">
 		<legend id="addEntry.quickAdd.label">{ p.words.Of("suppliers.quickAdd") }</legend>

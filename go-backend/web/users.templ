@@ -10,7 +10,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -187,10 +186,10 @@ templ permissionTickList(p page, prefix string, shown []access.Permission, holds
 		if listed := shownIn(group, shown); len(listed) > 0 {
 			<p id={ prefix + ".group." + group.Name } class="section-title">{ p.words.Of("permissions.group." + group.Name) }</p>
 			for _, permission := range listed {
-				<label id={ prefix + "." + web.Camel(string(permission)) } class="tick">
-					<input id={ prefix + "." + web.Camel(string(permission)) + ".input" } type="checkbox" checked?={ holds(permission) } { tick(permission)... }/>
-					<span id={ prefix + "." + web.Camel(string(permission)) + ".title" }>{ p.words.Of("permissions." + web.Camel(string(permission))) }</span>
-					<small id={ prefix + "." + web.Camel(string(permission)) + ".hint" } class="hint">{ p.words.Of("permissions." + web.Camel(string(permission)) + "Hint") }</small>
+				<label id={ prefix + "." + permission.Name() } class="tick">
+					<input id={ prefix + "." + permission.Name() + ".input" } type="checkbox" checked?={ holds(permission) } { tick(permission)... }/>
+					<span id={ prefix + "." + permission.Name() + ".title" }>{ p.words.Of("permissions." + permission.Name()) }</span>
+					<small id={ prefix + "." + permission.Name() + ".hint" } class="hint">{ p.words.Of("permissions." + permission.Name() + "Hint") }</small>
 				</label>
 			}
 		}

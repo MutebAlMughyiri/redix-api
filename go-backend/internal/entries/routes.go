@@ -56,7 +56,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", project+"/reports/items/{itemId:guid}", gate.Needs(access.SeeItemReports, s.itemReportRoute))
 	// Reads one contract's report: its item's report holding that contract's table alone.
 	router.Handle("GET", project+"/reports/contracts/{contractId:guid}", gate.Needs(access.SeeContractReports, s.contractReportRoute))
-	// Reads a page of the project's account history: accounts changed, transfers, entries approved or reversed, and checks. account keeps one
+	// Reads a page of the project's account history: accounts changed, transfers, entries approved, and checks. account keeps one
 	// account's lines, by one person's, text those holding it, and before, the last line's id, reads the next page.
 	router.Handle("GET", project+"/accounts/history", gate.Needs(access.SeeAccountHistory, s.accountHistory))
 	// Reads a page of the project's approval history: every entry approved or rejected, by whom and when, a rejection with its reason. kind keeps one
@@ -241,7 +241,7 @@ func (s Routes) answer(w http.ResponseWriter, r *http.Request, views any, err er
 	}
 }
 
-// read is one entry of the project with what its kind has (EntriesEndpoints.Read): 404 for one the caller may not see (BR-31), or none.
+// read is one entry of the project with what its kind has: 404 for one the caller may not see (BR-31), or none.
 func (s Routes) read(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	_, found, err := RowOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, web.ID(r, "entryId"))
 	if err != nil {
@@ -284,7 +284,7 @@ func (s Routes) entryTables(w http.ResponseWriter, r *http.Request, caller acces
 	web.Reply(w, r, views, err)
 }
 
-// itemTables is an item's tables in the order its sheet prints them (CategoriesEndpoints.Tables, AC-46.8), those the caller sees (BR-31), each with the
+// itemTables is an item's tables in the order its sheet prints them (AC-46.8), those the caller sees (BR-31), each with the
 // columns it ticks and how many approved entries it holds. 404 for an item the project does not hold.
 func (s Routes) itemTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
@@ -316,8 +316,8 @@ func (s Routes) myHistory(w http.ResponseWriter, r *http.Request, caller access.
 	web.Reply(w, r, lines, err)
 }
 
-// accountHistory is a page of the project's account history (AccountHistory, redix-app #89): accounts added, changed, disabled, enabled or
-// deleted, a custodian changed, transfers, entries once approved or reversed, and checks; account keeps one account's lines, unknownAccount (400)
+// accountHistory is a page of the project's account history (redix-app #89): accounts added, changed, disabled, enabled or
+// deleted, a custodian changed, transfers, entries approved, a removed one left out (UC-033 D1), and checks; account keeps one account's lines, unknownAccount (400)
 // for one not in the project.
 func (s Routes) accountHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	lines, err := AccountHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query(), s.paging.Size)
@@ -327,14 +327,14 @@ func (s Routes) accountHistory(w http.ResponseWriter, r *http.Request, caller ac
 	web.JSON(w, r, http.StatusOK, lines)
 }
 
-// approvalHistory is a page of the project's approval history (ApprovalHistory, the owner 12 Nov 2026): every entry approved or rejected, by whom and
+// approvalHistory is a page of the project's approval history (the owner 12 Nov 2026): every entry approved or rejected, by whom and
 // when, a rejection with its reason; kind keeps the decisions on entries of one kind, any other text every kind.
 func (s Routes) approvalHistory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	lines, err := ApprovalHistoryOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, r.URL.Query(), s.paging.Size)
 	web.Reply(w, r, lines, err)
 }
 
-// itemReportRoute is the report of an item of the project (ItemReportEndpoints.Report): 404 for an item of another project.
+// itemReportRoute is the report of an item of the project: 404 for an item of another project.
 func (s Routes) itemReportRoute(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
 	report, err := ItemReportIn(c, web.ID(r, "itemId"))
@@ -349,7 +349,7 @@ func (s Routes) contractReportRoute(w http.ResponseWriter, r *http.Request, call
 	s.answer(w, r, report, err)
 }
 
-// record records an entry as a draft, or sent for approval (EntryRecording.Record, UC-022): the same id from whoever recorded it answers that
+// record records an entry as a draft, or sent for approval (UC-022): the same id from whoever recorded it answers that
 // entry, so a retried upload lands once (AC-16.3, UC-029), asked inside the change so two at once cannot both record it; from anyone else
 // entryExists (409), and an empty one invalidEntryId (400).
 func (s Routes) record(w http.ResponseWriter, r *http.Request, caller access.Caller) {
@@ -390,7 +390,7 @@ func (s Routes) record(w http.ResponseWriter, r *http.Request, caller access.Cal
 	}
 }
 
-// change changes an entry before it is approved (EntryRecording.Change, UC-033), through every check a new one passes; it may move to another
+// change changes an entry before it is approved (UC-033), through every check a new one passes; it may move to another
 // table, of any kind: 404 for one not in the project, then the refusals of refusalOfChange.
 func (s Routes) change(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var typed Request

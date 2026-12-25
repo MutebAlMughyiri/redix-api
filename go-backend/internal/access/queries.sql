@@ -9,7 +9,7 @@ SELECT permission FROM system_permissions WHERE user_id = sqlc.arg(user_id);
 -- What a person holds in each project that is approved (Active or Finished, BR-34) and that they are not inactive in (#126 D1).
 SELECT project_permissions.project_id, project_permissions.permission
 FROM project_permissions JOIN projects ON projects.id = project_permissions.project_id
-WHERE project_permissions.user_id = sqlc.arg(user_id) AND projects.status IN (0, 1)
+WHERE project_permissions.user_id = sqlc.arg(user_id) AND projects.status IN (SELECT id FROM lk_project_status WHERE name IN ('Active', 'Finished'))
   AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.project_id = project_permissions.project_id AND inactive_members.user_id = project_permissions.user_id);
 
 -- name: DeviceIsOpen :one
@@ -18,7 +18,8 @@ SELECT EXISTS (SELECT 1 FROM devices WHERE id = sqlc.arg(device_id) AND user_id 
 
 -- name: ProjectIsFinished :one
 -- Whether a project is finished, and so read-only (AC-04.1).
-SELECT EXISTS (SELECT 1 FROM projects WHERE id = sqlc.arg(project_id) AND status = 1) AS is_finished;
+SELECT EXISTS (SELECT 1 FROM projects WHERE projects.id = sqlc.arg(project_id)
+    AND projects.status = (SELECT lk_project_status.id FROM lk_project_status WHERE lk_project_status.name = 'Finished')) AS is_finished;
 
 -- name: UnseenTables :many
 -- The tables a person does not see, in each project: the tables unticked for them, as unseen_tables rules it

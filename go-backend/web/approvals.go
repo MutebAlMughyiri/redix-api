@@ -16,6 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
@@ -23,8 +24,8 @@ import (
 type approvalFilter struct{ name, word, kind string }
 
 // approvalFilters are Approvals' filters, in the app's order: everything, purchases, contractor payments.
-var approvalFilters = []approvalFilter{{"all", "approvals.all", ""}, {"purchases", "approvals.purchases", "purchase"},
-	{"contractorPayments", "approvals.contractorPayments", "contractorPayment"}}
+var approvalFilters = []approvalFilter{{"all", "approvals.all", ""}, {"purchases", "approvals.purchases", ledger.Purchase.Name()},
+	{"contractorPayments", "approvals.contractorPayments", ledger.ContractorPayment.Name()}}
 
 // kindFilter is Approvals' kind filter as the approved design draws it (redix-api #183): everything, purchases and contractor payments, each
 // with how many wait, the one chosen.

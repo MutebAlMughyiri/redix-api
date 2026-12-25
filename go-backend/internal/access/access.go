@@ -203,10 +203,13 @@ func (p *Permission) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// MarshalJSON writes the permission as the API's enums are written, camelCase: "approveProjects".
-func (p Permission) MarshalJSON() ([]byte, error) { return encode.JSON(web.Camel(string(p))) }
+// Name is the permission as the API's enums are written, camelCase: "approveProjects", the name its words and answers carry.
+func (p Permission) Name() string { return web.Camel(string(p)) }
 
-// Access is what one person holds: everywhere, in each project (UserAccess), and the tables they do not see (#106, #184). Nothing in it changes
+// MarshalJSON writes the permission by its Name.
+func (p Permission) MarshalJSON() ([]byte, error) { return encode.JSON(p.Name()) }
+
+// Access is what one person holds: everywhere, in each project, and the tables they do not see (#106, #184). Nothing in it changes
 // once read.
 type Access struct {
 	everywhere []Permission
@@ -262,7 +265,7 @@ func (a Access) holdsAll(projectID uuid.UUID, permissions ...Permission) bool {
 	return !slices.ContainsFunc(permissions, func(permission Permission) bool { return !a.Holds(projectID, permission) })
 }
 
-// In is what the person holds in projectID: what they hold everywhere first, then the project's own, each once (UserAccess.In); empty, never
+// In is what the person holds in projectID: what they hold everywhere first, then the project's own, each once; empty, never
 // nil, when nothing.
 func (a Access) In(projectID uuid.UUID) []Permission {
 	held := a.Everywhere()
@@ -278,7 +281,7 @@ func (a Access) In(projectID uuid.UUID) []Permission {
 func (a Access) Everywhere() []Permission { return append([]Permission{}, a.everywhere...) }
 
 // Book reads each person's access at most once and keeps it until the next committed write, so a change counts on the person's next request
-// (AccessCache, AccessChanges, #120 D1). Kept, it answers in about 67 ns; read again, in about 77 µs (measured 16 Nov 2026).
+// (#120 D1). Kept, it answers in about 67 ns; read again, in about 77 µs (measured 16 Nov 2026).
 type Book struct {
 	read       *store.Queries
 	mu         sync.Mutex

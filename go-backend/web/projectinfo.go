@@ -191,7 +191,7 @@ func typedOr(typed, asking string, unit projects.Unit, p page) string {
 	switch {
 	case typed != "":
 		return typed
-	case asking == "rename", asking == "saveAsTemplate":
+	case asking == "rename":
 		return p.project.Name
 	case asking == "location":
 		return p.project.Location

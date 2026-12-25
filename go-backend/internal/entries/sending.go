@@ -70,8 +70,8 @@ func Describe(c changes.Change, caller access.Caller, entryID uuid.UUID, typed s
 	if err != nil {
 		return err
 	}
-	if !mayHandle(entry, caller) {
-		return changes.Refuse(http.StatusForbidden, "notYourEntry")
+	if code := describeRefusal(entry, caller); code != "" {
+		return changes.Refuse(http.StatusForbidden, code)
 	}
 	after := entry
 	after.Description = strings.TrimSpace(typed)
@@ -79,4 +79,14 @@ func Describe(c changes.Change, caller access.Caller, entryID uuid.UUID, typed s
 		return changes.Refuse(http.StatusBadRequest, "invalidDescription")
 	}
 	return saveEntry(c, entry, after)
+}
+
+// describeRefusal is the code a change of entry's description by caller is refused with beyond DescribeEntries and a finished project, empty
+// while it may: notYourEntry for one they may not handle (mayHandle), another's draft among them (AC-50.2, BR-42). A row carries it, for the
+// app's and the web's Edit description to say rather than decide again (redix-api #225 row 595).
+func describeRefusal(entry store.Entry, caller access.Caller) string {
+	if !mayHandle(entry, caller) {
+		return "notYourEntry"
+	}
+	return ""
 }

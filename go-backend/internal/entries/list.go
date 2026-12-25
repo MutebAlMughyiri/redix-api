@@ -79,7 +79,7 @@ func Listed(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 
 // first is where a list of projectID's entries begins: before every one of them.
 func first(projectID uuid.UUID) store.EntriesBeforeParams {
-	return store.EntriesBeforeParams{ProjectID: projectID, CreatedAt: newest, Number: math.MaxInt64}
+	return store.EntriesBeforeParams{ProjectID: projectID, Removed: ledger.Removed, CreatedAt: newest, Number: math.MaxInt64}
 }
 
 // startOf is where query's list begins: after the entry its before names, so Show more reads the next page alone (findings row 383), or first;
@@ -152,7 +152,7 @@ func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store
 		return nil, err
 	}
 	seen := f.seenAmong(caller, c.ProjectID, entries)
-	rejections, err := c.Q.RejectionsOf(c.Ctx, entriesNamed(seen))
+	rejections, err := c.Q.RejectionsOf(c.Ctx, store.RejectionsOfParams{Entries: entriesNamed(seen), RejectedBy: rejectedBy})
 	if err != nil {
 		return nil, err
 	}
@@ -166,8 +166,8 @@ func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store
 			continue
 		}
 		view := f.row(entry, caller.UserID)
-		view.ChangeRefusal, view.RemovedWith = changeRefusal(entry, caller, finished), removedWith(entry)
-		view.Removable = refusalOfRemove(entry, caller) == nil
+		view.ChangeRefusal, view.DescribeRefusal, view.RemovedWith = changeRefusal(entry, caller, finished), describeRefusal(entry, caller), removedWith(entry)
+		_, view.RemoveRefusal = removeRefusal(entry, caller)
 		for _, file := range f.files[entry.ID] {
 			view.Files = append(view.Files, File{Role: named{file.Role, roles}.Name(), Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
 		}
@@ -228,7 +228,7 @@ func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, call
 // call, the app's route and the web's Approvals (redix-api #167). The error is the database's.
 func PendingOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller) ([]Pending, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access}
-	waiting, err := c.Q.PendingEntriesOf(c.Ctx, c.ProjectID)
+	waiting, err := c.Q.PendingEntriesOf(c.Ctx, store.PendingEntriesOfParams{ProjectID: c.ProjectID, PendingApproval: ledger.PendingApproval})
 	if err != nil {
 		return nil, err
 	}

@@ -24,8 +24,8 @@ const (
 	googleFailed = "googleFailed"
 )
 
-// renew gives device a new refresh token, which it returns, keeping only its hash, valid for idle from now: the session timeout, the config
-// file's REDIX_Sessions__IdleTimeout (Device.RenewRefreshToken, NFR-09).
+// renew gives device a new refresh token, which it returns, keeping only its hash, valid for idle from now: the session timeout, the setting
+// Sessions__IdleTimeout (NFR-09, redix-api #186).
 func renew(device *store.Device, now moment.Moment, idle time.Duration) string {
 	random := make([]byte, 32)
 	_, _ = rand.Read(random)
@@ -36,14 +36,14 @@ func renew(device *store.Device, now moment.Moment, idle time.Duration) string {
 	return token
 }
 
-// hashOf is how a refresh token or a code is kept: its SHA-256 in upper-case hex (Device.HashOf).
+// hashOf is how a refresh token or a code is kept: its SHA-256 in upper-case hex.
 func hashOf(secret string) string {
 	sum := sha256.Sum256([]byte(secret))
 	return strings.ToUpper(hex.EncodeToString(sum[:]))
 }
 
 // canRefresh says whether device's refresh token still renews a session: not revoked, and unused for under the session timeout unless the
-// phone uses biometrics (Device.CanRefresh).
+// phone uses biometrics.
 func canRefresh(device store.Device, now moment.Moment) bool {
 	return !device.IsRevoked && (device.UsesBiometrics || device.RefreshExpiresAt.After(now.Time))
 }

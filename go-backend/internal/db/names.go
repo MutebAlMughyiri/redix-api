@@ -4,12 +4,13 @@
 package db
 
 import (
-	"strings"
 	"sync"
 
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 	"modernc.org/sqlite"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 )
 
 // Names is the collation every list sorted by a name uses, "ORDER BY name COLLATE names": Arabic dictionary order, where أ إ آ ا count as one
@@ -25,14 +26,12 @@ func init() {
 	}
 }
 
-// alefs folds the alef forms into one letter: Unicode's tables keep آ أ إ ا apart, while a reader looks أحمد up beside احمد.
-var alefs = strings.NewReplacer("أ", "ا", "إ", "ا", "آ", "ا")
-
-// compareNames orders by the names with their alefs folded, then by the names as written, so two that differ only there still have one order.
+// compareNames orders by the names with their alefs folded (spelling.OneAlef: Unicode's tables keep آ أ إ ا apart, while a reader looks أحمد up
+// beside احمد), then by the names as written, so two that differ only there still have one order.
 func compareNames(left, right string) int {
 	collator := collators.Get().(*collate.Collator)
 	defer collators.Put(collator)
-	if order := collator.CompareString(alefs.Replace(left), alefs.Replace(right)); order != 0 {
+	if order := collator.CompareString(spelling.OneAlef(left), spelling.OneAlef(right)); order != 0 {
 		return order
 	}
 	return collator.CompareString(left, right)

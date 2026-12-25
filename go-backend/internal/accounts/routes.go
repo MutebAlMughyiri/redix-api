@@ -30,6 +30,9 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", project+"/accounts", gate.Needs(access.SeeAccounts, s.list(EveryAccount)))
 	// Lists the active accounts an expense may be paid from, banks first.
 	router.Handle("GET", project+"/accounts/offered", gate.Needs(access.ReadProject, s.list(ForExpense)))
+	// Lists the active accounts revenue may come into, banks first, for whoever reads the project, as the web's Add entry offers them (findings
+	// row 637).
+	router.Handle("GET", project+"/accounts/offered/revenue", gate.Needs(access.ReadProject, s.list(ForRevenue)))
 	// Adds an account to the project; it holds nothing until an entry or a transfer moves money into it.
 	router.Handle("POST", project+"/accounts", gate.Changes(access.AddAccounts, s.add))
 	// Changes an account's name and who holds it; its type never changes.

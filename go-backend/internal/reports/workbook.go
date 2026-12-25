@@ -26,7 +26,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// The periodic report as a workbook laid out as the project's own statement (UC-055, FR-46, PeriodicReportWorkbook): الخلاصة with the revenue on
+// The periodic report as a workbook laid out as the project's own statement (UC-055, FR-46): الخلاصة with the revenue on
 // one side and the expenses on the other, then a sheet per item (redix-api #109) in the
 // order the summary reads them, and the hidden «القوائم» last (redix-api #129). Every line of the summary, a main category's or a sheet's
 // standing alone, points at its own sheets, and no sheet serves two lines (AC-46.10); each line's name opens its first sheet, and each sheet has

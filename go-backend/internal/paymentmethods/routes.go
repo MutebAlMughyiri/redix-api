@@ -1,9 +1,9 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package settings keeps a project's payment methods (UC-014, FR-40): added, renamed, disabled and enabled, and deleted while no expense was paid
-// with them (PaymentMethodsEndpoints, redix-api #140).
-package settings
+// Package paymentmethods keeps a project's payment methods (UC-014, FR-40): added, renamed, disabled and enabled, and deleted while no expense was paid
+// with them (redix-api #140).
+package paymentmethods
 
 import (
 	"context"
@@ -51,7 +51,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("DELETE", methods+"/{paymentMethodId:guid}", gate.Changes(access.DeletePaymentMethods, s.delete))
 }
 
-// PaymentMethod is a payment method as the app shows it (PaymentMethodView), with the accounts it pays from (redix-app #109).
+// PaymentMethod is a payment method as the app shows it, with the accounts it pays from (redix-app #109).
 type PaymentMethod struct {
 	ID         uuid.UUID   `json:"id"`
 	Name       string      `json:"name"`

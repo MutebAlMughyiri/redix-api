@@ -23,12 +23,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// refusedOver is a refusal of a recorded entry, which names the column it was refused over, "" for none (Refusal.Of with columnKey).
+// refusedOver is a refusal of a recorded entry, which names the column it was refused over, "" for none.
 func refusedOver(status int, code, column string) error {
 	return changes.RefuseOver(status, code, "columnKey", column)
 }
 
-// statusView is where an entry stands (EntryStatusView): what putting an invoice on it answers.
+// statusView is where an entry stands: what putting an invoice on it answers.
 type statusView struct {
 	ID              uuid.UUID     `json:"id"`
 	Number          int64         `json:"number"`
@@ -51,7 +51,7 @@ func Change(c changes.Change, caller access.Caller, entryID uuid.UUID, typed Req
 	return kept(c, typed, existing)
 }
 
-// refusalOfChange is why caller cannot change entry (EntryChanges.RefusalOf): entryApproved (409), since what is approved never changes (BR-11);
+// refusalOfChange is why caller cannot change entry: entryApproved (409), since what is approved never changes (BR-11);
 // notYourEntry (403) for one they may not handle; entryWaitingForDecision (409) for one waiting, unless they manage any entry.
 func refusalOfChange(entry store.Entry, caller access.Caller) (int, string) {
 	switch {
@@ -90,7 +90,7 @@ func recordedWith(kind ledger.Kind) access.Permission {
 	return access.RecordRevenue
 }
 
-// mayHandle says whether caller may act on entry at all (EntryChanges.MayHandle): they entered it, or they manage any entry once it is sent; a draft
+// mayHandle says whether caller may act on entry at all: they entered it, or they manage any entry once it is sent; a draft
 // is its author's alone until it is sent (BR-42).
 func mayHandle(entry store.Entry, caller access.Caller) bool {
 	return entry.CreatedByUserID == caller.UserID || (entry.Status != ledger.Draft && caller.Access.Holds(entry.ProjectID, access.ManageAnyEntry))
@@ -410,7 +410,7 @@ func refusalOfColumns(typed Request, columns []structure.Column) (string, string
 	return "", ""
 }
 
-// missingOf is the keys of the required columns typed gives nothing, in their order (EntryAnswers.MissingOf).
+// missingOf is the keys of the required columns typed gives nothing, in their order.
 func missingOf(typed Request, columns []structure.Column) []string {
 	var missing []string
 	for _, column := range columns {
@@ -500,8 +500,7 @@ func linksOf(c changes.Change, entryID, accountID, methodID, supplierID uuid.UUI
 	}
 }
 
-// sendOff records that entry was sent for approval and, when tellDeciders, tells whoever decides entries in its project, but the sender
-// (TellDecidersAsync).
+// sendOff records that entry was sent for approval and, when tellDeciders, tells whoever decides entries in its project, but the sender.
 func sendOff(c changes.Change, entry store.Entry, tellDeciders bool) error {
 	if err := c.Q.AddDecision(c.Ctx, store.AddDecisionParams{EntryID: entry.ID, Action: submitted, UserID: c.Actor, At: c.Now}); err != nil || !tellDeciders {
 		return err
@@ -520,7 +519,7 @@ func sendOff(c changes.Change, entry store.Entry, tellDeciders bool) error {
 	return nil
 }
 
-// tell tells userID kind about entry, which tapping it opens (NotificationsEndpoints.About); nobody is told of an entry whose table they do not see
+// tell tells userID kind about entry, which tapping it opens; nobody is told of an entry whose table they do not see
 // (#106 R11).
 func tell(c changes.Change, entry store.Entry, userID uuid.UUID, kind notifications.Kind) error {
 	hidden, err := c.Q.EntryHiddenFrom(c.Ctx, store.EntryHiddenFromParams{EntryID: entry.ID, UserID: userID, ProjectID: entry.ProjectID})

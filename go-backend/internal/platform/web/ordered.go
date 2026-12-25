@@ -53,7 +53,7 @@ func (o *Ordered) Set(key, value string) {
 	o.Values[key] = value
 }
 
-// KeptText is the object in the form it is kept and answered (Entries.ColumnValues is JSON): its keys in order, no spaces, and every character as
+// KeptText is the object in the form it is kept and answered (column_values is JSON): its keys in order, no spaces, and every character as
 // it is but a quote, a backslash and a control character - \b \f \n \r \t short, any other as \u00XX in upper case.
 func (o Ordered) KeptText() string {
 	var text strings.Builder

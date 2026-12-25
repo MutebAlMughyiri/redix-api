@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package sync answers what a phone keeps so it can work without a network (UC-030, FR-16): every list a person may see and needs to enter an
-// entry, by the address the app reads it at, so a kept copy answers that same read (SyncEndpoints; redix-api #140).
+// entry, by the address the app reads it at, so a kept copy answers that same read (redix-api #140).
 package sync
 
 import (
@@ -32,7 +32,7 @@ func Map(router *web.Router, gate *access.Gate) {
 		project := "/projects/" + web.ID(r, "projectId").String()
 		lists := map[string]json.RawMessage{}
 		for _, address := range []string{"/categories/offered?itemType=expenses", "/entry-tables", "/columns", "/suppliers", "/suppliers/search?text=",
-			"/contracts", "/accounts", "/accounts/offered", "/payment-methods", "/payment-methods/offered"} {
+			"/contracts", "/contracts/standing", "/accounts", "/accounts/offered", "/accounts/offered/revenue", "/payment-methods", "/payment-methods/offered"} {
 			answer, status := read(router, r, project+address)
 			if status == http.StatusForbidden {
 				continue

@@ -67,7 +67,7 @@ func refusalOfDetails(ctx context.Context, read *store.Queries, displayName, mob
 	return err
 }
 
-// IsAcceptableMobile says whether mobile, already trimmed, may be kept for a user or a supplier (User.IsAcceptableMobile): empty, or ASCII digits
+// IsAcceptableMobile says whether mobile, already trimmed, may be kept for a user or a supplier: empty, or ASCII digits
 // after one leading plus at most, in 20 characters.
 func IsAcceptableMobile(mobile string) bool {
 	return len(mobile) <= MobileMaxLength && acceptableMobile.MatchString(mobile)

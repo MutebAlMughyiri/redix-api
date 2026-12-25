@@ -58,7 +58,7 @@ func ApproveProject(c changes.Change) error {
 		return err
 	}
 	after := before
-	after.Status = active
+	after.Status = int64(Active)
 	return decideProject(c, history.ApproveProject, notifications.ProjectApproved, before, after, func(ctx context.Context, q *store.Queries) error {
 		return errors.Join(suppliers.AddGeneralCash(ctx, q, after.ID, c.Actor), structure.AddStartingColumns(c))
 	})
@@ -77,7 +77,7 @@ func RejectProject(c changes.Change, reason string) error {
 		return changes.Refuse(http.StatusBadRequest, refusal)
 	}
 	after := before
-	after.Status, after.RejectionReason = rejected, kept
+	after.Status, after.RejectionReason = int64(Rejected), kept
 	return decideProject(c, history.RejectProject, notifications.ProjectRejected, before, after, nothingMore)
 }
 
@@ -85,7 +85,7 @@ func RejectProject(c changes.Change, reason string) error {
 // already.
 func waitingIn(c changes.Change) (store.Project, error) {
 	project, err := changes.Found(c.Q.ProjectWithID(c.Ctx, c.ProjectID))
-	if err == nil && project.Status != pendingApproval {
+	if err == nil && Status(project.Status) != PendingApproval {
 		err = changes.Refuse(http.StatusConflict, notPending)
 	}
 	return project, err

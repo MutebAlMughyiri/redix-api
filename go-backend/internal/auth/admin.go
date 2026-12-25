@@ -17,7 +17,8 @@ import (
 )
 
 // SeedAdmin makes the first user, the admin (BR-29), when the database has no user and the settings name an email, REDIX_Admin__Email: they sign in
-// by a code sent to it, approve projects (redix-api #190 D2) and change the VAT rate (#198 D2). An email that is not one stops the server, naming the variable.
+// by a code sent to it and hold every server-wide permission, access.ServerWide: approving projects (redix-api #190 D2), changing the VAT rate
+// (#198 D2) and seeing the monitoring (#151). An email that is not one stops the server, naming the variable.
 func SeedAdmin(ctx context.Context, database db.DB, email string, now moment.Moment) error {
 	if email == "" {
 		return nil

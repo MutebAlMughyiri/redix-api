@@ -91,7 +91,7 @@ INSERT INTO permission_requests (id, project_id, user_id, gives, takes, reason, 
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: WaitingPermissionRequestOf :many
-SELECT * FROM permission_requests WHERE project_id = ? AND user_id = ? AND status = 0;
+SELECT * FROM permission_requests WHERE project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id) AND status = sqlc.arg(waiting);
 
 -- name: LatestPermissionRequestOf :many
 SELECT * FROM permission_requests WHERE project_id = ? AND user_id = ? ORDER BY asked_at DESC LIMIT 1;
@@ -102,7 +102,7 @@ DELETE FROM permission_requests WHERE id = ?;
 -- name: WaitingPermissionRequests :many
 SELECT sqlc.embed(permission_requests), users.display_name
 FROM permission_requests JOIN users ON users.id = permission_requests.user_id
-WHERE permission_requests.project_id = ? AND permission_requests.status = 0
+WHERE permission_requests.project_id = sqlc.arg(project_id) AND permission_requests.status = sqlc.arg(waiting)
 ORDER BY permission_requests.asked_at;
 
 -- name: PermissionRequestWithID :one
@@ -113,17 +113,18 @@ UPDATE permission_requests SET status = ?, rejection_reason = ? WHERE id = ?;
 
 -- name: IsJoinable :one
 -- Whether a project may be asked to join: it was approved, so it is active or finished (redix-api #202 R10).
-SELECT EXISTS (SELECT 1 FROM projects WHERE id = ? AND status IN (0, 1));
+SELECT EXISTS (SELECT 1 FROM projects WHERE projects.id = ?
+    AND projects.status IN (SELECT lk_project_status.id FROM lk_project_status WHERE lk_project_status.name IN ('Active', 'Finished')));
 
 -- name: AddJoinRequest :exec
 INSERT INTO join_requests (id, project_id, user_id, asked_at, status, rejection_reason) VALUES (?, ?, ?, ?, ?, ?);
 
 -- name: WaitingJoinRequestOf :many
-SELECT * FROM join_requests WHERE project_id = ? AND user_id = ? AND status = 0;
+SELECT * FROM join_requests WHERE project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id) AND status = sqlc.arg(waiting);
 
 -- name: JoinRequestsOf :many
 -- A person's join requests still to show them: the waiting and the rejected, newest first (redix-api #202 D4).
-SELECT * FROM join_requests WHERE user_id = ? AND status IN (0, 2) ORDER BY asked_at DESC;
+SELECT * FROM join_requests WHERE user_id = sqlc.arg(user_id) AND status IN (sqlc.arg(waiting), sqlc.arg(rejected)) ORDER BY asked_at DESC;
 
 -- name: JoinRequestWithID :one
 SELECT * FROM join_requests WHERE id = ?;
@@ -134,7 +135,7 @@ DELETE FROM join_requests WHERE id = ?;
 -- name: WaitingJoinRequests :many
 SELECT sqlc.embed(join_requests), users.display_name, users.email, users.mobile
 FROM join_requests JOIN users ON users.id = join_requests.user_id
-WHERE join_requests.project_id = ? AND join_requests.status = 0
+WHERE join_requests.project_id = sqlc.arg(project_id) AND join_requests.status = sqlc.arg(waiting)
 ORDER BY join_requests.asked_at;
 
 -- name: DecideJoinRequest :exec

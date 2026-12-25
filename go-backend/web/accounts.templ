@@ -59,7 +59,7 @@ templ accountsList(p page, shown accountsShown) {
 				for _, group := range accountGroups {
 					if len(shown.in(group)) > 0 {
 						<tbody>
-							<tr class="group"><th id={ "accounts.group." + group.name } colspan="2">{ p.words.Of(group.heading) }</th></tr>
+							<tr class="group"><th id={ "accounts.group." + group.Name() } colspan="2">{ p.words.Of(group.heading) }</th></tr>
 							for _, account := range shown.in(group) {
 								@accountRow(p, shown, account, false)
 							}
@@ -144,7 +144,7 @@ templ accountPanel(p page, shown accountsShown, account accounts.View, said said
 	}
 	<dl class="facts">
 		<dt id="account.type.label">{ p.words.Of("accounts.type") }</dt>
-		<dd id="account.type">{ p.words.Of(groupOf(account).word) }</dd>
+		<dd id="account.type">{ p.words.Of(groupOf(account).Word()) }</dd>
 		if account.CustodianName != "" {
 			<dt id="account.custodian.label">{ p.words.Of("accounts.custodian") }</dt>
 			<dd id="account.custodian">{ account.CustodianName }</dd>
@@ -196,7 +196,7 @@ templ accountForm(p page, editing accounts.View, typed accountTyped, members []s
 			<fieldset id="accounts.typeChoice" class="picks">
 				<legend id="accounts.typeHeading">{ p.words.Of("accounts.type") }</legend>
 				for _, group := range accountGroups {
-					<label id={ "accounts.type." + group.name } class="pick"><input id={ "accounts.type." + group.name + ".input" } type="radio" name="type" value={ group.name } checked?={ typed.kind == group.name }/>{ p.words.Of(group.word) }</label>
+					<label id={ "accounts.type." + group.Name() } class="pick"><input id={ "accounts.type." + group.Name() + ".input" } type="radio" name="type" value={ group.Name() } checked?={ typed.kind == group.Name() }/>{ p.words.Of(group.Word()) }</label>
 				}
 			</fieldset>
 		}

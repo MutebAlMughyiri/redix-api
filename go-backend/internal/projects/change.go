@@ -30,7 +30,7 @@ func changeProject(c changes.Change, action history.Action, decide func(projectC
 	if err != nil {
 		return err
 	}
-	if before.Status == finished {
+	if Status(before.Status) == Finished {
 		return changes.Refuse(http.StatusConflict, projectFinished)
 	}
 	unitsBefore, err := c.Q.UnitsOf(c.Ctx, c.ProjectID)

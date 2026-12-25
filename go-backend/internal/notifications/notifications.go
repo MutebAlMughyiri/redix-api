@@ -1,7 +1,7 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package notifications keeps what each person is told (NotificationsEndpoints, redix-api #140).
+// Package notifications keeps what each person is told (redix-api #140).
 package notifications
 
 import (
@@ -17,7 +17,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Kind is what happened, as the database keeps it (NotificationKind).
+// Kind is what happened, as the database keeps it.
 type Kind int64
 
 // The kinds of thing a person is told.
@@ -63,7 +63,7 @@ func Tell(ctx context.Context, q *store.Queries, userID, projectID uuid.UUID, ki
 	return err
 }
 
-// TellOfEntry tells userID kind about entryID of projectID at the moment at, which tapping it opens (NotificationsEndpoints.About). Who may be told
+// TellOfEntry tells userID kind about entryID of projectID at the moment at, which tapping it opens. Who may be told
 // of an entry is its own rule's to say (#106 R11).
 func TellOfEntry(ctx context.Context, q *store.Queries, userID, projectID, entryID uuid.UUID, kind Kind, at moment.Moment) error {
 	id, err := told(ctx, q, userID, projectID, kind, at)
@@ -102,6 +102,10 @@ var kinds = web.Enum{"entrySubmitted", "entryApproved", "entryRejected", "projec
 // Name is the kind's name, as the API writes it and the app's words key it: notifications.entrySubmitted.
 func (k Kind) Name() string { return kinds[k] }
 
+// IsAboutProject says whether the notification is about its project itself, approved or rejected, which opens the project list on the app and
+// the web alike rather than a screen of the project (redix-app's NotificationRow.isAboutProject).
+func (k Kind) IsAboutProject() bool { return k == ProjectApproved || k == ProjectRejected }
+
 // Kinds is every kind, in the order the database numbers them: what a person chooses to have emailed (redix-api #124 R4).
 func Kinds() []Kind {
 	all := make([]Kind, len(kinds))
@@ -124,6 +128,25 @@ func (k Kind) EmailsByDefault() bool { return k == AddedToProject }
 // ByTelegram says whether k also goes to its person's linked Telegram chat: the welcome alone, which the owner asked for by name (redix-api #219
 // R2, R3).
 func (k Kind) ByTelegram() bool { return k == AddedToProject }
+
+// TelegramWord is the key of k's Telegram text, which names its project: notifications.addedToProjectTelegram (redix-api #219 R2, #225 row 619).
+func (k Kind) TelegramWord() string { return "notifications." + k.Name() + "Telegram" }
+
+// IsWelcome says whether k is the welcome, emailed by its own template with the server's links and the stores' badges (redix-api #219 R10, R12).
+func (k Kind) IsWelcome() bool { return k == AddedToProject }
+
+// MailsUnproven says whether k is emailed to an address no code or Google ever reached: the welcome alone, which comes before the person's first
+// sign-in (redix-api #124 R10).
+func (k Kind) MailsUnproven() bool { return k == AddedToProject }
+
+// ProjectNameOf is name, its project's, as a notification of k shows it on every door: "" for a rejected request to join, the person never let in
+// (redix-api #202 G6, #225 row 618).
+func (k Kind) ProjectNameOf(name string) string {
+	if k == JoinRequestRejected {
+		return ""
+	}
+	return name
+}
 
 // MarshalJSON writes the kind by its name.
 func (k Kind) MarshalJSON() ([]byte, error) { return kinds.Write(int64(k)) }
@@ -164,7 +187,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB) {
 	}))
 }
 
-// listed is how many notifications a person is shown, the latest (NotificationsEndpoints.List, #97 row 17).
+// listed is how many notifications a person is shown, the latest (#97 row 17).
 const listed = 100
 
 // ListOf is what userID was told, the latest listed, newest first, about projects they still have, as GET /notifications answers it: the rule
@@ -176,7 +199,9 @@ func ListOf(ctx context.Context, read *store.Queries, userID uuid.UUID) ([]View,
 	}
 	var views []View
 	for _, row := range rows {
-		views = append(views, View{ID: row.ID, Kind: Kind(row.Kind), ProjectID: row.ProjectID, ProjectName: row.ProjectName, EntryID: row.EntryID, At: row.At, IsRead: row.IsRead})
+		kind := Kind(row.Kind)
+		views = append(views, View{ID: row.ID, Kind: kind, ProjectID: row.ProjectID, ProjectName: kind.ProjectNameOf(row.ProjectName), EntryID: row.EntryID, At: row.At,
+			IsRead: row.IsRead})
 	}
 	return views, nil
 }

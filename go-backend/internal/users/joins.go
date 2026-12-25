@@ -135,7 +135,7 @@ func AskToJoin(c changes.Change, typed string) (JoinRequestView, error) {
 
 // withdrawWaitingJoin removes userID's join request waiting in the change's project, if any (R12).
 func withdrawWaitingJoin(c changes.Change, userID uuid.UUID) error {
-	rows, err := c.Q.WaitingJoinRequestOf(c.Ctx, store.WaitingJoinRequestOfParams{ProjectID: c.ProjectID, UserID: userID})
+	rows, err := c.Q.WaitingJoinRequestOf(c.Ctx, store.WaitingJoinRequestOfParams{ProjectID: c.ProjectID, UserID: userID, Waiting: int64(waiting)})
 	for _, row := range rows {
 		if err == nil {
 			err = removeJoin(c, row)
@@ -161,7 +161,7 @@ func (u Routes) myJoinRequests(w http.ResponseWriter, r *http.Request, caller ac
 // JoinRequestsOf is userID's join requests waiting or rejected, newest first, as myJoinRequests answers them: the rule both doors call, the app's
 // project list and the web's project menu. An approved one is gone into its project (G5). The error is the database's.
 func JoinRequestsOf(ctx context.Context, q *store.Queries, userID uuid.UUID) ([]JoinRequestView, error) {
-	rows, err := q.JoinRequestsOf(ctx, userID)
+	rows, err := q.JoinRequestsOf(ctx, store.JoinRequestsOfParams{UserID: userID, Waiting: int64(waiting), Rejected: int64(rejected)})
 	var views []JoinRequestView
 	for _, row := range rows {
 		views = append(views, viewOfJoin(row))
@@ -200,7 +200,7 @@ func (u Routes) waitingJoins(w http.ResponseWriter, r *http.Request, _ access.Ca
 // WaitingJoinsOf is every join request waiting in projectID, oldest first, each with who asks, as waitingJoins answers them: the rule both doors
 // call, the app's Join requests and the web's. The error is the database's.
 func WaitingJoinsOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]JoinerView, error) {
-	rows, err := q.WaitingJoinRequests(ctx, projectID)
+	rows, err := q.WaitingJoinRequests(ctx, store.WaitingJoinRequestsParams{ProjectID: projectID, Waiting: int64(waiting)})
 	var views []JoinerView
 	for _, row := range rows {
 		views = append(views, JoinerView{ID: row.JoinRequest.ID, UserID: row.JoinRequest.UserID, DisplayName: row.DisplayName, Email: row.Email,

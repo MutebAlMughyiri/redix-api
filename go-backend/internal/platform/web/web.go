@@ -124,7 +124,7 @@ func Int(r *http.Request, name string) int64 {
 	return number
 }
 
-// JSON answers status with value as JSON, as Results.Ok and Results.Json wrote it.
+// JSON answers status with value as JSON.
 func JSON(w http.ResponseWriter, r *http.Request, status int, value any) {
 	body, err := encode.JSON(value)
 	if err != nil {

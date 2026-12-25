@@ -1,7 +1,7 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package spelling is what a search treats alike in Arabic (ArabicSpelling, FR-43): أ إ آ with ا, ة with ه, ى with ي, ؤ with و, ئ with ي, and no
+// Package spelling is what a search treats alike in Arabic (FR-43): أ إ آ with ا, ة with ه, ى with ي, ؤ with و, ئ with ي, and no
 // tashkeel. A table keeps a normalized copy of what is searched beside it, filled when it is saved, and a search normalizes what was typed the
 // same way.
 package spelling
@@ -33,8 +33,19 @@ func Normalize(text string) string {
 	}, text)
 }
 
+// OneAlef is text with its alef forms as one letter, as Normalize writes them, and nothing else changed: how a list orders names alike (db.Names),
+// from the same table a search reads.
+func OneAlef(text string) string {
+	return strings.Map(func(letter rune) rune {
+		if one := letters[letter]; one == 'ا' {
+			return one
+		}
+		return letter
+	}, text)
+}
+
 // Holds says whether typed, read as this rule reads it and in any case, is in one of words, or in amount written plain (1234.5) or grouped
-// (1,234.50); true when nothing was typed. An amount of 0 is no amount, so it is never matched (ArabicSpelling.Holds, redix-app #104): the one way a
+// (1,234.50); true when nothing was typed. An amount of 0 is no amount, so it is never matched (redix-app #104): the one way a
 // list searched on the API matches what was typed.
 func Holds(typed string, amount fixed.Number, words ...string) bool {
 	if amount != 0 {

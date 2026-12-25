@@ -111,7 +111,7 @@ func (c Column) Choice(value string) Choice {
 	return c.Choices[at]
 }
 
-// ValueMaxLength is the longest value an entry may give a column (Column.ValueMaxLength): the API's check, and the number the web's field holds
+// ValueMaxLength is the longest value an entry may give a column: the API's check, and the number the web's field holds
 // the browser to and the app reads (redix-api #107 R8).
 const ValueMaxLength = 1000
 

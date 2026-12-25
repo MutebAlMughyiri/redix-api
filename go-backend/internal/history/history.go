@@ -77,8 +77,8 @@ func Write(ctx context.Context, q *store.Queries, at moment.Moment, userID uuid.
 	})
 }
 
-// Changed keeps of before and after only the values that differ, as HistoryRecord kept only the properties a save modified. A new record passes
-// its values as After alone, and a removed one as Before alone, as HistoryRecord wrote them.
+// Changed keeps of before and after only the values that differ, the properties a save modified. A new record passes its values as After
+// alone, and a removed one as Before alone.
 func Changed(before, after map[string]any) (map[string]any, map[string]any) {
 	was, is := map[string]any{}, map[string]any{}
 	for name, value := range after {

@@ -39,7 +39,7 @@ templ projectInfoPage(p page, said said) {
 		</div>
 		<div class="info-row">
 			<small id="projectInfo.details" class="hint">{ startLine(p) }</small>
-			<span id="projectInfo.status" class={ "state", p.project.Status }>{ p.words.Of(statusWord(p.project.Status)) }</span>
+			<span id="projectInfo.status" class={ "state", p.project.Status.Name() }>{ p.words.Of(statusWord(p.project.Status)) }</span>
 		</div>
 		<div class="info-row">
 			<small id="projectInfo.timeZone" class="hint">{ p.words.Of("projects.timeZone") + ": " + zoneWord(p, p.project.TimeZone) + " (" + utcOffset(p.project.UTCOffset) + ")" }</small>

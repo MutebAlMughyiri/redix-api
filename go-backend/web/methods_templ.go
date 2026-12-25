@@ -21,7 +21,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 )
 
 // methodsList is Payment methods as the app's screen shows them (AC-40.1): New payment method, gray in a finished project; then each method,
@@ -344,7 +344,7 @@ func methodsList(p page, shown methodsShown) templ.Component {
 
 // methodPanel is a payment method in the details panel: the accounts it pays from, that it is disabled, why its change was refused; Rename,
 // Disable or Enable, and Delete asked first as the app's swipe asks it, each gray with its reason without its own permission (redix-api #208 R1).
-func methodPanel(p page, shown methodsShown, method settings.PaymentMethod, said said) templ.Component {
+func methodPanel(p page, shown methodsShown, method paymentmethods.PaymentMethod, said said) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -727,7 +727,7 @@ func methodPanel(p page, shown methodsShown, method settings.PaymentMethod, said
 
 // methodForm is New payment method or Rename in the details panel, as the app's dialog asks it: the name, then the active accounts it pays from,
 // each ticked as the method pays from it, every one for a new method; why it could not be kept.
-func methodForm(p page, shown methodsShown, method settings.PaymentMethod, name, refusal string) templ.Component {
+func methodForm(p page, shown methodsShown, method paymentmethods.PaymentMethod, name, refusal string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {

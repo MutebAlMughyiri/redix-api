@@ -16,19 +16,19 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 )
 
 // methodsShown is Payment methods as the app's screen shows them (AC-40.1): every method in order, with the accounts it pays from, and the
 // project's accounts to tick.
 type methodsShown struct {
-	all      []settings.PaymentMethod
+	all      []paymentmethods.PaymentMethod
 	accounts []accounts.View
 }
 
 // methodOf is the method with methodID.
-func (s methodsShown) methodOf(methodID uuid.UUID) (settings.PaymentMethod, bool) {
-	return found(s.all, methodID, func(method settings.PaymentMethod) uuid.UUID { return method.ID })
+func (s methodsShown) methodOf(methodID uuid.UUID) (paymentmethods.PaymentMethod, bool) {
+	return found(s.all, methodID, func(method paymentmethods.PaymentMethod) uuid.UUID { return method.ID })
 }
 
 // activeAccounts are the accounts a method's dialog ticks: the active ones, as the app's AccountTicks lists them.
@@ -37,25 +37,25 @@ func (s methodsShown) activeAccounts() []accounts.View {
 }
 
 // paysFromLine is what a method's row says it pays from, as the app's row does: the accounts' names, apart by the Arabic comma.
-func (s methodsShown) paysFromLine(p page, method settings.PaymentMethod) string {
+func (s methodsShown) paysFromLine(p page, method paymentmethods.PaymentMethod) string {
 	var names []string
 	for _, account := range s.accounts {
 		if slices.Contains(method.AccountIDs, account.ID) {
 			names = append(names, account.Name)
 		}
 	}
-	return p.words.Of("paymentMethods.paysFrom") + ": " + strings.Join(names, "، ")
+	return p.words.Of("paymentMethods.paysFrom") + ": " + strings.Join(names, p.words.Of("common.listSeparator"))
 }
 
 // methodNeeds is the permission each of a payment method's actions and forms asks (redix-api #208 R3).
 var methodNeeds = map[string]access.Permission{"add": access.AddPaymentMethods, "rename": access.EditPaymentMethods,
 	"disable": access.DisablePaymentMethods, "enable": access.DisablePaymentMethods, "delete": access.DeletePaymentMethods}
 
-// methodsOf is Payment methods, read through the rules the app's routes answer (settings.MethodsOf, accounts.ListOf). The error is the
+// methodsOf is Payment methods, read through the rules the app's routes answer (paymentmethods.MethodsOf, accounts.ListOf). The error is the
 // database's.
 func (s site) methodsOf(ctx context.Context, p page) (methodsShown, error) {
 	read := s.Database.Queries()
-	methods, err := settings.MethodsOf(ctx, read, p.project.ID, false)
+	methods, err := paymentmethods.MethodsOf(ctx, read, p.project.ID, false)
 	listed, accountsErr := accounts.ListOf(ctx, read, p.project.ID, p.caller, accounts.EveryAccount)
 	return methodsShown{all: methods, accounts: listed}, errors.Join(err, accountsErr)
 }
@@ -84,7 +84,7 @@ func (s site) methodDetails(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if r.PathValue("id") == "new" {
-		every := settings.PaymentMethod{}
+		every := paymentmethods.PaymentMethod{}
 		for _, account := range shown.activeAccounts() {
 			every.AccountIDs = append(every.AccountIDs, account.ID)
 		}
@@ -144,13 +144,13 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request, p page) {
 	err = s.change(r, p, func(c changes.Change) (err error) {
 		switch action {
 		case "add":
-			methodID, err = settings.CreatePaymentMethod(c, r.PostFormValue("name"), settings.PaysFromAccounts(tickedAccounts(r)))
+			methodID, err = paymentmethods.CreatePaymentMethod(c, r.PostFormValue("name"), paymentmethods.PaysFromAccounts(tickedAccounts(r)))
 		case "rename":
-			err = settings.RenamePaymentMethod(c, methodID, r.PostFormValue("name"), settings.PaysFromAccounts(tickedAccounts(r)))
+			err = paymentmethods.RenamePaymentMethod(c, methodID, r.PostFormValue("name"), paymentmethods.PaysFromAccounts(tickedAccounts(r)))
 		case "delete":
-			err = settings.DeletePaymentMethod(c, methodID)
+			err = paymentmethods.DeletePaymentMethod(c, methodID)
 		default:
-			err = settings.ActivatePaymentMethod(c, methodID, action == "enable")
+			err = paymentmethods.ActivatePaymentMethod(c, methodID, action == "enable")
 		}
 		return err
 	})
@@ -181,7 +181,7 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request, p page) {
 }
 
 // methodFormPath is where a method's form keeps it: New payment method adds one, Rename names the one it has.
-func methodFormPath(method settings.PaymentMethod) string {
+func methodFormPath(method paymentmethods.PaymentMethod) string {
 	if method.ID == uuid.Nil {
 		return "/payment-method/new/add"
 	}

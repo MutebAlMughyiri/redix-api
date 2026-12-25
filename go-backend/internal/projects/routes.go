@@ -33,7 +33,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Boo
 	router.Handle("POST", "/projects", gate.SignedIn(p.create))
 	// Lists the projects waiting for the admin, the earliest first, each with its manager.
 	router.Handle("GET", "/projects/registered", gate.Needs(access.ApproveProjects, p.waiting))
-	// Approves a registered project, copying its structure in, and tells its managers.
+	// Approves a registered project, giving it the fixed columns and the general cash supplier, no item, and tells its managers.
 	router.Handle("POST", "/projects/{projectId:guid}/approve", gate.Needs(access.ApproveProjects, p.approve))
 	// Rejects a registered project with a reason, which its manager sees.
 	router.Handle("POST", "/projects/{projectId:guid}/reject", gate.Needs(access.ApproveProjects, p.reject))
@@ -61,8 +61,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Boo
 	router.Handle("DELETE", "/projects/default", gate.SignedIn(p.removeDefault))
 }
 
-// list is the projects the person may read, and those they started or were made inactive in, the active first, the latest start first
-// (ProjectsEndpoints.List).
+// list is the projects the person may read, and those they started or were made inactive in, the active first, the latest start first.
 func (p Routes) list(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := List(r.Context(), p.database.Queries(), p.book, p.clock.Now(), caller.UserID)
 	web.Reply(w, r, views, err)
@@ -88,7 +87,7 @@ func (p Routes) create(w http.ResponseWriter, r *http.Request, caller access.Cal
 	p.answer(w, r, http.StatusCreated, projectID, caller.UserID)
 }
 
-// waiting is the projects waiting for the admin, the earliest start first, each with its manager (RegistrationEndpoints.Waiting).
+// waiting is the projects waiting for the admin, the earliest start first, each with its manager.
 func (p Routes) waiting(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := WaitingOf(r.Context(), p.database.Queries())
 	web.Reply(w, r, views, err)

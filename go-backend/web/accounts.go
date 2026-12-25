@@ -17,19 +17,17 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 )
 
-// accountGroup is a type of account as Accounts groups them: its name, the word of one account of it, and the word of its group.
-type accountGroup struct{ name, word, heading string }
-
-// accountGroups are the types of account in the order the app groups them: banks, then cash custodies.
-var accountGroups = []accountGroup{{"bank", "accounts.typeBank", "accounts.banks"}, {"cashCustody", "accounts.typeCashCustody", "accounts.custodies"}}
-
-// groupOf is the group of account's type: a cash custody's, or the banks'.
-func groupOf(account accounts.View) accountGroup {
-	if account.Type == accounts.CashCustody {
-		return accountGroups[1]
-	}
-	return accountGroups[0]
+// accountGroup is a type of account as Accounts groups them, its name and its word the type's own, with the word of its group.
+type accountGroup struct {
+	accounts.AccountType
+	heading string
 }
+
+// accountGroups are the types of account in the order the app groups them, each at its type: banks, then cash custodies.
+var accountGroups = [...]accountGroup{accounts.Bank: {accounts.Bank, "accounts.banks"}, accounts.CashCustody: {accounts.CashCustody, "accounts.custodies"}}
+
+// groupOf is the group of account's type.
+func groupOf(account accounts.View) accountGroup { return accountGroups[account.Type] }
 
 // accountsShown is what Accounts shows: the project's accounts as the caller sees them, and the last count of their actual balances.
 type accountsShown struct {
@@ -42,7 +40,7 @@ type accountsShown struct {
 func (a accountsShown) in(group accountGroup) []accounts.View {
 	var kept []accounts.View
 	for _, account := range a.accounts {
-		if account.Type.Name() == group.name {
+		if account.Type == group.AccountType {
 			kept = append(kept, account)
 		}
 	}
@@ -61,7 +59,7 @@ func (a accountsShown) details(p page, account accounts.View) string {
 	if !account.IsActive {
 		return parts(p.words.Of("accounts.disabled"), counted)
 	}
-	return parts(p.words.Of(groupOf(account).word), account.CustodianName, counted)
+	return parts(p.words.Of(groupOf(account).Word()), account.CustodianName, counted)
 }
 
 // accountsOf is Accounts for p's caller, through the rules the app's routes answer (accounts.ListOf, accounts.LatestOf). The error is the
@@ -187,12 +185,10 @@ func accountTypedOf(r *http.Request) accountTyped {
 	return accountTyped{name: r.PostFormValue("name"), kind: r.PostFormValue("type"), custodian: custodian}
 }
 
-// accountTypeOf is the type a form names: a cash custody, or a bank, the type's zero, for any other.
+// accountTypeOf is the type a form names, read by its name as the API reads it; a bank, the type's zero, for a name no type has.
 func accountTypeOf(kind string) accounts.AccountType {
-	if kind == "cashCustody" {
-		return accounts.CashCustody
-	}
-	return 0
+	read, _ := accounts.TypeNamed(kind)
+	return read
 }
 
 // custodianOf is who holds account, none for a bank.

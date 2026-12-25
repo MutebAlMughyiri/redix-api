@@ -18,7 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 )
 
-// layout is the Typst template every report PDF is laid out by, and fonts the Arabic font it embeds (ReportFormats.FontFamily, NFR-13).
+// layout is the Typst template every report PDF is laid out by, and fonts the Arabic font it embeds (NFR-13).
 var (
 	//go:embed report.typ
 	layout []byte
@@ -71,7 +71,7 @@ type PdfCell struct {
 // Heading is a bold heading, gap points under what is above it.
 func Heading(text string, gap float64) Block { return Block{Kind: "heading", Text: text, Gap: gap} }
 
-// Line is a label and its figure already written, bold when strong (PeriodicReportFiles.Line).
+// Line is a label and its figure already written, bold when strong.
 func Line(label, figure string, strong bool) Block {
 	return Block{Kind: "line", Text: label, Figure: figure, Strong: strong}
 }
@@ -125,7 +125,7 @@ func (t Typst) Pdf(document Document) ([]byte, error) {
 // pdfNumberWidth is how wide a table's first column is on a PDF, in points: room for «رقم القيد» and an entry's number of five digits (AC-54.6).
 const pdfNumberWidth = 40
 
-// PdfPage is sheet on a PDF page, laid out as the workbook lays it (StatementPdf.Draw, findings row 130): its name, then each table with its title,
+// PdfPage is sheet on a PDF page, laid out as the workbook lays it (findings row 130): its name, then each table with its title,
 // rows and الاجمالي, قيمة العقد and المبلغ المتبقي for a contract of a value, and its percentage when the sheet calculates one; with more than one
 // table, اجمالي الكل and نسبة الكل. A PDF has no formulas, so every figure the workbook leaves to one is worked out here.
 func PdfPage(sheet Sheet) Page {
@@ -202,12 +202,10 @@ func textOf(kind CellKind, value any) string {
 	return fmt.Sprint(value)
 }
 
-// Percent is part of whole as the workbook's 0.00% writes it, rounded half away from zero; 0.00% of nothing.
+// Percent is part of whole as the workbook's 0.00% writes it, fixed.Percent's exact share to two decimals, rounded half away from zero; 0.00% of
+// nothing. The one writer of a share the web and the files print (redix-api #225 row 606).
 func Percent(part, whole fixed.Number) string {
-	if whole == 0 {
-		return "0.00%"
-	}
-	return strconv.FormatFloat(math.Round(float64(part)*10000/float64(whole))/100, 'f', 2, 64) + "%"
+	return strconv.FormatFloat(fixed.Percent(part, whole).Float(), 'f', 2, 64) + "%"
 }
 
 // numberOf is a workbook amount as the fixed number it was.

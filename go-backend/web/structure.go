@@ -46,13 +46,13 @@ func (s structureShown) lines(isRevenue bool) []structure.LineView {
 	return slices.DeleteFunc(slices.Clone(s.all), func(line structure.LineView) bool { return line.IsRevenue != isRevenue })
 }
 
-// shownLines is a side's lines as Items shows them, in the order of the periodic report: each main category with the items whose name, or its own,
-// holds the search, all of them while nothing is searched; an item standing alone while it holds it (R4, G12).
+// shownLines is a side's lines as Items shows them, in the order of the periodic report: each main category as searchGroup keeps a group, every
+// item while its own name holds the search, an empty one too, otherwise the items whose name holds it (R4, G12, redix-api #225 row 596).
 func (s structureShown) shownLines(isRevenue bool) []structure.LineView {
 	var shown []structure.LineView
 	for _, line := range s.lines(isRevenue) {
-		line.Items = slices.DeleteFunc(slices.Clone(line.Items), func(item structure.ItemView) bool { return !searchHolds(s.text, line.Name, item.Name) })
-		if len(line.Items) > 0 || (s.text == "" && !line.StandsAlone) {
+		var shows bool
+		if line.Items, shows = searchGroup(s.text, line.Name, line.Items, func(item structure.ItemView) string { return item.Name }); shows {
 			shown = append(shown, line)
 		}
 	}

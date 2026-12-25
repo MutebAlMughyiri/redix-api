@@ -14,15 +14,15 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
 	"github.com/google/uuid"
 )
 
 // A project's accounts: listing and offering them, adding, editing, handing a custody, enabling and deleting one (UC-015,
 // redix-api #148).
 
-// View is an account as the lists show it, on the phone and on the web (AccountView).
+// View is an account as the lists show it, on the phone and on the web.
 type View struct {
 	ID            uuid.UUID    `json:"id"`
 	Type          AccountType  `json:"type"`
@@ -80,7 +80,7 @@ func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 	return views, nil
 }
 
-// refusalOf is why an account named name, of its type, held by custodianID, cannot be kept in c's project (Account.RefusalOf): invalidName,
+// refusalOf is why an account named name, of its type, held by custodianID, cannot be kept in c's project: invalidName,
 // custodianRequired for a cash custody nobody holds, unknownCustodian for a custodian not in the project (400); nil when it can.
 func refusalOf(c changes.Change, name string, typeOf int64, custodianID uuid.UUID) error {
 	refusal := ""
@@ -107,8 +107,7 @@ func accountFields(row store.Account) map[string]any {
 	return map[string]any{"ProjectId": row.ProjectID, "Type": row.Type, "Name": row.Name, "IsActive": row.IsActive}
 }
 
-// custodianFields is who holds an account as History keeps it: the account, the row's key, is the line's record and not among its values, as
-// HistoryRecord.Of left the key out.
+// custodianFields is who holds an account as History keeps it: the account, the row's key, is the line's record and not among its values.
 func custodianFields(userID uuid.UUID) map[string]any { return map[string]any{"UserId": userID} }
 
 // Add adds to c's project an account named name of type typeOf, held by custodianID - none for a bank -, as add answers it (UC-015): the rule
@@ -127,7 +126,7 @@ func Add(c changes.Change, name string, typeOf AccountType, custodianID uuid.UUI
 			return uuid.Nil, err
 		}
 	}
-	if err := settings.TickOnEveryMethod(c, account.ID); err != nil {
+	if err := paymentmethods.TickOnEveryMethod(c, account.ID); err != nil {
 		return uuid.Nil, err
 	}
 	return account.ID, c.Record(history.Create, "Accounts", account.ID, nil, accountFields(account))
@@ -152,7 +151,7 @@ func Edit(c changes.Change, accountID uuid.UUID, name string, custodianID uuid.U
 	return handTo(c, before.ID, custodianID)
 }
 
-// handTo makes userID the one who holds the account, uuid.Nil nobody (Account.HandTo).
+// handTo makes userID the one who holds the account, uuid.Nil nobody.
 func handTo(c changes.Change, accountID, userID uuid.UUID) error {
 	held, err := c.Q.CustodianOf(c.Ctx, accountID)
 	switch {

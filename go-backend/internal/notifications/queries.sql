@@ -5,10 +5,9 @@
 INSERT INTO notifications (id, user_id, project_id, kind, at, is_read) VALUES (?, ?, ?, ?, ?, ?);
 
 -- name: NotificationsOf :many
--- What a person was told, newest first, only about the projects they still hold anything in, at most take (NotificationsEndpoints.List); and a
--- rejected request to join a project, which names no project, the person having never been let in (redix-api #202 G6).
-SELECT notifications.id, notifications.kind, notifications.project_id,
-    CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
+-- What a person was told, newest first, only about the projects they still hold anything in, at most take; and a
+-- rejected request to join a project, the person having never been let in, whose project's name Kind.ProjectNameOf leaves out (redix-api #202 G6).
+SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
     COALESCE(notification_entries.entry_id, '') AS entry_id, notifications.at, notifications.is_read
 FROM notifications JOIN projects ON projects.id = notifications.project_id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
@@ -35,11 +34,8 @@ ORDER BY notifications.id;
 
 -- name: EmailsAfter :many
 -- The notifications told after the one named, up to the other, oldest first, with what their person's email needs: the address, whether a code or Google ever
--- reached it, the language they last signed in with, and their choice for the kind, 2 where they never chose (redix-api #124 D7, R10). A rejected
--- request to join names no project, as the bell shows it (redix-api #202 G6).
-SELECT notifications.id AS notification_id, notifications.kind,
-    CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
-    users.email, users.language, users.email_is_proven,
+-- reached it, the language they last signed in with, and their choice for the kind, 2 where they never chose (redix-api #124 D7, R10).
+SELECT notifications.id AS notification_id, notifications.kind, projects.name AS project_name, users.email, users.language, users.email_is_proven,
     CAST(COALESCE((SELECT email_choices.by_email FROM email_choices WHERE email_choices.user_id = users.id AND email_choices.kind = notifications.kind), 2) AS INTEGER) AS chosen
 FROM notifications JOIN users ON users.id = notifications.user_id JOIN projects ON projects.id = notifications.project_id
 WHERE notifications.id > sqlc.arg(after) AND notifications.id <= sqlc.arg(up_to) AND users.email <> ''
@@ -49,8 +45,7 @@ ORDER BY notifications.id;
 -- The notifications told after the one named, up to the other, oldest first, once for each phone of their person signed in now, its device not
 -- revoked and its session not expired (redix-api #53 R11): the bell row as GET /notifications answers it, and the phone's service, token and
 -- language (D5, D6).
-SELECT notifications.id, notifications.kind, notifications.project_id,
-    CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
+SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
     COALESCE(notification_entries.entry_id, '') AS entry_id, notifications.at,
     push_tokens.service, push_tokens.token, push_tokens.language
 FROM notifications JOIN projects ON projects.id = notifications.project_id

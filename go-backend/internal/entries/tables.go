@@ -57,7 +57,7 @@ func addDetail(c changes.Change, table string, entryID uuid.UUID, values map[str
 	return c.Record(history.Create, table, entryID, nil, values)
 }
 
-// recordedView is a recorded entry, as the API kept it (RecordedEntryView): what recording it answers, and sending it again (redix-api #76 row 486).
+// recordedView is a recorded entry, as the API kept it: what recording it answers, and sending it again (redix-api #76 row 486).
 type recordedView struct {
 	ID     uuid.UUID     `json:"id"`
 	Number int64         `json:"number"`
@@ -70,7 +70,7 @@ func recordedViewOf(entry store.Entry) recordedView {
 	return recordedView{ID: entry.ID, Number: entry.Number, Status: entry.Status, Amount: entry.Amount}
 }
 
-// paymentView is a recorded contractor payment and what its contract stands at with it (ContractorPaymentView, BR-04).
+// paymentView is a recorded contractor payment and what its contract stands at with it (BR-04).
 type paymentView struct {
 	recordedView
 	Paid           fixed.Number `json:"paid"`
@@ -92,6 +92,6 @@ func (t table) answer(c changes.Change, r Request, entry store.Entry) (any, erro
 		IsOverrun: standing.IsOverrun}, nil
 }
 
-// isRevenue says whether the table is on the revenue side (EntryTable.IsRevenue): entered by whoever records revenue, into any active account, with
-// no deduction (redix-api #208 R3).
+// isRevenue says whether the table is on the revenue side: entered by whoever records revenue, into any active account (redix-api #208 R3), its
+// movement type «سحب مبلغ» taking money out (redix-api #211 D7).
 func (t table) isRevenue() bool { return structure.ItemType(t.item.Type).IsRevenue() }

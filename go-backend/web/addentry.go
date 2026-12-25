@@ -25,9 +25,9 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
@@ -42,9 +42,10 @@ type entryForm struct {
 	item      entries.OfferedItem
 	table     entries.OfferedTable
 	columns   []structure.Column
-	methods   []settings.PaymentMethod
+	methods   []paymentmethods.PaymentMethod
 	method    uuid.UUID
 	accounts  []accounts.View
+	usesAny   bool
 	suppliers []suppliers.View
 	contract  store.Contract
 	standing  contracts.Standing
@@ -151,9 +152,9 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	if err != nil {
 		return form, err
 	}
-	chosen := settings.PaymentMethod{}
+	chosen := paymentmethods.PaymentMethod{}
 	if form.asks(structure.PaymentMethod) {
-		if form.methods, err = settings.MethodsOf(ctx, read, p.project.ID, true); err != nil {
+		if form.methods, err = paymentmethods.MethodsOf(ctx, read, p.project.ID, true); err != nil {
 			return form, err
 		}
 		for _, method := range form.methods {
@@ -163,6 +164,7 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 		}
 		form.method = chosen.ID
 	}
+	form.usesAny = len(held) > 0
 	for _, account := range held {
 		if chosen.ID == uuid.Nil || slices.Contains(chosen.AccountIDs, account.ID) {
 			form.accounts = append(form.accounts, account)
@@ -207,17 +209,18 @@ func (s site) entryFigures(w http.ResponseWriter, r *http.Request, p page) {
 	draw(w, r, http.StatusOK, contractFigures(p, form))
 }
 
-// account is the account the form pays from: the one typed when the form still offers it; otherwise the first offered.
+// account is the account the form pays from, as the app's chosenAccountIn chooses it: the one typed while the form still offers it, the only one
+// when it offers one, and none otherwise, so a person paying from two or more always picks one (redix-api #225 row 592).
 func (f entryForm) account() uuid.UUID {
 	for _, account := range f.accounts {
 		if account.ID.String() == f.typed.Get("account") {
 			return account.ID
 		}
 	}
-	if len(f.accounts) == 0 {
-		return uuid.Nil
+	if len(f.accounts) == 1 {
+		return f.accounts[0].ID
 	}
-	return f.accounts[0].ID
+	return uuid.Nil
 }
 
 // request is what the form's typed values ask the API to record as entryID, as the app's screen sends it (AddEntryScreen._body): its table, and
@@ -255,15 +258,16 @@ func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 	return request
 }
 
-// whatIsWrong is the word of what stops the form being saved before it reaches the API, as the app's screen checks it (_whatIsWrong): an amount
-// that is no number, or no account offered; "" when nothing does.
+// whatIsWrong is the word of what stops the form being saved that the API does not refuse itself, as the app's screen checks it (_whatIsWrong):
+// an amount that is no number, or a payment method paying from none of the accounts the person may use, while they may use one (R8, redix-api
+// #225 row 591); "" when nothing does. Every other check is the API's, in its order, and the browser's, as each required field says.
 func (f entryForm) whatIsWrong() string {
 	if typed := strings.TrimSpace(f.typed.Get("amount")); typed != "" {
 		if _, isNumber := typedIn(typed); !isNumber {
 			return "expenses.invalidAmount"
 		}
 	}
-	if len(f.accounts) == 0 {
+	if f.usesAny && len(f.accounts) == 0 {
 		return "expenses.accountNotOffered"
 	}
 	return ""
@@ -470,7 +474,7 @@ func (f entryForm) quickAddVatNumber() string {
 // quickAddSupplier adds the supplier Quick add names through suppliers.Add, the rule the app's picker runs - waiting for approval unless the
 // caller approves suppliers -, and picks it: Add entry, or Change, drawn again with what was typed and the supplier chosen. Refused, Quick add
 // says why in the app's words (UC-019). 403 without AddSupplier
-// or in a finished project, as the app hides the button there (AC-04.1).
+// or in a finished project, where the app grays the button (AC-04.1, redix-api #208).
 func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.inProject() || parsedForm(r) != nil {
 		http.NotFound(w, r)

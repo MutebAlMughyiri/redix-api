@@ -27,7 +27,7 @@ type Caller struct {
 // Handler answers a request from a known caller.
 type Handler func(w http.ResponseWriter, r *http.Request, caller Caller)
 
-// Gate decides whether a request may reach its handler, as JwtBearer, SessionPolicies and PermissionHandler did: 401 when no open session sends it,
+// Gate decides whether a request may reach its handler: 401 when no open session sends it,
 // 403 when the session may not do this. A route open to anyone is mapped without it.
 type Gate struct {
 	tokens credentials.Tokens
@@ -71,7 +71,7 @@ func (g *Gate) Holding(permission Permission, next Handler) Handler {
 }
 
 // Changes lets through a signed-in caller who holds permission in the route's {projectId}, as Needs does, unless the project is finished: a finished
-// project is read-only, and every change to it answers projectFinished (409, AC-04.1, ProjectChanges).
+// project is read-only, and every change to it answers projectFinished (409, AC-04.1).
 func (g *Gate) Changes(permission Permission, next Handler) http.HandlerFunc {
 	return g.Needs(permission, func(w http.ResponseWriter, r *http.Request, caller Caller) {
 		projectID, _ := uuid.Parse(r.PathValue("projectId"))

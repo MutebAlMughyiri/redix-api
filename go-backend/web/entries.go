@@ -18,12 +18,11 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 )
 
-// entryKinds and entryStatuses are the kinds and statuses the list's filters offer, by the names the API knows them, with their words, as the
-// app's chips name them (redix-app #104); a kind's word is also how an account's history names an entry of it.
+// entryKinds and entryStatuses are the kinds and statuses the list's filters offer, each by ledger's own name for it, the kinds with their words,
+// as the app's chips name them (redix-app #104); a kind's word is also how an account's history names an entry of it.
 var (
-	entryKinds = [...]struct{ name, word string }{ledger.Purchase: {"purchase", "entries.purchases"},
-		ledger.ContractorPayment: {"contractorPayment", "entries.contractorPayments"}, ledger.Revenue: {"revenue", "categories.sideRevenue"}}
-	entryStatuses = []string{"pendingApproval", "approved", "rejected", "draft"}
+	entryKinds    = [...]string{ledger.Purchase: "entries.purchases", ledger.ContractorPayment: "entries.contractorPayments", ledger.Revenue: "categories.sideRevenue"}
+	entryStatuses = []ledger.Status{ledger.PendingApproval, ledger.Approved, ledger.Rejected, ledger.Draft}
 )
 
 // entriesTab is the project's entries as the app lists them (UC-028, redix-api #166): searched and filtered by the query, as the app's list asks
@@ -82,9 +81,10 @@ func (s site) entriesCount(w http.ResponseWriter, r *http.Request, p page) {
 // kindFilter is Entries' kind filter as the approved design draws it (redix-api #183): the kinds, each chosen when query holds it.
 func kindFilter(p page, query url.Values) filter {
 	kinds := filter{id: "entries.kindChoice", label: "entries.kind", several: true}
-	for _, kind := range entryKinds {
-		kinds.choices = append(kinds.choices, filterChoice{id: "entries.kind." + kind.name, name: "kinds", value: kind.name, word: p.words.Of(kind.word),
-			chosen: slices.Contains(query["kinds"], kind.name)})
+	for kind, word := range entryKinds {
+		name := ledger.Kind(kind).Name()
+		kinds.choices = append(kinds.choices, filterChoice{id: "entries.kind." + name, name: "kinds", value: name, word: p.words.Of(word),
+			chosen: slices.Contains(query["kinds"], name)})
 	}
 	return kinds
 }
@@ -93,8 +93,9 @@ func kindFilter(p page, query url.Values) filter {
 func statusFilter(p page, query url.Values) filter {
 	statuses := filter{id: "entries.statusChoice", label: "entries.status", several: true}
 	for _, status := range entryStatuses {
-		statuses.choices = append(statuses.choices, filterChoice{id: "entries.status." + status, name: "statuses", value: status, word: p.words.Of("entries." + status),
-			chosen: slices.Contains(query["statuses"], status)})
+		name := status.Name()
+		statuses.choices = append(statuses.choices, filterChoice{id: "entries.status." + name, name: "statuses", value: name, word: p.words.Of("entries." + name),
+			chosen: slices.Contains(query["statuses"], name)})
 	}
 	return statuses
 }
@@ -222,9 +223,6 @@ func refusalWord(refused changes.Refusal, action string) string {
 	}
 }
 
-// quickReasons are the reasons the app's reason sheet offers a rejection, by their words.
-var quickReasons = []string{"approvals.reasonUnclear", "approvals.reasonAmount", "approvals.reasonItem", "approvals.reasonDuplicate"}
-
 // rowID is the id of an entry's row in the list in front: Approvals' card, or the Entries' and the home's row, which an action's answer finds.
 func (p page) rowID(entryID uuid.UUID) string {
 	if p.view.Active == "approvals" {
@@ -242,20 +240,21 @@ func (p page) changeRefusal(row entries.Row) string {
 	return p.words.Of(refusalKey("expenses", row.ChangeRefusal))
 }
 
-// describeRefusal is why p's caller may not change row's description, "" while they may, as entries.Describe decides it: the project finished or
-// DescribeEntries missing, then someone else's entry without ManageAnyEntry (AC-50.2, findings row 525).
+// describeRefusal is why p's caller may not change row's description, "" while they may, as entries.Describe decides it (AC-50.2).
 func (p page) describeRefusal(row entries.Row) string {
-	if reason := p.refusal(access.DescribeEntries); reason != "" || row.IsMine {
-		return reason
-	}
-	return p.refusal(access.ManageAnyEntry)
+	return p.entryRefusal(access.DescribeEntries, row.DescribeRefusal)
 }
 
-// removeRefusal is why p's caller may not take row away, "" while they may, as entries.Remove decides it, the row says (findings row 376): the
-// project finished, without the permission its removal asks, or the entry's own rule, the one a change of it meets (redix-api #208 R1).
+// removeRefusal is why p's caller may not take row away, "" while they may, as entries.Remove decides it (findings row 376, redix-api #208 R1).
 func (p page) removeRefusal(row entries.Row) string {
-	if reason := p.refusal(row.RemovedWith); reason != "" || row.Removable {
+	return p.entryRefusal(row.RemovedWith, row.RemoveRefusal)
+}
+
+// entryRefusal is why p's caller may not act on an entry with permission: the project finished or the permission missing, then code, the
+// entry's own refusal its row carries, in the app's words (redix-api #225 row 595).
+func (p page) entryRefusal(permission access.Permission, code string) string {
+	if reason := p.refusal(permission); reason != "" || code == "" {
 		return reason
 	}
-	return p.words.Of(refusalKey("expenses", row.ChangeRefusal))
+	return p.words.Of(refusalKey("expenses", code))
 }

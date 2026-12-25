@@ -36,7 +36,7 @@ func idsOf[T any](rows []T, id func(T) uuid.UUID) []uuid.UUID {
 	return ids
 }
 
-// inOrder is the place of each of rows in ids, when ids name every one of them exactly once (ProjectStructure.PutInOrder).
+// inOrder is the place of each of rows in ids, when ids name every one of them exactly once.
 func inOrder(rows []uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int64, bool) {
 	sorted := func(list []uuid.UUID) []uuid.UUID {
 		kept := slices.Clone(list)

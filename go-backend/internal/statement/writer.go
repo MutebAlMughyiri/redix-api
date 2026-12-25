@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Sheet is what a statement sheet other than the summary holds (StatementSheet, FR-46): its tables one under another, and the label of each
+// Sheet is what a statement sheet other than the summary holds (FR-46): its tables one under another, and the label of each
 // table's percentage, "" when it calculates none.
 type Sheet struct {
 	Name         string
@@ -77,7 +77,7 @@ const (
 )
 
 // Add writes content as a sheet of the book, its name unique among the book's, and answers its name and the address of its last total as another
-// sheet's formula names it: اجمالي الكل, or its one table's الاجمالي (StatementWriter.Add). Tables go one under another with a blank row between;
+// sheet's formula names it: اجمالي الكل, or its one table's الاجمالي. Tables go one under another with a blank row between;
 // each has a title, a header and its numbered rows, then its lines: الاجمالي; قيمة العقد and المبلغ المتبقي for a contract of a value (R32); its
 // percentage when the sheet calculates one. With more than one table come اجمالي الكل and, with percentages, نسبة الكل. Every amount sits in the
 // last column; each list column's cells read their choices from the book's «القوائم»; the sheet prints its tables alone, across the page from

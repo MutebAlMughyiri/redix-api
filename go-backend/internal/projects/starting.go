@@ -18,7 +18,7 @@ import (
 
 // Starting a project: anyone signed in starts one, as its manager, and it waits for the admin (UC-004, redix-api #148, #190 R15).
 
-// Start is a project as the one starting it types it (CreateProjectRequest), on the phone or on the web.
+// Start is a project as the one starting it types it, on the phone or on the web.
 type Start struct {
 	Name        string      `json:"name"`
 	StartDate   moment.Date `json:"startDate"`
@@ -39,17 +39,17 @@ func Create(ctx context.Context, database db.DB, now time.Time, caller access.Ca
 	})
 }
 
-// started is the project request describes, with its units, or the refusal of what was typed (Project.New).
+// started is the project request describes, with its units, or the refusal of what was typed.
 func started(request Start) (store.Project, []string, string) {
 	name, description, units, refusal := newProject(request.Name, request.Description, request.Units)
 	if refusal != "" {
 		return store.Project{}, nil, refusal
 	}
-	return store.Project{ID: uuid.Must(uuid.NewV7()), Name: name, StartDate: request.StartDate, Status: pendingApproval, Description: description}, units, ""
+	return store.Project{ID: uuid.Must(uuid.NewV7()), Name: name, StartDate: request.StartDate, Status: int64(PendingApproval), Description: description}, units, ""
 }
 
 // addWithManager keeps a new project waiting for the admin, its units and its manager's permissions, recording the project as registered by its
-// manager (ProjectsEndpoints.AddWithManager). It holds no item (redix-api #193 R34); its approval gives it the fixed columns (#196 R7).
+// manager. It holds no item (redix-api #193 R34); its approval gives it the fixed columns (#196 R7).
 func addWithManager(ctx context.Context, q *store.Queries, project store.Project, units []string, managerID uuid.UUID, now moment.Moment) error {
 	err := q.AddProject(ctx, store.AddProjectParams{ID: project.ID, Name: project.Name, StartDate: project.StartDate, Status: project.Status, Description: project.Description})
 	if err != nil {
@@ -67,7 +67,7 @@ func addWithManager(ctx context.Context, q *store.Queries, project store.Project
 	return users.TickStarter(ctx, q, project.ID, managerID, now)
 }
 
-// RegisteredView is a project waiting for the admin, with who registered it (RegisteredProjectView).
+// RegisteredView is a project waiting for the admin, with who registered it.
 type RegisteredView struct {
 	ID            uuid.UUID   `json:"id"`
 	Name          string      `json:"name"`

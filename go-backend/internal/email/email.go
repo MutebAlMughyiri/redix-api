@@ -154,7 +154,7 @@ func (r Resend) Deliver(ctx context.Context, to, template string, variables map[
 
 // Folder keeps each mail as a file instead of sending it, where no Resend key is set: to whom, which template, the pictures it draws besides the
 // logo by their content ids, and each variable on its own line as NAME: value, in name order, which the test repositories read
-// (FolderEmailSender, redix-api #191 R10, #124 D9, #219).
+// (redix-api #191 R10, #124 D9, #219).
 type Folder struct {
 	Path string
 }

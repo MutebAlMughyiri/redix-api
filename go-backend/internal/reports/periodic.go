@@ -23,7 +23,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// The numbered periodic report that replaces the manual statement (UC-053, FR-29, PeriodicReportsEndpoints): issued once from what is approved,
+// The numbered periodic report that replaces the manual statement (UC-053, FR-29): issued once from what is approved,
 // and kept as issued, every figure, so nothing approved later changes it (BR-26).
 
 type reportAccount struct {
@@ -32,7 +32,7 @@ type reportAccount struct {
 	Balance fixed.Number         `json:"balance"`
 }
 
-// Snapshot is everything a periodic report shows, as it was when issued (PeriodicReportSnapshot, BRS section 6.1). It is kept as the JSON it
+// Snapshot is everything a periodic report shows, as it was when issued (BRS section 6.1). It is kept as the JSON it
 // answers with, and read back as it was written; a report kept before the Go API, its kinds written as numbers, reads the same.
 type Snapshot struct {
 	ProjectName              string               `json:"projectName"`
@@ -55,7 +55,7 @@ type Snapshot struct {
 	Revenue                  fixed.Number         `json:"revenue"`
 }
 
-// Report is a report issued (PeriodicReportRowView).
+// Report is a report issued.
 type Report struct {
 	Number   int64         `json:"number"`
 	IssuedAt moment.Moment `json:"issuedAt"`

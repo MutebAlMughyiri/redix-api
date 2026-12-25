@@ -2,8 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package entries keeps the ledger: every movement of a project's money, of any kind - a purchase, a contractor payment or
-// revenue - recorded once per id, sent for approval, decided, and read back (Entries, EntryRecording, EntryChanges, ApprovalsEndpoints;
-// redix-api #140).
+// revenue - recorded once per id, sent for approval, decided, and read back (redix-api #140).
 package entries
 
 import (
@@ -19,10 +18,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// What a file is to its entry (EntryAttachmentRole).
+// What a file is to its entry.
 var roles = web.Enum{"invoice", "receipt", "other"}
 
-// What a step of approval was (EntryDecisionAction).
+// What a step of approval was.
 const (
 	submitted int64 = iota
 	approvedBy
@@ -46,14 +45,14 @@ func (n named) Name() string {
 	return n.enum[n.value]
 }
 
-// DescriptionMaxLength is the longest description an entry keeps (Entry.DescriptionMaxLength): the API's check, and the number the web's field
+// DescriptionMaxLength is the longest description an entry keeps: the API's check, and the number the web's field
 // holds the browser to (redix-api #107 R8).
 const DescriptionMaxLength = 2000
 
-// notApproved is the approved moment of an entry not approved yet (Entry.NotApproved).
+// notApproved is the approved moment of an entry not approved yet.
 var notApproved = moment.Never
 
-// Request is an entry as Add entry sends it, whatever its table (EntryRequest, redix-api #110).
+// Request is an entry as Add entry sends it, whatever its table (redix-api #110).
 type Request struct {
 	ID      uuid.UUID    `json:"id"`
 	ItemID  uuid.UUID    `json:"itemId,omitzero"`
@@ -131,7 +130,7 @@ func (r Request) turned(column structure.Column, on bool) Request {
 	return r
 }
 
-// kept is the column values that hold something, trimmed, in the order typed (EntryRequest.ColumnValuesKept).
+// kept is the column values that hold something, trimmed, in the order typed.
 func (r Request) kept() web.Ordered {
 	values := web.Ordered{Values: map[string]string{}}
 	for _, key := range r.ColumnValues.Keys {
@@ -181,7 +180,7 @@ func (r Request) givesMoreThan(columns []structure.Column) bool {
 	return false
 }
 
-// fields is an entry as History keeps it, under the C# property names.
+// fields is an entry as History keeps it, under the names its lines have always used, such as ProjectId.
 func fields(entry store.Entry) map[string]any {
 	return map[string]any{"ProjectId": entry.ProjectID, "Number": entry.Number, "Kind": entry.Kind, "Status": entry.Status, "EntryDate": entry.EntryDate,
 		"Amount": entry.Amount, "Movement": entry.Movement, "Description": entry.Description, "ColumnValues": entry.ColumnValues,

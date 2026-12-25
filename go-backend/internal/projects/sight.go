@@ -17,7 +17,7 @@ import (
 
 // Which projects a person sees, and each as the project list shows it (UC-006, redix-api #165, #148).
 
-// Unit is one of a project's units (UnitView).
+// Unit is one of a project's units.
 type Unit struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
@@ -29,7 +29,7 @@ type View struct {
 	ID              uuid.UUID           `json:"id"`
 	Name            string              `json:"name"`
 	StartDate       moment.Date         `json:"startDate"`
-	Status          string              `json:"status"`
+	Status          Status              `json:"status"`
 	RejectionReason string              `json:"rejectionReason"`
 	Description     string              `json:"description"`
 	Location        string              `json:"location"`
@@ -46,7 +46,7 @@ type View struct {
 // MayOpen says whether the person this view is for may open the project: the admin let it in (BR-34) and they are not inactive in it (redix-api
 // #126 D2), as the app's Project.mayOpen says; the web asks it here rather than deciding it again (findings row 378).
 func (v View) MayOpen() bool {
-	return (v.Status == "active" || v.Status == "finished") && !v.IsInactive
+	return v.Status.IsApproved() && !v.IsInactive
 }
 
 // sight is what the person asking holds and is, which every view of a project reads.
@@ -106,7 +106,7 @@ func (s sight) view(project store.Project, units []store.Unit) View {
 	if s.inactive[project.ID] {
 		permissions = nil
 	}
-	return View{ID: project.ID, Name: project.Name, StartDate: project.StartDate, Status: statusNames[project.Status], RejectionReason: project.RejectionReason,
+	return View{ID: project.ID, Name: project.Name, StartDate: project.StartDate, Status: Status(project.Status), RejectionReason: project.RejectionReason,
 		Description: project.Description, Location: project.Location, Units: views, Permissions: permissions, RoleName: s.roleNames[project.ID], IsInactive: s.inactive[project.ID],
 		TimeZone: s.zoneOf(project.ID), UTCOffset: zones.OffsetMinutes(s.zoneOf(project.ID), s.now),
 		UnseenTables: s.access.UnseenIn(project.ID)}
@@ -132,8 +132,7 @@ func List(ctx context.Context, read *store.Queries, book *access.Book, now time.
 	}
 	var views []View
 	for _, project := range projects {
-		approved := project.Status == active || project.Status == finished
-		if seen.access.Holds(project.ID, access.ReadProject) || (isTheirs[project.ID] && (!approved || seen.inactive[project.ID])) {
+		if seen.access.Holds(project.ID, access.ReadProject) || (isTheirs[project.ID] && (!Status(project.Status).IsApproved() || seen.inactive[project.ID])) {
 			views = append(views, seen.view(project, unitsOf[project.ID]))
 		}
 	}

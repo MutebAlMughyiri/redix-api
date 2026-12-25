@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package documents keeps a project's documents (UC-064): the manager keeps any file under a name, in a group when he gives one, and everyone who
-// reads the project opens them through the attachment store (DocumentsEndpoints, redix-api #140).
+// reads the project opens them through the attachment store (redix-api #140).
 package documents
 
 import (
@@ -23,7 +23,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// The limits of a document (Document.NameMaxLength, GroupMaxLength): the API's checks, and the numbers the web's fields hold the browser to and
+// The limits of a document (NameMaxLength, GroupMaxLength): the API's checks, and the numbers the web's fields hold the browser to and
 // the app reads (redix-api #107 R8).
 const (
 	NameMaxLength  = 200

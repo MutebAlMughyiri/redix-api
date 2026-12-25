@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 )
 
 // notFilters are the query keys that name what a tab shows, or how much of it, never what narrows its list (#180).
@@ -38,9 +40,9 @@ func searchAddress(path string, open bool) string {
 	return path + "?search=on&opened=1"
 }
 
-// searchHolds says whether a list's search keeps a row: nothing typed keeps every row, and otherwise one of its fields holds text, whatever the
-// letters' case - as the app's ListSearch keeps it. Every list the web searches in the page asks it.
+// searchHolds says whether a list's search keeps a row: nothing typed keeps every row, and otherwise its fields hold text whichever way an Arabic
+// word is spelled, in any case and in either digits - as the app's ListSearch keeps it (FR-43, spelling.Holds). Every list the web searches in the
+// page asks it.
 func searchHolds(text string, fields ...string) bool {
-	text = strings.ToLower(text)
-	return text == "" || slices.ContainsFunc(fields, func(field string) bool { return strings.Contains(strings.ToLower(field), text) })
+	return spelling.Holds(westernDigits(text), 0, westernDigits(strings.Join(fields, " ")))
 }

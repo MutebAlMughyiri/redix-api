@@ -20,9 +20,19 @@ import (
 	"github.com/google/uuid"
 )
 
-// RoleNameMaxLength is the longest free-text role name (ProjectRoleName.MaxLength): the API's check, and the number the web's field holds the
+// RoleNameMaxLength is the longest free-text role name: the API's check, and the number the web's field holds the
 // browser to and the app reads (redix-api #107 R8).
 const RoleNameMaxLength = 50
+
+// roleNameOf is typed as a role name, trimmed, or invalidRoleName (400) past RoleNameMaxLength characters: the one check Set role name and New
+// user both make (FR-02, redix-api #225 row 624).
+func roleNameOf(typed string) (string, error) {
+	roleName := strings.TrimSpace(typed)
+	if utf8.RuneCountInString(roleName) > RoleNameMaxLength {
+		return "", changes.Refuse(http.StatusBadRequest, "invalidRoleName")
+	}
+	return roleName, nil
+}
 
 func record(c changes.Change, action history.Action, line history.Change) error {
 	return history.Write(c.Ctx, c.Q, c.Now, c.Actor, action, line)
@@ -217,8 +227,7 @@ func isTheLastManager(ctx context.Context, q *store.Queries, projectID, userID u
 }
 
 // TickStarter gives whoever starts or registers a project every permission in it but RemoveApprovedEntries and RestoreEntries, which was part
-// of it (redix-api #208 R5), SeeProjectHistory among them (UC-069 D7), each recorded as theirs (ProjectsEndpoints.AddWithManager,
-// ProjectPermission.OfWhoeverStarts). They count once the admin approves the project (BR-34).
+// of it (redix-api #208 R5), SeeProjectHistory among them (UC-069 D7), each recorded as theirs. They count once the admin approves the project (BR-34).
 func TickStarter(ctx context.Context, q *store.Queries, projectID, managerID uuid.UUID, now moment.Moment) error {
 	c := changes.Change{Ctx: ctx, Q: q, ProjectID: projectID, Actor: managerID, Now: now}
 	for _, permission := range access.All {
@@ -290,9 +299,9 @@ func NameRole(c changes.Change, userID uuid.UUID, roleName string) error {
 	if err := inProject(c, userID); err != nil {
 		return err
 	}
-	roleName = strings.TrimSpace(roleName)
-	if utf8.RuneCountInString(roleName) > RoleNameMaxLength {
-		return changes.Refuse(http.StatusBadRequest, "invalidRoleName")
+	roleName, err := roleNameOf(roleName)
+	if err != nil {
+		return err
 	}
 	return nameRole(c, userID, roleName)
 }

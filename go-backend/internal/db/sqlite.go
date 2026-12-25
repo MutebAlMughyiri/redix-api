@@ -160,7 +160,7 @@ func (db DB) inTx(ctx context.Context, change func(*sql.Tx) error) error {
 }
 
 // AfterEveryWrite runs call after each committed write, so whatever keeps a copy of the database - the access book - stays true without any
-// endpoint having to remember it (AccessChanges).
+// endpoint having to remember it.
 func (db DB) AfterEveryWrite(call func()) {
 	db.committed.mu.Lock()
 	db.committed.calls = append(db.committed.calls, call)

@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-// MaxLength is the longest name (Project.NameMaxLength): the API's check, and the number the web's name fields hold the browser to and the app
+// MaxLength is the longest name: the API's check, and the number the web's name fields hold the browser to and the app
 // reads (redix-api #107 R8).
 const MaxLength = 100
 

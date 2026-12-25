@@ -126,7 +126,7 @@ func (u Routes) changeUser(w http.ResponseWriter, r *http.Request, caller access
 	}
 }
 
-// members lists everyone active in the project, by name (ProjectUsersEndpoints.Members).
+// members lists everyone active in the project, by name.
 func (u Routes) members(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	rows, err := u.database.Queries().Members(r.Context(), web.ID(r, "projectId"))
 	if err != nil {
@@ -140,7 +140,7 @@ func (u Routes) members(w http.ResponseWriter, r *http.Request, _ access.Caller)
 	web.JSON(w, r, http.StatusOK, members)
 }
 
-// list is everyone in the project, the inactive last, by name, each with what they hold here (ProjectUsersEndpoints.List).
+// list is everyone in the project, the inactive last, by name, each with what they hold here.
 func (u Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := ListOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"))
 	web.Reply(w, r, views, err)
@@ -236,7 +236,7 @@ func inProject(c changes.Change, userID uuid.UUID) error {
 	return err
 }
 
-// answerInProject answers userID with what they hold in projectID (ViewInProjectAsync).
+// answerInProject answers userID with what they hold in projectID.
 func (u Routes) answerInProject(w http.ResponseWriter, r *http.Request, status int, projectID, userID uuid.UUID) {
 	u.answer(w, r, status, userID, func(q *store.Queries) ([]store.UserProject, error) {
 		return q.ProjectOfUser(r.Context(), store.ProjectOfUserParams{ProjectID: projectID, UserID: userID})

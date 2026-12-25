@@ -28,7 +28,7 @@ import (
 )
 
 // entriesList is the Entries tab (UC-028, redix-api #166): the app's filters as one row - search, mine, kinds, statuses, the period and a number -
-// each change asking the list again; the entries a page at a time with Show more. Add entry stands gray until it is built.
+// each change asking the list again; the entries a page at a time with Show more. Add entry opens the Add entry tab, gray with its reason while the caller may not record (redix-api #208 D16).
 func entriesList(p page, query url.Values, rows []entries.Row, more bool) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -1596,7 +1596,7 @@ func rejectForm(p page, row entries.Row) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for at, reason := range quickReasons {
+		for at, reason := range entries.QuickRejectionReasons {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "<label id=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

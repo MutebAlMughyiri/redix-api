@@ -104,6 +104,10 @@ func supplierIDOf(c changes.Change, entry store.Entry) (uuid.UUID, error) {
 	return supplierIDs[0], nil
 }
 
+// QuickRejectionReasons are the reasons a rejection offers to pick rather than type, by their words: the app's reason sheet and the web's read them
+// from here (findings row 646).
+var QuickRejectionReasons = []string{"approvals.reasonUnclear", "approvals.reasonAmount", "approvals.reasonItem", "approvals.reasonDuplicate"}
+
 // Reject rejects the entry entryID of c's project as caller, saying why, as reject answers it (AC-19.1): the rule both doors call, the app's
 // route and the web's details panel (redix-api #167). changes.NotFound for an entry caller does not see; reasonRequired (400) for no reason,
 // invalidReason (400) for one too long, one word for each (redix-api #107 R4); entryNotPending (409) for one already decided.

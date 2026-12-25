@@ -15,7 +15,7 @@ import (
 // A contract's money: what was paid and waits inside it, what remains, an overrun, and the word of how it stands (FR-31, BR-04,
 // findings row 297, redix-api #148).
 
-// Money is what the ledger holds inside a contract (ContractMoney, BR-04): what was paid, which counts only once approved (BR-10), and what waits
+// Money is what the ledger holds inside a contract (BR-04): what was paid, which counts only once approved (BR-10), and what waits
 // for approval beside it.
 type Money struct {
 	Paid, Pending fixed.Number
@@ -24,7 +24,8 @@ type Money struct {
 // MoneyOf is what the ledger holds inside each contract of the project, leaving out the entry leftOut, the one being changed; a contract with
 // nothing is not among them, and holds nothing.
 func MoneyOf(ctx context.Context, q *store.Queries, projectID, leftOut uuid.UUID) (map[uuid.UUID]Money, error) {
-	rows, err := q.ContractMoney(ctx, store.ContractMoneyParams{ProjectID: projectID, LeftOut: leftOut})
+	rows, err := q.ContractMoney(ctx, store.ContractMoneyParams{ProjectID: projectID, ContractorPayment: ledger.ContractorPayment, LeftOut: leftOut,
+		PendingApproval: ledger.PendingApproval, Approved: ledger.Approved})
 	money := map[uuid.UUID]Money{}
 	for _, row := range rows {
 		held := money[row.TableID]
@@ -43,7 +44,7 @@ func MoneyOf(ctx context.Context, q *store.Queries, projectID, leftOut uuid.UUID
 func HasNoValue(contract store.Contract) bool { return contract.Value == 0 }
 
 // Remaining is the contract's value less what was paid, below zero once overrun; nothing for a contract with no value, which has no remaining
-// (Contract.RemainingAfter, BR-04).
+// (BR-04).
 func Remaining(contract store.Contract, paid fixed.Number) fixed.Number {
 	if HasNoValue(contract) {
 		return 0
@@ -51,7 +52,7 @@ func Remaining(contract store.Contract, paid fixed.Number) fixed.Number {
 	return contract.Value - paid
 }
 
-// Overrun says whether paid goes beyond the contract's value, which shows an alert; never for a contract with no value (Contract.IsOverrunBy).
+// Overrun says whether paid goes beyond the contract's value, which shows an alert; never for a contract with no value.
 func Overrun(contract store.Contract, paid fixed.Number) bool {
 	return !HasNoValue(contract) && paid > contract.Value
 }
@@ -73,7 +74,7 @@ func standingWordKeyOf(contract store.Contract, paid fixed.Number) string {
 }
 
 // Standing is what a contract stands at with a payment counted inside it on top of what the ledger holds of it: what was paid, what waits, what
-// remains after the payment, and whether it goes beyond the value (ContractorPaymentView, BR-04).
+// remains after the payment, and whether it goes beyond the value (BR-04).
 type Standing struct {
 	Paid, Pending, RemainingAfter fixed.Number
 	IsOverrun                     bool

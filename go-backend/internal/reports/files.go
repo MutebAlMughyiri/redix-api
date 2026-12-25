@@ -20,13 +20,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// The report files besides the periodic report's (FR-33, UC-057, UC-058, ReportFilesEndpoints): an item's report and one contract's, each as a
+// The report files besides the periodic report's (FR-33, UC-057, UC-058): an item's report and one contract's, each as a
 // PDF or a workbook, for whoever holds GenerateReports; a file holds only the tables its reader sees (BR-31).
 
-// contractTitlePrefix starts the title of a contract's table of payments (Contract.TableTitlePrefix).
+// contractTitlePrefix starts the title of a contract's table of payments.
 const contractTitlePrefix = "دفعات "
 
-// sheetOf is an item's sheet (ItemReportFiles.SheetOf, FR-46): its tables in order (AC-46.8), a contract's titled as its payments, with its value and
+// sheetOf is an item's sheet (FR-46): its tables in order (AC-46.8), a contract's titled as its payments, with its value and
 // what remains under it (AC-46.2, R32). Every table prints its own columns (redix-api #129, R1), its amount column last; the item's choice says whether
 // each table's percentage is calculated (AC-46.9). A row's «المرفق» opens its entry's file by its link in fileLinks; none in a PDF.
 func sheetOf(item entries.ItemReport, fileLinks map[uuid.UUID]string) statement.Sheet {
@@ -107,7 +107,7 @@ func cellOf(column entries.ReportColumn, value string) any {
 }
 
 // workbookOf is one item's report as a workbook of the project projectName, its sheet as the periodic report's, its lists on «القوائم» (redix-api
-// #129), each «المرفق» opening its entry's file by its link in fileLinks (ItemReportFiles.Excel).
+// #129), each «المرفق» opening its entry's file by its link in fileLinks.
 func workbookOf(projectName string, item entries.ItemReport, fileLinks map[uuid.UUID]string) ([]byte, error) {
 	book := statement.NewBook(projectName, "")
 	book.Add(sheetOf(item, fileLinks))

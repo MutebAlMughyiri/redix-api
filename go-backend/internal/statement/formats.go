@@ -11,7 +11,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 )
 
-// Money is an amount as a report file prints it (ReportFormats.Money, BR-13): 1,234.56, a negative in brackets, rounded half away from zero from
+// Money is an amount as a report file prints it (BR-13): 1,234.56, a negative in brackets, rounded half away from zero from
 // the kept decimals.
 func Money(amount fixed.Number) string {
 	negative := amount < 0

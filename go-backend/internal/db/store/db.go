@@ -24,8 +24,8 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
-	if q.accountMovementsStmt, err = db.PrepareContext(ctx, accountMovements); err != nil {
-		return nil, fmt.Errorf("error preparing query AccountMovements: %w", err)
+	if q.accountEntryTotalsStmt, err = db.PrepareContext(ctx, accountEntryTotals); err != nil {
+		return nil, fmt.Errorf("error preparing query AccountEntryTotals: %w", err)
 	}
 	if q.accountOfStmt, err = db.PrepareContext(ctx, accountOf); err != nil {
 		return nil, fmt.Errorf("error preparing query AccountOf: %w", err)
@@ -702,6 +702,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.tickTableStmt, err = db.PrepareContext(ctx, tickTable); err != nil {
 		return nil, fmt.Errorf("error preparing query TickTable: %w", err)
 	}
+	if q.transferTotalsStmt, err = db.PrepareContext(ctx, transferTotals); err != nil {
+		return nil, fmt.Errorf("error preparing query TransferTotals: %w", err)
+	}
 	if q.transfersOfStmt, err = db.PrepareContext(ctx, transfersOf); err != nil {
 		return nil, fmt.Errorf("error preparing query TransfersOf: %w", err)
 	}
@@ -770,9 +773,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
-	if q.accountMovementsStmt != nil {
-		if cerr := q.accountMovementsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing accountMovementsStmt: %w", cerr)
+	if q.accountEntryTotalsStmt != nil {
+		if cerr := q.accountEntryTotalsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing accountEntryTotalsStmt: %w", cerr)
 		}
 	}
 	if q.accountOfStmt != nil {
@@ -1900,6 +1903,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing tickTableStmt: %w", cerr)
 		}
 	}
+	if q.transferTotalsStmt != nil {
+		if cerr := q.transferTotalsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing transferTotalsStmt: %w", cerr)
+		}
+	}
 	if q.transfersOfStmt != nil {
 		if cerr := q.transfersOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing transfersOfStmt: %w", cerr)
@@ -2044,7 +2052,7 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 type Queries struct {
 	db                                  DBTX
 	tx                                  *sql.Tx
-	accountMovementsStmt                *sql.Stmt
+	accountEntryTotalsStmt              *sql.Stmt
 	accountOfStmt                       *sql.Stmt
 	accountsOfStmt                      *sql.Stmt
 	accountsUsedStmt                    *sql.Stmt
@@ -2270,6 +2278,7 @@ type Queries struct {
 	takeGoogleCodeStmt                  *sql.Stmt
 	telegramAfterStmt                   *sql.Stmt
 	tickTableStmt                       *sql.Stmt
+	transferTotalsStmt                  *sql.Stmt
 	transfersOfStmt                     *sql.Stmt
 	unitsOfStmt                         *sql.Stmt
 	unlinkTelegramStmt                  *sql.Stmt
@@ -2297,7 +2306,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db:                                  tx,
 		tx:                                  tx,
-		accountMovementsStmt:                q.accountMovementsStmt,
+		accountEntryTotalsStmt:              q.accountEntryTotalsStmt,
 		accountOfStmt:                       q.accountOfStmt,
 		accountsOfStmt:                      q.accountsOfStmt,
 		accountsUsedStmt:                    q.accountsUsedStmt,
@@ -2523,6 +2532,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		takeGoogleCodeStmt:                  q.takeGoogleCodeStmt,
 		telegramAfterStmt:                   q.telegramAfterStmt,
 		tickTableStmt:                       q.tickTableStmt,
+		transferTotalsStmt:                  q.transferTotalsStmt,
 		transfersOfStmt:                     q.transfersOfStmt,
 		unitsOfStmt:                         q.unitsOfStmt,
 		unlinkTelegramStmt:                  q.unlinkTelegramStmt,

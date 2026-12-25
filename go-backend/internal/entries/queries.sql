@@ -10,7 +10,7 @@ SELECT EXISTS (SELECT 1 FROM entries WHERE id = ?);
 -- name: EntriesBefore :many
 -- The newest take of a project's entries but those removed, listed after the entry at (created_at, number), newest first: the entries list
 -- reads a batch at a time through the index on their order (#87).
-SELECT * FROM entries WHERE project_id = sqlc.arg(project_id) AND status <> 4 AND (created_at, number) < (sqlc.arg(created_at), CAST(sqlc.arg(number) AS INTEGER))
+SELECT * FROM entries WHERE project_id = sqlc.arg(project_id) AND status <> sqlc.arg(removed) AND (created_at, number) < (sqlc.arg(created_at), CAST(sqlc.arg(number) AS INTEGER))
 ORDER BY created_at DESC, number DESC LIMIT sqlc.arg(take);
 
 -- name: ApprovedEntriesByTable :many
@@ -33,7 +33,7 @@ WHERE project_id = sqlc.arg(project_id) AND status = sqlc.arg(approved) AND kind
 ORDER BY entry_date, number;
 
 -- name: PendingEntriesOf :many
-SELECT * FROM entries WHERE project_id = ? AND status = 1 ORDER BY created_at, number;
+SELECT * FROM entries WHERE project_id = sqlc.arg(project_id) AND status = sqlc.arg(pending_approval) ORDER BY created_at, number;
 
 -- name: NextEntryNumber :one
 -- The project's next entry number (FR-54, D3): its counter moves and answers in one statement, so two entries never share a number and a number
@@ -116,7 +116,7 @@ INSERT INTO entry_decisions (entry_id, action, user_id, at, reason) VALUES (?, ?
 -- through its own id; the + keeps SQLite from reading every rejection of every project for each entry instead (findings row 515: 10,000 entries
 -- among 4,000 rejections, 17 s to 7 ms).
 SELECT entry_decisions.entry_id, entry_decisions.reason FROM json_each(sqlc.arg(entries)) AS named
-CROSS JOIN entry_decisions ON entry_decisions.entry_id = named.value WHERE +entry_decisions.action = 2 ORDER BY entry_decisions.id;
+CROSS JOIN entry_decisions ON entry_decisions.entry_id = named.value WHERE +entry_decisions.action = sqlc.arg(rejected_by) ORDER BY entry_decisions.id;
 
 -- name: RemoveDecisions :exec
 DELETE FROM entry_decisions WHERE entry_id = ?;
@@ -191,7 +191,7 @@ WHERE entries.project_id = sqlc.arg(project_id) ORDER BY entry_decisions.id;
 -- The project's entries named, a JSON list of ids, but those removed (redix-api #119): those a batch of History lines is about, each read through
 -- its key, whatever the project's size (#87).
 SELECT entries.* FROM json_each(sqlc.arg(entries)) AS named CROSS JOIN entries ON entries.id = named.value
-WHERE entries.project_id = sqlc.arg(project_id) AND entries.status <> 4;
+WHERE entries.project_id = sqlc.arg(project_id) AND entries.status <> sqlc.arg(removed);
 
 -- name: ArabicWord :one
 SELECT translations.value FROM translations JOIN translation_keys ON translation_keys.id = translations.translation_key_id
@@ -200,9 +200,9 @@ WHERE translation_keys.key = ? AND translations.language = 'ar';
 -- name: RegisterNames :many
 -- The names a report's list columns choose from, each under what a column holding it holds (lk_column_holds): the project's suppliers and accounts
 -- by name, its payment methods in their order.
-SELECT 8 AS register, suppliers.name, 0 AS place FROM suppliers WHERE suppliers.project_id = sqlc.arg(project_id)
-UNION ALL SELECT 9, accounts.name, 0 FROM accounts WHERE accounts.project_id = sqlc.arg(project_id)
-UNION ALL SELECT 10, payment_methods.name, payment_methods.sort_order FROM payment_methods WHERE payment_methods.project_id = sqlc.arg(project_id)
+SELECT CAST(sqlc.arg(supplier) AS INTEGER) AS register, suppliers.name, 0 AS place FROM suppliers WHERE suppliers.project_id = sqlc.arg(project_id)
+UNION ALL SELECT CAST(sqlc.arg(account) AS INTEGER), accounts.name, 0 FROM accounts WHERE accounts.project_id = sqlc.arg(project_id)
+UNION ALL SELECT CAST(sqlc.arg(payment_method) AS INTEGER), payment_methods.name, payment_methods.sort_order FROM payment_methods WHERE payment_methods.project_id = sqlc.arg(project_id)
 ORDER BY 1, 3, 2 COLLATE names;
 
 -- name: EntryTablesOf :many

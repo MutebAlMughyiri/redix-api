@@ -5,7 +5,7 @@
 SELECT * FROM projects WHERE id = sqlc.arg(id);
 
 -- name: AllProjects :many
--- Every project, the active first, then the finished, the pending and the rejected, the latest start first (ProjectsEndpoints.List); projects of
+-- Every project, the active first, then the finished, the pending and the rejected, the latest start first; projects of
 -- one status and one start by name in Arabic dictionary order (D7), never in the order the database happens to read them.
 SELECT * FROM projects ORDER BY status, start_date DESC, name COLLATE names, id;
 
@@ -50,7 +50,7 @@ UPDATE units SET name = sqlc.arg(name) WHERE id = sqlc.arg(id);
 DELETE FROM units WHERE id = sqlc.arg(id);
 
 -- name: HasEntriesWaiting :one
-SELECT EXISTS (SELECT 1 FROM entries WHERE project_id = sqlc.arg(project_id) AND status = 1) AS waiting;
+SELECT EXISTS (SELECT 1 FROM entries WHERE project_id = sqlc.arg(project_id) AND status = sqlc.arg(pending_approval)) AS waiting;
 
 -- name: SetDefaultProject :exec
 INSERT INTO user_default_projects (user_id, project_id) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET project_id = excluded.project_id;
@@ -60,10 +60,10 @@ DELETE FROM user_default_projects WHERE user_id = sqlc.arg(user_id);
 
 -- name: PendingProjects :many
 -- The projects waiting for the admin, the earliest start first, by name (D7).
-SELECT * FROM projects WHERE status = 2 ORDER BY start_date, name COLLATE names;
+SELECT * FROM projects WHERE status = (SELECT id FROM lk_project_status WHERE name = 'PendingApproval') ORDER BY start_date, name COLLATE names;
 
 -- name: ManagersOfPending :many
 -- Who holds GrantPermissions in each project waiting for the admin, its starter (redix-api #208 D7).
 SELECT project_permissions.project_id, users.display_name, users.email, users.mobile
 FROM project_permissions JOIN users ON users.id = project_permissions.user_id JOIN projects ON projects.id = project_permissions.project_id
-WHERE project_permissions.permission = 'GrantPermissions' AND projects.status = 2 ORDER BY project_permissions.id;
+WHERE project_permissions.permission = 'GrantPermissions' AND projects.status = (SELECT id FROM lk_project_status WHERE name = 'PendingApproval') ORDER BY project_permissions.id;

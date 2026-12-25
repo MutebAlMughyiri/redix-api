@@ -212,7 +212,7 @@ func (u Routes) withdraw(w http.ResponseWriter, r *http.Request, caller access.C
 // Withdraw takes back the change's actor's waiting request in its project, as withdraw does: the rule both doors call, the app's route and the
 // web's My permissions (redix-api #173). NotFound for none waiting.
 func Withdraw(c changes.Change) error {
-	rows, err := c.Q.WaitingPermissionRequestOf(c.Ctx, store.WaitingPermissionRequestOfParams{ProjectID: c.ProjectID, UserID: c.Actor})
+	rows, err := c.Q.WaitingPermissionRequestOf(c.Ctx, store.WaitingPermissionRequestOfParams{ProjectID: c.ProjectID, UserID: c.Actor, Waiting: int64(waiting)})
 	if err != nil {
 		return err
 	}
@@ -224,7 +224,7 @@ func Withdraw(c changes.Change) error {
 
 // withdrawWaiting removes userID's request waiting in the change's project, if any.
 func withdrawWaiting(c changes.Change, userID uuid.UUID) error {
-	rows, err := c.Q.WaitingPermissionRequestOf(c.Ctx, store.WaitingPermissionRequestOfParams{ProjectID: c.ProjectID, UserID: userID})
+	rows, err := c.Q.WaitingPermissionRequestOf(c.Ctx, store.WaitingPermissionRequestOfParams{ProjectID: c.ProjectID, UserID: userID, Waiting: int64(waiting)})
 	for _, row := range rows {
 		if err == nil {
 			err = c.Q.RemovePermissionRequest(c.Ctx, row.ID)
@@ -245,7 +245,7 @@ func (u Routes) waitingRequests(w http.ResponseWriter, r *http.Request, _ access
 // WaitingRequestsOf is every request waiting in projectID, oldest first, each with who asked, as waitingRequests answers them: the rule both
 // doors call, the app's route and the web's Permission requests (redix-api #173). The error is the database's.
 func WaitingRequestsOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]RequestView, error) {
-	rows, err := q.WaitingPermissionRequests(ctx, projectID)
+	rows, err := q.WaitingPermissionRequests(ctx, store.WaitingPermissionRequestsParams{ProjectID: projectID, Waiting: int64(waiting)})
 	if err != nil {
 		return nil, err
 	}

@@ -78,7 +78,7 @@ func removeChoice(c changes.Change, columnID uuid.UUID, choice Choice) error {
 	return c.Remove("ColumnChoices", choice.ID, choiceFields(columnID, choice), func() error { return c.Q.RemoveColumnChoice(c.Ctx, choice.ID) })
 }
 
-// The rows as History keeps them, under the C# property names, an enum as its number.
+// The rows as History keeps them, under the names its lines have always used, such as ProjectId, an enum as its number.
 
 func categoryFields(row store.Category) map[string]any {
 	return map[string]any{"ProjectId": row.ProjectID, "Name": row.Name, "SortOrder": row.SortOrder, "IsActive": row.IsActive, "IsRevenue": row.IsRevenue}

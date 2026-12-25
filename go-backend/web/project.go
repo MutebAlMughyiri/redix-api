@@ -12,7 +12,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
@@ -51,7 +50,7 @@ func (p page) lacking(permission access.Permission) string {
 	if p.may(permission) {
 		return ""
 	}
-	return p.words.Of("permissions.needs") + " «" + p.words.Of("permissions."+web.Camel(string(permission))) + "»"
+	return p.words.Of("permissions.needs") + " «" + p.words.Of("permissions."+permission.Name()) + "»"
 }
 
 // refusal is why p's caller may not change what permission allows, "" while they may: the project finished, which only reads (AC-04.1), then
@@ -103,7 +102,7 @@ func gray(reason string) templ.Attributes {
 func (p page) location() *time.Location { return zones.Location(p.project.TimeZone) }
 
 // finished says whether the project p's caller works in is finished, so it only reads (AC-04.1).
-func (p page) finished() bool { return p.project.Status == "finished" }
+func (p page) finished() bool { return p.project.Status == projects.Finished }
 
 // change runs act as one change to p's project, as a route the API gates with Changes runs it: refused projectFinished in a finished project
 // (AC-04.1), as access.Gate.Changes refuses the app's, each page saying it in its own words as the app does; otherwise Writer.Run's. The one
@@ -120,11 +119,11 @@ func (s site) change(r *http.Request, p page, act func(changes.Change) error) er
 func (s site) writer() changes.Writer { return changes.Writer{Database: s.Database, Clock: s.Clock} }
 
 // statusWord is the word of a project's status, as the app's project list chips it.
-func statusWord(status string) string {
-	if status == "pendingApproval" {
+func statusWord(status projects.Status) string {
+	if status == projects.PendingApproval {
 		return "projects.pending"
 	}
-	return "projects." + status
+	return "projects." + status.Name()
 }
 
 // starProject makes the project the path names the one the person's sign-in opens straight into, or clears it when it already is, as the app's

@@ -30,7 +30,7 @@ import (
 // The history screens beside one another (redix-app #101): the accounts' and the approvals', each read from the History table by
 // its project alone (D11), newest first and a page at a time.
 
-// historyLine is a line of a history, which knows what a search finds it by (IHistoryLine).
+// historyLine is a line of a history, which knows what a search finds it by.
 type historyLine interface {
 	holds(text string) bool
 }
@@ -96,7 +96,7 @@ func page[T historyLine](size int, query url.Values, read historyLines, linesOf 
 // entriesIn is the project's entries ids name, but those removed, their own facts read into known: what a history screen reads for the entries
 // a batch of its lines is about, rather than every entry of the project (#87).
 func entriesIn(c changes.Change, known facts, ids []uuid.UUID) ([]store.Entry, error) {
-	about, err := c.Q.EntriesNamed(c.Ctx, store.EntriesNamedParams{Entries: db.IDList(ids), ProjectID: c.ProjectID})
+	about, err := c.Q.EntriesNamed(c.Ctx, store.EntriesNamedParams{Entries: db.IDList(ids), ProjectID: c.ProjectID, Removed: ledger.Removed})
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func each[T historyLine](keep func(store.History) bool, lineOf func(store.Histor
 	}
 }
 
-// What a line of the account history says was done (AccountHistoryKind).
+// What a line of the account history says was done.
 var accountKinds = web.Enum{"accountCreated", "accountChanged", "accountDisabled", "accountEnabled", "accountDeleted", "custodianChanged", "transfer",
 	"entryIn", "entryOut", "check"}
 
@@ -247,7 +247,7 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	}))
 }
 
-// What a line of the approval history says was decided (ApprovalHistoryKind).
+// What a line of the approval history says was decided.
 var approvalKinds = web.Enum{"approved", "rejected"}
 
 // ApprovalLine is a decision in the approval history, as the app's and the web's list it (redix-api #167).

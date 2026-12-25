@@ -1,8 +1,7 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-// Package reports keeps what is read of a project's figures: its summary (UC-049, FR-34) and the reports built from it (Reports; redix-api
-// #140).
+// Package reports keeps what is read of a project's figures: its summary (UC-049, FR-34) and the reports built from it (redix-api #140).
 package reports
 
 import (
@@ -16,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -42,6 +42,9 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	// Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its
 	// items'.
 	router.Handle("GET", "/projects/{projectId:guid}/summary", gate.Needs(access.SeeSummary, s.summary))
+	// Reads what waits for approval, as two figures, for whoever sees the approvals, with See summary or without it: the home's card saying so, as
+	// the web's home draws it (findings row 638).
+	router.Handle("GET", project+"/waiting", gate.Needs(access.SeeApprovals, s.waiting))
 	// Lists the periodic reports issued, newest first.
 	router.Handle("GET", reports, gate.Needs(access.SeeReports, s.periodicReports))
 	// Answers the number the next periodic report takes, and what waits for approval.
@@ -66,7 +69,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", project+"/vat-statement/xlsx", gate.Needs(access.SeeVat, gate.Holding(access.DownloadVatStatement, access.Whole(s.vatWorkbook))))
 }
 
-// Waiting is what waits for approval, as two figures (WaitingFigures, findings row 147): expenses, which lower the surplus once approved, and
+// Waiting is what waits for approval, as two figures (findings row 147): expenses, which lower the surplus once approved, and
 // revenue, which raises it.
 type Waiting struct {
 	ExpensesCount  int64        `json:"expensesCount"`
@@ -81,7 +84,7 @@ func (w Waiting) Count() int64 { return w.ExpensesCount + w.RevenueCount }
 // WaitingOf is what waits in the project now, but the entries of the tables in unseen (#106 R6); the one owner of "what waits" for the summary
 // and the periodic report.
 func WaitingOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (Waiting, error) {
-	rows, err := q.WaitingByKind(ctx, store.WaitingByKindParams{ProjectID: projectID, Unseen: unseen})
+	rows, err := q.WaitingByKind(ctx, store.WaitingByKindParams{ProjectID: projectID, PendingApproval: ledger.PendingApproval, Unseen: unseen})
 	var waiting Waiting
 	for _, row := range rows {
 		amount := fixed.Number(row.Total)
@@ -99,7 +102,7 @@ func WaitingOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unsee
 // ItemTotals is what each item of the project came to (ItemTotals, BR-02, BR-05), but the entries of the tables in unseen (#106 R6); an item with
 // nothing is not among them, and comes to nothing.
 func ItemTotals(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (map[uuid.UUID]ItemTotal, error) {
-	rows, err := q.ItemTotalsOf(ctx, store.ItemTotalsOfParams{ProjectID: projectID, Unseen: unseen})
+	rows, err := q.ItemTotalsOf(ctx, store.ItemTotalsOfParams{ProjectID: projectID, Approved: ledger.Approved, Unseen: unseen})
 	totals := map[uuid.UUID]ItemTotal{}
 	for _, row := range rows {
 		totals[row.ItemID] = ItemTotal{Total: fixed.Number(row.Total), EntryCount: int(row.Entries), TableCount: int(row.Tables)}
@@ -179,6 +182,13 @@ func (s Routes) summary(w http.ResponseWriter, r *http.Request, caller access.Ca
 	projectID := web.ID(r, "projectId")
 	summary, err := SummaryOf(r.Context(), s.database.Queries(), projectID, caller.Access)
 	web.Reply(w, r, summary, err)
+}
+
+// waiting is what waits in the project for approval, as caller sees it: without the entries of the tables hidden from them (#106 R6).
+func (s Routes) waiting(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	projectID := web.ID(r, "projectId")
+	waiting, err := WaitingOf(r.Context(), s.database.Queries(), projectID, caller.Access.Unseen(projectID))
+	web.Reply(w, r, waiting, err)
 }
 
 // SummaryOf is the project's summary as held sees it: without the entries of the tables hidden from them (#106 R6), and each side's categories

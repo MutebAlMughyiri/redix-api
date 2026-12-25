@@ -12,9 +12,9 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/settings"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
@@ -68,7 +68,7 @@ func exportedOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (
 	columns, columnsErr := structure.ProjectColumnsOf(ctx, read, projectID)
 	lines, linesErr := structure.ListOf(ctx, read, projectID)
 	accountRows, accountsErr := read.AccountsOf(ctx, projectID)
-	methods, methodsErr := settings.MethodsOf(ctx, read, projectID, false)
+	methods, methodsErr := paymentmethods.MethodsOf(ctx, read, projectID, false)
 	supplierRows, suppliersErr := read.SuppliersOf(ctx, store.SuppliersOfParams{ProjectID: projectID})
 	if err := errors.Join(projectErr, columnsErr, linesErr, accountsErr, methodsErr, suppliersErr); err != nil {
 		return file{}, err

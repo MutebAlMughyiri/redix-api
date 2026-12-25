@@ -2,7 +2,7 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package attachments keeps a project's files and serves them only to people with access to that project (UC-021, FR-09). Each file lives outside
-// the database, under the attachments folder, and is never deleted (NFR-11) (AttachmentsEndpoints, Attachment; redix-api #140).
+// the database, under the attachments folder, and is never deleted (NFR-11) (Attachment; redix-api #140).
 package attachments
 
 import (
@@ -141,7 +141,7 @@ func ByLink(database db.DB, folder string, links Links) http.HandlerFunc {
 	return Routes{database: database, folder: folder, links: links}.readByLink
 }
 
-// readByLink is the file a signed link opens, with no sign-in (FileLinks, the owner, 16 Nov 2026); 404 for a link expired, changed or never made.
+// readByLink is the file a signed link opens, with no sign-in (the owner, 16 Nov 2026); 404 for a link expired, changed or never made.
 func (s Routes) readByLink(w http.ResponseWriter, r *http.Request) {
 	attachment, err := s.database.Queries().AttachmentWithID(r.Context(), s.links.AttachmentOf(r.PathValue("link")))
 	s.send(w, r, attachment, err)
@@ -155,7 +155,7 @@ func (s Routes) send(w http.ResponseWriter, r *http.Request, attachment store.At
 	}
 }
 
-// view is an attachment as the app shows it (AttachmentView).
+// view is an attachment as the app shows it.
 type view struct {
 	ID          uuid.UUID `json:"id"`
 	FileName    string    `json:"fileName"`

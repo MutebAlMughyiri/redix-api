@@ -77,9 +77,10 @@ templ unitsTyped(p page, units []string, focus bool) {
 		<div class="chips">
 			for index, unit := range units {
 				<span id={ "newProject.unit." + strconv.Itoa(index) } class="chip">
-					<input type="hidden" name="unit" value={ unit }/>
+					<input id={ "newProject.unit." + strconv.Itoa(index) + ".value" } type="hidden" name="unit" value={ unit }/>
 					{ unit }
 					<button
+						id={ "newProject.unit." + strconv.Itoa(index) + ".remove" }
 						class="remove"
 						type="button"
 						aria-label={ p.words.Of("swipe.remove") }

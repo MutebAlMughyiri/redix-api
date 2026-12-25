@@ -63,7 +63,8 @@ func NewCodes(database db.DB, clock clock.Clock, sender email.Sender, mails emai
 
 // MapCodes routes POST /auth/email-code, open with no session; and POST /me/email and /me/email/confirm, for a signed-in person.
 func MapCodes(router *web.Router, gate *access.Gate, c Codes) {
-	// Mails a sign-in code to the account the login names, in the asker's language. It answers 202 whatever the login, so the answer never says
+	// Sends a sign-in code to the account the login names, in the asker's language: by Telegram to a mobile linked there where the instance has
+	// its bot, otherwise by email (redix-api #215). It answers 202 whatever the login, so the answer never says
 	// whether an account holds it.
 	router.Handle("POST", "/auth/email-code", c.askToSignIn)
 	// Sends a code to the new email address, in the language asked; the email changes only once the code confirms it.

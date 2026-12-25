@@ -58,7 +58,7 @@ func kindOf(p page, column structure.Column) string {
 	for _, choice := range column.Choices {
 		names = append(names, choice.Name)
 	}
-	return said + ": " + strings.Join(names, "، ")
+	return said + ": " + strings.Join(names, p.words.Of("common.listSeparator"))
 }
 
 // columnsOf is the project's Columns, read through the rules the app's routes answer. The error is the database's.
@@ -282,4 +282,13 @@ func (s site) reorderColumns(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	draw(w, r, http.StatusOK, columnsList(p, shown, answer.refusal))
+}
+
+// columnRemoveRefusal is why column's Remove stands gray, "" while it may be removed: a fixed column never is (BR-20, R7), then DeleteColumns or a
+// finished project.
+func columnRemoveRefusal(p page, column structure.Column) string {
+	if column.Holds.IsFixed() {
+		return p.words.Of("columns.fixedColumn")
+	}
+	return p.refusal(access.DeleteColumns)
 }

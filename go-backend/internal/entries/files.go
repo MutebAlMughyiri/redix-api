@@ -18,7 +18,7 @@ import (
 // Putting a file shared to REDIX on an entry (UC-039, BR-22, redix-app #115): any entry its person may handle, of any kind, an approved one too,
 // beside the files it has; only the file goes on, and nothing else about the entry changes (redix-api #96, D15).
 
-// attachableBy says whether caller may put a file on entry (EntryFileEndpoints.AttachableBy): one paying something - no deduction and no credit
+// attachableBy says whether caller may put a file on entry: one paying something - no deduction and no credit
 // note - not removed, and theirs to handle.
 func attachableBy(entry store.Entry, caller access.Caller) bool {
 	return entry.Amount > 0 && entry.Status != ledger.Removed && mayHandle(entry, caller)

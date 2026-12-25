@@ -18,7 +18,7 @@ import (
 )
 
 // entriesList is the Entries tab (UC-028, redix-api #166): the app's filters as one row - search, mine, kinds, statuses, the period and a number -
-// each change asking the list again; the entries a page at a time with Show more. Add entry stands gray until it is built.
+// each change asking the list again; the entries a page at a time with Show more. Add entry opens the Add entry tab, gray with its reason while the caller may not record (redix-api #208 D16).
 templ entriesList(p page, query url.Values, rows []entries.Row, more bool) {
 	<div class="view-head">
 		<h2 id="entries.title">{ p.words.Of("entries.title") }</h2>
@@ -203,7 +203,7 @@ templ rejectForm(p page, row entries.Row) {
 		<span id="reasonSheet.title">{ p.words.Of("approvals.rejectTitle") }</span>
 		<fieldset id="reasonSheet.quickReasons" class="picks">
 			<legend id="reasonSheet.quickReasonHeading">{ p.words.Of("approvals.quickReason") }</legend>
-			for at, reason := range quickReasons {
+			for at, reason := range entries.QuickRejectionReasons {
 				<label id={ "reasonSheet.quickReason." + strconv.Itoa(at) } class="pick"><input id={ "reasonSheet.quickReason." + strconv.Itoa(at) + ".input" } type="radio" name="quick" value={ p.words.Of(reason) }/>{ p.words.Of(reason) }</label>
 			}
 		</fieldset>

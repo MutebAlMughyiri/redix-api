@@ -24,7 +24,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// facts holds what a list of a project's entries shows of each, read at once (EntryFacts): the one owner of joining an entry to its names, its
+// facts holds what a list of a project's entries shows of each, read at once: the one owner of joining an entry to its names, its
 // invoice, its file and what its account holds.
 type facts struct {
 	// places is the table each entry is in, and whether outside its contract; tables and items are the project's, by their id.
@@ -61,7 +61,7 @@ func sharedFactsOf(c changes.Change) (facts, error) {
 	if err != nil {
 		return f, err
 	}
-	waiting, err := c.Q.PendingEntriesOf(c.Ctx, c.ProjectID)
+	waiting, err := c.Q.PendingEntriesOf(c.Ctx, store.PendingEntriesOfParams{ProjectID: c.ProjectID, PendingApproval: ledger.PendingApproval})
 	if err != nil {
 		return f, err
 	}
@@ -240,7 +240,7 @@ func (f facts) firstFile(entry store.Entry) store.EntryFilesOfRow {
 	return store.EntryFilesOfRow{}
 }
 
-// Row is an entry on a list (EntryRowView), the app's and the web's.
+// Row is an entry on a list, the app's and the web's.
 type Row struct {
 	ID                uuid.UUID     `json:"id"`
 	Number            int64         `json:"number"`
@@ -264,10 +264,13 @@ type Row struct {
 	// EnteredAt is the moment the entry was entered, «وقت الإدخال» in the lists and an entry's details, the app's and the web's (the owner,
 	// 24 Nov 2026, findings row 416).
 	EnteredAt moment.Moment `json:"enteredAt"`
-	// Removable says whether the caller may take the entry away as refusalOfRemove decides it (findings row 376), and RemovedWith the
-	// permission that asks (removedWith), for the web's panel to say why it is gray (redix-api #208 R1); the app's answer carries neither.
-	Removable   bool              `json:"-"`
-	RemovedWith access.Permission `json:"-"`
+	// DescribeRefusal is the code a change of the entry's description by the caller would be refused with beyond DescribeEntries and a finished
+	// project (describeRefusal); RemovedWith is the permission taking it away asks (removedWith), and RemoveRefusal the code that would be
+	// refused with beyond it (removeRefusal). Each is empty while they may; the app and the web say the permission and the project through their
+	// own refusal, then the code's word, decided here once (findings row 376, redix-api #208 R1, #225 row 595).
+	DescribeRefusal string            `json:"describeRefusal"`
+	RemovedWith     access.Permission `json:"removedWith"`
+	RemoveRefusal   string            `json:"removeRefusal"`
 	// Files are the entry's files, each by its role, its name and its attachment, for the web's panel to hand them over (redix-api #175 D3); the
 	// app's answer does not carry them.
 	Files []File `json:"-"`
@@ -288,7 +291,7 @@ func (f facts) row(entry store.Entry, userID uuid.UUID) Row {
 		AccountShortBy: f.accountShortByOf(entry)}
 }
 
-// Pending is an entry in Finance's inbox (PendingEntryView), as the app's Approvals and the web's list it (redix-api #167).
+// Pending is an entry in Finance's inbox, as the app's Approvals and the web's list it (redix-api #167).
 type Pending struct {
 	ID             uuid.UUID    `json:"id"`
 	Number         int64        `json:"number"`
@@ -320,7 +323,7 @@ func (f facts) pending(entry store.Entry) Pending {
 	return view
 }
 
-// entryView is an entry, the item and table it is in, and its files (EntryView).
+// entryView is an entry, the item and table it is in, and its files.
 type entryView struct {
 	Entry struct {
 		ID              uuid.UUID              `json:"id"`
@@ -346,7 +349,7 @@ type entryView struct {
 	Attachments       []fileView `json:"attachments"`
 }
 
-// fileView is a file an entry carries (EntryAttachmentView, redix-app #115).
+// fileView is a file an entry carries (redix-app #115).
 type fileView struct {
 	AttachmentID uuid.UUID     `json:"attachmentId"`
 	Role         named         `json:"role"`
@@ -370,7 +373,7 @@ func (f facts) view(entry store.Entry) entryView {
 	return view
 }
 
-// search is what narrows the list of entries (EntrySearch, redix-app #104): text, the caller's own, kinds, statuses, a day range and a number.
+// search is what narrows the list of entries (redix-app #104): text, the caller's own, kinds, statuses, a day range and a number.
 type search struct {
 	text           string
 	mine           bool

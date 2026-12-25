@@ -82,8 +82,8 @@ func TableColumns(c changes.Change, ticked []Ticked) ([]Ticked, error) {
 	return taken, nil
 }
 
-// LastTicked is what the last table of an item of itemType ticked - a contract's, when isContract -, the columns a new one is offered first, as a
-// new table took the set the last one was given (D25, redix-api #196 G10); the fixed ones alone before the first.
+// LastTicked is the columns a new table is offered first (D25, redix-api #196 G10): what the last contract's table ticked, when isContract, and
+// otherwise what the last other table of an item of itemType ticked; nothing before the first.
 func LastTicked(items []Item, itemType ItemType, isContract bool) []Ticked {
 	var last Table
 	for _, item := range items {

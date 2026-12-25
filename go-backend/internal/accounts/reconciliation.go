@@ -20,7 +20,7 @@ import (
 
 // Updating the actual balances: each account's counted balance against what it should hold (UC-040, redix-api #148).
 
-// Reconciliation is the accounts against the books (ReconciliationView).
+// Reconciliation is the accounts against the books.
 type Reconciliation struct {
 	At          moment.Moment    `json:"at"`
 	Surplus     fixed.Number     `json:"surplus"`
@@ -66,7 +66,7 @@ func LatestOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Recon
 	return view, errors.Join(err, movedErr)
 }
 
-// Actual is what an account really held (ActualBalanceRequest).
+// Actual is what an account really held.
 type Actual struct {
 	AccountID     uuid.UUID    `json:"accountId"`
 	ActualBalance fixed.Number `json:"actualBalance"`

@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -25,7 +24,7 @@ import (
 
 // The people of REDIX and of a project: a person as the lists show them, their details, and adding one (UC-007, UC-008, redix-api #148, #190).
 
-// ProjectView is what a person holds in one project (UserProjectView), as the app's and the web's Users read it.
+// ProjectView is what a person holds in one project, as the app's and the web's Users read it.
 type ProjectView struct {
 	ProjectID   uuid.UUID           `json:"projectId"`
 	Permissions []access.Permission `json:"permissions"`
@@ -35,7 +34,7 @@ type ProjectView struct {
 	UnseenTables []uuid.UUID `json:"unseenTables"`
 }
 
-// View is a person and what they hold in their projects (UserView), as the app's and the web's Users read them (redix-api #173).
+// View is a person and what they hold in their projects, as the app's and the web's Users read them (redix-api #173).
 type View struct {
 	ID          uuid.UUID `json:"id"`
 	DisplayName string    `json:"displayName"`
@@ -47,7 +46,7 @@ type View struct {
 	Projects   []ProjectView `json:"projects"`
 }
 
-// memberView is someone active in a project, as a picker lists them (MemberView).
+// memberView is someone active in a project, as a picker lists them.
 type memberView struct {
 	ID          uuid.UUID `json:"id"`
 	DisplayName string    `json:"displayName"`
@@ -193,10 +192,11 @@ type Ticks struct {
 // the person ticking may not give through its own action - a permission beyond those every member holds needs GrantPermissions, a table left
 // unticked TickTables, a role name NameRoles (redix-api #208 R3).
 func (t Ticks) checked(c changes.Change) (Ticks, error) {
-	t.RoleName = strings.TrimSpace(t.RoleName)
-	if utf8.RuneCountInString(t.RoleName) > RoleNameMaxLength {
-		return Ticks{}, changes.Refuse(http.StatusBadRequest, "invalidRoleName")
+	roleName, err := roleNameOf(t.RoleName)
+	if err != nil {
+		return Ticks{}, err
 	}
+	t.RoleName = roleName
 	if slices.ContainsFunc(t.Permissions, func(permission access.Permission) bool { return !permission.InAProject() }) {
 		return Ticks{}, changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}

@@ -14,41 +14,38 @@ import (
 	"github.com/google/uuid"
 )
 
-const accountMovements = `-- name: AccountMovements :many
-SELECT moved.account_id, CAST(SUM(moved.amount) AS INTEGER) AS total FROM (
-    SELECT entry_accounts.account_id, SUM(CASE entries.kind WHEN 2 THEN entries.amount ELSE -entries.amount END) AS amount
-    FROM entries JOIN entry_accounts ON entry_accounts.entry_id = entries.id WHERE entries.project_id = ?1 AND entries.status = 2
-        AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
-    GROUP BY entry_accounts.account_id
-    UNION ALL SELECT transfers.to_account_id, transfers.amount FROM transfers WHERE transfers.project_id = ?1
-    UNION ALL SELECT transfers.from_account_id, -transfers.amount FROM transfers WHERE transfers.project_id = ?1
-) AS moved GROUP BY moved.account_id
+const accountEntryTotals = `-- name: AccountEntryTotals :many
+SELECT entry_accounts.account_id, entries.kind, CAST(SUM(entries.amount) AS INTEGER) AS total
+FROM entries JOIN entry_accounts ON entry_accounts.entry_id = entries.id WHERE entries.project_id = ?1 AND entries.status = ?2
+    AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?3) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
+GROUP BY entry_accounts.account_id, entries.kind
 `
 
-type AccountMovementsParams struct {
+type AccountEntryTotalsParams struct {
 	ProjectID uuid.UUID
+	Approved  ledger.Status
 	Unseen    interface{}
 }
 
-type AccountMovementsRow struct {
+type AccountEntryTotalsRow struct {
 	AccountID uuid.UUID
+	Kind      ledger.Kind
 	Total     int64
 }
 
-// What each account of the project that anything moved holds (AccountMoney): its approved entries by their kind's sign (BR-10) - revenue brings
-// money in, the rest take it out - plus the transfers it received, less those it sent. The entries of the tables in unseen, a JSON
-// list, are left out, for someone who does not see them (#106 D6). An entry with no account moves none (redix-api #193 R8). The entries are summed per
-// account first, and a hidden table's entries are looked up from the tables hidden, so none is looked up when none is (#87).
-func (q *Queries) AccountMovements(ctx context.Context, arg AccountMovementsParams) ([]AccountMovementsRow, error) {
-	rows, err := q.query(ctx, q.accountMovementsStmt, accountMovements, arg.ProjectID, arg.Unseen)
+// What the approved entries of each account of the project came to, by kind, which ledger.Kind.Signed moves in or out (BR-10). The
+// entries of the tables in unseen, a JSON list, are left out, for someone who does not see them (#106 D6). An entry with no account moves none
+// (redix-api #193 R8). A hidden table's entries are looked up from the tables hidden, so none is looked up when none is (#87).
+func (q *Queries) AccountEntryTotals(ctx context.Context, arg AccountEntryTotalsParams) ([]AccountEntryTotalsRow, error) {
+	rows, err := q.query(ctx, q.accountEntryTotalsStmt, accountEntryTotals, arg.ProjectID, arg.Approved, arg.Unseen)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AccountMovementsRow
+	var items []AccountEntryTotalsRow
 	for rows.Next() {
-		var i AccountMovementsRow
-		if err := rows.Scan(&i.AccountID, &i.Total); err != nil {
+		var i AccountEntryTotalsRow
+		if err := rows.Scan(&i.AccountID, &i.Kind, &i.Total); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -803,7 +800,7 @@ const allProjects = `-- name: AllProjects :many
 SELECT id, name, start_date, status, rejection_reason, description, last_entry_number, location FROM projects ORDER BY status, start_date DESC, name COLLATE names, id
 `
 
-// Every project, the active first, then the finished, the pending and the rejected, the latest start first (ProjectsEndpoints.List); projects of
+// Every project, the active first, then the finished, the pending and the rejected, the latest start first; projects of
 // one status and one start by name in Arabic dictionary order (D7), never in the order the database happens to read them.
 func (q *Queries) AllProjects(ctx context.Context) ([]Project, error) {
 	rows, err := q.query(ctx, q.allProjectsStmt, allProjects)
@@ -1019,11 +1016,12 @@ func (q *Queries) ApprovedPurchasesBetween(ctx context.Context, arg ApprovedPurc
 
 const approvedTotalsByKind = `-- name: ApprovedTotalsByKind :many
 SELECT entries.kind, CAST(SUM(entries.amount) AS INTEGER) AS total FROM entries
-WHERE entries.project_id = ?1 AND entries.status = 2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value) GROUP BY entries.kind
+WHERE entries.project_id = ?1 AND entries.status = ?2 AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?3) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value) GROUP BY entries.kind
 `
 
 type ApprovedTotalsByKindParams struct {
 	ProjectID uuid.UUID
+	Approved  ledger.Status
 	Unseen    interface{}
 }
 
@@ -1034,7 +1032,7 @@ type ApprovedTotalsByKindRow struct {
 
 // What the approved entries came to by kind, but those of the tables in unseen (#106).
 func (q *Queries) ApprovedTotalsByKind(ctx context.Context, arg ApprovedTotalsByKindParams) ([]ApprovedTotalsByKindRow, error) {
-	rows, err := q.query(ctx, q.approvedTotalsByKindStmt, approvedTotalsByKind, arg.ProjectID, arg.Unseen)
+	rows, err := q.query(ctx, q.approvedTotalsByKindStmt, approvedTotalsByKind, arg.ProjectID, arg.Approved, arg.Unseen)
 	if err != nil {
 		return nil, err
 	}
@@ -1395,14 +1393,17 @@ func (q *Queries) ContractDocuments(ctx context.Context, projectID uuid.UUID) ([
 const contractMoney = `-- name: ContractMoney :many
 SELECT entry_tables.table_id, entries.status, CAST(SUM(entries.amount) AS INTEGER) AS total
 FROM entries JOIN entry_tables ON entry_tables.entry_id = entries.id
-WHERE entries.project_id = ?1 AND entries.kind = 1 AND entries.id <> ?2 AND entry_tables.is_outside_contract = 0
-    AND entries.status IN (1, 2)
+WHERE entries.project_id = ?1 AND entries.kind = ?2 AND entries.id <> ?3
+    AND entry_tables.is_outside_contract = 0 AND entries.status IN (?4, ?5)
 GROUP BY entry_tables.table_id, entries.status
 `
 
 type ContractMoneyParams struct {
-	ProjectID uuid.UUID
-	LeftOut   uuid.UUID
+	ProjectID         uuid.UUID
+	ContractorPayment ledger.Kind
+	LeftOut           uuid.UUID
+	PendingApproval   ledger.Status
+	Approved          ledger.Status
 }
 
 type ContractMoneyRow struct {
@@ -1414,7 +1415,13 @@ type ContractMoneyRow struct {
 // What the ledger holds inside each contract of the project (ContractMoney, BR-04): its approved payments and those waiting, inside the contract,
 // leaving out the entry left_out, the one being changed.
 func (q *Queries) ContractMoney(ctx context.Context, arg ContractMoneyParams) ([]ContractMoneyRow, error) {
-	rows, err := q.query(ctx, q.contractMoneyStmt, contractMoney, arg.ProjectID, arg.LeftOut)
+	rows, err := q.query(ctx, q.contractMoneyStmt, contractMoney,
+		arg.ProjectID,
+		arg.ContractorPayment,
+		arg.LeftOut,
+		arg.PendingApproval,
+		arg.Approved,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1940,9 +1947,7 @@ func (q *Queries) EmailTaken(ctx context.Context, arg EmailTakenParams) (bool, e
 }
 
 const emailsAfter = `-- name: EmailsAfter :many
-SELECT notifications.id AS notification_id, notifications.kind,
-    CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
-    users.email, users.language, users.email_is_proven,
+SELECT notifications.id AS notification_id, notifications.kind, projects.name AS project_name, users.email, users.language, users.email_is_proven,
     CAST(COALESCE((SELECT email_choices.by_email FROM email_choices WHERE email_choices.user_id = users.id AND email_choices.kind = notifications.kind), 2) AS INTEGER) AS chosen
 FROM notifications JOIN users ON users.id = notifications.user_id JOIN projects ON projects.id = notifications.project_id
 WHERE notifications.id > ?1 AND notifications.id <= ?2 AND users.email <> ''
@@ -1965,8 +1970,7 @@ type EmailsAfterRow struct {
 }
 
 // The notifications told after the one named, up to the other, oldest first, with what their person's email needs: the address, whether a code or Google ever
-// reached it, the language they last signed in with, and their choice for the kind, 2 where they never chose (redix-api #124 D7, R10). A rejected
-// request to join names no project, as the bell shows it (redix-api #202 G6).
+// reached it, the language they last signed in with, and their choice for the kind, 2 where they never chose (redix-api #124 D7, R10).
 func (q *Queries) EmailsAfter(ctx context.Context, arg EmailsAfterParams) ([]EmailsAfterRow, error) {
 	rows, err := q.query(ctx, q.emailsAfterStmt, emailsAfter, arg.After, arg.UpTo)
 	if err != nil {
@@ -1999,12 +2003,13 @@ func (q *Queries) EmailsAfter(ctx context.Context, arg EmailsAfterParams) ([]Ema
 }
 
 const entriesBefore = `-- name: EntriesBefore :many
-SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries WHERE project_id = ?1 AND status <> 4 AND (created_at, number) < (?2, CAST(?3 AS INTEGER))
-ORDER BY created_at DESC, number DESC LIMIT ?4
+SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries WHERE project_id = ?1 AND status <> ?2 AND (created_at, number) < (?3, CAST(?4 AS INTEGER))
+ORDER BY created_at DESC, number DESC LIMIT ?5
 `
 
 type EntriesBeforeParams struct {
 	ProjectID uuid.UUID
+	Removed   ledger.Status
 	CreatedAt moment.Moment
 	Number    int64
 	Take      int64
@@ -2015,6 +2020,7 @@ type EntriesBeforeParams struct {
 func (q *Queries) EntriesBefore(ctx context.Context, arg EntriesBeforeParams) ([]Entry, error) {
 	rows, err := q.query(ctx, q.entriesBeforeStmt, entriesBefore,
 		arg.ProjectID,
+		arg.Removed,
 		arg.CreatedAt,
 		arg.Number,
 		arg.Take,
@@ -2056,18 +2062,19 @@ func (q *Queries) EntriesBefore(ctx context.Context, arg EntriesBeforeParams) ([
 
 const entriesNamed = `-- name: EntriesNamed :many
 SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number, entries.movement FROM json_each(?1) AS named CROSS JOIN entries ON entries.id = named.value
-WHERE entries.project_id = ?2 AND entries.status <> 4
+WHERE entries.project_id = ?2 AND entries.status <> ?3
 `
 
 type EntriesNamedParams struct {
 	Entries   interface{}
 	ProjectID uuid.UUID
+	Removed   ledger.Status
 }
 
 // The project's entries named, a JSON list of ids, but those removed (redix-api #119): those a batch of History lines is about, each read through
 // its key, whatever the project's size (#87).
 func (q *Queries) EntriesNamed(ctx context.Context, arg EntriesNamedParams) ([]Entry, error) {
-	rows, err := q.query(ctx, q.entriesNamedStmt, entriesNamed, arg.Entries, arg.ProjectID)
+	rows, err := q.query(ctx, q.entriesNamedStmt, entriesNamed, arg.Entries, arg.ProjectID, arg.Removed)
 	if err != nil {
 		return nil, err
 	}
@@ -2453,11 +2460,16 @@ func (q *Queries) ForgetPushToken(ctx context.Context, token string) error {
 }
 
 const hasEntriesWaiting = `-- name: HasEntriesWaiting :one
-SELECT EXISTS (SELECT 1 FROM entries WHERE project_id = ?1 AND status = 1) AS waiting
+SELECT EXISTS (SELECT 1 FROM entries WHERE project_id = ?1 AND status = ?2) AS waiting
 `
 
-func (q *Queries) HasEntriesWaiting(ctx context.Context, projectID uuid.UUID) (bool, error) {
-	row := q.queryRow(ctx, q.hasEntriesWaitingStmt, hasEntriesWaiting, projectID)
+type HasEntriesWaitingParams struct {
+	ProjectID       uuid.UUID
+	PendingApproval ledger.Status
+}
+
+func (q *Queries) HasEntriesWaiting(ctx context.Context, arg HasEntriesWaitingParams) (bool, error) {
+	row := q.queryRow(ctx, q.hasEntriesWaitingStmt, hasEntriesWaiting, arg.ProjectID, arg.PendingApproval)
 	var waiting bool
 	err := row.Scan(&waiting)
 	return waiting, err
@@ -2512,7 +2524,7 @@ func (q *Queries) HeldEverywhere(ctx context.Context, userID uuid.UUID) ([]strin
 const heldInProjects = `-- name: HeldInProjects :many
 SELECT project_permissions.project_id, project_permissions.permission
 FROM project_permissions JOIN projects ON projects.id = project_permissions.project_id
-WHERE project_permissions.user_id = ?1 AND projects.status IN (0, 1)
+WHERE project_permissions.user_id = ?1 AND projects.status IN (SELECT id FROM lk_project_status WHERE name IN ('Active', 'Finished'))
   AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.project_id = project_permissions.project_id AND inactive_members.user_id = project_permissions.user_id)
 `
 
@@ -2830,7 +2842,8 @@ func (q *Queries) IsAdmin(ctx context.Context, userID uuid.UUID) (bool, error) {
 }
 
 const isJoinable = `-- name: IsJoinable :one
-SELECT EXISTS (SELECT 1 FROM projects WHERE id = ? AND status IN (0, 1))
+SELECT EXISTS (SELECT 1 FROM projects WHERE projects.id = ?
+    AND projects.status IN (SELECT lk_project_status.id FROM lk_project_status WHERE lk_project_status.name IN ('Active', 'Finished')))
 `
 
 // Whether a project may be asked to join: it was approved, so it is active or finished (redix-api #202 R10).
@@ -2927,13 +2940,14 @@ const itemTotalsOf = `-- name: ItemTotalsOf :many
 SELECT item_tables.item_id, CAST(SUM(entries.amount) AS INTEGER) AS total,
     COUNT(*) AS entries, COUNT(DISTINCT item_tables.id) AS tables
 FROM entries JOIN entry_tables ON entry_tables.entry_id = entries.id JOIN item_tables ON item_tables.id = entry_tables.table_id
-WHERE entries.project_id = ?1 AND entries.status = 2
-    AND entry_tables.table_id NOT IN (SELECT hidden.value FROM json_each(?2) AS hidden)
+WHERE entries.project_id = ?1 AND entries.status = ?2
+    AND entry_tables.table_id NOT IN (SELECT hidden.value FROM json_each(?3) AS hidden)
 GROUP BY item_tables.item_id
 `
 
 type ItemTotalsOfParams struct {
 	ProjectID uuid.UUID
+	Approved  ledger.Status
 	Unseen    interface{}
 }
 
@@ -2948,7 +2962,7 @@ type ItemTotalsOfRow struct {
 // The entries of the tables in unseen, a JSON list, are left out (#106). With how many approved entries each holds, and how many of its tables
 // hold one, as its own report counts them (findings row 328).
 func (q *Queries) ItemTotalsOf(ctx context.Context, arg ItemTotalsOfParams) ([]ItemTotalsOfRow, error) {
-	rows, err := q.query(ctx, q.itemTotalsOfStmt, itemTotalsOf, arg.ProjectID, arg.Unseen)
+	rows, err := q.query(ctx, q.itemTotalsOfStmt, itemTotalsOf, arg.ProjectID, arg.Approved, arg.Unseen)
 	if err != nil {
 		return nil, err
 	}
@@ -3030,12 +3044,18 @@ func (q *Queries) JoinRequestWithID(ctx context.Context, id uuid.UUID) (JoinRequ
 }
 
 const joinRequestsOf = `-- name: JoinRequestsOf :many
-SELECT id, project_id, user_id, asked_at, status, rejection_reason FROM join_requests WHERE user_id = ? AND status IN (0, 2) ORDER BY asked_at DESC
+SELECT id, project_id, user_id, asked_at, status, rejection_reason FROM join_requests WHERE user_id = ?1 AND status IN (?2, ?3) ORDER BY asked_at DESC
 `
 
+type JoinRequestsOfParams struct {
+	UserID   uuid.UUID
+	Waiting  int64
+	Rejected int64
+}
+
 // A person's join requests still to show them: the waiting and the rejected, newest first (redix-api #202 D4).
-func (q *Queries) JoinRequestsOf(ctx context.Context, userID uuid.UUID) ([]JoinRequest, error) {
-	rows, err := q.query(ctx, q.joinRequestsOfStmt, joinRequestsOf, userID)
+func (q *Queries) JoinRequestsOf(ctx context.Context, arg JoinRequestsOfParams) ([]JoinRequest, error) {
+	rows, err := q.query(ctx, q.joinRequestsOfStmt, joinRequestsOf, arg.UserID, arg.Waiting, arg.Rejected)
 	if err != nil {
 		return nil, err
 	}
@@ -3303,7 +3323,7 @@ func (q *Queries) LinkTelegram(ctx context.Context, arg LinkTelegramParams) (int
 const managersOfPending = `-- name: ManagersOfPending :many
 SELECT project_permissions.project_id, users.display_name, users.email, users.mobile
 FROM project_permissions JOIN users ON users.id = project_permissions.user_id JOIN projects ON projects.id = project_permissions.project_id
-WHERE project_permissions.permission = 'GrantPermissions' AND projects.status = 2 ORDER BY project_permissions.id
+WHERE project_permissions.permission = 'GrantPermissions' AND projects.status = (SELECT id FROM lk_project_status WHERE name = 'PendingApproval') ORDER BY project_permissions.id
 `
 
 type ManagersOfPendingRow struct {
@@ -3484,8 +3504,7 @@ func (q *Queries) NotificationsAbout(ctx context.Context, entryID uuid.UUID) ([]
 }
 
 const notificationsOf = `-- name: NotificationsOf :many
-SELECT notifications.id, notifications.kind, notifications.project_id,
-    CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
+SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
     COALESCE(notification_entries.entry_id, '') AS entry_id, notifications.at, notifications.is_read
 FROM notifications JOIN projects ON projects.id = notifications.project_id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
@@ -3510,8 +3529,8 @@ type NotificationsOfRow struct {
 	IsRead      bool
 }
 
-// What a person was told, newest first, only about the projects they still hold anything in, at most take (NotificationsEndpoints.List); and a
-// rejected request to join a project, which names no project, the person having never been let in (redix-api #202 G6).
+// What a person was told, newest first, only about the projects they still hold anything in, at most take; and a
+// rejected request to join a project, the person having never been let in, whose project's name Kind.ProjectNameOf leaves out (redix-api #202 G6).
 func (q *Queries) NotificationsOf(ctx context.Context, arg NotificationsOfParams) ([]NotificationsOfRow, error) {
 	rows, err := q.query(ctx, q.notificationsOfStmt, notificationsOf, arg.UserID, arg.Take)
 	if err != nil {
@@ -3664,11 +3683,16 @@ func (q *Queries) PaymentMethodsOf(ctx context.Context, projectID uuid.UUID) ([]
 }
 
 const pendingEntriesOf = `-- name: PendingEntriesOf :many
-SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries WHERE project_id = ? AND status = 1 ORDER BY created_at, number
+SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries WHERE project_id = ?1 AND status = ?2 ORDER BY created_at, number
 `
 
-func (q *Queries) PendingEntriesOf(ctx context.Context, projectID uuid.UUID) ([]Entry, error) {
-	rows, err := q.query(ctx, q.pendingEntriesOfStmt, pendingEntriesOf, projectID)
+type PendingEntriesOfParams struct {
+	ProjectID       uuid.UUID
+	PendingApproval ledger.Status
+}
+
+func (q *Queries) PendingEntriesOf(ctx context.Context, arg PendingEntriesOfParams) ([]Entry, error) {
+	rows, err := q.query(ctx, q.pendingEntriesOfStmt, pendingEntriesOf, arg.ProjectID, arg.PendingApproval)
 	if err != nil {
 		return nil, err
 	}
@@ -3705,7 +3729,7 @@ func (q *Queries) PendingEntriesOf(ctx context.Context, projectID uuid.UUID) ([]
 }
 
 const pendingProjects = `-- name: PendingProjects :many
-SELECT id, name, start_date, status, rejection_reason, description, last_entry_number, location FROM projects WHERE status = 2 ORDER BY start_date, name COLLATE names
+SELECT id, name, start_date, status, rejection_reason, description, last_entry_number, location FROM projects WHERE status = (SELECT id FROM lk_project_status WHERE name = 'PendingApproval') ORDER BY start_date, name COLLATE names
 `
 
 // The projects waiting for the admin, the earliest start first, by name (D7).
@@ -3943,7 +3967,8 @@ func (q *Queries) ProjectIDsOfUser(ctx context.Context, userID uuid.UUID) ([]uui
 }
 
 const projectIsFinished = `-- name: ProjectIsFinished :one
-SELECT EXISTS (SELECT 1 FROM projects WHERE id = ?1 AND status = 1) AS is_finished
+SELECT EXISTS (SELECT 1 FROM projects WHERE projects.id = ?1
+    AND projects.status = (SELECT lk_project_status.id FROM lk_project_status WHERE lk_project_status.name = 'Finished')) AS is_finished
 `
 
 // Whether a project is finished, and so read-only (AC-04.1).
@@ -4182,8 +4207,7 @@ func (q *Queries) PublicValues(ctx context.Context) ([]PublicValuesRow, error) {
 }
 
 const pushesAfter = `-- name: PushesAfter :many
-SELECT notifications.id, notifications.kind, notifications.project_id,
-    CAST(CASE WHEN notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected') THEN '' ELSE projects.name END AS TEXT) AS project_name,
+SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
     COALESCE(notification_entries.entry_id, '') AS entry_id, notifications.at,
     push_tokens.service, push_tokens.token, push_tokens.language
 FROM notifications JOIN projects ON projects.id = notifications.project_id
@@ -4277,11 +4301,18 @@ func (q *Queries) ReconciliationBalancesOf(ctx context.Context, projectID uuid.U
 }
 
 const registerNames = `-- name: RegisterNames :many
-SELECT 8 AS register, suppliers.name, 0 AS place FROM suppliers WHERE suppliers.project_id = ?1
-UNION ALL SELECT 9, accounts.name, 0 FROM accounts WHERE accounts.project_id = ?1
-UNION ALL SELECT 10, payment_methods.name, payment_methods.sort_order FROM payment_methods WHERE payment_methods.project_id = ?1
+SELECT CAST(?1 AS INTEGER) AS register, suppliers.name, 0 AS place FROM suppliers WHERE suppliers.project_id = ?2
+UNION ALL SELECT CAST(?3 AS INTEGER), accounts.name, 0 FROM accounts WHERE accounts.project_id = ?2
+UNION ALL SELECT CAST(?4 AS INTEGER), payment_methods.name, payment_methods.sort_order FROM payment_methods WHERE payment_methods.project_id = ?2
 ORDER BY 1, 3, 2 COLLATE names
 `
+
+type RegisterNamesParams struct {
+	Supplier      int64
+	ProjectID     uuid.UUID
+	Account       int64
+	PaymentMethod int64
+}
 
 type RegisterNamesRow struct {
 	Register int64
@@ -4291,8 +4322,13 @@ type RegisterNamesRow struct {
 
 // The names a report's list columns choose from, each under what a column holding it holds (lk_column_holds): the project's suppliers and accounts
 // by name, its payment methods in their order.
-func (q *Queries) RegisterNames(ctx context.Context, projectID uuid.UUID) ([]RegisterNamesRow, error) {
-	rows, err := q.query(ctx, q.registerNamesStmt, registerNames, projectID)
+func (q *Queries) RegisterNames(ctx context.Context, arg RegisterNamesParams) ([]RegisterNamesRow, error) {
+	rows, err := q.query(ctx, q.registerNamesStmt, registerNames,
+		arg.Supplier,
+		arg.ProjectID,
+		arg.Account,
+		arg.PaymentMethod,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -4316,8 +4352,13 @@ func (q *Queries) RegisterNames(ctx context.Context, projectID uuid.UUID) ([]Reg
 
 const rejectionsOf = `-- name: RejectionsOf :many
 SELECT entry_decisions.entry_id, entry_decisions.reason FROM json_each(?1) AS named
-CROSS JOIN entry_decisions ON entry_decisions.entry_id = named.value WHERE +entry_decisions.action = 2 ORDER BY entry_decisions.id
+CROSS JOIN entry_decisions ON entry_decisions.entry_id = named.value WHERE +entry_decisions.action = ?2 ORDER BY entry_decisions.id
 `
+
+type RejectionsOfParams struct {
+	Entries    interface{}
+	RejectedBy int64
+}
 
 type RejectionsOfRow struct {
 	EntryID uuid.UUID
@@ -4327,8 +4368,8 @@ type RejectionsOfRow struct {
 // The reasons the entries named, a JSON list of the project's own ids, were rejected, in the order given (#87). Each entry's decisions are found
 // through its own id; the + keeps SQLite from reading every rejection of every project for each entry instead (findings row 515: 10,000 entries
 // among 4,000 rejections, 17 s to 7 ms).
-func (q *Queries) RejectionsOf(ctx context.Context, entries interface{}) ([]RejectionsOfRow, error) {
-	rows, err := q.query(ctx, q.rejectionsOfStmt, rejectionsOf, entries)
+func (q *Queries) RejectionsOf(ctx context.Context, arg RejectionsOfParams) ([]RejectionsOfRow, error) {
+	rows, err := q.query(ctx, q.rejectionsOfStmt, rejectionsOf, arg.Entries, arg.RejectedBy)
 	if err != nil {
 		return nil, err
 	}
@@ -5656,6 +5697,42 @@ func (q *Queries) TickTable(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const transferTotals = `-- name: TransferTotals :many
+SELECT moved.account_id, CAST(SUM(moved.amount) AS INTEGER) AS total FROM (
+    SELECT transfers.to_account_id AS account_id, transfers.amount FROM transfers WHERE transfers.project_id = ?1
+    UNION ALL SELECT transfers.from_account_id, -transfers.amount FROM transfers WHERE transfers.project_id = ?1
+) AS moved GROUP BY moved.account_id
+`
+
+type TransferTotalsRow struct {
+	AccountID uuid.UUID
+	Total     int64
+}
+
+// What the project's transfers moved for each account (FR-23): what it received less what it sent.
+func (q *Queries) TransferTotals(ctx context.Context, projectID uuid.UUID) ([]TransferTotalsRow, error) {
+	rows, err := q.query(ctx, q.transferTotalsStmt, transferTotals, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TransferTotalsRow
+	for rows.Next() {
+		var i TransferTotalsRow
+		if err := rows.Scan(&i.AccountID, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const transfersOf = `-- name: TransfersOf :many
 SELECT id, project_id, from_account_id, to_account_id, amount, date, notes, created_by_user_id, created_at FROM transfers WHERE project_id = ?
 `
@@ -6102,14 +6179,15 @@ func (q *Queries) Values(ctx context.Context) ([]ValuesRow, error) {
 const waitingByKind = `-- name: WaitingByKind :many
 
 SELECT kind, count(*) AS entries, CAST(SUM(amount) AS INTEGER) AS total FROM entries
-WHERE project_id = ?1 AND status = 1
-    AND id NOT IN (SELECT entry_tables.entry_id FROM json_each(?2) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
+WHERE project_id = ?1 AND status = ?2
+    AND id NOT IN (SELECT entry_tables.entry_id FROM json_each(?3) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
 GROUP BY kind
 `
 
 type WaitingByKindParams struct {
-	ProjectID uuid.UUID
-	Unseen    interface{}
+	ProjectID       uuid.UUID
+	PendingApproval ledger.Status
+	Unseen          interface{}
 }
 
 type WaitingByKindRow struct {
@@ -6122,7 +6200,7 @@ type WaitingByKindRow struct {
 // Use of this file is governed by the LICENSE file at the root of this repository.
 // What waits for approval in the project, by kind: how many and how much; the entries of the tables in unseen, a JSON list, are left out (#106).
 func (q *Queries) WaitingByKind(ctx context.Context, arg WaitingByKindParams) ([]WaitingByKindRow, error) {
-	rows, err := q.query(ctx, q.waitingByKindStmt, waitingByKind, arg.ProjectID, arg.Unseen)
+	rows, err := q.query(ctx, q.waitingByKindStmt, waitingByKind, arg.ProjectID, arg.PendingApproval, arg.Unseen)
 	if err != nil {
 		return nil, err
 	}
@@ -6145,16 +6223,17 @@ func (q *Queries) WaitingByKind(ctx context.Context, arg WaitingByKindParams) ([
 }
 
 const waitingJoinRequestOf = `-- name: WaitingJoinRequestOf :many
-SELECT id, project_id, user_id, asked_at, status, rejection_reason FROM join_requests WHERE project_id = ? AND user_id = ? AND status = 0
+SELECT id, project_id, user_id, asked_at, status, rejection_reason FROM join_requests WHERE project_id = ?1 AND user_id = ?2 AND status = ?3
 `
 
 type WaitingJoinRequestOfParams struct {
 	ProjectID uuid.UUID
 	UserID    uuid.UUID
+	Waiting   int64
 }
 
 func (q *Queries) WaitingJoinRequestOf(ctx context.Context, arg WaitingJoinRequestOfParams) ([]JoinRequest, error) {
-	rows, err := q.query(ctx, q.waitingJoinRequestOfStmt, waitingJoinRequestOf, arg.ProjectID, arg.UserID)
+	rows, err := q.query(ctx, q.waitingJoinRequestOfStmt, waitingJoinRequestOf, arg.ProjectID, arg.UserID, arg.Waiting)
 	if err != nil {
 		return nil, err
 	}
@@ -6186,9 +6265,14 @@ func (q *Queries) WaitingJoinRequestOf(ctx context.Context, arg WaitingJoinReque
 const waitingJoinRequests = `-- name: WaitingJoinRequests :many
 SELECT join_requests.id, join_requests.project_id, join_requests.user_id, join_requests.asked_at, join_requests.status, join_requests.rejection_reason, users.display_name, users.email, users.mobile
 FROM join_requests JOIN users ON users.id = join_requests.user_id
-WHERE join_requests.project_id = ? AND join_requests.status = 0
+WHERE join_requests.project_id = ?1 AND join_requests.status = ?2
 ORDER BY join_requests.asked_at
 `
+
+type WaitingJoinRequestsParams struct {
+	ProjectID uuid.UUID
+	Waiting   int64
+}
 
 type WaitingJoinRequestsRow struct {
 	JoinRequest JoinRequest
@@ -6197,8 +6281,8 @@ type WaitingJoinRequestsRow struct {
 	Mobile      string
 }
 
-func (q *Queries) WaitingJoinRequests(ctx context.Context, projectID uuid.UUID) ([]WaitingJoinRequestsRow, error) {
-	rows, err := q.query(ctx, q.waitingJoinRequestsStmt, waitingJoinRequests, projectID)
+func (q *Queries) WaitingJoinRequests(ctx context.Context, arg WaitingJoinRequestsParams) ([]WaitingJoinRequestsRow, error) {
+	rows, err := q.query(ctx, q.waitingJoinRequestsStmt, waitingJoinRequests, arg.ProjectID, arg.Waiting)
 	if err != nil {
 		return nil, err
 	}
@@ -6231,16 +6315,17 @@ func (q *Queries) WaitingJoinRequests(ctx context.Context, projectID uuid.UUID) 
 }
 
 const waitingPermissionRequestOf = `-- name: WaitingPermissionRequestOf :many
-SELECT id, project_id, user_id, gives, takes, reason, asked_at, status, rejection_reason FROM permission_requests WHERE project_id = ? AND user_id = ? AND status = 0
+SELECT id, project_id, user_id, gives, takes, reason, asked_at, status, rejection_reason FROM permission_requests WHERE project_id = ?1 AND user_id = ?2 AND status = ?3
 `
 
 type WaitingPermissionRequestOfParams struct {
 	ProjectID uuid.UUID
 	UserID    uuid.UUID
+	Waiting   int64
 }
 
 func (q *Queries) WaitingPermissionRequestOf(ctx context.Context, arg WaitingPermissionRequestOfParams) ([]PermissionRequest, error) {
-	rows, err := q.query(ctx, q.waitingPermissionRequestOfStmt, waitingPermissionRequestOf, arg.ProjectID, arg.UserID)
+	rows, err := q.query(ctx, q.waitingPermissionRequestOfStmt, waitingPermissionRequestOf, arg.ProjectID, arg.UserID, arg.Waiting)
 	if err != nil {
 		return nil, err
 	}
@@ -6275,17 +6360,22 @@ func (q *Queries) WaitingPermissionRequestOf(ctx context.Context, arg WaitingPer
 const waitingPermissionRequests = `-- name: WaitingPermissionRequests :many
 SELECT permission_requests.id, permission_requests.project_id, permission_requests.user_id, permission_requests.gives, permission_requests.takes, permission_requests.reason, permission_requests.asked_at, permission_requests.status, permission_requests.rejection_reason, users.display_name
 FROM permission_requests JOIN users ON users.id = permission_requests.user_id
-WHERE permission_requests.project_id = ? AND permission_requests.status = 0
+WHERE permission_requests.project_id = ?1 AND permission_requests.status = ?2
 ORDER BY permission_requests.asked_at
 `
+
+type WaitingPermissionRequestsParams struct {
+	ProjectID uuid.UUID
+	Waiting   int64
+}
 
 type WaitingPermissionRequestsRow struct {
 	PermissionRequest PermissionRequest
 	DisplayName       string
 }
 
-func (q *Queries) WaitingPermissionRequests(ctx context.Context, projectID uuid.UUID) ([]WaitingPermissionRequestsRow, error) {
-	rows, err := q.query(ctx, q.waitingPermissionRequestsStmt, waitingPermissionRequests, projectID)
+func (q *Queries) WaitingPermissionRequests(ctx context.Context, arg WaitingPermissionRequestsParams) ([]WaitingPermissionRequestsRow, error) {
+	rows, err := q.query(ctx, q.waitingPermissionRequestsStmt, waitingPermissionRequests, arg.ProjectID, arg.Waiting)
 	if err != nil {
 		return nil, err
 	}

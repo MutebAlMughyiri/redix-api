@@ -24,8 +24,8 @@ WHERE attachments.project_id = ? ORDER BY attachments.id;
 -- leaving out the entry left_out, the one being changed.
 SELECT entry_tables.table_id, entries.status, CAST(SUM(entries.amount) AS INTEGER) AS total
 FROM entries JOIN entry_tables ON entry_tables.entry_id = entries.id
-WHERE entries.project_id = sqlc.arg(project_id) AND entries.kind = 1 AND entries.id <> sqlc.arg(left_out) AND entry_tables.is_outside_contract = 0
-    AND entries.status IN (1, 2)
+WHERE entries.project_id = sqlc.arg(project_id) AND entries.kind = sqlc.arg(contractor_payment) AND entries.id <> sqlc.arg(left_out)
+    AND entry_tables.is_outside_contract = 0 AND entries.status IN (sqlc.arg(pending_approval), sqlc.arg(approved))
 GROUP BY entry_tables.table_id, entries.status;
 
 -- name: AttachmentsInProject :many

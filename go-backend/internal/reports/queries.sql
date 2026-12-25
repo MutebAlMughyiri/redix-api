@@ -4,7 +4,7 @@
 -- name: WaitingByKind :many
 -- What waits for approval in the project, by kind: how many and how much; the entries of the tables in unseen, a JSON list, are left out (#106).
 SELECT kind, count(*) AS entries, CAST(SUM(amount) AS INTEGER) AS total FROM entries
-WHERE project_id = sqlc.arg(project_id) AND status = 1
+WHERE project_id = sqlc.arg(project_id) AND status = sqlc.arg(pending_approval)
     AND id NOT IN (SELECT entry_tables.entry_id FROM json_each(sqlc.arg(unseen)) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
 GROUP BY kind;
 
@@ -15,7 +15,7 @@ GROUP BY kind;
 SELECT item_tables.item_id, CAST(SUM(entries.amount) AS INTEGER) AS total,
     COUNT(*) AS entries, COUNT(DISTINCT item_tables.id) AS tables
 FROM entries JOIN entry_tables ON entry_tables.entry_id = entries.id JOIN item_tables ON item_tables.id = entry_tables.table_id
-WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = 2
+WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(approved)
     AND entry_tables.table_id NOT IN (SELECT hidden.value FROM json_each(sqlc.arg(unseen)) AS hidden)
 GROUP BY item_tables.item_id;
 
