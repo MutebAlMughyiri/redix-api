@@ -12,7 +12,8 @@ import (
 
 // approvalsList is Approvals as the app's screen lists them (UC-032, redix-api #167): the filters with their counts and the search; then what
 // waits, oldest first, each with a tick, its item and supplier, who entered it from which account, an account that falls short saying so, why
-// it could not be approved; Approve selected in the head, shown while something is ticked (D1).
+// it could not be approved; Approve selected in the head, shown while something is ticked (D1), and Select all over the ticks, ticking or clearing
+// every one shown.
 templ approvalsList(p page, shown approvals) {
 	<div id="approvals.page" class="approvals">
 		<div class="view-head">
@@ -45,7 +46,7 @@ templ approvalsList(p page, shown approvals) {
 					<table id="approvals.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 						<thead>
 							<tr>
-								<th id="approvals.head.tick" class="tick-cell"></th>
+								<th id="approvals.head.tick" class="tick-cell"><input id="approvals.selectAll" type="checkbox" aria-label={ p.words.Of("approvals.selectAll") } title={ p.words.Of("approvals.selectAll") } hx-on:change="for (const tick of this.form.querySelectorAll('input[name=entry]')) tick.checked = this.checked"/></th>
 								<th id="approvals.head.number">{ p.words.Of("entries.number") }</th>
 								<th id="approvals.head.date">{ p.words.Of("expenses.date") }</th>
 								<th id="approvals.head.item">{ p.words.Of("contracts.item") }</th>

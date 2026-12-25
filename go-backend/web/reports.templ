@@ -15,7 +15,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
-// reportsPage is Reports as the app's screen shows it (UC-053): Issue report N, asked first, gray with its reason for whoever may not issue;
+// reportsPage is Reports as the app's screen shows it (UC-053): Issue report N, asked first, saying when the balances it carries were saved,
+// gray with its reason for whoever may not issue;
 // then the periodic reports issued, newest first - or that they are for whoever sees every table. Expenses, Revenue and VAT refund are the side
 // menu's on the web (findings row 316).
 templ reportsPage(p page, shown reportsShown) {
@@ -36,6 +37,7 @@ templ reportsPage(p page, shown reportsShown) {
 		<div id="reports.ask" class="ask">
 			<b id="reports.askQuestion">{ p.words.Of("reports.issueQuestion", strconv.FormatInt(shown.next.Number, 10)) }</b>
 			<span id="reports.askExplain">{ p.words.Of("reports.issueExplain", shown.waitingCount()) }</span>
+			<span id="reports.askBalances">{ shown.balancesLine(p) }</span>
 			<button id="reports.issueConfirm" class="primary small" type="button" hx-post="/reports/issue" hx-target="[id='web.content']">{ p.words.Of("reports.issue", strconv.FormatInt(shown.next.Number, 10)) }</button>
 			<button id="reports.issueCancel" class="quiet-button" type="button" hx-get="/tab/reports" hx-target="[id='web.content']">{ p.words.Of("common.cancel") }</button>
 		</div>

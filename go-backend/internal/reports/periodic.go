@@ -181,11 +181,13 @@ func Issued(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Re
 	return issued, err
 }
 
-// Next is the number the next report takes, and what waits for approval, as GET /projects/{projectId}/periodic-reports/next answers it (UC-053)
-// and the web's Issue asks it.
+// Next is the number the next report takes, what waits for approval, and the latest check of the accounts, whose actual balances it will carry,
+// as GET /projects/{projectId}/periodic-reports/next answers it (UC-053) and the web's Issue asks it: Issue says when they were saved, so a
+// report never carries an old count unseen.
 type Next struct {
-	Number  int64   `json:"number"`
-	Waiting Waiting `json:"waiting"`
+	Number         int64                   `json:"number"`
+	Waiting        Waiting                 `json:"waiting"`
+	Reconciliation accounts.Reconciliation `json:"reconciliation"`
 }
 
 // nextPeriodicReport is the number the next report takes, and what waits for approval, which it shows as two lines (UC-053 step 2).
@@ -194,15 +196,16 @@ func (s Routes) nextPeriodicReport(w http.ResponseWriter, r *http.Request, _ acc
 	web.Reply(w, r, next, err)
 }
 
-// NextOf is the number projectID's next report takes and what waits for approval, as nextPeriodicReport answers it: the rule both doors call, the
-// app's route and the web's Reports (redix-api #171). The error is the database's.
+// NextOf is the number projectID's next report takes, what waits for approval and the latest check of the accounts, as nextPeriodicReport
+// answers it: the rule both doors call, the app's route and the web's Reports (redix-api #171). The error is the database's.
 func NextOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (Next, error) {
 	latest, err := LatestOf(changes.Change{Ctx: ctx, Q: read, ProjectID: projectID})
 	if err != nil {
 		return Next{}, err
 	}
 	waiting, err := WaitingOf(ctx, read, projectID, access.Everything)
-	return Next{latest.Number + 1, waiting}, err
+	reconciliation, reconciliationErr := accounts.LatestOf(ctx, read, projectID)
+	return Next{latest.Number + 1, waiting, reconciliation}, errors.Join(err, reconciliationErr)
 }
 
 // periodicReport is a report as it was issued; 404 for a number not issued.

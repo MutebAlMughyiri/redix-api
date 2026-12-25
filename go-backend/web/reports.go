@@ -32,6 +32,16 @@ func (s reportsShown) waitingCount() string {
 	return strconv.FormatInt(s.next.Waiting.Count(), 10)
 }
 
+// balancesLine says when the actual balances the next report carries were saved, their total and their difference, so Issue never carries an
+// old count unseen; or that nothing was counted yet.
+func (s reportsShown) balancesLine(p page) string {
+	latest := s.next.Reconciliation
+	if latest.At.IsZero() {
+		return p.words.Of("reconciliations.never")
+	}
+	return p.words.Of("reports.issueBalances", dayText(latest.At, s.location), money(latest.ActualTotal), money(latest.Difference))
+}
+
 // reportsOf is Reports for p's caller, through the rules the app's routes answer (reports.Issued, reports.NextOf). The error is the database's.
 func (s site) reportsOf(ctx context.Context, p page, said said) (reportsShown, error) {
 	read := s.Database.Queries()
