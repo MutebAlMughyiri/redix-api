@@ -54,8 +54,8 @@ type layout struct {
 // The sheets of a project workbook (R3): «البنود», the only one required, names every line, item and table, a row for each column a table ticks;
 // every other is one list of the file.
 var (
-	itemsSheet = layout{"items", []string{"category", "isRevenue", "categoryDisabled", "item", "side", "showsTablePercentages", "itemDisabled", "table",
-		"kind", "contractAmount", "column", "isRequired", "sheet"}}
+	itemsSheet = layout{"items", []string{"category", "isRevenue", "categoryDisabled", "item", "side", "itemDisabled", "table", "kind",
+		"contractAmount", "capitalTable", "column", "isRequired", "sheet"}}
 	columnsSheet   = layout{"columns", []string{"column", "holds", "showInReports", "choice", "choiceDisabled"}}
 	accountsSheet  = layout{"accounts", []string{"account", "accountType", "disabled", "actualBalance"}}
 	methodsSheet   = layout{"paymentMethods", []string{"paymentMethod", "methodDisabled", "paysFrom"}}
@@ -116,12 +116,12 @@ func writeWorkbook(exported file, says arabic) ([]byte, error) {
 			items.Append(line...)
 		}
 		for _, item := range category.Items {
-			itemLine := slices.Concat(line, []string{item.Name, says[item.Side.Word()], says.yes(item.ShowsTablePercentages), says.yes(item.IsDisabled)})
+			itemLine := slices.Concat(line, []string{item.Name, says[item.Side.Word()], says.yes(item.IsDisabled)})
 			if len(item.Tables) == 0 {
 				items.Append(itemLine...)
 			}
 			for _, table := range item.Tables {
-				tableLine := slices.Concat(itemLine, []string{table.Name, says[table.Kind.Word()], string(table.ContractAmount)})
+				tableLine := slices.Concat(itemLine, []string{table.Name, says[table.Kind.Word()], string(table.ContractAmount), table.CapitalTable})
 				sheet := tableSheet(book, table, columnNamed)
 				for _, tick := range table.Columns {
 					items.Append(slices.Concat(tableLine, []string{tick.Name, says.yes(tick.IsRequired), sheet})...)
@@ -284,16 +284,15 @@ func (r *workbookReader) categories() []fileCategory {
 			continue
 		}
 		items := &lines[category].Items
-		item := placeIn(items, fileItem{Name: values["item"], Side: valueOf(r, values["side"], structure.Expenses, structure.Revenue),
-			IsDisabled: r.yes(values["itemDisabled"]), ShowsTablePercentages: r.yes(values["showsTablePercentages"])},
-			func(one fileItem) bool { return one.Name == values["item"] })
+		item := placeIn(items, fileItem{Name: values["item"], Side: valueOf(r, values["side"], structure.Expenses, structure.Revenue,
+			structure.PartnersEquity), IsDisabled: r.yes(values["itemDisabled"])}, func(one fileItem) bool { return one.Name == values["item"] })
 		if values["table"] == "" {
 			continue
 		}
 		kind := valueOf(r, values["kind"], structure.NamedTable, structure.ContractTable)
 		tables := &(*items)[item].Tables
-		table := placeIn(tables, fileTable{Name: values["table"], Kind: kind, Columns: []fileTick{}, ContractAmount: amount(values["contractAmount"])},
-			func(one fileTable) bool { return one.Name == values["table"] && one.Kind == kind })
+		table := placeIn(tables, fileTable{Name: values["table"], Kind: kind, Columns: []fileTick{}, ContractAmount: amount(values["contractAmount"]),
+			CapitalTable: values["capitalTable"]}, func(one fileTable) bool { return one.Name == values["table"] && one.Kind == kind })
 		if values["column"] != "" {
 			(*tables)[table].Columns = append((*tables)[table].Columns, fileTick{Name: values["column"], IsRequired: r.yes(values["isRequired"])})
 		}

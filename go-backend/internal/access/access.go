@@ -117,6 +117,9 @@ const (
 	RetrieveProject           Permission = "RetrieveProject"
 	ChangeVatRate             Permission = "ChangeVatRate"
 	SeeMonitoring             Permission = "SeeMonitoring"
+	// The partners' equity, «رأس المال» and «توزيعات الأرباح», recorded and seen with permissions of their own (redix-api #226 D9).
+	RecordPartnersEquity Permission = "RecordPartnersEquity"
+	SeePartnersEquity    Permission = "SeePartnersEquity"
 )
 
 // All is every permission, in the order a list of them is shown: a new one goes last.
@@ -130,7 +133,7 @@ var All = []Permission{ApproveProjects, ReadProject, AddSupplier, ChargeAnyAccou
 	AddCategories, EditCategories, DisableCategories, DeleteCategories, AddItems, EditItems, DisableItems, AddTables, EditTables, DeleteTables,
 	AddColumns, EditColumns, DeleteColumns, SeePaymentMethods, AddPaymentMethods, EditPaymentMethods, DisablePaymentMethods, DeletePaymentMethods,
 	EditProject, AddUnits, EditUnits, DeleteUnits, CloseProject, SeeDocuments, AddDocuments, DeleteDocuments, ExportProjectFile, ImportProjectFile,
-	ArchiveProject, RetrieveProject, ChangeVatRate, SeeMonitoring}
+	ArchiveProject, RetrieveProject, ChangeVatRate, SeeMonitoring, RecordPartnersEquity, SeePartnersEquity}
 
 // EveryMember is what the form adding a person to a project ticks, and the one thing ticking asks nothing more than adding: the seven features
 // every member reached before each had its own permission (redix-api #208 R5, Q3).
@@ -147,15 +150,15 @@ type Group struct {
 var Groups = []Group{
 	{"project", []Permission{ReadProject}},
 	{"home", []Permission{SeeSummary}},
-	{"entries", []Permission{SeeOthersEntries, RecordEntries, RecordRevenue, SendEntries, DescribeEntries, AttachInvoices, ManageAnyEntry,
-		DeleteEntries, RemoveApprovedEntries, RestoreEntries}},
+	{"entries", []Permission{SeeOthersEntries, RecordEntries, RecordRevenue, RecordPartnersEquity, SendEntries, DescribeEntries, AttachInvoices,
+		ManageAnyEntry, DeleteEntries, RemoveApprovedEntries, RestoreEntries}},
 	{"approvals", []Permission{SeeApprovals, ApproveEntries, RejectEntries, SeeApprovalHistory}},
 	{"accounts", []Permission{SeeAccounts, SeeAccountHistory, AddAccounts, EditAccounts, DisableAccounts, DeleteAccounts, TransferMoney,
 		ReconcileAccounts, ChargeAnyAccount}},
 	{"suppliers", []Permission{SeeSuppliers, AddSupplier, EditSuppliers, DisableSuppliers, ApproveSuppliers}},
 	{"contracts", []Permission{SeeContracts, AddContracts, EditContracts, DisableContracts, AttachContractDocuments}},
-	{"reports", []Permission{SeeExpenses, SeeRevenue, SeeItemReports, SeeContractReports, SeeReports, GenerateReports, DownloadReports, SeeVat,
-		DownloadVatStatement}},
+	{"reports", []Permission{SeeExpenses, SeeRevenue, SeePartnersEquity, SeeItemReports, SeeContractReports, SeeReports, GenerateReports,
+		DownloadReports, SeeVat, DownloadVatStatement}},
 	{"projectHistory", []Permission{SeeProjectHistory}},
 	{"users", []Permission{SeeUsers, AddUsers, EditUsers, GrantPermissions, TickTables, NameRoles, DisableUsers}},
 	{"requests", []Permission{SeePermissionRequests, ApprovePermissionRequests, RejectPermissionRequests, SeeJoinRequests, ApproveJoinRequests,
@@ -252,12 +255,13 @@ func (a Access) Holds(projectID uuid.UUID, permission Permission) bool {
 }
 
 // LoadsProjectFiles says whether the person may load a project file into projectID: ImportProjectFile, and what the file does in their name -
-// records its rows as expenses and revenue paid from any of the project's accounts, approves them, records each account's real balance and
+// records its rows as expenses, revenue and the partners' equity paid from any of the project's accounts, approves them, records each account's
+// real balance and
 // issues its periodic report - over every table, so nobody does through a file what they could not do by hand (the owner, 24 Nov 2026,
 // findings row 342), and whoever it lets in is never refused row by row after (the owner, 1 Dec 2026, findings row 428).
 func (a Access) LoadsProjectFiles(projectID uuid.UUID) bool {
-	return a.SeesEveryTable(projectID) && a.holdsAll(projectID, ImportProjectFile, RecordEntries, RecordRevenue, ChargeAnyAccount, ApproveEntries,
-		ReconcileAccounts, GenerateReports)
+	return a.SeesEveryTable(projectID) && a.holdsAll(projectID, ImportProjectFile, RecordEntries, RecordRevenue, RecordPartnersEquity, ChargeAnyAccount,
+		ApproveEntries, ReconcileAccounts, GenerateReports)
 }
 
 // holdsAll says whether the person holds every one of permissions in projectID.

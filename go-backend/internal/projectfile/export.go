@@ -85,7 +85,7 @@ func exportedOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (
 	}
 	categoryOf := map[uuid.UUID]string{}
 	for _, line := range lines {
-		one := fileCategory{Name: line.Name, IsRevenue: line.IsRevenue, IsDisabled: !line.IsActive}
+		one := fileCategory{Name: line.Name, IsRevenue: line.Side == structure.Revenue, IsDisabled: !line.IsActive}
 		if line.StandsAlone {
 			one.Name, one.IsDisabled = "", false
 		}
@@ -119,14 +119,16 @@ func exportedOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (
 	return exported, nil
 }
 
-// fileItemOf is item as a file writes it: its named tables alone (D11), with each column they tick written by its name in names.
+// fileItemOf is item as a file writes it: its named tables alone (D11), with each column they tick and the capital table a partner's table is for
+// written by its name in names, «رأس المال» written before «توزيعات الأرباح» as every project orders them (redix-api #226 G8).
 func fileItemOf(item structure.ItemView, names map[uuid.UUID]string) fileItem {
-	one := fileItem{Name: item.Name, Side: item.Type, IsDisabled: !item.IsActive, ShowsTablePercentages: item.ShowsTablePercentages}
+	one := fileItem{Name: item.Name, Side: item.Side, IsDisabled: !item.IsActive}
 	for _, table := range item.Tables {
 		if table.Kind != structure.NamedTable {
 			continue
 		}
-		written := fileTable{Name: table.Name, Columns: []fileTick{}}
+		names[table.ID] = table.Name
+		written := fileTable{Name: table.Name, Columns: []fileTick{}, CapitalTable: names[table.CapitalTableID]}
 		for _, tick := range table.Columns {
 			written.Columns = append(written.Columns, fileTick{Name: names[tick.ColumnID], IsRequired: tick.IsRequired})
 		}

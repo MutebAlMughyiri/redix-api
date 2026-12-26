@@ -22,16 +22,12 @@ type table struct {
 	columns []structure.Column
 }
 
-// entryKind is the kind an entry of the table is: a payment in a contract, and in a named table the kind its item's side gives.
+// entryKind is the kind an entry of the table is: a payment in a contract, and in a named table the kind its item's side gives (redix-api #226 D0).
 func (t table) entryKind() ledger.Kind {
-	switch {
-	case t.Kind == structure.ContractTable:
+	if t.Kind == structure.ContractTable {
 		return ledger.ContractorPayment
-	case t.isRevenue():
-		return ledger.Revenue
-	default:
-		return ledger.Purchase
 	}
+	return [...]ledger.Kind{structure.Expenses: ledger.Purchase, structure.Revenue: ledger.Revenue, structure.PartnersEquity: ledger.PartnersEquity}[t.item.Side]
 }
 
 // placeOf is the row saying that the entry entryID is in the table, a contract's inside it or outside as r says (FR-13).
@@ -92,6 +88,6 @@ func (t table) answer(c changes.Change, r Request, entry store.Entry) (any, erro
 		IsOverrun: standing.IsOverrun}, nil
 }
 
-// isRevenue says whether the table is on the revenue side: entered by whoever records revenue, into any active account (redix-api #208 R3), its
-// movement type «سحب مبلغ» taking money out (redix-api #211 D7).
-func (t table) isRevenue() bool { return structure.ItemType(t.item.Type).IsRevenue() }
+// isExpense says whether the table's entries are expenses, into the accounts an expense is offered; revenue and the partners' money go into any
+// active account (redix-api #208 R3, #226 G6), their movement type «سحب مبلغ» taking money out (redix-api #211 D7).
+func (t table) isExpense() bool { return t.entryKind().IsExpense() }

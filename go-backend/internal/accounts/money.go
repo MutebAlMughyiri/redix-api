@@ -33,23 +33,31 @@ func Balances(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen
 	return balances, errors.Join(err, transfersErr)
 }
 
-// Figures is a project's money as the BRS reckons it, only ever from what is approved (BR-10): the one owner of revenue, expenses
-// and surplus, so the summary, the reconciliation and the report cannot disagree.
+// Figures is a project's money as the BRS reckons it, only ever from what is approved (BR-10): the one owner of revenue, expenses, the partners'
+// equity - capital paid in less the distributions taken out (redix-api #226) - net profit and surplus, so the summary, the reconciliation and the
+// report cannot disagree.
 type Figures struct {
-	Revenue, Expenses fixed.Number
+	Revenue, Expenses, PartnersEquity fixed.Number
 }
 
-// Surplus is revenue less expenses (BR-07): what the accounts should hold.
-func (f Figures) Surplus() fixed.Number { return f.Revenue - f.Expenses }
+// NetProfit is revenue less expenses, the partners' money never in it (redix-api #226 R4).
+func (f Figures) NetProfit() fixed.Number { return f.Revenue - f.Expenses }
+
+// Surplus is everything that came in less everything that went out, the net profit and the partners' equity (BR-07, redix-api #226 R10): what the
+// accounts should hold.
+func (f Figures) Surplus() fixed.Number { return f.NetProfit() + f.PartnersEquity }
 
 // FiguresOf is the project's figures now, but the entries of the tables in unseen (#106 R6); access.Everything leaves nothing out.
 func FiguresOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (Figures, error) {
 	kinds, err := q.ApprovedTotalsByKind(ctx, store.ApprovedTotalsByKindParams{ProjectID: projectID, Approved: ledger.Approved, Unseen: unseen})
 	var figures Figures
 	for _, row := range kinds {
-		if row.Kind.IsExpense() {
+		switch {
+		case row.Kind.IsExpense():
 			figures.Expenses += fixed.Number(row.Total)
-		} else {
+		case row.Kind == ledger.PartnersEquity:
+			figures.PartnersEquity += fixed.Number(row.Total)
+		default:
 			figures.Revenue += fixed.Number(row.Total)
 		}
 	}

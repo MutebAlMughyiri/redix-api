@@ -162,6 +162,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.balancesOfStmt, err = db.PrepareContext(ctx, balancesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query BalancesOf: %w", err)
 	}
+	if q.builtInItemsStmt, err = db.PrepareContext(ctx, builtInItems); err != nil {
+		return nil, fmt.Errorf("error preparing query BuiltInItems: %w", err)
+	}
+	if q.capitalTableIsNamedStmt, err = db.PrepareContext(ctx, capitalTableIsNamed); err != nil {
+		return nil, fmt.Errorf("error preparing query CapitalTableIsNamed: %w", err)
+	}
 	if q.categoriesOfStmt, err = db.PrepareContext(ctx, categoriesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query CategoriesOf: %w", err)
 	}
@@ -221,6 +227,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.deviceWithRefreshTokenStmt, err = db.PrepareContext(ctx, deviceWithRefreshToken); err != nil {
 		return nil, fmt.Errorf("error preparing query DeviceWithRefreshToken: %w", err)
+	}
+	if q.distributionTablesOfStmt, err = db.PrepareContext(ctx, distributionTablesOf); err != nil {
+		return nil, fmt.Errorf("error preparing query DistributionTablesOf: %w", err)
 	}
 	if q.documentOfStmt, err = db.PrepareContext(ctx, documentOf); err != nil {
 		return nil, fmt.Errorf("error preparing query DocumentOf: %w", err)
@@ -602,6 +611,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.saveCustodianStmt, err = db.PrepareContext(ctx, saveCustodian); err != nil {
 		return nil, fmt.Errorf("error preparing query SaveCustodian: %w", err)
+	}
+	if q.saveDistributionTableStmt, err = db.PrepareContext(ctx, saveDistributionTable); err != nil {
+		return nil, fmt.Errorf("error preparing query SaveDistributionTable: %w", err)
 	}
 	if q.saveEntryStmt, err = db.PrepareContext(ctx, saveEntry); err != nil {
 		return nil, fmt.Errorf("error preparing query SaveEntry: %w", err)
@@ -1003,6 +1015,16 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing balancesOfStmt: %w", cerr)
 		}
 	}
+	if q.builtInItemsStmt != nil {
+		if cerr := q.builtInItemsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing builtInItemsStmt: %w", cerr)
+		}
+	}
+	if q.capitalTableIsNamedStmt != nil {
+		if cerr := q.capitalTableIsNamedStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing capitalTableIsNamedStmt: %w", cerr)
+		}
+	}
 	if q.categoriesOfStmt != nil {
 		if cerr := q.categoriesOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing categoriesOfStmt: %w", cerr)
@@ -1101,6 +1123,11 @@ func (q *Queries) Close() error {
 	if q.deviceWithRefreshTokenStmt != nil {
 		if cerr := q.deviceWithRefreshTokenStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing deviceWithRefreshTokenStmt: %w", cerr)
+		}
+	}
+	if q.distributionTablesOfStmt != nil {
+		if cerr := q.distributionTablesOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing distributionTablesOfStmt: %w", cerr)
 		}
 	}
 	if q.documentOfStmt != nil {
@@ -1738,6 +1765,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing saveCustodianStmt: %w", cerr)
 		}
 	}
+	if q.saveDistributionTableStmt != nil {
+		if cerr := q.saveDistributionTableStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing saveDistributionTableStmt: %w", cerr)
+		}
+	}
 	if q.saveEntryStmt != nil {
 		if cerr := q.saveEntryStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing saveEntryStmt: %w", cerr)
@@ -2098,6 +2130,8 @@ type Queries struct {
 	attachmentWithIDStmt                *sql.Stmt
 	attachmentsInProjectStmt            *sql.Stmt
 	balancesOfStmt                      *sql.Stmt
+	builtInItemsStmt                    *sql.Stmt
+	capitalTableIsNamedStmt             *sql.Stmt
 	categoriesOfStmt                    *sql.Stmt
 	categoryOfStmt                      *sql.Stmt
 	chosenTimeZonesStmt                 *sql.Stmt
@@ -2118,6 +2152,7 @@ type Queries struct {
 	deviceIsOpenStmt                    *sql.Stmt
 	deviceWithIDStmt                    *sql.Stmt
 	deviceWithRefreshTokenStmt          *sql.Stmt
+	distributionTablesOfStmt            *sql.Stmt
 	documentOfStmt                      *sql.Stmt
 	documentsOfStmt                     *sql.Stmt
 	documentsOfContractStmt             *sql.Stmt
@@ -2245,6 +2280,7 @@ type Queries struct {
 	saveColumnChoiceStmt                *sql.Stmt
 	saveContractStmt                    *sql.Stmt
 	saveCustodianStmt                   *sql.Stmt
+	saveDistributionTableStmt           *sql.Stmt
 	saveEntryStmt                       *sql.Stmt
 	saveItemStmt                        *sql.Stmt
 	saveItemCategoryStmt                *sql.Stmt
@@ -2352,6 +2388,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		attachmentWithIDStmt:                q.attachmentWithIDStmt,
 		attachmentsInProjectStmt:            q.attachmentsInProjectStmt,
 		balancesOfStmt:                      q.balancesOfStmt,
+		builtInItemsStmt:                    q.builtInItemsStmt,
+		capitalTableIsNamedStmt:             q.capitalTableIsNamedStmt,
 		categoriesOfStmt:                    q.categoriesOfStmt,
 		categoryOfStmt:                      q.categoryOfStmt,
 		chosenTimeZonesStmt:                 q.chosenTimeZonesStmt,
@@ -2372,6 +2410,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		deviceIsOpenStmt:                    q.deviceIsOpenStmt,
 		deviceWithIDStmt:                    q.deviceWithIDStmt,
 		deviceWithRefreshTokenStmt:          q.deviceWithRefreshTokenStmt,
+		distributionTablesOfStmt:            q.distributionTablesOfStmt,
 		documentOfStmt:                      q.documentOfStmt,
 		documentsOfStmt:                     q.documentsOfStmt,
 		documentsOfContractStmt:             q.documentsOfContractStmt,
@@ -2499,6 +2538,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		saveColumnChoiceStmt:                q.saveColumnChoiceStmt,
 		saveContractStmt:                    q.saveContractStmt,
 		saveCustodianStmt:                   q.saveCustodianStmt,
+		saveDistributionTableStmt:           q.saveDistributionTableStmt,
 		saveEntryStmt:                       q.saveEntryStmt,
 		saveItemStmt:                        q.saveItemStmt,
 		saveItemCategoryStmt:                q.saveItemCategoryStmt,

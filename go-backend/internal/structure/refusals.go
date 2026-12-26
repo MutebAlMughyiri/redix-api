@@ -28,6 +28,12 @@ const (
 	choiceNameTaken  = "choiceNameTaken"
 	unknownColumn    = "unknownColumn"
 	oneMinus         = "oneMinus"
+	// The built-in items and their tables (redix-api #226).
+	builtInItem         = "builtInItem"
+	partnersEquitySide  = "partnersEquitySide"
+	invalidCapitalTable = "invalidCapitalTable"
+	capitalTableTaken   = "capitalTableTaken"
+	capitalTableNamed   = "capitalTableNamed"
 )
 
 // refuseTaken refuses code, a conflict, when a row of rows other than id already holds name.

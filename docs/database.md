@@ -44,7 +44,7 @@ One per enum the database stores, named `lk_{enum}`: `id` is the member's number
 | [lk_entry_kind](#lk_entry_kind) | INTEGER | `entries.kind` |
 | [lk_entry_status](#lk_entry_status) | INTEGER | `entries.status` |
 | [lk_history_action](#lk_history_action) | TEXT, by name | `history.action` |
-| [lk_item_type](#lk_item_type) | INTEGER | `items.type` |
+| [lk_side](#lk_side) | INTEGER | `items.side`, `categories.side` |
 | [lk_movement_type](#lk_movement_type) | INTEGER | `entries.movement` |
 | [lk_permission_request_status](#lk_permission_request_status) | INTEGER | `permission_requests.status`, `join_requests.status` |
 | [lk_notification_kind](#lk_notification_kind) | INTEGER | `notifications.kind` |
@@ -105,6 +105,7 @@ What a column of a project holds: the first five and Toggle are values kept unde
 | 0 | Purchase | A purchase from a supplier (FR-08). |
 | 1 | ContractorPayment | A payment to a contractor (FR-12). |
 | 2 | Revenue | Revenue: money that comes in, or, its movement type Minus, goes out (redix-api #211 D7). |
+| 3 | PartnersEquity | Money of the partners in «رأس المال» or «توزيعات الأرباح»: put in, or, its movement type Minus, taken out; never revenue (redix-api #226 R4). |
 
 ### lk_entry_status
 
@@ -145,14 +146,15 @@ What a column of a project holds: the first five and Toggle are values kept unde
 | 27 | SignInByFingerprint | A session that had ended unused was opened again by the phone's fingerprint or face (UC-011, redix-api #190 R8). |
 | 28 | SignInByGoogle | A user signed in with the Google account holding their email (UC-002, redix-api #190 R20). |
 
-### lk_item_type
+### lk_side
 
-An item's side of the summary (redix-api #193 R21).
+An item's or a main category's side of the summary (redix-api #193 R21, findings row 610), named `lk_item_type` before redix-api #226.
 
 | id | name | Meaning |
 | --- | --- | --- |
 | 0 | Expenses | What is spent. |
-| 1 | Revenue | What comes in, «رأس المال» as any other (R33). |
+| 1 | Revenue | What comes in from sales and refunds, never the partners' money (redix-api #226 A3). |
+| 2 | PartnersEquity | The partners' equity: the two built-in items alone, never a main category (redix-api #226 D0). |
 
 ### lk_movement_type
 
@@ -343,7 +345,8 @@ The time zones a project may take (redix-app #107), seeded from `internal/zones`
 ```mermaid
 erDiagram
     lk_project_status ||--o{ projects : "status"
-    lk_item_type ||--o{ items : "type"
+    lk_side ||--o{ items : "side"
+    lk_side ||--o{ categories : "side"
     lk_column_holds ||--o{ project_columns : "holds"
     lk_supplier_status ||--o{ suppliers : "status"
     lk_entry_kind ||--o{ entries : "kind"
@@ -666,7 +669,7 @@ Each project's main categories, each of one side, expenses or revenue, which nev
 | name | TEXT (at most 100) | not null |  |  |
 | sort_order | INTEGER | not null |  |  |
 | is_active | INTEGER (0 or 1) | not null |  |  |
-| is_revenue | INTEGER (0 or 1) | not null |  |  |
+| side | INTEGER (0 or 1) | not null | FK | `lk_side.id`: 0 Expenses, 1 Revenue; named `is_revenue` before redix-api #226 |
 
 Unique: the key only.
 
@@ -681,14 +684,16 @@ Each project's items, its sheets, each on one side (FR-05, FR-38, redix-api #193
 | id | TEXT (UUID) | not null | PK |  |
 | project_id | TEXT (UUID) | not null | FK | `projects.id` |
 | name | TEXT (at most 100) | not null |  |  |
-| type | INTEGER | not null | FK | `lk_item_type.id`: 0 Expenses, 1 Revenue |
+| side | INTEGER | not null | FK | `lk_side.id`: 0 Expenses, 1 Revenue, 2 PartnersEquity |
 | sort_order | INTEGER | not null |  |  |
 | is_active | INTEGER (0 or 1) | not null |  |  |
-| shows_table_percentages | INTEGER (0 or 1) | not null |  |  |
+| built_in | INTEGER (0, 1 or 2) | not null |  | Which built-in item it is: 1 «رأس المال», 2 «توزيعات الأرباح», 0 any the owner adds; not 0 exactly on the partners' equity side (redix-api #226 D0, D11) |
 
-Unique: the key only.
+Unique: the key only; `project_id` and `built_in` where it is not 0, so a project holds each built-in item once.
 
-Other indexes: `project_id`; `type`.
+Other indexes: `project_id`; `side`.
+
+`shows_table_percentages` went with redix-api #226 D11: «رأس المال» alone shows its tables' shares, always.
 
 ### item_categories
 
@@ -717,6 +722,17 @@ The tables of each item, named ones and contracts in one list, in the order its 
 Unique: the key only.
 
 Other indexes: `item_id`.
+
+### distribution_tables
+
+A partner's table of «توزيعات الأرباح» and the table of «رأس المال» it is for, one each (redix-api #226 D2, D6); a capital table so named is never removed (G3).
+
+| Column | Type | Null | Key | Points at |
+| --- | --- | --- | --- | --- |
+| table_id | TEXT (UUID) | not null | PK FK | `item_tables.id`, deleted with it |
+| capital_table_id | TEXT (UUID) | not null | FK | `item_tables.id` |
+
+Unique: the key; `capital_table_id`.
 
 ### unticked_tables
 

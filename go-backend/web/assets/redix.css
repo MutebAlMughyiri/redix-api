@@ -387,7 +387,11 @@ input[type="file"].drop:hover:not(:disabled), input[type="file"].drop:focus-visi
 .table-wrap { overflow-x: auto; }
 .grid .num { text-align: end; white-space: nowrap; }
 .grid .share { width: 170px; }
-.share-cell { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: center; gap: 8px; }
+.share-cell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(40px, max-content); align-items: center; gap: 8px; }
+.partner-lines { display: grid; grid-template-columns: max-content max-content; gap: 4px 20px; margin: 0 0 14px; }
+.partner-line { display: contents; }
+.partner-lines dt { color: var(--quiet); }
+.partner-lines dd { margin: 0; font-variant-numeric: tabular-nums; }
 .share-cell span { text-align: end; color: var(--quiet); font-size: 12px; }
 .grid .go { width: 24px; text-align: end; color: var(--faint); }
 .grid .go .arrow { font-size: 13px; } [dir="rtl"] .grid .go .arrow { transform: rotate(180deg); }

@@ -28,14 +28,21 @@ import (
 // required, and a toggle never (redix-api #211 R16).
 
 // tableAsked is what a table's popup is about: the item, its tables, the table the path names, an empty one for a new one, the project's columns,
-// and the enabled items of the item's side it may move to.
+// the enabled items of the item's side it may move to, and the tables of «رأس المال», one of which a new partner's table in «توزيعات الأرباح» is
+// for (redix-api #226 G4).
 type tableAsked struct {
-	item    structure.ItemView
-	tables  []entries.ItemTableView
-	table   entries.ItemTableView
-	columns []structure.Column
-	last    []structure.Ticked
-	offered []structure.LineView
+	item     structure.ItemView
+	tables   []entries.ItemTableView
+	table    entries.ItemTableView
+	columns  []structure.Column
+	last     []structure.Ticked
+	offered  []structure.LineView
+	capitals []structure.Table
+}
+
+// asksCapital says whether the popup asks which table of «رأس المال» the table is for: a new one in «توزيعات الأرباح» (redix-api #226 D2).
+func (a tableAsked) asksCapital() bool {
+	return a.item.BuiltIn == structure.Distributions && a.table.ID == uuid.Nil
 }
 
 // path is where the popup is drawn again and kept.
@@ -56,7 +63,7 @@ func (a tableAsked) saveNeeds() access.Permission {
 
 // asksContract says whether the popup asks if the table is a contract: of an expense item's alone (R24).
 func (a tableAsked) asksContract() bool {
-	return a.item.Type == structure.Expenses
+	return a.item.Side == structure.Expenses
 }
 
 // contractRefusal is why p's caller may not tick the table a contract or untick it, "" while they may: turning a table into one asks
@@ -70,11 +77,12 @@ func (a tableAsked) contractRefusal(p page) string {
 
 // tableTyped is a table as its popup typed it, the item it moves to, uuid.Nil keeping its own, and the warnings of the values unticking takes (G1).
 type tableTyped struct {
-	name, value string
-	isContract  bool
-	ticked      []structure.Ticked
-	item        uuid.UUID
-	warnings    []string
+	name, value  string
+	isContract   bool
+	ticked       []structure.Ticked
+	item         uuid.UUID
+	capitalTable uuid.UUID
+	warnings     []string
 }
 
 // ticks says whether the typed table ticks column, and whether it asks it.
@@ -101,7 +109,8 @@ func typedTableOf(form url.Values, asked tableAsked) tableTyped {
 		}
 		return typed
 	}
-	typed := tableTyped{name: form.Get("name"), value: form.Get("value"), isContract: form.Get("contract") == "on", item: item}
+	capitalTable, _ := uuid.Parse(form.Get("capitalTable"))
+	typed := tableTyped{name: form.Get("name"), value: form.Get("value"), isContract: form.Get("contract") == "on", item: item, capitalTable: capitalTable}
 	for _, id := range form["column"] {
 		if columnID, err := uuid.Parse(id); err == nil {
 			typed.ticked = append(typed.ticked, structure.Ticked{ColumnID: columnID, IsRequired: slices.Contains(form["required"], id)})
@@ -117,7 +126,7 @@ func (t tableTyped) newTable() (contracts.NewTable, error) {
 	if t.isContract && !isNumber && strings.TrimSpace(t.value) != "" {
 		return contracts.NewTable{}, changes.Refuse(http.StatusBadRequest, "invalidValue")
 	}
-	return contracts.NewTable{Name: t.name, Columns: t.ticked, IsContract: t.isContract, Value: value, ItemID: t.item}, nil
+	return contracts.NewTable{Name: t.name, Columns: t.ticked, IsContract: t.isContract, Value: value, ItemID: t.item, CapitalTableID: t.capitalTable}, nil
 }
 
 // tableOf is what the popup of itemID's table tableID is about, an empty table for uuid.Nil; found false for an item or a table the project does
@@ -131,13 +140,13 @@ func (s site) tableOf(ctx context.Context, p page, itemID, tableID uuid.UUID) (t
 	tables, err := entries.ItemTablesOf(changes.Change{Ctx: ctx, Q: read, ProjectID: p.project.ID, Access: p.caller.Access}, itemID)
 	columns, columnsErr := structure.ProjectColumnsOf(ctx, read, p.project.ID)
 	items, itemsErr := structure.ItemsOf(ctx, read, p.project.ID)
-	offered, offeredErr := structure.OfferedOf(ctx, read, p.project.ID, item.Type)
-	asked := tableAsked{item: item, tables: tables, columns: columns, offered: offered}
+	offered, offeredErr := structure.OfferedOf(ctx, read, p.project.ID, item.Side)
+	asked := tableAsked{item: item, tables: tables, columns: columns, offered: offered, capitals: structure.BuiltInItem(items, structure.Capital).Tables}
 	at := slices.IndexFunc(tables, func(table entries.ItemTableView) bool { return table.ID == tableID })
 	if at >= 0 {
 		asked.table = tables[at]
 	}
-	asked.last = structure.LastTicked(items, item.Type, false)
+	asked.last = structure.LastTicked(items, item.Side, false)
 	return asked, at >= 0 || tableID == uuid.Nil, errors.Join(err, columnsErr, itemsErr, offeredErr)
 }
 

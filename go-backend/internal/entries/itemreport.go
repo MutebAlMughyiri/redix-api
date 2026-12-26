@@ -8,6 +8,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -48,9 +50,10 @@ type ReportRow struct {
 	Number            int64        `json:"number"`
 }
 
-// TableReport is one table's rows: what was spent or came in, or a contract's payments (ContractReportView), and its total's share
-// of its item's, as fixed.Percent reckons it for every door (redix-api #225 row 606). A contract's has its value, what is paid inside it and what
-// remains (R32); open when it has none.
+// TableReport is one table's rows: what was spent or came in, or a contract's payments (ContractReportView). A capital table of «رأس المال» has its
+// share of the whole capital (redix-api #226 D12), a partner's table of «توزيعات الأرباح» the lines under its total (UC-040), every figure for one
+// door as fixed.Share reckons it (redix-api #225 row 606). A contract's has its value, what is paid inside it and what remains (R32); open when it
+// has none.
 type TableReport struct {
 	ID         uuid.UUID           `json:"id"`
 	Kind       structure.TableKind `json:"kind"`
@@ -59,7 +62,8 @@ type TableReport struct {
 	AmountName string              `json:"amountName"`
 	Rows       []ReportRow         `json:"rows"`
 	Total      fixed.Number        `json:"total"`
-	Share      fixed.Number        `json:"share"`
+	Share      fixed.Share         `json:"share"`
+	Partner    PartnerShare        `json:"partner,omitzero"`
 	Value      fixed.Number        `json:"value"`
 	HasNoValue bool                `json:"hasNoValue"`
 	Paid       fixed.Number        `json:"paid"`
@@ -67,17 +71,70 @@ type TableReport struct {
 	IsOverrun  bool                `json:"isOverrun"`
 }
 
+// PartnerShare is what a partner's table in «توزيعات الأرباح» shows under its total (redix-api #226): the capital of the table in «رأس المال» it is
+// for, that capital's share of the whole capital, the project's one profit rate, the partner's profit and what is due to them, and what remains
+// once what they took is taken off, marked below zero as a contract's overrun is (D3).
+type PartnerShare struct {
+	Capital     fixed.Number `json:"capital"`
+	Share       fixed.Share  `json:"share"`
+	Rate        fixed.Share  `json:"rate"`
+	Profit      fixed.Number `json:"profit"`
+	Due         fixed.Number `json:"due"`
+	Remaining   fixed.Number `json:"remaining"`
+	IsOverdrawn bool         `json:"isOverdrawn"`
+}
+
 // ItemReport is everything in one item, as its screen, its files and a periodic report show it. CategoryHoldsOthers says whether
 // its category holds other items too: one holding this item alone is this item, and its screen names no category (UC-050, the owner 8 Dec 2026).
+// ShowsTablePercentages says whether its tables show their shares, as the built-in «رأس المال» does, and as a report issued before it was built in
+// reads back (BR-26); BuiltIn which built-in item it is (redix-api #226 D11).
 type ItemReport struct {
-	ItemID                uuid.UUID          `json:"itemId"`
-	ItemName              string             `json:"itemName"`
-	CategoryName          string             `json:"categoryName"`
-	CategoryHoldsOthers   bool               `json:"categoryHoldsOthers"`
-	Total                 fixed.Number       `json:"total"`
-	Tables                []TableReport      `json:"tables"`
-	ShowsTablePercentages bool               `json:"showsTablePercentages"`
-	Type                  structure.ItemType `json:"type"`
+	ItemID                uuid.UUID         `json:"itemId"`
+	ItemName              string            `json:"itemName"`
+	CategoryName          string            `json:"categoryName"`
+	CategoryHoldsOthers   bool              `json:"categoryHoldsOthers"`
+	Total                 fixed.Number      `json:"total"`
+	Tables                []TableReport     `json:"tables"`
+	ShowsTablePercentages bool              `json:"showsTablePercentages"`
+	Side                  structure.Side    `json:"side"`
+	BuiltIn               structure.BuiltIn `json:"builtIn"`
+}
+
+// partners is what every partner's lines are worked out from, the whole project's whoever reads them (redix-api #226 D12): each capital table's
+// total, the whole capital and the net profit.
+type partners struct {
+	capitalOf map[uuid.UUID]fixed.Number
+	capital   fixed.Number
+	netProfit fixed.Number
+}
+
+// partnersOf is lines' partners from every approved entry, and the project's figures.
+func partnersOf(lines []structure.Line, approved []store.Entry, known facts, figures accounts.Figures) partners {
+	var items []structure.Item
+	for _, line := range lines {
+		items = append(items, line.Items...)
+	}
+	capitalTables := structure.BuiltInItem(items, structure.Capital).Tables
+	shares := partners{capitalOf: map[uuid.UUID]fixed.Number{}, netProfit: figures.NetProfit()}
+	for _, entry := range approved {
+		table := known.tableOf(entry).ID
+		if slices.ContainsFunc(capitalTables, func(capital structure.Table) bool { return capital.ID == table }) {
+			shares.capitalOf[table] += entry.Amount
+			shares.capital += entry.Amount
+		}
+	}
+	return shares
+}
+
+// shareOf is what a partner's table taken, the total of what they took, below zero, shows for capitalTableID (UC-040): the profit is their capital
+// × the net profit ÷ the whole capital, rounded once (D14).
+func (p partners) shareOf(capitalTableID uuid.UUID, taken fixed.Number) PartnerShare {
+	capital := p.capitalOf[capitalTableID]
+	rate := fixed.ShareOf(p.netProfit, p.capital)
+	profit := rate.Of(capital)
+	due := capital + profit
+	return PartnerShare{Capital: capital, Share: fixed.ShareOf(capital, p.capital), Rate: rate, Profit: profit, Due: due, Remaining: due + taken,
+		IsOverdrawn: due+taken < 0}
 }
 
 // printedOf is those of columns a table prints, in their order (R1): those that print in the reports, but its amount, the
@@ -179,6 +236,7 @@ type ItemReports struct {
 	contracts           map[uuid.UUID]store.Contract
 	registers           registers
 	money               map[uuid.UUID]contracts.Money
+	partners            partners
 }
 
 // ItemReportsOf reads what the item reports of c's project share, the tables c.Access sees alone counting (#106 R6). The error is the database's.
@@ -189,9 +247,12 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 		return ItemReports{}, err
 	}
 	known, err := factsOf(c, approved)
-	if err != nil {
+	lines, linesErr := structure.Lines(ctx, q, projectID)
+	figures, figuresErr := accounts.FiguresOf(ctx, q, projectID, access.Everything)
+	if err := errors.Join(err, linesErr, figuresErr); err != nil {
 		return ItemReports{}, err
 	}
+	shares := partnersOf(lines, approved, known, figures)
 	approved = slices.DeleteFunc(approved, func(entry store.Entry) bool { return !known.tableSeen(c.Access, projectID, entry.ID) })
 	latest, err := q.LatestPeriodicReport(ctx, projectID)
 	if err != nil {
@@ -201,7 +262,6 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	for _, report := range latest {
 		newSince = report.IssuedAt
 	}
-	lines, linesErr := structure.Lines(ctx, q, projectID)
 	columns, columnsErr := structure.ColumnsOf(ctx, q, projectID)
 	contractRows, err := q.ContractsOf(ctx, projectID)
 	names, namesErr := q.RegisterNames(ctx, store.RegisterNamesParams{Supplier: int64(structure.Supplier), ProjectID: projectID, Account: int64(structure.Account),
@@ -212,7 +272,7 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	plus, plusErr := q.ArabicWord(ctx, structure.Plus.Word())
 	minus, minusErr := q.ArabicWord(ctx, structure.Minus.Word())
 	on, onErr := q.ArabicWord(ctx, "toggle.on")
-	if err := errors.Join(err, linesErr, columnsErr, namesErr, insideErr, outsideErr, moneyErr, plusErr, minusErr, onErr); err != nil {
+	if err := errors.Join(err, columnsErr, namesErr, insideErr, outsideErr, moneyErr, plusErr, minusErr, onErr); err != nil {
 		return ItemReports{}, err
 	}
 	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {inside, outside}, structure.Movement: {plus, minus}},
@@ -225,13 +285,15 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 		contractOf[row.Contract.ID] = row.Contract
 	}
 	return ItemReports{c: c, known: known, approvedOldestFirst: approved, newSince: newSince, lines: lines, columns: columns, contracts: contractOf, registers: choices,
-		money: money}, nil
+		money: money, partners: shares}, nil
 }
 
 // Of is the report of itemID from what r read, what was approved since the latest periodic report marked new (BR-26), each table it shows holding a
-// row or a value: changes.NotFound for an item the project does not hold.
+// row, a value or a partner's capital: changes.NotFound for an item the project does not hold.
 func (r ItemReports) Of(itemID uuid.UUID) (ItemReport, error) {
-	return r.holding(itemID, func(table TableReport) bool { return len(table.Rows) > 0 || table.Value > 0 })
+	return r.holding(itemID, func(table TableReport) bool {
+		return len(table.Rows) > 0 || table.Value > 0 || table.Partner.Capital != 0
+	})
 }
 
 // holding is the report of itemID holding the tables shows keeps, of those r.c.Access sees.
@@ -240,20 +302,25 @@ func (r ItemReports) holding(itemID uuid.UUID, shows func(TableReport) bool) (It
 	if !found {
 		return ItemReport{}, changes.NotFound
 	}
+	builtIn := structure.BuiltIn(item.BuiltIn)
 	report := ItemReport{ItemID: item.ID, ItemName: item.Name, CategoryName: structure.CategoryName(r.lines, item.ID),
-		CategoryHoldsOthers: !line.StandsAlone && len(line.Items) > 1, ShowsTablePercentages: item.ShowsTablePercentages, Type: structure.ItemType(item.Type)}
+		CategoryHoldsOthers: !line.StandsAlone && len(line.Items) > 1, ShowsTablePercentages: builtIn == structure.Capital, Side: structure.Side(item.Side),
+		BuiltIn: builtIn}
 	for _, table := range item.Tables {
 		one, err := r.tableOf(table)
 		if err != nil {
 			return ItemReport{}, err
 		}
+		switch builtIn {
+		case structure.Capital:
+			one.Share = fixed.ShareOf(one.Total, r.partners.capital)
+		case structure.Distributions:
+			one.Partner = r.partners.shareOf(table.CapitalTableID, one.Total)
+		}
 		report.Total = report.Total + one.Total
 		if r.c.Access.Sees(r.c.ProjectID, table.ID) && shows(one) {
 			report.Tables = append(report.Tables, one)
 		}
-	}
-	for index, table := range report.Tables {
-		report.Tables[index].Share = fixed.Percent(table.Total, report.Total)
 	}
 	return report, nil
 }

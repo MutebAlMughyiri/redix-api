@@ -38,8 +38,16 @@ func placeItem(c changes.Change, item Item) error {
 func saveTable(c changes.Change, before, after Table) error {
 	return c.Save([]string{"ItemTables", "Contracts"}[min(before.Kind, after.Kind)], after.ID, before.ID == uuid.Nil, tableFields(before), tableFields(after),
 		func() error {
-			return errors.Join(c.Q.SaveTable(c.Ctx, store.SaveTableParams(after.ItemTable)), tick(c, before, after))
+			return errors.Join(c.Q.SaveTable(c.Ctx, store.SaveTableParams(after.ItemTable)), tick(c, before, after), nameCapital(c, after))
 		})
+}
+
+// nameCapital keeps the capital table a partner's table in «توزيعات الأرباح» is for, which never changes once it is added (redix-api #226 D2).
+func nameCapital(c changes.Change, table Table) error {
+	if table.CapitalTableID == uuid.Nil {
+		return nil
+	}
+	return c.Q.SaveDistributionTable(c.Ctx, store.SaveDistributionTableParams{TableID: table.ID, CapitalTableID: table.CapitalTableID})
 }
 
 // tick keeps the columns after ticks, the ones only before ticked taken off.
@@ -81,16 +89,16 @@ func removeChoice(c changes.Change, columnID uuid.UUID, choice Choice) error {
 // The rows as History keeps them, under the names its lines have always used, such as ProjectId, an enum as its number.
 
 func categoryFields(row store.Category) map[string]any {
-	return map[string]any{"ProjectId": row.ProjectID, "Name": row.Name, "SortOrder": row.SortOrder, "IsActive": row.IsActive, "IsRevenue": row.IsRevenue}
+	return map[string]any{"ProjectId": row.ProjectID, "Name": row.Name, "SortOrder": row.SortOrder, "IsActive": row.IsActive, "Side": row.Side}
 }
 
 func itemFields(row Item) map[string]any {
 	return map[string]any{"ProjectId": row.ProjectID, "CategoryId": row.CategoryID, "Name": row.Name,
-		"Type": row.Type, "SortOrder": row.SortOrder, "IsActive": row.IsActive, "ShowsTablePercentages": row.ShowsTablePercentages}
+		"Side": row.Side, "SortOrder": row.SortOrder, "IsActive": row.IsActive, "BuiltIn": row.BuiltIn}
 }
 
 func tableFields(row Table) map[string]any {
-	return map[string]any{"ItemId": row.ItemID, "Name": row.Name, "SortOrder": row.SortOrder, "Columns": row.Columns}
+	return map[string]any{"ItemId": row.ItemID, "Name": row.Name, "SortOrder": row.SortOrder, "Columns": row.Columns, "CapitalTableId": row.CapitalTableID}
 }
 
 func columnFields(row Column) map[string]any {

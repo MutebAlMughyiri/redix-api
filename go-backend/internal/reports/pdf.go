@@ -52,6 +52,10 @@ func summaryPage(report Snapshot, words waitingWords, zone string) statement.Pag
 		add(statement.AmountLine(category.Name, category.Total, false))
 	}
 	add(statement.AmountLine("مجموع الإيرادات", report.Revenue, true))
+	if report.HoldsPartners() {
+		add(statement.Heading("حقوق الشركاء", 6), statement.AmountLine("رأس المال", report.Capital, false),
+			statement.AmountLine("صافي الربح", report.NetProfit, false), statement.AmountLine("توزيعات الأرباح", report.Distributions, false))
+	}
 	add(statement.Heading("المصروفات حسب التصنيف", 6))
 	for _, category := range report.Categories {
 		add(statement.AmountLine(category.Name, category.Total, false))
@@ -64,6 +68,9 @@ func summaryPage(report Snapshot, words waitingWords, zone string) statement.Pag
 	}
 	if report.PendingRevenueCount > 0 {
 		add(statement.AmountLine(fmt.Sprintf("%s (%d)", words.revenue, report.PendingRevenueCount), report.PendingRevenueAmount, false))
+	}
+	if report.PendingPartnersCount > 0 {
+		add(statement.AmountLine(fmt.Sprintf("%s (%d)", words.partners, report.PendingPartnersCount), report.PendingPartnersAmount, false))
 	}
 	return page
 }
@@ -105,8 +112,6 @@ func PeriodicFileName(number int64, isPdf bool) string {
 func waitingWordsOf(ctx context.Context, read *store.Queries) (waitingWords, error) {
 	expenses, err := read.ArabicWord(ctx, "reports.pendingExpenses")
 	revenue, revenueErr := read.ArabicWord(ctx, "reports.pendingRevenue")
-	if err == nil {
-		err = revenueErr
-	}
-	return waitingWords{expenses: expenses, revenue: revenue}, err
+	partners, partnersErr := read.ArabicWord(ctx, "reports.pendingPartnersEquity")
+	return waitingWords{expenses: expenses, revenue: revenue, partners: partners}, errors.Join(err, revenueErr, partnersErr)
 }

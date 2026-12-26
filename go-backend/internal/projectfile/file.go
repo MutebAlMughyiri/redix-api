@@ -23,11 +23,11 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
-// What a REDIX project file says it is, and the one version of it this API reads and writes (D14): 5 since a table ticks the project's columns
-// (redix-api #196 D9).
+// What a REDIX project file says it is, and the one version of it this API reads and writes (D14): 6 since the partners' equity is built into every
+// project, its items on their own side and a partner's table naming its capital table (redix-api #226 G8).
 const (
 	formatName = "redix.project"
-	version    = 5
+	version    = 6
 )
 
 // file is a project's file (redix-api #130, #132, #193, #196): the columns its tables tick, its lines with their items and tables,
@@ -84,22 +84,32 @@ type fileCategory struct {
 	Items      []fileItem `json:"items"`
 }
 
-// fileItem is an item: the side it is on, and its tables (redix-api #193 G20).
+// side is the side the category is on, revenue or expenses, the only two a category has (redix-api #226).
+func (c fileCategory) side() structure.Side {
+	if c.IsRevenue {
+		return structure.Revenue
+	}
+	return structure.Expenses
+}
+
+// fileItem is an item: the side it is on, and its tables (redix-api #193 G20); the built-in items of the partners' equity are on their own side,
+// standing alone, by the names every project gives them (redix-api #226 G8).
 type fileItem struct {
-	Name                  string             `json:"name"`
-	Side                  structure.ItemType `json:"side"`
-	IsDisabled            bool               `json:"isDisabled,omitzero"`
-	ShowsTablePercentages bool               `json:"showsTablePercentages,omitzero"`
-	Tables                []fileTable        `json:"tables"`
+	Name       string         `json:"name"`
+	Side       structure.Side `json:"side"`
+	IsDisabled bool           `json:"isDisabled,omitzero"`
+	Tables     []fileTable    `json:"tables"`
 }
 
 // fileTable is a table of an item: its kind, its name, the columns it ticks by name and its rows; a contract carries what was agreed, a number, or
-// nothing while none is set (redix-api #197).
+// nothing while none is set (redix-api #197), and a partner's table in «توزيعات الأرباح» the name of the table in «رأس المال» it is for (redix-api
+// #226 G8).
 type fileTable struct {
 	Name           string              `json:"name"`
 	Kind           structure.TableKind `json:"kind,omitzero"`
 	Columns        []fileTick          `json:"columns"`
 	ContractAmount json.RawMessage     `json:"contractAmount,omitzero"`
+	CapitalTable   string              `json:"capitalTable,omitzero"`
 	Rows           []fileRow           `json:"rows,omitzero"`
 }
 

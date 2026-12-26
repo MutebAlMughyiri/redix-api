@@ -31,7 +31,7 @@ func Map(router *web.Router, gate *access.Gate) {
 	router.Handle("GET", "/projects/{projectId:guid}/sync", gate.Needs(access.ReadProject, func(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 		project := "/projects/" + web.ID(r, "projectId").String()
 		lists := map[string]json.RawMessage{}
-		for _, address := range []string{"/categories/offered?itemType=expenses", "/entry-tables", "/columns", "/suppliers", "/suppliers/search?text=",
+		for _, address := range []string{"/categories/offered?side=expenses", "/entry-tables", "/columns", "/suppliers", "/suppliers/search?text=",
 			"/contracts", "/contracts/standing", "/accounts", "/accounts/offered", "/accounts/offered/revenue", "/payment-methods", "/payment-methods/offered"} {
 			answer, status := read(router, r, project+address)
 			if status == http.StatusForbidden {

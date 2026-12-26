@@ -20,6 +20,11 @@ SELECT * FROM items WHERE project_id = ? ORDER BY sort_order, id;
 -- The item if it belongs to the project: the one answer to whether an item is a project's, so one project's route never reaches another's rows (BR-33).
 SELECT * FROM items WHERE id = sqlc.arg(id) AND project_id = sqlc.arg(project_id);
 
+-- name: DistributionTablesOf :many
+-- Each table of a project's profit distributions with the capital table it is for (redix-api #226 D2).
+SELECT distribution_tables.* FROM distribution_tables JOIN item_tables ON item_tables.id = distribution_tables.table_id
+    JOIN items ON items.id = item_tables.item_id WHERE items.project_id = ?;
+
 -- name: TablesOf :many
 -- Every table of a project's items, in order (redix-api #193 R22), under the name it shows - its item's name when it has none (R30) -, with its
 -- kind - 0 named, 1 a contract (redix-api #197) - and whether it takes entries: a contract stopped takes none.
@@ -37,16 +42,15 @@ SELECT EXISTS (SELECT 1 FROM entry_tables JOIN item_tables ON item_tables.id = e
 SELECT EXISTS (SELECT 1 FROM entry_tables WHERE entry_tables.table_id = sqlc.arg(table_id));
 
 -- name: SaveCategory :exec
-INSERT INTO categories (id, project_id, name, sort_order, is_active, is_revenue) VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO categories (id, project_id, name, sort_order, is_active, side) VALUES (?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_order, is_active = excluded.is_active;
 
 -- name: RemoveCategory :exec
 DELETE FROM categories WHERE id = ?;
 
 -- name: SaveItem :exec
-INSERT INTO items (id, project_id, name, type, sort_order, is_active, shows_table_percentages) VALUES (?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, type = excluded.type, sort_order = excluded.sort_order, is_active = excluded.is_active,
-    shows_table_percentages = excluded.shows_table_percentages;
+INSERT INTO items (id, project_id, name, side, sort_order, is_active, built_in) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, side = excluded.side, sort_order = excluded.sort_order, is_active = excluded.is_active;
 
 -- name: SaveItemCategory :exec
 INSERT INTO item_categories (item_id, category_id) VALUES (?, ?) ON CONFLICT (item_id) DO UPDATE SET category_id = excluded.category_id;
@@ -57,6 +61,13 @@ DELETE FROM item_categories WHERE item_id = ?;
 -- name: SaveTable :exec
 INSERT INTO item_tables (id, item_id, name, sort_order) VALUES (?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET item_id = excluded.item_id, name = excluded.name, sort_order = excluded.sort_order;
+
+-- name: CapitalTableIsNamed :one
+-- Whether a partner's table in profit distributions is for the table (redix-api #226 G3).
+SELECT EXISTS (SELECT 1 FROM distribution_tables WHERE distribution_tables.capital_table_id = sqlc.arg(table_id));
+
+-- name: SaveDistributionTable :exec
+INSERT INTO distribution_tables (table_id, capital_table_id) VALUES (?, ?) ON CONFLICT (table_id) DO NOTHING;
 
 -- name: RemoveTable :exec
 DELETE FROM item_tables WHERE id = ?;

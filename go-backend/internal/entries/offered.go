@@ -20,20 +20,16 @@ import (
 
 // offered is every table of the project whoever holds the permissions c carries may enter into, in the order of the report:
 // each active line's items, each with its tables in the order its sheet prints them. An expense item's named tables and active contracts are offered
-// to whoever records expenses; a revenue item's tables to whoever records revenue (BR-30, redix-api #109, #208 R3). A table unticked for
-// the person is never offered: Add entry's picker and recording both read here (#106 R10).
+// to whoever records expenses; a revenue item's tables to whoever records revenue (BR-30, redix-api #109, #208 R3); the built-in items' to whoever
+// records the partners' equity (redix-api #226 D9), as recordedWith says. A table unticked for the person is never offered: Add entry's picker and
+// recording both read here (#106 R10).
 func offered(c changes.Change) ([]table, error) {
 	columns, err := structure.ColumnsOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
 		return nil, err
 	}
-	records, receives := c.Access.Holds(c.ProjectID, access.RecordEntries), c.Access.Holds(c.ProjectID, access.RecordRevenue)
 	return tablesOf(c.Ctx, c.Q, c.ProjectID, columns, func(t table) bool {
-		allowed := records
-		if t.isRevenue() {
-			allowed = receives
-		}
-		return allowed && t.line.IsActive && t.item.IsActive && t.IsActive && c.Access.Sees(c.ProjectID, t.ID)
+		return c.Access.Holds(c.ProjectID, recordedWith(t.entryKind())) && t.line.IsActive && t.item.IsActive && t.IsActive && c.Access.Sees(c.ProjectID, t.ID)
 	})
 }
 
@@ -64,12 +60,13 @@ type OfferedTable struct {
 	RequiredKeys []string            `json:"requiredKeys"`
 }
 
-// OfferedItem is part of what GET /projects/{projectId}/entry-tables (UC-012) answers.
+// OfferedItem is part of what GET /projects/{projectId}/entry-tables (UC-012) answers, with its side, which says the accounts its entry is offered
+// (redix-api #226 G6).
 type OfferedItem struct {
-	ID        uuid.UUID      `json:"id"`
-	Name      string         `json:"name"`
-	Tables    []OfferedTable `json:"tables"`
-	IsRevenue bool           `json:"isRevenue"`
+	ID     uuid.UUID      `json:"id"`
+	Name   string         `json:"name"`
+	Tables []OfferedTable `json:"tables"`
+	Side   structure.Side `json:"side"`
 }
 
 // OfferedLine is part of what GET /projects/{projectId}/entry-tables (UC-012) answers: a main category, or an item standing alone, whose line has its
@@ -97,7 +94,7 @@ func linesOf(tables []table) []OfferedLine {
 		}
 		line := &views[len(views)-1]
 		if len(line.Items) == 0 || line.Items[len(line.Items)-1].ID != t.item.ID {
-			line.Items = append(line.Items, OfferedItem{ID: t.item.ID, Name: t.item.Name, IsRevenue: t.isRevenue()})
+			line.Items = append(line.Items, OfferedItem{ID: t.item.ID, Name: t.item.Name, Side: structure.Side(t.item.Side)})
 		}
 		item := &line.Items[len(line.Items)-1]
 		offered := OfferedTable{ID: t.ID, Kind: t.Kind, Name: t.Title, ColumnKeys: []string{}, RequiredKeys: []string{}}

@@ -21,7 +21,8 @@ import (
 // entryKinds and entryStatuses are the kinds and statuses the list's filters offer, each by ledger's own name for it, the kinds with their words,
 // as the app's chips name them (redix-app #104); a kind's word is also how an account's history names an entry of it.
 var (
-	entryKinds    = [...]string{ledger.Purchase: "entries.purchases", ledger.ContractorPayment: "entries.contractorPayments", ledger.Revenue: "categories.sideRevenue"}
+	entryKinds = [...]string{ledger.Purchase: "entries.purchases", ledger.ContractorPayment: "entries.contractorPayments", ledger.Revenue: "categories.sideRevenue",
+		ledger.PartnersEquity: "categories.sidePartnersEquity"}
 	entryStatuses = []ledger.Status{ledger.PendingApproval, ledger.Approved, ledger.Rejected, ledger.Draft}
 )
 

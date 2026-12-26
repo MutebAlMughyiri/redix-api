@@ -10,7 +10,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
-// Kind is what an entry is (EntryKind).
+// Kind is what an entry is (EntryKind): an expense, a purchase or a contractor payment; revenue; or the partners' own money, capital paid in or a
+// distribution taken out as «سحب مبلغ», which is never revenue (redix-api #226 R4).
 type Kind int64
 
 // The kinds, in the order the database keeps them.
@@ -18,6 +19,7 @@ const (
 	Purchase Kind = iota
 	ContractorPayment
 	Revenue
+	PartnersEquity
 )
 
 // kinds is what each kind does: the role its own file takes and the sign it moves its account's money by.
@@ -25,10 +27,11 @@ var kinds = [...]struct{ fileRole, sign int64 }{
 	Purchase:          {fileRole: 0, sign: -1},
 	ContractorPayment: {fileRole: 1, sign: -1},
 	Revenue:           {fileRole: 2, sign: 1},
+	PartnersEquity:    {fileRole: 2, sign: 1},
 }
 
 // Kinds names the kinds as the API writes and reads them.
-var Kinds = web.Enum{"purchase", "contractorPayment", "revenue"}
+var Kinds = web.Enum{"purchase", "contractorPayment", "revenue", "partnersEquity"}
 
 // Name is the kind's name, as the API writes it and the web's words key it.
 func (k Kind) Name() string { return Kinds[k] }
@@ -39,7 +42,7 @@ func (k Kind) MarshalJSON() ([]byte, error) { return Kinds.Write(int64(k)) }
 // FileRole is what an entry of the kind's own file is: an invoice, a receipt or another file.
 func (k Kind) FileRole() int64 { return kinds[k].fileRole }
 
-// IsExpense says whether an entry of the kind is an expense: a purchase or a contractor payment, every kind but revenue (BR-07).
+// IsExpense says whether an entry of the kind is an expense: a purchase or a contractor payment, neither revenue nor the partners' (BR-07).
 func (k Kind) IsExpense() bool { return kinds[k].sign < 0 }
 
 // Signed is amount as an entry of the kind moves its account: revenue brings money in, the rest take it out, and an amount below zero the other

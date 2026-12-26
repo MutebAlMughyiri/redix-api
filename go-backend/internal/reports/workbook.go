@@ -42,7 +42,7 @@ const (
 
 // waitingWords are the labels of what waits, as the summary's lines name them.
 type waitingWords struct {
-	expenses, revenue string
+	expenses, revenue, partners string
 }
 
 // periodicWorkbookOf is report as a workbook, each «المرفق» opening its entry's file by its link in fileLinks.
@@ -68,11 +68,11 @@ func periodicWorkbookOf(report Snapshot, fileLinks map[uuid.UUID]string, words w
 	return book.Bytes()
 }
 
-// inReadingOrder is the report's items in the order الخلاصة reads them (redix-api #129): the revenue side's categories, then the expense side's,
-// each category's items in order. Every item of a report is one of its categories' (snapshotOf).
+// inReadingOrder is the report's items in the order الخلاصة reads them (redix-api #129): the revenue side's categories, then the partners' equity's
+// (redix-api #226 D7), then the expense side's, each category's items in order. Every item of a report is one of its categories' (snapshotOf).
 func inReadingOrder(report Snapshot) []entries.ItemReport {
 	var listed []uuid.UUID
-	for _, category := range append(slices.Clone(report.RevenueCategories), report.Categories...) {
+	for _, category := range slices.Concat(report.RevenueCategories, report.PartnersCategories, report.Categories) {
 		for _, item := range category.Items {
 			listed = append(listed, item.ID)
 		}
@@ -85,7 +85,9 @@ func inReadingOrder(report Snapshot) []entries.ItemReport {
 }
 
 // fillSummary fills الخلاصة in the statement's layout. Each side lists its lines in order (AC-46.7). A category is one line, the sheets
-// in it not listed (redix-api #193 R25).
+// in it not listed (redix-api #193 R25). Under the revenue, before the surplus, the partners' equity: «رأس المال», the net profit - the revenue less
+// the expenses - and «توزيعات الأرباح», which make the surplus; a report issued before them makes it of the revenue and the expenses (redix-api #226
+// D7, G9).
 func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UUID]statement.Placed, words waitingWords, zone string) {
 	title := sheet.Range(1, 1, 1, 5).Merge()
 	title.First().Set(report.ProjectName)
@@ -122,7 +124,24 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 		row++
 	}
 	figured(sheet, revenue, revenueSide, "مجموع الايرادات", sumOf("B", top+1, revenue-1)).AsTotal()
-	figured(sheet, surplus, revenueSide, "الفائض\n( المبلغ المفروض بالحساب)", fmt.Sprintf("B%d-E%d", revenue, expensesTotal)).AsTotal().Wrap()
+	netProfit, surplusFormula := fmt.Sprintf("B%d-E%d", revenue, expensesTotal), fmt.Sprintf("B%d-E%d", revenue, expensesTotal)
+	if report.HoldsPartners() {
+		row = revenue + 2
+		labeled(sheet, row, revenueSide, "حقوق الشركاء").AsTotal()
+		var lines []string
+		for at, category := range report.PartnersCategories {
+			row++
+			categoryLine(sheet, row, revenueSide, category, sheets)
+			lines = append(lines, fmt.Sprintf("B%d", row))
+			if at == 0 {
+				row++
+				figured(sheet, row, revenueSide, "صافي الربح", netProfit).AsBody()
+				lines = append(lines, fmt.Sprintf("B%d", row))
+			}
+		}
+		surplus, surplusFormula = row+1, strings.Join(lines, "+")
+	}
+	figured(sheet, surplus, revenueSide, "الفائض\n( المبلغ المفروض بالحساب)", surplusFormula).AsTotal().Wrap()
 	row = top + 1
 	for _, category := range report.Categories {
 		categoryLine(sheet, row, expensesSide, category, sheets)
@@ -138,8 +157,14 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	if report.PendingCount > 0 {
 		amounted(sheet, 8, revenueSide, fmt.Sprintf("%s (%d)", words.expenses, report.PendingCount), report.PendingAmount)
 	}
+	pending := surplus
 	if report.PendingRevenueCount > 0 {
-		amounted(sheet, surplus+1, revenueSide, fmt.Sprintf("%s (%d)", words.revenue, report.PendingRevenueCount), report.PendingRevenueAmount)
+		pending++
+		amounted(sheet, pending, revenueSide, fmt.Sprintf("%s (%d)", words.revenue, report.PendingRevenueCount), report.PendingRevenueAmount)
+	}
+	if report.PendingPartnersCount > 0 {
+		pending++
+		amounted(sheet, pending, revenueSide, fmt.Sprintf("%s (%d)", words.partners, report.PendingPartnersCount), report.PendingPartnersAmount)
 	}
 	sheet.Cell(6, 6).Formula = fmt.Sprintf("ROUND(F4,2)=ROUND(B%d,2)", surplus)
 	sheet.Cell(7, 6).MoneyFormula(fmt.Sprintf("F4-B%d", surplus)).Align("center")

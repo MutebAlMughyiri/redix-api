@@ -4,6 +4,10 @@
 -- name: ProjectWithID :one
 SELECT * FROM projects WHERE id = sqlc.arg(id);
 
+-- name: BuiltInItems :many
+-- The built-in items of every project, for the lists of projects (redix-api #226 R6).
+SELECT project_id, id, built_in FROM items WHERE built_in <> 0;
+
 -- name: AllProjects :many
 -- Every project, the active first, then the finished, the pending and the rejected, the latest start first; projects of
 -- one status and one start by name in Arabic dictionary order (D7), never in the order the database happens to read them.

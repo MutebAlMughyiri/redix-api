@@ -82,12 +82,10 @@ func changeRefusal(entry store.Entry, caller access.Caller, finished bool) strin
 }
 
 // recordedWith is the permission an entry of kind is recorded with, which offers its tables (offered): RecordEntries for a purchase or a
-// contractor payment, RecordRevenue for revenue (redix-api #208 R3).
+// contractor payment, RecordRevenue for revenue (redix-api #208 R3), RecordPartnersEquity for the partners' money (redix-api #226 D9).
 func recordedWith(kind ledger.Kind) access.Permission {
-	if kind.IsExpense() {
-		return access.RecordEntries
-	}
-	return access.RecordRevenue
+	return [...]access.Permission{ledger.Purchase: access.RecordEntries, ledger.ContractorPayment: access.RecordEntries, ledger.Revenue: access.RecordRevenue,
+		ledger.PartnersEquity: access.RecordPartnersEquity}[kind]
 }
 
 // mayHandle says whether caller may act on entry at all: they entered it, or they manage any entry once it is sent; a draft
@@ -344,9 +342,9 @@ func refusalOfAccount(c changes.Change, typed Request, t table) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	chargesAny, offering := c.Access.Holds(c.ProjectID, access.ChargeAnyAccount), accounts.ForExpense
-	if t.isRevenue() {
-		offering = accounts.ForRevenue
+	chargesAny, offering := c.Access.Holds(c.ProjectID, access.ChargeAnyAccount), accounts.ForRevenue
+	if t.isExpense() {
+		offering = accounts.ForExpense
 	}
 	if !slices.ContainsFunc(listed, func(account store.AccountsOfRow) bool {
 		return account.ID == typed.AccountID && accounts.Offered(account.IsActive, account.CustodianID, c.Actor, chargesAny, offering)

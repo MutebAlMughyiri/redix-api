@@ -143,7 +143,7 @@ type NewTableColumns struct {
 	Columns []structure.Ticked `json:"columns"`
 }
 
-// newTable answers the columns a new table of an item is offered first, as the web's popup offers them: what the last table of an item of its type
+// newTable answers the columns a new table of an item is offered first, as the web's popup offers them: what the last table of an item of its side
 // ticks (structure.LastTicked), nothing before the first, the fixed ones being every table's (UC-012, redix-api #196 G10, G11); 404 for an item the project does not hold.
 func (s Routes) newTable(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	read, projectID := s.database.Queries(), web.ID(r, "projectId")
@@ -155,12 +155,13 @@ func (s Routes) newTable(w http.ResponseWriter, r *http.Request, _ access.Caller
 	case !found:
 		problem.Status(w, r, http.StatusNotFound)
 	default:
-		web.JSON(w, r, http.StatusOK, NewTableColumns{Columns: append([]structure.Ticked{}, structure.LastTicked(items, item.Type, false)...)})
+		web.JSON(w, r, http.StatusOK, NewTableColumns{Columns: append([]structure.Ticked{}, structure.LastTicked(items, item.Side, false)...)})
 	}
 }
 
 // addTable adds a table, or a contract, last among an item's (UC-012, redix-api #193 R22): 404 for an item or a set the project does not hold,
-// invalidName (400), tableNameTaken (409); a contract's own refusals, 403 without AddContracts among them; 201 with its id.
+// invalidName (400), tableNameTaken (409); in «توزيعات الأرباح» the capital table it is for, invalidCapitalTable (400) and capitalTableTaken (409)
+// (redix-api #226 D2, D6); a contract's own refusals, 403 without AddContracts among them; 201 with its id.
 func (s Routes) addTable(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request NewTable
 	if !web.Read(w, r, &request) {
@@ -176,8 +177,9 @@ func (s Routes) addTable(w http.ResponseWriter, r *http.Request, caller access.C
 	}
 }
 
-// deleteTable removes a table no entry is in: 404 for one the project does not hold, tableHasEntries (409) for one holding entries, 403 for a
-// contract's without EditContracts.
+// deleteTable removes a table no entry is in: 404 for one the project does not hold, tableHasEntries (409) for one holding entries,
+// capitalTableNamed (409) for a capital table a partner's table in «توزيعات الأرباح» is for (redix-api #226 G3), 403 for a contract's without
+// EditContracts.
 func (s Routes) deleteTable(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	s.writer.Done(w, r, caller, func(c changes.Change) error { return DeleteTable(c, web.ID(r, "itemId"), web.ID(r, "tableId")) })
 }

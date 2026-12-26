@@ -144,9 +144,9 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	if form.columns, err = recorder.AskedColumns(form.item.ID, form.table.ID); err != nil {
 		return form, err
 	}
-	offering := accounts.ForExpense
-	if form.item.IsRevenue {
-		offering = accounts.ForRevenue
+	offering := accounts.ForRevenue
+	if form.item.Side == structure.Expenses {
+		offering = accounts.ForExpense
 	}
 	held, err := accounts.ListOf(ctx, read, p.project.ID, p.caller, offering)
 	if err != nil {

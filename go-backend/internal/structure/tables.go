@@ -17,13 +17,8 @@ import (
 )
 
 // An item's tables, one list whatever each is - one a person named or a contract's -, each with its own columns (redix-api #193 R22,
-// R23): adding, naming, ordering and removing them, choosing their columns, and their percentages (redix-api #129, #148).
-
-// SetTablePercentages sets whether itemID's sheet calculates each table's percentage of the whole (AC-46.9): the rule both doors call, the app's
-// route and the web's Categories and items (redix-api #174). NotFound for an item the project does not hold.
-func SetTablePercentages(c changes.Change, itemID uuid.UUID, isOn bool) error {
-	return changeItem(c, itemID, func(item *Item) { item.ShowsTablePercentages = isOn })
-}
+// R23): adding, naming, ordering and removing them, and choosing their columns (redix-api #129, #148); a partner's table in «توزيعات الأرباح» with
+// the capital table it is for (redix-api #226 D2).
 
 // Ticked is one of the project's columns a table takes, and whether the table's entries must give it (redix-api #196 R3, R8).
 type Ticked struct {
@@ -83,12 +78,12 @@ func TableColumns(c changes.Change, ticked []Ticked) ([]Ticked, error) {
 }
 
 // LastTicked is the columns a new table is offered first (D25, redix-api #196 G10): what the last contract's table ticked, when isContract, and
-// otherwise what the last other table of an item of itemType ticked; nothing before the first.
-func LastTicked(items []Item, itemType ItemType, isContract bool) []Ticked {
+// otherwise what the last other table of an item of side ticked; nothing before the first.
+func LastTicked(items []Item, side Side, isContract bool) []Ticked {
 	var last Table
 	for _, item := range items {
 		for _, table := range item.Tables {
-			if (table.Kind == ContractTable) == isContract && (isContract || ItemType(item.Type) == itemType) {
+			if (table.Kind == ContractTable) == isContract && (isContract || Side(item.Side) == side) {
 				last = later(last, table)
 			}
 		}
@@ -119,9 +114,10 @@ func tableName(item Item, tableID uuid.UUID, name string) (string, error) {
 	return named, err
 }
 
-// AddTable adds the table typed as name, with the columns ticked, last among item's tables (R22, redix-api #196 R3), refused as tableName and
-// TableColumns say. The one way a named table is added, by hand or by a project file's import.
-func AddTable(c changes.Change, item Item, name string, ticked []Ticked) (Table, error) {
+// AddTable adds the table typed as name, with the columns ticked, last among item's tables (R22, redix-api #196 R3); in «توزيعات الأرباح», the
+// partner's table in «رأس المال» capitalTableID names is the one it is for, uuid.Nil in any other item (redix-api #226 D2). Refused as tableName,
+// TableColumns and refuseCapital say. The one way a named table is added, by hand or by a project file's import.
+func AddTable(c changes.Change, item Item, name string, ticked []Ticked, capitalTableID uuid.UUID) (Table, error) {
 	next, err := NextTable(item, name)
 	if err != nil {
 		return Table{}, err
@@ -130,8 +126,38 @@ func AddTable(c changes.Change, item Item, name string, ticked []Ticked) (Table,
 	if err != nil {
 		return Table{}, err
 	}
-	table := Table{ItemTable: next, Title: cmp.Or(next.Name, item.Name), Kind: NamedTable, IsActive: true, Columns: columns}
+	if err := refuseCapital(c, item, capitalTableID); err != nil {
+		return Table{}, err
+	}
+	table := Table{ItemTable: next, Title: cmp.Or(next.Name, item.Name), Kind: NamedTable, IsActive: true, Columns: columns, CapitalTableID: capitalTableID}
 	return table, saveTable(c, Table{}, table)
+}
+
+// refuseCapital refuses capitalTableID as the capital table of a new table of item: invalidCapitalTable (400) unless it is a table of the project's
+// «رأس المال» for a table of «توزيعات الأرباح», and uuid.Nil for any other item's (D2); capitalTableTaken (409) for one another partner's table is
+// already for (D6).
+func refuseCapital(c changes.Change, item Item, capitalTableID uuid.UUID) error {
+	if BuiltIn(item.BuiltIn) != Distributions {
+		return badRequestIf(capitalTableID != uuid.Nil, invalidCapitalTable)
+	}
+	items, err := ItemsOf(c.Ctx, c.Q, c.ProjectID)
+	if err != nil {
+		return err
+	}
+	capital := BuiltInItem(items, Capital)
+	isCapital := slices.ContainsFunc(capital.Tables, func(table Table) bool { return table.ID == capitalTableID })
+	isTaken := slices.ContainsFunc(item.Tables, func(table Table) bool { return table.CapitalTableID == capitalTableID })
+	return cmp.Or(badRequestIf(!isCapital, invalidCapitalTable), conflictIf(isTaken, capitalTableTaken))
+}
+
+// BuiltInItem is the built-in item of items that builtIn names; an empty Item in a project not approved yet, which holds none (redix-api #226 D0).
+func BuiltInItem(items []Item, builtIn BuiltIn) Item {
+	for _, item := range items {
+		if BuiltIn(item.BuiltIn) == builtIn {
+			return item
+		}
+	}
+	return Item{}
 }
 
 // TickNewContract gives tableID, a contract just added, the columns ticked, refused as TableColumns says, in the contract's own line of creation:
@@ -187,10 +213,12 @@ func TableIn(c changes.Change, itemID, tableID uuid.UUID) (Item, Table, error) {
 	return item, item.Tables[at], nil
 }
 
-// RemoveTable removes table while no entry is in it, one removed after its approval among them (G16): tableHasEntries (409).
+// RemoveTable removes table while no entry is in it, one removed after its approval among them (G16): tableHasEntries (409); capitalTableNamed
+// (409) for a capital table a partner's table in «توزيعات الأرباح» is for (redix-api #226 G3).
 func RemoveTable(c changes.Change, table Table) error {
 	holds, err := c.Q.TableHasEntries(c.Ctx, table.ID)
-	if err := errors.Join(err, conflictIf(holds, tableHasEntries)); err != nil {
+	isNamed, namedErr := c.Q.CapitalTableIsNamed(c.Ctx, table.ID)
+	if err := errors.Join(err, namedErr, conflictIf(holds, tableHasEntries), conflictIf(isNamed, capitalTableNamed)); err != nil {
 		return err
 	}
 	return c.Remove("ItemTables", table.ID, tableFields(table), func() error { return c.Q.RemoveTable(c.Ctx, table.ID) })

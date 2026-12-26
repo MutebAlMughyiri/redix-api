@@ -35,6 +35,7 @@ One permission for each action a screen offers, in sixteen groups as the permiss
 | `SeeOthersEntries` | A project | يرى قيود الآخرين | Others' entries in the entries list and Latest entries, of the tables one sees; one's own always show; *every member* |
 | `RecordEntries` | A project | تسجيل المصروفات | Record and change one's own expense: a purchase or a payment |
 | `RecordRevenue` | A project | تسجيل الإيرادات | Record and change one's own revenue entry |
+| `RecordPartnersEquity` | A project | تسجيل حقوق الشركاء | Record and change one's own entry of «رأس المال» or «توزيعات الأرباح» (redix-api #226 D9) |
 | `SendEntries` | A project | إرسال القيود للاعتماد | Send a draft for approval |
 | `DescribeEntries` | A project | وصف القيود | Write a recorded entry's description |
 | `AttachInvoices` | A project | إرفاق الفواتير | An entry's invoice file |
@@ -72,6 +73,7 @@ One permission for each action a screen offers, in sixteen groups as the permiss
 | **Reports** | | | |
 | `SeeExpenses` | A project | يرى المصروفات | The Expenses screen, and each expense category's items in the summary (findings row 522) |
 | `SeeRevenue` | A project | يرى الإيرادات | The Revenue screen, and each revenue category's items in the summary (findings row 522) |
+| `SeePartnersEquity` | A project | يرى حقوق الشركاء | The screens of «رأس المال» and «توزيعات الأرباح», with `SeeItemReports` for the report inside; the summary's partners' lines follow `SeeSummary` (redix-api #226 D9) |
 | `SeeItemReports` | A project | يرى تقارير البنود | See items' reports |
 | `SeeContractReports` | A project | يرى تقارير العقود | See contracts' reports |
 | `SeeReports` | A project | يرى التقارير الدورية | The Reports screen: the periodic reports, whichever tables are seen (findings row 498) |
@@ -194,7 +196,7 @@ A session answers `permissions`, what the user holds everywhere.
 | redix-api #208 R14: the app reads a permission name it does not know as nothing, instead of failing | the app's `Permission` | - : only a widget test can send an unknown name, and the app adds no new widget test |
 | Every control the web offers by a permission - each side-menu item and tab of `tabNeeds`, and each button a page grays or leaves out - is usable with it and not without, as the app's own sweep (redix-app findings row 134) | `web.page.tabRefusal`, `web.page.itemRefusal`, `web.page.may`, `web.gray` | `redixweb.WorkInTheShellTest.everySideMenuItemAPersonMayNotOpenIsGrayWithThePermissionItNeeds`, `redixweb.WorkInTheShellTest.everyControlOfAPageAPersonMayNotUseIsGrayWithThePermissionItNeeds` , `redixweb.WorkInTheShellTest.everyActionOfARecordsPanelAPersonMayNotUseIsGrayWithThePermissionItNeeds` (the gray half) |
 | Every permission gates a control of the web, but reading the project, charging any account and the two capital ticks | the same | `redixweb.WorkInTheShellTest.everySideMenuItemAPersonMayNotOpenIsGrayWithThePermissionItNeeds`, `redixweb.WorkInTheShellTest.everyControlOfAPageAPersonMayNotUseIsGrayWithThePermissionItNeeds` |
-| Add entry opens only for whoever holds recordEntries or recordRevenue, as the app's button (#208 D16) | `web.tabNeeds` | `redixweb.ProjectsAndTheHomeTest.theHomeListsNoEntriesAndAddEntryStandsGrayForWhoeverMayNotEnterThem` |
+| Add entry opens only for whoever holds recordEntries, recordRevenue or recordPartnersEquity, as the app's button (#208 D16, #226 D9) | `web.tabNeeds` | `redixweb.ProjectsAndTheHomeTest.theHomeListsNoEntriesAndAddEntryStandsGrayForWhoeverMayNotEnterThem` |
 | A tab open without its permission, as one left open when the permission was taken, shows only why: the permission it needs, none of its page (#208 R9) | `web.site.front`, `web.refusedTab` | `redixweb.WorkInTheShellTest.aTabLeftOpenWhenItsPermissionIsTakenShowsOnlyWhyOnTheNextVisit` |
 | Another project answers 403 (AC-36.1) | `access.Gate.Changes` | `ManageProjectsAndUnitsTest.onlyWhoeverHoldsItsPermissionRenamesDeletesOrCloses`, `AddPeopleToAProjectAndTickTheirPermissionsTest.aUserSeesOnlyTheirProjects` |
 | What a user may do follows what is ticked in each project (AC-36.2) | `access.Access.In` | `ManageProjectsAndUnitsTest.onlyWhoeverHoldsItsPermissionRenamesDeletesOrCloses`, `AddPeopleToAProjectAndTickTheirPermissionsTest.aUserSeesOnlyTheirProjects` |

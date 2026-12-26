@@ -27,8 +27,9 @@ import (
 const contractTitlePrefix = "دفعات "
 
 // sheetOf is an item's sheet (FR-46): its tables in order (AC-46.8), a contract's titled as its payments, with its value and
-// what remains under it (AC-46.2, R32). Every table prints its own columns (redix-api #129, R1), its amount column last; the item's choice says whether
-// each table's percentage is calculated (AC-46.9). A row's «المرفق» opens its entry's file by its link in fileLinks; none in a PDF.
+// what remains under it (AC-46.2, R32). Every table prints its own columns (redix-api #129, R1), its amount column last; «رأس المال»'s each its
+// share of the whole capital, as a report issued before it was built in prints its item's (redix-api #226 D12), «توزيعات الأرباح»'s each its
+// partner's lines (UC-040). A row's «المرفق» opens its entry's file by its link in fileLinks; none in a PDF.
 func sheetOf(item entries.ItemReport, fileLinks map[uuid.UUID]string) statement.Sheet {
 	sheet := statement.Sheet{Name: item.ItemName}
 	for _, table := range item.Tables {
@@ -40,11 +41,14 @@ func sheetOf(item entries.ItemReport, fileLinks map[uuid.UUID]string) statement.
 	if item.ShowsTablePercentages {
 		sheet.PercentLabel = "النسبة"
 	}
+	sheet.PrintsPartners = item.BuiltIn == structure.Distributions
 	return sheet
 }
 
 func tableOf(report entries.TableReport, fileLinks map[uuid.UUID]string) statement.Table {
-	table := statement.Table{Title: report.Name, Amount: statement.Column{Header: report.AmountName}, NumberHeader: "رقم القيد"}
+	partner := report.Partner
+	table := statement.Table{Title: report.Name, Amount: statement.Column{Header: report.AmountName}, NumberHeader: "رقم القيد", Share: report.Share,
+		Partner: statement.Partner{Capital: partner.Capital, Share: partner.Share, Rate: partner.Rate, Profit: partner.Profit, Due: partner.Due}}
 	if report.Kind == structure.ContractTable {
 		table.Title = contractTitlePrefix + report.Name
 	}

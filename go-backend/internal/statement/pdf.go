@@ -126,8 +126,9 @@ func (t Typst) Pdf(document Document) ([]byte, error) {
 const pdfNumberWidth = 40
 
 // PdfPage is sheet on a PDF page, laid out as the workbook lays it (findings row 130): its name, then each table with its title,
-// rows and الاجمالي, قيمة العقد and المبلغ المتبقي for a contract of a value, and its percentage when the sheet calculates one; with more than one
-// table, اجمالي الكل and نسبة الكل. A PDF has no formulas, so every figure the workbook leaves to one is worked out here.
+// rows and الاجمالي, قيمة العقد and المبلغ المتبقي for a contract of a value, a partner's lines when the sheet prints them (redix-api #226), and
+// its share when the sheet prints one; with more than one table, اجمالي الكل and نسبة الكل. A PDF has no formulas, so every figure the workbook
+// leaves to one is worked out here.
 func PdfPage(sheet Sheet) Page {
 	page := Page{Title: sheet.Name, TitleSize: 13}
 	var totals []fixed.Number
@@ -154,8 +155,14 @@ func PdfPage(sheet Sheet) Page {
 			value := numberOf(table.ContractValue)
 			page.Blocks = append(page.Blocks, AmountLine(contractValueLabel, value, true), AmountLine(remainingLabel, value-inside, true))
 		}
+		if sheet.PrintsPartners {
+			partner := table.Partner
+			page.Blocks = append(page.Blocks, AmountLine(capitalLabel, partner.Capital, true), Line(partnerShareLabel, SharePercent(partner.Share), true),
+				Line(profitRateLabel, SharePercent(partner.Rate), true), AmountLine(profitLabel, partner.Profit, true), AmountLine(dueLabel, partner.Due, true),
+				AmountLine(remainingLabel, partner.Due+totals[index], true))
+		}
 		if percents {
-			page.Blocks = append(page.Blocks, Line(sheet.PercentLabel, Percent(totals[index], whole), true))
+			page.Blocks = append(page.Blocks, Line(sheet.PercentLabel, SharePercent(table.Share), true))
 		}
 	}
 	if hasWhole {
@@ -207,6 +214,10 @@ func textOf(kind CellKind, value any) string {
 func Percent(part, whole fixed.Number) string {
 	return strconv.FormatFloat(fixed.Percent(part, whole).Float(), 'f', 2, 64) + "%"
 }
+
+// SharePercent is a share as the web and the files print a partner's share and the profit rate, with ten decimals, 33.3333333333% (redix-api #226
+// D14): the one writer of a fixed.Share.
+func SharePercent(of fixed.Share) string { return of.String() + "%" }
 
 // numberOf is a workbook amount as the fixed number it was.
 func numberOf(amount float64) fixed.Number { return fixed.Number(math.Round(amount * 10000)) }

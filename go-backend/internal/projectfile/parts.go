@@ -165,7 +165,7 @@ func (i *importing) addItems() ([]placed, error) {
 			if !found || !ok {
 				continue
 			}
-			item, held := heldItem(lines, line, name)
+			item, held := heldItem(lines, line, name, one.Side)
 			if !held {
 				if item, held, err = i.addItem(line, name, one, where); err != nil {
 					return nil, err
@@ -185,7 +185,7 @@ func (i *importing) addItems() ([]placed, error) {
 //apidoc:gathers
 func (i *importing) lineOf(lines []structure.LineView, wanted fileCategory) (line structure.LineView, found bool, err error) {
 	if wanted.Name == "" {
-		return structure.LineView{IsRevenue: wanted.IsRevenue}, true, nil
+		return structure.LineView{}, true, nil
 	}
 	where := Refusal{Category: wanted.Name, Owner: OwnerStructure}
 	name, ok := i.named(wanted.Name, where)
@@ -193,12 +193,12 @@ func (i *importing) lineOf(lines []structure.LineView, wanted fileCategory) (lin
 		return structure.LineView{}, false, nil
 	}
 	at := slices.IndexFunc(lines, func(line structure.LineView) bool {
-		return !line.StandsAlone && line.Name == name && line.IsRevenue == wanted.IsRevenue
+		return !line.StandsAlone && line.Name == name && line.Side == wanted.side()
 	})
 	if at >= 0 {
 		return lines[at], true, nil
 	}
-	category, err := structure.AddCategory(i.c, name, wanted.IsRevenue)
+	category, err := structure.AddCategory(i.c, name, wanted.side())
 	if err == nil && wanted.IsDisabled {
 		err = structure.ActivateCategory(i.c, category.ID, false)
 	}
@@ -206,11 +206,12 @@ func (i *importing) lineOf(lines []structure.LineView, wanted fileCategory) (lin
 	return structure.LineView{ID: category.ID, Name: name}, found, err
 }
 
-// heldItem is the item of the project the file's item named name is: in line or, for a line with no id, among those standing alone.
-func heldItem(lines []structure.LineView, line structure.LineView, name string) (structure.ItemView, bool) {
+// heldItem is the item of the project the file's item named name on side is: in line or, for a line with no id, among those standing alone on side,
+// where the built-in items are, so an import adds into them and never a third (redix-api #226 G8).
+func heldItem(lines []structure.LineView, line structure.LineView, name string, side structure.Side) (structure.ItemView, bool) {
 	for _, held := range lines {
 		for _, item := range held.Items {
-			isInLine := held.ID == line.ID || held.StandsAlone && line.ID == uuid.Nil && held.IsRevenue == line.IsRevenue
+			isInLine := held.ID == line.ID || held.StandsAlone && line.ID == uuid.Nil && held.Side == side
 			if isInLine && item.Name == name {
 				return item, true
 			}
@@ -221,7 +222,7 @@ func heldItem(lines []structure.LineView, line structure.LineView, name string) 
 
 // addItem adds wanted, named name, to line.
 func (i *importing) addItem(line structure.LineView, name string, wanted fileItem, where Refusal) (structure.ItemView, bool, error) {
-	item, err := structure.AddItem(i.c, structure.NewItem{Name: name, Type: wanted.Side, CategoryID: line.ID}, wanted.ShowsTablePercentages)
+	item, err := structure.AddItem(i.c, structure.NewItem{Name: name, Side: wanted.Side, CategoryID: line.ID})
 	if err == nil && wanted.IsDisabled {
 		err = structure.ActivateItem(i.c, item.ID, false)
 	}
@@ -413,15 +414,28 @@ func (i *importing) tableOf(at *place) (added bool, err error) {
 		return true, err
 	}
 	item, err := structure.ItemIn(i.c, at.item.ID)
-	if err != nil {
+	capitalTable, capitalErr := i.capitalTableNamed(at.table.CapitalTable)
+	if err := errors.Join(err, capitalErr); err != nil {
 		return false, err
 	}
-	table, err := structure.AddTable(i.c, item, name, ticked)
+	table, err := structure.AddTable(i.c, item, name, ticked, capitalTable)
 	if err != nil {
 		return false, err
 	}
 	at.tableID = table.ID
 	return true, nil
+}
+
+// capitalTableNamed is the table of «رأس المال» named name, the one a partner's table is for (redix-api #226 G8), none for no name or one the
+// project lacks, which AddTable refuses for a partner's table as invalidCapitalTable.
+func (i *importing) capitalTableNamed(name string) (uuid.UUID, error) {
+	items, err := structure.ItemsOf(i.c.Ctx, i.c.Q, i.c.ProjectID)
+	for _, table := range structure.BuiltInItem(items, structure.Capital).Tables {
+		if name != "" && table.Title == name {
+			return table.ID, err
+		}
+	}
+	return uuid.Nil, err
 }
 
 // ticksOf is the project's columns table ticks, by their names: unknownColumn (400) for a name the project holds no column of.

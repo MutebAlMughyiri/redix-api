@@ -42,7 +42,7 @@ type Category struct {
 	Name      string
 	SortOrder int64
 	IsActive  bool
-	IsRevenue bool
+	Side      int64
 }
 
 type ColumnChoice struct {
@@ -79,6 +79,11 @@ type Device struct {
 	UsesBiometrics   bool
 	LastSeenAt       moment.Moment
 	Install          string
+}
+
+type DistributionTable struct {
+	TableID        uuid.UUID
+	CapitalTableID uuid.UUID
 }
 
 type Document struct {
@@ -167,13 +172,13 @@ type InactiveMember struct {
 }
 
 type Item struct {
-	ID                    uuid.UUID
-	ProjectID             uuid.UUID
-	Name                  string
-	Type                  int64
-	SortOrder             int64
-	IsActive              bool
-	ShowsTablePercentages bool
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	Name      string
+	Side      int64
+	SortOrder int64
+	IsActive  bool
+	BuiltIn   int64
 }
 
 type ItemCategory struct {

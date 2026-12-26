@@ -11,6 +11,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/google/uuid"
 )
@@ -41,6 +42,10 @@ type View struct {
 	UTCOffset       int                 `json:"utcOffsetMinutes"`
 	// UnseenTables are the tables unticked for the person, the groups and contracts they do not see (#106 D9).
 	UnseenTables []uuid.UUID `json:"unseenTables"`
+	// CapitalItemID and DistributionsItemID are the project's built-in «رأس المال» and «توزيعات الأرباح», which Project settings opens, the zero id
+	// before it is approved (redix-api #226 R6).
+	CapitalItemID       uuid.UUID `json:"capitalItemId"`
+	DistributionsItemID uuid.UUID `json:"distributionsItemId"`
 }
 
 // MayOpen says whether the person this view is for may open the project: the admin let it in (BR-34) and they are not inactive in it (redix-api
@@ -55,6 +60,7 @@ type sight struct {
 	roleNames map[uuid.UUID]string
 	inactive  map[uuid.UUID]bool
 	zones     map[uuid.UUID]string
+	builtIns  map[uuid.UUID]map[structure.BuiltIn]uuid.UUID
 	now       time.Time
 }
 
@@ -81,10 +87,18 @@ func sightOf(ctx context.Context, read *store.Queries, book *access.Book, now ti
 		return sight{}, err
 	}
 	chosen, err := read.ChosenTimeZones(ctx)
-	if err != nil {
+	builtIns, builtInsErr := read.BuiltInItems(ctx)
+	if err := errors.Join(err, builtInsErr); err != nil {
 		return sight{}, err
 	}
-	s := sight{access: held, roleNames: map[uuid.UUID]string{}, inactive: map[uuid.UUID]bool{}, zones: map[uuid.UUID]string{}, now: now}
+	s := sight{access: held, roleNames: map[uuid.UUID]string{}, inactive: map[uuid.UUID]bool{}, zones: map[uuid.UUID]string{},
+		builtIns: map[uuid.UUID]map[structure.BuiltIn]uuid.UUID{}, now: now}
+	for _, row := range builtIns {
+		if s.builtIns[row.ProjectID] == nil {
+			s.builtIns[row.ProjectID] = map[structure.BuiltIn]uuid.UUID{}
+		}
+		s.builtIns[row.ProjectID][structure.BuiltIn(row.BuiltIn)] = row.ID
+	}
 	for _, row := range chosen {
 		s.zones[row.ProjectID] = row.TimeZone
 	}
@@ -109,7 +123,8 @@ func (s sight) view(project store.Project, units []store.Unit) View {
 	return View{ID: project.ID, Name: project.Name, StartDate: project.StartDate, Status: Status(project.Status), RejectionReason: project.RejectionReason,
 		Description: project.Description, Location: project.Location, Units: views, Permissions: permissions, RoleName: s.roleNames[project.ID], IsInactive: s.inactive[project.ID],
 		TimeZone: s.zoneOf(project.ID), UTCOffset: zones.OffsetMinutes(s.zoneOf(project.ID), s.now),
-		UnseenTables: s.access.UnseenIn(project.ID)}
+		UnseenTables: s.access.UnseenIn(project.ID), CapitalItemID: s.builtIns[project.ID][structure.Capital],
+		DistributionsItemID: s.builtIns[project.ID][structure.Distributions]}
 }
 
 // List is the projects userID may read, and those they started or were made inactive in, the active first, the latest start first: the rule both

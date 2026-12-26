@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
@@ -20,6 +21,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
 )
 
@@ -33,7 +35,8 @@ type reportAccount struct {
 }
 
 // Snapshot is everything a periodic report shows, as it was when issued (BRS section 6.1). It is kept as the JSON it
-// answers with, and read back as it was written; a report kept before the Go API, its kinds written as numbers, reads the same.
+// answers with, and read back as it was written; a report kept before the Go API, its kinds written as numbers, reads the same, and one kept before
+// the partners' equity was built in reads its capital in the revenue, as issued, with no partners' lines (redix-api #226 G9).
 type Snapshot struct {
 	ProjectName              string               `json:"projectName"`
 	Number                   int64                `json:"number"`
@@ -53,6 +56,12 @@ type Snapshot struct {
 	PendingRevenueAmount     fixed.Number         `json:"pendingRevenueAmount"`
 	ExpensesDifference       fixed.Number         `json:"expensesDifference"`
 	Revenue                  fixed.Number         `json:"revenue"`
+	PartnersCategories       []CategoryTotal      `json:"partnersCategories"`
+	Capital                  fixed.Number         `json:"capital"`
+	NetProfit                fixed.Number         `json:"netProfit"`
+	Distributions            fixed.Number         `json:"distributions"`
+	PendingPartnersCount     int64                `json:"pendingPartnersCount"`
+	PendingPartnersAmount    fixed.Number         `json:"pendingPartnersAmount"`
 }
 
 // Report is a report issued.
@@ -73,21 +82,23 @@ func LatestOf(c changes.Change) (store.LatestPeriodicReportRow, error) {
 
 // snapshotOf is the report that number names, issued at from what is approved now: what was approved since the previous one is marked new, whatever
 // its date, and the expenses' difference starts from the previous report's (BR-09, BR-26). Every item with a total has its report, the expenses'
-// first, then the revenue's, each counting every table whoever issues it (#106 R7).
+// first, then the revenue's, then the partners' equity's, each counting every table whoever issues it (#106 R7).
 func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed.Number) (Snapshot, error) {
 	project, err := changes.Found(c.Q.ProjectWithID(c.Ctx, c.ProjectID))
-	expenses, revenue, categoriesErr := categoriesOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
+	sides, categoriesErr := categoriesOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
 	reconciliation, reconciliationErr := accounts.LatestOf(c.Ctx, c.Q, c.ProjectID)
 	waiting, waitingErr := WaitingOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
 	if err := errors.Join(err, categoriesErr, reconciliationErr, waitingErr); err != nil {
 		return Snapshot{}, err
 	}
-	figures := reconciliation.Figures
+	figures, partners := reconciliation.Figures, sides[structure.PartnersEquity]
 	report := Snapshot{ProjectName: project.Name, Number: number, IssuedAt: at, PreviousExpenses: previous, Expenses: figures.Expenses,
-		Surplus: figures.Surplus(), Categories: expenses, AccountsTotal: reconciliation.ActualTotal,
+		Surplus: figures.Surplus(), Categories: sides[structure.Expenses], AccountsTotal: reconciliation.ActualTotal,
 		ReconciliationDifference: reconciliation.Difference, PendingCount: waiting.ExpensesCount, PendingAmount: waiting.ExpensesAmount,
-		RevenueCategories: revenue, PendingRevenueCount: waiting.RevenueCount, PendingRevenueAmount: waiting.RevenueAmount,
-		ExpensesDifference: figures.Expenses - previous, Revenue: figures.Revenue}
+		RevenueCategories: sides[structure.Revenue], PendingRevenueCount: waiting.RevenueCount, PendingRevenueAmount: waiting.RevenueAmount,
+		ExpensesDifference: figures.Expenses - previous, Revenue: figures.Revenue, PartnersCategories: partners, Capital: builtInTotal(partners, structure.Capital),
+		NetProfit: figures.NetProfit(), Distributions: builtInTotal(partners, structure.Distributions), PendingPartnersCount: waiting.PartnersCount,
+		PendingPartnersAmount: waiting.PartnersAmount}
 	for _, balance := range reconciliation.Balances {
 		report.Accounts = append(report.Accounts, reportAccount{Name: balance.AccountName, Type: balance.Type, Balance: balance.ActualBalance})
 	}
@@ -97,7 +108,7 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 	if err != nil {
 		return Snapshot{}, err
 	}
-	for _, category := range append(expenses, revenue...) {
+	for _, category := range slices.Concat(sides[structure.Expenses], sides[structure.Revenue], partners) {
 		for _, total := range category.Items {
 			if total.Total == 0 {
 				continue
@@ -111,6 +122,10 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 	}
 	return report, nil
 }
+
+// HoldsPartners says whether the report holds the partners' equity: one issued since it was built in, its two lines among its categories; one issued
+// before reads its capital in the revenue, as issued, with no partners' lines (redix-api #226 G9).
+func (s Snapshot) HoldsPartners() bool { return len(s.PartnersCategories) > 0 }
 
 // issue issues the next report now, numbered after the latest so numbering has no gaps (AC-29.3), and answers it as the list shows it.
 func (s Routes) issue(w http.ResponseWriter, r *http.Request, caller access.Caller) {

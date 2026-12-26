@@ -42,7 +42,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	// Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its
 	// items'.
 	router.Handle("GET", "/projects/{projectId:guid}/summary", gate.Needs(access.SeeSummary, s.summary))
-	// Reads what waits for approval, as two figures, for whoever sees the approvals, with See summary or without it: the home's card saying so, as
+	// Reads what waits for approval, as three figures, for whoever sees the approvals, with See summary or without it: the home's card saying so, as
 	// the web's home draws it (findings row 638).
 	router.Handle("GET", project+"/waiting", gate.Needs(access.SeeApprovals, s.waiting))
 	// Lists the periodic reports issued, newest first.
@@ -69,17 +69,19 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", project+"/vat-statement/xlsx", gate.Needs(access.SeeVat, gate.Holding(access.DownloadVatStatement, access.Whole(s.vatWorkbook))))
 }
 
-// Waiting is what waits for approval, as two figures (findings row 147): expenses, which lower the surplus once approved, and
-// revenue, which raises it.
+// Waiting is what waits for approval, as three figures (findings row 147, redix-api #226 D10): expenses, which lower the surplus once approved,
+// revenue, which raises it, and the partners' equity, capital raising it and a distribution lowering it.
 type Waiting struct {
 	ExpensesCount  int64        `json:"expensesCount"`
 	ExpensesAmount fixed.Number `json:"expensesAmount"`
 	RevenueCount   int64        `json:"revenueCount"`
 	RevenueAmount  fixed.Number `json:"revenueAmount"`
+	PartnersCount  int64        `json:"partnersCount"`
+	PartnersAmount fixed.Number `json:"partnersAmount"`
 }
 
-// Count is how many entries wait, expenses and revenue together (findings row 377).
-func (w Waiting) Count() int64 { return w.ExpensesCount + w.RevenueCount }
+// Count is how many entries wait, of every kind together (findings row 377).
+func (w Waiting) Count() int64 { return w.ExpensesCount + w.RevenueCount + w.PartnersCount }
 
 // WaitingOf is what waits in the project now, but the entries of the tables in unseen (#106 R6); the one owner of "what waits" for the summary
 // and the periodic report.
@@ -88,10 +90,14 @@ func WaitingOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unsee
 	var waiting Waiting
 	for _, row := range rows {
 		amount := fixed.Number(row.Total)
-		if row.Kind.IsExpense() {
+		switch {
+		case row.Kind.IsExpense():
 			waiting.ExpensesCount += row.Entries
 			waiting.ExpensesAmount += amount
-		} else {
+		case row.Kind == ledger.PartnersEquity:
+			waiting.PartnersCount += row.Entries
+			waiting.PartnersAmount += amount
+		default:
 			waiting.RevenueCount += row.Entries
 			waiting.RevenueAmount += amount
 		}
@@ -110,12 +116,14 @@ func ItemTotals(ctx context.Context, q *store.Queries, projectID uuid.UUID, unse
 	return totals, err
 }
 
-// ItemTotal is what an item came to, as the summary and a periodic report show it.
+// ItemTotal is what an item came to, as the summary and a periodic report show it, and which built-in item it is, left out for the owner's own
+// (redix-api #226 D0).
 type ItemTotal struct {
-	ID    uuid.UUID          `json:"id"`
-	Name  string             `json:"name"`
-	Total fixed.Number       `json:"total"`
-	Type  structure.ItemType `json:"type"`
+	ID      uuid.UUID         `json:"id"`
+	Name    string            `json:"name"`
+	Total   fixed.Number      `json:"total"`
+	Side    structure.Side    `json:"side"`
+	BuiltIn structure.BuiltIn `json:"builtIn,omitzero"`
 	// EntryCount and TableCount are how many approved entries the item holds and how many of its tables hold one, as its own report counts them,
 	// beside its name on the side's page (the owner, 24 Nov 2026, findings row 328); left out while 0, so a periodic report kept before them is
 	// answered as it was issued (BR-26).
@@ -134,16 +142,17 @@ type CategoryTotal struct {
 	EntryCount int `json:"entryCount,omitzero"`
 }
 
-// categoriesOf is each line's total with its items', the expenses' side and the revenue's (redix-api #109): the one owner of the lines the summary
-// and a periodic report show. A disabled item holding no approved entry is left out, and so is a line that shows no item but an active category
-// holding none yet (D19, findings row 487); a disabled item holding approved money stays, so the lines still add up to their side.
-func categoriesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) ([]CategoryTotal, []CategoryTotal, error) {
+// categoriesOf is each line's total with its items', by side, the expenses', the revenue's and the partners' equity's (redix-api #109, #226): the
+// one owner of the lines the summary and a periodic report show. A disabled item holding no approved entry is left out, and so is a line that shows
+// no item but an active category holding none yet (D19, findings row 487); a disabled item holding approved money stays, so the lines still add up
+// to their side.
+func categoriesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (map[structure.Side][]CategoryTotal, error) {
 	totals, err := ItemTotals(ctx, q, projectID, unseen)
 	lines, linesErr := structure.Lines(ctx, q, projectID)
 	if err := errors.Join(err, linesErr); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	sides := map[bool][]CategoryTotal{}
+	sides := map[structure.Side][]CategoryTotal{}
 	for _, line := range lines {
 		total := CategoryTotal{ID: line.ID, Name: line.Name, StandsAlone: line.StandsAlone}
 		for _, item := range line.Items {
@@ -151,19 +160,32 @@ func categoriesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, un
 			if !item.IsActive && counted.EntryCount == 0 {
 				continue
 			}
-			total.Items = append(total.Items, ItemTotal{ID: item.ID, Name: item.Name, Total: counted.Total, Type: structure.ItemType(item.Type),
-				EntryCount: counted.EntryCount, TableCount: counted.TableCount})
+			total.Items = append(total.Items, ItemTotal{ID: item.ID, Name: item.Name, Total: counted.Total, Side: structure.Side(item.Side),
+				BuiltIn: structure.BuiltIn(item.BuiltIn), EntryCount: counted.EntryCount, TableCount: counted.TableCount})
 			total.Total, total.EntryCount = total.Total+counted.Total, total.EntryCount+counted.EntryCount
 		}
 		if len(total.Items) == 0 && (!line.IsActive || len(line.Items) > 0) {
 			continue
 		}
-		sides[line.IsRevenue] = append(sides[line.IsRevenue], total)
+		sides[line.Side] = append(sides[line.Side], total)
 	}
-	return sides[false], sides[true], nil
+	return sides, nil
 }
 
-// Summary is a project's figures at a glance, what GET /projects/{projectId}/summary answers and the web's home shows (UC-049).
+// builtInTotal is what the built-in item builtIn came to among lines, the partners' equity's: the capital or the distributions (redix-api #226 D7).
+func builtInTotal(lines []CategoryTotal, builtIn structure.BuiltIn) fixed.Number {
+	for _, line := range lines {
+		for _, item := range line.Items {
+			if item.BuiltIn == builtIn {
+				return item.Total
+			}
+		}
+	}
+	return 0
+}
+
+// Summary is a project's figures at a glance, what GET /projects/{projectId}/summary answers and the web's home shows (UC-049): under the revenue,
+// before the surplus, the capital, the net profit and the distributions (redix-api #226 D7).
 type Summary struct {
 	Revenue                  fixed.Number    `json:"revenue"`
 	Expenses                 fixed.Number    `json:"expenses"`
@@ -174,10 +196,13 @@ type Summary struct {
 	CompletionPercent        fixed.Number    `json:"completionPercent"`
 	Categories               []CategoryTotal `json:"categories"`
 	RevenueCategories        []CategoryTotal `json:"revenueCategories"`
+	Capital                  fixed.Number    `json:"capital"`
+	NetProfit                fixed.Number    `json:"netProfit"`
+	Distributions            fixed.Number    `json:"distributions"`
 }
 
-// summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items'
-// and the completion (UC-049, UC-063), read on every request so an approval shows at once (AC-34.1).
+// summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items', the completion
+// (UC-049, UC-063) and the partners' lines (redix-api #226 D7), read on every request so an approval shows at once (AC-34.1).
 func (s Routes) summary(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	projectID := web.ID(r, "projectId")
 	summary, err := SummaryOf(r.Context(), s.database.Queries(), projectID, caller.Access)
@@ -208,10 +233,17 @@ func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, he
 	if err != nil {
 		return Summary{}, err
 	}
-	expenses, revenue, err := categoriesOf(ctx, read, projectID, unseen)
-	return Summary{figures.Revenue, figures.Expenses, figures.Surplus(), !at.IsZero(), difference, waiting,
-		fixed.Percent(figures.Expenses, figures.Revenue), detailFor(held, projectID, access.SeeExpenses, expenses),
-		detailFor(held, projectID, access.SeeRevenue, revenue)}, err
+	sides, err := categoriesOf(ctx, read, projectID, unseen)
+	partners := sides[structure.PartnersEquity]
+	return Summary{figures.Revenue, figures.Expenses, figures.Surplus(), !at.IsZero(), difference, waiting, completionOf(figures),
+		detailFor(held, projectID, access.SeeExpenses, sides[structure.Expenses]), detailFor(held, projectID, access.SeeRevenue, sides[structure.Revenue]),
+		builtInTotal(partners, structure.Capital), figures.NetProfit(), builtInTotal(partners, structure.Distributions)}, err
+}
+
+// completionOf is how far the project's money has been spent, expenses ÷ (expenses + surplus), what came in whatever it was: the figure revenue
+// gave while the capital was revenue (redix-api #226 D8).
+func completionOf(figures accounts.Figures) fixed.Number {
+	return fixed.Percent(figures.Expenses, figures.Expenses+figures.Surplus())
 }
 
 // detailFor is categories as held sees them: each with its items, the detail its side's report shows, kept only while see is held; the category

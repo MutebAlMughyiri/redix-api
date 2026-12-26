@@ -50,6 +50,7 @@ var tables = []table{
 	{name: "column_choices", scope: "column_id IN (SELECT id FROM project_columns WHERE project_id = :project)", retrieved: true},
 	{name: "item_tables", scope: ofItem, retrieved: true},
 	{name: "table_columns", scope: "table_id IN (SELECT item_tables.id FROM item_tables WHERE " + ofItem + ")", retrieved: true},
+	{name: "distribution_tables", scope: "table_id IN (SELECT item_tables.id FROM item_tables WHERE " + ofItem + ")", retrieved: true},
 	{name: "accounts", scope: ofProject, retrieved: true},
 	{name: "account_custodians", scope: "account_id IN (SELECT id FROM accounts WHERE project_id = :project)", retrieved: true},
 	{name: "payment_methods", scope: ofProject, retrieved: true},

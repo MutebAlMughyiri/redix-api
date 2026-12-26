@@ -19,13 +19,14 @@ import (
 
 // NewTable is a table of an item as its form asks it: its name, "" for the item's own (R30), and the project's columns it ticks (redix-api #196
 // R3); ticked a contract, its value too, 0 while none is set (redix-api #197); on an Edit, the item it moves to, uuid.Nil keeping its own (redix-api
-// #200 D2).
+// #200 D2); added to «توزيعات الأرباح», the partner's table in «رأس المال» it is for, which never changes after (redix-api #226 D2).
 type NewTable struct {
-	Name       string             `json:"name,omitzero"`
-	Columns    []structure.Ticked `json:"columns"`
-	IsContract bool               `json:"isContract,omitzero"`
-	Value      fixed.Number       `json:"value,omitzero" refuse:"invalidValue"`
-	ItemID     uuid.UUID          `json:"itemId,omitzero"`
+	Name           string             `json:"name,omitzero"`
+	Columns        []structure.Ticked `json:"columns"`
+	IsContract     bool               `json:"isContract,omitzero"`
+	Value          fixed.Number       `json:"value,omitzero" refuse:"invalidValue"`
+	ItemID         uuid.UUID          `json:"itemId,omitzero"`
+	CapitalTableID uuid.UUID          `json:"capitalTableId,omitzero"`
 }
 
 // NewSheet is a new item as the app sends it, with its tables in order, none for one that will hold only what is added later (G13).
@@ -37,7 +38,7 @@ type NewSheet struct {
 // CreateSheet adds the item typed with its tables, all of them or nothing (R21): refused as structure.AddItem and CreateTable say. The rule both doors
 // call, the app's route and the web's Add item (redix-api #174).
 func CreateSheet(c changes.Change, typed NewSheet) (structure.Item, error) {
-	item, err := structure.AddItem(c, typed.NewItem, false)
+	item, err := structure.AddItem(c, typed.NewItem)
 	if err != nil {
 		return item, err
 	}
@@ -57,7 +58,7 @@ func CreateTable(c changes.Change, itemID uuid.UUID, typed NewTable) (uuid.UUID,
 		return uuid.Nil, err
 	}
 	if !typed.IsContract {
-		table, err := structure.AddTable(c, item, typed.Name, typed.Columns)
+		table, err := structure.AddTable(c, item, typed.Name, typed.Columns, typed.CapitalTableID)
 		if err != nil {
 			return uuid.Nil, err
 		}
@@ -117,12 +118,13 @@ func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed NewTable) erro
 }
 
 // destination is the item a table of item is kept in once typed itemID: item itself for uuid.Nil or its own id; otherwise that item, refused
-// tableItemNotOffered (400) unless it is an enabled item of the same side, the side deciding each entry's kind (redix-api #200 D3).
+// tableItemNotOffered (400) unless it is an item offered on the same side, the side deciding each entry's kind (redix-api #200 D3): never a built-in
+// one, so a built-in item's table stays in it (redix-api #226 D2).
 func destination(c changes.Change, item structure.Item, itemID uuid.UUID) (structure.Item, error) {
 	if itemID == uuid.Nil || itemID == item.ID {
 		return item, nil
 	}
-	offered, err := structure.Offers(c.Ctx, c.Q, c.ProjectID, itemID, structure.ItemType(item.Type))
+	offered, err := structure.Offers(c.Ctx, c.Q, c.ProjectID, itemID, structure.Side(item.Side))
 	if err != nil || !offered {
 		return item, orRefused(err, "tableItemNotOffered")
 	}

@@ -44,8 +44,6 @@ overrides:
         go_type: "bool"
       - column: "email_choices.by_email"
         go_type: "bool"
-      - column: "items.shows_table_percentages"
-        go_type: "bool"
       - column: "entries.kind"
         go_type: "github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger.Kind"
       - column: "entries.status"

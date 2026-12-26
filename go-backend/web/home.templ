@@ -39,6 +39,9 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 						if summary.Waiting.RevenueCount > 0 {
 							<small id="summary.pendingRevenue">{ p.words.Of("reports.pendingRevenue") } ({ strconv.FormatInt(summary.Waiting.RevenueCount, 10) }): { money(summary.Waiting.RevenueAmount) }</small>
 						}
+						if summary.Waiting.PartnersCount > 0 {
+							<small id="summary.pendingPartners">{ p.words.Of("reports.pendingPartnersEquity") } ({ strconv.FormatInt(summary.Waiting.PartnersCount, 10) }): { money(summary.Waiting.PartnersAmount) }</small>
+						}
 					</div>
 				}
 				if p.lacking(access.SeeSummary) != "" {
@@ -54,6 +57,7 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 					<div class="tiles">
 						@summarySide(p, "revenue", summary.Revenue, summary.RevenueCategories)
 						@summarySide(p, "expenses", summary.Expenses, summary.Categories)
+						@partnersSide(p, summary)
 					</div>
 				}
 			</section>
@@ -112,11 +116,35 @@ templ summarySide(p page, side string, total fixed.Number, categories []reports.
 	</section>
 }
 
+// partnersSide is the partners' equity, under the revenue (redix-api #226 D7): the capital, the net profit - revenue less expenses - and the
+// distributions, which with the surplus above make its equation, surplus = capital + net profit + distributions, the distributions below zero.
+templ partnersSide(p page, summary reports.Summary) {
+	<section id="summary.partners.card" class="tile">
+		<div id="summary.partners.body" class="tile-head">
+			<span id="summary.partners.label" class="label">{ p.words.Of("categories.sidePartnersEquity") }</span>
+		</div>
+		<ul id="summary.partners.lines" class="shares">
+			@partnersLine(p, "capital", "items.capital", summary.Capital)
+			@partnersLine(p, "netProfit", "summary.netProfit", summary.NetProfit)
+			@partnersLine(p, "distributions", "items.distributions", summary.Distributions)
+		</ul>
+	</section>
+}
+
+templ partnersLine(p page, name, word string, figure fixed.Number) {
+	<li id={ "summary.partners." + name }>
+		<div id={ "summary.partners." + name + ".line" } class="share-line">
+			<span id={ "summary.partners." + name + ".name" }>{ p.words.Of(word) }</span>
+			<span id={ "summary.partners." + name + ".figure" } class="figure">{ money(figure) }</span>
+		</div>
+	</li>
+}
+
 // categoryShare is a category's name with its percent of the side, its total, and the bar of its share.
 templ categoryShare(category reports.CategoryTotal, total fixed.Number) {
 	<span id={ "summary.category." + category.ID.String() + ".name" }>{ category.Name } <bdi id={ "summary.category." + category.ID.String() + ".percent" } class="percent" dir="ltr">{ statement.Percent(category.Total, total) }</bdi></span>
 	<span id={ "summary.category." + category.ID.String() + ".figure" } class="figure">{ money(category.Total) }</span>
-	<progress id={ "summary.category." + category.ID.String() + ".share" } class="bar" max="100" value={ strconv.Itoa(share(category.Total, total)) }></progress>
+	<progress id={ "summary.category." + category.ID.String() + ".share" } class="bar" max="100" value={ strconv.Itoa(share(fixed.ShareOf(category.Total, total))) }></progress>
 }
 
 // projectList is the caller's projects while they choose one, as the app lands on its list (redix-api #165); one they may not open stands gray.

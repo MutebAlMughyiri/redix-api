@@ -78,7 +78,7 @@ var examples = []example{
 		Title: "Record and send an entry",
 		Says:  "The choices come from the project, then the entry goes in with an id the system chooses, so a retried send lands once.",
 		Calls: []call{
-			{Method: "GET", Path: "/projects/{projectId}/categories/offered", Query: "itemType=expenses",
+			{Method: "GET", Path: "/projects/{projectId}/categories/offered", Query: "side=expenses",
 				Answers: "200 with each category's items and their tables. Keep an item's id and one of its tables' ids."},
 			{Method: "GET", Path: "/projects/{projectId}/accounts/offered", Answers: "200 with the accounts this caller may pay an expense from: those it holds, or every active one with ChargeAnyAccount."},
 			{Method: "GET", Path: "/projects/{projectId}/payment-methods/offered", Answers: "200 with the payment methods an entry may choose."},

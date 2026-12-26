@@ -1222,9 +1222,55 @@ func (q *Queries) BalancesOf(ctx context.Context, reconciliationID uuid.UUID) ([
 	return items, nil
 }
 
+const builtInItems = `-- name: BuiltInItems :many
+SELECT project_id, id, built_in FROM items WHERE built_in <> 0
+`
+
+type BuiltInItemsRow struct {
+	ProjectID uuid.UUID
+	ID        uuid.UUID
+	BuiltIn   int64
+}
+
+// The built-in items of every project, for the lists of projects (redix-api #226 R6).
+func (q *Queries) BuiltInItems(ctx context.Context) ([]BuiltInItemsRow, error) {
+	rows, err := q.query(ctx, q.builtInItemsStmt, builtInItems)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BuiltInItemsRow
+	for rows.Next() {
+		var i BuiltInItemsRow
+		if err := rows.Scan(&i.ProjectID, &i.ID, &i.BuiltIn); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const capitalTableIsNamed = `-- name: CapitalTableIsNamed :one
+SELECT EXISTS (SELECT 1 FROM distribution_tables WHERE distribution_tables.capital_table_id = ?1)
+`
+
+// Whether a partner's table in profit distributions is for the table (redix-api #226 G3).
+func (q *Queries) CapitalTableIsNamed(ctx context.Context, tableID uuid.UUID) (bool, error) {
+	row := q.queryRow(ctx, q.capitalTableIsNamedStmt, capitalTableIsNamed, tableID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const categoriesOf = `-- name: CategoriesOf :many
 
-SELECT id, project_id, name, sort_order, is_active, is_revenue FROM categories WHERE project_id = ? ORDER BY sort_order, id
+SELECT id, project_id, name, sort_order, is_active, side FROM categories WHERE project_id = ? ORDER BY sort_order, id
 `
 
 // Copyright 2026 Tech Details. All rights reserved.
@@ -1245,7 +1291,7 @@ func (q *Queries) CategoriesOf(ctx context.Context, projectID uuid.UUID) ([]Cate
 			&i.Name,
 			&i.SortOrder,
 			&i.IsActive,
-			&i.IsRevenue,
+			&i.Side,
 		); err != nil {
 			return nil, err
 		}
@@ -1261,7 +1307,7 @@ func (q *Queries) CategoriesOf(ctx context.Context, projectID uuid.UUID) ([]Cate
 }
 
 const categoryOf = `-- name: CategoryOf :one
-SELECT id, project_id, name, sort_order, is_active, is_revenue FROM categories WHERE id = ?1 AND project_id = ?2
+SELECT id, project_id, name, sort_order, is_active, side FROM categories WHERE id = ?1 AND project_id = ?2
 `
 
 type CategoryOfParams struct {
@@ -1278,7 +1324,7 @@ func (q *Queries) CategoryOf(ctx context.Context, arg CategoryOfParams) (Categor
 		&i.Name,
 		&i.SortOrder,
 		&i.IsActive,
-		&i.IsRevenue,
+		&i.Side,
 	)
 	return i, err
 }
@@ -1793,6 +1839,35 @@ func (q *Queries) DeviceWithRefreshToken(ctx context.Context, refreshTokenHash s
 		&i.Install,
 	)
 	return i, err
+}
+
+const distributionTablesOf = `-- name: DistributionTablesOf :many
+SELECT distribution_tables.table_id, distribution_tables.capital_table_id FROM distribution_tables JOIN item_tables ON item_tables.id = distribution_tables.table_id
+    JOIN items ON items.id = item_tables.item_id WHERE items.project_id = ?
+`
+
+// Each table of a project's profit distributions with the capital table it is for (redix-api #226 D2).
+func (q *Queries) DistributionTablesOf(ctx context.Context, projectID uuid.UUID) ([]DistributionTable, error) {
+	rows, err := q.query(ctx, q.distributionTablesOfStmt, distributionTablesOf, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DistributionTable
+	for rows.Next() {
+		var i DistributionTable
+		if err := rows.Scan(&i.TableID, &i.CapitalTableID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const documentOf = `-- name: DocumentOf :one
@@ -2912,7 +2987,7 @@ func (q *Queries) ItemHasEntries(ctx context.Context, itemID uuid.UUID) (bool, e
 }
 
 const itemOf = `-- name: ItemOf :one
-SELECT id, project_id, name, type, sort_order, is_active, shows_table_percentages FROM items WHERE id = ?1 AND project_id = ?2
+SELECT id, project_id, name, side, sort_order, is_active, built_in FROM items WHERE id = ?1 AND project_id = ?2
 `
 
 type ItemOfParams struct {
@@ -2928,10 +3003,10 @@ func (q *Queries) ItemOf(ctx context.Context, arg ItemOfParams) (Item, error) {
 		&i.ID,
 		&i.ProjectID,
 		&i.Name,
-		&i.Type,
+		&i.Side,
 		&i.SortOrder,
 		&i.IsActive,
-		&i.ShowsTablePercentages,
+		&i.BuiltIn,
 	)
 	return i, err
 }
@@ -2990,7 +3065,7 @@ func (q *Queries) ItemTotalsOf(ctx context.Context, arg ItemTotalsOfParams) ([]I
 }
 
 const itemsOf = `-- name: ItemsOf :many
-SELECT id, project_id, name, type, sort_order, is_active, shows_table_percentages FROM items WHERE project_id = ? ORDER BY sort_order, id
+SELECT id, project_id, name, side, sort_order, is_active, built_in FROM items WHERE project_id = ? ORDER BY sort_order, id
 `
 
 // Every item of a project, disabled ones included.
@@ -3007,10 +3082,10 @@ func (q *Queries) ItemsOf(ctx context.Context, projectID uuid.UUID) ([]Item, err
 			&i.ID,
 			&i.ProjectID,
 			&i.Name,
-			&i.Type,
+			&i.Side,
 			&i.SortOrder,
 			&i.IsActive,
-			&i.ShowsTablePercentages,
+			&i.BuiltIn,
 		); err != nil {
 			return nil, err
 		}
@@ -4833,7 +4908,7 @@ func (q *Queries) SaveAccount(ctx context.Context, arg SaveAccountParams) error 
 }
 
 const saveCategory = `-- name: SaveCategory :exec
-INSERT INTO categories (id, project_id, name, sort_order, is_active, is_revenue) VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO categories (id, project_id, name, sort_order, is_active, side) VALUES (?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET name = excluded.name, sort_order = excluded.sort_order, is_active = excluded.is_active
 `
 
@@ -4843,7 +4918,7 @@ type SaveCategoryParams struct {
 	Name      string
 	SortOrder int64
 	IsActive  bool
-	IsRevenue bool
+	Side      int64
 }
 
 func (q *Queries) SaveCategory(ctx context.Context, arg SaveCategoryParams) error {
@@ -4853,7 +4928,7 @@ func (q *Queries) SaveCategory(ctx context.Context, arg SaveCategoryParams) erro
 		arg.Name,
 		arg.SortOrder,
 		arg.IsActive,
-		arg.IsRevenue,
+		arg.Side,
 	)
 	return err
 }
@@ -4925,6 +5000,20 @@ func (q *Queries) SaveCustodian(ctx context.Context, arg SaveCustodianParams) er
 	return err
 }
 
+const saveDistributionTable = `-- name: SaveDistributionTable :exec
+INSERT INTO distribution_tables (table_id, capital_table_id) VALUES (?, ?) ON CONFLICT (table_id) DO NOTHING
+`
+
+type SaveDistributionTableParams struct {
+	TableID        uuid.UUID
+	CapitalTableID uuid.UUID
+}
+
+func (q *Queries) SaveDistributionTable(ctx context.Context, arg SaveDistributionTableParams) error {
+	_, err := q.exec(ctx, q.saveDistributionTableStmt, saveDistributionTable, arg.TableID, arg.CapitalTableID)
+	return err
+}
+
 const saveEntry = `-- name: SaveEntry :exec
 INSERT INTO entries (id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number,
     movement)
@@ -4969,19 +5058,18 @@ func (q *Queries) SaveEntry(ctx context.Context, arg SaveEntryParams) error {
 }
 
 const saveItem = `-- name: SaveItem :exec
-INSERT INTO items (id, project_id, name, type, sort_order, is_active, shows_table_percentages) VALUES (?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, type = excluded.type, sort_order = excluded.sort_order, is_active = excluded.is_active,
-    shows_table_percentages = excluded.shows_table_percentages
+INSERT INTO items (id, project_id, name, side, sort_order, is_active, built_in) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, side = excluded.side, sort_order = excluded.sort_order, is_active = excluded.is_active
 `
 
 type SaveItemParams struct {
-	ID                    uuid.UUID
-	ProjectID             uuid.UUID
-	Name                  string
-	Type                  int64
-	SortOrder             int64
-	IsActive              bool
-	ShowsTablePercentages bool
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	Name      string
+	Side      int64
+	SortOrder int64
+	IsActive  bool
+	BuiltIn   int64
 }
 
 func (q *Queries) SaveItem(ctx context.Context, arg SaveItemParams) error {
@@ -4989,10 +5077,10 @@ func (q *Queries) SaveItem(ctx context.Context, arg SaveItemParams) error {
 		arg.ID,
 		arg.ProjectID,
 		arg.Name,
-		arg.Type,
+		arg.Side,
 		arg.SortOrder,
 		arg.IsActive,
-		arg.ShowsTablePercentages,
+		arg.BuiltIn,
 	)
 	return err
 }

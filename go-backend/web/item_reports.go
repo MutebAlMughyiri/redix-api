@@ -81,6 +81,25 @@ func (s site) revenueTab(r *http.Request, p page) (templ.Component, error) {
 	return s.itemReportsIn(revenueSide, r, p)
 }
 
+// capitalTab is «رأس المال»'s report, a built-in item of every project, as the app's Project settings button opens it (redix-api #226 R6).
+func (s site) capitalTab(r *http.Request, p page) (templ.Component, error) {
+	return s.builtInTab(r, p, p.project.CapitalItemID)
+}
+
+// distributionsTab is «توزيعات الأرباح»'s report, as capitalTab is «رأس المال»'s.
+func (s site) distributionsTab(r *http.Request, p page) (templ.Component, error) {
+	return s.builtInTab(r, p, p.project.DistributionsItemID)
+}
+
+// builtInTab is the report of the built-in item itemID, as itemReportTab draws any item's.
+func (s site) builtInTab(r *http.Request, p page, itemID uuid.UUID) (templ.Component, error) {
+	query := r.URL.Query()
+	query.Set("item", itemID.String())
+	asked := r.Clone(r.Context())
+	asked.URL.RawQuery = query.Encode()
+	return s.itemReportTab(asked, p)
+}
+
 // itemReportShown is an item's report as the app's ItemReportScreen shows it (UC-050), or a contract's - its item's report holding that contract
 // alone -, with the search typed and where it came from.
 type itemReportShown struct {
@@ -91,9 +110,10 @@ type itemReportShown struct {
 }
 
 // holdsOneTable says whether the item holds one table, which is then the item itself: the page shows it at once, with no list of one row before
-// it and no step of its own in the way back (the owner, 8 Dec 2026). A contract's report holds its contract alone, not the item's tables.
+// it and no step of its own in the way back (the owner, 8 Dec 2026). A contract's report holds its contract alone, not the item's tables, and a
+// built-in item's tables are its partners, each listed with whose share it is, as the app keeps their cards (redix-api #226).
 func (shown itemReportShown) holdsOneTable() bool {
-	return shown.query.Get("contract") == "" && len(shown.report.Tables) == 1
+	return shown.query.Get("contract") == "" && len(shown.report.Tables) == 1 && shown.report.BuiltIn == structure.NotBuiltIn
 }
 
 // table is the table the page shows alone: the item's one table, or the one ?table= names, or the contract ?contract= does, when the item holds it.
@@ -114,10 +134,14 @@ func (shown itemReportShown) recordQuery() string {
 	return url.Values{"item": {shown.query.Get("item")}, "contract": {shown.query.Get("contract")}, "table": {shown.query.Get("table")}}.Encode()
 }
 
-// side is the side the item is on, Expenses or Revenue, which the way back opens.
+// side is the side the item is on, which the way back opens: Expenses or Revenue, or a built-in item's own tab under the partners' equity (redix-api
+// #226 R6).
 func (shown itemReportShown) side() reportSide {
-	if shown.report.Type.IsRevenue() {
+	switch shown.report.Side {
+	case structure.Revenue:
 		return revenueSide
+	case structure.PartnersEquity:
+		return reportSide{name: shown.report.BuiltIn.Name(), word: structure.PartnersEquity.Word()}
 	}
 	return expensesSide
 }

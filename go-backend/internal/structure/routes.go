@@ -31,7 +31,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	const project = "/projects/{projectId:guid}"
 	// Lists every category and item of the project, disabled ones included.
 	router.Handle("GET", project+"/categories", reads(s.list))
-	// Lists the active items of one side, itemType, in active categories: those an entry may choose.
+	// Lists the active items of one side, in active categories: those an entry may choose.
 	router.Handle("GET", project+"/categories/offered", reads(s.offered))
 	// Adds a category for expenses or revenue.
 	router.Handle("POST", project+"/categories", gate.Changes(access.AddCategories, s.addCategory))
@@ -53,12 +53,10 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", project+"/items/{itemId:guid}/disable", gate.Changes(access.DisableItems, s.activateItem(false)))
 	// Enables a disabled item again.
 	router.Handle("POST", project+"/items/{itemId:guid}/enable", gate.Changes(access.DisableItems, s.activateItem(true)))
-	// Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables.
+	// Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables; never a built-in item.
 	router.Handle("PUT", project+"/items/{itemId:guid}/side", gate.Changes(access.EditItems, s.changeItemSide))
 	// Moves an item into a category of its side, or out to stand alone.
 	router.Handle("PUT", project+"/items/{itemId:guid}/category", gate.Changes(access.EditItems, s.moveItem))
-	// Sets whether the item's sheet shows each table's share of the item's total.
-	router.Handle("PUT", project+"/items/{itemId:guid}/table-percentages", gate.Changes(access.EditItems, s.setTablePercentages))
 	// Puts an item's tables, contracts included, in the order given: the order of its sheet.
 	router.Handle("POST", project+"/items/{itemId:guid}/tables/reorder", gate.Changes(access.EditItems, s.reorderTables))
 	// Lists the project's columns in their one order, each list column with its choices.
@@ -94,14 +92,14 @@ func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	}
 }
 
-// offered is the active items of itemType in active lines, a line with nothing to offer left out (AC-05.1, AC-05.3, AC-38.1).
+// offered is the active items of side in active lines, a line with nothing to offer left out (AC-05.1, AC-05.3, AC-38.1).
 func (s Routes) offered(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	kind, err := itemTypes.Parse(r.URL.Query().Get("itemType"))
-	if err != nil {
+	side, isSide := SideNamed(r.URL.Query().Get("side"))
+	if !isSide {
 		problem.Status(w, r, http.StatusBadRequest)
 		return
 	}
-	offering, err := OfferedOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), ItemType(kind))
+	offering, err := OfferedOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), side)
 	if !changes.Answered(w, r, err) {
 		web.JSON(w, r, http.StatusOK, offering)
 	}
@@ -109,11 +107,11 @@ func (s Routes) offered(w http.ResponseWriter, r *http.Request, _ access.Caller)
 
 // addCategoryRequest is the body POST /projects/{projectId}/categories (UC-012) reads.
 type addCategoryRequest struct {
-	Name      string `json:"name"`
-	IsRevenue bool   `json:"isRevenue"`
+	Name string `json:"name"`
+	Side Side   `json:"side"`
 }
 
-// addCategory adds a category for expenses or revenue as CreateCategory does: 201 with it.
+// addCategory adds a category for expenses or revenue as CreateCategory does: 201 with it; partnersEquitySide (400) for the built-in items' side.
 func (s Routes) addCategory(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request addCategoryRequest
 	if !web.Read(w, r, &request) {
@@ -121,12 +119,12 @@ func (s Routes) addCategory(w http.ResponseWriter, r *http.Request, caller acces
 	}
 	var category store.Category
 	added := s.writer.Write(w, r, caller, func(c changes.Change) (err error) {
-		category, err = CreateCategory(c, request.Name, request.IsRevenue)
+		category, err = CreateCategory(c, request.Name, request.Side)
 		return err
 	})
 	if added {
 		w.Header().Set("Location", "/projects/"+category.ProjectID.String()+"/categories/"+category.ID.String())
-		web.JSON(w, r, http.StatusCreated, LineView{ID: category.ID, Name: category.Name, IsRevenue: category.IsRevenue, IsActive: true})
+		web.JSON(w, r, http.StatusCreated, LineView{ID: category.ID, Name: category.Name, Side: Side(category.Side), IsActive: true})
 	}
 }
 
@@ -199,30 +197,18 @@ func (s Routes) activateItem(active bool) access.Handler {
 	}
 }
 
-// tablePercentagesRequest is the body PUT /projects/{projectId}/items/{itemId}/table-percentages (UC-012) reads.
-type tablePercentagesRequest struct {
-	IsOn bool `json:"isOn"`
-}
-
-// setTablePercentages sets whether the item's sheet calculates each table's percentage of the whole (AC-46.9).
-func (s Routes) setTablePercentages(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request tablePercentagesRequest
-	if web.Read(w, r, &request) {
-		s.writer.Done(w, r, caller, func(c changes.Change) error { return SetTablePercentages(c, web.ID(r, "itemId"), request.IsOn) })
-	}
-}
-
 // sideRequest is the body PUT /projects/{projectId}/items/{itemId}/side (UC-012) reads.
 type sideRequest struct {
-	Type ItemType `json:"type"`
+	Side Side `json:"side"`
 }
 
-// changeItemSide puts an item on the other side (FR-38, redix-api #193): while no entry is in its tables, or itemHasEntries, and it holds no contract,
-// or itemHasContract; and never the other side of the category it is in, itemOfOtherSide.
+// changeItemSide puts an item on the other side (FR-38, redix-api #193): never a built-in item, builtInItem, nor onto their side, partnersEquitySide;
+// while no entry is in its tables, or itemHasEntries, and it holds no contract, or itemHasContract; and never the other side of the category it is in,
+// itemOfOtherSide.
 func (s Routes) changeItemSide(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request sideRequest
 	if web.Read(w, r, &request) {
-		s.writer.Done(w, r, caller, func(c changes.Change) error { return ChangeItemSide(c, web.ID(r, "itemId"), request.Type) })
+		s.writer.Done(w, r, caller, func(c changes.Change) error { return ChangeItemSide(c, web.ID(r, "itemId"), request.Side) })
 	}
 }
 

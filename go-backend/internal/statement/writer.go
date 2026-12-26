@@ -8,18 +8,22 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 )
 
-// Sheet is what a statement sheet other than the summary holds (FR-46): its tables one under another, and the label of each
-// table's percentage, "" when it calculates none.
+// Sheet is what a statement sheet other than the summary holds (FR-46): its tables one under another, the label of each table's share, "" when it
+// prints none, and whether each table prints its partner's lines (redix-api #226).
 type Sheet struct {
-	Name         string
-	Tables       []Table
-	PercentLabel string
+	Name           string
+	Tables         []Table
+	PercentLabel   string
+	PrintsPartners bool
 }
 
 // Table is one table of a sheet: its title, its columns, its amount, its rows, and its contract's value, 0 for none; NumberHeader heads its first
-// column, each row's Number, «رقم القيد» on a table of entries (AC-54.6).
+// column, each row's Number, «رقم القيد» on a table of entries (AC-54.6). Share is its share as the server worked it out, of the whole capital for
+// «رأس المال»'s (redix-api #226 D12), and Partner its partner's figures.
 type Table struct {
 	Title         string
 	Columns       []Column
@@ -27,6 +31,16 @@ type Table struct {
 	Rows          []Row
 	ContractValue float64
 	NumberHeader  string
+	Share         fixed.Share
+	Partner       Partner
+}
+
+// Partner is what a partner's table in «توزيعات الأرباح» prints under its total, as the server worked it out (entries.PartnerShare, redix-api #226
+// G7): their capital, their share, the profit rate, their profit and what is due; what remains is what is due and the total, worked out where it
+// prints.
+type Partner struct {
+	Capital, Profit, Due fixed.Number
+	Share, Rate          fixed.Share
 }
 
 // CellKind is how a column's cells are written: as they are, centered, as a day, or as an amount centered, the price of one.
@@ -74,12 +88,20 @@ const (
 	// contractValueLabel and remainingLabel are the lines under a contract's table, in this order after الاجمالي (R32).
 	contractValueLabel = "قيمة العقد"
 	remainingLabel     = "المبلغ المتبقي"
+	// capitalLabel, partnerShareLabel, profitRateLabel, profitLabel and dueLabel are a partner's lines, in this order after الاجمالي, then
+	// remainingLabel (redix-api #226 G10).
+	capitalLabel      = "رأس المال"
+	partnerShareLabel = "نسبة الشريك"
+	profitRateLabel   = "نسبة الربح"
+	profitLabel       = "الربح"
+	dueLabel          = "المستحقات"
 )
 
 // Add writes content as a sheet of the book, its name unique among the book's, and answers its name and the address of its last total as another
 // sheet's formula names it: اجمالي الكل, or its one table's الاجمالي. Tables go one under another with a blank row between;
-// each has a title, a header and its numbered rows, then its lines: الاجمالي; قيمة العقد and المبلغ المتبقي for a contract of a value (R32); its
-// percentage when the sheet calculates one. With more than one table come اجمالي الكل and, with percentages, نسبة الكل. Every amount sits in the
+// each has a title, a header and its numbered rows, then its lines: الاجمالي; قيمة العقد and المبلغ المتبقي for a contract of a value (R32); a
+// partner's lines when the sheet prints them (redix-api #226); its share when the sheet prints one. With more than one table come اجمالي الكل and,
+// with shares, نسبة الكل. Every amount sits in the
 // last column; each list column's cells read their choices from the book's «القوائم»; the sheet prints its tables alone, across the page from
 // eight columns, «← الخلاصة» two columns after them, outside what prints.
 func (b *Book) Add(content Sheet) Placed {
@@ -100,8 +122,11 @@ func (b *Book) Add(content Sheet) Placed {
 			line(sheet, row+1, last, remainingLabel).MoneyFormula(value + "-" + insideOf(table, total, first, last))
 			row += 2
 		}
+		if content.PrintsPartners {
+			row = partnerLines(sheet, row, last, table.Partner, total)
+		}
 		if hasWhole && content.PercentLabel != "" {
-			percents = append(percents, line(sheet, row, last, content.PercentLabel))
+			percents = append(percents, line(sheet, row, last, content.PercentLabel).Share(table.Share))
 			row++
 		}
 		totals = append(totals, total)
@@ -111,9 +136,6 @@ func (b *Book) Add(content Sheet) Placed {
 	if hasWhole {
 		whole := line(sheet, row, last, "اجمالي الكل").MoneyFormula(strings.Join(totals, "+"))
 		lastTotal = whole.Address()
-		for index, percent := range percents {
-			percent.PercentFormula(fmt.Sprintf("IF(%s=0,0,%s/%s)", lastTotal, totals[index], lastTotal))
-		}
 		if len(percents) > 0 {
 			row++
 			var addresses []string
@@ -181,6 +203,18 @@ func (b *Book) table(sheet *Worksheet, row *int, last int, table Table) (string,
 	total := line(sheet, *row, last, "الاجمالي").MoneyFormula(sum).Address()
 	*row++
 	return total, first
+}
+
+// partnerLines writes partner's lines under their table's الاجمالي, total, from row, and answers the row after them (redix-api #226 G7): every
+// figure the server's, but المبلغ المتبقي, what is due and the total added, so it follows a row typed into the sheet.
+func partnerLines(sheet *Worksheet, row, last int, partner Partner, total string) int {
+	line(sheet, row, last, capitalLabel).Money(partner.Capital.Float())
+	line(sheet, row+1, last, partnerShareLabel).Share(partner.Share)
+	line(sheet, row+2, last, profitRateLabel).Share(partner.Rate)
+	line(sheet, row+3, last, profitLabel).Money(partner.Profit.Float())
+	due := line(sheet, row+4, last, dueLabel).Money(partner.Due.Float()).Address()
+	line(sheet, row+5, last, remainingLabel).MoneyFormula(due + "+" + total)
+	return row + 6
 }
 
 // insideOf is the payments inside the contract: the total less those outside the contract (BR-04), whose rows start at first.

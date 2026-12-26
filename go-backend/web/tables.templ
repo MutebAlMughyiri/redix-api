@@ -50,6 +50,16 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 				<label id="table.name.label" for="table.name">{ p.words.Of("tables.name") }</label>
 				<input id="table.name" name="name" maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name } placeholder={ asked.item.Name } autofocus/>
 			</div>
+			if asked.asksCapital() {
+				<div class="field">
+					<label id="table.capitalTable.label" for="table.capitalTable">{ p.words.Of("tables.capitalTable") }</label>
+					<select id="table.capitalTable" name="capitalTable">
+						for _, capital := range asked.capitals {
+							<option id={ "table.capitalTable.option." + capital.ID.String() } value={ capital.ID.String() } selected?={ capital.ID == typed.capitalTable }>{ capital.Title }</option>
+						}
+					</select>
+				</div>
+			}
 			if asked.asksContract() {
 				<label id="table.contract" class="tick">
 					<input id="table.contract.input" type="checkbox" name="contract" value="on" checked?={ typed.isContract } hx-get={ "/popup" + asked.path() } hx-include="closest form" hx-target={ popupTarget } { gray(asked.contractRefusal(p))... }/>

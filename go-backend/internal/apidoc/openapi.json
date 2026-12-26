@@ -432,28 +432,33 @@
           "name": {
             "type": "string"
           },
+          "side": {
+            "enum": [
+              "expenses",
+              "revenue",
+              "partnersEquity"
+            ],
+            "type": "string"
+          },
           "tables": {
             "items": {
               "$ref": "#/components/schemas/contracts.NewTable"
             },
             "type": "array"
-          },
-          "type": {
-            "enum": [
-              "expenses",
-              "revenue"
-            ],
-            "type": "string"
           }
         },
         "required": [
           "name",
-          "type"
+          "side"
         ],
         "type": "object"
       },
       "contracts.NewTable": {
         "properties": {
+          "capitalTableId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "columns": {
             "items": {
               "$ref": "#/components/schemas/structure.Ticked"
@@ -750,7 +755,8 @@
             "enum": [
               "purchase",
               "contractorPayment",
-              "revenue"
+              "revenue",
+              "partnersEquity"
             ],
             "type": "string"
           },
@@ -874,6 +880,14 @@
       },
       "entries.ItemReport": {
         "properties": {
+          "builtIn": {
+            "enum": [
+              "none",
+              "capital",
+              "distributions"
+            ],
+            "type": "string"
+          },
           "categoryHoldsOthers": {
             "type": "boolean"
           },
@@ -890,6 +904,14 @@
           "showsTablePercentages": {
             "type": "boolean"
           },
+          "side": {
+            "enum": [
+              "expenses",
+              "revenue",
+              "partnersEquity"
+            ],
+            "type": "string"
+          },
           "tables": {
             "items": {
               "$ref": "#/components/schemas/entries.TableReport"
@@ -899,29 +921,27 @@
           "total": {
             "description": "A figure kept to four decimals.",
             "type": "number"
-          },
-          "type": {
-            "enum": [
-              "expenses",
-              "revenue"
-            ],
-            "type": "string"
           }
         },
         "required": [
+          "builtIn",
           "categoryHoldsOthers",
           "categoryName",
           "itemId",
           "itemName",
           "showsTablePercentages",
+          "side",
           "tables",
-          "total",
-          "type"
+          "total"
         ],
         "type": "object"
       },
       "entries.ItemTableView": {
         "properties": {
+          "capitalTableId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "columns": {
             "items": {
               "$ref": "#/components/schemas/structure.Ticked"
@@ -996,10 +1016,15 @@
             "format": "uuid",
             "type": "string"
           },
-          "isRevenue": {
-            "type": "boolean"
-          },
           "name": {
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "expenses",
+              "revenue",
+              "partnersEquity"
+            ],
             "type": "string"
           },
           "tables": {
@@ -1011,8 +1036,8 @@
         },
         "required": [
           "id",
-          "isRevenue",
           "name",
+          "side",
           "tables"
         ],
         "type": "object"
@@ -1082,6 +1107,45 @@
         ],
         "type": "object"
       },
+      "entries.PartnerShare": {
+        "properties": {
+          "capital": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "due": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "isOverdrawn": {
+            "type": "boolean"
+          },
+          "profit": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "rate": {
+            "type": "string"
+          },
+          "remaining": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "share": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "capital",
+          "due",
+          "isOverdrawn",
+          "profit",
+          "rate",
+          "remaining",
+          "share"
+        ],
+        "type": "object"
+      },
       "entries.Pending": {
         "properties": {
           "accountBalance": {
@@ -1130,7 +1194,8 @@
             "enum": [
               "purchase",
               "contractorPayment",
-              "revenue"
+              "revenue",
+              "partnersEquity"
             ],
             "type": "string"
           },
@@ -1428,7 +1493,8 @@
             "enum": [
               "purchase",
               "contractorPayment",
-              "revenue"
+              "revenue",
+              "partnersEquity"
             ],
             "type": "string"
           },
@@ -1523,6 +1589,9 @@
             "description": "A figure kept to four decimals.",
             "type": "number"
           },
+          "partner": {
+            "$ref": "#/components/schemas/entries.PartnerShare"
+          },
           "remaining": {
             "description": "A figure kept to four decimals.",
             "type": "number"
@@ -1534,8 +1603,7 @@
             "type": "array"
           },
           "share": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
+            "type": "string"
           },
           "total": {
             "description": "A figure kept to four decimals.",
@@ -1671,7 +1739,8 @@
                 "enum": [
                   "purchase",
                   "contractorPayment",
-                  "revenue"
+                  "revenue",
+                  "partnersEquity"
                 ],
                 "type": "string"
               },
@@ -2106,7 +2175,15 @@
       },
       "projects.View": {
         "properties": {
+          "capitalItemId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "description": {
+            "type": "string"
+          },
+          "distributionsItemId": {
+            "format": "uuid",
             "type": "string"
           },
           "id": {
@@ -2168,7 +2245,9 @@
           }
         },
         "required": [
+          "capitalItemId",
           "description",
+          "distributionsItemId",
           "id",
           "isInactive",
           "location",
@@ -2344,6 +2423,14 @@
       },
       "reports.ItemTotal": {
         "properties": {
+          "builtIn": {
+            "enum": [
+              "none",
+              "capital",
+              "distributions"
+            ],
+            "type": "string"
+          },
           "entryCount": {
             "type": "integer"
           },
@@ -2354,26 +2441,27 @@
           "name": {
             "type": "string"
           },
+          "side": {
+            "enum": [
+              "expenses",
+              "revenue",
+              "partnersEquity"
+            ],
+            "type": "string"
+          },
           "tableCount": {
             "type": "integer"
           },
           "total": {
             "description": "A figure kept to four decimals.",
             "type": "number"
-          },
-          "type": {
-            "enum": [
-              "expenses",
-              "revenue"
-            ],
-            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
-          "total",
-          "type"
+          "side",
+          "total"
         ],
         "type": "object"
       },
@@ -2429,11 +2517,19 @@
             "description": "A figure kept to four decimals.",
             "type": "number"
           },
+          "capital": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
           "categories": {
             "items": {
               "$ref": "#/components/schemas/reports.CategoryTotal"
             },
             "type": "array"
+          },
+          "distributions": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
           },
           "expenses": {
             "description": "A figure kept to four decimals.",
@@ -2453,14 +2549,31 @@
             },
             "type": "array"
           },
+          "netProfit": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
           "number": {
             "type": "integer"
+          },
+          "partnersCategories": {
+            "items": {
+              "$ref": "#/components/schemas/reports.CategoryTotal"
+            },
+            "type": "array"
           },
           "pendingAmount": {
             "description": "A figure kept to four decimals.",
             "type": "number"
           },
           "pendingCount": {
+            "type": "integer"
+          },
+          "pendingPartnersAmount": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "pendingPartnersCount": {
             "type": "integer"
           },
           "pendingRevenueAmount": {
@@ -2499,14 +2612,20 @@
         "required": [
           "accounts",
           "accountsTotal",
+          "capital",
           "categories",
+          "distributions",
           "expenses",
           "expensesDifference",
           "issuedAt",
           "items",
+          "netProfit",
           "number",
+          "partnersCategories",
           "pendingAmount",
           "pendingCount",
+          "pendingPartnersAmount",
+          "pendingPartnersCount",
           "pendingRevenueAmount",
           "pendingRevenueCount",
           "previousExpenses",
@@ -2520,6 +2639,10 @@
       },
       "reports.Summary": {
         "properties": {
+          "capital": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
           "categories": {
             "items": {
               "$ref": "#/components/schemas/reports.CategoryTotal"
@@ -2530,7 +2653,15 @@
             "description": "A figure kept to four decimals.",
             "type": "number"
           },
+          "distributions": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
           "expenses": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "netProfit": {
             "description": "A figure kept to four decimals.",
             "type": "number"
           },
@@ -2560,9 +2691,12 @@
           }
         },
         "required": [
+          "capital",
           "categories",
           "completionPercent",
+          "distributions",
           "expenses",
+          "netProfit",
           "reconciliationDifference",
           "revenue",
           "revenueCategories",
@@ -2581,6 +2715,13 @@
           "expensesCount": {
             "type": "integer"
           },
+          "partnersAmount": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "partnersCount": {
+            "type": "integer"
+          },
           "revenueAmount": {
             "description": "A figure kept to four decimals.",
             "type": "number"
@@ -2592,6 +2733,8 @@
         "required": [
           "expensesAmount",
           "expensesCount",
+          "partnersAmount",
+          "partnersCount",
           "revenueAmount",
           "revenueCount"
         ],
@@ -2770,6 +2913,14 @@
       },
       "structure.ItemView": {
         "properties": {
+          "builtIn": {
+            "enum": [
+              "none",
+              "capital",
+              "distributions"
+            ],
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -2780,30 +2931,28 @@
           "name": {
             "type": "string"
           },
-          "showsTablePercentages": {
-            "type": "boolean"
+          "side": {
+            "enum": [
+              "expenses",
+              "revenue",
+              "partnersEquity"
+            ],
+            "type": "string"
           },
           "tables": {
             "items": {
               "$ref": "#/components/schemas/structure.TableView"
             },
             "type": "array"
-          },
-          "type": {
-            "enum": [
-              "expenses",
-              "revenue"
-            ],
-            "type": "string"
           }
         },
         "required": [
+          "builtIn",
           "id",
           "isActive",
           "name",
-          "showsTablePercentages",
-          "tables",
-          "type"
+          "side",
+          "tables"
         ],
         "type": "object"
       },
@@ -2816,9 +2965,6 @@
           "isActive": {
             "type": "boolean"
           },
-          "isRevenue": {
-            "type": "boolean"
-          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/structure.ItemView"
@@ -2828,6 +2974,14 @@
           "name": {
             "type": "string"
           },
+          "side": {
+            "enum": [
+              "expenses",
+              "revenue",
+              "partnersEquity"
+            ],
+            "type": "string"
+          },
           "standsAlone": {
             "type": "boolean"
           }
@@ -2835,15 +2989,19 @@
         "required": [
           "id",
           "isActive",
-          "isRevenue",
           "items",
           "name",
+          "side",
           "standsAlone"
         ],
         "type": "object"
       },
       "structure.TableView": {
         "properties": {
+          "capitalTableId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "columns": {
             "items": {
               "$ref": "#/components/schemas/structure.Ticked"
@@ -2891,16 +3049,21 @@
       },
       "structure.addCategoryRequest": {
         "properties": {
-          "isRevenue": {
-            "type": "boolean"
-          },
           "name": {
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "expenses",
+              "revenue",
+              "partnersEquity"
+            ],
             "type": "string"
           }
         },
         "required": [
-          "isRevenue",
-          "name"
+          "name",
+          "side"
         ],
         "type": "object"
       },
@@ -2942,27 +3105,17 @@
       },
       "structure.sideRequest": {
         "properties": {
-          "type": {
+          "side": {
             "enum": [
               "expenses",
-              "revenue"
+              "revenue",
+              "partnersEquity"
             ],
             "type": "string"
           }
         },
         "required": [
-          "type"
-        ],
-        "type": "object"
-      },
-      "structure.tablePercentagesRequest": {
-        "properties": {
-          "isOn": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "isOn"
+          "side"
         ],
         "type": "object"
       },
@@ -5854,7 +6007,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName."
+            "description": "Refused: invalidName, partnersEquitySide."
           },
           "default": {
             "content": {
@@ -5875,7 +6028,7 @@
     },
     "/projects/{projectId}/categories/offered": {
       "get": {
-        "description": "Lists the active items of one side, itemType, in active categories: those an entry may choose.\n\nAccess: needs the ReadProject permission.",
+        "description": "Lists the active items of one side, in active categories: those an entry may choose.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -5888,7 +6041,7 @@
           },
           {
             "in": "query",
-            "name": "itemType",
+            "name": "side",
             "schema": {
               "type": "string"
             }
@@ -5929,7 +6082,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Lists the active items of one side, itemType, in active categories: those an entry may choose.",
+        "summary": "Lists the active items of one side, in active categories: those an entry may choose.",
         "tags": [
           "structure"
         ]
@@ -5982,6 +6135,16 @@
               }
             },
             "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: builtInItem."
           },
           "default": {
             "content": {
@@ -7812,7 +7975,7 @@
         ]
       },
       "post": {
-        "description": "Records an entry as a draft, or with submit true sends it for approval. The caller chooses the entry's id, so a retried send lands once.\n\nAccess: needs the ReadProject permission; its rule also checks ApproveSuppliers, ChargeAnyAccount, RecordEntries, RecordRevenue.",
+        "description": "Records an entry as a draft, or with submit true sends it for approval. The caller chooses the entry's id, so a retried send lands once.\n\nAccess: needs the ReadProject permission; its rule also checks ApproveSuppliers, ChargeAnyAccount.",
         "parameters": [
           {
             "in": "path",
@@ -8227,7 +8390,7 @@
         ]
       },
       "put": {
-        "description": "Changes an entry before it is approved, through every check a new one passes; it may move to another table.\n\nAccess: needs the ReadProject permission; its rule also checks ApproveSuppliers, ChargeAnyAccount, ManageAnyEntry, RecordEntries, RecordRevenue.",
+        "description": "Changes an entry before it is approved, through every check a new one passes; it may move to another table.\n\nAccess: needs the ReadProject permission; its rule also checks ApproveSuppliers, ChargeAnyAccount, ManageAnyEntry.",
         "parameters": [
           {
             "in": "path",
@@ -8801,7 +8964,7 @@
     },
     "/projects/{projectId}/entry-tables": {
       "get": {
-        "description": "Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.\n\nAccess: needs the ReadProject permission; its rule also checks RecordEntries, RecordRevenue.",
+        "description": "Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -8960,7 +9123,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, oneMinus, unknownAttachment, unknownColumn."
+            "description": "Refused: invalidCapitalTable, invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, oneMinus, partnersEquitySide, unknownAttachment, unknownColumn."
           },
           "404": {
             "content": {
@@ -8980,7 +9143,7 @@
                 }
               }
             },
-            "description": "Refused: itemOfOtherSide, tableNameTaken."
+            "description": "Refused: capitalTableTaken, itemOfOtherSide, tableNameTaken."
           },
           "default": {
             "content": {
@@ -9056,6 +9219,16 @@
             },
             "description": "Refused, with problem details."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: builtInItem."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -9110,6 +9283,16 @@
           "200": {
             "description": "OK."
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: partnersEquitySide."
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -9128,7 +9311,7 @@
                 }
               }
             },
-            "description": "Refused: itemOfOtherSide."
+            "description": "Refused: builtInItem, itemOfOtherSide."
           },
           "default": {
             "content": {
@@ -9184,6 +9367,16 @@
             },
             "description": "Refused, with problem details."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: builtInItem."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -9238,6 +9431,16 @@
             },
             "description": "Refused, with problem details."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: builtInItem."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -9257,7 +9460,7 @@
     },
     "/projects/{projectId}/items/{itemId}/side": {
       "put": {
-        "description": "Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables.\n\nAccess: needs the EditItems permission.",
+        "description": "Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables; never a built-in item.\n\nAccess: needs the EditItems permission.",
         "parameters": [
           {
             "in": "path",
@@ -9292,6 +9495,16 @@
           "200": {
             "description": "OK."
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: partnersEquitySide."
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -9310,7 +9523,7 @@
                 }
               }
             },
-            "description": "Refused: itemHasContract, itemHasEntries, itemOfOtherSide."
+            "description": "Refused: builtInItem, itemHasContract, itemHasEntries, itemOfOtherSide."
           },
           "default": {
             "content": {
@@ -9323,71 +9536,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables.",
-        "tags": [
-          "structure"
-        ]
-      }
-    },
-    "/projects/{projectId}/items/{itemId}/table-percentages": {
-      "put": {
-        "description": "Sets whether the item's sheet shows each table's share of the item's total.\n\nAccess: needs the EditItems permission.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projectId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "itemId",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/structure.tablePercentagesRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK."
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Refused, with problem details."
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/problem"
-                }
-              }
-            },
-            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
-          }
-        },
-        "summary": "Sets whether the item's sheet shows each table's share of the item's total.",
+        "summary": "Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables; never a built-in item.",
         "tags": [
           "structure"
         ]
@@ -9511,7 +9660,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, oneMinus, unknownAttachment, unknownColumn."
+            "description": "Refused: invalidCapitalTable, invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, oneMinus, unknownAttachment, unknownColumn."
           },
           "404": {
             "content": {
@@ -9531,7 +9680,7 @@
                 }
               }
             },
-            "description": "Refused: tableNameTaken."
+            "description": "Refused: capitalTableTaken, tableNameTaken."
           },
           "default": {
             "content": {
@@ -9739,7 +9888,7 @@
                 }
               }
             },
-            "description": "Refused: tableHasEntries."
+            "description": "Refused: capitalTableNamed, tableHasEntries."
           },
           "default": {
             "content": {
@@ -13484,7 +13633,7 @@
     },
     "/projects/{projectId}/waiting": {
       "get": {
-        "description": "Reads what waits for approval, as two figures, for whoever sees the approvals, with See summary or without it: the home's card saying so, as the web's home draws it (findings row 638).\n\nAccess: needs the SeeApprovals permission.",
+        "description": "Reads what waits for approval, as three figures, for whoever sees the approvals, with See summary or without it: the home's card saying so, as the web's home draws it (findings row 638).\n\nAccess: needs the SeeApprovals permission.",
         "parameters": [
           {
             "in": "path",
@@ -13518,7 +13667,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Reads what waits for approval, as two figures, for whoever sees the approvals, with See summary or without it: the home's card saying so, as the web's home draws it (findings row 638).",
+        "summary": "Reads what waits for approval, as three figures, for whoever sees the approvals, with See summary or without it: the home's card saying so, as the web's home draws it (findings row 638).",
         "tags": [
           "reports"
         ]

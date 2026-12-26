@@ -28,29 +28,20 @@ type structureShown struct {
 	text string
 }
 
-// sides are the two sides of the report, revenue or not, in the order the pages show them.
-var sides = []bool{false, true}
-
-// sideName is a side's name as ids and forms write it, and sideWord its word.
-func sideName(isRevenue bool) string {
-	if isRevenue {
-		return "revenue"
-	}
-	return "expenses"
-}
-
-func sideWord(isRevenue bool) string { return wordOf("categories.side", sideName(isRevenue)) }
+// itemsSides are the sides Items shows, in the order of the periodic report: the partners' equity last, holding the built-in items alone (redix-api
+// #226 D0).
+var itemsSides = []structure.Side{structure.Expenses, structure.Revenue, structure.PartnersEquity}
 
 // lines is a side's lines, each with all its items.
-func (s structureShown) lines(isRevenue bool) []structure.LineView {
-	return slices.DeleteFunc(slices.Clone(s.all), func(line structure.LineView) bool { return line.IsRevenue != isRevenue })
+func (s structureShown) lines(side structure.Side) []structure.LineView {
+	return slices.DeleteFunc(slices.Clone(s.all), func(line structure.LineView) bool { return line.Side != side })
 }
 
 // shownLines is a side's lines as Items shows them, in the order of the periodic report: each main category as searchGroup keeps a group, every
 // item while its own name holds the search, an empty one too, otherwise the items whose name holds it (R4, G12, redix-api #225 row 596).
-func (s structureShown) shownLines(isRevenue bool) []structure.LineView {
+func (s structureShown) shownLines(side structure.Side) []structure.LineView {
 	var shown []structure.LineView
-	for _, line := range s.lines(isRevenue) {
+	for _, line := range s.lines(side) {
 		var shows bool
 		if line.Items, shows = searchGroup(s.text, line.Name, line.Items, func(item structure.ItemView) string { return item.Name }); shows {
 			shown = append(shown, line)
@@ -62,6 +53,29 @@ func (s structureShown) shownLines(isRevenue bool) []structure.LineView {
 // mayMove says whether the rows move: for whoever edits them (redix-api #208 R3), while the whole list shows, since an order names every row of its list.
 func (s structureShown) mayMove(p page) bool {
 	return p.refusal(access.EditItems) == "" && s.text == ""
+}
+
+// movesOn says whether side's lines move, as mayMove says, but the partners' equity's: the built-in items keep their places (redix-api #226 G2).
+func (s structureShown) movesOn(p page, side structure.Side) bool {
+	return s.mayMove(p) && side != structure.PartnersEquity
+}
+
+// itemName is an item's name as p's caller reads it: a built-in item's word in their language, every report printing it in Arabic (redix-api #226
+// D0), any other's own.
+func (p page) itemName(name string, builtIn structure.BuiltIn) string {
+	if builtIn == structure.NotBuiltIn {
+		return name
+	}
+	return p.words.Of(builtIn.Word())
+}
+
+// itemRefusal is why p's caller may not change item as needs allows, "" while they may: a built-in item changes only by its tables (redix-api #226
+// G2), as the rule refuses it, then the permission, as p.refusal says it.
+func itemRefusal(p page, item structure.ItemView, needs access.Permission) string {
+	if item.BuiltIn != structure.NotBuiltIn {
+		return p.words.Of("categories.builtInItem")
+	}
+	return p.refusal(needs)
 }
 
 // categoryOf is the main category with categoryID.
@@ -84,8 +98,8 @@ func (s structureShown) itemOf(itemID uuid.UUID) (structure.ItemView, structure.
 }
 
 // categoriesFor are the main categories of a side, which an item of it may be in (D19).
-func (s structureShown) categoriesFor(isRevenue bool) []structure.LineView {
-	return slices.DeleteFunc(s.lines(isRevenue), func(line structure.LineView) bool { return line.StandsAlone })
+func (s structureShown) categoriesFor(side structure.Side) []structure.LineView {
+	return slices.DeleteFunc(s.lines(side), func(line structure.LineView) bool { return line.StandsAlone })
 }
 
 // wordOf is the word key prefix names name by, its first letter capitalized: "columns.type" and "text", columns.typeText (findings row 386).
@@ -162,13 +176,13 @@ func (s site) structurePopup(w http.ResponseWriter, r *http.Request, p page) {
 func newItemForm(p page, shown structureShown, form url.Values, answer said) templ.Component {
 	typed := typedItem(form)
 	category, found := shown.categoryOf(typed.CategoryID)
-	if found && !form.Has("side") && category.IsRevenue {
-		typed.Type = structure.Revenue
+	if found && !form.Has("side") {
+		typed.Side = category.Side
 	}
-	if category.IsRevenue != typed.Type.IsRevenue() {
+	if category.Side != typed.Side {
 		category = structure.LineView{}
 	}
-	return itemForm(p, shown, category, structure.ItemView{Name: typed.Name, Type: typed.Type}, "add", answer)
+	return itemForm(p, shown, category, structure.ItemView{Name: typed.Name, Side: typed.Side}, "add", answer)
 }
 
 // categoryActs are what a category's forms and actions keep, each through the rule the app's route runs.
@@ -193,13 +207,10 @@ var itemActs = map[string]func(c changes.Change, itemID uuid.UUID, r *http.Reque
 		return structure.RenameItem(c, itemID, r.PostFormValue("name"))
 	},
 	"side": func(c changes.Change, itemID uuid.UUID, r *http.Request) error {
-		return structure.ChangeItemSide(c, itemID, typedItem(r.PostForm).Type)
+		return structure.ChangeItemSide(c, itemID, typedItem(r.PostForm).Side)
 	},
 	"category": func(c changes.Change, itemID uuid.UUID, r *http.Request) error {
 		return structure.MoveItem(c, itemID, typedItem(r.PostForm).CategoryID)
-	},
-	"percentages": func(c changes.Change, itemID uuid.UUID, r *http.Request) error {
-		return structure.SetTablePercentages(c, itemID, r.PostFormValue("held") == "on")
 	},
 	"disable": func(c changes.Change, itemID uuid.UUID, _ *http.Request) error {
 		return structure.ActivateItem(c, itemID, false)
@@ -213,7 +224,7 @@ var itemActs = map[string]func(c changes.Change, itemID uuid.UUID, r *http.Reque
 var structureNeeds = map[string]access.Permission{
 	"category.add": access.AddCategories, "category.rename": access.EditCategories, "category.disable": access.DisableCategories,
 	"category.enable": access.DisableCategories, "category.delete": access.DeleteCategories, "item.add": access.AddItems,
-	"item.rename": access.EditItems, "item.side": access.EditItems, "item.category": access.EditItems, "item.percentages": access.EditItems,
+	"item.rename": access.EditItems, "item.side": access.EditItems, "item.category": access.EditItems,
 	"item.disable": access.DisableItems, "item.enable": access.DisableItems,
 }
 
@@ -223,7 +234,7 @@ var popupForms = []string{"add", "rename", "side", "category", "delete"}
 // typedItem is the item a form typed: its name, its side and the main category it goes into.
 func typedItem(form url.Values) structure.NewItem {
 	typed := structure.NewItem{Name: form.Get("name")}
-	typed.Type, _ = structure.ItemTypeNamed(form.Get("side"))
+	typed.Side, _ = structure.SideNamed(form.Get("side"))
 	typed.CategoryID, _ = uuid.Parse(form.Get("category"))
 	return typed
 }
@@ -255,7 +266,7 @@ func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
 	answer, err := s.shape(r, p, "categories", func(c changes.Change) error {
 		switch {
 		case adding && kind == "category":
-			added, err := structure.CreateCategory(c, typed.Name, r.PostFormValue("side") == sideName(true))
+			added, err := structure.CreateCategory(c, typed.Name, typed.Side)
 			id = added.ID
 			return err
 		case adding:
@@ -299,7 +310,10 @@ func refusedForm(p page, r *http.Request, shown structureShown, category structu
 	case action == "delete":
 		return categoryDeletion(p, category, answer)
 	case r.PathValue("kind") == "category":
-		category.Name, category.IsRevenue = typed.Name, cmp.Or(r.PostFormValue("side"), sideName(category.IsRevenue)) == sideName(true)
+		category.Name = typed.Name
+		if side, named := structure.SideNamed(r.PostFormValue("side")); named {
+			category.Side = side
+		}
 		return categoryForm(p, category, answer)
 	case action == "add":
 		return newItemForm(p, shown, r.PostForm, answer)

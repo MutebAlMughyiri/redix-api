@@ -17,6 +17,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/xuri/excelize/v2"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 )
 
 // The statement's colors: the gray of header rows and totals, and the green of cash a person holds, of the accounts' total and of a row new since
@@ -36,6 +38,8 @@ const (
 	DateFormat    = "dd.mm.yyyy"
 	VatDateFormat = "yyyy-mm-dd"
 	percentFormat = "0.00%"
+	// shareFormat is how a fixed.Share is written: a percentage with ten decimals (redix-api #226 D14).
+	shareFormat = "0.0000000000%"
 )
 
 const (
@@ -329,6 +333,12 @@ func (c *Cell) MoneyFormula(formula string) *Cell {
 // PercentFormula writes formula shown as a percentage with two decimals, to the left as an amount is.
 func (c *Cell) PercentFormula(formula string) *Cell {
 	c.Formula, c.look.format, c.look.horizontal = formula, percentFormat, "left"
+	return c
+}
+
+// Share writes of as a percentage with ten decimals, to the left as an amount is (redix-api #226 D14).
+func (c *Cell) Share(of fixed.Share) *Cell {
+	c.Value, c.look.format, c.look.horizontal = of.Float(), shareFormat, "left"
 	return c
 }
 

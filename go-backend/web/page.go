@@ -244,14 +244,16 @@ func (p page) itemRefusal(item menuItem) string {
 
 // dailyMenu are the side menu's items used every day, and foldedMenu those used now and then, folded under More until it is opened (the owner,
 // 23 Nov 2026, findings row 307); together, sideMenu, in the order the app's drawer lists them (#161, the shell). Expenses and Revenue, each
-// side's item reports, are items of their own, and VAT refund, gray until its release, stands under More, where the app keeps all three on its
+// side's item reports, are items of their own, and so are «رأس المال» and «توزيعات الأرباح», after them as in the app's Project settings
+// (redix-api #226 R6), and VAT refund, gray until its release, stands under More, where the app keeps all three on its
 // Reports screen (findings row 316). The project's files are no item: Export tables, Import a file, Archive and Retrieve stand in More info, in
 // the app and here (the owner, 8 Dec 2026).
 var (
 	dailyMenu = []menuItem{
 		{"home", "web.home"}, {"entries", "entries.title"}, {"approvals", "approvals.title"}, {"accounts", "accounts.title"},
 		{"suppliers", "suppliers.title"}, {"contracts", "contracts.title"}, {"reports", "reports.title"}, {"expenses", "summary.expenses"},
-		{"revenue", "summary.revenue"}, {"projectHistory", "history.projectTitle"}, {"users", "users.title"},
+		{"revenue", "summary.revenue"}, {"capital", "items.capital"}, {"distributions", "items.distributions"}, {"projectHistory", "history.projectTitle"},
+		{"users", "users.title"},
 	}
 	foldedMenu = []menuItem{
 		{"requests", "permissionRequests.listTitle"}, {"joinRequests", "joinRequests.title"}, {"items", "categories.items"}, {"columns", "columns.title"},
@@ -270,10 +272,11 @@ func (p page) foldedOpen() bool {
 // tabNeeds is what a tab needs, of the side menu or opened from a page: any one of its permissions, the first named in its reason; a tab missing
 // here needs none (redix-api #208 R1).
 var tabNeeds = map[string][]access.Permission{
-	"addEntry": {access.RecordEntries, access.RecordRevenue}, "approvals": {access.SeeApprovals}, "approvalHistory": {access.SeeApprovalHistory},
+	"addEntry": {access.RecordEntries, access.RecordRevenue, access.RecordPartnersEquity}, "approvals": {access.SeeApprovals}, "approvalHistory": {access.SeeApprovalHistory},
 	"accounts": {access.SeeAccounts}, "accountHistory": {access.SeeAccountHistory}, "reconcile": {access.ReconcileAccounts},
 	"suppliers": {access.SeeSuppliers}, "contracts": {access.SeeContracts}, "reports": {access.SeeReports}, "periodicReport": {access.SeeReports},
-	"expenses": {access.SeeExpenses}, "revenue": {access.SeeRevenue}, "itemReport": {access.SeeItemReports, access.SeeContractReports},
+	"expenses": {access.SeeExpenses}, "revenue": {access.SeeRevenue}, "capital": {access.SeePartnersEquity},
+	"distributions": {access.SeePartnersEquity}, "itemReport": {access.SeeItemReports, access.SeeContractReports},
 	"vat": {access.SeeVat}, "projectHistory": {access.SeeProjectHistory}, "users": {access.SeeUsers}, "newUser": {access.AddUsers},
 	"userPermissions": {access.SeeUsers}, "requests": {access.SeePermissionRequests}, "joinRequests": {access.SeeJoinRequests},
 	"joinRequest": {access.SeeJoinRequests}, "items": {access.SeeStructure}, "columns": {access.SeeStructure},
@@ -313,6 +316,8 @@ var contents = map[string]tab{
 	"reports":           site.reportsTab,
 	"expenses":          site.expensesTab,
 	"revenue":           site.revenueTab,
+	"capital":           site.capitalTab,
+	"distributions":     site.distributionsTab,
 	"itemReport":        site.itemReportTab,
 	"periodicReport":    site.periodicReportTab,
 	"projectHistory":    site.projectHistoryTab,

@@ -17,24 +17,28 @@ import (
 // A project's main categories: adding, renaming, enabling and deleting them (UC-012, redix-api #148, #193 R19).
 
 // AddCategory adds the category named name after the lines of its side, expenses or revenue, which never changes (FR-39, D19): the one way a
-// category is added, by hand or by a project file's import.
-func AddCategory(c changes.Change, name string, isRevenue bool) (store.Category, error) {
-	place, err := nextLinePlace(c, isRevenue)
+// category is added, by hand or by a project file's import. partnersEquitySide (400) for the built-in items' side, which holds no category
+// (redix-api #226 D0).
+func AddCategory(c changes.Change, name string, side Side) (store.Category, error) {
+	if side == PartnersEquity {
+		return store.Category{}, changes.Refuse(http.StatusBadRequest, partnersEquitySide)
+	}
+	place, err := nextLinePlace(c, side)
 	if err != nil {
 		return store.Category{}, err
 	}
-	category := store.Category{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Name: name, SortOrder: place, IsActive: true, IsRevenue: isRevenue}
+	category := store.Category{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Name: name, SortOrder: place, IsActive: true, Side: int64(side)}
 	return category, saveCategory(c, store.Category{}, category)
 }
 
 // CreateCategory adds the category typed as name after the lines of its side, as addCategory does: invalidName for a name not 1 to 100 letters.
 // The rule both doors call, the app's route and the web's New category (redix-api #174).
-func CreateCategory(c changes.Change, name string, isRevenue bool) (store.Category, error) {
+func CreateCategory(c changes.Change, name string, side Side) (store.Category, error) {
 	named, ok := naming.Named(name)
 	if !ok {
 		return store.Category{}, changes.Refuse(http.StatusBadRequest, naming.Invalid)
 	}
-	return AddCategory(c, named, isRevenue)
+	return AddCategory(c, named, side)
 }
 
 // changeCategory runs apply on categoryID in the change's project: NotFound for one the project does not hold.

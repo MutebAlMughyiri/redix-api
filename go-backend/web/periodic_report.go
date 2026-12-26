@@ -30,7 +30,8 @@ type reportSection struct {
 }
 
 // periodicSections are a periodic report's sections in the app's order (PeriodicReportScreen): the accounts and what they hold, the expenses
-// against the previous report's, the revenue by category, the expenses by category, and the surplus with what waits.
+// against the previous report's, the revenue by category, the partners' equity of a report holding it (redix-api #226 G9), the expenses by
+// category, and the surplus with what waits.
 func periodicSections(p page, report reports.Snapshot) []reportSection {
 	line := func(section, name, label string, amount fixed.Number) reportLine {
 		return reportLine{id: "periodicReport.line." + section + "." + name, label: label, amount: amount}
@@ -48,6 +49,18 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 		revenue.lines = append(revenue.lines, line("revenue", strconv.Itoa(at), category.Name, category.Total))
 	}
 	revenue.lines = append(revenue.lines, strong("periodicReport.line.revenue.total", p.words.Of("summary.revenue"), report.Revenue))
+	sections := []reportSection{accounts, {name: "expenses", title: p.words.Of("summary.expenses"), lines: []reportLine{
+		line("expenses", "previous", p.words.Of("reports.previous"), report.PreviousExpenses),
+		line("expenses", "current", p.words.Of("reports.current"), report.Expenses),
+		strong("periodicReport.difference", p.words.Of("reports.difference"), report.ExpensesDifference),
+	}}, revenue}
+	if report.HoldsPartners() {
+		sections = append(sections, reportSection{name: "partners", title: p.words.Of("categories.sidePartnersEquity"), lines: []reportLine{
+			line("partners", "capital", p.words.Of("items.capital"), report.Capital),
+			line("partners", "netProfit", p.words.Of("summary.netProfit"), report.NetProfit),
+			line("partners", "distributions", p.words.Of("items.distributions"), report.Distributions),
+		}})
+	}
 	categories := reportSection{name: "categories", title: p.words.Of("summary.byCategory")}
 	for at, category := range report.Categories {
 		categories.lines = append(categories.lines, line("categories", strconv.Itoa(at), category.Name, category.Total))
@@ -65,11 +78,11 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 		surplus.lines = append(surplus.lines, line("surplus", "pendingRevenue",
 			p.words.Of("reports.pendingRevenue")+" ("+strconv.FormatInt(report.PendingRevenueCount, 10)+")", report.PendingRevenueAmount))
 	}
-	return []reportSection{accounts, {name: "expenses", title: p.words.Of("summary.expenses"), lines: []reportLine{
-		line("expenses", "previous", p.words.Of("reports.previous"), report.PreviousExpenses),
-		line("expenses", "current", p.words.Of("reports.current"), report.Expenses),
-		strong("periodicReport.difference", p.words.Of("reports.difference"), report.ExpensesDifference),
-	}}, revenue, categories, surplus}
+	if report.PendingPartnersCount > 0 {
+		surplus.lines = append(surplus.lines, line("surplus", "pendingPartners",
+			p.words.Of("reports.pendingPartnersEquity")+" ("+strconv.FormatInt(report.PendingPartnersCount, 10)+")", report.PendingPartnersAmount))
+	}
+	return append(sections, categories, surplus)
 }
 
 // periodicReportShown is a periodic report as it was issued, as the caller may see it, and the day it was issued in the project's time zone.

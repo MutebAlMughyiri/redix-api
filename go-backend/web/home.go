@@ -33,7 +33,7 @@ func (s site) homeTab(r *http.Request, p page) (templ.Component, error) {
 }
 
 // addEntryRefusal is why p's caller may not record an entry here now, "" while they may: the project finished, or holding neither
-// RecordEntries nor RecordRevenue (redix-api #208 D16); the home's Add entry and Entries' New entry both ask it.
+// RecordEntries, RecordRevenue nor RecordPartnersEquity (redix-api #208 D16, #226 D9); the home's Add entry and Entries' New entry both ask it.
 func (p page) addEntryRefusal() string {
 	if p.finished() {
 		return p.words.Of("projects.projectFinished")

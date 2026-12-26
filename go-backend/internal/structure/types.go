@@ -5,42 +5,79 @@ package structure
 
 import "github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 
-// The structure's fixed words: an item's type, a table's kind and what a column holds, written and read by name (R11 of redix-api #111,
-// redix-api #148).
+// The structure's fixed words: a line's side, which item is built in, a table's kind and what a column holds, written and read by name (R11 of
+// redix-api #111, redix-api #148).
 
-// ItemType is the side of the summary an item is on, expenses or revenue (ItemType, FR-38, redix-api #193 R21, R33). What can be recorded in an item
-// is its tables' to say.
-type ItemType int64
+// Side is the side of the summary a main category or an item is on (FR-38, redix-api #193 R21, R33): expenses, revenue, or partners' equity, which
+// holds the two items built into every project and nothing else (redix-api #226 D0, findings row 610). What can be recorded in an item is its
+// tables' to say.
+type Side int64
 
 // The sides, as the database keeps them.
 const (
-	Expenses ItemType = iota
+	Expenses Side = iota
 	Revenue
+	PartnersEquity
 )
 
-var itemTypes = web.Enum{"expenses", "revenue"}
+var sides = web.Enum{"expenses", "revenue", "partnersEquity"}
 
-// MarshalJSON writes the type by its name.
-func (t ItemType) MarshalJSON() ([]byte, error) { return itemTypes.Write(int64(t)) }
+// OwnSides are the sides a main category or an item the owner adds is on: partners' equity holds the built-in items alone.
+var OwnSides = []Side{Expenses, Revenue}
 
-// UnmarshalJSON reads the type by its name or its number.
-func (t *ItemType) UnmarshalJSON(data []byte) error {
-	value, err := itemTypes.Read(data)
-	*t = ItemType(value)
+// MarshalJSON writes the side by its name.
+func (s Side) MarshalJSON() ([]byte, error) { return sides.Write(int64(s)) }
+
+// UnmarshalJSON reads the side by its name or its number.
+func (s *Side) UnmarshalJSON(data []byte) error {
+	value, err := sides.Read(data)
+	*s = Side(value)
 	return err
 }
 
-// Word is the key of the side's word: categories.sideExpenses.
-func (t ItemType) Word() string { return itemTypes.Word("categories.side", int64(t)) }
+// Name is the side by its name, as the API writes it: "revenue".
+func (s Side) Name() string { return sides[s] }
 
-// ItemTypeNamed is the type name names, and whether one does.
-func ItemTypeNamed(name string) (ItemType, bool) {
-	value, err := itemTypes.Parse(name)
-	return ItemType(value), err == nil
+// Word is the key of the side's word: categories.sideExpenses.
+func (s Side) Word() string { return sides.Word("categories.side", int64(s)) }
+
+// SideNamed is the side name names, and whether one does.
+func SideNamed(name string) (Side, bool) {
+	value, err := sides.Parse(name)
+	return Side(value), err == nil
 }
 
-// IsRevenue says whether an item of this type is on the revenue side: its entries are money coming in.
-func (t ItemType) IsRevenue() bool { return t == Revenue }
+// BuiltIn is which of the two items built into every project an item is (redix-api #226 D0): «رأس المال», whose tables are the partners' capital,
+// or «توزيعات الأرباح», each of whose tables is what one partner took; NotBuiltIn for every item the owner adds.
+type BuiltIn int64
+
+// The built-in items, as the database keeps them.
+const (
+	NotBuiltIn BuiltIn = iota
+	Capital
+	Distributions
+)
+
+var builtIns = web.Enum{"none", "capital", "distributions"}
+
+// BuiltIns are the items built into every project, in their order: capital first.
+var BuiltIns = []BuiltIn{Capital, Distributions}
+
+// MarshalJSON writes which built-in item it is by its name.
+func (b BuiltIn) MarshalJSON() ([]byte, error) { return builtIns.Write(int64(b)) }
+
+// UnmarshalJSON reads which built-in item it is by its name or its number.
+func (b *BuiltIn) UnmarshalJSON(data []byte) error {
+	value, err := builtIns.Read(data)
+	*b = BuiltIn(value)
+	return err
+}
+
+// Name is the built-in item's name, as JSON and the web's tabs write it: capital.
+func (b BuiltIn) Name() string { return builtIns[b] }
+
+// Word is the key of the word a built-in item is named by: items.capital.
+func (b BuiltIn) Word() string { return "items." + b.Name() }
 
 // TableKind is what a table of an item is (redix-api #193 R22, R24): one a person named or a contract's payments.
 type TableKind int64
