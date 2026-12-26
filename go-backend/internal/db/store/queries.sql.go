@@ -5010,7 +5010,7 @@ func (q *Queries) SaveCustodian(ctx context.Context, arg SaveCustodianParams) er
 }
 
 const saveDistributionTable = `-- name: SaveDistributionTable :exec
-INSERT INTO distribution_tables (table_id, capital_table_id) VALUES (?, ?) ON CONFLICT (table_id) DO NOTHING
+INSERT INTO distribution_tables (table_id, capital_table_id) VALUES (?, ?) ON CONFLICT (table_id) DO UPDATE SET capital_table_id = excluded.capital_table_id
 `
 
 type SaveDistributionTableParams struct {

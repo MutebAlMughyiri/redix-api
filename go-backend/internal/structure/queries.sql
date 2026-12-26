@@ -70,7 +70,7 @@ ON CONFLICT (id) DO UPDATE SET item_id = excluded.item_id, name = excluded.name,
 SELECT EXISTS (SELECT 1 FROM distribution_tables WHERE distribution_tables.capital_table_id = sqlc.arg(table_id));
 
 -- name: SaveDistributionTable :exec
-INSERT INTO distribution_tables (table_id, capital_table_id) VALUES (?, ?) ON CONFLICT (table_id) DO NOTHING;
+INSERT INTO distribution_tables (table_id, capital_table_id) VALUES (?, ?) ON CONFLICT (table_id) DO UPDATE SET capital_table_id = excluded.capital_table_id;
 
 -- name: RemoveTable :exec
 DELETE FROM item_tables WHERE id = ?;

@@ -133,8 +133,8 @@ func AddTable(c changes.Change, item Item, name string, ticked []Ticked, capital
 	return table, saveTable(c, Table{}, table)
 }
 
-// refuseCapital refuses capitalTableID as the capital table of a new table of item: invalidCapitalTable (400) unless it is a table of the project's
-// «رأس المال» for a table of «توزيعات الأرباح», and uuid.Nil for any other item's (D2); capitalTableTaken (409) for one another partner's table is
+// refuseCapital refuses capitalTableID as the capital table of a table of item, new or edited: invalidCapitalTable (400) unless it is a table of the
+// project's «رأس المال» for a table of «توزيعات الأرباح», and uuid.Nil for any other item's (D2); capitalTableTaken (409) for one a partner's table is
 // already for (D6).
 func refuseCapital(c changes.Change, item Item, capitalTableID uuid.UUID) error {
 	if BuiltIn(item.BuiltIn) != Distributions {
@@ -186,14 +186,21 @@ func TickColumns(c changes.Change, itemID, tableID uuid.UUID, ticked []Ticked) e
 // EditTable gives the table before the columns ticked; a column unticked leaves the entries its value, which entries.EditTable takes off (redix-api
 // #196 G1). It gives the table the name typed, a contract's as any table's (redix-api #197), and item as its item, last among its tables when it
 // was another's (redix-api #200). A table turned into a contract, or back, is given its new kind, entries in it or not, whose kind
-// entries.EditTable changes with it (the owner, 7 Dec 2026). Refused as Placed and TableColumns say.
-func EditTable(c changes.Change, item Item, before Table, kind TableKind, name string, ticked []Ticked) error {
+// entries.EditTable changes with it (the owner, 7 Dec 2026). A partner's table in «توزيعات الأرباح» is given capitalTableID as the table of
+// «رأس المال» it is for, uuid.Nil keeping its own (the owner, 26 Dec 2026). Refused as Placed, TableColumns and refuseCapital say.
+func EditTable(c changes.Change, item Item, before Table, kind TableKind, name string, ticked []Ticked, capitalTableID uuid.UUID) error {
 	columns, err := TableColumns(c, ticked)
 	if err != nil {
 		return err
 	}
 	after := before
 	after.Kind, after.Columns = kind, columns
+	if capitalTableID != uuid.Nil && capitalTableID != before.CapitalTableID {
+		if err := refuseCapital(c, item, capitalTableID); err != nil {
+			return err
+		}
+		after.CapitalTableID = capitalTableID
+	}
 	if after.ItemTable, err = Placed(item, before.ItemTable, name); err != nil {
 		return err
 	}

@@ -10030,7 +10030,7 @@
                 }
               }
             },
-            "description": "Refused: invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, oneMinus, tableItemNotOffered, unknownAttachment, unknownColumn."
+            "description": "Refused: invalidCapitalTable, invalidName, invalidNotes, invalidQuantity, invalidUnitPrice, invalidValue, itemNotOffered, oneMinus, tableItemNotOffered, unknownAttachment, unknownColumn."
           },
           "404": {
             "content": {
@@ -10050,7 +10050,7 @@
                 }
               }
             },
-            "description": "Refused: minusCounted, tableNameTaken."
+            "description": "Refused: capitalTableTaken, minusCounted, tableNameTaken."
           },
           "default": {
             "content": {

@@ -19,7 +19,8 @@ import (
 
 // NewTable is a table of an item as its form asks it: its name, "" for the item's own (R30), and the project's columns it ticks (redix-api #196
 // R3); ticked a contract, its value too, 0 while none is set (redix-api #197); on an Edit, the item it moves to, uuid.Nil keeping its own (redix-api
-// #200 D2); added to «توزيعات الأرباح», the partner's table in «رأس المال» it is for, which never changes after (redix-api #226 D2).
+// #200 D2); in «توزيعات الأرباح», the partner's table in «رأس المال» it is for (redix-api #226 D2), on an Edit uuid.Nil keeping its own (the owner,
+// 26 Dec 2026).
 type NewTable struct {
 	Name           string             `json:"name,omitzero"`
 	Columns        []structure.Ticked `json:"columns"`
@@ -114,7 +115,7 @@ func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed NewTable) erro
 	case typed.IsContract:
 		return turn(c, to, table, typed)
 	}
-	return structure.EditTable(c, to, table, structure.NamedTable, typed.Name, typed.Columns)
+	return structure.EditTable(c, to, table, structure.NamedTable, typed.Name, typed.Columns, typed.CapitalTableID)
 }
 
 // destination is the item a table of item is kept in once typed itemID: item itself for uuid.Nil or its own id; otherwise that item, refused
@@ -151,7 +152,7 @@ func turn(c changes.Change, item structure.Item, table structure.Table, typed Ne
 	if err := refusalOfItem(c, item.ID); err != nil {
 		return err
 	}
-	if err := structure.EditTable(c, item, table, structure.ContractTable, typed.Name, typed.Columns); err != nil {
+	if err := structure.EditTable(c, item, table, structure.ContractTable, typed.Name, typed.Columns, uuid.Nil); err != nil {
 		return err
 	}
 	_, turned, err := structure.TableIn(c, item.ID, table.ID)

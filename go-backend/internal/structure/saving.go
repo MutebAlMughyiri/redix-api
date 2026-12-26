@@ -42,7 +42,8 @@ func saveTable(c changes.Change, before, after Table) error {
 		})
 }
 
-// nameCapital keeps the capital table a partner's table in «توزيعات الأرباح» is for, which never changes once it is added (redix-api #226 D2).
+// nameCapital keeps the capital table a partner's table in «توزيعات الأرباح» is for (redix-api #226 D2), chosen again on its Edit (the owner,
+// 26 Dec 2026).
 func nameCapital(c changes.Change, table Table) error {
 	if table.CapitalTableID == uuid.Nil {
 		return nil

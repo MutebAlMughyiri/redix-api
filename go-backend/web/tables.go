@@ -40,9 +40,10 @@ type tableAsked struct {
 	capitals []structure.Table
 }
 
-// asksCapital says whether the popup asks which table of «رأس المال» the table is for: a new one in «توزيعات الأرباح» (redix-api #226 D2).
+// asksCapital says whether the popup asks which table of «رأس المال» the table is for: one in «توزيعات الأرباح», new (redix-api #226 D2) or on its
+// Edit, its own chosen (the owner, 26 Dec 2026).
 func (a tableAsked) asksCapital() bool {
-	return a.item.BuiltIn == structure.Distributions && a.table.ID == uuid.Nil
+	return a.item.BuiltIn == structure.Distributions
 }
 
 // path is where the popup is drawn again and kept.
@@ -100,7 +101,8 @@ func typedTableOf(form url.Values, asked tableAsked) tableTyped {
 	item, _ := uuid.Parse(form.Get("item"))
 	if form.Get("typed") != "on" {
 		table := asked.table
-		typed := tableTyped{isContract: table.Kind == structure.ContractTable, value: typedFigure(table.Contract.Value), ticked: table.Columns, item: item}
+		typed := tableTyped{isContract: table.Kind == structure.ContractTable, value: typedFigure(table.Contract.Value), ticked: table.Columns, item: item,
+			capitalTable: table.CapitalTableID}
 		if table.Name != asked.item.Name {
 			typed.name = table.Name
 		}

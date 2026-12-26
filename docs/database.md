@@ -728,7 +728,7 @@ Other indexes: `item_id`.
 
 ### distribution_tables
 
-A partner's table of «توزيعات الأرباح» and the table of «رأس المال» it is for, one each (redix-api #226 D2, D6); a capital table so named is never removed (G3).
+A partner's table of «توزيعات الأرباح» and the table of «رأس المال» it is for, one each (redix-api #226 D2, D6), chosen again on its Edit (the owner, 26 Dec 2026); a capital table so named is never removed (G3).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |
