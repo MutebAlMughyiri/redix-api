@@ -208,11 +208,11 @@ templ tableTicks(p page, heading, hint string, lines []entries.OfferedLine, sees
 		<div id="tables.ticks" class="table-ticks">
 			for _, line := range lines {
 				if line.StandsAlone {
-					@itemTicks(line, sees, tick)
+					@itemTicks(p, line, sees, tick)
 				} else {
 					<details id={ "tables.category." + line.ID.String() } open>
 						<summary id={ "tables.category." + line.ID.String() + ".title" }>{ line.Name }</summary>
-						@itemTicks(line, sees, tick)
+						@itemTicks(p, line, sees, tick)
 					</details>
 				}
 			}
@@ -220,8 +220,8 @@ templ tableTicks(p page, heading, hint string, lines []entries.OfferedLine, sees
 	</div>
 }
 
-// itemTicks are a line's items, each with its tick over its tables'.
-templ itemTicks(line entries.OfferedLine, sees func(uuid.UUID) bool, tick func(tableIDs []uuid.UUID, table bool) templ.Attributes) {
+// itemTicks are a line's items, each named as p's caller reads it, with its tick over its tables'.
+templ itemTicks(p page, line entries.OfferedLine, sees func(uuid.UUID) bool, tick func(tableIDs []uuid.UUID, table bool) templ.Attributes) {
 	for _, item := range line.Items {
 		<div id={ "tables.item." + item.ID.String() } class="tick-item">
 			<label id={ "tables.item." + item.ID.String() + ".tick" } class="tick">
@@ -234,7 +234,7 @@ templ itemTicks(line entries.OfferedLine, sees func(uuid.UUID) bool, tick func(t
 					}
 					{ tick(tableIDsOf(item), false)... }
 				/>
-				<span id={ "tables.item." + item.ID.String() + ".title" }>{ item.Name }</span>
+				<span id={ "tables.item." + item.ID.String() + ".title" }>{ p.itemName(item.Name, item.BuiltIn) }</span>
 			</label>
 			for _, table := range item.Tables {
 				<label id={ "tables.table." + table.ID.String() } class="tick sub">

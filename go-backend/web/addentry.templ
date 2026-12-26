@@ -41,10 +41,10 @@ templ addEntry(p page, form entryForm) {
 				<select id="addEntry.table" name="table" hx-get={ form.tab() } hx-include="closest form" hx-target="[id='addEntry.form']" hx-select="[id='addEntry.form']" hx-swap="outerHTML">
 					for _, line := range form.tables {
 						if line.StandsAlone {
-							@tableOptions(form, line.Items)
+							@tableOptions(p, form, line.Items)
 						} else {
 							<optgroup id={ "addEntry.table.group." + line.ID.String() } label={ line.Name }>
-								@tableOptions(form, line.Items)
+								@tableOptions(p, form, line.Items)
 							</optgroup>
 						}
 					}
@@ -68,11 +68,11 @@ templ addEntry(p page, form entryForm) {
 	}
 }
 
-// tableOptions is a line's tables in the form's choice.
-templ tableOptions(form entryForm, items []entries.OfferedItem) {
+// tableOptions is a line's tables in the form's choice, named as p's caller reads them.
+templ tableOptions(p page, form entryForm, items []entries.OfferedItem) {
 	for _, item := range items {
 		for _, table := range item.Tables {
-			<option id={ "addEntry.table.option." + tableValue(item.ID, table.ID) } value={ tableValue(item.ID, table.ID) } selected?={ item.ID == form.item.ID && table.ID == form.table.ID }>{ tableLabel(item, table) }</option>
+			<option id={ "addEntry.table.option." + tableValue(item.ID, table.ID) } value={ tableValue(item.ID, table.ID) } selected?={ item.ID == form.item.ID && table.ID == form.table.ID }>{ p.tableLabel(item, table) }</option>
 		}
 	}
 }

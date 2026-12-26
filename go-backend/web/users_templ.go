@@ -1746,7 +1746,7 @@ func tableTicks(p page, heading, hint string, lines []entries.OfferedLine, sees 
 		}
 		for _, line := range lines {
 			if line.StandsAlone {
-				templ_7745c5c3_Err = itemTicks(line, sees, tick).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = itemTicks(p, line, sees, tick).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1794,7 +1794,7 @@ func tableTicks(p page, heading, hint string, lines []entries.OfferedLine, sees 
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = itemTicks(line, sees, tick).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = itemTicks(p, line, sees, tick).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1812,8 +1812,8 @@ func tableTicks(p page, heading, hint string, lines []entries.OfferedLine, sees 
 	})
 }
 
-// itemTicks are a line's items, each with its tick over its tables'.
-func itemTicks(line entries.OfferedLine, sees func(uuid.UUID) bool, tick func(tableIDs []uuid.UUID, table bool) templ.Attributes) templ.Component {
+// itemTicks are a line's items, each named as p's caller reads it, with its tick over its tables'.
+func itemTicks(p page, line entries.OfferedLine, sees func(uuid.UUID) bool, tick func(tableIDs []uuid.UUID, table bool) templ.Attributes) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -1926,9 +1926,9 @@ func itemTicks(line entries.OfferedLine, sees func(uuid.UUID) bool, tick func(ta
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var100 string
-			templ_7745c5c3_Var100, templ_7745c5c3_Err = templ.JoinStringErrs(item.Name)
+			templ_7745c5c3_Var100, templ_7745c5c3_Err = templ.JoinStringErrs(p.itemName(item.Name, item.BuiltIn))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/users.templ`, Line: 237, Col: 73}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/users.templ`, Line: 237, Col: 99}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var100))
 			if templ_7745c5c3_Err != nil {

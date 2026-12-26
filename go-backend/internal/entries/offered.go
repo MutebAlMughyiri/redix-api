@@ -61,12 +61,13 @@ type OfferedTable struct {
 }
 
 // OfferedItem is part of what GET /projects/{projectId}/entry-tables (UC-012) answers, with its side, which says the accounts its entry is offered
-// (redix-api #226 G6).
+// (redix-api #226 G6), and which built-in item it is, whose name each person reads in their language (#226 G2, findings row 659).
 type OfferedItem struct {
-	ID     uuid.UUID      `json:"id"`
-	Name   string         `json:"name"`
-	Tables []OfferedTable `json:"tables"`
-	Side   structure.Side `json:"side"`
+	ID      uuid.UUID         `json:"id"`
+	Name    string            `json:"name"`
+	Tables  []OfferedTable    `json:"tables"`
+	Side    structure.Side    `json:"side"`
+	BuiltIn structure.BuiltIn `json:"builtIn"`
 }
 
 // OfferedLine is part of what GET /projects/{projectId}/entry-tables (UC-012) answers: a main category, or an item standing alone, whose line has its
@@ -94,7 +95,7 @@ func linesOf(tables []table) []OfferedLine {
 		}
 		line := &views[len(views)-1]
 		if len(line.Items) == 0 || line.Items[len(line.Items)-1].ID != t.item.ID {
-			line.Items = append(line.Items, OfferedItem{ID: t.item.ID, Name: t.item.Name, Side: structure.Side(t.item.Side)})
+			line.Items = append(line.Items, OfferedItem{ID: t.item.ID, Name: t.item.Name, Side: structure.Side(t.item.Side), BuiltIn: structure.BuiltIn(t.item.BuiltIn)})
 		}
 		item := &line.Items[len(line.Items)-1]
 		offered := OfferedTable{ID: t.ID, Kind: t.Kind, Name: t.Title, ColumnKeys: []string{}, RequiredKeys: []string{}}

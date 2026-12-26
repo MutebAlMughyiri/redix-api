@@ -106,9 +106,10 @@ func (f entryForm) requires(what structure.Holds) bool {
 // tableValue is how a table is named in the form: its item's id and its own (findings row 386).
 func tableValue(itemID, tableID uuid.UUID) string { return itemID.String() + ":" + tableID.String() }
 
-// tableLabel is a table as the app's picker names it (EntryTable.label), as every list does (redix-api #193 R38).
-func tableLabel(item entries.OfferedItem, table entries.OfferedTable) string {
-	return structure.TableName(table.Name, item.Name)
+// tableLabel is a table as the app's picker names it (EntryTable.labelIn), as every list does (redix-api #193 R38), its item named as p's caller
+// reads it (redix-api #226 G2, findings row 659).
+func (p page) tableLabel(item entries.OfferedItem, table entries.OfferedTable) string {
+	return structure.TableName(table.Name, p.itemName(item.Name, item.BuiltIn))
 }
 
 // entryFormOf is Add entry for p's caller in their project with what typed holds, the first table offered when it names none: the tables, columns,

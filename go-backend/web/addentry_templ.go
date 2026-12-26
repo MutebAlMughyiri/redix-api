@@ -176,7 +176,7 @@ func addEntry(p page, form entryForm) templ.Component {
 			}
 			for _, line := range form.tables {
 				if line.StandsAlone {
-					templ_7745c5c3_Err = tableOptions(form, line.Items).Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = tableOptions(p, form, line.Items).Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -211,7 +211,7 @@ func addEntry(p page, form entryForm) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = tableOptions(form, line.Items).Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = tableOptions(p, form, line.Items).Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -304,8 +304,8 @@ func addEntry(p page, form entryForm) templ.Component {
 	})
 }
 
-// tableOptions is a line's tables in the form's choice.
-func tableOptions(form entryForm, items []entries.OfferedItem) templ.Component {
+// tableOptions is a line's tables in the form's choice, named as p's caller reads them.
+func tableOptions(p page, form entryForm, items []entries.OfferedItem) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -365,9 +365,9 @@ func tableOptions(form entryForm, items []entries.OfferedItem) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var18 string
-				templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.JoinStringErrs(tableLabel(item, table))
+				templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.JoinStringErrs(p.tableLabel(item, table))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/addentry.templ`, Line: 75, Col: 207}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/addentry.templ`, Line: 75, Col: 209}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var18))
 				if templ_7745c5c3_Err != nil {
