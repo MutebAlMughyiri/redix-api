@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -84,6 +85,9 @@ type Settings struct {
 	// MonitoringURL is the Grafana Shared settings › Monitoring opens in a tab of its own: the server's own, https://localhost:3000, unless set;
 	// setup.sh sets production's name on port 3000 in every instance, the three sharing one Grafana (Monitoring__Url, redix-api #151 D11).
 	MonitoringURL string
+	// ProfilingAddress is where Go's profiler answers, a port on the server itself such as 127.0.0.1:6060, reached by an ssh tunnel and never through
+	// the firewall; "" while it is off, as every instance starts (Profiling__Address, the owner 27 Dec 2026).
+	ProfilingAddress string
 	// Documented says whether the API serves its OpenAPI document and Swagger UI: in Dev and QA, never in Prod or an environment no settings
 	// name, since the document lists every route to anyone who asks (redix-api #142 R4).
 	Documented bool
@@ -97,8 +101,8 @@ type Stores struct {
 	AppStore, GooglePlay, AppGallery string
 }
 
-// neverKept are the settings no database keeps: where it is.
-var neverKept = []string{"Database__Path"}
+// neverKept are the settings no database keeps: where it is, and the profiler's address, on only while its variable is set.
+var neverKept = []string{"Database__Path", "Profiling__Address"}
 
 // named is what each environment's settings name that is not a secret: where Dev and QA listen, each keeping its own database file,
 // Redix{Environment}.db (DatabasePathOf); Prod is the published server, answering HTTPS on its domain itself
@@ -133,6 +137,10 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		return Settings{}, err
 	}
 	stores, monitoringURL, err := linksOf(get)
+	if err != nil {
+		return Settings{}, err
+	}
+	profilingAddress, err := profilingAddressOf(getter(lookup, environment, nil, given))
 	if err != nil {
 		return Settings{}, err
 	}
@@ -176,6 +184,7 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		PushURL:                get("Push__Url", ""),
 		Stores:                 stores,
 		MonitoringURL:          monitoringURL,
+		ProfilingAddress:       profilingAddress,
 		Given:                  given,
 	}, nil
 }
@@ -239,6 +248,20 @@ func linksOf(get func(key, fallback string) string) (Stores, string, error) {
 		}
 	}
 	return stores, monitoring, nil
+}
+
+// profilingAddressOf is where the profiler listens, read by get from the variables alone, never a database's row, "" while it is off: anything
+// but empty or a port on a loopback address, 127.0.0.1:6060, stops the server, naming its variable, so the profiler never answers past the server.
+func profilingAddressOf(get func(key, fallback string) string) (string, error) {
+	address := get("Profiling__Address", "")
+	if address == "" {
+		return "", nil
+	}
+	host, _, err := net.SplitHostPort(address)
+	if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
+		return "", fmt.Errorf("REDIX_Profiling__Address: empty, or a port on the server itself, as 127.0.0.1:6060: %q", address)
+	}
+	return address, nil
 }
 
 // durationOf reads key's duration, fallback for one not set; one not above zero stops the server, naming its variable.

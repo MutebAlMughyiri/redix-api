@@ -24,6 +24,8 @@ export REDIX_ATTACHMENTS_FOLDER="$RUNNER_TEMP/attachments"
 mkdir -p "$REDIX_EMAIL_FOLDER" "$REDIX_ATTACHMENTS_FOLDER" ${GOCOVERDIR:+"$GOCOVERDIR"}
 export REDIX_Environment=Dev REDIX_Admin__Email="$REDIX_ADMIN_EMAIL" REDIX_Email__Folder="$REDIX_EMAIL_FOLDER" REDIX_Typst__Path="$typst"
 export REDIX_Attachments__Folder="$REDIX_ATTACHMENTS_FOLDER"
+# Go's profiler on dev's own loopback port, which SetUpTheEnvironmentAndBaseCodeTest reads (the owner, 27 Dec 2026).
+export REDIX_Dev_Profiling__Address=127.0.0.1:6061
 export REDIX_Jwt__SigningKey="$(openssl rand -base64 64 | tr -d '\n')" REDIX_Database__Path="$RUNNER_TEMP/RedixDev.db"
 # A made-up Google client, so this instance offers Google sign-in as qa and prod do and the cases of redix-api #188 run; its Google is the stand-in
 # the Google cases start on 5035, never Google's own page, which would refuse it (redix-api #141 D10).

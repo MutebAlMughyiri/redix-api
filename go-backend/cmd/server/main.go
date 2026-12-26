@@ -12,9 +12,11 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/pprof"
 	"net/url"
 	"os"
 	"os/signal"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -170,7 +172,18 @@ func serve(ctx context.Context, logger *slog.Logger, settings environment.Settin
 		servers = append(servers, newServer(pagesAt[0], web.Guarded(http.MaxBytesHandler(pages, requestSize), https)))
 	}
 	logger.Info("the API is listening", "address", servers[0].Addr, "web", settings.WebUrls, "domain", settings.Domain, "environment", settings.Environment,
-		"database", settings.DatabasePath)
+		"database", settings.DatabasePath, "profiler", settings.ProfilingAddress)
+	if settings.ProfilingAddress != "" {
+		// Every wait of 10 µs or more is kept in the block profile, a shorter one by chance in proportion, so it shows how long requests
+		// waited for a connection of the database's pools and where: database/sql's (*DB).conn (the owner, 27 Dec 2026).
+		runtime.SetBlockProfileRate(int(10 * time.Microsecond))
+		profiler := newServer(settings.ProfilingAddress, profiling())
+		go func() {
+			if err := until(ctx, profiler, profiler.ListenAndServe); err != nil {
+				logger.Error("the profiler stopped", "address", profiler.Addr, "error", err)
+			}
+		}()
+	}
 	if !https {
 		return serveAll(ctx, servers, (*http.Server).ListenAndServe)
 	}
@@ -198,6 +211,19 @@ func serve(ctx context.Context, logger *slog.Logger, settings environment.Settin
 		door.TLSConfig = certificates.TLSConfig()
 	}
 	return serveAll(ctx, servers, func(door *http.Server) error { return door.ListenAndServeTLS("", "") })
+}
+
+// profiling is Go's profiler, net/http/pprof, under /debug/pprof/: the processor, the heap, what was allocated, the waits, the goroutines and a trace, read
+// with go tool pprof (the owner, 27 Dec 2026). It has a mux of its own, served in plain HTTP on the server itself alone (ProfilingAddress): the
+// package's init also adds its pages to http.DefaultServeMux, which no door of REDIX serves.
+func profiling() http.Handler {
+	pages := http.NewServeMux()
+	pages.HandleFunc("/debug/pprof/", pprof.Index)
+	pages.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+	pages.HandleFunc("/debug/pprof/profile", pprof.Profile)
+	pages.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+	pages.HandleFunc("/debug/pprof/trace", pprof.Trace)
+	return pages
 }
 
 // newServer serves handler at address: a request's headers arrive within 10 seconds, the whole request within 5 minutes and its answer within 5
