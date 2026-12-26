@@ -162,7 +162,7 @@ func RemoveColumn(c changes.Change, columnID uuid.UUID) (Column, error) {
 	if column.Holds.IsFixed() {
 		return column, changes.Refuse(http.StatusConflict, fixedColumn)
 	}
-	items, err := ItemsOf(c.Ctx, c.Q, c.ProjectID)
+	items, err := ItemsOf(c.Ctx, c.Q, c.ProjectID, c.Language)
 	if err != nil {
 		return column, err
 	}

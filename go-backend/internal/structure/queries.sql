@@ -69,6 +69,12 @@ ON CONFLICT (id) DO UPDATE SET item_id = excluded.item_id, name = excluded.name,
 -- Whether a partner's table in profit distributions is for the table (redix-api #226 G3).
 SELECT EXISTS (SELECT 1 FROM distribution_tables WHERE distribution_tables.capital_table_id = sqlc.arg(table_id));
 
+-- name: ItemWordsIn :many
+-- The words of language an item is named by, a built-in one's among them (findings row 660).
+SELECT translation_keys.key, translations.value
+FROM translation_keys JOIN translations ON translations.translation_key_id = translation_keys.id
+WHERE translations.language = sqlc.arg(language) AND translation_keys.key LIKE 'items.%';
+
 -- name: SaveDistributionTable :exec
 INSERT INTO distribution_tables (table_id, capital_table_id) VALUES (?, ?) ON CONFLICT (table_id) DO UPDATE SET capital_table_id = excluded.capital_table_id;
 

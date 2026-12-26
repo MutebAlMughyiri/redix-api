@@ -164,7 +164,7 @@ func (l AccountLine) holds(text string) bool {
 // account, by, before and text, pageSize lines: the rule both doors call, the app's route and the web's (redix-api #168, #212). unknownAccount
 // (400) for an account not in the project; otherwise the error is the database's.
 func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values, pageSize int) ([]AccountLine, error) {
-	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID}
+	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Language: caller.Language}
 	accountID, _ := uuid.Parse(query.Get("account"))
 	accounts, err := c.Q.AccountsOf(c.Ctx, c.ProjectID)
 	if err != nil {
@@ -270,7 +270,7 @@ func (l ApprovalLine) holds(text string) bool {
 // kind, by, before and text, pageSize lines: the rule both doors call, the app's route and the web's (redix-api #167, #212). The error is the
 // database's.
 func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values, pageSize int) ([]ApprovalLine, error) {
-	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access}
+	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access, Language: caller.Language}
 	chosen, chosenErr := ledger.Kinds.Parse(query.Get("kind"))
 	known, err := namesOf(c)
 	if err != nil {

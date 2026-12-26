@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
 )
 
@@ -22,6 +23,8 @@ import (
 type Caller struct {
 	credentials.Session
 	Access Access
+	// Language is the language the caller reads in: the app's as its request asks it, a web page's as it is drawn (findings row 660).
+	Language string
 }
 
 // Handler answers a request from a known caller.
@@ -120,6 +123,7 @@ func (g *Gate) caller(w http.ResponseWriter, r *http.Request) (Caller, bool) {
 		g.challenge(w, r, `Bearer error="invalid_token"`)
 		return Caller{}, false
 	}
+	caller.Language = web.Language(r)
 	facts := problem.FactsOf(r.Context())
 	facts.UserID, facts.ProjectID = caller.UserID.String(), r.PathValue("projectId")
 	return caller, true

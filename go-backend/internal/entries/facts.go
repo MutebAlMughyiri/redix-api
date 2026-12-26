@@ -89,7 +89,7 @@ func namesOf(c changes.Change) (facts, error) {
 	f.tables, f.items = map[uuid.UUID]structure.Table{}, map[uuid.UUID]structure.Item{}
 	f.accounts, f.paymentMethods, f.suppliers = map[uuid.UUID]string{}, map[uuid.UUID]string{}, map[uuid.UUID]store.Supplier{}
 	f.waitingOut = map[uuid.UUID]fixed.Number{}
-	items, err := structure.ItemsOf(ctx, q, projectID)
+	items, err := structure.ItemsOf(ctx, q, projectID, c.Language)
 	if err != nil {
 		return f, err
 	}

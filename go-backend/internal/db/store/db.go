@@ -348,6 +348,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.itemTotalsOfStmt, err = db.PrepareContext(ctx, itemTotalsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ItemTotalsOf: %w", err)
 	}
+	if q.itemWordsInStmt, err = db.PrepareContext(ctx, itemWordsIn); err != nil {
+		return nil, fmt.Errorf("error preparing query ItemWordsIn: %w", err)
+	}
 	if q.itemsOfStmt, err = db.PrepareContext(ctx, itemsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ItemsOf: %w", err)
 	}
@@ -1328,6 +1331,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing itemTotalsOfStmt: %w", cerr)
 		}
 	}
+	if q.itemWordsInStmt != nil {
+		if cerr := q.itemWordsInStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing itemWordsInStmt: %w", cerr)
+		}
+	}
 	if q.itemsOfStmt != nil {
 		if cerr := q.itemsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing itemsOfStmt: %w", cerr)
@@ -2200,6 +2208,7 @@ type Queries struct {
 	itemHasEntriesStmt                  *sql.Stmt
 	itemOfStmt                          *sql.Stmt
 	itemTotalsOfStmt                    *sql.Stmt
+	itemWordsInStmt                     *sql.Stmt
 	itemsOfStmt                         *sql.Stmt
 	joinRequestWithIDStmt               *sql.Stmt
 	joinRequestsOfStmt                  *sql.Stmt
@@ -2459,6 +2468,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		itemHasEntriesStmt:                  q.itemHasEntriesStmt,
 		itemOfStmt:                          q.itemOfStmt,
 		itemTotalsOfStmt:                    q.itemTotalsOfStmt,
+		itemWordsInStmt:                     q.itemWordsInStmt,
 		itemsOfStmt:                         q.itemsOfStmt,
 		joinRequestWithIDStmt:               q.joinRequestWithIDStmt,
 		joinRequestsOfStmt:                  q.joinRequestsOfStmt,

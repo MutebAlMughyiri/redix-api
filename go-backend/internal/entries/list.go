@@ -105,7 +105,7 @@ func startOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, quer
 // first: read a batch at a time with that batch's facts, until take are kept, every one when take is 0 (#87). A list holds the caller's own
 // entries, and others' only for whoever holds SeeOthersEntries (redix-api #208 D10).
 func rowsOf(ctx context.Context, read *store.Queries, after store.EntriesBeforeParams, caller access.Caller, keep func(store.Entry, facts) bool, show func(Row) bool, take int) ([]Row, error) {
-	c := changes.Change{Ctx: ctx, Q: read, ProjectID: after.ProjectID, Access: caller.Access}
+	c := changes.Change{Ctx: ctx, Q: read, ProjectID: after.ProjectID, Access: caller.Access, Language: caller.Language}
 	known, err := sharedFactsOf(c)
 	if err != nil {
 		return nil, err
@@ -182,7 +182,7 @@ func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store
 // RowOf is the entry entryID of projectID as the lists show it, when caller sees it (BR-31, BR-42): the row the app reads and the web's details
 // panel shows (findings row 201, redix-api #166); false for one they do not see, or none. The error is the database's.
 func RowOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, entryID uuid.UUID) (Row, bool, error) {
-	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access}
+	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access, Language: caller.Language}
 	entry, err := changes.Found(read.EntryOf(ctx, store.EntryOfParams{ID: entryID, ProjectID: projectID}))
 	if errors.Is(err, changes.NotFound) || entry.Status == ledger.Removed {
 		return Row{}, false, nil
@@ -227,7 +227,7 @@ func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, call
 // PendingOf is what waits for a decision in projectID that caller sees, oldest first, as pending answers it (AC-18.1): the rule both doors
 // call, the app's route and the web's Approvals (redix-api #167). The error is the database's.
 func PendingOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller) ([]Pending, error) {
-	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access}
+	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access, Language: caller.Language}
 	waiting, err := c.Q.PendingEntriesOf(c.Ctx, store.PendingEntriesOfParams{ProjectID: c.ProjectID, PendingApproval: ledger.PendingApproval})
 	if err != nil {
 		return nil, err

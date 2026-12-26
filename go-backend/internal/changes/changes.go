@@ -32,6 +32,9 @@ type Change struct {
 	Now       moment.Moment
 	// Access is what the actor holds, for an owner whose change depends on it.
 	Access access.Access
+	// Language is the language whoever reads the change's answer reads in, a built-in item named in it (findings row 660); "" for no reader, as
+	// a report and a project file are read, every name kept as it was made.
+	Language string
 	// undone is what Writer.Run undoes when the change is not kept (Undone).
 	undone *[]func()
 }

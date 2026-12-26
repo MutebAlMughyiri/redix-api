@@ -88,7 +88,7 @@ var things = map[string]thing{
 	"Contracts":           {name: "contract", area: "suppliers", seen: sight.everyone, describe: contract},
 	"ContractAttachments": {name: "contractDocument", area: "suppliers", owners: []string{"Contracts"}, seen: sight.everyone, describe: contractDocument},
 	"Categories":          {name: "category", area: "structure", seen: sight.everyone, describe: nameIn("Name")},
-	"Items":               {name: "item", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
+	"Items":               {name: "item", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: item},
 	"ItemTables":          {name: "table", area: "structure", owners: []string{"Items"}, seen: sight.table, describe: itemTable},
 	"ColumnSets":          {name: "columnSet", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
 	"SetColumns":          {name: "column", area: "structure", owners: []string{"ColumnSets"}, seen: sight.everyone, describe: partOf("ColumnSets", "SetId")},
@@ -150,11 +150,26 @@ type knowledge struct {
 	records map[record]values
 	people  map[uuid.UUID]string
 	tables  map[uuid.UUID]structure.Table
+	items   map[uuid.UUID]structure.Item
 }
 
 func (k knowledge) of(table string, id uuid.UUID) values { return k.records[record{table, id}] }
 
 func (k knowledge) nameOf(table string, id uuid.UUID) string { return k.of(table, id).text("Name") }
+
+// itemNameOf names an item as History says it now: a built-in one by its word in the reader's language (findings row 660), any other by the name
+// History kept, a deleted item's among them.
+func (k knowledge) itemNameOf(id uuid.UUID) string {
+	return cmp.Or(k.builtInName(id), k.nameOf("Items", id))
+}
+
+// builtInName is id's name while it is a built-in item, as namesOf named it in the reader's language; "" for any other item.
+func (k knowledge) builtInName(id uuid.UUID) string {
+	if item := k.items[id]; item.IsBuiltIn() {
+		return item.Name
+	}
+	return ""
+}
 
 // recordsOf is what rows, oldest first, say of each record: every value a line kept before or after it, the newest winning.
 func recordsOf(rows []store.History) map[record]values {
@@ -269,9 +284,14 @@ func (k knowledge) tableNameOf(id uuid.UUID) string {
 	return cmp.Or(k.tables[id].Title, k.nameOf("ItemTables", id))
 }
 
+// item names an item by the name its line kept, a built-in one by its word in the reader's language (findings row 660).
+func item(d *described, record values, known knowledge) {
+	d.name = cmp.Or(known.builtInName(record.id("Id")), record.text("Name"))
+}
+
 // itemTable names a table and the item it is of, whose name one without a name shows.
 func itemTable(d *described, record values, known knowledge) {
-	d.about = known.nameOf("Items", record.id("ItemId"))
+	d.about = known.itemNameOf(record.id("ItemId"))
 	d.name = cmp.Or(known.tableNameOf(record.id("Id")), d.about)
 }
 
@@ -344,7 +364,7 @@ func (l ProjectLine) holds(text string) bool {
 // ProjectHistoryOf is a page of projectID's «سجل المشروع» as caller may see it, as projectHistory answers it, paged and narrowed by query's area,
 // by, before and text, pageSize lines: the rule both doors call, the app's route and the web's (redix-api #172, #212). The error is the database's.
 func ProjectHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values, pageSize int) ([]ProjectLine, error) {
-	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID}
+	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Language: caller.Language}
 	area, areaErr := areas.Parse(query.Get("area"))
 	known, err := namesOf(c)
 	if err != nil {
@@ -396,7 +416,7 @@ func projectLineOf(row store.History, own values, records knowledge, decisions [
 		}
 		said.nameWas = before.text("Name")
 		if movedFrom := before.id("ItemId"); movedFrom != uuid.Nil {
-			said.from, said.to = records.nameOf("Items", movedFrom), records.nameOf("Items", after.id("ItemId"))
+			said.from, said.to = records.itemNameOf(movedFrom), records.itemNameOf(after.id("ItemId"))
 		}
 	}
 	if row.Action == "Reject" {
@@ -480,7 +500,7 @@ var namedTables = []string{"Entries", "Suppliers", "Attachments", "Accounts", "P
 // contract its supplier): every line of each, read through the index on table and record, where every line of the project was read (#87). A
 // record's knowledge comes from its own lines alone, so reading a few records more changes no line.
 func knownAbout(c changes.Change, rows []store.History, names facts) (knowledge, error) {
-	known := knowledge{records: map[record]values{}, people: names.authors, tables: names.tables}
+	known := knowledge{records: map[record]values{}, people: names.authors, tables: names.tables, items: names.items}
 	asked := map[record]bool{}
 	var fresh []record
 	ask := func(one record) {

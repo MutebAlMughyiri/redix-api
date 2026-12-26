@@ -36,7 +36,7 @@ func offered(c changes.Change) ([]table, error) {
 // tablesOf is the tables of projectID's items keep keeps, in the order of the report, each with the columns of columns its entry is asked. The error is
 // the database's.
 func tablesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, columns structure.Columns, keep func(table) bool) ([]table, error) {
-	lines, err := structure.Lines(ctx, q, projectID)
+	lines, err := structure.Lines(ctx, q, projectID, "")
 	var tables []table
 	for _, line := range lines {
 		for _, item := range line.Items {

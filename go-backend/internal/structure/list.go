@@ -47,7 +47,7 @@ type TableView struct {
 // ViewOf is itemID as the app shows it, with its main category's name, "" for one standing alone; found false for an item projectID does not hold
 // (BR-33). The error is the database's.
 func ViewOf(ctx context.Context, read *store.Queries, projectID, itemID uuid.UUID) (view ItemView, category string, found bool, err error) {
-	lines, err := Lines(ctx, read, projectID)
+	lines, err := Lines(ctx, read, projectID, "")
 	_, item, found := LineOfItem(lines, itemID)
 	return ItemViewOf(item), CategoryName(lines, itemID), found, err
 }
@@ -64,7 +64,7 @@ func ItemViewOf(item Item) ItemView {
 // ListOf is projectID's lines with every item, in the order of the periodic report, as list answers them: the rule both doors call, the app's
 // route and the web's Categories and items (redix-api #174). The error is the database's.
 func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]LineView, error) {
-	lines, err := Lines(ctx, read, projectID)
+	lines, err := Lines(ctx, read, projectID, "")
 	var views []LineView
 	for _, line := range lines {
 		view := LineView{ID: line.ID, Name: line.Name, Side: line.Side, IsActive: line.IsActive, StandsAlone: line.StandsAlone}

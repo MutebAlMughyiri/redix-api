@@ -141,7 +141,7 @@ func (s site) tableOf(ctx context.Context, p page, itemID, tableID uuid.UUID) (t
 	}
 	tables, err := entries.ItemTablesOf(changes.Change{Ctx: ctx, Q: read, ProjectID: p.project.ID, Access: p.caller.Access}, itemID)
 	columns, columnsErr := structure.ProjectColumnsOf(ctx, read, p.project.ID)
-	items, itemsErr := structure.ItemsOf(ctx, read, p.project.ID)
+	items, itemsErr := structure.ItemsOf(ctx, read, p.project.ID, p.caller.Language)
 	offered, offeredErr := structure.OfferedOf(ctx, read, p.project.ID, item.Side)
 	asked := tableAsked{item: item, tables: tables, columns: columns, offered: offered, capitals: structure.BuiltInItem(items, structure.Capital).Tables}
 	at := slices.IndexFunc(tables, func(table entries.ItemTableView) bool { return table.ID == tableID })

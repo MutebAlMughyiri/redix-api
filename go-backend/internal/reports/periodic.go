@@ -85,7 +85,7 @@ func LatestOf(c changes.Change) (store.LatestPeriodicReportRow, error) {
 // first, then the revenue's, then the partners' equity's, each counting every table whoever issues it (#106 R7).
 func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed.Number) (Snapshot, error) {
 	project, err := changes.Found(c.Q.ProjectWithID(c.Ctx, c.ProjectID))
-	sides, categoriesErr := categoriesOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
+	sides, categoriesErr := categoriesOf(c.Ctx, c.Q, c.ProjectID, access.Everything, "")
 	reconciliation, reconciliationErr := accounts.LatestOf(c.Ctx, c.Q, c.ProjectID)
 	waiting, waitingErr := WaitingOf(c.Ctx, c.Q, c.ProjectID, access.Everything)
 	if err := errors.Join(err, categoriesErr, reconciliationErr, waitingErr); err != nil {

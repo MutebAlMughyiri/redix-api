@@ -148,7 +148,7 @@ type NewTableColumns struct {
 func (s Routes) newTable(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	read, projectID := s.database.Queries(), web.ID(r, "projectId")
 	item, _, found, err := structure.ViewOf(r.Context(), read, projectID, web.ID(r, "itemId"))
-	items, itemsErr := structure.ItemsOf(r.Context(), read, projectID)
+	items, itemsErr := structure.ItemsOf(r.Context(), read, projectID, "")
 	switch {
 	case errors.Join(err, itemsErr) != nil:
 		problem.Status(w, r, http.StatusInternalServerError)

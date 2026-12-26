@@ -3064,6 +3064,41 @@ func (q *Queries) ItemTotalsOf(ctx context.Context, arg ItemTotalsOfParams) ([]I
 	return items, nil
 }
 
+const itemWordsIn = `-- name: ItemWordsIn :many
+SELECT translation_keys.key, translations.value
+FROM translation_keys JOIN translations ON translations.translation_key_id = translation_keys.id
+WHERE translations.language = ?1 AND translation_keys.key LIKE 'items.%'
+`
+
+type ItemWordsInRow struct {
+	Key   string
+	Value string
+}
+
+// The words of language an item is named by, a built-in one's among them (findings row 660).
+func (q *Queries) ItemWordsIn(ctx context.Context, language string) ([]ItemWordsInRow, error) {
+	rows, err := q.query(ctx, q.itemWordsInStmt, itemWordsIn, language)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ItemWordsInRow
+	for rows.Next() {
+		var i ItemWordsInRow
+		if err := rows.Scan(&i.Key, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const itemsOf = `-- name: ItemsOf :many
 SELECT id, project_id, name, side, sort_order, is_active, built_in FROM items WHERE project_id = ? ORDER BY sort_order, id
 `

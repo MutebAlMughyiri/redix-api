@@ -145,10 +145,10 @@ type CategoryTotal struct {
 // categoriesOf is each line's total with its items', by side, the expenses', the revenue's and the partners' equity's (redix-api #109, #226): the
 // one owner of the lines the summary and a periodic report show. A disabled item holding no approved entry is left out, and so is a line that shows
 // no item but an active category holding none yet (D19, findings row 487); a disabled item holding approved money stays, so the lines still add up
-// to their side.
-func categoriesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (map[structure.Side][]CategoryTotal, error) {
+// to their side. A built-in item is named in language, "" for a periodic report, which prints it as it was made.
+func categoriesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen, language string) (map[structure.Side][]CategoryTotal, error) {
 	totals, err := ItemTotals(ctx, q, projectID, unseen)
-	lines, linesErr := structure.Lines(ctx, q, projectID)
+	lines, linesErr := structure.Lines(ctx, q, projectID, language)
 	if err := errors.Join(err, linesErr); err != nil {
 		return nil, err
 	}
@@ -205,7 +205,7 @@ type Summary struct {
 // (UC-049, UC-063) and the partners' lines (redix-api #226 D7), read on every request so an approval shows at once (AC-34.1).
 func (s Routes) summary(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	projectID := web.ID(r, "projectId")
-	summary, err := SummaryOf(r.Context(), s.database.Queries(), projectID, caller.Access)
+	summary, err := SummaryOf(r.Context(), s.database.Queries(), projectID, caller)
 	web.Reply(w, r, summary, err)
 }
 
@@ -218,8 +218,9 @@ func (s Routes) waiting(w http.ResponseWriter, r *http.Request, caller access.Ca
 
 // SummaryOf is the project's summary as held sees it: without the entries of the tables hidden from them (#106 R6), and each side's categories
 // without their items unless they see that side's report (findings row 522): the rule both doors call, the app's route and the web's home
-// (redix-api #165, #80 D7). The error is the database's.
-func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, held access.Access) (Summary, error) {
+// (redix-api #165, #80 D7), each built-in item named in caller's language (findings row 660). The error is the database's.
+func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller) (Summary, error) {
+	held := caller.Access
 	unseen := held.Unseen(projectID)
 	figures, err := accounts.FiguresOf(ctx, read, projectID, unseen)
 	if err != nil {
@@ -233,7 +234,7 @@ func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, he
 	if err != nil {
 		return Summary{}, err
 	}
-	sides, err := categoriesOf(ctx, read, projectID, unseen)
+	sides, err := categoriesOf(ctx, read, projectID, unseen, caller.Language)
 	partners := sides[structure.PartnersEquity]
 	return Summary{figures.Revenue, figures.Expenses, figures.Surplus(), !at.IsZero(), difference, waiting, completionOf(figures),
 		detailFor(held, projectID, access.SeeExpenses, sides[structure.Expenses]), detailFor(held, projectID, access.SeeRevenue, sides[structure.Revenue]),

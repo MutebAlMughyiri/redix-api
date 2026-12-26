@@ -65,7 +65,7 @@ func kindOf(p page, column structure.Column) string {
 func (s site) columnsOf(ctx context.Context, p page) (columnsShown, error) {
 	read := s.Database.Queries()
 	columns, err := structure.ProjectColumnsOf(ctx, read, p.project.ID)
-	items, itemsErr := structure.ItemsOf(ctx, read, p.project.ID)
+	items, itemsErr := structure.ItemsOf(ctx, read, p.project.ID, p.caller.Language)
 	shown := columnsShown{columns: columns, tables: map[uuid.UUID][]string{}}
 	for _, item := range items {
 		for _, table := range item.Tables {

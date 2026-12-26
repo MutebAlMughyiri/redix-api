@@ -264,7 +264,7 @@ func UseOf(c changes.Change, columnID, tableID uuid.UUID) (ColumnUse, error) {
 
 // tablesTicking is how many tables of the change's project tick columnID.
 func tablesTicking(c changes.Change, columnID uuid.UUID) (int, error) {
-	items, err := structure.ItemsOf(c.Ctx, c.Q, c.ProjectID)
+	items, err := structure.ItemsOf(c.Ctx, c.Q, c.ProjectID, "")
 	count := 0
 	for _, item := range items {
 		for _, table := range item.Tables {

@@ -429,7 +429,7 @@ func (i *importing) tableOf(at *place) (added bool, err error) {
 // capitalTableNamed is the table of «رأس المال» named name, the one a partner's table is for (redix-api #226 G8), none for no name or one the
 // project lacks, which AddTable refuses for a partner's table as invalidCapitalTable.
 func (i *importing) capitalTableNamed(name string) (uuid.UUID, error) {
-	items, err := structure.ItemsOf(i.c.Ctx, i.c.Q, i.c.ProjectID)
+	items, err := structure.ItemsOf(i.c.Ctx, i.c.Q, i.c.ProjectID, "")
 	for _, table := range structure.BuiltInItem(items, structure.Capital).Tables {
 		if name != "" && table.Title == name {
 			return table.ID, err

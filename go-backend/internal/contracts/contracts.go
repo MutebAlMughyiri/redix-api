@@ -208,7 +208,7 @@ func Add(c changes.Change, itemID uuid.UUID, ticked []structure.Ticked, terms Te
 // AddAsLast adds the contract as Add does, its table ticking what the last contract's ticks, the fixed columns alone before the first: a contract
 // added on Contracts, which asks no columns (D25, redix-api #196 G10).
 func AddAsLast(c changes.Change, itemID uuid.UUID, terms Terms) (uuid.UUID, error) {
-	items, err := structure.ItemsOf(c.Ctx, c.Q, c.ProjectID)
+	items, err := structure.ItemsOf(c.Ctx, c.Q, c.ProjectID, "")
 	if err != nil {
 		return uuid.Nil, err
 	}

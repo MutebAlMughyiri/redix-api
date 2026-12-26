@@ -66,7 +66,7 @@ func (shown itemReports) itemsOf(category reports.CategoryTotal) ([]reports.Item
 
 // itemReportsIn is side's item reports in its tab, from the summary the app's screen reads (reports.SummaryOf), as the caller sees it (BR-31).
 func (s site) itemReportsIn(side reportSide, r *http.Request, p page) (templ.Component, error) {
-	summary, err := reports.SummaryOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller.Access)
+	summary, err := reports.SummaryOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller)
 	categories, total := side.of(summary)
 	return itemReportsPage(p, itemReports{side: side, categories: categories, total: total, text: strings.TrimSpace(r.URL.Query().Get("text"))}), err
 }
@@ -197,7 +197,7 @@ func reportRowText(row entries.ReportRow) string {
 // (redix-api #208 R3).
 func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 	query := r.URL.Query()
-	c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access}
+	c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access, Language: p.caller.Language}
 	var report entries.ItemReport
 	var err error
 	contractID, _ := uuid.Parse(query.Get("contract"))

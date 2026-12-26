@@ -140,7 +140,7 @@ func refuseCapital(c changes.Change, item Item, capitalTableID uuid.UUID) error 
 	if BuiltIn(item.BuiltIn) != Distributions {
 		return badRequestIf(capitalTableID != uuid.Nil, invalidCapitalTable)
 	}
-	items, err := ItemsOf(c.Ctx, c.Q, c.ProjectID)
+	items, err := ItemsOf(c.Ctx, c.Q, c.ProjectID, c.Language)
 	if err != nil {
 		return err
 	}

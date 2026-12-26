@@ -114,7 +114,7 @@ func ReorderItems(c changes.Change, categoryID uuid.UUID, ids []uuid.UUID) error
 
 // ItemIn is itemID in the change's project, or changes.NotFound for one it does not hold (BR-33).
 func ItemIn(c changes.Change, itemID uuid.UUID) (Item, error) {
-	items, err := ItemsOf(c.Ctx, c.Q, c.ProjectID)
+	items, err := ItemsOf(c.Ctx, c.Q, c.ProjectID, c.Language)
 	if err != nil {
 		return Item{}, err
 	}

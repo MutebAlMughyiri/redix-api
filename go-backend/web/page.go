@@ -21,6 +21,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
@@ -162,6 +163,7 @@ func (s site) identify(r *http.Request, p page, caller access.Caller) (page, err
 		return p, err
 	}
 	p.in, p.caller = true, caller
+	p.caller.Language = p.language
 	if p.projects, err = projects.List(r.Context(), s.Database.Queries(), s.Book, s.Clock.Now(), caller.UserID); err != nil {
 		return p, err
 	}
@@ -356,7 +358,7 @@ func (p page) tabTitle(item menuItem) string {
 }
 
 // recordTitlesOf names the item an open item's report shows, by its item or its contract's, which its tab is called instead of «البند» (the
-// owner, 23 Nov 2026). A record not in the project - the tab kept from another project - is called by its page's word. The error is the
+// owner, 23 Nov 2026), a built-in one in the reader's language (findings row 660). A record not in the project - the tab kept from another project - is called by its page's word. The error is the
 // database's.
 func (s site) recordTitlesOf(ctx context.Context, p page) (map[string]string, error) {
 	record, _ := url.ParseQuery(p.view.Records["itemReport"])
@@ -376,7 +378,7 @@ func (s site) recordTitlesOf(ctx context.Context, p page) (map[string]string, er
 	if err != nil {
 		return nil, ignoreMissing(err)
 	}
-	return map[string]string{"itemReport": item.Name}, nil
+	return map[string]string{"itemReport": p.itemName(item.Name, structure.BuiltIn(item.BuiltIn))}, nil
 }
 
 // ignoreMissing is the error given, but none for a row not found.

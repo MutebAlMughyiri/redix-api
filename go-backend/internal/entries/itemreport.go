@@ -247,7 +247,7 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 		return ItemReports{}, err
 	}
 	known, err := factsOf(c, approved)
-	lines, linesErr := structure.Lines(ctx, q, projectID)
+	lines, linesErr := structure.Lines(ctx, q, projectID, c.Language)
 	figures, figuresErr := accounts.FiguresOf(ctx, q, projectID, access.Everything)
 	if err := errors.Join(err, linesErr, figuresErr); err != nil {
 		return ItemReports{}, err

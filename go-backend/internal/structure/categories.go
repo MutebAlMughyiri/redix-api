@@ -84,6 +84,6 @@ func DeleteCategory(c changes.Change, categoryID uuid.UUID) error {
 
 // itemsIn is the items of categoryID, in order.
 func itemsIn(c changes.Change, categoryID uuid.UUID) ([]Item, error) {
-	items, err := ItemsOf(c.Ctx, c.Q, c.ProjectID)
+	items, err := ItemsOf(c.Ctx, c.Q, c.ProjectID, c.Language)
 	return slices.DeleteFunc(items, func(item Item) bool { return item.CategoryID != categoryID }), err
 }

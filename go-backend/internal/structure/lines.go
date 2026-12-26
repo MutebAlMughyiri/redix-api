@@ -62,8 +62,9 @@ type Line struct {
 	Items       []Item
 }
 
-// ItemsOf reads every item of projectID, disabled ones included, in their order. The error is the database's.
-func ItemsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Item, error) {
+// ItemsOf reads every item of projectID, disabled ones included, in their order, each built-in one named in language (namedIn). The error is the
+// database's.
+func ItemsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, language string) ([]Item, error) {
 	rows, err := read.ItemsOf(ctx, projectID)
 	inCategories, inCategoriesErr := read.ItemCategoriesOf(ctx, projectID)
 	tables, tablesErr := read.TablesOf(ctx, projectID)
@@ -89,7 +90,26 @@ func ItemsOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]I
 		}
 		items = append(items, item)
 	}
-	return items, errors.Join(err, inCategoriesErr, tablesErr, distributionsErr, columnsErr)
+	namedErr := namedIn(ctx, read, items, language)
+	return items, errors.Join(err, inCategoriesErr, tablesErr, distributionsErr, columnsErr, namedErr)
+}
+
+// namedIn names each built-in item of items by its word in language, as its reader reads it in every list, an entry's table among them: Partner A
+// (Capital) in English (findings row 660). For "", no reader, every item keeps the name it was made with, as a report prints it in Arabic
+// (redix-api #226 D0) and a project file names it.
+func namedIn(ctx context.Context, read *store.Queries, items []Item, language string) error {
+	if language == "" {
+		return nil
+	}
+	words, err := read.ItemWordsIn(ctx, language)
+	for i, item := range items {
+		for _, word := range words {
+			if item.IsBuiltIn() && word.Key == BuiltIn(item.BuiltIn).Word() {
+				items[i].Name = word.Value
+			}
+		}
+	}
+	return err
 }
 
 // ticksOf is the ticks of a table's columns.
@@ -103,9 +123,9 @@ func ticksOf(columns []Column) []Ticked {
 
 // Lines reads projectID's lines, disabled ones included: those of expenses first, then revenue's, then the partners' equity's two built-in items,
 // each side in its order, and each category's items in theirs. The error is the database's.
-func Lines(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Line, error) {
+func Lines(ctx context.Context, read *store.Queries, projectID uuid.UUID, language string) ([]Line, error) {
 	categories, err := read.CategoriesOf(ctx, projectID)
-	items, itemsErr := ItemsOf(ctx, read, projectID)
+	items, itemsErr := ItemsOf(ctx, read, projectID, language)
 	var lines []Line
 	for _, category := range categories {
 		line := Line{ID: category.ID, Name: category.Name, Side: Side(category.Side), IsActive: category.IsActive, SortOrder: category.SortOrder}
@@ -150,7 +170,7 @@ func CategoryName(lines []Line, itemID uuid.UUID) string {
 
 // nextLinePlace is the place after every line of side, where a new category or an item now standing alone goes.
 func nextLinePlace(c changes.Change, side Side) (int64, error) {
-	lines, err := Lines(c.Ctx, c.Q, c.ProjectID)
+	lines, err := Lines(c.Ctx, c.Q, c.ProjectID, c.Language)
 	lines = slices.DeleteFunc(lines, func(line Line) bool { return line.Side != side })
 	return nextPlace(lines, func(line Line) int64 { return line.SortOrder }), err
 }
@@ -158,7 +178,7 @@ func nextLinePlace(c changes.Change, side Side) (int64, error) {
 // ReorderLines puts the lines of one side of the change's project in the order ids gives, its order in the summary and the periodic report
 // (AC-39.1), as reorderLines does: the rule both doors call. invalidOrder (400) for ids that are not exactly the lines of one side.
 func ReorderLines(c changes.Change, ids []uuid.UUID) error {
-	lines, err := Lines(c.Ctx, c.Q, c.ProjectID)
+	lines, err := Lines(c.Ctx, c.Q, c.ProjectID, c.Language)
 	if err != nil {
 		return err
 	}
