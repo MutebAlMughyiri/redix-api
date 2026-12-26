@@ -136,7 +136,8 @@ templ categoryLines(p page, shown structureShown, category structure.LineView) {
 // itemRow is an item on Items, never opening a popup of its own (the owner, 7 Dec 2026): its name with how many tables it has or that it is
 // disabled, and that it stands alone when it does; its tables, a chip each opening its popup and moving, dragged, to another item's (R3, R5,
 // redix-api #200 R5); its ⋮ - New table, Rename, Change side, Main category, Disable or Enable -, each gray without its permission (redix-api #208
-// R1), and, on a built-in item, all but New table gray with why (redix-api #226 G2).
+// R1), and Delete, asked first and gray while the item holds a table (the owner, 26 Dec 2026); on a built-in item, all but New table gray with why
+// (redix-api #226 G2).
 templ itemRow(p page, shown structureShown, item structure.ItemView, standsAlone bool) {
 	{{ id := item.ID.String() }}
 	<tr
@@ -188,6 +189,7 @@ templ itemRow(p page, shown structureShown, item structure.ItemView, standsAlone
 				} else {
 					<button id={ "items.enable." + id } type="button" { gray(itemRefusal(p, item, access.DisableItems))... } hx-post={ "/structure/item/" + id + "/enable" } hx-target="[id='web.content']">{ p.words.Of("categories.enable") }</button>
 				}
+				<button id={ "items.delete." + id } class="danger" type="button" { gray(itemDeletionRefusal(p, item))... } hx-get={ "/popup/structure/item/" + id + "?asking=delete" } hx-target={ popupTarget }>{ p.words.Of("swipe.remove") }</button>
 			}
 		</td>
 	</tr>
@@ -201,6 +203,11 @@ templ itemAsk(p page, item structure.ItemView, asking, word string) {
 // categoryDeletion is a main category's deletion asked first in the popup, as a table's is.
 templ categoryDeletion(p page, category structure.LineView, answer said) {
 	@deletion(p, "category", category.Name, "/structure/category/"+category.ID.String()+"/delete", answer)
+}
+
+// itemDeletion is an item's deletion asked first in the popup, as a main category's is.
+templ itemDeletion(p page, item structure.ItemView, answer said) {
+	@deletion(p, "item", p.itemName(item.Name, item.BuiltIn), "/structure/item/"+item.ID.String()+"/delete", answer)
 }
 
 // categoryForm is New main category or a category's Rename in the popup, as the app's dialog asks it: the name and, for a new one, its side, which

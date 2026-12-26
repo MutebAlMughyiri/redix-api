@@ -162,6 +162,25 @@ func ActivateItem(c changes.Change, itemID uuid.UUID, active bool) error {
 	return changeItem(c, itemID, func(item *Item) { item.IsActive = active })
 }
 
+// DeleteItem removes itemID while it holds no table, so no entry, contract or partner's table loses its item (the owner, 26 Dec 2026), as
+// deleteItem does: the rule both doors call, the app's route and the web's Categories and items. Refused as changeable says, a built-in item never
+// deleted (redix-api #226 G2), then itemHasTables (409) while it holds a table, which is deleted first.
+func DeleteItem(c changes.Change, itemID uuid.UUID) error {
+	item, err := changeable(c, itemID)
+	if err != nil {
+		return err
+	}
+	if len(item.Tables) > 0 {
+		return changes.Refuse(http.StatusConflict, itemHasTables)
+	}
+	return c.Remove("Items", itemID, itemFields(item), func() error {
+		if err := c.Q.RemoveItemCategory(c.Ctx, itemID); err != nil {
+			return err
+		}
+		return c.Q.RemoveItem(c.Ctx, itemID)
+	})
+}
+
 // ChangeItemSide puts itemID on the side to says, its main category staying when it is of that side (FR-38), as changeItemSide does: the rule both
 // doors call, the app's route and the web's Change side (redix-api #174, #193). Refused as changeable says, then refuseSideChange's refusals, then
 // placed's, itemOfOtherSide (409) while it is in a category of the other side.

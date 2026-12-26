@@ -78,6 +78,15 @@ func itemRefusal(p page, item structure.ItemView, needs access.Permission) strin
 	return p.refusal(needs)
 }
 
+// itemDeletionRefusal is why p's caller may not delete item, "" while they may: as itemRefusal says, then while it holds a table, which is deleted
+// first (the owner, 26 Dec 2026).
+func itemDeletionRefusal(p page, item structure.ItemView) string {
+	if refusal := itemRefusal(p, item, access.DeleteItems); refusal != "" || len(item.Tables) == 0 {
+		return refusal
+	}
+	return p.words.Of("categories.itemHasTables")
+}
+
 // categoryOf is the main category with categoryID.
 func (s structureShown) categoryOf(categoryID uuid.UUID) (structure.LineView, bool) {
 	at := slices.IndexFunc(s.all, func(line structure.LineView) bool { return line.ID == categoryID && !line.StandsAlone })
@@ -147,7 +156,8 @@ var itemAskings = map[string]itemAsking{
 
 // structurePopup is a category's or an item's popup (GET /popup/structure/{kind}/{id}, R10): New main category (category/new), a category's Rename
 // (asking=rename) and its deletion asked first (asking=delete); New item (item/new), in a category when one is named, drawn again as its side
-// changes, and an item's Rename, Change side and Main category (asking). 404 without SeeStructure, or for one the project does not hold.
+// changes, an item's Rename, Change side and Main category (asking), and its deletion asked first. 404 without SeeStructure, or for one the
+// project does not hold.
 func (s site) structurePopup(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.structureOf(r.Context(), p, "")
 	if err != nil {
@@ -165,6 +175,8 @@ func (s site) structurePopup(w http.ResponseWriter, r *http.Request, p page) {
 		draw(w, r, http.StatusOK, categoryDeletion(p, category, said{}))
 	case kind == "item" && isNew:
 		draw(w, r, http.StatusOK, newItemForm(p, shown, r.Form, said{}))
+	case kind == "item" && itemFound && asking == "delete":
+		draw(w, r, http.StatusOK, itemDeletion(p, item, said{}))
 	case kind == "item" && itemFound && itemAskings[asking].save == "categories.save":
 		draw(w, r, http.StatusOK, itemForm(p, shown, line, item, asking, said{}))
 	default:
@@ -218,6 +230,9 @@ var itemActs = map[string]func(c changes.Change, itemID uuid.UUID, r *http.Reque
 	"enable": func(c changes.Change, itemID uuid.UUID, _ *http.Request) error {
 		return structure.ActivateItem(c, itemID, true)
 	},
+	"delete": func(c changes.Change, itemID uuid.UUID, _ *http.Request) error {
+		return structure.DeleteItem(c, itemID)
+	},
 }
 
 // structureNeeds is the permission each of a category's and an item's actions asks, by kind and action (redix-api #208 R3).
@@ -225,7 +240,7 @@ var structureNeeds = map[string]access.Permission{
 	"category.add": access.AddCategories, "category.rename": access.EditCategories, "category.disable": access.DisableCategories,
 	"category.enable": access.DisableCategories, "category.delete": access.DeleteCategories, "item.add": access.AddItems,
 	"item.rename": access.EditItems, "item.side": access.EditItems, "item.category": access.EditItems,
-	"item.disable": access.DisableItems, "item.enable": access.DisableItems,
+	"item.disable": access.DisableItems, "item.enable": access.DisableItems, "item.delete": access.DeleteItems,
 }
 
 // popupForms are the actions a popup's form posts; the others are pressed in a row's ⋮.
@@ -307,8 +322,10 @@ func (s site) drawItems(w http.ResponseWriter, r *http.Request, p page, refusal 
 func refusedForm(p page, r *http.Request, shown structureShown, category structure.LineView, item structure.ItemView, line structure.LineView, answer said) templ.Component {
 	action, typed := r.PathValue("action"), typedItem(r.PostForm)
 	switch {
-	case action == "delete":
+	case action == "delete" && r.PathValue("kind") == "category":
 		return categoryDeletion(p, category, answer)
+	case action == "delete":
+		return itemDeletion(p, item, answer)
 	case r.PathValue("kind") == "category":
 		category.Name = typed.Name
 		if side, named := structure.SideNamed(r.PostFormValue("side")); named {

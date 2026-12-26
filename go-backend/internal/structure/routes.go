@@ -53,6 +53,8 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", project+"/items/{itemId:guid}/disable", gate.Changes(access.DisableItems, s.activateItem(false)))
 	// Enables a disabled item again.
 	router.Handle("POST", project+"/items/{itemId:guid}/enable", gate.Changes(access.DisableItems, s.activateItem(true)))
+	// Deletes an item that holds no table; never a built-in item.
+	router.Handle("DELETE", project+"/items/{itemId:guid}", gate.Changes(access.DeleteItems, s.deleteItem))
 	// Moves an item to the other side, expenses or revenue, while it holds no contract and no entry in its tables; never a built-in item.
 	router.Handle("PUT", project+"/items/{itemId:guid}/side", gate.Changes(access.EditItems, s.changeItemSide))
 	// Moves an item into a category of its side, or out to stand alone.
@@ -195,6 +197,12 @@ func (s Routes) activateItem(active bool) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		s.writer.Done(w, r, caller, func(c changes.Change) error { return ActivateItem(c, web.ID(r, "itemId"), active) })
 	}
+}
+
+// deleteItem removes an item that holds no table, as DeleteItem does: 404 for one the project does not hold, builtInItem (409) for a built-in item,
+// itemHasTables (409) while it holds a table.
+func (s Routes) deleteItem(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	s.writer.Done(w, r, caller, func(c changes.Change) error { return DeleteItem(c, web.ID(r, "itemId")) })
 }
 
 // sideRequest is the body PUT /projects/{projectId}/items/{itemId}/side (UC-012) reads.

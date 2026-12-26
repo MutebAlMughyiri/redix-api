@@ -107,6 +107,7 @@ One permission for each action a screen offers, in sixteen groups as the permiss
 | `AddItems` | A project | إضافة البنود | Add items |
 | `EditItems` | A project | تعديل البنود | Name, side, category, percentages, the tables' order |
 | `DisableItems` | A project | تعطيل البنود وتفعيلها | Disable and enable items |
+| `DeleteItems` | A project | حذف البنود | Delete an item holding no table, never a built-in one; given by migration 00094 to whoever deleted categories (the owner, 26 Dec 2026) |
 | `AddTables` | A project | إضافة الجداول | Add tables |
 | `EditTables` | A project | تعديل الجداول | The columns a table ticks |
 | `DeleteTables` | A project | حذف الجداول | Delete tables |

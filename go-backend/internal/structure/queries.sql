@@ -58,6 +58,9 @@ INSERT INTO item_categories (item_id, category_id) VALUES (?, ?) ON CONFLICT (it
 -- name: RemoveItemCategory :exec
 DELETE FROM item_categories WHERE item_id = ?;
 
+-- name: RemoveItem :exec
+DELETE FROM items WHERE id = ?;
+
 -- name: SaveTable :exec
 INSERT INTO item_tables (id, item_id, name, sort_order) VALUES (?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET item_id = excluded.item_id, name = excluded.name, sort_order = excluded.sort_order;

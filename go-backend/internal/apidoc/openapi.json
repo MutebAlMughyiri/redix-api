@@ -1012,6 +1012,14 @@
       },
       "entries.OfferedItem": {
         "properties": {
+          "builtIn": {
+            "enum": [
+              "none",
+              "capital",
+              "distributions"
+            ],
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -1035,6 +1043,7 @@
           }
         },
         "required": [
+          "builtIn",
           "id",
           "name",
           "side",
@@ -9163,6 +9172,68 @@
       }
     },
     "/projects/{projectId}/items/{itemId}": {
+      "delete": {
+        "description": "Deletes an item that holds no table; never a built-in item.\n\nAccess: needs the DeleteItems permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: builtInItem, itemHasTables."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Deletes an item that holds no table; never a built-in item.",
+        "tags": [
+          "structure"
+        ]
+      },
       "put": {
         "description": "Renames an item.\n\nAccess: needs the EditItems permission.",
         "parameters": [

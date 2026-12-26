@@ -4630,6 +4630,15 @@ func (q *Queries) RemoveInactive(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const removeItem = `-- name: RemoveItem :exec
+DELETE FROM items WHERE id = ?
+`
+
+func (q *Queries) RemoveItem(ctx context.Context, id uuid.UUID) error {
+	_, err := q.exec(ctx, q.removeItemStmt, removeItem, id)
+	return err
+}
+
 const removeItemCategory = `-- name: RemoveItemCategory :exec
 DELETE FROM item_categories WHERE item_id = ?
 `

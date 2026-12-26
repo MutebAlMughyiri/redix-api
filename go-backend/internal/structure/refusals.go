@@ -21,6 +21,7 @@ const (
 	itemHasContract  = "itemHasContract"
 	itemOfOtherSide  = "itemOfOtherSide"
 	categoryHasItems = "categoryHasItems"
+	itemHasTables    = "itemHasTables"
 	invalidHolds     = "invalidHolds"
 	fixedColumn      = "fixedColumn"
 	columnNameTaken  = "columnNameTaken"

@@ -540,6 +540,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.removeInactiveStmt, err = db.PrepareContext(ctx, removeInactive); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveInactive: %w", err)
 	}
+	if q.removeItemStmt, err = db.PrepareContext(ctx, removeItem); err != nil {
+		return nil, fmt.Errorf("error preparing query RemoveItem: %w", err)
+	}
 	if q.removeItemCategoryStmt, err = db.PrepareContext(ctx, removeItemCategory); err != nil {
 		return nil, fmt.Errorf("error preparing query RemoveItemCategory: %w", err)
 	}
@@ -1645,6 +1648,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing removeInactiveStmt: %w", cerr)
 		}
 	}
+	if q.removeItemStmt != nil {
+		if cerr := q.removeItemStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing removeItemStmt: %w", cerr)
+		}
+	}
 	if q.removeItemCategoryStmt != nil {
 		if cerr := q.removeItemCategoryStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing removeItemCategoryStmt: %w", cerr)
@@ -2256,6 +2264,7 @@ type Queries struct {
 	removeEntrySupplierStmt             *sql.Stmt
 	removeEntryTableStmt                *sql.Stmt
 	removeInactiveStmt                  *sql.Stmt
+	removeItemStmt                      *sql.Stmt
 	removeItemCategoryStmt              *sql.Stmt
 	removeJoinRequestStmt               *sql.Stmt
 	removeNotificationStmt              *sql.Stmt
@@ -2514,6 +2523,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		removeEntrySupplierStmt:             q.removeEntrySupplierStmt,
 		removeEntryTableStmt:                q.removeEntryTableStmt,
 		removeInactiveStmt:                  q.removeInactiveStmt,
+		removeItemStmt:                      q.removeItemStmt,
 		removeItemCategoryStmt:              q.removeItemCategoryStmt,
 		removeJoinRequestStmt:               q.removeJoinRequestStmt,
 		removeNotificationStmt:              q.removeNotificationStmt,
