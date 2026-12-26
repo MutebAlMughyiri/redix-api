@@ -352,7 +352,7 @@ templ periodicReportPage(p page, shown periodicReportShown) {
 			<p id="periodicReport.notFound" class="empty">{ p.words.Of("reports.refused") }</p>
 		default:
 			<div class="view-head">
-				<h2 id="periodicReport.title">{ p.words.Of("reports.reportNumber") + " " + strconv.FormatInt(shown.report.Number, 10) + " · " + dayText(shown.report.IssuedAt, shown.location) }</h2>
+				<h2 id="periodicReport.title">{ parts(p.words.Of("reports.reportNumber")+" "+strconv.FormatInt(shown.report.Number, 10), dayText(shown.report.IssuedAt, shown.location)) }</h2>
 				<span id="periodicReport.actions" class="head-actions">
 					@reportFiles(p, "periodicReport.file", "/report-file/periodic/"+strconv.FormatInt(shown.report.Number, 10), "")
 				</span>

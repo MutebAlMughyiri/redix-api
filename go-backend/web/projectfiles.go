@@ -204,6 +204,6 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request) {
 
 // partLine is a part's line in the preview, as the app's question writes it: its name, how many the project holds now and after.
 func partLine(p page, preview archive.Retrieval, part string) string {
-	return p.words.Of("projects.retrieve.part."+part) + ": " + p.words.Of("projects.retrieveNow") + " " + strconv.FormatInt(preview.Now[part], 10) + " · " +
-		p.words.Of("projects.retrieveAfter") + " " + strconv.FormatInt(preview.After[part], 10)
+	return labelled(p.words.Of("projects.retrieve.part."+part), parts(p.words.Of("projects.retrieveNow")+" "+strconv.FormatInt(preview.Now[part], 10),
+		p.words.Of("projects.retrieveAfter")+" "+strconv.FormatInt(preview.After[part], 10)))
 }

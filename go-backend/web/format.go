@@ -5,6 +5,7 @@ package web
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
@@ -14,6 +15,15 @@ import (
 // parts is the non-empty of values, each apart from the next by a middle dot, as the app's partsLine joins them.
 func parts(values ...string) string {
 	return strings.Join(slices.DeleteFunc(values, func(value string) bool { return value == "" }), " · ")
+}
+
+// labelled is label and the value it names, «الحالة: معتمد», the one way a line says what it shows, as the app's labelled writes it (findings
+// rows 640 and 651).
+func labelled(label, value string) string { return label + ": " + value }
+
+// counted is label with how many it counts, «المصروفات المعلقة (3)», as the app's counted writes it (findings rows 640 and 651).
+func counted(label string, count int64) string {
+	return label + " (" + strconv.FormatInt(count, 10) + ")"
 }
 
 // money is an amount as the app and the report files write it (BR-13): 1,234.56, a negative in brackets.

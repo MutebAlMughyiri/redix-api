@@ -34,13 +34,13 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 					<div id="summary.pending" class="pending">
 						<strong id="summary.pendingCount">{ p.words.Of("summary.pending", strconv.FormatInt(summary.Waiting.Count(), 10)) }</strong>
 						if summary.Waiting.ExpensesCount > 0 {
-							<small id="summary.pendingExpenses">{ p.words.Of("reports.pendingExpenses") } ({ strconv.FormatInt(summary.Waiting.ExpensesCount, 10) }): { money(summary.Waiting.ExpensesAmount) }</small>
+							<small id="summary.pendingExpenses">{ labelled(counted(p.words.Of("reports.pendingExpenses"), summary.Waiting.ExpensesCount), money(summary.Waiting.ExpensesAmount)) }</small>
 						}
 						if summary.Waiting.RevenueCount > 0 {
-							<small id="summary.pendingRevenue">{ p.words.Of("reports.pendingRevenue") } ({ strconv.FormatInt(summary.Waiting.RevenueCount, 10) }): { money(summary.Waiting.RevenueAmount) }</small>
+							<small id="summary.pendingRevenue">{ labelled(counted(p.words.Of("reports.pendingRevenue"), summary.Waiting.RevenueCount), money(summary.Waiting.RevenueAmount)) }</small>
 						}
 						if summary.Waiting.PartnersCount > 0 {
-							<small id="summary.pendingPartners">{ p.words.Of("reports.pendingPartnersEquity") } ({ strconv.FormatInt(summary.Waiting.PartnersCount, 10) }): { money(summary.Waiting.PartnersAmount) }</small>
+							<small id="summary.pendingPartners">{ labelled(counted(p.words.Of("reports.pendingPartnersEquity"), summary.Waiting.PartnersCount), money(summary.Waiting.PartnersAmount)) }</small>
 						}
 					</div>
 				}
@@ -49,10 +49,10 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 				} else {
 					<span id="summary.surplus.label" class="label">{ p.words.Of("summary.surplus") }</span>
 					<span id="summary.surplus" class="surplus">{ money(summary.Surplus) } @riyal(p, "summary.surplus.riyal")</span>
-					<span id="summary.completion" class="label">{ p.words.Of("summary.completion") }: { summary.CompletionPercent.Plain() }%</span>
+					<span id="summary.completion" class="label">{ labelled(p.words.Of("summary.completion"), summary.CompletionPercent.Plain()+"%") }</span>
 					<progress id="summary.completionBar" class="bar" max="100" value={ summary.CompletionPercent.Plain() }></progress>
 					if summary.WasReconciled {
-						<span id="summary.difference" class="label">{ p.words.Of("summary.difference") }: { money(summary.ReconciliationDifference) }</span>
+						<span id="summary.difference" class="label">{ labelled(p.words.Of("summary.difference"), money(summary.ReconciliationDifference)) }</span>
 					}
 					<div class="tiles">
 						@summarySide(p, "revenue", summary.Revenue, summary.RevenueCategories)
@@ -63,7 +63,7 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 			</section>
 			for _, account := range custody {
 				<section id={ "home.custody." + account.ID.String() } class="card custody">
-					<span id={ "home.custodyName." + account.ID.String() } class="label">{ p.words.Of("accounts.myCustody") } · { account.Name }</span>
+					<span id={ "home.custodyName." + account.ID.String() } class="label">{ parts(p.words.Of("accounts.myCustody"), account.Name) }</span>
 					<b id={ "home.custodyBalance." + account.ID.String() }>{ money(account.Balance) } @riyal(p, "home.custodyBalance."+account.ID.String()+".riyal")</b>
 				</section>
 			}

@@ -44,7 +44,7 @@ func (s methodsShown) paysFromLine(p page, method paymentmethods.PaymentMethod) 
 			names = append(names, account.Name)
 		}
 	}
-	return p.words.Of("paymentMethods.paysFrom") + ": " + strings.Join(names, p.words.Of("common.listSeparator"))
+	return labelled(p.words.Of("paymentMethods.paysFrom"), strings.Join(names, p.words.Of("common.listSeparator")))
 }
 
 // methodNeeds is the permission each of a payment method's actions and forms asks (redix-api #208 R3).

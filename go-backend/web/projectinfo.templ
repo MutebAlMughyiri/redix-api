@@ -42,12 +42,12 @@ templ projectInfoPage(p page, said said) {
 			<span id="projectInfo.status" class={ "state", p.project.Status.Name() }>{ p.words.Of(statusWord(p.project.Status)) }</span>
 		</div>
 		<div class="info-row">
-			<small id="projectInfo.timeZone" class="hint">{ p.words.Of("projects.timeZone") + ": " + zoneWord(p, p.project.TimeZone) + " (" + utcOffset(p.project.UTCOffset) + ")" }</small>
+			<small id="projectInfo.timeZone" class="hint">{ labelled(p.words.Of("projects.timeZone"), zoneWord(p, p.project.TimeZone)+" ("+utcOffset(p.project.UTCOffset)+")") }</small>
 			<button id="projectInfo.changeTimeZone" class="quiet-button" type="button" { gray(p.refusal(access.EditProject))... } hx-get="/details/project-info/timeZone" hx-target="[id='web.details']">{ p.words.Of("projects.timeZone") }</button>
 		</div>
 		<div class="info-row">
 			<small id="projectInfo.location" class="hint">
-				{ p.words.Of("projectInfo.location") + ": " }
+				{ labelled(p.words.Of("projectInfo.location"), "") }
 				if p.project.Location == "" {
 					<span id="projectInfo.noLocation">{ p.words.Of("projectInfo.noLocation") }</span>
 				} else {

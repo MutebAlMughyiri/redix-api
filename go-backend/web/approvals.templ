@@ -76,7 +76,7 @@ templ approvalsList(p page, shown approvals) {
 											<small id={ "approvals.short." + entry.ID.String() } class="short">{ p.words.Of("approvals.accountShort", entry.AccountName, money(entry.AccountBalance), money(entry.AccountWaiting), money(entry.AccountShortBy)) }</small>
 										}
 									</td>
-									<td id={ "approvals.enteredBy." + entry.ID.String() }>{ entry.AuthorName + " · " + entry.AccountName }</td>
+									<td id={ "approvals.enteredBy." + entry.ID.String() }>{ parts(entry.AuthorName, entry.AccountName) }</td>
 									<td id={ "approvals.amount." + entry.ID.String() } class="amount">{ statement.Money(entry.Amount) }</td>
 								</tr>
 							}

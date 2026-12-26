@@ -141,11 +141,11 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request, p page) {
 
 // startLine is the line under the project's name, as the app's says it: its start date, and that it reads only once finished.
 func startLine(p page) string {
-	line := p.words.Of("projects.startDate") + " " + dateText(p.project.StartDate.Time)
+	readOnly := ""
 	if p.finished() {
-		line += " · " + p.words.Of("projects.readOnly")
+		readOnly = p.words.Of("projects.readOnly")
 	}
-	return line
+	return parts(p.words.Of("projects.startDate")+" "+dateText(p.project.StartDate.Time), readOnly)
 }
 
 // projectInfoTitle, projectInfoLabel and projectInfoSave are the words of More info's forms, as the app's dialogs say them.

@@ -58,7 +58,7 @@ func kindOf(p page, column structure.Column) string {
 	for _, choice := range column.Choices {
 		names = append(names, choice.Name)
 	}
-	return said + ": " + strings.Join(names, p.words.Of("common.listSeparator"))
+	return labelled(said, strings.Join(names, p.words.Of("common.listSeparator")))
 }
 
 // columnsOf is the project's Columns, read through the rules the app's routes answer. The error is the database's.

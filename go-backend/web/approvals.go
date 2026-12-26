@@ -32,7 +32,7 @@ var approvalFilters = []approvalFilter{{"all", "approvals.all", ""}, {"purchases
 func (a approvals) kindFilter(p page) filter {
 	kinds := filter{id: "approvals.filterChoice", label: "entries.kind"}
 	for _, kind := range approvalFilters {
-		kinds.choices = append(kinds.choices, filterChoice{id: "approvals." + kind.name, name: "filter", value: kind.name, word: p.words.Of(kind.word) + " · " + a.count(kind),
+		kinds.choices = append(kinds.choices, filterChoice{id: "approvals." + kind.name, name: "filter", value: kind.name, word: parts(p.words.Of(kind.word), a.count(kind)),
 			chosen: kind == a.filter})
 	}
 	return kinds

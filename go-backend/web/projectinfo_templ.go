@@ -284,9 +284,9 @@ func projectInfoPage(p page, said said) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var14 string
-		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(p.words.Of("projects.timeZone") + ": " + zoneWord(p, p.project.TimeZone) + " (" + utcOffset(p.project.UTCOffset) + ")")
+		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(labelled(p.words.Of("projects.timeZone"), zoneWord(p, p.project.TimeZone)+" ("+utcOffset(p.project.UTCOffset)+")"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/projectinfo.templ`, Line: 45, Col: 169}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/projectinfo.templ`, Line: 45, Col: 165}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 		if templ_7745c5c3_Err != nil {
@@ -340,9 +340,9 @@ func projectInfoPage(p page, said said) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var16 string
-		templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(p.words.Of("projectInfo.location") + ": ")
+		templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(labelled(p.words.Of("projectInfo.location"), ""))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/projectinfo.templ`, Line: 50, Col: 47}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/projectinfo.templ`, Line: 50, Col: 54}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 		if templ_7745c5c3_Err != nil {

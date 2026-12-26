@@ -64,7 +64,7 @@ templ documentPanel(p page, shown documentsShown, document documents.View, said 
 		<button id="document.remove" class="quiet-button" type="button" { gray(p.refusal(access.DeleteDocuments))... } hx-get={ "/details/document/" + document.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
 	}
 	if document.Group != "" {
-		<p id="document.group" class="hint">{ p.words.Of("documents.group") + ": " + document.Group }</p>
+		<p id="document.group" class="hint">{ labelled(p.words.Of("documents.group"), document.Group) }</p>
 	}
 	<p id="document.file" class="hint">{ shown.fileLine(document) }</p>
 	@fileShown("document", document.AttachmentID.String(), document.Name, document.ContentType, "details-picture")

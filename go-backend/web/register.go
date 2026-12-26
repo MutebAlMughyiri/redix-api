@@ -83,6 +83,6 @@ func (s site) register(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w)
 		return
 	}
-	p.notice = typed.name + " · " + p.words.Of("projects.pending")
+	p.notice = parts(typed.name, p.words.Of("projects.pending"))
 	draw(w, r, http.StatusOK, registerProject(p, "", s.freshRegistering()), projectMenuBeside(p))
 }

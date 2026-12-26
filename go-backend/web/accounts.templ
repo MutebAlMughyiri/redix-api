@@ -117,7 +117,7 @@ templ reconciliationCard(p page, latest accounts.Reconciliation, location *time.
 			if latest.Difference != 0 {
 				<p id="reconciliation.differenceExplain" class="hint">{ p.words.Of("reconciliations.differenceExplain") }</p>
 			}
-			<p id="reconciliation.lastUpdated" class="hint">{ p.words.Of("reconciliations.lastUpdated") + ": " + dayText(latest.At, location) }</p>
+			<p id="reconciliation.lastUpdated" class="hint">{ labelled(p.words.Of("reconciliations.lastUpdated"), dayText(latest.At, location)) }</p>
 		}
 	</section>
 }
@@ -283,7 +283,7 @@ templ countPage(p page, shown count) {
 					hx-target="[id='reconcile.figures']"
 					hx-swap="outerHTML"
 				/>
-				<small id={ "reconcile.books." + balance.AccountID.String() } class="hint">{ p.words.Of("reconciliations.books") + ": " + money(balance.BooksBalance) }</small>
+				<small id={ "reconcile.books." + balance.AccountID.String() } class="hint">{ labelled(p.words.Of("reconciliations.books"), money(balance.BooksBalance)) }</small>
 			</div>
 		}
 		@countFiguresOf(p, shown)
@@ -296,8 +296,8 @@ templ countPage(p page, shown count) {
 // countFiguresOf is the count's total and difference as typed.
 templ countFiguresOf(p page, shown count) {
 	<div id="reconcile.figures" class="count-figures">
-		<p id="reconcile.total">{ p.words.Of("reconciliations.actualTotal") + ": " + money(shown.total()) }</p>
-		<p id="reconcile.difference" class={ templ.KV("refused", shown.difference() != 0) }>{ p.words.Of("reconciliations.difference") + ": " + money(shown.difference()) }</p>
+		<p id="reconcile.total">{ labelled(p.words.Of("reconciliations.actualTotal"), money(shown.total())) }</p>
+		<p id="reconcile.difference" class={ templ.KV("refused", shown.difference() != 0) }>{ labelled(p.words.Of("reconciliations.difference"), money(shown.difference())) }</p>
 	</div>
 }
 

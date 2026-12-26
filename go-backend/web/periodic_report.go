@@ -72,15 +72,15 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 	}}
 	if report.PendingCount > 0 {
 		surplus.lines = append(surplus.lines, line("surplus", "pendingExpenses",
-			p.words.Of("reports.pendingExpenses")+" ("+strconv.FormatInt(report.PendingCount, 10)+")", report.PendingAmount))
+			counted(p.words.Of("reports.pendingExpenses"), report.PendingCount), report.PendingAmount))
 	}
 	if report.PendingRevenueCount > 0 {
 		surplus.lines = append(surplus.lines, line("surplus", "pendingRevenue",
-			p.words.Of("reports.pendingRevenue")+" ("+strconv.FormatInt(report.PendingRevenueCount, 10)+")", report.PendingRevenueAmount))
+			counted(p.words.Of("reports.pendingRevenue"), report.PendingRevenueCount), report.PendingRevenueAmount))
 	}
 	if report.PendingPartnersCount > 0 {
 		surplus.lines = append(surplus.lines, line("surplus", "pendingPartners",
-			p.words.Of("reports.pendingPartnersEquity")+" ("+strconv.FormatInt(report.PendingPartnersCount, 10)+")", report.PendingPartnersAmount))
+			counted(p.words.Of("reports.pendingPartnersEquity"), report.PendingPartnersCount), report.PendingPartnersAmount))
 	}
 	return append(sections, categories, surplus)
 }

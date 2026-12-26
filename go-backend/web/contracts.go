@@ -44,7 +44,7 @@ func (s contractsShown) stateFilter(p page) filter {
 	states := filter{id: "contracts.filterChoice", label: "common.filter"}
 	for _, state := range contractFilters {
 		states.choices = append(states.choices, filterChoice{id: "contracts.filter." + state.name, name: "filter", value: state.name,
-			word: p.words.Of(state.word) + " · " + strconv.Itoa(s.count(state)), chosen: state.name == s.filter.name})
+			word: parts(p.words.Of(state.word), strconv.Itoa(s.count(state))), chosen: state.name == s.filter.name})
 	}
 	return states
 }

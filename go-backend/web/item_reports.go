@@ -226,9 +226,9 @@ func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 func contractLine(p page, table entries.TableReport) string {
 	remaining := ""
 	if !table.HasNoValue {
-		remaining = p.words.Of("reports.remaining") + ": " + money(table.Remaining)
+		remaining = labelled(p.words.Of("reports.remaining"), money(table.Remaining))
 	}
-	return parts(p.words.Of("reports.contractValue")+": "+valueOf(p, table), p.words.Of("reports.paid")+": "+money(table.Paid), remaining)
+	return parts(labelled(p.words.Of("reports.contractValue"), valueOf(p, table)), labelled(p.words.Of("reports.paid"), money(table.Paid)), remaining)
 }
 
 // valueOf is a contract's value, or that it is open; nothing for a table that is no contract's.
