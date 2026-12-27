@@ -85,7 +85,7 @@ func (r Request) ContractPayment(columns []structure.Column) fixed.Number {
 
 // Counted is the amount r counts in a table asking columns, what the entry keeps and what every total reads: as typed, a payout of «توزيعات
 // الأرباح» too, whose kind takes it out (the owner, 27 Dec 2026), and turned the other way when r sets on the table's one minus column (findings
-// row 517), or «إيداع مبلغ» in a table that pays out (findings row 678).
+// row 517), or «إضافة مبلغ» in a table that pays out (findings row 678).
 func (r Request) Counted(columns []structure.Column, paysOut bool) fixed.Number {
 	if slices.ContainsFunc(columns, func(column structure.Column) bool { return r.setsOn(column, paysOut) }) {
 		return -r.Amount
@@ -94,7 +94,7 @@ func (r Request) Counted(columns []structure.Column, paysOut bool) fixed.Number 
 }
 
 // setsOn says whether r sets column on, turning its amount against its table's way: a toggle ticked, and the movement type at the movement
-// that is not the table's own, «سحب مبلغ», or «إيداع مبلغ» in a table that pays out (findings rows 517 R3, 678); no other column is ever on.
+// that is not the table's own, «سحب مبلغ», or «إضافة مبلغ» in a table that pays out (findings rows 517 R3, 678); no other column is ever on.
 func (r Request) setsOn(column structure.Column, paysOut bool) bool {
 	switch column.Holds {
 	case structure.Movement:
@@ -106,7 +106,7 @@ func (r Request) setsOn(column structure.Column, paysOut bool) bool {
 	}
 }
 
-// against is the movement that turns an amount against its table's way: «سحب مبلغ», and «إيداع مبلغ» in a table that pays out, whose payouts
+// against is the movement that turns an amount against its table's way: «سحب مبلغ», and «إضافة مبلغ» in a table that pays out, whose payouts
 // go out by themselves (findings row 678).
 func against(paysOut bool) structure.MovementType {
 	if paysOut {

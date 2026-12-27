@@ -973,7 +973,7 @@ The ledger: every movement of money, of any kind; the table it is in is its row 
 | kind | INTEGER | not null | FK | `lk_entry_kind.id`: 0 Purchase, 1 ContractorPayment, 2 Revenue, 3 PartnersEquity, 4 Distribution |
 | status | INTEGER | not null | FK | `lk_entry_status.id`: 0 Draft, 1 PendingApproval, 2 Approved, 3 Rejected, 4 Removed |
 | entry_date | TEXT (a date) | not null |  |  |
-| amount | INTEGER (money, in ten-thousandths) | not null |  | As counted: the amount typed, × −1 while the entry sets its table's minus column on (findings row 517), or «إيداع مبلغ» in «توزيعات الأرباح» (findings row 678); a payout is kept as typed, its kind taking it out (the owner, 27 Dec 2026, migration 00103) |
+| amount | INTEGER (money, in ten-thousandths) | not null |  | As counted: the amount typed, × −1 while the entry sets its table's minus column on (findings row 517), or «إضافة مبلغ» in «توزيعات الأرباح» (findings row 678); a payout is kept as typed, its kind taking it out (the owner, 27 Dec 2026, migration 00103) |
 | description | TEXT (at most 2000) | not null |  |  |
 | created_by_user_id | TEXT (UUID) | not null | FK | `users.id` |
 | created_at | TEXT (a UTC moment) | not null |  |  |

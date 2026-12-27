@@ -81,7 +81,7 @@ func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed contracts.NewT
 
 // handOver gives the minus column a table takes in place of the one it drops every entry the dropped one turned, removed ones too, each with its
 // History line, so no total moves (findings row 517): «سحب مبلغ» goes as «مرتجع» is ticked, or the other way, and in a table that pays out
-// «إيداع مبلغ», the payout that came back (findings row 678). A table takes one minus column at most (structure.TableColumns), so a swap is the
+// «إضافة مبلغ», the payout that came back (findings row 678). A table takes one minus column at most (structure.TableColumns), so a swap is the
 // only way a minus changes hands.
 func handOver(c changes.Change, before, after structure.Table, paysOut bool) error {
 	columns, err := structure.ProjectColumnsOf(c.Ctx, c.Q, c.ProjectID)
