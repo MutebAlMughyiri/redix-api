@@ -60,7 +60,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	// Moves an item into a category of its side, or out to stand alone.
 	router.Handle("PUT", project+"/items/{itemId:guid}/category", gate.Changes(access.EditItems, s.moveItem))
 	// Puts an item's tables, contracts included, in the order given: the order of its sheet.
-	router.Handle("POST", project+"/items/{itemId:guid}/tables/reorder", gate.Changes(access.EditItems, s.reorderTables))
+	router.Handle("POST", project+"/items/{itemId:guid}/tables/reorder", gate.Changes(access.EditTables, s.reorderTables))
 	// Lists the project's columns in their one order, each list column with its choices.
 	router.Handle("GET", project+"/columns", reads(s.columns))
 	// Adds a column after the project's last, a list column with its choices.
@@ -220,8 +220,8 @@ func (s Routes) changeItemSide(w http.ResponseWriter, r *http.Request, caller ac
 	}
 }
 
-// reorderTables puts all the item's tables - named and contracts' alike - in the order given, the order of its sheet (AC-46.8):
-// invalidOrder (400) for a list that is not exactly them.
+// reorderTables puts all the item's tables - named and contracts' alike - in the order given, the order of its sheet (AC-46.8), under EditTables
+// as the tables are what move (the owner, 27 Dec 2026, findings row 670): invalidOrder (400) for a list that is not exactly them.
 func (s Routes) reorderTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request reorderRequest
 	if web.Read(w, r, &request) {

@@ -9838,7 +9838,7 @@
     },
     "/projects/{projectId}/items/{itemId}/tables/reorder": {
       "post": {
-        "description": "Puts an item's tables, contracts included, in the order given: the order of its sheet.\n\nAccess: needs the EditItems permission.",
+        "description": "Puts an item's tables, contracts included, in the order given: the order of its sheet.\n\nAccess: needs the EditTables permission.",
         "parameters": [
           {
             "in": "path",

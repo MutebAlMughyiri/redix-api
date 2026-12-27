@@ -24,7 +24,7 @@ templ itemsList(p page, shown structureShown, refusal string) {
 			<button id="items.add" class="primary small" type="button" hx-get="/popup/structure/item/new" hx-target={ popupTarget } { gray(p.refusal(access.AddItems))... }>{ p.words.Of("items.new") }</button>
 		</span>
 	</div>
-	if shown.mayMove(p) {
+	if shown.mayMove(p, access.EditItems) {
 		<p id="items.hint" class="hint">{ p.words.Of("categories.hint") }</p>
 	}
 	if refusal != "" {
@@ -89,19 +89,19 @@ templ categoryLines(p page, shown structureShown, category structure.LineView) {
 		id={ "items.group." + id }
 		data-id={ id }
 		data-reorder={ "/structure/category/" + id + "/reorder" }
-		if shown.mayMove(p) {
+		if shown.mayMove(p, access.EditItems) {
 			draggable="true"
 		}
 	>
 		<tr
 			id={ "items.groupHead." + id }
 			class={ "category", templ.KV("disabled", !category.IsActive) }
-			if shown.mayMove(p) {
+			if shown.mayMove(p, access.EditItems) {
 				tabindex="0"
 			}
 		>
 			<th id={ "items.groupCell." + id } colspan="2">
-				if shown.mayMove(p) {
+				if shown.mayMove(p, access.EditItems) {
 					<span id={ "items.groupHandle." + id } class="handle" title={ p.words.Of("categories.hint") } aria-hidden="true">⋮⋮</span>
 				}
 				<span id={ "items.groupName." + id }>{ category.Name }</span>
@@ -144,7 +144,7 @@ templ itemRow(p page, shown structureShown, item structure.ItemView, standsAlone
 		id={ "items.item." + id }
 		class={ "item", templ.KV("alone", standsAlone), templ.KV("disabled", !item.IsActive) }
 		data-id={ id }
-		if shown.mayMove(p) && !standsAlone {
+		if shown.mayMove(p, access.EditItems) && !standsAlone {
 			draggable="true"
 		}
 		if shown.movesOn(p, item.Side) {
@@ -166,7 +166,7 @@ templ itemRow(p page, shown structureShown, item structure.ItemView, standsAlone
 						class={ "chip", templ.KV("contract", table.Kind == structure.ContractTable) }
 						type="button"
 						data-id={ table.ID.String() }
-						if shown.mayMove(p) {
+						if shown.mayMove(p, access.EditTables) {
 							draggable="true"
 							title={ p.words.Of("categories.tablesHint") }
 							data-move={ "/table/" + id + "/" + table.ID.String() + "/edit" }

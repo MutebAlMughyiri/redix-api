@@ -50,14 +50,15 @@ func (s structureShown) shownLines(side structure.Side) []structure.LineView {
 	return shown
 }
 
-// mayMove says whether the rows move: for whoever edits them (redix-api #208 R3), while the whole list shows, since an order names every row of its list.
-func (s structureShown) mayMove(p page) bool {
-	return p.refusal(access.EditItems) == "" && s.text == ""
+// mayMove says whether the rows move: for whoever holds needs, the permission their order asks (redix-api #208 R3), while the whole list shows, since
+// an order names every row of its list.
+func (s structureShown) mayMove(p page, needs access.Permission) bool {
+	return p.refusal(needs) == "" && s.text == ""
 }
 
 // movesOn says whether side's lines move, as mayMove says, but the partners' equity's: the built-in items keep their places (redix-api #226 G2).
 func (s structureShown) movesOn(p page, side structure.Side) bool {
-	return s.mayMove(p) && side != structure.PartnersEquity
+	return s.mayMove(p, access.EditItems) && side != structure.PartnersEquity
 }
 
 // itemRefusal is why p's caller may not change item as needs allows, "" while they may: a built-in item changes only by its tables (redix-api #226

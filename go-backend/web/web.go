@@ -174,7 +174,7 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("POST /structure/category/{id}/reorder", s.reorderStructure)
 	mux.HandleFunc("GET /popup/table/{item}/{id}", s.shaper(access.SeeStructure, s.tablePopup))
 	mux.HandleFunc("POST /table/{item}/{id}/{action}", s.keepTable)
-	mux.HandleFunc("POST /table/{item}/reorder", s.shaper(access.EditItems, s.reorderTables))
+	mux.HandleFunc("POST /table/{item}/reorder", s.shaper(access.EditTables, s.reorderTables))
 	mux.HandleFunc("GET /details/column/{id}", s.shaper(access.SeeStructure, s.columnDetails))
 	mux.HandleFunc("GET /popup/column/{id}", s.shaper(access.SeeStructure, s.columnPopup))
 	mux.HandleFunc("POST /column/{id}/{action}", s.keepColumn)
