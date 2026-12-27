@@ -105,7 +105,8 @@ What a column of a project holds: the first five and Toggle are values kept unde
 | 0 | Purchase | A purchase from a supplier (FR-08). |
 | 1 | ContractorPayment | A payment to a contractor (FR-12). |
 | 2 | Revenue | Revenue: money that comes in, or, its movement type Minus, goes out (redix-api #211 D7). |
-| 3 | PartnersEquity | Money of the partners in «رأس المال» or «توزيعات الأرباح»: put in, or, its movement type Minus, taken out; never revenue (redix-api #226 R4). |
+| 3 | PartnersEquity | Capital of the partners in «رأس المال»: put in, or, its movement type Minus, taken out; never revenue (redix-api #226 R4). |
+| 4 | Distribution | A payout of «توزيعات الأرباح», kept as typed and taken out of its account, as an expense is; below zero, «مرتجع» ticked, it came back (the owner, 27 Dec 2026, migration 00103). |
 
 ### lk_entry_status
 
@@ -969,10 +970,10 @@ The ledger: every movement of money, of any kind; the table it is in is its row 
 | --- | --- | --- | --- | --- |
 | id | TEXT (UUID) | not null | PK |  |
 | project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| kind | INTEGER | not null | FK | `lk_entry_kind.id`: 0 Purchase, 1 ContractorPayment, 2 Revenue |
+| kind | INTEGER | not null | FK | `lk_entry_kind.id`: 0 Purchase, 1 ContractorPayment, 2 Revenue, 3 PartnersEquity, 4 Distribution |
 | status | INTEGER | not null | FK | `lk_entry_status.id`: 0 Draft, 1 PendingApproval, 2 Approved, 3 Rejected, 4 Removed |
 | entry_date | TEXT (a date) | not null |  |  |
-| amount | INTEGER (money, in ten-thousandths) | not null |  | As counted: the amount typed, × −1 while the entry sets its table's minus column on (findings row 517), and a payout of «توزيعات الأرباح» chosen no «نوع الحركة» × −1 once more, so it is taken out unless «مرتجع» is ticked (findings row 677) |
+| amount | INTEGER (money, in ten-thousandths) | not null |  | As counted: the amount typed, × −1 while the entry sets its table's minus column on (findings row 517), or «إيداع مبلغ» in «توزيعات الأرباح» (findings row 678); a payout is kept as typed, its kind taking it out (the owner, 27 Dec 2026, migration 00103) |
 | description | TEXT (at most 2000) | not null |  |  |
 | created_by_user_id | TEXT (UUID) | not null | FK | `users.id` |
 | created_at | TEXT (a UTC moment) | not null |  |  |

@@ -126,15 +126,16 @@ func partnersOf(lines []structure.Line, approved []store.Entry, known facts, fig
 	return shares
 }
 
-// shareOf is what a partner's table taken, the total of what they took, below zero, shows for capitalTableID (UC-040): the profit is their capital
-// × the net profit ÷ the whole capital, rounded once (D14).
+// shareOf is what a partner's table taken, the total of what they took, a payout above zero and one that came back below, shows for capitalTableID
+// (UC-040): the profit is their capital × the net profit ÷ the whole capital, rounded once (D14), and what remains is what is due less what they took
+// (the owner, 27 Dec 2026).
 func (p partners) shareOf(capitalTableID uuid.UUID, taken fixed.Number) PartnerShare {
 	capital := p.capitalOf[capitalTableID]
 	rate := fixed.ShareOf(p.netProfit, p.capital)
 	profit := rate.Of(capital)
 	due := capital + profit
-	return PartnerShare{Capital: capital, Share: fixed.ShareOf(capital, p.capital), Rate: rate, Profit: profit, Due: due, Remaining: due + taken,
-		IsOverdrawn: due+taken < 0}
+	return PartnerShare{Capital: capital, Share: fixed.ShareOf(capital, p.capital), Rate: rate, Profit: profit, Due: due, Remaining: due - taken,
+		IsOverdrawn: due-taken < 0}
 }
 
 // printedOf is those of columns a table prints, in their order (R1): those that print in the reports, but its amount, the

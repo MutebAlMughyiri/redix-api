@@ -280,7 +280,7 @@ func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.
 	var decisions []store.EntryDecision
 	decidedOf := func(about []store.Entry) error {
 		for _, entry := range about {
-			if (chosenErr != nil || entry.Kind == ledger.Kind(chosen)) && known.tableSeen(caller.Access, c.ProjectID, entry.ID) {
+			if (chosenErr != nil || entry.Kind.Name() == ledger.Kind(chosen).Name()) && known.tableSeen(caller.Access, c.ProjectID, entry.ID) {
 				entryOf[entry.ID] = entry
 			}
 		}

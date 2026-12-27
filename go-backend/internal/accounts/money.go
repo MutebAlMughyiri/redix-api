@@ -55,10 +55,10 @@ func FiguresOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unsee
 		switch {
 		case row.Kind.IsExpense():
 			figures.Expenses += fixed.Number(row.Total)
-		case row.Kind == ledger.PartnersEquity:
-			figures.PartnersEquity += fixed.Number(row.Total)
-		default:
+		case row.Kind == ledger.Revenue:
 			figures.Revenue += fixed.Number(row.Total)
+		default:
+			figures.PartnersEquity += row.Kind.Signed(fixed.Number(row.Total))
 		}
 	}
 	return figures, err

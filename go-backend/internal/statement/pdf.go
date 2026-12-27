@@ -207,7 +207,7 @@ func PdfPage(sheet Sheet) Page {
 			partner := table.Partner
 			page.Blocks = append(page.Blocks, AmountLine(capitalLabel, partner.Capital, true), Line(partnerShareLabel, SharePercent(partner.Share), true),
 				Line(profitRateLabel, SharePercent(partner.Rate), true), AmountLine(profitLabel, partner.Profit, true), AmountLine(dueLabel, partner.Due, true),
-				AmountLine(sheet.RemainingLabel, partner.Due+totals[index], true))
+				AmountLine(sheet.RemainingLabel, partner.Due-totals[index], true))
 		}
 		if percents {
 			page.Blocks = append(page.Blocks, Line(sheet.PercentLabel, SharePercent(table.Share), true))

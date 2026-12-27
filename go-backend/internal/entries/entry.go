@@ -83,18 +83,14 @@ func (r Request) ContractPayment(columns []structure.Column) fixed.Number {
 	return r.Counted(columns, false)
 }
 
-// Counted is the amount r counts in a table asking columns, what the entry keeps and what every total reads: as typed, taken out of its account
-// in a table that pays out, a payout of «توزيعات الأرباح» (findings row 677), and turned the other way when r sets on the table's one minus
-// column (findings row 517).
+// Counted is the amount r counts in a table asking columns, what the entry keeps and what every total reads: as typed, a payout of «توزيعات
+// الأرباح» too, whose kind takes it out (the owner, 27 Dec 2026), and turned the other way when r sets on the table's one minus column (findings
+// row 517), or «إيداع مبلغ» in a table that pays out (findings row 678).
 func (r Request) Counted(columns []structure.Column, paysOut bool) fixed.Number {
-	counted := r.Amount
-	if paysOut {
-		counted = -counted
-	}
 	if slices.ContainsFunc(columns, func(column structure.Column) bool { return r.setsOn(column, paysOut) }) {
-		return -counted
+		return -r.Amount
 	}
-	return counted
+	return r.Amount
 }
 
 // setsOn says whether r sets column on, turning its amount against its table's way: a toggle ticked, and the movement type at the movement

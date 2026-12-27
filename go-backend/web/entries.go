@@ -19,10 +19,10 @@ import (
 )
 
 // entryKinds and entryStatuses are the kinds and statuses the list's filters offer, each by ledger's own name for it, the kinds with their words,
-// as the app's chips name them (redix-app #104); a kind's word is also how an account's history names an entry of it.
+// as the app's chips name them (redix-app #104), a payout by its side's; a kind's word is also how an account's history names an entry of it.
 var (
 	entryKinds = [...]string{ledger.Purchase: "entries.purchases", ledger.ContractorPayment: "entries.contractorPayments", ledger.Revenue: "categories.sideRevenue",
-		ledger.PartnersEquity: "categories.sidePartnersEquity"}
+		ledger.PartnersEquity: "categories.sidePartnersEquity", ledger.Distribution: "categories.sidePartnersEquity"}
 	entryStatuses = []ledger.Status{ledger.PendingApproval, ledger.Approved, ledger.Rejected, ledger.Draft}
 )
 
@@ -79,10 +79,10 @@ func (s site) entriesCount(w http.ResponseWriter, r *http.Request, p page) {
 	draw(w, r, http.StatusOK, entriesCountLine(p, counted))
 }
 
-// kindFilter is Entries' kind filter as the approved design draws it (redix-api #183): the kinds, each chosen when query holds it.
+// kindFilter is Entries' kind filter as the approved design draws it (redix-api #183): the kinds by their names, each chosen when query holds it.
 func kindFilter(p page, query url.Values) filter {
 	kinds := filter{id: "entries.kindChoice", label: "entries.kind", several: true}
-	for kind, word := range entryKinds {
+	for kind, word := range entryKinds[:ledger.Distribution] {
 		name := ledger.Kind(kind).Name()
 		kinds.choices = append(kinds.choices, filterChoice{id: "entries.kind." + name, name: "kinds", value: name, word: p.words.Of(word),
 			chosen: slices.Contains(query["kinds"], name)})

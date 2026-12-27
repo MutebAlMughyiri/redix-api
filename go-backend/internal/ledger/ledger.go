@@ -11,7 +11,8 @@ import (
 )
 
 // Kind is what an entry is (EntryKind): an expense, a purchase or a contractor payment; revenue; or the partners' own money, capital paid in or a
-// distribution taken out as «سحب مبلغ», which is never revenue (redix-api #226 R4).
+// payout of «توزيعات الأرباح» taken out, which is never revenue (redix-api #226 R4). Like an expense, a payout is kept as typed and its kind takes it
+// out: below zero only when it came back, «مرتجع» (the owner, 27 Dec 2026).
 type Kind int64
 
 // The kinds, in the order the database keeps them.
@@ -20,6 +21,7 @@ const (
 	ContractorPayment
 	Revenue
 	PartnersEquity
+	Distribution
 )
 
 // kinds is what each kind does: the role its own file takes and the sign it moves its account's money by.
@@ -28,10 +30,11 @@ var kinds = [...]struct{ fileRole, sign int64 }{
 	ContractorPayment: {fileRole: 1, sign: -1},
 	Revenue:           {fileRole: 2, sign: 1},
 	PartnersEquity:    {fileRole: 2, sign: 1},
+	Distribution:      {fileRole: 2, sign: -1},
 }
 
-// Kinds names the kinds as the API writes and reads them.
-var Kinds = web.Enum{"purchase", "contractorPayment", "revenue", "partnersEquity"}
+// Kinds names the kinds as the API writes and reads them: a payout by its side, the partners' equity, as the app knows it.
+var Kinds = web.Enum{"purchase", "contractorPayment", "revenue", "partnersEquity", "partnersEquity"}
 
 // Name is the kind's name, as the API writes it and the web's words key it.
 func (k Kind) Name() string { return Kinds[k] }
@@ -43,10 +46,10 @@ func (k Kind) MarshalJSON() ([]byte, error) { return Kinds.Write(int64(k)) }
 func (k Kind) FileRole() int64 { return kinds[k].fileRole }
 
 // IsExpense says whether an entry of the kind is an expense: a purchase or a contractor payment, neither revenue nor the partners' (BR-07).
-func (k Kind) IsExpense() bool { return kinds[k].sign < 0 }
+func (k Kind) IsExpense() bool { return k == Purchase || k == ContractorPayment }
 
-// Signed is amount as an entry of the kind moves its account: revenue brings money in, the rest take it out, and an amount below zero the other
-// way (BR-10, redix-api #193 R36).
+// Signed is amount as an entry of the kind moves its account: revenue and capital bring money in, an expense and a payout take it out, and an
+// amount below zero the other way (BR-10, redix-api #193 R36).
 func (k Kind) Signed(amount fixed.Number) fixed.Number { return amount * fixed.Number(kinds[k].sign) }
 
 // Status is where an entry stands.

@@ -22,6 +22,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/google/uuid"
 )
@@ -85,10 +86,10 @@ func inReadingOrder(report Snapshot) []entries.ItemReport {
 	return ordered
 }
 
-// fillSummary fills الخلاصة in the statement's layout. Each side lists its lines in order (AC-46.7). A category is one line, the sheets
-// in it not listed (redix-api #193 R25). Under the revenue, before the surplus, the partners' equity: «رأس المال», the net profit - the revenue less
-// the expenses - and «توزيعات الأرباح», which make the surplus; a report issued before them makes it of the revenue and the expenses (redix-api #226
-// D7, G9).
+// fillSummary fills الخلاصة in the statement's layout. Each side lists its lines in order (AC-46.7). A category is one line, the sheets in it not
+// listed (redix-api #193 R25). Under the revenue, before the surplus, the partners' equity: «رأس المال», the net profit - the revenue less the
+// expenses - and «توزيعات الأرباح», the capital and the net profit less the distributions making the surplus (the owner, 27 Dec 2026); a report
+// issued before them makes it of the revenue and the expenses (redix-api #226 D7, G9).
 func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UUID]statement.Placed, words reportWords, zone string) {
 	title := sheet.Range(1, 1, 1, 5).Merge()
 	title.First().Set(report.ProjectName)
@@ -129,18 +130,18 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	if report.HoldsPartners() {
 		row = revenue + 2
 		labeled(sheet, row, revenueSide, "حقوق الشركاء").AsTotal()
-		var lines []string
+		terms := ""
 		for at, category := range report.PartnersCategories {
 			row++
 			categoryLine(sheet, row, revenueSide, category, sheets)
-			lines = append(lines, fmt.Sprintf("B%d", row))
+			terms += partnersTerm(category, row)
 			if at == 0 {
 				row++
 				figured(sheet, row, revenueSide, "صافي الربح", netProfit).AsBody()
-				lines = append(lines, fmt.Sprintf("B%d", row))
+				terms += fmt.Sprintf("+B%d", row)
 			}
 		}
-		surplus, surplusFormula = row+1, strings.Join(lines, "+")
+		surplus, surplusFormula = row+1, strings.TrimPrefix(terms, "+")
 	}
 	figured(sheet, surplus, revenueSide, "الفائض\n( المبلغ المفروض بالحساب)", surplusFormula).AsTotal().Wrap()
 	row = top + 1
@@ -169,6 +170,15 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	}
 	sheet.Cell(6, 6).Formula = fmt.Sprintf("ROUND(F4,2)=ROUND(B%d,2)", surplus)
 	sheet.Cell(7, 6).MoneyFormula(fmt.Sprintf("F4-B%d", surplus)).Align("center")
+}
+
+// partnersTerm is a line of the partners' equity at row as the surplus takes it: «توزيعات الأرباح» taken off, any other added (the owner, 27 Dec
+// 2026).
+func partnersTerm(category CategoryTotal, row int) string {
+	if slices.ContainsFunc(category.Items, func(item ItemTotal) bool { return item.BuiltIn == structure.Distributions }) {
+		return fmt.Sprintf("-B%d", row)
+	}
+	return fmt.Sprintf("+B%d", row)
 }
 
 // categoryLine is category's line in column, what its sheets come to and its name opening the first of them (R25, D27).

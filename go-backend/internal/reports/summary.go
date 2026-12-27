@@ -94,12 +94,12 @@ func WaitingOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unsee
 		case row.Kind.IsExpense():
 			waiting.ExpensesCount += row.Entries
 			waiting.ExpensesAmount += amount
-		case row.Kind == ledger.PartnersEquity:
-			waiting.PartnersCount += row.Entries
-			waiting.PartnersAmount += amount
-		default:
+		case row.Kind == ledger.Revenue:
 			waiting.RevenueCount += row.Entries
 			waiting.RevenueAmount += amount
+		default:
+			waiting.PartnersCount += row.Entries
+			waiting.PartnersAmount += row.Kind.Signed(amount)
 		}
 	}
 	return waiting, err

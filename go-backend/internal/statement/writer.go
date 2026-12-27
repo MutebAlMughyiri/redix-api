@@ -207,14 +207,15 @@ func (b *Book) table(sheet *Worksheet, row *int, last int, table Table) (string,
 }
 
 // partnerLines writes partner's lines under their table's الاجمالي, total, from row, and answers the row after them (redix-api #226 G7): every
-// figure the server's, but what remains, under remainingLabel, what is due and the total added, so it follows a row typed into the sheet.
+// figure the server's, but what remains, under remainingLabel, what is due less the total they took (the owner, 27 Dec 2026), so it follows a row
+// typed into the sheet.
 func partnerLines(sheet *Worksheet, row, last int, partner Partner, total, remainingLabel string) int {
 	line(sheet, row, last, capitalLabel).Money(partner.Capital.Float())
 	line(sheet, row+1, last, partnerShareLabel).Share(partner.Share)
 	line(sheet, row+2, last, profitRateLabel).Share(partner.Rate)
 	line(sheet, row+3, last, profitLabel).Money(partner.Profit.Float())
 	due := line(sheet, row+4, last, dueLabel).Money(partner.Due.Float()).Address()
-	line(sheet, row+5, last, remainingLabel).MoneyFormula(due + "+" + total)
+	line(sheet, row+5, last, remainingLabel).MoneyFormula(due + "-" + total)
 	return row + 6
 }
 

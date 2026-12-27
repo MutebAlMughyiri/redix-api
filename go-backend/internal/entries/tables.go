@@ -22,16 +22,20 @@ type table struct {
 	columns []structure.Column
 }
 
-// entryKind is the kind an entry of the table is: a payment in a contract, and in a named table the kind its item's side gives (redix-api #226 D0).
+// entryKind is the kind an entry of the table is: a payment in a contract, a payout in «توزيعات الأرباح», and in any other named table the kind
+// its item's side gives (redix-api #226 D0).
 func (t table) entryKind() ledger.Kind {
 	if t.Kind == structure.ContractTable {
 		return ledger.ContractorPayment
 	}
+	if paysOut(t.item) {
+		return ledger.Distribution
+	}
 	return [...]ledger.Kind{structure.Expenses: ledger.Purchase, structure.Revenue: ledger.Revenue, structure.PartnersEquity: ledger.PartnersEquity}[t.item.Side]
 }
 
-// paysOut says whether an entry of item is taken out of its account by itself: a payout of «توزيعات الأرباح», unless its minus column says it came
-// back (the owner, 27 Dec 2026, findings row 677).
+// paysOut says whether an entry of item is a payout of «توزيعات الأرباح», which its kind takes out of its account (ledger.Distribution) unless it
+// came back (the owner, 27 Dec 2026, findings rows 677, 678).
 func paysOut(item structure.Item) bool {
 	return structure.BuiltIn(item.BuiltIn) == structure.Distributions
 }
