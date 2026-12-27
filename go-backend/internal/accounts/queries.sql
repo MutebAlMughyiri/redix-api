@@ -48,11 +48,12 @@ SELECT moved.account_id, CAST(SUM(moved.amount) AS INTEGER) AS total FROM (
 
 -- name: AccountsUsed :many
 -- The project's accounts that something names, which then stay: an entry in any status, an actual-balances check, or a transfer either way (R15).
-SELECT entry_accounts.account_id FROM entry_accounts JOIN entries ON entries.id = entry_accounts.entry_id WHERE entries.project_id = sqlc.arg(project_id)
-UNION SELECT reconciliation_balances.account_id FROM reconciliation_balances
-    JOIN reconciliations ON reconciliations.id = reconciliation_balances.reconciliation_id WHERE reconciliations.project_id = sqlc.arg(project_id)
-UNION SELECT transfers.from_account_id FROM transfers WHERE transfers.project_id = sqlc.arg(project_id)
-UNION SELECT transfers.to_account_id FROM transfers WHERE transfers.project_id = sqlc.arg(project_id);
+-- Each account is asked of the indexes on its id, so the reading does not grow with the project's entries (findings row 671).
+SELECT accounts.id FROM accounts WHERE accounts.project_id = sqlc.arg(project_id) AND (
+    EXISTS (SELECT 1 FROM entry_accounts WHERE entry_accounts.account_id = accounts.id)
+    OR EXISTS (SELECT 1 FROM reconciliation_balances WHERE reconciliation_balances.account_id = accounts.id)
+    OR EXISTS (SELECT 1 FROM transfers WHERE transfers.from_account_id = accounts.id)
+    OR EXISTS (SELECT 1 FROM transfers WHERE transfers.to_account_id = accounts.id));
 
 -- name: ApprovedTotalsByKind :many
 -- What the approved entries came to by kind, but those of the tables in unseen (#106).
