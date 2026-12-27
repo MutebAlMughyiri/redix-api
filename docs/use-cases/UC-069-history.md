@@ -30,21 +30,20 @@ A request often writes several History lines: an expense its entry, its details 
 | Attachments | `file` | `entries` | Always: a file shows through what it is attached to | - |
 | Accounts, Transfers, Reconciliations, PaymentMethods | `account`, `transfer`, `reconciliation`, `paymentMethod` | `accounts` | - | Everyone holding the permission |
 | AccountCustodians | `custody` العهدة | `accounts` | Accounts | Everyone holding the permission |
-| Partners, lines from before 3 Dec 2026 | `table` الجدول | `structure` | - | Whoever sees that table (redix-api #193 D33): a partner is a table of «رأس المال» since |
 | Suppliers, Contracts | `supplier`, `contract` | `suppliers` | - | Everyone holding the permission |
 | SupplierDefaultItems, old lines only: the usual item went on 5 Dec 2026 (findings row 446) | `supplier`, always `changed` | `suppliers` | Suppliers | Everyone holding the permission |
 | ContractAttachments | `contractDocument` | `suppliers` | Contracts | Everyone holding the permission |
 | Categories | `category` | `structure` | Projects | Everyone holding the permission |
-| ColumnSets, Lists, old lines only: the project's columns a table ticks replaced them on 6 Dec 2026 (redix-api #196) | `columnSet`, `list` | `structure` | a set's and a list's | Everyone holding the permission |
 | Items | `item` | `structure` | Projects | Everyone holding the permission |
 | ItemTables | `table` الجدول | `structure` | Items | Whoever sees the table (BR-31) |
-| SetColumns, ListChoices, old lines only (redix-api #196) | `column`, `listChoice` | `structure` | ColumnSets, Lists | Everyone holding the permission |
 | ProjectColumns, ColumnChoices | `column`, `columnChoice` خيار العمود | `structure` | Projects, ProjectColumns | Everyone holding the permission |
 | Projects, Units, ProjectTimeZones, Documents | `project`, `unit`, `timeZone`, `document` | `project` | - | Everyone holding the permission |
 | PeriodicReports | `periodicReport`, created as `issued` | `project` | - | `SeeReports` |
 | ProjectPermissions | `permission` الصلاحية | `people` | Projects | `SeeUsers` |
 | InactiveMembers, ProjectRoleNames, UntickedTables, and ChosenPartners' lines from before 24 Nov 2026 | `person`, `roleName`, `tableSight` | `people` | ProjectPermissions | `SeeUsers` |
 | Users | - | - | Never in a project's history: «سجلي» reads them | The person whose login it is |
+
+The lines of Partners, removed on 3 Dec 2026, and of the column sets and lists with their columns and choices, which the project's columns replaced on 6 Dec 2026, were deleted on 27 Dec 2026 with the three words only they used, so Project History no longer reads them (migration 00097, findings row 609).
 
 An entry's Create is said as `drafted`; every other action as `actionOf` says it: `created`, `changed`, `deleted`, `disabled`, `enabled`, `sent`, `approved` (an entry's, a project's, and an old reversal's), `rejected`, `restored`, `registered`, `closed`, `attached`, `given`, `taken`, and a project's `archived` and `retrieved`, the archive's moment under `about` (UC-073).
 

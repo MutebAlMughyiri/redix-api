@@ -57,8 +57,7 @@ func (s sight) entry(record values) bool {
 	return record.id("CreatedByUserId") == s.caller.UserID
 }
 
-// table: a table's lines for whoever sees it, and a partner's, kept of when it was no table yet, for whoever sees the table it became under its id
-// (BR-31, #184, redix-api #193 R39, D33).
+// table: a table's lines for whoever sees it (BR-31, #184).
 func (s sight) table(record values) bool {
 	return s.caller.Access.Sees(s.projectID, record.id("Id"))
 }

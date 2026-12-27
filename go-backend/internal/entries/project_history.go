@@ -39,7 +39,7 @@ var actions = web.Enum{"created", "changed", "deleted", "disabled", "enabled", "
 
 // What a line of the project history says it was done to (D5).
 var thingNames = web.Enum{"entry", "file", "account", "custody", "transfer", "reconciliation", "paymentMethod", "supplier",
-	"contract", "contractDocument", "category", "item", "table", "column", "columnSet", "list", "listChoice", "columnChoice", "project", "projectLocation", "unit", "timeZone", "document",
+	"contract", "contractDocument", "category", "item", "table", "column", "columnChoice", "project", "projectLocation", "unit", "timeZone", "document",
 	"periodicReport", "permission", "person", "roleName", "permissionRequest", "tableSight", "joinRequest"}
 
 // What a line of one's own history says happened to one's login (R6).
@@ -83,17 +83,12 @@ var things = map[string]thing{
 	"Transfers":           {name: "transfer", area: "accounts", seen: sight.everyone, describe: transfer},
 	"Reconciliations":     {name: "reconciliation", area: "accounts", seen: sight.everyone, describe: nothing},
 	"PaymentMethods":      {name: "paymentMethod", area: "accounts", seen: sight.everyone, describe: nameIn("Name")},
-	"Partners":            {name: "table", area: "structure", seen: sight.table, describe: nameIn("Name")},
 	"Suppliers":           {name: "supplier", area: "suppliers", seen: sight.everyone, describe: nameIn("Name")},
 	"Contracts":           {name: "contract", area: "suppliers", seen: sight.everyone, describe: contract},
 	"ContractAttachments": {name: "contractDocument", area: "suppliers", owners: []string{"Contracts"}, seen: sight.everyone, describe: contractDocument},
 	"Categories":          {name: "category", area: "structure", seen: sight.everyone, describe: nameIn("Name")},
 	"Items":               {name: "item", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: item},
 	"ItemTables":          {name: "table", area: "structure", owners: []string{"Items"}, seen: sight.table, describe: itemTable},
-	"ColumnSets":          {name: "columnSet", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
-	"SetColumns":          {name: "column", area: "structure", owners: []string{"ColumnSets"}, seen: sight.everyone, describe: partOf("ColumnSets", "SetId")},
-	"Lists":               {name: "list", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
-	"ListChoices":         {name: "listChoice", area: "structure", owners: []string{"Lists"}, seen: sight.everyone, describe: partOf("Lists", "ListId")},
 	"ProjectColumns":      {name: "column", area: "structure", owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
 	"ColumnChoices": {name: "columnChoice", area: "structure", owners: []string{"ProjectColumns"}, seen: sight.everyone,
 		describe: partOf("ProjectColumns", "ColumnId")},
@@ -492,9 +487,8 @@ func restOfRequest(c changes.Change, row store.History, newer bool) ([]store.His
 }
 
 // namedTables are the tables a line's description can name a record of by an id its values keep: an entry, a supplier, an attachment, an account,
-// a partner, an item, a contract, a table, a column set, a list or a column (the describe functions above).
-var namedTables = []string{"Entries", "Suppliers", "Attachments", "Accounts", "Partners", "Items", "Contracts", "ItemTables", "ColumnSets",
-	"Lists", "ProjectColumns"}
+// an item, a contract, a table or a column (the describe functions above).
+var namedTables = []string{"Entries", "Suppliers", "Attachments", "Accounts", "Items", "Contracts", "ItemTables", "ProjectColumns"}
 
 // knownAbout is what History knows of rows' records and of the records their values name, two steps on (a contract's document names its contract, a
 // contract its supplier): every line of each, read through the index on table and record, where every line of the project was read (#87). A
