@@ -96,16 +96,6 @@ type Document struct {
 	UploadedAt       moment.Moment
 }
 
-type EmailCode struct {
-	ID        uuid.UUID
-	Address   string
-	CodeHash  string
-	AskedAt   moment.Moment
-	ExpiresAt moment.Moment
-	Tries     int64
-	UsedAt    moment.Moment
-}
-
 type Entry struct {
 	ID              uuid.UUID
 	ProjectID       uuid.UUID
@@ -278,6 +268,16 @@ type ReconciliationBalance struct {
 	ReconciliationID uuid.UUID
 	AccountID        uuid.UUID
 	ActualBalance    fixed.Number
+}
+
+type SentCode struct {
+	ID        uuid.UUID
+	Address   string
+	CodeHash  string
+	AskedAt   moment.Moment
+	ExpiresAt moment.Moment
+	Tries     int64
+	UsedAt    moment.Moment
 }
 
 type Supplier struct {

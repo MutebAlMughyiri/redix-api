@@ -61,12 +61,12 @@ func NewCodes(database db.DB, clock clock.Clock, sender email.Sender, mails emai
 	return Codes{database: database, clock: clock, sender: sender, mails: mails, telegram: telegram, log: log}
 }
 
-// MapCodes routes POST /auth/email-code, open with no session; and POST /me/email and /me/email/confirm, for a signed-in person.
+// MapCodes routes POST /auth/sign-in-code, open with no session; and POST /me/email and /me/email/confirm, for a signed-in person.
 func MapCodes(router *web.Router, gate *access.Gate, c Codes) {
 	// Sends a sign-in code to the account the login names, in the asker's language: by Telegram to a mobile linked there where the instance has
 	// its bot, otherwise by email (redix-api #215). It answers 202 whatever the login, so the answer never says
 	// whether an account holds it.
-	router.Handle("POST", "/auth/email-code", c.askToSignIn)
+	router.Handle("POST", "/auth/sign-in-code", c.askToSignIn)
 	// Sends a code to the new email address, in the language asked; the email changes only once the code confirms it.
 	router.Handle("POST", "/me/email", gate.SignedIn(c.askToConfirm))
 	// Makes the new email the caller's own with the code sent to it, unless another account took it meanwhile.
@@ -95,7 +95,7 @@ func (c Codes) TelegramLink() string {
 	return c.telegram.Link()
 }
 
-// askRequest is the body POST /auth/email-code (UC-002) reads: the email or mobile typed.
+// askRequest is the body POST /auth/sign-in-code (UC-002) reads: the email or mobile typed.
 type askRequest struct {
 	Login string `json:"login"`
 }
@@ -282,13 +282,13 @@ func makeCode(ctx context.Context, q *store.Queries, address string, askedAt mom
 // check is the latest code sent to address when typed is it, unexpired and with a try left, or codeWrong (400); each check counts a try, right or
 // wrong (redix-api #190 R6). Whether it was used is spend's alone to say, at the moment it spends it. A database that fails is its error, never a
 // wrong code.
-func (c Codes) check(ctx context.Context, address, typed string, now moment.Moment) (store.EmailCode, error) {
+func (c Codes) check(ctx context.Context, address, typed string, now moment.Moment) (store.SentCode, error) {
 	last, err := c.database.Queries().LastCode(ctx, address)
 	if err != nil {
-		return store.EmailCode{}, err
+		return store.SentCode{}, err
 	}
 	if len(last) == 0 || !last[0].ExpiresAt.After(now.Time) {
-		return store.EmailCode{}, changes.Refuse(http.StatusBadRequest, codeWrong)
+		return store.SentCode{}, changes.Refuse(http.StatusBadRequest, codeWrong)
 	}
 	var counted int64
 	err = c.database.InTx(ctx, func(q *store.Queries) error {
@@ -297,18 +297,18 @@ func (c Codes) check(ctx context.Context, address, typed string, now moment.Mome
 		return err
 	})
 	if err != nil {
-		return store.EmailCode{}, err
+		return store.SentCode{}, err
 	}
 	right := subtle.ConstantTimeCompare([]byte(last[0].CodeHash), []byte(hashOf(last[0].ID.String()+strings.TrimSpace(typed)))) == 1
 	if counted == 0 || !right {
-		return store.EmailCode{}, changes.Refuse(http.StatusBadRequest, codeWrong)
+		return store.SentCode{}, changes.Refuse(http.StatusBadRequest, codeWrong)
 	}
 	return last[0], nil
 }
 
 // spend marks code used at now, or refuses codeWrong when it was spent already, by an earlier request or one carrying it at the same moment, so a
 // code opens once however many requests carry it (findings row 426): the one place a used code is refused.
-func spend(ctx context.Context, q *store.Queries, code store.EmailCode, now moment.Moment) error {
+func spend(ctx context.Context, q *store.Queries, code store.SentCode, now moment.Moment) error {
 	spent, err := q.SpendCode(ctx, store.SpendCodeParams{ID: code.ID, UsedAt: now, Unused: moment.Never})
 	if err == nil && spent == 0 {
 		return changes.Refuse(http.StatusBadRequest, codeWrong)

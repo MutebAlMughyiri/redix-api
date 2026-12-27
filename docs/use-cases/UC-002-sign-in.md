@@ -10,8 +10,8 @@
 
 | Endpoint | Purpose | Answers |
 | --- | --- | --- |
-| `POST /auth/email-code` | `{ login }`: an email, or a mobile an account holds; sends a code of four digits to the account's email, or to the email typed, or a mobile's to its Telegram where the instance has its bot (#215), in the language of `Accept-Language`, once the answer has left, every time it is asked (R6, R16) | `202` whoever the login names; `400` `invalidLogin` |
-| `POST /auth/email-code/finish` | `{ login, install, code }`: opens a session on a new device, for the account holding the address the code went to, made now for an email none holds (R19) | `200` a session; `400` `codeWrong` |
+| `POST /auth/sign-in-code` | `{ login }`: an email, or a mobile an account holds; sends a code of four digits to the account's email, or to the email typed, or a mobile's to its Telegram where the instance has its bot (#215), in the language of `Accept-Language`, once the answer has left, every time it is asked (R6, R16) | `202` whoever the login names; `400` `invalidLogin` |
+| `POST /auth/sign-in-code/finish` | `{ login, install, code }`: opens a session on a new device, for the account holding the address the code went to, made now for an email none holds (R19) | `200` a session; `400` `codeWrong` |
 | `GET /auth/google/start` | `?app=&challenge=&language=`, opened by the app in the phone's browser: the app's id, the S256 challenge of a verifier only the app holds, and its language; on to Google's page (redix-api #188) | `303` to Google; `400` for an app that is not REDIX or no S256 challenge; `404` where the instance offers no Google sign-in |
 | `GET /auth/google/callback` | Google's return for the app: a page that sends the browser on to the app's own link, `<app id>:/google-signed-in?code=`, or with no code when the sign-in did not finish | `200` the page |
 | `POST /auth/google/finish` | `{ code, verifier, install }`: trades the code the page handed the app for a session on a new device (redix-api #188 R8) | `200` a session; `401` `googleFailed` |
@@ -33,7 +33,7 @@ All are open without a session. A session is a JWT access token valid 15 minutes
 | --- | --- |
 | `users` | The person's email (unique), mobile (unique when there is one) and name |
 | `devices` | One row per sign-in: the user, the SHA-256 of its refresh token (unique), when it expires, revoked, last seen, the install it was made on |
-| `email_codes` | Each code asked for in the last day: the address it went to, the code's hash, when it was asked, when it stops working, its tries, when it was spent |
+| `sent_codes` | Each code asked for in the last day: the address it went to, the code's hash, when it was asked, when it stops working, its tries, when it was spent |
 | `google_codes` | The code Google's return handed the app, its hash bound to the app's PKCE challenge, the email Google proved, and when it stops working; gone as it is traded (redix-api #188 R8) |
 
 ## Sending and typing a code

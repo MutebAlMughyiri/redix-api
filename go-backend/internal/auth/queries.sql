@@ -45,10 +45,10 @@ UPDATE users SET language = sqlc.arg(language) WHERE id = sqlc.arg(id);
 
 -- name: CountTry :execrows
 -- Counts one try of a code, only while it has tries left, so two tries at once never both count as the last.
-UPDATE email_codes SET tries = tries + 1 WHERE id = sqlc.arg(id) AND tries < sqlc.arg(tries_allowed);
+UPDATE sent_codes SET tries = tries + 1 WHERE id = sqlc.arg(id) AND tries < sqlc.arg(tries_allowed);
 
 -- name: SpendCode :execrows
-UPDATE email_codes SET used_at = sqlc.arg(used_at) WHERE id = sqlc.arg(id) AND used_at = sqlc.arg(unused);
+UPDATE sent_codes SET used_at = sqlc.arg(used_at) WHERE id = sqlc.arg(id) AND used_at = sqlc.arg(unused);
 
 -- name: AddUser :exec
 INSERT INTO users (id, display_name, mobile, created_at, email, telegram_chat) VALUES (?, ?, ?, ?, ?, ?);
@@ -80,15 +80,15 @@ SELECT EXISTS (SELECT 1 FROM users WHERE email = sqlc.arg(email) AND id <> sqlc.
 SELECT EXISTS (SELECT 1 FROM users WHERE mobile = sqlc.arg(mobile) AND mobile <> '' AND id <> sqlc.arg(user_id)) AS taken;
 
 -- name: AddCode :exec
-INSERT INTO email_codes (id, address, code_hash, asked_at, expires_at, tries, used_at) VALUES (?, ?, ?, ?, ?, 0, ?);
+INSERT INTO sent_codes (id, address, code_hash, asked_at, expires_at, tries, used_at) VALUES (?, ?, ?, ?, ?, 0, ?);
 
 -- name: LastCode :many
 -- The latest code of an address, the only one that may still be typed (redix-api #190 R6).
-SELECT * FROM email_codes WHERE address = sqlc.arg(address) ORDER BY id DESC LIMIT 1;
+SELECT * FROM sent_codes WHERE address = sqlc.arg(address) ORDER BY id DESC LIMIT 1;
 
 -- name: DeleteCodesBefore :exec
 -- The codes asked before a moment, long expired.
-DELETE FROM email_codes WHERE asked_at < sqlc.arg(before_at);
+DELETE FROM sent_codes WHERE asked_at < sqlc.arg(before_at);
 
 -- name: AddGoogleCode :exec
 INSERT INTO google_codes (code_hash, address, expires_at) VALUES (?, ?, ?);

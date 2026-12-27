@@ -198,7 +198,7 @@ func (q *Queries) AddAttachment(ctx context.Context, arg AddAttachmentParams) er
 }
 
 const addCode = `-- name: AddCode :exec
-INSERT INTO email_codes (id, address, code_hash, asked_at, expires_at, tries, used_at) VALUES (?, ?, ?, ?, ?, 0, ?)
+INSERT INTO sent_codes (id, address, code_hash, asked_at, expires_at, tries, used_at) VALUES (?, ?, ?, ?, ?, 0, ?)
 `
 
 type AddCodeParams struct {
@@ -1581,7 +1581,7 @@ func (q *Queries) ContractsOf(ctx context.Context, projectID uuid.UUID) ([]Contr
 }
 
 const countTry = `-- name: CountTry :execrows
-UPDATE email_codes SET tries = tries + 1 WHERE id = ?1 AND tries < ?2
+UPDATE sent_codes SET tries = tries + 1 WHERE id = ?1 AND tries < ?2
 `
 
 type CountTryParams struct {
@@ -1726,7 +1726,7 @@ func (q *Queries) DefaultProjectOf(ctx context.Context, userID uuid.UUID) ([]uui
 }
 
 const deleteCodesBefore = `-- name: DeleteCodesBefore :exec
-DELETE FROM email_codes WHERE asked_at < ?1
+DELETE FROM sent_codes WHERE asked_at < ?1
 `
 
 // The codes asked before a moment, long expired.
@@ -3267,19 +3267,19 @@ func (q *Queries) KeepPushToken(ctx context.Context, arg KeepPushTokenParams) er
 }
 
 const lastCode = `-- name: LastCode :many
-SELECT id, address, code_hash, asked_at, expires_at, tries, used_at FROM email_codes WHERE address = ?1 ORDER BY id DESC LIMIT 1
+SELECT id, address, code_hash, asked_at, expires_at, tries, used_at FROM sent_codes WHERE address = ?1 ORDER BY id DESC LIMIT 1
 `
 
 // The latest code of an address, the only one that may still be typed (redix-api #190 R6).
-func (q *Queries) LastCode(ctx context.Context, address string) ([]EmailCode, error) {
+func (q *Queries) LastCode(ctx context.Context, address string) ([]SentCode, error) {
 	rows, err := q.query(ctx, q.lastCodeStmt, lastCode, address)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []EmailCode
+	var items []SentCode
 	for rows.Next() {
-		var i EmailCode
+		var i SentCode
 		if err := rows.Scan(
 			&i.ID,
 			&i.Address,
@@ -5496,7 +5496,7 @@ func (q *Queries) SetUnitName(ctx context.Context, arg SetUnitNameParams) error 
 }
 
 const spendCode = `-- name: SpendCode :execrows
-UPDATE email_codes SET used_at = ?1 WHERE id = ?2 AND used_at = ?3
+UPDATE sent_codes SET used_at = ?1 WHERE id = ?2 AND used_at = ?3
 `
 
 type SpendCodeParams struct {

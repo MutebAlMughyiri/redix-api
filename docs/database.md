@@ -29,7 +29,7 @@ One SQLite file holds every project (N9), each kept apart by its id and its peop
 | Side | Tables |
 | --- | --- |
 | A project's, in its archive (39) | account_custodians, accounts, attachments, categories, column_choices, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, history, inactive_members, item_categories, item_tables, items, join_requests, notification_entries, notifications, payment_method_accounts, payment_methods, periodic_reports, permission_requests, project_columns, project_permissions, project_role_names, project_time_zones, projects, reconciliation_balances, reconciliations, suppliers, table_columns, transfers, units, unticked_tables |
-| Shared (13, and the lookups) | config_values, devices, email_choices, email_codes, google_codes, goose_db_version, push_tokens, sqlite_sequence, system_permissions, translation_keys, translations, user_default_projects, users |
+| Shared (13, and the lookups) | config_values, devices, email_choices, google_codes, goose_db_version, push_tokens, sent_codes, sqlite_sequence, system_permissions, translation_keys, translations, user_default_projects, users |
 
 ## Lookup tables
 
@@ -455,9 +455,10 @@ A person's choice for a kind of notification, kept only where it differs from th
 
 Unique: the key only.
 
-### email_codes
+### sent_codes
 
-The codes sent by email in the last day, each kept as its hash (redix-api #190): an address's latest works once, for 2 minutes and 5 tries. Every ask makes one, however many came before (the owner, 11 Dec 2026).
+The codes sent in the last day, each kept as its hash (redix-api #190): a sign-in code by email or by Telegram (#215), and the code that confirms a new
+email. Named email_codes until migration 00099 (the owner, 27 Dec 2026, findings row 629). an address's latest works once, for 2 minutes and 5 tries. Every ask makes one, however many came before (the owner, 11 Dec 2026).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |

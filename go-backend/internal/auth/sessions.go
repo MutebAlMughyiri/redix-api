@@ -27,8 +27,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Sessions opens, renews and ends sessions for both doors, the app's API and the web's pages (redix-api #161 S1): sign-in by an emailed code
-// (UC-002, redix-api #190), renewal with a device's refresh token, sign-out (UC-062), and a phone that uses biometrics (UC-011).
+// Sessions opens, renews and ends sessions for both doors, the app's API and the web's pages (redix-api #161 S1): sign-in by a code sent by email
+// or Telegram (UC-002, redix-api #190), renewal with a device's refresh token, sign-out (UC-062), and a phone that uses biometrics (UC-011).
 type Sessions struct {
 	database db.DB
 	tokens   credentials.Tokens
@@ -53,11 +53,11 @@ type Opened struct {
 	RefreshToken string
 }
 
-// MapSessions routes POST /auth/email-code/finish and /auth/refresh, open without a session; and /auth/sign-out and /auth/biometrics, for a
+// MapSessions routes POST /auth/sign-in-code/finish and /auth/refresh, open without a session; and /auth/sign-out and /auth/biometrics, for a
 // signed-in person.
 func MapSessions(router *web.Router, gate *access.Gate, s Sessions) {
-	// Signs in with the emailed code, and answers the session: its tokens, the caller's permissions and their default project.
-	router.Handle("POST", "/auth/email-code/finish", s.signIn)
+	// Signs in with the code sent, by email or Telegram, and answers the session: its tokens, the caller's permissions and their default project.
+	router.Handle("POST", "/auth/sign-in-code/finish", s.signIn)
 	// Renews a session with its refresh token, which a new one replaces; keep only the newest.
 	router.Handle("POST", "/auth/refresh", s.refresh)
 	// Signs out this install only; the account's other devices stay signed in.
@@ -80,7 +80,7 @@ type session struct {
 	Mobile               string              `json:"mobile"`
 }
 
-// signInRequest is the body POST /auth/email-code/finish (UC-002) reads: the login and install the code was asked with, and the code.
+// signInRequest is the body POST /auth/sign-in-code/finish (UC-002) reads: the login and install the code was asked with, and the code.
 type signInRequest struct {
 	Login   string `json:"login"`
 	Install string `json:"install"`
