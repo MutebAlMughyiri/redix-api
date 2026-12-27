@@ -294,7 +294,8 @@ func ColumnLetter(column int) string {
 
 func absolute(row, column int) string { return fmt.Sprintf("$%s$%d", ColumnLetter(column), row) }
 
-// Cell is one cell: what it holds, how it looks, and what it opens.
+// Cell is one cell: what it holds, how it looks, and what it opens. A formula is what is written when it has one; a value beside it then only
+// sizes its column, the figure the formula is known to show.
 type Cell struct {
 	Row, Column int
 	Value       any
@@ -340,12 +341,6 @@ func (c *Cell) PercentFormula(formula string) *Cell {
 // Share writes of as a percentage with ten decimals, to the left as an amount is (redix-api #226 D14).
 func (c *Cell) Share(of fixed.Share) *Cell {
 	c.Value, c.look.format, c.look.horizontal = of.Float(), shareFormat, "left"
-	return c
-}
-
-// ShareFormula writes formula shown as Share shows a share (the owner, 28 Dec 2026).
-func (c *Cell) ShareFormula(formula string) *Cell {
-	c.Formula, c.look.format, c.look.horizontal = formula, shareFormat, "left"
 	return c
 }
 

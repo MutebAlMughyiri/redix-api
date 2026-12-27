@@ -215,26 +215,23 @@ func (b *Book) table(sheet *Worksheet, row *int, last int, table Table) (string,
 	return total, first
 }
 
-// partnerLines writes partner's lines under their table's الاجمالي, total, from row, and answers the row after them (redix-api #226 G7). Where
-// their cells are known each is a formula, as the server works it out (D14): their capital their table's total on «رأس المال»'s sheet, their share
-// it over the whole capital, the profit rate the net profit over the whole capital, their profit the capital times the rate to four decimals, and
-// what is due the capital and the profit (the owner, 28 Dec 2026); otherwise the server's figures. What remains, under remainingLabel, is what is
-// due less the total they took (the owner, 27 Dec 2026), so every line follows a row typed into the workbook.
+// partnerLines writes partner's lines under their table's الاجمالي, total, from row, and answers the row after them (redix-api #226 G7): the
+// server's figures, which size the column. Where their cells are known each is written as a formula, as the server works it out (D14): their
+// capital their table's total on «رأس المال»'s sheet, their share it over the whole capital, the profit rate the net profit over the whole
+// capital, their profit the capital times the rate to four decimals, and what is due the capital and the profit (the owner, 28 Dec 2026). What
+// remains, under remainingLabel, is what is due less the total they took (the owner, 27 Dec 2026), so every line follows a row typed in.
 func partnerLines(sheet *Worksheet, row, last int, partner Partner, total, remainingLabel string) int {
-	capital, share := line(sheet, row, last, capitalLabel), line(sheet, row+1, last, partnerShareLabel)
-	rate, profit, due := line(sheet, row+2, last, profitRateLabel), line(sheet, row+3, last, profitLabel), line(sheet, row+4, last, dueLabel)
+	capital := line(sheet, row, last, capitalLabel).Money(partner.Capital.Float())
+	share := line(sheet, row+1, last, partnerShareLabel).Share(partner.Share)
+	rate := line(sheet, row+2, last, profitRateLabel).Share(partner.Rate)
+	profit := line(sheet, row+3, last, profitLabel).Money(partner.Profit.Float())
+	due := line(sheet, row+4, last, dueLabel).Money(partner.Due.Float())
 	if cells := partner.Cells; cells != (PartnerCells{}) {
-		capital.MoneyFormula(cells.Capital)
-		share.ShareFormula(capital.Address() + "/" + cells.WholeCapital)
-		rate.ShareFormula(cells.NetProfit + "/" + cells.WholeCapital)
-		profit.MoneyFormula("ROUND(" + capital.Address() + "*" + rate.Address() + ",4)")
-		due.MoneyFormula(capital.Address() + "+" + profit.Address())
-	} else {
-		capital.Money(partner.Capital.Float())
-		share.Share(partner.Share)
-		rate.Share(partner.Rate)
-		profit.Money(partner.Profit.Float())
-		due.Money(partner.Due.Float())
+		capital.Formula = cells.Capital
+		share.Formula = capital.Address() + "/" + cells.WholeCapital
+		rate.Formula = cells.NetProfit + "/" + cells.WholeCapital
+		profit.Formula = "ROUND(" + capital.Address() + "*" + rate.Address() + ",4)"
+		due.Formula = capital.Address() + "+" + profit.Address()
 	}
 	line(sheet, row+5, last, remainingLabel).MoneyFormula(due.Address() + "-" + total)
 	return row + 6
