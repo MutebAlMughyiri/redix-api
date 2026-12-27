@@ -25,7 +25,7 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 				<span id="home.roleName" class="role">{ p.project.RoleName }</span>
 			}
 			<span id="home.headEnd" class="end">
-				<button id={ "home.addEntry." + p.project.ID.String() } class="primary small" type="button" { gray(p.addEntryRefusal())... } hx-get="/tab/addEntry" hx-target="[id='web.content']">{ p.words.Of("entries.new") }</button>
+				@addEntryButton(p, "home.addEntry."+p.project.ID.String(), p.newEntry())
 			</span>
 		</div>
 		<div class="home">

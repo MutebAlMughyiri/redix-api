@@ -291,3 +291,8 @@ templ quickAddSupplier(p page, tab, name, vatNumber, refusal string) {
 		</div>
 	</fieldset>
 }
+
+// addEntryButton is an «إضافة قيد», one look wherever it stands (redix-api #228 R9): the home's, Entries' and every report page's.
+templ addEntryButton(p page, id string, button entryButton) {
+	<button id={ id } class="primary small" type="button" { gray(button.refusal)... } hx-get={ button.address } hx-target="[id='web.content']">{ p.words.Of("entries.new") }</button>
+}

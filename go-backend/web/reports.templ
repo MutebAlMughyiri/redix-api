@@ -78,6 +78,7 @@ templ itemReportsPage(p page, shown itemReports) {
 	<div class="view-head">
 		<h2 id="itemReports.title">{ p.words.Of(shown.side.word) }</h2>
 		<span id="itemReports.actions" class="head-actions">
+			@addEntryButton(p, "itemReports.addEntry", shown.addEntry)
 			@searchToggle(p, "itemReports.searchToggle", "/tab/"+shown.side.name)
 		</span>
 	</div>
@@ -285,11 +286,12 @@ templ reportPath(p page, shown itemReportShown, here string) {
 	</nav>
 }
 
-// reportHead is an item's report's title, its search and its PDF and Excel, which hold the whole item.
+// reportHead is an item's report's title, its «إضافة قيد» (redix-api #228), its search and its PDF and Excel, which hold the whole item.
 templ reportHead(p page, shown itemReportShown, title string) {
 	<div class="view-head">
 		<h2 id="itemReport.title">{ title }</h2>
 		<span id="itemReport.actions" class="head-actions">
+			@addEntryButton(p, "itemReport.addEntry", shown.addEntry)
 			@searchToggle(p, "itemReport.searchToggle", "/tab/itemReport?"+shown.recordQuery())
 			@reportFiles(p, "itemReport.file", shown.fileAddress(), "")
 		</span>

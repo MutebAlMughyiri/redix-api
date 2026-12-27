@@ -25,14 +25,7 @@ templ entriesList(p page, query url.Values, rows []entries.Row, more bool) {
 		<span id="entries.actions" class="head-actions">
 			@searchToggle(p, "entries.searchToggle", "/tab/entries")
 			@columnChooser(p, "entries")
-			<button
-				id="entries.new"
-				class="primary small"
-				type="button"
-				{ gray(p.addEntryRefusal())... }
-				hx-get="/tab/addEntry"
-				hx-target="[id='web.content']"
-			>{ p.words.Of("entries.new") }</button>
+			@addEntryButton(p, "entries.new", p.newEntry())
 		</span>
 	</div>
 	if p.searching {

@@ -28,26 +28,28 @@ import (
 // reportSide is one side of the item reports, as the app's SummarySide: the expenses or the revenue.
 type reportSide struct {
 	name, word string
+	side       structure.Side
 	of         func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number)
 }
 
 // expensesSide and revenueSide are the item reports' sides, each a tab of its own, opened from Reports.
 var (
-	expensesSide = reportSide{"expenses", "summary.expenses", func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
+	expensesSide = reportSide{"expenses", "summary.expenses", structure.Expenses, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
 		return summary.Categories, summary.Expenses
 	}}
-	revenueSide = reportSide{"revenue", "summary.revenue", func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
+	revenueSide = reportSide{"revenue", "summary.revenue", structure.Revenue, func(summary reports.Summary) ([]reports.CategoryTotal, fixed.Number) {
 		return summary.RevenueCategories, summary.Revenue
 	}}
 )
 
 // itemReports is a side's item reports as the app's ItemReportsScreen shows them (UC-050): each category's total and share of the side, its items
-// the search keeps, each opening its report.
+// the search keeps, each opening its report, and its «إضافة قيد».
 type itemReports struct {
 	side       reportSide
 	categories []reports.CategoryTotal
 	total      fixed.Number
 	text       string
+	addEntry   entryButton
 }
 
 // itemCount is how many items the side's categories hold.
@@ -64,11 +66,17 @@ func (shown itemReports) itemsOf(category reports.CategoryTotal) ([]reports.Item
 	return searchGroup(shown.text, category.Name, category.Items, func(item reports.ItemTotal) string { return item.Name })
 }
 
-// itemReportsIn is side's item reports in its tab, from the summary the app's screen reads (reports.SummaryOf), as the caller sees it (BR-31).
+// itemReportsIn is side's item reports in its tab, from the summary the app's screen reads (reports.SummaryOf), as the caller sees it (BR-31), its
+// Add entry on the side's first table its caller may enter into (redix-api #228 R13).
 func (s site) itemReportsIn(side reportSide, r *http.Request, p page) (templ.Component, error) {
 	summary, err := reports.SummaryOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller)
 	categories, total := side.of(summary)
-	return itemReportsPage(p, itemReports{side: side, categories: categories, total: total, text: strings.TrimSpace(r.URL.Query().Get("text"))}), err
+	shown := itemReports{side: side, categories: categories, total: total, text: strings.TrimSpace(r.URL.Query().Get("text"))}
+	if err == nil {
+		c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access, Language: p.caller.Language}
+		shown.addEntry, err = p.addEntryOn(c, side.side, func(item entries.OfferedItem, _ entries.OfferedTable) bool { return item.Side == side.side })
+	}
+	return itemReportsPage(p, shown), err
 }
 
 // expensesTab is the expenses' item reports, by category.
@@ -101,12 +109,13 @@ func (s site) builtInTab(r *http.Request, p page, itemID uuid.UUID) (templ.Compo
 }
 
 // itemReportShown is an item's report as the app's ItemReportScreen shows it (UC-050), or a contract's - its item's report holding that contract
-// alone -, with the search typed and where it came from.
+// alone -, with the search typed, where it came from, and its «إضافة قيد».
 type itemReportShown struct {
-	report entries.ItemReport
-	found  bool
-	query  url.Values
-	text   string
+	report   entries.ItemReport
+	found    bool
+	query    url.Values
+	text     string
+	addEntry entryButton
 }
 
 // holdsOneTable says whether the item holds one table, which is then the item itself: the page shows it at once, with no list of one row before
@@ -127,6 +136,15 @@ func (shown itemReportShown) table() (entries.TableReport, bool) {
 		return entries.TableReport{}, false
 	}
 	return shown.report.Tables[at], true
+}
+
+// holds says whether the table tableID of the item itemID is the page's: the one it shows alone, or any of its item's, one holding nothing yet
+// included, which the report leaves out (redix-api #228).
+func (shown itemReportShown) holds(itemID, tableID uuid.UUID) bool {
+	if table, one := shown.table(); one {
+		return table.ID == tableID
+	}
+	return itemID == shown.report.ItemID
 }
 
 // recordQuery is what the page was opened for, its item, contract and table, as the search toggle asks for the page again.
@@ -217,6 +235,9 @@ func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 	shown := itemReportShown{report: report, found: err == nil, query: query, text: strings.TrimSpace(query.Get("text"))}
 	if refused := (changes.Refusal{}); errors.As(err, &refused) && refused.Status == http.StatusNotFound {
 		err = nil
+	}
+	if shown.found {
+		shown.addEntry, err = p.addEntryOn(c, report.Side, func(item entries.OfferedItem, table entries.OfferedTable) bool { return shown.holds(item.ID, table.ID) })
 	}
 	return itemReportPage(p, shown), err
 }

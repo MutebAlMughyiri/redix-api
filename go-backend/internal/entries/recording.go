@@ -89,6 +89,13 @@ func recordedWith(kind ledger.Kind) access.Permission {
 		ledger.PartnersEquity: access.RecordPartnersEquity, ledger.Distribution: access.RecordPartnersEquity}[kind]
 }
 
+// RecordedOn is the permission entering into a table on side needs, as recordedWith says of the kinds of its tables: why a report page's Add entry
+// stands gray (redix-api #228).
+func RecordedOn(side structure.Side) access.Permission {
+	return [...]access.Permission{structure.Expenses: access.RecordEntries, structure.Revenue: access.RecordRevenue,
+		structure.PartnersEquity: access.RecordPartnersEquity}[side]
+}
+
 // mayHandle says whether caller may act on entry at all: they entered it, or they manage any entry once it is sent; a draft
 // is its author's alone until it is sent (BR-42).
 func mayHandle(entry store.Entry, caller access.Caller) bool {
