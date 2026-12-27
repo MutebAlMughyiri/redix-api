@@ -84,7 +84,7 @@ func (r Request) ContractPayment(columns []structure.Column) fixed.Number {
 }
 
 // Counted is the amount r counts in a table asking columns: as typed, below zero when r sets on the table's one minus column, «سحب مبلغ» or a
-// toggle ticked (findings row 517): what the entry keeps, and what every total reads.
+// toggle ticked (findings row 517): what the entry keeps outside «توزيعات الأرباح» (table.counted), and what every total reads.
 func (r Request) Counted(columns []structure.Column) fixed.Number {
 	if slices.ContainsFunc(columns, r.setsOn) {
 		return -r.Amount
