@@ -58,6 +58,12 @@ func (r Reconciliation) CountedTotal(counted map[uuid.UUID]fixed.Number) fixed.N
 	return total
 }
 
+// DifferenceOf is what a count holding counted differs from the surplus (BR-08): its counted total less the surplus. The one owner of the difference,
+// of a kept count's and of the web's count as typed; the app's screen previews it the same way (findings row 605).
+func (r Reconciliation) DifferenceOf(counted map[uuid.UUID]fixed.Number) fixed.Number {
+	return r.CountedTotal(counted) - r.Surplus
+}
+
 // LatestOf is the surplus now, the latest check's balances, their counted total and the difference; with no check yet the balances are empty
 // and the difference is what the surplus says is missing (UC-041, BR-08).
 func LatestOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Reconciliation, error) {
@@ -81,10 +87,10 @@ func LatestOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Recon
 			view.UnlistedBooks += moved[account.ID]
 		}
 	}
+	view.Difference = -view.Surplus
 	if len(actual) > 0 {
-		view.ActualTotal = view.CountedTotal(actual)
+		view.ActualTotal, view.Difference = view.CountedTotal(actual), view.DifferenceOf(actual)
 	}
-	view.Difference = view.ActualTotal - view.Surplus
 	return view, errors.Join(err, movedErr)
 }
 

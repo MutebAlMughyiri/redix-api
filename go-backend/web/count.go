@@ -46,20 +46,22 @@ func (s site) countOf(r *http.Request, p page, query url.Values) (count, error) 
 	return shown, nil
 }
 
-// total is the count as typed, worked out as a kept count is (accounts.Reconciliation.CountedTotal): each account typed at its figure, every
-// other at its books balance; what is no number counts as left out.
-func (c count) total() fixed.Number {
+// counted is each account typed at its figure; what is no number counts as left out.
+func (c count) counted() map[uuid.UUID]fixed.Number {
 	counted := map[uuid.UUID]fixed.Number{}
 	for accountID, text := range c.typed {
 		if typed, isNumber := typedIn(text); isNumber {
 			counted[accountID] = typed
 		}
 	}
-	return c.latest.CountedTotal(counted)
+	return counted
 }
 
-// difference is the total typed less the surplus the books make, as the app's screen shows it.
-func (c count) difference() fixed.Number { return c.total() - c.latest.Surplus }
+// total is the count as typed, worked out as a kept count is (accounts.Reconciliation.CountedTotal): every account not typed at its books balance.
+func (c count) total() fixed.Number { return c.latest.CountedTotal(c.counted()) }
+
+// difference is the count as typed less the surplus the books make, from the API's one owner of it (findings row 605).
+func (c count) difference() fixed.Number { return c.latest.DifferenceOf(c.counted()) }
 
 // countTab is Update the actual balances in its tab (FR-24, redix-api #168), for whoever may update them.
 func (s site) countTab(r *http.Request, p page) (templ.Component, error) {
