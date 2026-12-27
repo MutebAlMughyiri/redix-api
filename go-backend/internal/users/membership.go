@@ -44,14 +44,14 @@ func addPermission(c changes.Change, userID uuid.UUID, permission access.Permiss
 	if err := c.Q.AddPermission(c.Ctx, store.AddPermissionParams{ID: row.ID, ProjectID: c.ProjectID, UserID: userID, Permission: row.Permission}); err != nil {
 		return err
 	}
-	return record(c, history.AssignProject, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: c.ProjectID, After: permissionFields(row)})
+	return record(c, history.Give, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: c.ProjectID, After: permissionFields(row)})
 }
 
 func removePermission(c changes.Change, row store.ProjectPermission) error {
 	if err := c.Q.RemovePermission(c.Ctx, row.ID); err != nil {
 		return err
 	}
-	return record(c, history.RemoveProject, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: row.ProjectID, Before: permissionFields(row)})
+	return record(c, history.Take, history.Change{Table: "ProjectPermissions", RecordID: row.ID, ProjectID: row.ProjectID, Before: permissionFields(row)})
 }
 
 // permissionFields is what History keeps of a permission given or taken: the permission by its name, as the database keeps it (findings row 551).
@@ -95,7 +95,7 @@ func take(c changes.Change, userID uuid.UUID, taking access.Permission) error {
 	if err := nameRole(c, userID, ""); err != nil {
 		return err
 	}
-	return endInactive(c, userID, history.RemoveProject)
+	return endInactive(c, userID, history.Take)
 }
 
 // areTables says whether every one of tableIDs is a table of the change's project, asked in one query however many (#106, #184, redix-api
@@ -116,7 +116,7 @@ func unsee(c changes.Change, userID, tableID uuid.UUID) error {
 	if err := c.Q.UntickTable(c.Ctx, store.UntickTableParams(row)); err != nil {
 		return err
 	}
-	return record(c, history.RemoveProject, history.Change{Table: "UntickedTables", RecordID: row.ID, ProjectID: c.ProjectID, After: untickedFields(row)})
+	return record(c, history.Take, history.Change{Table: "UntickedTables", RecordID: row.ID, ProjectID: c.ProjectID, After: untickedFields(row)})
 }
 
 // see ticks tableID for userID again in the change's project, as every table is until unticked (#106 D1).
@@ -128,7 +128,7 @@ func see(c changes.Change, userID, tableID uuid.UUID) error {
 	if err := c.Q.TickTable(c.Ctx, held[0].ID); err != nil {
 		return err
 	}
-	return record(c, history.AssignProject, history.Change{Table: "UntickedTables", RecordID: held[0].ID, ProjectID: c.ProjectID, Before: untickedFields(held[0])})
+	return record(c, history.Give, history.Change{Table: "UntickedTables", RecordID: held[0].ID, ProjectID: c.ProjectID, Before: untickedFields(held[0])})
 }
 
 func untickedFields(row store.UntickedTable) map[string]any {

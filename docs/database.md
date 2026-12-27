@@ -127,8 +127,6 @@ What a column of a project holds: the first five and Toggle are values kept unde
 | 6 | Update | A user's name, mobile or email was changed (UC-007, UC-010), an account (UC-015), or a contract amended (UC-020). |
 | 8 | Disable | A user, a contract or an account was disabled (UC-007, UC-020, redix-app #89). |
 | 9 | Enable | A disabled user, contract or account was enabled (UC-007, UC-020, redix-app #89). |
-| 10 | AssignProject | A user was given a permission in a project (UC-008, UC-009). |
-| 11 | RemoveProject | A user's permission in a project was taken away (UC-008, UC-009). |
 | 12 | RegisterProject | A project was registered, and waits for the admin (UC-066). |
 | 13 | ApproveProject | The admin let a registered project in (UC-066). |
 | 14 | Approve | Finance approved an entry, so it counts (UC-032). |
@@ -145,6 +143,8 @@ What a column of a project holds: the first five and Toggle are values kept unde
 | 26 | Retrieve | A project was retrieved from an archive: one line standing for every row it put back, naming when the archive was taken (UC-073 D9). |
 | 27 | SignInByFingerprint | A session that had ended unused was opened again by the phone's fingerprint or face (UC-011, redix-api #190 R8). |
 | 28 | SignInByGoogle | A user signed in with the Google account holding their email (UC-002, redix-api #190 R20). |
+| 29 | Give | A person was given a permission or a table in a project, «منح» (UC-008, UC-009); AssignProject (10) until 27 Dec 2026 (findings row 625). |
+| 30 | Take | A person's permission or table in a project was taken, «سحب» (UC-008, UC-009); RemoveProject (11) until 27 Dec 2026 (findings row 625). |
 
 ### lk_side
 

@@ -51,8 +51,8 @@ func one(enum web.Enum, name string) named { return named{int64(slices.Index(enu
 // actionOf is what a line of action says was done; a Create is said as its thing says it (an entry's is a draft, a report's is issued).
 var actionOf = map[string]string{"Create": "created", "Update": "changed", "Delete": "deleted", "Disable": "disabled", "Enable": "enabled",
 	"Submit": "sent", "Approve": "approved", "Reject": "rejected", "Restore": "restored", "RegisterProject": "registered",
-	"ApproveProject": "approved", "RejectProject": "rejected", "CloseProject": "closed", "Attach": "attached", "AssignProject": "given",
-	"RemoveProject": "taken", "Archive": "archived", "Retrieve": "retrieved"}
+	"ApproveProject": "approved", "RejectProject": "rejected", "CloseProject": "closed", "Attach": "attached", "Give": "given",
+	"Take": "taken", "Archive": "archived", "Retrieve": "retrieved"}
 
 // thing is what a History table's record is in the project history: what a line calls it and the kind it is filtered under; the tables whose
 // line stands for its line when the same request wrote one (R2); what its actions are said as where actionOf does not say them so; who may

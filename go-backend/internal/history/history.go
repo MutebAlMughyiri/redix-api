@@ -21,14 +21,15 @@ type Action string
 
 // The actions History records.
 const (
-	SignIn            Action = "SignIn"
-	SignOut           Action = "SignOut"
-	Create            Action = "Create"
-	Update            Action = "Update"
-	Disable           Action = "Disable"
-	Enable            Action = "Enable"
-	AssignProject     Action = "AssignProject"
-	RemoveProject     Action = "RemoveProject"
+	SignIn  Action = "SignIn"
+	SignOut Action = "SignOut"
+	Create  Action = "Create"
+	Update  Action = "Update"
+	Disable Action = "Disable"
+	Enable  Action = "Enable"
+	// Give and Take tick and untick a person's permission or table, as the screen's «منح» and «سحب» say (findings row 625).
+	Give              Action = "Give"
+	Take              Action = "Take"
 	RegisterProject   Action = "RegisterProject"
 	ApproveProject    Action = "ApproveProject"
 	Approve           Action = "Approve"

@@ -31,8 +31,8 @@ Every change records its line. The table lists the actions on logins and on a pr
 | `SignInByGoogle` | A user signs in with the Google account holding their email (UC-002, redix-api #190 R20) | The user | None |
 | `SignOut` | A user signs out of a device (UC-062) | The user | None: the record itself says it happened |
 | `Create`, `Update` | A user is made as they are added to a project, or as an email no account holds signs in first (UC-002, UC-008), or their name, mobile or email changes (UC-007, UC-010); `Disable` and `Enable` on a user are the login-wide switch before redix-api #126 | The user | What the action changed |
-| `Disable`, `Enable` | A person is made inactive in a project, or active again (redix-api #126); `RemoveProject` when taking them out of it ends it | Their row of `InactiveMembers`, with the project | What the action changed |
-| `AssignProject`, `RemoveProject` | A permission in a project is ticked or unticked (UC-008, UC-009) | The `ProjectPermissions` row | The permission; every value of a removed row in `Before` |
+| `Disable`, `Enable` | A person is made inactive in a project, or active again (redix-api #126); `Take` when taking them out of it ends it | Their row of `InactiveMembers`, with the project | What the action changed |
+| `Give`, `Take` | A permission in a project is ticked or unticked, «منح» and «سحب» (UC-008, UC-009; AssignProject and RemoveProject until 27 Dec 2026, findings row 625) | The `ProjectPermissions` row | The permission; every value of a removed row in `Before` |
 | `RegisterProject` | A project is registered (UC-006, UC-066) | The project | Every value of the new record |
 | `Create` | A unit is added (UC-006) | The unit | Every value of the new record |
 | `CloseProject` | A project is closed (UC-006) | The project | Its status, old and new |
