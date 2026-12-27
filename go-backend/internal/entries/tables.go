@@ -30,14 +30,10 @@ func (t table) entryKind() ledger.Kind {
 	return [...]ledger.Kind{structure.Expenses: ledger.Purchase, structure.Revenue: ledger.Revenue, structure.PartnersEquity: ledger.PartnersEquity}[t.item.Side]
 }
 
-// counted is the amount typed counts in t, what the entry keeps: as its minus column says (findings row 517), but a payout of «توزيعات الأرباح»
-// is taken out of its account unless it came back, «مرتجع» ticked, where no «نوع الحركة» says which way it went (the owner, 27 Dec 2026, findings
-// row 677).
-func (t table) counted(typed Request) fixed.Number {
-	if structure.BuiltIn(t.item.BuiltIn) == structure.Distributions && typed.Movement == structure.NotChosen {
-		return -typed.Counted(t.columns)
-	}
-	return typed.Counted(t.columns)
+// paysOut says whether an entry of item is taken out of its account by itself: a payout of «توزيعات الأرباح», unless its minus column says it came
+// back (the owner, 27 Dec 2026, findings row 677).
+func paysOut(item structure.Item) bool {
+	return structure.BuiltIn(item.BuiltIn) == structure.Distributions
 }
 
 // placeOf is the row saying that the entry entryID is in the table, a contract's inside it or outside as r says (FR-13).

@@ -244,7 +244,7 @@ func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store
 	if err := refusal(c, typed, t, editing); err != nil {
 		return store.Entry{}, err
 	}
-	entry := store.Entry{ID: typed.ID, ProjectID: c.ProjectID, Kind: t.entryKind(), Status: ledger.Draft, EntryDate: typed.Date, Amount: t.counted(typed),
+	entry := store.Entry{ID: typed.ID, ProjectID: c.ProjectID, Kind: t.entryKind(), Status: ledger.Draft, EntryDate: typed.Date, Amount: typed.Counted(t.columns, paysOut(t.item)),
 		Movement:    int64(typed.Movement),
 		Description: typed.description(), ColumnValues: typed.kept().KeptText(), CreatedByUserID: c.Actor, CreatedAt: typed.enteredAt(c.Now),
 		ApprovedAt: notApproved}

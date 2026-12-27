@@ -57,7 +57,7 @@ func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed contracts.NewT
 	if err != nil {
 		return err
 	}
-	if err := handOver(c, before, edited); err != nil {
+	if err := handOver(c, before, edited, paysOut(item)); err != nil {
 		return err
 	}
 	if err := refuseUnticking(c, before, edited); err != nil {
@@ -80,9 +80,10 @@ func EditTable(c changes.Change, itemID, tableID uuid.UUID, typed contracts.NewT
 }
 
 // handOver gives the minus column a table takes in place of the one it drops every entry the dropped one turned, removed ones too, each with its
-// History line, so no total moves (findings row 517): «سحب مبلغ» goes as «مرتجع» is ticked, or the other way. A table takes one minus column at
-// most (structure.TableColumns), so a swap is the only way a minus changes hands.
-func handOver(c changes.Change, before, after structure.Table) error {
+// History line, so no total moves (findings row 517): «سحب مبلغ» goes as «مرتجع» is ticked, or the other way, and in a table that pays out
+// «إيداع مبلغ», the payout that came back (findings row 678). A table takes one minus column at most (structure.TableColumns), so a swap is the
+// only way a minus changes hands.
+func handOver(c changes.Change, before, after structure.Table, paysOut bool) error {
 	columns, err := structure.ProjectColumnsOf(c.Ctx, c.Q, c.ProjectID)
 	if err != nil {
 		return err
@@ -101,10 +102,10 @@ func handOver(c changes.Change, before, after structure.Table) error {
 		if err := given.ColumnValues.UnmarshalJSON([]byte(entry.ColumnValues)); err != nil {
 			return err
 		}
-		if !given.setsOn(dropped) {
+		if !given.setsOn(dropped, paysOut) {
 			continue
 		}
-		moved := given.minusMoved(dropped, taker)
+		moved := given.minusMoved(dropped, taker, paysOut)
 		handed := entry
 		handed.Movement, handed.ColumnValues = int64(moved.Movement), moved.ColumnValues.KeptText()
 		if err := saveEntry(c, entry, handed); err != nil {
@@ -255,7 +256,7 @@ func UseOf(c changes.Change, columnID, tableID uuid.UUID) (ColumnUse, error) {
 		if given.gives(column) {
 			use.Entries++
 		}
-		if entry.Status != ledger.Removed && given.setsOn(column) {
+		if entry.Status != ledger.Removed && given.setsOn(column, paysOut(known.itemOf(entry))) {
 			use.Counting++
 		}
 	}

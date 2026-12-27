@@ -80,23 +80,29 @@ func (r Request) ContractPayment(columns []structure.Column) fixed.Number {
 	if r.IsOutsideContract {
 		return 0
 	}
-	return r.Counted(columns)
+	return r.Counted(columns, false)
 }
 
-// Counted is the amount r counts in a table asking columns: as typed, below zero when r sets on the table's one minus column, «سحب مبلغ» or a
-// toggle ticked (findings row 517): what the entry keeps outside «توزيعات الأرباح» (table.counted), and what every total reads.
-func (r Request) Counted(columns []structure.Column) fixed.Number {
-	if slices.ContainsFunc(columns, r.setsOn) {
-		return -r.Amount
+// Counted is the amount r counts in a table asking columns, what the entry keeps and what every total reads: as typed, taken out of its account
+// in a table that pays out, a payout of «توزيعات الأرباح» (findings row 677), and turned the other way when r sets on the table's one minus
+// column (findings row 517).
+func (r Request) Counted(columns []structure.Column, paysOut bool) fixed.Number {
+	counted := r.Amount
+	if paysOut {
+		counted = -counted
 	}
-	return r.Amount
+	if slices.ContainsFunc(columns, func(column structure.Column) bool { return r.setsOn(column, paysOut) }) {
+		return -counted
+	}
+	return counted
 }
 
-// setsOn says whether r sets column on: «سحب مبلغ» for the movement type, ticked for a toggle; no other column is ever on (redix-api findings row 517 R3).
-func (r Request) setsOn(column structure.Column) bool {
+// setsOn says whether r sets column on, turning its amount against its table's way: a toggle ticked, and the movement type at the movement
+// that is not the table's own, «سحب مبلغ», or «إيداع مبلغ» in a table that pays out (findings rows 517 R3, 678); no other column is ever on.
+func (r Request) setsOn(column structure.Column, paysOut bool) bool {
 	switch column.Holds {
 	case structure.Movement:
-		return r.Movement == structure.Minus
+		return r.Movement == against(paysOut)
 	case structure.Toggle:
 		return r.ColumnValues.Values[column.Key] == structure.On
 	default:
@@ -104,22 +110,31 @@ func (r Request) setsOn(column structure.Column) bool {
 	}
 }
 
+// against is the movement that turns an amount against its table's way: «سحب مبلغ», and «إيداع مبلغ» in a table that pays out, whose payouts
+// go out by themselves (findings row 678).
+func against(paysOut bool) structure.MovementType {
+	if paysOut {
+		return structure.Plus
+	}
+	return structure.Minus
+}
+
 // minusMoved is r with its minus moved from the minus column dropped to taker (findings row 517): taker set on, dropped off, on a copy of
 // the column values, so the caller's request keeps its own.
-func (r Request) minusMoved(dropped, taker structure.Column) Request {
+func (r Request) minusMoved(dropped, taker structure.Column, paysOut bool) Request {
 	r.ColumnValues = r.kept()
-	moved := r.turned(dropped, false).turned(taker, true)
+	moved := r.turned(dropped, false, paysOut).turned(taker, true, paysOut)
 	moved.ColumnValues = moved.kept()
 	return moved
 }
 
-// turned is r with the minus column set on or off: «سحب مبلغ» or none for the movement type, ticked or not for a toggle, the one other kind
-// a minus column holds.
-func (r Request) turned(column structure.Column, on bool) Request {
+// turned is r with the minus column set on or off: the movement against its table's way or none for the movement type, ticked or not for a
+// toggle, the one other kind a minus column holds.
+func (r Request) turned(column structure.Column, on, paysOut bool) Request {
 	if column.Holds == structure.Movement {
 		r.Movement = structure.NotChosen
 		if on {
-			r.Movement = structure.Minus
+			r.Movement = against(paysOut)
 		}
 		return r
 	}
