@@ -30,8 +30,8 @@ const contractTitlePrefix = "دفعات "
 // what remains under it (AC-46.2, R32). Every table prints its own columns (redix-api #129, R1), its amount column last; «رأس المال»'s each its
 // share of the whole capital, as a report issued before it was built in prints its item's (redix-api #226 D12), «توزيعات الأرباح»'s each its
 // partner's lines (UC-040). A row's «المرفق» opens its entry's file by its link in fileLinks; none in a PDF.
-func sheetOf(item entries.ItemReport, fileLinks map[uuid.UUID]string) statement.Sheet {
-	sheet := statement.Sheet{Name: item.ItemName}
+func sheetOf(item entries.ItemReport, fileLinks map[uuid.UUID]string, words reportWords) statement.Sheet {
+	sheet := statement.Sheet{Name: item.ItemName, RemainingLabel: words.remaining}
 	for _, table := range item.Tables {
 		sheet.Tables = append(sheet.Tables, tableOf(table, fileLinks))
 	}
@@ -112,9 +112,9 @@ func cellOf(column entries.ReportColumn, value string) any {
 
 // workbookOf is one item's report as a workbook of the project projectName, its sheet as the periodic report's, its lists on «القوائم» (redix-api
 // #129), each «المرفق» opening its entry's file by its link in fileLinks.
-func workbookOf(projectName string, item entries.ItemReport, fileLinks map[uuid.UUID]string) ([]byte, error) {
+func workbookOf(projectName string, item entries.ItemReport, fileLinks map[uuid.UUID]string, words reportWords) ([]byte, error) {
 	book := statement.NewBook(projectName, "")
-	book.Add(sheetOf(item, fileLinks))
+	book.Add(sheetOf(item, fileLinks, words))
 	book.Lists.AddTo(book)
 	return book.Bytes()
 }
@@ -165,15 +165,19 @@ func FileType(isPdf bool) (contentType, extension string) {
 // on the address r came to: the rule both doors call, the app's routes and the web's (redix-api #171, findings row 388). The error is the
 // database's, typst's or the workbook's.
 func ReportFileOf(r *http.Request, c changes.Change, typst statement.Typst, links attachments.Links, report entries.ItemReport, isPdf bool) ([]byte, error) {
+	words, err := reportWordsOf(c.Ctx, c.Q)
+	if err != nil {
+		return nil, err
+	}
 	if isPdf {
-		return typst.Pdf(statement.Document{Pages: []statement.Page{statement.PdfPage(sheetOf(report, nil))}})
+		return typst.Pdf(statement.Document{Pages: []statement.Page{statement.PdfPage(sheetOf(report, nil, words))}})
 	}
 	project, err := c.Q.ProjectWithID(c.Ctx, c.ProjectID)
 	fileLinks, linksErr := links.OfEntries(c.Ctx, c.Q, report.EntryIDs(), r)
 	if err := errors.Join(err, linksErr); err != nil {
 		return nil, err
 	}
-	return workbookOf(project.Name, report, fileLinks)
+	return workbookOf(project.Name, report, fileLinks, words)
 }
 
 // sendFile sends file as an attachment named name through web.SendFile, the one way the API hands a file it makes (redix-api #76 row 274).

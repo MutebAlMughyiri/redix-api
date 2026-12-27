@@ -40,13 +40,14 @@ const (
 	expensesSide = 4
 )
 
-// waitingWords are the labels of what waits, as the summary's lines name them.
-type waitingWords struct {
-	expenses, revenue, partners string
+// reportWords are the words the report files read from the translations: the labels of what waits, as the summary's lines name them, and of
+// what remains under a contract's table and a partner's, «المتبقي» as every door names it (findings row 649).
+type reportWords struct {
+	expenses, revenue, partners, remaining string
 }
 
 // periodicWorkbookOf is report as a workbook, each «المرفق» opening its entry's file by its link in fileLinks.
-func periodicWorkbookOf(report Snapshot, fileLinks map[uuid.UUID]string, words waitingWords, zone string) ([]byte, error) {
+func periodicWorkbookOf(report Snapshot, fileLinks map[uuid.UUID]string, words reportWords, zone string) ([]byte, error) {
 	book := statement.NewBook(report.ProjectName+" · التقرير "+strconv.FormatInt(report.Number, 10), summaryName)
 	summary := book.AddSheet(summaryName, 21.5, 13.13, 5.25, 22, 15.5, 15.63)
 	named := map[string]int{}
@@ -55,7 +56,7 @@ func periodicWorkbookOf(report Snapshot, fileLinks map[uuid.UUID]string, words w
 	}
 	sheets := map[uuid.UUID]statement.Placed{}
 	for _, item := range inReadingOrder(report) {
-		sheet := sheetOf(item, fileLinks)
+		sheet := sheetOf(item, fileLinks, words)
 		if named[item.ItemName] > 1 && item.CategoryName != "" {
 			sheet.Name = item.ItemName + " · " + item.CategoryName
 		}
@@ -88,7 +89,7 @@ func inReadingOrder(report Snapshot) []entries.ItemReport {
 // in it not listed (redix-api #193 R25). Under the revenue, before the surplus, the partners' equity: «رأس المال», the net profit - the revenue less
 // the expenses - and «توزيعات الأرباح», which make the surplus; a report issued before them makes it of the revenue and the expenses (redix-api #226
 // D7, G9).
-func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UUID]statement.Placed, words waitingWords, zone string) {
+func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UUID]statement.Placed, words reportWords, zone string) {
 	title := sheet.Range(1, 1, 1, 5).Merge()
 	title.First().Set(report.ProjectName)
 	title.Bold().Size(15).Center()
@@ -241,7 +242,7 @@ func PeriodicWorkbookOf(r *http.Request, read *store.Queries, links attachments.
 		ids = append(ids, item.EntryIDs()...)
 	}
 	fileLinks, linksErr := links.OfEntries(r.Context(), read, ids, r)
-	words, wordsErr := waitingWordsOf(r.Context(), read)
+	words, wordsErr := reportWordsOf(r.Context(), read)
 	zone, zoneErr := zones.Of(r.Context(), read, projectID)
 	if err := errors.Join(linksErr, wordsErr, zoneErr); err != nil {
 		return nil, true, err

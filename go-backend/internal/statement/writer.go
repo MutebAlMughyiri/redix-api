@@ -13,12 +13,14 @@ import (
 )
 
 // Sheet is what a statement sheet other than the summary holds (FR-46): its tables one under another, the label of each table's share, "" when it
-// prints none, and whether each table prints its partner's lines (redix-api #226).
+// prints none, whether each table prints its partner's lines (redix-api #226), and the label of what remains under a contract's table and a
+// partner's, the word contracts.remaining as every door names it (findings row 649).
 type Sheet struct {
 	Name           string
 	Tables         []Table
 	PercentLabel   string
 	PrintsPartners bool
+	RemainingLabel string
 }
 
 // Table is one table of a sheet: its title, its columns, its amount, its rows, and its contract's value, 0 for none; NumberHeader heads its first
@@ -85,11 +87,10 @@ const (
 	// landscapeWidth is how many columns wide, its number and its amount counted, a table prints across the page (redix-api #129).
 	landscapeWidth = 8
 	backToSummary  = "← الخلاصة"
-	// contractValueLabel and remainingLabel are the lines under a contract's table, in this order after الاجمالي (R32).
+	// contractValueLabel is the first line under a contract's table after الاجمالي, the sheet's RemainingLabel the second (R32).
 	contractValueLabel = "قيمة العقد"
-	remainingLabel     = "المبلغ المتبقي"
 	// capitalLabel, partnerShareLabel, profitRateLabel, profitLabel and dueLabel are a partner's lines, in this order after الاجمالي, then
-	// remainingLabel (redix-api #226 G10).
+	// the sheet's RemainingLabel (redix-api #226 G10).
 	capitalLabel      = "رأس المال"
 	partnerShareLabel = "نسبة الشريك"
 	profitRateLabel   = "نسبة الربح"
@@ -99,7 +100,7 @@ const (
 
 // Add writes content as a sheet of the book, its name unique among the book's, and answers its name and the address of its last total as another
 // sheet's formula names it: اجمالي الكل, or its one table's الاجمالي. Tables go one under another with a blank row between;
-// each has a title, a header and its numbered rows, then its lines: الاجمالي; قيمة العقد and المبلغ المتبقي for a contract of a value (R32); a
+// each has a title, a header and its numbered rows, then its lines: الاجمالي; قيمة العقد and المتبقي for a contract of a value (R32); a
 // partner's lines when the sheet prints them (redix-api #226); its share when the sheet prints one. With more than one table come اجمالي الكل and,
 // with shares, نسبة الكل. Every amount sits in the
 // last column; each list column's cells read their choices from the book's «القوائم»; the sheet prints its tables alone, across the page from
@@ -119,11 +120,11 @@ func (b *Book) Add(content Sheet) Placed {
 		total, first := b.table(sheet, &row, last, table)
 		if table.ContractValue != 0 {
 			value := line(sheet, row, last, contractValueLabel).Money(table.ContractValue).Address()
-			line(sheet, row+1, last, remainingLabel).MoneyFormula(value + "-" + insideOf(table, total, first, last))
+			line(sheet, row+1, last, content.RemainingLabel).MoneyFormula(value + "-" + insideOf(table, total, first, last))
 			row += 2
 		}
 		if content.PrintsPartners {
-			row = partnerLines(sheet, row, last, table.Partner, total)
+			row = partnerLines(sheet, row, last, table.Partner, total, content.RemainingLabel)
 		}
 		if hasWhole && content.PercentLabel != "" {
 			percents = append(percents, line(sheet, row, last, content.PercentLabel).Share(table.Share))
@@ -206,8 +207,8 @@ func (b *Book) table(sheet *Worksheet, row *int, last int, table Table) (string,
 }
 
 // partnerLines writes partner's lines under their table's الاجمالي, total, from row, and answers the row after them (redix-api #226 G7): every
-// figure the server's, but المبلغ المتبقي, what is due and the total added, so it follows a row typed into the sheet.
-func partnerLines(sheet *Worksheet, row, last int, partner Partner, total string) int {
+// figure the server's, but what remains, under remainingLabel, what is due and the total added, so it follows a row typed into the sheet.
+func partnerLines(sheet *Worksheet, row, last int, partner Partner, total, remainingLabel string) int {
 	line(sheet, row, last, capitalLabel).Money(partner.Capital.Float())
 	line(sheet, row+1, last, partnerShareLabel).Share(partner.Share)
 	line(sheet, row+2, last, profitRateLabel).Share(partner.Rate)

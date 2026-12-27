@@ -126,7 +126,7 @@ func (t Typst) Pdf(document Document) ([]byte, error) {
 const pdfNumberWidth = 40
 
 // PdfPage is sheet on a PDF page, laid out as the workbook lays it (findings row 130): its name, then each table with its title,
-// rows and الاجمالي, قيمة العقد and المبلغ المتبقي for a contract of a value, a partner's lines when the sheet prints them (redix-api #226), and
+// rows and الاجمالي, قيمة العقد and المتبقي for a contract of a value, a partner's lines when the sheet prints them (redix-api #226), and
 // its share when the sheet prints one; with more than one table, اجمالي الكل and نسبة الكل. A PDF has no formulas, so every figure the workbook
 // leaves to one is worked out here.
 func PdfPage(sheet Sheet) Page {
@@ -153,13 +153,13 @@ func PdfPage(sheet Sheet) Page {
 				}
 			}
 			value := numberOf(table.ContractValue)
-			page.Blocks = append(page.Blocks, AmountLine(contractValueLabel, value, true), AmountLine(remainingLabel, value-inside, true))
+			page.Blocks = append(page.Blocks, AmountLine(contractValueLabel, value, true), AmountLine(sheet.RemainingLabel, value-inside, true))
 		}
 		if sheet.PrintsPartners {
 			partner := table.Partner
 			page.Blocks = append(page.Blocks, AmountLine(capitalLabel, partner.Capital, true), Line(partnerShareLabel, SharePercent(partner.Share), true),
 				Line(profitRateLabel, SharePercent(partner.Rate), true), AmountLine(profitLabel, partner.Profit, true), AmountLine(dueLabel, partner.Due, true),
-				AmountLine(remainingLabel, partner.Due+totals[index], true))
+				AmountLine(sheet.RemainingLabel, partner.Due+totals[index], true))
 		}
 		if percents {
 			page.Blocks = append(page.Blocks, Line(sheet.PercentLabel, SharePercent(table.Share), true))

@@ -26,17 +26,17 @@ import (
 const pdfType = "application/pdf"
 
 // periodicDocumentOf is the periodic report as a PDF's pages: the summary, then a page per item.
-func periodicDocumentOf(report Snapshot, words waitingWords, zone string) statement.Document {
+func periodicDocumentOf(report Snapshot, words reportWords, zone string) statement.Document {
 	document := statement.Document{Pages: []statement.Page{summaryPage(report, words, zone)}}
 	for _, item := range report.Items {
-		document.Pages = append(document.Pages, statement.PdfPage(sheetOf(item, nil)))
+		document.Pages = append(document.Pages, statement.PdfPage(sheetOf(item, nil, words)))
 	}
 	return document
 }
 
 // summaryPage is the report's summary as report 23 lays it out: the accounts, the expenses against the previous report's, the revenue and the expenses
 // by category, the surplus and the reconciliation, and what waits.
-func summaryPage(report Snapshot, words waitingWords, zone string) statement.Page {
+func summaryPage(report Snapshot, words reportWords, zone string) statement.Page {
 	issuedAt := report.IssuedAt.In(zones.Location(zone))
 	page := statement.Page{Title: fmt.Sprintf("%s · تقرير رقم %d · %s", report.ProjectName, report.Number, issuedAt.Format("02.01.2006 15:04")), TitleSize: 14}
 	add := func(blocks ...statement.Block) { page.Blocks = append(page.Blocks, blocks...) }
@@ -93,7 +93,7 @@ func PeriodicPdfOf(ctx context.Context, read *store.Queries, typst statement.Typ
 	if err != nil || !found {
 		return nil, found, err
 	}
-	words, wordsErr := waitingWordsOf(ctx, read)
+	words, wordsErr := reportWordsOf(ctx, read)
 	zone, zoneErr := zones.Of(ctx, read, projectID)
 	if err := errors.Join(wordsErr, zoneErr); err != nil {
 		return nil, true, err
@@ -108,10 +108,11 @@ func PeriodicFileName(number int64, isPdf bool) string {
 	return fmt.Sprintf("report-%d%s", number, extension)
 }
 
-// waitingWords are the labels of what waits, from the translations.
-func waitingWordsOf(ctx context.Context, read *store.Queries) (waitingWords, error) {
+// reportWordsOf is the words the report files read from the translations, in Arabic.
+func reportWordsOf(ctx context.Context, read *store.Queries) (reportWords, error) {
 	expenses, err := read.ArabicWord(ctx, "reports.pendingExpenses")
 	revenue, revenueErr := read.ArabicWord(ctx, "reports.pendingRevenue")
 	partners, partnersErr := read.ArabicWord(ctx, "reports.pendingPartnersEquity")
-	return waitingWords{expenses: expenses, revenue: revenue, partners: partners}, errors.Join(err, revenueErr, partnersErr)
+	remaining, remainingErr := read.ArabicWord(ctx, "contracts.remaining")
+	return reportWords{expenses: expenses, revenue: revenue, partners: partners, remaining: remaining}, errors.Join(err, revenueErr, partnersErr, remainingErr)
 }
