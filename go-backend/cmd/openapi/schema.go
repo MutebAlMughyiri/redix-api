@@ -10,6 +10,7 @@ import (
 	"maps"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -95,7 +96,8 @@ func (g *generator) named(t *types.Named) map[string]any {
 
 var componentName = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
-// enumOf is the names an enum's MarshalJSON writes it by: the web.Enum it writes with, such as accountTypes.
+// enumOf is the names an enum's MarshalJSON writes it by: the web.Enum it writes with, such as accountTypes, each once, as two values may share a
+// name (ledger.Distribution is written as the partners' equity).
 func (g *generator) enumOf(marshal *types.Func) []string {
 	code, declared := g.functions[marshal.FullName()]
 	if !declared {
@@ -110,7 +112,7 @@ func (g *generator) enumOf(marshal *types.Func) []string {
 		variable, isVariable := code.pkg.TypesInfo.Uses[ident].(*types.Var)
 		if literal, isLiteral := g.values[variable].(*ast.CompositeLit); isVariable && isLiteral {
 			for _, element := range literal.Elts {
-				if value := code.pkg.TypesInfo.Types[element].Value; value != nil && value.Kind() == constant.String {
+				if value := code.pkg.TypesInfo.Types[element].Value; value != nil && value.Kind() == constant.String && !slices.Contains(names, constant.StringVal(value)) {
 					names = append(names, constant.StringVal(value))
 				}
 			}

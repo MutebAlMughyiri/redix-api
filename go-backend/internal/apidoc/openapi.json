@@ -2604,6 +2604,10 @@
           "projectName": {
             "type": "string"
           },
+          "reconciledAt": {
+            "format": "date-time",
+            "type": "string"
+          },
           "reconciliationDifference": {
             "description": "A figure kept to four decimals.",
             "type": "number"
@@ -2644,6 +2648,7 @@
           "pendingRevenueCount",
           "previousExpenses",
           "projectName",
+          "reconciledAt",
           "reconciliationDifference",
           "revenue",
           "revenueCategories",
