@@ -18,10 +18,10 @@ import (
 // Putting a file shared to REDIX on an entry (UC-039, BR-22, redix-app #115): any entry its person may handle, of any kind, an approved one too,
 // beside the files it has; only the file goes on, and nothing else about the entry changes (redix-api #96, D15).
 
-// attachableBy says whether caller may put a file on entry: one paying something - no deduction and no credit
-// note - not removed, and theirs to handle.
+// attachableBy says whether caller may put a file on entry: any entry not removed and theirs to handle, whatever its amount's sign, so a partner's
+// «سحب مبلغ» takes its transfer receipt (the owner, 27 Dec 2026, findings row 589).
 func attachableBy(entry store.Entry, caller access.Caller) bool {
-	return entry.Amount > 0 && entry.Status != ledger.Removed && mayHandle(entry, caller)
+	return entry.Status != ledger.Removed && mayHandle(entry, caller)
 }
 
 // attachInvoiceRequest is the body POST /projects/{projectId}/entries/{entryId}/invoice reads (UC-039).
@@ -30,8 +30,8 @@ type attachInvoiceRequest struct {
 }
 
 // attach puts the file on the entry beside any it has, as its kind's file (D5), and changes nothing else (D15): notYourEntry (403) for one the
-// caller may not handle (BR-42), entryNotAttachable (409) for a deduction or a credit note, unknownAttachment (400), and invoiceAlreadyAttached
-// (409) for a file already on an entry (BR-22). A removed entry is not found (404), as on every route of an entry (redix-api #119).
+// caller may not handle (BR-42), unknownAttachment (400), and invoiceAlreadyAttached (409) for a file already on an entry (BR-22). A removed
+// entry is not found (404), as on every route of an entry (redix-api #119).
 func (s Routes) attach(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var typed attachInvoiceRequest
 	if !web.Read(w, r, &typed) {
@@ -43,10 +43,6 @@ func (s Routes) attach(w http.ResponseWriter, r *http.Request, caller access.Cal
 	}
 	if !mayHandle(entry, caller) {
 		problem.Refuse(w, r, http.StatusForbidden, "notYourEntry")
-		return
-	}
-	if !attachableBy(entry, caller) {
-		problem.Refuse(w, r, http.StatusConflict, "entryNotAttachable")
 		return
 	}
 	attached := s.writer.Write(w, r, caller, func(c changes.Change) error {

@@ -8662,7 +8662,7 @@
                 }
               }
             },
-            "description": "Refused: entryNotAttachable, invoiceAlreadyAttached."
+            "description": "Refused: invoiceAlreadyAttached."
           },
           "default": {
             "content": {
