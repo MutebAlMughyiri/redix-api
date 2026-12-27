@@ -34,8 +34,7 @@ templ accountsList(p page, shown accountsShown) {
 				id="accounts.transfer"
 				class="quiet-button"
 				type="button"
-				disabled?={ !p.mayTransfer(shown) }
-				title={ p.refusal(access.TransferMoney) }
+				{ gray(p.transferRefusal(shown))... }
 				hx-get="/details/transfer"
 				hx-target="[id='web.details']"
 			>{ p.words.Of("transfers.button") }</button>

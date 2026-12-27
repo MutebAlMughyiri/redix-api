@@ -18,10 +18,13 @@ import (
 
 // Transfer: moving money between two of the project's accounts (UC-040, redix-api #148).
 
-// mayTransfer says whether p's caller may move money between shown's accounts, as the app's Transfer button allows: TransferMoney, in a project
-// not finished, with two active accounts at least.
-func (p page) mayTransfer(shown accountsShown) bool {
-	return p.refusal(access.TransferMoney) == "" && len(shown.active()) > 1
+// transferRefusal is why p's caller may not move money between shown's accounts, as the app's Transfer button says it: TransferMoney's
+// refusal first, a finished project among them, then two active accounts at least (findings row 598); "" when they may.
+func (p page) transferRefusal(shown accountsShown) string {
+	if refusal := p.refusal(access.TransferMoney); refusal != "" || len(shown.active()) > 1 {
+		return refusal
+	}
+	return p.words.Of("transfers.needsTwoAccounts")
 }
 
 // transferTyped is Transfer's form as typed: from and to, the amount, the date and the notes.
@@ -54,7 +57,7 @@ func (s site) transferDetails(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w)
 		return
 	}
-	if !p.inProject() || !p.mayTransfer(shown) {
+	if !p.inProject() || p.transferRefusal(shown) != "" {
 		http.NotFound(w, r)
 		return
 	}
