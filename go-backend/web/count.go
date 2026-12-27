@@ -46,15 +46,16 @@ func (s site) countOf(r *http.Request, p page, query url.Values) (count, error) 
 	return shown, nil
 }
 
-// total is the sum of what is typed, as the app's screen adds its fields; what is no number adds nothing.
+// total is the count as typed, worked out as a kept count is (accounts.Reconciliation.CountedTotal): each account typed at its figure, every
+// other at its books balance; what is no number counts as left out.
 func (c count) total() fixed.Number {
-	var sum fixed.Number
-	for _, text := range c.typed {
+	counted := map[uuid.UUID]fixed.Number{}
+	for accountID, text := range c.typed {
 		if typed, isNumber := typedIn(text); isNumber {
-			sum = sum + typed
+			counted[accountID] = typed
 		}
 	}
-	return sum
+	return c.latest.CountedTotal(counted)
 }
 
 // difference is the total typed less the surplus the books make, as the app's screen shows it.

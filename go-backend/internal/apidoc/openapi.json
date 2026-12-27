@@ -79,6 +79,10 @@
           "surplus": {
             "description": "A figure kept to four decimals.",
             "type": "number"
+          },
+          "unlistedBooks": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
           }
         },
         "required": [
@@ -86,7 +90,8 @@
           "at",
           "balances",
           "difference",
-          "surplus"
+          "surplus",
+          "unlistedBooks"
         ],
         "type": "object"
       },

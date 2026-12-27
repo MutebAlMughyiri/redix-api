@@ -29,6 +29,8 @@ type Reconciliation struct {
 	Balances    []AccountBalance `json:"balances"`
 	// Figures is what the surplus was worked out from, which the periodic report shows beside it (redix-api #160 B2).
 	Figures Figures `json:"-"`
+	// UnlistedBooks is the books balance of the accounts Balances leaves out, disabled and never counted, which every count holds at it.
+	UnlistedBooks fixed.Number `json:"unlistedBooks"`
 }
 
 // AccountBalance is one account in a reconciliation: what the books say it holds, and what it really held.
@@ -41,27 +43,47 @@ type AccountBalance struct {
 	WasChecked    bool         `json:"wasChecked"`
 }
 
-// LatestOf is the surplus now, the latest check's balances and the difference; with no check yet the balances are empty and the difference is
-// what the surplus says is missing (UC-041, BR-08).
+// CountedTotal is what the accounts held by a count, counted holding each account it counted: an account it left out at its books balance, so it
+// adds nothing to the difference, the surplus staying what the total is set against (the owner, 27 Dec 2026, findings row 588). The web's count
+// as typed and the app's preview work it out the same way.
+func (r Reconciliation) CountedTotal(counted map[uuid.UUID]fixed.Number) fixed.Number {
+	total := r.UnlistedBooks
+	for _, balance := range r.Balances {
+		held, isCounted := counted[balance.AccountID]
+		if !isCounted {
+			held = balance.BooksBalance
+		}
+		total += held
+	}
+	return total
+}
+
+// LatestOf is the surplus now, the latest check's balances, their counted total and the difference; with no check yet the balances are empty
+// and the difference is what the surplus says is missing (UC-041, BR-08).
 func LatestOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Reconciliation, error) {
-	view, actual, err := latestActual(ctx, q, projectID)
+	at, actual, err := latestActual(ctx, q, projectID)
 	if err != nil {
-		return view, err
+		return Reconciliation{}, err
 	}
 	figures, err := FiguresOf(ctx, q, projectID, access.Everything)
 	if err != nil {
-		return view, err
+		return Reconciliation{}, err
 	}
 	accounts, err := q.AccountsOf(ctx, projectID)
 	moved, movedErr := Balances(ctx, q, projectID, access.Everything)
+	view := Reconciliation{At: at, Figures: figures, Surplus: figures.Surplus()}
 	for _, account := range accounts {
 		held, checked := actual[account.ID]
 		if account.IsActive || checked {
 			view.Balances = append(view.Balances, AccountBalance{AccountID: account.ID, AccountName: account.Name, Type: AccountType(account.Type),
 				BooksBalance: moved[account.ID], ActualBalance: held, WasChecked: checked})
+		} else {
+			view.UnlistedBooks += moved[account.ID]
 		}
 	}
-	view.Figures, view.Surplus = figures, figures.Surplus()
+	if len(actual) > 0 {
+		view.ActualTotal = view.CountedTotal(actual)
+	}
 	view.Difference = view.ActualTotal - view.Surplus
 	return view, errors.Join(err, movedErr)
 }
@@ -107,37 +129,28 @@ func Enter(c changes.Change, balances []Actual) error {
 }
 
 // Reconciled is when the project's latest check was made, the zero moment for none yet, and what it differs from the surplus (UC-041, BR-08): what
-// the summary and the periodic report show of it.
+// the summary and the periodic report show of it, as LatestOf works it out.
 func Reconciled(ctx context.Context, q *store.Queries, projectID uuid.UUID) (moment.Moment, fixed.Number, error) {
-	view, _, err := latestActual(ctx, q, projectID)
-	if err != nil {
-		return moment.Moment{}, 0, err
-	}
-	figures, err := FiguresOf(ctx, q, projectID, access.Everything)
-	if err != nil {
-		return moment.Moment{}, 0, err
-	}
-	return view.At, view.ActualTotal - figures.Surplus(), nil
+	view, err := LatestOf(ctx, q, projectID)
+	return view.At, view.Difference, err
 }
 
-// latestActual is the project's latest check, its moment and actual total in a Reconciliation, and each account's actual balance: what
-// LatestOf and Reconciled share, Reconciled reading no account's books (findings row 354).
-func latestActual(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Reconciliation, map[uuid.UUID]fixed.Number, error) {
+// latestActual is when the project's latest check was made, the zero moment for none yet, and each account it counted at what it held.
+func latestActual(ctx context.Context, q *store.Queries, projectID uuid.UUID) (moment.Moment, map[uuid.UUID]fixed.Number, error) {
 	latest, err := q.LatestReconciliation(ctx, projectID)
 	if err != nil {
-		return Reconciliation{}, nil, err
+		return moment.Moment{}, nil, err
 	}
-	view, actual := Reconciliation{}, map[uuid.UUID]fixed.Number{}
+	at, actual := moment.Moment{}, map[uuid.UUID]fixed.Number{}
 	for _, check := range latest {
-		view.At = check.At
+		at = check.At
 		balances, err := q.BalancesOf(ctx, check.ID)
 		if err != nil {
-			return view, actual, err
+			return at, actual, err
 		}
 		for _, row := range balances {
 			actual[row.AccountID] = row.ActualBalance
-			view.ActualTotal = view.ActualTotal + actual[row.AccountID]
 		}
 	}
-	return view, actual, nil
+	return at, actual, nil
 }

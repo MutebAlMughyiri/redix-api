@@ -8,7 +8,7 @@
 
 | Route | What it does |
 | --- | --- |
-| `GET /projects/{id}/reconciliations/latest` | The surplus, the latest balances, the difference |
+| `GET /projects/{id}/reconciliations/latest` | The surplus, the latest balances, their counted total, the difference, and `unlistedBooks` |
 | `POST /projects/{id}/reconciliations` | Keeps what each account really holds |
 | `POST /projects/{id}/entries` | Keeps money put in, or taken out when `movement` is `minus`, as a draft or sent for approval, in a partner's table of «رأس المال» or «توزيعات الأرباح», an entry of the kind `partnersEquity` (redix-api #110, #193 R36, #226, findings row 517 R3) |
 
@@ -26,6 +26,7 @@
 | --- | --- | --- |
 | BR-12, redix-api #107 R3: a transfer is dated within its project's period and never after its today in its zone, as an entry is (`invalidDate`); the app alone checked it, and the web stored the zero date of a date it could not read | `accounts.Transfer`, `zones.MayDate` | `TransferBetweenAccountsTest.aTransferIsDatedWithinItsProjectAsAnEntryIs`, `redixweb.AccountsTest.transferOpensOnceTwoAccountsAreActiveAndRefusesMoreThanTheAccountHolds`, `redixweb.AccountsTest.aTransferMovesMoneyBetweenTheProjectsActiveAccountsOnly` |
 | AC-24.1, BR-08: the difference is the actual balances less the surplus | `accounts.LatestOf`, `accounts.Figures.Surplus` | `ReconcileAccountBalancesTest.theDifferenceIsTheActualBalancesLessTheSurplus` |
+| An account the count leaves out, a disabled one too, counts at its books balance and adds nothing to the difference; the surplus stays what the total is set against (the owner, 27 Dec 2026, findings row 588). `unlistedBooks` answers the books of the accounts `balances` leaves out, so the app's preview counts as the API does | `accounts.Reconciliation.CountedTotal`, `accounts.LatestOf`, `accounts.Reconciled` | `ReconcileAccountBalancesTest.anAccountTheCountLeavesOutADisabledOneTooCountsAtItsBooksBalanceAndAddsNothingToTheDifference`, `ReconcileAccountBalancesTest.aCountedAccountHoldingLessThanItsBooksShowsTheShortfallAsTheDifferenceWhateverWasLeftOut` |
 | A reconciliation takes none of another project's accounts (`unknownAccount`), may leave accounts out, each shown unchecked, and refuses an empty one (`nothingCounted`). Until 24 Nov it needed every active account (`accountMissing`), which the owner dropped (redix-api #107 D1) | `accounts.Enter` | `ReconcileAccountBalancesTest.aCountMayLeaveAccountsOutButNotEveryOneAndNoneOfAnotherProject` |
 | What each account really held is a row of `reconciliation_balances`, named in the plural (findings row 215) | The table `reconciliation_balances`, `db/migrations/00074_baseline.sql` | `ReconcileAccountBalancesTest.theDifferenceIsTheActualBalancesLessTheSurplus` |
 | A movement takes its receipt when there is one and needs none, like every entry; "paid in cash" and its reason are gone, and a reason already typed joined the entry's notes, now its description (the owner, 8 Nov 2026; AC-25.1 retired) | `entries.Record`; .NET's migration `CapitalReceiptIsOptional` for the movements before | `KeepCapitalAsTablesTest.aMovementsTextIsItsDescriptionAndItTakesAReceiptOrNone` |
