@@ -44,12 +44,11 @@ func seen(ctx context.Context, q *store.Queries, held access.Access, entry store
 	return err
 }
 
-// seenAmong is those of entries caller may see, in their order: a draft only for who entered it (BR-42), and
-// any other only in a table they see (BR-31, #184).
+// seenAmong is those of entries caller may see, in their order (access.Caller.SeesEntry).
 func (f facts) seenAmong(caller access.Caller, projectID uuid.UUID, entries []store.Entry) []store.Entry {
 	var seen []store.Entry
 	for _, entry := range entries {
-		if (entry.Status != ledger.Draft || entry.CreatedByUserID == caller.UserID) && f.tableSeen(caller.Access, projectID, entry.ID) {
+		if caller.SeesEntry(projectID, f.places[entry.ID].TableID, entry.CreatedByUserID, entry.Status == ledger.Draft) {
 			seen = append(seen, entry)
 		}
 	}

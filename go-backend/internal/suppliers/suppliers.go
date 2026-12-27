@@ -19,6 +19,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
@@ -158,9 +159,15 @@ func MayName(ctx context.Context, read *store.Queries, projectID, supplierID, ac
 
 // Search is the suppliers caller may name in projectID's purchase whose name or VAT number holds text, as search answers them, after the one
 // chosen names whatever text holds, so a form drawn again keeps the supplier it holds: a changed entry's, though it is not among the twenty
-// offered. The rule both doors call, the app's route and the web's Add entry (redix-api #166). The error is the database's.
+// offered. The chosen one is answered only when caller may name it or an entry they see holds it, so its id alone shows nobody a pending or
+// disabled supplier (the owner, 27 Dec 2026, findings row 652). The rule both doors call, the app's route and the web's Add entry (redix-api
+// #166). The error is the database's.
 func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, text string, chosen uuid.UUID) ([]View, error) {
 	rows, err := read.SuppliersOf(ctx, store.SuppliersOfParams{ProjectID: projectID, UserID: caller.UserID})
+	if err != nil {
+		return nil, err
+	}
+	keepsChosen, err := heldBySeenEntry(ctx, read, projectID, caller, chosen)
 	if err != nil {
 		return nil, err
 	}
@@ -171,11 +178,11 @@ func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 	var found []store.SuppliersOfRow
 	var views []View
 	for _, row := range rows {
-		if row.ID == chosen {
+		mayName := offered(row.IsActive, row.Status, row.CreatedByUserID, caller.UserID, approves)
+		if row.ID == chosen && (mayName || keepsChosen) {
 			views = append(views, viewOf(row, true))
 			continue
 		}
-		mayName := offered(row.IsActive, row.Status, row.CreatedByUserID, caller.UserID, approves)
 		holds := narrowsNothing || strings.Contains(strings.ToLower(row.NormalizedName), normalized) || strings.Contains(row.VatNumber, typed)
 		if mayName && holds {
 			found = append(found, row)
@@ -186,6 +193,17 @@ func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 		views = append(views, viewOf(row, true))
 	}
 	return views, nil
+}
+
+// heldBySeenEntry says whether an entry of projectID that caller sees holds supplierID (access.Caller.SeesEntry); false for none chosen.
+func heldBySeenEntry(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, supplierID uuid.UUID) (bool, error) {
+	if supplierID == uuid.Nil {
+		return false, nil
+	}
+	holding, err := read.EntriesHoldingSupplier(ctx, store.EntriesHoldingSupplierParams{SupplierID: supplierID, ProjectID: projectID, Removed: ledger.Removed})
+	return slices.ContainsFunc(holding, func(entry store.EntriesHoldingSupplierRow) bool {
+		return caller.SeesEntry(projectID, entry.TableID, entry.CreatedByUserID, entry.Status == ledger.Draft)
+	}), err
 }
 
 // Request is a supplier as a person types it.

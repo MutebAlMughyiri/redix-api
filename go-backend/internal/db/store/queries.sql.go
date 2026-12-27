@@ -2135,6 +2135,50 @@ func (q *Queries) EntriesBefore(ctx context.Context, arg EntriesBeforeParams) ([
 	return items, nil
 }
 
+const entriesHoldingSupplier = `-- name: EntriesHoldingSupplier :many
+SELECT entries.status, entries.created_by_user_id, entry_tables.table_id
+FROM entry_suppliers
+JOIN entries ON entries.id = entry_suppliers.entry_id
+JOIN entry_tables ON entry_tables.entry_id = entries.id
+WHERE entry_suppliers.supplier_id = ?1 AND entries.project_id = ?2 AND entries.status <> ?3
+`
+
+type EntriesHoldingSupplierParams struct {
+	SupplierID uuid.UUID
+	ProjectID  uuid.UUID
+	Removed    ledger.Status
+}
+
+type EntriesHoldingSupplierRow struct {
+	Status          ledger.Status
+	CreatedByUserID uuid.UUID
+	TableID         uuid.UUID
+}
+
+// The entries of a project naming supplier_id, but removed ones, each with its table and who entered it: whether a person sees one.
+func (q *Queries) EntriesHoldingSupplier(ctx context.Context, arg EntriesHoldingSupplierParams) ([]EntriesHoldingSupplierRow, error) {
+	rows, err := q.query(ctx, q.entriesHoldingSupplierStmt, entriesHoldingSupplier, arg.SupplierID, arg.ProjectID, arg.Removed)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EntriesHoldingSupplierRow
+	for rows.Next() {
+		var i EntriesHoldingSupplierRow
+		if err := rows.Scan(&i.Status, &i.CreatedByUserID, &i.TableID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const entriesNamed = `-- name: EntriesNamed :many
 SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number, entries.movement FROM json_each(?1) AS named CROSS JOIN entries ON entries.id = named.value
 WHERE entries.project_id = ?2 AND entries.status <> ?3

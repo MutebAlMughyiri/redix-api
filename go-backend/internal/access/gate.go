@@ -27,6 +27,12 @@ type Caller struct {
 	Language string
 }
 
+// SeesEntry says whether the caller sees an entry of projectID in tableID that enteredBy entered: a draft only its own person's (BR-42), and any
+// other only in a table they see (BR-31, #184). What the entries screens show, and whether a supplier an entry holds is answered (findings row 652).
+func (c Caller) SeesEntry(projectID, tableID, enteredBy uuid.UUID, isDraft bool) bool {
+	return (!isDraft || enteredBy == c.UserID) && c.Access.Sees(projectID, tableID)
+}
+
 // Handler answers a request from a known caller.
 type Handler func(w http.ResponseWriter, r *http.Request, caller Caller)
 

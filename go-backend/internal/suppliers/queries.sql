@@ -10,6 +10,14 @@ FROM suppliers
 WHERE suppliers.project_id = sqlc.arg(project_id)
 ORDER BY suppliers.name COLLATE names, suppliers.id;
 
+-- name: EntriesHoldingSupplier :many
+-- The entries of a project naming supplier_id, but removed ones, each with its table and who entered it: whether a person sees one.
+SELECT entries.status, entries.created_by_user_id, entry_tables.table_id
+FROM entry_suppliers
+JOIN entries ON entries.id = entry_suppliers.entry_id
+JOIN entry_tables ON entry_tables.entry_id = entries.id
+WHERE entry_suppliers.supplier_id = sqlc.arg(supplier_id) AND entries.project_id = sqlc.arg(project_id) AND entries.status <> sqlc.arg(removed);
+
 -- name: SupplierOf :one
 SELECT * FROM suppliers WHERE id = sqlc.arg(id) AND project_id = sqlc.arg(project_id);
 
