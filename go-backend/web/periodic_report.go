@@ -43,7 +43,7 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 	for at, account := range report.Accounts {
 		accounts.lines = append(accounts.lines, line("accounts", strconv.Itoa(at), account.Name, account.Balance))
 	}
-	accounts.lines = append(accounts.lines, strong("periodicReport.line.accounts.total", p.words.Of("reconciliations.actualTotal"), report.AccountsTotal))
+	accounts.lines = append(accounts.lines, strong("periodicReport.line.accounts.total", p.words.Of("reports.accountsTotal"), report.AccountsTotal))
 	revenue := reportSection{name: "revenue", title: p.words.Of("summary.revenue")}
 	for at, category := range report.RevenueCategories {
 		revenue.lines = append(revenue.lines, line("revenue", strconv.Itoa(at), category.Name, category.Total))
@@ -68,7 +68,7 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 	categories.lines = append(categories.lines, strong("periodicReport.line.categories.total", p.words.Of("summary.expenses"), report.Expenses))
 	surplus := reportSection{name: "surplus", title: p.words.Of("reports.surplus"), lines: []reportLine{
 		strong("periodicReport.surplus", p.words.Of("reports.surplus"), report.Surplus),
-		line("surplus", "reconciliation", p.words.Of("reconciliations.difference"), report.ReconciliationDifference),
+		line("surplus", "reconciliation", reconciledLabel(p, report), report.ReconciliationDifference),
 	}}
 	if report.PendingCount > 0 {
 		surplus.lines = append(surplus.lines, line("surplus", "pendingExpenses",
@@ -83,6 +83,16 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 			counted(p.words.Of("reports.pendingPartnersEquity"), report.PendingPartnersCount), report.PendingPartnersAmount))
 	}
 	return append(sections, categories, surplus)
+}
+
+// reconciledLabel is «فرق المطابقة» with the day the check found it, as the PDF says it (redix-api #227 D3); a report with no check, or issued
+// before, has no day.
+func reconciledLabel(p page, report reports.Snapshot) string {
+	label := p.words.Of("reconciliations.difference")
+	if report.ReconciledAt.IsZero() {
+		return label
+	}
+	return label + " (" + dayText(report.ReconciledAt, p.location()) + ")"
 }
 
 // periodicReportShown is a periodic report as it was issued, as the caller may see it, and the day it was issued in the project's time zone.

@@ -36,7 +36,10 @@ type reportAccount struct {
 
 // Snapshot is everything a periodic report shows, as it was when issued (BRS section 6.1). It is kept as the JSON it
 // answers with, and read back as it was written; a report kept before the Go API, its kinds written as numbers, reads the same, and one kept before
-// the partners' equity was built in reads its capital in the revenue, as issued, with no partners' lines (redix-api #226 G9).
+// the partners' equity was built in reads its capital in the revenue, as issued, with no partners' lines (redix-api #226 G9). Accounts and
+// AccountsTotal are what the approved entries say each account holds at the issue, and ReconciliationDifference what the latest check found on
+// ReconciledAt, the zero moment for none (the owner, 27 Dec 2026, redix-api #227 D1); a report issued before carries the balances last counted,
+// as issued, and no day.
 type Snapshot struct {
 	ProjectName              string               `json:"projectName"`
 	Number                   int64                `json:"number"`
@@ -48,6 +51,7 @@ type Snapshot struct {
 	Accounts                 []reportAccount      `json:"accounts"`
 	AccountsTotal            fixed.Number         `json:"accountsTotal"`
 	ReconciliationDifference fixed.Number         `json:"reconciliationDifference"`
+	ReconciledAt             moment.Moment        `json:"reconciledAt"`
 	PendingCount             int64                `json:"pendingCount"`
 	PendingAmount            fixed.Number         `json:"pendingAmount"`
 	Items                    []entries.ItemReport `json:"items"`
@@ -93,14 +97,15 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 	}
 	figures, partners := reconciliation.Figures, sides[structure.PartnersEquity]
 	report := Snapshot{ProjectName: project.Name, Number: number, IssuedAt: at, PreviousExpenses: previous, Expenses: figures.Expenses,
-		Surplus: figures.Surplus(), Categories: sides[structure.Expenses], AccountsTotal: reconciliation.ActualTotal,
-		ReconciliationDifference: reconciliation.Difference, PendingCount: waiting.ExpensesCount, PendingAmount: waiting.ExpensesAmount,
-		RevenueCategories: sides[structure.Revenue], PendingRevenueCount: waiting.RevenueCount, PendingRevenueAmount: waiting.RevenueAmount,
-		ExpensesDifference: figures.Expenses - previous, Revenue: figures.Revenue, PartnersCategories: partners, Capital: builtInTotal(partners, structure.Capital),
-		NetProfit: figures.NetProfit(), Distributions: builtInTotal(partners, structure.Distributions), PendingPartnersCount: waiting.PartnersCount,
+		Surplus: figures.Surplus(), Categories: sides[structure.Expenses], AccountsTotal: reconciliation.BooksTotal(),
+		ReconciliationDifference: reconciliation.Difference, ReconciledAt: reconciliation.At, PendingCount: waiting.ExpensesCount,
+		PendingAmount: waiting.ExpensesAmount, RevenueCategories: sides[structure.Revenue], PendingRevenueCount: waiting.RevenueCount,
+		PendingRevenueAmount: waiting.RevenueAmount, ExpensesDifference: figures.Expenses - previous, Revenue: figures.Revenue,
+		PartnersCategories: partners, Capital: builtInTotal(partners, structure.Capital), NetProfit: figures.NetProfit(),
+		Distributions: builtInTotal(partners, structure.Distributions), PendingPartnersCount: waiting.PartnersCount,
 		PendingPartnersAmount: waiting.PartnersAmount}
 	for _, balance := range reconciliation.Balances {
-		report.Accounts = append(report.Accounts, reportAccount{Name: balance.AccountName, Type: balance.Type, Balance: balance.ActualBalance})
+		report.Accounts = append(report.Accounts, reportAccount{Name: balance.AccountName, Type: balance.Type, Balance: balance.BooksBalance})
 	}
 	whole := c
 	whole.Access = access.SeeingEverything
@@ -198,9 +203,8 @@ func Issued(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Re
 	return issued, err
 }
 
-// Next is the number the next report takes, what waits for approval, and the latest check of the accounts, whose actual balances it will carry,
-// as GET /projects/{projectId}/periodic-reports/next answers it (UC-053) and the web's Issue asks it: Issue says when they were saved, so a
-// report never carries an old count unseen.
+// Next is the number the next report takes, what waits for approval, and the latest check of the accounts, whose difference it will carry, as
+// GET /projects/{projectId}/periodic-reports/next answers it (UC-053) and the web's Issue asks it: Issue says when it was found (redix-api #227).
 type Next struct {
 	Number         int64                   `json:"number"`
 	Waiting        Waiting                 `json:"waiting"`

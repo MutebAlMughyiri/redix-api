@@ -1151,6 +1151,10 @@ Each check of the accounts against the books.
 | project_id | TEXT (UUID) | not null | FK | `projects.id` |
 | at | TEXT (a UTC moment) | not null |  |  |
 | user_id | TEXT (UUID) | not null | FK | `users.id` |
+| actual_total | INTEGER (money, in ten-thousandths) | not null |  | The total the check counted, an account it left out at its books |
+| difference | INTEGER (money, in ten-thousandths) | not null |  | That total less the surplus when the check was saved |
+
+`actual_total` and `difference` are what the check counted and found when it was saved, which no entry approved after it moves (redix-api #227).
 
 Unique: the key only.
 

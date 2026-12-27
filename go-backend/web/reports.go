@@ -32,8 +32,8 @@ func (s reportsShown) waitingCount() string {
 	return strconv.FormatInt(s.next.Waiting.Count(), 10)
 }
 
-// balancesLine says when the actual balances the next report carries were saved, their total and their difference, so Issue never carries an
-// old count unseen; or that nothing was counted yet.
+// balancesLine says that the next report carries each account as the approved entries say, and the difference the latest check found and when
+// (redix-api #227); or that nothing was counted yet. It fills the words as the app does, {1} the total counted, which they no longer say.
 func (s reportsShown) balancesLine(p page) string {
 	latest := s.next.Reconciliation
 	if latest.At.IsZero() {

@@ -71,7 +71,7 @@ SELECT * FROM reconciliations WHERE project_id = ? ORDER BY at DESC, id DESC LIM
 SELECT * FROM reconciliation_balances WHERE reconciliation_id = ?;
 
 -- name: AddReconciliation :exec
-INSERT INTO reconciliations (id, project_id, at, user_id) VALUES (?, ?, ?, ?);
+INSERT INTO reconciliations (id, project_id, at, user_id, actual_total, difference) VALUES (?, ?, ?, ?, ?, ?);
 
 -- name: AddReconciliationBalance :exec
 INSERT INTO reconciliation_balances (reconciliation_id, account_id, actual_balance) VALUES (?, ?, ?);

@@ -258,10 +258,12 @@ type ProjectTimeZone struct {
 }
 
 type Reconciliation struct {
-	ID        uuid.UUID
-	ProjectID uuid.UUID
-	At        moment.Moment
-	UserID    uuid.UUID
+	ID          uuid.UUID
+	ProjectID   uuid.UUID
+	At          moment.Moment
+	UserID      uuid.UUID
+	ActualTotal fixed.Number
+	Difference  fixed.Number
 }
 
 type ReconciliationBalance struct {

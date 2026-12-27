@@ -648,14 +648,16 @@ func (q *Queries) AddProject(ctx context.Context, arg AddProjectParams) error {
 }
 
 const addReconciliation = `-- name: AddReconciliation :exec
-INSERT INTO reconciliations (id, project_id, at, user_id) VALUES (?, ?, ?, ?)
+INSERT INTO reconciliations (id, project_id, at, user_id, actual_total, difference) VALUES (?, ?, ?, ?, ?, ?)
 `
 
 type AddReconciliationParams struct {
-	ID        uuid.UUID
-	ProjectID uuid.UUID
-	At        moment.Moment
-	UserID    uuid.UUID
+	ID          uuid.UUID
+	ProjectID   uuid.UUID
+	At          moment.Moment
+	UserID      uuid.UUID
+	ActualTotal fixed.Number
+	Difference  fixed.Number
 }
 
 func (q *Queries) AddReconciliation(ctx context.Context, arg AddReconciliationParams) error {
@@ -664,6 +666,8 @@ func (q *Queries) AddReconciliation(ctx context.Context, arg AddReconciliationPa
 		arg.ProjectID,
 		arg.At,
 		arg.UserID,
+		arg.ActualTotal,
+		arg.Difference,
 	)
 	return err
 }
@@ -3427,7 +3431,7 @@ func (q *Queries) LatestPermissionRequestOf(ctx context.Context, arg LatestPermi
 }
 
 const latestReconciliation = `-- name: LatestReconciliation :many
-SELECT id, project_id, at, user_id FROM reconciliations WHERE project_id = ? ORDER BY at DESC, id DESC LIMIT 1
+SELECT id, project_id, at, user_id, actual_total, difference FROM reconciliations WHERE project_id = ? ORDER BY at DESC, id DESC LIMIT 1
 `
 
 func (q *Queries) LatestReconciliation(ctx context.Context, projectID uuid.UUID) ([]Reconciliation, error) {
@@ -3444,6 +3448,8 @@ func (q *Queries) LatestReconciliation(ctx context.Context, projectID uuid.UUID)
 			&i.ProjectID,
 			&i.At,
 			&i.UserID,
+			&i.ActualTotal,
+			&i.Difference,
 		); err != nil {
 			return nil, err
 		}

@@ -62,7 +62,7 @@ func summaryPage(report Snapshot, words reportWords, zone string) statement.Page
 	}
 	add(statement.AmountLine("مجموع المصروفات", report.Expenses, true))
 	add(statement.Heading("الفائض", 6), statement.AmountLine("الفائض", report.Surplus, true),
-		statement.AmountLine("فرق المطابقة", report.ReconciliationDifference, true))
+		statement.AmountLine(reconciledLabel(report, zone), report.ReconciliationDifference, true))
 	if report.PendingCount > 0 {
 		add(statement.AmountLine(fmt.Sprintf("%s (%d)", words.expenses, report.PendingCount), report.PendingAmount, false))
 	}
@@ -73,6 +73,15 @@ func summaryPage(report Snapshot, words reportWords, zone string) statement.Page
 		add(statement.AmountLine(fmt.Sprintf("%s (%d)", words.partners, report.PendingPartnersCount), report.PendingPartnersAmount, false))
 	}
 	return page
+}
+
+// reconciledLabel is «فرق المطابقة» with the day the check found it, which no entry approved after it moves (redix-api #227 D3); a report with
+// no check, or issued before, has no day.
+func reconciledLabel(report Snapshot, zone string) string {
+	if report.ReconciledAt.IsZero() {
+		return "فرق المطابقة"
+	}
+	return "فرق المطابقة (" + report.ReconciledAt.In(zones.Location(zone)).Format("02.01.2006") + ")"
 }
 
 // periodicPdf is the report as a PDF laid out as report 23 (UC-054); 404 for a number not issued.

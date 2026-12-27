@@ -60,6 +60,10 @@ overrides:
         go_type: "github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed.Number"
       - column: "reconciliation_balances.actual_balance"
         go_type: "github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed.Number"
+      - column: "reconciliations.actual_total"
+        go_type: "github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed.Number"
+      - column: "reconciliations.difference"
+        go_type: "github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed.Number"
 sql:
   - engine: sqlite
     schema: internal/db/migrations

@@ -20,7 +20,8 @@ import (
 
 // Updating the actual balances: each account's counted balance against what it should hold (UC-040, redix-api #148).
 
-// Reconciliation is the accounts against the books.
+// Reconciliation is the accounts against the books. ActualTotal and Difference are what the latest check counted and found when it was saved,
+// which no entry approved after it moves (the owner, 27 Dec 2026, redix-api #227).
 type Reconciliation struct {
 	At          moment.Moment    `json:"at"`
 	Surplus     fixed.Number     `json:"surplus"`
@@ -64,10 +65,16 @@ func (r Reconciliation) DifferenceOf(counted map[uuid.UUID]fixed.Number) fixed.N
 	return r.CountedTotal(counted) - r.Surplus
 }
 
-// LatestOf is the surplus now, the latest check's balances, their counted total and the difference; with no check yet the balances are empty
-// and the difference is what the surplus says is missing (UC-041, BR-08).
+// BooksTotal is what the approved entries and transfers say every account holds now (BR-10), counted or not: the accounts' total a periodic report
+// carries (the owner, 27 Dec 2026, redix-api #227 D1).
+func (r Reconciliation) BooksTotal() fixed.Number {
+	return r.CountedTotal(nil)
+}
+
+// LatestOf is the surplus now, the latest check's balances, and the total it counted and the difference it found when it was saved (redix-api
+// #227); with no check yet the balances are empty and the difference is what the surplus says is missing (UC-041, BR-08).
 func LatestOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Reconciliation, error) {
-	at, actual, err := latestActual(ctx, q, projectID)
+	check, actual, err := latestActual(ctx, q, projectID)
 	if err != nil {
 		return Reconciliation{}, err
 	}
@@ -77,7 +84,7 @@ func LatestOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Recon
 	}
 	accounts, err := q.AccountsOf(ctx, projectID)
 	moved, movedErr := Balances(ctx, q, projectID, access.Everything)
-	view := Reconciliation{At: at, Figures: figures, Surplus: figures.Surplus()}
+	view := Reconciliation{At: check.At, Figures: figures, Surplus: figures.Surplus()}
 	for _, account := range accounts {
 		held, checked := actual[account.ID]
 		if account.IsActive || checked {
@@ -89,7 +96,7 @@ func LatestOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Recon
 	}
 	view.Difference = -view.Surplus
 	if len(actual) > 0 {
-		view.ActualTotal, view.Difference = view.CountedTotal(actual), view.DifferenceOf(actual)
+		view.ActualTotal, view.Difference = check.ActualTotal, check.Difference
 	}
 	return view, errors.Join(err, movedErr)
 }
@@ -102,7 +109,8 @@ type Actual struct {
 
 // Enter keeps what each account really holds as one check of the change's project (FR-24): unknownAccount
 // for an account not in the project, invalidAmount for more than two decimals, nothingCounted when no account is (400). It may leave accounts
-// out, each shown unchecked (the owner, 24 Nov 2026, redix-api #107 D1). The one way a check is kept, by hand or by a project file's load.
+// out, each shown unchecked (the owner, 24 Nov 2026, redix-api #107 D1). It keeps the total counted and the difference found as the count's screen
+// shows them, which no entry approved after it moves (redix-api #227). The one way a check is kept, by hand or by a project file's load.
 func Enter(c changes.Change, balances []Actual) error {
 	accounts, err := c.Q.AccountsOf(c.Ctx, c.ProjectID)
 	if err != nil {
@@ -121,7 +129,16 @@ func Enter(c changes.Change, balances []Actual) error {
 			return changes.Refuse(http.StatusBadRequest, "invalidAmount")
 		}
 	}
-	check := store.AddReconciliationParams{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, At: c.Now, UserID: c.Actor}
+	latest, err := LatestOf(c.Ctx, c.Q, c.ProjectID)
+	if err != nil {
+		return err
+	}
+	counted := map[uuid.UUID]fixed.Number{}
+	for _, row := range balances {
+		counted[row.AccountID] = row.ActualBalance
+	}
+	check := store.AddReconciliationParams{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, At: c.Now, UserID: c.Actor,
+		ActualTotal: latest.CountedTotal(counted), Difference: latest.DifferenceOf(counted)}
 	if err := c.Q.AddReconciliation(c.Ctx, check); err != nil {
 		return err
 	}
@@ -141,22 +158,21 @@ func Reconciled(ctx context.Context, q *store.Queries, projectID uuid.UUID) (mom
 	return view.At, view.Difference, err
 }
 
-// latestActual is when the project's latest check was made, the zero moment for none yet, and each account it counted at what it held.
-func latestActual(ctx context.Context, q *store.Queries, projectID uuid.UUID) (moment.Moment, map[uuid.UUID]fixed.Number, error) {
+// latestActual is the project's latest check, the zero one for none yet, and each account it counted at what it held.
+func latestActual(ctx context.Context, q *store.Queries, projectID uuid.UUID) (store.Reconciliation, map[uuid.UUID]fixed.Number, error) {
 	latest, err := q.LatestReconciliation(ctx, projectID)
 	if err != nil {
-		return moment.Moment{}, nil, err
+		return store.Reconciliation{}, nil, err
 	}
-	at, actual := moment.Moment{}, map[uuid.UUID]fixed.Number{}
-	for _, check := range latest {
-		at = check.At
+	check, actual := store.Reconciliation{}, map[uuid.UUID]fixed.Number{}
+	for _, check = range latest {
 		balances, err := q.BalancesOf(ctx, check.ID)
 		if err != nil {
-			return at, actual, err
+			return check, actual, err
 		}
 		for _, row := range balances {
 			actual[row.AccountID] = row.ActualBalance
 		}
 	}
-	return at, actual, nil
+	return check, actual, nil
 }
