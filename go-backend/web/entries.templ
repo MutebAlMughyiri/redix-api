@@ -188,12 +188,27 @@ templ entryPanel(p page, row entries.Row, shown said) {
 }
 
 // entryGone is the details panel once its entry has left the list - removed, or gone before an action reached it - saying so or why the action
-// was refused (findings row 369), its row leaving the list too, sent in a template as
-// rowBeside's is.
+// was refused (findings row 369), its row leaving the list too, sent in a template as rowBeside's is. An approved entry removed softly offers
+// «تراجع» for six seconds, as the app's bar does, gray with why to whoever lacks RestoreEntries, its row kept hidden for rowBeside to show again
+// (findings row 608).
 templ entryGone(p page, entryID uuid.UUID, shown said) {
 	@panelHead(p, "entry", p.words.Of(shown.notice))
 	@panelSaid(p, "entry", said{refusal: shown.refusal})
-	<template><tr id={ p.rowID(entryID) } hx-swap-oob="delete"></tr></template>
+	if shown.undo {
+		<span id="entry.undoing" class="details-actions undo-window">
+			<button
+				id="entry.undo"
+				class="quiet-button"
+				type="button"
+				{ gray(p.refusal(access.RestoreEntries))... }
+				hx-post={ "/entry/" + entryID.String() + "/restore" }
+				hx-target="[id='web.details']"
+			>{ p.words.Of("common.undo") }</button>
+		</span>
+		<template><tr id={ p.rowID(entryID) } hx-swap-oob="true" hidden></tr></template>
+	} else {
+		<template><tr id={ p.rowID(entryID) } hx-swap-oob="delete"></tr></template>
+	}
 }
 
 // rejectForm is Reject's reason in the details panel, as the app's reason sheet asks it: its four quick reasons, a reason typed - which goes to

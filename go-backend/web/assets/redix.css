@@ -160,6 +160,9 @@ a.primary, a.quiet-button, .primary:has(> .mark) { display: flex; align-items: c
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
 @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .shell, .shell * { transition: none !important; animation: none !important; } }
+/* «تراجع» stays six seconds after an approved entry is removed, as the app's bar (findings row 608): a delay, not motion, so reduced motion keeps it. */
+.shell .undo-window { animation: undo-ends 0s 6s forwards !important; }
+@keyframes undo-ends { to { visibility: hidden; } }
 
 /* A phone's width: the side menu opens over the content, and the fold arrow closes it again. */
 @media (max-width: 700px) {

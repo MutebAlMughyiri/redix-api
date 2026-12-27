@@ -21,20 +21,37 @@ import (
 var forbidden = changes.Refusal{Status: http.StatusForbidden}
 
 // Remove takes the entry entryID of c's project away as caller, as delete answers it (UC-033): the rule both doors call (redix-api #166). An
-// approved one is removed softly for whoever removes approved entries (redix-api #119); any other goes with all it holds for whoever deletes
-// entries, with the refusals of a change; 403 without the permission the entry asks for; changes.NotFound for one caller does not see.
-func Remove(c changes.Change, caller access.Caller, entryID uuid.UUID) error {
+// approved one is removed softly for whoever removes approved entries (redix-api #119), and restorable says so, as Restore can bring it back; any
+// other goes with all it holds for whoever deletes entries, with the refusals of a change; 403 without the permission the entry asks for;
+// changes.NotFound for one caller does not see.
+func Remove(c changes.Change, caller access.Caller, entryID uuid.UUID) (restorable bool, err error) {
 	entry, err := seenEntry(c, caller, entryID)
+	if err != nil {
+		return false, err
+	}
+	if err := refusalOfRemove(entry, caller); err != nil {
+		return false, err
+	}
+	if entry.Status == ledger.Approved {
+		return true, setStatus(c, entry, ledger.Removed, history.Delete)
+	}
+	return false, Delete(c, entry)
+}
+
+// Restore brings back the approved entry entryID of c's project removed softly, approved again with all it held, as restore answers it (redix-api
+// #119): the rule both doors call, read inside the change (findings row 608); changes.NotFound for one not removed or one caller does not see.
+func Restore(c changes.Change, caller access.Caller, entryID uuid.UUID) error {
+	entry, err := changes.Found(c.Q.EntryOf(c.Ctx, store.EntryOfParams{ID: entryID, ProjectID: c.ProjectID}))
+	if err == nil && entry.Status != ledger.Removed {
+		err = changes.NotFound
+	}
+	if err == nil {
+		err = seen(c.Ctx, c.Q, caller.Access, entry)
+	}
 	if err != nil {
 		return err
 	}
-	if err := refusalOfRemove(entry, caller); err != nil {
-		return err
-	}
-	if entry.Status == ledger.Approved {
-		return setStatus(c, entry, ledger.Removed, history.Delete)
-	}
-	return Delete(c, entry)
+	return setStatus(c, entry, ledger.Approved, history.Restore)
 }
 
 // removedWith is the permission taking entry away asks: RemoveApprovedEntries for an approved one (redix-api #119), DeleteEntries for any other.

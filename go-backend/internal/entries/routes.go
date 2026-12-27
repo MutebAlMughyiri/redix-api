@@ -14,8 +14,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -133,22 +131,16 @@ func (s Routes) describe(w http.ResponseWriter, r *http.Request, caller access.C
 // approved one is removed softly for whoever removes approved entries (redix-api #119). Without the permission the entry asks for, 403.
 func (s Routes) delete(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	entryID := web.ID(r, "entryId")
-	s.writer.Done(w, r, caller, func(c changes.Change) error { return Remove(c, caller, entryID) })
+	s.writer.Done(w, r, caller, func(c changes.Change) error {
+		_, err := Remove(c, caller, entryID)
+		return err
+	})
 }
 
-// restore brings back an approved entry removed softly, approved again with all it held (redix-api #119): 404 for one not removed.
+// restore brings back an approved entry removed softly, approved again with all it held, as Restore says (redix-api #119): 404 for one not removed.
 func (s Routes) restore(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	entry, err := changes.Found(s.database.Queries().EntryOf(r.Context(), store.EntryOfParams{ID: web.ID(r, "entryId"), ProjectID: web.ID(r, "projectId")}))
-	if err == nil && entry.Status != ledger.Removed {
-		err = changes.NotFound
-	}
-	if err == nil {
-		err = seen(r.Context(), s.database.Queries(), caller.Access, entry)
-	}
-	if changes.Answered(w, r, err) {
-		return
-	}
-	s.writer.Done(w, r, caller, func(c changes.Change) error { return setStatus(c, entry, ledger.Approved, history.Restore) })
+	entryID := web.ID(r, "entryId")
+	s.writer.Done(w, r, caller, func(c changes.Change) error { return Restore(c, caller, entryID) })
 }
 
 // approveEntriesRequest is the body POST /projects/{projectId}/entries/approve reads (UC-032).

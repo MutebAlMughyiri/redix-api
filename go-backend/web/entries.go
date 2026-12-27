@@ -133,11 +133,13 @@ type said struct {
 	notice, refusal, asking string
 	// values fill the notice's or the refusal's places, such as the name of the set it is over.
 	values []string
+	// undo offers «تراجع» for an approved entry just removed softly, as the app's bar does (findings row 608).
+	undo bool
 }
 
-// entryAction runs an action on the entry the path names - approve, reject, send, describe or remove - through the rule the app's route runs, behind the same gate,
-// in one change, and answers the panel again saying what it did or why it could not, the entry's row in the list beside it; a removed entry
-// leaves the list (redix-api #166). 404 for an action there is none of, or with no project; 403 without the permission the action needs; in a
+// entryAction runs an action on the entry the path names - approve, reject, send, describe, remove or restore - through the rule the app's route runs, behind the
+// same gate, in one change, and answers the panel again saying what it did or why it could not, the entry's row in the list beside it; a removed entry
+// leaves the list, an approved one offering «تراجع» to bring it back (redix-api #166, findings row 608). 404 for an action there is none of, or with no project; 403 without the permission the action needs; in a
 // finished project the panel says it cannot change (AC-04.1).
 func (s site) entryAction(w http.ResponseWriter, r *http.Request, p page) {
 	action := r.PathValue("action")
@@ -170,8 +172,12 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request, p page) {
 			return entries.Reject(c, p.caller, entryID, rejectionReason(r))
 		case "describe":
 			return entries.Describe(c, p.caller, entryID, r.FormValue("description"))
+		case "restore":
+			return entries.Restore(c, p.caller, entryID)
 		default:
-			return entries.Remove(c, p.caller, entryID)
+			restorable, err := entries.Remove(c, p.caller, entryID)
+			shown.undo = restorable
+			return err
 		}
 	})
 	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
@@ -205,7 +211,7 @@ func (s site) answerEntry(w http.ResponseWriter, r *http.Request, p page, entryI
 // actionNeeds is the permission each of an entry's actions needs before its own rule runs, as the app's route gate asks it (access.Gate.Changes):
 // each its own (redix-api #208 R3), and removing only that the project is read, the entry deciding the rest.
 var actionNeeds = map[string]access.Permission{"approve": access.ApproveEntries, "reject": access.RejectEntries, "send": access.SendEntries,
-	"describe": access.DescribeEntries, "remove": access.ReadProject}
+	"describe": access.DescribeEntries, "remove": access.ReadProject, "restore": access.RestoreEntries}
 
 // refusalWord is the word of a refusal of an entry's action, as the app says it: an entry no longer there, one the caller may not take away, or
 // the refusal's own code - under Approvals' words for a rejection, as the app's reason sheet says it, and the form's for a description.
