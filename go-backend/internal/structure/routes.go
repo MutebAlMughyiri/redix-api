@@ -87,8 +87,8 @@ type nameRequest struct {
 }
 
 // list is every line and item of the project, disabled ones included.
-func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	views, err := ListOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
+func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	views, err := ListOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller.Language)
 	if !changes.Answered(w, r, err) {
 		web.JSON(w, r, http.StatusOK, views)
 	}

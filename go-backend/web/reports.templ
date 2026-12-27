@@ -186,7 +186,7 @@ templ itemReportPage(p page, shown itemReportShown) {
 		@reportGrid(p, "itemReport.rows."+table.ID.String(), shown.kept(table.Rows), table.Columns, table.AmountName, table.Total)
 	} else {
 		@reportPath(p, shown, "")
-		@reportHead(p, shown, p.itemName(shown.report.ItemName, shown.report.BuiltIn))
+		@reportHead(p, shown, shown.report.ItemName)
 		<p id="itemReport.sum" class="sum">
 			<b id="itemReport.total" class="big">{ money(shown.report.Total) } @riyal(p, "itemReport.total.riyal")</b>
 			<span id="itemReport.count" class="hint">{ parts(p.words.Of("reports.entriesCount", strconv.Itoa(shown.entryCount())), p.words.Of("reports.tablesCount", strconv.Itoa(len(shown.report.Tables)))) }</span>
@@ -276,9 +276,9 @@ templ reportPath(p page, shown itemReportShown, here string) {
 		}
 		<span id="itemReport.path.sep2" class="sep" aria-hidden="true">›</span>
 		if here == "" || shown.holdsOneTable() {
-			<span id="itemReport.path.item">{ p.itemName(shown.report.ItemName, shown.report.BuiltIn) }</span>
+			<span id="itemReport.path.item">{ shown.report.ItemName }</span>
 		} else {
-			<a id="itemReport.path.item" href="#" hx-get={ "/tab/itemReport?item=" + shown.report.ItemID.String() } hx-target="[id='web.content']">{ p.itemName(shown.report.ItemName, shown.report.BuiltIn) }</a>
+			<a id="itemReport.path.item" href="#" hx-get={ "/tab/itemReport?item=" + shown.report.ItemID.String() } hx-target="[id='web.content']">{ shown.report.ItemName }</a>
 			<span id="itemReport.path.sep3" class="sep" aria-hidden="true">›</span>
 			<span id="itemReport.path.here">{ here }</span>
 		}

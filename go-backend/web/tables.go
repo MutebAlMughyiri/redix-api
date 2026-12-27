@@ -135,7 +135,7 @@ func (t tableTyped) newTable() (contracts.NewTable, error) {
 // not hold. The error is the database's.
 func (s site) tableOf(ctx context.Context, p page, itemID, tableID uuid.UUID) (tableAsked, bool, error) {
 	read := s.Database.Queries()
-	item, _, found, err := structure.ViewOf(ctx, read, p.project.ID, itemID)
+	item, _, found, err := structure.ViewOf(ctx, read, p.project.ID, itemID, p.caller.Language)
 	if err != nil || !found {
 		return tableAsked{}, false, err
 	}

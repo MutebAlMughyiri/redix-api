@@ -80,7 +80,7 @@ func (s myPermissionsShown) requestText(p page) string {
 func (s site) myPermissionsOf(ctx context.Context, p page, text string, saying said) (myPermissionsShown, error) {
 	read := s.Database.Queries()
 	requests, err := users.MyRequestOf(ctx, read, p.project.ID, p.caller.UserID)
-	tables, tablesErr := entries.SightTablesOf(ctx, read, p.project.ID, p.caller.Access)
+	tables, tablesErr := entries.SightTablesOf(ctx, read, p.project.ID, p.caller.Access, p.caller.Language)
 	shown := myPermissionsShown{text: strings.TrimSpace(text), tables: tables, location: p.location(), said: saying}
 	if len(requests) > 0 {
 		shown.request, shown.asked = requests[0], true

@@ -234,7 +234,7 @@ templ itemTicks(p page, line entries.OfferedLine, sees func(uuid.UUID) bool, tic
 					}
 					{ tick(tableIDsOf(item), false)... }
 				/>
-				<span id={ "tables.item." + item.ID.String() + ".title" }>{ p.itemName(item.Name, item.BuiltIn) }</span>
+				<span id={ "tables.item." + item.ID.String() + ".title" }>{ item.Name }</span>
 			</label>
 			for _, table := range item.Tables {
 				<label id={ "tables.table." + table.ID.String() } class="tick sub">

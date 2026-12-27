@@ -89,7 +89,7 @@ func (s site) userPermissionsOf(ctx context.Context, p page, userID uuid.UUID, r
 	if err != nil {
 		return userPermissionsShown{}, err
 	}
-	tables, err := entries.SightTablesOf(ctx, read, p.project.ID, p.caller.Access)
+	tables, err := entries.SightTablesOf(ctx, read, p.project.ID, p.caller.Access, p.caller.Language)
 	if err != nil {
 		return userPermissionsShown{}, err
 	}

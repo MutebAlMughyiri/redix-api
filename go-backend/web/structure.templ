@@ -155,7 +155,7 @@ templ itemRow(p page, shown structureShown, item structure.ItemView, standsAlone
 			if shown.movesOn(p, item.Side) {
 				<span id={ "items.handle." + id } class="handle" title={ p.words.Of("categories.hint") } aria-hidden="true">⋮⋮</span>
 			}
-			<span id={ "items.name." + id }>{ p.itemName(item.Name, item.BuiltIn) }</span>
+			<span id={ "items.name." + id }>{ item.Name }</span>
 			<small id={ "items.details." + id } class="hint">{ itemLine(p, item, standsAlone) }</small>
 		</td>
 		<td id={ "items.tables." + id }>
@@ -207,7 +207,7 @@ templ categoryDeletion(p page, category structure.LineView, answer said) {
 
 // itemDeletion is an item's deletion asked first in the popup, as a main category's is.
 templ itemDeletion(p page, item structure.ItemView, answer said) {
-	@deletion(p, "item", p.itemName(item.Name, item.BuiltIn), "/structure/item/"+item.ID.String()+"/delete", answer)
+	@deletion(p, "item", item.Name, "/structure/item/"+item.ID.String()+"/delete", answer)
 }
 
 // categoryForm is New main category or a category's Rename in the popup, as the app's dialog asks it: the name and, for a new one, its side, which

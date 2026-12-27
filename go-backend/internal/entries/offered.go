@@ -28,15 +28,15 @@ func offered(c changes.Change) ([]table, error) {
 	if err != nil {
 		return nil, err
 	}
-	return tablesOf(c.Ctx, c.Q, c.ProjectID, columns, func(t table) bool {
+	return tablesOf(c.Ctx, c.Q, c.ProjectID, c.Language, columns, func(t table) bool {
 		return c.Access.Holds(c.ProjectID, recordedWith(t.entryKind())) && t.line.IsActive && t.item.IsActive && t.IsActive && c.Access.Sees(c.ProjectID, t.ID)
 	})
 }
 
-// tablesOf is the tables of projectID's items keep keeps, in the order of the report, each with the columns of columns its entry is asked. The error is
-// the database's.
-func tablesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, columns structure.Columns, keep func(table) bool) ([]table, error) {
-	lines, err := structure.Lines(ctx, q, projectID, "")
+// tablesOf is the tables of projectID's items keep keeps, in the order of the report, each with the columns of columns its entry is asked, a built-in
+// item named in language (findings row 662). The error is the database's.
+func tablesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, language string, columns structure.Columns, keep func(table) bool) ([]table, error) {
+	lines, err := structure.Lines(ctx, q, projectID, language)
 	var tables []table
 	for _, line := range lines {
 		for _, item := range line.Items {
@@ -147,8 +147,8 @@ func ItemTablesOf(c changes.Change, itemID uuid.UUID) ([]ItemTableView, error) {
 
 // SightTablesOf is projectID's tables as «الجداول» ticks them for whoever holds the permissions in held, as sightTables answers them: the rule both
 // doors call, the app's route and the web's New user and Permissions (redix-api #173). The error is the database's.
-func SightTablesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, held access.Access) ([]OfferedLine, error) {
-	tables, err := tablesOf(ctx, q, projectID, structure.Columns{}, func(t table) bool {
+func SightTablesOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, held access.Access, language string) ([]OfferedLine, error) {
+	tables, err := tablesOf(ctx, q, projectID, language, structure.Columns{}, func(t table) bool {
 		return held.Sees(projectID, t.ID) || held.Holds(projectID, access.TickTables)
 	})
 	return linesOf(tables), err

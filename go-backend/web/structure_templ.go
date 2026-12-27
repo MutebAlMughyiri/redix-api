@@ -1360,9 +1360,9 @@ func itemRow(p page, shown structureShown, item structure.ItemView, standsAlone 
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var68 string
-		templ_7745c5c3_Var68, templ_7745c5c3_Err = templ.JoinStringErrs(p.itemName(item.Name, item.BuiltIn))
+		templ_7745c5c3_Var68, templ_7745c5c3_Err = templ.JoinStringErrs(item.Name)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/structure.templ`, Line: 158, Col: 72}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/structure.templ`, Line: 158, Col: 46}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var68))
 		if templ_7745c5c3_Err != nil {
@@ -2109,7 +2109,7 @@ func itemDeletion(p page, item structure.ItemView, answer said) templ.Component 
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = deletion(p, "item", p.itemName(item.Name, item.BuiltIn), "/structure/item/"+item.ID.String()+"/delete", answer).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = deletion(p, "item", item.Name, "/structure/item/"+item.ID.String()+"/delete", answer).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

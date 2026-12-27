@@ -149,7 +149,7 @@ func columnNamed(columns []structure.Column, name string) (structure.Column, boo
 //
 //apidoc:gathers
 func (i *importing) addItems() ([]placed, error) {
-	lines, err := structure.ListOf(i.c.Ctx, i.c.Q, i.c.ProjectID)
+	lines, err := structure.ListOf(i.c.Ctx, i.c.Q, i.c.ProjectID, "")
 	if err != nil {
 		return nil, err
 	}

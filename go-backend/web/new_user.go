@@ -41,7 +41,7 @@ func (s newUserShown) sees(tableID uuid.UUID) bool {
 // newUserOf is New user with typed and refusal, the tables to tick read through the rule the app's route answers (entries.SightTablesOf). The
 // error is the database's.
 func (s site) newUserOf(ctx context.Context, p page, typed users.NewPerson, refusal string) (newUserShown, error) {
-	tables, err := entries.SightTablesOf(ctx, s.Database.Queries(), p.project.ID, p.caller.Access)
+	tables, err := entries.SightTablesOf(ctx, s.Database.Queries(), p.project.ID, p.caller.Access, p.caller.Language)
 	return newUserShown{typed: typed, tables: tables, refusal: refusal}, err
 }
 

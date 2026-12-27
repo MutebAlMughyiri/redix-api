@@ -60,15 +60,6 @@ func (s structureShown) movesOn(p page, side structure.Side) bool {
 	return s.mayMove(p) && side != structure.PartnersEquity
 }
 
-// itemName is an item's name as p's caller reads it: a built-in item's word in their language, every report printing it in Arabic (redix-api #226
-// D0), any other's own.
-func (p page) itemName(name string, builtIn structure.BuiltIn) string {
-	if builtIn == structure.NotBuiltIn {
-		return name
-	}
-	return p.words.Of(builtIn.Word())
-}
-
 // itemRefusal is why p's caller may not change item as needs allows, "" while they may: a built-in item changes only by its tables (redix-api #226
 // G2), as the rule refuses it, then the permission, as p.refusal says it.
 func itemRefusal(p page, item structure.ItemView, needs access.Permission) string {
@@ -129,7 +120,7 @@ func itemLine(p page, item structure.ItemView, standsAlone bool) string {
 // structureOf is the project's lines with the search text, read through structure.ListOf, the rule the app's route answers. The error is the
 // database's.
 func (s site) structureOf(ctx context.Context, p page, text string) (structureShown, error) {
-	all, err := structure.ListOf(ctx, s.Database.Queries(), p.project.ID)
+	all, err := structure.ListOf(ctx, s.Database.Queries(), p.project.ID, p.caller.Language)
 	return structureShown{all: all, text: strings.TrimSpace(text)}, err
 }
 

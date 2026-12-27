@@ -143,7 +143,7 @@ type NewTableColumns struct {
 // ticks (structure.LastTicked), nothing before the first, the fixed ones being every table's (UC-012, redix-api #196 G10, G11); 404 for an item the project does not hold.
 func (s Routes) newTable(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	read, projectID := s.database.Queries(), web.ID(r, "projectId")
-	item, _, found, err := structure.ViewOf(r.Context(), read, projectID, web.ID(r, "itemId"))
+	item, _, found, err := structure.ViewOf(r.Context(), read, projectID, web.ID(r, "itemId"), "")
 	items, itemsErr := structure.ItemsOf(r.Context(), read, projectID, "")
 	switch {
 	case errors.Join(err, itemsErr) != nil:

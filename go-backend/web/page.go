@@ -374,11 +374,11 @@ func (s site) recordTitlesOf(ctx context.Context, p page) (map[string]string, er
 	if itemID == uuid.Nil {
 		return nil, nil
 	}
-	item, err := read.ItemOf(ctx, store.ItemOfParams{ID: itemID, ProjectID: p.project.ID})
-	if err != nil {
-		return nil, ignoreMissing(err)
+	item, _, found, err := structure.ViewOf(ctx, read, p.project.ID, itemID, p.caller.Language)
+	if err != nil || !found {
+		return nil, err
 	}
-	return map[string]string{"itemReport": p.itemName(item.Name, structure.BuiltIn(item.BuiltIn))}, nil
+	return map[string]string{"itemReport": item.Name}, nil
 }
 
 // ignoreMissing is the error given, but none for a row not found.

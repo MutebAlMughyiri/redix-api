@@ -106,17 +106,17 @@ func (f entryForm) requires(what structure.Holds) bool {
 // tableValue is how a table is named in the form: its item's id and its own (findings row 386).
 func tableValue(itemID, tableID uuid.UUID) string { return itemID.String() + ":" + tableID.String() }
 
-// tableLabel is a table as the app's picker names it (EntryTable.labelIn), as every list does (redix-api #193 R38), its item named as p's caller
-// reads it (redix-api #226 G2, findings row 659).
+// tableLabel is a table as the app's picker names it (EntryTable.labelIn), as every list does (redix-api #193 R38), its item named as the API
+// names it to p's caller (findings row 662).
 func (p page) tableLabel(item entries.OfferedItem, table entries.OfferedTable) string {
-	return structure.TableName(table.Name, p.itemName(item.Name, item.BuiltIn))
+	return structure.TableName(table.Name, item.Name)
 }
 
 // entryFormOf is Add entry for p's caller in their project with what typed holds, the first table offered when it names none: the tables, columns,
 // methods, accounts and suppliers come from the rules the app's routes answer with. The error is the database's.
 func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryForm, error) {
 	read := s.Database.Queries()
-	c := changes.Change{Ctx: ctx, Q: read, ProjectID: p.project.ID, Actor: p.caller.UserID, Access: p.caller.Access}
+	c := changes.Change{Ctx: ctx, Q: read, ProjectID: p.project.ID, Actor: p.caller.UserID, Access: p.caller.Access, Language: p.caller.Language}
 	form := entryForm{typed: typed, days: s.datableOf(p)}
 	if attachmentID, _ := uuid.Parse(typed.Get("attachment")); attachmentID != uuid.Nil {
 		file, err := changes.Found(read.AttachmentOf(ctx, store.AttachmentOfParams{ID: attachmentID, ProjectID: p.project.ID}))

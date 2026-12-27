@@ -66,7 +66,7 @@ func ExportWorkbook(ctx context.Context, read *store.Queries, projectID uuid.UUI
 func exportedOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (file, error) {
 	project, projectErr := read.ProjectWithID(ctx, projectID)
 	columns, columnsErr := structure.ProjectColumnsOf(ctx, read, projectID)
-	lines, linesErr := structure.ListOf(ctx, read, projectID)
+	lines, linesErr := structure.ListOf(ctx, read, projectID, "")
 	accountRows, accountsErr := read.AccountsOf(ctx, projectID)
 	methods, methodsErr := paymentmethods.MethodsOf(ctx, read, projectID, false)
 	supplierRows, suppliersErr := read.SuppliersOf(ctx, store.SuppliersOfParams{ProjectID: projectID})

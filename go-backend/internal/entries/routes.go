@@ -280,7 +280,7 @@ func (s Routes) pending(w http.ResponseWriter, r *http.Request, caller access.Ca
 // entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report,
 // each with the keys of the columns it ticks, which its entry is asked (redix-api #196 R3).
 func (s Routes) entryTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := Offered(changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access})
+	views, err := Offered(changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access, Language: caller.Language})
 	web.Reply(w, r, views, err)
 }
 
@@ -298,7 +298,7 @@ func (s Routes) itemTables(w http.ResponseWriter, r *http.Request, caller access
 // order its sheet prints them, finished ones included; one the caller does not see is listed only to someone who holds TickTables, who can then
 // tick it back (G2, redix-api #208 R3).
 func (s Routes) sightTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := SightTablesOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller.Access)
+	views, err := SightTablesOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller.Access, caller.Language)
 	web.Reply(w, r, views, err)
 }
 
