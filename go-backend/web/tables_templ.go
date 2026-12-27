@@ -631,7 +631,7 @@ func tableForm(p page, asked tableAsked, typed tableTyped, answer said) templ.Co
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", gray(tableRefusal(p, asked, asked.saveNeeds())))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", gray(tableRefusal(p, asked, asked.saveNeeds(), access.EditContracts)))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -652,7 +652,7 @@ func tableForm(p page, asked tableAsked, typed tableTyped, answer said) templ.Co
 			var templ_7745c5c3_Var31 string
 			templ_7745c5c3_Var31, templ_7745c5c3_Err = templ.JoinStringErrs(p.words.Of("columns.save"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/tables.templ`, Line: 99, Col: 147}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/tables.templ`, Line: 99, Col: 169}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var31))
 			if templ_7745c5c3_Err != nil {
@@ -742,7 +742,7 @@ func tableForm(p page, asked tableAsked, typed tableTyped, answer said) templ.Co
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", gray(tableRefusal(p, asked, access.DeleteTables)))
+					templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", gray(tableRefusal(p, asked, access.DeleteTables, access.DeleteContracts)))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -763,7 +763,7 @@ func tableForm(p page, asked tableAsked, typed tableTyped, answer said) templ.Co
 				var templ_7745c5c3_Var36 string
 				templ_7745c5c3_Var36, templ_7745c5c3_Err = templ.JoinStringErrs(p.words.Of("swipe.remove"))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/tables.templ`, Line: 102, Col: 231}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/tables.templ`, Line: 102, Col: 255}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var36))
 				if templ_7745c5c3_Err != nil {
@@ -788,11 +788,11 @@ func tableForm(p page, asked tableAsked, typed tableTyped, answer said) templ.Co
 	})
 }
 
-// tableRefusal is why p's caller may not do to the table what needs allows, "" while they may: a contract's also asks EditContracts (D29,
-// redix-api #208 R3).
-func tableRefusal(p page, asked tableAsked, needs access.Permission) string {
+// tableRefusal is why p's caller may not do to the table what needs allows, "" while they may: a contract's also asks contractNeeds, EditContracts
+// to change it and DeleteContracts to delete it (D29, redix-api #208 R3, findings row 668).
+func tableRefusal(p page, asked tableAsked, needs, contractNeeds access.Permission) string {
 	if asked.table.Kind == structure.ContractTable {
-		return cmp.Or(p.refusal(needs), p.refusal(access.EditContracts))
+		return cmp.Or(p.refusal(needs), p.refusal(contractNeeds))
 	}
 	return p.refusal(needs)
 }

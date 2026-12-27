@@ -47,8 +47,9 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", "/projects/{projectId:guid}/users", gate.Needs(access.AddUsers, u.create))
 	// Gives someone in the project a permission.
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", gate.Needs(access.GrantPermissions, u.give))
-	// Takes a permission from someone in the project; taking ReadProject takes them out of the project.
-	router.Handle("DELETE", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", gate.Needs(access.GrantPermissions, u.take))
+	// Takes a permission from someone in the project, which asks GrantPermissions; taking ReadProject takes them out of the project, which asks
+	// RemoveUsers instead (findings row 669), as users.TakeAsks says.
+	router.Handle("DELETE", "/projects/{projectId:guid}/users/{userId:guid}/permissions/{permission}", gate.Needs(access.ReadProject, u.take))
 	// Sets whether someone in the project sees the tables named, by seen true or false, all in one request; a table they do not see hides its entries
 	// from them.
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/tables", gate.Needs(access.TickTables, u.seeTables))

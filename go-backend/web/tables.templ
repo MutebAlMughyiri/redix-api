@@ -96,21 +96,21 @@ templ tableForm(p page, asked tableAsked, typed tableTyped, answer said) {
 			}
 			@saidRefused(p, "table.form", answer)
 			<span id="table.formActions" class="details-actions">
-				<button id="table.save" class="primary small" type="submit" { gray(tableRefusal(p, asked, asked.saveNeeds()))... }>{ p.words.Of("columns.save") }</button>
+				<button id="table.save" class="primary small" type="submit" { gray(tableRefusal(p, asked, asked.saveNeeds(), access.EditContracts))... }>{ p.words.Of("columns.save") }</button>
 				<button id="table.cancel" class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(closePopup) }>{ p.words.Of("common.cancel") }</button>
 				if asked.table.ID != uuid.Nil {
-					<button id="table.delete" class="quiet-button" type="button" hx-get={ "/popup" + asked.path() + "?asking=delete" } hx-target={ popupTarget } { gray(tableRefusal(p, asked, access.DeleteTables))... }>{ p.words.Of("swipe.remove") }</button>
+					<button id="table.delete" class="quiet-button" type="button" hx-get={ "/popup" + asked.path() + "?asking=delete" } hx-target={ popupTarget } { gray(tableRefusal(p, asked, access.DeleteTables, access.DeleteContracts))... }>{ p.words.Of("swipe.remove") }</button>
 				}
 			</span>
 		</form>
 	}
 }
 
-// tableRefusal is why p's caller may not do to the table what needs allows, "" while they may: a contract's also asks EditContracts (D29,
-// redix-api #208 R3).
-func tableRefusal(p page, asked tableAsked, needs access.Permission) string {
+// tableRefusal is why p's caller may not do to the table what needs allows, "" while they may: a contract's also asks contractNeeds, EditContracts
+// to change it and DeleteContracts to delete it (D29, redix-api #208 R3, findings row 668).
+func tableRefusal(p page, asked tableAsked, needs, contractNeeds access.Permission) string {
 	if asked.table.Kind == structure.ContractTable {
-		return cmp.Or(p.refusal(needs), p.refusal(access.EditContracts))
+		return cmp.Or(p.refusal(needs), p.refusal(contractNeeds))
 	}
 	return p.refusal(needs)
 }

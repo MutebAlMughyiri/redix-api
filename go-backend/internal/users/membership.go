@@ -255,16 +255,29 @@ func Give(c changes.Change, userID uuid.UUID, permission string) error {
 }
 
 // Take removes the permission named permission from userID in the change's project, as take does: the rule both doors call, the app's route and
-// the web's Users (redix-api #173). NotFound when they are not in it; invalidPermission (400); lastManager (409).
+// the web's Users (redix-api #173). invalidPermission (400); 403 unless the caller holds what TakeAsks; NotFound when they are not in it;
+// lastManager (409).
 func Take(c changes.Change, userID uuid.UUID, permission string) error {
-	if err := inProject(c, userID); err != nil {
-		return err
-	}
 	taking, ok := access.Named(permission)
 	if !ok || !taking.InAProject() {
 		return changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
+	if !c.Access.Holds(c.ProjectID, TakeAsks(taking)) {
+		return changes.Refusal{Status: http.StatusForbidden}
+	}
+	if err := inProject(c, userID); err != nil {
+		return err
+	}
 	return take(c, userID, taking)
+}
+
+// TakeAsks is the permission taking taking asks of the caller: RemoveUsers for ReadProject, which takes the person out of the project (the owner,
+// 27 Dec 2026, findings row 669), and GrantPermissions for any other.
+func TakeAsks(taking access.Permission) access.Permission {
+	if taking == access.ReadProject {
+		return access.RemoveUsers
+	}
+	return access.GrantPermissions
 }
 
 // SeeTables ticks tableIDs for userID in the change's project when seen, or unticks them, as seeTables does: the rule both doors call, the app's

@@ -23,14 +23,15 @@ import (
 // A person's Permissions: what they hold and the tables they see, each tick kept as it is ticked (UC-008, redix-api #184, #148).
 
 // userPermissionsShown is a person's Permissions as the app's screen shows them (UC-008): the person, found while in the project, the
-// project's tables to tick (#184), why a tick could not be kept, and why the caller may not give or take a permission and tick a table, ""
-// while they may (redix-api #208 R3).
+// project's tables to tick (#184), why a tick could not be kept, why the caller may not tick a table, "" while they may, and why they lack a
+// permission, which says whether they may give or take one (redix-api #208 R3).
 type userPermissionsShown struct {
-	person                    users.View
-	found                     bool
-	tables                    []entries.OfferedLine
-	refusal                   string
-	grantRefusal, tickRefusal string
+	person      users.View
+	found       bool
+	tables      []entries.OfferedLine
+	refusal     string
+	tickRefusal string
+	lacking     func(access.Permission) string
 }
 
 // holds says whether the person holds permission here.
@@ -44,10 +45,10 @@ func (s userPermissionsShown) sees(tableID uuid.UUID) bool {
 }
 
 // tick is what a permission's tick does on Permissions: it is kept at once, given while ticked and taken while not; gray with its reason while
-// the caller may not grant permissions (redix-api #208 R3).
+// the caller may not grant permissions (redix-api #208 R3), or, Read project's, may not remove users (findings row 669), as users.TakeAsks says.
 func (s userPermissionsShown) tick(permission access.Permission) templ.Attributes {
 	tick := s.keptAt("/permission/" + string(permission))
-	maps.Copy(tick, gray(s.grantRefusal))
+	maps.Copy(tick, gray(s.lacking(users.TakeAsks(permission))))
 	return tick
 }
 
@@ -94,8 +95,8 @@ func (s site) userPermissionsOf(ctx context.Context, p page, userID uuid.UUID, r
 		return userPermissionsShown{}, err
 	}
 	person, found := listed.personOf(userID)
-	return userPermissionsShown{person: person, found: found, tables: tables, refusal: refusal, grantRefusal: p.lacking(access.GrantPermissions),
-		tickRefusal: p.lacking(access.TickTables)}, nil
+	return userPermissionsShown{person: person, found: found, tables: tables, refusal: refusal, tickRefusal: p.lacking(access.TickTables),
+		lacking: p.lacking}, nil
 }
 
 // userPermissionsTab is a person's Permissions in its tab (UC-008, redix-api #173), opened from their panel in Users.
@@ -106,9 +107,10 @@ func (s site) userPermissionsTab(r *http.Request, p page) (templ.Component, erro
 }
 
 // keepPermission gives the permission named in the path while its tick is held, or takes it, through users.Give and users.Take, the rules the
-// app's routes run: taking Read project takes the person out of the project.
+// app's routes run: taking Read project takes the person out of the project, which asks RemoveUsers (findings row 669).
 func (s site) keepPermission(w http.ResponseWriter, r *http.Request) {
-	s.keepTick(w, r, access.GrantPermissions, func(c changes.Change, userID uuid.UUID, held bool) error {
+	named, _ := access.Named(r.PathValue("permission"))
+	s.keepTick(w, r, users.TakeAsks(named), func(c changes.Change, userID uuid.UUID, held bool) error {
 		if held {
 			return users.Give(c, userID, r.PathValue("permission"))
 		}

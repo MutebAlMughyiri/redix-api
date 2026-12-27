@@ -171,15 +171,16 @@ func endIn(c changes.Change, tableID uuid.UUID) error {
 	return end(c, contract)
 }
 
-// DeleteTable removes tableID of itemID while no entry is in it (G16), a contract with what makes it one: NotFound for either not the project's, then
-// refused as mayContract and structure.RemoveTable say. The rule both doors call, the app's route and the web's Tables.
+// DeleteTable removes tableID of itemID while no entry is in it (G16), a contract with what makes it one, which asks DeleteContracts (the owner,
+// 27 Dec 2026, findings row 668): NotFound for either not the project's, then refused as mayContract and structure.RemoveTable say. The rule both
+// doors call, the app's route and the web's Tables.
 func DeleteTable(c changes.Change, itemID, tableID uuid.UUID) error {
 	_, table, err := structure.TableIn(c, itemID, tableID)
 	if err != nil {
 		return err
 	}
 	if table.Kind == structure.ContractTable {
-		if err := mayContract(c, access.EditContracts); err != nil {
+		if err := mayContract(c, access.DeleteContracts); err != nil {
 			return err
 		}
 		if err := endIn(c, tableID); err != nil {

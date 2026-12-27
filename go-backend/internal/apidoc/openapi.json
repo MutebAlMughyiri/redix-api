@@ -9912,7 +9912,7 @@
     },
     "/projects/{projectId}/items/{itemId}/tables/{tableId}": {
       "delete": {
-        "description": "Deletes a table that holds no entry.\n\nAccess: needs the DeleteTables permission; its rule also checks EditContracts.",
+        "description": "Deletes a table that holds no entry.\n\nAccess: needs the DeleteTables permission; its rule also checks DeleteContracts.",
         "parameters": [
           {
             "in": "path",
@@ -13332,7 +13332,7 @@
     },
     "/projects/{projectId}/users/{userId}/permissions/{permission}": {
       "delete": {
-        "description": "Takes a permission from someone in the project; taking ReadProject takes them out of the project.\n\nAccess: needs the GrantPermissions permission.",
+        "description": "Takes a permission from someone in the project, which asks GrantPermissions; taking ReadProject takes them out of the project, which asks RemoveUsers instead (findings row 669), as users.TakeAsks says.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",
@@ -13413,7 +13413,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Takes a permission from someone in the project; taking ReadProject takes them out of the project.",
+        "summary": "Takes a permission from someone in the project, which asks GrantPermissions; taking ReadProject takes them out of the project, which asks RemoveUsers instead (findings row 669), as users.TakeAsks says.",
         "tags": [
           "users"
         ]

@@ -69,6 +69,7 @@ One permission for each action a screen offers, in sixteen groups as the permiss
 | `AddContracts` | A project | إضافة العقود | A contract, or a contract table in an item |
 | `EditContracts` | A project | تعديل العقود | Edit contracts |
 | `DisableContracts` | A project | تعطيل العقود وتفعيلها | Disable and enable contracts |
+| `DeleteContracts` | A project | حذف العقود | Delete a contract table holding no entry; given by migration 00100 to whoever edited contracts (the owner, 27 Dec 2026, findings row 668) |
 | `AttachContractDocuments` | A project | إرفاق مستندات العقود | Attach contracts' documents |
 | **Reports** | | | |
 | `SeeExpenses` | A project | يرى المصروفات | The Expenses screen, and each expense category's items in the summary (findings row 522) |
@@ -91,6 +92,7 @@ One permission for each action a screen offers, in sixteen groups as the permiss
 | `TickTables` | A project | تحديد جداول المستخدمين | Which tables each person sees; the holder sees every table |
 | `NameRoles` | A project | تحديد المسمى الوظيفي | Set role names |
 | `DisableUsers` | A project | تعطيل المستخدمين وتفعيلهم | Disable and enable users |
+| `RemoveUsers` | A project | إزالة المستخدمين | Take a person out of the project; given by migration 00100 to whoever granted permissions (the owner, 27 Dec 2026, findings row 669) |
 | **Requests** | | | |
 | `SeePermissionRequests` | A project | يرى طلبات الصلاحيات | See permission requests |
 | `ApprovePermissionRequests` | A project | قبول طلبات الصلاحيات | Notified of a new one |
@@ -159,7 +161,7 @@ A new permission is code: a route has to name it, and a migration adds it. The d
 | `GET /projects/{projectId}/users` | `SeeUsers` | `200` this project's people, each with what they hold in it |
 | `POST /projects/{projectId}/users` | `AddUsers` | `201` a new login holding `ReadProject`, the `permissions` ticked, and every table but the `unseenTableIds`; `400` `invalidPermission` or `unknownTable`, and `badRequest` for a retired capital permission |
 | `POST /projects/{projectId}/users/{userId}/permissions/{permission}` | `GrantPermissions` | `200`; `400` `invalidPermission`, a retired capital permission too; `404` someone not in the project |
-| `DELETE /projects/{projectId}/users/{userId}/permissions/{permission}` | `GrantPermissions` | `200`; `ReadProject` takes every one of theirs; `409` `lastManager` |
+| `DELETE /projects/{projectId}/users/{userId}/permissions/{permission}` | `GrantPermissions`; `ReadProject`, which takes every one of theirs, `RemoveUsers` (`users.TakeAsks`, findings row 669) | `200`; `403`; `409` `lastManager` |
 | `POST /projects/{projectId}/users/{userId}/partners/{partnerId}`, and `DELETE` | - | **Retired 24 Nov 2026 (#184):** it is ticked as any table, through `POST /projects/{projectId}/users/{userId}/tables` |
 | `PUT /projects/{projectId}/users/{userId}/role-name` | `NameRoles` | `200` names `{ roleName }`, a label only that decides nothing; `400` `invalidRoleName` |
 | `POST /projects/{projectId}/users/{userId}/disable` and `/enable` | `DisableUsers` | `200` makes the person inactive in this project or active again (redix-api #126, UC-007); `409` `lastManager` on disable; `404` someone not in the project |

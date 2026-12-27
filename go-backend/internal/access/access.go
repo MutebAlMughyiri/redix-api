@@ -63,6 +63,7 @@ const (
 	AddContracts              Permission = "AddContracts"
 	EditContracts             Permission = "EditContracts"
 	DisableContracts          Permission = "DisableContracts"
+	DeleteContracts           Permission = "DeleteContracts"
 	AttachContractDocuments   Permission = "AttachContractDocuments"
 	SeeExpenses               Permission = "SeeExpenses"
 	SeeRevenue                Permission = "SeeRevenue"
@@ -78,6 +79,7 @@ const (
 	TickTables                Permission = "TickTables"
 	NameRoles                 Permission = "NameRoles"
 	DisableUsers              Permission = "DisableUsers"
+	RemoveUsers               Permission = "RemoveUsers"
 	SeePermissionRequests     Permission = "SeePermissionRequests"
 	ApprovePermissionRequests Permission = "ApprovePermissionRequests"
 	RejectPermissionRequests  Permission = "RejectPermissionRequests"
@@ -134,7 +136,8 @@ var All = []Permission{ApproveProjects, ReadProject, AddSupplier, ChargeAnyAccou
 	AddCategories, EditCategories, DisableCategories, DeleteCategories, AddItems, EditItems, DisableItems, AddTables, EditTables, DeleteTables,
 	AddColumns, EditColumns, DeleteColumns, SeePaymentMethods, AddPaymentMethods, EditPaymentMethods, DisablePaymentMethods, DeletePaymentMethods,
 	EditProject, AddUnits, EditUnits, DeleteUnits, CloseProject, SeeDocuments, AddDocuments, DeleteDocuments, ExportProjectFile, ImportProjectFile,
-	ArchiveProject, RetrieveProject, ChangeVatRate, SeeMonitoring, RecordPartnersEquity, SeePartnersEquity, DeleteItems}
+	ArchiveProject, RetrieveProject, ChangeVatRate, SeeMonitoring, RecordPartnersEquity, SeePartnersEquity, DeleteItems,
+	DeleteContracts, RemoveUsers}
 
 // EveryMember is what the form adding a person to a project ticks, and the one thing ticking asks nothing more than adding: the seven features
 // every member reached before each had its own permission (redix-api #208 R5, Q3).
@@ -157,11 +160,11 @@ var Groups = []Group{
 	{"accounts", []Permission{SeeAccounts, SeeAccountHistory, AddAccounts, EditAccounts, DisableAccounts, DeleteAccounts, TransferMoney,
 		ReconcileAccounts, ChargeAnyAccount}},
 	{"suppliers", []Permission{SeeSuppliers, AddSupplier, EditSuppliers, DisableSuppliers, ApproveSuppliers}},
-	{"contracts", []Permission{SeeContracts, AddContracts, EditContracts, DisableContracts, AttachContractDocuments}},
+	{"contracts", []Permission{SeeContracts, AddContracts, EditContracts, DisableContracts, DeleteContracts, AttachContractDocuments}},
 	{"reports", []Permission{SeeExpenses, SeeRevenue, SeePartnersEquity, SeeItemReports, SeeContractReports, SeeReports, GenerateReports,
 		DownloadReports, SeeVat, DownloadVatStatement}},
 	{"projectHistory", []Permission{SeeProjectHistory}},
-	{"users", []Permission{SeeUsers, AddUsers, EditUsers, GrantPermissions, TickTables, NameRoles, DisableUsers}},
+	{"users", []Permission{SeeUsers, AddUsers, EditUsers, GrantPermissions, TickTables, NameRoles, DisableUsers, RemoveUsers}},
 	{"requests", []Permission{SeePermissionRequests, ApprovePermissionRequests, RejectPermissionRequests, SeeJoinRequests, ApproveJoinRequests,
 		RejectJoinRequests}},
 	{"structure", []Permission{SeeStructure, AddCategories, EditCategories, DisableCategories, DeleteCategories, AddItems, EditItems, DisableItems,
