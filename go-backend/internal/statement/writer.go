@@ -38,11 +38,18 @@ type Table struct {
 }
 
 // Partner is what a partner's table in «توزيعات الأرباح» prints under its total, as the server worked it out (entries.PartnerShare, redix-api #226
-// G7): their capital, their share, the profit rate, their profit and what is due; what remains is what is due and the total, worked out where it
-// prints.
+// G7): their capital, their share, the profit rate, their profit and what is due; what remains is what is due less the total, worked out where it
+// prints. Cells, in a workbook that holds what these come from, makes each line a formula reading them instead.
 type Partner struct {
 	Capital, Profit, Due fixed.Number
 	Share, Rate          fixed.Share
+	Cells                PartnerCells
+}
+
+// PartnerCells are the cells a partner's lines read in a workbook that holds them (the owner, 28 Dec 2026): their table's total on «رأس المال»'s
+// sheet, the whole capital there, and الخلاصة's net profit. A workbook without them, one item's, leaves them empty and prints the server's figures.
+type PartnerCells struct {
+	Capital, WholeCapital, NetProfit string
 }
 
 // CellKind is how a column's cells are written: as they are, centered, as a day, or as an amount centered, the price of one.
@@ -77,16 +84,17 @@ type Row struct {
 	FileLink         string
 }
 
-// Placed is a sheet as its workbook placed it: its name, which a link opens, and the address of its last total, which the summary's line reads.
+// Placed is a sheet as its workbook placed it: its name, which a link opens, the address of its last total, which the summary's line reads, and
+// each table's total, in the tables' order, which a partner's lines read on «رأس المال»'s sheet.
 type Placed struct {
 	Name, Total string
+	Totals      []string
 }
 
 const (
 	numberWidth = 4.25
 	// landscapeWidth is how many columns wide, its number and its amount counted, a table prints across the page (redix-api #129).
 	landscapeWidth = 8
-	backToSummary  = "← الخلاصة"
 	// contractValueLabel is the first line under a contract's table after الاجمالي, the sheet's RemainingLabel the second (R32).
 	contractValueLabel = "قيمة العقد"
 	// capitalLabel, partnerShareLabel, profitRateLabel, profitLabel and dueLabel are a partner's lines, in this order after الاجمالي, then
@@ -98,13 +106,13 @@ const (
 	dueLabel          = "المستحقات"
 )
 
-// Add writes content as a sheet of the book, its name unique among the book's, and answers its name and the address of its last total as another
-// sheet's formula names it: اجمالي الكل, or its one table's الاجمالي. Tables go one under another with a blank row between;
+// Add writes content as a sheet of the book, its name unique among the book's, and answers its name, the address of its last total as another
+// sheet's formula names it, اجمالي الكل or its one table's الاجمالي, and each table's الاجمالي. Tables go one under another with a blank row between;
 // each has a title, a header and its numbered rows, then its lines: الاجمالي; قيمة العقد and المتبقي for a contract of a value (R32); a
 // partner's lines when the sheet prints them (redix-api #226); its share when the sheet prints one. With more than one table come اجمالي الكل and,
 // with shares, نسبة الكل. Every amount sits in the
 // last column; each list column's cells read their choices from the book's «القوائم»; the sheet prints its tables alone, across the page from
-// eight columns, «← الخلاصة» two columns after them, outside what prints.
+// eight columns.
 func (b *Book) Add(content Sheet) Placed {
 	widest := 0
 	for _, table := range content.Tables {
@@ -148,16 +156,17 @@ func (b *Book) Add(content Sheet) Placed {
 	} else {
 		row -= 2
 	}
-	if b.SummaryName != "" {
-		sheet.Cell(1, last+2).Set(backToSummary).LinkTo(b.SummaryName)
-	}
 	sheet.Fit()
 	sheet.Print(b.Footer)
 	if last >= landscapeWidth {
 		sheet.Landscape()
 	}
 	sheet.PrintArea(1, 1, row, last)
-	return Placed{Name: sheet.Name, Total: Reference(sheet.Name, lastTotal)}
+	placed := Placed{Name: sheet.Name, Total: Reference(sheet.Name, lastTotal)}
+	for _, total := range totals {
+		placed.Totals = append(placed.Totals, Reference(sheet.Name, total))
+	}
+	return placed
 }
 
 // table writes the table's title, header, rows and الاجمالي from row, leaving row on the row after; it answers the address of الاجمالي and the row
@@ -206,16 +215,28 @@ func (b *Book) table(sheet *Worksheet, row *int, last int, table Table) (string,
 	return total, first
 }
 
-// partnerLines writes partner's lines under their table's الاجمالي, total, from row, and answers the row after them (redix-api #226 G7): every
-// figure the server's, but what remains, under remainingLabel, what is due less the total they took (the owner, 27 Dec 2026), so it follows a row
-// typed into the sheet.
+// partnerLines writes partner's lines under their table's الاجمالي, total, from row, and answers the row after them (redix-api #226 G7). Where
+// their cells are known each is a formula, as the server works it out (D14): their capital their table's total on «رأس المال»'s sheet, their share
+// it over the whole capital, the profit rate the net profit over the whole capital, their profit the capital times the rate to four decimals, and
+// what is due the capital and the profit (the owner, 28 Dec 2026); otherwise the server's figures. What remains, under remainingLabel, is what is
+// due less the total they took (the owner, 27 Dec 2026), so every line follows a row typed into the workbook.
 func partnerLines(sheet *Worksheet, row, last int, partner Partner, total, remainingLabel string) int {
-	line(sheet, row, last, capitalLabel).Money(partner.Capital.Float())
-	line(sheet, row+1, last, partnerShareLabel).Share(partner.Share)
-	line(sheet, row+2, last, profitRateLabel).Share(partner.Rate)
-	line(sheet, row+3, last, profitLabel).Money(partner.Profit.Float())
-	due := line(sheet, row+4, last, dueLabel).Money(partner.Due.Float()).Address()
-	line(sheet, row+5, last, remainingLabel).MoneyFormula(due + "-" + total)
+	capital, share := line(sheet, row, last, capitalLabel), line(sheet, row+1, last, partnerShareLabel)
+	rate, profit, due := line(sheet, row+2, last, profitRateLabel), line(sheet, row+3, last, profitLabel), line(sheet, row+4, last, dueLabel)
+	if cells := partner.Cells; cells != (PartnerCells{}) {
+		capital.MoneyFormula(cells.Capital)
+		share.ShareFormula(capital.Address() + "/" + cells.WholeCapital)
+		rate.ShareFormula(cells.NetProfit + "/" + cells.WholeCapital)
+		profit.MoneyFormula("ROUND(" + capital.Address() + "*" + rate.Address() + ",4)")
+		due.MoneyFormula(capital.Address() + "+" + profit.Address())
+	} else {
+		capital.Money(partner.Capital.Float())
+		share.Share(partner.Share)
+		rate.Share(partner.Rate)
+		profit.Money(partner.Profit.Float())
+		due.Money(partner.Due.Float())
+	}
+	line(sheet, row+5, last, remainingLabel).MoneyFormula(due.Address() + "-" + total)
 	return row + 6
 }
 

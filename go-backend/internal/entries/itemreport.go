@@ -73,15 +73,17 @@ type TableReport struct {
 
 // PartnerShare is what a partner's table in «توزيعات الأرباح» shows under its total (redix-api #226): the capital of the table in «رأس المال» it is
 // for, that capital's share of the whole capital, the project's one profit rate, the partner's profit and what is due to them, and what remains
-// once what they took is taken off, marked below zero as a contract's overrun is (D3).
+// once what they took is taken off, marked below zero as a contract's overrun is (D3). CapitalTableID names that table, so a workbook's lines read
+// its total (the owner, 28 Dec 2026).
 type PartnerShare struct {
-	Capital     fixed.Number `json:"capital"`
-	Share       fixed.Share  `json:"share"`
-	Rate        fixed.Share  `json:"rate"`
-	Profit      fixed.Number `json:"profit"`
-	Due         fixed.Number `json:"due"`
-	Remaining   fixed.Number `json:"remaining"`
-	IsOverdrawn bool         `json:"isOverdrawn"`
+	CapitalTableID uuid.UUID    `json:"capitalTableId"`
+	Capital        fixed.Number `json:"capital"`
+	Share          fixed.Share  `json:"share"`
+	Rate           fixed.Share  `json:"rate"`
+	Profit         fixed.Number `json:"profit"`
+	Due            fixed.Number `json:"due"`
+	Remaining      fixed.Number `json:"remaining"`
+	IsOverdrawn    bool         `json:"isOverdrawn"`
 }
 
 // ItemReport is everything in one item, as its screen, its files and a periodic report show it. CategoryHoldsOthers says whether
@@ -134,8 +136,8 @@ func (p partners) shareOf(capitalTableID uuid.UUID, taken fixed.Number) PartnerS
 	rate := fixed.ShareOf(p.netProfit, p.capital)
 	profit := rate.Of(capital)
 	due := capital + profit
-	return PartnerShare{Capital: capital, Share: fixed.ShareOf(capital, p.capital), Rate: rate, Profit: profit, Due: due, Remaining: due - taken,
-		IsOverdrawn: due-taken < 0}
+	return PartnerShare{CapitalTableID: capitalTableID, Capital: capital, Share: fixed.ShareOf(capital, p.capital), Rate: rate, Profit: profit, Due: due,
+		Remaining: due - taken, IsOverdrawn: due-taken < 0}
 }
 
 // printedOf is those of columns a table prints, in their order (R1): those that print in the reports, but its amount, the

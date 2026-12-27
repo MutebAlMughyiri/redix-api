@@ -1127,6 +1127,10 @@
             "description": "A figure kept to four decimals.",
             "type": "number"
           },
+          "capitalTableId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "due": {
             "description": "A figure kept to four decimals.",
             "type": "number"
@@ -1151,6 +1155,7 @@
         },
         "required": [
           "capital",
+          "capitalTableId",
           "due",
           "isOverdrawn",
           "profit",

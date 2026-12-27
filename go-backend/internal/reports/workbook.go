@@ -30,9 +30,9 @@ import (
 // The periodic report as a workbook laid out as the project's own statement (UC-055, FR-46): الخلاصة with the revenue on
 // one side and the expenses on the other, then a sheet per item (redix-api #109) in the
 // order the summary reads them, and the hidden «القوائم» last (redix-api #129). Every line of the summary, a main category's or a sheet's
-// standing alone, points at its own sheets, and no sheet serves two lines (AC-46.10); each line's name opens its first sheet, and each sheet has
-// «← الخلاصة» back. Every total is a live formula, new rows
-// are green (BR-26), and every sheet prints with the project and the report's number at its foot.
+// standing alone, points at its own sheets, and no sheet serves two lines (AC-46.10); each line's name opens its first sheet, and no sheet links
+// back (the owner, 28 Dec 2026). Every total is a live formula, a partner's lines too, new rows are green (BR-26), and every sheet prints with the
+// project and the report's number at its foot.
 
 const (
 	summaryName = "الخلاصة"
@@ -49,19 +49,32 @@ type reportWords struct {
 
 // periodicWorkbookOf is report as a workbook, each «المرفق» opening its entry's file by its link in fileLinks.
 func periodicWorkbookOf(report Snapshot, fileLinks map[uuid.UUID]string, words reportWords, zone string) ([]byte, error) {
-	book := statement.NewBook(report.ProjectName+" · التقرير "+strconv.FormatInt(report.Number, 10), summaryName)
+	book := statement.NewBook(report.ProjectName + " · التقرير " + strconv.FormatInt(report.Number, 10))
 	summary := book.AddSheet(summaryName, 21.5, 13.13, 5.25, 22, 15.5, 15.63)
 	named := map[string]int{}
 	for _, item := range report.Items {
 		named[item.ItemName]++
 	}
 	sheets := map[uuid.UUID]statement.Placed{}
+	capitalTotals, wholeCapital, netProfit := map[uuid.UUID]string{}, "", netProfitCell(report)
 	for _, item := range inReadingOrder(report) {
 		sheet := sheetOf(item, fileLinks, words)
 		if named[item.ItemName] > 1 && item.CategoryName != "" {
 			sheet.Name = item.ItemName + " · " + item.CategoryName
 		}
-		sheets[item.ItemID] = book.Add(sheet)
+		for at, table := range item.Tables {
+			if capital, found := capitalTotals[table.Partner.CapitalTableID]; found {
+				sheet.Tables[at].Partner.Cells = statement.PartnerCells{Capital: capital, WholeCapital: wholeCapital, NetProfit: netProfit}
+			}
+		}
+		placed := book.Add(sheet)
+		sheets[item.ItemID] = placed
+		if item.BuiltIn == structure.Capital {
+			for at, table := range item.Tables {
+				capitalTotals[table.ID] = placed.Totals[at]
+			}
+			wholeCapital = placed.Total
+		}
 	}
 	book.Lists.AddTo(book)
 	fillSummary(summary, report, sheets, words, zone)
@@ -114,11 +127,10 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	accountsTotal := sheet.Range(4, 6, 5, 6).Merge()
 	accountsTotal.First().MoneyFormula(fmt.Sprintf("SUM(E2:E%d)", lastAccount)).Align("center")
 	accountsTotal.AsNew().Boxed()
-	top := max(9, lastAccount+2)
+	top, revenue := summaryRows(report)
 	labeled(sheet, top, revenueSide, "ايرادات").AsTotal()
 	labeled(sheet, top, expensesSide, "مصروفات").AsTotal()
 	expensesTotal := top + 1 + len(report.Categories)
-	revenue := top + 1 + len(report.RevenueCategories)
 	surplus := revenue + 2
 	row := top + 1
 	for _, category := range report.RevenueCategories {
@@ -170,6 +182,19 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	}
 	sheet.Cell(6, 6).Formula = fmt.Sprintf("ROUND(F4,2)=ROUND(B%d,2)", surplus)
 	sheet.Cell(7, 6).MoneyFormula(fmt.Sprintf("F4-B%d", surplus)).Align("center")
+}
+
+// summaryRows are الخلاصة's rows its two sides open on, two under its last account and never above row 9, and its revenue's total stands on.
+func summaryRows(report Snapshot) (top, revenue int) {
+	top = max(9, len(report.Accounts)+3)
+	return top, top + 1 + len(report.RevenueCategories)
+}
+
+// netProfitCell is الخلاصة's «صافي الربح» as another sheet's formula names it, where fillSummary writes it: four rows under the revenue's total,
+// after «حقوق الشركاء» and «رأس المال»'s line. It is what a partner's profit rate reads (the owner, 28 Dec 2026).
+func netProfitCell(report Snapshot) string {
+	_, revenue := summaryRows(report)
+	return statement.Reference(summaryName, fmt.Sprintf("B%d", revenue+4))
 }
 
 // partnersTerm is a line of the partners' equity at row as the surplus takes it: «توزيعات الأرباح» taken off, any other added (the owner, 27 Dec

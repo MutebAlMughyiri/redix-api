@@ -113,7 +113,7 @@ func cellOf(column entries.ReportColumn, value string) any {
 // workbookOf is one item's report as a workbook of the project projectName, its sheet as the periodic report's, its lists on «القوائم» (redix-api
 // #129), each «المرفق» opening its entry's file by its link in fileLinks.
 func workbookOf(projectName string, item entries.ItemReport, fileLinks map[uuid.UUID]string, words reportWords) ([]byte, error) {
-	book := statement.NewBook(projectName, "")
+	book := statement.NewBook(projectName)
 	book.Add(sheetOf(item, fileLinks, words))
 	book.Lists.AddTo(book)
 	return book.Bytes()

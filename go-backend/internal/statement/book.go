@@ -40,6 +40,8 @@ const (
 	percentFormat = "0.00%"
 	// shareFormat is how a fixed.Share is written: a percentage with ten decimals (redix-api #226 D14).
 	shareFormat = "0.0000000000%"
+	// widestShare is the widest a share or a profit rate shows in shareFormat: a loss, or a whole capital paid out.
+	widestShare = "-100.0000000000%"
 )
 
 const (
@@ -49,20 +51,19 @@ const (
 	padding  = 1.5
 )
 
-// Book is one statement workbook and what its sheets share: the names taken, the hidden «القوائم» its list cells read, the footer
-// every sheet prints, and الخلاصة, which each sheet links back to when the workbook has one.
+// Book is one statement workbook and what its sheets share: the names taken, the hidden «القوائم» its list cells read, and the footer
+// every sheet prints.
 type Book struct {
-	sheets      []*Worksheet
-	taken       map[string]bool
-	Lists       *ChoiceLists
-	Footer      string
-	SummaryName string
-	plain       bool
+	sheets []*Worksheet
+	taken  map[string]bool
+	Lists  *ChoiceLists
+	Footer string
+	plain  bool
 }
 
-// NewBook is a workbook whose sheets print footer at their foot, right, and link back to summaryName, "" for a workbook with no summary.
-func NewBook(footer, summaryName string) *Book {
-	book := &Book{taken: map[string]bool{}, Footer: footer, SummaryName: summaryName}
+// NewBook is a workbook whose sheets print footer at their foot, right.
+func NewBook(footer string) *Book {
+	book := &Book{taken: map[string]bool{}, Footer: footer}
 	book.Lists = newChoiceLists(book)
 	return book
 }
@@ -70,7 +71,7 @@ func NewBook(footer, summaryName string) *Book {
 // NewWorkbook is a workbook in Excel's own look rather than the statement's: Calibri 11, no page setup and no footer, as the VAT statement's
 // workbook for the accountant keeps it (the owner, 17 Nov 2026, #76 row 267).
 func NewWorkbook() *Book {
-	book := NewBook("", "")
+	book := NewBook("")
 	book.plain = true
 	return book
 }
@@ -342,6 +343,12 @@ func (c *Cell) Share(of fixed.Share) *Cell {
 	return c
 }
 
+// ShareFormula writes formula shown as Share shows a share (the owner, 28 Dec 2026).
+func (c *Cell) ShareFormula(formula string) *Cell {
+	c.Formula, c.look.format, c.look.horizontal = formula, shareFormat, "left"
+	return c
+}
+
 // Date writes day as the statement does, centered.
 func (c *Cell) Date(day time.Time) *Cell {
 	c.Value, c.look.format, c.look.horizontal = day, DateFormat, "center"
@@ -377,8 +384,12 @@ func (c *Cell) asMoney() *Cell {
 	return c
 }
 
-// width is how many characters the cell's content takes, its longest line, as a fit reads it.
+// width is how many characters the cell's content takes, its longest line, as a fit reads it; a share as wide as the widest one shows, whatever
+// it holds, so its ten decimals never show as ##### (the owner, 28 Dec 2026).
 func (c *Cell) width() float64 {
+	if c.look.format == shareFormat {
+		return float64(len(widestShare))
+	}
 	var text string
 	switch value := c.Value.(type) {
 	case nil:
