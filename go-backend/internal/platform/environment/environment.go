@@ -200,9 +200,9 @@ func DatabasePathOf(lookup func(string) (string, bool)) string {
 	return getter(lookup, environment, nil, map[string]string{})("Database__Path", filepath.Join(dataFolder(lookup), databaseFile))
 }
 
-// environmentOf is the settings' environment, such as Dev or QA (REDIX_Environment); Production when none is named.
+// environmentOf is the settings' environment, such as Dev or QA (REDIX_Environment); Prod when none is named, with Prod's settings (findings row 627).
 func environmentOf(lookup func(string) (string, bool)) string {
-	return valueOr(lookup, "REDIX_Environment", "Production")
+	return valueOr(lookup, "REDIX_Environment", "Prod")
 }
 
 // dataFolder is where an instance keeps what no setting places elsewhere: Redix in the operating system's local data folder.
