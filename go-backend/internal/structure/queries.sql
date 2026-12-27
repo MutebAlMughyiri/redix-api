@@ -70,10 +70,11 @@ ON CONFLICT (id) DO UPDATE SET item_id = excluded.item_id, name = excluded.name,
 SELECT EXISTS (SELECT 1 FROM distribution_tables WHERE distribution_tables.capital_table_id = sqlc.arg(table_id));
 
 -- name: ItemWordsIn :many
--- The words of language an item is named by, a built-in one's among them (findings row 660).
+-- The words of language an item is named by, a built-in one's among them (findings row 660): the few keys GLOB finds on the key's index first,
+-- CROSS JOIN keeping that order, then each one's word; joined the other way, SQLite read every word of the language on each list.
 SELECT translation_keys.key, translations.value
-FROM translation_keys JOIN translations ON translations.translation_key_id = translation_keys.id
-WHERE translations.language = sqlc.arg(language) AND translation_keys.key LIKE 'items.%';
+FROM translation_keys CROSS JOIN translations ON translations.translation_key_id = translation_keys.id
+WHERE translations.language = sqlc.arg(language) AND translation_keys.key GLOB 'items.*';
 
 -- name: SaveDistributionTable :exec
 INSERT INTO distribution_tables (table_id, capital_table_id) VALUES (?, ?) ON CONFLICT (table_id) DO UPDATE SET capital_table_id = excluded.capital_table_id;

@@ -3110,8 +3110,8 @@ func (q *Queries) ItemTotalsOf(ctx context.Context, arg ItemTotalsOfParams) ([]I
 
 const itemWordsIn = `-- name: ItemWordsIn :many
 SELECT translation_keys.key, translations.value
-FROM translation_keys JOIN translations ON translations.translation_key_id = translation_keys.id
-WHERE translations.language = ?1 AND translation_keys.key LIKE 'items.%'
+FROM translation_keys CROSS JOIN translations ON translations.translation_key_id = translation_keys.id
+WHERE translations.language = ?1 AND translation_keys.key GLOB 'items.*'
 `
 
 type ItemWordsInRow struct {
@@ -3119,7 +3119,8 @@ type ItemWordsInRow struct {
 	Value string
 }
 
-// The words of language an item is named by, a built-in one's among them (findings row 660).
+// The words of language an item is named by, a built-in one's among them (findings row 660): the few keys GLOB finds on the key's index first,
+// CROSS JOIN keeping that order, then each one's word; joined the other way, SQLite read every word of the language on each list.
 func (q *Queries) ItemWordsIn(ctx context.Context, language string) ([]ItemWordsInRow, error) {
 	rows, err := q.query(ctx, q.itemWordsInStmt, itemWordsIn, language)
 	if err != nil {
