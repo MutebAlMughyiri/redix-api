@@ -56,9 +56,19 @@ func (s structureShown) mayMove(p page, needs access.Permission) bool {
 	return p.refusal(needs) == "" && s.text == ""
 }
 
-// movesOn says whether side's lines move, as mayMove says, but the partners' equity's: the built-in items keep their places (redix-api #226 G2).
+// movesOn says whether side's lines, its categories and the items standing alone, move, as mayMove says under EditCategories, which their order
+// asks (findings row 675), but the partners' equity's: the built-in items keep their places (redix-api #226 G2).
 func (s structureShown) movesOn(p page, side structure.Side) bool {
-	return s.mayMove(p, access.EditItems) && side != structure.PartnersEquity
+	return s.mayMove(p, access.EditCategories) && side != structure.PartnersEquity
+}
+
+// itemMoves says whether an item's row moves: one standing alone as its side's lines do, one in a category among its items under EditItems,
+// which their order asks.
+func (s structureShown) itemMoves(p page, item structure.ItemView, standsAlone bool) bool {
+	if standsAlone {
+		return s.movesOn(p, item.Side)
+	}
+	return s.mayMove(p, access.EditItems) && item.Side != structure.PartnersEquity
 }
 
 // itemRefusal is why p's caller may not change item as needs allows, "" while they may: a built-in item changes only by its tables (redix-api #226

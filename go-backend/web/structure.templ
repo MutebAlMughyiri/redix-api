@@ -24,7 +24,7 @@ templ itemsList(p page, shown structureShown, refusal string) {
 			<button id="items.add" class="primary small" type="button" hx-get="/popup/structure/item/new" hx-target={ popupTarget } { gray(p.refusal(access.AddItems))... }>{ p.words.Of("items.new") }</button>
 		</span>
 	</div>
-	if shown.mayMove(p, access.EditItems) {
+	if shown.mayMove(p, access.EditCategories) || shown.mayMove(p, access.EditItems) {
 		<p id="items.hint" class="hint">{ p.words.Of("categories.hint") }</p>
 	}
 	if refusal != "" {
@@ -89,19 +89,19 @@ templ categoryLines(p page, shown structureShown, category structure.LineView) {
 		id={ "items.group." + id }
 		data-id={ id }
 		data-reorder={ "/structure/category/" + id + "/reorder" }
-		if shown.mayMove(p, access.EditItems) {
+		if shown.mayMove(p, access.EditCategories) {
 			draggable="true"
 		}
 	>
 		<tr
 			id={ "items.groupHead." + id }
 			class={ "category", templ.KV("disabled", !category.IsActive) }
-			if shown.mayMove(p, access.EditItems) {
+			if shown.mayMove(p, access.EditCategories) {
 				tabindex="0"
 			}
 		>
 			<th id={ "items.groupCell." + id } colspan="2">
-				if shown.mayMove(p, access.EditItems) {
+				if shown.mayMove(p, access.EditCategories) {
 					<span id={ "items.groupHandle." + id } class="handle" title={ p.words.Of("categories.hint") } aria-hidden="true">⋮⋮</span>
 				}
 				<span id={ "items.groupName." + id }>{ category.Name }</span>
@@ -147,12 +147,12 @@ templ itemRow(p page, shown structureShown, item structure.ItemView, standsAlone
 		if shown.mayMove(p, access.EditItems) && !standsAlone {
 			draggable="true"
 		}
-		if shown.movesOn(p, item.Side) {
+		if shown.itemMoves(p, item, standsAlone) {
 			tabindex="0"
 		}
 	>
 		<td id={ "items.cell." + id }>
-			if shown.movesOn(p, item.Side) {
+			if shown.itemMoves(p, item, standsAlone) {
 				<span id={ "items.handle." + id } class="handle" title={ p.words.Of("categories.hint") } aria-hidden="true">⋮⋮</span>
 			}
 			<span id={ "items.name." + id }>{ item.Name }</span>
