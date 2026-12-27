@@ -99,11 +99,11 @@ templ contractPanel(p page, contract contracts.View, refusal string) {
 			id="contract.report"
 			class="quiet-button"
 			type="button"
-			{ gray(p.contractReportRefusal(contract.ID))... }
+			{ gray(p.lacking(access.SeeContractReports))... }
 			hx-get={ "/tab/itemReport?contract=" + contract.ID.String() }
 			hx-target="[id='web.content']"
 		>{ p.words.Of("reports.title") }</button>
-		@reportFiles(p, "contracts.file", "/report-file/contract/"+contract.ID.String(), p.contractReportRefusal(contract.ID))
+		@reportFiles(p, "contracts.file", "/report-file/contract/"+contract.ID.String(), p.lacking(access.SeeContractReports))
 	}
 	<dl class="facts">
 		<dt id="contract.item.label">{ p.words.Of("contracts.item") }</dt>

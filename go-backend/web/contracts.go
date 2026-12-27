@@ -118,10 +118,10 @@ func contractWaiting(p page, contract contracts.View) string {
 	return parts(waiting, money(contract.RemainingAfterApproval)+" "+p.words.Of("contracts.afterApproval"))
 }
 
-// contractsOf is Contracts as p's caller sees it with what query chose, through the rule the app's route answers (contracts.List). The error is
-// the database's.
+// contractsOf is Contracts as p's caller sees it with what query chose, through the rule the app's route answers (contracts.Seen, findings row
+// 650). The error is the database's.
 func (s site) contractsOf(ctx context.Context, p page, query url.Values) (contractsShown, error) {
-	all, err := contracts.List(ctx, s.Database.Queries(), p.project.ID)
+	all, err := contracts.Seen(ctx, s.Database.Queries(), p.project.ID, p.caller.Access)
 	shown := contractsShown{all: all, filter: contractFilters[0], text: strings.TrimSpace(query.Get("text"))}
 	for _, filter := range contractFilters {
 		if filter.name == query.Get("filter") {
@@ -136,15 +136,6 @@ func (s site) contractsOf(ctx context.Context, p page, query url.Values) (contra
 func (s site) contractsTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.contractsOf(r.Context(), p, r.URL.Query())
 	return contractsList(p, shown), err
-}
-
-// contractReportRefusal is why p's caller may not open the contract's report, "" while they may: without SeeContractReports, or its table
-// hidden from them (D6).
-func (p page) contractReportRefusal(contractID uuid.UUID) string {
-	if !p.sees(contractID) {
-		return p.words.Of("permissions.tableHidden")
-	}
-	return p.lacking(access.SeeContractReports)
 }
 
 // contractTyped is a contract as its form types it, with the documents it adds; an empty item keeps the contract's own.

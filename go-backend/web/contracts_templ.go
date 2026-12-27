@@ -840,7 +840,7 @@ func contractPanel(p page, contract contracts.View, refusal string) templ.Compon
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", gray(p.contractReportRefusal(contract.ID)))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "button", gray(p.lacking(access.SeeContractReports)))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -888,7 +888,7 @@ func contractPanel(p page, contract contracts.View, refusal string) templ.Compon
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = reportFiles(p, "contracts.file", "/report-file/contract/"+contract.ID.String(), p.contractReportRefusal(contract.ID)).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = reportFiles(p, "contracts.file", "/report-file/contract/"+contract.ID.String(), p.lacking(access.SeeContractReports)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

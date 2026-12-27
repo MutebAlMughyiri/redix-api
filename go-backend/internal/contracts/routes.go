@@ -54,25 +54,21 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("DELETE", items+"/{itemId:guid}/tables/{tableId:guid}", gate.Changes(access.DeleteTables, s.deleteTable))
 }
 
-// list is the project's contracts in the order added, disabled ones included, each with what it paid and what remains (UC-020).
-func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	views, err := List(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
+// list is the project's contracts caller sees in the order added, disabled ones included, each with what it paid and what remains (UC-020,
+// findings row 650).
+func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	views, err := Seen(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller.Access)
 	web.Reply(w, r, views, err)
 }
 
 // standing is the project's contracts caller sees, with what each paid and what remains, and none of their documents, which See contracts opens
 // (findings row 637).
 func (s Routes) standing(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	projectID := web.ID(r, "projectId")
-	views, err := List(r.Context(), s.database.Queries(), projectID)
-	seen := []View{}
-	for _, view := range views {
-		if caller.Access.Sees(projectID, view.ID) {
-			view.Documents = []documentView{}
-			seen = append(seen, view)
-		}
+	views, err := Seen(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller.Access)
+	for i := range views {
+		views[i].Documents = []documentView{}
 	}
-	web.Reply(w, r, seen, err)
+	web.Reply(w, r, views, err)
 }
 
 // addContractRequest is the body POST /projects/{projectId}/contracts (UC-020) reads.

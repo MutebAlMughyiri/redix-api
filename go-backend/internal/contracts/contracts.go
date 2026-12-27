@@ -16,6 +16,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -84,6 +85,20 @@ func List(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]View, e
 		views = append(views, view)
 	}
 	return views, nil
+}
+
+// Seen is the contracts of projectID that sight sees, in List's order: a contract in a table its reader was unticked from is not listed, its
+// documents' names with it. The one owner of what Contracts shows, the app's route, the web's tab and the standing ones (the owner, 27 Dec
+// 2026: "Hide it", findings row 650).
+func Seen(ctx context.Context, q *store.Queries, projectID uuid.UUID, sight access.Access) ([]View, error) {
+	views, err := List(ctx, q, projectID)
+	seen := []View{}
+	for _, view := range views {
+		if sight.Sees(projectID, view.ID) {
+			seen = append(seen, view)
+		}
+	}
+	return seen, err
 }
 
 // Terms is what can change on a contract, which is what the app sends to amend it: its name, its table's, "" for its item's own
