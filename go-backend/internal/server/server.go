@@ -57,8 +57,8 @@ type Parts struct {
 	Documented bool
 	// AttachmentsFolder keeps the files people send (REDIX_Attachments__Folder, NFR-10).
 	AttachmentsFolder string
-	// TypstPath is the typst binary that makes the report PDFs (REDIX_Typst__Path, #140 D2).
-	TypstPath string
+	// Typst makes the report PDFs (REDIX_Typst__Path, #140 D2), keeping the periodic reports' (findings row 665).
+	Typst statement.Typst
 	// Google signs people in with their Google account, where the instance names its client (redix-api #188 R7).
 	Google auth.Google
 	// Telegram carries a mobile's sign-in code, where the instance names its bot (redix-api #215 R3, D3).
@@ -123,12 +123,12 @@ func Routes(parts Parts) Doors {
 	push.Map(router, gate, database)
 	attachments.Map(router, gate, database, now, parts.AttachmentsFolder, links)
 	documents.Map(router, gate, database, now, parts.AttachmentsFolder)
-	reports.Map(router, gate, database, now, links, statement.Typst{Path: parts.TypstPath})
+	reports.Map(router, gate, database, now, links, parts.Typst)
 	projectfile.Map(router, gate, database, now)
 	archive.Map(router, gate, database, now)
 	sync.Map(router, gate)
 	pages := site.Parts{Database: database, Sessions: auth.NewSessions(database, tokens, book, now, codes, parts.WebSessionIdle),
-		Codes: codes, Gate: gate, Book: book, Clock: now, Typst: statement.Typst{Path: parts.TypstPath}, Links: links,
+		Codes: codes, Gate: gate, Book: book, Clock: now, Typst: parts.Typst, Links: links,
 		ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links), AttachmentsFolder: parts.AttachmentsFolder, Google: parts.Google, Paging: parts.Paging,
 		Stores: parts.Stores, MonitoringURL: parts.MonitoringURL}
 	start, callback := site.GoogleForTheApp(pages)

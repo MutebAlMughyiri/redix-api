@@ -5,7 +5,9 @@ package statement
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -81,39 +83,85 @@ func AmountLine(label string, amount fixed.Number, strong bool) Block {
 	return Line(label, Money(amount), strong)
 }
 
-// Typst makes PDFs with the typst binary at its path (#140 D2).
+// Typst makes PDFs with the typst binary at its path (#140 D2), from the fonts written once to their own folder, and keeps the periodic
+// reports' PDFs in kept (findings row 665).
 type Typst struct {
-	Path string
+	path, fonts, kept string
+}
+
+// NewTypst is the typst binary at path, the fonts the template lays reports out in written once to a folder of their own rather than for every
+// PDF, and the periodic reports' PDFs kept in kept (findings row 665).
+func NewTypst(path, kept string) (Typst, error) {
+	folder, err := os.MkdirTemp("", "redix-fonts-")
+	if err == nil {
+		err = os.CopyFS(folder, fonts)
+	}
+	return Typst{path: path, fonts: filepath.Join(folder, "fonts"), kept: kept}, err
 }
 
 // Pdf is the document as a PDF.
 func (t Typst) Pdf(document Document) ([]byte, error) {
+	data, err := encode.JSON(document)
+	if err != nil {
+		return nil, err
+	}
+	return t.compile(data)
+}
+
+// KeptPdf is the document as a PDF made once: an issued periodic report does not change, so its PDF is kept under the hash of what it shows
+// and later downloads read it rather than lay it out again (the owner, 27 Dec 2026, findings row 665). A word or a time zone changed since
+// shows something else, so that PDF is made anew rather than an old one answered.
+func (t Typst) KeptPdf(document Document) ([]byte, error) {
+	data, err := encode.JSON(document)
+	if err != nil {
+		return nil, err
+	}
+	path := filepath.Join(t.kept, fmt.Sprintf("%x.pdf", sha256.Sum256(data)))
+	if file, err := os.ReadFile(path); err == nil {
+		return file, nil
+	}
+	file, err := t.compile(data)
+	if err == nil {
+		err = keep(path, file)
+	}
+	return file, err
+}
+
+// keep writes file at path through a file of its own renamed into place, so a download at the same moment reads the whole PDF or none.
+func keep(path string, file []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	part, err := os.CreateTemp(filepath.Dir(path), "*.part")
+	if err != nil {
+		return err
+	}
+	_, err = part.Write(file)
+	if err = errors.Join(err, part.Close()); err == nil {
+		err = os.Rename(part.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(part.Name())
+	}
+	return err
+}
+
+// compile lays data out by the template, the fonts read from their folder.
+func (t Typst) compile(data []byte) ([]byte, error) {
 	folder, err := os.MkdirTemp("", "redix-pdf-")
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(folder) }()
-	data, err := encode.JSON(document)
-	if err == nil {
-		err = os.WriteFile(filepath.Join(folder, "data.json"), data, 0o600)
-	}
+	err = os.WriteFile(filepath.Join(folder, "data.json"), data, 0o600)
 	if err == nil {
 		err = os.WriteFile(filepath.Join(folder, "report.typ"), layout, 0o600)
-	}
-	for _, name := range []string{"IBMPlexSansArabic-Regular.ttf", "IBMPlexSansArabic-Bold.ttf"} {
-		font, readErr := fonts.ReadFile("fonts/" + name)
-		if err == nil {
-			err = readErr
-		}
-		if err == nil {
-			err = os.WriteFile(filepath.Join(folder, name), font, 0o600)
-		}
 	}
 	if err != nil {
 		return nil, err
 	}
 	var failure bytes.Buffer
-	compile := exec.Command(t.Path, "compile", "--font-path", folder, "--ignore-system-fonts", "--root", folder,
+	compile := exec.Command(t.path, "compile", "--font-path", t.fonts, "--ignore-system-fonts", "--root", folder,
 		filepath.Join(folder, "report.typ"), filepath.Join(folder, "report.pdf"))
 	compile.Stderr = &failure
 	if err := compile.Run(); err != nil {

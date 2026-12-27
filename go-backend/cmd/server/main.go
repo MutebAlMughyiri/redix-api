@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
@@ -35,6 +36,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/push"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/server"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"golang.org/x/crypto/acme/autocert"
 )
 
@@ -108,10 +110,14 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	}
 	database.AfterEveryWrite(courier.Wake)
 	go courier.Run(ctx)
+	typst, err := statement.NewTypst(settings.TypstPath, filepath.Join(settings.AttachmentsFolder, "periodic-reports"))
+	if err != nil {
+		return err
+	}
 	doors := server.Routes(server.Parts{
 		Database: database, Clock: now, SigningKey: settings.SigningKey, Sender: sender, Mails: mails,
 		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, Paging: paging,
-		AttachmentsFolder: settings.AttachmentsFolder, TypstPath: settings.TypstPath, Documented: settings.Documented, Log: logger,
+		AttachmentsFolder: settings.AttachmentsFolder, Typst: typst, Documented: settings.Documented, Log: logger,
 		Google:        auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, settings.GoogleURL, logger),
 		Telegram:      telegram,
 		Stores:        settings.Stores,

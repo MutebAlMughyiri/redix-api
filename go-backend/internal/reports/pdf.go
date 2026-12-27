@@ -98,7 +98,7 @@ func PeriodicPdfOf(ctx context.Context, read *store.Queries, typst statement.Typ
 	if err := errors.Join(wordsErr, zoneErr); err != nil {
 		return nil, true, err
 	}
-	file, err := typst.Pdf(periodicDocumentOf(report, words, zone))
+	file, err := typst.KeptPdf(periodicDocumentOf(report, words, zone))
 	return file, true, err
 }
 
