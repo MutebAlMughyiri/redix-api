@@ -47,6 +47,12 @@ const (
 	// ProjectRegistered tells whoever approves the projects people register of one waiting, which tapping opens Registered projects (UC-066, the
 	// owner, 28 Dec 2026).
 	ProjectRegistered
+	// EntryRemoved tells whoever recorded an approved entry that it was removed, which tapping opens the project's Home, the entry read no more;
+	// PermissionsChanged tells a person that a manager ticked or unticked one of their permissions, which tapping opens My permissions; and
+	// RemovedFromProject tells them they were taken out of the project, the last they are told of it (UC-036, the owner, 28 Dec 2026).
+	EntryRemoved
+	PermissionsChanged
+	RemovedFromProject
 )
 
 // TellServerHolders tells everyone holding permission across the server, the admins, kind about the change's project: a project registered
@@ -139,14 +145,14 @@ func ForgetEntry(ctx context.Context, q *store.Queries, entryID uuid.UUID) error
 
 // told adds the notification Tell and TellOfEntry make, about the change's project at its moment: its id, uuid.Nil for none. Nobody is told of
 // their own act, the change's actor being told nothing of it, nor of a project they were removed from or are inactive in, but a kind told
-// outside a project (UC-007 R5, the owner, 28 Dec 2026).
+// outside a project (UC-007 R5, the owner, 28 Dec 2026), nor again of a kind told once until read.
 func told(c changes.Change, userID uuid.UUID, kind Kind) (uuid.UUID, error) {
 	if userID == c.Actor {
 		return uuid.Nil, nil
 	}
 	id := uuid.Must(uuid.NewV7())
 	added, err := c.Q.AddNotification(c.Ctx, store.AddNotificationParams{ID: id, UserID: userID, ProjectID: c.ProjectID, Kind: int64(kind), At: c.Now,
-		ForOutsiders: kind.IsForOutsiders()})
+		ForOutsiders: kind.IsForOutsiders(), OnceUntilRead: kind.IsOnceUntilRead()})
 	if err != nil || added == 0 {
 		return uuid.Nil, err
 	}
@@ -155,7 +161,7 @@ func told(c changes.Change, userID uuid.UUID, kind Kind) (uuid.UUID, error) {
 
 var kinds = web.Enum{"entrySubmitted", "entryApproved", "entryRejected", "projectApproved", "projectRejected", "permissionRequested",
 	"permissionRequestApproved", "permissionRequestRejected", "joinRequested", "joinRequestApproved", "joinRequestRejected", "addedToProject",
-	"projectRegistered"}
+	"projectRegistered", "entryRemoved", "permissionsChanged", "removedFromProject"}
 
 // Name is the kind's name, as the API writes it and the app's words key it: notifications.entrySubmitted.
 func (k Kind) Name() string { return kinds[k] }
@@ -167,8 +173,15 @@ func (k Kind) IsAboutProject() bool {
 }
 
 // IsForOutsiders says whether k is told to someone who holds nothing in its project, so the bell lists it all the same: a rejected request to
-// join, the person never let in (redix-api #202 G6), and a project registered, told to the admins (UC-066, the owner, 28 Dec 2026).
-func (k Kind) IsForOutsiders() bool { return k == JoinRequestRejected || k == ProjectRegistered }
+// join, the person never let in (redix-api #202 G6), a project registered, told to the admins (UC-066), and a removal from the project, told
+// once it is done (the owner, 28 Dec 2026).
+func (k Kind) IsForOutsiders() bool {
+	return k == JoinRequestRejected || k == ProjectRegistered || k == RemovedFromProject
+}
+
+// IsOnceUntilRead says whether k is told once until its person reads it: permissions changed, which a manager ticking one permission after
+// another would otherwise tell, push and mail at every tick (UC-036).
+func (k Kind) IsOnceUntilRead() bool { return k == PermissionsChanged }
 
 // outsiderKinds is every kind IsForOutsiders, as the JSON list of numbers the bell's query reads.
 func outsiderKinds() string {

@@ -183,6 +183,10 @@ An entry's «نوع الحركة», kept as chosen (redix-api #211 D8).
 | 9 | JoinRequestApproved | The person's request to join was approved, and they are in the project (redix-api #202). |
 | 10 | JoinRequestRejected | The person's request to join was refused; it names no project, the person never having been let in (redix-api #202 G6). |
 | 11 | AddedToProject | The person was added to the project by New user, and is welcomed, by email too (redix-api #124) and on their linked Telegram (redix-api #219). |
+| 12 | ProjectRegistered | A project was registered and waits for the admin's approval; told to the admins (UC-066, the owner, 28 Dec 2026). |
+| 13 | EntryRemoved | The author's approved entry was removed (UC-036, the owner, 28 Dec 2026). |
+| 14 | PermissionsChanged | A manager ticked or unticked one of the person's permissions; told once until read (UC-036, the owner, 28 Dec 2026). |
+| 15 | RemovedFromProject | The person was taken out of the project, the last they are told of it (UC-036, the owner, 28 Dec 2026). |
 
 ### lk_permission_request_status
 

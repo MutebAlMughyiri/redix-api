@@ -1986,7 +1986,10 @@
               "joinRequestApproved",
               "joinRequestRejected",
               "addedToProject",
-              "projectRegistered"
+              "projectRegistered",
+              "entryRemoved",
+              "permissionsChanged",
+              "removedFromProject"
             ],
             "type": "string"
           },

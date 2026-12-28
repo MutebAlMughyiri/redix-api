@@ -492,24 +492,28 @@ const addNotification = `-- name: AddNotification :execrows
 
 INSERT INTO notifications (id, user_id, project_id, kind, at, is_read)
 SELECT ?1, ?2, ?3, ?4, ?5, 0
-WHERE CAST(?6 AS BOOLEAN)
+WHERE (CAST(?6 AS BOOLEAN)
     OR (EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = ?2 AND project_permissions.project_id = ?3)
-        AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.user_id = ?2 AND inactive_members.project_id = ?3))
+        AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.user_id = ?2 AND inactive_members.project_id = ?3)))
+    AND NOT (CAST(?7 AS BOOLEAN) AND EXISTS (SELECT 1 FROM notifications AS unread WHERE unread.user_id = ?2
+        AND unread.project_id = ?3 AND unread.kind = ?4 AND unread.is_read = 0))
 `
 
 type AddNotificationParams struct {
-	ID           uuid.UUID
-	UserID       uuid.UUID
-	ProjectID    uuid.UUID
-	Kind         int64
-	At           moment.Moment
-	ForOutsiders bool
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	ProjectID     uuid.UUID
+	Kind          int64
+	At            moment.Moment
+	ForOutsiders  bool
+	OnceUntilRead bool
 }
 
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 // Tells a person of their project, unless they hold nothing in it or are inactive there, who are told nothing of it (UC-007 R5, the owner,
-// 28 Dec 2026), but for a kind told outside a project, Kind.IsForOutsiders.
+// 28 Dec 2026), but for a kind told outside a project, Kind.IsForOutsiders; and a kind told once until read, Kind.IsOnceUntilRead, not
+// while one of it waits unread for them in the project.
 func (q *Queries) AddNotification(ctx context.Context, arg AddNotificationParams) (int64, error) {
 	result, err := q.exec(ctx, q.addNotificationStmt, addNotification,
 		arg.ID,
@@ -518,6 +522,7 @@ func (q *Queries) AddNotification(ctx context.Context, arg AddNotificationParams
 		arg.Kind,
 		arg.At,
 		arg.ForOutsiders,
+		arg.OnceUntilRead,
 	)
 	if err != nil {
 		return 0, err

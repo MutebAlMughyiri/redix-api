@@ -281,12 +281,12 @@ func Approve(c changes.Change, requestID uuid.UUID) error {
 			return err
 		}
 		for _, given := range gives {
-			if err := give(c, row.UserID, given); err != nil {
+			if _, err := give(c, row.UserID, given); err != nil {
 				return err
 			}
 		}
 		for _, taken := range takes {
-			if err := take(c, row.UserID, taken); err != nil {
+			if _, err := take(c, row.UserID, taken); err != nil {
 				return err
 			}
 		}

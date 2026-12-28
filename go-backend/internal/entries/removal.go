@@ -33,7 +33,10 @@ func Remove(c changes.Change, caller access.Caller, entryID uuid.UUID) (restorab
 		return false, err
 	}
 	if entry.Status == ledger.Approved {
-		return true, setStatus(c, entry, ledger.Removed, history.Delete)
+		if err := setStatus(c, entry, ledger.Removed, history.Delete); err != nil {
+			return false, err
+		}
+		return true, tell(c, entry, entry.CreatedByUserID, notifications.EntryRemoved)
 	}
 	return false, Delete(c, entry)
 }

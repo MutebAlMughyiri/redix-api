@@ -3,12 +3,15 @@
 
 -- name: AddNotification :execrows
 -- Tells a person of their project, unless they hold nothing in it or are inactive there, who are told nothing of it (UC-007 R5, the owner,
--- 28 Dec 2026), but for a kind told outside a project, Kind.IsForOutsiders.
+-- 28 Dec 2026), but for a kind told outside a project, Kind.IsForOutsiders; and a kind told once until read, Kind.IsOnceUntilRead, not
+-- while one of it waits unread for them in the project.
 INSERT INTO notifications (id, user_id, project_id, kind, at, is_read)
 SELECT sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(project_id), sqlc.arg(kind), sqlc.arg(at), 0
-WHERE CAST(sqlc.arg(for_outsiders) AS BOOLEAN)
+WHERE (CAST(sqlc.arg(for_outsiders) AS BOOLEAN)
     OR (EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = sqlc.arg(user_id) AND project_permissions.project_id = sqlc.arg(project_id))
-        AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.user_id = sqlc.arg(user_id) AND inactive_members.project_id = sqlc.arg(project_id)));
+        AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.user_id = sqlc.arg(user_id) AND inactive_members.project_id = sqlc.arg(project_id))))
+    AND NOT (CAST(sqlc.arg(once_until_read) AS BOOLEAN) AND EXISTS (SELECT 1 FROM notifications AS unread WHERE unread.user_id = sqlc.arg(user_id)
+        AND unread.project_id = sqlc.arg(project_id) AND unread.kind = sqlc.arg(kind) AND unread.is_read = 0));
 
 -- name: AddNotificationRequest :exec
 -- Names the request a notice waits on, a permission request or a request to join, which SettleNotices reads (UC-036).

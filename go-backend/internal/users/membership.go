@@ -16,6 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/google/uuid"
 )
@@ -59,46 +60,46 @@ func permissionFields(row store.ProjectPermission) map[string]any {
 	return map[string]any{"ProjectId": row.ProjectID, "UserId": row.UserID, "Permission": row.Permission}
 }
 
-// give ticks given unless held already.
-func give(c changes.Change, userID uuid.UUID, given access.Permission) error {
+// give ticks given unless held already; changed says it was not.
+func give(c changes.Change, userID uuid.UUID, given access.Permission) (changed bool, err error) {
 	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: userID})
 	if err != nil || slices.ContainsFunc(held, func(row store.ProjectPermission) bool { return row.Permission == string(given) }) {
-		return err
+		return false, err
 	}
-	return addPermission(c, userID, given)
+	return true, addPermission(c, userID, given)
 }
 
 // take removes taking from userID in the change's project; taking ReadProject takes them out of it, with every permission, their role name, their being
 // inactive and their permission request waiting, which approving would otherwise let them in again (the owner, 28 Dec 2026). lastManager (409) when it would leave the project with no active holder of GrantPermissions (BR-29, #208 D7). Taking
-// a permission they lack changes nothing.
-func take(c changes.Change, userID uuid.UUID, taking access.Permission) error {
+// a permission they lack changes nothing, and changed says so.
+func take(c changes.Change, userID uuid.UUID, taking access.Permission) (changed bool, err error) {
 	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: userID})
 	if err != nil {
-		return err
+		return false, err
 	}
 	taken := slices.DeleteFunc(held, func(row store.ProjectPermission) bool {
 		return taking != access.ReadProject && row.Permission != string(taking)
 	})
 	if slices.ContainsFunc(taken, func(row store.ProjectPermission) bool { return row.Permission == string(access.GrantPermissions) }) {
 		if last, err := isTheLastManager(c.Ctx, c.Q, c.ProjectID, userID); err != nil || last {
-			return cmp.Or(err, changes.Refuse(http.StatusConflict, "lastManager"))
+			return false, cmp.Or(err, changes.Refuse(http.StatusConflict, "lastManager"))
 		}
 	}
 	for _, row := range taken {
 		if err := removePermission(c, row); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if taking != access.ReadProject {
-		return nil
+		return len(taken) > 0, nil
 	}
 	if err := nameRole(c, userID, ""); err != nil {
-		return err
+		return false, err
 	}
 	if err := withdrawWaiting(c, userID); err != nil {
-		return err
+		return false, err
 	}
-	return endInactive(c, userID, history.Take)
+	return len(taken) > 0, endInactive(c, userID, history.Take)
 }
 
 // areTables says whether every one of tableIDs is a table of the change's project, asked in one query however many (#106, #184, redix-api
@@ -247,8 +248,9 @@ func TickStarter(ctx context.Context, q *store.Queries, projectID, managerID uui
 	return nil
 }
 
-// Give ticks the permission named permission for userID in the change's project, as give does: the rule both doors call, the app's route and
-// the web's Users (redix-api #173). NotFound when they are not in it; invalidPermission (400) for one that is not a project's.
+// Give ticks the permission named permission for userID in the change's project, as give does, and tells them their permissions changed
+// when they did (UC-036, the owner, 28 Dec 2026): the rule both doors call, the app's route and the web's Users (redix-api #173). NotFound
+// when they are not in it; invalidPermission (400) for one that is not a project's.
 func Give(c changes.Change, userID uuid.UUID, permission string) error {
 	if err := inProject(c, userID); err != nil {
 		return err
@@ -257,12 +259,16 @@ func Give(c changes.Change, userID uuid.UUID, permission string) error {
 	if !ok || !given.InAProject() {
 		return changes.Refuse(http.StatusBadRequest, "invalidPermission")
 	}
-	return give(c, userID, given)
+	changed, err := give(c, userID, given)
+	if err != nil || !changed {
+		return err
+	}
+	return notifications.Tell(c, userID, notifications.PermissionsChanged)
 }
 
-// Take removes the permission named permission from userID in the change's project, as take does: the rule both doors call, the app's route and
-// the web's Users (redix-api #173). invalidPermission (400); 403 unless the caller holds what TakeAsks; NotFound when they are not in it;
-// lastManager (409).
+// Take removes the permission named permission from userID in the change's project, as take does, and tells them what takeTells says when it
+// changed anything (UC-036, the owner, 28 Dec 2026): the rule both doors call, the app's route and the web's Users (redix-api #173).
+// invalidPermission (400); 403 unless the caller holds what TakeAsks; NotFound when they are not in it; lastManager (409).
 func Take(c changes.Change, userID uuid.UUID, permission string) error {
 	taking, ok := access.Named(permission)
 	if !ok || !taking.InAProject() {
@@ -274,7 +280,20 @@ func Take(c changes.Change, userID uuid.UUID, permission string) error {
 	if err := inProject(c, userID); err != nil {
 		return err
 	}
-	return take(c, userID, taking)
+	changed, err := take(c, userID, taking)
+	if err != nil || !changed {
+		return err
+	}
+	return notifications.Tell(c, userID, takeTells(taking))
+}
+
+// takeTells is what taking taking tells its person: RemovedFromProject for ReadProject, which takes them out of the project, the last they are
+// told of it, and PermissionsChanged for any other (UC-036, the owner, 28 Dec 2026).
+func takeTells(taking access.Permission) notifications.Kind {
+	if taking == access.ReadProject {
+		return notifications.RemovedFromProject
+	}
+	return notifications.PermissionsChanged
 }
 
 // TakeAsks is the permission taking taking asks of the caller: RemoveUsers for ReadProject, which takes the person out of the project (the owner,
