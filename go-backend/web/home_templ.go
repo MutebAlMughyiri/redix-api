@@ -232,9 +232,9 @@ func home(p page, summary reports.Summary, custody []accounts.View) templ.Compon
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var11 string
-			templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(labelled(p.words.Of("summary.completion"), summary.CompletionPercent.Plain()+"%"))
+			templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(labelled(p.words.Of("summary.completion"), statement.Number(summary.CompletionPercent)+"%"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/home.templ`, Line: 54, Col: 132}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/home.templ`, Line: 54, Col: 142}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 			if templ_7745c5c3_Err != nil {
@@ -1005,7 +1005,7 @@ func salesAndProfit(p page, summary reports.Summary) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = salesLine(p, "profitPercent", "summary.profitPercent", summary.ProfitPercent.Plain()+"%").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = salesLine(p, "profitPercent", "summary.profitPercent", statement.SharePercent(summary.ProfitPercent)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

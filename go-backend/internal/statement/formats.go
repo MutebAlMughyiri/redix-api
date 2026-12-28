@@ -11,19 +11,23 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 )
 
-// Money is an amount as a report file prints it (BR-13): 1,234.56, a negative in brackets, rounded half away from zero from
-// the kept decimals.
+// Number is a number as the app and the report files write it: exactly two decimals and thousands separators, 1,234.50, rounded half away from
+// zero from the kept decimals; a quantity, a number column's value and a percent of completion among them (the owner, 28 Dec 2026).
+func Number(number fixed.Number) string {
+	sign := ""
+	if number < 0 {
+		sign, number = "-", -number
+	}
+	cents := (int64(number) + 50) / 100
+	return fmt.Sprintf("%s%s.%02d", sign, grouped(cents/100), cents%100)
+}
+
+// Money is an amount as a report file prints it (BR-13): a number as Number writes it, 1,234.56, a negative in brackets.
 func Money(amount fixed.Number) string {
-	negative := amount < 0
-	if negative {
-		amount = -amount
+	if amount < 0 {
+		return "(" + Number(-amount) + ")"
 	}
-	cents := (int64(amount) + 50) / 100
-	text := fmt.Sprintf("%s.%02d", grouped(cents/100), cents%100)
-	if negative {
-		return "(" + text + ")"
-	}
-	return text
+	return Number(amount)
 }
 
 // grouped is whole with a comma between each three digits.

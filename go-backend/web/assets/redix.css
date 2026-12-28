@@ -137,6 +137,7 @@ a.primary, a.quiet-button, .primary:has(> .mark) { display: flex; align-items: c
 .shell.in:has([id="web.view.statusBar"]:not(:checked)) { --status: 0px; } .shell.in:has([id="web.view.statusBar"]:not(:checked)) .status { display: none; }
 .status { grid-area: status; display: flex; align-items: center; gap: 16px; padding-inline: 12px; background: var(--chrome);
   border-block-start: 1px solid var(--chrome-line); color: var(--quiet); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.status .failure { padding: 2px 8px; }
 .status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; margin-inline-end: 6px; }
 /* My account: the name with an arrow, in a quiet button, so it reads as a menu; the arrow turns while the menu is open (findings row 313). */
 /* The version at the end before anyone signs in, and once signed in in the middle, between the host and My account (the owner, 28 Dec 2026). */

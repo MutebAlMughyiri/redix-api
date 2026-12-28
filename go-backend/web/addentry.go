@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -167,7 +168,8 @@ func (p page) tableLabel(item entries.OfferedItem, table entries.OfferedTable) s
 	return structure.TableName(table.Name, item.Name)
 }
 
-// entryFormOf is Add entry for p's caller in their project with what typed holds, the first table offered when it names none: the tables, as far
+// entryFormOf is Add entry for p's caller in their project with what typed holds, the first table offered when it names none, and no table when
+// it names one no longer offered, so saving is refused rather than kept in another table (findings row 682): the tables, as far
 // as typed's scope keeps them, columns, methods, accounts and suppliers come from the rules the app's routes answer with. The error is the
 // database's.
 func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryForm, error) {
@@ -186,10 +188,11 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 		return form, err
 	}
 	form.tables = form.scope.within(recorder.Lines())
+	named := typed.Get("table")
 	for _, line := range form.tables {
 		for _, item := range line.Items {
 			for _, table := range item.Tables {
-				if form.table.ID == uuid.Nil || tableValue(item.ID, table.ID) == typed.Get("table") {
+				if (named == "" && form.table.ID == uuid.Nil) || tableValue(item.ID, table.ID) == named {
 					form.item, form.table = item, table
 				}
 			}
@@ -267,14 +270,15 @@ func (s site) entryFigures(w http.ResponseWriter, r *http.Request, p page) {
 }
 
 // account is the account the form pays from, as the app's chosenAccountIn chooses it: the one typed while the form still offers it, the only one
-// when it offers one, and none otherwise, so a person paying from two or more always picks one (redix-api #225 row 592).
+// when it offers one and none was typed, so an entry changed by someone who cannot see its account is never moved into theirs (findings row 686),
+// and none otherwise, so a person paying from two or more always picks one (redix-api #225 row 592).
 func (f entryForm) account() uuid.UUID {
 	for _, account := range f.accounts {
 		if account.ID.String() == f.typed.Get("account") {
 			return account.ID
 		}
 	}
-	if len(f.accounts) == 1 {
+	if f.typed.Get("account") == "" && len(f.accounts) == 1 {
 		return f.accounts[0].ID
 	}
 	return uuid.Nil
@@ -588,17 +592,23 @@ func parsedForm(r *http.Request) error {
 }
 
 // keepEntryFile keeps the file the form sent, for whoever attaches invoices, through the rule the app's POST /projects/{id}/attachments runs
-// (attachments.Keep), in a change of its own before the entry's, as the app keeps it first: the file the entry is to hold - the one kept, or
-// carried when none was sent - and the word of why it was refused (invalidFileType, imageTooLarge); the error is the database's.
+// (attachments.Written.Keep), in a change of its own before the entry's, as the app keeps it first: the file the entry is to hold - the one kept, or
+// carried when none was sent - and the word of why it was refused (invalidFileType, imageTooLarge); the error is the database's, or a file sent
+// that could not be read, so the entry is never saved without it (findings row 690).
 func (s site) keepEntryFile(r *http.Request, p page, carried store.Attachment) (store.Attachment, string, error) {
 	content, fileName, err := attachments.FormFile(r)
-	if err != nil || len(content) == 0 || !p.may(access.AttachInvoices) {
+	if noFileSent(err) || !p.may(access.AttachInvoices) {
 		return carried, "", nil
 	}
-	err = s.change(r, p, func(c changes.Change) (err error) {
-		carried, _, err = attachments.Keep(c, s.AttachmentsFolder, content, fileName, false)
+	if err != nil || len(content) == 0 {
+		return carried, "", err
+	}
+	written, err := attachments.Write(s.AttachmentsFolder, p.project.ID, content, fileName)
+	defer written.Forget()
+	err = cmp.Or(err, s.change(r, p, func(c changes.Change) (err error) {
+		carried, _, err = written.Keep(c, false)
 		return err
-	})
+	}))
 	refusal, err := refusalOf("attachments", err)
 	return carried, refusal, err
 }

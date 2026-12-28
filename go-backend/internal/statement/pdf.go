@@ -249,8 +249,11 @@ func textOf(kind CellKind, value any) string {
 	case time.Time:
 		return typed.Format("02.01.2006")
 	case float64:
-		if kind == Price {
+		switch kind {
+		case Price:
 			return Money(numberOf(typed))
+		case Measure:
+			return Number(numberOf(typed))
 		}
 		return strconv.FormatFloat(typed, 'f', -1, 64)
 	}

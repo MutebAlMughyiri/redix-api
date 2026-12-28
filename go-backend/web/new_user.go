@@ -71,7 +71,7 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	form := r.PostForm
-	typed := users.NewPerson{Email: form.Get("email"), DisplayName: form.Get("name"), Mobile: westernDigits(form.Get("mobile")), Ticks: ticksOf(form, shown)}
+	typed := users.NewPerson{Email: form.Get("email"), DisplayName: form.Get("name"), Mobile: westernDigits(form.Get("mobile")), Ticks: p.ticksOf(form, shown)}
 	var created uuid.UUID
 	err = s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
 		created, err = users.Create(c, typed)
@@ -97,13 +97,17 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request, p page) {
 }
 
 // ticksOf is what a form holding holdingTicks sends, New user's and a join request's approval (redix-api #202 G2): the role name, the permissions
-// ticked and the tables of shown left unticked (#184).
-func ticksOf(form url.Values, shown newUserShown) users.Ticks {
+// ticked and the tables of shown left unticked (#184), none while p's caller may not tick tables, whose ticks are gray and so never sent
+// (findings row 683).
+func (p page) ticksOf(form url.Values, shown newUserShown) users.Ticks {
 	ticks := users.Ticks{RoleName: form.Get("roleName")}
 	for _, name := range form["permission"] {
 		if permission, known := access.Named(name); known {
 			ticks.Permissions = append(ticks.Permissions, permission)
 		}
+	}
+	if !p.may(access.TickTables) {
+		return ticks
 	}
 	for _, line := range shown.tables {
 		for _, item := range line.Items {

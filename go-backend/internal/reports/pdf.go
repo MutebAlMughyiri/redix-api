@@ -55,7 +55,7 @@ func summaryPage(report Snapshot, words reportWords, zone string) statement.Page
 	}
 	add(statement.AmountLine("مجموع الإيرادات", report.Revenue, true))
 	add(statement.AmountLine("صافي التكلفة", report.NetCost, false), statement.AmountLine("المبيعات", report.Sales, false),
-		statement.AmountLine("الربح", report.NetProfit, false), statement.Line("نسبة الربح من التكلفة", report.ProfitPercent.Plain()+"%", false))
+		statement.AmountLine("الربح", report.NetProfit, false), statement.Line("نسبة الربح من التكلفة", statement.SharePercent(report.ProfitPercent), false))
 	if report.HoldsPartners() {
 		add(statement.AmountLine("رأس المال", report.Capital, false), statement.AmountLine("توزيعات الأرباح", report.Distributions, false))
 	}

@@ -7,11 +7,13 @@ package attachments
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -171,11 +173,15 @@ func (s Routes) upload(anyFile bool) access.Handler {
 		if !ok {
 			return
 		}
+		written, err := Write(s.folder, web.ID(r, "projectId"), content, name)
+		defer written.Forget()
+		if changes.Answered(w, r, err) {
+			return
+		}
 		var kept store.Attachment
 		isNew := false
 		done := s.writer.Write(w, r, caller, func(c changes.Change) error {
-			var err error
-			kept, isNew, err = Keep(c, s.folder, content, name, anyFile)
+			kept, isNew, err = written.Keep(c, anyFile)
 			return err
 		})
 		if !done {
@@ -245,55 +251,73 @@ func FormFiles(r *http.Request) ([]Upload, error) {
 	return files, nil
 }
 
-// Keep keeps content, sent as fileName, for the project, its file written under folder and its row added with its line; the same file from the same
-// person answers the one already kept, and false: the one way a file is kept, an entry's and a document's alike.
-// An entry's must be a picture under the config's pictureLimitBytes or a PDF - invalidFileType, imageTooLarge - and with anyFile any file of at
-// most its fileLimitBytes, fileTooLarge (#97 D2).
-// Its file is removed again should the change it is part of not be kept, a later refusal of it included (findings row 341).
-func Keep(c changes.Change, folder string, content []byte, fileName string, anyFile bool) (store.Attachment, bool, error) {
-	limits, err := config.FileLimitsOf(c.Ctx, c.Q)
-	if err != nil {
-		return store.Attachment{}, false, err
-	}
-	contentType, extension := kindOf(content)
-	switch {
-	case anyFile && int64(len(content)) > limits.Any:
-		return store.Attachment{}, false, changes.Refuse(http.StatusBadRequest, "fileTooLarge")
-	case !anyFile && contentType == "":
-		return store.Attachment{}, false, changes.Refuse(http.StatusBadRequest, "invalidFileType")
-	case !anyFile && contentType != pdfType && int64(len(content)) >= limits.Picture:
-		return store.Attachment{}, false, changes.Refuse(http.StatusBadRequest, "imageTooLarge")
-	}
+// Written is a file sent to be kept, already written under the attachments folder before the change that keeps it, so a file of many megabytes
+// never holds the one writer while it is written (db.InTx, findings row 693). Whoever wrote it defers Forget, which removes it unless its change
+// kept it.
+type Written struct {
+	attachment store.Attachment
+	path       string
+	sniffed    string
+	kept       *bool
+}
+
+// Write writes content, sent as fileName, under folder as a file of projectID, its name trimmed to its last 255 letters: the file Keep keeps.
+func Write(folder string, projectID uuid.UUID, content []byte, fileName string) (Written, error) {
+	sniffed, extension := kindOf(content)
 	name := filepath.Base(strings.ReplaceAll(strings.TrimSpace(fileName), "\\", "/"))
 	if runes := []rune(name); len(runes) > fileNameMaxLength {
 		name = string(runes[len(runes)-fileNameMaxLength:])
 	}
-	if contentType == "" {
-		contentType = typeNamedBy(name)
-	}
+	contentType := cmp.Or(sniffed, typeNamedBy(name))
 	hash := sha256.Sum256(content)
-	sent, err := c.Q.AttachmentSent(c.Ctx, store.AttachmentSentParams{ProjectID: c.ProjectID, UserID: c.Actor, Sha256: hex.EncodeToString(hash[:])})
+	id := uuid.Must(uuid.NewV7())
+	written := Written{attachment: store.Attachment{ID: id, ProjectID: projectID, StoragePath: projectID.String() + "/" + id.String() + extension, FileName: name,
+		ContentType: contentType, SizeBytes: int64(len(content)), Sha256: hex.EncodeToString(hash[:])}, sniffed: sniffed, kept: new(bool)}
+	written.path = filepath.Join(folder, filepath.FromSlash(written.attachment.StoragePath))
+	if err := os.MkdirAll(filepath.Dir(written.path), 0o750); err != nil {
+		return written, err
+	}
+	return written, os.WriteFile(written.path, content, 0o640)
+}
+
+// Forget removes the written file unless its change kept it: refused, not kept, or the same file sent again (findings row 341).
+func (w Written) Forget() {
+	if *w.kept {
+		return
+	}
+	if err := os.Remove(w.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Warn("the file of a change not kept stays on disk", "path", w.path, "error", err)
+	}
+}
+
+// Keep keeps the written file for c's project, its row added with its line; the same file from the same person answers the one already kept,
+// and false: the one way a file is kept, an entry's and a document's alike.
+// An entry's must be a picture under the config's pictureLimitBytes or a PDF - invalidFileType, imageTooLarge - and with anyFile any file of at
+// most its fileLimitBytes, fileTooLarge (#97 D2).
+func (w Written) Keep(c changes.Change, anyFile bool) (store.Attachment, bool, error) {
+	limits, err := config.FileLimitsOf(c.Ctx, c.Q)
+	if err != nil {
+		return store.Attachment{}, false, err
+	}
+	kept := w.attachment
+	switch {
+	case anyFile && kept.SizeBytes > limits.Any:
+		return store.Attachment{}, false, changes.Refuse(http.StatusBadRequest, "fileTooLarge")
+	case !anyFile && w.sniffed == "":
+		return store.Attachment{}, false, changes.Refuse(http.StatusBadRequest, "invalidFileType")
+	case !anyFile && w.sniffed != pdfType && kept.SizeBytes >= limits.Picture:
+		return store.Attachment{}, false, changes.Refuse(http.StatusBadRequest, "imageTooLarge")
+	}
+	sent, err := c.Q.AttachmentSent(c.Ctx, store.AttachmentSentParams{ProjectID: c.ProjectID, UserID: c.Actor, Sha256: kept.Sha256})
 	if err != nil || len(sent) > 0 {
 		if len(sent) > 0 {
 			return sent[0], false, err
 		}
 		return store.Attachment{}, false, err
 	}
-	id := uuid.Must(uuid.NewV7())
-	kept := store.Attachment{ID: id, ProjectID: c.ProjectID, StoragePath: c.ProjectID.String() + "/" + id.String() + extension, FileName: name, ContentType: contentType,
-		SizeBytes: int64(len(content)), Sha256: hex.EncodeToString(hash[:]), UploadedByUserID: c.Actor, UploadedAt: c.Now}
-	path := filepath.Join(folder, filepath.FromSlash(kept.StoragePath))
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return kept, false, err
-	}
-	if err := os.WriteFile(path, content, 0o640); err != nil {
-		return kept, false, err
-	}
-	c.Undone(func() {
-		if err := os.Remove(path); err != nil {
-			slog.Warn("the file of a change not kept stays on disk", "path", path, "error", err)
-		}
-	})
+	kept.UploadedByUserID, kept.UploadedAt = c.Actor, c.Now
+	*w.kept = true
+	c.Undone(func() { *w.kept = false })
 	if err := c.Q.AddAttachment(c.Ctx, store.AddAttachmentParams(kept)); err != nil {
 		return kept, false, err
 	}

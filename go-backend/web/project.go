@@ -5,6 +5,7 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/a-h/templ"
@@ -38,6 +39,26 @@ func (p page) openable(id uuid.UUID) (projects.View, bool) {
 
 // inProject says whether p's caller works in a project, or still chooses one.
 func (p page) inProject() bool { return p.project.ID != uuid.Nil }
+
+// projectAddress is path naming p's project in its query, for a file's plain link, which carries no header: it hands over this tab's project's
+// file, whichever project another tab chose since (findings row 681).
+func (p page) projectAddress(path string) string {
+	return path + "?" + url.Values{projectQuery: {p.project.ID.String()}}.Encode()
+}
+
+// projectHeaders names p's project on every request the shell's elements make, as htmx hands a parent's hx-headers down; none while the caller
+// still chooses a project (findings row 681).
+func (p page) projectHeaders() templ.Attributes {
+	if !p.inProject() {
+		return templ.Attributes{}
+	}
+	return templ.Attributes{"hx-headers": `{"` + projectHeader + `":"` + p.project.ID.String() + `"}`}
+}
+
+// attachmentAddress is the address of the kept file attachmentID names, in p's project.
+func (p page) attachmentAddress(attachmentID string) string {
+	return p.projectAddress("/attachment/" + attachmentID)
+}
 
 // may: whether p's caller holds permission in the project they work in, as the app's buttons ask it.
 func (p page) may(permission access.Permission) bool {

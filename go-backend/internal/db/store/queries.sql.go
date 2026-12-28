@@ -1808,7 +1808,7 @@ func (q *Queries) DeviceIsOpen(ctx context.Context, arg DeviceIsOpenParams) (boo
 }
 
 const deviceWithID = `-- name: DeviceWithID :one
-SELECT id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at, install FROM devices WHERE id = ?1
+SELECT id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at, install, previous_refresh_token_hash FROM devices WHERE id = ?1
 `
 
 func (q *Queries) DeviceWithID(ctx context.Context, id uuid.UUID) (Device, error) {
@@ -1823,14 +1823,16 @@ func (q *Queries) DeviceWithID(ctx context.Context, id uuid.UUID) (Device, error
 		&i.UsesBiometrics,
 		&i.LastSeenAt,
 		&i.Install,
+		&i.PreviousRefreshTokenHash,
 	)
 	return i, err
 }
 
 const deviceWithRefreshToken = `-- name: DeviceWithRefreshToken :one
-SELECT id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at, install FROM devices WHERE refresh_token_hash = ?1
+SELECT id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at, install, previous_refresh_token_hash FROM devices WHERE refresh_token_hash = ?1 OR previous_refresh_token_hash = ?1
 `
 
+// The device the refresh token is current or previous on (findings row 688).
 func (q *Queries) DeviceWithRefreshToken(ctx context.Context, refreshTokenHash string) (Device, error) {
 	row := q.queryRow(ctx, q.deviceWithRefreshTokenStmt, deviceWithRefreshToken, refreshTokenHash)
 	var i Device
@@ -1843,6 +1845,7 @@ func (q *Queries) DeviceWithRefreshToken(ctx context.Context, refreshTokenHash s
 		&i.UsesBiometrics,
 		&i.LastSeenAt,
 		&i.Install,
+		&i.PreviousRefreshTokenHash,
 	)
 	return i, err
 }
@@ -4867,21 +4870,23 @@ func (q *Queries) RemoveUnit(ctx context.Context, id uuid.UUID) error {
 }
 
 const renewDevice = `-- name: RenewDevice :exec
-UPDATE devices SET refresh_token_hash = ?1, refresh_expires_at = ?2, last_seen_at = ?3,
-    uses_biometrics = ?4 WHERE id = ?5
+UPDATE devices SET refresh_token_hash = ?1, previous_refresh_token_hash = ?2, refresh_expires_at = ?3, last_seen_at = ?4,
+    uses_biometrics = ?5 WHERE id = ?6
 `
 
 type RenewDeviceParams struct {
-	RefreshTokenHash string
-	RefreshExpiresAt moment.Moment
-	LastSeenAt       moment.Moment
-	UsesBiometrics   bool
-	ID               uuid.UUID
+	RefreshTokenHash         string
+	PreviousRefreshTokenHash string
+	RefreshExpiresAt         moment.Moment
+	LastSeenAt               moment.Moment
+	UsesBiometrics           bool
+	ID                       uuid.UUID
 }
 
 func (q *Queries) RenewDevice(ctx context.Context, arg RenewDeviceParams) error {
 	_, err := q.exec(ctx, q.renewDeviceStmt, renewDevice,
 		arg.RefreshTokenHash,
+		arg.PreviousRefreshTokenHash,
 		arg.RefreshExpiresAt,
 		arg.LastSeenAt,
 		arg.UsesBiometrics,
@@ -5896,6 +5901,25 @@ DELETE FROM unticked_tables WHERE id = ?
 func (q *Queries) TickTable(ctx context.Context, id uuid.UUID) error {
 	_, err := q.exec(ctx, q.tickTableStmt, tickTable, id)
 	return err
+}
+
+const transferLanded = `-- name: TransferLanded :one
+SELECT CAST(project_id = ? AND created_by_user_id = ? AS BOOLEAN) AS repeated FROM transfers WHERE id = ?
+`
+
+type TransferLandedParams struct {
+	ProjectID       uuid.UUID
+	CreatedByUserID uuid.UUID
+	ID              uuid.UUID
+}
+
+// Whether the transfer the id names, once kept, was the same person's in the project: a repeat whose first answer was lost; no row for an id not
+// kept yet (findings row 685).
+func (q *Queries) TransferLanded(ctx context.Context, arg TransferLandedParams) (bool, error) {
+	row := q.queryRow(ctx, q.transferLandedStmt, transferLanded, arg.ProjectID, arg.CreatedByUserID, arg.ID)
+	var repeated bool
+	err := row.Scan(&repeated)
+	return repeated, err
 }
 
 const transferTotals = `-- name: TransferTotals :many

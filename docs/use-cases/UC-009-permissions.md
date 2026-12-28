@@ -210,6 +210,7 @@ A session answers `permissions`, what the user holds everywhere.
 | redix-api #131 D3: the upgrade gives `SeeReports` to everyone in a project, and `GenerateReports` to whoever moved money or saw all capital | .NET's migration `ReportPermissions` | None: .NET's migration of .NET's own data, which Go's `00074_baseline.sql` starts from (redix-api #178 D6) |
 | BR-33, NFR-12: a permission counts only in the project it was ticked in, so any number of projects run side by side on one design | `access.Book.Of` | `access_test.PermissionsTest.anotherProjectIsForbidden, PermissionsTest.permissionsFollowWhatIsTickedInEachProject |
 | redix-api #208 D10: one's own entries always show to their author; `SeeOthersEntries` adds everyone else's to the lists | `entries.rowsOf` | `SubmitAnEntryForApprovalTest.aListShowsOnesOwnEntriesAndOthersOnlyToWhoeverSeesOthersEntries` |
+| Findings row 694: a change's answer carries its tab's list beside it only to whoever may open that tab, so one who may add accounts or suppliers but not see them is shown the panel alone | `web.contentBeside`, `web.page.tabRefusal` | `redixweb.SuppliersTest.aSupplierAddedBySomeoneWhoMayAddButNotSeeSuppliersCarriesNoListBesideTheAnswer` |
 
 ## Asking for a change (redix-api #112)
 

@@ -173,11 +173,11 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if action == "delete" {
-		draw(w, r, http.StatusOK, contentBeside(methodsList(p, shown)))
+		draw(w, r, http.StatusOK, contentBeside(p, "paymentMethods", methodsList(p, shown)))
 		return
 	}
 	method, _ = shown.methodOf(methodID)
-	draw(w, r, http.StatusOK, methodPanel(p, shown, method, said{}), contentBeside(methodsList(p, shown)))
+	draw(w, r, http.StatusOK, methodPanel(p, shown, method, said{}), contentBeside(p, "paymentMethods", methodsList(p, shown)))
 }
 
 // methodFormPath is where a method's form keeps it: New payment method adds one, Rename names the one it has.

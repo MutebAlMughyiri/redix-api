@@ -27,10 +27,10 @@ func (s Share) rat() *big.Rat {
 	return big.NewRat(s.part, s.whole)
 }
 
-// Of is the share of amount, rounded once to the four decimals every figure keeps, a half away from zero as Parse rounds: a partner's profit, their
-// capital × the net profit ÷ the whole capital (D14).
+// Of is the share of amount, rounded once to the halala, a half away from zero as Parse rounds: a partner's profit, their capital × the net profit
+// ÷ the whole capital (D14), in halalas as every amount an entry holds, so what is due can be taken to the halala (the owner, 28 Dec 2026).
 func (s Share) Of(amount Number) Number {
-	of, _ := Parse(new(big.Rat).Mul(s.rat(), big.NewRat(int64(amount), scale)).FloatString(4))
+	of, _ := Parse(new(big.Rat).Mul(s.rat(), big.NewRat(int64(amount), scale)).FloatString(2))
 	return of
 }
 

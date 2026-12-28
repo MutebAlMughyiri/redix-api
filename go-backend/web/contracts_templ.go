@@ -1146,7 +1146,7 @@ func contractPanel(p page, contract contracts.View, refusal string) templ.Compon
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = keptFile("contract.document."+document.ID.String(), document.ID.String(), document.FileName, document.ContentType).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = keptFile("contract.document."+document.ID.String(), p.attachmentAddress(document.ID.String()), document.FileName, document.ContentType).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1555,7 +1555,7 @@ func contractForm(p page, editing contracts.View, typed contractTyped, items []s
 			return templ_7745c5c3_Err
 		}
 		for _, document := range editing.Documents {
-			templ_7745c5c3_Err = keptFile("contracts.document."+document.ID.String(), document.ID.String(), document.FileName, document.ContentType).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = keptFile("contracts.document."+document.ID.String(), p.attachmentAddress(document.ID.String()), document.FileName, document.ContentType).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

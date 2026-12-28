@@ -30,7 +30,7 @@ import (
 )
 
 // Version is the web's version, SemVer, raised by hand with each release as pubspec raises the app's (#161 S12).
-const Version = "1.1.4"
+const Version = "1.1.6"
 
 // build is the web's build beside its version, " (b6ef37d)": the commit this program was built from, which Go stamps into every build made in
 // the repository, so a tester tells one deploy from the next with no step to forget (the owner, 21 Nov 2026: "add web build number to the login
@@ -232,6 +232,12 @@ func draw(w http.ResponseWriter, r *http.Request, status int, components ...temp
 // failed answers a database that failed, as the API answers it: 500.
 func failed(w http.ResponseWriter) {
 	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+}
+
+// noFileSent is whether err, from attachments.FormFile, means the request sent no file: none in its form, or no form at all, which the web's
+// file forms answer with «الملف مطلوب» (redix-api #107 R4); any other error is a file that could not be read (findings row 690).
+func noFileSent(err error) bool {
+	return errors.Is(err, http.ErrMissingFile) || errors.Is(err, http.ErrNotMultipart)
 }
 
 // forbidden answers an action the caller does not hold the permission for, as the API answers it: 403.

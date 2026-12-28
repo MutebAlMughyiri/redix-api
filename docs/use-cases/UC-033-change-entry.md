@@ -45,6 +45,7 @@
 | D3: nothing is reversed any more | No route | `RemoveAnApprovedEntryTest.nothingIsReversedAnyMore` |
 | D5: an entry reversed before reads as an ordinary approved entry: the release 1 baseline (00074) made its History line an approval, and the action Reverse is gone (findings row 437) | `00074_baseline.sql` | - |
 | A description longer than 2,000 characters answers `invalidDescription`; one of 2,000 is kept (redix-api #129) | `entries.Describe`, `entries.DescriptionMaxLength` | `EditOrDeleteAnUnapprovedEntryTest.notesHoldTwoThousandCharactersAndChangeOnAnApprovedEntry`, `EditOrDeleteAnUnapprovedEntryTest.anApprovedEntryStaysAsTheServerKeepsIt` |
+| Findings row 687: a change the entry already holds, sent again after its reply was lost and refused only because it went for approval or was approved since, is answered as kept; any other change is still refused | `entries.Change`, `entries.heldAlready` | `EditOrDeleteAnUnapprovedEntryTest.aChangeSentAgainAfterItWentForApprovalIsAnsweredAsKept`, `EditOrDeleteAnUnapprovedEntryTest.anotherChangeToAnEntryWaitingForApprovalIsStillRefused` |
 
 ## On the web: Change and Fix (redix-api #166)
 

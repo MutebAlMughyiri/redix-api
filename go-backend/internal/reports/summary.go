@@ -215,7 +215,7 @@ type Summary struct {
 	RevenueCategories        []CategoryTotal `json:"revenueCategories"`
 	Capital                  fixed.Number    `json:"capital"`
 	NetProfit                fixed.Number    `json:"netProfit"`
-	ProfitPercent            fixed.Number    `json:"profitPercent"`
+	ProfitPercent            fixed.Share     `json:"profitPercent"`
 	Distributions            fixed.Number    `json:"distributions"`
 }
 

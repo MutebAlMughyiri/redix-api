@@ -178,25 +178,25 @@ type refreshRequest struct {
 
 // Renew renews a session from its device's refresh token: the rule refresh answers the app with, which the web's pages renew their cookie with
 // (redix-api #161 S1). A session that had ended unused, which a phone's fingerprint or face opens again (UC-011), is recorded as a sign-in by it
-// (redix-api #190 R8). Refused sessionExpired (401).
-func (s Sessions) Renew(ctx context.Context, refreshToken string) (Opened, error) {
+// (redix-api #190 R8). The token it replaced last renews too, read and renewed in one transaction, so a renewal whose answer was lost, or two at
+// the same moment, leave the person signed in (findings row 688). Refused sessionExpired (401).
+func (s Sessions) Renew(ctx context.Context, refreshToken string) (opened Opened, err error) {
 	now := moment.Of(s.clock.Now())
-	read := s.database.Queries()
-	device, err := read.DeviceWithRefreshToken(ctx, hashOf(refreshToken))
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && !canRefresh(device, now)) {
-		return Opened{}, changes.Refuse(http.StatusUnauthorized, sessionExpired)
-	}
-	if err != nil {
-		return Opened{}, err
-	}
-	user, err := read.UserWithID(ctx, device.UserID)
-	if err != nil {
-		return Opened{}, err
-	}
-	byFingerprint := !device.RefreshExpiresAt.After(now.Time)
-	opened := Opened{User: user, Device: device}
-	opened.RefreshToken = renew(&opened.Device, now, s.idle)
 	return opened, s.database.InTx(ctx, func(q *store.Queries) error {
+		device, err := q.DeviceWithRefreshToken(ctx, hashOf(refreshToken))
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && !canRefresh(device, now)) {
+			return changes.Refuse(http.StatusUnauthorized, sessionExpired)
+		}
+		if err != nil {
+			return err
+		}
+		user, err := q.UserWithID(ctx, device.UserID)
+		if err != nil {
+			return err
+		}
+		byFingerprint := !device.RefreshExpiresAt.After(now.Time)
+		opened = Opened{User: user, Device: device}
+		opened.RefreshToken = renew(&opened.Device, now, s.idle)
 		if err := renewDevice(ctx, q, opened.Device); err != nil || !byFingerprint {
 			return err
 		}
@@ -248,19 +248,19 @@ func (s Sessions) setBiometrics(w http.ResponseWriter, r *http.Request, caller a
 		return
 	}
 	now := moment.Of(s.clock.Now())
-	user, device, err := s.signedIn(r.Context(), caller.Session)
-	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
-		return
-	}
-	device.UsesBiometrics = request.On
-	opened := Opened{User: user, Device: device}
-	opened.RefreshToken = renew(&opened.Device, now, s.idle)
 	action := history.TurnOffBiometrics
 	if request.On {
 		action = history.TurnOnBiometrics
 	}
-	err = s.database.InTx(r.Context(), func(q *store.Queries) error {
+	var opened Opened
+	err := s.database.InTx(r.Context(), func(q *store.Queries) error {
+		user, device, err := userAndDeviceOf(r.Context(), q, caller.Session)
+		if err != nil {
+			return err
+		}
+		device.UsesBiometrics = request.On
+		opened = Opened{User: user, Device: device}
+		opened.RefreshToken = renew(&opened.Device, now, s.idle)
 		if err := renewDevice(r.Context(), q, opened.Device); err != nil {
 			return err
 		}
@@ -273,11 +273,11 @@ func (s Sessions) setBiometrics(w http.ResponseWriter, r *http.Request, caller a
 	s.answer(w, r, opened)
 }
 
-// signedIn is session's user and its device; the error is the database's, when either cannot be read.
-func (s Sessions) signedIn(ctx context.Context, session credentials.Session) (store.User, store.Device, error) {
-	read := s.database.Queries()
-	user, err := read.UserWithID(ctx, session.UserID)
-	device, deviceErr := read.DeviceWithID(ctx, session.DeviceID)
+// userAndDeviceOf is session's user and its device, read through q inside the change that renews the device, so a renewal at the same moment is
+// read after it (findings row 688); the error is the database's, when either cannot be read.
+func userAndDeviceOf(ctx context.Context, q *store.Queries, session credentials.Session) (store.User, store.Device, error) {
+	user, err := q.UserWithID(ctx, session.UserID)
+	device, deviceErr := q.DeviceWithID(ctx, session.DeviceID)
 	return user, device, cmp.Or(err, deviceErr)
 }
 
@@ -295,7 +295,7 @@ func (s Sessions) AccessToken(opened Opened) (string, time.Time) {
 
 func renewDevice(ctx context.Context, q *store.Queries, device store.Device) error {
 	return q.RenewDevice(ctx, store.RenewDeviceParams{
-		ID: device.ID, RefreshTokenHash: device.RefreshTokenHash, RefreshExpiresAt: device.RefreshExpiresAt, LastSeenAt: device.LastSeenAt, UsesBiometrics: device.UsesBiometrics,
+		ID: device.ID, RefreshTokenHash: device.RefreshTokenHash, PreviousRefreshTokenHash: device.PreviousRefreshTokenHash, RefreshExpiresAt: device.RefreshExpiresAt, LastSeenAt: device.LastSeenAt, UsesBiometrics: device.UsesBiometrics,
 	})
 }
 

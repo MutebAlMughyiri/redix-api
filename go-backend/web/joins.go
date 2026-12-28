@@ -184,7 +184,7 @@ func (s site) approveJoin(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ticks := ticksOf(r.PostForm, shown.ticks)
+	ticks := p.ticksOf(r.PostForm, shown.ticks)
 	err := s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
 		return users.ApproveJoin(c, shown.joiner.ID, ticks)
 	})

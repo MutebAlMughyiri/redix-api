@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `GET /projects/{id}/periodic-reports` | `SeeReports` | The reports issued, newest first |
 | `GET /projects/{id}/periodic-reports/next` | `SeeReports` | The next number, what waits for approval, and the latest check of the accounts, whose difference the report will carry (`reconciliation`, as `GET …/reconciliations/latest` answers it) |
-| `POST /projects/{id}/periodic-reports` | `GenerateReports` | Issues the next report as a snapshot that never changes |
+| `POST /projects/{id}/periodic-reports` | `GenerateReports` | Issues the next report as a snapshot that never changes; with `?number=`, the number Issue showed, a report already issued under it is answered and none issued (findings row 685) |
 | `GET /projects/{id}/periodic-reports/{number}` | `SeeReports` | A report as issued |
 | `GET /projects/{id}/periodic-reports/{number}/pdf`, `/xlsx` | `SeeReports` and `DownloadReports` | Its files (findings rows 498, 527) |
 | `GET /projects/{id}/vat-statement/xlsx?from=&to=` | `SeeVat` and `DownloadVatStatement`, seeing every table (findings row 522) | The VAT statement's workbook, its VAT a formula on each total at `vatRatePercent` (redix-api #96, D19, D20) |
@@ -32,6 +32,7 @@ A report keeps every figure as issued, in `PeriodicReports.Snapshot`. What was a
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | AC-29.3: numbered with no gaps; the next says what waits | `reports.Routes.issue`, `Next` | `IssueANumberedPeriodicReportTest.reportsAreNumberedWithNoGapsAndTheNextSaysWhatWaits` |
+| Findings row 685: issuing names the number the screen shows; asked again for a number already issued, it answers that report and issues nothing | `reports.IssueNext` | `IssueANumberedPeriodicReportTest.anIssueSentAgainWithTheNumberItShowedIssuesOneReport`, `IssueANumberedPeriodicReportTest.anIssueNamingTheNumberAfterTheLatestIssuesIt` |
 | Issue says the difference the latest count found and the day it found it; the total it counted is no longer in its sentence, as the report carries the accounts as the approved entries say (the owner, 25 Dec 2026; reworded 27 Dec 2026, redix-api #227) | `reports.NextOf`, `web.reportsShown.balancesLine`; the app's `ReportsScreen` | `IssueANumberedPeriodicReportTest.theNextReportCarriesTheLatestCountOfTheAccounts`, `redixweb.ReportsTest.issueSaysTheDifferenceTheLatestCountFoundAndItsDay`; the app's Patrol `periodic_report_test.dart` |
 | redix-api #227 D1: a report carries each account as the approved entries and transfers say at the issue, the Accounts screen's figure, and «إجمالي الحسابات» their total; a report issued before keeps the balances last counted it carried | `reports.snapshotOf`, `accounts.Reconciliation.BooksTotal` | `IssueANumberedPeriodicReportTest.aReportCarriesEachAccountAsTheApprovedEntriesSayAndTheDifferenceTheLatestCountFoundOnItsDay`, `redixweb.ReportsTest.aPeriodicReportShowsEachAccountAsTheApprovedEntriesSayTheirTotalAndTheDifferenceTheLatestCountFoundOnItsDay`; the app's `report_accounts_test.dart` |
 | redix-api #227 R6: an entry approved after a count that already saw its money is counted once: the account holds it as its entries say, and the count's difference keeps what it found | `reports.snapshotOf`, `accounts.Enter` | `IssueANumberedPeriodicReportTest.anEntryApprovedAfterACountThatAlreadySawItsMoneyIsCountedOnceOnTheReport` |

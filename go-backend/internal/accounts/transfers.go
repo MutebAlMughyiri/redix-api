@@ -4,6 +4,8 @@
 package accounts
 
 import (
+	"cmp"
+	"database/sql"
 	"errors"
 	"net/http"
 	"strings"
@@ -25,8 +27,10 @@ import (
 // browser to and the app reads (redix-api #107 R8).
 const NotesMaxLength = 1000
 
-// TransferRequest is the body POST /projects/{projectId}/transfers reads (FR-23), and what the web's Transfer sends (redix-api #168).
+// TransferRequest is the body POST /projects/{projectId}/transfers reads (FR-23), and what the web's Transfer sends (redix-api #168). ID is the
+// transfer's, made where it is typed, so a repeat lands once (findings row 685); none, the server makes one.
 type TransferRequest struct {
+	ID            uuid.UUID    `json:"id,omitzero"`
 	FromAccountID uuid.UUID    `json:"fromAccountId"`
 	ToAccountID   uuid.UUID    `json:"toAccountId"`
 	Amount        fixed.Number `json:"amount" refuse:"invalidAmount"`
@@ -35,8 +39,18 @@ type TransferRequest struct {
 }
 
 // Transfer moves request's amount between two accounts of c's project, as transfer answers it (FR-23): the rule both doors call, the app's
-// route and the web's Transfer (redix-api #168). Its refusals are transfer's.
+// route and the web's Transfer (redix-api #168). Its refusals are transfer's. The same person's transfer of the same id is done already, a press
+// repeated after a lost answer, and moves nothing again; an id anyone else's transfer holds is transferExists (409), as an entry's is (findings
+// row 685).
 func Transfer(c changes.Change, request TransferRequest) error {
+	repeated, err := c.Q.TransferLanded(c.Ctx, store.TransferLandedParams{ProjectID: c.ProjectID, CreatedByUserID: c.Actor, ID: request.ID})
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+	case err != nil || repeated:
+		return err
+	default:
+		return changes.Refuse(http.StatusConflict, "transferExists")
+	}
 	from, err := c.Q.AccountOf(c.Ctx, store.AccountOfParams{ID: request.FromAccountID, ProjectID: c.ProjectID})
 	to, toErr := c.Q.AccountOf(c.Ctx, store.AccountOfParams{ID: request.ToAccountID, ProjectID: c.ProjectID})
 	if err := changes.Unknown(errors.Join(err, toErr), "unknownAccount"); err != nil {
@@ -62,7 +76,7 @@ func Transfer(c changes.Change, request TransferRequest) error {
 	case request.Amount > balances[from.ID]:
 		return changes.Refuse(http.StatusBadRequest, "insufficientBalance")
 	}
-	transfer := store.AddTransferParams{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, FromAccountID: from.ID, ToAccountID: to.ID, Amount: request.Amount,
+	transfer := store.AddTransferParams{ID: cmp.Or(request.ID, uuid.Must(uuid.NewV7())), ProjectID: c.ProjectID, FromAccountID: from.ID, ToAccountID: to.ID, Amount: request.Amount,
 		Date: request.Date, Notes: notes, CreatedByUserID: c.Actor, CreatedAt: c.Now}
 	if err := c.Q.AddTransfer(c.Ctx, transfer); err != nil {
 		return err

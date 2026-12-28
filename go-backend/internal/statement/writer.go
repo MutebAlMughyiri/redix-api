@@ -52,7 +52,8 @@ type PartnerCells struct {
 	Capital, WholeCapital, NetProfit string
 }
 
-// CellKind is how a column's cells are written: as they are, centered, as a day, or as an amount centered, the price of one.
+// CellKind is how a column's cells are written: as they are, centered, as a day, as an amount centered, the price of one, or as a number column's
+// value centered with two decimals, such as an area (the owner, 28 Dec 2026).
 type CellKind int
 
 // The cell kinds, in the order CellKind names them.
@@ -61,6 +62,7 @@ const (
 	Centered
 	Day
 	Price
+	Measure
 )
 
 // Column is a column of a table: its header, how its cells are written, the choices a list's cells take (redix-api #129), whether a cell may be
@@ -218,7 +220,7 @@ func (b *Book) table(sheet *Worksheet, row *int, last int, table Table) (string,
 // partnerLines writes partner's lines under their table's الاجمالي, total, from row, and answers the row after them (redix-api #226 G7): the
 // server's figures, which size the column. Where their cells are known each is written as a formula, as the server works it out (D14): their
 // capital their table's total on «رأس المال»'s sheet, their share it over the whole capital, the profit rate the net profit over the whole
-// capital, their profit the capital times the rate to four decimals, and what is due the capital and the profit (the owner, 28 Dec 2026). What
+// capital, their profit the capital times the rate to the halala, and what is due the capital and the profit (the owner, 28 Dec 2026). What
 // remains, under remainingLabel, is what is due less the total they took (the owner, 27 Dec 2026), so every line follows a row typed in.
 func partnerLines(sheet *Worksheet, row, last int, partner Partner, total, remainingLabel string) int {
 	capital := line(sheet, row, last, capitalLabel).Money(partner.Capital.Float())
@@ -230,7 +232,7 @@ func partnerLines(sheet *Worksheet, row, last int, partner Partner, total, remai
 		capital.Formula = cells.Capital
 		share.Formula = capital.Address() + "/" + cells.WholeCapital
 		rate.Formula = cells.NetProfit + "/" + cells.WholeCapital
-		profit.Formula = "ROUND(" + capital.Address() + "*" + rate.Address() + ",4)"
+		profit.Formula = "ROUND(" + capital.Address() + "*" + rate.Address() + ",2)"
 		due.Formula = capital.Address() + "+" + profit.Address()
 	}
 	line(sheet, row+5, last, remainingLabel).MoneyFormula(due.Address() + "-" + total)
@@ -277,6 +279,8 @@ func write(cell *Cell, kind CellKind, value any) {
 		cell.Align("center")
 	case Price:
 		cell.Format(MoneyFormat).Align("center")
+	case Measure:
+		cell.Format(NumberFormat).Align("center")
 	case Text, Day:
 	}
 }

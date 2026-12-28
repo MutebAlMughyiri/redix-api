@@ -71,14 +71,15 @@ type Contract struct {
 }
 
 type Device struct {
-	ID               uuid.UUID
-	UserID           uuid.UUID
-	RefreshTokenHash string
-	RefreshExpiresAt moment.Moment
-	IsRevoked        bool
-	UsesBiometrics   bool
-	LastSeenAt       moment.Moment
-	Install          string
+	ID                       uuid.UUID
+	UserID                   uuid.UUID
+	RefreshTokenHash         string
+	RefreshExpiresAt         moment.Moment
+	IsRevoked                bool
+	UsesBiometrics           bool
+	LastSeenAt               moment.Moment
+	Install                  string
+	PreviousRefreshTokenHash string
 }
 
 type DistributionTable struct {

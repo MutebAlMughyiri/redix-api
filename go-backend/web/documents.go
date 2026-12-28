@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -128,13 +129,18 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request, p page) {
 	content, fileName, err := attachments.FormFile(r)
 	refusal, documentID := "", uuid.Nil
 	switch {
-	case err != nil:
+	case noFileSent(err):
 		refusal = "documents.fileRequired"
+	case err != nil:
+		failed(w)
+		return
 	default:
-		err = s.change(r, p, func(c changes.Change) (err error) {
-			documentID, err = documents.Add(c, s.AttachmentsFolder, content, fileName, r.PostFormValue("name"), r.PostFormValue("group"))
+		written, wrote := attachments.Write(s.AttachmentsFolder, p.project.ID, content, fileName)
+		defer written.Forget()
+		err = cmp.Or(wrote, s.change(r, p, func(c changes.Change) (err error) {
+			documentID, err = documents.Add(c, written, r.PostFormValue("name"), r.PostFormValue("group"))
 			return err
-		})
+		}))
 		if refusal, err = refusalOf("documents", err); err != nil {
 			failed(w)
 			return
@@ -150,7 +156,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	document, _ := shown.documentOf(documentID)
-	draw(w, r, http.StatusOK, documentPanel(p, shown, document, said{notice: "documents.saved"}), contentBeside(documentsList(p, shown)))
+	draw(w, r, http.StatusOK, documentPanel(p, shown, document, said{notice: "documents.saved"}), contentBeside(p, "documents", documentsList(p, shown)))
 }
 
 // removeDocument takes a document off the list (POST /document/{id}/remove) through the rule the app's route runs, and answers the panel closed
@@ -190,7 +196,7 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w)
 		return
 	}
-	draw(w, r, http.StatusOK, contentBeside(documentsList(p, shown)))
+	draw(w, r, http.StatusOK, contentBeside(p, "documents", documentsList(p, shown)))
 }
 
 // attachmentFile is a file the project keeps (GET /attachment/{id}), handed over under its own name through the rule the app's route reads it

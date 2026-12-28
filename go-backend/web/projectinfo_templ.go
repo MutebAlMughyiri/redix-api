@@ -969,7 +969,7 @@ func projectInfoPage(p page, said said) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = fileLink("projectInfo.exportTables", "/project-file/tables", p.words.Of("projects.exportTables"), p.lacking(access.ExportProjectFile)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = fileLink("projectInfo.exportTables", p.projectAddress("/project-file/tables"), p.words.Of("projects.exportTables"), p.lacking(access.ExportProjectFile)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1016,7 +1016,7 @@ func projectInfoPage(p page, said said) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = fileLink("projectInfo.archive", "/project-file/archive", p.words.Of("projects.archive"), p.wholeLacking(access.ArchiveProject)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = fileLink("projectInfo.archive", p.projectAddress("/project-file/archive"), p.words.Of("projects.archive"), p.wholeLacking(access.ArchiveProject)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1086,7 +1086,7 @@ func projectInfoBeside(p page, said said) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = contentBeside(projectInfoPage(p, said)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = contentBeside(p, "projectInfo", projectInfoPage(p, said)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

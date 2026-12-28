@@ -110,6 +110,9 @@ func broughtUp(ctx context.Context, archived file) (map[string][]row, error) {
 	if scratch.Up(ctx) != nil {
 		return nil, changes.Refuse(http.StatusConflict, "archiveDoesNotFit")
 	}
+	if err := ownRowsOnly(ctx, scratch, archived.Project.ID); err != nil {
+		return nil, err
+	}
 	brought := map[string][]row{}
 	for _, t := range retrieved {
 		if brought[t.name], err = rowsOf(ctx, scratch, t, archived.Project.ID); err != nil {
@@ -121,6 +124,36 @@ func broughtUp(ctx context.Context, archived file) (map[string][]row, error) {
 
 // notAnArchive is a file whose tables, columns or values its release does not hold.
 var notAnArchive = changes.Refuse(http.StatusBadRequest, "notAnArchive")
+
+// ownRowsOnly refuses as notAnArchive an archive edited by hand to reach past its project: a row of another project, or a row naming one the
+// archive does not hold, as an entry's line on another project's account (findings row 696). A row naming a person names a shared table, which
+// this server keeps.
+func ownRowsOnly(ctx context.Context, scratch db.Scratch, projectID uuid.UUID) error {
+	for _, t := range retrieved {
+		var others int
+		if err := scratch.QueryRowContext(ctx, "SELECT count(*) FROM "+t.name+" WHERE NOT ("+t.scope+")", sql.Named("project", projectID)).Scan(&others); err != nil {
+			return err
+		}
+		if others > 0 {
+			return notAnArchive
+		}
+	}
+	broken, err := scratch.QueryContext(ctx, "SELECT DISTINCT parent FROM pragma_foreign_key_check")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = broken.Close() }()
+	for broken.Next() {
+		var parent string
+		if err := broken.Scan(&parent); err != nil {
+			return err
+		}
+		if _, isShared := shared[parent]; !isShared {
+			return notAnArchive
+		}
+	}
+	return broken.Err()
+}
 
 // filled puts every row of the archive into scratch, in the tables of its own release, or refuses it as notAnArchive: a table that release does not
 // hold, or a shared one.

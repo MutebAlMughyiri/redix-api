@@ -92,9 +92,9 @@ templ projectInfoPage(p page, said said) {
 			<button id="projectInfo.close" class="quiet-button danger" type="button" { gray(p.refusal(access.CloseProject))... } hx-get="/details/project-info/close" hx-target="[id='web.details']">{ p.words.Of("projects.close") }</button>
 		</span>
 		<span id="projectInfo.fileActions" class="details-actions">
-			@fileLink("projectInfo.exportTables", "/project-file/tables", p.words.Of("projects.exportTables"), p.lacking(access.ExportProjectFile))
+			@fileLink("projectInfo.exportTables", p.projectAddress("/project-file/tables"), p.words.Of("projects.exportTables"), p.lacking(access.ExportProjectFile))
 			<button id="projectInfo.importFile" class="quiet-button" type="button" { gray(p.refusal(access.ImportProjectFile))... } hx-get="/tab/loadFile" hx-target="[id='web.content']">{ p.words.Of("projects.importFile") }</button>
-			@fileLink("projectInfo.archive", "/project-file/archive", p.words.Of("projects.archive"), p.wholeLacking(access.ArchiveProject))
+			@fileLink("projectInfo.archive", p.projectAddress("/project-file/archive"), p.words.Of("projects.archive"), p.wholeLacking(access.ArchiveProject))
 			<button id="projectInfo.retrieve" class="quiet-button" type="button" { gray(p.wholeRefusal(access.RetrieveProject))... } hx-get="/tab/retrieve" hx-target="[id='web.content']">{ p.words.Of("projects.retrieve") }</button>
 		</span>
 	</div>
@@ -103,7 +103,7 @@ templ projectInfoPage(p page, said said) {
 // projectInfoBeside is More info again, carried out of band, with the project's name wherever the shell shows it, once a form kept a change,
 // saying what said says.
 templ projectInfoBeside(p page, said said) {
-	@contentBeside(projectInfoPage(p, said))
+	@contentBeside(p, "projectInfo", projectInfoPage(p, said))
 	@projectButton(p, true)
 	@projectMenuBeside(p)
 }

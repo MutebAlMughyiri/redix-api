@@ -481,6 +481,13 @@ func searchGroup[T any](text, name string, members []T, textOf func(T) string) (
 // listSelects marks the row a click shows as the selected one.
 const listSelects = selectRow + `const row = event.target.closest('tr[hx-get]'); if (row) select(row)`
 
+// sayFailure writes in the status bar's failure line why a request after signing in came back refused or failed, which htmx swaps nowhere
+// (htmxConfig) - the permission taken since the page was drawn, the thing gone, no connection or the server failing - and hides it again once one
+// succeeds (findings row 690). Before signing in there is no line: each form there says its own.
+const sayFailure = `const line = document.getElementById('web.failure'), status = event.detail.xhr.status; if (!line) return; ` +
+	`line.hidden = event.detail.successful; line.textContent = status === 0 ? line.dataset.noConnection : status === 403 ? line.dataset.forbidden : ` +
+	`status === 404 ? line.dataset.notFound : line.dataset.failed`
+
 // sayNoConnection is what a sign-in form shows when its request never reached the server: its refusal line says the form's no-connection word
 // (findings row 386).
 const sayNoConnection = `const message = this.querySelector('.refusal'); message.textContent = this.dataset.noConnection; message.hidden = false`

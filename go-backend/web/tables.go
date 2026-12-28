@@ -268,7 +268,7 @@ func (s site) drawAsked(w http.ResponseWriter, r *http.Request, p page, form tem
 		failed(w)
 		return
 	}
-	draw(w, r, http.StatusOK, form, contentBeside(itemsList(p, shown, "")))
+	draw(w, r, http.StatusOK, form, contentBeside(p, "items", itemsList(p, shown, "")))
 }
 
 // errAskedFirst rolls back an Edit that waits for its question to be answered (G1); it is never an answer.

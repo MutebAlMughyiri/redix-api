@@ -29,9 +29,11 @@ func Served(contentType string, content []byte) http.HandlerFunc {
 	}
 }
 
-// sendFile answers content of contentType named name, to keep or to show as disposition says.
+// sendFile answers content of contentType named name, to keep or to show as disposition says. A project's file is never kept by the browser's
+// cache, so nothing of it stays there after signing out (findings row 698).
 func sendFile(w http.ResponseWriter, disposition, contentType, name string, content []byte) {
 	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Disposition", disposition+"; filename="+asciiName(name)+"; filename*=UTF-8''"+url.PathEscape(name))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(content)

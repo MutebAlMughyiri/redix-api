@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
@@ -68,7 +69,7 @@ type Snapshot struct {
 	PartnersCategories       []CategoryTotal      `json:"partnersCategories"`
 	Capital                  fixed.Number         `json:"capital"`
 	NetProfit                fixed.Number         `json:"netProfit"`
-	ProfitPercent            fixed.Number         `json:"profitPercent"`
+	ProfitPercent            fixed.Share          `json:"profitPercent"`
 	Distributions            fixed.Number         `json:"distributions"`
 	PendingPartnersCount     int64                `json:"pendingPartnersCount"`
 	PendingPartnersAmount    fixed.Number         `json:"pendingPartnersAmount"`
@@ -148,11 +149,13 @@ func worked(report Snapshot) Snapshot {
 // before reads its capital in the revenue, as issued, with no partners' lines (redix-api #226 G9).
 func (s Snapshot) HoldsPartners() bool { return len(s.PartnersCategories) > 0 }
 
-// issue issues the next report now, numbered after the latest so numbering has no gaps (AC-29.3), and answers it as the list shows it.
+// issue issues the next report now, numbered after the latest so numbering has no gaps (AC-29.3), and answers it as the list shows it. Its
+// optional number, ?number=, is the one the person saw on Issue, so a repeat issues it once (findings row 685); none issues the next.
 func (s Routes) issue(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	seen, _ := strconv.ParseInt(r.URL.Query().Get("number"), 10, 64)
 	var issued Report
 	if !s.writer.Write(w, r, caller, func(c changes.Change) (err error) {
-		issued, err = IssueNext(c)
+		issued, err = IssueNext(c, seen)
 		return err
 	}) {
 		return
@@ -161,11 +164,13 @@ func (s Routes) issue(w http.ResponseWriter, r *http.Request, caller access.Call
 }
 
 // IssueNext issues the change's project's next report now, numbered after the latest so numbering has no gaps (AC-29.3), as issue does: the rule
-// both doors call, the app's route and the web's Reports (redix-api #171). The error is the database's.
-func IssueNext(c changes.Change) (Report, error) {
+// both doors call, the app's route and the web's Reports (redix-api #171). The number the person saw on Issue already issued, it issues
+// nothing and answers the latest, so a press repeated after a lost answer, or two people pressing at once, issue one report (findings row 685);
+// none, the next. The error is the database's.
+func IssueNext(c changes.Change, seen int64) (Report, error) {
 	latest, err := LatestOf(c)
-	if err != nil {
-		return Report{}, err
+	if err != nil || 0 < seen && seen <= latest.Number {
+		return Report{Number: latest.Number, IssuedAt: latest.IssuedAt, Expenses: latest.ExpensesTotal}, err
 	}
 	return Issue(c, latest, latest.Number+1, c.Now)
 }

@@ -60,6 +60,11 @@ SELECT accounts.id FROM accounts WHERE accounts.project_id = sqlc.arg(project_id
 SELECT entries.kind, CAST(SUM(entries.amount) AS INTEGER) AS total FROM entries
 WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(approved) AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(sqlc.arg(unseen)) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value) GROUP BY entries.kind;
 
+-- name: TransferLanded :one
+-- Whether the transfer the id names, once kept, was the same person's in the project: a repeat whose first answer was lost; no row for an id not
+-- kept yet (findings row 685).
+SELECT CAST(project_id = ? AND created_by_user_id = ? AS BOOLEAN) AS repeated FROM transfers WHERE id = ?;
+
 -- name: AddTransfer :exec
 INSERT INTO transfers (id, project_id, from_account_id, to_account_id, amount, date, notes, created_by_user_id, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);

@@ -428,10 +428,13 @@ The phones signed in, one per sign-in, each with its refresh token's hash.
 | uses_biometrics | INTEGER (0 or 1) | not null |  |  |
 | last_seen_at | TEXT (a UTC moment) | not null |  |  |
 | install | TEXT (at most 64) | not null |  |  |
+| previous_refresh_token_hash | TEXT (at most 64) | not null, '' until the first renewal |  |  |
 
 Unique: `refresh_token_hash`.
 
-Other indexes: `user_id`.
+Other indexes: `user_id`; `previous_refresh_token_hash`.
+
+`previous_refresh_token_hash` is the token the last renewal replaced: renewing with it renews as the current one does, so a reply that was lost, or a second renewal at the same moment, never signs the person out (findings row 688, migration 00106).
 
 ### push_tokens
 

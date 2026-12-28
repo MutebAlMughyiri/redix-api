@@ -12,6 +12,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
 // A periodic report as issued: its summary lines and sections (UC-054, redix-api #171, #148).
@@ -52,7 +53,7 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 	revenue.lines = append(revenue.lines, strong("periodicReport.line.revenue.total", p.words.Of("summary.revenue"), report.Revenue),
 		line("revenue", "netCost", p.words.Of("summary.netCost"), report.NetCost), line("revenue", "sales", p.words.Of("items.sales"), report.Sales),
 		line("revenue", "netProfit", p.words.Of("summary.netProfit"), report.NetProfit),
-		reportLine{id: "periodicReport.line.revenue.profitPercent", label: p.words.Of("summary.profitPercent"), figure: report.ProfitPercent.Plain() + "%"})
+		reportLine{id: "periodicReport.line.revenue.profitPercent", label: p.words.Of("summary.profitPercent"), figure: statement.SharePercent(report.ProfitPercent)})
 	if report.HoldsPartners() {
 		revenue.lines = append(revenue.lines, line("partners", "capital", p.words.Of("items.capital"), report.Capital),
 			line("partners", "distributions", p.words.Of("items.distributions"), report.Distributions))

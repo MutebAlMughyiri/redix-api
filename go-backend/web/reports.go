@@ -62,15 +62,16 @@ func (s site) reportsTab(r *http.Request, p page) (templ.Component, error) {
 	return reportsPage(p, shown), nil
 }
 
-// issueReport issues the next report through reports.IssueNext, the rule the app's route runs, and answers Reports saying it was issued, or why
-// not in the app's words. 403 without GenerateReports, whatever tables are seen (#106 R7); a finished project issues nothing (AC-04.1).
+// issueReport issues the next report through reports.IssueNext, the rule the app's route runs, the number the person confirmed issued once (findings
+// row 685), and answers Reports saying it was issued, or why not in the app's words. 403 without GenerateReports, whatever tables are seen (#106 R7); a finished project issues nothing (AC-04.1).
 func (s site) issueReport(w http.ResponseWriter, r *http.Request, p page) {
 	if !p.may(access.GenerateReports) {
 		forbidden(w)
 		return
 	}
 	err := s.change(r, p, func(c changes.Change) error {
-		_, err := reports.IssueNext(c)
+		seen, _ := strconv.ParseInt(r.PostFormValue("number"), 10, 64)
+		_, err := reports.IssueNext(c, seen)
 		return err
 	})
 	refusal, err := refusalOf("reports", err)

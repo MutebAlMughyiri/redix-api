@@ -29,6 +29,7 @@ func dereference(t types.Type) types.Type {
 var special = map[string]map[string]any{
 	"uuid.UUID":       {"type": "string", "format": "uuid"},
 	"fixed.Number":    {"type": "number", "description": "A figure kept to four decimals."},
+	"fixed.Share":     {"type": "number", "description": "A percentage kept to ten decimals."},
 	"moment.Moment":   {"type": "string", "format": "date-time"},
 	"moment.Date":     {"type": "string", "format": "date"},
 	"time.Time":       {"type": "string", "format": "date-time"},

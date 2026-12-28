@@ -93,9 +93,14 @@ func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller
 	if !ok {
 		return
 	}
+	written, err := attachments.Write(s.folder, web.ID(r, "projectId"), content, fileName)
+	defer written.Forget()
+	if changes.Answered(w, r, err) {
+		return
+	}
 	var documentID uuid.UUID
 	added := s.writer.Write(w, r, caller, func(c changes.Change) (err error) {
-		documentID, err = Add(c, s.folder, content, fileName, r.FormValue("name"), r.FormValue("group"))
+		documentID, err = Add(c, written, r.FormValue("name"), r.FormValue("group"))
 		return err
 	})
 	if added {
@@ -103,10 +108,10 @@ func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller
 	}
 }
 
-// Add keeps content, sent as fileName, as a document of c's project under name and group, each trimmed, its file through the attachment store
-// under folder; the document's id. invalidName for a name empty or past 200 letters, invalidGroup past 100, fileTooLarge past 25 MB (400)
+// Add keeps the written file as a document of c's project under name and group, each trimmed, through the attachment store; the document's
+// id. invalidName for a name empty or past 200 letters, invalidGroup past 100, fileTooLarge past 25 MB (400)
 // (UC-064); a file already a document may be kept again under another name (redix-api #107 D1).
-func Add(c changes.Change, folder string, content []byte, fileName, name, group string) (uuid.UUID, error) {
+func Add(c changes.Change, written attachments.Written, name, group string) (uuid.UUID, error) {
 	name, group = strings.TrimSpace(name), strings.TrimSpace(group)
 	if name == "" || utf8.RuneCountInString(name) > NameMaxLength {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidName")
@@ -114,7 +119,7 @@ func Add(c changes.Change, folder string, content []byte, fileName, name, group 
 	if utf8.RuneCountInString(group) > GroupMaxLength {
 		return uuid.Nil, changes.Refuse(http.StatusBadRequest, "invalidGroup")
 	}
-	attachment, _, err := attachments.Keep(c, folder, content, fileName, true)
+	attachment, _, err := written.Keep(c, true)
 	if err != nil {
 		return uuid.Nil, err
 	}

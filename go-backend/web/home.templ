@@ -51,7 +51,7 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 				} else {
 					<span id="summary.surplus.label" class="label">{ p.words.Of("summary.surplus") }</span>
 					<span id="summary.surplus" class="surplus">{ money(summary.Surplus) } @riyal(p, "summary.surplus.riyal")</span>
-					<span id="summary.completion" class="label">{ labelled(p.words.Of("summary.completion"), summary.CompletionPercent.Plain()+"%") }</span>
+					<span id="summary.completion" class="label">{ labelled(p.words.Of("summary.completion"), statement.Number(summary.CompletionPercent)+"%") }</span>
 					<progress id="summary.completionBar" class="bar" max="100" value={ summary.CompletionPercent.Plain() }></progress>
 					if summary.WasReconciled {
 						<span id="summary.difference" class="label">{ labelled(p.words.Of("summary.difference"), money(summary.ReconciliationDifference)) }</span>
@@ -150,7 +150,7 @@ templ salesAndProfit(p page, summary reports.Summary) {
 			@salesLink(p, "sales", money(summary.Sales))
 			@salesLine(p, "netCost", "summary.netCost", money(summary.NetCost))
 			@salesLine(p, "netProfit", "summary.netProfit", money(summary.NetProfit))
-			@salesLine(p, "profitPercent", "summary.profitPercent", summary.ProfitPercent.Plain()+"%")
+			@salesLine(p, "profitPercent", "summary.profitPercent", statement.SharePercent(summary.ProfitPercent))
 			@salesLink(p, "distributions", money(summary.Distributions))
 		</ul>
 	</section>

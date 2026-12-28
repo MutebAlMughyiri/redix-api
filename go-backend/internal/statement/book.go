@@ -31,10 +31,12 @@ const (
 // WorkbookType is what a workbook is, as its download names it.
 const WorkbookType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-// How a number and a date are written in a workbook (NFR-13): an amount with separators, two decimals and a negative in brackets;
-// a date of the periodic report, and of the VAT statement as the accountant's file has it (FR-47).
+// How a number and a date are written in a workbook (NFR-13): an amount with separators, two decimals and a negative in brackets; any other
+// number with separators and two decimals (the owner, 28 Dec 2026); a date of the periodic report, and of the VAT statement as the accountant's
+// file has it (FR-47).
 const (
 	MoneyFormat   = "#,##0.00;(#,##0.00)"
+	NumberFormat  = "#,##0.00"
 	DateFormat    = "dd.mm.yyyy"
 	VatDateFormat = "yyyy-mm-dd"
 	percentFormat = "0.00%"
@@ -335,6 +337,13 @@ func (c *Cell) MoneyFormula(formula string) *Cell {
 // PercentFormula writes formula shown as a percentage with two decimals, to the left as an amount is.
 func (c *Cell) PercentFormula(formula string) *Cell {
 	c.Formula, c.look.format, c.look.horizontal = formula, percentFormat, "left"
+	return c
+}
+
+// ShareFormula writes formula shown as a percentage with ten decimals, to the left as an amount is: the profit as a percent of the cost (the
+// owner, 28 Dec 2026).
+func (c *Cell) ShareFormula(formula string) *Cell {
+	c.Formula, c.look.format, c.look.horizontal = formula, shareFormat, "left"
 	return c
 }
 

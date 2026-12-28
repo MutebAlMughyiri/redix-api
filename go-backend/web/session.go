@@ -69,9 +69,11 @@ func forget(w http.ResponseWriter) {
 	setSession(w, refreshCookie, "", -time.Second)
 }
 
+// setSession keeps the session's cookie name for lasts. Lax, so a notification's link opened from webmail arrives signed in (findings row 695): a
+// change from another site is refused by the cross-origin protection every unsafe method passes (web.go), not by the cookie.
 func setSession(w http.ResponseWriter, name, value string, lasts time.Duration) {
 	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: "/", MaxAge: int(lasts.Seconds()), HttpOnly: true, Secure: true,
-		SameSite: http.SameSiteStrictMode})
+		SameSite: http.SameSiteLaxMode})
 }
 
 // ended is the sign-in form's message for r: the session ended, when r still carried one, as the app says it (signIn.sessionExpired).
@@ -152,7 +154,7 @@ func (s site) signIn(w http.ResponseWriter, r *http.Request) {
 // signInRefused says whether err refused a sign-in's step, once it has answered why: in the form's own line, the rest of it left as it stands, as
 // 422, which htmx is told to swap (#161 S4); 500 for a failing database.
 func (s site) signInRefused(w http.ResponseWriter, r *http.Request, p page, err error) bool {
-	refusal, err := codeRefusalOf(err)
+	refusal, err := refusalOf("signIn", err)
 	switch {
 	case err != nil:
 		failed(w)
@@ -164,16 +166,6 @@ func (s site) signInRefused(w http.ResponseWriter, r *http.Request, p page, err 
 		return false
 	}
 	return true
-}
-
-// codeRefusalOf is why a code was not sent or not taken, as a word: an email's own refusal as Users says it, every other as the sign-in does; ""
-// when nothing refused. The error is the database's.
-func codeRefusalOf(err error) (string, error) {
-	var refused changes.Refusal
-	if errors.As(err, &refused) && strings.HasPrefix(refused.Code, "email") {
-		return refusalOf("users", err)
-	}
-	return refusalOf("signIn", err)
 }
 
 // backToSignIn is the sign-in form again, back from its code's, the login as it was typed (#190 R14).

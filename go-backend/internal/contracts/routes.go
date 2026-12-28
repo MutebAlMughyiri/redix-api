@@ -71,9 +71,10 @@ func (s Routes) standing(w http.ResponseWriter, r *http.Request, caller access.C
 	web.Reply(w, r, views, err)
 }
 
-// addContractRequest is the body POST /projects/{projectId}/contracts (UC-020) reads.
+// addContractRequest is the body POST /projects/{projectId}/contracts (UC-020) reads; an item not chosen is left out, and Add says it is missing
+// (findings row 701).
 type addContractRequest struct {
-	ItemID uuid.UUID `json:"itemId"`
+	ItemID uuid.UUID `json:"itemId,omitzero"`
 	Terms
 }
 

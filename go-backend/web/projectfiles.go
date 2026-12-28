@@ -64,8 +64,11 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
 	content, _, err := attachments.FormFile(r)
 	answer := loaded{refusal: "projects.loadFile.projectFinished", asks: step == "preview"}
 	switch {
-	case err != nil:
+	case noFileSent(err):
 		answer.refusal = "documents.fileRequired"
+	case err != nil:
+		failed(w)
+		return
 	case !p.finished():
 		var done projectfile.Loaded
 		done, err = projectfile.Import(r.Context(), s.writer(), p.project.ID, p.caller, content, answer.asks)
@@ -182,8 +185,11 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request) {
 	content, _, err := attachments.FormFile(r)
 	answer := retrieved{refusal: "projects.retrieve.projectFinished"}
 	switch {
-	case err != nil:
+	case noFileSent(err):
 		answer.refusal = "documents.fileRequired"
+	case err != nil:
+		failed(w)
+		return
 	case !p.finished():
 		answer.preview, err = archive.Retrieve(r.Context(), s.writer(), p.project.ID, p.caller, content, preview)
 		refused, _ := errors.AsType[changes.Refusal](err)

@@ -60,14 +60,14 @@ templ documentsList(p page, shown documentsShown) {
 // app's swipe asks it, gray with its reason without DeleteDocuments (redix-api #208 R1).
 templ documentPanel(p page, shown documentsShown, document documents.View, said said) {
 	@panelHead(p, "document", document.Name) {
-		<a id="document.download" class="quiet-button" href={ templ.SafeURL("/attachment/" + document.AttachmentID.String()) } download={ document.FileName }>{ p.words.Of("documents.download") }</a>
+		<a id="document.download" class="quiet-button" href={ templ.SafeURL(p.attachmentAddress(document.AttachmentID.String())) } download={ document.FileName }>{ p.words.Of("documents.download") }</a>
 		<button id="document.remove" class="quiet-button" type="button" { gray(p.refusal(access.DeleteDocuments))... } hx-get={ "/details/document/" + document.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.words.Of("swipe.remove") }</button>
 	}
 	if document.Group != "" {
 		<p id="document.group" class="hint">{ labelled(p.words.Of("documents.group"), document.Group) }</p>
 	}
 	<p id="document.file" class="hint">{ shown.fileLine(document) }</p>
-	@fileShown("document", document.AttachmentID.String(), document.Name, document.ContentType, "details-picture")
+	@fileShown("document", p.attachmentAddress(document.AttachmentID.String()), document.Name, document.ContentType, "details-picture")
 	@panelSaid(p, "document", said)
 	if said.asking == "remove" && p.refusal(access.DeleteDocuments) == "" {
 		<form id="document.removeForm" class="details-form" hx-post={ "/document/" + document.ID.String() + "/remove" } hx-target="[id='web.details']">

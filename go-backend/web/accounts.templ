@@ -220,6 +220,7 @@ templ accountForm(p page, editing accounts.View, typed accountTyped, members []s
 templ transferForm(p page, shown accountsShown, typed transferTyped, refusal string) {
 	@panelHead(p, "transfer", p.words.Of("transfers.title"))
 	<form id="transfer.form" class="details-form" hx-post="/transfer" hx-target="[id='web.details']">
+		<input id="transfer.id" name="id" type="hidden" value={ typed.id.String() }/>
 		<div class="field">
 			<label id="transfer.from.label" for="transfer.from">{ p.words.Of("transfers.from") }</label>
 			<select id="transfer.from" name="from" hx-get="/details/transfer" hx-include="closest form" hx-target="[id='web.details']">

@@ -97,13 +97,14 @@ func contractRemaining(contract contracts.View) string {
 	return money(contract.Remaining)
 }
 
-// contractTerms is a contract's unit price and quantity as the app's card writes them: price × quantity, or the price alone.
+// contractTerms is a contract's unit price and quantity as the app's card writes them, each with two decimals (the owner, 28 Dec 2026): price ×
+// quantity, or the price alone.
 func contractTerms(contract contracts.View) string {
 	switch {
 	case contract.UnitPrice > 0 && contract.Quantity > 0:
-		return contract.UnitPrice.Plain() + " × " + contract.Quantity.Plain()
+		return money(contract.UnitPrice) + " × " + statement.Number(contract.Quantity)
 	case contract.UnitPrice > 0:
-		return contract.UnitPrice.Plain()
+		return money(contract.UnitPrice)
 	}
 	return ""
 }
@@ -319,7 +320,7 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	contract, _ = shown.contractOf(contract.ID)
-	draw(w, r, http.StatusOK, contractPanel(p, contract, refusal), contentBeside(contractsList(p, shown)))
+	draw(w, r, http.StatusOK, contractPanel(p, contract, refusal), contentBeside(p, "contracts", contractsList(p, shown)))
 }
 
 // carriedDocuments are the documents a refused contract form carries, kept already and still to be added, as the app's dialog holds those it
@@ -340,7 +341,7 @@ func (s site) carriedDocuments(r *http.Request, p page) ([]store.Attachment, err
 }
 
 // keepContractDocuments keeps each file the form sent as a document, for whoever attaches contract documents, through the rule the app's POST
-// /projects/{id}/attachments/document runs (attachments.Keep), in a change of their own before the contract's, as the app keeps each once
+// /projects/{id}/attachments/document runs (attachments.Written.Keep), in a change of their own before the contract's, as the app keeps each once
 // chosen: the documents the contract is to add - those carried, then those kept - and why a file was refused (fileTooLarge); the error is the
 // database's.
 func (s site) keepContractDocuments(r *http.Request, p page, carried []store.Attachment) ([]store.Attachment, string, error) {
@@ -348,9 +349,22 @@ func (s site) keepContractDocuments(r *http.Request, p page, carried []store.Att
 	if err != nil || !p.may(access.AttachContractDocuments) {
 		return carried, "", nil
 	}
+	var writtenFiles []attachments.Written
+	defer func() {
+		for _, written := range writtenFiles {
+			written.Forget()
+		}
+	}()
+	for _, file := range files {
+		written, err := attachments.Write(s.AttachmentsFolder, p.project.ID, file.Content, file.Name)
+		writtenFiles = append(writtenFiles, written)
+		if err != nil {
+			return carried, "", err
+		}
+	}
 	err = s.change(r, p, func(c changes.Change) error {
-		for _, file := range files {
-			kept, _, err := attachments.Keep(c, s.AttachmentsFolder, file.Content, file.Name, true)
+		for _, written := range writtenFiles {
+			kept, _, err := written.Keep(c, true)
 			if err != nil {
 				return err
 			}

@@ -23,7 +23,7 @@ func (s site) myEmailDialog(w http.ResponseWriter, r *http.Request, p page) {
 func (s site) askToConfirmEmail(w http.ResponseWriter, r *http.Request, p page) {
 	typed := strings.TrimSpace(r.PostFormValue("email"))
 	asked, err := s.Codes.AskToConfirmEmail(r, p.caller, typed)
-	refusal, err := codeRefusalOf(err)
+	refusal, err := refusalOf("signIn", err)
 	switch {
 	case err != nil:
 		failed(w)
@@ -41,7 +41,7 @@ func (s site) askToConfirmEmail(w http.ResponseWriter, r *http.Request, p page) 
 // (redix-api findings row 508): another account took the email, or the code is not the one sent.
 func (s site) confirmEmail(w http.ResponseWriter, r *http.Request, p page) {
 	typed := r.PostFormValue("email")
-	refusal, err := codeRefusalOf(s.Codes.ConfirmEmail(r.Context(), p.caller.Session, typed, westernDigits(r.PostFormValue("code"))))
+	refusal, err := refusalOf("signIn", s.Codes.ConfirmEmail(r.Context(), p.caller.Session, typed, westernDigits(r.PostFormValue("code"))))
 	if err != nil {
 		failed(w)
 		return

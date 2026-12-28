@@ -726,6 +726,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.tickTableStmt, err = db.PrepareContext(ctx, tickTable); err != nil {
 		return nil, fmt.Errorf("error preparing query TickTable: %w", err)
 	}
+	if q.transferLandedStmt, err = db.PrepareContext(ctx, transferLanded); err != nil {
+		return nil, fmt.Errorf("error preparing query TransferLanded: %w", err)
+	}
 	if q.transferTotalsStmt, err = db.PrepareContext(ctx, transferTotals); err != nil {
 		return nil, fmt.Errorf("error preparing query TransferTotals: %w", err)
 	}
@@ -1967,6 +1970,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing tickTableStmt: %w", cerr)
 		}
 	}
+	if q.transferLandedStmt != nil {
+		if cerr := q.transferLandedStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing transferLandedStmt: %w", cerr)
+		}
+	}
 	if q.transferTotalsStmt != nil {
 		if cerr := q.transferTotalsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing transferTotalsStmt: %w", cerr)
@@ -2350,6 +2358,7 @@ type Queries struct {
 	takeGoogleCodeStmt                  *sql.Stmt
 	telegramAfterStmt                   *sql.Stmt
 	tickTableStmt                       *sql.Stmt
+	transferLandedStmt                  *sql.Stmt
 	transferTotalsStmt                  *sql.Stmt
 	transfersOfStmt                     *sql.Stmt
 	unitsOfStmt                         *sql.Stmt
@@ -2612,6 +2621,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		takeGoogleCodeStmt:                  q.takeGoogleCodeStmt,
 		telegramAfterStmt:                   q.telegramAfterStmt,
 		tickTableStmt:                       q.tickTableStmt,
+		transferLandedStmt:                  q.transferLandedStmt,
 		transferTotalsStmt:                  q.transferTotalsStmt,
 		transfersOfStmt:                     q.transfersOfStmt,
 		unitsOfStmt:                         q.unitsOfStmt,

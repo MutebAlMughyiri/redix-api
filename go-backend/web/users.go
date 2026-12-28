@@ -184,5 +184,5 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	person, _ = shown.personOf(userID)
-	draw(w, r, http.StatusOK, userPanel(p, person, said{}), contentBeside(usersList(p, shown)))
+	draw(w, r, http.StatusOK, userPanel(p, person, said{}), contentBeside(p, "users", usersList(p, shown)))
 }

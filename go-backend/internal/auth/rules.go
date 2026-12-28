@@ -30,7 +30,7 @@ func renew(device *store.Device, now moment.Moment, idle time.Duration) string {
 	random := make([]byte, 32)
 	_, _ = rand.Read(random)
 	token := base64.RawURLEncoding.EncodeToString(random)
-	device.RefreshTokenHash = hashOf(token)
+	device.PreviousRefreshTokenHash, device.RefreshTokenHash = device.RefreshTokenHash, hashOf(token)
 	device.RefreshExpiresAt = moment.Of(now.Add(idle))
 	device.LastSeenAt = now
 	return token

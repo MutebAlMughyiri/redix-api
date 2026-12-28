@@ -35,10 +35,13 @@ templ actionsMenu(p page, id string) {
 	</div>
 }
 
-// contentBeside is the page's content again, content, carried out of band beside the panel's or the popup's answer once what its list shows
-// changed: the one place a list says where it goes (findings row 385).
-templ contentBeside(content templ.Component) {
-	<div id="web.content" hx-swap-oob="innerHTML">
-		@content
-	</div>
+// contentBeside is the page's content again, content, the list of the tab named tab, carried out of band beside the panel's or the popup's
+// answer once what its list shows changed: the one place a list says where it goes (findings row 385). Nothing is carried to whoever may not open
+// the tab, as one who may add but not see accounts or suppliers (findings row 694).
+templ contentBeside(p page, tab string, content templ.Component) {
+	if p.tabRefusal(tab) == "" {
+		<div id="web.content" hx-swap-oob="innerHTML">
+			@content
+		</div>
+	}
 }

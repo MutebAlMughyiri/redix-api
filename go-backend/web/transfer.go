@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"net/http"
 	"net/url"
 	"time"
@@ -27,19 +28,21 @@ func (p page) transferRefusal(shown accountsShown) string {
 	return p.words.Of("transfers.needsTwoAccounts")
 }
 
-// transferTyped is Transfer's form as typed: from and to, the amount, the date and the notes.
+// transferTyped is Transfer's form as typed: the transfer's id, made when the form is first drawn so a second press lands once (findings row
+// 685), from and to, the amount, the date and the notes.
 type transferTyped struct {
-	from, to            uuid.UUID
+	id, from, to        uuid.UUID
 	amount, date, notes string
 	days                datable
 }
 
-// transferTypedOf is the form query holds, from the first active account when it names none, dated today in the project's zone when it has no
-// date.
+// transferTypedOf is the form query holds, a new transfer's id when it names none, from the first active account when it names none, dated today
+// in the project's zone when it has no date.
 func (s site) transferTypedOf(p page, shown accountsShown, query url.Values) transferTyped {
+	id, _ := uuid.Parse(query.Get("id"))
 	from, _ := uuid.Parse(query.Get("from"))
 	to, _ := uuid.Parse(query.Get("to"))
-	typed := transferTyped{from: from, to: to, amount: query.Get("amount"), date: query.Get("date"), notes: query.Get("notes"), days: s.datableOf(p)}
+	typed := transferTyped{id: cmp.Or(id, uuid.Must(uuid.NewV7())), from: from, to: to, amount: query.Get("amount"), date: query.Get("date"), notes: query.Get("notes"), days: s.datableOf(p)}
 	if _, found := shown.accountOf(typed.from); !found && len(shown.active()) > 0 {
 		typed.from = shown.active()[0].ID
 	}
@@ -72,11 +75,12 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request, p page) {
 		forbidden(w)
 		return
 	}
+	id, _ := uuid.Parse(r.PostFormValue("id"))
 	from, _ := uuid.Parse(r.PostFormValue("from"))
 	to, _ := uuid.Parse(r.PostFormValue("to"))
 	amount, _ := typedIn(r.PostFormValue("amount"))
 	date, _ := time.Parse(time.DateOnly, r.PostFormValue("date"))
-	request := accounts.TransferRequest{FromAccountID: from, ToAccountID: to, Amount: amount, Date: moment.Date{Time: date}, Notes: r.PostFormValue("notes")}
+	request := accounts.TransferRequest{ID: id, FromAccountID: from, ToAccountID: to, Amount: amount, Date: moment.Date{Time: date}, Notes: r.PostFormValue("notes")}
 	refusal, err := refusalOf("transfers", s.change(r, p, func(c changes.Change) error { return accounts.Transfer(c, request) }))
 	if err != nil {
 		failed(w)
@@ -91,5 +95,5 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request, p page) {
 		draw(w, r, http.StatusOK, transferForm(p, shown, s.transferTypedOf(p, shown, r.PostForm), refusal))
 		return
 	}
-	draw(w, r, http.StatusOK, contentBeside(accountsList(p, shown)))
+	draw(w, r, http.StatusOK, contentBeside(p, "accounts", accountsList(p, shown)))
 }

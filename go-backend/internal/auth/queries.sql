@@ -12,13 +12,14 @@ INSERT INTO system_permissions (id, user_id, permission) VALUES (?, ?, ?);
 SELECT * FROM users WHERE id = sqlc.arg(id);
 
 -- name: DeviceWithRefreshToken :one
-SELECT * FROM devices WHERE refresh_token_hash = sqlc.arg(refresh_token_hash);
+-- The device the refresh token is current or previous on (findings row 688).
+SELECT * FROM devices WHERE refresh_token_hash = sqlc.arg(refresh_token_hash) OR previous_refresh_token_hash = sqlc.arg(refresh_token_hash);
 
 -- name: DeviceWithID :one
 SELECT * FROM devices WHERE id = sqlc.arg(id);
 
 -- name: RenewDevice :exec
-UPDATE devices SET refresh_token_hash = sqlc.arg(refresh_token_hash), refresh_expires_at = sqlc.arg(refresh_expires_at), last_seen_at = sqlc.arg(last_seen_at),
+UPDATE devices SET refresh_token_hash = sqlc.arg(refresh_token_hash), previous_refresh_token_hash = sqlc.arg(previous_refresh_token_hash), refresh_expires_at = sqlc.arg(refresh_expires_at), last_seen_at = sqlc.arg(last_seen_at),
     uses_biometrics = sqlc.arg(uses_biometrics) WHERE id = sqlc.arg(id);
 
 -- name: RevokeDevice :exec

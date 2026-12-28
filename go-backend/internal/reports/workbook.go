@@ -149,7 +149,7 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	categoryLine(sheet, sales, revenueSide, salesLine, sheets)
 	figured(sheet, profit, revenueSide, "الربح", fmt.Sprintf("B%d-B%d", sales, netCost)).AsBody()
 	labeled(sheet, profit+1, revenueSide, "نسبة الربح من التكلفة").AsBody()
-	sheet.Cell(profit+1, revenueSide+1).PercentFormula(fmt.Sprintf("IF(B%d=0,0,B%d/B%d)", netCost, profit, netCost))
+	sheet.Cell(profit+1, revenueSide+1).ShareFormula(fmt.Sprintf("IF(B%d=0,0,B%d/B%d)", netCost, profit, netCost))
 	surplusFormula, row := fmt.Sprintf("B%d", profit), profit+2
 	for _, category := range report.PartnersCategories {
 		row++

@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
@@ -38,17 +39,46 @@ type statusView struct {
 
 // Change changes the entry entryID of c's project to typed as caller, and is the entry as kept (UC-033): changes.NotFound for an entry caller
 // does not see, the refusals of refusalOfChange, then every check a new entry passes. The one rule both doors call, the app's route and the
-// web's Change (redix-api #166, findings row 292).
+// web's Change (redix-api #166, findings row 292). A change the entry already holds, sent again after its answer was lost and refused only because
+// it then went for approval or was approved, is answered as kept, as a new entry sent again is (AC-16.3, findings row 687).
 func Change(c changes.Change, caller access.Caller, entryID uuid.UUID, typed Request) (any, error) {
 	existing, err := seenEntry(c, caller, entryID)
 	if err != nil {
 		return nil, err
 	}
+	typed.ID = existing.ID
 	if status, code := refusalOfChange(existing, caller); code != "" {
+		if status == http.StatusConflict {
+			return heldAlready(c, typed, existing, changes.Refuse(status, code))
+		}
 		return nil, changes.Refuse(status, code)
 	}
-	typed.ID = existing.ID
 	return kept(c, typed, existing)
+}
+
+// heldAlready is existing as kept when it holds what typed asks of it, its table and rows among them (rowsHeld), and refused otherwise.
+func heldAlready(c changes.Change, typed Request, existing store.Entry, refused error) (any, error) {
+	t, err := tableOf(c, typed)
+	if err != nil {
+		return nil, refused
+	}
+	edited, err := entryOf(c, typed, t, existing.ID)
+	if err != nil {
+		return nil, refused
+	}
+	files, err := filesOf(c, existing.ID)
+	if err != nil {
+		return nil, err
+	}
+	held, err := rowsHeld(c, typed, existing.ID, t, files[:min(1, len(files))])
+	if err != nil {
+		return nil, err
+	}
+	if !held || edited.Kind != existing.Kind || edited.EntryDate != existing.EntryDate || edited.Amount != existing.Amount ||
+		edited.Movement != existing.Movement || edited.Description != existing.Description || edited.ColumnValues != existing.ColumnValues {
+		return nil, refused
+	}
+	return t.answer(c, typed, existing)
 }
 
 // refusalOfChange is why caller cannot change entry: entryApproved (409), since what is approved never changes (BR-11);
@@ -170,6 +200,10 @@ func (r Request) askedFor(columns []structure.Column) Request {
 			asked.IsOutsideContract = r.IsOutsideContract
 		case structure.File:
 			asked.AttachmentID = r.AttachmentID
+		case structure.Number, structure.Money:
+			if number, typed := fixed.TypedIn(r.ColumnValues.Values[column.Key]); typed {
+				asked.ColumnValues.Set(column.Key, number.TwoDecimals())
+			}
 		default:
 			if value, has := r.ColumnValues.Values[column.Key]; has {
 				asked.ColumnValues.Set(column.Key, value)

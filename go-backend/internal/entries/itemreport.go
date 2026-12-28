@@ -129,8 +129,9 @@ func partnersOf(lines []structure.Line, approved []store.Entry, known facts, fig
 }
 
 // shareOf is what a partner's table taken, the total of what they took, a payout above zero and one that came back below, shows for capitalTableID
-// (UC-040): the profit is their capital × the net profit ÷ the whole capital, rounded once (D14), and what remains is what is due less what they took
-// (the owner, 27 Dec 2026).
+// (UC-040): the profit is their capital × the net profit ÷ the whole capital, rounded once to the halala (D14), and what remains is what is due less
+// what they took (the owner, 27 Dec 2026). Capital, profit and what they took are all in halalas, so what remains, and whether it is below zero, is
+// to the halala too: taking what is due as it shows leaves nothing (the owner, 28 Dec 2026).
 func (p partners) shareOf(capitalTableID uuid.UUID, taken fixed.Number) PartnerShare {
 	capital := p.capitalOf[capitalTableID]
 	rate := fixed.ShareOf(p.netProfit, p.capital)

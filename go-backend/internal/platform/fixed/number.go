@@ -33,6 +33,10 @@ func (n Number) String() string {
 // one writer of a figure a form starts with, Add entry's, the count's and a contract's (redix-api #170).
 func (n Number) Plain() string { return strings.TrimSuffix(strings.TrimRight(n.String(), "0"), ".") }
 
+// TwoDecimals writes the number with exactly two decimals and no separators, a half rounded away from zero, as 1500.00: a number or money
+// column's value as its entry is typed again (the owner, 28 Dec 2026).
+func (n Number) TwoDecimals() string { return big.NewRat(int64(n), scale).FloatString(2) }
+
 // Parse reads a decimal such as "700", "12.5" or "-0.0001"; more than four decimals round half away from zero.
 func Parse(text string) (Number, error) {
 	rat, ok := new(big.Rat).SetString(strings.TrimSpace(text))

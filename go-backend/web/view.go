@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"net/http"
@@ -45,6 +46,9 @@ const (
 	tabsCookie = "redix_tabs"
 	// projectCookie keeps the project a person chose to work in, as the app keeps the project it opened (redix-api #165).
 	projectCookie = "redix_project"
+	// projectHeader names the project a tab shows on every request from it, and projectQuery on a file's plain link, so each tab works in its own
+	// project, whichever one another tab chose since (findings row 681).
+	projectHeader, projectQuery = "X-Redix-Project", "project"
 	// columnsCookie keeps the columns a person hid in each list with «الأعمدة» (the owner, 24 Nov 2026).
 	columnsCookie = "redix_columns"
 	// narrowest and widest are the side menu's width limits, detailsNarrowest and detailsWidest the details panel's; the content keeps the rest
@@ -54,16 +58,19 @@ const (
 )
 
 // viewOf is the view r's cookies keep; every bar, the side menu and the home's summary shown until a person hides them, and Home open first, as
-// the app opens on a project's home (redix-api #165). A tab no feature opens is dropped.
+// the app opens on a project's home (redix-api #165). A tab no feature opens is dropped. The project is the one the tab the request came from
+// names, its header or its link's query, and the cookie's only for a tab that names none, a page opened afresh (findings row 681).
 func viewOf(r *http.Request) view {
 	look := preference(r, lookCookie, url.Values{"top": {"1"}, "status": {"1"}, "side": {"1"}})
 	tabs := preference(r, tabsCookie, url.Values{"tab": {"home"}, "active": {"home"}})
 	v := view{Top: look.Get("top") == "1", Status: look.Get("status") != "0", Side: look.Get("side") == "1",
 		Width: sized(look.Get("width"), 248, narrowest, widest), DetailsWidth: sized(look.Get("details"), 320, detailsNarrowest, detailsWidest),
 		Hidden: preference(r, columnsCookie, url.Values{})}
-	if chosen, err := r.Cookie(projectCookie); err == nil {
-		v.Project, _ = uuid.Parse(chosen.Value)
+	chosen := cmp.Or(r.Header.Get(projectHeader), r.URL.Query().Get(projectQuery))
+	if cookie, err := r.Cookie(projectCookie); chosen == "" && err == nil {
+		chosen = cookie.Value
 	}
+	v.Project, _ = uuid.Parse(chosen)
 	for _, name := range tabs["tab"] {
 		if _, built := contents[name]; built && !slices.Contains(v.Tabs, name) {
 			v.Tabs = append(v.Tabs, name)

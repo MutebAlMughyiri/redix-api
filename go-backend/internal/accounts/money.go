@@ -47,8 +47,9 @@ func (f Figures) NetCost() fixed.Number { return f.Expenses - f.Revenue }
 // (BR-07, redix-api #226 R4, #229 R10).
 func (f Figures) NetProfit() fixed.Number { return f.Sales - f.NetCost() }
 
-// ProfitPercent is the net profit as a part of the net cost, 0 while the project cost nothing (BR-07, redix-api #229 R11).
-func (f Figures) ProfitPercent() fixed.Number { return fixed.Percent(f.NetProfit(), f.NetCost()) }
+// ProfitPercent is the net profit as a part of the net cost, 0 while the project cost nothing (BR-07, redix-api #229 R11): a share, written
+// with ten decimals as a partner's share and the profit rate are (the owner, 28 Dec 2026).
+func (f Figures) ProfitPercent() fixed.Share { return fixed.ShareOf(f.NetProfit(), f.NetCost()) }
 
 // Surplus is the capital less the net cost, plus the sales, less the distributions (BR-07, redix-api #226 R10, #229 R5): what the accounts
 // should hold.

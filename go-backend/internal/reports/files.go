@@ -75,8 +75,8 @@ func tableOf(report entries.TableReport, fileLinks map[uuid.UUID]string) stateme
 	return table
 }
 
-// columnOf is a column of an item as its table prints it: a date as a day, an amount as money, a text as it is, anything else centered; a list with
-// the choices its cells take (redix-api #129).
+// columnOf is a column of an item as its table prints it: a date as a day, an amount as money, a number with two decimals (the owner, 28 Dec
+// 2026), a text as it is, anything else centered; a list with the choices its cells take (redix-api #129).
 func columnOf(column entries.ReportColumn) statement.Column {
 	var kind statement.CellKind
 	switch column.Holds {
@@ -84,6 +84,8 @@ func columnOf(column entries.ReportColumn) statement.Column {
 		kind = statement.Day
 	case structure.Money:
 		kind = statement.Price
+	case structure.Number:
+		kind = statement.Measure
 	case structure.Text, structure.Description:
 		kind = statement.Text
 	default:
