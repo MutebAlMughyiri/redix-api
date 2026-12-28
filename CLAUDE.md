@@ -20,7 +20,8 @@ The server of REDIX (Real Estate Development Intelligence): Go with SQLite, in `
 
 ### Releases and versions
 
-- **Never deploy the web or publish the app without raising its version first.** A small fix raises the right number (1.1.0 to 1.1.1). A new feature raises the middle number and sets the right one back to zero (1.1.1 to 1.2.0). The web's version is `Version` in `go-backend/web/web.go`; the app's is `version:` in redix-app's `pubspec.yaml`, whose `+N` build number stays as it is, because the test-builds workflow sets it from the run. A change both carry moves both together. Every app build sent to App Tester or TestFlight carries a version never used before (the owner, 13 and 28 Dec 2026).
+- **Never deploy the web or publish the app without raising its version first.** A small fix raises the right number (1.1.0 to 1.1.1). A new feature raises the middle number and sets the right one back to zero (1.1.1 to 1.2.0). The web's version is `Version` in `go-backend/web/web.go`; the app's is `version:` in redix-app's `pubspec.yaml`, whose `+N` build number stays as it is, because the test-builds workflow sets it from the run. Every app build sent to App Tester or TestFlight carries a version never used before (the owner, 13 and 28 Dec 2026).
+- **The web and the app keep their own version numbers**, which need not match (the owner, 28 Dec 2026): a change to the web alone raises only the web's `Version`, a change to the app alone raises only the app's `version:`, and a change both carry raises each of them by its own rule.
 - **Every push raises the version, unasked** (the owner, 28 Dec 2026): a push that changes the web raises `Version`, one that changes the app raises `version:`, and a second deploy of a change already deployed under a number takes the next. `deploy/setup.sh` and the test-builds workflow stop a changed program whose version is not above the one its instance or its testers have.
 
 ## redix-api only
