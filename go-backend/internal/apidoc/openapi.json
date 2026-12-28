@@ -1955,6 +1955,9 @@
             "format": "uuid",
             "type": "string"
           },
+          "entryNumber": {
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -1991,6 +1994,7 @@
         "required": [
           "at",
           "entryId",
+          "entryNumber",
           "id",
           "isRead",
           "kind",

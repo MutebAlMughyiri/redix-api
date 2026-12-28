@@ -7,6 +7,7 @@ package notifications
 import (
 	"context"
 	"net/http"
+	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -16,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
 )
 
@@ -185,13 +187,22 @@ func (k Kind) TelegramWord() string { return "notifications." + k.Name() + "Tele
 // IsWelcome says whether k is the welcome, emailed by its own template with the server's links and the stores' badges (redix-api #219 R10, R12).
 func (k Kind) IsWelcome() bool { return k == AddedToProject }
 
-// EmailWord is the key of k's email text: the welcome's own, notifications.addedToProjectEmail, which tells a newcomer how to sign in and stays
-// out of the bell and the phone, where the welcome says only that they were added (the owner, 28 Dec 2026); any other kind's is the bell's.
-func (k Kind) EmailWord() string {
-	if k.IsWelcome() {
-		return "notifications." + k.Name() + "Email"
+// TextIn is what a notice of k says in words, in the bell and on the phone: one about an entry, entryNumber above 0, names the entry by its
+// number, notifications.<kind>Numbered, and never its amount, which a lock screen would show (the owner, 28 Dec 2026).
+func (k Kind) TextIn(words map[string]string, entryNumber int64) string {
+	if entryNumber == 0 {
+		return words["notifications."+k.Name()]
 	}
-	return "notifications." + k.Name()
+	return translations.Fill(words["notifications."+k.Name()+"Numbered"], strconv.FormatInt(entryNumber, 10))
+}
+
+// EmailTextIn is what an email of k says in words: the welcome's own, notifications.addedToProjectEmail, which tells a newcomer how to sign in
+// and stays out of the bell and the phone, where the welcome says only that they were added (the owner, 28 Dec 2026); any other kind's TextIn.
+func (k Kind) EmailTextIn(words map[string]string, entryNumber int64) string {
+	if k.IsWelcome() {
+		return words["notifications."+k.Name()+"Email"]
+	}
+	return k.TextIn(words, entryNumber)
 }
 
 // MailsUnproven says whether k is emailed to an address no code or Google ever reached: the welcome alone, which comes before the person's first
@@ -217,6 +228,7 @@ type View struct {
 	ProjectID   uuid.UUID     `json:"projectId"`
 	ProjectName string        `json:"projectName"`
 	EntryID     uuid.UUID     `json:"entryId"`
+	EntryNumber int64         `json:"entryNumber"`
 	At          moment.Moment `json:"at"`
 	IsRead      bool          `json:"isRead"`
 }
@@ -259,8 +271,8 @@ func ListOf(ctx context.Context, read *store.Queries, userID uuid.UUID) ([]View,
 	var views []View
 	for _, row := range rows {
 		kind := Kind(row.Kind)
-		views = append(views, View{ID: row.ID, Kind: kind, ProjectID: row.ProjectID, ProjectName: kind.ProjectNameOf(row.ProjectName), EntryID: row.EntryID, At: row.At,
-			IsRead: row.IsRead})
+		views = append(views, View{ID: row.ID, Kind: kind, ProjectID: row.ProjectID, ProjectName: kind.ProjectNameOf(row.ProjectName), EntryID: row.EntryID,
+			EntryNumber: row.EntryNumber, At: row.At, IsRead: row.IsRead})
 	}
 	return views, nil
 }

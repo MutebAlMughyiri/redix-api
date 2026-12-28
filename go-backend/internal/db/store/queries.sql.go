@@ -2041,8 +2041,11 @@ func (q *Queries) EmailTaken(ctx context.Context, arg EmailTakenParams) (bool, e
 
 const emailsAfter = `-- name: EmailsAfter :many
 SELECT notifications.id AS notification_id, notifications.kind, projects.name AS project_name, users.email, users.language, users.email_is_proven,
-    CAST(COALESCE((SELECT email_choices.by_email FROM email_choices WHERE email_choices.user_id = users.id AND email_choices.kind = notifications.kind), 2) AS INTEGER) AS chosen
+    CAST(COALESCE((SELECT email_choices.by_email FROM email_choices WHERE email_choices.user_id = users.id AND email_choices.kind = notifications.kind), 2) AS INTEGER) AS chosen,
+    CAST(COALESCE(entries.number, 0) AS INTEGER) AS entry_number
 FROM notifications JOIN users ON users.id = notifications.user_id JOIN projects ON projects.id = notifications.project_id
+    LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
+    LEFT JOIN entries ON entries.id = notification_entries.entry_id
 WHERE notifications.id > ?1 AND notifications.id <= ?2 AND users.email <> ''
 ORDER BY notifications.id
 `
@@ -2060,6 +2063,7 @@ type EmailsAfterRow struct {
 	Language       string
 	EmailIsProven  bool
 	Chosen         int64
+	EntryNumber    int64
 }
 
 // The notifications told after the one named, up to the other, oldest first, with what their person's email needs: the address, whether a code or Google ever
@@ -2081,6 +2085,7 @@ func (q *Queries) EmailsAfter(ctx context.Context, arg EmailsAfterParams) ([]Ema
 			&i.Language,
 			&i.EmailIsProven,
 			&i.Chosen,
+			&i.EntryNumber,
 		); err != nil {
 			return nil, err
 		}
@@ -3680,9 +3685,11 @@ func (q *Queries) NotificationsAbout(ctx context.Context, entryID uuid.UUID) ([]
 
 const notificationsOf = `-- name: NotificationsOf :many
 SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
-    COALESCE(notification_entries.entry_id, '') AS entry_id, notifications.at, notifications.is_read
+    COALESCE(notification_entries.entry_id, '') AS entry_id, CAST(COALESCE(entries.number, 0) AS INTEGER) AS entry_number, notifications.at,
+    notifications.is_read
 FROM notifications JOIN projects ON projects.id = notifications.project_id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
+    LEFT JOIN entries ON entries.id = notification_entries.entry_id
 WHERE notifications.user_id = ?1
     AND (notifications.kind IN (SELECT value FROM json_each(?2))
         OR EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = ?1 AND project_permissions.project_id = notifications.project_id))
@@ -3701,6 +3708,7 @@ type NotificationsOfRow struct {
 	ProjectID   uuid.UUID
 	ProjectName string
 	EntryID     uuid.UUID
+	EntryNumber int64
 	At          moment.Moment
 	IsRead      bool
 }
@@ -3723,6 +3731,7 @@ func (q *Queries) NotificationsOf(ctx context.Context, arg NotificationsOfParams
 			&i.ProjectID,
 			&i.ProjectName,
 			&i.EntryID,
+			&i.EntryNumber,
 			&i.At,
 			&i.IsRead,
 		); err != nil {
@@ -4387,12 +4396,13 @@ func (q *Queries) PublicValues(ctx context.Context) ([]PublicValuesRow, error) {
 
 const pushesAfter = `-- name: PushesAfter :many
 SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
-    COALESCE(notification_entries.entry_id, '') AS entry_id, notifications.at,
+    COALESCE(notification_entries.entry_id, '') AS entry_id, CAST(COALESCE(entries.number, 0) AS INTEGER) AS entry_number, notifications.at,
     push_tokens.service, push_tokens.token, push_tokens.language
 FROM notifications JOIN projects ON projects.id = notifications.project_id
     JOIN devices ON devices.user_id = notifications.user_id AND devices.is_revoked = 0 AND devices.refresh_expires_at > ?1
     JOIN push_tokens ON push_tokens.device_id = devices.id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
+    LEFT JOIN entries ON entries.id = notification_entries.entry_id
 WHERE notifications.id > ?2 AND notifications.id <= ?3
 ORDER BY notifications.id
 `
@@ -4409,6 +4419,7 @@ type PushesAfterRow struct {
 	ProjectID   uuid.UUID
 	ProjectName string
 	EntryID     uuid.UUID
+	EntryNumber int64
 	At          moment.Moment
 	Service     int64
 	Token       string
@@ -4433,6 +4444,7 @@ func (q *Queries) PushesAfter(ctx context.Context, arg PushesAfterParams) ([]Pus
 			&i.ProjectID,
 			&i.ProjectName,
 			&i.EntryID,
+			&i.EntryNumber,
 			&i.At,
 			&i.Service,
 			&i.Token,

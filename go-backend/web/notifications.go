@@ -32,7 +32,7 @@ type noticesShown struct {
 // shown is the notifications whose words or project hold the search, as the app's ListSearch keeps them.
 func (s noticesShown) shown(p page) []notifications.View {
 	return slices.DeleteFunc(slices.Clone(s.all), func(notice notifications.View) bool {
-		return !searchHolds(s.text, p.words.Of("notifications."+notice.Kind.Name()), notice.ProjectName)
+		return !searchHolds(s.text, notice.Kind.TextIn(p.words, notice.EntryNumber), notice.ProjectName)
 	})
 }
 

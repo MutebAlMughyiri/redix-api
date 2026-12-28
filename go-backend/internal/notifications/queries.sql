@@ -15,9 +15,11 @@ WHERE CAST(sqlc.arg(for_outsiders) AS BOOLEAN)
 -- project, Kind.IsForOutsiders: a rejected request to join, whose project's name Kind.ProjectNameOf leaves out (redix-api #202 G6), and a
 -- project registered, told to the admins (UC-066).
 SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
-    COALESCE(notification_entries.entry_id, '') AS entry_id, notifications.at, notifications.is_read
+    COALESCE(notification_entries.entry_id, '') AS entry_id, CAST(COALESCE(entries.number, 0) AS INTEGER) AS entry_number, notifications.at,
+    notifications.is_read
 FROM notifications JOIN projects ON projects.id = notifications.project_id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
+    LEFT JOIN entries ON entries.id = notification_entries.entry_id
 WHERE notifications.user_id = sqlc.arg(user_id)
     AND (notifications.kind IN (SELECT value FROM json_each(sqlc.arg(outsiders)))
         OR EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = sqlc.arg(user_id) AND project_permissions.project_id = notifications.project_id))
@@ -47,8 +49,11 @@ ORDER BY notifications.id;
 -- The notifications told after the one named, up to the other, oldest first, with what their person's email needs: the address, whether a code or Google ever
 -- reached it, the language they last signed in with, and their choice for the kind, 2 where they never chose (redix-api #124 D7, R10).
 SELECT notifications.id AS notification_id, notifications.kind, projects.name AS project_name, users.email, users.language, users.email_is_proven,
-    CAST(COALESCE((SELECT email_choices.by_email FROM email_choices WHERE email_choices.user_id = users.id AND email_choices.kind = notifications.kind), 2) AS INTEGER) AS chosen
+    CAST(COALESCE((SELECT email_choices.by_email FROM email_choices WHERE email_choices.user_id = users.id AND email_choices.kind = notifications.kind), 2) AS INTEGER) AS chosen,
+    CAST(COALESCE(entries.number, 0) AS INTEGER) AS entry_number
 FROM notifications JOIN users ON users.id = notifications.user_id JOIN projects ON projects.id = notifications.project_id
+    LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
+    LEFT JOIN entries ON entries.id = notification_entries.entry_id
 WHERE notifications.id > sqlc.arg(after) AND notifications.id <= sqlc.arg(up_to) AND users.email <> ''
 ORDER BY notifications.id;
 
@@ -57,12 +62,13 @@ ORDER BY notifications.id;
 -- revoked and its session not expired (redix-api #53 R11): the bell row as GET /notifications answers it, and the phone's service, token and
 -- language (D5, D6).
 SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
-    COALESCE(notification_entries.entry_id, '') AS entry_id, notifications.at,
+    COALESCE(notification_entries.entry_id, '') AS entry_id, CAST(COALESCE(entries.number, 0) AS INTEGER) AS entry_number, notifications.at,
     push_tokens.service, push_tokens.token, push_tokens.language
 FROM notifications JOIN projects ON projects.id = notifications.project_id
     JOIN devices ON devices.user_id = notifications.user_id AND devices.is_revoked = 0 AND devices.refresh_expires_at > sqlc.arg(now)
     JOIN push_tokens ON push_tokens.device_id = devices.id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
+    LEFT JOIN entries ON entries.id = notification_entries.entry_id
 WHERE notifications.id > sqlc.arg(after) AND notifications.id <= sqlc.arg(up_to)
 ORDER BY notifications.id;
 

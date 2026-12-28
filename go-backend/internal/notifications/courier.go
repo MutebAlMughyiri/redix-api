@@ -155,7 +155,7 @@ func (c *Courier) mail(ctx context.Context, rows []store.EmailsAfterRow, wordsIn
 		}
 		words, err := wordsIn(row.Language)
 		if err == nil {
-			variables := map[string]string{"TITLE": titleOf(kind, row.ProjectName, words), "TEXT": words[kind.EmailWord()], "LINK": c.linkOf(row.NotificationID)}
+			variables := map[string]string{"TITLE": titleOf(kind, row.ProjectName, words), "TEXT": kind.EmailTextIn(words, row.EntryNumber), "LINK": c.linkOf(row.NotificationID)}
 			if kind.IsWelcome() {
 				maps.Copy(variables, c.welcomeLinks())
 				err = c.Sender.Deliver(ctx, row.Email, c.Mails.Welcome.Template(row.Language), variables, email.StoreBadges(row.Language)...)
@@ -225,12 +225,13 @@ func (c *Courier) push(ctx context.Context, rows []store.PushesAfterRow, wordsIn
 			continue
 		}
 		projectName := kind.ProjectNameOf(row.ProjectName)
-		data, err := encode.JSON(View{ID: row.ID, Kind: kind, ProjectID: row.ProjectID, ProjectName: projectName, EntryID: row.EntryID, At: row.At})
+		data, err := encode.JSON(View{ID: row.ID, Kind: kind, ProjectID: row.ProjectID, ProjectName: projectName, EntryID: row.EntryID, EntryNumber: row.EntryNumber,
+			At: row.At})
 		if err != nil {
 			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)
 			continue
 		}
-		gone, err := c.Pushers[row.Service].Send(ctx, row.Token, push.Message{Title: titleOf(kind, row.ProjectName, words), Text: words["notifications."+kind.Name()],
+		gone, err := c.Pushers[row.Service].Send(ctx, row.Token, push.Message{Title: titleOf(kind, row.ProjectName, words), Text: kind.TextIn(words, row.EntryNumber),
 			Row: string(data)})
 		if err != nil {
 			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)

@@ -35,7 +35,7 @@ templ noticesList(p page, shown noticesShown) {
 							hx-target="[id='web.content']"
 						>
 							<td id={ "notifications.cell." + notice.ID.String() }>
-								<span id={ "notifications.row." + notice.ID.String() + ".title" }>{ p.words.Of("notifications." + notice.Kind.Name()) }</span>
+								<span id={ "notifications.row." + notice.ID.String() + ".title" }>{ notice.Kind.TextIn(p.words, notice.EntryNumber) }</span>
 								<small id={ "notifications.row." + notice.ID.String() + ".subtitle" } class="hint">{ shown.lineOf(notice) }</small>
 							</td>
 						</tr>
