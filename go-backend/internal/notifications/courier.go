@@ -155,7 +155,7 @@ func (c *Courier) mail(ctx context.Context, rows []store.EmailsAfterRow, wordsIn
 		}
 		words, err := wordsIn(row.Language)
 		if err == nil {
-			variables := map[string]string{"TITLE": titleOf(kind, row.ProjectName, words), "TEXT": words["notifications."+kind.Name()], "LINK": c.linkOf(row.NotificationID)}
+			variables := map[string]string{"TITLE": titleOf(kind, row.ProjectName, words), "TEXT": words[kind.EmailWord()], "LINK": c.linkOf(row.NotificationID)}
 			if kind.IsWelcome() {
 				maps.Copy(variables, c.welcomeLinks())
 				err = c.Sender.Deliver(ctx, row.Email, c.Mails.Welcome.Template(row.Language), variables, email.StoreBadges(row.Language)...)

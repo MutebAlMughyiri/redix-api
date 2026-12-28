@@ -184,6 +184,15 @@ func (k Kind) TelegramWord() string { return "notifications." + k.Name() + "Tele
 // IsWelcome says whether k is the welcome, emailed by its own template with the server's links and the stores' badges (redix-api #219 R10, R12).
 func (k Kind) IsWelcome() bool { return k == AddedToProject }
 
+// EmailWord is the key of k's email text: the welcome's own, notifications.addedToProjectEmail, which tells a newcomer how to sign in and stays
+// out of the bell and the phone, where the welcome says only that they were added (the owner, 28 Dec 2026); any other kind's is the bell's.
+func (k Kind) EmailWord() string {
+	if k.IsWelcome() {
+		return "notifications." + k.Name() + "Email"
+	}
+	return "notifications." + k.Name()
+}
+
 // MailsUnproven says whether k is emailed to an address no code or Google ever reached: the welcome alone, which comes before the person's first
 // sign-in (redix-api #124 R10).
 func (k Kind) MailsUnproven() bool { return k == AddedToProject }
