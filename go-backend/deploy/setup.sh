@@ -61,19 +61,29 @@ packages() { apt-get -o DPkg::Lock::Timeout=600 "$@"; }
 # program answers where instance $1's own copy of the server program lies.
 program() { printf '/usr/local/lib/redix/%s/redix-server' "$1"; }
 
+# above answers whether version $2 is higher than version $1, as sort -V orders them.
+above() { [[ $1 != "$2" && $(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1) == "$2" ]]; }
+
 say "1. This is a fresh or known Ubuntu 24.04, run as root, with the server program; each instance's settings, from its own database"
 [[ $EUID -eq 0 ]] || stop "run it as root"
 . /etc/os-release
 [[ $ID == ubuntu && $VERSION_ID == 24.04 ]] || stop "it is made for Ubuntu 24.04, this is $PRETTY_NAME"
 [[ -s $here/redix-server ]] || stop "copy bin/redix-server next to deploy/ (built on the PC, README.md \"Deploying\")"
+version=$("$here/redix-server" version) || stop "the program beside deploy/ answers no version: build it again from go-backend (README.md \"Deploying\")"
 grep -qE '^(ssh-ed25519|ssh-rsa|ecdsa-)' /root/.ssh/authorized_keys 2>/dev/null \
   || stop "no key in /root/.ssh/authorized_keys: turning passwords off would lock everyone out"
 id redix >/dev/null 2>&1 || useradd --system --home-dir /var/lib/redix --no-create-home --shell /usr/sbin/nologin redix
 install -d -m 700 /etc/redix
 install -d -m 750 -o redix -g redix /var/lib/redix /var/lib/redix/certificates
+# A changed program goes to an instance only with a version above the one that instance runs, kept beside its program, so the same version
+# can still go on from dev to qa (the owner, 28 Dec 2026: never deploy the web without raising its version first).
 for instance in "${updated[@]}"; do
   [[ " ${instances[*]} " == *" $instance "* ]] || stop "there is no instance $instance, only ${instances[*]}"
+  runs=$(cat "$(program "$instance").version" 2>/dev/null || true)
+  cmp -s "$here/redix-server" "$(program "$instance")" || [[ -z $runs ]] || above "$runs" "$version" \
+    || stop "$instance runs version $runs and this program is $version: raise Version in go-backend/web/web.go first, its right number for a fix (1.1.0 to 1.1.1), its middle one for a feature (1.1.1 to 1.2.0)"
   installs "$here/redix-server" "$(program "$instance")" 755 && restarts[$instance]=true
+  printf '%s\n' "$version" > "$(program "$instance").version"
 done
 # Every setting is a row of the instance's own database (redix-api #186 R1), read here through the server program, as its redix user, into
 # a folder root alone reads (R9). systemd hands an instance only which it is and where its database lies (R5).

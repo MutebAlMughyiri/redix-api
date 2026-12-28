@@ -37,6 +37,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/push"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/server"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	site "github.com/MutebAlMughyiri/redix-api/go-backend/web"
 	"golang.org/x/crypto/acme/autocert"
 )
 
@@ -53,8 +54,13 @@ func main() {
 
 // run serves the API until ctx ends, as systemd's stop ends it, or does what args name and stops (command). It opens the database first,
 // where the variables place it (redix-api #186 R5), reads its settings from the variables and the database, and keeps in the database what a
-// variable gave (R6).
+// variable gave (R6). version alone opens nothing: it prints the web's Version (web/web.go), which deploy/setup.sh compares with the one an instance runs before
+// it installs a changed program (the owner, 28 Dec 2026).
 func run(ctx context.Context, logger *slog.Logger, args []string) error {
+	if len(args) == 1 && args[0] == "version" {
+		_, err := fmt.Println(site.Version)
+		return err
+	}
 	databasePath := environment.DatabasePathOf(os.LookupEnv)
 	database, err := db.Open(ctx, databasePath)
 	if err != nil {
@@ -153,7 +159,7 @@ func command(ctx context.Context, logger *slog.Logger, database db.DB, databaseP
 		}
 		return config.Save(ctx, database, environment.Kept(string(text), os.LookupEnv))
 	}
-	return fmt.Errorf("the server takes migrate, settings export or settings import, not %q", args)
+	return fmt.Errorf("the server takes version, migrate, settings export or settings import, not %q", args)
 }
 
 // serve answers until ctx ends: the API on the first of Urls and, when Web__Urls names one, the web's pages on its first (redix-api #161 S14).

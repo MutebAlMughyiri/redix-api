@@ -86,6 +86,11 @@ or libc, takes effect at the next 00:00 UTC, 03:00 in Riyadh, when unattended-up
 15 Dec 2026). There is no backup (the owner, 15 Dec 2026, closing #157): a lost server is a new one, each project imported from its
 Excel report or JSON file; each instance's data stays on the server, copied by hand (below).
 
+A changed program goes to an instance only with a version above the one that instance runs (the owner, 28 Dec 2026): `redix-server version`
+prints the web's `Version` (`web/web.go`), setup.sh keeps it beside the instance's program, `/usr/local/lib/redix/<instance>/redix-server.version`,
+and stops, saying which number to raise, when the next changed program is not higher. The comparison is with that instance's own version,
+so the same version can still go on from dev to qa; the same program sent again is never stopped.
+
 The server runs three instances of the API, each a `redix@` service with its own name, port and folder, and its settings in its own
 database (R25, #186). Its start file in `/etc/redix` holds two lines, which instance it is and where its database lies:
 
