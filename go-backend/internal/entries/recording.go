@@ -62,10 +62,11 @@ func Change(c changes.Change, caller access.Caller, entryID uuid.UUID, typed Req
 		return nil, err
 	}
 	if typed.LastChange < lastChange {
-		if code == "" {
-			status, code = http.StatusConflict, "entryChangedSince"
+		refusal := changes.Refuse(http.StatusConflict, "entryChangedSince")
+		if code != "" {
+			refusal = changes.Refuse(status, code)
 		}
-		return heldAlready(c, typed, existing, changes.Refuse(status, code))
+		return heldAlready(c, typed, existing, refusal)
 	}
 	if code != "" {
 		return nil, changes.Refuse(status, code)
