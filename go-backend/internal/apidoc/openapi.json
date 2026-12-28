@@ -1017,14 +1017,6 @@
       },
       "entries.OfferedItem": {
         "properties": {
-          "builtIn": {
-            "enum": [
-              "none",
-              "capital",
-              "distributions"
-            ],
-            "type": "string"
-          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -1048,7 +1040,6 @@
           }
         },
         "required": [
-          "builtIn",
           "id",
           "name",
           "side",
