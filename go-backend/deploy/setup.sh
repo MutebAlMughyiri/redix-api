@@ -69,6 +69,8 @@ say "1. This is a fresh or known Ubuntu 24.04, run as root, with the server prog
 . /etc/os-release
 [[ $ID == ubuntu && $VERSION_ID == 24.04 ]] || stop "it is made for Ubuntu 24.04, this is $PRETTY_NAME"
 [[ -s $here/redix-server ]] || stop "copy bin/redix-server next to deploy/ (built on the PC, README.md \"Deploying\")"
+# scp keeps no mode from the PC: the program is made runnable here, so it can say its version before it is installed.
+chmod 755 "$here/redix-server"
 version=$("$here/redix-server" version) || stop "the program beside deploy/ answers no version: build it again from go-backend (README.md \"Deploying\")"
 grep -qE '^(ssh-ed25519|ssh-rsa|ecdsa-)' /root/.ssh/authorized_keys 2>/dev/null \
   || stop "no key in /root/.ssh/authorized_keys: turning passwords off would lock everyone out"
