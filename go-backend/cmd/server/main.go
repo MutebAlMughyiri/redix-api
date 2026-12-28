@@ -28,6 +28,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/email"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/incidents"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/metrics"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
@@ -132,7 +133,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	recorded := func(door http.Handler) http.Handler {
 		return problem.Traced(incidents.Recorded(door, logger, now))
 	}
-	return serve(ctx, logger, settings, requestSize, recorded(doors.API), recorded(doors.Pages))
+	return serve(ctx, logger, settings, requestSize, recorded(doors.API), recorded(doors.Pages), metrics.Page(settings.DatabasePath, database.Stats))
 }
 
 // command does what args name, on the database at databasePath, which opening it brought up to date, and stops (redix-api #186 D4):
@@ -168,8 +169,9 @@ func command(ctx context.Context, logger *slog.Logger, database db.DB, databaseP
 // HTTP on port 80, which one process alone can hold: the instance whose Urls name a second, HTTP address, production, proves its own name there
 // and those of Certificates__Proves, and sends every other request to HTTPS; qa and dev name none, and their tokens reach port 80 through the
 // certificates folder the three share (D-R25). Without a domain, as Dev and QA run on a PC, plain HTTP. No request's body passes requestSize bytes (R17, config.RequestSize), and every answer
-// carries the headers web.Guarded sets.
-func serve(ctx context.Context, logger *slog.Logger, settings environment.Settings, requestSize int64, api, pages http.Handler) error {
+// carries the headers web.Guarded sets. Beside them, on the server itself alone, the profiler and the metrics page answer while their settings
+// name an address.
+func serve(ctx context.Context, logger *slog.Logger, settings environment.Settings, requestSize int64, api, pages, figures http.Handler) error {
 	addresses, err := listenAddresses(settings.Urls)
 	if err != nil {
 		return err
@@ -184,17 +186,15 @@ func serve(ctx context.Context, logger *slog.Logger, settings environment.Settin
 		servers = append(servers, newServer(pagesAt[0], web.Guarded(http.MaxBytesHandler(pages, requestSize), https)))
 	}
 	logger.Info("the API is listening", "address", servers[0].Addr, "web", settings.WebUrls, "domain", settings.Domain, "environment", settings.Environment,
-		"database", settings.DatabasePath, "profiler", settings.ProfilingAddress)
+		"database", settings.DatabasePath, "profiler", settings.ProfilingAddress, "metrics", settings.MetricsAddress)
 	if settings.ProfilingAddress != "" {
 		// Every wait of 10 µs or more is kept in the block profile, a shorter one by chance in proportion, so it shows how long requests
 		// waited for a connection of the database's pools and where: database/sql's (*DB).conn (the owner, 27 Dec 2026).
 		runtime.SetBlockProfileRate(int(10 * time.Microsecond))
-		profiler := newServer(settings.ProfilingAddress, profiling())
-		go func() {
-			if err := until(ctx, profiler, profiler.ListenAndServe); err != nil {
-				logger.Error("the profiler stopped", "address", profiler.Addr, "error", err)
-			}
-		}()
+		go aside(ctx, logger, "the profiler stopped", newServer(settings.ProfilingAddress, profiling()))
+	}
+	if settings.MetricsAddress != "" {
+		go aside(ctx, logger, "the metrics page stopped", newServer(settings.MetricsAddress, figures))
 	}
 	if !https {
 		return serveAll(ctx, servers, (*http.Server).ListenAndServe)
@@ -236,6 +236,14 @@ func profiling() http.Handler {
 	pages.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
 	pages.HandleFunc("/debug/pprof/trace", pprof.Trace)
 	return pages
+}
+
+// aside runs server in plain HTTP until ctx ends, as the profiler and the metrics page answer on the server itself, and logs stopped with
+// the error that ended it otherwise.
+func aside(ctx context.Context, logger *slog.Logger, stopped string, server *http.Server) {
+	if err := until(ctx, server, server.ListenAndServe); err != nil {
+		logger.Error(stopped, "address", server.Addr, "error", err)
+	}
 }
 
 // newServer serves handler at address: a request's headers arrive within 10 seconds, the whole request within 5 minutes and its answer within 5

@@ -88,6 +88,10 @@ type Settings struct {
 	// ProfilingAddress is where Go's profiler answers, a port on the server itself such as 127.0.0.1:6060, reached by an ssh tunnel and never through
 	// the firewall; "" while it is off, as every instance starts (Profiling__Address, the owner 27 Dec 2026).
 	ProfilingAddress string
+	// MetricsAddress is where the metrics page answers, a port on the server itself such as 127.0.0.1:9470, which VictoriaMetrics reads every 30
+	// seconds and the firewall never opens; "" while it is off, as on the PC; setup.sh sets each instance's (Metrics__Address, redix-api #151,
+	// the owner 28 Dec 2026).
+	MetricsAddress string
 	// Documented says whether the API serves its OpenAPI document and Swagger UI: in Dev and QA, never in Prod or an environment no settings
 	// name, since the document lists every route to anyone who asks (redix-api #142 R4).
 	Documented bool
@@ -140,7 +144,11 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 	if err != nil {
 		return Settings{}, err
 	}
-	profilingAddress, err := profilingAddressOf(getter(lookup, environment, nil, given))
+	profilingAddress, err := loopbackAddressOf(getter(lookup, environment, nil, given), "Profiling__Address", "127.0.0.1:6060")
+	if err != nil {
+		return Settings{}, err
+	}
+	metricsAddress, err := loopbackAddressOf(get, "Metrics__Address", "127.0.0.1:9470")
 	if err != nil {
 		return Settings{}, err
 	}
@@ -185,6 +193,7 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		Stores:                 stores,
 		MonitoringURL:          monitoringURL,
 		ProfilingAddress:       profilingAddress,
+		MetricsAddress:         metricsAddress,
 		Given:                  given,
 	}, nil
 }
@@ -250,16 +259,16 @@ func linksOf(get func(key, fallback string) string) (Stores, string, error) {
 	return stores, monitoring, nil
 }
 
-// profilingAddressOf is where the profiler listens, read by get from the variables alone, never a database's row, "" while it is off: anything
-// but empty or a port on a loopback address, 127.0.0.1:6060, stops the server, naming its variable, so the profiler never answers past the server.
-func profilingAddressOf(get func(key, fallback string) string) (string, error) {
-	address := get("Profiling__Address", "")
+// loopbackAddressOf is where key's page listens, the profiler's or the metrics page's, read by get, "" while it is off: anything but empty or
+// a port on a loopback address, such as example, stops the server, naming its variable, so the page never answers past the server.
+func loopbackAddressOf(get func(key, fallback string) string, key, example string) (string, error) {
+	address := get(key, "")
 	if address == "" {
 		return "", nil
 	}
 	host, _, err := net.SplitHostPort(address)
 	if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
-		return "", fmt.Errorf("REDIX_Profiling__Address: empty, or a port on the server itself, as 127.0.0.1:6060: %q", address)
+		return "", fmt.Errorf("REDIX_%s: empty, or a port on the server itself, as %s: %q", key, example, address)
 	}
 	return address, nil
 }

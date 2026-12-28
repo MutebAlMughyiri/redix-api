@@ -1,5 +1,6 @@
 # How blackbox_exporter asks a door (redix-api #151 G4), each by its name over HTTPS, as the app and the browser do, so the certificate is
-# read too: an API's /health answers Healthy only when its database answers; a web door answers its sign-in.
+# read too: an API's /health answers Healthy only when its database answers; a web door answers its sign-in, asked with HEAD, which no
+# browser sends for a page, so the dashboard leaves the checks out of the requests it counts (the owner, 28 Dec 2026).
 modules:
   health:
     prober: http
@@ -11,4 +12,5 @@ modules:
     prober: http
     timeout: 10s
     http:
+      method: HEAD
       preferred_ip_protocol: ip4
