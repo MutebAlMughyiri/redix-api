@@ -8633,7 +8633,7 @@
                 }
               }
             },
-            "description": "Refused: appTooOld, entryApproved, entryWaitingForDecision, invoiceAlreadyAttached."
+            "description": "Refused: appTooOld, entryApproved, entryChangedSince, entryWaitingForDecision, invoiceAlreadyAttached."
           },
           "default": {
             "content": {
