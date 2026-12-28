@@ -24,12 +24,13 @@ GROUP BY entry_tables.table_id;
 -- than by reading every entry (findings row 547).
 SELECT * FROM entries WHERE project_id = sqlc.arg(project_id) AND status = sqlc.arg(approved) ORDER BY entry_date, number;
 
--- name: ApprovedPurchasesBetween :many
--- A project's approved purchases dated from first to last, oldest first by their date then their number: what the VAT statement lists (UC-056),
--- read in the database rather than by reading every entry (findings row 547).
+-- name: ApprovedExpensesBetween :many
+-- A project's approved expenses, purchases and contractor payments, dated from first to last, both days included, oldest first by their date
+-- then their number: what the VAT statement lists (UC-056, redix-app #113), read in the database rather than by reading every entry (findings
+-- row 547).
 SELECT * FROM entries
-WHERE project_id = sqlc.arg(project_id) AND status = sqlc.arg(approved) AND kind = sqlc.arg(purchase) AND entry_date >= sqlc.arg(first)
-    AND entry_date <= sqlc.arg(last)
+WHERE project_id = sqlc.arg(project_id) AND status = sqlc.arg(approved) AND kind IN (sqlc.arg(purchase), sqlc.arg(contractor_payment))
+    AND entry_date >= sqlc.arg(first) AND entry_date <= sqlc.arg(last)
 ORDER BY entry_date, number;
 
 -- name: PendingEntriesOf :many
@@ -64,9 +65,10 @@ CROSS JOIN entry_payment_methods ON entry_payment_methods.entry_id = named.value
 SELECT entry_suppliers.* FROM json_each(sqlc.arg(entries)) AS named CROSS JOIN entry_suppliers ON entry_suppliers.entry_id = named.value;
 
 -- name: EntryFilesOf :many
--- The files of the entries named, a JSON list of the project's own ids, the oldest first, each with its name and type (#87).
+-- The files of the entries named, a JSON list of the project's own ids, the oldest first, each with its name and type (#87) and where it is kept,
+-- which the VAT statement's files read (redix-app #113).
 SELECT entry_attachments.entry_id, entry_attachments.attachment_id, entry_attachments.role, attachments.file_name, attachments.content_type,
-    attachments.uploaded_at, attachments.sha256
+    attachments.uploaded_at, attachments.sha256, attachments.storage_path
 FROM json_each(sqlc.arg(entries)) AS named CROSS JOIN entry_attachments ON entry_attachments.entry_id = named.value
 JOIN attachments ON attachments.id = entry_attachments.attachment_id ORDER BY attachments.uploaded_at, attachments.id;
 

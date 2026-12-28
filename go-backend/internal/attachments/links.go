@@ -43,13 +43,18 @@ func NewLinks(signingKey []byte, clock clock.Clock) Links {
 func (l Links) OfEntries(ctx context.Context, q *store.Queries, entryIDs []uuid.UUID, r *http.Request) (map[uuid.UUID]string, error) {
 	files, err := q.EntryFilesOf(ctx, db.IDList(entryIDs))
 	links := map[uuid.UUID]string{}
-	expiresAt := strconv.FormatInt(l.clock.Now().Add(lifetime).Unix(), 10)
 	for _, file := range files {
 		if _, made := links[file.EntryID]; !made {
-			links[file.EntryID] = schemeOf(r) + "://" + r.Host + "/files/" + l.sign(file.AttachmentID.String()+"|"+expiresAt)
+			links[file.EntryID] = l.Of(file.AttachmentID, r)
 		}
 	}
 	return links, err
+}
+
+// Of is the link to the file attachmentID, on the address r reached the API at, expiring a week from now.
+func (l Links) Of(attachmentID uuid.UUID, r *http.Request) string {
+	expiresAt := strconv.FormatInt(l.clock.Now().Add(lifetime).Unix(), 10)
+	return schemeOf(r) + "://" + r.Host + "/files/" + l.sign(attachmentID.String()+"|"+expiresAt)
 }
 
 // AttachmentOf is the file link opens; uuid.Nil for one expired, changed or never made.

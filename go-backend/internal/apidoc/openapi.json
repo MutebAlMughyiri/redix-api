@@ -2853,6 +2853,74 @@
         ],
         "type": "object"
       },
+      "reports.vatExpense": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "party": {
+            "type": "string"
+          },
+          "total": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "vatNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "description",
+          "files",
+          "number",
+          "party",
+          "total",
+          "vatNumber"
+        ],
+        "type": "object"
+      },
+      "reports.vatStatementView": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "entryMissingAFile": {
+            "type": "integer"
+          },
+          "expenses": {
+            "items": {
+              "$ref": "#/components/schemas/reports.vatExpense"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "withoutFiles": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "entryMissingAFile",
+          "expenses",
+          "total",
+          "withoutFiles"
+        ],
+        "type": "object"
+      },
       "structure.Choice": {
         "properties": {
           "id": {
@@ -13813,6 +13881,72 @@
         ]
       }
     },
+    "/projects/{projectId}/vat-statement": {
+      "get": {
+        "description": "Reads the VAT statement for the days from and to name: its approved expenses, how many, their total and how many have no file.\n\nAccess: needs the SeeVat permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/reports.vatStatementView"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidPeriod."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Reads the VAT statement for the days from and to name: its approved expenses, how many, their total and how many have no file.",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
     "/projects/{projectId}/vat-statement/xlsx": {
       "get": {
         "description": "Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.\n\nAccess: needs the SeeVat permission; its rule also checks DownloadVatStatement.",
@@ -13867,6 +14001,75 @@
           }
         },
         "summary": "Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/projects/{projectId}/vat-statement/zip": {
+      "get": {
+        "description": "Downloads every file of the VAT statement's expenses for the days from and to name, as one ZIP.\n\nAccess: needs the SeeVat permission; its rule also checks DownloadVatStatement.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidPeriod."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: attachmentMissing."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Downloads every file of the VAT statement's expenses for the days from and to name, as one ZIP.",
         "tags": [
           "reports"
         ]

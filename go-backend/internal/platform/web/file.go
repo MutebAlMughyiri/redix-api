@@ -29,14 +29,23 @@ func Served(contentType string, content []byte) http.HandlerFunc {
 	}
 }
 
-// sendFile answers content of contentType named name, to keep or to show as disposition says. A project's file is never kept by the browser's
-// cache, so nothing of it stays there after signing out (findings row 698).
+// Keep begins an answer of contentType named name for the browser to keep, as SendFile does, its content written after it: a file streamed as
+// it is read, as the VAT statement's ZIP (redix-app #113).
+func Keep(w http.ResponseWriter, contentType, name string) { begin(w, "attachment", contentType, name) }
+
+// sendFile answers content of contentType named name, to keep or to show as disposition says.
 func sendFile(w http.ResponseWriter, disposition, contentType, name string, content []byte) {
+	begin(w, disposition, contentType, name)
+	_, _ = w.Write(content)
+}
+
+// begin answers 200 with the headers of a file of contentType named name, to keep or to show as disposition says. A project's file is never kept
+// by the browser's cache, so nothing of it stays there after signing out (findings row 698).
+func begin(w http.ResponseWriter, disposition, contentType, name string) {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Disposition", disposition+"; filename="+asciiName(name)+"; filename*=UTF-8''"+url.PathEscape(name))
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(content)
 }
 
 // asciiName is a file's name as the plain filename of a Content-Disposition carries it: what is not ASCII as underscores.

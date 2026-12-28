@@ -138,8 +138,8 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.approvedEntriesOfStmt, err = db.PrepareContext(ctx, approvedEntriesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ApprovedEntriesOf: %w", err)
 	}
-	if q.approvedPurchasesBetweenStmt, err = db.PrepareContext(ctx, approvedPurchasesBetween); err != nil {
-		return nil, fmt.Errorf("error preparing query ApprovedPurchasesBetween: %w", err)
+	if q.approvedExpensesBetweenStmt, err = db.PrepareContext(ctx, approvedExpensesBetween); err != nil {
+		return nil, fmt.Errorf("error preparing query ApprovedExpensesBetween: %w", err)
 	}
 	if q.approvedTotalsByKindStmt, err = db.PrepareContext(ctx, approvedTotalsByKind); err != nil {
 		return nil, fmt.Errorf("error preparing query ApprovedTotalsByKind: %w", err)
@@ -990,9 +990,9 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing approvedEntriesOfStmt: %w", cerr)
 		}
 	}
-	if q.approvedPurchasesBetweenStmt != nil {
-		if cerr := q.approvedPurchasesBetweenStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing approvedPurchasesBetweenStmt: %w", cerr)
+	if q.approvedExpensesBetweenStmt != nil {
+		if cerr := q.approvedExpensesBetweenStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing approvedExpensesBetweenStmt: %w", cerr)
 		}
 	}
 	if q.approvedTotalsByKindStmt != nil {
@@ -2162,7 +2162,7 @@ type Queries struct {
 	allUnitsStmt                        *sql.Stmt
 	approvedEntriesByTableStmt          *sql.Stmt
 	approvedEntriesOfStmt               *sql.Stmt
-	approvedPurchasesBetweenStmt        *sql.Stmt
+	approvedExpensesBetweenStmt         *sql.Stmt
 	approvedTotalsByKindStmt            *sql.Stmt
 	arabicWordStmt                      *sql.Stmt
 	attachmentOfStmt                    *sql.Stmt
@@ -2425,7 +2425,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		allUnitsStmt:                        q.allUnitsStmt,
 		approvedEntriesByTableStmt:          q.approvedEntriesByTableStmt,
 		approvedEntriesOfStmt:               q.approvedEntriesOfStmt,
-		approvedPurchasesBetweenStmt:        q.approvedPurchasesBetweenStmt,
+		approvedExpensesBetweenStmt:         q.approvedExpensesBetweenStmt,
 		approvedTotalsByKindStmt:            q.approvedTotalsByKindStmt,
 		arabicWordStmt:                      q.arabicWordStmt,
 		attachmentOfStmt:                    q.attachmentOfStmt,
