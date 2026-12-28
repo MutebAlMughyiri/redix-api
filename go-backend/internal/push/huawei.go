@@ -23,6 +23,13 @@ const (
 	huaweiTokenGone = "80300007"
 )
 
+// Every push is a work notice its person acts on, so Push Kit is told it is important and of the work scenario, for its banner (UC-036 R9,
+// the owner, 28 Dec 2026): without a category its app is approved for, Push Kit files a message as news and marketing, low priority with no banner.
+const (
+	huaweiImportance = "NORMAL"
+	huaweiCategory   = "WORK"
+)
+
 // huaweiMessage is the body of messages:send: shown as a notification that opens the app, or handed to the app when it is open (redix-app #52 R13),
 // carrying the bell row as its data.
 type huaweiMessage struct {
@@ -30,11 +37,13 @@ type huaweiMessage struct {
 		Token   []string `json:"token"`
 		Data    string   `json:"data"`
 		Android struct {
+			Category     string `json:"category"`
 			Notification struct {
 				Title          string         `json:"title"`
 				Body           string         `json:"body"`
 				ClickAction    map[string]int `json:"click_action"`
 				ForegroundShow bool           `json:"foreground_show"`
+				Importance     string         `json:"importance"`
 			} `json:"notification"`
 		} `json:"android"`
 	} `json:"message"`
@@ -62,6 +71,8 @@ func (h *huawei) Send(ctx context.Context, token string, message Message) (bool,
 	body.Message.Android.Notification.Title = message.Title
 	body.Message.Android.Notification.Body = message.Text
 	body.Message.Android.Notification.ClickAction = map[string]int{"type": 3}
+	body.Message.Android.Notification.Importance = huaweiImportance
+	body.Message.Android.Category = huaweiCategory
 	sent, err := json.Marshal(body)
 	if err != nil {
 		return false, err
