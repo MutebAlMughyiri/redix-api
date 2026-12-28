@@ -126,5 +126,7 @@ func reportWordsOf(ctx context.Context, read *store.Queries) (reportWords, error
 	revenue, revenueErr := read.ArabicWord(ctx, "reports.pendingRevenue")
 	partners, partnersErr := read.ArabicWord(ctx, "reports.pendingPartnersEquity")
 	remaining, remainingErr := read.ArabicWord(ctx, "contracts.remaining")
-	return reportWords{expenses: expenses, revenue: revenue, partners: partners, remaining: remaining}, errors.Join(err, revenueErr, partnersErr, remainingErr)
+	cost, costErr := read.ArabicWord(ctx, "summary.netCost")
+	return reportWords{expenses: expenses, revenue: revenue, partners: partners, remaining: remaining, cost: cost},
+		errors.Join(err, revenueErr, partnersErr, remainingErr, costErr)
 }

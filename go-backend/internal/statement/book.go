@@ -304,7 +304,6 @@ type Cell struct {
 	Formula     string
 	look        look
 	link        string
-	external    bool
 }
 
 // Address is the cell's A1 address.
@@ -371,15 +370,9 @@ func (c *Cell) Align(horizontal string) *Cell {
 	return c
 }
 
-// LinkTo makes the cell open the sheet sheetName: a link to a place in the workbook, never an address (redix-api #129).
-func (c *Cell) LinkTo(sheetName string) *Cell {
-	c.link, c.external = Reference(sheetName, "A1"), false
-	return c
-}
-
 // Opens makes the cell open link, an address outside the workbook, such as a file's signed link.
 func (c *Cell) Opens(link string) *Cell {
-	c.link, c.external = link, true
+	c.link = link
 	return c
 }
 
@@ -430,13 +423,9 @@ func (c *Cell) writeTo(file *excelize.File, sheet string, styles map[look]int, p
 		return err
 	}
 	if c.link != "" {
-		kind := "Location"
-		if c.external {
-			kind = "External"
-		}
-		// The link carries the cell's own words, which Google Sheets shows in place of the link's address (#gid=...) when the link has none.
+		// The link carries the cell's own words, which Google Sheets shows in place of the link's address when the link has none.
 		words := fmt.Sprint(c.Value)
-		if err := file.SetCellHyperLink(sheet, address, c.link, kind, excelize.HyperlinkOpts{Display: &words}); err != nil {
+		if err := file.SetCellHyperLink(sheet, address, c.link, "External", excelize.HyperlinkOpts{Display: &words}); err != nil {
 			return err
 		}
 	}
