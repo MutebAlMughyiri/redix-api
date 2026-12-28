@@ -124,7 +124,10 @@ var named = map[string]map[string]string{
 // Read is the settings: of each, an environment's own variable, then the shared one, then the row stored keeps (the instance's database, #186 R1),
 // then what the environment's settings name, then the setting's own default. What a variable gave is in Given, for the server to keep.
 func Read(lookup func(string) (string, bool), stored map[string]string) (Settings, error) {
-	environment := environmentOf(lookup)
+	environment, err := environmentOf(lookup)
+	if err != nil {
+		return Settings{}, err
+	}
 	given := map[string]string{}
 	get := getter(lookup, environment, stored, given)
 	data := dataFolder(lookup)
@@ -152,7 +155,7 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 	if err != nil {
 		return Settings{}, err
 	}
-	databasePath := DatabasePathOf(lookup)
+	databasePath := databasePathIn(lookup, environment)
 	return Settings{
 		Environment:            environment,
 		Urls:                   get("Urls", "http://0.0.0.0:5012"),
@@ -199,9 +202,18 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 }
 
 // DatabasePathOf is where the instance's database lies, from the variables and the environment's settings alone: the server needs it before
-// the database opens, so the database cannot name it (#186 R5).
-func DatabasePathOf(lookup func(string) (string, bool)) string {
-	environment := environmentOf(lookup)
+// the database opens, so the database cannot name it (#186 R5). A start that names no environment has none (environmentOf).
+func DatabasePathOf(lookup func(string) (string, bool)) (string, error) {
+	environment, err := environmentOf(lookup)
+	if err != nil {
+		return "", err
+	}
+	return databasePathIn(lookup, environment), nil
+}
+
+// databasePathIn is where environment's database lies: Database__Path, else Redix{Environment}.db for Dev and QA, redix.db for any other, in
+// the local data folder.
+func databasePathIn(lookup func(string) (string, bool), environment string) string {
 	databaseFile := "redix.db"
 	if _, isNamed := named[environment]; isNamed {
 		databaseFile = "Redix" + environment + ".db"
@@ -209,9 +221,14 @@ func DatabasePathOf(lookup func(string) (string, bool)) string {
 	return getter(lookup, environment, nil, map[string]string{})("Database__Path", filepath.Join(dataFolder(lookup), databaseFile))
 }
 
-// environmentOf is the settings' environment, such as Dev or QA (REDIX_Environment); Prod when none is named, with Prod's settings (findings row 627).
-func environmentOf(lookup func(string) (string, bool)) string {
-	return valueOr(lookup, "REDIX_Environment", "Prod")
+// environmentOf is the settings' environment, Dev, QA or Prod (REDIX_Environment). A start that names none, or names it empty, stops before
+// any database opens, naming the variable: with Prod as the default, the program run by hand on the server opened production's database and
+// migrated it (the owner, 28 Dec 2026, reversing findings row 627 of redix-api #225).
+func environmentOf(lookup func(string) (string, bool)) (string, error) {
+	if environment, _ := lookup("REDIX_Environment"); environment != "" {
+		return environment, nil
+	}
+	return "", errors.New("set the REDIX_Environment environment variable to Dev, QA or Prod: a start that names no environment opens no database")
 }
 
 // dataFolder is where an instance keeps what no setting places elsewhere: Redix in the operating system's local data folder.
@@ -293,9 +310,13 @@ func Lines(stored map[string]string) string {
 
 // Kept is what a settings file's text names, by key, for the instance of lookup's environment, as systemd reads such a file: a line's text
 // after its first =, an environment's own name read as the shared one, every line not a REDIX_ setting skipped, and neither the environment
-// nor what neverKept names kept: what settings import keeps (#186 D4, R9).
-func Kept(text string, lookup func(string) (string, bool)) map[string]string {
-	ownPrefix := environmentOf(lookup) + "_"
+// nor what neverKept names kept: what settings import keeps (#186 D4, R9). A start that names no environment keeps nothing (environmentOf).
+func Kept(text string, lookup func(string) (string, bool)) (map[string]string, error) {
+	environment, err := environmentOf(lookup)
+	if err != nil {
+		return nil, err
+	}
+	ownPrefix := environment + "_"
 	kept := map[string]string{}
 	for line := range strings.SplitSeq(strings.ReplaceAll(text, "\r", ""), "\n") {
 		name, value, isSetting := strings.Cut(line, "=")
@@ -305,7 +326,7 @@ func Kept(text string, lookup func(string) (string, bool)) map[string]string {
 			kept[key] = value
 		}
 	}
-	return kept
+	return kept, nil
 }
 
 func valueOr(lookup func(string) (string, bool), key, fallback string) string {

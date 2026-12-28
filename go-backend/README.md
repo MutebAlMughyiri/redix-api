@@ -28,7 +28,7 @@ keeps the settings file on its standard input.
 
 | Variable | What | Default |
 | --- | --- | --- |
-| `REDIX_Environment` | Which environment's settings: `Dev` takes port 5010 and `RedixDev.db`; `QA` port 5012 and `RedixQA.db`; `Prod`, the published server, HTTPS on its domain on 8443 and 80 (443 is the web front end's) and its data under `/var/lib/redix`, its secrets in its own database, those `deploy/prod.env.example` names; a variable set wins | `Prod` |
+| `REDIX_Environment` | Which environment's settings: `Dev` takes port 5010 and `RedixDev.db`; `QA` port 5012 and `RedixQA.db`; `Prod`, the published server, HTTPS on its domain on 8443 and 80 (443 is the web front end's) and its data under `/var/lib/redix`, its secrets in its own database, those `deploy/prod.env.example` names; a variable set wins | None: a start that names none, or names it empty, stops at once, naming it, before it opens a database (the owner, 28 Dec 2026) |
 | `REDIX_Urls` | Where the API listens: with no domain, plain HTTP on the first; with one, HTTPS on the first and, for production, HTTP on the second, which only proves the names and sends everyone to HTTPS; qa and dev on the server name no second (#145 D-R25) | `http://0.0.0.0:5012`; Prod: `https://:8443;http://:80`, set in its database, where `setup.sh` reads the firewall's ports too |
 | `REDIX_Domain` | The name the API answers HTTPS on, with the certificate Let's Encrypt gives it; empty for plain HTTP (#145) | |
 | `REDIX_Certificates__Folder` | Where the domain's certificate is kept | `Redix/Certificates`; Prod: `/var/lib/redix/certificates` |
