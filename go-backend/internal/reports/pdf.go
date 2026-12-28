@@ -16,6 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
@@ -120,13 +121,9 @@ func PeriodicFileName(number int64, isPdf bool) string {
 	return fmt.Sprintf("report-%d%s", number, extension)
 }
 
-// reportWordsOf is the words the report files read from the translations, in Arabic.
+// reportWordsOf is the words the report files read from the translations, in Arabic, through their one reader (translations.Words).
 func reportWordsOf(ctx context.Context, read *store.Queries) (reportWords, error) {
-	expenses, err := read.ArabicWord(ctx, "reports.pendingExpenses")
-	revenue, revenueErr := read.ArabicWord(ctx, "reports.pendingRevenue")
-	partners, partnersErr := read.ArabicWord(ctx, "reports.pendingPartnersEquity")
-	remaining, remainingErr := read.ArabicWord(ctx, "contracts.remaining")
-	cost, costErr := read.ArabicWord(ctx, "summary.netCost")
-	return reportWords{expenses: expenses, revenue: revenue, partners: partners, remaining: remaining, cost: cost},
-		errors.Join(err, revenueErr, partnersErr, remainingErr, costErr)
+	says, err := translations.Words(ctx, read, "ar")
+	return reportWords{expenses: says["reports.pendingExpenses"], revenue: says["reports.pendingRevenue"], partners: says["reports.pendingPartnersEquity"],
+		remaining: says["contracts.remaining"], cost: says["summary.netCost"]}, err
 }
