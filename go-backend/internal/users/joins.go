@@ -127,7 +127,7 @@ func AskToJoin(c changes.Change, typed string) (JoinRequestView, error) {
 	if err := record(c, history.Create, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: projectID, After: joinFields(row)}); err != nil {
 		return JoinRequestView{}, err
 	}
-	if err := notifications.TellHolders(c.Ctx, c.Q, projectID, access.ApproveJoinRequests, notifications.JoinRequested, c.Now); err != nil {
+	if err := notifications.TellHolders(c, access.ApproveJoinRequests, notifications.JoinRequested); err != nil {
 		return JoinRequestView{}, err
 	}
 	return viewOfJoin(row), nil
@@ -285,5 +285,5 @@ func closeJoin(c changes.Change, row store.JoinRequest, status requestStatus, re
 	if err := record(c, closings[status].action, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row), After: joinFields(closed)}); err != nil {
 		return err
 	}
-	return notifications.Tell(c.Ctx, c.Q, row.UserID, row.ProjectID, closings[status].join, c.Now)
+	return notifications.Tell(c, row.UserID, closings[status].join)
 }

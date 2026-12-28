@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
@@ -36,7 +37,7 @@ func Create(ctx context.Context, database db.DB, now time.Time, caller access.Ca
 		return uuid.Nil, refusal, nil
 	}
 	return project.ID, "", database.InTx(ctx, func(q *store.Queries) error {
-		return addWithManager(ctx, q, project, units, caller.UserID, moment.Of(now))
+		return addWithManager(changes.Change{Ctx: ctx, Q: q, ProjectID: project.ID, Actor: caller.UserID, Now: moment.Of(now)}, project, units)
 	})
 }
 
@@ -49,27 +50,27 @@ func started(request Start) (store.Project, []string, string) {
 	return store.Project{ID: uuid.Must(uuid.NewV7()), Name: name, StartDate: request.StartDate, Status: int64(PendingApproval), Description: description}, units, ""
 }
 
-// addWithManager keeps a new project waiting for the admin, its units and its manager's permissions, recording the project as registered by its
-// manager, and tells the admins it waits (UC-066, the owner, 28 Dec 2026). It holds no item (redix-api #193 R34); its approval gives it the fixed
-// columns (#196 R7).
-func addWithManager(ctx context.Context, q *store.Queries, project store.Project, units []string, managerID uuid.UUID, now moment.Moment) error {
-	err := q.AddProject(ctx, store.AddProjectParams{ID: project.ID, Name: project.Name, StartDate: project.StartDate, Status: project.Status, Description: project.Description})
+// addWithManager keeps the change's project, new, waiting for the admin, its units and its manager's permissions, the change's actor, recording
+// it as registered by them, and tells the admins it waits (UC-066, the owner, 28 Dec 2026). It holds no item (redix-api #193 R34); its approval
+// gives it the fixed columns (#196 R7).
+func addWithManager(c changes.Change, project store.Project, units []string) error {
+	err := c.Q.AddProject(c.Ctx, store.AddProjectParams{ID: project.ID, Name: project.Name, StartDate: project.StartDate, Status: project.Status, Description: project.Description})
 	if err != nil {
 		return err
 	}
-	if err := history.Write(ctx, q, now, managerID, history.RegisterProject, history.Change{Table: "Projects", RecordID: project.ID, ProjectID: project.ID,
+	if err := history.Write(c.Ctx, c.Q, c.Now, c.Actor, history.RegisterProject, history.Change{Table: "Projects", RecordID: project.ID, ProjectID: project.ID,
 		After: projectFields(project)}); err != nil {
 		return err
 	}
 	for place, name := range units {
-		if err := q.AddUnit(ctx, store.AddUnitParams{ID: uuid.Must(uuid.NewV7()), ProjectID: project.ID, Name: name, SortOrder: int64(place)}); err != nil {
+		if err := c.Q.AddUnit(c.Ctx, store.AddUnitParams{ID: uuid.Must(uuid.NewV7()), ProjectID: project.ID, Name: name, SortOrder: int64(place)}); err != nil {
 			return err
 		}
 	}
-	if err := users.TickStarter(ctx, q, project.ID, managerID, now); err != nil {
+	if err := users.TickStarter(c.Ctx, c.Q, project.ID, c.Actor, c.Now); err != nil {
 		return err
 	}
-	return notifications.TellServerHolders(ctx, q, project.ID, access.ApproveProjects, notifications.ProjectRegistered, now)
+	return notifications.TellServerHolders(c, access.ApproveProjects, notifications.ProjectRegistered)
 }
 
 // RegisteredView is a project waiting for the admin, with who registered it.

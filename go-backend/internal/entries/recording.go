@@ -540,7 +540,8 @@ func linksOf(c changes.Change, entryID, accountID, methodID, supplierID uuid.UUI
 	}
 }
 
-// sendOff records that entry was sent for approval and, when tellDeciders, tells whoever decides entries in its project, but the sender.
+// sendOff records that entry was sent for approval and, when tellDeciders, tells whoever decides entries in its project, the sender told
+// nothing of their own act (notifications.Tell).
 func sendOff(c changes.Change, entry store.Entry, tellDeciders bool) error {
 	if err := c.Q.AddDecision(c.Ctx, store.AddDecisionParams{EntryID: entry.ID, Action: submitted, UserID: c.Actor, At: c.Now}); err != nil || !tellDeciders {
 		return err
@@ -550,10 +551,8 @@ func sendOff(c changes.Change, entry store.Entry, tellDeciders bool) error {
 		return err
 	}
 	for _, userID := range deciders {
-		if userID != c.Actor {
-			if err := tell(c, entry, userID, notifications.EntrySubmitted); err != nil {
-				return err
-			}
+		if err := tell(c, entry, userID, notifications.EntrySubmitted); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -566,7 +565,7 @@ func tell(c changes.Change, entry store.Entry, userID uuid.UUID, kind notificati
 	if err != nil || hidden {
 		return err
 	}
-	return notifications.TellOfEntry(c.Ctx, c.Q, userID, entry.ProjectID, entry.ID, kind, c.Now)
+	return notifications.TellOfEntry(c, userID, entry.ID, kind)
 }
 
 // replace puts edited in place of existing, keeping who entered it and when, and its status unless it is sent now;

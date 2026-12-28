@@ -63,7 +63,7 @@ func ApproveEach(c changes.Change, caller access.Caller, ids []uuid.UUID) ([]uui
 }
 
 // Approve approves entry, one waiting, as counting from approvedAt (BR-26, BR-43): its decision, its line, who
-// entered it told unless they decided it themselves, and its supplier approved when it waits.
+// entered it told unless they decided it themselves (notifications.Tell), and its supplier approved when it waits.
 func Approve(c changes.Change, entry store.Entry, approvedAt moment.Moment) error {
 	after := entry
 	after.Status, after.ApprovedAt = ledger.Approved, approvedAt
@@ -77,10 +77,8 @@ func Approve(c changes.Change, entry store.Entry, approvedAt moment.Moment) erro
 	if err := c.Record(history.Approve, "Entries", entry.ID, was, is); err != nil {
 		return err
 	}
-	if entry.CreatedByUserID != c.Actor {
-		if err := tell(c, entry, entry.CreatedByUserID, notifications.EntryApproved); err != nil {
-			return err
-		}
+	if err := tell(c, entry, entry.CreatedByUserID, notifications.EntryApproved); err != nil {
+		return err
 	}
 	return approveItsSupplier(c, entry)
 }
@@ -128,9 +126,6 @@ func Reject(c changes.Change, caller access.Caller, entryID uuid.UUID, reason st
 	}
 	if err := c.Q.AddDecision(c.Ctx, store.AddDecisionParams{EntryID: entry.ID, Action: rejectedBy, UserID: c.Actor, At: c.Now, Reason: reason}); err != nil {
 		return err
-	}
-	if entry.CreatedByUserID == c.Actor {
-		return nil
 	}
 	return tell(c, entry, entry.CreatedByUserID, notifications.EntryRejected)
 }

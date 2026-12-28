@@ -195,7 +195,7 @@ func Ask(c changes.Change, gives, takes []string, reason string) (RequestView, e
 	if err := record(c, history.Create, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, After: requestFields(row)}); err != nil {
 		return RequestView{}, err
 	}
-	err := notifications.TellHolders(c.Ctx, c.Q, c.ProjectID, access.ApprovePermissionRequests, notifications.PermissionRequested, c.Now)
+	err := notifications.TellHolders(c, access.ApprovePermissionRequests, notifications.PermissionRequested)
 	if err != nil {
 		return RequestView{}, err
 	}
@@ -339,7 +339,7 @@ func decide(c changes.Change, requestID uuid.UUID, status requestStatus, reason 
 	if err := record(c, closings[status].action, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row), After: requestFields(decided)}); err != nil {
 		return err
 	}
-	return notifications.Tell(c.Ctx, c.Q, row.UserID, c.ProjectID, closings[status].permission, c.Now)
+	return notifications.Tell(c, row.UserID, closings[status].permission)
 }
 
 // permissionsNamed is the project permissions that names lists, each once, when every one is one of them, but ReadProject, and fits; otherwise the

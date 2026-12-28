@@ -229,6 +229,7 @@ From صلاحياتي a person asks for permissions given and taken away in the 
 | --- | --- |
 | #112 R1, R2, R5, R6: asking changes nothing, the managers are told, and the request waits on their list with the person's name | `users.AskForAPermissionChangeTest.askingChangesNothingUntilAManagerDecidesAndTheManagersAreTold |
 | #208 D8: a request tells the holders of `ApprovePermissionRequests` and no one else | `users.AskForAPermissionChangeTest.aPermissionRequestTellsTheHoldersOfApprovingThemAndNoOneElse` |
+| Nobody is told of their own request, nor of their own decision on it (UC-036, the owner, 28 Dec 2026) | `users.AskForAPermissionChangeTest.nobodyIsToldOfTheirOwnPermissionRequestNorOfTheirOwnDecisionOnIt` |
 | #112 R4, R6, R11: an approved request is applied as ticking is, what changes nothing is left, and the person is told | `users.AskForAPermissionChangeTest.anApprovedRequestIsAppliedAsTickingIsAndThePersonIsTold |
 | #112 R8: a rejection needs its reason, changes nothing, and the person reads it | `users.AskForAPermissionChangeTest.aRejectionNeedsItsReasonAndChangesNothing |
 | #112 R7: a new request replaces the waiting one, and one is withdrawn | `users.AskForAPermissionChangeTest.aNewRequestReplacesTheWaitingOneAndOneCanBeWithdrawn |

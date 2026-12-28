@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
@@ -46,50 +47,50 @@ const (
 	ProjectRegistered
 )
 
-// TellServerHolders tells everyone holding permission across the server, the admins, kind about projectID at the moment at: a project registered
+// TellServerHolders tells everyone holding permission across the server, the admins, kind about the change's project: a project registered
 // (UC-066, the owner, 28 Dec 2026).
-func TellServerHolders(ctx context.Context, q *store.Queries, projectID uuid.UUID, permission access.Permission, kind Kind, at moment.Moment) error {
-	holders, err := q.ServerHoldersOf(ctx, string(permission))
+func TellServerHolders(c changes.Change, permission access.Permission, kind Kind) error {
+	holders, err := c.Q.ServerHoldersOf(c.Ctx, string(permission))
 	if err != nil {
 		return err
 	}
-	for _, userID := range holders {
-		if err := Tell(ctx, q, userID, projectID, kind, at); err != nil {
-			return err
-		}
-	}
-	return nil
+	return tellEach(c, holders, kind)
 }
 
-// TellHolders tells everyone holding permission in projectID kind, at the moment at: a request waiting, its decider's, or the admin's decision, the
+// TellHolders tells everyone holding permission in the change's project kind: a request waiting, its decider's, or the admin's decision, the
 // holders of GrantPermissions' (redix-api #208 D8).
-func TellHolders(ctx context.Context, q *store.Queries, projectID uuid.UUID, permission access.Permission, kind Kind, at moment.Moment) error {
-	holders, err := q.HoldersOf(ctx, store.HoldersOfParams{ProjectID: projectID, Permission: string(permission)})
+func TellHolders(c changes.Change, permission access.Permission, kind Kind) error {
+	holders, err := c.Q.HoldersOf(c.Ctx, store.HoldersOfParams{ProjectID: c.ProjectID, Permission: string(permission)})
 	if err != nil {
 		return err
 	}
-	for _, userID := range holders {
-		if err := Tell(ctx, q, userID, projectID, kind, at); err != nil {
+	return tellEach(c, holders, kind)
+}
+
+// tellEach tells each of userIDs kind.
+func tellEach(c changes.Change, userIDs []uuid.UUID, kind Kind) error {
+	for _, userID := range userIDs {
+		if err := Tell(c, userID, kind); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// Tell tells userID kind about projectID at the moment at: the one write of a notification, whichever package tells it (findings row 363).
-func Tell(ctx context.Context, q *store.Queries, userID, projectID uuid.UUID, kind Kind, at moment.Moment) error {
-	_, err := told(ctx, q, userID, projectID, kind, at)
+// Tell tells userID kind about the change's project: the one write of a notification, whichever package tells it (findings row 363).
+func Tell(c changes.Change, userID uuid.UUID, kind Kind) error {
+	_, err := told(c, userID, kind)
 	return err
 }
 
-// TellOfEntry tells userID kind about entryID of projectID at the moment at, which tapping it opens. Who may be told
-// of an entry is its own rule's to say (#106 R11).
-func TellOfEntry(ctx context.Context, q *store.Queries, userID, projectID, entryID uuid.UUID, kind Kind, at moment.Moment) error {
-	id, err := told(ctx, q, userID, projectID, kind, at)
-	if err != nil {
+// TellOfEntry tells userID kind about entryID of the change's project, which tapping it opens. Who may be told of an entry is its own rule's to
+// say (#106 R11).
+func TellOfEntry(c changes.Change, userID, entryID uuid.UUID, kind Kind) error {
+	id, err := told(c, userID, kind)
+	if err != nil || id == uuid.Nil {
 		return err
 	}
-	return q.AddNotificationEntry(ctx, store.AddNotificationEntryParams{NotificationID: id, EntryID: entryID})
+	return c.Q.AddNotificationEntry(c.Ctx, store.AddNotificationEntryParams{NotificationID: id, EntryID: entryID})
 }
 
 // ForgetEntry removes every notification that told anyone of entryID, which goes (findings row 363).
@@ -109,10 +110,14 @@ func ForgetEntry(ctx context.Context, q *store.Queries, entryID uuid.UUID) error
 	return nil
 }
 
-// told adds the notification Tell and TellOfEntry make; its id.
-func told(ctx context.Context, q *store.Queries, userID, projectID uuid.UUID, kind Kind, at moment.Moment) (uuid.UUID, error) {
+// told adds the notification Tell and TellOfEntry make, about the change's project at its moment: its id, uuid.Nil for none. Nobody is told of
+// their own act, the change's actor being told nothing of it (the owner, 28 Dec 2026).
+func told(c changes.Change, userID uuid.UUID, kind Kind) (uuid.UUID, error) {
+	if userID == c.Actor {
+		return uuid.Nil, nil
+	}
 	id := uuid.Must(uuid.NewV7())
-	return id, q.AddNotification(ctx, store.AddNotificationParams{ID: id, UserID: userID, ProjectID: projectID, Kind: int64(kind), At: at})
+	return id, c.Q.AddNotification(c.Ctx, store.AddNotificationParams{ID: id, UserID: userID, ProjectID: c.ProjectID, Kind: int64(kind), At: c.Now})
 }
 
 var kinds = web.Enum{"entrySubmitted", "entryApproved", "entryRejected", "projectApproved", "projectRejected", "permissionRequested",

@@ -231,7 +231,7 @@ func Create(c changes.Change, typed NewPerson) (uuid.UUID, error) {
 	if err := join(c, userID, ticks); err != nil {
 		return uuid.Nil, err
 	}
-	return userID, notifications.Tell(c.Ctx, c.Q, userID, c.ProjectID, notifications.AddedToProject, c.Now)
+	return userID, notifications.Tell(c, userID, notifications.AddedToProject)
 }
 
 // join puts userID in the change's project holding ReadProject and what ticks gives, already checked: the one way into a project, New user's and
