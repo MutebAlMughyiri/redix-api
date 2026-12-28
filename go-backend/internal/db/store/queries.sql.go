@@ -539,6 +539,21 @@ func (q *Queries) AddNotificationEntry(ctx context.Context, arg AddNotificationE
 	return err
 }
 
+const addNotificationRequest = `-- name: AddNotificationRequest :exec
+INSERT INTO notification_requests (notification_id, request_id) VALUES (?, ?)
+`
+
+type AddNotificationRequestParams struct {
+	NotificationID uuid.UUID
+	RequestID      uuid.UUID
+}
+
+// Names the request a notice waits on, a permission request or a request to join, which SettleNotices reads (UC-036).
+func (q *Queries) AddNotificationRequest(ctx context.Context, arg AddNotificationRequestParams) error {
+	_, err := q.exec(ctx, q.addNotificationRequestStmt, addNotificationRequest, arg.NotificationID, arg.RequestID)
+	return err
+}
+
 const addPaymentMethodAccount = `-- name: AddPaymentMethodAccount :exec
 INSERT INTO payment_method_accounts (payment_method_id, account_id) VALUES (?1, ?2)
 `
@@ -5597,6 +5612,25 @@ type SetUnitNameParams struct {
 
 func (q *Queries) SetUnitName(ctx context.Context, arg SetUnitNameParams) error {
 	_, err := q.exec(ctx, q.setUnitNameStmt, setUnitName, arg.Name, arg.ID)
+	return err
+}
+
+const settleNotices = `-- name: SettleNotices :exec
+UPDATE notifications SET is_read = 1
+WHERE kind = ?1 AND is_read = 0 AND (project_id = ?2
+    OR id IN (SELECT notification_id FROM notification_entries WHERE entry_id = ?2)
+    OR id IN (SELECT notification_id FROM notification_requests WHERE request_id = ?2))
+`
+
+type SettleNoticesParams struct {
+	Kind  int64
+	About uuid.UUID
+}
+
+// Reads every notice of a kind waiting on one thing, for everyone told of it, once it is decided or withdrawn: an entry, a request or a
+// project, by its id (UC-036, the owner, 28 Dec 2026).
+func (q *Queries) SettleNotices(ctx context.Context, arg SettleNoticesParams) error {
+	_, err := q.exec(ctx, q.settleNoticesStmt, settleNotices, arg.Kind, arg.About)
 	return err
 }
 

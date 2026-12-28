@@ -195,7 +195,7 @@ func Ask(c changes.Change, gives, takes []string, reason string) (RequestView, e
 	if err := record(c, history.Create, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, After: requestFields(row)}); err != nil {
 		return RequestView{}, err
 	}
-	err := notifications.TellHolders(c, access.ApprovePermissionRequests, notifications.PermissionRequested)
+	err := notifications.TellHoldersOfRequest(c, access.ApprovePermissionRequests, notifications.PermissionRequested, row.ID)
 	if err != nil {
 		return RequestView{}, err
 	}
@@ -222,12 +222,15 @@ func Withdraw(c changes.Change) error {
 	return withdrawWaiting(c, c.Actor)
 }
 
-// withdrawWaiting removes userID's request waiting in the change's project, if any.
+// withdrawWaiting removes userID's request waiting in the change's project, if any, its notices read for everyone it waited for (UC-036).
 func withdrawWaiting(c changes.Change, userID uuid.UUID) error {
 	rows, err := c.Q.WaitingPermissionRequestOf(c.Ctx, store.WaitingPermissionRequestOfParams{ProjectID: c.ProjectID, UserID: userID, Waiting: int64(waiting)})
 	for _, row := range rows {
 		if err == nil {
 			err = c.Q.RemovePermissionRequest(c.Ctx, row.ID)
+		}
+		if err == nil {
+			err = notifications.Settle(c, notifications.PermissionRequested, row.ID)
 		}
 		if err == nil {
 			err = record(c, history.Delete, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row)})
@@ -318,8 +321,8 @@ func Reject(c changes.Change, requestID uuid.UUID, reason string) error {
 	return decide(c, requestID, rejected, why, func(changes.Change, store.PermissionRequest) error { return nil })
 }
 
-// decide closes the request requestID waiting in the change's project as status, with reason when rejected, after apply, and tells the person
-// who asked. NotFound for no such request waiting.
+// decide closes the request requestID waiting in the change's project as status, with reason when rejected, after apply, reads its notices for
+// everyone it waited for (UC-036), and tells the person who asked. NotFound for no such request waiting.
 func decide(c changes.Change, requestID uuid.UUID, status requestStatus, reason string, apply func(changes.Change, store.PermissionRequest) error) error {
 	row, err := changes.Found(c.Q.PermissionRequestWithID(c.Ctx, requestID))
 	if err == nil && (row.ProjectID != c.ProjectID || requestStatus(row.Status) != waiting) {
@@ -337,6 +340,9 @@ func decide(c changes.Change, requestID uuid.UUID, status requestStatus, reason 
 		return err
 	}
 	if err := record(c, closings[status].action, history.Change{Table: "PermissionRequests", RecordID: row.ID, ProjectID: c.ProjectID, Before: requestFields(row), After: requestFields(decided)}); err != nil {
+		return err
+	}
+	if err := notifications.Settle(c, notifications.PermissionRequested, row.ID); err != nil {
 		return err
 	}
 	return notifications.Tell(c, row.UserID, closings[status].permission)

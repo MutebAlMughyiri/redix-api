@@ -59,14 +59,39 @@ func TellServerHolders(c changes.Change, permission access.Permission, kind Kind
 	return tellEach(c, holders, kind)
 }
 
-// TellHolders tells everyone holding permission in the change's project kind: a request waiting, its decider's, or the admin's decision, the
-// holders of GrantPermissions' (redix-api #208 D8).
+// TellHolders tells everyone holding permission in the change's project kind: the admin's decision on the project, to the holders of
+// GrantPermissions (redix-api #208 D8); a request waiting is TellHoldersOfRequest's.
 func TellHolders(c changes.Change, permission access.Permission, kind Kind) error {
 	holders, err := c.Q.HoldersOf(c.Ctx, store.HoldersOfParams{ProjectID: c.ProjectID, Permission: string(permission)})
 	if err != nil {
 		return err
 	}
 	return tellEach(c, holders, kind)
+}
+
+// TellHoldersOfRequest tells everyone holding permission in the change's project kind about requestID, a request waiting for their decision,
+// which Settle reads for all of them once it is decided or withdrawn (UC-036, the owner, 28 Dec 2026).
+func TellHoldersOfRequest(c changes.Change, permission access.Permission, kind Kind, requestID uuid.UUID) error {
+	holders, err := c.Q.HoldersOf(c.Ctx, store.HoldersOfParams{ProjectID: c.ProjectID, Permission: string(permission)})
+	if err != nil {
+		return err
+	}
+	for _, userID := range holders {
+		id, err := told(c, userID, kind)
+		if err == nil && id != uuid.Nil {
+			err = c.Q.AddNotificationRequest(c.Ctx, store.AddNotificationRequestParams{NotificationID: id, RequestID: requestID})
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Settle reads every notice of kind waiting on about, an entry, a request or a project, for everyone it was told to, once it is decided or
+// withdrawn: nobody is left a decision already made (UC-036, the owner, 28 Dec 2026).
+func Settle(c changes.Change, kind Kind, about uuid.UUID) error {
+	return c.Q.SettleNotices(c.Ctx, store.SettleNoticesParams{Kind: int64(kind), About: about})
 }
 
 // tellEach tells each of userIDs kind.

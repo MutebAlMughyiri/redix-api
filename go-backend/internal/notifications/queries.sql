@@ -10,6 +10,18 @@ WHERE CAST(sqlc.arg(for_outsiders) AS BOOLEAN)
     OR (EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = sqlc.arg(user_id) AND project_permissions.project_id = sqlc.arg(project_id))
         AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.user_id = sqlc.arg(user_id) AND inactive_members.project_id = sqlc.arg(project_id)));
 
+-- name: AddNotificationRequest :exec
+-- Names the request a notice waits on, a permission request or a request to join, which SettleNotices reads (UC-036).
+INSERT INTO notification_requests (notification_id, request_id) VALUES (?, ?);
+
+-- name: SettleNotices :exec
+-- Reads every notice of a kind waiting on one thing, for everyone told of it, once it is decided or withdrawn: an entry, a request or a
+-- project, by its id (UC-036, the owner, 28 Dec 2026).
+UPDATE notifications SET is_read = 1
+WHERE kind = sqlc.arg(kind) AND is_read = 0 AND (project_id = sqlc.arg(about)
+    OR id IN (SELECT notification_id FROM notification_entries WHERE entry_id = sqlc.arg(about))
+    OR id IN (SELECT notification_id FROM notification_requests WHERE request_id = sqlc.arg(about)));
+
 -- name: NotificationsOf :many
 -- What a person was told, newest first, only about the projects they still hold anything in, at most take; and the kinds told outside a
 -- project, Kind.IsForOutsiders: a rejected request to join, whose project's name Kind.ProjectNameOf leaves out (redix-api #202 G6), and a

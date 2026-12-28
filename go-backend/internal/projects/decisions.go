@@ -91,13 +91,16 @@ func waitingIn(c changes.Change) (store.Project, error) {
 	return project, err
 }
 
-// decideProject keeps the admin's decision on a waiting project, before to after, with its History line under action, then also, and
-// tells its managers told.
+// decideProject keeps the admin's decision on a waiting project, before to after, with its History line under action, then also, reads its
+// notice for the admins it waited for (UC-036), and tells its managers told.
 func decideProject(c changes.Change, action history.Action, told notifications.Kind, before, after store.Project, also func(context.Context, *store.Queries) error) error {
 	if err := keepChanges(c.Ctx, c.Q, c.Actor, action, c.Now, before, after, nil, nil); err != nil {
 		return err
 	}
 	if err := also(c.Ctx, c.Q); err != nil {
+		return err
+	}
+	if err := notifications.Settle(c, notifications.ProjectRegistered, c.ProjectID); err != nil {
 		return err
 	}
 	return notifications.TellHolders(c, access.GrantPermissions, told)

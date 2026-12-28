@@ -90,6 +90,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.addNotificationEntryStmt, err = db.PrepareContext(ctx, addNotificationEntry); err != nil {
 		return nil, fmt.Errorf("error preparing query AddNotificationEntry: %w", err)
 	}
+	if q.addNotificationRequestStmt, err = db.PrepareContext(ctx, addNotificationRequest); err != nil {
+		return nil, fmt.Errorf("error preparing query AddNotificationRequest: %w", err)
+	}
 	if q.addPaymentMethodAccountStmt, err = db.PrepareContext(ctx, addPaymentMethodAccount); err != nil {
 		return nil, fmt.Errorf("error preparing query AddPaymentMethodAccount: %w", err)
 	}
@@ -693,6 +696,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.setUnitNameStmt, err = db.PrepareContext(ctx, setUnitName); err != nil {
 		return nil, fmt.Errorf("error preparing query SetUnitName: %w", err)
 	}
+	if q.settleNoticesStmt, err = db.PrepareContext(ctx, settleNotices); err != nil {
+		return nil, fmt.Errorf("error preparing query SettleNotices: %w", err)
+	}
 	if q.spendCodeStmt, err = db.PrepareContext(ctx, spendCode); err != nil {
 		return nil, fmt.Errorf("error preparing query SpendCode: %w", err)
 	}
@@ -914,6 +920,11 @@ func (q *Queries) Close() error {
 	if q.addNotificationEntryStmt != nil {
 		if cerr := q.addNotificationEntryStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing addNotificationEntryStmt: %w", cerr)
+		}
+	}
+	if q.addNotificationRequestStmt != nil {
+		if cerr := q.addNotificationRequestStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing addNotificationRequestStmt: %w", cerr)
 		}
 	}
 	if q.addPaymentMethodAccountStmt != nil {
@@ -1921,6 +1932,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing setUnitNameStmt: %w", cerr)
 		}
 	}
+	if q.settleNoticesStmt != nil {
+		if cerr := q.settleNoticesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing settleNoticesStmt: %w", cerr)
+		}
+	}
 	if q.spendCodeStmt != nil {
 		if cerr := q.spendCodeStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing spendCodeStmt: %w", cerr)
@@ -2162,6 +2178,7 @@ type Queries struct {
 	addJoinRequestStmt                  *sql.Stmt
 	addNotificationStmt                 *sql.Stmt
 	addNotificationEntryStmt            *sql.Stmt
+	addNotificationRequestStmt          *sql.Stmt
 	addPaymentMethodAccountStmt         *sql.Stmt
 	addPeriodicReportStmt               *sql.Stmt
 	addPermissionStmt                   *sql.Stmt
@@ -2363,6 +2380,7 @@ type Queries struct {
 	setProjectTimeZoneStmt              *sql.Stmt
 	setRoleNameStmt                     *sql.Stmt
 	setUnitNameStmt                     *sql.Stmt
+	settleNoticesStmt                   *sql.Stmt
 	spendCodeStmt                       *sql.Stmt
 	supplierOfStmt                      *sql.Stmt
 	suppliersOfStmt                     *sql.Stmt
@@ -2427,6 +2445,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		addJoinRequestStmt:                  q.addJoinRequestStmt,
 		addNotificationStmt:                 q.addNotificationStmt,
 		addNotificationEntryStmt:            q.addNotificationEntryStmt,
+		addNotificationRequestStmt:          q.addNotificationRequestStmt,
 		addPaymentMethodAccountStmt:         q.addPaymentMethodAccountStmt,
 		addPeriodicReportStmt:               q.addPeriodicReportStmt,
 		addPermissionStmt:                   q.addPermissionStmt,
@@ -2628,6 +2647,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		setProjectTimeZoneStmt:              q.setProjectTimeZoneStmt,
 		setRoleNameStmt:                     q.setRoleNameStmt,
 		setUnitNameStmt:                     q.setUnitNameStmt,
+		settleNoticesStmt:                   q.settleNoticesStmt,
 		spendCodeStmt:                       q.spendCodeStmt,
 		supplierOfStmt:                      q.supplierOfStmt,
 		suppliersOfStmt:                     q.suppliersOfStmt,

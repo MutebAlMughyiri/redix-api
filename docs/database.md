@@ -17,10 +17,10 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 | Money | `INTEGER` ten-thousandths (N6), so four decimals stay exact, rounded only in totals (BR-13) |
 | Free JSON | `TEXT` holding JSON: an entry's column values, a report's snapshot, a History row's before and after |
 | An enum column points at its lookup table | It stores the member's number, `INTEGER`, with a foreign key to `lk_{enum}.id`; `history.action` stores the name, with its foreign key to `lk_history_action.name`, so no History row changed |
-| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `email_choices.user_id`, `notification_entries.notification_id`, `push_tokens.device_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
+| A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `email_choices.user_id`, `notification_entries.notification_id`, `notification_requests.notification_id`, `push_tokens.device_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
 | History is never changed | Triggers refuse an update or a delete of a `history` row (AC-21.1, `KeepTheHistoryTest.noRecordOfTheTrailCanBeChangedOrDeletedByAnyone`) |
 
-50 tables hold the business, 15 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
+51 tables hold the business, 15 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
 
 ## Core and project tables
 
@@ -28,7 +28,7 @@ One SQLite file holds every project (N9), each kept apart by its id and its peop
 
 | Side | Tables |
 | --- | --- |
-| A project's, in its archive (39) | account_custodians, accounts, attachments, categories, column_choices, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, history, inactive_members, item_categories, item_tables, items, join_requests, notification_entries, notifications, payment_method_accounts, payment_methods, periodic_reports, permission_requests, project_columns, project_permissions, project_role_names, project_time_zones, projects, reconciliation_balances, reconciliations, suppliers, table_columns, transfers, units, unticked_tables |
+| A project's, in its archive (40) | account_custodians, accounts, attachments, categories, column_choices, contract_attachments, contracts, documents, entries, entry_accounts, entry_attachments, entry_decisions, entry_payment_methods, entry_suppliers, entry_tables, history, inactive_members, item_categories, item_tables, items, join_requests, notification_entries, notification_requests, notifications, payment_method_accounts, payment_methods, periodic_reports, permission_requests, project_columns, project_permissions, project_role_names, project_time_zones, projects, reconciliation_balances, reconciliations, suppliers, table_columns, transfers, units, unticked_tables |
 | Shared (13, and the lookups) | config_values, devices, email_choices, google_codes, goose_db_version, push_tokens, sent_codes, sqlite_sequence, system_permissions, translation_keys, translations, user_default_projects, users |
 
 ## Lookup tables
@@ -1190,6 +1190,7 @@ erDiagram
     users ||--o{ notifications : "user_id"
     projects ||--o{ notifications : "project_id"
     notifications ||--o| notification_entries : "notification_id"
+    notifications ||--o| notification_requests : "notification_id"
     entries ||--o{ notification_entries : "entry_id"
 ```
 
@@ -1263,6 +1264,19 @@ The entry each notification about one opens (findings row 214); a notification a
 Unique: the key only.
 
 Other indexes: `entry_id`.
+
+### notification_requests
+
+The request a notice waiting for a decision names, a permission request or a request to join, so deciding or withdrawing it reads the notice for everyone it was told to (UC-036, the owner, 28 Dec 2026). `request_id` has no foreign key, as `history.record_id` has none: the request is in `permission_requests` or `join_requests`, and a withdrawn one is deleted while its notices stay.
+
+| Column | Type | Null | Key | Points at |
+| --- | --- | --- | --- | --- |
+| notification_id | TEXT (UUID) | not null | PK FK | `notifications.id` (cascade delete) |
+| request_id | TEXT (UUID) | not null | | `permission_requests.id` or `join_requests.id` |
+
+Unique: the key only.
+
+Other indexes: `request_id`.
 
 ## Words and configuration
 

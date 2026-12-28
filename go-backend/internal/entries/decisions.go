@@ -77,10 +77,19 @@ func Approve(c changes.Change, entry store.Entry, approvedAt moment.Moment) erro
 	if err := c.Record(history.Approve, "Entries", entry.ID, was, is); err != nil {
 		return err
 	}
-	if err := tell(c, entry, entry.CreatedByUserID, notifications.EntryApproved); err != nil {
+	if err := decided(c, entry, notifications.EntryApproved); err != nil {
 		return err
 	}
 	return approveItsSupplier(c, entry)
+}
+
+// decided reads entry's notices waiting for a decision for every decider it waited for (UC-036, the owner, 28 Dec 2026), and tells who entered
+// it told.
+func decided(c changes.Change, entry store.Entry, told notifications.Kind) error {
+	if err := notifications.Settle(c, notifications.EntrySubmitted, entry.ID); err != nil {
+		return err
+	}
+	return tell(c, entry, entry.CreatedByUserID, told)
 }
 
 // approveItsSupplier approves the supplier of the entry when it waits (AC-44.1); a contract's payment names none (redix-api #197).
@@ -127,5 +136,5 @@ func Reject(c changes.Change, caller access.Caller, entryID uuid.UUID, reason st
 	if err := c.Q.AddDecision(c.Ctx, store.AddDecisionParams{EntryID: entry.ID, Action: rejectedBy, UserID: c.Actor, At: c.Now, Reason: reason}); err != nil {
 		return err
 	}
-	return tell(c, entry, entry.CreatedByUserID, notifications.EntryRejected)
+	return decided(c, entry, notifications.EntryRejected)
 }

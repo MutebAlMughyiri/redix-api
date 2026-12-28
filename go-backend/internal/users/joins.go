@@ -127,7 +127,7 @@ func AskToJoin(c changes.Change, typed string) (JoinRequestView, error) {
 	if err := record(c, history.Create, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: projectID, After: joinFields(row)}); err != nil {
 		return JoinRequestView{}, err
 	}
-	if err := notifications.TellHolders(c, access.ApproveJoinRequests, notifications.JoinRequested); err != nil {
+	if err := notifications.TellHoldersOfRequest(c, access.ApproveJoinRequests, notifications.JoinRequested, row.ID); err != nil {
 		return JoinRequestView{}, err
 	}
 	return viewOfJoin(row), nil
@@ -144,9 +144,12 @@ func withdrawWaitingJoin(c changes.Change, userID uuid.UUID) error {
 	return err
 }
 
-// removeJoin removes the join request row, as History keeps it.
+// removeJoin removes the join request row, as History keeps it, its notices read for everyone it waited for (UC-036).
 func removeJoin(c changes.Change, row store.JoinRequest) error {
 	if err := c.Q.RemoveJoinRequest(c.Ctx, row.ID); err != nil {
+		return err
+	}
+	if err := notifications.Settle(c, notifications.JoinRequested, row.ID); err != nil {
 		return err
 	}
 	return record(c, history.Delete, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row)})
@@ -275,7 +278,8 @@ func waitingJoin(c changes.Change, requestID uuid.UUID) (store.JoinRequest, erro
 	return row, err
 }
 
-// closeJoin closes the waiting request row as status, with reason when rejected, and tells the person who asked (R14).
+// closeJoin closes the waiting request row as status, with reason when rejected, reads its notices for everyone it waited for (UC-036), and
+// tells the person who asked (R14).
 func closeJoin(c changes.Change, row store.JoinRequest, status requestStatus, reason string) error {
 	closed := row
 	closed.Status, closed.RejectionReason = int64(status), reason
@@ -283,6 +287,9 @@ func closeJoin(c changes.Change, row store.JoinRequest, status requestStatus, re
 		return err
 	}
 	if err := record(c, closings[status].action, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row), After: joinFields(closed)}); err != nil {
+		return err
+	}
+	if err := notifications.Settle(c, notifications.JoinRequested, row.ID); err != nil {
 		return err
 	}
 	return notifications.Tell(c, row.UserID, closings[status].join)
