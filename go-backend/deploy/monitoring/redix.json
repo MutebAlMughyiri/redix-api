@@ -17,22 +17,14 @@
     "list": [
       {
         "name": "environment",
-        "label": "environment",
+        "label": "البيئة",
         "type": "custom",
         "query": "prod,qa,dev",
-        "multi": true,
+        "multi": false,
         "includeAll": false,
         "current": {
-          "text": [
-            "prod",
-            "qa",
-            "dev"
-          ],
-          "value": [
-            "prod",
-            "qa",
-            "dev"
-          ]
+          "text": "prod",
+          "value": "prod"
         },
         "options": [
           {
@@ -43,18 +35,18 @@
           {
             "text": "qa",
             "value": "qa",
-            "selected": true
+            "selected": false
           },
           {
             "text": "dev",
             "value": "dev",
-            "selected": true
+            "selected": false
           }
         ]
       },
       {
         "name": "trace",
-        "label": "trace id",
+        "label": "رقم التتبع",
         "type": "textbox",
         "query": "",
         "current": {
@@ -67,35 +59,33 @@
   "panels": [
     {
       "type": "row",
-      "title": "Server",
+      "title": "REDIX",
       "collapsed": false,
-      "id": 1,
+      "panels": [],
       "gridPos": {
         "x": 0,
         "y": 0,
         "w": 24,
         "h": 1
       },
-      "panels": []
+      "id": 1
     },
     {
       "type": "stat",
-      "title": "Processor",
+      "title": "أخطاء 500",
       "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
           },
-          "expr": "100 * sum(rate(node_cpu_seconds_total{mode!~\"idle|iowait\"}[5m])) / sum(rate(node_cpu_seconds_total[5m]))",
-          "legendFormat": "",
-          "instant": false,
-          "range": true
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" -route:=\"/health\" -method:=\"HEAD\" | filter status:>=500 | stats count() errors",
+          "queryType": "stats",
+          "refId": "A"
         }
       ],
       "options": {
@@ -110,7 +100,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
+          "unit": "none",
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -121,7 +111,7 @@
               },
               {
                 "color": "red",
-                "value": 80
+                "value": 1
               }
             ]
           }
@@ -131,29 +121,27 @@
       "gridPos": {
         "x": 0,
         "y": 1,
-        "w": 4,
+        "w": 3,
         "h": 4
       },
       "id": 2
     },
     {
       "type": "stat",
-      "title": "Load, 5 minutes, of 2 cores",
+      "title": "رفض 400-499",
       "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
           },
-          "expr": "node_load5",
-          "legendFormat": "",
-          "instant": false,
-          "range": true
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" -route:=\"/health\" -method:=\"HEAD\" | filter status:>=400 status:<500 | stats count() refusals",
+          "queryType": "stats",
+          "refId": "A"
         }
       ],
       "options": {
@@ -168,7 +156,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "none",
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -178,8 +166,8 @@
                 "value": null
               },
               {
-                "color": "red",
-                "value": 2
+                "color": "orange",
+                "value": 1
               }
             ]
           }
@@ -187,412 +175,29 @@
         "overrides": []
       },
       "gridPos": {
-        "x": 4,
+        "x": 3,
         "y": 1,
-        "w": 4,
+        "w": 3,
         "h": 4
       },
       "id": 3
     },
     {
       "type": "stat",
-      "title": "Memory available",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "node_memory_MemAvailable_bytes",
-          "legendFormat": "",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 300000000.0
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      },
-      "id": 4
-    },
-    {
-      "type": "stat",
-      "title": "Disk used",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})",
-          "legendFormat": "",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 1,
-        "w": 4,
-        "h": 4
-      },
-      "id": 5
-    },
-    {
-      "type": "timeseries",
-      "title": "Network, a minute",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "rate(node_network_receive_bytes_total{device!=\"lo\"}[1m]) * 60",
-          "legendFormat": "in {{device}}",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "rate(node_network_transmit_bytes_total{device!=\"lo\"}[1m]) * 60",
-          "legendFormat": "out {{device}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes"
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        }
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 1,
-        "w": 8,
-        "h": 4
-      },
-      "id": 6
-    },
-    {
-      "type": "row",
-      "title": "$environment",
-      "collapsed": false,
-      "id": 7,
-      "gridPos": {
-        "x": 0,
-        "y": 11,
-        "w": 24,
-        "h": 1
-      },
-      "panels": [],
-      "repeat": "environment"
-    },
-    {
-      "type": "stat",
-      "title": "Service",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "node_systemd_unit_state{environment=\"$environment\",state=\"active\"}",
-          "legendFormat": "",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "1": {
-                  "text": "Running",
-                  "color": "green"
-                },
-                "0": {
-                  "text": "Stopped",
-                  "color": "red"
-                }
-              }
-            }
-          ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 12,
-        "w": 4,
-        "h": 4
-      },
-      "id": 8
-    },
-    {
-      "type": "stat",
-      "title": "Doors",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "probe_success{environment=\"$environment\"}",
-          "legendFormat": "{{door}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value_and_name"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "1": {
-                  "text": "Up",
-                  "color": "green"
-                },
-                "0": {
-                  "text": "Down",
-                  "color": "red"
-                }
-              }
-            }
-          ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 4,
-        "y": 12,
-        "w": 4,
-        "h": 4
-      },
-      "id": 9
-    },
-    {
-      "type": "stat",
-      "title": "Certificate, days left",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "min((probe_ssl_earliest_cert_expiry{environment=\"$environment\"} - time()) / 86400)",
-          "legendFormat": "",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 14
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 12,
-        "w": 4,
-        "h": 4
-      },
-      "id": 10
-    },
-    {
-      "type": "stat",
-      "title": "Requests",
+      "title": "الطلبات",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" | stats count() requests",
-          "queryType": "stats"
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" -route:=\"/health\" -method:=\"HEAD\" | stats count() requests",
+          "queryType": "stats",
+          "refId": "A"
         }
       ],
       "options": {
@@ -622,85 +227,30 @@
         "overrides": []
       },
       "gridPos": {
-        "x": 12,
-        "y": 12,
-        "w": 4,
+        "x": 6,
+        "y": 1,
+        "w": 3,
         "h": 4
       },
-      "id": 11
+      "id": 4,
+      "description": "كل طلب إلى REDIX عدا فحوص المراقبة: /health لباب الواجهة البرمجية، وطلب HEAD لباب الويب."
     },
     {
       "type": "stat",
-      "title": "Failures",
+      "title": "زمن الاستجابة (95%)",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" | filter status:>=500 | stats count() failures",
-          "queryType": "stats"
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 12,
-        "w": 4,
-        "h": 4
-      },
-      "id": 12
-    },
-    {
-      "type": "stat",
-      "title": "Answer time, 95%",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victorialogs"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victorialogs"
-          },
-          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" | stats quantile(0.95, durationMs) p95",
-          "queryType": "stats"
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" -route:=\"/health\" -method:=\"HEAD\" | stats quantile(0.95, durationMs) p95",
+          "queryType": "stats",
+          "refId": "A"
         }
       ],
       "options": {
@@ -723,6 +273,14 @@
               {
                 "color": "green",
                 "value": null
+              },
+              {
+                "color": "orange",
+                "value": 500
+              },
+              {
+                "color": "red",
+                "value": 2000
               }
             ]
           }
@@ -730,35 +288,819 @@
         "overrides": []
       },
       "gridPos": {
-        "x": 20,
-        "y": 12,
-        "w": 4,
+        "x": 9,
+        "y": 1,
+        "w": 3,
         "h": 4
       },
-      "id": 13
+      "id": 5
     },
     {
-      "type": "timeseries",
-      "title": "Requests by status",
+      "type": "stat",
+      "title": "الخدمة تعمل",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "min(node_systemd_unit_state{environment=\"$environment\",state=\"active\"}) * min(probe_success{environment=\"$environment\"})",
+          "legendFormat": "",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "تعمل",
+                  "color": "green"
+                },
+                "0": {
+                  "text": "لا تجيب",
+                  "color": "red"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 3,
+        "h": 4
+      },
+      "id": 6,
+      "description": "تعمل حين يشغّلها systemd ويجيب كل باب من أبوابها فحص المراقبة."
+    },
+    {
+      "type": "stat",
+      "title": "المستخدمون",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" | stats by (status) count() requests",
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" -route:=\"/health\" -method:=\"HEAD\" | filter -userId:=\"\" | stats count_uniq(userId) users",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 1,
+        "w": 3,
+        "h": 4
+      },
+      "id": 7,
+      "description": "عدد من طلبوا من التطبيق وهم مسجلون الدخول في المدة المختارة. طلبات الويب لا تحمل المستخدم في سجلها بعد، فلا تُعدّ هنا."
+    },
+    {
+      "type": "stat",
+      "title": "إشعارات لم تُرسل",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:in(\"an email was not sent\", \"a push was not sent\", \"a Telegram message was not sent\") | stats count() unsent",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 3,
+        "h": 4
+      },
+      "id": 8,
+      "description": "كل بريد أو إشعار جوال أو رسالة تيليجرام فشل إرسالها في المدة المختارة."
+    },
+    {
+      "type": "stat",
+      "title": "أيام الشهادة",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "min((probe_ssl_earliest_cert_expiry{environment=\"$environment\"} - time()) / 86400)",
+          "legendFormat": "",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 14
+              },
+              {
+                "color": "green",
+                "value": 30
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 21,
+        "y": 1,
+        "w": 3,
+        "h": 4
+      },
+      "id": 9
+    },
+    {
+      "type": "row",
+      "title": "الخادم",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "id": 10
+    },
+    {
+      "type": "stat",
+      "title": "الذاكرة",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+          "legendFormat": "",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "id": 11
+    },
+    {
+      "type": "stat",
+      "title": "المعالج",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "100 * sum(rate(node_cpu_seconds_total{mode!~\"idle|iowait\"}[5m])) / sum(rate(node_cpu_seconds_total[5m]))",
+          "legendFormat": "",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "id": 12
+    },
+    {
+      "type": "stat",
+      "title": "القرص المستخدم",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})",
+          "legendFormat": "",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "id": 13
+    },
+    {
+      "type": "stat",
+      "title": "انتظار القرص",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "100 * sum(rate(node_cpu_seconds_total{mode=\"iowait\"}[5m])) / sum(rate(node_cpu_seconds_total[5m]))",
+          "legendFormat": "",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 30
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "id": 14,
+      "description": "نسبة وقت المعالج الذي ينتظر فيه القرص."
+    },
+    {
+      "type": "row",
+      "title": "داخل REDIX",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 1
+      },
+      "id": 15
+    },
+    {
+      "type": "stat",
+      "title": "ذاكرة REDIX من حدها",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "redix_memory_bytes{environment=\"$environment\"}",
+          "legendFormat": "المستخدمة",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "redix_memory_limit_bytes{environment=\"$environment\"}",
+          "legendFormat": "الحد",
+          "instant": false,
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 6,
+        "h": 4
+      },
+      "id": 16,
+      "description": "ما يعدّه systemd للخدمة، كما يعرضه systemctl status، أمام حدها MemoryMax."
+    },
+    {
+      "type": "stat",
+      "title": "المسارات المتزامنة (goroutines)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "redix_goroutines{environment=\"$environment\"}",
+          "legendFormat": "",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 11,
+        "w": 6,
+        "h": 4
+      },
+      "id": 17
+    },
+    {
+      "type": "stat",
+      "title": "حجم قاعدة البيانات",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "redix_database_bytes{environment=\"$environment\",file=\"database\"}",
+          "legendFormat": "القاعدة",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "redix_database_bytes{environment=\"$environment\",file=\"wal\"}",
+          "legendFormat": "WAL",
+          "instant": false,
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 6,
+        "h": 4
+      },
+      "id": 18
+    },
+    {
+      "type": "stat",
+      "title": "انتظار اتصال قاعدة البيانات",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum(increase(redix_connection_waits_total{environment=\"$environment\"}[$__range]))",
+          "legendFormat": "مرات",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum(increase(redix_connection_wait_seconds_total{environment=\"$environment\"}[$__range]))",
+          "legendFormat": "ثوانٍ",
+          "instant": false,
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 11,
+        "w": 6,
+        "h": 4
+      },
+      "id": 19,
+      "description": "كم مرة انتظر طلب اتصالًا بقاعدة البيانات في المدة المختارة، ومجموع ما انتظر، لمجمّعي الكتابة والقراءة معًا."
+    },
+    {
+      "type": "row",
+      "title": "الرسوم",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 1
+      },
+      "id": 20
+    },
+    {
+      "type": "timeseries",
+      "title": "الأخطاء في الساعة (400 و500)",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" -route:=\"/health\" -method:=\"HEAD\" | filter status:>=400 status:<500 | stats count() refusals",
           "queryType": "statsRange",
-          "step": "5m"
+          "step": "1h",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" -route:=\"/health\" -method:=\"HEAD\" | filter status:>=500 | stats count() errors",
+          "queryType": "statsRange",
+          "step": "1h",
+          "refId": "B"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none"
+          "unit": "none",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
         },
         "overrides": []
       },
@@ -766,65 +1108,220 @@
         "legend": {
           "displayMode": "list",
           "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
         }
       },
       "gridPos": {
         "x": 0,
         "y": 16,
         "w": 12,
-        "h": 7
+        "h": 8
       },
-      "id": 14
+      "id": 21
     },
     {
-      "type": "table",
-      "title": "Refusals by code",
+      "type": "timeseries",
+      "title": "زمن الاستجابة (النصف و95%)",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" | filter status:>=400 status:<500 | stats by (code, route) count() count | sort by (count desc)",
-          "queryType": "stats"
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" -route:=\"/health\" -method:=\"HEAD\" | stats quantile(0.5, durationMs) half",
+          "queryType": "statsRange",
+          "step": "5m",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" -route:=\"/health\" -method:=\"HEAD\" | stats quantile(0.95, durationMs) p95",
+          "queryType": "statsRange",
+          "step": "5m",
+          "refId": "B"
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
         "overrides": []
       },
       "options": {
-        "showHeader": true
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
       },
       "gridPos": {
         "x": 12,
         "y": 16,
         "w": 12,
-        "h": 7
+        "h": 8
       },
-      "id": 15
+      "id": 22
+    },
+    {
+      "type": "timeseries",
+      "title": "الذاكرة (الخادم وREDIX)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes",
+          "legendFormat": "الخادم",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "redix_memory_bytes{environment=\"$environment\"}",
+          "legendFormat": "REDIX",
+          "instant": false,
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "id": 23
+    },
+    {
+      "type": "timeseries",
+      "title": "المعالج وانتظار القرص",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "100 * sum(rate(node_cpu_seconds_total{mode!~\"idle|iowait\"}[5m])) / sum(rate(node_cpu_seconds_total[5m]))",
+          "legendFormat": "المعالج",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "100 * sum(rate(node_cpu_seconds_total{mode=\"iowait\"}[5m])) / sum(rate(node_cpu_seconds_total[5m]))",
+          "legendFormat": "انتظار القرص",
+          "instant": false,
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "id": 24
+    },
+    {
+      "type": "row",
+      "title": "الجداول",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "id": 25
     },
     {
       "type": "table",
-      "title": "Failures, with their trace ids",
+      "title": "أبطأ الصفحات",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" | filter status:>=500 | fields _time, method, route, status, code, traceId | sort by (_time desc)",
-          "queryType": "instant"
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" -route:=\"/health\" -method:=\"HEAD\" | stats by (route) quantile(0.95, durationMs) p95, max(durationMs) slowest, count() requests | sort by (p95 desc) | limit 20",
+          "queryType": "instant",
+          "refId": "A"
         }
       ],
       "fieldConfig": {
@@ -834,13 +1331,128 @@
       "options": {
         "showHeader": true
       },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": true,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "route": 0,
+              "p95": 1,
+              "slowest": 2,
+              "requests": 3
+            },
+            "renameByName": {
+              "route": "الصفحة",
+              "p95": "95% (ms)",
+              "slowest": "الأبطأ (ms)",
+              "requests": "الطلبات"
+            }
+          }
+        }
+      ],
       "gridPos": {
         "x": 0,
-        "y": 23,
-        "w": 24,
-        "h": 6
+        "y": 33,
+        "w": 12,
+        "h": 8
       },
-      "id": 16,
+      "id": 26
+    },
+    {
+      "type": "table",
+      "title": "أكثر الطلبات المرفوضة وسببها",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" -route:=\"/health\" -method:=\"HEAD\" | filter status:>=400 status:<500 | stats by (route, status, code) count() refused | sort by (refused desc) | limit 20",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": true,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "route": 0,
+              "status": 1,
+              "code": 2,
+              "refused": 3
+            },
+            "renameByName": {
+              "route": "الصفحة",
+              "status": "الحالة",
+              "code": "السبب",
+              "refused": "المرات"
+            }
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "id": 27
+    },
+    {
+      "type": "table",
+      "title": "آخر أخطاء 500 ورقم تتبعها",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "_stream:{_SYSTEMD_UNIT=\"redix@$environment.service\"} | unpack_json from _msg | filter msg:=\"request\" -route:=\"/health\" -method:=\"HEAD\" | filter status:>=500 | fields _time, method, route, status, code, traceId | sort by (_time desc) | limit 50",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
       "transformations": [
         {
           "id": "extractFields",
@@ -850,54 +1462,460 @@
             "replace": true,
             "keepTime": true
           }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "method": 1,
+              "route": 2,
+              "status": 3,
+              "code": 4,
+              "traceId": 5
+            },
+            "renameByName": {
+              "Time": "الوقت",
+              "method": "الطريقة",
+              "route": "الصفحة",
+              "status": "الحالة",
+              "code": "السبب",
+              "traceId": "رقم التتبع"
+            }
+          }
         }
-      ]
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 7
+      },
+      "id": 28
     },
     {
       "type": "row",
-      "title": "Find a request",
-      "collapsed": false,
-      "id": 17,
+      "title": "تفاصيل الخادم",
+      "collapsed": true,
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "الشبكة في الدقيقة",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "sum(rate(node_network_receive_bytes_total{device!=\"lo\"}[1m])) * 60",
+              "legendFormat": "الوارد",
+              "instant": false,
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "sum(rate(node_network_transmit_bytes_total{device!=\"lo\"}[1m])) * 60",
+              "legendFormat": "الصادر",
+              "instant": false,
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 49,
+            "w": 12,
+            "h": 8
+          },
+          "id": 29
+        },
+        {
+          "type": "timeseries",
+          "title": "الحمل على نواتي المعالج",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "node_load1",
+              "legendFormat": "دقيقة",
+              "instant": false,
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "node_load5",
+              "legendFormat": "5 دقائق",
+              "instant": false,
+              "range": true,
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "node_load15",
+              "legendFormat": "15 دقيقة",
+              "instant": false,
+              "range": true,
+              "refId": "C"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 49,
+            "w": 12,
+            "h": 8
+          },
+          "id": 30
+        },
+        {
+          "type": "timeseries",
+          "title": "الذاكرة البديلة (swap)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "node_memory_SwapTotal_bytes - node_memory_SwapFree_bytes",
+              "legendFormat": "المستخدمة",
+              "instant": false,
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 57,
+            "w": 12,
+            "h": 8
+          },
+          "id": 31
+        },
+        {
+          "type": "timeseries",
+          "title": "ضغط الذاكرة والمعالج",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "100 * rate(node_pressure_memory_waiting_seconds_total[5m])",
+              "legendFormat": "الذاكرة",
+              "instant": false,
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "100 * rate(node_pressure_cpu_waiting_seconds_total[5m])",
+              "legendFormat": "المعالج",
+              "instant": false,
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 57,
+            "w": 12,
+            "h": 8
+          },
+          "id": 32,
+          "description": "نسبة الوقت الذي انتظرت فيه المهام الذاكرة أو المعالج."
+        }
+      ],
       "gridPos": {
         "x": 0,
-        "y": 29,
+        "y": 48,
         "w": 24,
         "h": 1
       },
-      "panels": []
+      "id": 33
     },
     {
-      "type": "logs",
-      "title": "The request of the trace id typed above, in any environment",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victorialogs"
-      },
-      "targets": [
+      "type": "row",
+      "title": "تفاصيل Go",
+      "collapsed": true,
+      "panels": [
         {
-          "refId": "A",
+          "type": "timeseries",
+          "title": "الكومة (heap)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "redix_heap_bytes{environment=\"$environment\"}",
+              "legendFormat": "المحجوزة",
+              "instant": false,
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "redix_heap_goal_bytes{environment=\"$environment\"}",
+              "legendFormat": "الجمع التالي عند",
+              "instant": false,
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 50,
+            "w": 12,
+            "h": 8
+          },
+          "id": 34
+        },
+        {
+          "type": "timeseries",
+          "title": "جمع المهملات (GC)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "60 * rate(redix_gc_cycles_total{environment=\"$environment\"}[5m])",
+              "legendFormat": "مرات في الدقيقة",
+              "instant": false,
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "1000 * rate(redix_gc_pause_seconds_total{environment=\"$environment\"}[5m])",
+              "legendFormat": "توقف (ms في الثانية)",
+              "instant": false,
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 50,
+            "w": 12,
+            "h": 8
+          },
+          "id": 35
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 24,
+        "h": 1
+      },
+      "id": 36
+    },
+    {
+      "type": "row",
+      "title": "البحث برقم التتبع",
+      "collapsed": true,
+      "panels": [
+        {
+          "type": "logs",
+          "title": "الطلب برقم التتبع المكتوب أعلاه، في أي بيئة",
           "datasource": {
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "_stream:{_SYSTEMD_UNIT=~\"redix@.+\"} | unpack_json from _msg | filter msg:=\"request\" traceId:=\"$trace\"",
-          "queryType": "instant"
+          "targets": [
+            {
+              "datasource": {
+                "type": "victoriametrics-logs-datasource",
+                "uid": "victorialogs"
+              },
+              "expr": "_stream:{_SYSTEMD_UNIT=~\"redix@.+\"} | unpack_json from _msg | filter msg:=\"request\" traceId:=\"$trace\"",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "wrapLogMessage": true,
+            "prettifyLogMessage": false,
+            "enableLogDetails": true,
+            "sortOrder": "Descending"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 51,
+            "w": 24,
+            "h": 8
+          },
+          "id": 37
         }
       ],
-      "options": {
-        "showTime": true,
-        "wrapLogMessage": true,
-        "prettifyLogMessage": false,
-        "enableLogDetails": true,
-        "sortOrder": "Descending"
-      },
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 50,
         "w": 24,
-        "h": 8
+        "h": 1
       },
-      "id": 18
+      "id": 38
     }
   ]
 }

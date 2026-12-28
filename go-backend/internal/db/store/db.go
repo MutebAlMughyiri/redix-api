@@ -138,8 +138,8 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.approvedEntriesOfStmt, err = db.PrepareContext(ctx, approvedEntriesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ApprovedEntriesOf: %w", err)
 	}
-	if q.approvedPurchasesBetweenStmt, err = db.PrepareContext(ctx, approvedPurchasesBetween); err != nil {
-		return nil, fmt.Errorf("error preparing query ApprovedPurchasesBetween: %w", err)
+	if q.approvedExpensesBetweenStmt, err = db.PrepareContext(ctx, approvedExpensesBetween); err != nil {
+		return nil, fmt.Errorf("error preparing query ApprovedExpensesBetween: %w", err)
 	}
 	if q.approvedTotalsByKindStmt, err = db.PrepareContext(ctx, approvedTotalsByKind); err != nil {
 		return nil, fmt.Errorf("error preparing query ApprovedTotalsByKind: %w", err)
@@ -365,6 +365,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.keepPushTokenStmt, err = db.PrepareContext(ctx, keepPushToken); err != nil {
 		return nil, fmt.Errorf("error preparing query KeepPushToken: %w", err)
+	}
+	if q.lastChangeOfStmt, err = db.PrepareContext(ctx, lastChangeOf); err != nil {
+		return nil, fmt.Errorf("error preparing query LastChangeOf: %w", err)
 	}
 	if q.lastCodeStmt, err = db.PrepareContext(ctx, lastCode); err != nil {
 		return nil, fmt.Errorf("error preparing query LastCode: %w", err)
@@ -993,9 +996,9 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing approvedEntriesOfStmt: %w", cerr)
 		}
 	}
-	if q.approvedPurchasesBetweenStmt != nil {
-		if cerr := q.approvedPurchasesBetweenStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing approvedPurchasesBetweenStmt: %w", cerr)
+	if q.approvedExpensesBetweenStmt != nil {
+		if cerr := q.approvedExpensesBetweenStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing approvedExpensesBetweenStmt: %w", cerr)
 		}
 	}
 	if q.approvedTotalsByKindStmt != nil {
@@ -1371,6 +1374,11 @@ func (q *Queries) Close() error {
 	if q.keepPushTokenStmt != nil {
 		if cerr := q.keepPushTokenStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing keepPushTokenStmt: %w", cerr)
+		}
+	}
+	if q.lastChangeOfStmt != nil {
+		if cerr := q.lastChangeOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing lastChangeOfStmt: %w", cerr)
 		}
 	}
 	if q.lastCodeStmt != nil {
@@ -2170,7 +2178,7 @@ type Queries struct {
 	allUnitsStmt                        *sql.Stmt
 	approvedEntriesByTableStmt          *sql.Stmt
 	approvedEntriesOfStmt               *sql.Stmt
-	approvedPurchasesBetweenStmt        *sql.Stmt
+	approvedExpensesBetweenStmt         *sql.Stmt
 	approvedTotalsByKindStmt            *sql.Stmt
 	arabicWordStmt                      *sql.Stmt
 	attachmentOfStmt                    *sql.Stmt
@@ -2246,6 +2254,7 @@ type Queries struct {
 	joinRequestWithIDStmt               *sql.Stmt
 	joinRequestsOfStmt                  *sql.Stmt
 	keepPushTokenStmt                   *sql.Stmt
+	lastChangeOfStmt                    *sql.Stmt
 	lastCodeStmt                        *sql.Stmt
 	lastSeenInProjectStmt               *sql.Stmt
 	lastSeenOfStmt                      *sql.Stmt
@@ -2434,7 +2443,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		allUnitsStmt:                        q.allUnitsStmt,
 		approvedEntriesByTableStmt:          q.approvedEntriesByTableStmt,
 		approvedEntriesOfStmt:               q.approvedEntriesOfStmt,
-		approvedPurchasesBetweenStmt:        q.approvedPurchasesBetweenStmt,
+		approvedExpensesBetweenStmt:         q.approvedExpensesBetweenStmt,
 		approvedTotalsByKindStmt:            q.approvedTotalsByKindStmt,
 		arabicWordStmt:                      q.arabicWordStmt,
 		attachmentOfStmt:                    q.attachmentOfStmt,
@@ -2510,6 +2519,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		joinRequestWithIDStmt:               q.joinRequestWithIDStmt,
 		joinRequestsOfStmt:                  q.joinRequestsOfStmt,
 		keepPushTokenStmt:                   q.keepPushTokenStmt,
+		lastChangeOfStmt:                    q.lastChangeOfStmt,
 		lastCodeStmt:                        q.lastCodeStmt,
 		lastSeenInProjectStmt:               q.lastSeenInProjectStmt,
 		lastSeenOfStmt:                      q.lastSeenOfStmt,

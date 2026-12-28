@@ -347,6 +347,8 @@ type entryView struct {
 	TableID           uuid.UUID  `json:"tableId"`
 	IsOutsideContract bool       `json:"isOutsideContract"`
 	Attachments       []fileView `json:"attachments"`
+	// LastChange is the entry's last change (LastChangeOf), which a change of it sends back (the owner, 28 Dec 2026).
+	LastChange int64 `json:"lastChange"`
 }
 
 // fileView is a file an entry carries (redix-app #115).

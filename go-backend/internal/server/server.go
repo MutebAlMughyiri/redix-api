@@ -123,7 +123,7 @@ func Routes(parts Parts) Doors {
 	push.Map(router, gate, database)
 	attachments.Map(router, gate, database, now, parts.AttachmentsFolder, links)
 	documents.Map(router, gate, database, now, parts.AttachmentsFolder)
-	reports.Map(router, gate, database, now, links, parts.Typst)
+	reports.Map(router, gate, database, now, parts.AttachmentsFolder, links, parts.Typst)
 	projectfile.Map(router, gate, database, now)
 	archive.Map(router, gate, database, now)
 	sync.Map(router, gate)

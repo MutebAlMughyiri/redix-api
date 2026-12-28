@@ -72,6 +72,9 @@ type Request struct {
 	// EnteredAt is when an entry the phone kept with no connection was typed, by the server's clock as the phone knew it; zero for one sent as
 	// it was typed, entered when it arrives (findings row 417).
 	EnteredAt moment.Moment `json:"enteredAt,omitzero"`
+	// LastChange is the entry's last change as the person read it before changing it (LastChangeOf); 0 for a new entry, and for a change sent by
+	// an app older than it, which Change refuses (the owner, 28 Dec 2026).
+	LastChange int64 `json:"lastChange,omitzero"`
 }
 
 // ContractPayment is how much r counts toward its contract in a table asking columns: the amount it counts, nothing for a payment outside the

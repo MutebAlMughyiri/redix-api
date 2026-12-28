@@ -38,25 +38,56 @@ type statusView struct {
 }
 
 // Change changes the entry entryID of c's project to typed as caller, and is the entry as kept (UC-033): changes.NotFound for an entry caller
-// does not see, the refusals of refusalOfChange, then every check a new entry passes. The one rule both doors call, the app's route and the
-// web's Change (redix-api #166, findings row 292). A change the entry already holds, sent again after its answer was lost and refused only because
-// it then went for approval or was approved, is answered as kept, as a new entry sent again is (AC-16.3, findings row 687).
+// does not see; notYourEntry (403) for one they may not handle, who can never read its last change (BR-42); appTooOld (409) for a change that
+// carries no last change, sent by an app older than it; a change made before the entry's last change is answered as kept when the entry already
+// holds it, sent again after its answer was lost (AC-16.3, findings row 687), and refused otherwise, so it never overwrites a change made since:
+// as where the entry stands refuses it, entryApproved (BR-11) or entryWaitingForDecision, and as entryChangedSince (409) when nothing else does
+// (the owner, 28 Dec 2026); then where the entry stands, the rest of refusalOfChange, then every check a new entry passes. The one rule both
+// doors call, the app's route and the web's Change (redix-api #166, findings row 292).
 func Change(c changes.Change, caller access.Caller, entryID uuid.UUID, typed Request) (any, error) {
 	existing, err := seenEntry(c, caller, entryID)
 	if err != nil {
 		return nil, err
 	}
 	typed.ID = existing.ID
-	if status, code := refusalOfChange(existing, caller); code != "" {
-		if status == http.StatusConflict {
-			return heldAlready(c, typed, existing, changes.Refuse(status, code))
+	status, code := refusalOfChange(existing, caller)
+	if status == http.StatusForbidden {
+		return nil, changes.Refuse(status, code)
+	}
+	if typed.LastChange == 0 {
+		return nil, changes.Refuse(http.StatusConflict, "appTooOld")
+	}
+	lastChange, err := LastChangeOf(c, existing.ID)
+	if err != nil {
+		return nil, err
+	}
+	if typed.LastChange < lastChange {
+		if code == "" {
+			status, code = http.StatusConflict, "entryChangedSince"
 		}
+		return heldAlready(c, typed, existing, changes.Refuse(status, code))
+	}
+	if code != "" {
 		return nil, changes.Refuse(status, code)
 	}
 	return kept(c, typed, existing)
 }
 
-// heldAlready is existing as kept when it holds what typed asks of it, its table and rows among them (rowsHeld), and refused otherwise.
+// LastChangeOf is the last change of the entry entryID of c's project: the newest History line about it or one of its parts, as things names
+// them, which every entry has from the line that recorded it. A person changing the entry sends it back (Request.LastChange), so Change knows
+// whether the entry changed since they read it (the owner, 28 Dec 2026).
+func LastChangeOf(c changes.Change, entryID uuid.UUID) (int64, error) {
+	pairs := [][2]string{{"Entries", entryID.String()}}
+	for table, kind := range things {
+		if slices.Contains(kind.owners, "Entries") {
+			pairs = append(pairs, [2]string{table, entryID.String()})
+		}
+	}
+	return c.Q.LastChangeOf(c.Ctx, store.LastChangeOfParams{Records: recordList(pairs), ProjectID: c.ProjectID})
+}
+
+// heldAlready is existing as kept when it holds what typed asks of it, its table and rows among them (rowsHeld) and the file typed names
+// wherever it is among its files (fileOf), and refused otherwise.
 func heldAlready(c changes.Change, typed Request, existing store.Entry, refused error) (any, error) {
 	t, err := tableOf(c, typed)
 	if err != nil {
@@ -70,7 +101,7 @@ func heldAlready(c changes.Change, typed Request, existing store.Entry, refused 
 	if err != nil {
 		return nil, err
 	}
-	held, err := rowsHeld(c, typed, existing.ID, t, files[:min(1, len(files))])
+	held, err := rowsHeld(c, typed, existing.ID, t, fileOf(files, typed.AttachmentID))
 	if err != nil {
 		return nil, err
 	}
@@ -79,6 +110,16 @@ func heldAlready(c changes.Change, typed Request, existing store.Entry, refused 
 		return nil, refused
 	}
 	return t.answer(c, typed, existing)
+}
+
+// fileOf is the file of files that attachmentID names, as rowsHeld compares an entry's file, the oldest when it names none of them: a file sent
+// back is kept where it is among the entry's files (replace, findings row 345), and one that replaced the entry's file follows any file added
+// before it, so a change sent again finds its file wherever it lies.
+func fileOf(files []store.EntryFilesOfRow, attachmentID uuid.UUID) []store.EntryFilesOfRow {
+	if at := slices.IndexFunc(files, func(file store.EntryFilesOfRow) bool { return file.AttachmentID == attachmentID }); at >= 0 {
+		return files[at : at+1]
+	}
+	return files[:min(1, len(files))]
 }
 
 // refusalOfChange is why caller cannot change entry: entryApproved (409), since what is approved never changes (BR-11);
@@ -174,7 +215,9 @@ func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, 
 	if err != nil {
 		return Request{}, err
 	}
-	return typed.askedFor(columns), nil
+	asked := typed.askedFor(columns)
+	asked.LastChange, err = LastChangeOf(c, entry.ID)
+	return asked, err
 }
 
 // askedOf is the columns an entry of the table entry is in is asked now.

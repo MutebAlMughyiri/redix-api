@@ -28,7 +28,7 @@ keeps the settings file on its standard input.
 
 | Variable | What | Default |
 | --- | --- | --- |
-| `REDIX_Environment` | Which environment's settings: `Dev` takes port 5010 and `RedixDev.db`; `QA` port 5012 and `RedixQA.db`; `Prod`, the published server, HTTPS on its domain on 8443 and 80 (443 is the web front end's) and its data under `/var/lib/redix`, its secrets in its own database, those `deploy/prod.env.example` names; a variable set wins | `Prod` |
+| `REDIX_Environment` | Which environment's settings: `Dev` takes port 5010 and `RedixDev.db`; `QA` port 5012 and `RedixQA.db`; `Prod`, the published server, HTTPS on its domain on 8443 and 80 (443 is the web front end's) and its data under `/var/lib/redix`, its secrets in its own database, those `deploy/prod.env.example` names; a variable set wins | None: a start that names none, or names it empty, stops at once, naming it, before it opens a database (the owner, 28 Dec 2026) |
 | `REDIX_Urls` | Where the API listens: with no domain, plain HTTP on the first; with one, HTTPS on the first and, for production, HTTP on the second, which only proves the names and sends everyone to HTTPS; qa and dev on the server name no second (#145 D-R25) | `http://0.0.0.0:5012`; Prod: `https://:8443;http://:80`, set in its database, where `setup.sh` reads the firewall's ports too |
 | `REDIX_Domain` | The name the API answers HTTPS on, with the certificate Let's Encrypt gives it; empty for plain HTTP (#145) | |
 | `REDIX_Certificates__Folder` | Where the domain's certificate is kept | `Redix/Certificates`; Prod: `/var/lib/redix/certificates` |
@@ -50,6 +50,7 @@ keeps the settings file on its standard input.
 | `REDIX_Grafana__User`, `REDIX_Grafana__Password` | Grafana's own username and password, which the monitoring is signed in with (redix-api #151 D4): production's alone, read by `setup.sh` into Grafana's first start; a password changed later is set in Grafana at the next run. On the PC, Windows user variables | none: `setup.sh` stops without them |
 | `REDIX_Monitoring__Url` | The Grafana the web's Shared settings › Monitoring opens in a tab of its own, for whoever holds SeeMonitoring (redix-api #151 D11); `setup.sh` sets production's name on port 3000 in every instance. Anything but empty or an https:// address stops the server at start, naming the key | `https://localhost:3000` |
 | `REDIX_Profiling__Address` | Where Go's profiler, net/http/pprof, answers: a port on the server itself, `127.0.0.1:6060`, anything else stopping the server; read from the variable alone, never kept in the database, so the profiler is on only while the variable is set (the owner, 27 Dec 2026) | empty: off |
+| `REDIX_Metrics__Address` | Where the metrics page answers, which VictoriaMetrics reads for Grafana's boxes Inside REDIX: a port on the server itself, anything else stopping the server at start, naming the key; `setup.sh` sets prod's `127.0.0.1:9470`, qa's `9471` and dev's `9472` as each is deployed (redix-api #151, the owner, 28 Dec 2026) | empty: off |
 | `REDIX_Google__ClientId`, `REDIX_Google__ClientSecret` | The Google client that signs people in with their Google account, the app and the web alike (#188 R7); with both set, `GET /config` answers `googleSignIn` 1 and the sign-in screens show the button | empty: no Google sign-in |
 | `REDIX_Google__Url` | Stands for Google's three addresses, the tests' stand-in (#141 D10) | empty: Google's own; CI's and the PC's dev `http://127.0.0.1:5035` |
 | `REDIX_Sessions__IdleTimeout` | The session timeout: how long a session lasts unused before its person signs in again, on the web and on a phone without biometrics (NFR-09), as a Go duration (`12h`, `30m`); each instance's database keeps it | `12h` |
@@ -142,21 +143,30 @@ stays as the script prints it), and each instance's `Email__ResendKey` is the ke
 
 ### Monitoring (redix-api #151)
 
-One Grafana on the server watches the three instances, separate from them: it reads the machine's counters, each door's answer and the
-journal, never REDIX's databases, and REDIX knows it only as the address behind Shared settings › Monitoring, `REDIX_Monitoring__Url`. It
-answers on https://&lt;the domain&gt;:3000 with production's certificate, signed in with its own username and password.
+One Grafana on the server watches the three instances, separate from them: it reads the machine's counters, each door's answer, each
+instance's metrics page and the journal, never REDIX's databases, and REDIX knows it only as the address behind Shared settings › Monitoring,
+`REDIX_Monitoring__Url`. It answers on https://&lt;the domain&gt;:3000 with production's certificate, signed in with its own username and
+password, and opens on the dashboard REDIX.
 
 | Part | Does | Listens | Kept |
 | --- | --- | --- | --- |
 | node_exporter (Ubuntu's) | the processor, memory, disk, network, and whether each redix@ service runs | 127.0.0.1:9100 | - |
 | blackbox_exporter (Ubuntu's) | asks each API's /health and each open web door, by name, and reads its certificate's end | 127.0.0.1:9115 | - |
-| VictoriaMetrics | asks both every 30 seconds and keeps the figures | 127.0.0.1:8428 | 90 days |
+| REDIX's metrics page (`internal/metrics`) | the instance's memory against its `MemoryMax`, as `systemctl status` shows it, its goroutines, Go's heap and collections, its database's size with its write-ahead log, and the waits for a database connection | 127.0.0.1:9470 prod, 9471 qa, 9472 dev | - |
+| VictoriaMetrics | asks the exporters and each metrics page every 30 seconds and keeps the figures | 127.0.0.1:8428 | 90 days |
 | systemd-journal-upload | hands every journal line to VictoriaLogs | - | - |
 | VictoriaLogs | keeps the lines: REDIX's one line per request, with its trace id | 127.0.0.1:9428 | 90 days, 1 GB |
 | Grafana | the dashboard REDIX, and the alerts by email | 3000, HTTPS | its own database, in write-ahead mode so a rule's read never waits on a write |
 
 Its dashboard, data sources and alert rules are the files in `deploy/monitoring/`: change them there and run the script, never in
-Grafana. The alerts go to production's `Admin__Email`, from its `Email__From`, through Resend's SMTP with its `Email__ResendKey`. Grafana
+Grafana. The dashboard shows one environment at a time, chosen at its top, prod first, over the last 24 hours, read again every minute, its
+titles in Arabic: REDIX's boxes (500 errors, 400-499 refusals, requests, the answer time's 95%, whether the service answers, the app's
+signed-in people, notifications not sent, the certificate's days), the server's (memory, processor, disk used, disk wait), Inside REDIX's
+from the metrics page, four charts, three tables (the slowest pages, the most refused requests with their code, the latest 500 errors with
+their trace ids), and three closed sections: the server's details, Go's, and the search by trace id. Its counts leave out the monitoring's
+own checks: an API's `/health`, and a web door's, which blackbox_exporter asks with HEAD. An instance shows Inside REDIX once a version
+with the metrics page reaches it: `setup.sh` sets the page's address of each instance it is named for, and VictoriaMetrics reads those
+alone, from `/etc/redix-monitoring/pages.yml`. The alerts go to production's `Admin__Email`, from its `Email__From`, through Resend's SMTP with its `Email__ResendKey`. Grafana
 reports nothing to Grafana Labs and checks for no update; of the data sources it bundles, only Prometheus's runs (VictoriaMetrics answers
 as one), each of the others being a process of its own held for nothing.
 

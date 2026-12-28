@@ -247,8 +247,8 @@ func (p page) itemRefusal(item menuItem) string {
 // dailyMenu are the side menu's items used every day, and foldedMenu those used now and then, folded under More until it is opened (the owner,
 // 23 Nov 2026, findings row 307); together, sideMenu, in the order the app's drawer lists them (#161, the shell). Expenses and Revenue, each
 // side's item reports, are items of their own, and so are «رأس المال», «توزيعات الأرباح» and «المبيعات», after them as in the app's Project
-// settings (redix-api #226 R6, #229 D1), and VAT refund, gray until its release, stands under More, where the app keeps all three on its
-// Reports screen (findings row 316). The project's files are no item: Export tables, Import a file, Archive and Retrieve stand in More info, in
+// settings (redix-api #226 R6, #229 D1), and VAT refund stands under More, where the app keeps all three on its Reports screen (findings row
+// 316; built the owner, 28 Dec 2026, redix-app #113). The project's files are no item: Export tables, Import a file, Archive and Retrieve stand in More info, in
 // the app and here (the owner, 8 Dec 2026).
 var (
 	dailyMenu = []menuItem{
@@ -328,6 +328,7 @@ var contents = map[string]tab{
 	"users":             site.usersTab,
 	"newUser":           site.newUserTab,
 	"userPermissions":   site.userPermissionsTab,
+	"vat":               site.vatTab,
 	"myPermissions":     site.myPermissionsTab,
 	"items":             site.itemsTab,
 	"columns":           site.columnsTab,

@@ -31,13 +31,16 @@ type Routes struct {
 	writer   changes.Writer
 	links    attachments.Links
 	typst    statement.Typst
+	// folder keeps the project's files, which the VAT statement's ZIP reads (redix-app #113).
+	folder string
 }
 
 // Map routes the summary, for whoever holds SeeSummary, and the periodic reports: read by whoever holds SeeReports, issued by whoever holds
 // GenerateReports (redix-api #131 D2), every report's files for whoever sees that report and holds DownloadReports, whichever tables they see
-// (findings rows 498, 527), and the VAT statement for whoever holds SeeVat and DownloadVatStatement and sees every table (#208 R3, #106 R12).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, links attachments.Links, typst statement.Typst) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, links: links, typst: typst}
+// (findings rows 498, 527), and the VAT statement for whoever holds SeeVat and sees every table, its workbook and its files, kept under folder,
+// for whoever holds DownloadVatStatement too (#208 R3, #106 R12, redix-app #113).
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, folder string, links attachments.Links, typst statement.Typst) {
+	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, links: links, typst: typst, folder: folder}
 	const project = "/projects/{projectId:guid}"
 	const reports = project + "/periodic-reports"
 	// Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its
@@ -66,8 +69,12 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/xlsx", gate.Needs(access.SeeContractReports, gate.Holding(access.DownloadReports, s.contractFile(false))))
 	// Downloads one contract's report as a PDF.
 	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/pdf", gate.Needs(access.SeeContractReports, gate.Holding(access.DownloadReports, s.contractFile(true))))
+	// Reads the VAT statement for the days from and to name: its approved expenses, how many, their total and how many have no file.
+	router.Handle("GET", project+"/vat-statement", gate.Needs(access.SeeVat, access.Whole(s.vatStatement)))
 	// Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.
 	router.Handle("GET", project+"/vat-statement/xlsx", gate.Needs(access.SeeVat, gate.Holding(access.DownloadVatStatement, access.Whole(s.vatWorkbook))))
+	// Downloads every file of the VAT statement's expenses for the days from and to name, as one ZIP.
+	router.Handle("GET", project+"/vat-statement/zip", gate.Needs(access.SeeVat, gate.Holding(access.DownloadVatStatement, access.Whole(s.vatFiles))))
 }
 
 // Waiting is what waits for approval, as three figures (findings row 147, redix-api #226 D10): expenses, which lower the surplus once approved,

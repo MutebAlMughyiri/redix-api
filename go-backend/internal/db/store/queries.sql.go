@@ -969,28 +969,31 @@ func (q *Queries) ApprovedEntriesOf(ctx context.Context, arg ApprovedEntriesOfPa
 	return items, nil
 }
 
-const approvedPurchasesBetween = `-- name: ApprovedPurchasesBetween :many
+const approvedExpensesBetween = `-- name: ApprovedExpensesBetween :many
 SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries
-WHERE project_id = ?1 AND status = ?2 AND kind = ?3 AND entry_date >= ?4
-    AND entry_date <= ?5
+WHERE project_id = ?1 AND status = ?2 AND kind IN (?3, ?4)
+    AND entry_date >= ?5 AND entry_date <= ?6
 ORDER BY entry_date, number
 `
 
-type ApprovedPurchasesBetweenParams struct {
-	ProjectID uuid.UUID
-	Approved  ledger.Status
-	Purchase  ledger.Kind
-	First     moment.Date
-	Last      moment.Date
+type ApprovedExpensesBetweenParams struct {
+	ProjectID         uuid.UUID
+	Approved          ledger.Status
+	Purchase          ledger.Kind
+	ContractorPayment ledger.Kind
+	First             moment.Date
+	Last              moment.Date
 }
 
-// A project's approved purchases dated from first to last, oldest first by their date then their number: what the VAT statement lists (UC-056),
-// read in the database rather than by reading every entry (findings row 547).
-func (q *Queries) ApprovedPurchasesBetween(ctx context.Context, arg ApprovedPurchasesBetweenParams) ([]Entry, error) {
-	rows, err := q.query(ctx, q.approvedPurchasesBetweenStmt, approvedPurchasesBetween,
+// A project's approved expenses, purchases and contractor payments, dated from first to last, both days included, oldest first by their date
+// then their number: what the VAT statement lists (UC-056, redix-app #113), read in the database rather than by reading every entry (findings
+// row 547).
+func (q *Queries) ApprovedExpensesBetween(ctx context.Context, arg ApprovedExpensesBetweenParams) ([]Entry, error) {
+	rows, err := q.query(ctx, q.approvedExpensesBetweenStmt, approvedExpensesBetween,
 		arg.ProjectID,
 		arg.Approved,
 		arg.Purchase,
+		arg.ContractorPayment,
 		arg.First,
 		arg.Last,
 	)
@@ -2379,7 +2382,7 @@ func (q *Queries) EntryExists(ctx context.Context, id uuid.UUID) (bool, error) {
 
 const entryFilesOf = `-- name: EntryFilesOf :many
 SELECT entry_attachments.entry_id, entry_attachments.attachment_id, entry_attachments.role, attachments.file_name, attachments.content_type,
-    attachments.uploaded_at, attachments.sha256
+    attachments.uploaded_at, attachments.sha256, attachments.storage_path
 FROM json_each(?1) AS named CROSS JOIN entry_attachments ON entry_attachments.entry_id = named.value
 JOIN attachments ON attachments.id = entry_attachments.attachment_id ORDER BY attachments.uploaded_at, attachments.id
 `
@@ -2392,9 +2395,11 @@ type EntryFilesOfRow struct {
 	ContentType  string
 	UploadedAt   moment.Moment
 	Sha256       string
+	StoragePath  string
 }
 
-// The files of the entries named, a JSON list of the project's own ids, the oldest first, each with its name and type (#87).
+// The files of the entries named, a JSON list of the project's own ids, the oldest first, each with its name and type (#87) and where it is kept,
+// which the VAT statement's files read (redix-app #113).
 func (q *Queries) EntryFilesOf(ctx context.Context, entries interface{}) ([]EntryFilesOfRow, error) {
 	rows, err := q.query(ctx, q.entryFilesOfStmt, entryFilesOf, entries)
 	if err != nil {
@@ -2412,6 +2417,7 @@ func (q *Queries) EntryFilesOf(ctx context.Context, entries interface{}) ([]Entr
 			&i.ContentType,
 			&i.UploadedAt,
 			&i.Sha256,
+			&i.StoragePath,
 		); err != nil {
 			return nil, err
 		}
@@ -3286,6 +3292,26 @@ func (q *Queries) KeepPushToken(ctx context.Context, arg KeepPushTokenParams) er
 		arg.Language,
 	)
 	return err
+}
+
+const lastChangeOf = `-- name: LastChangeOf :one
+SELECT CAST(coalesce(max(history.id), 0) AS INTEGER) FROM json_each(?1) AS named CROSS JOIN history
+    ON history.table_name = json_extract(named.value, '$[0]') AND history.record_id = json_extract(named.value, '$[1]')
+WHERE history.project_id = ?2
+`
+
+type LastChangeOfParams struct {
+	Records   interface{}
+	ProjectID uuid.UUID
+}
+
+// The id of the newest of a project's History lines about the records named, a JSON list of [table, id] pairs, 0 for none: an entry's last change,
+// its parts' lines included, each record looked up through the index on table and record (the owner, 28 Dec 2026).
+func (q *Queries) LastChangeOf(ctx context.Context, arg LastChangeOfParams) (int64, error) {
+	row := q.queryRow(ctx, q.lastChangeOfStmt, lastChangeOf, arg.Records, arg.ProjectID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const lastCode = `-- name: LastCode :many

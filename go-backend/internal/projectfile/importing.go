@@ -139,9 +139,11 @@ func Import(ctx context.Context, writer changes.Writer, projectID uuid.UUID, cal
 }
 
 // importing is a project file being brought into c's project: what it added so far, what was refused, and the project's own parts by name, which
-// the file's parts name; ownNames is the project's name of each fact of the entry the file names otherwise, by the file's name (findings row 467).
+// the file's parts name; ownNames is the project's name of each fact of the entry the file names otherwise, by the file's name (findings row 467);
+// says is every word in Arabic, which a workbook and a row's words are written in.
 type importing struct {
 	c                            changes.Change
+	says                         arabic
 	file                         file
 	adds                         map[string]int
 	refused                      []Refusal
@@ -164,7 +166,7 @@ func load(c changes.Change, content []byte) (Loaded, error) {
 			return Loaded{}, err
 		}
 	}
-	i := &importing{c: c, file: projectFile, adds: map[string]int{}, refused: refused, ownNames: map[string]string{}}
+	i := &importing{c: c, says: says, file: projectFile, adds: map[string]int{}, refused: refused, ownNames: map[string]string{}}
 	if err := i.refuseTheReport(); err != nil {
 		return Loaded{}, err
 	}

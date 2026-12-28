@@ -260,7 +260,12 @@ func (s Routes) answerView(w http.ResponseWriter, r *http.Request, entryID uuid.
 		problem.Status(w, r, http.StatusInternalServerError)
 		return
 	}
-	web.JSON(w, r, http.StatusOK, known.view(entry))
+	view := known.view(entry)
+	if view.LastChange, err = LastChangeOf(c, entry.ID); err != nil {
+		problem.Status(w, r, http.StatusInternalServerError)
+		return
+	}
+	web.JSON(w, r, http.StatusOK, view)
 }
 
 // pending is what waits for a decision in the project, oldest first, each with its file when it has one (AC-18.1).
