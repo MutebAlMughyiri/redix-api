@@ -290,9 +290,10 @@ func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 	typed := f.typed
 	date, _ := time.Parse(time.DateOnly, typed.Get("date"))
 	amount, _ := typedIn(typed.Get("amount"))
+	lastChange, _ := strconv.ParseInt(typed.Get("lastChange"), 10, 64)
 	values := web.Ordered{Values: map[string]string{}}
 	request := entries.Request{ID: entryID, ItemID: f.item.ID, TableID: f.table.ID, Date: moment.Date{Time: date}, Amount: amount, Submit: send,
-		AccountID: f.account()}
+		AccountID: f.account(), LastChange: lastChange}
 	for _, column := range f.columns {
 		value := typed.Get("column." + column.Key)
 		switch column.Holds {
@@ -394,9 +395,9 @@ func (s site) changeEntryTab(r *http.Request, p page) (templ.Component, error) {
 	return addEntry(p, form), nil
 }
 
-// valuesOf is an entry's request as the form's fields hold it.
+// valuesOf is an entry's request as the form's fields hold it, its last change among them, which the form sends back (entries.Change).
 func valuesOf(saved entries.Request) url.Values {
-	values := url.Values{"table": {tableValue(saved.ItemID, saved.TableID)}, "description": {saved.Description},
+	values := url.Values{"lastChange": {strconv.FormatInt(saved.LastChange, 10)}, "table": {tableValue(saved.ItemID, saved.TableID)}, "description": {saved.Description},
 		"date": {saved.Date.Format(time.DateOnly)}, "amount": {saved.Amount.Plain()}, "movement": {saved.Movement.Name()}, "method": {saved.PaymentMethodID.String()}, "account": {saved.AccountID.String()},
 		"supplier": {saved.SupplierID.String()}, "outside": {strconv.FormatBool(saved.IsOutsideContract)}}
 	for _, key := range saved.ColumnValues.Keys {
@@ -440,8 +441,9 @@ func (s site) recordEntry(w http.ResponseWriter, r *http.Request, p page) {
 }
 
 // save saves the form posted to r through keep in one change, as the change of editing or as a new entry when editing is none: the form again
-// saying it was kept, with the entry in the details panel - a new entry's form empty but for its table, method, account and date; or the form
-// as typed, saying why not and marking the column refused. A finished project saves nothing, as the app's route refuses it at its gate (AC-04.1).
+// saying it was kept, with the entry in the details panel - a new entry's form empty but for its table, method, account and date, a change's
+// carrying the entry's last change as that change left it, so the form saves again as its own (entries.Change); or the form as typed, saying
+// why not and marking the column refused. A finished project saves nothing, as the app's route refuses it at its gate (AC-04.1).
 func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entries.Row, keep func(changes.Change, entries.Request) error) {
 	form, err := s.entryFormOf(r.Context(), p, r.PostForm)
 	if err != nil {
@@ -467,8 +469,13 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 	if entryID == uuid.Nil {
 		entryID = uuid.Must(uuid.NewV7())
 	}
+	var lastChange int64
 	err = s.change(r, p, func(c changes.Change) error {
-		return keep(c, form.request(entryID, send))
+		err := keep(c, form.request(entryID, send))
+		if err == nil && editing.ID != uuid.Nil {
+			lastChange, err = entries.LastChangeOf(c, entryID)
+		}
+		return err
 	})
 	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
 		form.refused = refusedColumn(refused)
@@ -498,6 +505,7 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 		}
 	} else {
 		form.editing = row
+		form.typed.Set("lastChange", strconv.FormatInt(lastChange, 10))
 	}
 	form.said = said{notice: "expenses.saved"}
 	if send {

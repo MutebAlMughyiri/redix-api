@@ -168,6 +168,13 @@ SELECT history.* FROM json_each(sqlc.arg(records)) AS named CROSS JOIN history
 WHERE history.project_id = sqlc.arg(project_id)
 ORDER BY history.id;
 
+-- name: LastChangeOf :one
+-- The id of the newest of a project's History lines about the records named, a JSON list of [table, id] pairs, 0 for none: an entry's last change,
+-- its parts' lines included, each record looked up through the index on table and record (the owner, 28 Dec 2026).
+SELECT CAST(coalesce(max(history.id), 0) AS INTEGER) FROM json_each(sqlc.arg(records)) AS named CROSS JOIN history
+    ON history.table_name = json_extract(named.value, '$[0]') AND history.record_id = json_extract(named.value, '$[1]')
+WHERE history.project_id = sqlc.arg(project_id);
+
 -- name: DeletedAccountsOf :many
 -- The History lines of a project's accounts deleted: the names the account history shows for them (#87). The deletions are found through the
 -- index on action, few as they are; the + keeps SQLite from walking every line of the project through its index instead (12.9 ms to 0.01 ms).

@@ -1445,6 +1445,9 @@
             "format": "uuid",
             "type": "string"
           },
+          "lastChange": {
+            "type": "integer"
+          },
           "movement": {
             "enum": [
               "none",
@@ -1828,6 +1831,9 @@
             "format": "uuid",
             "type": "string"
           },
+          "lastChange": {
+            "type": "integer"
+          },
           "tableId": {
             "format": "uuid",
             "type": "string"
@@ -1838,6 +1844,7 @@
           "entry",
           "isOutsideContract",
           "itemId",
+          "lastChange",
           "tableId"
         ],
         "type": "object"
@@ -8558,7 +8565,7 @@
                 }
               }
             },
-            "description": "Refused: entryApproved, entryWaitingForDecision, invoiceAlreadyAttached."
+            "description": "Refused: appTooOld, entryApproved, entryWaitingForDecision, invoiceAlreadyAttached."
           },
           "default": {
             "content": {
