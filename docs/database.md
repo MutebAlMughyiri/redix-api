@@ -451,7 +451,7 @@ Unique: `token`.
 
 ### email_choices
 
-A person's choice for a kind of notification, kept only where it differs from the kind's default: the welcome is mailed until turned off, every other kind once turned on (redix-api #124 D7, `Kind.EmailsByDefault`).
+A person's choice for a kind of notification, kept only where it differs from the kind's default: the welcome and an entry waiting for a decision are mailed until turned off (the owner, 28 Dec 2026), every other kind once turned on (redix-api #124 D7, `Kind.EmailsByDefault`).
 
 | Column | Type | Null | Key | Points at |
 | --- | --- | --- | --- | --- |

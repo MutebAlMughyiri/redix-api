@@ -2,7 +2,7 @@
 
 # UC-077: Email the notices
 
-**What it is for:** each person learns by email what the bell tells them, as they choose: the welcome to a project, and any other kind they turn on (redix-api #124).
+**What it is for:** each person learns by email what the bell tells them, as they choose: the welcome to a project and an entry waiting for their decision unless they turn them off, and any other kind they turn on (redix-api #124).
 **Who uses it:** everyone with an account; each chooses in Shared settings, or the web's settings menu. Receiving is not an action, so it needs no permission; the email is the person's own bell row, so it tells only what they may see (BR-31).
 **Issue:** redix-api #124.
 
@@ -17,8 +17,8 @@
 
 | Rule | Text | Enforced by | Proved by |
 | --- | --- | --- | --- |
-| R1 | An email is the bell's notification, mailed after the change that told it commits; a refused change tells nobody and mails nothing | `notifications.Courier` | `EmailTheNoticesTest.aRefusedChangeEmailsNothing`, `everyKindTheBellTellsCanBeEmailedAndIsOnlyWhenChosen` |
-| R2 | Each person chooses, kind by kind; the welcome is on until turned off, every other kind off until turned on; one History line per change | `Kind.EmailsByDefault`, `users.SetEmailChoices` | `eachPersonsEmailChoicesAreKeptAndAKindTurnedOffSendsNothing`, `everyKindTheBellTellsCanBeEmailedAndIsOnlyWhenChosen`; `redixweb.EmailsTest.theEmailChoicesSetOnTheWebAreKept` |
+| R1 | An email is the bell's notification, mailed after the change that told it commits; a refused change tells nobody and mails nothing | `notifications.Courier` | `EmailTheNoticesTest.aRefusedChangeEmailsNothing`, `everyKindTheBellTellsCanBeEmailedTheWelcomeAndAnEntryWaitingUntilTurnedOff` |
+| R2 | Each person chooses, kind by kind; the welcome and an entry waiting for a decision are on until turned off, a default kept until prod has its push keys (the owner, 28 Dec 2026, decisions), every other kind off until turned on; one History line per change | `Kind.EmailsByDefault`, `users.SetEmailChoices` | `eachPersonsEmailChoicesAreKeptAndAKindTurnedOffSendsNothing`, `everyKindTheBellTellsCanBeEmailedTheWelcomeAndAnEntryWaitingUntilTurnedOff`; `redixweb.EmailsTest.theEmailChoicesSetOnTheWebAreKept` |
 | R3 | A person added to a project by New user is told «أُضفت إلى هذا المشروع» in the bell and on the phone, and emailed «أُضفت إلى هذا المشروع في REDIX…», which tells them how to sign in, `notifications.addedToProjectEmail` (the owner, 28 Dec 2026), by the welcome's own template (redix-api #219), even before their first sign-in; tapping it opens the project's Home | `users.Create`, `Courier`, `Kind.EmailWord` | `aPersonAddedToAProjectIsEmailedEvenBeforeTheyFirstSignIn`, `theWelcomeEmailTellsHowToSignInAndTheBellOnlyThatThePersonWasAdded`; `redixweb.EmailsTest.theWelcomeOpensTheProjectsHome`, `redixweb.NotificationsTest.theWelcomeSaysOnlyThatThePersonWasAdded` |
 | R4 | Every other email goes only to an address its person signed in with, by a code or Google, or confirmed in My email; an address another person types, or changes to, is unproven until then | `Sessions.open`, `ConfirmEmail`, the `SetEmail` query, `Courier.wanted` | `anAddressNeverSignedInWithGetsTheWelcomeAlone` |
 | R5 | The email carries the project's name, REDIX in its place for a rejected request to join, whose project stays hidden (the owner, 28 Dec 2026), the kind's words in the language its person last signed in with, and the web's link to the notification; nothing else, but the welcome (R7) | `Courier.deliver`, `titleOf` | `theEmailIsInTheLanguageThePersonLastSignedInWith`, `aPersonAddedToAProjectIsEmailedEvenBeforeTheyFirstSignIn`, `aRejectedRequestToJoinIsEmailedTitledRedix` |

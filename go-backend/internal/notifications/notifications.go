@@ -170,9 +170,10 @@ func KindNamed(name string) (Kind, bool) {
 	return Kind(value), err == nil
 }
 
-// EmailsByDefault says whether k is emailed to someone who never chose: the welcome alone, which the owner asked for by name; every other kind
-// waits for the person to turn it on (redix-api #124 R12, D7).
-func (k Kind) EmailsByDefault() bool { return k == AddedToProject }
+// EmailsByDefault says whether k is emailed to someone who never chose: the welcome, which the owner asked for by name, and an entry waiting for
+// a decision, until prod has its push keys (the owner, 28 Dec 2026, decisions); every other kind waits for the person to turn it on
+// (redix-api #124 R12, D7).
+func (k Kind) EmailsByDefault() bool { return k == AddedToProject || k == EntrySubmitted }
 
 // ByTelegram says whether k also goes to its person's linked Telegram chat: the welcome alone, which the owner asked for by name (redix-api #219
 // R2, R3).
