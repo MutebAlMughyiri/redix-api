@@ -182,7 +182,7 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("POST /column/{id}/choices/reorder", s.shaper(access.EditColumns, s.reorderColumns))
 	mux.HandleFunc("GET /details/payment-method/{id}", s.workingIn("paymentMethods", s.methodDetails))
 	mux.HandleFunc("GET /details/project-info/{asking}", s.working(s.projectInfoDetails))
-	mux.HandleFunc("GET /notifications/count", s.working(s.notificationsButton))
+	mux.HandleFunc("GET /notifications/count", s.notificationsButton)
 	mux.HandleFunc("GET /theme/{theme}", s.chooseTheme)
 	mux.HandleFunc("GET /details/my-details", s.working(s.myDetailsDialog))
 	mux.HandleFunc("POST /my-details", s.working(s.keepMyDetails))

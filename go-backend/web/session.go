@@ -29,14 +29,12 @@ const (
 // cookies kept again (#161 S2); a session that cannot be renewed has its cookies cleared. false when no session is open; the error is the
 // database's.
 func (s site) session(w http.ResponseWriter, r *http.Request) (access.Caller, bool, error) {
-	if token, err := r.Cookie(accessCookie); err == nil {
-		caller, err := s.Gate.Check(r.Context(), token.Value)
-		if err == nil {
-			return caller, true, nil
-		}
-		if errors.Is(err, access.ErrDatabase) {
-			return access.Caller{}, false, err
-		}
+	caller, err := s.accessed(r)
+	if err == nil {
+		return caller, true, nil
+	}
+	if errors.Is(err, access.ErrDatabase) {
+		return access.Caller{}, false, err
 	}
 	refresh, err := r.Cookie(refreshCookie)
 	if err != nil {
@@ -50,8 +48,18 @@ func (s site) session(w http.ResponseWriter, r *http.Request) (access.Caller, bo
 	if err != nil {
 		return access.Caller{}, false, err
 	}
-	caller, err := s.Gate.Check(r.Context(), s.keep(w, opened))
+	caller, err = s.Gate.Check(r.Context(), s.keep(w, opened))
 	return caller, err == nil, err
+}
+
+// accessed is the caller whose access token r's cookie carries, never renewing the session: http.ErrNoCookie without one, the gate's refusal for
+// one that has run out.
+func (s site) accessed(r *http.Request) (access.Caller, error) {
+	token, err := r.Cookie(accessCookie)
+	if err != nil {
+		return access.Caller{}, err
+	}
+	return s.Gate.Check(r.Context(), token.Value)
 }
 
 // keep sets opened's session in the cookies a page's script cannot read and only this site is sent (#161 R17), and is its new access token.

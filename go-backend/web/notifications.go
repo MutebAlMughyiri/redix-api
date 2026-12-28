@@ -4,7 +4,9 @@
 package web
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
@@ -89,10 +92,21 @@ func (s site) notificationsTab(r *http.Request, p page) (templ.Component, error)
 	return noticesList(p, shown), err
 }
 
-// notificationsButton is the top bar's Notifications with how many are unread, which the shell asks once it is drawn (D2): the list alone, no
-// project's time zone, which only the list's days need (findings row 384).
-func (s site) notificationsButton(w http.ResponseWriter, r *http.Request, p page) {
-	all, err := notifications.ListOf(r.Context(), s.Database.Queries(), p.caller.UserID)
+// notificationsButton is the top bar's Notifications with how many are unread, which the shell asks once it is drawn (D2) and every minute after
+// (the owner, 28 Dec 2026): the list alone, no project's time zone, which only the list's days need (findings row 384). It reads the access token
+// alone, never renewing the session, since a count the page asks for by itself is not use and must not keep a session open past its 10 minutes
+// unused (decisions, 25 Nov 2026); once that token has run out it answers 204, the count left as it was until the person's next click.
+func (s site) notificationsButton(w http.ResponseWriter, r *http.Request) {
+	caller, err := s.accessed(r)
+	if err != nil && !errors.Is(err, access.ErrDatabase) {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	var all []notifications.View
+	p, pageErr := s.page(r)
+	if err = cmp.Or(err, pageErr); err == nil {
+		all, err = notifications.ListOf(r.Context(), s.Database.Queries(), caller.UserID)
+	}
 	if err != nil {
 		failed(w)
 		return

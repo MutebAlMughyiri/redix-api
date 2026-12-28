@@ -47,7 +47,7 @@ templ noticesList(p page, shown noticesShown) {
 }
 
 // noticesCount is how many notifications the person has not opened, beside the top bar's Notifications, as the app's bell shows it: nothing
-// while none is; carried out of band once one was opened.
+// while none is; carried out of band once one was opened; asked again every minute (the owner, 28 Dec 2026).
 templ noticesCount(p page, unread int, outOfBand bool) {
-	<span id="web.notifications.count" class="chip" hidden?={ unread == 0 } aria-label={ p.words.Of("notifications.title") } { swapOutOfBand(outOfBand)... }>{ strconv.Itoa(unread) }</span>
+	<span id="web.notifications.count" class="chip" hidden?={ unread == 0 } aria-label={ p.words.Of("notifications.title") } hx-get="/notifications/count" hx-trigger="every 60s" hx-target="this" hx-swap="outerHTML" { swapOutOfBand(outOfBand)... }>{ strconv.Itoa(unread) }</span>
 }

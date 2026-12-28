@@ -63,12 +63,13 @@ The web's Notifications is the app's bell and screen: Notifications in the top b
 | Page | Purpose | Answers |
 | --- | --- | --- |
 | `GET /tab/notifications?text=` | Notifications, searched | `200` the tab's content |
-| `GET /notifications/count` | The top bar's count of what is unread | `200` the count, hidden at none |
+| `GET /notifications/count` | The top bar's count of what is unread, asked once the shell is drawn and every minute after, read from the access token alone (the owner, 28 Dec 2026) | `200` the count, hidden at none; `204` once the access token has run out, renewing nothing |
 | `GET /notification/{id}/open` | Opens a notification, marked read | `200` the whole shell (`HX-Retarget`) with what it is about in front, or Notifications again, and the whole page to a browser opening it from an email; signed out, the sign-in, which opens it once signed in (UC-077 R10); `404` for one not the person's |
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Notifications lists what the person was told as the app's screen, counts the unread in the top bar, and opening one marks it read and brings what it is about in front | `notifications.ListOf`, `notifications.MarkRead`, `web.noticeTabs` | `redixweb.NotificationsTest.aProjectsApprovalShowsInNotificationsCountedInTheTopBarAndOpeningItBringsTheProjectListInFrontAsTheAppsNotificationDoes` |
+| The top bar's unread count is asked again every minute, and that never renews a session, so 10 minutes unused still end it (the owner, 28 Dec 2026; decisions, 25 Nov 2026) | `web.notificationsButton`, `web.noticesCount`, `web.accessed` | `redixweb.NotificationsTest.theUnreadCountIsAskedAgainEveryMinute`, `redixweb.NotificationsTest.theCountAskedEveryMinuteNeverRenewsASession` |
 | The top bar's unread count is named «الإشعارات» for a screen reader, and keeps the name once a notification is opened and the count is drawn again (findings row 500) | `web.noticesCount` | `redixweb.NotificationsTest.theUnreadCountKeepsItsNameForAScreenReaderOnceANotificationIsOpened` |
 | A notification about an entry opens Entries with the entry in the details panel | `entries.RowOf`, `web.page.details` | `redixweb.NotificationsTest.aNotificationAboutAnEntryOpensEntriesWithTheEntryInTheDetailsPanel` |
 | A request to join opens Join requests, and a join approved the project's Home, as the app's notification does; a rejected join, naming no project the person may open, stays on Notifications (findings row 535) | `web.noticeTabs` | `redixweb.NotificationsTest.aRequestToJoinOpensJoinRequestsWithTheRequestInItsList`, `redixweb.NotificationsTest.aJoinApprovedOpensTheProjectsHomeForThePersonLetIn` |
