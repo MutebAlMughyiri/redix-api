@@ -111,13 +111,19 @@ func ForgetEntry(ctx context.Context, q *store.Queries, entryID uuid.UUID) error
 }
 
 // told adds the notification Tell and TellOfEntry make, about the change's project at its moment: its id, uuid.Nil for none. Nobody is told of
-// their own act, the change's actor being told nothing of it (the owner, 28 Dec 2026).
+// their own act, the change's actor being told nothing of it, nor of a project they were removed from or are inactive in, but a kind told
+// outside a project (UC-007 R5, the owner, 28 Dec 2026).
 func told(c changes.Change, userID uuid.UUID, kind Kind) (uuid.UUID, error) {
 	if userID == c.Actor {
 		return uuid.Nil, nil
 	}
 	id := uuid.Must(uuid.NewV7())
-	return id, c.Q.AddNotification(c.Ctx, store.AddNotificationParams{ID: id, UserID: userID, ProjectID: c.ProjectID, Kind: int64(kind), At: c.Now})
+	added, err := c.Q.AddNotification(c.Ctx, store.AddNotificationParams{ID: id, UserID: userID, ProjectID: c.ProjectID, Kind: int64(kind), At: c.Now,
+		ForOutsiders: kind.IsForOutsiders()})
+	if err != nil || added == 0 {
+		return uuid.Nil, err
+	}
+	return id, nil
 }
 
 var kinds = web.Enum{"entrySubmitted", "entryApproved", "entryRejected", "projectApproved", "projectRejected", "permissionRequested",

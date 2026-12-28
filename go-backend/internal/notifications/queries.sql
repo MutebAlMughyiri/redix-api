@@ -1,8 +1,14 @@
 -- Copyright 2026 Tech Details. All rights reserved.
 -- Use of this file is governed by the LICENSE file at the root of this repository.
 
--- name: AddNotification :exec
-INSERT INTO notifications (id, user_id, project_id, kind, at, is_read) VALUES (?, ?, ?, ?, ?, ?);
+-- name: AddNotification :execrows
+-- Tells a person of their project, unless they hold nothing in it or are inactive there, who are told nothing of it (UC-007 R5, the owner,
+-- 28 Dec 2026), but for a kind told outside a project, Kind.IsForOutsiders.
+INSERT INTO notifications (id, user_id, project_id, kind, at, is_read)
+SELECT sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(project_id), sqlc.arg(kind), sqlc.arg(at), 0
+WHERE CAST(sqlc.arg(for_outsiders) AS BOOLEAN)
+    OR (EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = sqlc.arg(user_id) AND project_permissions.project_id = sqlc.arg(project_id))
+        AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.user_id = sqlc.arg(user_id) AND inactive_members.project_id = sqlc.arg(project_id)));
 
 -- name: NotificationsOf :many
 -- What a person was told, newest first, only about the projects they still hold anything in, at most take; and the kinds told outside a

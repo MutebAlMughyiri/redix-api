@@ -68,8 +68,8 @@ func give(c changes.Change, userID uuid.UUID, given access.Permission) error {
 	return addPermission(c, userID, given)
 }
 
-// take removes taking from userID in the change's project; taking ReadProject takes them out of it, with every permission, their role name and their being
-// inactive. lastManager (409) when it would leave the project with no active holder of GrantPermissions (BR-29, #208 D7). Taking
+// take removes taking from userID in the change's project; taking ReadProject takes them out of it, with every permission, their role name, their being
+// inactive and their permission request waiting, which approving would otherwise let them in again (the owner, 28 Dec 2026). lastManager (409) when it would leave the project with no active holder of GrantPermissions (BR-29, #208 D7). Taking
 // a permission they lack changes nothing.
 func take(c changes.Change, userID uuid.UUID, taking access.Permission) error {
 	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: userID})
@@ -93,6 +93,9 @@ func take(c changes.Change, userID uuid.UUID, taking access.Permission) error {
 		return nil
 	}
 	if err := nameRole(c, userID, ""); err != nil {
+		return err
+	}
+	if err := withdrawWaiting(c, userID); err != nil {
 		return err
 	}
 	return endInactive(c, userID, history.Take)
@@ -181,6 +184,9 @@ func disable(c changes.Change, userID uuid.UUID) error {
 	}
 	row := store.InactiveMember{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, UserID: userID}
 	if err := c.Q.AddInactive(c.Ctx, store.AddInactiveParams{ID: row.ID, ProjectID: c.ProjectID, UserID: userID}); err != nil {
+		return err
+	}
+	if err := withdrawWaiting(c, userID); err != nil {
 		return err
 	}
 	return record(c, history.Disable, history.Change{Table: "InactiveMembers", RecordID: row.ID, ProjectID: c.ProjectID, After: inactiveFields(row)})
@@ -319,8 +325,9 @@ func NameRole(c changes.Change, userID uuid.UUID, roleName string) error {
 	return nameRole(c, userID, roleName)
 }
 
-// Disable makes userID inactive in the change's project (#126), as disable does: the rule both doors call, the app's route and the web's Users
-// (redix-api #173). NotFound when they are not in it; lastManager (409) when they are its only active holder of GrantPermissions.
+// Disable makes userID inactive in the change's project (#126), their permission request waiting withdrawn (the owner, 28 Dec 2026), as disable
+// does: the rule both doors call, the app's route and the web's Users (redix-api #173). NotFound when they are not in it; lastManager (409) when
+// they are its only active holder of GrantPermissions.
 func Disable(c changes.Change, userID uuid.UUID) error {
 	if err := inProject(c, userID); err != nil {
 		return err

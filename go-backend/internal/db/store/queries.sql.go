@@ -488,32 +488,41 @@ func (q *Queries) AddJoinRequest(ctx context.Context, arg AddJoinRequestParams) 
 	return err
 }
 
-const addNotification = `-- name: AddNotification :exec
+const addNotification = `-- name: AddNotification :execrows
 
-INSERT INTO notifications (id, user_id, project_id, kind, at, is_read) VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO notifications (id, user_id, project_id, kind, at, is_read)
+SELECT ?1, ?2, ?3, ?4, ?5, 0
+WHERE CAST(?6 AS BOOLEAN)
+    OR (EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = ?2 AND project_permissions.project_id = ?3)
+        AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.user_id = ?2 AND inactive_members.project_id = ?3))
 `
 
 type AddNotificationParams struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	ProjectID uuid.UUID
-	Kind      int64
-	At        moment.Moment
-	IsRead    bool
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	ProjectID    uuid.UUID
+	Kind         int64
+	At           moment.Moment
+	ForOutsiders bool
 }
 
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
-func (q *Queries) AddNotification(ctx context.Context, arg AddNotificationParams) error {
-	_, err := q.exec(ctx, q.addNotificationStmt, addNotification,
+// Tells a person of their project, unless they hold nothing in it or are inactive there, who are told nothing of it (UC-007 R5, the owner,
+// 28 Dec 2026), but for a kind told outside a project, Kind.IsForOutsiders.
+func (q *Queries) AddNotification(ctx context.Context, arg AddNotificationParams) (int64, error) {
+	result, err := q.exec(ctx, q.addNotificationStmt, addNotification,
 		arg.ID,
 		arg.UserID,
 		arg.ProjectID,
 		arg.Kind,
 		arg.At,
-		arg.IsRead,
+		arg.ForOutsiders,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const addNotificationEntry = `-- name: AddNotificationEntry :exec

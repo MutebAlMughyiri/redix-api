@@ -232,6 +232,7 @@ From صلاحياتي a person asks for permissions given and taken away in the 
 | Nobody is told of their own request, nor of their own decision on it (UC-036, the owner, 28 Dec 2026) | `users.AskForAPermissionChangeTest.nobodyIsToldOfTheirOwnPermissionRequestNorOfTheirOwnDecisionOnIt` |
 | #112 R4, R6, R11: an approved request is applied as ticking is, what changes nothing is left, and the person is told | `users.AskForAPermissionChangeTest.anApprovedRequestIsAppliedAsTickingIsAndThePersonIsTold |
 | #112 R8: a rejection needs its reason, changes nothing, and the person reads it | `users.AskForAPermissionChangeTest.aRejectionNeedsItsReasonAndChangesNothing |
+| Removing someone from the project, or making them inactive, withdraws their waiting request, so approving it cannot let them in again (the owner, 28 Dec 2026) | `users.AskForAPermissionChangeTest.someoneRemovedFromAProjectHasTheirWaitingRequestWithdrawn`, `users.AskForAPermissionChangeTest.someoneMadeInactiveHasTheirWaitingRequestWithdrawn` |
 | #112 R7: a new request replaces the waiting one, and one is withdrawn | `users.AskForAPermissionChangeTest.aNewRequestReplacesTheWaitingOneAndOneCanBeWithdrawn |
 | #112 R10: a request asks only for what changes something, with a reason | `users.AskForAPermissionChangeTest.aRequestAsksOnlyForWhatChangesSomethingWithAReason |
 | #112 R4, BR-29: the last manager keeps managing users whatever they ask | `users.AskForAPermissionChangeTest.theLastManagerKeepsManagingUsersWhateverTheyAsk |
