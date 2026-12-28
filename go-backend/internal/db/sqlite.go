@@ -167,6 +167,10 @@ func (db DB) AfterEveryWrite(call func()) {
 	db.committed.mu.Unlock()
 }
 
+// Stats is what each pool counts since the server started, the write pool's one connection and the read pool's, among it how often and how
+// long a request waited for a connection: what the metrics page shows (redix-api #151).
+func (db DB) Stats() (write, read sql.DBStats) { return db.write.Stats(), db.Read.Stats() }
+
 // Close closes the prepared queries and both pools.
 func (db DB) Close() error {
 	return errors.Join(db.reads.Close(), db.writes.Close(), db.Read.Close(), db.write.Close())

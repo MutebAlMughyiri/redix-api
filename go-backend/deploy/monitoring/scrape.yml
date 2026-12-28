@@ -1,5 +1,6 @@
-# What VictoriaMetrics asks every 30 seconds (redix-api #151): the machine, and each door setup.sh lists in doors.yml from the instances'
-# settings, through blackbox_exporter, labelled with its environment and door.
+# What VictoriaMetrics asks every 30 seconds (redix-api #151): the machine; each door setup.sh lists in doors.yml from the instances'
+# settings, through blackbox_exporter, labelled with its environment and door; and the metrics page of each instance whose settings name
+# one, which setup.sh lists in pages.yml labelled with its environment (the owner, 28 Dec 2026).
 global:
   scrape_interval: 30s
 scrape_configs:
@@ -23,3 +24,6 @@ scrape_configs:
         target_label: instance
       - target_label: __address__
         replacement: 127.0.0.1:9115
+  - job_name: pages
+    file_sd_configs:
+      - files: [/etc/redix-monitoring/pages.yml]

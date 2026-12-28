@@ -257,7 +257,9 @@ groups:
             model:
               refId: A
               instant: true
-              expr: 'min(up)'
+              # The exporters alone: the metrics page of an instance that stopped is no failure of the monitoring, and "An instance
+              # stopped" names it.
+              expr: 'min(up{job!="pages"})'
           - refId: C
             datasourceUid: __expr__
             model:

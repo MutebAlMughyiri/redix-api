@@ -17,7 +17,8 @@
 #
 # It installs only what REDIX needs (R15): the API, Typst for the PDFs and sqlite3 to read a database by hand; the mail leaves through
 # Resend's API (redix-api #191); and the monitoring, separate from the API, which Grafana shows on production's name, port 3000 (redix-api
-# #151). The API holds its own HTTPS certificate (D1), so there is no web server in front of it.
+# #151), reading each instance's metrics page on a port of the server itself. The API holds its own HTTPS certificate (D1), so there is no web
+# server in front of it.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -34,6 +35,8 @@ readonly grafana_sha256=9166bed5a2579e2f03d21b346b39aca4a5ea9ff622427f47f2442b6d
 readonly logs_plugin_version=0.36.1
 readonly logs_plugin_sha256=df4348621321aa69f146c7d9583b740338eaef24a55f4fac9f9d1de03ee81cc8
 readonly instances=(prod qa dev)
+# Where each instance's metrics page answers, on the server itself (redix-api #151, the owner, 28 Dec 2026).
+declare -rA metrics_port=([prod]=9470 [qa]=9471 [dev]=9472)
 readonly updated=("${@:-${instances[@]}}")
 declare -A restarts=()
 
@@ -129,6 +132,16 @@ for instance in "${instances[@]}"; do
   echo "REDIX_Monitoring__Url=https://$domain:3000" | runuser -u redix -- env "${start[@]}" "$(program "$instance")" settings import
   restarts[$instance]=true
 done
+# Each instance named gets its metrics page as its program reaches a version that holds one, so an instance not named keeps its settings and
+# runs on; VictoriaMetrics reads the page of each instance whose settings name it (step 9).
+for instance in "${updated[@]}"; do
+  address=127.0.0.1:${metrics_port[$instance]}
+  [[ $(setting "$instance" REDIX_Metrics__Address) == "$address" ]] && continue
+  mapfile -t start < "/etc/redix/$instance.env"
+  echo "REDIX_Metrics__Address=$address" | runuser -u redix -- env "${start[@]}" "$(program "$instance")" settings import
+  echo "REDIX_Metrics__Address=$address" >> "$work/$instance.env"
+  restarts[$instance]=true
+done
 
 say "2. The clock reads UTC (R14)"
 timedatectl set-timezone UTC
@@ -204,7 +217,7 @@ services=("${instances[@]/#/redix@}")
 systemctl enable --now "${services[@]}"
 for instance in "${!restarts[@]}"; do systemctl restart "redix@$instance"; done
 
-say "9. Monitoring (redix-api #151): Grafana on https://$domain:3000 reads the server's figures and the journal; nothing in REDIX reads them"
+say "9. Monitoring (redix-api #151): Grafana on https://$domain:3000 reads the server's figures, each instance's metrics page and the journal"
 packages install -y -q --no-install-recommends prometheus-node-exporter prometheus-blackbox-exporter systemd-journal-remote
 monitoring=(prometheus-node-exporter prometheus-blackbox-exporter victoria-metrics victoria-logs systemd-journal-upload grafana-server)
 declare -A changed=()
@@ -245,6 +258,11 @@ for instance in "${instances[@]}"; do
   [[ -z $(setting "$instance" REDIX_Web__Urls) ]] ||
     printf -- '- targets: [https://%s:%s/]\n  labels: {environment: %s, door: web, module: web}\n' "$name" "$(port "$instance" REDIX_Web__Urls)" "$instance"
 done > "$work/doors.yml"
+# The metrics pages VictoriaMetrics reads, each instance's whose settings name one (step 1).
+for instance in "${instances[@]}"; do
+  address=$(setting "$instance" REDIX_Metrics__Address)
+  [[ -z $address ]] || printf -- '- targets: [%s]\n  labels: {environment: %s}\n' "$address" "$instance"
+done > "$work/pages.yml"
 # What Grafana takes from production's settings, in a file root alone reads: its admin's username and password, which it reads at its first
 # start, so admin/admin never answers (D4); and its mail, leaving through Resend's SMTP with production's key, from its address, to its admin
 # (D8).
@@ -262,6 +280,7 @@ $source/blackbox.yml             /etc/redix-monitoring/blackbox.yml             
 $source/victoria-metrics.service /etc/systemd/system/victoria-metrics.service                           644 victoria-metrics
 $source/scrape.yml               /etc/redix-monitoring/scrape.yml                                       644 victoria-metrics
 $work/doors.yml                  /etc/redix-monitoring/doors.yml                                        644 victoria-metrics
+$work/pages.yml                  /etc/redix-monitoring/pages.yml                                        644 victoria-metrics
 $source/victoria-logs.service    /etc/systemd/system/victoria-logs.service                              644 victoria-logs
 $source/journald.conf            /etc/systemd/journald.conf.d/redix.conf                                644 systemd-journald
 $source/journal-upload.conf      /etc/systemd/system/systemd-journal-upload.service.d/redix.conf        644 systemd-journal-upload

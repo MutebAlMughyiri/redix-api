@@ -88,6 +88,10 @@ type Settings struct {
 	// ProfilingAddress is where Go's profiler answers, a port on the server itself such as 127.0.0.1:6060, reached by an ssh tunnel and never through
 	// the firewall; "" while it is off, as every instance starts (Profiling__Address, the owner 27 Dec 2026).
 	ProfilingAddress string
+	// MetricsAddress is where the metrics page answers, a port on the server itself such as 127.0.0.1:9470, which VictoriaMetrics reads every 30
+	// seconds and the firewall never opens; "" while it is off, as on the PC; setup.sh sets each instance's (Metrics__Address, redix-api #151,
+	// the owner 28 Dec 2026).
+	MetricsAddress string
 	// Documented says whether the API serves its OpenAPI document and Swagger UI: in Dev and QA, never in Prod or an environment no settings
 	// name, since the document lists every route to anyone who asks (redix-api #142 R4).
 	Documented bool
@@ -120,7 +124,10 @@ var named = map[string]map[string]string{
 // Read is the settings: of each, an environment's own variable, then the shared one, then the row stored keeps (the instance's database, #186 R1),
 // then what the environment's settings name, then the setting's own default. What a variable gave is in Given, for the server to keep.
 func Read(lookup func(string) (string, bool), stored map[string]string) (Settings, error) {
-	environment := environmentOf(lookup)
+	environment, err := environmentOf(lookup)
+	if err != nil {
+		return Settings{}, err
+	}
 	given := map[string]string{}
 	get := getter(lookup, environment, stored, given)
 	data := dataFolder(lookup)
@@ -140,11 +147,15 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 	if err != nil {
 		return Settings{}, err
 	}
-	profilingAddress, err := profilingAddressOf(getter(lookup, environment, nil, given))
+	profilingAddress, err := loopbackAddressOf(getter(lookup, environment, nil, given), "Profiling__Address", "127.0.0.1:6060")
 	if err != nil {
 		return Settings{}, err
 	}
-	databasePath := DatabasePathOf(lookup)
+	metricsAddress, err := loopbackAddressOf(get, "Metrics__Address", "127.0.0.1:9470")
+	if err != nil {
+		return Settings{}, err
+	}
+	databasePath := databasePathIn(lookup, environment)
 	return Settings{
 		Environment:            environment,
 		Urls:                   get("Urls", "http://0.0.0.0:5012"),
@@ -185,14 +196,24 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		Stores:                 stores,
 		MonitoringURL:          monitoringURL,
 		ProfilingAddress:       profilingAddress,
+		MetricsAddress:         metricsAddress,
 		Given:                  given,
 	}, nil
 }
 
 // DatabasePathOf is where the instance's database lies, from the variables and the environment's settings alone: the server needs it before
-// the database opens, so the database cannot name it (#186 R5).
-func DatabasePathOf(lookup func(string) (string, bool)) string {
-	environment := environmentOf(lookup)
+// the database opens, so the database cannot name it (#186 R5). A start that names no environment has none (environmentOf).
+func DatabasePathOf(lookup func(string) (string, bool)) (string, error) {
+	environment, err := environmentOf(lookup)
+	if err != nil {
+		return "", err
+	}
+	return databasePathIn(lookup, environment), nil
+}
+
+// databasePathIn is where environment's database lies: Database__Path, else Redix{Environment}.db for Dev and QA, redix.db for any other, in
+// the local data folder.
+func databasePathIn(lookup func(string) (string, bool), environment string) string {
 	databaseFile := "redix.db"
 	if _, isNamed := named[environment]; isNamed {
 		databaseFile = "Redix" + environment + ".db"
@@ -200,9 +221,14 @@ func DatabasePathOf(lookup func(string) (string, bool)) string {
 	return getter(lookup, environment, nil, map[string]string{})("Database__Path", filepath.Join(dataFolder(lookup), databaseFile))
 }
 
-// environmentOf is the settings' environment, such as Dev or QA (REDIX_Environment); Prod when none is named, with Prod's settings (findings row 627).
-func environmentOf(lookup func(string) (string, bool)) string {
-	return valueOr(lookup, "REDIX_Environment", "Prod")
+// environmentOf is the settings' environment, Dev, QA or Prod (REDIX_Environment). A start that names none, or names it empty, stops before
+// any database opens, naming the variable: with Prod as the default, the program run by hand on the server opened production's database and
+// migrated it (the owner, 28 Dec 2026, reversing findings row 627 of redix-api #225).
+func environmentOf(lookup func(string) (string, bool)) (string, error) {
+	if environment, _ := lookup("REDIX_Environment"); environment != "" {
+		return environment, nil
+	}
+	return "", errors.New("set the REDIX_Environment environment variable to Dev, QA or Prod: a start that names no environment opens no database")
 }
 
 // dataFolder is where an instance keeps what no setting places elsewhere: Redix in the operating system's local data folder.
@@ -250,16 +276,16 @@ func linksOf(get func(key, fallback string) string) (Stores, string, error) {
 	return stores, monitoring, nil
 }
 
-// profilingAddressOf is where the profiler listens, read by get from the variables alone, never a database's row, "" while it is off: anything
-// but empty or a port on a loopback address, 127.0.0.1:6060, stops the server, naming its variable, so the profiler never answers past the server.
-func profilingAddressOf(get func(key, fallback string) string) (string, error) {
-	address := get("Profiling__Address", "")
+// loopbackAddressOf is where key's page listens, the profiler's or the metrics page's, read by get, "" while it is off: anything but empty or
+// a port on a loopback address, such as example, stops the server, naming its variable, so the page never answers past the server.
+func loopbackAddressOf(get func(key, fallback string) string, key, example string) (string, error) {
+	address := get(key, "")
 	if address == "" {
 		return "", nil
 	}
 	host, _, err := net.SplitHostPort(address)
 	if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
-		return "", fmt.Errorf("REDIX_Profiling__Address: empty, or a port on the server itself, as 127.0.0.1:6060: %q", address)
+		return "", fmt.Errorf("REDIX_%s: empty, or a port on the server itself, as %s: %q", key, example, address)
 	}
 	return address, nil
 }
@@ -284,9 +310,13 @@ func Lines(stored map[string]string) string {
 
 // Kept is what a settings file's text names, by key, for the instance of lookup's environment, as systemd reads such a file: a line's text
 // after its first =, an environment's own name read as the shared one, every line not a REDIX_ setting skipped, and neither the environment
-// nor what neverKept names kept: what settings import keeps (#186 D4, R9).
-func Kept(text string, lookup func(string) (string, bool)) map[string]string {
-	ownPrefix := environmentOf(lookup) + "_"
+// nor what neverKept names kept: what settings import keeps (#186 D4, R9). A start that names no environment keeps nothing (environmentOf).
+func Kept(text string, lookup func(string) (string, bool)) (map[string]string, error) {
+	environment, err := environmentOf(lookup)
+	if err != nil {
+		return nil, err
+	}
+	ownPrefix := environment + "_"
 	kept := map[string]string{}
 	for line := range strings.SplitSeq(strings.ReplaceAll(text, "\r", ""), "\n") {
 		name, value, isSetting := strings.Cut(line, "=")
@@ -296,7 +326,7 @@ func Kept(text string, lookup func(string) (string, bool)) map[string]string {
 			kept[key] = value
 		}
 	}
-	return kept
+	return kept, nil
 }
 
 func valueOr(lookup func(string) (string, bool), key, fallback string) string {
