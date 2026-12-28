@@ -3280,6 +3280,26 @@ func (q *Queries) KeepPushToken(ctx context.Context, arg KeepPushTokenParams) er
 	return err
 }
 
+const lastChangeOf = `-- name: LastChangeOf :one
+SELECT CAST(coalesce(max(history.id), 0) AS INTEGER) FROM json_each(?1) AS named CROSS JOIN history
+    ON history.table_name = json_extract(named.value, '$[0]') AND history.record_id = json_extract(named.value, '$[1]')
+WHERE history.project_id = ?2
+`
+
+type LastChangeOfParams struct {
+	Records   interface{}
+	ProjectID uuid.UUID
+}
+
+// The id of the newest of a project's History lines about the records named, a JSON list of [table, id] pairs, 0 for none: an entry's last change,
+// its parts' lines included, each record looked up through the index on table and record (the owner, 28 Dec 2026).
+func (q *Queries) LastChangeOf(ctx context.Context, arg LastChangeOfParams) (int64, error) {
+	row := q.queryRow(ctx, q.lastChangeOfStmt, lastChangeOf, arg.Records, arg.ProjectID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const lastCode = `-- name: LastCode :many
 SELECT id, address, code_hash, asked_at, expires_at, tries, used_at FROM sent_codes WHERE address = ?1 ORDER BY id DESC LIMIT 1
 `

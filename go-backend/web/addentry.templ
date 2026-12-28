@@ -35,6 +35,7 @@ templ addEntry(p page, form entryForm) {
 		<form id="addEntry.form" class="entry-form" hx-post={ form.action() } hx-encoding="multipart/form-data" hx-target="[id='web.content']" hx-sync="this:drop">
 			if form.editing.ID != uuid.Nil {
 				<input type="hidden" name="entry" value={ form.editing.ID.String() }/>
+				<input id="addEntry.lastChange" type="hidden" name="lastChange" value={ form.typed.Get("lastChange") }/>
 			}
 			for key, value := range form.scope.values() {
 				<input id={ "addEntry." + key } type="hidden" name={ key } value={ value[0] }/>

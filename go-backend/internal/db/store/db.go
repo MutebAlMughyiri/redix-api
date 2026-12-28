@@ -366,6 +366,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.keepPushTokenStmt, err = db.PrepareContext(ctx, keepPushToken); err != nil {
 		return nil, fmt.Errorf("error preparing query KeepPushToken: %w", err)
 	}
+	if q.lastChangeOfStmt, err = db.PrepareContext(ctx, lastChangeOf); err != nil {
+		return nil, fmt.Errorf("error preparing query LastChangeOf: %w", err)
+	}
 	if q.lastCodeStmt, err = db.PrepareContext(ctx, lastCode); err != nil {
 		return nil, fmt.Errorf("error preparing query LastCode: %w", err)
 	}
@@ -1370,6 +1373,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing keepPushTokenStmt: %w", cerr)
 		}
 	}
+	if q.lastChangeOfStmt != nil {
+		if cerr := q.lastChangeOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing lastChangeOfStmt: %w", cerr)
+		}
+	}
 	if q.lastCodeStmt != nil {
 		if cerr := q.lastCodeStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing lastCodeStmt: %w", cerr)
@@ -2238,6 +2246,7 @@ type Queries struct {
 	joinRequestWithIDStmt               *sql.Stmt
 	joinRequestsOfStmt                  *sql.Stmt
 	keepPushTokenStmt                   *sql.Stmt
+	lastChangeOfStmt                    *sql.Stmt
 	lastCodeStmt                        *sql.Stmt
 	lastSeenInProjectStmt               *sql.Stmt
 	lastSeenOfStmt                      *sql.Stmt
@@ -2501,6 +2510,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		joinRequestWithIDStmt:               q.joinRequestWithIDStmt,
 		joinRequestsOfStmt:                  q.joinRequestsOfStmt,
 		keepPushTokenStmt:                   q.keepPushTokenStmt,
+		lastChangeOfStmt:                    q.lastChangeOfStmt,
 		lastCodeStmt:                        q.lastCodeStmt,
 		lastSeenInProjectStmt:               q.lastSeenInProjectStmt,
 		lastSeenOfStmt:                      q.lastSeenOfStmt,
