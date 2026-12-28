@@ -39,7 +39,9 @@ type reportAccount struct {
 // the partners' equity was built in reads its capital in the revenue, as issued, with no partners' lines (redix-api #226 G9). Accounts and
 // AccountsTotal are what the approved entries say each account holds at the issue, and ReconciliationDifference what the latest check found on
 // ReconciledAt, the zero moment for none (the owner, 27 Dec 2026, redix-api #227 D1); a report issued before carries the balances last counted,
-// as issued, and no day.
+// as issued, and no day. SalesCategories is «المبيعات»'s line apart from the revenue's and Sales its total; NetCost, NetProfit and ProfitPercent
+// are worked out from the revenue, sales and expenses as issued (worked), so a report issued before sales stood apart reads its sales among its
+// revenue, as issued (redix-api #229 D5).
 type Snapshot struct {
 	ProjectName              string               `json:"projectName"`
 	Number                   int64                `json:"number"`
@@ -60,9 +62,13 @@ type Snapshot struct {
 	PendingRevenueAmount     fixed.Number         `json:"pendingRevenueAmount"`
 	ExpensesDifference       fixed.Number         `json:"expensesDifference"`
 	Revenue                  fixed.Number         `json:"revenue"`
+	SalesCategories          []CategoryTotal      `json:"salesCategories"`
+	Sales                    fixed.Number         `json:"sales"`
+	NetCost                  fixed.Number         `json:"netCost"`
 	PartnersCategories       []CategoryTotal      `json:"partnersCategories"`
 	Capital                  fixed.Number         `json:"capital"`
 	NetProfit                fixed.Number         `json:"netProfit"`
+	ProfitPercent            fixed.Number         `json:"profitPercent"`
 	Distributions            fixed.Number         `json:"distributions"`
 	PendingPartnersCount     int64                `json:"pendingPartnersCount"`
 	PendingPartnersAmount    fixed.Number         `json:"pendingPartnersAmount"`
@@ -96,12 +102,13 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 		return Snapshot{}, err
 	}
 	figures, partners := reconciliation.Figures, sides[structure.PartnersEquity]
+	revenue, sales := apart(sides[structure.Revenue])
 	report := Snapshot{ProjectName: project.Name, Number: number, IssuedAt: at, PreviousExpenses: previous, Expenses: figures.Expenses,
 		Surplus: figures.Surplus(), Categories: sides[structure.Expenses], AccountsTotal: reconciliation.BooksTotal(),
 		ReconciliationDifference: reconciliation.Difference, ReconciledAt: reconciliation.At, PendingCount: waiting.ExpensesCount,
-		PendingAmount: waiting.ExpensesAmount, RevenueCategories: sides[structure.Revenue], PendingRevenueCount: waiting.RevenueCount,
+		PendingAmount: waiting.ExpensesAmount, RevenueCategories: revenue, PendingRevenueCount: waiting.RevenueCount,
 		PendingRevenueAmount: waiting.RevenueAmount, ExpensesDifference: figures.Expenses - previous, Revenue: figures.Revenue,
-		PartnersCategories: partners, Capital: builtInTotal(partners, structure.Capital), NetProfit: figures.NetProfit(),
+		SalesCategories: sales, Sales: figures.Sales, PartnersCategories: partners, Capital: builtInTotal(partners, structure.Capital),
 		Distributions: builtInTotal(partners, structure.Distributions), PendingPartnersCount: waiting.PartnersCount,
 		PendingPartnersAmount: waiting.PartnersAmount}
 	for _, balance := range reconciliation.Balances {
@@ -125,7 +132,16 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 			report.Items = append(report.Items, itemReport)
 		}
 	}
-	return report, nil
+	return worked(report), nil
+}
+
+// worked is report with its net cost, net profit and profit percent worked out from its revenue, sales and expenses by accounts.Figures, the
+// one owner of them (BR-07, redix-api #229 D3): when it is issued and again when it is read, so a report issued before they were kept reads them
+// from its figures as issued, its sales then among its revenue and, before the partners' equity, its capital too (#226 G9).
+func worked(report Snapshot) Snapshot {
+	money := accounts.Figures{Revenue: report.Revenue, Sales: report.Sales, Expenses: report.Expenses}
+	report.NetCost, report.NetProfit, report.ProfitPercent = money.NetCost(), money.NetProfit(), money.ProfitPercent()
+	return report
 }
 
 // HoldsPartners says whether the report holds the partners' equity: one issued since it was built in, its two lines among its categories; one issued
@@ -243,7 +259,7 @@ func (s Routes) periodicReport(w http.ResponseWriter, r *http.Request, _ access.
 	web.Reply(w, r, report, err)
 }
 
-// PeriodicReportOf is projectID's report that number names, as it was issued, for whoever sees every table of the project (BR-26, BR-31): the rule every
+// PeriodicReportOf is projectID's report that number names, as it was issued and worked, for whoever sees every table of the project (BR-26, BR-31): the rule every
 // door calls, the app's routes and the web's report (redix-api #171). Found is false for a number not issued; the error is the database's.
 func PeriodicReportOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, number int64) (Snapshot, bool, error) {
 	kept, err := read.PeriodicReportSnapshot(ctx, store.PeriodicReportSnapshotParams{ProjectID: projectID, Number: number})
@@ -251,5 +267,6 @@ func PeriodicReportOf(ctx context.Context, read *store.Queries, projectID uuid.U
 		return Snapshot{}, false, err
 	}
 	var report Snapshot
-	return report, true, json.Unmarshal([]byte(kept[0]), &report)
+	err = json.Unmarshal([]byte(kept[0]), &report)
+	return worked(report), true, err
 }

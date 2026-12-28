@@ -81,6 +81,15 @@ func LocateProject(c changes.Change, location string) error {
 	})
 }
 
+// SellProject keeps whether the change's project shows «البيع والربح» on its summary, as sell does: the rule both doors call, the app's route
+// and the web's More info (redix-api #229 D4). It changes no figure. Refused as changeProject refuses.
+func SellProject(c changes.Change, sells bool) error {
+	return changeProject(c, history.Update, func(project projectChangeContext) error {
+		project.project.Sells = sells
+		return nil
+	})
+}
+
 // CloseProject finishes the change's project, which then only reads (AC-04.1), as close does: the rule both doors call, the app's route and the
 // web's More info (redix-api #175). Refused as changeProject refuses; pendingEntries (409) while an entry waits for approval.
 func CloseProject(c changes.Change) error {

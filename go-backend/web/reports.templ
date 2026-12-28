@@ -366,7 +366,7 @@ templ periodicReportPage(p page, shown periodicReportShown) {
 						<dl class="facts">
 							for _, line := range section.lines {
 								<dt id={ line.id + ".label" } class={ "line", templ.KV("strong", line.strong) }>{ line.label }</dt>
-								<dd id={ line.id } class={ "money", templ.KV("strong", line.strong) }>{ money(line.amount) }</dd>
+								<dd id={ line.id } class={ "money", templ.KV("strong", line.strong) }>{ line.figure }</dd>
 							}
 						</dl>
 					</section>

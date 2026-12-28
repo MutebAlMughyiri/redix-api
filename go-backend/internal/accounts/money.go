@@ -33,18 +33,25 @@ func Balances(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen
 	return balances, errors.Join(err, transfersErr)
 }
 
-// Figures is a project's money as the BRS reckons it, only ever from what is approved (BR-10): the one owner of revenue, expenses, the partners'
-// equity - capital paid in less the distributions taken out (redix-api #226) - net profit and surplus, so the summary, the reconciliation and the
-// report cannot disagree.
+// Figures is a project's money as the BRS reckons it, only ever from what is approved (BR-10): the one owner of revenue, sales, expenses and the
+// partners' equity - capital paid in less the distributions taken out (redix-api #226) - and of what is worked out from them (BR-07, #229 D3), so
+// the summary, the reconciliation and the report cannot disagree.
 type Figures struct {
-	Revenue, Expenses, PartnersEquity fixed.Number
+	Revenue, Sales, Expenses, PartnersEquity fixed.Number
 }
 
-// NetProfit is revenue less expenses, the partners' money never in it (redix-api #226 R4).
-func (f Figures) NetProfit() fixed.Number { return f.Revenue - f.Expenses }
+// NetCost is what the project cost: its expenses less its revenue, sales never in it (BR-07, redix-api #229 R5).
+func (f Figures) NetCost() fixed.Number { return f.Expenses - f.Revenue }
 
-// Surplus is everything that came in less everything that went out, the net profit and the partners' equity (BR-07, redix-api #226 R10): what the
-// accounts should hold.
+// NetProfit is the sales less the net cost: the figure revenue less expenses gave while sales were revenue, the partners' money never in it
+// (BR-07, redix-api #226 R4, #229 R10).
+func (f Figures) NetProfit() fixed.Number { return f.Sales - f.NetCost() }
+
+// ProfitPercent is the net profit as a part of the net cost, 0 while the project cost nothing (BR-07, redix-api #229 R11).
+func (f Figures) ProfitPercent() fixed.Number { return fixed.Percent(f.NetProfit(), f.NetCost()) }
+
+// Surplus is the capital less the net cost, plus the sales, less the distributions (BR-07, redix-api #226 R10, #229 R5): what the accounts
+// should hold.
 func (f Figures) Surplus() fixed.Number { return f.NetProfit() + f.PartnersEquity }
 
 // FiguresOf is the project's figures now, but the entries of the tables in unseen (#106 R6); access.Everything leaves nothing out.
@@ -57,6 +64,8 @@ func FiguresOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unsee
 			figures.Expenses += fixed.Number(row.Total)
 		case row.Kind == ledger.Revenue:
 			figures.Revenue += fixed.Number(row.Total)
+		case row.Kind == ledger.Sale:
+			figures.Sales += fixed.Number(row.Total)
 		default:
 			figures.PartnersEquity += row.Kind.Signed(fixed.Number(row.Total))
 		}

@@ -14,6 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
@@ -23,7 +24,7 @@ func projectInfoNeeds(asking string, renamesUnit bool) access.Permission {
 		return access.EditUnits
 	}
 	return map[string]access.Permission{"rename": access.EditProject, "timeZone": access.EditProject, "location": access.EditProject,
-		"describe": access.EditProject, "unit": access.AddUnits, "deleteUnit": access.DeleteUnits, "close": access.CloseProject}[asking]
+		"describe": access.EditProject, "sells": access.EditProject, "unit": access.AddUnits, "deleteUnit": access.DeleteUnits, "close": access.CloseProject}[asking]
 }
 
 // utcOffset is a time zone's distance from UTC as the app's utcOffsetText writes it: UTC+3, UTC−3:30.
@@ -77,16 +78,16 @@ func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request, p page)
 }
 
 // keepProjectInfo keeps what one of More info's forms asks, through the rule the app's route runs: the name (rename), the time zone (timeZone),
-// the location (location), a unit added (unit), renamed (unit with its id) or deleted (deleteUnit), the description (describe), or the project closed (close).
-// Kept, the details panel closes and More info is drawn again beside it with the project's name wherever the shell shows it; the description,
-// kept from More info itself, answers it in place saying it was saved, as the app does, or why not. 403 without the form's own permission
+// the location (location), a unit added (unit), renamed (unit with its id) or deleted (deleteUnit), the description (describe), «تفعيل البيع» (sells,
+// redix-api #229 D4), or the project closed (close). Kept, the details panel closes and More info is drawn again beside it with the project's name
+// wherever the shell shows it; the description and «تفعيل البيع», kept from More info itself, answer it in place saying it was saved, as the app does, or why not. 403 without the form's own permission
 // (projectInfoNeeds); 404 for a form or
 // a unit there is none of.
 func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request, p page) {
 	asking := r.PathValue("asking")
 	unitID, _ := uuid.Parse(r.PostFormValue("unit"))
 	unit, unitFound := unitOf(p.project, unitID)
-	known := slices.Contains([]string{"rename", "timeZone", "location", "unit", "describe", "close"}, asking) || (asking == "deleteUnit" && unitFound)
+	known := slices.Contains([]string{"rename", "timeZone", "location", "unit", "describe", "sells", "close"}, asking) || (asking == "deleteUnit" && unitFound)
 	if !p.inProject() || r.ParseForm() != nil || !known || (r.PostFormValue("unit") != "" && !unitFound) {
 		http.NotFound(w, r)
 		return
@@ -112,6 +113,8 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request, p page) {
 			return projects.DeleteUnit(c, unit.ID)
 		case asking == "describe":
 			return projects.DescribeProject(c, typed)
+		case asking == "sells":
+			return projects.SellProject(c, typed == structure.On)
 		}
 		return projects.CloseProject(c)
 	})
@@ -120,7 +123,8 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w)
 		return
 	}
-	if refusal != "" && asking != "describe" {
+	inPlace := asking == "describe" || asking == "sells"
+	if refusal != "" && !inPlace {
 		draw(w, r, http.StatusOK, projectInfoForm(p, asking, unit, typed, refusal, s.Clock.Now()))
 		return
 	}
@@ -128,7 +132,7 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w)
 		return
 	}
-	if asking == "describe" {
+	if inPlace {
 		saying := said{refusal: refusal}
 		if refusal == "" {
 			saying.notice = "projectInfo.saved"

@@ -41,6 +41,9 @@ UPDATE projects SET description = sqlc.arg(description) WHERE id = sqlc.arg(id);
 -- name: SetProjectLocation :exec
 UPDATE projects SET location = sqlc.arg(location) WHERE id = sqlc.arg(id);
 
+-- name: SetProjectSells :exec
+UPDATE projects SET sells = sqlc.arg(sells) WHERE id = sqlc.arg(id);
+
 -- name: SetProjectStatus :exec
 UPDATE projects SET status = sqlc.arg(status), rejection_reason = sqlc.arg(rejection_reason) WHERE id = sqlc.arg(id);
 

@@ -34,8 +34,10 @@ func periodicDocumentOf(report Snapshot, words reportWords, zone string) stateme
 	return document
 }
 
-// summaryPage is the report's summary as report 23 lays it out: the accounts, the expenses against the previous report's, the revenue and the expenses
-// by category, the surplus and the reconciliation, and what waits.
+// summaryPage is the report's summary as report 23 lays it out: the accounts, the expenses against the previous report's, the revenue with the net
+// cost, the sales, the profit and its percent under it as the home shows them (redix-api #229 D5), then «رأس المال» and «توزيعات الأرباح» under no
+// heading of their own (the owner, 28 Dec 2026), the expenses by category,
+// the surplus and the reconciliation, and what waits.
 func summaryPage(report Snapshot, words reportWords, zone string) statement.Page {
 	issuedAt := report.IssuedAt.In(zones.Location(zone))
 	page := statement.Page{Title: fmt.Sprintf("%s · تقرير رقم %d · %s", report.ProjectName, report.Number, issuedAt.Format("02.01.2006 15:04")), TitleSize: 14}
@@ -52,9 +54,10 @@ func summaryPage(report Snapshot, words reportWords, zone string) statement.Page
 		add(statement.AmountLine(category.Name, category.Total, false))
 	}
 	add(statement.AmountLine("مجموع الإيرادات", report.Revenue, true))
+	add(statement.AmountLine("صافي التكلفة", report.NetCost, false), statement.AmountLine("المبيعات", report.Sales, false),
+		statement.AmountLine("الربح", report.NetProfit, false), statement.Line("نسبة الربح من التكلفة", report.ProfitPercent.Plain()+"%", false))
 	if report.HoldsPartners() {
-		add(statement.Heading("حقوق الشركاء", 6), statement.AmountLine("رأس المال", report.Capital, false),
-			statement.AmountLine("صافي الربح", report.NetProfit, false), statement.AmountLine("توزيعات الأرباح", report.Distributions, false))
+		add(statement.AmountLine("رأس المال", report.Capital, false), statement.AmountLine("توزيعات الأرباح", report.Distributions, false))
 	}
 	add(statement.Heading("المصروفات حسب التصنيف", 6))
 	for _, category := range report.Categories {

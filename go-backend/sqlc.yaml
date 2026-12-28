@@ -42,6 +42,8 @@ overrides:
         go_type: "bool"
       - column: "users.email_is_proven"
         go_type: "bool"
+      - column: "projects.sells"
+        go_type: "bool"
       - column: "email_choices.by_email"
         go_type: "bool"
       - column: "entries.kind"

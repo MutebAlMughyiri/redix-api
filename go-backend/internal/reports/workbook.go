@@ -83,11 +83,11 @@ func periodicWorkbookOf(report Snapshot, fileLinks map[uuid.UUID]string, words r
 	return book.Bytes()
 }
 
-// inReadingOrder is the report's items in the order الخلاصة reads them (redix-api #129): the revenue side's categories, then the partners' equity's
-// (redix-api #226 D7), then the expense side's, each category's items in order. Every item of a report is one of its categories' (snapshotOf).
+// inReadingOrder is the report's items in the order الخلاصة reads them (redix-api #129): the revenue side's categories, then «المبيعات» (#229 D5),
+// then the partners' equity's (redix-api #226 D7), then the expense side's, each category's items in order. Every item of a report is one of its categories' (snapshotOf).
 func inReadingOrder(report Snapshot) []entries.ItemReport {
 	var listed []uuid.UUID
-	for _, category := range slices.Concat(report.RevenueCategories, report.PartnersCategories, report.Categories) {
+	for _, category := range slices.Concat(report.RevenueCategories, report.SalesCategories, report.PartnersCategories, report.Categories) {
 		for _, item := range category.Items {
 			listed = append(listed, item.ID)
 		}
@@ -100,9 +100,12 @@ func inReadingOrder(report Snapshot) []entries.ItemReport {
 }
 
 // fillSummary fills الخلاصة in the statement's layout. Each side lists its lines in order (AC-46.7). A category is one line, the sheets in it not
-// listed (redix-api #193 R25). Under the revenue, before the surplus, the partners' equity: «رأس المال», the net profit - the revenue less the
-// expenses - and «توزيعات الأرباح», the capital and the net profit less the distributions making the surplus (the owner, 27 Dec 2026); a report
-// issued before them makes it of the revenue and the expenses (redix-api #226 D7, G9).
+// listed (redix-api #193 R25). Under the revenue, as the home shows them (redix-api #229 D5): «صافي التكلفة», the expenses less the revenue;
+// «المبيعات»; «الربح», the sales less the net cost; and its percent of the net cost, 0 while it is 0. Then «رأس المال» and «توزيعات الأرباح»,
+// under no heading of their own (the owner, 28 Dec 2026), the profit and the capital less the distributions making the surplus (the owner,
+// 27 Dec 2026, BR-07). A report issued before
+// sales stood apart reads no sales, its sales among its revenue, every figure as issued; one issued before the partners' equity makes the surplus
+// of the profit alone (redix-api #226 D7, G9).
 func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UUID]statement.Placed, words reportWords, zone string) {
 	title := sheet.Range(1, 1, 1, 5).Merge()
 	title.First().Set(report.ProjectName)
@@ -131,30 +134,29 @@ func fillSummary(sheet *statement.Worksheet, report Snapshot, sheets map[uuid.UU
 	labeled(sheet, top, revenueSide, "ايرادات").AsTotal()
 	labeled(sheet, top, expensesSide, "مصروفات").AsTotal()
 	expensesTotal := top + 1 + len(report.Categories)
-	surplus := revenue + 2
 	row := top + 1
 	for _, category := range report.RevenueCategories {
 		categoryLine(sheet, row, revenueSide, category, sheets)
 		row++
 	}
 	figured(sheet, revenue, revenueSide, "مجموع الايرادات", sumOf("B", top+1, revenue-1)).AsTotal()
-	netProfit, surplusFormula := fmt.Sprintf("B%d-E%d", revenue, expensesTotal), fmt.Sprintf("B%d-E%d", revenue, expensesTotal)
-	if report.HoldsPartners() {
-		row = revenue + 2
-		labeled(sheet, row, revenueSide, "حقوق الشركاء").AsTotal()
-		terms := ""
-		for at, category := range report.PartnersCategories {
-			row++
-			categoryLine(sheet, row, revenueSide, category, sheets)
-			terms += partnersTerm(category, row)
-			if at == 0 {
-				row++
-				figured(sheet, row, revenueSide, "صافي الربح", netProfit).AsBody()
-				terms += fmt.Sprintf("+B%d", row)
-			}
-		}
-		surplus, surplusFormula = row+1, strings.TrimPrefix(terms, "+")
+	netCost, sales, profit := revenue+2, revenue+3, revenue+4
+	figured(sheet, netCost, revenueSide, "صافي التكلفة", fmt.Sprintf("E%d-B%d", expensesTotal, revenue)).AsBody()
+	salesLine := CategoryTotal{Name: "المبيعات"}
+	for _, line := range report.SalesCategories {
+		salesLine.Items = append(salesLine.Items, line.Items...)
 	}
+	categoryLine(sheet, sales, revenueSide, salesLine, sheets)
+	figured(sheet, profit, revenueSide, "الربح", fmt.Sprintf("B%d-B%d", sales, netCost)).AsBody()
+	labeled(sheet, profit+1, revenueSide, "نسبة الربح من التكلفة").AsBody()
+	sheet.Cell(profit+1, revenueSide+1).PercentFormula(fmt.Sprintf("IF(B%d=0,0,B%d/B%d)", netCost, profit, netCost))
+	surplusFormula, row := fmt.Sprintf("B%d", profit), profit+2
+	for _, category := range report.PartnersCategories {
+		row++
+		categoryLine(sheet, row, revenueSide, category, sheets)
+		surplusFormula += partnersTerm(category, row)
+	}
+	surplus := row + 1
 	figured(sheet, surplus, revenueSide, "الفائض\n( المبلغ المفروض بالحساب)", surplusFormula).AsTotal().Wrap()
 	row = top + 1
 	for _, category := range report.Categories {
@@ -190,8 +192,8 @@ func summaryRows(report Snapshot) (top, revenue int) {
 	return top, top + 1 + len(report.RevenueCategories)
 }
 
-// netProfitCell is الخلاصة's «صافي الربح» as another sheet's formula names it, where fillSummary writes it: four rows under the revenue's total,
-// after «حقوق الشركاء» and «رأس المال»'s line. It is what a partner's profit rate reads (the owner, 28 Dec 2026).
+// netProfitCell is الخلاصة's «الربح» as another sheet's formula names it, where fillSummary writes it: four rows under the revenue's total,
+// after «صافي التكلفة» and «المبيعات» (redix-api #229 D5). It is what a partner's profit rate reads (the owner, 28 Dec 2026).
 func netProfitCell(report Snapshot) string {
 	_, revenue := summaryRows(report)
 	return statement.Reference(summaryName, fmt.Sprintf("B%d", revenue+4))

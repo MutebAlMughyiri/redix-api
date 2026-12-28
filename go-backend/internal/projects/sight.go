@@ -42,10 +42,13 @@ type View struct {
 	UTCOffset       int                 `json:"utcOffsetMinutes"`
 	// UnseenTables are the tables unticked for the person, the groups and contracts they do not see (#106 D9).
 	UnseenTables []uuid.UUID `json:"unseenTables"`
-	// CapitalItemID and DistributionsItemID are the project's built-in «رأس المال» and «توزيعات الأرباح», which Project settings opens, the zero id
-	// before it is approved (redix-api #226 R6).
+	// CapitalItemID, DistributionsItemID and SalesItemID are the project's built-in «رأس المال», «توزيعات الأرباح» and «المبيعات», which Project
+	// settings opens, the zero id before it is approved (redix-api #226 R6, #229 D1).
 	CapitalItemID       uuid.UUID `json:"capitalItemId"`
 	DistributionsItemID uuid.UUID `json:"distributionsItemId"`
+	SalesItemID         uuid.UUID `json:"salesItemId"`
+	// Sells says whether the summary shows «البيع والربح», «تفعيل البيع» (redix-api #229 D4).
+	Sells bool `json:"sells"`
 }
 
 // MayOpen says whether the person this view is for may open the project: the admin let it in (BR-34) and they are not inactive in it (redix-api
@@ -124,7 +127,7 @@ func (s sight) view(project store.Project, units []store.Unit) View {
 		Description: project.Description, Location: project.Location, Units: views, Permissions: permissions, RoleName: s.roleNames[project.ID], IsInactive: s.inactive[project.ID],
 		TimeZone: s.zoneOf(project.ID), UTCOffset: zones.OffsetMinutes(s.zoneOf(project.ID), s.now),
 		UnseenTables: s.access.UnseenIn(project.ID), CapitalItemID: s.builtIns[project.ID][structure.Capital],
-		DistributionsItemID: s.builtIns[project.ID][structure.Distributions]}
+		DistributionsItemID: s.builtIns[project.ID][structure.Distributions], SalesItemID: s.builtIns[project.ID][structure.Sales], Sells: project.Sells}
 }
 
 // List is the projects userID may read, and those they started or were made inactive in, the active first, the latest start first: the rule both

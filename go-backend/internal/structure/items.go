@@ -38,16 +38,16 @@ func AddItem(c changes.Change, typed NewItem) (Item, error) {
 	return item, saveItem(c, Item{}, item)
 }
 
-// AddBuiltIns gives the change's project, approved this moment, its two built-in items, «رأس المال» and «توزيعات الأرباح», standing alone on the
-// partners' side with no table yet, each named by its Arabic word, as every report prints it (redix-api #226 D0): what an approved project starts
-// with, beside its columns.
+// AddBuiltIns gives the change's project, approved this moment, its built-in items, each on its side with no table yet and named by its Arabic
+// word, as every report prints it: «رأس المال» and «توزيعات الأرباح» standing alone on the partners' side (redix-api #226 D0), and «المبيعات» on
+// the revenue's (#229 D1). What an approved project starts with, beside its columns.
 func AddBuiltIns(c changes.Change) error {
 	for place, builtIn := range BuiltIns {
 		name, err := c.Q.ArabicWord(c.Ctx, builtIn.Word())
 		if err != nil {
 			return err
 		}
-		item := Item{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Name: name, Side: int64(PartnersEquity), SortOrder: int64(place), IsActive: true,
+		item := Item{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Name: name, Side: int64(builtIn.Side()), SortOrder: int64(place), IsActive: true,
 			BuiltIn: int64(builtIn)}
 		if err := saveItem(c, Item{}, item); err != nil {
 			return err

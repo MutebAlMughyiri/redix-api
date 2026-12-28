@@ -20,8 +20,8 @@ import (
 
 // offered is every table of the project whoever holds the permissions c carries may enter into, in the order of the report:
 // each active line's items, each with its tables in the order its sheet prints them. An expense item's named tables and active contracts are offered
-// to whoever records expenses; a revenue item's tables to whoever records revenue (BR-30, redix-api #109, #208 R3); the built-in items' to whoever
-// records the partners' equity (redix-api #226 D9), as recordedWith says. A table unticked for the person is never offered: Add entry's picker and
+// to whoever records expenses; a revenue item's tables to whoever records revenue (BR-30, redix-api #109, #208 R3), «المبيعات»'s among them (#229 G7);
+// «رأس المال»'s and «توزيعات الأرباح»'s to whoever records the partners' equity (redix-api #226 D9), as recordedWith says. A table unticked for the person is never offered: Add entry's picker and
 // recording both read here (#106 R10).
 func offered(c changes.Change) ([]table, error) {
 	columns, err := structure.ColumnsOf(c.Ctx, c.Q, c.ProjectID)
@@ -61,12 +61,14 @@ type OfferedTable struct {
 }
 
 // OfferedItem is part of what GET /projects/{projectId}/entry-tables (UC-012) answers, with its side, which says the accounts its entry is offered
-// (redix-api #226 G6), and its name in the caller's language, a built-in item's included (#226 G2, findings rows 659, 662 and 667).
+// (redix-api #226 G6), its name in the caller's language, a built-in item's included (#226 G2, findings rows 659, 662 and 667), and which built-in
+// item it is, which a side's «إضافة قيد» leaves to the item's own page (#229 G14).
 type OfferedItem struct {
-	ID     uuid.UUID      `json:"id"`
-	Name   string         `json:"name"`
-	Tables []OfferedTable `json:"tables"`
-	Side   structure.Side `json:"side"`
+	ID      uuid.UUID         `json:"id"`
+	Name    string            `json:"name"`
+	Tables  []OfferedTable    `json:"tables"`
+	Side    structure.Side    `json:"side"`
+	BuiltIn structure.BuiltIn `json:"builtIn"`
 }
 
 // OfferedLine is part of what GET /projects/{projectId}/entry-tables (UC-012) answers: a main category, or an item standing alone, whose line has its
@@ -94,7 +96,7 @@ func linesOf(tables []table) []OfferedLine {
 		}
 		line := &views[len(views)-1]
 		if len(line.Items) == 0 || line.Items[len(line.Items)-1].ID != t.item.ID {
-			line.Items = append(line.Items, OfferedItem{ID: t.item.ID, Name: t.item.Name, Side: structure.Side(t.item.Side)})
+			line.Items = append(line.Items, OfferedItem{ID: t.item.ID, Name: t.item.Name, Side: structure.Side(t.item.Side), BuiltIn: structure.BuiltIn(t.item.BuiltIn)})
 		}
 		item := &line.Items[len(line.Items)-1]
 		offered := OfferedTable{ID: t.ID, Kind: t.Kind, Name: t.Title, ColumnKeys: []string{}, RequiredKeys: []string{}}

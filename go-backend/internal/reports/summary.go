@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
@@ -84,7 +85,7 @@ type Waiting struct {
 func (w Waiting) Count() int64 { return w.ExpensesCount + w.RevenueCount + w.PartnersCount }
 
 // WaitingOf is what waits in the project now, but the entries of the tables in unseen (#106 R6); the one owner of "what waits" for the summary
-// and the periodic report.
+// and the periodic report. A sale waits with the revenue, recorded and approved by the same people (redix-api #229 G6).
 func WaitingOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (Waiting, error) {
 	rows, err := q.WaitingByKind(ctx, store.WaitingByKindParams{ProjectID: projectID, PendingApproval: ledger.PendingApproval, Unseen: unseen})
 	var waiting Waiting
@@ -94,7 +95,7 @@ func WaitingOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unsee
 		case row.Kind.IsExpense():
 			waiting.ExpensesCount += row.Entries
 			waiting.ExpensesAmount += amount
-		case row.Kind == ledger.Revenue:
+		case row.Kind == ledger.Revenue || row.Kind == ledger.Sale:
 			waiting.RevenueCount += row.Entries
 			waiting.RevenueAmount += amount
 		default:
@@ -184,11 +185,27 @@ func builtInTotal(lines []CategoryTotal, builtIn structure.BuiltIn) fixed.Number
 	return 0
 }
 
-// Summary is a project's figures at a glance, what GET /projects/{projectId}/summary answers and the web's home shows (UC-049): under the revenue,
-// before the surplus, the capital, the net profit and the distributions (redix-api #226 D7).
+// apart is the revenue's lines without «المبيعات», and its line apart: a sale is never revenue (BR-06, redix-api #229), so the summary and a
+// periodic report show it on a line of its own.
+func apart(lines []CategoryTotal) (revenue, sales []CategoryTotal) {
+	for _, line := range lines {
+		if slices.ContainsFunc(line.Items, func(item ItemTotal) bool { return item.BuiltIn == structure.Sales }) {
+			sales = append(sales, line)
+		} else {
+			revenue = append(revenue, line)
+		}
+	}
+	return revenue, sales
+}
+
+// Summary is a project's figures at a glance, what GET /projects/{projectId}/summary answers and the home shows (UC-049): the surplus, the
+// capital, the revenue and expenses with their lines, the net cost, and «البيع والربح» - the sales, the net profit, its percent of the net cost and
+// the distributions - each worked out once by accounts.Figures (redix-api #229 D3).
 type Summary struct {
 	Revenue                  fixed.Number    `json:"revenue"`
+	Sales                    fixed.Number    `json:"sales"`
 	Expenses                 fixed.Number    `json:"expenses"`
+	NetCost                  fixed.Number    `json:"netCost"`
 	Surplus                  fixed.Number    `json:"surplus"`
 	WasReconciled            bool            `json:"wasReconciled"`
 	ReconciliationDifference fixed.Number    `json:"reconciliationDifference"`
@@ -198,6 +215,7 @@ type Summary struct {
 	RevenueCategories        []CategoryTotal `json:"revenueCategories"`
 	Capital                  fixed.Number    `json:"capital"`
 	NetProfit                fixed.Number    `json:"netProfit"`
+	ProfitPercent            fixed.Number    `json:"profitPercent"`
 	Distributions            fixed.Number    `json:"distributions"`
 }
 
@@ -236,9 +254,12 @@ func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, ca
 	}
 	sides, err := categoriesOf(ctx, read, projectID, unseen, caller.Language)
 	partners := sides[structure.PartnersEquity]
-	return Summary{figures.Revenue, figures.Expenses, figures.Surplus(), !at.IsZero(), difference, waiting, completionOf(figures),
-		detailFor(held, projectID, access.SeeExpenses, sides[structure.Expenses]), detailFor(held, projectID, access.SeeRevenue, sides[structure.Revenue]),
-		builtInTotal(partners, structure.Capital), figures.NetProfit(), builtInTotal(partners, structure.Distributions)}, err
+	revenue, _ := apart(sides[structure.Revenue])
+	return Summary{Revenue: figures.Revenue, Sales: figures.Sales, Expenses: figures.Expenses, NetCost: figures.NetCost(), Surplus: figures.Surplus(),
+		WasReconciled: !at.IsZero(), ReconciliationDifference: difference, Waiting: waiting, CompletionPercent: completionOf(figures),
+		Categories: detailFor(held, projectID, access.SeeExpenses, sides[structure.Expenses]), Capital: builtInTotal(partners, structure.Capital),
+		RevenueCategories: detailFor(held, projectID, access.SeeRevenue, revenue), NetProfit: figures.NetProfit(),
+		ProfitPercent: figures.ProfitPercent(), Distributions: builtInTotal(partners, structure.Distributions)}, err
 }
 
 // completionOf is how far the project's money has been spent, expenses ÷ (expenses + surplus), what came in whatever it was: the figure revenue

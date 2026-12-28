@@ -107,8 +107,8 @@ func (f entryForm) requires(what structure.Holds) bool {
 // tableValue is how a table is named in the form: its item's id and its own (findings row 386).
 func tableValue(itemID, tableID uuid.UUID) string { return itemID.String() + ":" + tableID.String() }
 
-// entryScope is the tables a report page's «إضافة قيد» keeps Add entry to (redix-api #228, the owner 28 Dec 2026): its side's, its item's, or
-// the one table it shows, carried in the query and the form as scope.side, scope.item and scope.table. A scope naming none keeps every table, as
+// entryScope is the tables a report page's «إضافة قيد» keeps Add entry to (redix-api #228, the owner 28 Dec 2026): its side's, but a built-in
+// item's, which its own page keeps (#229 G14); its item's; or the one table it shows, carried in the query and the form as scope.side, scope.item and scope.table. A scope naming none keeps every table, as
 // the home's and Entries' Add entry does.
 type entryScope struct {
 	side        string
@@ -122,9 +122,13 @@ func scopeOf(typed url.Values) entryScope {
 	return entryScope{side: typed.Get("scope.side"), item: item, table: table}
 }
 
-// holds says whether the scope keeps the table of item.
+// holds says whether the scope keeps the table of item: an item's scope that item's, the one table it names or any; a side's the side's items
+// but the built-in ones.
 func (s entryScope) holds(item entries.OfferedItem, table entries.OfferedTable) bool {
-	return (s.side == "" || s.side == item.Side.Name()) && (s.item == uuid.Nil || s.item == item.ID) && (s.table == uuid.Nil || s.table == table.ID)
+	if s.item != uuid.Nil {
+		return s.item == item.ID && (s.table == uuid.Nil || s.table == table.ID)
+	}
+	return s.side == "" || (s.side == item.Side.Name() && item.BuiltIn == structure.NotBuiltIn)
 }
 
 // within is lines holding only the tables the scope keeps, an item or a line left with none taken out.

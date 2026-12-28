@@ -10,8 +10,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
-// Kind is what an entry is (EntryKind): an expense, a purchase or a contractor payment; revenue; or the partners' own money, capital paid in or a
-// payout of «توزيعات الأرباح» taken out, which is never revenue (redix-api #226 R4). Like an expense, a payout is kept as typed and its kind takes it
+// Kind is what an entry is (EntryKind): an expense, a purchase or a contractor payment; revenue; the partners' own money, capital paid in or a
+// payout of «توزيعات الأرباح» taken out, which is never revenue (redix-api #226 R4); or a sale of «المبيعات», never revenue either (#229 D2). Like an expense, a payout is kept as typed and its kind takes it
 // out: below zero only when it came back, «مرتجع» (the owner, 27 Dec 2026).
 type Kind int64
 
@@ -22,6 +22,7 @@ const (
 	Revenue
 	PartnersEquity
 	Distribution
+	Sale
 )
 
 // kinds is what each kind does: the role its own file takes and the sign it moves its account's money by.
@@ -31,10 +32,12 @@ var kinds = [...]struct{ fileRole, sign int64 }{
 	Revenue:           {fileRole: 2, sign: 1},
 	PartnersEquity:    {fileRole: 2, sign: 1},
 	Distribution:      {fileRole: 2, sign: -1},
+	Sale:              {fileRole: 2, sign: 1},
 }
 
-// Kinds names the kinds as the API writes and reads them: a payout by its side, the partners' equity, as the app knows it.
-var Kinds = web.Enum{"purchase", "contractorPayment", "revenue", "partnersEquity", "partnersEquity"}
+// Kinds names the kinds as the API writes and reads them: a payout and a sale by their sides, the partners' equity and the revenue, as the app
+// knows them.
+var Kinds = web.Enum{"purchase", "contractorPayment", "revenue", "partnersEquity", "partnersEquity", "revenue"}
 
 // Name is the kind's name, as the API writes it and the web's words key it.
 func (k Kind) Name() string { return Kinds[k] }

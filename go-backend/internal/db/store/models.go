@@ -226,6 +226,7 @@ type Project struct {
 	Description     string
 	LastEntryNumber int64
 	Location        string
+	Sells           bool
 }
 
 type ProjectColumn struct {

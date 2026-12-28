@@ -802,7 +802,7 @@ func (q *Queries) AddUser(ctx context.Context, arg AddUserParams) error {
 }
 
 const allProjects = `-- name: AllProjects :many
-SELECT id, name, start_date, status, rejection_reason, description, last_entry_number, location FROM projects ORDER BY status, start_date DESC, name COLLATE names, id
+SELECT id, name, start_date, status, rejection_reason, description, last_entry_number, location, sells FROM projects ORDER BY status, start_date DESC, name COLLATE names, id
 `
 
 // Every project, the active first, then the finished, the pending and the rejected, the latest start first; projects of
@@ -825,6 +825,7 @@ func (q *Queries) AllProjects(ctx context.Context) ([]Project, error) {
 			&i.Description,
 			&i.LastEntryNumber,
 			&i.Location,
+			&i.Sells,
 		); err != nil {
 			return nil, err
 		}
@@ -3891,7 +3892,7 @@ func (q *Queries) PendingEntriesOf(ctx context.Context, arg PendingEntriesOfPara
 }
 
 const pendingProjects = `-- name: PendingProjects :many
-SELECT id, name, start_date, status, rejection_reason, description, last_entry_number, location FROM projects WHERE status = (SELECT id FROM lk_project_status WHERE name = 'PendingApproval') ORDER BY start_date, name COLLATE names
+SELECT id, name, start_date, status, rejection_reason, description, last_entry_number, location, sells FROM projects WHERE status = (SELECT id FROM lk_project_status WHERE name = 'PendingApproval') ORDER BY start_date, name COLLATE names
 `
 
 // The projects waiting for the admin, the earliest start first, by name (D7).
@@ -3913,6 +3914,7 @@ func (q *Queries) PendingProjects(ctx context.Context) ([]Project, error) {
 			&i.Description,
 			&i.LastEntryNumber,
 			&i.Location,
+			&i.Sells,
 		); err != nil {
 			return nil, err
 		}
@@ -4237,7 +4239,7 @@ func (q *Queries) ProjectTimeZone(ctx context.Context, projectID uuid.UUID) (str
 
 const projectWithID = `-- name: ProjectWithID :one
 
-SELECT id, name, start_date, status, rejection_reason, description, last_entry_number, location FROM projects WHERE id = ?1
+SELECT id, name, start_date, status, rejection_reason, description, last_entry_number, location, sells FROM projects WHERE id = ?1
 `
 
 // Copyright 2026 Tech Details. All rights reserved.
@@ -4254,6 +4256,7 @@ func (q *Queries) ProjectWithID(ctx context.Context, id uuid.UUID) (Project, err
 		&i.Description,
 		&i.LastEntryNumber,
 		&i.Location,
+		&i.Sells,
 	)
 	return i, err
 }
@@ -5440,6 +5443,20 @@ type SetProjectNameParams struct {
 
 func (q *Queries) SetProjectName(ctx context.Context, arg SetProjectNameParams) error {
 	_, err := q.exec(ctx, q.setProjectNameStmt, setProjectName, arg.Name, arg.ID)
+	return err
+}
+
+const setProjectSells = `-- name: SetProjectSells :exec
+UPDATE projects SET sells = ?1 WHERE id = ?2
+`
+
+type SetProjectSellsParams struct {
+	Sells bool
+	ID    uuid.UUID
+}
+
+func (q *Queries) SetProjectSells(ctx context.Context, arg SetProjectSellsParams) error {
+	_, err := q.exec(ctx, q.setProjectSellsStmt, setProjectSells, arg.Sells, arg.ID)
 	return err
 }
 

@@ -51,7 +51,8 @@ body { background: var(--content); color: var(--text); font-family: system-ui, -
 .tab .close[data-tip]:hover::after { position: fixed; position-anchor: --close-tip; position-area: block-end span-inline-start; inset: auto; margin-block-start: 6px; }
 /* More, at the side menu's foot, over the items used now and then: its arrow alone, in the middle, turning while it is open (findings rows 307, 311). */
 .more summary { list-style: none; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--quiet); padding: 4px 8px; border-radius: 5px; user-select: none; }
-.more summary::-webkit-details-marker { display: none; } .more .arrow { transform: rotate(90deg); } .more[open] .arrow { transform: rotate(-90deg); }
+.more summary::-webkit-details-marker, .tile > summary::-webkit-details-marker { display: none; }
+.more .arrow, .tile-title .arrow { transform: rotate(90deg); } .more[open] .arrow, .tile[open] > summary .tile-title .arrow { transform: rotate(-90deg); }
 .more summary:hover { background: var(--select); color: var(--text); } .more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .more .tree { padding: 0; overflow: visible; }
 .tree { list-style: none; margin: 0; padding: 0 6px 8px; overflow: auto; white-space: nowrap; flex: 1; min-height: 0; }
@@ -208,7 +209,8 @@ a.primary, a.quiet-button, .primary:has(> .mark) { display: flex; align-items: c
 /* A control its caller may not use is drawn and gray, its reason in its title (redix-api #208 R1, D13). */
 .quiet-button:disabled, button.chip:disabled, .field input:disabled, .field textarea:disabled, .tick input:disabled + span { color: var(--faint); cursor: not-allowed; }
 .primary.small { height: 30px; padding-inline: 14px; } .primary:disabled { background: var(--chrome-line); color: var(--faint); cursor: not-allowed; }
-/* The home in the middle of the page, one column: its head, the summary, the custody (the owner, 23 Nov 2026, findings row 310). */
+/* The home in the middle of the page, one column: its head, the summary, the capital, the two sides, the net cost, sales and profit, the custody
+   (the owner, 23 Nov 2026, findings row 310; 28 Dec 2026, redix-api #229). */
 .home-page { max-width: 760px; margin-inline: auto; }
 .home { display: flex; flex-direction: column; gap: 12px; }
 .card { border: 1px solid var(--chrome-line); border-radius: 8px; background: var(--chrome); padding: 14px; }
@@ -223,6 +225,9 @@ progress.bar::-moz-progress-bar { background: var(--accent); border-radius: 3px;
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
 .tile { border: 1px solid var(--chrome-line); border-radius: 6px; background: var(--content); }
 .tile-head { display: flex; flex-direction: column; gap: 2px; padding: 10px; } .tile-head b { font-size: 14px; font-variant-numeric: tabular-nums; }
+summary.tile-head { list-style: none; cursor: pointer; } .tile-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* What opens a report from the home, «رأس المال» and «المبيعات»: drawn as it is, gray without its permission, as the side menu's item (the owner, 28 Dec 2026). */
+.opens { display: block; color: inherit; text-decoration: none; } a.opens { cursor: pointer; } .opens[aria-disabled="true"] { color: var(--faint); cursor: not-allowed; }
 .shares { list-style: none; margin: 0; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .share-line { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; } .shares .figure { font-variant-numeric: tabular-nums; } .shares .bar { grid-column: 1 / -1; height: 4px; }
 a.share-line, summary.share-line, .share-items a { color: inherit; text-decoration: none; cursor: pointer; border-radius: 4px; }
@@ -231,7 +236,7 @@ a.share-line:hover, summary.share-line:hover, .share-items a:hover { background:
 a.share-line:focus-visible, summary.share-line:focus-visible, .share-items a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .share-items { list-style: none; margin: 6px 0 0; padding: 0; padding-inline-start: 12px; display: flex; flex-direction: column; gap: 4px; }
 .share-items a { display: flex; justify-content: space-between; gap: 8px; }
-.custody { display: flex; align-items: baseline; gap: 10px; padding: 10px 14px; } .custody b { margin-inline-start: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+.amount-card { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; padding: 10px 14px; } .amount-card b { margin-inline-start: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
 .grid-wrap { overflow: auto; border: 1px solid var(--chrome-line); border-radius: 6px; }
 .grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .grid th { text-align: start; font-weight: 500; color: var(--quiet); padding: 6px 10px; border-block-end: 1px solid var(--chrome-line); background: var(--chrome); position: sticky; top: 0; }

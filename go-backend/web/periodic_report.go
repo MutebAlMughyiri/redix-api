@@ -16,11 +16,11 @@ import (
 
 // A periodic report as issued: its summary lines and sections (UC-054, redix-api #171, #148).
 
-// reportLine is a line of a periodic report's section: its label and amount, strong for a total, as the app's report draws it.
+// reportLine is a line of a periodic report's section: its label and figure, an amount or a percent, strong for a total, as the app's report
+// draws it.
 type reportLine struct {
-	id, label string
-	amount    fixed.Number
-	strong    bool
+	id, label, figure string
+	strong            bool
 }
 
 // reportSection is a section of a periodic report: its title and its lines.
@@ -30,14 +30,15 @@ type reportSection struct {
 }
 
 // periodicSections are a periodic report's sections in the app's order (PeriodicReportScreen): the accounts and what they hold, the expenses
-// against the previous report's, the revenue by category, the partners' equity of a report holding it (redix-api #226 G9), the expenses by
-// category, and the surplus with what waits.
+// against the previous report's, the revenue by category with the net cost, the sales, the profit and its percent under it as the home shows them
+// (redix-api #229 D5), and «رأس المال» and «توزيعات الأرباح» of a report holding them, under no heading of their own (the owner, 28 Dec 2026,
+// redix-api #226 G9), then the expenses by category, and the surplus with what waits.
 func periodicSections(p page, report reports.Snapshot) []reportSection {
 	line := func(section, name, label string, amount fixed.Number) reportLine {
-		return reportLine{id: "periodicReport.line." + section + "." + name, label: label, amount: amount}
+		return reportLine{id: "periodicReport.line." + section + "." + name, label: label, figure: money(amount)}
 	}
 	strong := func(id, label string, amount fixed.Number) reportLine {
-		return reportLine{id: id, label: label, amount: amount, strong: true}
+		return reportLine{id: id, label: label, figure: money(amount), strong: true}
 	}
 	accounts := reportSection{name: "accounts", title: p.words.Of("accounts.title")}
 	for at, account := range report.Accounts {
@@ -48,19 +49,19 @@ func periodicSections(p page, report reports.Snapshot) []reportSection {
 	for at, category := range report.RevenueCategories {
 		revenue.lines = append(revenue.lines, line("revenue", strconv.Itoa(at), category.Name, category.Total))
 	}
-	revenue.lines = append(revenue.lines, strong("periodicReport.line.revenue.total", p.words.Of("summary.revenue"), report.Revenue))
+	revenue.lines = append(revenue.lines, strong("periodicReport.line.revenue.total", p.words.Of("summary.revenue"), report.Revenue),
+		line("revenue", "netCost", p.words.Of("summary.netCost"), report.NetCost), line("revenue", "sales", p.words.Of("items.sales"), report.Sales),
+		line("revenue", "netProfit", p.words.Of("summary.netProfit"), report.NetProfit),
+		reportLine{id: "periodicReport.line.revenue.profitPercent", label: p.words.Of("summary.profitPercent"), figure: report.ProfitPercent.Plain() + "%"})
+	if report.HoldsPartners() {
+		revenue.lines = append(revenue.lines, line("partners", "capital", p.words.Of("items.capital"), report.Capital),
+			line("partners", "distributions", p.words.Of("items.distributions"), report.Distributions))
+	}
 	sections := []reportSection{accounts, {name: "expenses", title: p.words.Of("summary.expenses"), lines: []reportLine{
 		line("expenses", "previous", p.words.Of("reports.previous"), report.PreviousExpenses),
 		line("expenses", "current", p.words.Of("reports.current"), report.Expenses),
 		strong("periodicReport.difference", p.words.Of("reports.difference"), report.ExpensesDifference),
 	}}, revenue}
-	if report.HoldsPartners() {
-		sections = append(sections, reportSection{name: "partners", title: p.words.Of("categories.sidePartnersEquity"), lines: []reportLine{
-			line("partners", "capital", p.words.Of("items.capital"), report.Capital),
-			line("partners", "netProfit", p.words.Of("summary.netProfit"), report.NetProfit),
-			line("partners", "distributions", p.words.Of("items.distributions"), report.Distributions),
-		}})
-	}
 	categories := reportSection{name: "categories", title: p.words.Of("summary.byCategory")}
 	for at, category := range report.Categories {
 		categories.lines = append(categories.lines, line("categories", strconv.Itoa(at), category.Name, category.Total))

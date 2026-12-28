@@ -22,14 +22,17 @@ type table struct {
 	columns []structure.Column
 }
 
-// entryKind is the kind an entry of the table is: a payment in a contract, a payout in «توزيعات الأرباح», and in any other named table the kind
-// its item's side gives (redix-api #226 D0).
+// entryKind is the kind an entry of the table is: a payment in a contract, a payout in «توزيعات الأرباح», a sale in «المبيعات» (redix-api #229 D2),
+// and in any other named table the kind its item's side gives (#226 D0).
 func (t table) entryKind() ledger.Kind {
 	if t.Kind == structure.ContractTable {
 		return ledger.ContractorPayment
 	}
 	if paysOut(t.item) {
 		return ledger.Distribution
+	}
+	if structure.BuiltIn(t.item.BuiltIn) == structure.Sales {
+		return ledger.Sale
 	}
 	return [...]ledger.Kind{structure.Expenses: ledger.Purchase, structure.Revenue: ledger.Revenue, structure.PartnersEquity: ledger.PartnersEquity}[t.item.Side]
 }

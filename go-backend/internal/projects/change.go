@@ -57,6 +57,9 @@ func keepChanges(ctx context.Context, q *store.Queries, actor uuid.UUID, action 
 		if err := q.SetProjectLocation(ctx, store.SetProjectLocationParams{ID: after.ID, Location: after.Location}); err != nil {
 			return err
 		}
+		if err := q.SetProjectSells(ctx, store.SetProjectSellsParams{ID: after.ID, Sells: after.Sells}); err != nil {
+			return err
+		}
 		if err := q.SetProjectStatus(ctx, store.SetProjectStatusParams{ID: after.ID, Status: after.Status, RejectionReason: after.RejectionReason}); err != nil {
 			return err
 		}

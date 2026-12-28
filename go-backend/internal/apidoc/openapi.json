@@ -889,7 +889,8 @@
             "enum": [
               "none",
               "capital",
-              "distributions"
+              "distributions",
+              "sales"
             ],
             "type": "string"
           },
@@ -1017,6 +1018,15 @@
       },
       "entries.OfferedItem": {
         "properties": {
+          "builtIn": {
+            "enum": [
+              "none",
+              "capital",
+              "distributions",
+              "sales"
+            ],
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -1040,6 +1050,7 @@
           }
         },
         "required": [
+          "builtIn",
           "id",
           "name",
           "side",
@@ -2221,6 +2232,13 @@
           "roleName": {
             "type": "string"
           },
+          "salesItemId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "sells": {
+            "type": "boolean"
+          },
           "startDate": {
             "format": "date",
             "type": "string"
@@ -2265,6 +2283,8 @@
           "permissions",
           "rejectionReason",
           "roleName",
+          "salesItemId",
+          "sells",
           "startDate",
           "status",
           "timeZone",
@@ -2348,6 +2368,17 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "projects.sellProjectRequest": {
+        "properties": {
+          "sells": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sells"
         ],
         "type": "object"
       },
@@ -2437,7 +2468,8 @@
             "enum": [
               "none",
               "capital",
-              "distributions"
+              "distributions",
+              "sales"
             ],
             "type": "string"
           },
@@ -2559,6 +2591,10 @@
             },
             "type": "array"
           },
+          "netCost": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
           "netProfit": {
             "description": "A figure kept to four decimals.",
             "type": "number"
@@ -2597,6 +2633,10 @@
             "description": "A figure kept to four decimals.",
             "type": "number"
           },
+          "profitPercent": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
           "projectName": {
             "type": "string"
           },
@@ -2618,6 +2658,16 @@
             },
             "type": "array"
           },
+          "sales": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "salesCategories": {
+            "items": {
+              "$ref": "#/components/schemas/reports.CategoryTotal"
+            },
+            "type": "array"
+          },
           "surplus": {
             "description": "A figure kept to four decimals.",
             "type": "number"
@@ -2633,6 +2683,7 @@
           "expensesDifference",
           "issuedAt",
           "items",
+          "netCost",
           "netProfit",
           "number",
           "partnersCategories",
@@ -2643,11 +2694,14 @@
           "pendingRevenueAmount",
           "pendingRevenueCount",
           "previousExpenses",
+          "profitPercent",
           "projectName",
           "reconciledAt",
           "reconciliationDifference",
           "revenue",
           "revenueCategories",
+          "sales",
+          "salesCategories",
           "surplus"
         ],
         "type": "object"
@@ -2676,7 +2730,15 @@
             "description": "A figure kept to four decimals.",
             "type": "number"
           },
+          "netCost": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
           "netProfit": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "profitPercent": {
             "description": "A figure kept to four decimals.",
             "type": "number"
           },
@@ -2693,6 +2755,10 @@
               "$ref": "#/components/schemas/reports.CategoryTotal"
             },
             "type": "array"
+          },
+          "sales": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
           },
           "surplus": {
             "description": "A figure kept to four decimals.",
@@ -2711,10 +2777,13 @@
           "completionPercent",
           "distributions",
           "expenses",
+          "netCost",
           "netProfit",
+          "profitPercent",
           "reconciliationDifference",
           "revenue",
           "revenueCategories",
+          "sales",
           "surplus",
           "waiting",
           "wasReconciled"
@@ -2932,7 +3001,8 @@
             "enum": [
               "none",
               "capital",
-              "distributions"
+              "distributions",
+              "sales"
             ],
             "type": "string"
           },
@@ -12200,6 +12270,78 @@
         "summary": "Restores the project from an archive file: every table's rows replaced with the archive's, each as it was, in one transaction.",
         "tags": [
           "archive"
+        ]
+      }
+    },
+    "/projects/{projectId}/sales": {
+      "put": {
+        "description": "Shows or hides «البيع والربح» on the summary, «تفعيل البيع»; it changes no figure (redix-api #229 D4).\n\nAccess: needs the EditProject permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/projects.sellProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/projects.View"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused, with problem details."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: projectFinished."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Shows or hides «البيع والربح» on the summary, «تفعيل البيع»; it changes no figure (redix-api #229 D4).",
+        "tags": [
+          "projects"
         ]
       }
     },

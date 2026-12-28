@@ -14,9 +14,11 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
-// home is the project's home in the content area (UC-049, redix-api #165): the project's name and the caller's role, the summary, always open,
-// and the custody they hold; Add entry, gray for whoever may enter nothing (redix-api #208 R1). The owner's web home (23 Nov 2026, findings rows 306, 310): in the middle
-// of the page, no Hide details, Revenue and Expenses never folded, and no newest entries, which Entries lists; the app's home keeps its own.
+// home is the project's home in the content area (UC-049, redix-api #165), in the owner's order (28 Dec 2026, redix-api #229): the project's name
+// and the caller's role with Add entry, gray for whoever may enter nothing (redix-api #208 R1); the surplus, the completion and the last count's
+// difference; «رأس المال»; the revenue and the expenses side by side; the net cost; «البيع والربح» while «تفعيل البيع» is on; and the custody the
+// caller holds. The owner's web home (23 Nov 2026, findings rows 306, 310): in the middle of the page, no Hide details, Revenue and Expenses never
+// folded, and no newest entries, which Entries lists; the app's home keeps its own.
 templ home(p page, summary reports.Summary, custody []accounts.View) {
 	<div id="home.page" class="home-page">
 		<div class="home-head">
@@ -54,15 +56,23 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 					if summary.WasReconciled {
 						<span id="summary.difference" class="label">{ labelled(p.words.Of("summary.difference"), money(summary.ReconciliationDifference)) }</span>
 					}
-					<div class="tiles">
-						@summarySide(p, "revenue", summary.Revenue, summary.RevenueCategories)
-						@summarySide(p, "expenses", summary.Expenses, summary.Categories)
-						@partnersSide(p, summary)
-					</div>
 				}
 			</section>
+			if p.lacking(access.SeeSummary) == "" {
+				@opensTab(p, "capital", "summary.capital") {
+					@amountCard(p, "summary.capital", "items.capital", "", summary.Capital)
+				}
+				<div id="summary.sides" class="tiles">
+					@summarySide(p, "revenue", summary.Revenue, summary.RevenueCategories)
+					@summarySide(p, "expenses", summary.Expenses, summary.Categories)
+				</div>
+				@amountCard(p, "summary.netCost", "summary.netCost", "summary.netCostHint", summary.NetCost)
+				if p.project.Sells {
+					@salesAndProfit(p, summary)
+				}
+			}
 			for _, account := range custody {
-				<section id={ "home.custody." + account.ID.String() } class="card custody">
+				<section id={ "home.custody." + account.ID.String() } class="card amount-card">
 					<span id={ "home.custodyName." + account.ID.String() } class="label">{ parts(p.words.Of("accounts.myCustody"), account.Name) }</span>
 					<b id={ "home.custodyBalance." + account.ID.String() }>{ money(account.Balance) } @riyal(p, "home.custodyBalance."+account.ID.String()+".riyal")</b>
 				</section>
@@ -71,17 +81,20 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 	</div>
 }
 
-// summarySide is Revenue or Expenses with its total and every category with its share, always shown: the owner's web home folds no side (23 Nov
-// 2026, findings row 310), where the app's tiles open one at a time. For whoever may see item reports and the side's items, which the summary
+// summarySide is Revenue or Expenses with its total and its arrow, which opens every category with its share, one side at a time, as the app's
+// tiles open (the owner, 28 Dec 2026, in place of findings row 310 and redix-api #229 G8). For whoever may see item reports and the side's items, which the summary
 // holds back from anyone without SeeExpenses or SeeRevenue (findings row 522), a line opens what it shows: a line of one sheet, a category
 // holding one or a sheet standing alone, opens that sheet's report at once; a category of several unfolds on them with their totals, each
 // opening its report; no arrow marks either (redix-api #201, the owner 8 Dec 2026; the web only: the app's categories open nothing).
 templ summarySide(p page, side string, total fixed.Number, categories []reports.CategoryTotal) {
-	<section id={ "summary." + side + ".card" } class="tile">
-		<div id={ "summary." + side + ".body" } class="tile-head">
-			<span id={ "summary." + side + ".label" } class="label">{ p.words.Of("summary." + side) }</span>
+	<details id={ "summary." + side + ".card" } name="summary.sides" class="tile">
+		<summary id={ "summary." + side + ".body" } class="tile-head">
+			<span id={ "summary." + side + ".title" } class="tile-title">
+				<span id={ "summary." + side + ".label" } class="label">{ p.words.Of("summary." + side) }</span>
+				<span id={ "summary." + side + ".arrow" } class="arrow" aria-hidden="true">{ arrow }</span>
+			</span>
 			<b id={ "summary." + side }>{ money(total) }</b>
-		</div>
+		</summary>
 		<ul id={ "summary." + side + ".shares" } class="shares">
 			for _, category := range categories {
 				<li id={ "summary.category." + category.ID.String() }>
@@ -113,31 +126,63 @@ templ summarySide(p page, side string, total fixed.Number, categories []reports.
 				</li>
 			}
 		</ul>
+	</details>
+}
+
+// opensTab is what it holds, opening the side menu's tab named tab as that item does, or gray saying why while p's caller may not open it, as
+// the item stands (redix-api #208 R1): «رأس المال» and «المبيعات» on the home open their reports (the owner, 28 Dec 2026).
+templ opensTab(p page, tab, id string) {
+	if p.tabRefusal(tab) == "" {
+		<a id={ id + ".open" } class="opens" href="#" hx-get={ "/tab/" + tab } hx-target="[id='web.content']">{ children... }</a>
+	} else {
+		<div id={ id + ".open" } class="opens" aria-disabled="true" title={ p.tabRefusal(tab) }>{ children... }</div>
+	}
+}
+
+// amountCard is a box of one figure under its word, with the hint word under it when there is one: «رأس المال» and the net cost, the expenses
+// less the revenue (redix-api #229 D3).
+templ amountCard(p page, id, word, hint string, amount fixed.Number) {
+	<section id={ id + ".card" } class="card amount-card">
+		<span id={ id + ".label" } class="label">{ p.words.Of(word) }</span>
+		if hint != "" {
+			<small id={ id + ".hint" } class="hint">{ p.words.Of(hint) }</small>
+		}
+		<b id={ id }>{ money(amount) } @riyal(p, id+".riyal")</b>
 	</section>
 }
 
-// partnersSide is the partners' equity, under the revenue (redix-api #226 D7): the capital, the net profit - revenue less expenses - and the
-// distributions, which with the surplus above make its equation, surplus = capital + net profit + distributions, the distributions below zero.
-templ partnersSide(p page, summary reports.Summary) {
-	<section id="summary.partners.card" class="tile">
-		<div id="summary.partners.body" class="tile-head">
-			<span id="summary.partners.label" class="label">{ p.words.Of("categories.sidePartnersEquity") }</span>
-		</div>
-		<ul id="summary.partners.lines" class="shares">
-			@partnersLine(p, "capital", "items.capital", summary.Capital)
-			@partnersLine(p, "netProfit", "summary.netProfit", summary.NetProfit)
-			@partnersLine(p, "distributions", "items.distributions", summary.Distributions)
+// salesAndProfit is «البيع والربح», shown while «تفعيل البيع» is on, which changes no figure (redix-api #229 D4): the sales, the net cost, the
+// profit - the sales less the net cost - its percent of the net cost, and the distributions, each as the API works it out (BR-07).
+templ salesAndProfit(p page, summary reports.Summary) {
+	<section id="summary.sales.card" class="card summary">
+		<span id="summary.sales.label" class="label">{ p.words.Of("summary.salesAndProfit") }</span>
+		<ul id="summary.sales.lines" class="shares">
+			<li id="summary.sales.sales">
+				@opensTab(p, "sales", "summary.sales.sales") {
+					@salesFigure(p, "sales", "items.sales", money(summary.Sales))
+				}
+			</li>
+			@salesLine(p, "netCost", "summary.netCost", money(summary.NetCost))
+			@salesLine(p, "netProfit", "summary.netProfit", money(summary.NetProfit))
+			@salesLine(p, "profitPercent", "summary.profitPercent", summary.ProfitPercent.Plain()+"%")
+			@salesLine(p, "distributions", "items.distributions", money(summary.Distributions))
 		</ul>
 	</section>
 }
 
-templ partnersLine(p page, name, word string, figure fixed.Number) {
-	<li id={ "summary.partners." + name }>
-		<div id={ "summary.partners." + name + ".line" } class="share-line">
-			<span id={ "summary.partners." + name + ".name" }>{ p.words.Of(word) }</span>
-			<span id={ "summary.partners." + name + ".figure" } class="figure">{ money(figure) }</span>
-		</div>
+// salesLine is the line name of «البيع والربح», its word and its figure.
+templ salesLine(p page, name, word, figure string) {
+	<li id={ "summary.sales." + name }>
+		@salesFigure(p, name, word, figure)
 	</li>
+}
+
+// salesFigure is the word and the figure of the line name of «البيع والربح».
+templ salesFigure(p page, name, word, figure string) {
+	<div id={ "summary.sales." + name + ".line" } class="share-line">
+		<span id={ "summary.sales." + name + ".name" }>{ p.words.Of(word) }</span>
+		<span id={ "summary.sales." + name + ".figure" } class="figure">{ figure }</span>
+	</div>
 }
 
 // categoryShare is a category's name with its percent of the side, its total, and the bar of its share.

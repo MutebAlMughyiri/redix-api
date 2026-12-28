@@ -47,8 +47,9 @@ func SideNamed(name string) (Side, bool) {
 	return Side(value), err == nil
 }
 
-// BuiltIn is which of the two items built into every project an item is (redix-api #226 D0): «رأس المال», whose tables are the partners' capital,
-// or «توزيعات الأرباح», each of whose tables is what one partner took; NotBuiltIn for every item the owner adds.
+// BuiltIn is which of the items built into every project an item is: «رأس المال», whose tables are the partners' capital, or «توزيعات الأرباح»,
+// each of whose tables is what one partner took (redix-api #226 D0); «المبيعات», whose entries are sales, never revenue (#229 D1); NotBuiltIn for
+// every item the owner adds.
 type BuiltIn int64
 
 // The built-in items, as the database keeps them.
@@ -56,12 +57,21 @@ const (
 	NotBuiltIn BuiltIn = iota
 	Capital
 	Distributions
+	Sales
 )
 
-var builtIns = web.Enum{"none", "capital", "distributions"}
+var builtIns = web.Enum{"none", "capital", "distributions", "sales"}
 
 // BuiltIns are the items built into every project, in their order: capital first.
-var BuiltIns = []BuiltIn{Capital, Distributions}
+var BuiltIns = []BuiltIn{Capital, Distributions, Sales}
+
+// Side is the side the built-in item stands on: «المبيعات» the revenue's, the other two the partners' equity (#229 D1).
+func (b BuiltIn) Side() Side {
+	if b == Sales {
+		return Revenue
+	}
+	return PartnersEquity
+}
 
 // MarshalJSON writes which built-in item it is by its name.
 func (b BuiltIn) MarshalJSON() ([]byte, error) { return builtIns.Write(int64(b)) }

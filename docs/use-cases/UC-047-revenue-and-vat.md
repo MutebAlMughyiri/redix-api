@@ -15,7 +15,7 @@
 
 **REDIX stores no VAT** (redix-api #96, D4; the owner, 7 November 2026: "store only the invoice amount; the VAT is printed in the report without storing it"). `entries.VatQuarters` is the one owner of what the statement holds: the period's approved purchases, quarter by quarter, oldest first, each a total with its date, its party, its party's VAT number and what it was, a purchase not described saying its item. The workbook works the VAT out of each total with a formula at the configured rate, `vatRatePercent` (D18, D19): `VAT = total × rate ÷ (100 + rate)`, on every row, whether its party has a VAT number or not: an empty number means nothing (the owner, 7 Nov 2026: "if no vat number added when adding new supplier that is means nothing").
 
-`accounts.FiguresOf` adds the revenue up, whatever item each entry came in on: capital, a sale and a VAT refund are items' names, not kinds (BR-06, BR-07, redix-api #193 R26, R27, R33).
+`accounts.FiguresOf` adds the revenue up, whatever revenue item each entry came in on: a VAT refund is an item's name, not a kind (BR-06, BR-07, redix-api #193 R26, R27, R33). Three built-in items stand apart: «رأس المال» and «توزيعات الأرباح» are the partners' money (redix-api #226), and an entry on «المبيعات» is a sale, a kind of its own (`Sale`), counted in the sales and never in the revenue, recorded by whoever holds `RecordRevenue` (redix-api #229 R4).
 
 **A VAT refund is plain revenue** (D23): it has no quarter and no statement to compare with.
 

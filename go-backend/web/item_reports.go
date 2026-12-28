@@ -99,6 +99,11 @@ func (s site) distributionsTab(r *http.Request, p page) (templ.Component, error)
 	return s.builtInTab(r, p, p.project.DistributionsItemID)
 }
 
+// salesTab is «المبيعات»'s report, where sales are entered, as capitalTab is «رأس المال»'s (redix-api #229 D1).
+func (s site) salesTab(r *http.Request, p page) (templ.Component, error) {
+	return s.builtInTab(r, p, p.project.SalesItemID)
+}
+
 // builtInTab is the report of the built-in item itemID, as itemReportTab draws any item's.
 func (s site) builtInTab(r *http.Request, p page, itemID uuid.UUID) (templ.Component, error) {
 	query := r.URL.Query()
@@ -153,13 +158,15 @@ func (shown itemReportShown) recordQuery() string {
 	return url.Values{"item": {shown.query.Get("item")}, "contract": {shown.query.Get("contract")}, "table": {shown.query.Get("table")}}.Encode()
 }
 
-// side is the side the item is on, which the way back opens: Expenses or Revenue, or a built-in item's own tab under the partners' equity (redix-api
-// #226 R6).
+// side is the side the item is on, which the way back opens: Expenses or Revenue, or a built-in item's own tab, under the partners' equity
+// (redix-api #226 R6) or, for «المبيعات», which the revenue's page does not list, under «البيع والربح» (#229 G14).
 func (shown itemReportShown) side() reportSide {
-	switch shown.report.Side {
-	case structure.Revenue:
+	switch {
+	case shown.report.BuiltIn == structure.Sales:
+		return reportSide{name: shown.report.BuiltIn.Name(), word: "summary.salesAndProfit"}
+	case shown.report.Side == structure.Revenue:
 		return revenueSide
-	case structure.PartnersEquity:
+	case shown.report.Side == structure.PartnersEquity:
 		return reportSide{name: shown.report.BuiltIn.Name(), word: structure.PartnersEquity.Word()}
 	}
 	return expensesSide

@@ -48,7 +48,7 @@ type Item struct {
 	Tables     []Table
 }
 
-// IsBuiltIn says whether the item is one of the two built into every project, which never changes but by its tables (redix-api #226 G2).
+// IsBuiltIn says whether the item is one of those built into every project, which never changes but by its tables (redix-api #226 G2, #229 G12).
 func (i Item) IsBuiltIn() bool { return BuiltIn(i.BuiltIn) != NotBuiltIn }
 
 // Line is one line of a side of the summary: a main category, or an item standing alone, whose line has its own id and name and holds it alone.
