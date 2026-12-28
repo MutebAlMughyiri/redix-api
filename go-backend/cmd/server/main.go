@@ -61,7 +61,10 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 		_, err := fmt.Println(site.Version)
 		return err
 	}
-	databasePath := environment.DatabasePathOf(os.LookupEnv)
+	databasePath, err := environment.DatabasePathOf(os.LookupEnv)
+	if err != nil {
+		return err
+	}
 	database, err := db.Open(ctx, databasePath)
 	if err != nil {
 		return err
@@ -157,7 +160,11 @@ func command(ctx context.Context, logger *slog.Logger, database db.DB, databaseP
 		if err != nil {
 			return err
 		}
-		return config.Save(ctx, database, environment.Kept(string(text), os.LookupEnv))
+		kept, err := environment.Kept(string(text), os.LookupEnv)
+		if err != nil {
+			return err
+		}
+		return config.Save(ctx, database, kept)
 	}
 	return fmt.Errorf("the server takes version, migrate, settings export or settings import, not %q", args)
 }
