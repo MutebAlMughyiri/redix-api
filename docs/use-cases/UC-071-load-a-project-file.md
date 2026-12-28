@@ -44,8 +44,8 @@ Every part names another by its name, so a file fits any project. What is worked
 { format: "redix.project", version: 5, project: "<name>",
   report?: { number, date: "yyyy-MM-dd", time: "HH:mm" },
   columns: [ { name, holds, showInReports, choices?: [ { name, isDisabled? } ] } ],
-  categories: [ { name, isRevenue, isDisabled?, items: [ { name, side, showsTablePercentages?, isDisabled?,
-      tables: [ { name, kind?, columns: [ { name, isRequired? } ], contractAmount?, rows?: [ { <column name>: value } ] } ] } ] } ],
+  categories: [ { name, isRevenue, isDisabled?, items: [ { name, side, isDisabled?,
+      tables: [ { name, kind?, columns: [ { name, isRequired? } ], contractAmount?, capitalTable?, rows?: [ { <column name>: value } ] } ] } ] } ],
   accounts: [ { name, type?, isDisabled?, actualBalance? } ],
   paymentMethods: [ { name, isDisabled?, paysFrom: [ <account name> ] } ],
   suppliers: [ { name, vatNumber?, mobile?, isDisabled? } ] }
