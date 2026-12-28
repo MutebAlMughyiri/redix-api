@@ -15,13 +15,13 @@ Ask each of every file in the diff, in this order.
 
 | # | Question | What a "no" looks like | Read |
 | --- | --- | --- | --- |
-| 1 | **Is it simple?** The direct form, fewest parts, fewest lines for the same behavior, the framework's feature before one of ours | A helper, flag or parameter that carries what the caller already knows; a hand-written copy of a framework feature | `deliver-smallest-change`, `use-what-the-platform-has` |
-| 2 | **Is it clean?** No NULL and no nullable column or property, simple names with `using`, no dead code, zero build warnings | A `?` meaning "not set", a qualified name in a line, an unused parameter | `redix-code-standard`, `using-never-qualify` |
-| 3 | **Is it well structured?** Each class one job its name says, in its feature folder; a change one migration step, merged into one a release | Routes mapped and rules decided in one class; a query a report needs inside a change class | `a-class-does-one-job`, `logic-lives-with-its-owner` |
-| 4 | **Does every shared rule have one owner?** Who sees what, money precision, a word | The same condition written in two endpoints | `centralize-shared-design` |
-| 5 | **No customization?** One route or surface for every case, each refusing with its reason | A per-screen variant of an endpoint | `one-surface-many-states` |
-| 6 | **Is everything named for the business?** The glossary's words, in full | `Dto`, `Data`, a shortened word, a near-twin name | `names-say-the-business` |
-| 7 | **Does everything that carries business cite its rule, and do the documents say what the code does?** | A behavior with no `BR-`, `FR-`, `AC-` or `UC-` in its doc comment; a Rules or Endpoints table left behind | `code-cites-its-rule` |
+| 1 | **Is it simple?** The direct form, fewest parts, fewest lines for the same behavior, the framework's feature before one of ours | A helper, flag or parameter that carries what the caller already knows; a hand-written copy of a framework feature | CLAUDE.md: Simplicity; Go as its documentation shows it |
+| 2 | **Is it clean?** No NULL column, an empty value of its own type for an optional one, no dead code, `gofmt -l` and `go vet` clean | A nullable column meaning "not set", an unused parameter, a vet finding left | CLAUDE.md: No NULL column; Warnings |
+| 3 | **Is it well structured?** Each class one job its name says, in its feature folder; a change one migration step, merged into one a release | Routes mapped and rules decided in one class; a query a report needs inside a change class | CLAUDE.md: Structure; The layers |
+| 4 | **Does every shared rule have one owner?** Who sees what, money precision, a word | The same condition written in two endpoints | CLAUDE.md: Duplication |
+| 5 | **No customization?** One route or surface for every case, each refusing with its reason | A per-screen variant of an endpoint | CLAUDE.md: One surface holds every member; Permissions |
+| 6 | **Is everything named for the business?** The glossary's words, in full | `Dto`, `Data`, a shortened word, a near-twin name | The glossary; CLAUDE.md: Business |
+| 7 | **Does everything that carries business cite its rule, and do the documents say what the code does?** | A behavior with no `BR-`, `FR-`, `AC-` or `UC-` in its doc comment; a Rules or Endpoints table left behind | CLAUDE.md: Documented; Use case pages |
 
 **No redundancy, unless it makes the code simpler.** Keep a repetition only when removing it needs more code or a less readable shape, and say so.
 

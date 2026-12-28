@@ -52,7 +52,7 @@ Write it to a file in the scratchpad, then `gh issue create --body-file`.
 - **Today is measured**, never assumed: a path, a count, a class name read from the code on the day.
 - **Each decision he makes** goes back into the issue as a requirement or a dated decision (`D1 = check boxes`), so the issue stands on its own.
 - **A design page** is linked near the top, marked as private to his Claude account, and its content is also in the issue.
-- **A plan comes before a build** for anything new (`fix-or-file`): the issue stops at Questions until he asks for the plan.
+- **A plan comes before a build** for anything new (CLAUDE.md, "Fix what is written down, file what is new"): the issue stops at Questions until he asks for the plan.
 
 ## Labels and milestone
 
@@ -70,4 +70,4 @@ Write it to a file in the scratchpad, then `gh issue create --body-file`.
 
 ## Words
 
-Quote an issue's title the first time its number is named. Name code objects by their real names (`names-say-the-business`). Tables over prose. No session link in an issue, a comment or a commit.
+Quote an issue's title the first time its number is named. Name code objects by their real names, in the glossary's words. Tables over prose. No session link in an issue, a comment or a commit.
