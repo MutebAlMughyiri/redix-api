@@ -36,6 +36,9 @@ templ addEntry(p page, form entryForm) {
 			if form.editing.ID != uuid.Nil {
 				<input type="hidden" name="entry" value={ form.editing.ID.String() }/>
 			}
+			for key, value := range form.scope.values() {
+				<input id={ "addEntry." + key } type="hidden" name={ key } value={ value[0] }/>
+			}
 			<div class="field">
 				<label id="addEntry.table.label" for="addEntry.table">{ p.words.Of("entries.table") }</label>
 				<select id="addEntry.table" name="table" hx-get={ form.tab() } hx-include="closest form" hx-target="[id='addEntry.form']" hx-select="[id='addEntry.form']" hx-swap="outerHTML">

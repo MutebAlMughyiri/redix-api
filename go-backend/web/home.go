@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"errors"
 	"net/http"
-	"net/url"
 
 	"github.com/a-h/templ"
 
@@ -49,23 +48,18 @@ func (p page) newEntry() entryButton {
 	return entryButton{address: "/tab/addEntry", refusal: p.tabRefusal("addEntry")}
 }
 
-// addEntryOn is a report page's «إضافة قيد», at its top (redix-api #228): Add entry on the first table entries.Offered gives c's caller that
-// holds counts as the page's, in the report's order, the list whole; or gray, the project finished, the permission of the page's side lacking, or
-// every table of the page stopped. The error is the database's.
-func (p page) addEntryOn(c changes.Change, side structure.Side, holds func(item entries.OfferedItem, table entries.OfferedTable) bool) (entryButton, error) {
+// addEntryOn is a report page's «إضافة قيد», at its top (redix-api #228): Add entry kept to the page's scope, starting on its first table
+// entries.Offered gives c's caller; or gray, the project finished, the permission of the page's side lacking, or every table of the page stopped.
+// The error is the database's.
+func (p page) addEntryOn(c changes.Change, scope entryScope) (entryButton, error) {
 	if p.finished() {
 		return entryButton{refusal: p.words.Of("projects.projectFinished")}, nil
 	}
 	lines, err := entries.Offered(c)
-	for _, line := range lines {
-		for _, item := range line.Items {
-			for _, table := range item.Tables {
-				if holds(item, table) {
-					return entryButton{address: "/tab/addEntry?" + url.Values{"table": {tableValue(item.ID, table.ID)}}.Encode()}, err
-				}
-			}
-		}
+	if len(scope.within(lines)) > 0 {
+		return entryButton{address: "/tab/addEntry?" + scope.values().Encode()}, err
 	}
+	side, _ := structure.SideNamed(scope.side)
 	return entryButton{refusal: cmp.Or(p.lacking(entries.RecordedOn(side)), p.words.Of("categories.disabled"))}, err
 }
 

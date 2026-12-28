@@ -38,6 +38,7 @@ import (
 // save said.
 type entryForm struct {
 	editing   entries.Row
+	scope     entryScope
 	tables    []entries.OfferedLine
 	item      entries.OfferedItem
 	table     entries.OfferedTable
@@ -106,18 +107,69 @@ func (f entryForm) requires(what structure.Holds) bool {
 // tableValue is how a table is named in the form: its item's id and its own (findings row 386).
 func tableValue(itemID, tableID uuid.UUID) string { return itemID.String() + ":" + tableID.String() }
 
+// entryScope is the tables a report page's «إضافة قيد» keeps Add entry to (redix-api #228, the owner 28 Dec 2026): its side's, its item's, or
+// the one table it shows, carried in the query and the form as scope.side, scope.item and scope.table. A scope naming none keeps every table, as
+// the home's and Entries' Add entry does.
+type entryScope struct {
+	side        string
+	item, table uuid.UUID
+}
+
+// scopeOf is the scope typed carries.
+func scopeOf(typed url.Values) entryScope {
+	item, _ := uuid.Parse(typed.Get("scope.item"))
+	table, _ := uuid.Parse(typed.Get("scope.table"))
+	return entryScope{side: typed.Get("scope.side"), item: item, table: table}
+}
+
+// holds says whether the scope keeps the table of item.
+func (s entryScope) holds(item entries.OfferedItem, table entries.OfferedTable) bool {
+	return (s.side == "" || s.side == item.Side.Name()) && (s.item == uuid.Nil || s.item == item.ID) && (s.table == uuid.Nil || s.table == table.ID)
+}
+
+// within is lines holding only the tables the scope keeps, an item or a line left with none taken out.
+func (s entryScope) within(lines []entries.OfferedLine) []entries.OfferedLine {
+	var kept []entries.OfferedLine
+	for _, line := range lines {
+		var items []entries.OfferedItem
+		for _, item := range line.Items {
+			item.Tables = slices.DeleteFunc(slices.Clone(item.Tables), func(table entries.OfferedTable) bool { return !s.holds(item, table) })
+			if len(item.Tables) > 0 {
+				items = append(items, item)
+			}
+		}
+		if line.Items = items; len(items) > 0 {
+			kept = append(kept, line)
+		}
+	}
+	return kept
+}
+
+// values is the scope as Add entry's address carries it.
+func (s entryScope) values() url.Values {
+	values := url.Values{"scope.side": {s.side}}
+	if s.item != uuid.Nil {
+		values.Set("scope.item", s.item.String())
+	}
+	if s.table != uuid.Nil {
+		values.Set("scope.table", s.table.String())
+	}
+	return values
+}
+
 // tableLabel is a table as the app's picker names it (EntryTable.labelIn), as every list does (redix-api #193 R38), its item named as the API
 // names it to p's caller (findings row 662).
 func (p page) tableLabel(item entries.OfferedItem, table entries.OfferedTable) string {
 	return structure.TableName(table.Name, item.Name)
 }
 
-// entryFormOf is Add entry for p's caller in their project with what typed holds, the first table offered when it names none: the tables, columns,
-// methods, accounts and suppliers come from the rules the app's routes answer with. The error is the database's.
+// entryFormOf is Add entry for p's caller in their project with what typed holds, the first table offered when it names none: the tables, as far
+// as typed's scope keeps them, columns, methods, accounts and suppliers come from the rules the app's routes answer with. The error is the
+// database's.
 func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryForm, error) {
 	read := s.Database.Queries()
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: p.project.ID, Actor: p.caller.UserID, Access: p.caller.Access, Language: p.caller.Language}
-	form := entryForm{typed: typed, days: s.datableOf(p)}
+	form := entryForm{typed: typed, scope: scopeOf(typed), days: s.datableOf(p)}
 	if attachmentID, _ := uuid.Parse(typed.Get("attachment")); attachmentID != uuid.Nil {
 		file, err := changes.Found(read.AttachmentOf(ctx, store.AttachmentOfParams{ID: attachmentID, ProjectID: p.project.ID}))
 		if err != nil && !errors.Is(err, changes.NotFound) {
@@ -129,7 +181,7 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	if err != nil {
 		return form, err
 	}
-	form.tables = recorder.Lines()
+	form.tables = form.scope.within(recorder.Lines())
 	for _, line := range form.tables {
 		for _, item := range line.Items {
 			for _, table := range item.Tables {
@@ -428,7 +480,10 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 	}
 	overrun := form.standing.IsOverrun
 	if editing.ID == uuid.Nil {
-		kept := url.Values{"table": {r.PostForm.Get("table")}, "method": {r.PostForm.Get("method")}, "account": {r.PostForm.Get("account")}, "date": {r.PostForm.Get("date")}}
+		kept := form.scope.values()
+		for _, key := range []string{"table", "method", "account", "date"} {
+			kept.Set(key, r.PostForm.Get(key))
+		}
 		if form, err = s.entryFormOf(r.Context(), p, kept); err != nil {
 			failed(w)
 			return

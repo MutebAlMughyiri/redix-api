@@ -67,14 +67,14 @@ func (shown itemReports) itemsOf(category reports.CategoryTotal) ([]reports.Item
 }
 
 // itemReportsIn is side's item reports in its tab, from the summary the app's screen reads (reports.SummaryOf), as the caller sees it (BR-31), its
-// Add entry on the side's first table its caller may enter into (redix-api #228 R13).
+// Add entry kept to the side's tables (redix-api #228 R13).
 func (s site) itemReportsIn(side reportSide, r *http.Request, p page) (templ.Component, error) {
 	summary, err := reports.SummaryOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller)
 	categories, total := side.of(summary)
 	shown := itemReports{side: side, categories: categories, total: total, text: strings.TrimSpace(r.URL.Query().Get("text"))}
 	if err == nil {
 		c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access, Language: p.caller.Language}
-		shown.addEntry, err = p.addEntryOn(c, side.side, func(item entries.OfferedItem, _ entries.OfferedTable) bool { return item.Side == side.side })
+		shown.addEntry, err = p.addEntryOn(c, entryScope{side: side.side.Name()})
 	}
 	return itemReportsPage(p, shown), err
 }
@@ -138,13 +138,14 @@ func (shown itemReportShown) table() (entries.TableReport, bool) {
 	return shown.report.Tables[at], true
 }
 
-// holds says whether the table tableID of the item itemID is the page's: the one it shows alone, or any of its item's, one holding nothing yet
+// scope is the tables the page's «إضافة قيد» keeps Add entry to: the one it shows alone, or every one of its item's, one holding nothing yet
 // included, which the report leaves out (redix-api #228).
-func (shown itemReportShown) holds(itemID, tableID uuid.UUID) bool {
+func (shown itemReportShown) scope() entryScope {
+	scope := entryScope{side: shown.report.Side.Name(), item: shown.report.ItemID}
 	if table, one := shown.table(); one {
-		return table.ID == tableID
+		scope.table = table.ID
 	}
-	return itemID == shown.report.ItemID
+	return scope
 }
 
 // recordQuery is what the page was opened for, its item, contract and table, as the search toggle asks for the page again.
@@ -237,7 +238,7 @@ func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 		err = nil
 	}
 	if shown.found {
-		shown.addEntry, err = p.addEntryOn(c, report.Side, func(item entries.OfferedItem, table entries.OfferedTable) bool { return shown.holds(item.ID, table.ID) })
+		shown.addEntry, err = p.addEntryOn(c, shown.scope())
 	}
 	return itemReportPage(p, shown), err
 }
