@@ -134,26 +134,28 @@ func (c *Courier) deliver(ctx context.Context) {
 		}
 		return words, nil
 	}
-	textOf := func(kind Kind, language string) (string, error) {
-		words, err := wordsIn(language)
-		return words["notifications."+kind.Name()], err
-	}
-	c.mail(ctx, emails, textOf)
-	c.push(ctx, pushes, textOf)
+	c.mail(ctx, emails, wordsIn)
+	c.push(ctx, pushes, wordsIn)
 	c.message(ctx, messages, wordsIn)
+}
+
+// titleOf is what a push or an email of kind about the project named projectName is titled in words: the project's name, or REDIX for a
+// rejected request to join, whose project stays hidden (redix-api #202 G6, the owner, 28 Dec 2026).
+func titleOf(kind Kind, projectName string, words map[string]string) string {
+	return cmp.Or(kind.ProjectNameOf(projectName), words["app.title"])
 }
 
 // mail sends each email row to its person when wanted says so, laid out by the notice template (#124 R5, D4); the welcome by its own, with the
 // server's links and the stores' badges (#219 R10).
-func (c *Courier) mail(ctx context.Context, rows []store.EmailsAfterRow, textOf func(Kind, string) (string, error)) {
+func (c *Courier) mail(ctx context.Context, rows []store.EmailsAfterRow, wordsIn func(string) (map[string]string, error)) {
 	for _, row := range rows {
 		kind := Kind(row.Kind)
 		if !wanted(kind, row.Chosen, row.EmailIsProven) {
 			continue
 		}
-		text, err := textOf(kind, row.Language)
+		words, err := wordsIn(row.Language)
 		if err == nil {
-			variables := map[string]string{"TITLE": kind.ProjectNameOf(row.ProjectName), "TEXT": text, "LINK": c.linkOf(row.NotificationID)}
+			variables := map[string]string{"TITLE": titleOf(kind, row.ProjectName, words), "TEXT": words["notifications."+kind.Name()], "LINK": c.linkOf(row.NotificationID)}
 			if kind.IsWelcome() {
 				maps.Copy(variables, c.welcomeLinks())
 				err = c.Sender.Deliver(ctx, row.Email, c.Mails.Welcome.Template(row.Language), variables, email.StoreBadges(row.Language)...)
@@ -211,13 +213,13 @@ func (c *Courier) appButtons(words map[string]string) []Button {
 	return buttons
 }
 
-// push sends each push row to its phone through the phone's service: the project's name as its title, the bell's words as its text, and the bell
-// row as GET /notifications answers it, which tapping opens (#53 R3, D4, D5). A token its service calls gone is forgotten, and the person's other
-// phones are pushed all the same (R6).
-func (c *Courier) push(ctx context.Context, rows []store.PushesAfterRow, textOf func(Kind, string) (string, error)) {
+// push sends each push row to its phone through the phone's service: titleOf as its title, the bell's words as its text, and the bell row as
+// GET /notifications answers it, which tapping opens (#53 R3, D4, D5). A token its service calls gone is forgotten, and the person's other phones
+// are pushed all the same (R6).
+func (c *Courier) push(ctx context.Context, rows []store.PushesAfterRow, wordsIn func(string) (map[string]string, error)) {
 	for _, row := range rows {
 		kind := Kind(row.Kind)
-		text, err := textOf(kind, row.Language)
+		words, err := wordsIn(row.Language)
 		if err != nil {
 			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)
 			continue
@@ -228,7 +230,8 @@ func (c *Courier) push(ctx context.Context, rows []store.PushesAfterRow, textOf 
 			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)
 			continue
 		}
-		gone, err := c.Pushers[row.Service].Send(ctx, row.Token, push.Message{Title: projectName, Text: text, Row: string(data)})
+		gone, err := c.Pushers[row.Service].Send(ctx, row.Token, push.Message{Title: titleOf(kind, row.ProjectName, words), Text: words["notifications."+kind.Name()],
+			Row: string(data)})
 		if err != nil {
 			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)
 		}
