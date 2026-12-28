@@ -16,7 +16,7 @@ There are no roles. A route names a permission, and a database row says who hold
 | `system_permissions` | What a user holds everywhere: the admin's `ApproveProjects`, `ChangeVatRate` and `SeeMonitoring`, made with the admin at the first start (redix-api #198, #151) |
 | `project_permissions` | What a user holds in one project, one row per permission ticked |
 
-Holding `ReadProject` is being in the project. Whoever registers a project holds every permission of a project in it. `ApproveProjects`, `ChangeVatRate` and `SeeMonitoring`, the server-wide permissions (`access.ServerWide`), are never held in a project: the API refuses them and the database's check refuses them too.
+Holding `ReadProject` is being in the project. Whoever registers a project holds every permission of a project in it but `RemoveApprovedEntries` and `RestoreEntries` (`users.TickStarter`, redix-api #208 R5). `ApproveProjects`, `ChangeVatRate` and `SeeMonitoring`, the server-wide permissions (`access.ServerWide`), are never held in a project: the API refuses them and the database's check refuses them too.
 
 ## The permissions
 
