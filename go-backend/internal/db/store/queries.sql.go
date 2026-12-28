@@ -3675,14 +3675,15 @@ SELECT notifications.id, notifications.kind, notifications.project_id, projects.
 FROM notifications JOIN projects ON projects.id = notifications.project_id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
 WHERE notifications.user_id = ?1
-    AND (notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected')
+    AND (notifications.kind IN (SELECT value FROM json_each(?2))
         OR EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = ?1 AND project_permissions.project_id = notifications.project_id))
-ORDER BY notifications.at DESC, notifications.id DESC LIMIT ?2
+ORDER BY notifications.at DESC, notifications.id DESC LIMIT ?3
 `
 
 type NotificationsOfParams struct {
-	UserID uuid.UUID
-	Take   int64
+	UserID    uuid.UUID
+	Outsiders interface{}
+	Take      int64
 }
 
 type NotificationsOfRow struct {
@@ -3695,10 +3696,11 @@ type NotificationsOfRow struct {
 	IsRead      bool
 }
 
-// What a person was told, newest first, only about the projects they still hold anything in, at most take; and a
-// rejected request to join a project, the person having never been let in, whose project's name Kind.ProjectNameOf leaves out (redix-api #202 G6).
+// What a person was told, newest first, only about the projects they still hold anything in, at most take; and the kinds told outside a
+// project, Kind.IsForOutsiders: a rejected request to join, whose project's name Kind.ProjectNameOf leaves out (redix-api #202 G6), and a
+// project registered, told to the admins (UC-066).
 func (q *Queries) NotificationsOf(ctx context.Context, arg NotificationsOfParams) ([]NotificationsOfRow, error) {
-	rows, err := q.query(ctx, q.notificationsOfStmt, notificationsOf, arg.UserID, arg.Take)
+	rows, err := q.query(ctx, q.notificationsOfStmt, notificationsOf, arg.UserID, arg.Outsiders, arg.Take)
 	if err != nil {
 		return nil, err
 	}
@@ -5344,6 +5346,34 @@ type SaveValueParams struct {
 func (q *Queries) SaveValue(ctx context.Context, arg SaveValueParams) error {
 	_, err := q.exec(ctx, q.saveValueStmt, saveValue, arg.ID, arg.Key, arg.Value)
 	return err
+}
+
+const serverHoldersOf = `-- name: ServerHoldersOf :many
+SELECT user_id FROM system_permissions WHERE permission = ? ORDER BY id
+`
+
+// Who holds a permission across the server, the admins (UC-066).
+func (q *Queries) ServerHoldersOf(ctx context.Context, permission string) ([]uuid.UUID, error) {
+	rows, err := q.query(ctx, q.serverHoldersOfStmt, serverHoldersOf, permission)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setDefaultProject = `-- name: SetDefaultProject :exec

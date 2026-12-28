@@ -1975,7 +1975,8 @@
               "joinRequested",
               "joinRequestApproved",
               "joinRequestRejected",
-              "addedToProject"
+              "addedToProject",
+              "projectRegistered"
             ],
             "type": "string"
           },

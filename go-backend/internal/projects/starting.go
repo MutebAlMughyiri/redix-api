@@ -11,6 +11,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/google/uuid"
@@ -49,7 +50,8 @@ func started(request Start) (store.Project, []string, string) {
 }
 
 // addWithManager keeps a new project waiting for the admin, its units and its manager's permissions, recording the project as registered by its
-// manager. It holds no item (redix-api #193 R34); its approval gives it the fixed columns (#196 R7).
+// manager, and tells the admins it waits (UC-066, the owner, 28 Dec 2026). It holds no item (redix-api #193 R34); its approval gives it the fixed
+// columns (#196 R7).
 func addWithManager(ctx context.Context, q *store.Queries, project store.Project, units []string, managerID uuid.UUID, now moment.Moment) error {
 	err := q.AddProject(ctx, store.AddProjectParams{ID: project.ID, Name: project.Name, StartDate: project.StartDate, Status: project.Status, Description: project.Description})
 	if err != nil {
@@ -64,7 +66,10 @@ func addWithManager(ctx context.Context, q *store.Queries, project store.Project
 			return err
 		}
 	}
-	return users.TickStarter(ctx, q, project.ID, managerID, now)
+	if err := users.TickStarter(ctx, q, project.ID, managerID, now); err != nil {
+		return err
+	}
+	return notifications.TellServerHolders(ctx, q, project.ID, access.ApproveProjects, notifications.ProjectRegistered, now)
 }
 
 // RegisteredView is a project waiting for the admin, with who registered it.

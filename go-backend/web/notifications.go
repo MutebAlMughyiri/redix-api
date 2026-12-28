@@ -55,11 +55,12 @@ func (s noticesShown) lineOf(notice notifications.View) string {
 // noticeTabs are the tabs a notification opens, as the app's _screens choose its screen: an entry sent for approval opens Approvals, a request
 // for permissions Permission requests, a request decided My permissions, a request to join Join requests, a join approved or a welcome the
 // project's Home (redix-api #124); any other about an entry opens Entries with the entry in the details panel; one about a project itself opens
-// the project list, as the app's opening does, Home with no project chosen (Kind.IsAboutProject, redix-api #225 row 594). A rejected join names no
-// project the person may open, so it stays on Notifications.
+// the project list, as the app's opening does, Home with no project chosen (Kind.IsAboutProject, redix-api #225 row 594), and a project
+// registered Registered projects (UC-066, the owner, 28 Dec 2026). A rejected join names no project the person may open, so it stays on
+// Notifications.
 var noticeTabs = map[string]string{"entrySubmitted": "approvals", "permissionRequested": "requests", "permissionRequestApproved": "myPermissions",
 	"permissionRequestRejected": "myPermissions", "joinRequested": "joinRequests", "joinRequestApproved": "home", "projectApproved": "home",
-	"projectRejected": "home", "addedToProject": "home"}
+	"projectRejected": "home", "addedToProject": "home", "projectRegistered": "registered"}
 
 // noticesOf is Notifications with the search text, read through notifications.ListOf, the rule the app's route answers. The error is the
 // database's.

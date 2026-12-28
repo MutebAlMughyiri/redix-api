@@ -5,16 +5,21 @@
 INSERT INTO notifications (id, user_id, project_id, kind, at, is_read) VALUES (?, ?, ?, ?, ?, ?);
 
 -- name: NotificationsOf :many
--- What a person was told, newest first, only about the projects they still hold anything in, at most take; and a
--- rejected request to join a project, the person having never been let in, whose project's name Kind.ProjectNameOf leaves out (redix-api #202 G6).
+-- What a person was told, newest first, only about the projects they still hold anything in, at most take; and the kinds told outside a
+-- project, Kind.IsForOutsiders: a rejected request to join, whose project's name Kind.ProjectNameOf leaves out (redix-api #202 G6), and a
+-- project registered, told to the admins (UC-066).
 SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
     COALESCE(notification_entries.entry_id, '') AS entry_id, notifications.at, notifications.is_read
 FROM notifications JOIN projects ON projects.id = notifications.project_id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
 WHERE notifications.user_id = sqlc.arg(user_id)
-    AND (notifications.kind = (SELECT id FROM lk_notification_kind WHERE name = 'JoinRequestRejected')
+    AND (notifications.kind IN (SELECT value FROM json_each(sqlc.arg(outsiders)))
         OR EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = sqlc.arg(user_id) AND project_permissions.project_id = notifications.project_id))
 ORDER BY notifications.at DESC, notifications.id DESC LIMIT sqlc.arg(take);
+
+-- name: ServerHoldersOf :many
+-- Who holds a permission across the server, the admins (UC-066).
+SELECT user_id FROM system_permissions WHERE permission = ? ORDER BY id;
 
 -- name: MarkRead :execrows
 UPDATE notifications SET is_read = 1 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);

@@ -11,6 +11,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -40,7 +41,25 @@ const (
 	// AddedToProject welcomes a person whom New user added to a project, which tapping it opens, and is emailed even before their first sign-in
 	// (redix-api #124 R3).
 	AddedToProject
+	// ProjectRegistered tells whoever approves the projects people register of one waiting, which tapping opens Registered projects (UC-066, the
+	// owner, 28 Dec 2026).
+	ProjectRegistered
 )
+
+// TellServerHolders tells everyone holding permission across the server, the admins, kind about projectID at the moment at: a project registered
+// (UC-066, the owner, 28 Dec 2026).
+func TellServerHolders(ctx context.Context, q *store.Queries, projectID uuid.UUID, permission access.Permission, kind Kind, at moment.Moment) error {
+	holders, err := q.ServerHoldersOf(ctx, string(permission))
+	if err != nil {
+		return err
+	}
+	for _, userID := range holders {
+		if err := Tell(ctx, q, userID, projectID, kind, at); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // TellHolders tells everyone holding permission in projectID kind, at the moment at: a request waiting, its decider's, or the admin's decision, the
 // holders of GrantPermissions' (redix-api #208 D8).
@@ -97,14 +116,33 @@ func told(ctx context.Context, q *store.Queries, userID, projectID uuid.UUID, ki
 }
 
 var kinds = web.Enum{"entrySubmitted", "entryApproved", "entryRejected", "projectApproved", "projectRejected", "permissionRequested",
-	"permissionRequestApproved", "permissionRequestRejected", "joinRequested", "joinRequestApproved", "joinRequestRejected", "addedToProject"}
+	"permissionRequestApproved", "permissionRequestRejected", "joinRequested", "joinRequestApproved", "joinRequestRejected", "addedToProject",
+	"projectRegistered"}
 
 // Name is the kind's name, as the API writes it and the app's words key it: notifications.entrySubmitted.
 func (k Kind) Name() string { return kinds[k] }
 
-// IsAboutProject says whether the notification is about its project itself, approved or rejected, which opens the project list on the app and
-// the web alike rather than a screen of the project (redix-app's NotificationRow.isAboutProject).
-func (k Kind) IsAboutProject() bool { return k == ProjectApproved || k == ProjectRejected }
+// IsAboutProject says whether the notification is about its project itself, approved, rejected or registered, which opens no screen of the
+// project on the app and the web alike: the project list, or Registered projects for one registered (redix-app's NotificationRow.isAboutProject).
+func (k Kind) IsAboutProject() bool {
+	return k == ProjectApproved || k == ProjectRejected || k == ProjectRegistered
+}
+
+// IsForOutsiders says whether k is told to someone who holds nothing in its project, so the bell lists it all the same: a rejected request to
+// join, the person never let in (redix-api #202 G6), and a project registered, told to the admins (UC-066, the owner, 28 Dec 2026).
+func (k Kind) IsForOutsiders() bool { return k == JoinRequestRejected || k == ProjectRegistered }
+
+// outsiderKinds is every kind IsForOutsiders, as the JSON list of numbers the bell's query reads.
+func outsiderKinds() string {
+	outsiders := []int64{}
+	for _, kind := range Kinds() {
+		if kind.IsForOutsiders() {
+			outsiders = append(outsiders, int64(kind))
+		}
+	}
+	listed, _ := encode.JSON(outsiders)
+	return string(listed)
+}
 
 // Kinds is every kind, in the order the database numbers them: what a person chooses to have emailed (redix-api #124 R4).
 func Kinds() []Kind {
@@ -193,7 +231,7 @@ const listed = 100
 // ListOf is what userID was told, the latest listed, newest first, about projects they still have, as GET /notifications answers it: the rule
 // both doors call, the app's route and the web's Notifications (redix-api #175). The error is the database's.
 func ListOf(ctx context.Context, read *store.Queries, userID uuid.UUID) ([]View, error) {
-	rows, err := read.NotificationsOf(ctx, store.NotificationsOfParams{UserID: userID, Take: listed})
+	rows, err := read.NotificationsOf(ctx, store.NotificationsOfParams{UserID: userID, Outsiders: outsiderKinds(), Take: listed})
 	if err != nil {
 		return nil, err
 	}

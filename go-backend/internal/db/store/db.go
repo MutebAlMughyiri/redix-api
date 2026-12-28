@@ -651,6 +651,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.saveValueStmt, err = db.PrepareContext(ctx, saveValue); err != nil {
 		return nil, fmt.Errorf("error preparing query SaveValue: %w", err)
 	}
+	if q.serverHoldersOfStmt, err = db.PrepareContext(ctx, serverHoldersOf); err != nil {
+		return nil, fmt.Errorf("error preparing query ServerHoldersOf: %w", err)
+	}
 	if q.setDefaultProjectStmt, err = db.PrepareContext(ctx, setDefaultProject); err != nil {
 		return nil, fmt.Errorf("error preparing query SetDefaultProject: %w", err)
 	}
@@ -1845,6 +1848,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing saveValueStmt: %w", cerr)
 		}
 	}
+	if q.serverHoldersOfStmt != nil {
+		if cerr := q.serverHoldersOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing serverHoldersOfStmt: %w", cerr)
+		}
+	}
 	if q.setDefaultProjectStmt != nil {
 		if cerr := q.setDefaultProjectStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing setDefaultProjectStmt: %w", cerr)
@@ -2333,6 +2341,7 @@ type Queries struct {
 	saveTableStmt                       *sql.Stmt
 	saveTableColumnStmt                 *sql.Stmt
 	saveValueStmt                       *sql.Stmt
+	serverHoldersOfStmt                 *sql.Stmt
 	setDefaultProjectStmt               *sql.Stmt
 	setDetailsStmt                      *sql.Stmt
 	setEmailStmt                        *sql.Stmt
@@ -2596,6 +2605,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		saveTableStmt:                       q.saveTableStmt,
 		saveTableColumnStmt:                 q.saveTableColumnStmt,
 		saveValueStmt:                       q.saveValueStmt,
+		serverHoldersOfStmt:                 q.serverHoldersOfStmt,
 		setDefaultProjectStmt:               q.setDefaultProjectStmt,
 		setDetailsStmt:                      q.setDetailsStmt,
 		setEmailStmt:                        q.setEmailStmt,
