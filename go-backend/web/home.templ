@@ -60,13 +60,15 @@ templ home(p page, summary reports.Summary, custody []accounts.View) {
 			</section>
 			if p.lacking(access.SeeSummary) == "" {
 				@opensTab(p, "capital", "summary.capital") {
-					@amountCard(p, "summary.capital", "items.capital", "", summary.Capital)
+					<section id="summary.capital.card" class="card amount-card">
+						<span id="summary.capital.label" class="label">{ p.words.Of("items.capital") }</span>
+						<b id="summary.capital">{ money(summary.Capital) } @riyal(p, "summary.capital.riyal")</b>
+					</section>
 				}
 				<div id="summary.sides" class="tiles">
 					@summarySide(p, "revenue", summary.Revenue, summary.RevenueCategories)
 					@summarySide(p, "expenses", summary.Expenses, summary.Categories)
 				</div>
-				@amountCard(p, "summary.netCost", "summary.netCost", "summary.netCostHint", summary.NetCost)
 				if p.project.Sells {
 					@salesAndProfit(p, summary)
 				}
@@ -139,33 +141,17 @@ templ opensTab(p page, tab, id string) {
 	}
 }
 
-// amountCard is a box of one figure under its word, with the hint word under it when there is one: «رأس المال» and the net cost, the expenses
-// less the revenue (redix-api #229 D3).
-templ amountCard(p page, id, word, hint string, amount fixed.Number) {
-	<section id={ id + ".card" } class="card amount-card">
-		<span id={ id + ".label" } class="label">{ p.words.Of(word) }</span>
-		if hint != "" {
-			<small id={ id + ".hint" } class="hint">{ p.words.Of(hint) }</small>
-		}
-		<b id={ id }>{ money(amount) } @riyal(p, id+".riyal")</b>
-	</section>
-}
-
-// salesAndProfit is «البيع والربح», shown while «تفعيل البيع» is on, which changes no figure (redix-api #229 D4): the sales, the net cost, the
-// profit - the sales less the net cost - its percent of the net cost, and the distributions, each as the API works it out (BR-07).
+// salesAndProfit is «البيع والربح», shown while «تفعيل البيع» is on, which changes no figure (redix-api #229 D4): the sales, the net cost - the
+// home's one, «التكلفة (المصروفات - الإيرادات)» (G18) - the profit - the sales less the net cost - its percent of the net cost, and the distributions, each as the API works it out (BR-07).
 templ salesAndProfit(p page, summary reports.Summary) {
 	<section id="summary.sales.card" class="card summary">
 		<span id="summary.sales.label" class="label">{ p.words.Of("summary.salesAndProfit") }</span>
 		<ul id="summary.sales.lines" class="shares">
-			<li id="summary.sales.sales">
-				@opensTab(p, "sales", "summary.sales.sales") {
-					@salesFigure(p, "sales", "items.sales", money(summary.Sales))
-				}
-			</li>
+			@salesLink(p, "sales", money(summary.Sales))
 			@salesLine(p, "netCost", "summary.netCost", money(summary.NetCost))
 			@salesLine(p, "netProfit", "summary.netProfit", money(summary.NetProfit))
 			@salesLine(p, "profitPercent", "summary.profitPercent", summary.ProfitPercent.Plain()+"%")
-			@salesLine(p, "distributions", "items.distributions", money(summary.Distributions))
+			@salesLink(p, "distributions", money(summary.Distributions))
 		</ul>
 	</section>
 }
@@ -174,6 +160,16 @@ templ salesAndProfit(p page, summary reports.Summary) {
 templ salesLine(p page, name, word, figure string) {
 	<li id={ "summary.sales." + name }>
 		@salesFigure(p, name, word, figure)
+	</li>
+}
+
+// salesLink is the line of «البيع والربح» holding the built-in item item, «المبيعات» or «توزيعات الأرباح», which opens its report, gray saying
+// why without its permission (the owner, 28 Dec 2026, redix-api #229 G16, G19).
+templ salesLink(p page, item, figure string) {
+	<li id={ "summary.sales." + item }>
+		@opensTab(p, item, "summary.sales."+item) {
+			@salesFigure(p, item, "items."+item, figure)
+		}
 	</li>
 }
 
