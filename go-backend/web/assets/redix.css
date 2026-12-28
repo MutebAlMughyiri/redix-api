@@ -139,8 +139,9 @@ a.primary, a.quiet-button, .primary:has(> .mark) { display: flex; align-items: c
   border-block-start: 1px solid var(--chrome-line); color: var(--quiet); font-size: 12px; white-space: nowrap; overflow: hidden; }
 .status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; margin-inline-end: 6px; }
 /* My account: the name with an arrow, in a quiet button, so it reads as a menu; the arrow turns while the menu is open (findings row 313). */
-.status .version { margin-inline-start: auto; }
-.status .account { margin-inline-start: auto; anchor-name: --account; display: inline-flex; align-items: center; gap: 6px; font: inherit; color: var(--text); background: var(--content);
+/* The version at the end before anyone signs in, and once signed in in the middle, between the host and My account (the owner, 28 Dec 2026). */
+.status .version { margin-inline-start: auto; } .shell.in .status .version { margin-inline-end: auto; }
+.status .account { anchor-name: --account; display: inline-flex; align-items: center; gap: 6px; font: inherit; color: var(--text); background: var(--content);
   border: 1px solid var(--chrome-line); border-radius: 5px; padding: 1px 8px; cursor: pointer; }
 .status .account:hover, .status:has(.account-menu:popover-open) .account { background: var(--select); border-color: var(--accent); }
 .status .account:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -188,7 +189,7 @@ a.primary, a.quiet-button, .primary:has(> .mark) { display: flex; align-items: c
 .submenu { display: none; position: absolute; inset-block-end: -7px; inset-inline-end: 100%; min-width: 300px; flex-direction: column; gap: 2px; }
 .sub:hover > .submenu, .sub:focus-within > .submenu { display: flex; }
 .sub-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px; } .sub-row .segmented { margin: 0; }
-.menu-pop .sub-choice { flex-direction: column; align-items: flex-start; gap: 2px; } .sub-choice small:empty { display: none; } .sub-version { margin: 4px 8px 2px; font-size: 12px; }
+.menu-pop .sub-choice { flex-direction: column; align-items: flex-start; gap: 2px; } .sub-choice small:empty { display: none; }
 .menu-pop h4 { margin: 4px 8px 6px; font-size: 12px; font-weight: 500; color: var(--quiet); }
 .menu-pop .choice, .menu-pop .parked { display: flex; width: 100%; box-sizing: border-box; padding: 7px 8px; }
 .choice { align-items: center; gap: 8px; font: inherit; text-align: start; border: 0; border-radius: 4px; background: transparent; color: var(--text); cursor: pointer; text-decoration: none; }

@@ -242,17 +242,16 @@ templ detailsPanel(outOfBand bool) {
 	</aside>
 }
 
-// statusBar is the host this page came from at its start and, for whoever is signed in, My account at its end: its word with an arrow, so it
-// reads as a menu, opening above it on who is signed in, Settings' list and My history, then Sign out apart (#161 R2; the owner, 23 Nov 2026,
-// findings rows 306, 313, 315, 321). Before anyone signs in, the version stands at its end, as the sign-in page always showed it; once signed in,
-// it is Settings' (findings row 322). The View menu hides it, My account with it,
-// until it is ticked again (findings row 320).
+// statusBar is the host this page came from at its start, the version and, for whoever is signed in, My account at its end: its word with an
+// arrow, so it reads as a menu, opening above it on who is signed in, Settings' list and My history, then Sign out apart (#161 R2; the owner,
+// 23 Nov 2026, findings rows 306, 313, 315, 321). Before anyone signs in, the version stands at its end, as the sign-in page always showed it
+// (findings row 322); once signed in, in its middle, between the host and My account (the owner, 28 Dec 2026). The View menu hides it, My account
+// with it, until it is ticked again (findings row 320).
 templ statusBar(p page) {
 	<footer id="web.statusBar" class="status">
 		<span id="web.host" class="host"><span id="web.host.dot" class="dot" aria-hidden="true"></span>{ p.host }</span>
-		if !p.in {
-			<span id="appVersion.line" class="version">{ p.words.Of("app.version") + " " + Version }<bdi>{ build }</bdi></span>
-		} else {
+		<span id="appVersion.line" class="version">{ p.words.Of("app.version") + " " + Version }<bdi>{ build }</bdi></span>
+		if p.in {
 			<button id="web.account" class="account" type="button" popovertarget="web.accountMenu" aria-haspopup="menu">
 				<span id="web.account.name">{ p.words.Of("web.myAccount") }</span>
 				<span id="web.account.arrow" class="arrow" aria-hidden="true">{ arrow }</span>
