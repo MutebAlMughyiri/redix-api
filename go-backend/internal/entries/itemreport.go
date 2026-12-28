@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
 )
 
@@ -270,17 +271,14 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	contractRows, err := q.ContractsOf(ctx, projectID)
 	names, namesErr := q.RegisterNames(ctx, store.RegisterNamesParams{Supplier: int64(structure.Supplier), ProjectID: projectID, Account: int64(structure.Account),
 		PaymentMethod: int64(structure.PaymentMethod)})
-	inside, insideErr := q.ArabicWord(ctx, "contractorPayments.inside")
-	outside, outsideErr := q.ArabicWord(ctx, "contractorPayments.outside")
+	says, saysErr := translations.Words(ctx, q, "ar")
 	money, moneyErr := contracts.MoneyOf(ctx, q, projectID, uuid.Nil)
-	plus, plusErr := q.ArabicWord(ctx, structure.Plus.Word())
-	minus, minusErr := q.ArabicWord(ctx, structure.Minus.Word())
-	on, onErr := q.ArabicWord(ctx, "toggle.on")
-	if err := errors.Join(err, columnsErr, namesErr, insideErr, outsideErr, moneyErr, plusErr, minusErr, onErr); err != nil {
+	if err := errors.Join(err, columnsErr, namesErr, saysErr, moneyErr); err != nil {
 		return ItemReports{}, err
 	}
-	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {inside, outside}, structure.Movement: {plus, minus}},
-		movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}, on: on}
+	plus, minus := says[structure.Plus.Word()], says[structure.Minus.Word()]
+	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {says["contractorPayments.inside"], says["contractorPayments.outside"]},
+		structure.Movement: {plus, minus}}, movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}, on: says["toggle.on"]}
 	for _, row := range names {
 		choices.names[structure.Holds(row.Register)] = append(choices.names[structure.Holds(row.Register)], row.Name)
 	}

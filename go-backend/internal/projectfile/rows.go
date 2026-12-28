@@ -47,16 +47,8 @@ type words struct {
 //
 //apidoc:gathers
 func (i *importing) record(places []place) ([]kept, error) {
-	inside, err := i.c.Q.ArabicWord(i.c.Ctx, "contractorPayments.inside")
-	outside, outsideErr := i.c.Q.ArabicWord(i.c.Ctx, "contractorPayments.outside")
-	plus, plusErr := i.c.Q.ArabicWord(i.c.Ctx, structure.Plus.Word())
-	minus, minusErr := i.c.Q.ArabicWord(i.c.Ctx, structure.Minus.Word())
-	on, onErr := i.c.Q.ArabicWord(i.c.Ctx, "toggle.on")
-	if err := errors.Join(err, outsideErr, plusErr, minusErr, onErr); err != nil {
-		return nil, err
-	}
-	says := words{isOutside: map[string]bool{inside: false, outside: true}, movements: map[string]structure.MovementType{plus: structure.Plus, minus: structure.Minus},
-		on: on}
+	says := words{isOutside: map[string]bool{i.says["contractorPayments.inside"]: false, i.says["contractorPayments.outside"]: true},
+		movements: map[string]structure.MovementType{i.says[structure.Plus.Word()]: structure.Plus, i.says[structure.Minus.Word()]: structure.Minus}, on: i.says["toggle.on"]}
 	type found struct {
 		inFile  int
 		refusal Refusal
