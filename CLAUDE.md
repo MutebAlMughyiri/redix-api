@@ -1,10 +1,35 @@
 # REDIX API
 
-The server of REDIX (Real Estate Development Intelligence): Go with SQLite, in `go-backend/` (redix-api #140; the .NET API it replaced was removed on 17 Nov 2026). The Flutter app is the `redix-app` repo.
+The server of REDIX (Real Estate Development Intelligence): Go with SQLite, in `go-backend/` (redix-api #140; the .NET API it replaced was removed on 17 Nov 2026). The Flutter app is the `redix-app` repo. Its CLAUDE.md imports this file, so the part "Both repos" below is written once, here; "redix-api only" is this repo's alone.
 
-- **The business:** the BRS (https://claude.ai/artifact/JJPc1nSe6ekignSgXUpYB4, private). What to build is in this repo's issues: features, and use cases titled `UC-NNN` in build order. The same number in `redix-app` is the same slice of the app.
-- **The database:** the pinned **Database design** issue.
-- **Findings:** every gap, bug and finding, from either repo, goes into the pinned issue "Findings: open gaps, bugs and decisions" as a row, never only into a chat.
+## Both repos
+
+- **The business:** the BRS (https://claude.ai/artifact/JJPc1nSe6ekignSgXUpYB4, private). What to build is in each repo's issues: features, and use cases titled `UC-NNN` in build order. The same number in both repos is the same slice of the app. When the business is unclear, or two rules disagree, it becomes an open question in the BRS, never a guess in code.
+- **The glossary:** the redix-app issue "Translations: English terms and their Arabic". Its In code column is a term's name in Go, in Dart, in the API's fields, in the tables and in enum values. A term is agreed there before it becomes a name, and chats, designs and issues use the same words.
+- **Findings:** every gap, bug and finding, from either repo, goes into the pinned redix-api issue "Findings: open gaps, bugs and decisions" as a row, never only into a chat. A finding is a row there, not an issue of its own.
+- **Issues:** written in the `redix-story` skill's format (redix-api's `.claude/skills/`), for both repos.
+- **No real data in public:** repos, issues, commits, the BRS and skills say "the owner", Partner A and B, Project A and made-up figures, never a real name, phone number or figure.
+- **Documented:** every exported or public name has a doc comment saying what it is for, in one or two sentences, never how. What a user could describe cites its rule: `BR-`, `FR-`, `AC-`, `NFR-` from the BRS, `UC-NNN`, or an issue's decision (`redix-api #119 D4`). Grep `docs/use-cases` in both repos before citing, since an id that does not exist misleads. Plumbing carries no citation.
+- **The documents change with the code, in the same commit:** a use case is done only when `docs/use-cases/UC-NNN-<name>.md` exists and is listed in `docs/README.md`, with each rule, the code that enforces it and the test that proves it. A decision goes into `docs/decisions.md`; a change to the structure goes into `docs/ARCHITECTURE.md`.
+- **Validation on both layers:** every input check is made in the app and the web, for a fast answer, and in the API, as the layer that keeps bad data out of the database. A check only on a client is a defect. Computed business stays in the API, and the clients show it.
+- **Permissions:** every button, tab and menu item is shown, in the app and on the web. Without its permission it is gray and says why; it is never hidden. Each action on a thing (add, read, change, delete, disable) has its own permission, never a neighbour's, and the API refuses the action whatever a screen shows.
+- **One logic for all platforms:** the web does exactly what the app does, both through the same API owner; never a variant for one platform.
+- **Tests live in their own repos**, never in the API's code: a route's in redix-api-automation (Java, TestNG) with its case in redix-api-test-cases, and a web page's in redix-web-automation with its case in redix-web-test-cases. The app's Patrol cases are in `patrol_test/`, its widget tests in `test/`. A test is named for the rule it proves, its description carrying the rule's id. A rule or a shared part that a change touches and that has no case gets one in the same change.
+- **Commits:** on `main`, one commit per use case. Before each, the `redix-review` skill's checks, in its order.
+
+### Releases and versions
+
+- **Never deploy the web or publish the app without raising its version first.** A small fix raises the right number (1.1.0 to 1.1.1). A new feature raises the middle number and sets the right one back to zero (1.1.1 to 1.2.0). The web's version is `Version` in `go-backend/web/web.go`; the app's is `version:` in redix-app's `pubspec.yaml`, whose `+N` build number stays as it is, because the test-builds workflow sets it from the run. A change both carry moves both together. Every app build sent to App Tester or TestFlight carries a version never used before (the owner, 13 and 28 Dec 2026).
+- **Every push raises the version, unasked** (the owner, 28 Dec 2026): a push that changes the web raises `Version`, one that changes the app raises `version:`, and a second deploy of a change already deployed under a number takes the next. `deploy/setup.sh` and the test-builds workflow stop a changed program whose version is not above the one its instance or its testers have.
+
+## redix-api only
+
+- **The database:** the pinned **Database design** issue. A change to a table is made there first, then in a migration: a new numbered step in `internal/db/migrations`, named for what it adds, which runs as the server starts. A stored name is renamed only by a migration named after it, with the qa database backed up first.
 - **Settings and secrets:** rows of `config_values` in each instance's own database (redix-api #186), the app's few marked `is_public`, read by `environment.Read` after a `REDIX_` variable, which wins and is kept (for example `REDIX_Jwt__SigningKey`): on the owner's PC Windows user variables; on the server, `/etc/redix/{prod,qa,dev}.env` holds only which instance and where its database lies. An environment's own variables are prefixed `REDIX_{name}_`, such as `REDIX_QA_Admin__Email` (redix-api #118). Never in the repo.
-- **Issues:** written in the `redix-story` skill's format (`.claude/skills/`), for both repos.
-- **Before writing any code:** read `docs/ARCHITECTURE.md`, `go-backend/README.md` and the `redix-code-standard` skill in `.claude/skills/`.
+- **Before writing any code in redix-api:** read `docs/ARCHITECTURE.md`, `go-backend/README.md` and the `redix-code-standard` skill in `.claude/skills/`.
+- **Go as its documentation shows it:** the standard library and the modules in `go.mod`, such as `net/http`'s router, `database/sql` with sqlc's generated queries, goose's migrations and `log/slog`. Never hand-write a replacement for a library's feature or work around one. `gofmt -l` lists nothing and `go vet ./...` is clean.
+- **The layers:** one package per domain under `go-backend/internal`, holding its routes, its rules and its `queries.sql`. The rule a request depends on lives with the owner of the data (`entries.Record`, `accounts.Enter`, `access.Access.Sees`), so a route or a web page only coordinates, and a feature calls the owner, never the tables directly.
+- **No NULL column:** an optional value is an empty value of its own type or a row in a link table. Money is `fixed.Number`, never a float.
+- **On the member:** behavior that depends on which member a value is reads its facts from one array indexed by the enum's constants, through a method (`kind.FileRole()`). A switch whose arms read the request, not the member, stays, and `if err != nil` stays Go's own form.
+- **Answers:** a refusal or a failure is RFC 7807 problem details with a code (`internal/platform/problem`). Each route names the permission it needs through `access.Gate.Needs`. A web route that needs a signed-in person is wrapped where it is listed in `web.go` (`s.working`, `s.workingIn`, `s.inProjectForm`, `s.shaper`). A rule the data must never break is a SQLite constraint or trigger.
+- **The privacy policy:** a change to a service it names (Resend, Google, Cloudflare's mail DNS), or to what REDIX keeps about a person, rewrites `internal/legal/privacy.html` in the same commit, in both languages, with its date.
