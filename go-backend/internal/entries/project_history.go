@@ -33,15 +33,10 @@ func requestOf(row store.History) string {
 
 // shown keeps of rows the lines that stand for an action (R2): a line goes when the request that wrote it also wrote a line of one of its
 // owners, which stands for it, or added the record of its table it was only moved for, as a set's amount is for a new column (redix-api #193 R54).
-func shown(rows []store.History) []store.History {
-	wrote := map[string]map[string]bool{}
+// wrote holds what the requests wrote beyond rows.
+func shown(rows []store.History, wrote requests) []store.History {
 	for _, row := range rows {
-		request := requestOf(row)
-		if wrote[request] == nil {
-			wrote[request] = map[string]bool{"": true}
-		}
-		wrote[request][row.TableName] = true
-		wrote[request][row.TableName+added] = wrote[request][row.TableName+added] || row.Action == "Create"
+		wrote.note(requestOf(row), row.TableName, row.Action == "Create")
 	}
 	var kept []store.History
 	for _, row := range rows {
@@ -52,6 +47,18 @@ func shown(rows []store.History) []store.History {
 		}
 	}
 	return kept
+}
+
+// requests is what each request wrote: the tables, and beside each whether it added a record of it (R2).
+type requests map[string]map[string]bool
+
+// note records that request wrote a line of table, and added a record of it when isAdded.
+func (r requests) note(request, table string, isAdded bool) {
+	if r[request] == nil {
+		r[request] = map[string]bool{"": true}
+	}
+	r[request][table] = true
+	r[request][table+added] = r[request][table+added] || isAdded
 }
 
 // added marks, beside a table's name, that a request added a record of it.
@@ -92,7 +99,7 @@ func ProjectHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	if err != nil {
 		return nil, err
 	}
-	return page(pageSize, query, wholeRequests(c, projectLines(c)), func(batch []store.History) ([]ProjectLine, error) {
+	return page(pageSize, query, projectLines(c), func(batch []store.History) ([]ProjectLine, error) {
 		rows, err := shownOf(c, batch)
 		if err != nil {
 			return nil, err
@@ -151,66 +158,28 @@ func projectLineOf(row store.History, own values, records knowledge, decisions [
 		Thing: one(thingNames, thing), Name: said.name, About: said.about, NameWas: said.nameWas, From: said.from, To: said.to, Amount: said.amount}
 }
 
-// wholeRequests reads as read does, each full batch read on to the end of its last request: a request's lines sit together, and one can hold
-// thousands, as a project file's load writes, so no request is split between two batches (#87).
-func wholeRequests(c changes.Change, read historyLines) historyLines {
-	return func(before, take int64) ([]store.History, error) {
-		batch, err := read(before, take)
-		if err != nil || int64(len(batch)) < take {
-			return batch, err
-		}
-		rest, err := restOfRequest(c, batch[len(batch)-1], false)
-		return append(batch, rest...), err
-	}
-}
-
-// shownOf is shown over a batch, the newer lines of its first request read first: a page that begins after a line can begin inside a request
-// (#87). Only the batch's own rows come back.
+// shownOf is shown over a batch, with what the requests it begins and ends inside wrote beyond it: a page that begins after a line can begin
+// inside a request, and one can hold thousands of lines, as a project file's load writes, so their tables are read rather than their lines (#87,
+// redix-api #232 point 7).
 func shownOf(c changes.Change, batch []store.History) ([]store.History, error) {
 	if len(batch) == 0 {
 		return nil, nil
 	}
-	newer, err := restOfRequest(c, batch[0], true)
-	if err != nil {
-		return nil, err
+	ends := []store.History{batch[0]}
+	if last := batch[len(batch)-1]; requestOf(last) != requestOf(batch[0]) {
+		ends = append(ends, last)
 	}
-	inBatch := map[int64]bool{}
-	for _, row := range batch {
-		inBatch[row.ID] = true
-	}
-	return slices.DeleteFunc(shown(append(newer, batch...)), func(row store.History) bool { return !inBatch[row.ID] }), nil
-}
-
-// requestBatch is how many lines restOfRequest reads first: most requests write a few.
-const requestBatch = 50
-
-// restOfRequest is the lines of row's request beyond it, the newer ones when newer and the older ones otherwise, read until the request ends:
-// requestBatch first, then twice as many each time, as a page reads its batches (#87).
-func restOfRequest(c changes.Change, row store.History, newer bool) ([]store.History, error) {
-	request := requestOf(row)
-	var rest []store.History
-	for from, take := row.ID, int64(requestBatch); ; take = min(2*take, historyBatch) {
-		var lines []store.History
-		var err error
-		if newer {
-			lines, err = c.Q.HistoryAfter(c.Ctx, store.HistoryAfterParams{ProjectID: c.ProjectID, After: from, Take: take})
-		} else {
-			lines, err = c.Q.HistoryBefore(c.Ctx, store.HistoryBeforeParams{ProjectID: c.ProjectID, Before: from, Take: take})
-		}
+	wrote := requests{}
+	for _, row := range ends {
+		tables, err := c.Q.RequestTables(c.Ctx, store.RequestTablesParams{ProjectID: c.ProjectID, TraceID: row.TraceID, At: row.At, UserID: row.UserID})
 		if err != nil {
 			return nil, err
 		}
-		for _, line := range lines {
-			if requestOf(line) != request {
-				return rest, nil
-			}
-			rest = append(rest, line)
+		for _, table := range tables {
+			wrote.note(requestOf(row), table.TableName, table.Added == 1)
 		}
-		if int64(len(lines)) < take {
-			return rest, nil
-		}
-		from = lines[len(lines)-1].ID
 	}
+	return shown(batch, wrote), nil
 }
 
 // reasonOf is the reason entryID was rejected with at: the decision of that moment.

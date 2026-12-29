@@ -2725,51 +2725,6 @@ func (q *Queries) HeldInProjects(ctx context.Context, userID uuid.UUID) ([]HeldI
 	return items, nil
 }
 
-const historyAfter = `-- name: HistoryAfter :many
-SELECT id, at, project_id, user_id, "action", table_name, record_id, "before", "after", trace_id FROM history WHERE project_id = ?1 AND id > ?2 ORDER BY id LIMIT ?3
-`
-
-type HistoryAfterParams struct {
-	ProjectID uuid.UUID
-	After     int64
-	Take      int64
-}
-
-// The oldest take of a project's History lines newer than after, oldest first: the rest of a request a batch ends inside (#87).
-func (q *Queries) HistoryAfter(ctx context.Context, arg HistoryAfterParams) ([]History, error) {
-	rows, err := q.query(ctx, q.historyAfterStmt, historyAfter, arg.ProjectID, arg.After, arg.Take)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []History
-	for rows.Next() {
-		var i History
-		if err := rows.Scan(
-			&i.ID,
-			&i.At,
-			&i.ProjectID,
-			&i.UserID,
-			&i.Action,
-			&i.TableName,
-			&i.RecordID,
-			&i.Before,
-			&i.After,
-			&i.TraceID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const historyBefore = `-- name: HistoryBefore :many
 SELECT id, at, project_id, user_id, "action", table_name, record_id, "before", "after", trace_id FROM history WHERE project_id = ?1 AND id < ?2 ORDER BY id DESC LIMIT ?3
 `
@@ -4960,6 +4915,55 @@ func (q *Queries) RenewDevice(ctx context.Context, arg RenewDeviceParams) error 
 		arg.ID,
 	)
 	return err
+}
+
+const requestTables = `-- name: RequestTables :many
+SELECT table_name, CAST(max(action = 'Create') AS INTEGER) AS added FROM history
+WHERE project_id = ?1 AND trace_id = ?2 AND (?2 <> '' OR (at = ?3 AND user_id = ?4))
+GROUP BY table_name
+`
+
+type RequestTablesParams struct {
+	ProjectID uuid.UUID
+	TraceID   string
+	At        moment.Moment
+	UserID    uuid.UUID
+}
+
+type RequestTablesRow struct {
+	TableName string
+	Added     int64
+}
+
+// The tables one request wrote in a project's History, each with whether it added a record of it: what the project history needs of a request a
+// batch holds only part of (UC-069 R2, #87), read from its index rather than its lines, as a project file's load writes thousands (redix-api #232
+// point 7). A line written before History kept a trace id (D3) is of the request its moment and person name.
+func (q *Queries) RequestTables(ctx context.Context, arg RequestTablesParams) ([]RequestTablesRow, error) {
+	rows, err := q.query(ctx, q.requestTablesStmt, requestTables,
+		arg.ProjectID,
+		arg.TraceID,
+		arg.At,
+		arg.UserID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RequestTablesRow
+	for rows.Next() {
+		var i RequestTablesRow
+		if err := rows.Scan(&i.TableName, &i.Added); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const revokeDevice = `-- name: RevokeDevice :exec

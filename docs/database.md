@@ -1235,7 +1235,7 @@ Who did what to which record, when, and in which project (FR-21); append-only: t
 
 Unique: the key only.
 
-Other indexes: `action`; `project_id, id`; `user_id`; `table_name, record_id`, for «سجلي».
+Other indexes: `action`; `project_id, id`; `user_id`; `table_name, record_id`, for «سجلي»; `project_id, trace_id, at, user_id, table_name, action`, what one request wrote, for the project history (UC-069 R2, migration 00119).
 
 Triggers `history_is_append_only_update` and `history_is_append_only_delete`: refuse any UPDATE or DELETE.
 

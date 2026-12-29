@@ -156,9 +156,13 @@ SELECT * FROM history WHERE table_name = 'Users' AND record_id = ? ORDER BY id D
 -- only the project's lines, so no line of another project can reach it (D11).
 SELECT * FROM history WHERE project_id = sqlc.arg(project_id) AND id < sqlc.arg(before) ORDER BY id DESC LIMIT sqlc.arg(take);
 
--- name: HistoryAfter :many
--- The oldest take of a project's History lines newer than after, oldest first: the rest of a request a batch ends inside (#87).
-SELECT * FROM history WHERE project_id = sqlc.arg(project_id) AND id > sqlc.arg(after) ORDER BY id LIMIT sqlc.arg(take);
+-- name: RequestTables :many
+-- The tables one request wrote in a project's History, each with whether it added a record of it: what the project history needs of a request a
+-- batch holds only part of (UC-069 R2, #87), read from its index rather than its lines, as a project file's load writes thousands (redix-api #232
+-- point 7). A line written before History kept a trace id (D3) is of the request its moment and person name.
+SELECT table_name, CAST(max(action = 'Create') AS INTEGER) AS added FROM history
+WHERE project_id = sqlc.arg(project_id) AND trace_id = sqlc.arg(trace_id) AND (sqlc.arg(trace_id) <> '' OR (at = sqlc.arg(at) AND user_id = sqlc.arg(user_id)))
+GROUP BY table_name;
 
 -- name: HistoryOfRecords :many
 -- Every line of a project's History about the records named, a JSON list of [table, id] pairs, oldest first: what History knows of them,

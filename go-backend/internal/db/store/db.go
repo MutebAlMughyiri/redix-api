@@ -312,9 +312,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.heldInProjectsStmt, err = db.PrepareContext(ctx, heldInProjects); err != nil {
 		return nil, fmt.Errorf("error preparing query HeldInProjects: %w", err)
 	}
-	if q.historyAfterStmt, err = db.PrepareContext(ctx, historyAfter); err != nil {
-		return nil, fmt.Errorf("error preparing query HistoryAfter: %w", err)
-	}
 	if q.historyBeforeStmt, err = db.PrepareContext(ctx, historyBefore); err != nil {
 		return nil, fmt.Errorf("error preparing query HistoryBefore: %w", err)
 	}
@@ -599,6 +596,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.renewDeviceStmt, err = db.PrepareContext(ctx, renewDevice); err != nil {
 		return nil, fmt.Errorf("error preparing query RenewDevice: %w", err)
+	}
+	if q.requestTablesStmt, err = db.PrepareContext(ctx, requestTables); err != nil {
+		return nil, fmt.Errorf("error preparing query RequestTables: %w", err)
 	}
 	if q.revokeDeviceStmt, err = db.PrepareContext(ctx, revokeDevice); err != nil {
 		return nil, fmt.Errorf("error preparing query RevokeDevice: %w", err)
@@ -1292,11 +1292,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing heldInProjectsStmt: %w", cerr)
 		}
 	}
-	if q.historyAfterStmt != nil {
-		if cerr := q.historyAfterStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing historyAfterStmt: %w", cerr)
-		}
-	}
 	if q.historyBeforeStmt != nil {
 		if cerr := q.historyBeforeStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing historyBeforeStmt: %w", cerr)
@@ -1770,6 +1765,11 @@ func (q *Queries) Close() error {
 	if q.renewDeviceStmt != nil {
 		if cerr := q.renewDeviceStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing renewDeviceStmt: %w", cerr)
+		}
+	}
+	if q.requestTablesStmt != nil {
+		if cerr := q.requestTablesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing requestTablesStmt: %w", cerr)
 		}
 	}
 	if q.revokeDeviceStmt != nil {
@@ -2252,7 +2252,6 @@ type Queries struct {
 	hasUsersStmt                        *sql.Stmt
 	heldEverywhereStmt                  *sql.Stmt
 	heldInProjectsStmt                  *sql.Stmt
-	historyAfterStmt                    *sql.Stmt
 	historyBeforeStmt                   *sql.Stmt
 	historyOfLoginStmt                  *sql.Stmt
 	historyOfRecordsStmt                *sql.Stmt
@@ -2348,6 +2347,7 @@ type Queries struct {
 	removeTableColumnStmt               *sql.Stmt
 	removeUnitStmt                      *sql.Stmt
 	renewDeviceStmt                     *sql.Stmt
+	requestTablesStmt                   *sql.Stmt
 	revokeDeviceStmt                    *sql.Stmt
 	revokeOtherDevicesStmt              *sql.Stmt
 	roleNameOfStmt                      *sql.Stmt
@@ -2519,7 +2519,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		hasUsersStmt:                        q.hasUsersStmt,
 		heldEverywhereStmt:                  q.heldEverywhereStmt,
 		heldInProjectsStmt:                  q.heldInProjectsStmt,
-		historyAfterStmt:                    q.historyAfterStmt,
 		historyBeforeStmt:                   q.historyBeforeStmt,
 		historyOfLoginStmt:                  q.historyOfLoginStmt,
 		historyOfRecordsStmt:                q.historyOfRecordsStmt,
@@ -2615,6 +2614,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		removeTableColumnStmt:               q.removeTableColumnStmt,
 		removeUnitStmt:                      q.removeUnitStmt,
 		renewDeviceStmt:                     q.renewDeviceStmt,
+		requestTablesStmt:                   q.requestTablesStmt,
 		revokeDeviceStmt:                    q.revokeDeviceStmt,
 		revokeOtherDevicesStmt:              q.revokeOtherDevicesStmt,
 		roleNameOfStmt:                      q.roleNameOfStmt,
