@@ -151,9 +151,22 @@ type AccountLine struct {
 	Account      string        `json:"account"`
 	OtherAccount string        `json:"otherAccount"`
 	Amount       fixed.Number  `json:"amount"`
-	EntryKind    ledger.Kind   `json:"entryKind"`
+	EntryKind    ledger.Kind   `json:"-"`
 	NameWas      string        `json:"nameWas"`
 	Custodian    string        `json:"custodian"`
+}
+
+// MarshalJSON writes the line with its entry's kind on an entry's line alone: a transfer, a count or an account's change is no entry and has no
+// kind (findings row 727 of redix-api #225; the owner, 29 Dec 2026).
+func (l AccountLine) MarshalJSON() ([]byte, error) {
+	type written AccountLine
+	if name := l.Kind.Name(); name != "entryIn" && name != "entryOut" {
+		return encode.JSON(written(l))
+	}
+	return encode.JSON(struct {
+		written
+		EntryKind ledger.Kind `json:"entryKind"`
+	}{written(l), l.EntryKind})
 }
 
 func (l AccountLine) holds(text string) bool {
@@ -239,7 +252,7 @@ func accountRecordsOf(c changes.Change) (facts, accountRecords, error) {
 // lineOf is the account history's line of row, with what records and known say of its account, its custodian, its transfer, its count or the
 // entry it approved, among entryOf.
 func (records accountRecords) lineOf(row store.History, known facts, entryOf map[uuid.UUID]store.Entry) AccountLine {
-	line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], EntryKind: ledger.Purchase}
+	line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID]}
 	switch row.TableName {
 	case "Accounts":
 		kinds := map[string]string{"Create": "accountCreated", "Disable": "accountDisabled", "Enable": "accountEnabled", "Delete": "accountDeleted"}
