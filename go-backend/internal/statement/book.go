@@ -3,7 +3,7 @@
 
 // Package statement is the statement workbook (FR-46, redix-api #129): how it looks, as the project's own statement does, and the one layout of
 // its sheets, which the periodic report, an item's report and the contracts report share. A
-// sheet is built cell by cell - a value, a formula, a look added to - and written out once, each cell in
+// sheet is built cell by cell - a value, a formula, a look added to - and written out once, row by row, each cell in
 // the one style its looks add up to.
 package statement
 
@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -116,22 +117,31 @@ func (b *Book) addNamed(name string, widths ...float64) *Worksheet {
 	return sheet
 }
 
-// Bytes is the workbook as a file, its sheets in the order they were added.
+// Bytes is the workbook as a file, its sheets in the order they were added. Every sheet is made, and the hidden ones hidden, before any is
+// written: hiding a sheet reads every sheet of the workbook, and a sheet already written would be read back and written twice (redix-api #232).
 func (b *Book) Bytes() ([]byte, error) {
 	file := excelize.NewFile()
 	defer func() { _ = file.Close() }()
-	styles := map[look]int{}
+	var errs []error
 	for index, sheet := range b.sheets {
-		var err error
 		if index == 0 {
-			err = file.SetSheetName("Sheet1", sheet.Name)
+			errs = append(errs, file.SetSheetName("Sheet1", sheet.Name))
 		} else {
-			_, err = file.NewSheet(sheet.Name)
+			_, err := file.NewSheet(sheet.Name)
+			errs = append(errs, err)
 		}
-		if err == nil {
-			err = sheet.writeTo(file, styles, b.plain)
+	}
+	for _, sheet := range b.sheets {
+		if sheet.hidden {
+			errs = append(errs, file.SetSheetVisible(sheet.Name, false))
 		}
-		if err != nil {
+	}
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+	styles := map[look]int{}
+	for _, sheet := range b.sheets {
+		if err := sheet.writeTo(file, styles, b.plain); err != nil {
 			return nil, err
 		}
 	}
@@ -226,9 +236,10 @@ func (s *Worksheet) Validate(row1, row2, column int, source string, allowsBlank 
 // Fit fits every column to its content, never narrower than it was set and at most 45 characters, past which its text wraps;
 // rows keep no height of their own, so Excel grows each to its wrapped text.
 func (s *Worksheet) Fit() {
+	merged := s.mergedCells()
 	content := map[int]float64{}
 	for key, cell := range s.cells {
-		if !s.isMerged(key[0], key[1]) {
+		if !merged[key] {
 			content[key[1]] = max(content[key[1]], cell.width())
 		}
 	}
@@ -237,30 +248,26 @@ func (s *Worksheet) Fit() {
 	}
 }
 
-func (s *Worksheet) isMerged(row, column int) bool {
-	return slices.ContainsFunc(s.merges, func(m [4]int) bool { return row >= m[0] && row <= m[2] && column >= m[1] && column <= m[3] })
+// mergedCells is every cell one of the sheet's merges takes, read once for the sheet: a long table merges a span on each of its rows (redix-api
+// #232).
+func (s *Worksheet) mergedCells() map[[2]int]bool {
+	merged := map[[2]int]bool{}
+	for _, merge := range s.merges {
+		for row := merge[0]; row <= merge[2]; row++ {
+			for column := merge[1]; column <= merge[3]; column++ {
+				merged[[2]int{row, column}] = true
+			}
+		}
+	}
+	return merged
 }
 
+// writeTo writes the sheet into file through excelize's stream writer, row by row, the way excelize writes a large sheet: a long table merges a
+// span on each row, which the stream writes as they are, where the cell-by-cell writer checks every merge against every other (redix-api #232).
+// What the stream writes first - the sheet's view and print properties - is set before it starts.
 func (s *Worksheet) writeTo(file *excelize.File, styles map[look]int, plain bool) error {
 	rightToLeft := true
 	errs := []error{file.SetSheetView(s.Name, -1, &excelize.ViewOptions{RightToLeft: &rightToLeft})}
-	for column, width := range s.widths {
-		letter := ColumnLetter(column)
-		errs = append(errs, file.SetColWidth(s.Name, letter, letter, width))
-	}
-	for column, format := range s.formats {
-		style, err := file.NewStyle(&excelize.Style{CustomNumFmt: &format})
-		errs = append(errs, err, file.SetColStyle(s.Name, ColumnLetter(column), style))
-	}
-	for _, cell := range s.cells {
-		errs = append(errs, cell.writeTo(file, s.Name, styles, plain))
-	}
-	for _, merge := range s.merges {
-		errs = append(errs, file.MergeCell(s.Name, Address(merge[0], merge[1]), Address(merge[2], merge[3])))
-	}
-	for _, validation := range s.validations {
-		errs = append(errs, file.AddDataValidation(s.Name, validation))
-	}
 	size, orientation, wide, tall, fits := 9, "portrait", 1, 0, true
 	if s.landscape {
 		orientation = "landscape"
@@ -269,6 +276,42 @@ func (s *Worksheet) writeTo(file *excelize.File, styles map[look]int, plain bool
 		errs = append(errs, file.SetPageLayout(s.Name, &excelize.PageLayoutOptions{Size: &size, Orientation: &orientation, FitToWidth: &wide, FitToHeight: &tall}),
 			file.SetSheetProps(s.Name, &excelize.SheetPropsOptions{FitToPage: &fits}))
 	}
+	stream, err := file.NewStreamWriter(s.Name)
+	if err != nil {
+		return errors.Join(append(errs, err)...)
+	}
+	for _, column := range slices.Sorted(maps.Keys(s.widths)) {
+		errs = append(errs, stream.SetColWidth(column, column, s.widths[column]))
+	}
+	for _, column := range slices.Sorted(maps.Keys(s.formats)) {
+		format := s.formats[column]
+		style, err := file.NewStyle(&excelize.Style{CustomNumFmt: &format})
+		errs = append(errs, err, stream.SetColStyle(column, column, style))
+	}
+	rows := map[int][]any{}
+	for _, cell := range s.cells {
+		style, err := cell.look.styleIn(file, styles, plain)
+		values := rows[cell.Row]
+		if len(values) < cell.Column {
+			values = append(values, make([]any, cell.Column-len(values))...)
+		}
+		values[cell.Column-1], rows[cell.Row] = cell.streamed(style), values
+		errs = append(errs, err)
+		if cell.link != "" {
+			// The link carries the cell's own words, which Google Sheets shows in place of the link's address when the link has none.
+			words := fmt.Sprint(cell.Value)
+			errs = append(errs, file.SetCellHyperLink(s.Name, cell.Address(), cell.link, "External", excelize.HyperlinkOpts{Display: &words}))
+		}
+	}
+	for _, row := range slices.Sorted(maps.Keys(rows)) {
+		errs = append(errs, stream.SetRow(Address(row, 1), rows[row]))
+	}
+	for _, merge := range s.merges {
+		errs = append(errs, stream.MergeCell(Address(merge[0], merge[1]), Address(merge[2], merge[3])))
+	}
+	for _, validation := range s.validations {
+		errs = append(errs, file.AddDataValidation(s.Name, validation))
+	}
 	if s.footer != "" {
 		errs = append(errs, file.SetHeaderFooter(s.Name, &excelize.HeaderFooterOptions{OddFooter: "&L&A&C&P / &N&R" + strings.ReplaceAll(s.footer, "&", "&&")}))
 	}
@@ -276,10 +319,7 @@ func (s *Worksheet) writeTo(file *excelize.File, styles map[look]int, plain bool
 		area := Reference(s.Name, absolute(s.printArea[0], s.printArea[1])+":"+absolute(s.printArea[2], s.printArea[3]))
 		errs = append(errs, file.SetDefinedName(&excelize.DefinedName{Name: "_xlnm.Print_Area", RefersTo: area, Scope: s.Name}))
 	}
-	if s.hidden {
-		errs = append(errs, file.SetSheetVisible(s.Name, false))
-	}
-	return errors.Join(errs...)
+	return errors.Join(append(errs, stream.Flush())...)
 }
 
 // Address is the A1 address of row and column.
@@ -410,33 +450,12 @@ func (c *Cell) width() float64 {
 	return float64(widest)
 }
 
-func (c *Cell) writeTo(file *excelize.File, sheet string, styles map[look]int, plain bool) error {
-	address := c.Address()
-	var err error
-	switch {
-	case c.Formula != "":
-		err = file.SetCellFormula(sheet, address, c.Formula)
-	case c.Value != nil:
-		err = file.SetCellValue(sheet, address, c.Value)
+// streamed is the cell as the stream writer writes it, in style: its formula when it has one, otherwise its value.
+func (c *Cell) streamed(style int) excelize.Cell {
+	if c.Formula != "" {
+		return excelize.Cell{StyleID: style, Formula: c.Formula}
 	}
-	if err != nil {
-		return err
-	}
-	if c.link != "" {
-		// The link carries the cell's own words, which Google Sheets shows in place of the link's address when the link has none.
-		words := fmt.Sprint(c.Value)
-		if err := file.SetCellHyperLink(sheet, address, c.link, "External", excelize.HyperlinkOpts{Display: &words}); err != nil {
-			return err
-		}
-	}
-	style, known := styles[c.look]
-	if !known {
-		if style, err = file.NewStyle(c.look.style(plain)); err != nil {
-			return err
-		}
-		styles[c.look] = style
-	}
-	return file.SetCellStyle(sheet, address, address, style)
+	return excelize.Cell{StyleID: style, Value: c.Value}
 }
 
 // look is everything a cell's style adds up to.
@@ -445,6 +464,18 @@ type look struct {
 	bold, wrap                      bool
 	size                            float64
 	left, top, right, bottom        int
+}
+
+// styleIn is the look's style among file's styles, kept in styles by look, made the first time a cell asks for it.
+func (l look) styleIn(file *excelize.File, styles map[look]int, plain bool) (int, error) {
+	if style, known := styles[l]; known {
+		return style, nil
+	}
+	style, err := file.NewStyle(l.style(plain))
+	if err == nil {
+		styles[l] = style
+	}
+	return style, err
 }
 
 // The lines of a table: a hair line, and the medium line round a title.
