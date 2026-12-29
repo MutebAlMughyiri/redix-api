@@ -84,7 +84,9 @@ below). Running it twice changes nothing the second time. Logs and temporary fil
 by journald, `/tmp` and `/var/tmp` by the daily `systemd-tmpfiles-clean`, apt's downloaded packages by `apt-daily`; rsyslog, which wrote
 the journal a second time into `/var/log`, is removed. Ubuntu's security updates install every day, and one that needs a reboot, a kernel
 or libc, takes effect at the next 00:00 UTC, 03:00 in Riyadh, when unattended-upgrades restarts the server, about a minute down (the owner,
-15 Dec 2026). There is no backup (the owner, 15 Dec 2026, closing #157): a lost server is a new one, each project imported from its
+15 Dec 2026). A connection keeps its sending speed after a pause, `net.ipv4.tcp_slow_start_after_idle = 0` in `/etc/sysctl.d/60-redix.conf`,
+for the whole machine (the owner, 30 Dec 2026, #232), and every JSON answer is gzipped for a client that takes it. There is no backup
+(the owner, 15 Dec 2026, closing #157): a lost server is a new one, each project imported from its
 Excel report or JSON file; each instance's data stays on the server, copied by hand (below).
 
 A changed program goes to an instance only with a version above the one that instance runs (the owner, 28 Dec 2026): `redix-server version`

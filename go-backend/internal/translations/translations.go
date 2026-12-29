@@ -16,6 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/gzipped"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
@@ -58,8 +59,8 @@ func Words(ctx context.Context, q *store.Queries, language string) (map[string]s
 	return byKey, nil
 }
 
-// bundle answers every word of a language as one JSON object keyed by word key, with an ETag; 304 while the bundle is unchanged, 404 for a
-// language with no words.
+// bundle answers every word of a language as one JSON object keyed by word key, with an ETag, gzipped for a client that takes it; 304 while
+// the bundle is unchanged, 404 for a language with no words.
 func bundle(w http.ResponseWriter, r *http.Request, words *store.Queries) {
 	byKey, err := Words(r.Context(), words, r.PathValue("language"))
 	if err != nil {
@@ -79,5 +80,5 @@ func bundle(w http.ResponseWriter, r *http.Request, words *store.Queries) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(body)
+	gzipped.Write(w, r, http.StatusOK, body)
 }

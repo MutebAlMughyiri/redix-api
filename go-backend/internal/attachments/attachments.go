@@ -153,7 +153,7 @@ func (s Routes) readByLink(w http.ResponseWriter, r *http.Request) {
 func (s Routes) send(w http.ResponseWriter, r *http.Request, attachment store.Attachment, err error) {
 	attachment, content, err := fileOf(s.folder, attachment, err)
 	if !changes.Answered(w, r, err) {
-		web.SendFile(w, attachment.ContentType, attachment.FileName, content)
+		web.SendFile(w, r, attachment.ContentType, attachment.FileName, content)
 	}
 }
 

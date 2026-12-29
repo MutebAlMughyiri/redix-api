@@ -11,7 +11,7 @@
 | Endpoint | Purpose | Sign-in |
 | --- | --- | --- |
 | `GET /health` | Answers `Healthy` when the API runs and reaches the database | No |
-| `GET /translations/{language}` | Every word of `ar` or `en` in one bundle, with an ETag; `304` while unchanged, `404` for another language | No: the sign-in screen needs its words |
+| `GET /translations/{language}` | Every word of `ar` or `en` in one bundle, with an ETag, gzipped for a client that takes it; `304` while unchanged, `404` for another language | No: the sign-in screen needs its words |
 | `GET /swagger`, `GET /openapi/v1.json` | Swagger UI on the OpenAPI document of every route, generated from the Go code: its path, what it reads, what it answers with each status, the codes it refuses with, the permission it needs (#142) | No; served in Dev and QA only, never Prod |
 | `GET /privacy`, `GET /terms` | The privacy policy and the terms of use, one copy each, in Arabic and English (redix-api #143) | No: the stores link to them, and the app's and the web's Settings open them |
 

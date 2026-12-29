@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/gzipped"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/google/uuid"
 )
@@ -124,7 +125,7 @@ func Int(r *http.Request, name string) int64 {
 	return number
 }
 
-// JSON answers status with value as JSON.
+// JSON answers status with value as JSON, gzipped for a client that takes it (gzipped.Write).
 func JSON(w http.ResponseWriter, r *http.Request, status int, value any) {
 	body, err := encode.JSON(value)
 	if err != nil {
@@ -132,8 +133,7 @@ func JSON(w http.ResponseWriter, r *http.Request, status int, value any) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	_, _ = w.Write(body)
+	gzipped.Write(w, r, status, body)
 }
 
 // Reply answers value as JSON, or 500 when reading it failed: the one end of every read.

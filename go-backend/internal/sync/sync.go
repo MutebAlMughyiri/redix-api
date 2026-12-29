@@ -54,13 +54,15 @@ func Map(router *web.Router, gate *access.Gate) {
 	}))
 }
 
-// read is what routes answers the caller at address, with the caller's own headers, and its status.
+// read is what routes answers the caller at address, with the caller's own headers but Accept-Encoding, and its status: the sync holds each
+// list as JSON, and its own answer is gzipped once (redix-api #232).
 func read(routes http.Handler, r *http.Request, address string) (json.RawMessage, int) {
 	ask, err := http.NewRequestWithContext(r.Context(), http.MethodGet, address, nil)
 	if err != nil {
 		return nil, http.StatusInternalServerError
 	}
 	ask.Header = r.Header.Clone()
+	ask.Header.Del("Accept-Encoding")
 	answer := &recorded{header: http.Header{}, status: http.StatusOK}
 	routes.ServeHTTP(answer, ask)
 	return answer.body.Bytes(), answer.status

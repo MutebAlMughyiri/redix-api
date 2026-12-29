@@ -43,8 +43,9 @@ go-backend/
   internal/metrics/       the metrics page VictoriaMetrics reads on the server's loopback: memory, goroutines, the database's files and its waits
   internal/email/         the one sender of every email (redix-api #127, #190)
   internal/naming/        what a name may be
-  internal/platform/      what every domain shares: the router (web), problem answers (problem), tokens (credentials),
-                          money (fixed), moments (moment), the clock, the limits, the environment's settings, Arabic spelling
+  internal/platform/      what every domain shares: the router (web), problem answers (problem), gzipped JSON answers (gzipped),
+                          tokens (credentials), money (fixed), moments (moment), the clock, the limits, the environment's settings,
+                          Arabic spelling
   internal/server/        every domain's routes on one router, /health, and the web's pages beside them on the same rules
   web/                    the web front end, REDIX's second door (redix-api #80, #161): its pages inside one shell, the stylesheet and htmx;
                           every web file, calling the owners the app's routes call ([the web's design](web/DESIGN.md))
@@ -69,6 +70,7 @@ Every entry, whatever its table, is recorded by `entries.Record` through one rou
 | --- | --- |
 | Money is an INTEGER of ten-thousandths, rounding only in totals (BR-13); no VAT is stored, the VAT workbook works it out (redix-api #96, D4) | `internal/platform/fixed`, `internal/entries/vat.go` |
 | Every moment is kept as UTC text with seven decimals, so its JSON names the zone and the phone shows it in its own time | `internal/platform/moment` |
+| Every JSON answer, a refusal's included, and every page and file of the web is gzipped for a client that takes it; a workbook, a PDF, a ZIP and a picture go as they are (the owner, 29 and 30 Dec 2026, redix-api #232) | `internal/platform/gzipped` |
 | Every table is STRICT and its columns are snake_case; REDIX's core tables and each project's tables share the one file, each a project's, in its archive, or shared, and the server refuses to start on a table placed in neither (AC-58.7) | `internal/db/migrations/00074_baseline.sql`, `internal/archive/tables.go` |
 | Ids are time-ordered UUIDs (version 7) made in code, never by the database | Each owner's add |
 | No NULL column: an optional value is an empty value of its own type or a row in a link table | The schema |

@@ -143,8 +143,14 @@ for instance in "${updated[@]}"; do
   restarts[$instance]=true
 done
 
-say "2. The clock reads UTC (R14)"
+say "2. The clock reads UTC (R14), and a connection keeps its sending speed after a pause (redix-api #232)"
 timedatectl set-timezone UTC
+# Linux sends again from about 14 KB once a connection has paused, so an answer bigger than that took a round trip more for each doubling to
+# reach a phone that had paused between two requests. One machine: dev, qa and prod alike (the owner, 30 Dec 2026).
+cat > /etc/sysctl.d/60-redix.conf <<'EOF'
+net.ipv4.tcp_slow_start_after_idle = 0
+EOF
+sysctl -q -p /etc/sysctl.d/60-redix.conf
 
 say "3. Ubuntu's packages, its security updates every day, and a week of logs and temporary files, kept by Ubuntu's own jobs (R7, R9, redix-api #220)"
 export DEBIAN_FRONTEND=noninteractive

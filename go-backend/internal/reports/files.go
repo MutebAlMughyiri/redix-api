@@ -188,5 +188,5 @@ func (s Routes) sendFile(w http.ResponseWriter, r *http.Request, file []byte, co
 		problem.Unexpected(w, r, err)
 		return
 	}
-	web.SendFile(w, contentType, name, file)
+	web.SendFile(w, r, contentType, name, file)
 }

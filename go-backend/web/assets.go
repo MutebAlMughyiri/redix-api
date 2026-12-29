@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/gzipped"
 )
 
 // files are the web's own files, in the binary: the stylesheet and htmx 2.0.11, the one script (#80 D9, R19).
@@ -69,7 +71,7 @@ func (a assets) serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	w.Header().Set("Vary", "Accept-Encoding")
 	body := file.body
-	if takesGzip(r) {
+	if gzipped.Takes(r) {
 		w.Header().Set("Content-Encoding", "gzip")
 		body = file.gzipped
 	}

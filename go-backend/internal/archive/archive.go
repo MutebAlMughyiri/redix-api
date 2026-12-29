@@ -69,7 +69,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 func (s Routes) archive(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	content, projectName, err := Take(r.Context(), s.writer, web.ID(r, "projectId"), caller)
 	if !changes.Answered(w, r, err) {
-		web.SendFile(w, "application/json", projectName+".json", content)
+		web.SendFile(w, r, "application/json", projectName+".json", content)
 	}
 }
 

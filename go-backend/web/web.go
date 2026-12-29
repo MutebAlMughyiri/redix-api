@@ -7,13 +7,10 @@
 package web
 
 import (
-	"compress/gzip"
 	"context"
 	"errors"
-	"io"
 	"net/http"
 	"runtime/debug"
-	"strings"
 	"sync"
 
 	"github.com/a-h/templ"
@@ -28,13 +25,14 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/legal"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/gzipped"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // Version is the web's version, SemVer, raised by hand with each release as pubspec raises the app's (#161 S12).
-const Version = "1.6.0"
+const Version = "1.6.1"
 
 // build is the web's build beside its version, " (b6ef37d)": the commit this program was built from, which Go stamps into every build made in
 // the repository, so a tester tells one deploy from the next with no step to forget (the owner, 21 Nov 2026: "add web build number to the login
@@ -226,28 +224,17 @@ func Routes(parts Parts) http.Handler {
 // it in a frame, where a page laid over it could take a person's click on Approve or Delete (findings row 520); and the page sets no base address,
 // sends a form only to the web itself and embeds no plugin (findings row 550). Its files stay free to show in its own frames, as a PDF does.
 // It is gzipped for a browser that takes it: a tab's answer was up to 52 KB, three round trips to arrive on dev, and gzipped every one fits in
-// the first (the owner, 29 Dec 2026, redix-api #232). The stream is closed before draw returns, so an answer flushed after it is whole.
+// the first (the owner, 29 Dec 2026, redix-api #232).
 func draw(w http.ResponseWriter, r *http.Request, status int, components ...templ.Component) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
-	w.Header().Set("Vary", "Accept-Encoding")
-	page := io.Writer(w)
-	if takesGzip(r) {
-		w.Header().Set("Content-Encoding", "gzip")
-		zipped := gzip.NewWriter(w)
-		defer func() { _ = zipped.Close() }()
-		page = zipped
-	}
+	page, end := gzipped.Start(w, r)
+	defer end()
 	w.WriteHeader(status)
 	for _, component := range components {
 		_ = component.Render(r.Context(), page)
 	}
-}
-
-// takesGzip is whether the browser said it takes a gzipped answer: every page draw answers and every file assets serves.
-func takesGzip(r *http.Request) bool {
-	return strings.Contains(r.Header.Get("Accept-Encoding"), "gzip")
 }
 
 // failed answers a database that failed, as the API answers it: 500, its error kept for the request's log line (findings row 726).
