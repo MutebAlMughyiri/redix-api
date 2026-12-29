@@ -254,7 +254,7 @@ func NextOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (Next
 func (s Routes) periodicReport(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	report, found, err := PeriodicReportOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), web.Int(r, "number"))
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	if !found {

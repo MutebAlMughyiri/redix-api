@@ -94,7 +94,7 @@ func (a accountsShown) accountOf(accountID uuid.UUID) (accounts.View, bool) {
 func (s site) accountDetails(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.accountsOf(r.Context(), p)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	accountID, _ := uuid.Parse(r.PathValue("id"))
@@ -142,7 +142,7 @@ func (s site) accountAction(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if shown.refusal, err = refusalOf("accounts", err); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if shown.refusal == "" && r.PathValue("action") == "delete" {
@@ -150,7 +150,7 @@ func (s site) accountAction(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	listed, err := s.accountsOf(r.Context(), p)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	account, found := listed.accountOf(accountID)
@@ -202,7 +202,7 @@ func custodianOf(account accounts.View) uuid.UUID {
 func (s site) accountFormOf(w http.ResponseWriter, r *http.Request, p page, editing accounts.View, typed accountTyped, refusal string) {
 	members, err := s.Database.Queries().Members(r.Context(), p.project.ID)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, accountForm(p, editing, typed, members, refusal))
@@ -227,7 +227,7 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.accountsOf(r.Context(), p)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	typed, editing := accountTypedOf(r), accounts.View{}
@@ -258,7 +258,7 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request, p page) {
 	})
 	refusal, err := refusalOf("accounts", err)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if refusal != "" {
@@ -266,7 +266,7 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if shown, err = s.accountsOf(r.Context(), p); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	account, _ := shown.accountOf(accountID)

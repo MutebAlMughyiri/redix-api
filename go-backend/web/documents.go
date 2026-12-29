@@ -98,7 +98,7 @@ func (s site) documentDetails(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.documentsOf(r.Context(), p, "")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if adding {
@@ -132,7 +132,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request, p page) {
 	case noFileSent(err):
 		refusal = "documents.fileRequired"
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 		return
 	default:
 		written, wrote := attachments.Write(s.AttachmentsFolder, p.project.ID, content, fileName)
@@ -142,13 +142,13 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request, p page) {
 			return err
 		}))
 		if refusal, err = refusalOf("documents", err); err != nil {
-			failed(w)
+			failed(w, r, err)
 			return
 		}
 	}
 	shown, err := s.documentsOf(r.Context(), p, "")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if refusal != "" {
@@ -173,7 +173,7 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.documentsOf(r.Context(), p, "")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	documentID, _ := uuid.Parse(r.PathValue("id"))
@@ -185,7 +185,7 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request, p page) {
 	err = s.change(r, p, func(c changes.Change) error { return documents.Remove(c, documentID) })
 	refusal, err := refusalOf("documents", err)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if refusal != "" {
@@ -193,7 +193,7 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if shown, err = s.documentsOf(r.Context(), p, ""); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, contentBeside(p, "documents", documentsList(p, shown)))
@@ -213,7 +213,7 @@ func (s site) attachmentFile(w http.ResponseWriter, r *http.Request, p page) {
 	case errors.Is(err, changes.NotFound):
 		http.NotFound(w, r)
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case shownInPage(attachment.ContentType):
 		web.ShowFile(w, attachment.ContentType, attachment.FileName, content)
 	default:

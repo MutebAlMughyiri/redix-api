@@ -198,7 +198,7 @@ func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
 	}
 	shown, err := s.structureOf(r.Context(), p, "")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	kind, action := r.PathValue("kind"), r.PathValue("action")
@@ -230,7 +230,7 @@ func (s site) keepStructure(w http.ResponseWriter, r *http.Request) {
 	inPopup := slices.Contains(popupForms, action)
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case answer.refusal != "" && inPopup:
 		draw(w, r, http.StatusOK, refusedForm(p, r, shown, category, item, line, answer))
 	default:
@@ -244,7 +244,7 @@ func (s site) drawItems(w http.ResponseWriter, r *http.Request, p page, refusal 
 	shown, err := s.structureOf(r.Context(), p, "")
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case fromPopup:
 		draw(w, r, http.StatusOK, popupClosed(), contentBeside(p, "items", itemsList(p, shown, "")))
 	default:
@@ -277,7 +277,7 @@ func (s site) reorderStructure(w http.ResponseWriter, r *http.Request) {
 		return structure.ReorderLines(c, postedIDs(r))
 	})
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	s.drawItems(w, r, p, answer.refusal, false)

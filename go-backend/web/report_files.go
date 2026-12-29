@@ -37,7 +37,7 @@ func (s site) periodicFile(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case !found:
 		http.NotFound(w, r)
 	default:
@@ -71,7 +71,7 @@ func (s site) reportFile(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	contentType, extension := reports.FileType(isPdf)

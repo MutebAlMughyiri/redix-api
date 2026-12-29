@@ -64,7 +64,7 @@ func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request, p page) {
 	})
 	refusal, err := refusalOf("suppliers", err)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if refusal != "" {
@@ -80,7 +80,7 @@ func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request, p page) {
 	front.URL.RawQuery = typed.Encode()
 	drawn, err := contents[tab](s, front, p)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	w.Header().Set("HX-Retarget", "[id='addEntry.form']")

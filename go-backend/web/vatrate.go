@@ -4,6 +4,7 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -16,7 +17,7 @@ import (
 func (s site) vatRateDialog(w http.ResponseWriter, r *http.Request, p page) {
 	changed, err := config.VatRateChangesOf(r.Context(), s.Database.Queries())
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, vatRatePanel(p, p.vatRate, "", changed))
@@ -31,9 +32,9 @@ func (s site) keepVatRate(w http.ResponseWriter, r *http.Request, p page) {
 	rate, rateErr := config.VatRateOf(r.Context(), s.Database.Queries())
 	changed, changesErr := config.VatRateChangesOf(r.Context(), s.Database.Queries())
 	p.vatRate = rate
-	switch {
-	case err != nil || rateErr != nil || changesErr != nil:
-		failed(w)
+	switch failure := errors.Join(err, rateErr, changesErr); {
+	case failure != nil:
+		failed(w, r, failure)
 	case refusal != "":
 		draw(w, r, http.StatusOK, vatRatePanel(p, typed, refusal, changed))
 	default:

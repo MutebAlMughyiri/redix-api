@@ -4,6 +4,7 @@
 package projects
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -82,7 +83,7 @@ func (p Routes) create(w http.ResponseWriter, r *http.Request, caller access.Cal
 		return
 	}
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	w.Header().Set("Location", "/projects/"+projectID.String())
@@ -252,7 +253,7 @@ func (p Routes) setDefault(w http.ResponseWriter, r *http.Request, caller access
 // removeDefault lets sign-in open the project list again.
 func (p Routes) removeDefault(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	if err := RemoveDefault(r.Context(), p.database, caller.UserID); err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	web.JSON(w, r, http.StatusOK, defaultProjectView{})
@@ -264,8 +265,8 @@ func (p Routes) answer(w http.ResponseWriter, r *http.Request, status int, proje
 	project, err := read.ProjectWithID(r.Context(), projectID)
 	units, unitsErr := read.UnitsOf(r.Context(), projectID)
 	seen, seenErr := sightOf(r.Context(), p.database.Queries(), p.book, p.clock.Now(), userID)
-	if err != nil || unitsErr != nil || seenErr != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+	if failure := errors.Join(err, unitsErr, seenErr); failure != nil {
+		problem.Unexpected(w, r, failure)
 		return
 	}
 	web.JSON(w, r, status, seen.view(project, units))

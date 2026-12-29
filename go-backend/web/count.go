@@ -80,7 +80,7 @@ func (s site) countFigures(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.countOf(r, p, r.URL.Query())
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, countFiguresOf(p, shown))
@@ -96,7 +96,7 @@ func (s site) keepCount(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.countOf(r, p, r.PostForm)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	var balances []accounts.Actual
@@ -115,7 +115,7 @@ func (s site) keepCount(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	err = s.change(r, p, func(c changes.Change) error { return accounts.Enter(c, balances) })
 	if shown.refusal, err = refusalOf("reconciliations", err); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if shown.refusal != "" {

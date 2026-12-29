@@ -88,7 +88,7 @@ func (s site) columnsTab(r *http.Request, p page) (templ.Component, error) {
 func (s site) columnAsked(w http.ResponseWriter, r *http.Request, p page) (shown columnsShown, column structure.Column, ok bool) {
 	shown, err := s.columnsOf(r.Context(), p)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return columnsShown{}, structure.Column{}, false
 	}
 	columnID, _ := uuid.Parse(r.PathValue("id"))
@@ -213,7 +213,7 @@ func (s site) keepColumn(w http.ResponseWriter, r *http.Request) {
 		shown, err = s.columnsOf(r.Context(), p)
 	}
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	kept, found := shown.columnOf(id)
@@ -277,8 +277,8 @@ func (s site) reorderColumns(w http.ResponseWriter, r *http.Request, p page) {
 		return structure.ReorderColumns(c, postedIDs(r))
 	})
 	shown, readErr := s.columnsOf(r.Context(), p)
-	if errors.Join(err, readErr) != nil {
-		failed(w)
+	if failure := errors.Join(err, readErr); failure != nil {
+		failed(w, r, failure)
 		return
 	}
 	draw(w, r, http.StatusOK, columnsList(p, shown, answer.refusal))

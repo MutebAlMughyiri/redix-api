@@ -107,7 +107,7 @@ func (s site) historyMore(name string, of func(context.Context, page, url.Values
 		}
 		shown, err := of(r.Context(), p, r.URL.Query())
 		if err != nil {
-			failed(w)
+			failed(w, r, err)
 			return
 		}
 		draw(w, r, http.StatusOK, historyRows(shown), historyMoreButton(p, shown, true))

@@ -24,7 +24,7 @@ import (
 func (s site) entryFigures(w http.ResponseWriter, r *http.Request, p page) {
 	form, err := s.entryFormOf(r.Context(), p, r.URL.Query())
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, contractFigures(p, form))
@@ -82,7 +82,7 @@ func (s site) changeEntry(w http.ResponseWriter, r *http.Request, p page) {
 	entryID, _ := uuid.Parse(r.PathValue("id"))
 	row, found, err := entries.RowOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, entryID)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if !found || !p.inProject() || parsedForm(r) != nil {
@@ -117,7 +117,7 @@ func (s site) recordEntry(w http.ResponseWriter, r *http.Request, p page) {
 func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entries.Row, keep func(changes.Change, entries.Request) error) {
 	form, err := s.entryFormOf(r.Context(), p, r.PostForm)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	form.editing = editing
@@ -128,7 +128,7 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 		form.file, form.said.refusal, err = s.keepEntryFile(r, p, form.file)
 	}
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if form.said.refusal != "" {
@@ -151,7 +151,7 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 		form.refused = refusedColumn(refused)
 	}
 	if form.said.refusal, err = refusalOf("expenses", err); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if form.said.refusal != "" {
@@ -160,7 +160,7 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 	}
 	row, _, err := entries.RowOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, entryID)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	overrun := form.standing.IsOverrun
@@ -170,7 +170,7 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 			kept.Set(key, r.PostForm.Get(key))
 		}
 		if form, err = s.entryFormOf(r.Context(), p, kept); err != nil {
-			failed(w)
+			failed(w, r, err)
 			return
 		}
 	} else {

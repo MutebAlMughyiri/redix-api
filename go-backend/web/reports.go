@@ -76,7 +76,7 @@ func (s site) issueReport(w http.ResponseWriter, r *http.Request, p page) {
 	})
 	refusal, err := refusalOf("reports", err)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	shown := said{refusal: refusal}
@@ -85,7 +85,7 @@ func (s site) issueReport(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	listed, err := s.reportsOf(r.Context(), p, shown)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, reportsPage(p, listed))

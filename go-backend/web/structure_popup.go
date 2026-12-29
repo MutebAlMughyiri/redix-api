@@ -36,7 +36,7 @@ var itemAskings = map[string]itemAsking{
 func (s site) structurePopup(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.structureOf(r.Context(), p, "")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	kind, asking, isNew := r.PathValue("kind"), r.Form.Get("asking"), r.PathValue("id") == "new"

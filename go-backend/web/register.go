@@ -48,7 +48,7 @@ func (s site) freshRegistering() registering {
 func (s site) registerUnits(w http.ResponseWriter, r *http.Request) {
 	p, err := s.page(r)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	typed, removing := strings.TrimSpace(r.PostFormValue("unitName")), r.PostFormValue("remove")
@@ -72,7 +72,7 @@ func (s site) register(w http.ResponseWriter, r *http.Request, p page) {
 	_, refusal, err := projects.Create(r.Context(), s.Database, s.Clock.Now(), p.caller, projects.Start{Name: typed.name, StartDate: moment.Date{Time: startDate},
 		Units: typed.units, Description: typed.description})
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if refusal != "" {
@@ -80,7 +80,7 @@ func (s site) register(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if p, err = s.identify(r, p, p.caller); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	p.notice = parts(typed.name, p.words.Of("projects.pending"))

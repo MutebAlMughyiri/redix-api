@@ -109,7 +109,7 @@ func (s site) notificationsButton(w http.ResponseWriter, r *http.Request) {
 		all, err = notifications.ListOf(r.Context(), s.Database.Queries(), caller.UserID)
 	}
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, noticesCount(p, unreadOf(all), false))
@@ -123,7 +123,7 @@ func (s site) notificationLink(w http.ResponseWriter, r *http.Request) {
 		p, err = s.shellFor(w, r, p)
 	}
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if p.in {
@@ -139,7 +139,7 @@ func (s site) notificationLink(w http.ResponseWriter, r *http.Request) {
 func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.noticesOf(r.Context(), p, "")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	noticeID, _ := uuid.Parse(r.PathValue("id"))
@@ -149,7 +149,7 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if _, err := notifications.MarkRead(r.Context(), s.Database, notice.ID, p.caller.UserID); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	projectID := notice.ProjectID
@@ -158,7 +158,7 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	if _, openable := p.openable(projectID); projectID != uuid.Nil && !openable {
 		if shown, err = s.noticesOf(r.Context(), p, ""); err != nil {
-			failed(w)
+			failed(w, r, err)
 			return
 		}
 		draw(w, r, http.StatusOK, noticesList(p, shown), noticesCount(p, shown.unread(), true))
@@ -174,13 +174,13 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 	p.view.Project = projectID
 	p.view = p.view.opening(tab)
 	if p, err = s.open(r, p, p.caller); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if !named {
 		row, found, err := entries.RowOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, notice.EntryID)
 		if err != nil {
-			failed(w)
+			failed(w, r, err)
 			return
 		}
 		if found {

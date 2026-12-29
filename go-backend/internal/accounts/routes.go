@@ -57,7 +57,7 @@ func (s Routes) list(offering Offering) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		views, err := ListOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, offering)
 		if err != nil {
-			problem.Status(w, r, http.StatusInternalServerError)
+			problem.Unexpected(w, r, err)
 			return
 		}
 		web.JSON(w, r, http.StatusOK, views)

@@ -80,7 +80,7 @@ func (s site) methodDetails(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.methodsOf(r.Context(), p)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if r.PathValue("id") == "new" {
@@ -132,7 +132,7 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.methodsOf(r.Context(), p)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	methodID, _ := uuid.Parse(r.PathValue("id"))
@@ -156,7 +156,7 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request, p page) {
 	})
 	refusal, err := refusalOf("paymentMethods", err)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if refusal != "" {
@@ -169,7 +169,7 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if shown, err = s.methodsOf(r.Context(), p); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if action == "delete" {

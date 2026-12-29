@@ -54,6 +54,21 @@ func Status(w http.ResponseWriter, r *http.Request, status int) {
 	write(w, r, status, field{"code", codeOf(status)})
 }
 
+// Unexpected answers a failure of the API's own, err, as 500 with its code, and keeps err for the request's log line beside its trace id, so
+// the cause of an "unexpected" answer is never dropped (findings row 726 of redix-api #225).
+func Unexpected(w http.ResponseWriter, r *http.Request, err error) {
+	Failed(r.Context(), err)
+	Status(w, r, http.StatusInternalServerError)
+}
+
+// Failed keeps err, what the request failed on, for its log line: what Unexpected keeps, and what the web keeps as it answers its own page. The
+// first failure is kept, as the ones after it follow from it: a route the sync reads fails, and so does the sync.
+func Failed(ctx context.Context, err error) {
+	if facts := FactsOf(ctx); facts.Cause == "" {
+		facts.Cause = err.Error()
+	}
+}
+
 // statusCodes name the statuses answered with no reason of their own (#150 R7), so every error answer carries a code.
 var statusCodes = map[int]string{
 	http.StatusBadRequest:           "badRequest",
@@ -123,11 +138,12 @@ type traceKey struct{}
 type factsKey struct{}
 
 // Facts holds what a request turned out to be, which its log line and, when it fails, its incident keep (redix-api #150): the code it was answered
-// with, recorded by write, and who asked, recorded by the gate.
+// with, recorded by write, who asked, recorded by the gate, and what it failed on, recorded by Failed.
 type Facts struct {
 	Code      string
 	UserID    string
 	ProjectID string
+	Cause     string
 }
 
 // FactsOf is the request's Facts, which Traced gave it; outside Traced, one nothing reads.

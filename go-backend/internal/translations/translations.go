@@ -63,7 +63,7 @@ func Words(ctx context.Context, q *store.Queries, language string) (map[string]s
 func bundle(w http.ResponseWriter, r *http.Request, words *store.Queries) {
 	byKey, err := Words(r.Context(), words, r.PathValue("language"))
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	if len(byKey) == 0 {

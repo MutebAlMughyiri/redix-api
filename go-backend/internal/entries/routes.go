@@ -192,7 +192,7 @@ func (s Routes) reject(w http.ResponseWriter, r *http.Request, caller access.Cal
 func (s Routes) row(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	view, found, err := RowOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, web.ID(r, "entryId"))
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	if !found {
@@ -237,7 +237,7 @@ func (s Routes) answer(w http.ResponseWriter, r *http.Request, views any, err er
 func (s Routes) read(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	_, found, err := RowOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, web.ID(r, "entryId"))
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	if !found {
@@ -252,17 +252,17 @@ func (s Routes) answerView(w http.ResponseWriter, r *http.Request, entryID uuid.
 	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}
 	entry, err := c.Q.EntryOf(c.Ctx, store.EntryOfParams{ID: entryID, ProjectID: c.ProjectID})
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	known, err := factsOf(c, []store.Entry{entry})
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	view := known.view(entry)
 	if view.LastChange, err = LastChangeOf(c, entry.ID); err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	web.JSON(w, r, http.StatusOK, view)

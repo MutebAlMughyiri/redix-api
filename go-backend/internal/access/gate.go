@@ -86,7 +86,7 @@ func (g *Gate) Changes(permission Permission, next Handler) http.HandlerFunc {
 		projectID, _ := uuid.Parse(r.PathValue("projectId"))
 		finished, err := g.read.ProjectIsFinished(r.Context(), projectID)
 		if err != nil {
-			problem.Status(w, r, http.StatusInternalServerError)
+			problem.Unexpected(w, r, err)
 			return
 		}
 		if finished {
@@ -122,7 +122,7 @@ func (g *Gate) caller(w http.ResponseWriter, r *http.Request) (Caller, bool) {
 	}
 	caller, err := g.Check(r.Context(), token)
 	if errors.Is(err, ErrDatabase) {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return Caller{}, false
 	}
 	if err != nil {

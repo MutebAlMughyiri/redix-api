@@ -146,9 +146,9 @@ func (s Routes) newTable(w http.ResponseWriter, r *http.Request, _ access.Caller
 	read, projectID := s.database.Queries(), web.ID(r, "projectId")
 	item, _, found, err := structure.ViewOf(r.Context(), read, projectID, web.ID(r, "itemId"), "")
 	items, itemsErr := structure.ItemsOf(r.Context(), read, projectID, "")
-	switch {
-	case errors.Join(err, itemsErr) != nil:
-		problem.Status(w, r, http.StatusInternalServerError)
+	switch failure := errors.Join(err, itemsErr); {
+	case failure != nil:
+		problem.Unexpected(w, r, failure)
 	case !found:
 		problem.Status(w, r, http.StatusNotFound)
 	default:

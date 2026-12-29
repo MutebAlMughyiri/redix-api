@@ -131,7 +131,7 @@ func (s site) stores() []storeLink {
 func (s site) askForCode(w http.ResponseWriter, r *http.Request) {
 	p, err := s.page(r)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	login := loginOf(r)
@@ -149,7 +149,7 @@ func (s site) askForCode(w http.ResponseWriter, r *http.Request) {
 func (s site) signIn(w http.ResponseWriter, r *http.Request) {
 	p, err := s.page(r)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	opened, err := s.Sessions.SignIn(r.Context(), loginOf(r), westernDigits(r.PostFormValue("code")), installOf(w, r), p.language)
@@ -165,7 +165,7 @@ func (s site) signInRefused(w http.ResponseWriter, r *http.Request, p page, err 
 	refusal, err := refusalOf("signIn", err)
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case refusal != "":
 		w.Header().Set("HX-Retarget", "[id='signIn.message']")
 		w.Header().Set("HX-Reswap", "outerHTML")
@@ -180,7 +180,7 @@ func (s site) signInRefused(w http.ResponseWriter, r *http.Request, p page, err 
 func (s site) backToSignIn(w http.ResponseWriter, r *http.Request) {
 	p, err := s.page(r)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, signInForm(p, "", loginOf(r)))
@@ -196,7 +196,7 @@ func (s site) arrive(w http.ResponseWriter, r *http.Request, p page, opened auth
 		p, err = s.open(r, p, caller)
 	}
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if link := notificationArrivedAt(r); link != "" {
@@ -221,7 +221,7 @@ func notificationArrivedAt(r *http.Request) string {
 func (s site) signOut(w http.ResponseWriter, r *http.Request) {
 	p, err := s.page(r)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	caller, signedIn, err := s.session(w, r)
@@ -229,7 +229,7 @@ func (s site) signOut(w http.ResponseWriter, r *http.Request) {
 		err = s.Sessions.SignOut(r.Context(), caller.Session)
 	}
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	forget(w)
@@ -269,7 +269,7 @@ func (s site) workingPage(w http.ResponseWriter, r *http.Request) (page, bool) {
 	}
 	p, err := s.identify(r, p, caller)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 	}
 	return p, err == nil
 }
@@ -291,12 +291,12 @@ func (s site) workingIn(tab string, handle func(http.ResponseWriter, *http.Reque
 func (s site) signedIn(w http.ResponseWriter, r *http.Request) (page, access.Caller, bool) {
 	p, err := s.page(r)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return p, access.Caller{}, false
 	}
 	caller, signedIn, err := s.session(w, r)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return p, caller, false
 	}
 	if !signedIn {

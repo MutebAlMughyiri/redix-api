@@ -120,7 +120,7 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request, p page) {
 	})
 	refusal, err := refusalOf("projects", err)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	inPlace := asking == "describe" || asking == "sells"
@@ -129,7 +129,7 @@ func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if p, err = s.open(r, p, p.caller); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if inPlace {

@@ -57,7 +57,7 @@ func (a *answered) Write(body []byte) (int, error) {
 func (a *answered) Unwrap() http.ResponseWriter { return a.ResponseWriter }
 
 // Recorded wraps the API, inside problem.Traced: it answers a panic as 500 with its code and trace id (R6), and writes one log line per request
-// (R5), a panic's stack in it.
+// (R5), a panic's stack in it, and the error a failure was answered for (findings row 726).
 func Recorded(next http.Handler, log *slog.Logger, clock clock.Clock) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := clock.Now()
@@ -80,6 +80,9 @@ func Recorded(next http.Handler, log *slog.Logger, clock clock.Clock) http.Handl
 		facts := problem.FactsOf(r.Context())
 		attributes := []any{"method", r.Method, "route", routeOf(r), "status", writer.status, "code", facts.Code,
 			"durationMs", clock.Now().Sub(started).Milliseconds(), "userId", facts.UserID, "projectId", facts.ProjectID, "traceId", problem.TraceOf(r.Context())}
+		if facts.Cause != "" {
+			attributes = append(attributes, "error", facts.Cause)
+		}
 		if stack != "" {
 			attributes = append(attributes, "stack", stack)
 		}

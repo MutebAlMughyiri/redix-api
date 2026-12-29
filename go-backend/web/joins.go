@@ -61,7 +61,7 @@ func (s site) askToJoin(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case refusal != "":
 		draw(w, r, http.StatusOK, joinProjectPage(p, typed, refusal))
 	default:
@@ -81,7 +81,7 @@ func (s site) removeJoinRequest(w http.ResponseWriter, r *http.Request, p page) 
 		p, err = s.identify(r, p, p.caller)
 	}
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, projectMenu(p, ""))
@@ -170,7 +170,7 @@ func (s site) deciding(w http.ResponseWriter, r *http.Request, needs access.Perm
 	shown, found, err := s.joinRequestOf(r.Context(), p, requestID)
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case !found:
 		http.NotFound(w, r)
 	}
@@ -191,7 +191,7 @@ func (s site) approveJoin(w http.ResponseWriter, r *http.Request) {
 	refusal, err := refusalOf("users", err)
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case refusal != "":
 		shown.ticks.typed, shown.ticks.refusal = users.NewPerson{Ticks: ticks}, refusal
 		draw(w, r, http.StatusOK, joinRequestPage(p, shown))
@@ -222,7 +222,7 @@ func (s site) rejectJoin(w http.ResponseWriter, r *http.Request) {
 	refusal, err := refusalOf("permissionRequests", err)
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case refusal != "":
 		draw(w, r, http.StatusOK, joinRejectForm(p, shown, refusal))
 	default:

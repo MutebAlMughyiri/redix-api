@@ -127,12 +127,12 @@ func (s site) approveSelected(w http.ResponseWriter, r *http.Request, p page) {
 		return err
 	})
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	shown, err := s.approvalsOf(r.Context(), p, r.PostForm)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, approvalsList(p, shown))

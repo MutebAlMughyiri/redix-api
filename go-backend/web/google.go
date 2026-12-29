@@ -38,7 +38,7 @@ func (s site) googleCallback(w http.ResponseWriter, r *http.Request) {
 	back := s.Google.Return(w, r, webCallback)
 	p, err := s.page(r)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if back.Email == "" {
@@ -48,7 +48,7 @@ func (s site) googleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	opened, err := s.Sessions.SignInByGoogle(r.Context(), back.Email, installOf(w, r), p.language)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	s.keep(w, opened)
@@ -84,12 +84,12 @@ func (s site) appGoogleCallback(w http.ResponseWriter, r *http.Request) {
 	back := s.Google.Return(w, r, appCallback)
 	p, err := s.pageIn(r, web.LanguageOf(back.Carried.Get("language")))
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	message, link, err := s.handOff(r, back)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, googleBack(p, message, link))

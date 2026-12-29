@@ -67,7 +67,7 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.newUserOf(r.Context(), p, everyMemberTicked(), "")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	form := r.PostForm
@@ -80,7 +80,7 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request, p page) {
 	refusal, err := refusalOf("users", err)
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 		return
 	case refusal != "":
 		shown.typed, shown.refusal = typed, refusal
@@ -89,7 +89,7 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	listed, err := s.usersOf(r.Context(), p, "")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	person, _ := listed.personOf(created)

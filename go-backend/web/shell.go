@@ -24,7 +24,7 @@ func (s site) home(w http.ResponseWriter, r *http.Request) {
 		p, err = s.shellFor(w, r, p)
 	}
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, document(p))
@@ -86,7 +86,7 @@ func (s site) turn(w http.ResponseWriter, r *http.Request, change func(view) vie
 	p.view.keepTabs(w)
 	p, err := s.open(r, p, caller)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, p.content, tabs(p, true), itemLinks(p), detailsPanel(true))
@@ -100,7 +100,7 @@ func (s site) turnFrom(w http.ResponseWriter, r *http.Request, p page, change fu
 	p.said = saying
 	p, err := s.front(r, p)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, p.content, tabs(p, true), itemLinks(p), detailsPanel(true))

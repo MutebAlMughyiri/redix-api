@@ -71,7 +71,7 @@ func (s site) shape(r *http.Request, p page, screen string, work func(changes.Ch
 func answeredFound(w http.ResponseWriter, r *http.Request, found bool, err error) bool {
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case !found:
 		http.NotFound(w, r)
 	}

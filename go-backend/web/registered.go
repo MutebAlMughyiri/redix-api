@@ -75,7 +75,7 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request, p page) {
 	})
 	refusal, err := refusalOf("registered", err)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if action == "reject" && refusal != "" {
@@ -84,7 +84,7 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	waiting, err := projects.WaitingOf(r.Context(), s.Database.Queries())
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if action == "reject" {
@@ -99,7 +99,7 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request, p page) {
 func (s site) waitingNamed(w http.ResponseWriter, r *http.Request) (projects.RegisteredView, bool) {
 	waiting, err := projects.WaitingOf(r.Context(), s.Database.Queries())
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return projects.RegisteredView{}, false
 	}
 	projectID, _ := uuid.Parse(r.PathValue("id"))

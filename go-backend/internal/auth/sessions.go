@@ -228,8 +228,8 @@ func (s Sessions) SignOut(ctx context.Context, session credentials.Session) erro
 
 // signOut ends the session on this device, and only this one (UC-062), and records it.
 func (s Sessions) signOut(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	if s.SignOut(r.Context(), caller.Session) != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+	if err := s.SignOut(r.Context(), caller.Session); err != nil {
+		problem.Unexpected(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -267,7 +267,7 @@ func (s Sessions) setBiometrics(w http.ResponseWriter, r *http.Request, caller a
 		return history.Write(r.Context(), q, now, user.ID, action, history.Change{Table: "Users", RecordID: user.ID})
 	})
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	s.answer(w, r, opened)
@@ -304,12 +304,12 @@ func (s Sessions) answer(w http.ResponseWriter, r *http.Request, opened Opened) 
 	user, device := opened.User, opened.Device
 	held, err := s.book.Of(r.Context(), user.ID)
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	defaultProject, err := projects.DefaultOf(r.Context(), s.database.Queries(), user.ID, held)
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	defaultProjectID := ""

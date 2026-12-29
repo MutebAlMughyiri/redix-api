@@ -57,7 +57,7 @@ func (s site) transferTypedOf(p page, shown accountsShown, query url.Values) tra
 func (s site) transferDetails(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.accountsOf(r.Context(), p)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if !p.inProject() || p.transferRefusal(shown) != "" {
@@ -83,12 +83,12 @@ func (s site) transfer(w http.ResponseWriter, r *http.Request, p page) {
 	request := accounts.TransferRequest{ID: id, FromAccountID: from, ToAccountID: to, Amount: amount, Date: moment.Date{Time: date}, Notes: r.PostFormValue("notes")}
 	refusal, err := refusalOf("transfers", s.change(r, p, func(c changes.Change) error { return accounts.Transfer(c, request) }))
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	shown, err := s.accountsOf(r.Context(), p)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if refusal != "" {

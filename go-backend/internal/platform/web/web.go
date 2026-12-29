@@ -128,7 +128,7 @@ func Int(r *http.Request, name string) int64 {
 func JSON(w http.ResponseWriter, r *http.Request, status int, value any) {
 	body, err := encode.JSON(value)
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -139,7 +139,7 @@ func JSON(w http.ResponseWriter, r *http.Request, status int, value any) {
 // Reply answers value as JSON, or 500 when reading it failed: the one end of every read.
 func Reply(w http.ResponseWriter, r *http.Request, value any, err error) {
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	JSON(w, r, http.StatusOK, value)

@@ -104,12 +104,12 @@ func (s site) withdrawRequest(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	saying, err := s.askingChange(p, r, func(c changes.Change) error { return users.Withdraw(c) }, "permissionRequests.withdrawn")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	shown, err := s.myPermissionsOf(r.Context(), p, "", saying)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, myPermissionsPage(p, shown))
@@ -174,7 +174,7 @@ func (s site) sendRequest(w http.ResponseWriter, r *http.Request, p page) {
 		return err
 	}, "permissionRequests.sent")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if saying.refusal != "" {
@@ -222,7 +222,7 @@ func (s site) rejectDialog(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.requestsOf(r.Context(), p, said{})
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	requestID, _ := uuid.Parse(r.PathValue("id"))
@@ -254,7 +254,7 @@ func (s site) decideRequest(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.requestsOf(r.Context(), p, said{})
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	requestID, _ := uuid.Parse(r.PathValue("id"))
@@ -269,7 +269,7 @@ func (s site) decideRequest(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	saying, err := s.askingChange(p, r, act, done)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if action == "reject" && saying.refusal != "" {
@@ -277,7 +277,7 @@ func (s site) decideRequest(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if shown, err = s.requestsOf(r.Context(), p, saying); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	shown.decided = request.DisplayName

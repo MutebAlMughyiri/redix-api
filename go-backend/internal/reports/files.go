@@ -185,7 +185,7 @@ func ReportFileOf(r *http.Request, c changes.Change, typst statement.Typst, link
 // sendFile sends file as an attachment named name through web.SendFile, the one way the API hands a file it makes (redix-api #76 row 274).
 func (s Routes) sendFile(w http.ResponseWriter, r *http.Request, file []byte, contentType, name string, err error) {
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	web.SendFile(w, contentType, name, file)

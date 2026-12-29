@@ -98,7 +98,7 @@ func (s site) userDetails(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.usersOf(r.Context(), p, "")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	userID, _ := uuid.Parse(r.PathValue("id"))
@@ -134,7 +134,7 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.usersOf(r.Context(), p, "")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	userID, _ := uuid.Parse(r.PathValue("id"))
@@ -168,7 +168,7 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request, p page) {
 	})
 	refusal, err := refusalOf("users", err)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if refusal != "" {
@@ -180,7 +180,7 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if shown, err = s.usersOf(r.Context(), p, ""); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	person, _ = shown.personOf(userID)

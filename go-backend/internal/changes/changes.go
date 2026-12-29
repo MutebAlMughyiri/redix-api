@@ -138,7 +138,7 @@ func Answered(rw http.ResponseWriter, r *http.Request, err error) bool {
 	case errors.As(err, &refused):
 		problem.Refuse(rw, r, refused.Status, refused.Code)
 	default:
-		problem.Status(rw, r, http.StatusInternalServerError)
+		problem.Unexpected(rw, r, err)
 	}
 	return true
 }

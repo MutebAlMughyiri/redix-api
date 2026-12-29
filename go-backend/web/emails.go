@@ -4,6 +4,7 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -20,7 +21,7 @@ import (
 func (s site) emailsDialog(w http.ResponseWriter, r *http.Request, p page) {
 	choices, err := users.EmailChoicesOf(r.Context(), s.Database.Queries(), p.caller.UserID)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, emailsPanel(p, choices))
@@ -30,7 +31,7 @@ func (s site) emailsDialog(w http.ResponseWriter, r *http.Request, p page) {
 // the line under Settings' email beside it (UC-077 R2).
 func (s site) keepEmails(w http.ResponseWriter, r *http.Request, p page) {
 	if err := r.ParseForm(); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	var ticked []users.EmailChoice
@@ -39,8 +40,8 @@ func (s site) keepEmails(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	err := s.writer().Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error { return users.SetEmailChoices(c, ticked) })
 	choices, readErr := users.EmailChoicesOf(r.Context(), s.Database.Queries(), p.caller.UserID)
-	if err != nil || readErr != nil {
-		failed(w)
+	if failure := errors.Join(err, readErr); failure != nil {
+		failed(w, r, failure)
 		return
 	}
 	draw(w, r, http.StatusOK, emailsKept(p, choices))

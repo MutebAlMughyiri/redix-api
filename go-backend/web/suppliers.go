@@ -72,7 +72,7 @@ var supplierNeeds = map[string]access.Permission{"": access.AddSupplier, "edit":
 func (s site) supplierDetailsPanel(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.suppliersOf(r.Context(), p, nil)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	supplierID, _ := uuid.Parse(r.PathValue("id"))
@@ -147,7 +147,7 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.suppliersOf(r.Context(), p, nil)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	typed := supplierTyped{name: r.PostFormValue("name"), vatNumber: westernDigits(r.PostFormValue("vatNumber")), mobile: westernDigits(r.PostFormValue("mobile"))}
@@ -171,7 +171,7 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request, p page) {
 	})
 	refusal, err := refusalOf("suppliers", err)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	supplier.ID = supplierID
@@ -180,7 +180,7 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if shown, err = s.suppliersOf(r.Context(), p, nil); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	supplier, _ = shown.supplierOf(supplier.ID)

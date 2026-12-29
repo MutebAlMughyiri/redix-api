@@ -31,7 +31,7 @@ func Map(router *web.Router, database db.DB, fixed map[string]int, lists map[str
 	router.Handle("GET", "/config", func(w http.ResponseWriter, r *http.Request) {
 		rows, err := values.PublicValues(r.Context())
 		if err != nil {
-			problem.Status(w, r, http.StatusInternalServerError)
+			problem.Unexpected(w, r, err)
 			return
 		}
 		byKey := make(map[string]string, len(rows)+len(fixed))

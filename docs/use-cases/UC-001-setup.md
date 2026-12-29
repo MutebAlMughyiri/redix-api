@@ -53,3 +53,4 @@
 | Every answer carries its trace id as `X-Trace-Id`, a problem's in its body too; the app's own `traceparent` keeps its trace id (#150 R2, R10) | `problem.Traced` | `SetUpTheEnvironmentAndBaseCodeTest.anAnswerKeepsTheTraceIdOfTheAppsTraceparent` |
 | Every request writes one log line: method, route with its ids named `{id}`, status, code, time taken, user, project, trace id (#150 R5) | `incidents.Recorded` | - |
 | A panic is answered 500 with its code and trace id, its stack in its log line (#150 R6) | `incidents.Recorded` | - |
+| A failure of the server's own is answered 500 `unexpected`, the error it failed on in its log line beside the trace id, on the API and the web alike (findings row 726 of redix-api #225) | `problem.Unexpected`, `problem.Failed`, `incidents.Recorded` | - |

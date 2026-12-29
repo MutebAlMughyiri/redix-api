@@ -26,7 +26,7 @@ func (s site) askToConfirmEmail(w http.ResponseWriter, r *http.Request, p page) 
 	refusal, err := refusalOf("signIn", err)
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case refusal != "":
 		draw(w, r, http.StatusOK, myEmailForm(p, typed, refusal))
 	default:
@@ -43,7 +43,7 @@ func (s site) confirmEmail(w http.ResponseWriter, r *http.Request, p page) {
 	typed := r.PostFormValue("email")
 	refusal, err := refusalOf("signIn", s.Codes.ConfirmEmail(r.Context(), p.caller.Session, typed, westernDigits(r.PostFormValue("code"))))
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if refusal != "" {
@@ -68,7 +68,7 @@ func (s site) keepMyDetails(w http.ResponseWriter, r *http.Request, p page) {
 	refusal, err := refusalOf("users", err)
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case refusal != "":
 		draw(w, r, http.StatusOK, myDetailsForm(p, name, mobile, refusal))
 	default:
@@ -80,7 +80,7 @@ func (s site) keepMyDetails(w http.ResponseWriter, r *http.Request, p page) {
 func (s site) saidOfMe(w http.ResponseWriter, r *http.Request, p page) {
 	p, err := s.identify(r, p, p.caller)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, meKept(p))

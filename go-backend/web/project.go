@@ -165,7 +165,7 @@ func (s site) starProject(w http.ResponseWriter, r *http.Request, p page) {
 		p.defaultProject, notice = starred, p.words.Of("projects.defaultSet", project.Name)
 	}
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, projectMenu(p, notice))
@@ -182,7 +182,7 @@ func (s site) chooseProject(w http.ResponseWriter, r *http.Request) {
 	p.view.Project, p.view.Tabs, p.view.Active = chosen, []string{"home"}, "home"
 	p, err := s.open(r, p, caller)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if p.project.ID != chosen || chosen == uuid.Nil {

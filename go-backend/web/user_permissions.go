@@ -159,12 +159,12 @@ func (s site) keepTick(w http.ResponseWriter, r *http.Request, needs access.Perm
 	}
 	refusal, err := refusalOf("users", err)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	shown, err := s.userPermissionsOf(r.Context(), p, userID, refusal)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if !shown.found {

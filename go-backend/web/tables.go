@@ -251,7 +251,7 @@ func (s site) keepTable(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 	case answer.refusal != "" && action == "delete":
 		draw(w, r, http.StatusOK, tableDeletion(p, asked, answer))
 	case answer.refusal != "" || len(typed.warnings) > 0:
@@ -265,7 +265,7 @@ func (s site) keepTable(w http.ResponseWriter, r *http.Request) {
 func (s site) drawAsked(w http.ResponseWriter, r *http.Request, p page, form templ.Component) {
 	shown, err := s.structureOf(r.Context(), p, "")
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, form, contentBeside(p, "items", itemsList(p, shown, "")))
@@ -284,7 +284,7 @@ func (s site) reorderTables(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	answer, err := s.shape(r, p, "categories", func(c changes.Change) error { return structure.ReorderTables(c, itemID, postedIDs(r)) })
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	s.drawItems(w, r, p, answer.refusal, false)

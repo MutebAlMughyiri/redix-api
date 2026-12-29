@@ -277,7 +277,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB) {
 	router.Handle("GET", "/notifications", gate.SignedIn(func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		views, err := ListOf(r.Context(), database.Queries(), caller.UserID)
 		if err != nil {
-			problem.Status(w, r, http.StatusInternalServerError)
+			problem.Unexpected(w, r, err)
 			return
 		}
 		web.JSON(w, r, http.StatusOK, views)
@@ -287,7 +287,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB) {
 		marked, err := MarkRead(r.Context(), database, web.ID(r, "id"), caller.UserID)
 		switch {
 		case err != nil:
-			problem.Status(w, r, http.StatusInternalServerError)
+			problem.Unexpected(w, r, err)
 		case !marked:
 			problem.Status(w, r, http.StatusNotFound)
 		default:

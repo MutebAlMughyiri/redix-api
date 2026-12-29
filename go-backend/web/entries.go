@@ -59,7 +59,7 @@ func (s site) entriesMore(w http.ResponseWriter, r *http.Request, p page) {
 		http.NotFound(w, r)
 		return
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, entriesPage(p, shown), entriesMoreButton(p, shown, more, true))
@@ -74,7 +74,7 @@ func (s site) entriesCount(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	counted, err := entries.Counted(r.Context(), s.Database.Queries(), p.project.ID, p.caller, r.URL.Query())
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, entriesCountLine(p, counted))
@@ -118,7 +118,7 @@ func (s site) entryDetails(w http.ResponseWriter, r *http.Request, p page) {
 	entryID, _ := uuid.Parse(r.PathValue("id"))
 	row, found, err := entries.RowOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, entryID)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if !found || !p.inProject() {
@@ -188,7 +188,7 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request, p page) {
 		shown.asking = "reject"
 	}
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	s.answerEntry(w, r, p, entryID, shown)
@@ -199,7 +199,7 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request, p page) {
 func (s site) answerEntry(w http.ResponseWriter, r *http.Request, p page, entryID uuid.UUID, shown said) {
 	row, found, err := entries.RowOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, entryID)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if !found {

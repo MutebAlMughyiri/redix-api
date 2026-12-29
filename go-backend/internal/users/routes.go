@@ -131,7 +131,7 @@ func (u Routes) changeUser(w http.ResponseWriter, r *http.Request, caller access
 func (u Routes) members(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	rows, err := u.database.Queries().Members(r.Context(), web.ID(r, "projectId"))
 	if err != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	var members []memberView
@@ -250,7 +250,7 @@ func (u Routes) answer(w http.ResponseWriter, r *http.Request, status int, userI
 	rows, rowsErr := projects(read)
 	seen, seenErr := lastSeenOf(r.Context(), read, userID)
 	if errors.Join(err, rowsErr, seenErr) != nil {
-		problem.Status(w, r, http.StatusInternalServerError)
+		problem.Unexpected(w, r, err)
 		return
 	}
 	web.JSON(w, r, status, viewOf(user, rows, seen))

@@ -295,8 +295,11 @@ func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller
 	projectID := web.ID(r, "projectId")
 	rows, err := s.database.Queries().SuppliersOf(r.Context(), store.SuppliersOfParams{ProjectID: projectID})
 	at := slices.IndexFunc(rows, func(row store.SuppliersOfRow) bool { return row.ID == supplier.ID })
-	if err != nil || at < 0 {
-		problem.Status(w, r, http.StatusInternalServerError)
+	if err == nil && at < 0 {
+		err = errors.New("the supplier just added is not in its project's list")
+	}
+	if err != nil {
+		problem.Unexpected(w, r, err)
 		return
 	}
 	w.Header().Set("Location", "/projects/"+projectID.String()+"/suppliers/"+supplier.ID.String())

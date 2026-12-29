@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -38,7 +39,7 @@ func Map(router *web.Router, gate *access.Gate) {
 				continue
 			}
 			if status != http.StatusOK {
-				problem.Status(w, r, http.StatusInternalServerError)
+				problem.Unexpected(w, r, fmt.Errorf("%s answered %d", address, status))
 				return
 			}
 			lists[project+address] = answer

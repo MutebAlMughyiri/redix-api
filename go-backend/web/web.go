@@ -28,6 +28,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/legal"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
@@ -249,8 +250,9 @@ func takesGzip(r *http.Request) bool {
 	return strings.Contains(r.Header.Get("Accept-Encoding"), "gzip")
 }
 
-// failed answers a database that failed, as the API answers it: 500.
-func failed(w http.ResponseWriter) {
+// failed answers a database that failed, as the API answers it: 500, its error kept for the request's log line (findings row 726).
+func failed(w http.ResponseWriter, r *http.Request, err error) {
+	problem.Failed(r.Context(), err)
 	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 }
 

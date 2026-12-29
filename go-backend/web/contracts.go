@@ -194,7 +194,7 @@ func (typed contractTyped) terms() (contracts.Terms, string) {
 func (s site) contractFormOf(w http.ResponseWriter, r *http.Request, p page, editing contracts.View, typed contractTyped, refusal string) {
 	items, err := structure.OfferedOf(r.Context(), s.Database.Queries(), p.project.ID, structure.Expenses)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	draw(w, r, http.StatusOK, contractForm(p, editing, typed, items, refusal))
@@ -204,7 +204,7 @@ func (s site) contractFormOf(w http.ResponseWriter, r *http.Request, p page, edi
 func (s site) contractDetails(w http.ResponseWriter, r *http.Request, p page) {
 	shown, err := s.contractsOf(r.Context(), p, nil)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	contractID, _ := uuid.Parse(r.PathValue("id"))
@@ -264,7 +264,7 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	shown, err := s.contractsOf(r.Context(), p, nil)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	contract := contracts.View{}
@@ -279,7 +279,7 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request, p page) {
 	asked := action == "" || action == "edit"
 	typed, terms, refusal, err := s.typedContract(r, p, contract, asked)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	if refusal == "" {
@@ -293,7 +293,7 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request, p page) {
 			return err
 		})
 		if refusal, err = refusalOf("contracts", err); err != nil {
-			failed(w)
+			failed(w, r, err)
 			return
 		}
 		contract.ID = contractID
@@ -303,7 +303,7 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if shown, err = s.contractsOf(r.Context(), p, nil); err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	contract, _ = shown.contractOf(contract.ID)

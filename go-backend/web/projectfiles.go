@@ -67,14 +67,14 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
 	case noFileSent(err):
 		answer.refusal = "documents.fileRequired"
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 		return
 	case !p.finished():
 		var done projectfile.Loaded
 		done, err = projectfile.Import(r.Context(), s.writer(), p.project.ID, p.caller, content, answer.asks)
 		refused, _ := errors.AsType[changes.Refusal](err)
 		if answer.refusal, err = refusalOf("projects.loadFile", err); err != nil {
-			failed(w)
+			failed(w, r, err)
 			return
 		}
 		answer.rows, _ = refused.Detail.([]projectfile.Refusal)
@@ -132,7 +132,7 @@ func (s site) tablesFile(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	content, projectName, err := projectfile.ExportWorkbook(r.Context(), s.Database.Queries(), p.project.ID)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	web.SendFile(w, statement.WorkbookType, p.words.Of("projects.tablesFileName", projectName)+".xlsx", content)
@@ -147,7 +147,7 @@ func (s site) archiveFile(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	content, projectName, err := archive.Take(r.Context(), s.writer(), p.project.ID, p.caller)
 	if err != nil {
-		failed(w)
+		failed(w, r, err)
 		return
 	}
 	at := s.Clock.Now().In(p.location()).Format("2006-01-02 15.04")
@@ -188,13 +188,13 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request) {
 	case noFileSent(err):
 		answer.refusal = "documents.fileRequired"
 	case err != nil:
-		failed(w)
+		failed(w, r, err)
 		return
 	case !p.finished():
 		answer.preview, err = archive.Retrieve(r.Context(), s.writer(), p.project.ID, p.caller, content, preview)
 		refused, _ := errors.AsType[changes.Refusal](err)
 		if answer.refusal, err = refusalOf("projects.retrieve", err); err != nil {
-			failed(w)
+			failed(w, r, err)
 			return
 		}
 		answer.over, _ = refused.Detail.(string)
