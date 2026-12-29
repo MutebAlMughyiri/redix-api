@@ -152,7 +152,7 @@ password, and opens on the dashboard REDIX.
 | --- | --- | --- | --- |
 | node_exporter (Ubuntu's) | the processor, memory, disk, network, and whether each redix@ service runs | 127.0.0.1:9100 | - |
 | blackbox_exporter (Ubuntu's) | asks each API's /health and each open web door, by name, and reads its certificate's end | 127.0.0.1:9115 | - |
-| REDIX's metrics page (`internal/metrics`) | the instance's memory against its `MemoryMax`, as `systemctl status` shows it, its goroutines, Go's heap and collections, its database's size with its write-ahead log, and the waits for a database connection | 127.0.0.1:9470 prod, 9471 qa, 9472 dev | - |
+| REDIX's metrics page (`internal/metrics`) | the instance's memory, as `systemctl status` shows it, and its `MemoryMax`, 0 for none, as the instances have had since 29 Dec 2026 (redix-api #232), its goroutines, Go's heap and collections, its database's size with its write-ahead log, and the waits for a database connection | 127.0.0.1:9470 prod, 9471 qa, 9472 dev | - |
 | VictoriaMetrics | asks the exporters and each metrics page every 30 seconds and keeps the figures | 127.0.0.1:8428 | 90 days |
 | systemd-journal-upload | hands every journal line to VictoriaLogs | - | - |
 | VictoriaLogs | keeps the lines: REDIX's one line per request, with its trace id | 127.0.0.1:9428 | 90 days, 1 GB |
