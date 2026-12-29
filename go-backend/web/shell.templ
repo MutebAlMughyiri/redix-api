@@ -42,6 +42,9 @@ templ document(p page) {
 		</head>
 		<body hx-on:keydown={ templ.JSUnsafeFuncCall(shellKeys) } hx-on::after-settle={ templ.JSUnsafeFuncCall(followSelection) } hx-on::load={ templ.JSUnsafeFuncCall(partialTicks) } hx-on::after-request={ templ.JSUnsafeFuncCall(sayFailure) }>
 			@shell(p)
+			if p.notificationLink != "" {
+				<div id="web.notificationLink" hidden hx-post={ p.notificationLink } hx-trigger="load" hx-target="[id='web.content']"></div>
+			}
 		</body>
 	</html>
 }

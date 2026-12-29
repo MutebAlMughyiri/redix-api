@@ -55,6 +55,9 @@ type page struct {
 	arriving bool
 	// notice is what Register new project's form says above its fields, once, in the answer that brought it: the project waits for the admin.
 	notice string
+	// notificationLink is the emailed notification link the page was opened at, which it posts as it loads, to open the notification as its row
+	// does; "" for every other page (redix-api #232 R1).
+	notificationLink string
 	// details is what the shell's details panel shows when the whole shell is drawn: nothing, or the entry a notification opened.
 	details templ.Component
 	// said is what the change that brought the front tab there said, for the tab to show: Ask for permissions' sent, on My permissions.

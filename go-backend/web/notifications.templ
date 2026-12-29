@@ -31,7 +31,7 @@ templ noticesList(p page, shown noticesShown) {
 							class={ templ.KV("unread", !notice.IsRead) }
 							tabindex="0"
 							aria-selected="false"
-							hx-get={ "/notification/" + notice.ID.String() + "/open" }
+							hx-post={ "/notification/" + notice.ID.String() + "/open" }
 							hx-target="[id='web.content']"
 						>
 							<td id={ "notifications.cell." + notice.ID.String() }>

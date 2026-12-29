@@ -33,7 +33,7 @@ import (
 )
 
 // Version is the web's version, SemVer, raised by hand with each release as pubspec raises the app's (#161 S12).
-const Version = "1.5.3"
+const Version = "1.5.4"
 
 // build is the web's build beside its version, " (b6ef37d)": the commit this program was built from, which Go stamps into every build made in
 // the repository, so a tester tells one deploy from the next with no step to forget (the owner, 21 Nov 2026: "add web build number to the login
@@ -201,7 +201,8 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("POST /registered/{id}/{action}", s.working(s.decideRegistered))
 	mux.HandleFunc("GET /privacy", legal.Privacy())
 	mux.HandleFunc("GET /terms", legal.Terms())
-	mux.HandleFunc("GET /notification/{id}/open", s.working(s.openNotification))
+	mux.HandleFunc("GET /notification/{id}/open", s.notificationLink)
+	mux.HandleFunc("POST /notification/{id}/open", s.working(s.openNotification))
 	mux.HandleFunc("POST /project-info/{asking}", s.working(s.keepProjectInfo))
 	mux.HandleFunc("POST /payment-method/{id}/{action}", s.working(s.keepMethod))
 	mux.HandleFunc("GET /details/permission-request", s.inProjectForm(s.askDialog))

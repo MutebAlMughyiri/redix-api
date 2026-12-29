@@ -115,6 +115,23 @@ func (s site) notificationsButton(w http.ResponseWriter, r *http.Request) {
 	draw(w, r, http.StatusOK, noticesCount(p, unreadOf(all), false))
 }
 
+// notificationLink is a notification's emailed link: the whole page, which opens the notification by posting to the same address as it loads,
+// so reading a link marks nothing (redix-api #232 R1); signed out, the sign-in form, which comes back to the link once signed in (UC-077 R10).
+func (s site) notificationLink(w http.ResponseWriter, r *http.Request) {
+	p, err := s.page(r)
+	if err == nil {
+		p, err = s.shellFor(w, r, p)
+	}
+	if err != nil {
+		failed(w)
+		return
+	}
+	if p.in {
+		p.notificationLink = r.URL.Path
+	}
+	draw(w, r, http.StatusOK, document(p))
+}
+
 // openNotification marks the notification the path names as opened, through notifications.MarkRead, and opens what it is about, as the app's
 // row does: its project chosen, the tab noticeTabs names in front, an entry's panel beside Entries, in the whole shell. A notification about a
 // project the person may no longer open stays on Notifications, opened; one about a project itself opens the project list. 404 for one that is

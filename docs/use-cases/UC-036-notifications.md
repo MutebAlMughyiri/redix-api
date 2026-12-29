@@ -68,7 +68,8 @@ The web's Notifications is the app's bell and screen: Notifications in the top b
 | --- | --- | --- |
 | `GET /tab/notifications?text=` | Notifications, searched | `200` the tab's content |
 | `GET /notifications/count` | The top bar's count of what is unread, asked once the shell is drawn and every minute after, read from the access token alone (the owner, 28 Dec 2026) | `200` the count, hidden at none; `204` once the access token has run out, renewing nothing |
-| `GET /notification/{id}/open` | Opens a notification, marked read | `200` the whole shell (`HX-Retarget`) with what it is about in front, or Notifications again, and the whole page to a browser opening it from an email; signed out, the sign-in, which opens it once signed in (UC-077 R10); `404` for one not the person's |
+| `GET /notification/{id}/open` | A notification's emailed link, which marks nothing (redix-api #232 R1) | `200` the whole page, which posts to the same address as it loads; signed out, the sign-in, which comes back to the link once signed in (UC-077 R10) |
+| `POST /notification/{id}/open` | Opens a notification, marked read: its row, and the page its emailed link draws | `200` the whole shell (`HX-Retarget`) with what it is about in front, or Notifications again; `404` for one not the person's |
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
@@ -77,4 +78,5 @@ The web's Notifications is the app's bell and screen: Notifications in the top b
 | The top bar's unread count is named «الإشعارات» for a screen reader, and keeps the name once a notification is opened and the count is drawn again (findings row 500) | `web.noticesCount` | `redixweb.NotificationsTest.theUnreadCountKeepsItsNameForAScreenReaderOnceANotificationIsOpened` |
 | A notification about an entry opens Entries with the entry in the details panel | `entries.RowOf`, `web.page.details` | `redixweb.NotificationsTest.aNotificationAboutAnEntryOpensEntriesWithTheEntryInTheDetailsPanel` |
 | A request to join opens Join requests, and a join approved the project's Home, as the app's notification does; a rejected join, naming no project the person may open, stays on Notifications (findings row 535) | `web.noticeTabs` | `redixweb.NotificationsTest.aRequestToJoinOpensJoinRequestsWithTheRequestInItsList`, `redixweb.NotificationsTest.aJoinApprovedOpensTheProjectsHomeForThePersonLetIn` |
+| Opening a notification marks it read by a POST, never a GET: its row posts, and its emailed link draws the page, which posts as it loads (the owner, 29 Dec 2026, redix-api #232 R1) | `web.site.notificationLink`, `web.site.openNotification` | `redixweb.NotificationsTest.aNotificationsLinkMarksNothingWhenOnlyReadAndThePageItDrawsOpensItByThePostThatMarksIt` |
 | A failing database answers 500 | `web.site.openNotification` | - |
