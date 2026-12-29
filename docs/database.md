@@ -991,7 +991,7 @@ The ledger: every movement of money, of any kind; the table it is in is its row 
 
 Unique: the key; `project_id, number`.
 
-Other indexes: `created_by_user_id`; `kind`; `movement`; `project_id, created_at, number` (a page of entries in their order, #87); `project_id, status, created_at, number, kind, amount, id` (the entries of one status in their order, and what a balance sums, #87); `status`.
+Other indexes: `created_by_user_id`; `kind`; `movement`; `project_id, created_at, number` (a page of entries in their order, #87); `project_id, status, created_at, number, kind, amount, id` (the entries of one status in their order, and what a balance sums, #87); `project_id, status, entry_date, number` (a project's approved entries by date, as the reports read them, and a period's, migration 00120); `status`.
 
 ### entry_tables
 
