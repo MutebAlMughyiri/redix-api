@@ -264,6 +264,9 @@ A manager unticks, for one person in one project, the tables they may not see: a
 | --- | --- |
 | #106 R5, R6, R9: an unticked table's entries are neither listed nor found, and nothing changes before anything is unticked | `ChooseTheTablesAPersonSeesTest.anUntickedTablesEntriesAreNeitherListedNorFound` |
 | #106 R6, D6: the summary, the balances and the item report count only the tables one sees | `ChooseTheTablesAPersonSeesTest.theSummaryTheBalancesAndTheItemReportCountOnlyTheTablesOneSees` |
+| #106 R6, redix-api #232 R11: the account history leaves out an entry of a table the person was unticked from | `ChooseTheTablesAPersonSeesTest.theAccountHistoryLeavesOutAnEntryOfATableThePersonWasUntickedFrom` |
+| #106 R6, redix-api #232 R11: the approval history leaves out an entry of a table the person was unticked from | `ChooseTheTablesAPersonSeesTest.theApprovalHistoryLeavesOutAnEntryOfATableThePersonWasUntickedFrom` |
+| #106 R6, redix-api #232 R11: the entries count leaves out the entries of a table the person was unticked from | `ChooseTheTablesAPersonSeesTest.theEntriesCountLeavesOutTheEntriesOfATableThePersonWasUntickedFrom` |
 | #106 R12: the VAT statement is for whoever sees every table | `ChooseTheTablesAPersonSeesTest.theVatStatementIsForWhoeverSeesEveryTable` |
 | Findings row 498 (the owner, 10 Dec 2026): the periodic report is read, issued and downloaded by whoever holds SeeReports, GenerateReports and DownloadReports, each its own, whichever tables they see | `ChooseTheTablesAPersonSeesTest.thePeriodicReportIsReadIssuedAndDownloadedByWhoeverHoldsEachPermissionWhateverTablesTheySee` |
 | #106 R6, R8, R10, D1: a table is offered until unticked, recording into it is then refused, and ticking it brings it back | `ChooseTheTablesAPersonSeesTest.aTableIsOfferedUntilUntickedAndATickBringsItBack` |
