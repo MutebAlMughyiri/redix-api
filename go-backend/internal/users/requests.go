@@ -101,30 +101,6 @@ func requestFields(row store.PermissionRequest) map[string]any {
 		"Status": row.Status, "RejectionReason": row.RejectionReason}
 }
 
-// mapRequests routes the requests: the person's own, and the managers' list and decisions. A finished project takes them as it takes its users
-// and their permissions: who reads it may still change (findings row 289, the owner, 1 Dec 2026).
-func (u Routes) mapRequests(router *web.Router, gate *access.Gate) {
-	const requests = "/projects/{projectId:guid}/permission-requests"
-	// Reads the caller's latest permission request in the project, waiting or decided, as a list of one; empty when they never asked.
-	router.Handle("GET", requests+"/mine", gate.Needs(access.ReadProject, u.myRequest))
-	// Asks for permissions in the project, replacing the caller's waiting request, and tells whoever approves permission requests.
-	router.Handle("POST", requests, gate.Needs(access.ReadProject, u.ask))
-	// Withdraws the caller's waiting permission request.
-	router.Handle("DELETE", requests+"/mine", gate.Needs(access.ReadProject, u.withdraw))
-	// Lists the permission requests waiting in the project, oldest first, each with who asked.
-	router.Handle("GET", requests, gate.Needs(access.SeePermissionRequests, u.waitingRequests))
-	// Approves a waiting permission request, giving what it asks; the project keeps at least one manager of its people.
-	router.Handle("POST", requests+"/{requestId:guid}/approve", gate.Needs(access.ApprovePermissionRequests, u.approve))
-	// Rejects a waiting permission request with a reason, changing no permission; the person who asked is told.
-	router.Handle("POST", requests+"/{requestId:guid}/reject", gate.Needs(access.RejectPermissionRequests, u.reject))
-}
-
-// myRequest is the person's latest request in the project, waiting or decided, as a list of one; empty when they never asked (#112 R1).
-func (u Routes) myRequest(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := MyRequestOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"), caller.UserID)
-	web.Reply(w, r, views, err)
-}
-
 // MyRequestOf is userID's latest request in projectID, waiting or decided, as a list of one, as myRequest answers it: the rule both doors call,
 // the app's route and the web's My permissions (redix-api #173); empty when they never asked. The error is the database's.
 func MyRequestOf(ctx context.Context, q *store.Queries, projectID, userID uuid.UUID) ([]RequestView, error) {
@@ -141,30 +117,6 @@ func MyRequestOf(ctx context.Context, q *store.Queries, projectID, userID uuid.U
 		views = append(views, view)
 	}
 	return views, nil
-}
-
-// askRequest is what a person sends: the permissions to give and to take, by name, and why.
-type askRequest struct {
-	Gives  []string `json:"gives,omitzero"`
-	Takes  []string `json:"takes,omitzero"`
-	Reason string   `json:"reason"`
-}
-
-// ask keeps the person's request, replacing the one waiting (D3), and tells whoever approves permission requests (R6). It asks only for what
-// changes something (R10): nothingAsked for nothing, invalidPermission for a name no project permission has or for ReadProject, being in the
-// project; alreadyHeld for a permission to give they hold, notHeld for one to take they lack; reasonRequired without a reason (R8).
-func (u Routes) ask(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var asked askRequest
-	if !web.Read(w, r, &asked) {
-		return
-	}
-	var view RequestView
-	if u.writer.Write(w, r, caller, func(c changes.Change) (err error) {
-		view, err = Ask(c, asked.Gives, asked.Takes, asked.Reason)
-		return err
-	}) {
-		web.JSON(w, r, http.StatusCreated, view)
-	}
 }
 
 // Ask keeps the change's actor's request in its project for the permissions named gives and takes, with reason, as ask does: the rule both doors
@@ -202,13 +154,6 @@ func Ask(c changes.Change, gives, takes []string, reason string) (RequestView, e
 	return viewOfRequest(row, "")
 }
 
-// withdraw takes back the person's waiting request: 404 for none.
-func (u Routes) withdraw(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	if u.writer.Write(w, r, caller, func(c changes.Change) error { return Withdraw(c) }) {
-		w.WriteHeader(http.StatusOK)
-	}
-}
-
 // Withdraw takes back the change's actor's waiting request in its project, as withdraw does: the rule both doors call, the app's route and the
 // web's My permissions (redix-api #173). NotFound for none waiting.
 func Withdraw(c changes.Change) error {
@@ -239,12 +184,6 @@ func withdrawWaiting(c changes.Change, userID uuid.UUID) error {
 	return err
 }
 
-// waitingRequests is every request waiting in the project, oldest first, each with who asked (R3).
-func (u Routes) waitingRequests(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	views, err := WaitingRequestsOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"))
-	web.Reply(w, r, views, err)
-}
-
 // WaitingRequestsOf is every request waiting in projectID, oldest first, each with who asked, as waitingRequests answers them: the rule both
 // doors call, the app's route and the web's Permission requests (redix-api #173). The error is the database's.
 func WaitingRequestsOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]RequestView, error) {
@@ -261,14 +200,6 @@ func WaitingRequestsOf(ctx context.Context, q *store.Queries, projectID uuid.UUI
 		views = append(views, view)
 	}
 	return views, nil
-}
-
-// approve applies a waiting request through the path ticking takes, so the last manager keeps managing (R4, BR-29: lastManager, 409); what no
-// longer changes anything is left (R11). The person is told (R6). 404 for no request waiting in the project.
-func (u Routes) approve(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	if u.writer.Write(w, r, caller, func(c changes.Change) error { return Approve(c, web.ID(r, "requestId")) }) {
-		w.WriteHeader(http.StatusOK)
-	}
 }
 
 // Approve applies the request requestID waiting in the change's project and closes it, as approve does: the rule both doors call, the app's
@@ -292,22 +223,6 @@ func Approve(c changes.Change, requestID uuid.UUID) error {
 		}
 		return nil
 	})
-}
-
-// rejectRequest is a rejection's reason.
-type rejectRequest struct {
-	Reason string `json:"reason"`
-}
-
-// reject refuses a waiting request with its reason (R8), changing no permission; the person is told (R6).
-func (u Routes) reject(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var rejection rejectRequest
-	if !web.Read(w, r, &rejection) {
-		return
-	}
-	if u.writer.Write(w, r, caller, func(c changes.Change) error { return Reject(c, web.ID(r, "requestId"), rejection.Reason) }) {
-		w.WriteHeader(http.StatusOK)
-	}
 }
 
 // Reject refuses the request requestID waiting in the change's project with reason, changing no permission, as reject does: the rule both doors
