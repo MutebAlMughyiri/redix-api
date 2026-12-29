@@ -46,3 +46,13 @@ func searchAddress(path string, open bool) string {
 func searchHolds(text string, fields ...string) bool {
 	return spelling.Holds(westernDigits(text), 0, westernDigits(strings.Join(fields, " ")))
 }
+
+// searchGroup is what a list's search keeps of a group's members, and whether the group shows, as the app's ListSearch.groupOf: every member
+// when the group's own name holds the text, otherwise the members that hold it, a group keeping none hidden; nothing typed keeps everything.
+func searchGroup[T any](text, name string, members []T, textOf func(T) string) ([]T, bool) {
+	if searchHolds(text, name) {
+		return members, true
+	}
+	kept := slices.DeleteFunc(slices.Clone(members), func(member T) bool { return !searchHolds(text, textOf(member)) })
+	return kept, len(kept) > 0
+}
