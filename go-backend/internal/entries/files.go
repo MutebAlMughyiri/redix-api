@@ -66,3 +66,11 @@ func (s Routes) attach(w http.ResponseWriter, r *http.Request, caller access.Cal
 		web.JSON(w, r, http.StatusOK, statusView{ID: entry.ID, Number: entry.Number, Status: entry.Status})
 	}
 }
+
+// statusView is where an entry stands: what putting an invoice on it answers.
+type statusView struct {
+	ID              uuid.UUID     `json:"id"`
+	Number          int64         `json:"number"`
+	Status          ledger.Status `json:"status"`
+	RejectionReason string        `json:"rejectionReason"`
+}
