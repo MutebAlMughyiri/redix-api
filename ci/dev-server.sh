@@ -4,7 +4,8 @@
 # a case sees what stays on disk; its API on 5010 and its web on 5020. Never qa.
 # $1 switches on Telegram beside the email for a mobile's code - telegram or none (redix-api #215 D11) - with made-up settings pointed at the
 # stand-in the Telegram cases start on 5031, never a real bot, as the PC's dev-api.ps1 -Channels does; or resend, which sends each mail through
-# Resend's API to the stand-in the Resend cases start on 5034, never Resend itself, in place of the folder (redix-api #141).
+# Resend's API to the stand-in the Resend cases start on 5034, never Resend itself, in place of the folder (redix-api #141); or clock, whose
+# server lets the clock cases run its clock ahead through PUT /test/clock (redix-api #232 R6).
 # The rest of the arguments, a command, then run with those settings too, since the Telegram cases read them as the server does; run again, it stops
 # the server it started and starts it fresh, since the server keeps what a setting gave.
 # With GOCOVERDIR set, as redix-api's CI sets it, the server is built for coverage and writes there what it ran when stopped (redix-api #141).
@@ -44,6 +45,9 @@ if [ "$channels" = telegram ]; then
 fi
 if [ "$channels" = resend ]; then
   export REDIX_Email__ResendKey=re_dev_stand_in REDIX_Email__From=redix@redix.test REDIX_Email__ResendUrl=http://127.0.0.1:5034
+fi
+if [ "$channels" = clock ]; then
+  export REDIX_Clock__Movable=true
 fi
 (cd "$backend" && { nohup "$server" >> "$RUNNER_TEMP/api.log" 2>&1 & echo $! > "$server.pid"; })
 for _ in $(seq 60); do

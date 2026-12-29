@@ -104,6 +104,7 @@ func Routes(parts Parts) Doors {
 	})
 	translations.Map(router, database)
 	legal.Map(router)
+	clock.Map(router, now)
 	if parts.Documented {
 		apidoc.Map(router)
 	}

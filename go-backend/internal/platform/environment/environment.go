@@ -95,6 +95,9 @@ type Settings struct {
 	// Documented says whether the API serves its OpenAPI document and Swagger UI: in Dev and QA, never in Prod or an environment no settings
 	// name, since the document lists every route to anyone who asks (redix-api #142 R4).
 	Documented bool
+	// MovableClock lets the tests run the server's clock ahead, through PUT /test/clock: only in Dev, only while REDIX_Clock__Movable is true,
+	// and never kept, so no database copied from a test server carries it (redix-api #232 R6).
+	MovableClock bool
 	// Given is every value a REDIX_ variable gave, by key, which the server keeps in its database as it starts, so the database holds every
 	// setting (#186 R6); never where the database is (neverKept).
 	Given map[string]string
@@ -105,8 +108,8 @@ type Stores struct {
 	AppStore, GooglePlay, AppGallery string
 }
 
-// neverKept are the settings no database keeps: where it is, and the profiler's address, on only while its variable is set.
-var neverKept = []string{"Database__Path", "Profiling__Address"}
+// neverKept are the settings no database keeps: where it is, and the profiler's address and the tests' clock, each on only while its variable is set.
+var neverKept = []string{"Database__Path", "Profiling__Address", "Clock__Movable"}
 
 // named is what each environment's settings name that is not a secret: where Dev and QA listen, each keeping its own database file,
 // Redix{Environment}.db (DatabasePathOf); Prod is the published server, answering HTTPS on its domain itself
@@ -165,6 +168,7 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		CertificatesProves:     strings.FieldsFunc(get("Certificates__Proves", ""), func(separator rune) bool { return separator == ';' }),
 		DatabasePath:           databasePath,
 		Documented:             environment == "Dev" || environment == "QA",
+		MovableClock:           environment == "Dev" && getter(lookup, environment, nil, given)("Clock__Movable", "") == "true",
 		SigningKey:             key,
 		AdminEmail:             get("Admin__Email", ""),
 		SessionIdle:            idle,

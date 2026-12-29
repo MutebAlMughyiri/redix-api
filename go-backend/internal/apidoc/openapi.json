@@ -432,6 +432,17 @@
         ],
         "type": "object"
       },
+      "clock.aheadRequest": {
+        "properties": {
+          "aheadSeconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "aheadSeconds"
+        ],
+        "type": "object"
+      },
       "contracts.NewSheet": {
         "properties": {
           "categoryId": {
@@ -14193,6 +14204,41 @@
         "summary": "The terms of use, open to anyone.",
         "tags": [
           "legal"
+        ]
+      }
+    },
+    "/test/clock": {
+      "put": {
+        "description": "set runs the server's clock as many seconds ahead of the computer's time as the request says, 0 for none: only on a Dev server started to let the tests move it, since no other server has this route (redix-api #232 R6). It answers 204.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/clock.aheadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done; nothing to answer."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "security": [],
+        "summary": "set runs the server's clock as many seconds ahead of the computer's time as the request says, 0 for none: only on a Dev server started to let the tests move it, since no other server has this route (redix-api #232 R6).",
+        "tags": [
+          "clock"
         ]
       }
     },

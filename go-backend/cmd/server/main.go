@@ -96,7 +96,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	if err != nil {
 		return err
 	}
-	now := clock.System{}
+	now := clock.Of(settings.MovableClock)
 	if err := auth.SeedAdmin(ctx, database, settings.AdminEmail, moment.Of(now.Now())); err != nil {
 		return err
 	}
