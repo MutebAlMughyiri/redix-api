@@ -228,17 +228,17 @@ From صلاحياتي a person asks for permissions given and taken away in the 
 
 | Rule | Proven by |
 | --- | --- |
-| #112 R1, R2, R5, R6: asking changes nothing, the managers are told, and the request waits on their list with the person's name | `users.AskForAPermissionChangeTest.askingChangesNothingUntilAManagerDecidesAndTheManagersAreTold |
-| #208 D8: a request tells the holders of `ApprovePermissionRequests` and no one else | `users.AskForAPermissionChangeTest.aPermissionRequestTellsTheHoldersOfApprovingThemAndNoOneElse` |
-| Nobody is told of their own request, nor of their own decision on it (UC-036, the owner, 28 Dec 2026) | `users.AskForAPermissionChangeTest.nobodyIsToldOfTheirOwnPermissionRequestNorOfTheirOwnDecisionOnIt` |
-| #112 R4, R6, R11: an approved request is applied as ticking is, what changes nothing is left, and the person is told | `users.AskForAPermissionChangeTest.anApprovedRequestIsAppliedAsTickingIsAndThePersonIsTold |
-| #112 R8: a rejection needs its reason, changes nothing, and the person reads it | `users.AskForAPermissionChangeTest.aRejectionNeedsItsReasonAndChangesNothing |
-| Removing someone from the project, or making them inactive, withdraws their waiting request, so approving it cannot let them in again (the owner, 28 Dec 2026) | `users.AskForAPermissionChangeTest.someoneRemovedFromAProjectHasTheirWaitingRequestWithdrawn`, `users.AskForAPermissionChangeTest.someoneMadeInactiveHasTheirWaitingRequestWithdrawn` |
-| #112 R7: a new request replaces the waiting one, and one is withdrawn | `users.AskForAPermissionChangeTest.aNewRequestReplacesTheWaitingOneAndOneCanBeWithdrawn |
-| A request decided or withdrawn is read in the bell of every holder it waited for, the decider's too (UC-036, the owner, 28 Dec 2026) | `users.AskForAPermissionChangeTest.aPermissionRequestDecidedIsReadForEveryHolderItWaitedFor`, `users.AskForAPermissionChangeTest.aPermissionRequestWithdrawnIsReadForEveryHolderItWaitedFor` |
-| #112 R10: a request asks only for what changes something, with a reason | `users.AskForAPermissionChangeTest.aRequestAsksOnlyForWhatChangesSomethingWithAReason |
-| #112 R4, BR-29: the last manager keeps managing users whatever they ask | `users.AskForAPermissionChangeTest.theLastManagerKeepsManagingUsersWhateverTheyAsk |
-| Findings row 289 (the owner, 1 Dec 2026): a finished project takes requests as it takes its users, asking, withdrawing, approving and rejecting among them, so who reads it may still change | `users.AskForAPermissionChangeTest.aFinishedProjectTakesRequestsAsItTakesItsUsers |
+| #112 R1, R2, R5, R6: asking changes nothing, the managers are told, and the request waits on their list with the person's name | `AskForAPermissionChangeTest.askingChangesNothingUntilAManagerDecidesAndTheManagersAreTold |
+| #208 D8: a request tells the holders of `ApprovePermissionRequests` and no one else | `AskForAPermissionChangeTest.aPermissionRequestTellsTheHoldersOfApprovingThemAndNoOneElse` |
+| Nobody is told of their own request, nor of their own decision on it (UC-036, the owner, 28 Dec 2026) | `AskForAPermissionChangeTest.nobodyIsToldOfTheirOwnPermissionRequestNorOfTheirOwnDecisionOnIt` |
+| #112 R4, R6, R11: an approved request is applied as ticking is, what changes nothing is left, and the person is told | `AskForAPermissionChangeTest.anApprovedRequestIsAppliedAsTickingIsAndThePersonIsTold |
+| #112 R8: a rejection needs its reason, changes nothing, and the person reads it | `AskForAPermissionChangeTest.aRejectionNeedsItsReasonAndChangesNothing |
+| Removing someone from the project, or making them inactive, withdraws their waiting request, so approving it cannot let them in again (the owner, 28 Dec 2026) | `AskForAPermissionChangeTest.someoneRemovedFromAProjectHasTheirWaitingRequestWithdrawn`, `AskForAPermissionChangeTest.someoneMadeInactiveHasTheirWaitingRequestWithdrawn` |
+| #112 R7: a new request replaces the waiting one, and one is withdrawn | `AskForAPermissionChangeTest.aNewRequestReplacesTheWaitingOneAndOneCanBeWithdrawn |
+| A request decided or withdrawn is read in the bell of every holder it waited for, the decider's too (UC-036, the owner, 28 Dec 2026) | `AskForAPermissionChangeTest.aPermissionRequestDecidedIsReadForEveryHolderItWaitedFor`, `AskForAPermissionChangeTest.aPermissionRequestWithdrawnIsReadForEveryHolderItWaitedFor` |
+| #112 R10: a request asks only for what changes something, with a reason | `AskForAPermissionChangeTest.aRequestAsksOnlyForWhatChangesSomethingWithAReason |
+| #112 R4, BR-29: the last manager keeps managing users whatever they ask | `AskForAPermissionChangeTest.theLastManagerKeepsManagingUsersWhateverTheyAsk |
+| Findings row 289 (the owner, 1 Dec 2026): a finished project takes requests as it takes its users, asking, withdrawing, approving and rejecting among them, so who reads it may still change | `AskForAPermissionChangeTest.aFinishedProjectTakesRequestsAsItTakesItsUsers |
 
 ## Which tables one sees (redix-api #106)
 
@@ -262,15 +262,15 @@ A manager unticks, for one person in one project, the tables they may not see: a
 
 | Rule | Proven by |
 | --- | --- |
-| #106 R5, R6, R9: an unticked table's entries are neither listed nor found, and nothing changes before anything is unticked | `entries.ChooseTheTablesAPersonSeesTest.anUntickedTablesEntriesAreNeitherListedNorFound` |
-| #106 R6, D6: the summary, the balances and the item report count only the tables one sees | `entries.ChooseTheTablesAPersonSeesTest.theSummaryTheBalancesAndTheItemReportCountOnlyTheTablesOneSees` |
+| #106 R5, R6, R9: an unticked table's entries are neither listed nor found, and nothing changes before anything is unticked | `ChooseTheTablesAPersonSeesTest.anUntickedTablesEntriesAreNeitherListedNorFound` |
+| #106 R6, D6: the summary, the balances and the item report count only the tables one sees | `ChooseTheTablesAPersonSeesTest.theSummaryTheBalancesAndTheItemReportCountOnlyTheTablesOneSees` |
 | #106 R12: the VAT statement is for whoever sees every table | `ChooseTheTablesAPersonSeesTest.theVatStatementIsForWhoeverSeesEveryTable` |
 | Findings row 498 (the owner, 10 Dec 2026): the periodic report is read, issued and downloaded by whoever holds SeeReports, GenerateReports and DownloadReports, each its own, whichever tables they see | `ChooseTheTablesAPersonSeesTest.thePeriodicReportIsReadIssuedAndDownloadedByWhoeverHoldsEachPermissionWhateverTablesTheySee` |
-| #106 R6, R8, R10, D1: a table is offered until unticked, recording into it is then refused, and ticking it brings it back | `entries.ChooseTheTablesAPersonSeesTest.aTableIsOfferedUntilUntickedAndATickBringsItBack` |
-| #106 R11: only those who see an entry's table are told of it | `entries.ChooseTheTablesAPersonSeesTest.onlyThoseWhoSeeAnEntrysTableAreToldOfIt` |
+| #106 R6, R8, R10, D1: a table is offered until unticked, recording into it is then refused, and ticking it brings it back | `ChooseTheTablesAPersonSeesTest.aTableIsOfferedUntilUntickedAndATickBringsItBack` |
+| #106 R11: only those who see an entry's table are told of it | `ChooseTheTablesAPersonSeesTest.onlyThoseWhoSeeAnEntrysTableAreToldOfIt` |
 | #106 R9, findings row 496: an unticked table's files, an entry's invoice or a contract's document, are not found | `ChooseTheTablesAPersonSeesTest.anUntickedTablesFilesAreNotFound` |
-| #106 R3, R13: a new person starts unticked from what the form left unticked, and every tick is a History line | `entries.ChooseTheTablesAPersonSeesTest.aNewPersonStartsUntickedFromWhatTheFormLeftUnticked` |
-| #106 R4, D9, G2: the tables list holds every table for a manager and the seen ones for anyone else | `entries.ChooseTheTablesAPersonSeesTest.theTablesListHoldsEveryTableForAManagerAndTheSeenOnesForAnyoneElse` |
+| #106 R3, R13: a new person starts unticked from what the form left unticked, and every tick is a History line | `ChooseTheTablesAPersonSeesTest.aNewPersonStartsUntickedFromWhatTheFormLeftUnticked` |
+| #106 R4, D9, G2: the tables list holds every table for a manager and the seen ones for anyone else | `ChooseTheTablesAPersonSeesTest.theTablesListHoldsEveryTableForAManagerAndTheSeenOnesForAnyoneElse` |
 | #106: every route the sight reaches answers a failing database | `entries. |
 
 ## On the web: My permissions and Permission requests (redix-api #173)
