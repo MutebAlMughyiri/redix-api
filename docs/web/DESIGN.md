@@ -183,7 +183,7 @@ The stylesheet is their one owner; this table names them.
 | The first open | under 100 KB compressed | the page, the stylesheet and htmx: about 25 KB, three requests |
 | Script | htmx alone | htmx 2.0.11, 16.5 KB gzipped, the one script file; besides it, 17 short scripts, Go constants run from 63 `hx-on` attributes through `templ.JSUnsafeFuncCall`, each doing what no attribute does: the keys (`shellKeys`, `listKeys`, `foldKeys`), the details panel's selection (`followSelection`, `listSelects`, `closeDetails`), the popup (`closePopup`, `popupFollows`), dragging a line or a row (`lineDragged`, `reorderRows`), the ticks (`tickGroups`, `partialTicks`, `foldGroup`, `askedChanged`), a code's countdown (`countCodeDown`), copying a project's UUID (`copyProjectID`) and a lost connection (`sayNoConnection`); counted 25 Dec 2026 (findings row 601) |
 | Pictures | the logo alone | the logo, an inline SVG |
-| A page after the first | its HTML | a tab answers its content and the tabs and side menu beside it |
+| A page after the first | its HTML, in one round trip | a tab answers its content and the tabs and side menu beside it, gzipped by `draw` for a browser that takes it: on dev's data Home's 25.8 KB arrive as 4.3 KB and Entries' 52.2 KB as 6.5 KB, each inside the first window a connection sends (the owner, 29 Dec 2026, redix-api #232; `WorkInTheShellTest.aPageTheWebDrawsIsGzippedAndWholeForABrowserThatTakesItAndPlainForOneThatDoesNot`) |
 
 ## A file a form takes (redix-api #175 D3)
 
