@@ -29,26 +29,9 @@ func refusedOver(status int, code, column string) error {
 // not above zero (UC-013); the date, invalidDate (BR-12); unknownSupplier; the columns - unknownColumn, invalidColumnValue, requiredColumnMissing on sending
 // (FR-41); and invoiceAlreadyAttached (409) for a file on another entry (BR-22). Each names its column, "" for none.
 func refusal(c changes.Change, typed Request, t table, editing uuid.UUID) error {
-	code, err := refusalOfFacts(c, typed, t)
+	code, err := firstRefusal(c, typed, t)
 	if err != nil {
 		return err
-	}
-	if code == "" {
-		code = refusalOfTyped(typed)
-	}
-	if code == "" {
-		dated, err := zones.MayDate(c.Ctx, c.Q, c.ProjectID, typed.Date.Time, c.Now.Time)
-		if err != nil {
-			return err
-		}
-		if !dated {
-			code = "invalidDate"
-		}
-	}
-	if code == "" {
-		if code, err = refusalOfSupplier(c, typed); err != nil {
-			return err
-		}
 	}
 	if code != "" {
 		return refusedOver(http.StatusBadRequest, code, "")
@@ -64,6 +47,30 @@ func refusal(c changes.Change, typed Request, t table, editing uuid.UUID) error 
 		return err
 	}
 	return refusedOver(http.StatusConflict, "invoiceAlreadyAttached", "")
+}
+
+// firstRefusal is the first of refusal's checks that refuses typed, in their order: the facts (refusalOfFacts), what was typed (refusalOfTyped),
+// the date (refusalOfDate), then the supplier (refusalOfSupplier); "" when none does.
+func firstRefusal(c changes.Change, typed Request, t table) (string, error) {
+	if code, err := refusalOfFacts(c, typed, t); code != "" || err != nil {
+		return code, err
+	}
+	if code := refusalOfTyped(typed); code != "" {
+		return code, nil
+	}
+	if code, err := refusalOfDate(c, typed); code != "" || err != nil {
+		return code, err
+	}
+	return refusalOfSupplier(c, typed)
+}
+
+// refusalOfDate is invalidDate for a day the project's money may not be dated, outside its first day to today in its time zone (BR-12).
+func refusalOfDate(c changes.Change, typed Request) (string, error) {
+	dated, err := zones.MayDate(c.Ctx, c.Q, c.ProjectID, typed.Date.Time, c.Now.Time)
+	if err != nil || dated {
+		return "", err
+	}
+	return "invalidDate", nil
 }
 
 // refusalOfFacts is why typed names what t or the project does not hold, the first of refusal's facts: unknownColumn for a column t does not ask
