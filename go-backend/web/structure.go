@@ -4,10 +4,8 @@
 package web
 
 import (
-	"cmp"
 	"context"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -141,64 +139,6 @@ func (s site) itemsTab(r *http.Request, p page) (templ.Component, error) {
 	return itemsList(p, shown, ""), err
 }
 
-// itemAsking is a form of an item's, as the app's dialogs ask it: its title, and which of its parts it asks.
-type itemAsking struct {
-	title, save          string
-	name, side, category bool
-}
-
-// itemAskings are an item's forms by what they ask: a new item - its name, its side and its main category, its tables added afterward, one popup each
-// (redix-api #196 R1) -, its Rename, its Change side, and the main category it is in.
-var itemAskings = map[string]itemAsking{
-	"add":      {title: "items.new", save: "items.new", name: true, side: true, category: true},
-	"rename":   {title: "categories.rename", save: "categories.save", name: true},
-	"side":     {title: "categories.changeSide", save: "categories.save", side: true},
-	"category": {title: "categories.mainCategory", save: "categories.save", category: true},
-}
-
-// structurePopup is a category's or an item's popup (GET /popup/structure/{kind}/{id}, R10): New main category (category/new), a category's Rename
-// (asking=rename) and its deletion asked first (asking=delete); New item (item/new), in a category when one is named, drawn again as its side
-// changes, an item's Rename, Change side and Main category (asking), and its deletion asked first. 404 without SeeStructure, or for one the
-// project does not hold.
-func (s site) structurePopup(w http.ResponseWriter, r *http.Request, p page) {
-	shown, err := s.structureOf(r.Context(), p, "")
-	if err != nil {
-		failed(w)
-		return
-	}
-	kind, asking, isNew := r.PathValue("kind"), r.Form.Get("asking"), r.PathValue("id") == "new"
-	id, _ := uuid.Parse(r.PathValue("id"))
-	category, categoryFound := shown.categoryOf(id)
-	item, line, itemFound := shown.itemOf(id)
-	switch {
-	case kind == "category" && (isNew || (categoryFound && asking == "rename")):
-		draw(w, r, http.StatusOK, categoryForm(p, category, said{}))
-	case kind == "category" && categoryFound && asking == "delete":
-		draw(w, r, http.StatusOK, categoryDeletion(p, category, said{}))
-	case kind == "item" && isNew:
-		draw(w, r, http.StatusOK, newItemForm(p, shown, r.Form, said{}))
-	case kind == "item" && itemFound && asking == "delete":
-		draw(w, r, http.StatusOK, itemDeletion(p, item, said{}))
-	case kind == "item" && itemFound && itemAskings[asking].save == "categories.save":
-		draw(w, r, http.StatusOK, itemForm(p, shown, line, item, asking, said{}))
-	default:
-		http.NotFound(w, r)
-	}
-}
-
-// newItemForm is New item as form typed it: its side, the side of the category it was opened in (R19), and the category among those of its side.
-func newItemForm(p page, shown structureShown, form url.Values, answer said) templ.Component {
-	typed := typedItem(form)
-	category, found := shown.categoryOf(typed.CategoryID)
-	if found && !form.Has("side") {
-		typed.Side = category.Side
-	}
-	if category.Side != typed.Side {
-		category = structure.LineView{}
-	}
-	return itemForm(p, shown, category, structure.ItemView{Name: typed.Name, Side: typed.Side}, "add", answer)
-}
-
 // categoryActs are what a category's forms and actions keep, each through the rule the app's route runs.
 var categoryActs = map[string]func(c changes.Change, categoryID uuid.UUID, r *http.Request) error{
 	"rename": func(c changes.Change, categoryID uuid.UUID, r *http.Request) error {
@@ -247,14 +187,6 @@ var structureNeeds = map[string]access.Permission{
 
 // popupForms are the actions a popup's form posts; the others are pressed in a row's ⋮.
 var popupForms = []string{"add", "rename", "side", "category", "delete"}
-
-// typedItem is the item a form typed: its name, its side and the main category it goes into.
-func typedItem(form url.Values) structure.NewItem {
-	typed := structure.NewItem{Name: form.Get("name")}
-	typed.Side, _ = structure.SideNamed(form.Get("side"))
-	typed.CategoryID, _ = uuid.Parse(form.Get("category"))
-	return typed
-}
 
 // keepStructure keeps what a category's or an item's form or action asks, through the rule the app's route runs, in one change, and answers as
 // drawItems says. Refused, the popup's form says why in the app's words, or Items above its lines for an action of a row's ⋮. A new category is POST
@@ -318,27 +250,6 @@ func (s site) drawItems(w http.ResponseWriter, r *http.Request, p page, refusal 
 	default:
 		draw(w, r, http.StatusOK, itemsList(p, shown, refusal))
 	}
-}
-
-// refusedForm is a refused popup's form as typed, saying why.
-func refusedForm(p page, r *http.Request, shown structureShown, category structure.LineView, item structure.ItemView, line structure.LineView, answer said) templ.Component {
-	action, typed := r.PathValue("action"), typedItem(r.PostForm)
-	switch {
-	case action == "delete" && r.PathValue("kind") == "category":
-		return categoryDeletion(p, category, answer)
-	case action == "delete":
-		return itemDeletion(p, item, answer)
-	case r.PathValue("kind") == "category":
-		category.Name = typed.Name
-		if side, named := structure.SideNamed(r.PostFormValue("side")); named {
-			category.Side = side
-		}
-		return categoryForm(p, category, answer)
-	case action == "add":
-		return newItemForm(p, shown, r.PostForm, answer)
-	}
-	item.Name = cmp.Or(typed.Name, item.Name)
-	return itemForm(p, shown, line, item, action, answer)
 }
 
 // reorderStructure keeps the order a drag or Alt+Up and Alt+Down left a side's lines in on Items (POST /structure/reorder), or a category's items
