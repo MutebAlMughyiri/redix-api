@@ -49,7 +49,7 @@ keeps the settings file on its standard input.
 | `REDIX_Stores__AppStore`, `REDIX_Stores__GooglePlay`, `REDIX_Stores__AppGallery` | REDIX's page in each store the web's sign-in names (redix-api #162): set on prod once the store lists REDIX, a link from the next start; empty, the store's name stands gray saying REDIX is not there yet. Anything but empty or an https:// address stops the server at start, naming the key | empty |
 | `REDIX_Grafana__User`, `REDIX_Grafana__Password` | Grafana's own username and password, which the monitoring is signed in with (redix-api #151 D4): production's alone, read by `setup.sh` into Grafana's first start; a password changed later is set in Grafana at the next run. On the PC, Windows user variables | none: `setup.sh` stops without them |
 | `REDIX_Monitoring__Url` | The Grafana the web's Shared settings › Monitoring opens in a tab of its own, for whoever holds SeeMonitoring (redix-api #151 D11); `setup.sh` sets production's name on port 3000 in every instance. Anything but empty or an https:// address stops the server at start, naming the key | `https://localhost:3000` |
-| `REDIX_Profiling__Address` | Where Go's profiler, net/http/pprof, answers: a port on the server itself, `127.0.0.1:6060`, anything else stopping the server; read from the variable alone, never kept in the database, so the profiler is on only while the variable is set (the owner, 27 Dec 2026) | empty: off |
+| `REDIX_Profiling__Address` | Where Go's profiler, net/http/pprof, answers: a port on the server itself, `127.0.0.1:6060`, anything else stopping the server at start, naming the key; kept in the database like every setting, so `settings import` switches the profiler on and off, from the instance's next start (the owner, 27 Dec 2026; redix-api #232 R52) | empty: off |
 | `REDIX_Clock__Movable` | `true` lets the tests run the server's clock ahead through `PUT /test/clock`, so the rules that wait, a token's 15 minutes or a session's 12 hours, are proved without waiting: only in Dev, read from the variable alone and never kept in the database; `ci/dev-server.sh clock` sets it for the API automation's clock group, which runs alone (redix-api #232 R6) |
 | `REDIX_Metrics__Address` | Where the metrics page answers, which VictoriaMetrics reads for Grafana's boxes Inside REDIX: a port on the server itself, anything else stopping the server at start, naming the key; `setup.sh` sets prod's `127.0.0.1:9470`, qa's `9471` and dev's `9472` as each is deployed (redix-api #151, the owner, 28 Dec 2026) | empty: off |
 | `REDIX_Google__ClientId`, `REDIX_Google__ClientSecret` | The Google client that signs people in with their Google account, the app and the web alike (#188 R7); with both set, `GET /config` answers `googleSignIn` 1 and the sign-in screens show the button | empty: no Google sign-in |
@@ -184,23 +184,24 @@ keeps for production's name, handed over by systemd; Grafana restarts every week
 
 ### Profiling (the owner, 27 Dec 2026)
 
-Every instance holds Go's profiler, off. It answers only while `REDIX_Profiling__Address` is set in the instance's `/etc/redix/<instance>.env`,
-in plain HTTP on the server's loopback, which the firewall never opens: prod 127.0.0.1:6060, qa 127.0.0.1:6062, dev 127.0.0.1:6061. Turn it
-on, profile through a tunnel, and turn it off again:
+Every instance holds Go's profiler, off. It answers only while the setting `Profiling__Address`, which the instance's database keeps, names
+a port, in plain HTTP on the server's loopback, which the firewall never opens: prod 127.0.0.1:6060, qa 127.0.0.1:6062, dev 127.0.0.1:6061
+(redix-api #232 R52). Turn it on with `settings import`, run as the instance's own user with its environment, as `setup.sh` does, profile
+through a tunnel, and turn it off again with an empty value; each takes effect at the restart:
 
-    ssh -i ~/.ssh/redix root@<ip> "echo REDIX_Profiling__Address=127.0.0.1:6062 >> /etc/redix/qa.env && systemctl restart redix@qa"
+    ssh -i ~/.ssh/redix root@<ip> "echo REDIX_Profiling__Address=127.0.0.1:6062 | sudo -u redix env \$(cat /etc/redix/qa.env) /usr/local/lib/redix/qa/redix-server settings import && systemctl restart redix@qa"
     ssh -i ~/.ssh/redix -N -L 6062:127.0.0.1:6062 root@<ip>
     go tool pprof -http=:8080 http://127.0.0.1:6062/debug/pprof/heap
     go tool pprof -http=:8080 "http://127.0.0.1:6062/debug/pprof/profile?seconds=30"
-    ssh -i ~/.ssh/redix root@<ip> "sed -i '/^REDIX_Profiling__Address=/d' /etc/redix/qa.env && systemctl restart redix@qa"
+    ssh -i ~/.ssh/redix root@<ip> "echo REDIX_Profiling__Address= | sudo -u redix env \$(cat /etc/redix/qa.env) /usr/local/lib/redix/qa/redix-server settings import && systemctl restart redix@qa"
 
 `heap` is what the API holds now, `allocs` everything it allocated since it started, `profile` the processor over the seconds asked,
 `block` every wait of 10 µs or more since it started, `goroutine` every goroutine and `trace` a trace to read with `go tool trace`. The time
 a request spends on the database is three parts, each in its own profile: waiting for a connection, the write pool's one or one of the read
 pool's four, is `block` under `database/sql.(*DB).conn`; SQLite at work, pure Go, is `profile` under `modernc.org/sqlite`; the disk is
 `trace`'s syscall blocking. A profile costs the server only while it is taken, and
-`setup.sh` writes the file again at every run, so a deploy turns the profiler off. On the PC, dev's own variable turns it on:
-`REDIX_Dev_Profiling__Address=127.0.0.1:6061`.
+a deploy leaves the setting as it was. On the PC, dev's own variable turns it on, `REDIX_Dev_Profiling__Address=127.0.0.1:6061`, and is kept
+in dev's database as every variable is.
 
 ### Copying an instance by hand
 

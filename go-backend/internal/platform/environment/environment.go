@@ -86,7 +86,8 @@ type Settings struct {
 	// setup.sh sets production's name on port 3000 in every instance, the three sharing one Grafana (Monitoring__Url, redix-api #151 D11).
 	MonitoringURL string
 	// ProfilingAddress is where Go's profiler answers, a port on the server itself such as 127.0.0.1:6060, reached by an ssh tunnel and never through
-	// the firewall; "" while it is off, as every instance starts (Profiling__Address, the owner 27 Dec 2026).
+	// the firewall; "" while it is off, as every instance starts (Profiling__Address, the owner 27 Dec 2026). It is a setting the database keeps,
+	// switched on and off with settings import and read at the start (redix-api #232 R52).
 	ProfilingAddress string
 	// MetricsAddress is where the metrics page answers, a port on the server itself such as 127.0.0.1:9470, which VictoriaMetrics reads every 30
 	// seconds and the firewall never opens; "" while it is off, as on the PC; setup.sh sets each instance's (Metrics__Address, redix-api #151,
@@ -108,8 +109,8 @@ type Stores struct {
 	AppStore, GooglePlay, AppGallery string
 }
 
-// neverKept are the settings no database keeps: where it is, and the profiler's address and the tests' clock, each on only while its variable is set.
-var neverKept = []string{"Database__Path", "Profiling__Address", "Clock__Movable"}
+// neverKept are the settings no database keeps: where it is, and the tests' clock, on only while its variable is set.
+var neverKept = []string{"Database__Path", "Clock__Movable"}
 
 // named is what each environment's settings name that is not a secret: where Dev and QA listen, each keeping its own database file,
 // Redix{Environment}.db (DatabasePathOf); Prod is the published server, answering HTTPS on its domain itself
@@ -150,7 +151,7 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 	if err != nil {
 		return Settings{}, err
 	}
-	profilingAddress, err := loopbackAddressOf(getter(lookup, environment, nil, given), "Profiling__Address", "127.0.0.1:6060")
+	profilingAddress, err := loopbackAddressOf(get, "Profiling__Address", "127.0.0.1:6060")
 	if err != nil {
 		return Settings{}, err
 	}
