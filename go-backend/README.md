@@ -59,9 +59,8 @@ keeps the settings file on its standard input.
 
 ## Working on it
 
-The API writes its JSON with `encoding/json/v2`, an experiment in Go 1.27 (redix-api #125), so every build needs `GOEXPERIMENT=jsonv2`.
-The Makefile and CI set it; on a PC, once, `go env -w GOEXPERIMENT=jsonv2`, so plain `go` commands and GoLand see it too. Without it
-`internal/platform/encode` does not compile. Redix-api #155 takes the flag away once Go publishes the package.
+The Go release is the one go.mod's `go` line names (redix-api #155 R4): CI's setup-go reads that line, and on a PC the `go` command fetches that
+release from Go's module proxy when the one installed is older (`GOTOOLCHAIN=auto`, its default), so moving to a new release is that line alone.
 
 | Command | Does |
 | --- | --- |
@@ -122,7 +121,7 @@ Before the first run:
 
 Every run, the first or a new version, from go-backend in Git Bash (`make build` is the first line, where make is installed):
 
-    GOEXPERIMENT=jsonv2 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o bin/redix-server ./cmd/server
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o bin/redix-server ./cmd/server
     scp -i ~/.ssh/redix -r deploy bin/redix-server <prod.env> <qa.env> <dev.env> root@<ip>:/opt/redix-setup/
     ssh -i ~/.ssh/redix root@<ip> bash /opt/redix-setup/deploy/setup.sh [<instance>...]
 

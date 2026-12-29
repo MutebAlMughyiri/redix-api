@@ -17,7 +17,7 @@ bash "$(dirname "$0")/stop-server.sh"
 rm -f "$RUNNER_TEMP"/RedixDev.db*
 typst="$RUNNER_TEMP/typst-x86_64-unknown-linux-musl/typst"
 [ -x "$typst" ] || curl -sSfL https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz | tar -xJ -C "$RUNNER_TEMP"
-[ -x "$server" ] || (cd "$backend" && GOEXPERIMENT=jsonv2 go build ${GOCOVERDIR:+-cover} -o "$server" ./cmd/server)
+[ -x "$server" ] || (cd "$backend" && go build ${GOCOVERDIR:+-cover} -o "$server" ./cmd/server)
 # The built server, which the API suite's start cases run on a database of their own with a wrong setting (findings row 571).
 export REDIX_SERVER_PROGRAM="$server"
 export REDIX_ATTACHMENTS_FOLDER="$RUNNER_TEMP/attachments"

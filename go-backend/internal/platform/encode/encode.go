@@ -3,7 +3,7 @@
 
 // Package encode writes JSON the one way the API does: encoding/json's rules, but a nil list written [] and a nil map {}, so an empty list
 // needs no []T{} for the app to read it as empty rather than null, which it refuses (redix-api #125, the owner 20 Nov 2026). It is
-// encoding/json/v2, an experiment in Go 1.27, so every build sets GOEXPERIMENT=jsonv2 (redix-api #155 takes the flag away once Go publishes it).
+// encoding/json/v2, which Go builds by default since Go 1.27 (redix-api #155).
 package encode
 
 import (
