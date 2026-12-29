@@ -173,16 +173,9 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	if accountID != uuid.Nil && !slices.ContainsFunc(accounts, func(account store.AccountsOfRow) bool { return account.ID == accountID }) {
 		return nil, changes.Refuse(http.StatusBadRequest, "unknownAccount")
 	}
-	known, err := namesOf(c)
-	deleted, deletedErr := c.Q.DeletedAccountsOf(c.Ctx, c.ProjectID)
-	transfers, transfersErr := c.Q.TransfersOf(c.Ctx, c.ProjectID)
-	balances, balancesErr := c.Q.ReconciliationBalancesOf(c.Ctx, c.ProjectID)
-	if err := errors.Join(err, deletedErr, transfersErr, balancesErr); err != nil {
+	known, records, err := accountRecordsOf(c)
+	if err != nil {
 		return nil, err
-	}
-	names := known.accounts
-	for _, row := range deleted {
-		names[row.RecordID] = valuesIn(row.Before).text("Name")
 	}
 	entryOf := map[uuid.UUID]store.Entry{}
 	seenOf := func(about []store.Entry) error {
@@ -190,16 +183,6 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 			entryOf[entry.ID] = entry
 		}
 		return nil
-	}
-	transferOf := map[uuid.UUID]store.Transfer{}
-	for _, transfer := range transfers {
-		transferOf[transfer.ID] = transfer
-	}
-	checked := map[uuid.UUID]fixed.Number{}
-	checks := map[uuid.UUID][]uuid.UUID{}
-	for _, balance := range balances {
-		checked[balance.ReconciliationID] = checked[balance.ReconciliationID] + balance.ActualBalance
-		checks[balance.ReconciliationID] = append(checks[balance.ReconciliationID], balance.AccountID)
 	}
 	keep := func(row store.History) bool {
 		_, isSeen := entryOf[row.RecordID]
@@ -210,41 +193,80 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 		if accountID == uuid.Nil {
 			return true
 		}
-		transfer, isTransfer := transferOf[row.RecordID]
+		transfer, isTransfer := records.transfers[row.RecordID]
 		entry, isEntry := entryOf[row.RecordID]
 		return row.RecordID == accountID || (isTransfer && (transfer.FromAccountID == accountID || transfer.ToAccountID == accountID)) ||
-			(isEntry && known.accountOf[entry.ID] == accountID) || slices.Contains(checks[row.RecordID], accountID)
+			(isEntry && known.accountOf[entry.ID] == accountID) || slices.Contains(records.checks[row.RecordID], accountID)
 	}
 	return page(pageSize, query, projectLines(c), eachAbout(c, known, seenOf, keep, func(row store.History) AccountLine {
-		line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], EntryKind: ledger.Purchase}
-		switch row.TableName {
-		case "Accounts":
-			kinds := map[string]string{"Create": "accountCreated", "Disable": "accountDisabled", "Enable": "accountEnabled", "Delete": "accountDeleted"}
-			kind, found := kinds[row.Action]
-			if !found {
-				kind = "accountChanged"
-			}
-			line.Kind, line.Account = one(accountKinds, kind), names[row.RecordID]
-			if row.Action == "Update" {
-				line.NameWas = valuesIn(row.Before).text("Name")
-			}
-		case "AccountCustodians":
-			line.Kind, line.Account, line.Custodian = one(accountKinds, "custodianChanged"), names[row.RecordID], known.authors[valuesIn(row.After).id("UserId")]
-		case "Transfers":
-			transfer := transferOf[row.RecordID]
-			line.Kind, line.Account, line.OtherAccount, line.Amount = one(accountKinds, "transfer"), names[transfer.FromAccountID], names[transfer.ToAccountID], transfer.Amount
-		case "Reconciliations":
-			line.Kind, line.Amount = one(accountKinds, "check"), checked[row.RecordID]
-		default:
-			entry := entryOf[row.RecordID]
-			line.Kind = one(accountKinds, "entryIn")
-			if entry.Kind.Signed(entry.Amount) < 0 {
-				line.Kind = one(accountKinds, "entryOut")
-			}
-			line.Account, line.Amount, line.EntryKind = names[known.accountOf[entry.ID]], max(entry.Amount, -entry.Amount), entry.Kind
-		}
-		return line
+		return records.lineOf(row, known, entryOf)
 	}))
+}
+
+// accountRecords are what the account history reads of the project's accounts beside its History lines (redix-api #168): each account's name,
+// a deleted one's as it was, each transfer, and each count's actual balances added up with the accounts it counted.
+type accountRecords struct {
+	names     map[uuid.UUID]string
+	transfers map[uuid.UUID]store.Transfer
+	checked   map[uuid.UUID]fixed.Number
+	checks    map[uuid.UUID][]uuid.UUID
+}
+
+// accountRecordsOf is the project's names (namesOf) and its accountRecords, for c's project; the error is the database's.
+func accountRecordsOf(c changes.Change) (facts, accountRecords, error) {
+	known, err := namesOf(c)
+	deleted, deletedErr := c.Q.DeletedAccountsOf(c.Ctx, c.ProjectID)
+	transfers, transfersErr := c.Q.TransfersOf(c.Ctx, c.ProjectID)
+	balances, balancesErr := c.Q.ReconciliationBalancesOf(c.Ctx, c.ProjectID)
+	if err := errors.Join(err, deletedErr, transfersErr, balancesErr); err != nil {
+		return known, accountRecords{}, err
+	}
+	records := accountRecords{names: known.accounts, transfers: map[uuid.UUID]store.Transfer{}, checked: map[uuid.UUID]fixed.Number{},
+		checks: map[uuid.UUID][]uuid.UUID{}}
+	for _, row := range deleted {
+		records.names[row.RecordID] = valuesIn(row.Before).text("Name")
+	}
+	for _, transfer := range transfers {
+		records.transfers[transfer.ID] = transfer
+	}
+	for _, balance := range balances {
+		records.checked[balance.ReconciliationID] = records.checked[balance.ReconciliationID] + balance.ActualBalance
+		records.checks[balance.ReconciliationID] = append(records.checks[balance.ReconciliationID], balance.AccountID)
+	}
+	return known, records, nil
+}
+
+// lineOf is the account history's line of row, with what records and known say of its account, its custodian, its transfer, its count or the
+// entry it approved, among entryOf.
+func (records accountRecords) lineOf(row store.History, known facts, entryOf map[uuid.UUID]store.Entry) AccountLine {
+	line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], EntryKind: ledger.Purchase}
+	switch row.TableName {
+	case "Accounts":
+		kinds := map[string]string{"Create": "accountCreated", "Disable": "accountDisabled", "Enable": "accountEnabled", "Delete": "accountDeleted"}
+		kind, found := kinds[row.Action]
+		if !found {
+			kind = "accountChanged"
+		}
+		line.Kind, line.Account = one(accountKinds, kind), records.names[row.RecordID]
+		if row.Action == "Update" {
+			line.NameWas = valuesIn(row.Before).text("Name")
+		}
+	case "AccountCustodians":
+		line.Kind, line.Account, line.Custodian = one(accountKinds, "custodianChanged"), records.names[row.RecordID], known.authors[valuesIn(row.After).id("UserId")]
+	case "Transfers":
+		transfer := records.transfers[row.RecordID]
+		line.Kind, line.Account, line.OtherAccount, line.Amount = one(accountKinds, "transfer"), records.names[transfer.FromAccountID], records.names[transfer.ToAccountID], transfer.Amount
+	case "Reconciliations":
+		line.Kind, line.Amount = one(accountKinds, "check"), records.checked[row.RecordID]
+	default:
+		entry := entryOf[row.RecordID]
+		line.Kind = one(accountKinds, "entryIn")
+		if entry.Kind.Signed(entry.Amount) < 0 {
+			line.Kind = one(accountKinds, "entryOut")
+		}
+		line.Account, line.Amount, line.EntryKind = records.names[known.accountOf[entry.ID]], max(entry.Amount, -entry.Amount), entry.Kind
+	}
+	return line
 }
 
 // What a line of the approval history says was decided.

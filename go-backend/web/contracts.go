@@ -276,24 +276,11 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request, p page) {
 			return
 		}
 	}
-	typed, terms, refusal := contractTypedIn(r.PostForm, contract), contracts.Terms{}, ""
 	asked := action == "" || action == "edit"
-	if typed.documents, err = s.carriedDocuments(r, p); err != nil {
+	typed, terms, refusal, err := s.typedContract(r, p, contract, asked)
+	if err != nil {
 		failed(w)
 		return
-	}
-	if asked {
-		terms, refusal = typed.terms()
-	}
-	if asked && refusal == "" && !p.finished() {
-		if typed.documents, refusal, err = s.keepContractDocuments(r, p, typed.documents); err != nil {
-			failed(w)
-			return
-		}
-		terms, _ = typed.terms()
-	}
-	if p.finished() {
-		refusal = "projects.projectFinished"
 	}
 	if refusal == "" {
 		contractID := contract.ID
@@ -321,6 +308,30 @@ func (s site) keepContract(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	contract, _ = shown.contractOf(contract.ID)
 	draw(w, r, http.StatusOK, contractPanel(p, contract, refusal), contentBeside(p, "contracts", contractsList(p, shown)))
+}
+
+// typedContract is what keepContract's form asks of contract, asked when it posts New contract or Edit: what was typed with the documents it
+// carries and those it keeps, the terms it asks, and why it is refused before any change - a figure that is no number, a file refused, a
+// finished project (AC-04.1); the error is the database's.
+func (s site) typedContract(r *http.Request, p page, contract contracts.View, asked bool) (contractTyped, contracts.Terms, string, error) {
+	typed, terms, refusal := contractTypedIn(r.PostForm, contract), contracts.Terms{}, ""
+	var err error
+	if typed.documents, err = s.carriedDocuments(r, p); err != nil {
+		return typed, terms, "", err
+	}
+	if asked {
+		terms, refusal = typed.terms()
+	}
+	if asked && refusal == "" && !p.finished() {
+		if typed.documents, refusal, err = s.keepContractDocuments(r, p, typed.documents); err != nil {
+			return typed, terms, "", err
+		}
+		terms, _ = typed.terms()
+	}
+	if p.finished() {
+		refusal = "projects.projectFinished"
+	}
+	return typed, terms, refusal, nil
 }
 
 // carriedDocuments are the documents a refused contract form carries, kept already and still to be added, as the app's dialog holds those it

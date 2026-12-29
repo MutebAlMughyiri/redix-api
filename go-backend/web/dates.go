@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
 // dateText is a day as the web writes it for a person to read, as the app's formatDate does: 23.11.2026 (NFR-04, findings row 338). A date
@@ -29,4 +30,18 @@ func typedDateText(typed string) string {
 		return typed
 	}
 	return dateText(day)
+}
+
+// today is the day it is in the project's time zone, Add entry's first date (BR-12).
+func (s site) today(p page) string {
+	return zones.Today(p.project.TimeZone, s.Clock.Now()).Format(time.DateOnly)
+}
+
+// datable is the first and the last day an entry or a transfer may be dated, the project's start and its today (BR-12, zones.MayDate), which
+// their date fields hold the browser to (redix-api #107).
+type datable struct{ first, last string }
+
+// datableOf is the days an entry or a transfer of p's project may be dated.
+func (s site) datableOf(p page) datable {
+	return datable{first: p.project.StartDate.Format(time.DateOnly), last: s.today(p)}
 }

@@ -22,10 +22,12 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/settings.go`, `web/settings.templ` | Settings: who is signed in, the projects, the language, the appearance, My name and mobile, My email, My history, the legal pages, Sign out, the version |
 | `web/assets/redix.css` | The one stylesheet: the color tokens, light and dark, and every part's look |
 | `web/assets/htmx.min.js` | htmx 2.0.11, the one script |
-| `web/page.go` | One drawing of the shell; the side menu's items, which of them a built feature opens, and which hand a file over |
+| `web/page.go` | One drawing of the shell: the page a request draws, its words, its language and its direction |
+| `web/tabs.go` | The side menu's items and the tabs pages open, which of them a built feature opens (`contents`), what each needs, and the open tabs' titles |
+| `web/scripts.go` | The shell's scripts, constants of our own: its keys, a dragged line, a list's selection and keys, the failure line, a code's countdown, a folded group |
 | `web/web.go` | The web's routes, every page and action one line, and the site every handler hangs on |
 | `web/format.go` | How a figure or a line is written for a person to read - an amount, a share, parts joined by a middle dot (`parts`), a caption and its value (`labelled`), a caption and how many it counts (`counted`), as the app's `lib/format/parts_line.dart` writes them - beside `web/dates.go`'s days and times (findings rows 390 and 651) |
-| `web/search.go`, `web/search.templ` | A tab's search: folded until asked for, the keys that are no filter, and `searchHolds`, whether a list's search keeps a row |
+| `web/search.go`, `web/search.templ` | A tab's search: folded until asked for, the keys that are no filter, and `searchHolds` and `searchGroup`, whether a list's search keeps a row and a group |
 | `web/session.go` | The session's cookies, and the sign-in and sign-out pages |
 | `web/project.go` | The project the person works in: chosen from the top bar, else the default, kept in a cookie; each tab names its own on every request it makes (`X-Redix-Project`, and `?project=` on a file's link), so it works in that project whichever another tab chose since (findings row 681) |
 | `web/home.go`, `web/home.templ` | The home: the summary, my custody, the newest entries; the project list while choosing |
@@ -38,6 +40,7 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/setup.go`, `web/setup.templ` | What the three setup pages share (redix-api #196 R1 to R6): the gate of their changes, and the one popup every add and edit opens in - its title, its ✕, its name's field, its refusal, Save and Cancel, a deletion asked first; Escape closes it before the details panel |
 | `web/columns.go`, `web/columns.templ` | Columns: the project's columns in their one order, a column in the details panel, New column and Edit in the popup with a list column's choices, Remove asked first naming what it takes (redix-api #196 R2, D3, D4, G2, G3, G4) |
 | `web/structure.go`, `web/structure.templ` | Items, the structure's one page (the owner, 7 Dec 2026): each side's main categories as head rows with their items, then the items standing alone, each item's tables as chips; search; New main category and New item side by side; each row's ⋮ at its end; New main category, New item, Rename, Change side, Main category and a category's deletion in the popup; a row, an item or a chip moved by dragging or Alt+Up and Alt+Down, a chip dropped on another item's tables moving its table there (redix-api #196 R1, R4, G12, #200 R5) |
+| `web/structure_popup.go` | Items' popup: New main category, New item, Rename, Change side, Main category and a deletion asked first, each form drawn again as typed when refused |
 | `web/requests.go`, `web/requests.templ` | My permissions, read only and searched, with the latest request and Withdraw; Ask for permissions and its Send dialog; Permission requests, with Approve and Reject's sheet |
 | `web/users.go`, `web/users.templ` | Users: everyone in the project and the search, a person in the details panel, Edit, Disable and Enable; New user and a person's Permissions, drawing the permission and table ticks from one owner |
 | `web/reports.go`, `web/reports.templ` | Reports: the periodic reports and Issue; each side's item reports; an item's or a contract's report |
@@ -62,6 +65,8 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/accounts.go`, `web/accounts.templ` | Accounts: the last count's card, the accounts by type, an account in the details panel |
 | `web/approvals.go`, `web/approvals.templ` | Approvals: what waits, its filters and search, Approve selected |
 | `web/addentry.go`, `web/addentry.templ` | Add entry: the form the app's screen asks, drawn again as it changes, recorded through `entries.Record` |
+| `web/entryform.go` | Add entry's form: what it offers and what was typed (`entryForm`), read from the rules the app's routes answer with (`entryFormOf`), and the request it sends |
+| `web/quickadd.go` | Quick add supplier in Add entry: the name or VAT number it starts from, and the supplier it adds and picks (UC-019) |
 | `web/shell.go` | The page, the tabs, the View menu's choices, the language |
 | `web/view.go` | The shell's choices, kept in a cookie |
 | `web/assets.go` | The embedded files, gzipped once, served under their hash and kept a year |
@@ -80,7 +85,7 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | Side menu's More | The items used every day - Expenses and Revenue among them, out of Reports (findings row 316) - then More - its arrow alone, in the middle, its word for a screen reader only (findings row 311) - folded until clicked, over Permission requests, Join requests, Items, Columns, Payment methods, More info - which holds Export tables, Import a file, Archive and Retrieve (the owner, 8 Dec 2026) -, My permissions, Documents and VAT refund (redix-app #113); open with the page when the tab in front is one of them (findings row 307). Shared settings is My account's, not the side menu's |
 | Keys | Alt+1 folds the side menu, Alt+W closes the tab in front (its close button's tip names it), Esc hides the details panel; each by the key's place, so an Arabic keyboard counts, all in the shell's one key handler (findings row 308) |
 | Money | A headline figure in riyals - the home's surplus, a custody's balance, a report's total - carries the Saudi Riyal sign, U+20C1, the device's font drawing it, the word ر.س its label for a screen reader (`riyal`, findings row 318); an amount in a list or a table stays a bare number, as the app writes ر.س on the same figures alone (the owner, 24 Nov 2026, findings row 392) |
-| Dates | A day reads 23.11.2026 and a moment 23.11.2026 14:05, in the project's time zone, as the app writes them (NFR-04): `dateText`, `dayText` and `momentText` in `web/dates.go` are the only places a date is written for a person to read; a date field's value stays 2026-11-23 (findings row 338) |
+| Dates | A day reads 23.11.2026 and a moment 23.11.2026 14:05, in the project's time zone, as the app writes them (NFR-04): `dateText`, `dayText` and `momentText` in `web/dates.go` are the only places a date is written for a person to read, beside the days an entry may be dated (`datable`); a date field's value stays 2026-11-23 (findings row 338) |
 | Arrows | One arrow, the side menu's »: its size and color everywhere, turned to point down or up for More and My account, kept left to right so the page's direction never mirrors it (findings row 314) |
 | Search | Every page with a search or filters - 17 of them - opens with them folded; its «بحث», with the web's arrow, among the head's buttons, opens them (`?search=on`), the field taking the cursor, and `/` clicks it from anywhere but a field being typed in; each redraw carries `search=on`, so typing never folds it; closing clears the filters; a page opened with a filter shows its search (`web.searchOpen`, `web.searchToggle`, the owner, 23 Nov 2026, #180). Ids: `<page>.searchToggle` with `.arrow`, `<page>.searchOn` |
 | Filters | A list's filters sit behind one «تصفية» button (`filterPanel`, `web/filters.templ`), which says how many narrow the list and stands out while any does; its panel holds them one under the other (`filterGroup`), each opening its choices and saying what is chosen - one or two by their words, more by how many -, a list of several with All and None at its foot, then what the page adds, as Entries' «قيودي» and entry number. Everything chosen applies when the panel closes (`filtersTrigger`); «مسح التصفية» shows beside it while anything narrows the list (redix-api #183, approved 23 Nov 2026, one button since the owner's 24 Nov). Entries' panel ends with the count «عدد القيود: 12 من 48» (`entriesCount`), asked on its own request once the list is drawn so the list never waits for it (findings row 337); a request inside the filters form names its own `hx-target`, since htmx hands the form's down to it |
@@ -95,7 +100,7 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 
 ## How a feature joins it
 
-A feature never draws a frame of its own. It adds its tab's content to `contents` in `web/page.go`, keyed by its side-menu item's name, and the item stops standing gray. Every element it draws gets an id by the rule below. Its rules stay in the backend's owner; where one sits inside a JSON handler, the feature moves it into a function both doors call (#80 D7).
+A feature never draws a frame of its own. It adds its tab's content to `contents` in `web/tabs.go`, keyed by its side-menu item's name, and the item stops standing gray. Every element it draws gets an id by the rule below. Its rules stay in the backend's owner; where one sits inside a JSON handler, the feature moves it into a function both doors call (#80 D7).
 
 ## Every element's id
 
