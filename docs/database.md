@@ -1248,7 +1248,7 @@ What each person was told about an entry or a project (UC-036).
 | id | TEXT (UUID) | not null | PK |  |
 | user_id | TEXT (UUID) | not null | FK | `users.id` |
 | project_id | TEXT (UUID) | not null | FK | `projects.id` |
-| kind | INTEGER | not null | FK | `lk_notification_kind.id`, 0 to 12 |
+| kind | INTEGER | not null | FK | `lk_notification_kind.id`, 0 to 15 |
 | at | TEXT (a UTC moment) | not null |  |  |
 | is_read | INTEGER (0 or 1) | not null |  |  |
 
