@@ -31,7 +31,7 @@ import (
 )
 
 // Version is the web's version, SemVer, raised by hand with each release as pubspec raises the app's (#161 S12).
-const Version = "1.9.0"
+const Version = "1.10.4"
 
 // build is the web's build beside its version, " (b6ef37d)": the commit this program was built from, which Go stamps into every build made in
 // the repository, so a tester tells one deploy from the next with no step to forget (the owner, 21 Nov 2026: "add web build number to the login

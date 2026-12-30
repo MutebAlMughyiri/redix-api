@@ -2344,6 +2344,63 @@ func (q *Queries) EntriesTicking(ctx context.Context, columnID uuid.UUID) ([]Ent
 	return items, nil
 }
 
+const entriesToCount = `-- name: EntriesToCount :many
+SELECT entries.number, entries.kind, entries.status, entries.entry_date, entries.amount, entries.created_by_user_id, entry_tables.table_id,
+    COALESCE(entry_suppliers.supplier_id, '') AS supplier_id
+FROM entries JOIN entry_tables ON entry_tables.entry_id = entries.id LEFT JOIN entry_suppliers ON entry_suppliers.entry_id = entries.id
+WHERE entries.project_id = ?1 AND entries.status <> ?2
+`
+
+type EntriesToCountParams struct {
+	ProjectID uuid.UUID
+	Removed   ledger.Status
+}
+
+type EntriesToCountRow struct {
+	Number          int64
+	Kind            ledger.Kind
+	Status          ledger.Status
+	EntryDate       moment.Date
+	Amount          fixed.Number
+	CreatedByUserID uuid.UUID
+	TableID         uuid.UUID
+	SupplierID      uuid.UUID
+}
+
+// What decides who sees each of a project's entries but those removed, and whether a search keeps it: what the count under the filters reads,
+// in one statement and nothing more of each (findings row 337).
+func (q *Queries) EntriesToCount(ctx context.Context, arg EntriesToCountParams) ([]EntriesToCountRow, error) {
+	rows, err := q.query(ctx, q.entriesToCountStmt, entriesToCount, arg.ProjectID, arg.Removed)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EntriesToCountRow
+	for rows.Next() {
+		var i EntriesToCountRow
+		if err := rows.Scan(
+			&i.Number,
+			&i.Kind,
+			&i.Status,
+			&i.EntryDate,
+			&i.Amount,
+			&i.CreatedByUserID,
+			&i.TableID,
+			&i.SupplierID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const entryAccountsOf = `-- name: EntryAccountsOf :many
 SELECT entry_accounts.entry_id, entry_accounts.account_id FROM json_each(?1) AS named CROSS JOIN entry_accounts ON entry_accounts.entry_id = named.value
 `
@@ -5714,20 +5771,22 @@ func (q *Queries) SetUnitName(ctx context.Context, arg SetUnitNameParams) error 
 
 const settleNotices = `-- name: SettleNotices :exec
 UPDATE notifications SET is_read = 1
-WHERE kind = ?1 AND is_read = 0 AND (project_id = ?2
-    OR id IN (SELECT notification_id FROM notification_entries WHERE entry_id = ?2)
-    OR id IN (SELECT notification_id FROM notification_requests WHERE request_id = ?2))
+WHERE notifications.id IN (SELECT notification_id FROM notification_entries WHERE entry_id = ?1
+    UNION ALL SELECT notification_id FROM notification_requests WHERE request_id = ?1
+    UNION ALL SELECT own.id FROM notifications AS own WHERE own.project_id = ?1)
+    AND +notifications.kind = ?2 AND notifications.is_read = 0
 `
 
 type SettleNoticesParams struct {
-	Kind  int64
 	About uuid.UUID
+	Kind  int64
 }
 
 // Reads every notice of a kind waiting on one thing, for everyone told of it, once it is decided or withdrawn: an entry, a request or a
-// project, by its id (UC-036, the owner, 28 Dec 2026).
+// project, by its id (UC-036, the owner, 28 Dec 2026). The notices are found through that id; the + keeps SQLite from reading every notice of the
+// kind, of every project, for each entry decided instead (redix-api #232: 10,000 entries imported among 5,600 notices, 12 s to 4 s).
 func (q *Queries) SettleNotices(ctx context.Context, arg SettleNoticesParams) error {
-	_, err := q.exec(ctx, q.settleNoticesStmt, settleNotices, arg.Kind, arg.About)
+	_, err := q.exec(ctx, q.settleNoticesStmt, settleNotices, arg.About, arg.Kind)
 	return err
 }
 

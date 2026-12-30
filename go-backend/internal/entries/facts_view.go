@@ -74,6 +74,14 @@ func (f facts) row(entry store.Entry, userID uuid.UUID) Row {
 		AccountShortBy: f.accountShortByOf(entry)}
 }
 
+// rowToCount is entry as a search reads it, and nothing a search does not ask: what the count under the filters keeps or leaves (findings row
+// 337).
+func (f facts) rowToCount(entry store.EntriesToCountRow, userID uuid.UUID) Row {
+	return Row{Number: entry.Number, Kind: entry.Kind, Status: entry.Status, EntryDate: entry.EntryDate, Amount: entry.Amount,
+		TableName: f.tableName(entry.TableID), SupplierName: f.suppliers[entry.SupplierID].Name, AuthorName: f.authors[entry.CreatedByUserID],
+		IsMine: entry.CreatedByUserID == userID}
+}
+
 // Pending is an entry in Finance's inbox, as the app's Approvals and the web's list it (redix-api #167).
 type Pending struct {
 	ID             uuid.UUID    `json:"id"`

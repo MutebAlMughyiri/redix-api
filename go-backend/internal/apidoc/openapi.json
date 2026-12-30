@@ -8597,7 +8597,7 @@
     },
     "/projects/{projectId}/entries/count": {
       "get": {
-        "description": "Counts the entries the caller sees, and how many of them a search keeps, with the search parameters the list takes.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry, SeeOthersEntries.",
+        "description": "Counts the entries the caller sees, and how many of them a search keeps, with the search parameters the list takes.\n\nAccess: needs the ReadProject permission; its rule also checks SeeOthersEntries.",
         "parameters": [
           {
             "in": "path",
