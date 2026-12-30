@@ -1,7 +1,8 @@
 // A report PDF (UC-054, FR-45, #140 D2): A4 portrait, right to left, in IBM Plex Sans Arabic, numbered at its foot. The API works out every
 // word and figure and writes them to data.json; this only lays them out, a page at a time, numbered from data.firstPage when the document is
-// a part of a longer one (redix-api #232 step 7). A table row is never split across two pages, and a part the API cut inside a table
-// (data.cut) attaches the page each of its rows landed on, so the API ends the part with the last page its rows fill (the owner, 30 Dec 2026).
+// a part of a longer one (redix-api #232 step 7). A table row is never split across two pages, and a part (data.part) attaches how many pages
+// it holds and the page each of its rows landed on, so the API numbers the next part on and ends a part cut inside a table with the last page
+// its rows fill (the owner, 30 Dec 2026).
 #let data = json("data.json")
 #set page(paper: "a4", margin: 1.2cm, footer: context align(center, counter(page).display()))
 #set text(font: "IBM Plex Sans Arabic", size: 9pt, lang: "ar")
@@ -37,6 +38,6 @@
     }
   }
 }
-#if data.at("cut", default: false) {
-  context pdf.attach("rows.json", bytes(json.encode(query(<row>).map(row => row.location().page()))))
+#if data.at("part", default: false) {
+  context pdf.attach("part.json", bytes(json.encode((pages: here().page(), rows: query(<row>).map(row => row.location().page())))))
 }

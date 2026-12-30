@@ -10,6 +10,7 @@ import (
 	jsonv1 "encoding/json"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"io"
 )
 
 // written is encoding/json's behavior with nil lists and maps written empty.
@@ -17,6 +18,10 @@ var written = json.JoinOptions(jsonv1.DefaultOptionsV1(), json.FormatNilSliceAsN
 
 // JSON is value as the API writes JSON: an answer, a History line's values, a list a query reads.
 func JSON(value any) ([]byte, error) { return json.Marshal(value, written) }
+
+// JSONTo writes value to out as JSON writes it, a piece at a time, so a large value is never held whole: a periodic report's PDF named by
+// the hash of what it shows (redix-api #232 R5).
+func JSONTo(out io.Writer, value any) error { return json.MarshalWrite(out, value, written) }
 
 // Indented is value as JSON a person may read too, one member a line indented by indent, as encoding/json's MarshalIndent laid it out: a
 // project's archive, the OpenAPI document.

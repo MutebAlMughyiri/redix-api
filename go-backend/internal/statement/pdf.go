@@ -36,12 +36,12 @@ var (
 )
 
 // Document is a report PDF as the template lays it out: its pages, each a title and its blocks, every word and figure already written, and the
-// number its first page is printed with, 1 when unset: a part of a long report goes on from the part before it, and a part cut inside a table
-// is told so, to attach the page each of its rows landed on (redix-api #232 step 7).
+// number its first page is printed with, 1 when unset: a part of a long report goes on from the part before it, and is told it is one, to
+// attach how many pages it holds and the page each of its rows landed on (redix-api #232 step 7, R4).
 type Document struct {
 	Pages     []Page `json:"pages"`
 	FirstPage int    `json:"firstPage,omitzero"`
-	Cut       bool   `json:"cut,omitzero"`
+	IsPart    bool   `json:"part,omitzero"`
 }
 
 // Page is one page: its title, in titleSize points and bold, then its blocks one under another.
@@ -95,10 +95,15 @@ func AmountLine(label string, amount fixed.Number, strong bool) Block {
 }
 
 // Typst makes PDFs with the typst binary at its path (#140 D2), from the fonts written once to their own folder, and keeps the periodic
-// reports' PDFs in kept (findings row 665).
+// reports' PDFs in kept (findings row 665); making holds a place for each PDF being made, so no more than atOnce are made together.
 type Typst struct {
 	path, fonts, kept string
+	making            chan struct{}
 }
+
+// atOnce is how many PDFs the server makes at the same time: one more waits in a queue and starts when one of them finishes, so typst's
+// memory and processor stay bounded on the server, whatever many ask (the owner, 30 Dec 2026, redix-api #232 R2).
+const atOnce = 3
 
 // NewTypst is the typst binary at path, the fonts the template lays reports out in written once to a folder of their own rather than for every
 // PDF, and the periodic reports' PDFs kept in kept (findings row 665).
@@ -107,7 +112,7 @@ func NewTypst(path, kept string) (Typst, error) {
 	if err == nil {
 		err = os.CopyFS(folder, fonts)
 	}
-	return Typst{path: path, fonts: filepath.Join(folder, "fonts"), kept: kept}, err
+	return Typst{path: path, fonts: filepath.Join(folder, "fonts"), kept: kept, making: make(chan struct{}, atOnce)}, err
 }
 
 // Pdf is the document as a PDF.
@@ -117,11 +122,11 @@ func (t Typst) Pdf(document Document) ([]byte, error) { return t.compile(documen
 // and later downloads read it rather than lay it out again (the owner, 27 Dec 2026, findings row 665). A word or a time zone changed since
 // shows something else, so that PDF is made anew rather than an old one answered.
 func (t Typst) KeptPdf(document Document) ([]byte, error) {
-	data, err := encode.JSON(document)
-	if err != nil {
+	shown := sha256.New()
+	if err := encode.JSONTo(shown, document); err != nil {
 		return nil, err
 	}
-	path := filepath.Join(t.kept, fmt.Sprintf("%x.pdf", sha256.Sum256(data)))
+	path := filepath.Join(t.kept, fmt.Sprintf("%x.pdf", shown.Sum(nil)))
 	if file, err := os.ReadFile(path); err == nil {
 		return file, nil
 	}
@@ -151,14 +156,18 @@ func keep(path string, file []byte) error {
 	return err
 }
 
-// partRows is how many of a document's table rows one typst run lays out at most. Typst's memory grows with the rows it lays out, about 110 MB
-// a thousand on the 2 GB server with long descriptions, so a periodic report of 10,000 entries took from 322 MB to over a gigabyte in one run:
-// a longer document is laid out a part at a time and its parts joined (the owner, 29 Dec 2026, redix-api #232 step 7).
-const partRows = 1000
+// partRows is how many of a document's table rows one typst run lays out at most. Typst's memory grows with the rows it lays out, so a
+// periodic report of 10,000 entries took over a gigabyte in one run: a longer document is laid out a part at a time and its parts joined (the
+// owner, 29 Dec 2026, redix-api #232 step 7). Of 100, 200, 300 and 1,000 rows, measured on the server for a report of 10,000 entries, 200
+// asked the least memory with one report still about 7 seconds: its largest typst run 55 MB against 101 at 1,000 (the owner, 30 Dec 2026, R1).
+const partRows = 200
 
 // compile lays the document out by the template, the fonts read from their folder: in one typst run when it fits a part, or else a part at a
-// time, each numbered on from the one before, and their pages joined into one PDF (redix-api #232 step 7).
+// time, each numbered on from the one before, and their pages joined into one PDF (redix-api #232 step 7). It waits its turn while atOnce
+// PDFs are being made (R2).
 func (t Typst) compile(document Document) ([]byte, error) {
+	t.making <- struct{}{}
+	defer func() { <-t.making }()
 	folder, err := os.MkdirTemp("", "redix-pdf-")
 	if err != nil {
 		return nil, err
@@ -184,25 +193,21 @@ func (t Typst) compile(document Document) ([]byte, error) {
 // the next part, so every row is shown once and no page but an item's last is left short (the owner, 30 Dec 2026, redix-api #232 step 7).
 func (t Typst) part(folder string, rest Document, first, number int) (joinedPart, Document, error) {
 	part, after, cut := rest.split(partRows)
-	part.FirstPage, part.Cut = first, cut
+	part.FirstPage, part.IsPart = first, true
 	file := fmt.Sprintf("part-%d.pdf", number)
 	pdf, err := t.run(folder, layout, part, file)
-	if err != nil {
-		return joinedPart{}, Document{}, err
+	var laid laidOut
+	if err == nil {
+		laid, err = laidOutOf(pdf)
 	}
-	if !cut {
-		pages, err := pagesOf(pdf)
-		return joinedPart{File: file, Pages: pages}, after, err
+	if err != nil || !cut {
+		return joinedPart{File: file, Pages: laid.Pages}, after, err
 	}
-	rowPages, err := rowPagesOf(pdf)
-	if err != nil {
-		return joinedPart{}, Document{}, err
+	if len(laid.Rows) != part.rows() {
+		return joinedPart{}, Document{}, fmt.Errorf("typst: a cut part's PDF names the page of %d of its %d rows", len(laid.Rows), part.rows())
 	}
-	if len(rowPages) != part.rows() {
-		return joinedPart{}, Document{}, fmt.Errorf("typst: a cut part's PDF names the page of %d of its %d rows", len(rowPages), part.rows())
-	}
-	last := rowPages[len(rowPages)-1]
-	kept := slices.Index(rowPages, last)
+	last := laid.Rows[len(laid.Rows)-1]
+	kept := slices.Index(laid.Rows, last)
 	if kept == 0 {
 		return joinedPart{}, Document{}, errors.New("typst: a cut part's rows all fit its one page")
 	}
@@ -210,7 +215,7 @@ func (t Typst) part(folder string, rest Document, first, number int) (joinedPart
 	return joinedPart{File: file, Pages: last - 1}, after, nil
 }
 
-// run lays data out by template into file in folder, and reads it back.
+// run lays data out by template into file in folder, on one thread (the owner, 30 Dec 2026, redix-api #232 R3), and reads it back.
 func (t Typst) run(folder string, template []byte, data any, file string) ([]byte, error) {
 	encoded, err := encode.JSON(data)
 	if err == nil {
@@ -223,7 +228,7 @@ func (t Typst) run(folder string, template []byte, data any, file string) ([]byt
 		return nil, err
 	}
 	var failure bytes.Buffer
-	compile := exec.Command(t.path, "compile", "--font-path", t.fonts, "--ignore-system-fonts", "--root", folder,
+	compile := exec.Command(t.path, "compile", "--jobs", "1", "--font-path", t.fonts, "--ignore-system-fonts", "--root", folder,
 		filepath.Join(folder, "report.typ"), filepath.Join(folder, file))
 	compile.Stderr = &failure
 	if err := compile.Run(); err != nil {
@@ -286,33 +291,28 @@ type joinedPart struct {
 	Pages int    `json:"pages"`
 }
 
-// pageCount is where the page tree typst writes first in every PDF says how many pages it holds: <</Type/Pages/Count 34/Kids[...
-var pageCount = regexp.MustCompile(`/Type/Pages/Count (\d+)`)
-
-// pagesOf is how many pages a PDF typst made holds.
-func pagesOf(pdf []byte) (int, error) {
-	found := pageCount.FindSubmatch(pdf)
-	if found == nil {
-		return 0, errors.New("typst: a part's PDF names no page count")
-	}
-	return strconv.Atoi(string(found[1]))
+// laidOut is what a part's template attaches to its PDF: how many pages the part holds, and the page each of its table rows landed on, in
+// order (R4).
+type laidOut struct {
+	Pages int   `json:"pages"`
+	Rows  []int `json:"rows"`
 }
 
 // attached is where typst writes the file a template attaches: its dictionary, then its stream, compressed by zlib.
 var attached = regexp.MustCompile(`/Type/EmbeddedFile/Filter/FlateDecode[^\n]*\nstream\r?\n`)
 
-// rowPagesOf is the page each table row of a cut part landed on, in order, as the template attached them to its PDF.
-func rowPagesOf(pdf []byte) ([]int, error) {
+// laidOutOf is what the template attached to a part's PDF.
+func laidOutOf(pdf []byte) (laidOut, error) {
 	found := attached.FindIndex(pdf)
 	if found == nil {
-		return nil, errors.New("typst: a cut part's PDF holds no rows.json")
+		return laidOut{}, errors.New("typst: a part's PDF holds no part.json")
 	}
 	stream, err := zlib.NewReader(bytes.NewReader(pdf[found[1]:]))
 	if err != nil {
-		return nil, err
+		return laidOut{}, err
 	}
-	var pages []int
-	return pages, json.NewDecoder(stream).Decode(&pages)
+	var laid laidOut
+	return laid, json.NewDecoder(stream).Decode(&laid)
 }
 
 // pdfNumberWidth is how wide a table's first column is on a PDF, in points: room for «رقم القيد» and an entry's number of five digits (AC-54.6).

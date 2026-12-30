@@ -208,6 +208,10 @@ a.primary, a.quiet-button, .primary:has(> .mark) { display: flex; align-items: c
 .home-head .end { margin-inline-start: auto; display: flex; gap: 8px; }
 .quiet-button { display: inline-flex; align-items: center; font: inherit; height: 30px; padding-inline: 12px; border: 1px solid var(--chrome-line); border-radius: 5px; background: transparent; color: var(--quiet); cursor: pointer; }
 .quiet-button:hover:not(:disabled) { background: var(--select); color: var(--text); }
+/* A report's file while the API makes it: the link stays busy, a ring turning before its word, until the file is there (redix-api #232). */
+.quiet-button[aria-busy="true"] { cursor: progress; }
+.quiet-button[aria-busy="true"]::before { content: ""; inline-size: 1em; block-size: 1em; margin-inline-end: 6px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: turning 800ms linear infinite; }
+@keyframes turning { to { transform: rotate(1turn); } }
 /* A control its caller may not use is drawn and gray, its reason in its title (redix-api #208 R1, D13). */
 .quiet-button:disabled, button.chip:disabled, .field input:disabled, .field textarea:disabled, .tick input:disabled + span { color: var(--faint); cursor: not-allowed; }
 .primary.small { height: 30px; padding-inline: 14px; } .primary:disabled { background: var(--chrome-line); color: var(--faint); cursor: not-allowed; }

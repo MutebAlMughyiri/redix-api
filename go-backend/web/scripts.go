@@ -60,12 +60,25 @@ const listKeys = selectRow + `const row = event.target.closest('tr[hx-get]'); if
 // listSelects marks the row a click shows as the selected one.
 const listSelects = selectRow + `const row = event.target.closest('tr[hx-get]'); if (row) select(row)`
 
-// sayFailure writes in the status bar's failure line why a request after signing in came back refused or failed, which htmx swaps nowhere
-// (htmxConfig) - the permission taken since the page was drawn, the thing gone, no connection or the server failing - and hides it again once one
-// succeeds (findings row 690). Before signing in there is no line: each form there says its own.
-const sayFailure = `const line = document.getElementById('web.failure'), status = event.detail.xhr.status; if (!line) return; ` +
-	`line.hidden = event.detail.successful; line.textContent = status === 0 ? line.dataset.noConnection : status === 403 ? line.dataset.forbidden : ` +
-	`status === 404 ? line.dataset.notFound : line.dataset.failed`
+// failureSaid defines said, which writes in the status bar's failure line why a request after signing in came back refused or failed - the
+// permission taken since the page was drawn, the thing gone, no connection (status 0) or the server failing - and hides it again once one
+// succeeds (findings row 690). Before signing in there is no line: each form there says its own. sayFailure and fileMade both start with it.
+const failureSaid = `window.said = window.said || ((status, succeeded) => { const line = document.getElementById('web.failure'); if (!line) return; ` +
+	`line.hidden = succeeded; line.textContent = status === 0 ? line.dataset.noConnection : status === 403 ? line.dataset.forbidden : ` +
+	`status === 404 ? line.dataset.notFound : line.dataset.failed }); `
+
+// sayFailure says in the failure line how a request htmx made came back, which htmx swaps nowhere (htmxConfig).
+const sayFailure = failureSaid + `said(event.detail.xhr.status, event.detail.successful)`
+
+// fileMade hands a report's file over once the API has made it: the link fetches the file itself and stays busy, its spinner turning, until
+// the file is there, as the app's spinner stays until its file arrives (the owner, 30 Dec 2026, redix-api #232); then the browser keeps it
+// under the name the API gave it. A refusal or a failure is said in the failure line, and a second click while busy does nothing.
+const fileMade = failureSaid + `event.preventDefault(); if (this.getAttribute('aria-busy') === 'true') return; this.setAttribute('aria-busy', 'true'); ` +
+	`fetch(this.href).then(answer => { if (!answer.ok) throw answer.status; ` +
+	`const named = /filename\*=UTF-8''([^;]+)/.exec(answer.headers.get('Content-Disposition') || ''); ` +
+	`return answer.blob().then(file => { const keep = document.createElement('a'); keep.href = URL.createObjectURL(file); ` +
+	`keep.download = named ? decodeURIComponent(named[1]) : ''; keep.click(); setTimeout(() => URL.revokeObjectURL(keep.href)); said(200, true) }) }) ` +
+	`.catch(status => said(typeof status === 'number' ? status : 0, false)).finally(() => this.removeAttribute('aria-busy'))`
 
 // sayNoConnection is what a sign-in form shows when its request never reached the server: its refusal line says the form's no-connection word
 // (findings row 386).

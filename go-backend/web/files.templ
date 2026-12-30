@@ -3,11 +3,11 @@
 
 package web
 
-// fileLink is a file handed over by its address, as a link; while reason says why p's caller may not take it, a button gray with that reason
-// (redix-api #208 R1). Every file a page offers to take asks it.
+// fileLink is a file handed over by its address, as a link that stays busy until the API has made it (fileMade, redix-api #232); while
+// reason says why p's caller may not take it, a button gray with that reason (redix-api #208 R1). Every file a page offers to take asks it.
 templ fileLink(id, address, word, reason string) {
 	if reason == "" {
-		<a id={ id } class="quiet-button" href={ templ.SafeURL(address) } download>{ word }</a>
+		<a id={ id } class="quiet-button" href={ templ.SafeURL(address) } download hx-on:click={ templ.JSUnsafeFuncCall(fileMade) }>{ word }</a>
 	} else {
 		<button id={ id } class="quiet-button" type="button" { gray(reason)... }>{ word }</button>
 	}
