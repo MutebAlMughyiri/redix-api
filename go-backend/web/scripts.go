@@ -80,6 +80,26 @@ const fileMade = failureSaid + `event.preventDefault(); if (this.getAttribute('a
 	`keep.download = named ? decodeURIComponent(named[1]) : ''; keep.click(); setTimeout(() => URL.revokeObjectURL(keep.href)); said(200, true) }) }) ` +
 	`.catch(status => said(typeof status === 'number' ? status : 0, false)).finally(() => this.removeAttribute('aria-busy'))`
 
+// gzipUploads is the page's one confirm handler (see document): it sends an upload by the one rule for gzip both ways, over 1 KB gzipped, of
+// 1 KB or less as it is, and holding a file compressed already - a PDF, a workbook, a Word or PowerPoint file, a ZIP, a picture - as it is
+// whatever its size (the owner, 30 Dec 2026, redix-api #232). The browser's own CompressionStream gzips it while htmx waits, then htmx sends it
+// and handles its answer as every request's, the gzip extension the page names defined for that one request alone. A body the browser could
+// not gzip goes as it is, the failure logged.
+const gzipUploads = `const request = event.detail; if (htmx.config.methodsThatUseUrlParams.includes(request.verb)) return; ` +
+	`const sent = new FormData(); for (const [name, value] of htmx.values(request.elt, request.verb)) sent.append(name, value); ` +
+	`const compressedAlready = ['application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ` +
+	`'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ` +
+	`'application/zip', 'application/x-zip-compressed', 'image/jpeg', 'image/png', 'image/webp', 'image/gif']; ` +
+	`const files = [...sent.values()].filter(value => value instanceof File); ` +
+	`if (!files.length || files.some(file => compressedAlready.includes(file.type))) return; ` +
+	`event.preventDefault(); const multipart = new Response(sent); ` +
+	`multipart.blob().then(body => body.size <= 1024 ? request.issueRequest() : ` +
+	`new Response(body.stream().pipeThrough(new CompressionStream('gzip'))).blob().then(gzipped => { ` +
+	`htmx.defineExtension('gzip', {encodeParameters: () => gzipped, onEvent: (name, configuring) => { if (name === 'htmx:configRequest') ` +
+	`Object.assign(configuring.detail.headers, {'Content-Type': multipart.headers.get('Content-Type'), 'Content-Encoding': 'gzip'}) }}); ` +
+	`try { request.issueRequest() } finally { htmx.removeExtension('gzip') } })) ` +
+	`.catch(failure => { console.error(failure); request.issueRequest() })`
+
 // sayNoConnection is what a sign-in form shows when its request never reached the server: its refusal line says the form's no-connection word
 // (findings row 386).
 const sayNoConnection = `const message = this.querySelector('.refusal'); message.textContent = this.dataset.noConnection; message.hidden = false`
