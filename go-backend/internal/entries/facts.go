@@ -49,7 +49,13 @@ func (f facts) itemOf(entry store.Entry) structure.Item { return f.items[f.table
 
 // tableNameOf is entry as every list names it, by the table it is in (redix-api #193 R38).
 func (f facts) tableNameOf(entry store.Entry) string {
-	return structure.TableName(f.tableOf(entry).Title, f.itemOf(entry).Name)
+	return f.tableName(f.places[entry.ID].TableID)
+}
+
+// tableName is the table tableID as every list names it (redix-api #193 R38).
+func (f facts) tableName(tableID uuid.UUID) string {
+	table := f.tables[tableID]
+	return structure.TableName(table.Title, f.items[table.ItemID].Name)
 }
 
 // supplierOf is the entry's supplier; an empty one when it has none, as a contract's payment (redix-api #197).
