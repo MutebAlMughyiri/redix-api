@@ -19,11 +19,13 @@ INSERT INTO notification_requests (notification_id, request_id) VALUES (?, ?);
 
 -- name: SettleNotices :exec
 -- Reads every notice of a kind waiting on one thing, for everyone told of it, once it is decided or withdrawn: an entry, a request or a
--- project, by its id (UC-036, the owner, 28 Dec 2026).
+-- project, by its id (UC-036, the owner, 28 Dec 2026). The notices are found through that id; the + keeps SQLite from reading every notice of the
+-- kind, of every project, for each entry decided instead (redix-api #232: 10,000 entries imported among 5,600 notices, 12 s to 4 s).
 UPDATE notifications SET is_read = 1
-WHERE kind = sqlc.arg(kind) AND is_read = 0 AND (project_id = sqlc.arg(about)
-    OR id IN (SELECT notification_id FROM notification_entries WHERE entry_id = sqlc.arg(about))
-    OR id IN (SELECT notification_id FROM notification_requests WHERE request_id = sqlc.arg(about)));
+WHERE notifications.id IN (SELECT notification_id FROM notification_entries WHERE entry_id = sqlc.arg(about)
+    UNION ALL SELECT notification_id FROM notification_requests WHERE request_id = sqlc.arg(about)
+    UNION ALL SELECT own.id FROM notifications AS own WHERE own.project_id = sqlc.arg(about))
+    AND +notifications.kind = sqlc.arg(kind) AND notifications.is_read = 0;
 
 -- name: NotificationsOf :many
 -- What a person was told, newest first, only about the projects they still hold anything in, take of it after the notification at (at, id),
