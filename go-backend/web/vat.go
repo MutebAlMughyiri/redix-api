@@ -142,7 +142,7 @@ func (s site) vatFile(w http.ResponseWriter, r *http.Request, p page) {
 		reports.SendVatFiles(w, r, c, s.AttachmentsFolder)
 		return
 	}
-	file, name, err := reports.VatWorkbookOf(r, c, s.Links)
+	file, name, err := reports.VatWorkbookOf(r, c)
 	if !changes.Answered(w, r, err) {
 		web.SendFile(w, r, statement.WorkbookType, name, file)
 	}

@@ -109,7 +109,7 @@ func (b *Book) AddSheet(name string, widths ...float64) *Worksheet {
 
 // addNamed adds a sheet of a name already taken for it.
 func (b *Book) addNamed(name string, widths ...float64) *Worksheet {
-	sheet := &Worksheet{Name: name, cells: map[[2]int]*Cell{}, widths: map[int]float64{}, formats: map[int]string{}}
+	sheet := &Worksheet{Name: name, cells: map[[2]int]*Cell{}, widths: map[int]float64{}, formats: map[int]string{}, heights: map[int]float64{}}
 	for column, width := range widths {
 		sheet.widths[column+1] = width
 	}
@@ -167,6 +167,8 @@ type Worksheet struct {
 	printArea   [4]int
 	hidden      bool
 	formats     map[int]string
+	heights     map[int]float64
+	zoom        float64
 	headers     int
 	rows        int
 }
@@ -213,6 +215,12 @@ func (s *Worksheet) Range(row1, column1, row2, column2 int) Range {
 // Print says how the sheet prints (redix-api #129): A4, one page wide and as many tall as it needs, and at its foot the
 // sheet's name on the left, the page of the pages in the center, and footer, the project and the report's number, on the right.
 func (s *Worksheet) Print(footer string) { s.footer = footer }
+
+// Height makes row points high, as a row of the accountant's VAT workbook is (the owner, 30 Dec 2026, redix-app #113).
+func (s *Worksheet) Height(row int, points float64) { s.heights[row] = points }
+
+// Zoom shows the sheet at percent of its size.
+func (s *Worksheet) Zoom(percent float64) { s.zoom = percent }
 
 // Landscape prints the sheet across the page.
 func (s *Worksheet) Landscape() { s.landscape = true }
@@ -266,8 +274,8 @@ func (s *Worksheet) mergedCells() map[[2]int]bool {
 // span on each row, which the stream writes as they are, where the cell-by-cell writer checks every merge against every other (redix-api #232).
 // What the stream writes first - the sheet's view and print properties - is set before it starts.
 func (s *Worksheet) writeTo(file *excelize.File, styles map[look]int, plain bool) error {
-	rightToLeft := true
-	errs := []error{file.SetSheetView(s.Name, -1, &excelize.ViewOptions{RightToLeft: &rightToLeft})}
+	rightToLeft, zoom := true, s.zoom
+	errs := []error{file.SetSheetView(s.Name, -1, &excelize.ViewOptions{RightToLeft: &rightToLeft, ZoomScale: &zoom})}
 	size, orientation, wide, tall, fits := 9, "portrait", 1, 0, true
 	if s.landscape {
 		orientation = "landscape"
@@ -304,7 +312,7 @@ func (s *Worksheet) writeTo(file *excelize.File, styles map[look]int, plain bool
 		}
 	}
 	for _, row := range slices.Sorted(maps.Keys(rows)) {
-		errs = append(errs, stream.SetRow(Address(row, 1), rows[row]))
+		errs = append(errs, stream.SetRow(Address(row, 1), rows[row], excelize.RowOpts{Height: s.heights[row]}))
 	}
 	for _, merge := range s.merges {
 		errs = append(errs, stream.MergeCell(Address(merge[0], merge[1]), Address(merge[2], merge[3])))
@@ -461,7 +469,7 @@ func (c *Cell) streamed(style int) excelize.Cell {
 // look is everything a cell's style adds up to.
 type look struct {
 	fill, color, horizontal, format string
-	bold, wrap                      bool
+	bold, wrap, middle              bool
 	size                            float64
 	left, top, right, bottom        int
 }
@@ -478,10 +486,11 @@ func (l look) styleIn(file *excelize.File, styles map[look]int, plain bool) (int
 	return style, err
 }
 
-// The lines of a table: a hair line, and the medium line round a title.
+// The lines of a table: a hair line, the medium line round a title, and the thin line of the accountant's VAT workbook.
 const (
 	hair   = 7
 	medium = 2
+	thin   = 1
 )
 
 // style is the look as one style: in the statement's font, centered upright, or - plain - in Excel's own, Calibri 11 at the cell's foot.
@@ -492,6 +501,9 @@ func (l look) style(plain bool) *excelize.Style {
 	}
 	if l.size > 0 {
 		size = l.size
+	}
+	if l.middle {
+		vertical = "center"
 	}
 	style := &excelize.Style{Font: &excelize.Font{Family: family, Size: size, Bold: l.bold, Color: l.color},
 		Alignment: &excelize.Alignment{Horizontal: l.horizontal, Vertical: vertical, WrapText: l.wrap}}
@@ -573,6 +585,24 @@ func (r Range) Size(size float64) Range {
 // Center centers the range's content.
 func (r Range) Center() Range {
 	return r.each(func(cell *Cell, _, _ int) { cell.look.horizontal = "center" })
+}
+
+// Middle centers the range's content upright.
+func (r Range) Middle() Range { return r.each(func(cell *Cell, _, _ int) { cell.look.middle = true }) }
+
+// Color writes the range's text in color.
+func (r Range) Color(color string) Range {
+	return r.each(func(cell *Cell, _, _ int) { cell.look.color = color })
+}
+
+// Framed draws a thin line round the range.
+func (r Range) Framed() Range { return r.outline(thin) }
+
+// Gridded draws a thin line round each cell of the range.
+func (r Range) Gridded() Range {
+	return r.each(func(cell *Cell, _, _ int) {
+		cell.look.left, cell.look.top, cell.look.right, cell.look.bottom = thin, thin, thin, thin
+	})
 }
 
 // Wrap wraps the range's text.
