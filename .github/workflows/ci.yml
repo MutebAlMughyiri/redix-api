@@ -46,17 +46,27 @@ jobs:
         run: go run ./cmd/guide -out /tmp/guide.html
 
   api-tests:
-    # The API automation, from its main, the only branch, so a Dependabot branch here is tested too, against this push's own build, as its
+    # The API automation, from its branch of this push's name or else its main, so a Dependabot branch here is tested too, against this push's own build, as its
     # own CI runs it (ci/run-against-api.sh): a change that breaks a test fails at its own push (findings row 488).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           path: redix-api
+      # The other repos' branch of this push's name when they have one, otherwise their main, so a change made across the repos is tested
+      # together before it reaches main (the owner, 31 Dec 2026, redix-api's CLAUDE.md, Tests run on CI).
+      - id: branch
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          for repo in redix-api-automation; do
+            git ls-remote --exit-code --heads "https://github.com/MutebAlMughyiri/$repo" "$BRANCH" > /dev/null && ref=$BRANCH || ref=main
+            echo "$repo=$ref" >> "$GITHUB_OUTPUT"
+          done
       - uses: actions/checkout@v7
         with:
           repository: MutebAlMughyiri/redix-api-automation
-          ref: main
+          ref: ${{ steps.branch.outputs['redix-api-automation'] }}
           path: redix-api-automation
       - uses: actions/setup-go@v7
         with:
@@ -80,17 +90,27 @@ jobs:
           path: ${{ runner.temp }}/cover
 
   web-tests:
-    # The web automation, from its main, against this push's server built for coverage, as its own CI runs it (its ci/run-against-api.sh): a
+    # The web automation, from its branch of this push's name or else its main, against this push's server built for coverage, as its own CI runs it (its ci/run-against-api.sh): a
     # change that breaks a web case fails at its own push, and the web's statements count (redix-api #141).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           path: redix-api
+      # The other repos' branch of this push's name when they have one, otherwise their main, so a change made across the repos is tested
+      # together before it reaches main (the owner, 31 Dec 2026, redix-api's CLAUDE.md, Tests run on CI).
+      - id: branch
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          for repo in redix-web-automation; do
+            git ls-remote --exit-code --heads "https://github.com/MutebAlMughyiri/$repo" "$BRANCH" > /dev/null && ref=$BRANCH || ref=main
+            echo "$repo=$ref" >> "$GITHUB_OUTPUT"
+          done
       - uses: actions/checkout@v7
         with:
           repository: MutebAlMughyiri/redix-web-automation
-          ref: main
+          ref: ${{ steps.branch.outputs['redix-web-automation'] }}
           path: redix-web-automation
       - uses: actions/setup-go@v7
         with:
