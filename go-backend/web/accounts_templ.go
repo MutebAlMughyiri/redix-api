@@ -2286,7 +2286,7 @@ func countFiguresOf(p page, shown count) templ.Component {
 }
 
 // accountHistoryPage is the account history as the app's screen shows it: a search, the account and the person to narrow by, then each line,
-// newest first, with Show more while there is more.
+// newest first, the next page loading as the person scrolls (redix-api #235 R5).
 func accountHistoryPage(p page, shown history, listed accountsShown) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
