@@ -1,9 +1,11 @@
 // A report PDF (UC-054, FR-45, #140 D2): A4 portrait, right to left, in IBM Plex Sans Arabic, numbered at its foot. The API works out every
-// word and figure and writes them to data.json; this only lays them out, a page at a time.
+// word and figure and writes them to data.json; this only lays them out, a page at a time, numbered from data.firstPage when the document is
+// a part of a longer one (redix-api #232 step 7).
 #let data = json("data.json")
 #set page(paper: "a4", margin: 1.2cm, footer: context align(center, counter(page).display()))
 #set text(font: "IBM Plex Sans Arabic", size: 9pt, lang: "ar")
 #set block(spacing: 5pt)
+#counter(page).update(data.at("firstPage", default: 1))
 #let header-gray = rgb("#eeeeee")
 #let line-gray = rgb("#e0e0e0")
 #let new-green = rgb("#c8e6c9")
@@ -12,7 +14,7 @@
 
 #for (index, page) in data.pages.enumerate() {
   if index > 0 { pagebreak() }
-  text(size: page.titleSize * 1pt, weight: "bold", page.title)
+  if page.title != "" { text(size: page.titleSize * 1pt, weight: "bold", page.title) }
   for part in page.blocks {
     if part.gap > 0 { v(part.gap * 1pt) }
     if part.kind == "heading" {
