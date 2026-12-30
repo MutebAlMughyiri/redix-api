@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`: release 1's 74 steps as one baseline, 00074, then 00075 to 00123, the last to change a table being 00123, which counts each person's access changes, 31 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`: release 1's 74 steps as one baseline, 00074, then 00075 to 00124, the last to change a table being 00124, which dropped the eleven indexes no query read, 31 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -889,7 +889,7 @@ The supplier register of each project (FR-06).
 
 Unique: the key; `project_id, vat_number` where `vat_number<>''`.
 
-Other indexes: `created_by_user_id`; `project_id, name`; `status`.
+Other indexes: `project_id, name`. Those on `created_by_user_id` and `status` were dropped, since no query read them (migration 00124).
 
 ### contracts
 
@@ -1004,7 +1004,7 @@ The ledger: every movement of money, of any kind; the table it is in is its row 
 
 Unique: the key; `project_id, number`.
 
-Other indexes: `created_by_user_id`; `kind`; `movement`; `project_id, created_at, number` (a page of entries in their order, #87); `project_id, status, created_at, number, kind, amount, id` (the entries of one status in their order, and what a balance sums, #87); `project_id, status, entry_date, number` (a project's approved entries by date, as the reports read them, and a period's, migration 00120); `status`.
+Other indexes: `project_id, created_at, number` (a page of entries in their order, #87); `project_id, status, created_at, number, kind, amount, id` (the entries of one status in their order, and what a balance sums, #87); `project_id, status, entry_date, number` (a project's approved entries by date, as the reports read them, and a period's, migration 00120). Those on `created_by_user_id`, `kind`, `movement` and `status` alone were dropped, since no query read them (migration 00124).
 
 ### entry_tables
 
@@ -1074,7 +1074,7 @@ Each entry's steps through approval: sent, approved, rejected.
 
 Unique: the key only.
 
-Other indexes: `action`; `entry_id`; `user_id`.
+Other indexes: `entry_id`. Those on `action` and `user_id` were dropped, since no query read them (migration 00124).
 
 ### entry_attachments
 
@@ -1156,7 +1156,7 @@ Money moved between two accounts of a project (FR-23): counted in both balances,
 
 Unique: the key only.
 
-Other indexes: `created_by_user_id`; `from_account_id`; `project_id`; `to_account_id`.
+Other indexes: `from_account_id`; `project_id`; `to_account_id`. The one on `created_by_user_id` was dropped, since no query read it (migration 00124).
 
 Check `CK_Transfers_Amount`: `([amount]>(0))`.
 
@@ -1248,7 +1248,7 @@ Who did what to which record, when, and in which project (FR-21); append-only: t
 
 Unique: the key only.
 
-Other indexes: `action`; `project_id, id`; `user_id`; `table_name, record_id`, for «سجلي»; `project_id, trace_id, at, user_id, table_name, action`, what one request wrote, for the project history (UC-069 R2, migration 00119).
+Other indexes: `action`; `project_id, id`; `table_name, record_id`, for «سجلي»; `project_id, trace_id, at, user_id, table_name, action`, what one request wrote, for the project history (UC-069 R2, migration 00119). The one on `user_id` was dropped, since no query read it (migration 00124).
 
 Triggers `history_is_append_only_update` and `history_is_append_only_delete`: refuse any UPDATE or DELETE.
 
@@ -1267,7 +1267,7 @@ What each person was told about an entry or a project (UC-036).
 
 Unique: the key only.
 
-Other indexes: `kind`; `project_id`; `user_id, at`.
+Other indexes: `project_id`; `user_id, at`, through which a person's unread notice of a kind is found too. The one on `kind` was dropped, since no query read it but that one, through every notice of the kind (migration 00124).
 
 ### notification_entries
 
