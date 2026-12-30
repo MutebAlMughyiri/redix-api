@@ -40,7 +40,7 @@ go-backend/
   internal/legal/         the privacy policy and the terms, served at /privacy and /terms, and the copyright notice every source file opens with
   internal/apidoc/        the OpenAPI document and Swagger UI on it, at /openapi/v1.json and /swagger, in Dev and QA only
   internal/incidents/     one log line per request with its trace id, which Grafana reads; a panic answered 500
-  internal/metrics/       the metrics page VictoriaMetrics reads on the server's loopback: memory, goroutines, the database's files and its waits
+  internal/metrics/       the metrics page VictoriaMetrics reads on the server's loopback: memory, goroutines, the database's files, its waits and its queries' time
   internal/email/         the one sender of every email (redix-api #127, #190)
   internal/naming/        what a name may be
   internal/platform/      what every domain shares: the router (web), problem answers (problem), gzipped JSON answers (gzipped),

@@ -52,6 +52,7 @@ keeps the settings file on its standard input.
 | `REDIX_Profiling__Address` | Where Go's profiler, net/http/pprof, answers: a port on the server itself, `127.0.0.1:6060`, anything else stopping the server at start, naming the key; kept in the database like every setting, so `settings import` switches the profiler on and off, from the instance's next start (the owner, 27 Dec 2026; redix-api #232 R52) | empty: off |
 | `REDIX_Clock__Movable` | `true` lets the tests run the server's clock ahead through `PUT /test/clock`, so the rules that wait, a token's 15 minutes or a session's 12 hours, are proved without waiting: only in Dev, read from the variable alone and never kept in the database; `ci/dev-server.sh clock` sets it for the API automation's clock group, which runs alone (redix-api #232 R6) |
 | `REDIX_Metrics__Address` | Where the metrics page answers, which VictoriaMetrics reads for Grafana's boxes Inside REDIX: a port on the server itself, anything else stopping the server at start, naming the key; `setup.sh` sets prod's `127.0.0.1:9470`, qa's `9471` and dev's `9472` as each is deployed (redix-api #151, the owner, 28 Dec 2026) | empty: off |
+| `REDIX_Metrics__Queries` | `true` adds to the metrics page how often each named query ran and how long its runs took, for the dashboard's table of the slowest queries; kept in the database like every setting, so `settings import` switches it on and off, from the instance's next start (redix-api #232, step 6) | empty: off |
 | `REDIX_Google__ClientId`, `REDIX_Google__ClientSecret` | The Google client that signs people in with their Google account, the app and the web alike (#188 R7); with both set, `GET /config` answers `googleSignIn` 1 and the sign-in screens show the button | empty: no Google sign-in |
 | `REDIX_Google__Url` | Stands for Google's three addresses, the tests' stand-in (#141 D10) | empty: Google's own; CI's and the PC's dev `http://127.0.0.1:5035` |
 | `REDIX_Sessions__IdleTimeout` | The session timeout: how long a session lasts unused before its person signs in again, on the web and on a phone without biometrics (NFR-09), as a Go duration (`12h`, `30m`); each instance's database keeps it | `12h` |
@@ -154,7 +155,7 @@ password, and opens on the dashboard REDIX.
 | --- | --- | --- | --- |
 | node_exporter (Ubuntu's) | the processor, memory, disk, network, and whether each redix@ service runs | 127.0.0.1:9100 | - |
 | blackbox_exporter (Ubuntu's) | asks each API's /health and each open web door, by name, and reads its certificate's end | 127.0.0.1:9115 | - |
-| REDIX's metrics page (`internal/metrics`) | the instance's memory, as `systemctl status` shows it, and its `MemoryMax`, 0 for none, as the instances have had since 29 Dec 2026 (redix-api #232), its goroutines, Go's heap and collections, its database's size with its write-ahead log, and the waits for a database connection | 127.0.0.1:9470 prod, 9471 qa, 9472 dev | - |
+| REDIX's metrics page (`internal/metrics`) | the instance's memory, as `systemctl status` shows it, and its `MemoryMax`, 0 for none, as the instances have had since 29 Dec 2026 (redix-api #232), its goroutines, Go's heap and collections, its database's size with its write-ahead log, the waits for a database connection, and, while `Metrics__Queries` is `true`, each named query's runs and their time | 127.0.0.1:9470 prod, 9471 qa, 9472 dev | - |
 | VictoriaMetrics | asks the exporters and each metrics page every 30 seconds and keeps the figures | 127.0.0.1:8428 | 90 days |
 | systemd-journal-upload | hands every journal line to VictoriaLogs | - | - |
 | VictoriaLogs | keeps the lines: REDIX's one line per request, with its trace id | 127.0.0.1:9428 | 90 days, 1 GB |
@@ -164,13 +165,21 @@ Its dashboard, data sources and alert rules are the files in `deploy/monitoring/
 Grafana. The dashboard shows one environment at a time, chosen at its top, prod first, over the last 24 hours, read again every minute, its
 titles in Arabic: REDIX's boxes (500 errors, 400-499 refusals, requests, the answer time's 95%, whether the service answers, the app's
 signed-in people, notifications not sent, the certificate's days), the server's (memory, processor, disk used, disk wait), Inside REDIX's
-from the metrics page, four charts, three tables (the slowest pages, the most refused requests with their code, the latest 500 errors with
-their trace ids), and three closed sections: the server's details, Go's, and the search by trace id. Its counts leave out the monitoring's
+from the metrics page, four charts, four tables (the slowest pages, the most refused requests with their code, the latest 500 errors with
+their trace ids, and the slowest database queries, each with its average time and how many times it ran), and three closed sections: the server's details, Go's, and the search by trace id. Its counts leave out the monitoring's
 own checks: an API's `/health`, and a web door's, which blackbox_exporter asks with HEAD. An instance shows Inside REDIX once a version
 with the metrics page reaches it: `setup.sh` sets the page's address of each instance it is named for, and VictoriaMetrics reads those
 alone, from `/etc/redix-monitoring/pages.yml`. The alerts go to production's `Admin__Email`, from its `Email__From`, through Resend's SMTP with its `Email__ResendKey`. Grafana
 reports nothing to Grafana Labs and checks for no update; of the data sources it bundles, only Prometheus's runs (VictoriaMetrics answers
 as one), each of the others being a process of its own held for nothing.
+
+The table of the slowest queries is empty until the instance's setting `Metrics__Queries` is `true` (redix-api #232, step 6), switched as the
+profiler is, by `settings import` and a restart, and off again with an empty value:
+
+    ssh -i ~/.ssh/redix root@<ip> "echo REDIX_Metrics__Queries=true | sudo -u redix env \$(cat /etc/redix/dev.env) /usr/local/lib/redix/dev/redix-server settings import && systemctl restart redix@dev"
+
+A query stands by the name sqlc gives it, never its text or a value. Its time runs from its call until its last row is read, the waits for a
+connection left out. What has no name is not counted: a migration, a transaction's begin and commit, an archive's own statements.
 
 An alert says only what it measured. A rule that cannot read its figure, or whose figure stops arriving, keeps what it last knew, and two
 rules of their own say that the monitoring cannot read its figures, or the log, for 5 minutes: on 15 Dec 2026 a stalled disk sent 54 emails

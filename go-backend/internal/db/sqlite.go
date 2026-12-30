@@ -16,7 +16,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/pressly/goose/v3"
-	_ "modernc.org/sqlite"
 )
 
 //go:embed migrations/*.sql
@@ -37,6 +36,7 @@ type DB struct {
 	reads     *store.Queries
 	writes    *store.Queries
 	committed *afterCommit
+	times     *queryTimes
 }
 
 // afterCommit holds what runs after every committed write.
@@ -51,10 +51,9 @@ func Open(ctx context.Context, path string) (DB, error) {
 	if err := migrate(ctx, file); err != nil {
 		return DB{}, fmt.Errorf("migrating %s: %w", path, err)
 	}
-	write, _ := sql.Open("sqlite", file)
-	write.SetMaxOpenConns(1)
-	read, _ := sql.Open("sqlite", "file:"+path+"?mode=ro&"+pragmas)
-	read.SetMaxOpenConns(readers)
+	times := &queryTimes{named: map[string]*counted{}}
+	write := times.pool(file, 1)
+	read := times.pool("file:"+path+"?mode=ro&"+pragmas, readers)
 	reads, err := store.Prepare(ctx, read)
 	if err != nil {
 		return DB{}, errors.Join(err, read.Close(), write.Close())
@@ -63,7 +62,7 @@ func Open(ctx context.Context, path string) (DB, error) {
 	if err != nil {
 		return DB{}, errors.Join(err, reads.Close(), read.Close(), write.Close())
 	}
-	return DB{write: write, Read: read, reads: reads, writes: writes, committed: &afterCommit{}}, nil
+	return DB{write: write, Read: read, reads: reads, writes: writes, committed: &afterCommit{}, times: times}, nil
 }
 
 // migrate brings the database at file up to date through one connection of its own, as the write pool has one - with more, goose's reads and
@@ -170,6 +169,12 @@ func (db DB) AfterEveryWrite(call func()) {
 // Stats is what each pool counts since the server started, the write pool's one connection and the read pool's, among it how often and how
 // long a request waited for a connection: what the metrics page shows (redix-api #151).
 func (db DB) Stats() (write, read sql.DBStats) { return db.write.Stats(), db.Read.Stats() }
+
+// CountQueries starts counting every named query's runs and their time, off until then (redix-api #232, step 6).
+func (db DB) CountQueries() { db.times.on.Store(true) }
+
+// QueryRuns is every named query's runs since CountQueries, none without it: what the metrics page shows (redix-api #232, step 6).
+func (db DB) QueryRuns() []QueryRuns { return db.times.all() }
 
 // Close closes the prepared queries and both pools.
 func (db DB) Close() error {
