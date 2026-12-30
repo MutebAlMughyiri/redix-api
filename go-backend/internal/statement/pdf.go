@@ -5,8 +5,10 @@ package statement
 
 import (
 	"bytes"
+	"compress/zlib"
 	"crypto/sha256"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -14,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 
@@ -33,10 +36,12 @@ var (
 )
 
 // Document is a report PDF as the template lays it out: its pages, each a title and its blocks, every word and figure already written, and the
-// number its first page is printed with, 1 when unset: a part of a long report goes on from the part before it (redix-api #232 step 7).
+// number its first page is printed with, 1 when unset: a part of a long report goes on from the part before it, and a part cut inside a table
+// is told so, to attach the page each of its rows landed on (redix-api #232 step 7).
 type Document struct {
 	Pages     []Page `json:"pages"`
 	FirstPage int    `json:"firstPage,omitzero"`
+	Cut       bool   `json:"cut,omitzero"`
 }
 
 // Page is one page: its title, in titleSize points and bold, then its blocks one under another.
@@ -159,27 +164,50 @@ func (t Typst) compile(document Document) ([]byte, error) {
 		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(folder) }()
-	parts := document.parts(partRows)
-	if len(parts) == 1 {
+	if document.rows() <= partRows {
 		return t.run(folder, layout, document, "report.pdf")
 	}
 	var joined joinedParts
-	first := 1
-	for index, part := range parts {
-		part.FirstPage = first
-		file := fmt.Sprintf("part-%d.pdf", index+1)
-		pdf, err := t.run(folder, layout, part, file)
-		if err != nil {
+	for rest, first := document, 1; len(rest.Pages) > 0; {
+		var part joinedPart
+		if part, rest, err = t.part(folder, rest, first, len(joined.Parts)+1); err != nil {
 			return nil, err
 		}
-		pages, err := pagesOf(pdf)
-		if err != nil {
-			return nil, err
-		}
-		joined.Parts = append(joined.Parts, joinedPart{File: file, Pages: pages})
-		first += pages
+		joined.Parts = append(joined.Parts, part)
+		first += part.Pages
 	}
 	return t.run(folder, joining, joined, "report.pdf")
+}
+
+// part lays out rest's first part, numbered from first, as the folder's part-<number>.pdf: that file and how many of its pages the report
+// keeps, and what is left after them. A part cut inside a table ends with the last page its rows fill: the rows the page after holds go on in
+// the next part, so every row is shown once and no page but an item's last is left short (the owner, 30 Dec 2026, redix-api #232 step 7).
+func (t Typst) part(folder string, rest Document, first, number int) (joinedPart, Document, error) {
+	part, after, cut := rest.split(partRows)
+	part.FirstPage, part.Cut = first, cut
+	file := fmt.Sprintf("part-%d.pdf", number)
+	pdf, err := t.run(folder, layout, part, file)
+	if err != nil {
+		return joinedPart{}, Document{}, err
+	}
+	if !cut {
+		pages, err := pagesOf(pdf)
+		return joinedPart{File: file, Pages: pages}, after, err
+	}
+	rowPages, err := rowPagesOf(pdf)
+	if err != nil {
+		return joinedPart{}, Document{}, err
+	}
+	if len(rowPages) != part.rows() {
+		return joinedPart{}, Document{}, fmt.Errorf("typst: a cut part's PDF names the page of %d of its %d rows", len(rowPages), part.rows())
+	}
+	last := rowPages[len(rowPages)-1]
+	kept := slices.Index(rowPages, last)
+	if kept == 0 {
+		return joinedPart{}, Document{}, errors.New("typst: a cut part's rows all fit its one page")
+	}
+	_, after, _ = rest.split(kept)
+	return joinedPart{File: file, Pages: last - 1}, after, nil
 }
 
 // run lays data out by template into file in folder, and reads it back.
@@ -204,32 +232,39 @@ func (t Typst) run(folder string, template []byte, data any, file string) ([]byt
 	return os.ReadFile(filepath.Join(folder, file))
 }
 
-// parts is the document cut into parts of about most table rows each, in order. A page goes whole into a part when it fits one: into the part
-// being filled, or a new one when that part has no room left for it. Only a page of more rows than a part holds is cut, inside a table, whose
-// rest goes on in the next part on a page with no title, under its header again; a cut keeps at least one row with what is above it.
-func (d Document) parts(most int) []Document {
-	parts, room := []Document{{}}, most
-	for _, page := range d.Pages {
+// split is the document's first part of at most most table rows, what is left after it, and whether the part ends inside a table. A page goes
+// whole into the part when it fits; one that does not begins what is left, unless the part holds no row yet, when the page is cut inside a
+// table, whose rest goes on after the part on a page with no title, under its header again; a cut keeps at least one row.
+func (d Document) split(most int) (part, rest Document, cut bool) {
+	room := most
+	for index, page := range d.Pages {
 		if page.rows() > room && room < most {
-			parts, room = append(parts, Document{}), most
+			return part, Document{Pages: d.Pages[index:]}, false
 		}
 		current := Page{Title: page.Title, TitleSize: page.TitleSize}
-		for _, block := range page.Blocks {
-			for len(block.Rows) > max(room, 1) {
-				kept := max(room, 1)
-				cut := block
-				cut.Rows = block.Rows[:kept]
-				current.Blocks = append(current.Blocks, cut)
-				parts[len(parts)-1].Pages = append(parts[len(parts)-1].Pages, current)
-				parts, room, current = append(parts, Document{}), most, Page{TitleSize: page.TitleSize}
-				block.Rows, block.Gap = block.Rows[kept:], 0
+		for place, block := range page.Blocks {
+			if len(block.Rows) > max(room, 1) {
+				head, tail := block, block
+				head.Rows, tail.Rows, tail.Gap = block.Rows[:max(room, 1)], block.Rows[max(room, 1):], 0
+				part.Pages = append(part.Pages, Page{Title: page.Title, TitleSize: page.TitleSize, Blocks: append(current.Blocks, head)})
+				goesOn := Page{TitleSize: page.TitleSize, Blocks: append([]Block{tail}, page.Blocks[place+1:]...)}
+				return part, Document{Pages: append([]Page{goesOn}, d.Pages[index+1:]...)}, true
 			}
 			current.Blocks = append(current.Blocks, block)
 			room = max(room-len(block.Rows), 0)
 		}
-		parts[len(parts)-1].Pages = append(parts[len(parts)-1].Pages, current)
+		part.Pages = append(part.Pages, current)
 	}
-	return parts
+	return part, Document{}, false
+}
+
+// rows is how many table rows the document holds.
+func (d Document) rows() int {
+	count := 0
+	for _, page := range d.Pages {
+		count += page.rows()
+	}
+	return count
 }
 
 // rows is how many table rows the page holds.
@@ -261,6 +296,23 @@ func pagesOf(pdf []byte) (int, error) {
 		return 0, errors.New("typst: a part's PDF names no page count")
 	}
 	return strconv.Atoi(string(found[1]))
+}
+
+// attached is where typst writes the file a template attaches: its dictionary, then its stream, compressed by zlib.
+var attached = regexp.MustCompile(`/Type/EmbeddedFile/Filter/FlateDecode[^\n]*\nstream\r?\n`)
+
+// rowPagesOf is the page each table row of a cut part landed on, in order, as the template attached them to its PDF.
+func rowPagesOf(pdf []byte) ([]int, error) {
+	found := attached.FindIndex(pdf)
+	if found == nil {
+		return nil, errors.New("typst: a cut part's PDF holds no rows.json")
+	}
+	stream, err := zlib.NewReader(bytes.NewReader(pdf[found[1]:]))
+	if err != nil {
+		return nil, err
+	}
+	var pages []int
+	return pages, json.NewDecoder(stream).Decode(&pages)
 }
 
 // pdfNumberWidth is how wide a table's first column is on a PDF, in points: room for «رقم القيد» and an entry's number of five digits (AC-54.6).
