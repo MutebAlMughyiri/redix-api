@@ -11,6 +11,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 )
 
 // vatRateDialog is Settings' VAT rate in the details panel, for everyone signed in: the rate in force and its changes (redix-api #198 R7, R9).
@@ -27,7 +28,7 @@ func (s site) vatRateDialog(w http.ResponseWriter, r *http.Request, p page) {
 // with its new line, the rate under Settings' VAT rate beside it; refused, the panel keeps what was typed and says why.
 func (s site) keepVatRate(w http.ResponseWriter, r *http.Request, p page) {
 	typed := r.PostFormValue("rate")
-	err := s.writer().Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error { return config.ChangeVatRate(c, westernDigits(typed)) })
+	err := s.writer().Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error { return config.ChangeVatRate(c, spelling.WesternDigits(typed)) })
 	refusal, err := refusalOf("vatRate", err)
 	rate, rateErr := config.VatRateOf(r.Context(), s.Database.Queries())
 	changed, changesErr := config.VatRateChangesOf(r.Context(), s.Database.Queries())

@@ -11,6 +11,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
@@ -33,6 +34,9 @@ type JoinRequestView struct {
 	RejectionReason string        `json:"rejectionReason"`
 }
 
+// Key names one of the caller's join requests on a page, as the next page's before names it (redix-api #235 R2).
+func (v JoinRequestView) Key() string { return v.ID.String() }
+
 // IsWaiting says whether the request still waits for a decision, so it is withdrawn rather than dismissed.
 func (v JoinRequestView) IsWaiting() bool { return v.Status == waiting }
 
@@ -50,6 +54,9 @@ type JoinerView struct {
 	AskedAt     moment.Moment `json:"askedAt"`
 }
 
+// Key names a join request on a page, as the next page's before names it (redix-api #235 R2).
+func (v JoinerView) Key() string { return v.ID.String() }
+
 func joinFields(row store.JoinRequest) map[string]any {
 	return map[string]any{"ProjectId": row.ProjectID, "UserId": row.UserID, "Status": row.Status, "RejectionReason": row.RejectionReason}
 }
@@ -59,12 +66,12 @@ func joinFields(row store.JoinRequest) map[string]any {
 func (u Routes) mapJoins(router *web.Router, gate *access.Gate) {
 	// Asks to join the project whose UUID is sent, replacing the caller's request waiting there, and tells whoever approves join requests.
 	router.Handle("POST", "/join-requests", gate.SignedIn(u.askToJoin))
-	// Lists the caller's join requests waiting or rejected, newest first, each naming no project.
+	// Lists the caller's join requests waiting or rejected, newest first, each naming no project, a page at a time after the one before names, take of them.
 	router.Handle("GET", "/join-requests/mine", gate.SignedIn(u.myJoinRequests))
 	// Withdraws the caller's waiting join request, or dismisses their rejected one.
 	router.Handle("DELETE", "/join-requests/{requestId:guid}", gate.SignedIn(u.removeJoinRequest))
 	const joins = "/projects/{projectId:guid}/join-requests"
-	// Lists the join requests waiting in the project, oldest first, each with who asks.
+	// Lists the join requests waiting in the project, oldest first, each with who asks, a page at a time after the one before names, take of them.
 	router.Handle("GET", joins, gate.Needs(access.SeeJoinRequests, u.waitingJoins))
 	// Lets in the person whose join request waits, holding ReadProject and the permissions, tables and role name ticked; the person is told.
 	router.Handle("POST", joins+"/{requestId:guid}/approve", gate.Needs(access.ApproveJoinRequests, u.approveJoin))
@@ -155,10 +162,10 @@ func removeJoin(c changes.Change, row store.JoinRequest) error {
 	return record(c, history.Delete, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row)})
 }
 
-// myJoinRequests is the person's join requests waiting or rejected, newest first (D4).
+// myJoinRequests is a page of the person's join requests waiting or rejected, newest first (D4, redix-api #235).
 func (u Routes) myJoinRequests(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := JoinRequestsOf(r.Context(), u.database.Queries(), caller.UserID)
-	web.Reply(w, r, views, err)
+	config.AnswerPage(w, r, u.paging, views, err)
 }
 
 // JoinRequestsOf is userID's join requests waiting or rejected, newest first, as myJoinRequests answers them: the rule both doors call, the app's
@@ -194,10 +201,10 @@ func RemoveJoinRequest(c changes.Change, requestID uuid.UUID) error {
 	return removeJoin(c, row)
 }
 
-// waitingJoins is every join request waiting in the project, oldest first, each with who asks (R13).
+// waitingJoins is a page of the join requests waiting in the project, oldest first, each with who asks (R13, redix-api #235).
 func (u Routes) waitingJoins(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := WaitingJoinsOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"))
-	web.Reply(w, r, views, err)
+	config.AnswerPage(w, r, u.paging, views, err)
 }
 
 // WaitingJoinsOf is every join request waiting in projectID, oldest first, each with who asks, as waitingJoins answers them: the rule both doors

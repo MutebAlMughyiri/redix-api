@@ -76,21 +76,27 @@ templ joinRequestsList(p page, shown joinsShown) {
 	if shown.said.notice != "" {
 		<p id="joinRequests.notice" class="notice" role="status">{ p.words.Of(shown.said.notice, shown.said.values...) }</p>
 	}
-	if len(shown.waiting) == 0 {
+	if len(shown.page) == 0 {
 		<p id="joinRequests.empty" class="empty">{ p.words.Of("joinRequests.empty") }</p>
 	} else {
-		<ul id="joinRequests.list" class="request-list">
-			for _, joiner := range shown.waiting {
-				<li id={ "joinRequests.row." + joiner.ID.String() } class="request-card">
-					<strong id={ "joinRequests.row." + joiner.ID.String() + ".title" }>{ joiner.DisplayName }</strong>
-					<p id={ "joinRequests.row." + joiner.ID.String() + ".subtitle" } class="hint lines">{ joinerText(joiner, shown.location) }</p>
-					<span id={ "joinRequests.row." + joiner.ID.String() + ".actions" } class="details-actions">
-						<button id={ "joinRequests.approve." + joiner.ID.String() } class="quiet-button" type="button" { gray(p.lacking(access.ApproveJoinRequests))... } hx-get={ "/tab/joinRequest?request=" + joiner.ID.String() } hx-target="[id='web.content']">{ p.words.Of("permissionRequests.approve") }</button>
-						<button id={ "joinRequests.reject." + joiner.ID.String() } class="quiet-button" type="button" { gray(p.lacking(access.RejectJoinRequests))... } hx-get={ "/details/join-request/" + joiner.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.words.Of("permissionRequests.reject") }</button>
-					</span>
-				</li>
-			}
+		<ul id="joinRequests.rows" class="request-list">
+			@joinerRows(p, shown)
 		</ul>
+		@nextPageMark(shown.next, false)
+	}
+}
+
+// joinerRows are Join requests' cards of a page, which the next page adds under those shown (redix-api #235 R5).
+templ joinerRows(p page, shown joinsShown) {
+	for _, joiner := range shown.page {
+		<li id={ "joinRequests.row." + joiner.ID.String() } class="request-card">
+			<strong id={ "joinRequests.row." + joiner.ID.String() + ".title" }>{ joiner.DisplayName }</strong>
+			<p id={ "joinRequests.row." + joiner.ID.String() + ".subtitle" } class="hint lines">{ joinerText(joiner, shown.location) }</p>
+			<span id={ "joinRequests.row." + joiner.ID.String() + ".actions" } class="details-actions">
+				<button id={ "joinRequests.approve." + joiner.ID.String() } class="quiet-button" type="button" { gray(p.lacking(access.ApproveJoinRequests))... } hx-get={ "/tab/joinRequest?request=" + joiner.ID.String() } hx-target="[id='web.content']">{ p.words.Of("permissionRequests.approve") }</button>
+				<button id={ "joinRequests.reject." + joiner.ID.String() } class="quiet-button" type="button" { gray(p.lacking(access.RejectJoinRequests))... } hx-get={ "/details/join-request/" + joiner.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.words.Of("permissionRequests.reject") }</button>
+			</span>
+		</li>
 	}
 }
 

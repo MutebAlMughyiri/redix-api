@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -71,7 +72,7 @@ func (s site) createUser(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	form := r.PostForm
-	typed := users.NewPerson{Email: form.Get("email"), DisplayName: form.Get("name"), Mobile: westernDigits(form.Get("mobile")), Ticks: p.ticksOf(form, shown)}
+	typed := users.NewPerson{Email: form.Get("email"), DisplayName: form.Get("name"), Mobile: spelling.WesternDigits(form.Get("mobile")), Ticks: p.ticksOf(form, shown)}
 	var created uuid.UUID
 	err = s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
 		created, err = users.Create(c, typed)

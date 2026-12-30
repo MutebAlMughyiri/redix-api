@@ -68,7 +68,7 @@ An entry's Create is said as `drafted`; every other action as `actionOf` says it
 | Page | Purpose | Answers |
 | --- | --- | --- |
 | `GET /tab/projectHistory?text=&area=&by=` | «سجل المشروع», in its tab | `200` the tab's content; the item stays out of the menu without SeeProjectHistory |
-| `GET /project-history?before=&text=&area=&by=` | Its next page | `200` its lines, with Show more again while there is more; `404` without SeeProjectHistory |
+| `GET /project-history?before=&text=&area=&by=` | Its next page, asked by the mark under it as it scrolls into view (redix-api #235 R5) | `200` its lines, with the mark again while there is more; `404` without SeeProjectHistory |
 | `GET /tab/myHistory?text=&area=` | «سجلي», in its tab | `200` the tab's content, a project chosen or not |
 | `GET /my-history?before=&text=&area=` | Its next page | `200` its lines |
 

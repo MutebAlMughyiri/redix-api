@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
@@ -38,7 +39,7 @@ templ approvalsList(p page, shown approvals) {
 				}
 			</form>
 		}
-		if len(shown.shown()) == 0 {
+		if len(shown.page) == 0 {
 			<p id="approvals.empty" class="empty">{ p.words.Of("approvals.empty") }</p>
 		} else {
 			<form id="approvals.form" hx-post="/approvals/approve" hx-target="[id='web.content']" hx-include="[id='approvals.filters']">
@@ -46,7 +47,7 @@ templ approvalsList(p page, shown approvals) {
 					<table id="approvals.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 						<thead>
 							<tr>
-								<th id="approvals.head.tick" class="tick-cell"><input id="approvals.selectAll" type="checkbox" aria-label={ p.words.Of("approvals.selectAll") } title={ p.words.Of("approvals.selectAll") } hx-on:change="for (const tick of this.form.querySelectorAll('input[name=entry]')) tick.checked = this.checked"/></th>
+								<th id="approvals.head.tick" class="tick-cell"><input id="approvals.selectAll" type="checkbox" aria-label={ p.words.Of("approvals.selectAll") } title={ p.words.Of("approvals.selectAll") } hx-on:change="for (const tick of this.form.querySelectorAll('input[name=entryIds]')) tick.checked = this.checked"/></th>
 								<th id="approvals.head.number">{ p.words.Of("entries.number") }</th>
 								<th id="approvals.head.date">{ p.words.Of("expenses.date") }</th>
 								<th id="approvals.head.item">{ p.words.Of("contracts.item") }</th>
@@ -54,42 +55,48 @@ templ approvalsList(p page, shown approvals) {
 								<th id="approvals.head.amount" class="amount">{ p.words.Of("expenses.amount") }</th>
 							</tr>
 						</thead>
-						<tbody>
-							for _, entry := range shown.shown() {
-								<tr
-									id={ "approvals.card." + entry.ID.String() }
-									tabindex="0"
-									aria-selected="false"
-									hx-get={ "/details/entry/" + entry.ID.String() }
-									hx-target="[id='web.details']"
-									hx-trigger="click[target.tagName!='INPUT']"
-								>
-									<td id={ "approvals.tick." + entry.ID.String() } class="tick-cell"><input id={ "approvals.select." + entry.ID.String() } type="checkbox" name="entry" value={ entry.ID.String() } aria-label={ p.words.Of("approvals.approveSelected") }/></td>
-									<td id={ "approvals.number." + entry.ID.String() }>{ strconv.FormatInt(entry.Number, 10) }</td>
-									<td id={ "approvals.date." + entry.ID.String() }>{ dateText(entry.EntryDate.Time) }</td>
-									<td id={ "approvals.entry." + entry.ID.String() }>
-										<span id={ "approvals.item." + entry.ID.String() }>{ entry.TableName }</span>
-										if entry.SupplierName != "" {
-											<small id={ "approvals.supplier." + entry.ID.String() } class="hint">{ entry.SupplierName }</small>
-										}
-										if entry.AccountShortBy > 0 {
-											<small id={ "approvals.short." + entry.ID.String() } class="short">{ p.words.Of("approvals.accountShort", entry.AccountName, money(entry.AccountBalance), money(entry.AccountWaiting), money(entry.AccountShortBy)) }</small>
-										}
-									</td>
-									<td id={ "approvals.enteredBy." + entry.ID.String() }>{ parts(entry.AuthorName, entry.AccountName) }</td>
-									<td id={ "approvals.amount." + entry.ID.String() } class="amount">{ statement.Money(entry.Amount) }</td>
-								</tr>
-							}
+						<tbody id="approvals.rows">
+							@approvalRows(p, shown.page)
 						</tbody>
 					</table>
+					@nextPageMark(shown.next, false)
 				</div>
 			</form>
 		}
 	</div>
 }
 
+// approvalRows are Approvals' rows of a page, each with its tick, which the next page adds under those shown (redix-api #235 R5).
+templ approvalRows(p page, rows []entries.Pending) {
+	for _, entry := range rows {
+		<tr
+			id={ "approvals.card." + entry.ID.String() }
+			tabindex="0"
+			aria-selected="false"
+			hx-get={ "/details/entry/" + entry.ID.String() }
+			hx-target="[id='web.details']"
+			hx-trigger="click[target.tagName!='INPUT']"
+		>
+			<td id={ "approvals.tick." + entry.ID.String() } class="tick-cell"><input id={ "approvals.select." + entry.ID.String() } type="checkbox" name="entryIds" value={ entry.ID.String() } aria-label={ p.words.Of("approvals.approveSelected") }/></td>
+			<td id={ "approvals.number." + entry.ID.String() }>{ strconv.FormatInt(entry.Number, 10) }</td>
+			<td id={ "approvals.date." + entry.ID.String() }>{ dateText(entry.EntryDate.Time) }</td>
+			<td id={ "approvals.entry." + entry.ID.String() }>
+				<span id={ "approvals.item." + entry.ID.String() }>{ entry.TableName }</span>
+				if entry.SupplierName != "" {
+					<small id={ "approvals.supplier." + entry.ID.String() } class="hint">{ entry.SupplierName }</small>
+				}
+				if entry.AccountShortBy > 0 {
+					<small id={ "approvals.short." + entry.ID.String() } class="short">{ p.words.Of("approvals.accountShort", entry.AccountName, money(entry.AccountBalance), money(entry.AccountWaiting), money(entry.AccountShortBy)) }</small>
+				}
+			</td>
+			<td id={ "approvals.enteredBy." + entry.ID.String() }>{ parts(entry.AuthorName, entry.AccountName) }</td>
+			<td id={ "approvals.amount." + entry.ID.String() } class="amount">{ statement.Money(entry.Amount) }</td>
+		</tr>
+	}
+}
+
 // approvalHistoryPage is the approval history as the app's screen shows it: a search, the kind and the person to narrow by, then each decision -
-// what was decided on which entry, a rejection's reason, and who decided it when - newest first, with Show more while there is more.
+// what was decided on which entry, a rejection's reason, and who decided it when - newest first, the next page loading as the person scrolls (redix-api #235 R5).
 templ approvalHistoryPage(p page, history history) {
 	<div class="view-head">
 		<h2 id="approvalHistory.title">{ p.words.Of("approvals.history") }</h2>

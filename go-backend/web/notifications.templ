@@ -19,35 +19,41 @@ templ noticesList(p page, shown noticesShown) {
 			@searchField(p, "notifications", "notifications.title", shown.text)
 		</form>
 	}
-	if len(shown.shown(p)) == 0 {
+	if len(shown.page) == 0 {
 		<p id="notifications.empty" class="empty">{ p.words.Of("notifications.empty") }</p>
 	} else {
 		<div class="grid-wrap">
 			<table id="notifications.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
-				<tbody>
-					for _, notice := range shown.shown(p) {
-						<tr
-							id={ "notifications.row." + notice.ID.String() }
-							class={ templ.KV("unread", !notice.IsRead) }
-							tabindex="0"
-							aria-selected="false"
-							hx-post={ "/notification/" + notice.ID.String() + "/open" }
-							hx-target="[id='web.content']"
-						>
-							<td id={ "notifications.cell." + notice.ID.String() }>
-								<span id={ "notifications.row." + notice.ID.String() + ".title" }>{ notice.Kind.TextIn(p.words, notice.EntryNumber) }</span>
-								<small id={ "notifications.row." + notice.ID.String() + ".subtitle" } class="hint">{ shown.lineOf(notice) }</small>
-							</td>
-						</tr>
-					}
+				<tbody id="notifications.rows">
+					@noticeRows(p, shown)
 				</tbody>
 			</table>
+			@nextPageMark(shown.next, false)
 		</div>
+	}
+}
+
+// noticeRows are Notifications' rows of a page, bold while unread, which the next page adds under those shown (redix-api #235 R5).
+templ noticeRows(p page, shown noticesShown) {
+	for _, notice := range shown.page {
+		<tr
+			id={ "notifications.row." + notice.ID.String() }
+			class={ templ.KV("unread", !notice.IsRead) }
+			tabindex="0"
+			aria-selected="false"
+			hx-post={ "/notification/" + notice.ID.String() + "/open" }
+			hx-target="[id='web.content']"
+		>
+			<td id={ "notifications.cell." + notice.ID.String() }>
+				<span id={ "notifications.row." + notice.ID.String() + ".title" }>{ notice.Kind.TextIn(p.words, notice.EntryNumber) }</span>
+				<small id={ "notifications.row." + notice.ID.String() + ".subtitle" } class="hint">{ shown.lineOf(notice) }</small>
+			</td>
+		</tr>
 	}
 }
 
 // noticesCount is how many notifications the person has not opened, beside the top bar's Notifications, as the app's bell shows it: nothing
 // while none is; carried out of band once one was opened; asked again every minute (the owner, 28 Dec 2026).
-templ noticesCount(p page, unread int, outOfBand bool) {
-	<span id="web.notifications.count" class="chip" hidden?={ unread == 0 } aria-label={ p.words.Of("notifications.title") } hx-get="/notifications/count" hx-trigger="every 60s" hx-target="this" hx-swap="outerHTML" { swapOutOfBand(outOfBand)... }>{ strconv.Itoa(unread) }</span>
+templ noticesCount(p page, unread int64, outOfBand bool) {
+	<span id="web.notifications.count" class="chip" hidden?={ unread == 0 } aria-label={ p.words.Of("notifications.title") } hx-get="/notifications/count" hx-trigger="every 60s" hx-target="this" hx-swap="outerHTML" { swapOutOfBand(outOfBand)... }>{ strconv.FormatInt(unread, 10) }</span>
 }

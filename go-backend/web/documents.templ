@@ -26,32 +26,39 @@ templ documentsList(p page, shown documentsShown) {
 			@searchField(p, "documents", "documents.title", shown.text)
 		</form>
 	}
-	if kept := shown.shown(); len(kept) == 0 {
+	if len(shown.page) == 0 {
 		<p id="documents.empty" class="empty">{ p.words.Of("documents.none") }</p>
 	} else {
 		<div class="grid-wrap">
 			<table id="documents.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
-				<tbody>
-					for at, document := range kept {
-						if startsGroup(kept, at) {
-							<tr class="group"><th id={ "documents.groupHeading." + document.ID.String() }>{ document.Group }</th></tr>
-						}
-						<tr
-							id={ "documents.document." + document.ID.String() }
-							tabindex="0"
-							aria-selected="false"
-							hx-get={ "/details/document/" + document.ID.String() }
-							hx-target="[id='web.details']"
-						>
-							<td id={ "documents.cell." + document.ID.String() }>
-								<span id={ "documents.name." + document.ID.String() }>{ document.Name }</span>
-								<small id={ "documents.file." + document.ID.String() } class="hint">{ shown.fileLine(document) }</small>
-							</td>
-						</tr>
-					}
+				<tbody id="documents.rows">
+					@documentRows(p, shown)
 				</tbody>
 			</table>
+			@nextPageMark(shown.next, false)
 		</div>
+	}
+}
+
+// documentRows are Documents' rows of a page, each group headed where it starts, which the next page adds under those shown (redix-api #235
+// R5).
+templ documentRows(p page, shown documentsShown) {
+	for at, document := range shown.page {
+		if shown.startsGroup(at) {
+			<tr class="group"><th id={ "documents.groupHeading." + document.ID.String() }>{ document.Group }</th></tr>
+		}
+		<tr
+			id={ "documents.document." + document.ID.String() }
+			tabindex="0"
+			aria-selected="false"
+			hx-get={ "/details/document/" + document.ID.String() }
+			hx-target="[id='web.details']"
+		>
+			<td id={ "documents.cell." + document.ID.String() }>
+				<span id={ "documents.name." + document.ID.String() }>{ document.Name }</span>
+				<small id={ "documents.file." + document.ID.String() } class="hint">{ shown.fileLine(document) }</small>
+			</td>
+		</tr>
 	}
 }
 

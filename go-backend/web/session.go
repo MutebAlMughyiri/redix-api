@@ -14,6 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -104,7 +105,7 @@ func installOf(w http.ResponseWriter, r *http.Request) string {
 
 // loginOf is the email or mobile r's form types, a mobile in either digits (#107 R6).
 func loginOf(r *http.Request) string {
-	return strings.TrimSpace(westernDigits(r.PostFormValue("login")))
+	return strings.TrimSpace(spelling.WesternDigits(r.PostFormValue("login")))
 }
 
 // agreementParts is the agreement line's word cut at its two places, the terms of use in {0} and the privacy policy in {1}: the text before,
@@ -152,7 +153,7 @@ func (s site) signIn(w http.ResponseWriter, r *http.Request) {
 		failed(w, r, err)
 		return
 	}
-	opened, err := s.Sessions.SignIn(r.Context(), loginOf(r), westernDigits(r.PostFormValue("code")), installOf(w, r), p.language)
+	opened, err := s.Sessions.SignIn(r.Context(), loginOf(r), spelling.WesternDigits(r.PostFormValue("code")), installOf(w, r), p.language)
 	if s.signInRefused(w, r, p, err) {
 		return
 	}

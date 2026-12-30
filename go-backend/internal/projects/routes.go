@@ -9,6 +9,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
@@ -22,17 +23,19 @@ type Routes struct {
 	database db.DB
 	book     *access.Book
 	clock    clock.Clock
+	paging   config.Paging
 }
 
 // Map routes the projects: listing and starting them for a signed-in person; their name, description, location, units and closing, each for
 // whoever holds its own permission (redix-api #208 R3); the default project; and for the admin, the projects waiting and the decision on each.
-func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Book, clock clock.Clock) {
-	p := Routes{database: database, book: book, clock: clock}
+func Map(router *web.Router, gate *access.Gate, database db.DB, book *access.Book, clock clock.Clock, paging config.Paging) {
+	p := Routes{database: database, book: book, clock: clock, paging: paging}
 	// Lists the projects the caller may read, and those they started or were made inactive in, active ones first, the latest started first.
 	router.Handle("GET", "/projects", gate.SignedIn(p.list))
 	// Registers a new project, which waits for the admin, with the caller as its manager.
 	router.Handle("POST", "/projects", gate.SignedIn(p.create))
-	// Lists the projects waiting for the admin, the earliest first, each with its manager.
+	// Lists the projects waiting for the admin, the earliest first, each with its manager, a page at a time after the project before names, take
+	// of them.
 	router.Handle("GET", "/projects/registered", gate.Needs(access.ApproveProjects, p.waiting))
 	// Approves a registered project, giving it the fixed columns and the general cash supplier, no item, and tells its managers.
 	router.Handle("POST", "/projects/{projectId:guid}/approve", gate.Needs(access.ApproveProjects, p.approve))
@@ -90,10 +93,10 @@ func (p Routes) create(w http.ResponseWriter, r *http.Request, caller access.Cal
 	p.answer(w, r, http.StatusCreated, projectID, caller.UserID)
 }
 
-// waiting is the projects waiting for the admin, the earliest start first, each with its manager.
+// waiting is a page of the projects waiting for the admin, the earliest start first, each with its manager (redix-api #235).
 func (p Routes) waiting(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := WaitingOf(r.Context(), p.database.Queries())
-	web.Reply(w, r, views, err)
+	config.AnswerPage(w, r, p.paging, views, err)
 }
 
 // approve lets a registered project in, with its structure copied and its register started with the general cash supplier in the admin's name,

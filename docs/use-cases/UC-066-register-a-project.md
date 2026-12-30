@@ -11,7 +11,7 @@
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
 | `POST /projects` | Any session | `201` the project, with the caller as manager; `400` `invalidName`, `unitNameTaken` or `invalidDescription` |
-| `GET /projects/registered` | `ApproveProjects` | `200` what is waiting, by start date, with the manager's name, email and mobile |
+| `GET /projects/registered?take=&before=` | `ApproveProjects` | `200` what is waiting, by start date, with the manager's name, email and mobile. A page at a time, `take` of them as `config.Paging.TakeOf` bounds it, `pageSize` when none is sent and 50 at most, after the row `before` names (redix-api #235 R1-R4); `409 listChanged` for a `before` the list no longer holds (D6) |
 | `POST /projects/{projectId}/approve` | `ApproveProjects` | `200`, and the general cash supplier is added (UC-017); `404`; `409` `notPending` |
 | `POST /projects/{projectId}/reject` with `{ reason }` | `ApproveProjects` | `200`; `400` `reasonRequired` for no reason, `invalidReason` for one over 500 characters (#107 R4); `404`; `409` `notPending` |
 

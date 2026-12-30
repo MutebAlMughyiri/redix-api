@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -143,7 +144,7 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request, p page) {
 		http.NotFound(w, r)
 		return
 	}
-	typed := userTyped{name: r.PostFormValue("name"), mobile: westernDigits(r.PostFormValue("mobile")), email: r.PostFormValue("email"), roleName: r.PostFormValue("roleName")}
+	typed := userTyped{name: r.PostFormValue("name"), mobile: spelling.WesternDigits(r.PostFormValue("mobile")), email: r.PostFormValue("email"), roleName: r.PostFormValue("roleName")}
 	was := userTypedOf(person)
 	renamesRole := action == "edit" && strings.TrimSpace(typed.roleName) != was.roleName
 	if renamesRole && !p.may(access.NameRoles) {

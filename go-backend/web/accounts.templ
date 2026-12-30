@@ -302,7 +302,7 @@ templ countFiguresOf(p page, shown count) {
 }
 
 // accountHistoryPage is the account history as the app's screen shows it: a search, the account and the person to narrow by, then each line,
-// newest first, with Show more while there is more.
+// newest first, the next page loading as the person scrolls (redix-api #235 R5).
 templ accountHistoryPage(p page, shown history, listed accountsShown) {
 	<div class="view-head">
 		<h2 id="accountHistory.title">{ p.words.Of("accounts.history") }</h2>

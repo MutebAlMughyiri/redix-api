@@ -8,50 +8,44 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/a-h/templ"
-	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/documents"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
 )
 
 // documentsShown is Documents as the app's screen shows them (UC-064): the project's documents, those in no group first, then each group in
-// order, the search typed, and the project's time zone their dates are read in.
+// order, the search typed, the project's time zone their dates are read in, and the page of what the search keeps that is drawn, with the
+// group of the document before it and the mark that asks the next (redix-api #235).
 type documentsShown struct {
-	all      []documents.View
-	text     string
-	location *time.Location
+	all         []documents.View
+	text        string
+	location    *time.Location
+	page        []documents.View
+	groupBefore string
+	next        nextMark
 }
 
-// shown is what the search keeps: as the app's, it finds a document's name, group and file's name.
-func (s documentsShown) shown() []documents.View {
-	return slices.DeleteFunc(slices.Clone(s.all), func(document documents.View) bool {
-		return !searchHolds(s.text, document.Name, document.Group, document.FileName)
-	})
-}
-
-// startsGroup says whether the document at of shown is the first of a group, which the app heads with the group's name.
-func startsGroup(shown []documents.View, at int) bool {
-	return shown[at].Group != "" && (at == 0 || shown[at-1].Group != shown[at].Group)
-}
-
-// groups are the groups the documents are in, which Add document offers as the app's field does.
-func (s documentsShown) groups() []string {
-	var groups []string
-	for _, document := range s.all {
-		if document.Group != "" && !slices.Contains(groups, document.Group) {
-			groups = append(groups, document.Group)
-		}
+// startsGroup says whether the page's document at is the first of a group, which the app heads with the group's name: a group the document
+// before it, on this page or the one before, is not in.
+func (s documentsShown) startsGroup(at int) bool {
+	before := s.groupBefore
+	if at > 0 {
+		before = s.page[at-1].Group
 	}
-	return groups
+	return s.page[at].Group != "" && s.page[at].Group != before
 }
+
+// groups are the groups the documents are in, which Add document offers as the app's field does (documents.Groups).
+func (s documentsShown) groups() []string { return documents.Groups(s.all) }
 
 // documentOf is the document with documentID.
 func (s documentsShown) documentOf(documentID uuid.UUID) (documents.View, bool) {
@@ -75,17 +69,32 @@ func shownInPage(contentType string) bool {
 	return contentType == "image/jpeg" || contentType == "image/png" || isPDF(contentType)
 }
 
-// documentsOf is Documents with the search text, read through the rule the app's route answers (documents.ListOf). The error is the database's.
-func (s site) documentsOf(ctx context.Context, p page, text string) (documentsShown, error) {
-	read := s.Database.Queries()
-	all, err := documents.ListOf(ctx, read, p.project.ID)
-	return documentsShown{all: all, text: strings.TrimSpace(text), location: p.location()}, err
+// documentsOf is Documents with the search query typed, and the page it asks, read through the rules the app's route answers
+// (documents.ListOf, documents.Searched). The error is errListChanged, or the database's.
+func (s site) documentsOf(ctx context.Context, p page, query url.Values) (documentsShown, error) {
+	all, err := documents.ListOf(ctx, s.Database.Queries(), p.project.ID)
+	if err != nil {
+		return documentsShown{}, err
+	}
+	shown := documentsShown{all: all, text: strings.TrimSpace(query.Get("text")), location: p.location()}
+	kept := documents.Searched(all, shown.text)
+	if at := slices.IndexFunc(kept, func(document documents.View) bool { return document.Key() == query.Get("before") }); at >= 0 {
+		shown.groupBefore = kept[at].Group
+	}
+	shown.page, shown.next, err = pageIn(s.Paging, kept, "documents", query)
+	return shown, err
 }
 
 // documentsTab is Documents in its tab (UC-064, redix-api #175 D3), for everyone who reads the project.
 func (s site) documentsTab(r *http.Request, p page) (templ.Component, error) {
-	shown, err := s.documentsOf(r.Context(), p, r.URL.Query().Get("text"))
+	shown, err := s.documentsOf(r.Context(), p, r.URL.Query())
 	return documentsList(p, shown), err
+}
+
+// documentsNext is Documents' page after the document the request's before names, with the search typed (redix-api #235 R5).
+func (s site) documentsNext(r *http.Request, p page) (templ.Component, error) {
+	shown, err := s.documentsOf(r.Context(), p, r.URL.Query())
+	return templ.Join(documentRows(p, shown), nextPageMark(shown.next, true)), err
 }
 
 // documentDetails is a document in the details panel, Remove asked first (asking=remove) as the app's swipe asks it, or Add document's form
@@ -96,7 +105,7 @@ func (s site) documentDetails(w http.ResponseWriter, r *http.Request, p page) {
 		http.NotFound(w, r)
 		return
 	}
-	shown, err := s.documentsOf(r.Context(), p, "")
+	shown, err := s.documentsOf(r.Context(), p, nil)
 	if err != nil {
 		failed(w, r, err)
 		return
@@ -146,7 +155,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request, p page) {
 			return
 		}
 	}
-	shown, err := s.documentsOf(r.Context(), p, "")
+	shown, err := s.documentsOf(r.Context(), p, nil)
 	if err != nil {
 		failed(w, r, err)
 		return
@@ -171,7 +180,7 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request, p page) {
 		forbidden(w)
 		return
 	}
-	shown, err := s.documentsOf(r.Context(), p, "")
+	shown, err := s.documentsOf(r.Context(), p, nil)
 	if err != nil {
 		failed(w, r, err)
 		return
@@ -192,7 +201,7 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request, p page) {
 		draw(w, r, http.StatusOK, documentPanel(p, shown, document, said{refusal: refusal}))
 		return
 	}
-	if shown, err = s.documentsOf(r.Context(), p, ""); err != nil {
+	if shown, err = s.documentsOf(r.Context(), p, nil); err != nil {
 		failed(w, r, err)
 		return
 	}

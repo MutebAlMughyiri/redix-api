@@ -44,9 +44,9 @@ func OneAlef(text string) string {
 	}, text)
 }
 
-// Holds says whether typed, read as this rule reads it and in any case, is in one of words, or in amount written plain (1234.5) or grouped
-// (1,234.50); true when nothing was typed. An amount of 0 is no amount, so it is never matched (redix-app #104): the one way a
-// list searched on the API matches what was typed.
+// Holds says whether typed, read as this rule reads it, in any case and in either digits, is in one of words, or in amount written plain
+// (1234.5) or grouped (1,234.50); true when nothing was typed. An amount of 0 is no amount, so it is never matched (redix-app #104): the one
+// way a list searched on the API or on the web matches what was typed (redix-api #235 D7).
 func Holds(typed string, amount fixed.Number, words ...string) bool {
 	if amount != 0 {
 		words = append(words, plain(amount), grouped(amount))
@@ -54,7 +54,17 @@ func Holds(typed string, amount fixed.Number, words ...string) bool {
 	return strings.Contains(searchable(strings.Join(words, " ")), searchable(typed))
 }
 
-func searchable(text string) string { return strings.ToLower(Normalize(strings.TrimSpace(text))) }
+func searchable(text string) string {
+	return strings.ToLower(Normalize(strings.TrimSpace(WesternDigits(text))))
+}
+
+// arabicDigits turns each Arabic digit into its Western one, and the Arabic decimal and thousands separators into a point and a comma.
+var arabicDigits = strings.NewReplacer("٠", "0", "١", "1", "٢", "2", "٣", "3", "٤", "4", "٥", "5", "٦", "6", "٧", "7", "٨", "8", "٩", "9", "٫", ".", "٬", ",")
+
+// WesternDigits is what a person typed in a number's, a mobile's, a VAT number's or a code's field, its Arabic digits and separators as Western
+// ones, which is how the API keeps a number and how the app sends one (westernDigits there; redix-api #107 R6). Other text keeps its digits as
+// typed.
+func WesternDigits(typed string) string { return arabicDigits.Replace(typed) }
 
 // plain is amount as "0.##" wrote it: no trailing zeros, at most two decimals.
 func plain(amount fixed.Number) string {

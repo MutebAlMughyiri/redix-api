@@ -16,6 +16,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
@@ -58,14 +59,16 @@ func AddGeneralCash(ctx context.Context, q *store.Queries, projectID, createdBy 
 type Routes struct {
 	database db.DB
 	writer   changes.Writer
+	paging   config.Paging
 }
 
 // Map routes the register, each action for whoever holds its own permission (redix-api #208 R3), a change in a project not finished (AC-04.1);
 // searching it for whoever reads the project, as Add entry's picker does.
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, paging config.Paging) {
+	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, paging: paging}
 	const suppliers = "/projects/{projectId:guid}/suppliers"
-	// Lists the project's suppliers by name, disabled ones included.
+	// Lists the project's suppliers by name, disabled ones included, a page at a time after the supplier before names, take of them; text keeps those
+	// whose name, VAT number or mobile holds it.
 	router.Handle("GET", suppliers, gate.Needs(access.SeeSuppliers, s.list))
 	// Finds the suppliers the caller's entry may pick whose name or VAT number holds text, at most twenty, those on most of the caller's purchases
 	// first. Fewer than three letters narrow nothing.
@@ -91,6 +94,9 @@ type View struct {
 	TimesUsed int64     `json:"timesUsed"`
 }
 
+// Key names a supplier on a page, as the next page's before names it (redix-api #235 R2).
+func (v View) Key() string { return v.ID.String() }
+
 type status int64
 
 // MarshalJSON writes the status by its name.
@@ -104,10 +110,16 @@ func viewOf(row store.SuppliersOfRow, counted bool) View {
 	return view
 }
 
-// list is every supplier of the project, disabled ones included, by name.
+// list is a page of the project's suppliers, disabled ones included, by name, those the search keeps (redix-api #235).
 func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := ListOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	web.Reply(w, r, views, err)
+	config.AnswerPage(w, r, s.paging, Searched(views, r.URL.Query().Get("text")), err)
+}
+
+// Searched is what Suppliers' search keeps of views, in their order: those whose name, VAT number or mobile holds text as spelling reads it
+// (FR-43), every one while nothing is typed. The rule both doors call, the app's route and the web's Suppliers (redix-api #235 D7).
+func Searched(views []View, text string) []View {
+	return slices.DeleteFunc(slices.Clone(views), func(view View) bool { return !spelling.Holds(text, 0, view.Name, view.VatNumber, view.Mobile) })
 }
 
 // ListOf is every supplier of projectID, disabled ones included, by name, as list answers them: the rule both doors call, the app's route and

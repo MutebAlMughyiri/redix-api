@@ -18,8 +18,8 @@ import (
 )
 
 // entriesList is the Entries tab (UC-028, redix-api #166): the app's filters as one row - search, mine, kinds, statuses, the period and a number -
-// each change asking the list again; the entries a page at a time with Show more. Add entry opens the Add entry tab, gray with its reason while the caller may not record (redix-api #208 D16).
-templ entriesList(p page, query url.Values, rows []entries.Row, more bool) {
+// each change asking the list again; the entries a page at a time, the next loading as the person scrolls (redix-api #235 R5). Add entry opens the Add entry tab, gray with its reason while the caller may not record (redix-api #208 D16).
+templ entriesList(p page, query url.Values, rows []entries.Row, next nextMark) {
 	<div class="view-head">
 		<h2 id="entries.title">{ p.words.Of("entries.title") }</h2>
 		<span id="entries.actions" class="head-actions">
@@ -58,26 +58,7 @@ templ entriesList(p page, query url.Values, rows []entries.Row, more bool) {
 	} else {
 		@entryRows(p, rows)
 	}
-	@entriesMoreButton(p, rows, more, false)
-}
-
-// entriesMoreButton is Show more under the list while a page was full, adding the page after the last row shown under the rows, with the same
-// filters (findings row 383); carried out of band beside that page, it is gone once there is no more.
-templ entriesMoreButton(p page, rows []entries.Row, more, outOfBand bool) {
-	if more {
-		<button
-			id="entries.more"
-			class="quiet-button more"
-			type="button"
-			hx-get={ "/entries-more?before=" + rows[len(rows)-1].ID.String() }
-			hx-include="[id='entries.filters']"
-			hx-target="[id='entries.rows']"
-			hx-swap="beforeend"
-			{ swapOutOfBand(outOfBand)... }
-		>{ p.words.Of("entries.showMore") }</button>
-	} else if outOfBand {
-		<button id="entries.more" hx-swap-oob="delete"></button>
-	}
+	@nextPageMark(next, false)
 }
 
 // entryPanel is an entry in the details panel: its number and status, why it was rejected, and what the lists know of it, as the app's read-only
@@ -224,7 +205,7 @@ templ rejectForm(p page, row entries.Row) {
 	</form>
 }
 
-// entriesPage is a page of the list's rows, which Show more adds under those shown.
+// entriesPage is a page of the list's rows, which the next page adds under those shown (redix-api #235 R5).
 templ entriesPage(p page, rows []entries.Row) {
 	for _, row := range rows {
 		@entryRow(p, row, false)

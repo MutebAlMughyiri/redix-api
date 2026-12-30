@@ -45,7 +45,7 @@ templ contractsList(p page, shown contractsShown) {
 			}
 		</form>
 	}
-	if len(shown.shown()) == 0 {
+	if len(shown.page) == 0 {
 		<p id="contracts.empty" class="empty">{ p.words.Of("contracts.empty") }</p>
 	} else {
 		<div class="grid-wrap">
@@ -60,27 +60,33 @@ templ contractsList(p page, shown contractsShown) {
 						<th id="contracts.head.standing">{ p.words.Of("entries.status") }</th>
 					</tr>
 				</thead>
-				<tbody>
-					for _, contract := range shown.shown() {
-						<tr
-							id={ "contracts.row." + contract.ID.String() }
-							class={ templ.KV("disabled", !contract.IsActive) }
-							tabindex="0"
-							aria-selected="false"
-							hx-get={ "/details/contract/" + contract.ID.String() }
-							hx-target="[id='web.details']"
-						>
-							<td id={ "contracts.name." + contract.ID.String() }>{ contract.Name }</td>
-							<td id={ "contracts.item." + contract.ID.String() }>{ contract.ItemName }</td>
-							<td id={ "contracts.valueOf." + contract.ID.String() } class="amount">{ contractValue(p, contract) }</td>
-							<td id={ "contracts.paid." + contract.ID.String() } class="amount">{ money(contract.Paid) }</td>
-							<td id={ "contracts.remaining." + contract.ID.String() } class={ "amount", templ.KV("minus", contract.IsOverrun) }>{ contractRemaining(contract) }</td>
-							<td id={ "contracts.standing." + contract.ID.String() }><span id={ "contracts.standingWord." + contract.ID.String() } class={ "chip", templ.KV("warn", contract.IsOverrun) }>{ p.words.Of(contract.StandingWordKey) }</span></td>
-						</tr>
-					}
+				<tbody id="contracts.rows">
+					@contractRows(p, shown.page)
 				</tbody>
 			</table>
+			@nextPageMark(shown.next, false)
 		</div>
+	}
+}
+
+// contractRows are Contracts' rows of a page, which the next page adds under those shown (redix-api #235 R5).
+templ contractRows(p page, rows []contracts.View) {
+	for _, contract := range rows {
+		<tr
+			id={ "contracts.row." + contract.ID.String() }
+			class={ templ.KV("disabled", !contract.IsActive) }
+			tabindex="0"
+			aria-selected="false"
+			hx-get={ "/details/contract/" + contract.ID.String() }
+			hx-target="[id='web.details']"
+		>
+			<td id={ "contracts.name." + contract.ID.String() }>{ contract.Name }</td>
+			<td id={ "contracts.item." + contract.ID.String() }>{ contract.ItemName }</td>
+			<td id={ "contracts.valueOf." + contract.ID.String() } class="amount">{ contractValue(p, contract) }</td>
+			<td id={ "contracts.paid." + contract.ID.String() } class="amount">{ money(contract.Paid) }</td>
+			<td id={ "contracts.remaining." + contract.ID.String() } class={ "amount", templ.KV("minus", contract.IsOverrun) }>{ contractRemaining(contract) }</td>
+			<td id={ "contracts.standing." + contract.ID.String() }><span id={ "contracts.standingWord." + contract.ID.String() } class={ "chip", templ.KV("warn", contract.IsOverrun) }>{ p.words.Of(contract.StandingWordKey) }</span></td>
+		</tr>
 	}
 }
 

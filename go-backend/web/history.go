@@ -50,10 +50,12 @@ func (s site) historyOf(ctx context.Context, p page, name, next string, query ur
 	return history{name: name, query: query, members: members, next: next, pageSize: s.Paging.Size, location: p.location()}, err
 }
 
-// more is where the page after this one is asked when this one is full - the same filters, after its last line -; "" when it is the last.
-func (h history) more() string {
+// more is the mark under this page, asking the page after it as the person scrolls while this one is full - the same filters, after its last
+// line - (redix-api #235 R5).
+func (h history) more() nextMark {
+	mark := nextMark{list: h.name, rows: h.name + ".lines"}
 	if len(h.rows) != h.pageSize {
-		return ""
+		return mark
 	}
 	next := url.Values{}
 	for key, values := range h.query {
@@ -62,7 +64,8 @@ func (h history) more() string {
 		}
 	}
 	next.Set("before", strconv.FormatInt(h.rows[len(h.rows)-1].id, 10))
-	return h.next + "?" + next.Encode()
+	mark.address = h.next + "?" + next.Encode()
+	return mark
 }
 
 // personFilter is a history's person filter as the approved design draws it (redix-api #183): everyone, then each member, the one query holds
@@ -97,7 +100,7 @@ func (h history) when(p page, by string, approved bool, at moment.Moment) string
 	return parts(by, momentText(at, h.location))
 }
 
-// historyMore is the route answering the next page of the history its tab names, which of reads, added after the last line, with Show more
+// historyMore is the route answering the next page of the history its tab names, which of reads, added after the last line, with the mark
 // again while there is more; 404 for a history the caller may not read.
 func (s site) historyMore(name string, of func(context.Context, page, url.Values) (history, error)) http.HandlerFunc {
 	return s.working(func(w http.ResponseWriter, r *http.Request, p page) {
@@ -110,7 +113,7 @@ func (s site) historyMore(name string, of func(context.Context, page, url.Values
 			failed(w, r, err)
 			return
 		}
-		draw(w, r, http.StatusOK, historyRows(shown), historyMoreButton(p, shown, true))
+		draw(w, r, http.StatusOK, historyRows(shown), nextPageMark(shown.more(), true))
 	})
 }
 

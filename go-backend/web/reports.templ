@@ -53,22 +53,28 @@ templ reportsPage(p page, shown reportsShown) {
 		default:
 			<div class="grid-wrap">
 				<table id="reports.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
-					<tbody>
-						for _, report := range shown.issued {
-							<tr
-								id={ "reports.periodic." + strconv.FormatInt(report.Number, 10) }
-								tabindex="0"
-								aria-selected="false"
-								hx-get={ "/tab/periodicReport?number=" + strconv.FormatInt(report.Number, 10) }
-								hx-target="[id='web.content']"
-							>
-								<td id={ "reports.periodic." + strconv.FormatInt(report.Number, 10) + ".title" }>{ p.words.Of("reports.reportNumber") + " " + strconv.FormatInt(report.Number, 10) }</td>
-								<td id={ "reports.periodic." + strconv.FormatInt(report.Number, 10) + ".issuedAt" }>{ dayText(report.IssuedAt, shown.location) }</td>
-							</tr>
-						}
+					<tbody id="reports.rows">
+						@reportRows(p, shown)
 					</tbody>
 				</table>
+				@nextPageMark(shown.issuedNext, false)
 			</div>
+	}
+}
+
+// reportRows are the rows of a page of the periodic reports issued, which the next page adds under those shown (redix-api #235 R5).
+templ reportRows(p page, shown reportsShown) {
+	for _, report := range shown.issued {
+		<tr
+			id={ "reports.periodic." + strconv.FormatInt(report.Number, 10) }
+			tabindex="0"
+			aria-selected="false"
+			hx-get={ "/tab/periodicReport?number=" + strconv.FormatInt(report.Number, 10) }
+			hx-target="[id='web.content']"
+		>
+			<td id={ "reports.periodic." + strconv.FormatInt(report.Number, 10) + ".title" }>{ p.words.Of("reports.reportNumber") + " " + strconv.FormatInt(report.Number, 10) }</td>
+			<td id={ "reports.periodic." + strconv.FormatInt(report.Number, 10) + ".issuedAt" }>{ dayText(report.IssuedAt, shown.location) }</td>
+		</tr>
 	}
 }
 

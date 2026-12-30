@@ -64,6 +64,9 @@ type RequestView struct {
 	RejectionReason string              `json:"rejectionReason"`
 }
 
+// Key names a permission request on a page, as the next page's before names it (redix-api #235 R2).
+func (v RequestView) Key() string { return v.ID.String() }
+
 // StatusName is where the request stands by its name, as the app's words key it: waiting, approved or rejected.
 func (v RequestView) StatusName() string { return requestStatuses[v.Status] }
 

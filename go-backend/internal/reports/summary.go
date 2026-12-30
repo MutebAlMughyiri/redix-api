@@ -14,6 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
@@ -33,14 +34,16 @@ type Routes struct {
 	typst    statement.Typst
 	// folder keeps the project's files, which the VAT statement's ZIP reads (redix-app #113).
 	folder string
+	paging config.Paging
 }
 
 // Map routes the summary, for whoever holds SeeSummary, and the periodic reports: read by whoever holds SeeReports, issued by whoever holds
 // GenerateReports (redix-api #131 D2), every report's files for whoever sees that report and holds DownloadReports, whichever tables they see
 // (findings rows 498, 527), and the VAT statement for whoever holds SeeVat and sees every table, its workbook and its files, kept under folder,
 // for whoever holds DownloadVatStatement too (#208 R3, #106 R12, redix-app #113).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, folder string, links attachments.Links, typst statement.Typst) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, links: links, typst: typst, folder: folder}
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, folder string, links attachments.Links, typst statement.Typst,
+	paging config.Paging) {
+	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, links: links, typst: typst, folder: folder, paging: paging}
 	const project = "/projects/{projectId:guid}"
 	const reports = project + "/periodic-reports"
 	// Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its
@@ -49,7 +52,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	// Reads what waits for approval, as three figures, for whoever sees the approvals, with See summary or without it: the home's card saying so, as
 	// the web's home draws it (findings row 638).
 	router.Handle("GET", project+"/waiting", gate.Needs(access.SeeApprovals, s.waiting))
-	// Lists the periodic reports issued, newest first.
+	// Lists the periodic reports issued, newest first, a page at a time after the report before names by its number, take of them.
 	router.Handle("GET", reports, gate.Needs(access.SeeReports, s.periodicReports))
 	// Answers the number the next periodic report takes, and what waits for approval.
 	router.Handle("GET", reports+"/next", gate.Needs(access.SeeReports, s.nextPeriodicReport))

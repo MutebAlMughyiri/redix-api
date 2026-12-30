@@ -6,16 +6,16 @@ package web
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/a-h/templ"
-	"github.com/google/uuid"
-
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
 )
 
 // Joining a project by its UUID (UC-075, redix-api #202): Access existing project and the person's requests in the project menu; Join requests
@@ -87,9 +87,12 @@ func (s site) removeJoinRequest(w http.ResponseWriter, r *http.Request, p page) 
 	draw(w, r, http.StatusOK, projectMenu(p, ""))
 }
 
-// joinsShown is Join requests as the app's screen lists them (D3): every request waiting, the project's time, and what the last decision said.
+// joinsShown is Join requests as the app's screen lists them (D3): every request waiting, the page of them that is drawn with the mark that
+// asks the next (redix-api #235), the project's time, and what the last decision said.
 type joinsShown struct {
 	waiting  []users.JoinerView
+	page     []users.JoinerView
+	next     nextMark
 	location *time.Location
 	said     said
 }
@@ -106,16 +109,28 @@ func joinerText(joiner users.JoinerView, location *time.Location) string {
 	return strings.Join(slices.DeleteFunc(lines, func(line string) bool { return line == "" }), "\n")
 }
 
-// joinsOf is Join requests with said, read through users.WaitingJoinsOf, the rule the app's route answers. The error is the database's.
-func (s site) joinsOf(ctx context.Context, p page, saying said) (joinsShown, error) {
+// joinsOf is Join requests with said and the page query asks, read through users.WaitingJoinsOf, the rule the app's route answers. The error is
+// errListChanged, or the database's.
+func (s site) joinsOf(ctx context.Context, p page, saying said, query url.Values) (joinsShown, error) {
 	waiting, err := users.WaitingJoinsOf(ctx, s.Database.Queries(), p.project.ID)
-	return joinsShown{waiting: waiting, location: p.location(), said: saying}, err
+	if err != nil {
+		return joinsShown{}, err
+	}
+	shown := joinsShown{waiting: waiting, location: p.location(), said: saying}
+	shown.page, shown.next, err = pageIn(s.Paging, waiting, "joinRequests", query)
+	return shown, err
 }
 
 // joinRequestsTab is Join requests in its tab (D3), for whoever sees join requests, saying what the decision that brought it said.
 func (s site) joinRequestsTab(r *http.Request, p page) (templ.Component, error) {
-	shown, err := s.joinsOf(r.Context(), p, p.said)
+	shown, err := s.joinsOf(r.Context(), p, p.said, r.URL.Query())
 	return joinRequestsList(p, shown), err
+}
+
+// joinRequestsNext is Join requests' page after the request the request's before names (redix-api #235 R5).
+func (s site) joinRequestsNext(r *http.Request, p page) (templ.Component, error) {
+	shown, err := s.joinsOf(r.Context(), p, said{}, r.URL.Query())
+	return templ.Join(joinerRows(p, shown), nextPageMark(shown.next, true)), err
 }
 
 // joinRequestShown is a join request's approval as the app's screen asks it (D2, G2): who asks, New user's ticks, and the project's time.
@@ -128,7 +143,7 @@ type joinRequestShown struct {
 // joinRequestOf is the approval of the request waiting with requestID, its ticks as New user starts them, and whether one waits. The error is the
 // database's.
 func (s site) joinRequestOf(ctx context.Context, p page, requestID uuid.UUID) (joinRequestShown, bool, error) {
-	joins, err := s.joinsOf(ctx, p, said{})
+	joins, err := s.joinsOf(ctx, p, said{}, nil)
 	if err != nil {
 		return joinRequestShown{}, false, err
 	}

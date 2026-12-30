@@ -11,6 +11,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 )
 
@@ -59,7 +60,7 @@ func (s site) quickAddSupplier(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	var added store.Supplier
 	err := s.change(r, p, func(c changes.Change) (err error) {
-		added, err = suppliers.Add(c, suppliers.Request{Name: typed.Get("quickAddName"), VatNumber: westernDigits(typed.Get("quickAddVatNumber"))})
+		added, err = suppliers.Add(c, suppliers.Request{Name: typed.Get("quickAddName"), VatNumber: spelling.WesternDigits(typed.Get("quickAddVatNumber"))})
 		return err
 	})
 	refusal, err := refusalOf("suppliers", err)

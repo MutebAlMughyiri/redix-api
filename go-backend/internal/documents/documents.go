@@ -8,17 +8,20 @@ package documents
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
 )
@@ -35,14 +38,18 @@ type Routes struct {
 	database db.DB
 	writer   changes.Writer
 	folder   string
+	paging   config.Paging
 }
 
 // Map routes the documents, each action for whoever holds its own permission (redix-api #208 R3), a change in a project not finished (AC-04.1).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, folder string) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, folder: folder}
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, folder string, paging config.Paging) {
+	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, folder: folder, paging: paging}
 	const documents = "/projects/{projectId:guid}/documents"
-	// Lists the project's documents: those in no group first, then each group, newest first within each.
+	// Lists the project's documents: those in no group first, then each group, newest first within each, a page at a time after the document
+	// before names, take of them; text keeps those whose name, group or file name holds it.
 	router.Handle("GET", documents, gate.Needs(access.SeeDocuments, s.list))
+	// Lists the groups the project's documents are in, whole, for Add document's group field to offer (redix-api #235 D4).
+	router.Handle("GET", documents+"/groups", gate.Needs(access.SeeDocuments, s.groups))
 	// Adds a file of any kind as a document of the project, under its name and group.
 	router.Handle("POST", documents, gate.Changes(access.AddDocuments, s.add))
 	// Takes a document off the project's list; its file is kept.
@@ -60,10 +67,38 @@ type View struct {
 	UploadedAt   moment.Moment `json:"uploadedAt"`
 }
 
-// list is the project's documents: those in no group first, then each group in order, newest first within each.
+// Key names a file on a page, as the next page's before names it (redix-api #235 R2).
+func (v View) Key() string { return v.ID.String() }
+
+// list is a page of the project's documents: those in no group first, then each group in order, newest first within each, those the search
+// keeps (redix-api #235).
 func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := ListOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	web.Reply(w, r, views, err)
+	config.AnswerPage(w, r, s.paging, Searched(views, r.URL.Query().Get("text")), err)
+}
+
+// groups answers Groups of the project's documents (redix-api #235 D4).
+func (s Routes) groups(w http.ResponseWriter, r *http.Request, _ access.Caller) {
+	views, err := ListOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
+	web.Reply(w, r, Groups(views), err)
+}
+
+// Groups are the groups views are in, each once, in their order, which Add document offers, on the phone and on the web (UC-064, redix-api #235
+// D4): a picker, so whole, while the documents are answered a page at a time.
+func Groups(views []View) []string {
+	groups := []string{}
+	for _, view := range views {
+		if view.Group != "" && !slices.Contains(groups, view.Group) {
+			groups = append(groups, view.Group)
+		}
+	}
+	return groups
+}
+
+// Searched is what Documents' search keeps of views, in their order: those whose name, group or file name holds text as spelling reads it
+// (FR-43), every one while nothing is typed. The rule both doors call, the app's route and the web's Documents (redix-api #235 D7).
+func Searched(views []View, text string) []View {
+	return slices.DeleteFunc(slices.Clone(views), func(view View) bool { return !spelling.Holds(text, 0, view.Name, view.Group, view.FileName) })
 }
 
 // ListOf is projectID's documents: those in no group first, then each group in order, newest first within each (UC-064).

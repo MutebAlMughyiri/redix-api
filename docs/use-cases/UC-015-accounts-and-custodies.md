@@ -89,7 +89,7 @@ The web's Accounts is the app's screen in the shell. Its card is the last count 
 | `GET /count-figures?balance.<account>=` | The count's total and difference as typed | `200` the figures; `404` for whoever may not update it |
 | `POST /count` | Keeps the balances typed, `balance.<account>` each | `200` Accounts in front with the new figures, the count's tab closed; or the count again saying why not; `403` for whoever may not update it |
 | `GET /tab/accountHistory?text=&account=&by=` | The account history, in its tab | `200` the tab's content; an account no longer in the project lists nothing |
-| `GET /account-history?before=&text=&account=&by=` | The next page of the account history, after the line `before` | `200` its lines, with Show more again while there is more |
+| `GET /account-history?before=&text=&account=&by=` | The next page of the account history, after the line `before`, asked by the mark under it as it scrolls into view (redix-api #235 R5) | `200` its lines, with the mark again while there is more |
 | `POST /account/{id}/disable`, `/enable`, `/delete` | An account's action, through the rule the app's route runs, behind its gate | `200` the panel saying what it did or why not, the row beside it; a deleted account leaves the list; `403` without the action's own permission, `DisableAccounts` or `DeleteAccounts`; `404` for an action there is none of |
 
 | Rule | Enforced by | Proved by |

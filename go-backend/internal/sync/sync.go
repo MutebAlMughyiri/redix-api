@@ -7,13 +7,16 @@ package sync
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -27,7 +30,7 @@ type syncView struct {
 
 // Map routes the sync, for whoever reads the project (UC-030). Each list is read through routes itself, as the app reads it, so every list has the
 // one owner its own route is, and one the person may not read is left out (redix-api #208 D18).
-func Map(router *web.Router, gate *access.Gate) {
+func Map(router *web.Router, gate *access.Gate, paging config.Paging) {
 	// Answers a stamp, and every list changed since the stamp sent, each under the path it is read at.
 	router.Handle("GET", "/projects/{projectId:guid}/sync", gate.Needs(access.ReadProject, func(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 		project := "/projects/" + web.ID(r, "projectId").String()
@@ -35,6 +38,9 @@ func Map(router *web.Router, gate *access.Gate) {
 		for _, address := range []string{"/categories/offered?side=expenses", "/entry-tables", "/columns", "/suppliers", "/suppliers/search?text=",
 			"/contracts", "/contracts/standing", "/accounts", "/accounts/offered", "/accounts/offered/revenue", "/payment-methods", "/payment-methods/offered"} {
 			answer, status := read(router, r, project+address)
+			if paged[address] {
+				answer, status = whole(router, r, project+address, paging)
+			}
 			if status == http.StatusForbidden {
 				continue
 			}
@@ -52,6 +58,33 @@ func Map(router *web.Router, gate *access.Gate) {
 		}
 		web.JSON(w, r, http.StatusOK, syncView{stamp, lists})
 	}))
+}
+
+// paged are the sync's lists their routes answer a page at a time, which it reads page after page, so it holds them whole (redix-api #235 D1).
+var paged = map[string]bool{"/suppliers": true, "/contracts": true}
+
+// whole is every row routes answers the caller at address, a list read a page at a time: page after page of paging.Most rows, each after the
+// last row of the one before, until one comes back short (redix-api #235 D1); the status of the first that is not 200.
+func whole(routes http.Handler, r *http.Request, address string, paging config.Paging) (json.RawMessage, int) {
+	var rows []json.RawMessage
+	before := ""
+	for {
+		answer, status := read(routes, r, address+"?take="+strconv.Itoa(paging.Most)+"&before="+before)
+		var page []json.RawMessage
+		if status != http.StatusOK || json.Unmarshal(answer, &page) != nil {
+			return nil, cmp.Or(status, http.StatusInternalServerError)
+		}
+		rows = append(rows, page...)
+		var last struct {
+			ID string `json:"id"`
+		}
+		if len(page) < paging.Most || json.Unmarshal(page[len(page)-1], &last) != nil {
+			break
+		}
+		before = last.ID
+	}
+	written, _ := encode.JSON(rows)
+	return written, http.StatusOK
 }
 
 // read is what routes answers the caller at address, with the caller's own headers but Accept-Encoding, and its status: the sync holds each

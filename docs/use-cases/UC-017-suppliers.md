@@ -20,7 +20,7 @@ The register starts with the general cash supplier (`Supplier.GeneralCashSupplie
 
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
-| `GET /projects/{projectId}/suppliers` | `SeeSuppliers` | `200` by name, disabled ones included, as `{ id, name, vatNumber, mobile, status, isActive }`. The empty string stands for no number or mobile; `status` is `approved` or `pendingApproval` |
+| `GET /projects/{projectId}/suppliers?take=&before=&text=` | `SeeSuppliers` | `200` by name, disabled ones included, as `{ id, name, vatNumber, mobile, status, isActive }`. The empty string stands for no number or mobile; `status` is `approved` or `pendingApproval`. `text` keeps those whose name, VAT number or mobile holds it, as `spelling.Holds` reads it (FR-43), through `suppliers.Searched`, the rule the web's Suppliers calls too (redix-api #235 D7). A page at a time, `take` of them as `config.Paging.TakeOf` bounds it, `pageSize` when none is sent and 50 at most, after the row `before` names (redix-api #235 R1-R4); `409 listChanged` for a `before` the list no longer holds (D6) |
 | `POST /projects/{projectId}/suppliers` with `{ name, vatNumber, mobile }` | `AddSupplier` (UC-019) | `201` with the supplier; `400` `invalidName`, `invalidVatNumber` or `invalidMobile`. Two suppliers may share a VAT number since 24 Nov 2026 (the owner, redix-api #107 D1: `vatNumberTaken` dropped) |
 | `PUT /projects/{projectId}/suppliers/{id}` with the same | `EditSuppliers` | `200`; the same refusals, leaving a supplier its own number; `404` |
 | `POST /projects/{projectId}/suppliers/{id}/disable`, `.../enable` | `DisableSuppliers` | `200`; `404`; disabling the general cash supplier `409` `generalCashSupplier` |
@@ -68,7 +68,7 @@ The web's Suppliers is the app's screen in the shell, its item in the side menu 
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Suppliers lists the register, disabled suppliers included, each row as the app's says it; the search finds a name, VAT number or mobile | `suppliers.ListOf`, `web.supplierDetails`, `web.searchHolds` | `redixweb.SuppliersTest.suppliersListsTheGeneralCashSupplierAndNewSupplierAddsOneWithItsVatNumber` |
+| Suppliers lists the register, disabled suppliers included, each row as the app's says it; the search finds a name, VAT number or mobile | `suppliers.ListOf`, `suppliers.Searched`, `web.supplierDetails` | `redixweb.SuppliersTest.suppliersListsTheGeneralCashSupplierAndNewSupplierAddsOneWithItsVatNumber` |
 | New supplier, Edit, Disable and Enable as the app's: a name 1 to 100 letters, a VAT number of at most 20 digits another supplier does not hold (BR-16), a mobile; the general cash supplier is never disabled (BR-15) | `suppliers.Add`, `suppliers.Edit`, `suppliers.Activate`, `structure.OfferedOf` | `redixweb.SuppliersTest.suppliersListsTheGeneralCashSupplierAndNewSupplierAddsOneWithItsVatNumber`, `redixweb.SuppliersTest.aSupplierDisabledFromItsPanelStaysInSuppliersSaidDisabledAndEnableBringsItBack` |
 | Each of a supplier's changes needs its own permission; a finished project changes nothing (AC-04.1); a failing database answers 500 | `web.site.keepSupplier` | - |
 

@@ -35,30 +35,36 @@ templ suppliersList(p page, shown suppliersShown) {
 			@searchField(p, "suppliers", "suppliers.title", shown.text)
 		</form>
 	}
-	if len(shown.shown()) == 0 {
+	if len(shown.page) == 0 {
 		<p id="suppliers.empty" class="empty">{ p.words.Of("suppliers.empty") }</p>
 	} else {
 		<div class="grid-wrap">
 			<table id="suppliers.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
-				<tbody>
-					for _, supplier := range shown.shown() {
-						<tr
-							id={ "suppliers.row." + supplier.ID.String() }
-							class={ templ.KV("disabled", !supplier.IsActive) }
-							tabindex="0"
-							aria-selected="false"
-							hx-get={ "/details/supplier/" + supplier.ID.String() }
-							hx-target="[id='web.details']"
-						>
-							<td id={ "suppliers.supplier." + supplier.ID.String() }>
-								<span id={ "suppliers.name." + supplier.ID.String() }>{ supplier.Name }</span>
-								<small id={ "suppliers.details." + supplier.ID.String() } class="hint">{ supplierDetails(p, supplier) }</small>
-							</td>
-						</tr>
-					}
+				<tbody id="suppliers.rows">
+					@supplierRows(p, shown.page)
 				</tbody>
 			</table>
+			@nextPageMark(shown.next, false)
 		</div>
+	}
+}
+
+// supplierRows are Suppliers' rows of a page, which the next page adds under those shown (redix-api #235 R5).
+templ supplierRows(p page, rows []suppliers.View) {
+	for _, supplier := range rows {
+		<tr
+			id={ "suppliers.row." + supplier.ID.String() }
+			class={ templ.KV("disabled", !supplier.IsActive) }
+			tabindex="0"
+			aria-selected="false"
+			hx-get={ "/details/supplier/" + supplier.ID.String() }
+			hx-target="[id='web.details']"
+		>
+			<td id={ "suppliers.supplier." + supplier.ID.String() }>
+				<span id={ "suppliers.name." + supplier.ID.String() }>{ supplier.Name }</span>
+				<small id={ "suppliers.details." + supplier.ID.String() } class="hint">{ supplierDetails(p, supplier) }</small>
+			</td>
+		</tr>
 	}
 }
 

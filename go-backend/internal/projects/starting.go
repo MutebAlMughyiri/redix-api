@@ -84,3 +84,6 @@ type RegisteredView struct {
 	ManagerMobile string      `json:"managerMobile"`
 	Description   string      `json:"description"`
 }
+
+// Key names a registered project on a page, as the next page's before names it (redix-api #235 R2).
+func (v RegisteredView) Key() string { return v.ID.String() }

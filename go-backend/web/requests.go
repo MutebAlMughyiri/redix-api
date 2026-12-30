@@ -7,17 +7,17 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/a-h/templ"
-	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
 )
 
 // permissionWords is permissions named as the app names them in a request, joined by the list separator.
@@ -185,10 +185,12 @@ func (s site) sendRequest(w http.ResponseWriter, r *http.Request, p page) {
 	s.turnFrom(w, r, p, func(v view) view { return v.closing("permissionRequest").opening("myPermissions") }, saying)
 }
 
-// requestsShown is Permission requests as the app's screen lists them (redix-api #112): every request waiting, the project's time, what the last
-// decision said and whose request it decided.
+// requestsShown is Permission requests as the app's screen lists them (redix-api #112): every request waiting, the page of them that is drawn
+// with the mark that asks the next (redix-api #235), the project's time, what the last decision said and whose request it decided.
 type requestsShown struct {
 	waiting  []users.RequestView
+	page     []users.RequestView
+	next     nextMark
 	location *time.Location
 	said     said
 	decided  string
@@ -199,18 +201,28 @@ func (s requestsShown) requestOf(requestID uuid.UUID) (users.RequestView, bool) 
 	return found(s.waiting, requestID, func(request users.RequestView) uuid.UUID { return request.ID })
 }
 
-// requestsOf is Permission requests with said, read through users.WaitingRequestsOf, the rule the app's route answers. The error is the
-// database's.
-func (s site) requestsOf(ctx context.Context, p page, saying said) (requestsShown, error) {
-	read := s.Database.Queries()
-	waiting, err := users.WaitingRequestsOf(ctx, read, p.project.ID)
-	return requestsShown{waiting: waiting, location: p.location(), said: saying}, err
+// requestsOf is Permission requests with said and the page query asks, read through users.WaitingRequestsOf, the rule the app's route answers.
+// The error is errListChanged, or the database's.
+func (s site) requestsOf(ctx context.Context, p page, saying said, query url.Values) (requestsShown, error) {
+	waiting, err := users.WaitingRequestsOf(ctx, s.Database.Queries(), p.project.ID)
+	if err != nil {
+		return requestsShown{}, err
+	}
+	shown := requestsShown{waiting: waiting, location: p.location(), said: saying}
+	shown.page, shown.next, err = pageIn(s.Paging, waiting, "requests", query)
+	return shown, err
 }
 
 // requestsTab is Permission requests in its tab (redix-api #112, #173), for whoever sees permission requests (#208 R3).
 func (s site) requestsTab(r *http.Request, p page) (templ.Component, error) {
-	shown, err := s.requestsOf(r.Context(), p, said{})
+	shown, err := s.requestsOf(r.Context(), p, said{}, r.URL.Query())
 	return requestsList(p, shown), err
+}
+
+// requestsNext is Permission requests' page after the request the request's before names (redix-api #235 R5).
+func (s site) requestsNext(r *http.Request, p page) (templ.Component, error) {
+	shown, err := s.requestsOf(r.Context(), p, said{}, r.URL.Query())
+	return templ.Join(requestRows(p, shown), nextPageMark(shown.next, true)), err
 }
 
 // rejectDialog is a request's Reject in the details panel, as the app's sheet asks it: who asked and what, and the reason. 404 without
@@ -220,7 +232,7 @@ func (s site) rejectDialog(w http.ResponseWriter, r *http.Request, p page) {
 		http.NotFound(w, r)
 		return
 	}
-	shown, err := s.requestsOf(r.Context(), p, said{})
+	shown, err := s.requestsOf(r.Context(), p, said{}, nil)
 	if err != nil {
 		failed(w, r, err)
 		return
@@ -252,7 +264,7 @@ func (s site) decideRequest(w http.ResponseWriter, r *http.Request, p page) {
 		forbidden(w)
 		return
 	}
-	shown, err := s.requestsOf(r.Context(), p, said{})
+	shown, err := s.requestsOf(r.Context(), p, said{}, nil)
 	if err != nil {
 		failed(w, r, err)
 		return
@@ -276,7 +288,7 @@ func (s site) decideRequest(w http.ResponseWriter, r *http.Request, p page) {
 		draw(w, r, http.StatusOK, requestRejectForm(p, request, shown.location, saying.refusal))
 		return
 	}
-	if shown, err = s.requestsOf(r.Context(), p, saying); err != nil {
+	if shown, err = s.requestsOf(r.Context(), p, saying, nil); err != nil {
 		failed(w, r, err)
 		return
 	}

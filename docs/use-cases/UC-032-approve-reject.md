@@ -36,18 +36,18 @@ The web's Approvals is the app's screen in the shell, its side-menu item left ou
 | `GET /tab/approvals?filter=&text=` | Approvals, filtered and searched | `200` the tab's content |
 | `POST /approvals/approve` | Approves the ticked entries (`entry`, many) | `200` Approvals again, saying beside each entry not approved why; `403` without ApproveEntries or in a finished project |
 | `GET /tab/approvalHistory?text=&kind=&by=` | The approval history, opened from Approvals' History, searched and narrowed by kind and person | `200` the tab's content |
-| `GET /approval-history?before=&text=&kind=&by=` | The next page of the history, after the line `before` | `200` its lines, with Show more again while there is more; `404` without ApproveEntries |
+| `GET /approval-history?before=&text=&kind=&by=` | The next page of the history, after the line `before`, asked by the mark under it as it scrolls into view (redix-api #235 R5) | `200` its lines, with the mark again while there is more; `404` without ApproveEntries |
 | `GET /details/entry/{id}?asking=reject` | Reject's reason in the details panel | `200` the panel |
 | `POST /entry/{id}/reject` | Rejects with the reason typed, or the quick reason chosen | `200` the panel, the row leaving Approvals; the reason asked again when there is none; `403` without ApproveEntries |
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Approvals lists what waits that the person sees, filtered by kind and searched as the app's (AC-18.1) | `entries.PendingOf`, `web.approvals.keeps` | `redixweb.ApprovalsTest.approvalsListsWhatWaitsAndAFilterNarrowsIt` |
+| Approvals lists what waits that the person sees, filtered by kind and searched as the app's (AC-18.1) | `entries.PendingOf`, `entries.PendingKept`, `entries.PendingCounted` | `redixweb.ApprovalsTest.approvalsListsWhatWaitsAndAFilterNarrowsIt` |
 | Approve selected approves the ticked entries, each on its own (FR-19, AC-19.2) | `entries.ApproveEach` | `redixweb.ApprovalsTest.approveSelectedApprovesTheTickedEntryAndItLeavesTheList` |
-| Select all ticks every entry shown, and clears them again (the owner, 25 Dec 2026) | `web.approvalsList`; the app's `ApprovalsScreen` | `redixweb.ApprovalsTest.selectAllTicksEveryEntryShownAndClearsThemAgain`; the app's Patrol `approve_entries_test.dart`: the owner, 25 Dec 2026 |
+| Select all ticks every entry shown, the pages loaded so far, and clears them again (the owner, 25 Dec 2026; redix-api #235 D7) | `web.approvalsList`; the app's `ApprovalsScreen` | `redixweb.ApprovalsTest.selectAllTicksEveryEntryShownAndClearsThemAgain`; the app's Patrol `approve_entries_test.dart`: the owner, 25 Dec 2026 |
 | Reject needs a reason, typed or quick; the entry returns to who entered it and leaves Approvals (AC-19.1) | `entries.Reject` | `redixweb.ApprovalsTest.rejectWithAQuickReasonSendsTheEntryBackAndItLeavesApprovals`, `redixweb.AddEntryTest.rejectingAnEntryWithNoReasonIsRefusedWithItsWords` |
 | Approvals stands gray in the side menu for whoever may not see approvals, saying it needs «يرى الاعتمادات», and Approve selected stands gray for whoever may not approve, its action refused (redix-api #208 R1, the owner, 9 Dec 2026) | `web.page.tabRefusal`, `web.actionNeeds` | `redixweb.WorkInTheShellTest.everySideMenuItemAPersonMayNotOpenIsGrayWithThePermissionItNeeds`, `redixweb.WorkInTheShellTest.everyControlOfAPageAPersonMayNotUseIsGrayWithThePermissionItNeeds` |
 | A failing database answers 500 and keeps nothing | `changes.Writer.Run` | - |
 | The approval history tells each decision as the app's line does - what on which entry, a rejection's reason, who and when in the project's time - searched and narrowed by kind and person (the owner, 12 Nov 2026) | `entries.ApprovalHistoryOf` | `redixweb.ApprovalsTest.theApprovalHistoryTellsWhatWasApprovedAndByWhom` |
-| Show more adds the next page after the last line | `web.history.more`, by `pageSize` (UC-070) | - |
+| Scrolling to the end adds the next page after the last line, with no Show more button (redix-api #235 R5) | `web.history.more`, `nextPageMark`, by `pageSize` (UC-070) | - |
 | The history's button on Approvals stands gray for whoever may not see the approval history, saying it needs «يرى سجل الاعتمادات» (redix-api #208 R1); a failing database answers 500 | `web.page.tabRefusal` | `redixweb.WorkInTheShellTest.everyControlOfAPageAPersonMayNotUseIsGrayWithThePermissionItNeeds` |

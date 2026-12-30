@@ -7,7 +7,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -15,20 +14,17 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 )
 
-// suppliersShown is Suppliers as the app's screen shows it (UC-017): the register, disabled suppliers included, by name, and the search typed.
+// suppliersShown is Suppliers as the app's screen shows it (UC-017): the register, disabled suppliers included, by name, the search typed, and
+// the page of what it keeps that is drawn, with the mark that asks the next (redix-api #235).
 type suppliersShown struct {
 	all  []suppliers.View
 	text string
-}
-
-// shown is what the search keeps: as the app's, it finds a supplier's name, VAT number and mobile.
-func (s suppliersShown) shown() []suppliers.View {
-	return slices.DeleteFunc(slices.Clone(s.all), func(supplier suppliers.View) bool {
-		return !searchHolds(s.text, supplier.Name, supplier.VatNumber, supplier.Mobile)
-	})
+	page []suppliers.View
+	next nextMark
 }
 
 // supplierOf is the supplier supplierID of the register, and whether it holds one.
@@ -49,11 +45,16 @@ func supplierDetails(p page, supplier suppliers.View) string {
 	return parts(standing, supplier.VatNumber)
 }
 
-// suppliersOf is the register as Suppliers shows it to p's caller with the search query typed, through the rule the app's route answers
-// (suppliers.ListOf). The error is the database's.
+// suppliersOf is the register as Suppliers shows it to p's caller with the search query typed, and the page it asks, through the rules the
+// app's route answers (suppliers.ListOf, suppliers.Searched). The error is errListChanged, or the database's.
 func (s site) suppliersOf(ctx context.Context, p page, query url.Values) (suppliersShown, error) {
 	all, err := suppliers.ListOf(ctx, s.Database.Queries(), p.project.ID)
-	return suppliersShown{all: all, text: strings.TrimSpace(query.Get("text"))}, err
+	if err != nil {
+		return suppliersShown{}, err
+	}
+	shown := suppliersShown{all: all, text: strings.TrimSpace(query.Get("text"))}
+	shown.page, shown.next, err = pageIn(s.Paging, suppliers.Searched(all, shown.text), "suppliers", query)
+	return shown, err
 }
 
 // suppliersTab is Suppliers in its tab (UC-017, redix-api #170): whoever sees the suppliers reads the register; adding, changing, disabling
@@ -61,6 +62,12 @@ func (s site) suppliersOf(ctx context.Context, p page, query url.Values) (suppli
 func (s site) suppliersTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.suppliersOf(r.Context(), p, r.URL.Query())
 	return suppliersList(p, shown), err
+}
+
+// suppliersNext is Suppliers' page after the supplier the request's before names, with the search typed (redix-api #235 R5).
+func (s site) suppliersNext(r *http.Request, p page) (templ.Component, error) {
+	shown, err := s.suppliersOf(r.Context(), p, r.URL.Query())
+	return templ.Join(supplierRows(p, shown.page), nextPageMark(shown.next, true)), err
 }
 
 // supplierNeeds is the permission each of a supplier's actions asks, "" naming New supplier, as the app's routes gate them (redix-api #208
@@ -150,7 +157,7 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w, r, err)
 		return
 	}
-	typed := supplierTyped{name: r.PostFormValue("name"), vatNumber: westernDigits(r.PostFormValue("vatNumber")), mobile: westernDigits(r.PostFormValue("mobile"))}
+	typed := supplierTyped{name: r.PostFormValue("name"), vatNumber: spelling.WesternDigits(r.PostFormValue("vatNumber")), mobile: spelling.WesternDigits(r.PostFormValue("mobile"))}
 	supplier := suppliers.View{}
 	if action != "" {
 		supplierID, _ := uuid.Parse(r.PathValue("id"))

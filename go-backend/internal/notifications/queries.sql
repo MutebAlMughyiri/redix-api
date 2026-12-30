@@ -26,9 +26,9 @@ WHERE kind = sqlc.arg(kind) AND is_read = 0 AND (project_id = sqlc.arg(about)
     OR id IN (SELECT notification_id FROM notification_requests WHERE request_id = sqlc.arg(about)));
 
 -- name: NotificationsOf :many
--- What a person was told, newest first, only about the projects they still hold anything in, at most take; and the kinds told outside a
--- project, Kind.IsForOutsiders: a rejected request to join, whose project's name Kind.ProjectNameOf leaves out (redix-api #202 G6), and a
--- project registered, told to the admins (UC-066).
+-- What a person was told, newest first, only about the projects they still hold anything in, take of it after the notification at (at, id),
+-- from the newest when id is empty (redix-api #235 D5); and the kinds told outside a project, Kind.IsForOutsiders: a rejected request to
+-- join, whose project's name Kind.ProjectNameOf leaves out (redix-api #202 G6), and a project registered, told to the admins (UC-066).
 SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
     COALESCE(notification_entries.entry_id, '') AS entry_id, CAST(COALESCE(entries.number, 0) AS INTEGER) AS entry_number, notifications.at,
     notifications.is_read
@@ -36,6 +36,7 @@ FROM notifications JOIN projects ON projects.id = notifications.project_id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
     LEFT JOIN entries ON entries.id = notification_entries.entry_id
 WHERE notifications.user_id = sqlc.arg(user_id)
+    AND (CAST(sqlc.arg(id) AS TEXT) = '' OR (notifications.at, notifications.id) < (sqlc.arg(at), CAST(sqlc.arg(id) AS TEXT)))
     AND (notifications.kind IN (SELECT value FROM json_each(sqlc.arg(outsiders)))
         OR EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = sqlc.arg(user_id) AND project_permissions.project_id = notifications.project_id))
 ORDER BY notifications.at DESC, notifications.id DESC LIMIT sqlc.arg(take);
@@ -90,3 +91,28 @@ ORDER BY notifications.id;
 -- name: ForgetPushToken :exec
 -- Forgets a token its service says is gone, the app removed or its data cleared (redix-api #53 R6).
 DELETE FROM push_tokens WHERE token = ?;
+
+-- name: NotificationOf :one
+-- One of what a person was told, as NotificationsOf lists it, about a project they still hold anything in or of a kind told outside a project:
+-- the notification a link or a row opens (redix-api #235 D5).
+SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
+    COALESCE(notification_entries.entry_id, '') AS entry_id, CAST(COALESCE(entries.number, 0) AS INTEGER) AS entry_number, notifications.at,
+    notifications.is_read
+FROM notifications JOIN projects ON projects.id = notifications.project_id
+    LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
+    LEFT JOIN entries ON entries.id = notification_entries.entry_id
+WHERE notifications.id = sqlc.arg(id) AND notifications.user_id = sqlc.arg(user_id)
+    AND (notifications.kind IN (SELECT value FROM json_each(sqlc.arg(outsiders)))
+        OR EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = sqlc.arg(user_id) AND project_permissions.project_id = notifications.project_id));
+
+-- name: NotificationAt :one
+-- When the notification id, one of user_id's, was told: where the page after it begins (redix-api #235 D5).
+SELECT at FROM notifications WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
+
+-- name: UnreadNotifications :one
+-- How many of what a person was told they have not seen, about the projects they still hold anything in and the kinds told outside a project,
+-- as NotificationsOf lists them: the bell's count (redix-api #235 D7).
+SELECT count(*) FROM notifications
+WHERE notifications.user_id = sqlc.arg(user_id) AND notifications.is_read = 0
+    AND (notifications.kind IN (SELECT value FROM json_each(sqlc.arg(outsiders)))
+        OR EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = sqlc.arg(user_id) AND project_permissions.project_id = notifications.project_id));

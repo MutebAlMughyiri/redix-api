@@ -222,7 +222,7 @@ From صلاحياتي a person asks for permissions given and taken away in the 
 | `GET /projects/{projectId}/permission-requests/mine` | `ReadProject` | `200` the person's latest request, waiting or decided, as a list of one; empty when they never asked |
 | `POST /projects/{projectId}/permission-requests` `{ gives, takes, reason }` | `ReadProject` | `201` the request, replacing the waiting one; `400` `nothingAsked`, `invalidPermission` (unknown, `ApproveProjects`, or `ReadProject`), `alreadyHeld`, `notHeld`, `reasonRequired`, `invalidReason` (past 500 letters) |
 | `DELETE /projects/{projectId}/permission-requests/mine` | `ReadProject` | `200`, the waiting request withdrawn; `404` for none |
-| `GET /projects/{projectId}/permission-requests` | `SeePermissionRequests` | `200` every waiting request, oldest first, each with `displayName` |
+| `GET /projects/{projectId}/permission-requests?take=&before=` | `SeePermissionRequests` | `200` the waiting requests, oldest first, each with `displayName`. A page at a time, `take` of them as `config.Paging.TakeOf` bounds it, `pageSize` when none is sent and 50 at most, after the row `before` names (redix-api #235 R1-R4); `409 listChanged` for a `before` the list no longer holds (D6) |
 | `POST /projects/{projectId}/permission-requests/{requestId}/approve` | `ApprovePermissionRequests` | `200`: what still changes something is applied as ticking does; `409` `lastManager`; `404` for no waiting request in the project |
 | `POST /projects/{projectId}/permission-requests/{requestId}/reject` `{ reason }` | `RejectPermissionRequests` | `200`; `400` `reasonRequired`, `invalidReason`; `404` |
 

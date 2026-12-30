@@ -411,6 +411,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.nextEntryNumberStmt, err = db.PrepareContext(ctx, nextEntryNumber); err != nil {
 		return nil, fmt.Errorf("error preparing query NextEntryNumber: %w", err)
 	}
+	if q.notificationAtStmt, err = db.PrepareContext(ctx, notificationAt); err != nil {
+		return nil, fmt.Errorf("error preparing query NotificationAt: %w", err)
+	}
+	if q.notificationOfStmt, err = db.PrepareContext(ctx, notificationOf); err != nil {
+		return nil, fmt.Errorf("error preparing query NotificationOf: %w", err)
+	}
 	if q.notificationsAboutStmt, err = db.PrepareContext(ctx, notificationsAbout); err != nil {
 		return nil, fmt.Errorf("error preparing query NotificationsAbout: %w", err)
 	}
@@ -752,6 +758,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.unlinkTelegramStmt, err = db.PrepareContext(ctx, unlinkTelegram); err != nil {
 		return nil, fmt.Errorf("error preparing query UnlinkTelegram: %w", err)
+	}
+	if q.unreadNotificationsStmt, err = db.PrepareContext(ctx, unreadNotifications); err != nil {
+		return nil, fmt.Errorf("error preparing query UnreadNotifications: %w", err)
 	}
 	if q.unseenTablesStmt, err = db.PrepareContext(ctx, unseenTables); err != nil {
 		return nil, fmt.Errorf("error preparing query UnseenTables: %w", err)
@@ -1457,6 +1466,16 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing nextEntryNumberStmt: %w", cerr)
 		}
 	}
+	if q.notificationAtStmt != nil {
+		if cerr := q.notificationAtStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing notificationAtStmt: %w", cerr)
+		}
+	}
+	if q.notificationOfStmt != nil {
+		if cerr := q.notificationOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing notificationOfStmt: %w", cerr)
+		}
+	}
 	if q.notificationsAboutStmt != nil {
 		if cerr := q.notificationsAboutStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing notificationsAboutStmt: %w", cerr)
@@ -2027,6 +2046,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing unlinkTelegramStmt: %w", cerr)
 		}
 	}
+	if q.unreadNotificationsStmt != nil {
+		if cerr := q.unreadNotificationsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing unreadNotificationsStmt: %w", cerr)
+		}
+	}
 	if q.unseenTablesStmt != nil {
 		if cerr := q.unseenTablesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing unseenTablesStmt: %w", cerr)
@@ -2285,6 +2309,8 @@ type Queries struct {
 	mobileTakenStmt                     *sql.Stmt
 	newestNotificationStmt              *sql.Stmt
 	nextEntryNumberStmt                 *sql.Stmt
+	notificationAtStmt                  *sql.Stmt
+	notificationOfStmt                  *sql.Stmt
 	notificationsAboutStmt              *sql.Stmt
 	notificationsOfStmt                 *sql.Stmt
 	otherActiveManagersStmt             *sql.Stmt
@@ -2399,6 +2425,7 @@ type Queries struct {
 	transfersOfStmt                     *sql.Stmt
 	unitsOfStmt                         *sql.Stmt
 	unlinkTelegramStmt                  *sql.Stmt
+	unreadNotificationsStmt             *sql.Stmt
 	unseenTablesStmt                    *sql.Stmt
 	untickTableStmt                     *sql.Stmt
 	untickedTableOfStmt                 *sql.Stmt
@@ -2552,6 +2579,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		mobileTakenStmt:                     q.mobileTakenStmt,
 		newestNotificationStmt:              q.newestNotificationStmt,
 		nextEntryNumberStmt:                 q.nextEntryNumberStmt,
+		notificationAtStmt:                  q.notificationAtStmt,
+		notificationOfStmt:                  q.notificationOfStmt,
 		notificationsAboutStmt:              q.notificationsAboutStmt,
 		notificationsOfStmt:                 q.notificationsOfStmt,
 		otherActiveManagersStmt:             q.otherActiveManagersStmt,
@@ -2666,6 +2695,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		transfersOfStmt:                     q.transfersOfStmt,
 		unitsOfStmt:                         q.unitsOfStmt,
 		unlinkTelegramStmt:                  q.unlinkTelegramStmt,
+		unreadNotificationsStmt:             q.unreadNotificationsStmt,
 		unseenTablesStmt:                    q.unseenTablesStmt,
 		untickTableStmt:                     q.untickTableStmt,
 		untickedTableOfStmt:                 q.untickedTableOfStmt,

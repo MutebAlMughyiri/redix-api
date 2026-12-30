@@ -44,7 +44,7 @@ func searchAddress(path string, open bool) string {
 // word is spelled, in any case and in either digits - as the app's ListSearch keeps it (FR-43, spelling.Holds). Every list the web searches in the
 // page asks it.
 func searchHolds(text string, fields ...string) bool {
-	return spelling.Holds(westernDigits(text), 0, westernDigits(strings.Join(fields, " ")))
+	return spelling.Holds(text, 0, fields...)
 }
 
 // searchGroup is what a list's search keeps of a group's members, and whether the group shows, as the app's ListSearch.groupOf: every member

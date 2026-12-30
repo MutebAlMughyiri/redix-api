@@ -5,12 +5,12 @@ package web
 
 import (
 	"strconv"
-	"strings"
 
 	"github.com/a-h/templ"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -54,13 +54,5 @@ func moneyField(signed bool) templ.Attributes {
 // digits is a digit as a pattern takes it, Western or Arabic, as a person types it on either keyboard (redix-api #107 R6).
 const digits = "[0-9٠-٩]"
 
-// arabicDigits turns each Arabic digit into its Western one, and the Arabic decimal and thousands separators into a point and a comma.
-var arabicDigits = strings.NewReplacer("٠", "0", "١", "1", "٢", "2", "٣", "3", "٤", "4", "٥", "5", "٦", "6", "٧", "7", "٨", "8", "٩", "9", "٫", ".", "٬", ",")
-
-// westernDigits is what a person typed in a number's, a mobile's, a VAT number's or a code's field, its Arabic digits and separators as Western
-// ones, which is how the API keeps a number and how the app sends one (westernDigits there; redix-api #107 R6). Other text keeps its digits as
-// typed.
-func westernDigits(typed string) string { return arabicDigits.Replace(typed) }
-
 // typedIn is a number a person typed in a form's field, read as the API reads one (fixed.TypedIn), in either digits.
-func typedIn(typed string) (fixed.Number, bool) { return fixed.TypedIn(westernDigits(typed)) }
+func typedIn(typed string) (fixed.Number, bool) { return fixed.TypedIn(spelling.WesternDigits(typed)) }

@@ -5,10 +5,13 @@ package entries
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
@@ -16,6 +19,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/google/uuid"
 )
 
@@ -67,7 +71,8 @@ func everyRow(Row) bool { return true }
 
 // Listed is the entries of projectID that caller sees and query's search keeps - kinds, statuses, text, mine, from, to, number, as the app's
 // list sends them - newest first from where its before begins, take of them, every one when take is 0: the list both doors show (UC-028,
-// redix-app #104, redix-api #166). unknownEntry (400) for a before the project does not hold; the error is the database's otherwise.
+// redix-app #104, redix-api #166). listChanged (409) for a before the project does not hold, as every list a page at a time answers it
+// (redix-api #235 D6); the error is the database's otherwise.
 func Listed(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values, take int) ([]Row, error) {
 	start, err := startOf(ctx, read, projectID, query)
 	if err != nil {
@@ -81,20 +86,20 @@ func first(projectID uuid.UUID) store.EntriesBeforeParams {
 	return store.EntriesBeforeParams{ProjectID: projectID, Removed: ledger.Removed, CreatedAt: newest, Number: math.MaxInt64}
 }
 
-// startOf is where query's list begins: after the entry its before names, so Show more reads the next page alone (findings row 383), or first;
-// unknownEntry (400) for an entry projectID does not hold. The error is the database's otherwise.
+// startOf is where query's list begins: after the entry its before names, so the next page is read alone (findings row 383), or first;
+// listChanged (409) for an entry projectID does not hold (redix-api #235 D6). The error is the database's otherwise.
 func startOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, query url.Values) (store.EntriesBeforeParams, error) {
 	start := first(projectID)
 	if query.Get("before") == "" {
 		return start, nil
 	}
-	id, err := uuid.Parse(query.Get("before"))
-	if err != nil {
-		return start, changes.Refuse(http.StatusBadRequest, "unknownEntry")
-	}
+	id, _ := uuid.Parse(query.Get("before"))
 	entry, err := read.EntryOf(ctx, store.EntryOfParams{ID: id, ProjectID: projectID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return start, changes.Refuse(http.StatusConflict, "listChanged")
+	}
 	if err != nil {
-		return start, changes.Unknown(err, "unknownEntry")
+		return start, err
 	}
 	start.CreatedAt, start.Number = entry.CreatedAt, entry.Number
 	return start, nil
@@ -242,4 +247,30 @@ func PendingOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, ca
 		}
 	}
 	return views, nil
+}
+
+// pendingFilters are the kinds Approvals' filter keeps, by the names the app's and the web's filters give them (redix-api #183).
+var pendingFilters = map[string]ledger.Kind{"purchases": ledger.Purchase, "contractorPayments": ledger.ContractorPayment}
+
+// PendingKept is what Approvals' filter and search keep of views, in their order (redix-api #235 D7): the query's filter, purchases or
+// contractorPayments, any other every kind; its entry, the one entry a notification opens; and its text, an entry's number, table, supplier,
+// author, account, description or amount holding it as spelling reads it (FR-43). The rule both doors call, the app's route and the web's
+// Approvals.
+func PendingKept(views []Pending, query url.Values) []Pending {
+	kind, filtered := pendingFilters[query.Get("filter")]
+	focus, text := query.Get("entry"), query.Get("text")
+	return slices.DeleteFunc(slices.Clone(views), func(view Pending) bool {
+		return filtered && view.Kind != kind || focus != "" && view.ID.String() != focus || !spelling.Holds(text, view.Amount,
+			strconv.FormatInt(view.Number, 10), view.TableName, view.SupplierName, view.AuthorName, view.AccountName, view.Description)
+	})
+}
+
+// PendingCounted is how many of views, what waits for a decision, each of Approvals' filters keeps, by its name: all of them, the purchases and
+// the contractor payments (redix-api #235 D7). The rule both doors call, the app's count and the web's filter.
+func PendingCounted(views []Pending) map[string]int {
+	counted := map[string]int{"all": len(views)}
+	for name, kind := range pendingFilters {
+		counted[name] = len(slices.DeleteFunc(slices.Clone(views), func(view Pending) bool { return view.Kind != kind }))
+	}
+	return counted
 }

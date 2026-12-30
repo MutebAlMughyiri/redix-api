@@ -8,7 +8,7 @@
 
 | Route | Needs | What it does |
 | --- | --- | --- |
-| `GET /projects/{id}/periodic-reports` | `SeeReports` | The reports issued, newest first |
+| `GET /projects/{id}/periodic-reports?take=&before=` | `SeeReports` | The reports issued, newest first, `before` naming a report by its `number`. A page at a time, `take` of them as `config.Paging.TakeOf` bounds it, `pageSize` when none is sent and 50 at most, after the row `before` names (redix-api #235 R1-R4); `409 listChanged` for a `before` the list no longer holds (D6) |
 | `GET /projects/{id}/periodic-reports/next` | `SeeReports` | The next number, what waits for approval, and the latest check of the accounts, whose difference the report will carry (`reconciliation`, as `GET …/reconciliations/latest` answers it) |
 | `POST /projects/{id}/periodic-reports` | `GenerateReports` | Issues the next report as a snapshot that never changes; with `?number=`, the number Issue showed, a report already issued under it is answered and none issued (findings row 685) |
 | `GET /projects/{id}/periodic-reports/{number}` | `SeeReports` | A report as issued |

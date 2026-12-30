@@ -43,7 +43,8 @@ type page struct {
 	project projects.View
 	// defaultProject is the project the caller's sign-in opens straight into, starred in their list; uuid.Nil when none is (AC-37.1).
 	defaultProject uuid.UUID
-	// joins are the caller's join requests waiting or rejected, under their projects in the project menu (redix-api #202 D4).
+	// joins are the first page of the caller's join requests waiting or rejected, under their projects in the project menu (redix-api #202 D4),
+	// as GET /join-requests/mine answers it (redix-api #235).
 	joins []users.JoinRequestView
 	// emails are the caller's email choices, counted under Settings' email (redix-api #124).
 	emails users.EmailChoices
@@ -172,6 +173,7 @@ func (s site) identify(r *http.Request, p page, caller access.Caller) (page, err
 	if p.joins, err = users.JoinRequestsOf(r.Context(), s.Database.Queries(), caller.UserID); err != nil {
 		return p, err
 	}
+	p.joins, _ = config.PageOf(s.Paging, p.joins, nil)
 	if p.vatRate, err = config.VatRateOf(r.Context(), s.Database.Queries()); err != nil {
 		return p, err
 	}

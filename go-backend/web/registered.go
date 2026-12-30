@@ -4,15 +4,16 @@
 package web
 
 import (
+	"context"
 	"net/http"
+	"net/url"
 	"strings"
-
-	"github.com/a-h/templ"
-	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
 )
 
 // registeredLine is what a registered project's card says under its name, as the app's: its start date and its units.
@@ -32,8 +33,28 @@ func (s site) registeredTab(r *http.Request, p page) (templ.Component, error) {
 	if reason := p.lacking(access.ApproveProjects); reason != "" {
 		return refusedTab(p, reason), nil
 	}
-	waiting, err := projects.WaitingOf(r.Context(), s.Database.Queries())
-	return registeredList(p, waiting, said{}), err
+	waiting, next, err := s.registeredOf(r.Context(), r.URL.Query())
+	return registeredList(p, waiting, next, said{}), err
+}
+
+// registeredNext is Registered projects' page after the project the request's before names (redix-api #235 R5), for whoever approves them;
+// anyone else is told what it needs, as the tab tells them.
+func (s site) registeredNext(r *http.Request, p page) (templ.Component, error) {
+	if reason := p.lacking(access.ApproveProjects); reason != "" {
+		return refusedTab(p, reason), nil
+	}
+	waiting, next, err := s.registeredOf(r.Context(), r.URL.Query())
+	return templ.Join(registeredRows(p, waiting), nextPageMark(next, true)), err
+}
+
+// registeredOf is the page of the projects waiting for the admin query asks, read through projects.WaitingOf, the rule the app's route answers,
+// and the mark that asks the next. The error is errListChanged, or the database's.
+func (s site) registeredOf(ctx context.Context, query url.Values) ([]projects.RegisteredView, nextMark, error) {
+	waiting, err := projects.WaitingOf(ctx, s.Database.Queries())
+	if err != nil {
+		return nil, nextMark{}, err
+	}
+	return pageIn(s.Paging, waiting, "registered", query)
 }
 
 // rejectProjectDialog is a registered project's Reject in the details panel, as the app's sheet asks it: the project's name and the reason. 404
@@ -82,16 +103,16 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request, p page) {
 		draw(w, r, http.StatusOK, rejectProjectForm(p, project, strings.TrimSpace(r.PostFormValue("reason")), refusal))
 		return
 	}
-	waiting, err := projects.WaitingOf(r.Context(), s.Database.Queries())
+	waiting, next, err := s.registeredOf(r.Context(), nil)
 	if err != nil {
 		failed(w, r, err)
 		return
 	}
 	if action == "reject" {
-		draw(w, r, http.StatusOK, contentBeside(p, "registered", registeredList(p, waiting, said{})))
+		draw(w, r, http.StatusOK, contentBeside(p, "registered", registeredList(p, waiting, next, said{})))
 		return
 	}
-	draw(w, r, http.StatusOK, registeredList(p, waiting, said{refusal: refusal}), detailsPanel(true))
+	draw(w, r, http.StatusOK, registeredList(p, waiting, next, said{refusal: refusal}), detailsPanel(true))
 }
 
 // waitingNamed is the registered project the path names, among those waiting for whoever approves them; false once it answered, 404 for no

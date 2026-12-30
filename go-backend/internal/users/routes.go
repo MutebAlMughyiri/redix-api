@@ -9,6 +9,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
@@ -22,12 +23,13 @@ import (
 type Routes struct {
 	database db.DB
 	writer   changes.Writer
+	paging   config.Paging
 }
 
 // Map routes PUT /users/{userId}, PUT /me, and GET and PUT /me/emails for a signed-in person; GET /projects/{projectId}/members for whoever reads the project; and the
 // project's users routes, each for whoever holds its own permission (redix-api #208 R3).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
-	u := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, paging config.Paging) {
+	u := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, paging: paging}
 	u.mapRequests(router, gate)
 	u.mapJoins(router, gate)
 	// Changes a person's name, mobile and email.
@@ -311,10 +313,10 @@ func (u Routes) withdraw(w http.ResponseWriter, r *http.Request, caller access.C
 	}
 }
 
-// waitingRequests is every request waiting in the project, oldest first, each with who asked (R3).
+// waitingRequests is a page of the requests waiting in the project, oldest first, each with who asked (R3, redix-api #235).
 func (u Routes) waitingRequests(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	views, err := WaitingRequestsOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"))
-	web.Reply(w, r, views, err)
+	config.AnswerPage(w, r, u.paging, views, err)
 }
 
 // approve applies a waiting request through the path ticking takes, so the last manager keeps managing (R4, BR-29: lastManager, 409); what no

@@ -88,8 +88,13 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("DELETE", project+"/entries/{entryId:guid}", gate.Changes(access.ReadProject, s.delete))
 	// Restores an approved entry that was removed, approved again with all it held.
 	router.Handle("POST", project+"/entries/{entryId:guid}/restore", gate.Changes(access.RestoreEntries, s.restore))
-	// Lists the entries waiting for approval, oldest first, each with its file when it has one.
+	// Lists the entries waiting for approval, oldest first, each with its file when it has one, a page at a time after the entry before names, take
+	// of them; filter keeps the purchases or the contractorPayments, entry the one entry a notification opens, and text those whose number, table,
+	// supplier, author, account, description or amount holds it.
 	router.Handle("GET", project+"/entries/pending", gate.Needs(access.SeeApprovals, s.pending))
+	// Counts the entries waiting for approval that the caller sees, all of them and each kind Approvals' filter keeps: Approvals' filter says it
+	// beside its name.
+	router.Handle("GET", project+"/entries/pending/count", gate.Needs(access.SeeApprovals, s.pendingCount))
 	// Approves the entries named, each on its own. Each one that cannot be approved comes back by id with its reason, unknownEntry or
 	// entryNotPending.
 	router.Handle("POST", project+"/entries/approve", gate.Changes(access.ApproveEntries, s.approve))
@@ -205,7 +210,7 @@ func (s Routes) row(w http.ResponseWriter, r *http.Request, caller access.Caller
 // list is the entries of the project the caller may see, newest first (the owner, 8 Nov 2026), those a search keeps when anything narrows them
 // (redix-app #104), a page of them, as many as take asks as config.Paging.TakeOf bounds it (redix-app #105, redix-api #212 R1, R2, R6), after the
 // entry before names when it names one (findings row 383), and with attachable only those a shared file can go on (redix-app #115 D6);
-// unknownEntry (400) for a before the project does not hold.
+// listChanged (409) for a before the project does not hold (redix-api #235 D6).
 func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	query := r.URL.Query()
 	search := searchOf(query)
@@ -268,10 +273,18 @@ func (s Routes) answerView(w http.ResponseWriter, r *http.Request, entryID uuid.
 	web.JSON(w, r, http.StatusOK, view)
 }
 
-// pending is what waits for a decision in the project, oldest first, each with its file when it has one (AC-18.1).
+// pending is a page of what waits for a decision in the project, oldest first, each with its file when it has one (AC-18.1), what its filter
+// and search keep (redix-api #235).
 func (s Routes) pending(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := PendingOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller)
-	web.Reply(w, r, views, err)
+	config.AnswerPage(w, r, s.paging, PendingKept(views, r.URL.Query()), err)
+}
+
+// pendingCount is how many entries wait for a decision in the project that the caller sees, all of them and each kind Approvals' filter keeps
+// (redix-api #235 D7).
+func (s Routes) pendingCount(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	views, err := PendingOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller)
+	web.Reply(w, r, PendingCounted(views), err)
 }
 
 // entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report,

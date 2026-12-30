@@ -96,21 +96,27 @@ templ requestsList(p page, shown requestsShown) {
 	if shown.said.refusal != "" {
 		<p id="permissionRequests.refusal" class="refusal" role="alert">{ p.words.Of(shown.said.refusal) }</p>
 	}
-	if len(shown.waiting) == 0 {
+	if len(shown.page) == 0 {
 		<p id="permissionRequests.empty" class="empty">{ p.words.Of("permissionRequests.empty") }</p>
 	} else {
-		<ul id="permissionRequests.list" class="request-list">
-			for _, request := range shown.waiting {
-				<li id={ "permissionRequests.row." + request.ID.String() } class="request-card">
-					<strong id={ "permissionRequests.row." + request.ID.String() + ".title" }>{ request.DisplayName }</strong>
-					<p id={ "permissionRequests.row." + request.ID.String() + ".subtitle" } class="hint lines">{ askedIn(p, request, shown.location) }</p>
-					<span id={ "permissionRequests.row." + request.ID.String() + ".actions" } class="details-actions">
-						<button id={ "permissionRequests.approve." + request.ID.String() } class="quiet-button" type="button" { gray(p.lacking(access.ApprovePermissionRequests))... } hx-post={ "/permission-request/" + request.ID.String() + "/approve" } hx-target="[id='web.content']">{ p.words.Of("permissionRequests.approve") }</button>
-						<button id={ "permissionRequests.reject." + request.ID.String() } class="quiet-button" type="button" { gray(p.lacking(access.RejectPermissionRequests))... } hx-get={ "/details/permission-request/" + request.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.words.Of("permissionRequests.reject") }</button>
-					</span>
-				</li>
-			}
+		<ul id="requests.rows" class="request-list">
+			@requestRows(p, shown)
 		</ul>
+		@nextPageMark(shown.next, false)
+	}
+}
+
+// requestRows are Permission requests' cards of a page, which the next page adds under those shown (redix-api #235 R5).
+templ requestRows(p page, shown requestsShown) {
+	for _, request := range shown.page {
+		<li id={ "permissionRequests.row." + request.ID.String() } class="request-card">
+			<strong id={ "permissionRequests.row." + request.ID.String() + ".title" }>{ request.DisplayName }</strong>
+			<p id={ "permissionRequests.row." + request.ID.String() + ".subtitle" } class="hint lines">{ askedIn(p, request, shown.location) }</p>
+			<span id={ "permissionRequests.row." + request.ID.String() + ".actions" } class="details-actions">
+				<button id={ "permissionRequests.approve." + request.ID.String() } class="quiet-button" type="button" { gray(p.lacking(access.ApprovePermissionRequests))... } hx-post={ "/permission-request/" + request.ID.String() + "/approve" } hx-target="[id='web.content']">{ p.words.Of("permissionRequests.approve") }</button>
+				<button id={ "permissionRequests.reject." + request.ID.String() } class="quiet-button" type="button" { gray(p.lacking(access.RejectPermissionRequests))... } hx-get={ "/details/permission-request/" + request.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.words.Of("permissionRequests.reject") }</button>
+			</span>
+		</li>
 	}
 }
 

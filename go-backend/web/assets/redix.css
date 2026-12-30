@@ -304,7 +304,7 @@ a.share-line:focus-visible, summary.share-line:focus-visible, .share-items a:foc
 .clear-all { margin-inline-start: auto; }
 .shares .percent { margin-inline-start: 6px; color: var(--quiet); font-size: 12px; }
 .link-button { font: inherit; font-size: 13px; color: var(--accent); background: transparent; border: 0; padding: 0; cursor: pointer; } .link-button:hover { text-decoration: underline; }
-.quiet-button.more { align-self: center; margin-block-start: 10px; font-size: 13px; }
+.next-page { block-size: 1px; }
 .minus { color: var(--refusal); } .chip.warn { color: var(--refusal); border-color: var(--refusal); } .strong { font-weight: 700; }
 
 /* The details panel beside a list, like Google Drive's (the base design, redix-api #166): hidden while empty; a row's click fills it. */
@@ -356,7 +356,7 @@ input[type="file"].drop:hover:not(:disabled), input[type="file"].drop:focus-visi
 .figures { display: flex; flex-direction: column; gap: 6px; padding-block: 4px; border: 1px solid var(--chrome-line); border-radius: 6px; } .figures .facts { padding-block: 6px; } .figures > p, .figures > progress { margin-inline: 14px; } .figures > progress { width: auto; margin-block-end: 8px; }
 
 /* Approvals (redix-api #167): Approve selected shows while something is ticked (D1); a row's lines; a shortfall or a failure in the refusal's red. */
-.approvals:not(:has(input[name="entry"]:checked)) [id="approvals.approveSelected"] { display: none; }
+.approvals:not(:has(input[name="entryIds"]:checked)) [id="approvals.approveSelected"] { display: none; }
 .grid td small { display: block; font-size: 12px; } .grid td small.short { color: var(--refusal); } .grid .tick-cell { width: 28px; } .grid .tick-cell input { accent-color: var(--accent); }
 .reason { flex-direction: column; align-items: stretch; } .reason textarea { font: inherit; font-size: 13px; min-height: 56px; padding: 6px 8px; border: 1px solid var(--outline); border-radius: 5px; background: var(--input); color: var(--text); resize: vertical; }
 .grid.lines td.decision.rejected { color: var(--refusal); } .grid.lines td.who { color: var(--quiet); font-size: 12px; white-space: nowrap; }

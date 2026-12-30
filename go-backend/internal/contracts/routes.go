@@ -9,6 +9,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
@@ -23,15 +24,20 @@ import (
 type Routes struct {
 	database db.DB
 	writer   changes.Writer
+	paging   config.Paging
 }
 
 // Map routes the contracts, and adding an item with its tables and adding or deleting a table, each action for whoever holds its own permission
 // (redix-api #208 R3), a change in a project not finished (AC-04.1); a table that is a contract also asks AddContracts (redix-api #193 R24, D29).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, paging config.Paging) {
+	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, paging: paging}
 	const contracts = "/projects/{projectId:guid}/contracts"
-	// Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains.
+	// Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains, a page at a time
+	// after the contract before names, take of them; filter keeps those overrun or with noValue, and text those whose name, item, notes or value
+	// holds it.
 	router.Handle("GET", contracts, gate.Needs(access.SeeContracts, s.list))
+	// Counts the project's contracts, all of them and those each of Contracts' filters keeps: the filter says it beside its name.
+	router.Handle("GET", contracts+"/count", gate.Needs(access.SeeContracts, s.count))
 	// Lists the contracts the caller sees, each with what it paid and what remains, without its documents: Add entry's figures, for whoever reads
 	// the project, as the web's Add entry shows them (findings row 637).
 	router.Handle("GET", contracts+"/standing", gate.Needs(access.ReadProject, s.standing))
@@ -58,7 +64,13 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 // findings row 650).
 func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := Seen(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller.Access)
-	web.Reply(w, r, views, err)
+	config.AnswerPage(w, r, s.paging, Kept(views, r.URL.Query()), err)
+}
+
+// count is how many of the project's contracts caller sees each of Contracts' filters keeps (redix-api #235 D7).
+func (s Routes) count(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	views, err := Seen(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller.Access)
+	web.Reply(w, r, Counted(views), err)
 }
 
 // standing is the project's contracts caller sees, with what each paid and what remains, and none of their documents, which See contracts opens

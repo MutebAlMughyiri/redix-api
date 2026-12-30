@@ -8,7 +8,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -25,18 +24,13 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
 
-// contractFilter is one of Contracts' filters, as the app's ContractFilter keeps contracts.
+// contractFilter is one of Contracts' filters, by the name contracts.Kept keeps by, and its word.
 type contractFilter struct {
 	name, word string
-	keeps      func(contract contracts.View) bool
 }
 
 // contractFilters are Contracts' filters, in the app's order: every contract, those overrun, those with no value.
-var contractFilters = []contractFilter{
-	{"all", "contracts.filterAll", func(contracts.View) bool { return true }},
-	{"overrun", "contracts.filterOverrun", func(contract contracts.View) bool { return contract.IsOverrun }},
-	{"noValue", "contracts.filterNoValue", func(contract contracts.View) bool { return contract.HasNoValue }},
-}
+var contractFilters = []contractFilter{{"all", "contracts.filterAll"}, {"overrun", "contracts.filterOverrun"}, {"noValue", "contracts.filterNoValue"}}
 
 // stateFilter is Contracts' filter as the approved design draws it (redix-api #183): every contract, those past their value and those with no value
 // ones, each with how many, the one chosen.
@@ -44,36 +38,21 @@ func (s contractsShown) stateFilter(p page) filter {
 	states := filter{id: "contracts.filterChoice", label: "common.filter"}
 	for _, state := range contractFilters {
 		states.choices = append(states.choices, filterChoice{id: "contracts.filter." + state.name, name: "filter", value: state.name,
-			word: parts(p.words.Of(state.word), strconv.Itoa(s.count(state))), chosen: state.name == s.filter.name})
+			word: parts(p.words.Of(state.word), strconv.Itoa(s.counted[state.name])), chosen: state.name == s.filter})
 	}
 	return states
 }
 
 // contractsShown is Contracts as the app's screen shows it (UC-020): every contract, disabled ones included, in the order added, the filter
-// chosen and the search typed.
+// chosen by its name, how many each filter keeps, the search typed, and the page of what they keep that is drawn, with the mark that asks the
+// next (redix-api #235).
 type contractsShown struct {
-	all    []contracts.View
-	filter contractFilter
-	text   string
-}
-
-// shown is what the filter and the search keep: as the app's, the search finds a contract's name, item, notes and value.
-func (s contractsShown) shown() []contracts.View {
-	return slices.DeleteFunc(slices.Clone(s.all), func(contract contracts.View) bool {
-		return !s.filter.keeps(contract) || !searchHolds(s.text, contract.Name, contract.ItemName, contract.Notes, contract.Value.Plain(),
-			statement.Money(contract.Value))
-	})
-}
-
-// count is how many contracts filter keeps, as the app's filter says beside its name.
-func (s contractsShown) count(filter contractFilter) int {
-	count := 0
-	for _, contract := range s.all {
-		if filter.keeps(contract) {
-			count++
-		}
-	}
-	return count
+	all     []contracts.View
+	filter  string
+	counted map[string]int
+	text    string
+	page    []contracts.View
+	next    nextMark
 }
 
 // contractOf is the contract contractID, and whether the project holds one.
@@ -119,16 +98,20 @@ func contractWaiting(p page, contract contracts.View) string {
 	return parts(waiting, money(contract.RemainingAfterApproval)+" "+p.words.Of("contracts.afterApproval"))
 }
 
-// contractsOf is Contracts as p's caller sees it with what query chose, through the rule the app's route answers (contracts.Seen, findings row
-// 650). The error is the database's.
+// contractsOf is Contracts as p's caller sees it with what query chose, and the page it asks, through the rules the app's routes answer
+// (contracts.Seen, findings row 650; contracts.Kept and contracts.Counted, redix-api #235 D7). The error is errListChanged, or the database's.
 func (s site) contractsOf(ctx context.Context, p page, query url.Values) (contractsShown, error) {
 	all, err := contracts.Seen(ctx, s.Database.Queries(), p.project.ID, p.caller.Access)
-	shown := contractsShown{all: all, filter: contractFilters[0], text: strings.TrimSpace(query.Get("text"))}
+	if err != nil {
+		return contractsShown{}, err
+	}
+	shown := contractsShown{all: all, filter: contractFilters[0].name, counted: contracts.Counted(all), text: strings.TrimSpace(query.Get("text"))}
 	for _, filter := range contractFilters {
 		if filter.name == query.Get("filter") {
-			shown.filter = filter
+			shown.filter = filter.name
 		}
 	}
+	shown.page, shown.next, err = pageIn(s.Paging, contracts.Kept(all, query), "contracts", query)
 	return shown, err
 }
 
@@ -137,6 +120,13 @@ func (s site) contractsOf(ctx context.Context, p page, query url.Values) (contra
 func (s site) contractsTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.contractsOf(r.Context(), p, r.URL.Query())
 	return contractsList(p, shown), err
+}
+
+// contractsNext is Contracts' page after the contract the request's before names, with the filter chosen and the search typed (redix-api #235
+// R5).
+func (s site) contractsNext(r *http.Request, p page) (templ.Component, error) {
+	shown, err := s.contractsOf(r.Context(), p, r.URL.Query())
+	return templ.Join(contractRows(p, shown.page), nextPageMark(shown.next, true)), err
 }
 
 // contractTyped is a contract as its form types it, with the documents it adds; an empty item keeps the contract's own.

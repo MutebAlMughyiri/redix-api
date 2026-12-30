@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -22,6 +23,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
 )
@@ -59,6 +61,9 @@ type View struct {
 	IsActive               bool           `json:"isActive"`
 	Documents              []documentView `json:"documents"`
 }
+
+// Key names a contract on a page, as the next page's before names it (redix-api #235 R2).
+func (v View) Key() string { return v.ID.String() }
 
 // List is every contract of the project, disabled ones included, in the order they were added, each with its value, paid and remaining (BR-04):
 // the one owner of the contracts screen and the contracts report.
@@ -99,6 +104,26 @@ func Seen(ctx context.Context, q *store.Queries, projectID uuid.UUID, sight acce
 		}
 	}
 	return seen, err
+}
+
+// Kept is what Contracts' filter and search keep of views, in their order (UC-020, redix-api #235 D7): the query's filter, overrun those past
+// their value and noValue those with none, any other every contract; and its text, a contract's name, item, notes or value holding it as
+// spelling reads it (FR-43). The rule both doors call, the app's route and the web's Contracts.
+func Kept(views []View, query url.Values) []View {
+	filter, text := query.Get("filter"), query.Get("text")
+	return slices.DeleteFunc(slices.Clone(views), func(view View) bool {
+		return filter == "overrun" && !view.IsOverrun || filter == "noValue" && !view.HasNoValue || !spelling.Holds(text, view.Value, view.Name, view.ItemName, view.Notes)
+	})
+}
+
+// Counted is how many of views each of Contracts' filters keeps, by its name: all of them, those overrun and those with noValue (redix-api #235
+// D7). The rule both doors call, the app's count and the web's filter.
+func Counted(views []View) map[string]int {
+	counted := map[string]int{}
+	for _, filter := range []string{"all", "overrun", "noValue"} {
+		counted[filter] = len(Kept(views, url.Values{"filter": {filter}}))
+	}
+	return counted
 }
 
 // Terms is what can change on a contract, which is what the app sends to amend it: its name, its table's, "" for its item's own

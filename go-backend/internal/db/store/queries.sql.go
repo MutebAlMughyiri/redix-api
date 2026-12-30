@@ -3655,6 +3655,70 @@ func (q *Queries) NextEntryNumber(ctx context.Context, id uuid.UUID) (int64, err
 	return last_entry_number, err
 }
 
+const notificationAt = `-- name: NotificationAt :one
+SELECT at FROM notifications WHERE id = ?1 AND user_id = ?2
+`
+
+type NotificationAtParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// When the notification id, one of user_id's, was told: where the page after it begins (redix-api #235 D5).
+func (q *Queries) NotificationAt(ctx context.Context, arg NotificationAtParams) (moment.Moment, error) {
+	row := q.queryRow(ctx, q.notificationAtStmt, notificationAt, arg.ID, arg.UserID)
+	var at moment.Moment
+	err := row.Scan(&at)
+	return at, err
+}
+
+const notificationOf = `-- name: NotificationOf :one
+SELECT notifications.id, notifications.kind, notifications.project_id, projects.name AS project_name,
+    COALESCE(notification_entries.entry_id, '') AS entry_id, CAST(COALESCE(entries.number, 0) AS INTEGER) AS entry_number, notifications.at,
+    notifications.is_read
+FROM notifications JOIN projects ON projects.id = notifications.project_id
+    LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
+    LEFT JOIN entries ON entries.id = notification_entries.entry_id
+WHERE notifications.id = ?1 AND notifications.user_id = ?2
+    AND (notifications.kind IN (SELECT value FROM json_each(?3))
+        OR EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = ?2 AND project_permissions.project_id = notifications.project_id))
+`
+
+type NotificationOfParams struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Outsiders interface{}
+}
+
+type NotificationOfRow struct {
+	ID          uuid.UUID
+	Kind        int64
+	ProjectID   uuid.UUID
+	ProjectName string
+	EntryID     uuid.UUID
+	EntryNumber int64
+	At          moment.Moment
+	IsRead      bool
+}
+
+// One of what a person was told, as NotificationsOf lists it, about a project they still hold anything in or of a kind told outside a project:
+// the notification a link or a row opens (redix-api #235 D5).
+func (q *Queries) NotificationOf(ctx context.Context, arg NotificationOfParams) (NotificationOfRow, error) {
+	row := q.queryRow(ctx, q.notificationOfStmt, notificationOf, arg.ID, arg.UserID, arg.Outsiders)
+	var i NotificationOfRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.ProjectID,
+		&i.ProjectName,
+		&i.EntryID,
+		&i.EntryNumber,
+		&i.At,
+		&i.IsRead,
+	)
+	return i, err
+}
+
 const notificationsAbout = `-- name: NotificationsAbout :many
 SELECT notification_id FROM notification_entries WHERE entry_id = ?
 `
@@ -3690,13 +3754,16 @@ FROM notifications JOIN projects ON projects.id = notifications.project_id
     LEFT JOIN notification_entries ON notification_entries.notification_id = notifications.id
     LEFT JOIN entries ON entries.id = notification_entries.entry_id
 WHERE notifications.user_id = ?1
-    AND (notifications.kind IN (SELECT value FROM json_each(?2))
+    AND (CAST(?2 AS TEXT) = '' OR (notifications.at, notifications.id) < (?3, CAST(?2 AS TEXT)))
+    AND (notifications.kind IN (SELECT value FROM json_each(?4))
         OR EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = ?1 AND project_permissions.project_id = notifications.project_id))
-ORDER BY notifications.at DESC, notifications.id DESC LIMIT ?3
+ORDER BY notifications.at DESC, notifications.id DESC LIMIT ?5
 `
 
 type NotificationsOfParams struct {
 	UserID    uuid.UUID
+	ID        string
+	At        moment.Moment
 	Outsiders interface{}
 	Take      int64
 }
@@ -3712,11 +3779,17 @@ type NotificationsOfRow struct {
 	IsRead      bool
 }
 
-// What a person was told, newest first, only about the projects they still hold anything in, at most take; and the kinds told outside a
-// project, Kind.IsForOutsiders: a rejected request to join, whose project's name Kind.ProjectNameOf leaves out (redix-api #202 G6), and a
-// project registered, told to the admins (UC-066).
+// What a person was told, newest first, only about the projects they still hold anything in, take of it after the notification at (at, id),
+// from the newest when id is empty (redix-api #235 D5); and the kinds told outside a project, Kind.IsForOutsiders: a rejected request to
+// join, whose project's name Kind.ProjectNameOf leaves out (redix-api #202 G6), and a project registered, told to the admins (UC-066).
 func (q *Queries) NotificationsOf(ctx context.Context, arg NotificationsOfParams) ([]NotificationsOfRow, error) {
-	rows, err := q.query(ctx, q.notificationsOfStmt, notificationsOf, arg.UserID, arg.Outsiders, arg.Take)
+	rows, err := q.query(ctx, q.notificationsOfStmt, notificationsOf,
+		arg.UserID,
+		arg.ID,
+		arg.At,
+		arg.Outsiders,
+		arg.Take,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -6153,6 +6226,27 @@ UPDATE users SET telegram_chat = 0 WHERE telegram_chat = ?1 AND telegram_chat <>
 func (q *Queries) UnlinkTelegram(ctx context.Context, chat int64) error {
 	_, err := q.exec(ctx, q.unlinkTelegramStmt, unlinkTelegram, chat)
 	return err
+}
+
+const unreadNotifications = `-- name: UnreadNotifications :one
+SELECT count(*) FROM notifications
+WHERE notifications.user_id = ?1 AND notifications.is_read = 0
+    AND (notifications.kind IN (SELECT value FROM json_each(?2))
+        OR EXISTS (SELECT 1 FROM project_permissions WHERE project_permissions.user_id = ?1 AND project_permissions.project_id = notifications.project_id))
+`
+
+type UnreadNotificationsParams struct {
+	UserID    uuid.UUID
+	Outsiders interface{}
+}
+
+// How many of what a person was told they have not seen, about the projects they still hold anything in and the kinds told outside a project,
+// as NotificationsOf lists them: the bell's count (redix-api #235 D7).
+func (q *Queries) UnreadNotifications(ctx context.Context, arg UnreadNotificationsParams) (int64, error) {
+	row := q.queryRow(ctx, q.unreadNotificationsStmt, unreadNotifications, arg.UserID, arg.Outsiders)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const unseenTables = `-- name: UnseenTables :many

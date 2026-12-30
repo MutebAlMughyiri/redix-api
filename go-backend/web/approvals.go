@@ -17,7 +17,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
 // approvalFilter is one of Approvals' filters, as the app's: its name, its word, and the kind of entry it keeps, every kind for "".
@@ -28,12 +27,12 @@ var approvalFilters = []approvalFilter{{"all", "approvals.all", ""}, {"purchases
 	{"contractorPayments", "approvals.contractorPayments", ledger.ContractorPayment.Name()}}
 
 // kindFilter is Approvals' kind filter as the approved design draws it (redix-api #183): everything, purchases and contractor payments, each
-// with how many wait, the one chosen.
+// with how many wait, as entries.PendingCounted counts them for the app too (redix-api #235 D7), the one chosen.
 func (a approvals) kindFilter(p page) filter {
 	kinds := filter{id: "approvals.filterChoice", label: "entries.kind"}
 	for _, kind := range approvalFilters {
-		kinds.choices = append(kinds.choices, filterChoice{id: "approvals." + kind.name, name: "filter", value: kind.name, word: parts(p.words.Of(kind.word), a.count(kind)),
-			chosen: kind == a.filter})
+		kinds.choices = append(kinds.choices, filterChoice{id: "approvals." + kind.name, name: "filter", value: kind.name,
+			word: parts(p.words.Of(kind.word), strconv.Itoa(a.counted[kind.name])), chosen: kind == a.filter})
 	}
 	return kinds
 }
@@ -50,54 +49,30 @@ func approvalKindFilter(p page, shown history) filter {
 	return kinds
 }
 
-// approvals holds what Approvals shows: what waits that the caller sees, and the filter and the search chosen.
+// approvals holds what Approvals shows: the filter and the search chosen, how many wait that each filter keeps, and the page of what the filter
+// and the search keep that is drawn, oldest first, with the mark that asks the next (redix-api #235).
 type approvals struct {
-	waiting []entries.Pending
 	filter  approvalFilter
 	text    string
+	counted map[string]int
+	page    []entries.Pending
+	next    nextMark
 }
 
-// keeps says whether entry is among those the filter and the search keep: the search finds the entry's number, its item, its supplier, who
-// entered it, its invoice, its description and its amount.
-func (a approvals) keeps(entry entries.Pending, filter approvalFilter) bool {
-	if filter.kind != "" && entry.Kind.Name() != filter.kind {
-		return false
-	}
-	return searchHolds(a.text, strconv.FormatInt(entry.Number, 10), entry.TableName, entry.SupplierName, entry.AuthorName, entry.Description, statement.Money(entry.Amount))
-}
-
-// shown is what the filter and the search keep, oldest first.
-func (a approvals) shown() []entries.Pending {
-	var kept []entries.Pending
-	for _, entry := range a.waiting {
-		if a.keeps(entry, a.filter) {
-			kept = append(kept, entry)
-		}
-	}
-	return kept
-}
-
-// count is how many entries filter keeps with the search, as the app's filter says beside its name.
-func (a approvals) count(filter approvalFilter) string {
-	count := 0
-	for _, entry := range a.waiting {
-		if a.keeps(entry, filter) {
-			count++
-		}
-	}
-	return strconv.Itoa(count)
-}
-
-// approvalsOf is Approvals for p's caller with what query chose, through the rule the app's route answers (entries.PendingOf). The error is the
-// database's.
+// approvalsOf is Approvals for p's caller with what query chose, and the page it asks, through the rules the app's routes answer
+// (entries.PendingOf, entries.PendingKept, entries.PendingCounted). The error is errListChanged, or the database's.
 func (s site) approvalsOf(ctx context.Context, p page, query url.Values) (approvals, error) {
 	waiting, err := entries.PendingOf(ctx, s.Database.Queries(), p.project.ID, p.caller)
-	shown := approvals{waiting: waiting, filter: approvalFilters[0], text: strings.TrimSpace(query.Get("text"))}
+	if err != nil {
+		return approvals{}, err
+	}
+	shown := approvals{filter: approvalFilters[0], text: strings.TrimSpace(query.Get("text")), counted: entries.PendingCounted(waiting)}
 	for _, filter := range approvalFilters {
 		if filter.name == query.Get("filter") {
 			shown.filter = filter
 		}
 	}
+	shown.page, shown.next, err = pageIn(s.Paging, entries.PendingKept(waiting, query), "approvals", query)
 	return shown, err
 }
 
@@ -108,16 +83,24 @@ func (s site) approvalsTab(r *http.Request, p page) (templ.Component, error) {
 	return approvalsList(p, shown), err
 }
 
-// approveSelected approves the entries ticked, each on its own, through the rule the app's route runs (entries.ApproveEach, FR-19, AC-19.2), in
-// one change: Approvals again, without those approved; one that could not be is no longer waiting or not the caller's to see, so Approvals does
-// not list it either. 403 without ApproveEntries, as the route's gate refuses it; a finished project approves nothing (AC-04.1).
+// approvalsNext is Approvals' page after the entry the request's before names, with the filter chosen and the search typed (redix-api #235
+// R5).
+func (s site) approvalsNext(r *http.Request, p page) (templ.Component, error) {
+	shown, err := s.approvalsOf(r.Context(), p, r.URL.Query())
+	return templ.Join(approvalRows(p, shown.page), nextPageMark(shown.next, true)), err
+}
+
+// approveSelected approves the entries ticked, entryIds as the app's route names them, each on its own, through the rule that route runs
+// (entries.ApproveEach, FR-19, AC-19.2), in one change: Approvals again, without those approved; one that could not be is no longer waiting
+// or not the caller's to see, so Approvals does not list it either. 403 without ApproveEntries, as the route's gate refuses it; a finished
+// project approves nothing (AC-04.1).
 func (s site) approveSelected(w http.ResponseWriter, r *http.Request, p page) {
 	if p.refusal(access.ApproveEntries) != "" {
 		forbidden(w)
 		return
 	}
 	var ticked []uuid.UUID
-	for _, value := range r.PostForm["entry"] {
+	for _, value := range r.PostForm["entryIds"] {
 		if id, err := uuid.Parse(value); err == nil {
 			ticked = append(ticked, id)
 		}

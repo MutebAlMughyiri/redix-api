@@ -23,6 +23,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
@@ -291,7 +292,7 @@ func (f entryForm) request(entryID uuid.UUID, send bool) entries.Request {
 		case structure.File:
 			request.AttachmentID = f.file.ID
 		case structure.Number, structure.Money:
-			values.Set(column.Key, westernDigits(value))
+			values.Set(column.Key, spelling.WesternDigits(value))
 		case structure.Text, structure.Date, structure.List, structure.Toggle:
 			values.Set(column.Key, value)
 		case structure.Movement:

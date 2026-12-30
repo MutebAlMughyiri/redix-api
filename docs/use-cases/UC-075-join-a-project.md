@@ -11,9 +11,9 @@
 | Endpoint | Needs | Answers |
 | --- | --- | --- |
 | `POST /join-requests` with `{ projectId }` | Any session | `201` the request, replacing the caller's waiting one to that project; `400` `invalidProjectId`; `404` `noSuchProject` for a UUID naming no approved project; `409` `alreadyInProject`; `403` `adminNotAdded` for the admin |
-| `GET /join-requests/mine` | Any session | `200` the caller's waiting and rejected requests, newest first, each with `projectId`, `askedAt`, `status` and `rejectionReason`, and no project name |
+| `GET /join-requests/mine?take=&before=` | Any session | `200` the caller's waiting and rejected requests, newest first, each with `projectId`, `askedAt`, `status` and `rejectionReason`, and no project name. A page at a time, `take` of them as `config.Paging.TakeOf` bounds it, `pageSize` when none is sent and 50 at most, after the row `before` names (redix-api #235 R1-R4); `409 listChanged` for a `before` the list no longer holds (D6) |
 | `DELETE /join-requests/{requestId}` | Any session, its own | `200`: a waiting request withdrawn, a rejected one dismissed; `404` for one not theirs, or approved |
-| `GET /projects/{projectId}/join-requests` | `SeeJoinRequests` | `200` every waiting request, oldest first, with `displayName`, `email`, `mobile` and `askedAt` |
+| `GET /projects/{projectId}/join-requests?take=&before=` | `SeeJoinRequests` | `200` the waiting requests, oldest first, with `displayName`, `email`, `mobile` and `askedAt`. A page at a time, `take` of them as `config.Paging.TakeOf` bounds it, `pageSize` when none is sent and 50 at most, after the row `before` names (redix-api #235 R1-R4); `409 listChanged` for a `before` the list no longer holds (D6) |
 | `POST /projects/{projectId}/join-requests/{requestId}/approve` with `{ permissions, roleName, unseenTableIds }` | `ApproveJoinRequests` | `200`: the person holds `ReadProject` and what was ticked, as `POST /projects/{projectId}/users` gives (UC-008); `400` `invalidRoleName`, `invalidPermission`, `unknownTable`; `404`; `409` `alreadyInProject` for someone let in meanwhile |
 | `POST /projects/{projectId}/join-requests/{requestId}/reject` with `{ reason }` | `RejectJoinRequests` | `200`; `400` `reasonRequired`, `invalidReason` past 500 characters; `404` |
 

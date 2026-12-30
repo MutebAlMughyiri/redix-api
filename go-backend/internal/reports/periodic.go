@@ -14,6 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
@@ -81,6 +82,9 @@ type Report struct {
 	IssuedAt moment.Moment `json:"issuedAt"`
 	Expenses fixed.Number  `json:"expenses"`
 }
+
+// Key names a report, by its number, on a page, as the next page's before names it (redix-api #235 R2).
+func (r Report) Key() string { return strconv.FormatInt(r.Number, 10) }
 
 // LatestOf is the project's latest report; while none was issued, one numbered 0, of no expenses, issued before anything was approved.
 func LatestOf(c changes.Change) (store.LatestPeriodicReportRow, error) {
@@ -210,7 +214,7 @@ func fixedTotalOf(previous store.LatestPeriodicReportRow) fixed.Number {
 // periodicReports is the reports issued, newest first.
 func (s Routes) periodicReports(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	issued, err := Issued(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	web.Reply(w, r, issued, err)
+	config.AnswerPage(w, r, s.paging, issued, err)
 }
 
 // Issued is the reports issued in projectID, newest first, as periodicReports answers them: the rule both doors call, the app's route and the

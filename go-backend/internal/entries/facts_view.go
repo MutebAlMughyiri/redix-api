@@ -56,6 +56,9 @@ type Row struct {
 	Files []File `json:"-"`
 }
 
+// Key names an entry on a page, as the next page's before names it (redix-api #235 R2).
+func (r Row) Key() string { return r.ID.String() }
+
 // File is one of an entry's files as the web's panel shows it: its role - invoice, receipt, other -, its name, its type and its attachment.
 type File struct {
 	Role, Name, ContentType string
@@ -90,6 +93,9 @@ type Pending struct {
 	AccountWaiting fixed.Number `json:"accountWaiting"`
 	AccountShortBy fixed.Number `json:"accountShortBy"`
 }
+
+// Key names an entry waiting on a page, as the next page's before names it (redix-api #235 R2).
+func (p Pending) Key() string { return p.ID.String() }
 
 func (f facts) pending(entry store.Entry) Pending {
 	file := f.firstFile(entry)

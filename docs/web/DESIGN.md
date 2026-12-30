@@ -46,7 +46,8 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/reports.go`, `web/reports.templ` | Reports: the periodic reports and Issue; each side's item reports; an item's or a contract's report |
 | `web/contracts.go`, `web/contracts.templ` | Contracts: the filters and search, each contract's value, paid and remaining, a contract in the details panel, New contract, Edit, Disable and Enable |
 | `web/suppliers.go`, `web/suppliers.templ` | Suppliers: the register and its search, a supplier in the details panel, New supplier, Edit, Disable and Enable |
-| `web/history.go`, `web/history.templ` | A history page, the one owner every history is drawn from: its rows, its kind and person choices, its list and Show more; the project history and My history |
+| `web/history.go`, `web/history.templ` | A history page, the one owner every history is drawn from: its rows, its kind and person choices, its list and the mark that asks its next page; the project history and My history |
+| `web/nextpage.go`, `web/nextpage.templ` | A list drawn a page at a time, the one owner every such list is drawn from (redix-api #235 R5): `pageIn` and `markAfter` cut the page `config.PageOf` cuts for the API and draw `nextPageMark` under it, which asks `GET /next/{tab}` as it scrolls into view (htmx's `intersect once`) and adds the page under the rows; a `before` the list no longer holds draws the tab again from its first page (D6). No list has a Show more button (the owner, 30 Dec 2026) |
 | `web/account_history.go` | Account history: every movement of an account, a page at a time |
 | `web/count.go` | Update the actual balances: each account's counted balance against what it should hold (UC-040) |
 | `web/emails.go`, `web/emails.templ` | Settings' email in the details panel: each kind of notification, ticked when it also reaches the person by email (UC-077) |

@@ -6,16 +6,21 @@ package notifications
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
@@ -271,16 +276,28 @@ type View struct {
 	IsRead      bool          `json:"isRead"`
 }
 
+// Key names a notification on a page, as the next page's before names it (redix-api #235 R2).
+func (v View) Key() string { return v.ID.String() }
+
 // Map routes what the signed-in person was told, for them alone (UC-036, FR-20).
-func Map(router *web.Router, gate *access.Gate, database db.DB) {
-	// Lists what the caller was told, the latest 100, newest first, about projects they still have.
+func Map(router *web.Router, gate *access.Gate, database db.DB, paging config.Paging) {
+	// Lists what the caller was told, newest first, about projects they still have, a page at a time after the notification before names, take of
+	// them; text keeps those whose words or project's name holds it.
 	router.Handle("GET", "/notifications", gate.SignedIn(func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-		views, err := ListOf(r.Context(), database.Queries(), caller.UserID)
-		if err != nil {
+		page, kept, err := PageOf(r.Context(), database.Queries(), caller, paging, r.URL.Query())
+		switch {
+		case err != nil:
 			problem.Unexpected(w, r, err)
-			return
+		case !kept:
+			problem.Refuse(w, r, http.StatusConflict, "listChanged")
+		default:
+			web.JSON(w, r, http.StatusOK, page)
 		}
-		web.JSON(w, r, http.StatusOK, views)
+	}))
+	// Counts what the caller was told and has not seen, about projects they still have: the bell's count.
+	router.Handle("GET", "/notifications/unread", gate.SignedIn(func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+		unread, err := UnreadOf(r.Context(), database.Queries(), caller.UserID)
+		web.Reply(w, r, map[string]int64{"unread": unread}, err)
 	}))
 	// Marks one of the caller's notifications as seen.
 	router.Handle("POST", "/notifications/{id:guid}/read", gate.SignedIn(func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
@@ -296,23 +313,68 @@ func Map(router *web.Router, gate *access.Gate, database db.DB) {
 	}))
 }
 
-// listed is how many notifications a person is shown, the latest (#97 row 17).
-const listed = 100
+// PageOf is the page of what caller was told that query asks, newest first, about projects they still have, read a page at a time in the
+// database (redix-api #235 D5): as many as paging.TakeOf says, after the notification its before names, those whose words in caller's language
+// or project's name hold its text as spelling reads it (FR-43, D7). kept is false when before names no notification of theirs (D6). The rule both
+// doors call, the app's route and the web's Notifications (redix-api #175). The error is the database's.
+func PageOf(ctx context.Context, read *store.Queries, caller access.Caller, paging config.Paging, query url.Values) (page []View, kept bool, err error) {
+	after := store.NotificationsOfParams{UserID: caller.UserID, Outsiders: outsiderKinds(), Take: int64(paging.TakeOf(query))}
+	if before := query.Get("before"); before != "" {
+		id, _ := uuid.Parse(before)
+		after.At, err = read.NotificationAt(ctx, store.NotificationAtParams{ID: id, UserID: caller.UserID})
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, false, nil
+		}
+		after.ID = before
+	}
+	text, words := query.Get("text"), map[string]string{}
+	if err == nil && text != "" {
+		words, err = translations.Words(ctx, read, caller.Language)
+	}
+	for err == nil {
+		var rows []store.NotificationsOfRow
+		if rows, err = read.NotificationsOf(ctx, after); err != nil {
+			break
+		}
+		for _, row := range rows {
+			view := viewOf(row)
+			if spelling.Holds(text, 0, view.Kind.TextIn(words, view.EntryNumber), view.ProjectName) {
+				page = append(page, view)
+			}
+			if int64(len(page)) == after.Take {
+				return page, true, nil
+			}
+		}
+		if int64(len(rows)) < after.Take {
+			break
+		}
+		last := rows[len(rows)-1]
+		after.At, after.ID = last.At, last.ID.String()
+	}
+	return page, true, err
+}
 
-// ListOf is what userID was told, the latest listed, newest first, about projects they still have, as GET /notifications answers it: the rule
-// both doors call, the app's route and the web's Notifications (redix-api #175). The error is the database's.
-func ListOf(ctx context.Context, read *store.Queries, userID uuid.UUID) ([]View, error) {
-	rows, err := read.NotificationsOf(ctx, store.NotificationsOfParams{UserID: userID, Outsiders: outsiderKinds(), Take: listed})
-	if err != nil {
-		return nil, err
+// Of is the notification notificationID of userID's, as PageOf lists it, and whether they have it: the one a link or a row on the web opens
+// (redix-api #235 D5). The error is the database's.
+func Of(ctx context.Context, read *store.Queries, notificationID, userID uuid.UUID) (View, bool, error) {
+	row, err := read.NotificationOf(ctx, store.NotificationOfParams{ID: notificationID, UserID: userID, Outsiders: outsiderKinds()})
+	if errors.Is(err, sql.ErrNoRows) {
+		return View{}, false, nil
 	}
-	var views []View
-	for _, row := range rows {
-		kind := Kind(row.Kind)
-		views = append(views, View{ID: row.ID, Kind: kind, ProjectID: row.ProjectID, ProjectName: kind.ProjectNameOf(row.ProjectName), EntryID: row.EntryID,
-			EntryNumber: row.EntryNumber, At: row.At, IsRead: row.IsRead})
-	}
-	return views, nil
+	return viewOf(store.NotificationsOfRow(row)), err == nil, err
+}
+
+// viewOf is a notification as the lists show it, its project's name left out for a kind told outside the project.
+func viewOf(row store.NotificationsOfRow) View {
+	kind := Kind(row.Kind)
+	return View{ID: row.ID, Kind: kind, ProjectID: row.ProjectID, ProjectName: kind.ProjectNameOf(row.ProjectName), EntryID: row.EntryID,
+		EntryNumber: row.EntryNumber, At: row.At, IsRead: row.IsRead}
+}
+
+// UnreadOf is how many of what userID was told they have not seen, about projects they still have: the bell's count, which the app asks and the
+// web's top bar draws (redix-api #235 D7). The error is the database's.
+func UnreadOf(ctx context.Context, read *store.Queries, userID uuid.UUID) (int64, error) {
+	return read.UnreadNotifications(ctx, store.UnreadNotificationsParams{UserID: userID, Outsiders: outsiderKinds()})
 }
 
 // MarkRead marks notificationID, one of userID's, seen, as POST /notifications/{id}/read does: the rule both doors call, the app's route and the

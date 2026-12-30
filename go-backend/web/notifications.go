@@ -8,46 +8,25 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
+	"net/url"
 	"strings"
 	"time"
-
-	"github.com/a-h/templ"
-	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
 )
 
-// noticesShown is Notifications as the app's screen lists them (UC-036): what the person was told, newest first, the search typed, and each
-// project's time.
+// noticesShown is Notifications as the app's screen lists them (UC-036): the search typed, the page of what the person was told that it keeps,
+// newest first, with the mark that asks the next (redix-api #235), and each project's time.
 type noticesShown struct {
-	all       []notifications.View
 	text      string
+	page      []notifications.View
+	next      nextMark
 	locations map[uuid.UUID]*time.Location
-}
-
-// shown is the notifications whose words or project hold the search, as the app's ListSearch keeps them.
-func (s noticesShown) shown(p page) []notifications.View {
-	return slices.DeleteFunc(slices.Clone(s.all), func(notice notifications.View) bool {
-		return !searchHolds(s.text, notice.Kind.TextIn(p.words, notice.EntryNumber), notice.ProjectName)
-	})
-}
-
-// unread is how many the person has not opened yet, as the app's bell counts them.
-func (s noticesShown) unread() int { return unreadOf(s.all) }
-
-// unreadOf is how many of all the person has not opened yet.
-func unreadOf(all []notifications.View) int {
-	count := 0
-	for _, notice := range all {
-		if !notice.IsRead {
-			count++
-		}
-	}
-	return count
 }
 
 // lineOf is what a notification's row says under its words, as the app's row does: its project and its day, in the project's time.
@@ -66,16 +45,20 @@ var noticeTabs = map[string]string{"entrySubmitted": "approvals", "permissionReq
 	"projectRejected": "home", "addedToProject": "home", "projectRegistered": "registered", "entryRemoved": "home",
 	"permissionsChanged": "myPermissions"}
 
-// noticesOf is Notifications with the search text, read through notifications.ListOf, the rule the app's route answers. The error is the
-// database's.
-func (s site) noticesOf(ctx context.Context, p page, text string) (noticesShown, error) {
+// noticesOf is the page of Notifications query asks, with the search typed, read through notifications.PageOf, the rule the app's route
+// answers. The error is errListChanged, or the database's.
+func (s site) noticesOf(ctx context.Context, p page, query url.Values) (noticesShown, error) {
 	read := s.Database.Queries()
-	all, err := notifications.ListOf(ctx, read, p.caller.UserID)
-	if err != nil {
+	page, kept, err := notifications.PageOf(ctx, read, p.caller, s.Paging, query)
+	switch {
+	case err != nil:
 		return noticesShown{}, err
+	case !kept:
+		return noticesShown{}, errListChanged
 	}
-	shown := noticesShown{all: all, text: strings.TrimSpace(text), locations: map[uuid.UUID]*time.Location{}}
-	for _, notice := range all {
+	shown := noticesShown{text: strings.TrimSpace(query.Get("text")), page: page, next: markAfter(s.Paging, page, "notifications", query),
+		locations: map[uuid.UUID]*time.Location{}}
+	for _, notice := range page {
 		if _, known := shown.locations[notice.ProjectID]; !known {
 			zone, err := zones.Of(ctx, read, notice.ProjectID)
 			if err != nil {
@@ -89,12 +72,18 @@ func (s site) noticesOf(ctx context.Context, p page, text string) (noticesShown,
 
 // notificationsTab is Notifications in its tab (UC-036, redix-api #175), from the top bar, with or without a project.
 func (s site) notificationsTab(r *http.Request, p page) (templ.Component, error) {
-	shown, err := s.noticesOf(r.Context(), p, r.URL.Query().Get("text"))
+	shown, err := s.noticesOf(r.Context(), p, r.URL.Query())
 	return noticesList(p, shown), err
 }
 
+// notificationsNext is Notifications' page after the notification the request's before names, with the search typed (redix-api #235 R5).
+func (s site) notificationsNext(r *http.Request, p page) (templ.Component, error) {
+	shown, err := s.noticesOf(r.Context(), p, r.URL.Query())
+	return templ.Join(noticeRows(p, shown), nextPageMark(shown.next, true)), err
+}
+
 // notificationsButton is the top bar's Notifications with how many are unread, which the shell asks once it is drawn (D2) and every minute after
-// (the owner, 28 Dec 2026): the list alone, no project's time zone, which only the list's days need (findings row 384). It reads the access token
+// (the owner, 28 Dec 2026): the count alone, as the app's bell reads it (notifications.UnreadOf, redix-api #235 D7). It reads the access token
 // alone, never renewing the session, since a count the page asks for by itself is not use and must not keep a session open past its 10 minutes
 // unused (decisions, 25 Nov 2026); once that token has run out it answers 204, the count left as it was until the person's next click.
 func (s site) notificationsButton(w http.ResponseWriter, r *http.Request) {
@@ -103,16 +92,16 @@ func (s site) notificationsButton(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	var all []notifications.View
+	var unread int64
 	p, pageErr := s.page(r)
 	if err = cmp.Or(err, pageErr); err == nil {
-		all, err = notifications.ListOf(r.Context(), s.Database.Queries(), caller.UserID)
+		unread, err = notifications.UnreadOf(r.Context(), s.Database.Queries(), caller.UserID)
 	}
 	if err != nil {
 		failed(w, r, err)
 		return
 	}
-	draw(w, r, http.StatusOK, noticesCount(p, unreadOf(all), false))
+	draw(w, r, http.StatusOK, noticesCount(p, unread, false))
 }
 
 // notificationLink is a notification's emailed link: the whole page, which opens the notification by posting to the same address as it loads,
@@ -137,14 +126,13 @@ func (s site) notificationLink(w http.ResponseWriter, r *http.Request) {
 // project the person may no longer open stays on Notifications, opened; one about a project itself opens the project list. 404 for one that is
 // not theirs.
 func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
-	shown, err := s.noticesOf(r.Context(), p, "")
-	if err != nil {
+	noticeID, _ := uuid.Parse(r.PathValue("id"))
+	notice, ok, err := notifications.Of(r.Context(), s.Database.Queries(), noticeID, p.caller.UserID)
+	switch {
+	case err != nil:
 		failed(w, r, err)
 		return
-	}
-	noticeID, _ := uuid.Parse(r.PathValue("id"))
-	notice, ok := found(shown.all, noticeID, func(notice notifications.View) uuid.UUID { return notice.ID })
-	if !ok {
+	case !ok:
 		http.NotFound(w, r)
 		return
 	}
@@ -157,11 +145,16 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 		projectID = uuid.Nil
 	}
 	if _, openable := p.openable(projectID); projectID != uuid.Nil && !openable {
-		if shown, err = s.noticesOf(r.Context(), p, ""); err != nil {
+		shown, err := s.noticesOf(r.Context(), p, nil)
+		var unread int64
+		if err == nil {
+			unread, err = notifications.UnreadOf(r.Context(), s.Database.Queries(), p.caller.UserID)
+		}
+		if err != nil {
 			failed(w, r, err)
 			return
 		}
-		draw(w, r, http.StatusOK, noticesList(p, shown), noticesCount(p, shown.unread(), true))
+		draw(w, r, http.StatusOK, noticesList(p, shown), noticesCount(p, unread, true))
 		return
 	}
 	tab, named := noticeTabs[notice.Kind.Name()]

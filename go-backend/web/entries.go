@@ -30,39 +30,29 @@ var (
 // entriesTab is the project's entries as the app lists them (UC-028, redix-api #166): searched and filtered by the query, as the app's list asks
 // the API, a page at a time; the project list while the caller chooses a project. The error is the database's.
 func (s site) entriesTab(r *http.Request, p page) (templ.Component, error) {
-	query := r.URL.Query()
-	shown, more, err := s.entriesPageOf(r, p)
+	shown, next, err := s.entriesPageOf(r, p)
 	if err != nil {
 		return nil, err
 	}
-	return entriesList(p, query, shown, more), nil
+	return entriesList(p, r.URL.Query(), shown, next), nil
 }
 
-// entriesPageOf is a page of the entries r's query asks, as many as the config value pageSize says (redix-api #212 R4, R7), and whether more
-// follow it: one more is read to know. The error is a refusal for a before the project does not hold, or the database's.
-func (s site) entriesPageOf(r *http.Request, p page) ([]entries.Row, bool, error) {
-	rows, err := entries.Listed(r.Context(), s.Database.Queries(), p.project.ID, p.caller, r.URL.Query(), s.Paging.Size+1)
-	return rows[:min(len(rows), s.Paging.Size)], len(rows) > s.Paging.Size, err
+// entriesPageOf is the page of the entries r's query asks, as many as config.Paging.TakeOf says (redix-api #212 R4, R7, #235 R4), and the mark
+// that asks the next. The error is errListChanged for a before the project does not hold (redix-api #235 D6), or the database's.
+func (s site) entriesPageOf(r *http.Request, p page) ([]entries.Row, nextMark, error) {
+	query := r.URL.Query()
+	rows, err := entries.Listed(r.Context(), s.Database.Queries(), p.project.ID, p.caller, query, s.Paging.TakeOf(query))
+	if refused := (changes.Refusal{}); errors.As(err, &refused) && refused.Code == "listChanged" {
+		return nil, nextMark{}, errListChanged
+	}
+	return rows, markAfter(s.Paging, rows, "entries", query), err
 }
 
-// entriesMore is Show more's answer (findings row 383): the page after the entry its before names, as the list's filters keep them, added under
-// the rows shown, and Show more again out of band while a page was full; 404 outside a project, and for an entry the project no longer holds.
-func (s site) entriesMore(w http.ResponseWriter, r *http.Request, p page) {
-	if !p.inProject() {
-		http.NotFound(w, r)
-		return
-	}
-	shown, more, err := s.entriesPageOf(r, p)
-	var refused changes.Refusal
-	switch {
-	case errors.As(err, &refused):
-		http.NotFound(w, r)
-		return
-	case err != nil:
-		failed(w, r, err)
-		return
-	}
-	draw(w, r, http.StatusOK, entriesPage(p, shown), entriesMoreButton(p, shown, more, true))
+// entriesNext is Entries' page after the entry the request's before names, as the list's filters keep them (findings row 383, redix-api #235
+// R5).
+func (s site) entriesNext(r *http.Request, p page) (templ.Component, error) {
+	shown, next, err := s.entriesPageOf(r, p)
+	return templ.Join(entriesPage(p, shown), nextPageMark(next, true)), err
 }
 
 // entriesCount is the line under Entries' filters, «عدد القيود: 12 من 48»: the entries the search keeps of those the person sees, asked on its

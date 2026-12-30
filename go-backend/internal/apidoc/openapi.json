@@ -750,61 +750,6 @@
         ],
         "type": "object"
       },
-      "entries.AccountLine": {
-        "properties": {
-          "account": {
-            "type": "string"
-          },
-          "amount": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          },
-          "at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "by": {
-            "type": "string"
-          },
-          "custodian": {
-            "type": "string"
-          },
-          "entryKind": {
-            "enum": [
-              "purchase",
-              "contractorPayment",
-              "revenue",
-              "partnersEquity"
-            ],
-            "type": "string"
-          },
-          "id": {
-            "type": "integer"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "nameWas": {
-            "type": "string"
-          },
-          "otherAccount": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "account",
-          "amount",
-          "at",
-          "by",
-          "custodian",
-          "entryKind",
-          "id",
-          "kind",
-          "nameWas",
-          "otherAccount"
-        ],
-        "type": "object"
-      },
       "entries.ApprovalFailure": {
         "properties": {
           "code": {
@@ -4416,7 +4361,23 @@
     },
     "/join-requests/mine": {
       "get": {
-        "description": "Lists the caller's join requests waiting or rejected, newest first, each naming no project.\n\nAccess: any session.",
+        "description": "Lists the caller's join requests waiting or rejected, newest first, each naming no project, a page at a time after the one before names, take of them.\n\nAccess: any session.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "take",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4431,6 +4392,16 @@
             },
             "description": "OK."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: listChanged."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -4442,7 +4413,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Lists the caller's join requests waiting or rejected, newest first, each naming no project.",
+        "summary": "Lists the caller's join requests waiting or rejected, newest first, each naming no project, a page at a time after the one before names, take of them.",
         "tags": [
           "users"
         ]
@@ -4838,7 +4809,30 @@
     },
     "/notifications": {
       "get": {
-        "description": "Lists what the caller was told, the latest 100, newest first, about projects they still have.\n\nAccess: any session.",
+        "description": "Lists what the caller was told, newest first, about projects they still have, a page at a time after the notification before names, take of them; text keeps those whose words or project's name holds it.\n\nAccess: any session.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "take",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "text",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4848,6 +4842,50 @@
                     "$ref": "#/components/schemas/notifications.View"
                   },
                   "type": "array"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: listChanged."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Lists what the caller was told, newest first, about projects they still have, a page at a time after the notification before names, take of them; text keeps those whose words or project's name holds it.",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/unread": {
+      "get": {
+        "description": "Counts what the caller was told and has not seen, about projects they still have: the bell's count.\n\nAccess: any session.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object"
                 }
               }
             },
@@ -4864,7 +4902,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Lists what the caller was told, the latest 100, newest first, about projects they still have.",
+        "summary": "Counts what the caller was told and has not seen, about projects they still have: the bell's count.",
         "tags": [
           "notifications"
         ]
@@ -5093,7 +5131,23 @@
     },
     "/projects/registered": {
       "get": {
-        "description": "Lists the projects waiting for the admin, the earliest first, each with its manager.\n\nAccess: needs the ApproveProjects permission.",
+        "description": "Lists the projects waiting for the admin, the earliest first, each with its manager, a page at a time after the project before names, take of them.\n\nAccess: needs the ApproveProjects permission.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "take",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -5108,6 +5162,16 @@
             },
             "description": "OK."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: listChanged."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -5119,7 +5183,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Lists the projects waiting for the admin, the earliest first, each with its manager.",
+        "summary": "Lists the projects waiting for the admin, the earliest first, each with its manager, a page at a time after the project before names, take of them.",
         "tags": [
           "projects"
         ]
@@ -5353,7 +5417,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/entries.AccountLine"
+                    "type": "string"
                   },
                   "type": "array"
                 }
@@ -7378,7 +7442,7 @@
     },
     "/projects/{projectId}/contracts": {
       "get": {
-        "description": "Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains.\n\nAccess: needs the SeeContracts permission.",
+        "description": "Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains, a page at a time after the contract before names, take of them; filter keeps those overrun or with noValue, and text those whose name, item, notes or value holds it.\n\nAccess: needs the SeeContracts permission.",
         "parameters": [
           {
             "in": "path",
@@ -7386,6 +7450,34 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "take",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "text",
+            "schema": {
               "type": "string"
             }
           }
@@ -7404,6 +7496,16 @@
             },
             "description": "OK."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: listChanged."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -7415,7 +7517,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains.",
+        "summary": "Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains, a page at a time after the contract before names, take of them; filter keeps those overrun or with noValue, and text those whose name, item, notes or value holds it.",
         "tags": [
           "contracts"
         ]
@@ -7489,6 +7591,65 @@
           }
         },
         "summary": "Adds a contract as the last table of its item.",
+        "tags": [
+          "contracts"
+        ]
+      }
+    },
+    "/projects/{projectId}/contracts/count": {
+      "get": {
+        "description": "Counts the project's contracts, all of them and those each of Contracts' filters keeps: the filter says it beside its name.\n\nAccess: needs the SeeContracts permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "text",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Counts the project's contracts, all of them and those each of Contracts' filters keeps: the filter says it beside its name.",
         "tags": [
           "contracts"
         ]
@@ -7857,7 +8018,7 @@
     },
     "/projects/{projectId}/documents": {
       "get": {
-        "description": "Lists the project's documents: those in no group first, then each group, newest first within each.\n\nAccess: needs the SeeDocuments permission.",
+        "description": "Lists the project's documents: those in no group first, then each group, newest first within each, a page at a time after the document before names, take of them; text keeps those whose name, group or file name holds it.\n\nAccess: needs the SeeDocuments permission.",
         "parameters": [
           {
             "in": "path",
@@ -7865,6 +8026,27 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "take",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "text",
+            "schema": {
               "type": "string"
             }
           }
@@ -7883,6 +8065,16 @@
             },
             "description": "OK."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: listChanged."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -7894,7 +8086,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Lists the project's documents: those in no group first, then each group, newest first within each.",
+        "summary": "Lists the project's documents: those in no group first, then each group, newest first within each, a page at a time after the document before names, take of them; text keeps those whose name, group or file name holds it.",
         "tags": [
           "documents"
         ]
@@ -7967,6 +8159,51 @@
           }
         },
         "summary": "Adds a file of any kind as a document of the project, under its name and group.",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/projects/{projectId}/documents/groups": {
+      "get": {
+        "description": "Lists the groups the project's documents are in, whole, for Add document's group field to offer (redix-api #235 D4).\n\nAccess: needs the SeeDocuments permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Lists the groups the project's documents are in, whole, for Add document's group field to offer (redix-api #235 D4).",
         "tags": [
           "documents"
         ]
@@ -8132,7 +8369,7 @@
             },
             "description": "OK."
           },
-          "400": {
+          "409": {
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8140,7 +8377,7 @@
                 }
               }
             },
-            "description": "Refused: unknownEntry."
+            "description": "Refused: listChanged."
           },
           "default": {
             "content": {
@@ -8398,7 +8635,7 @@
     },
     "/projects/{projectId}/entries/pending": {
       "get": {
-        "description": "Lists the entries waiting for approval, oldest first, each with its file when it has one.\n\nAccess: needs the SeeApprovals permission.",
+        "description": "Lists the entries waiting for approval, oldest first, each with its file when it has one, a page at a time after the entry before names, take of them; filter keeps the purchases or the contractorPayments, entry the one entry a notification opens, and text those whose number, table, supplier, author, account, description or amount holds it.\n\nAccess: needs the SeeApprovals permission.",
         "parameters": [
           {
             "in": "path",
@@ -8406,6 +8643,41 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "take",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entry",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "text",
+            "schema": {
               "type": "string"
             }
           }
@@ -8424,6 +8696,16 @@
             },
             "description": "OK."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: listChanged."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -8435,7 +8717,52 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Lists the entries waiting for approval, oldest first, each with its file when it has one.",
+        "summary": "Lists the entries waiting for approval, oldest first, each with its file when it has one, a page at a time after the entry before names, take of them; filter keeps the purchases or the contractorPayments, entry the one entry a notification opens, and text those whose number, table, supplier, author, account, description or amount holds it.",
+        "tags": [
+          "entries"
+        ]
+      }
+    },
+    "/projects/{projectId}/entries/pending/count": {
+      "get": {
+        "description": "Counts the entries waiting for approval that the caller sees, all of them and each kind Approvals' filter keeps: Approvals' filter says it beside its name.\n\nAccess: needs the SeeApprovals permission.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Counts the entries waiting for approval that the caller sees, all of them and each kind Approvals' filter keeps: Approvals' filter says it beside its name.",
         "tags": [
           "entries"
         ]
@@ -10246,7 +10573,7 @@
     },
     "/projects/{projectId}/join-requests": {
       "get": {
-        "description": "Lists the join requests waiting in the project, oldest first, each with who asks.\n\nAccess: needs the SeeJoinRequests permission.",
+        "description": "Lists the join requests waiting in the project, oldest first, each with who asks, a page at a time after the one before names, take of them.\n\nAccess: needs the SeeJoinRequests permission.",
         "parameters": [
           {
             "in": "path",
@@ -10254,6 +10581,20 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "take",
+            "schema": {
               "type": "string"
             }
           }
@@ -10272,6 +10613,16 @@
             },
             "description": "OK."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: listChanged."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -10283,7 +10634,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Lists the join requests waiting in the project, oldest first, each with who asks.",
+        "summary": "Lists the join requests waiting in the project, oldest first, each with who asks, a page at a time after the one before names, take of them.",
         "tags": [
           "users"
         ]
@@ -10963,7 +11314,7 @@
     },
     "/projects/{projectId}/periodic-reports": {
       "get": {
-        "description": "Lists the periodic reports issued, newest first.\n\nAccess: needs the SeeReports permission.",
+        "description": "Lists the periodic reports issued, newest first, a page at a time after the report before names by its number, take of them.\n\nAccess: needs the SeeReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -10971,6 +11322,20 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "take",
+            "schema": {
               "type": "string"
             }
           }
@@ -10989,6 +11354,16 @@
             },
             "description": "OK."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: listChanged."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -11000,7 +11375,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Lists the periodic reports issued, newest first.",
+        "summary": "Lists the periodic reports issued, newest first, a page at a time after the report before names by its number, take of them.",
         "tags": [
           "reports"
         ]
@@ -11283,6 +11658,20 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "take",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11298,6 +11687,16 @@
               }
             },
             "description": "OK."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: listChanged."
           },
           "default": {
             "content": {
@@ -12495,7 +12894,7 @@
     },
     "/projects/{projectId}/suppliers": {
       "get": {
-        "description": "Lists the project's suppliers by name, disabled ones included.\n\nAccess: needs the SeeSuppliers permission.",
+        "description": "Lists the project's suppliers by name, disabled ones included, a page at a time after the supplier before names, take of them; text keeps those whose name, VAT number or mobile holds it.\n\nAccess: needs the SeeSuppliers permission.",
         "parameters": [
           {
             "in": "path",
@@ -12503,6 +12902,27 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "take",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "text",
+            "schema": {
               "type": "string"
             }
           }
@@ -12521,6 +12941,16 @@
             },
             "description": "OK."
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: listChanged."
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -12532,7 +12962,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Lists the project's suppliers by name, disabled ones included.",
+        "summary": "Lists the project's suppliers by name, disabled ones included, a page at a time after the supplier before names, take of them; text keeps those whose name, VAT number or mobile holds it.",
         "tags": [
           "suppliers"
         ]
@@ -14291,11 +14721,6 @@
         ],
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
             "description": "OK."
           },
           "304": {
