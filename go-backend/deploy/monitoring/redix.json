@@ -1494,6 +1494,103 @@
       "id": 28
     },
     {
+      "type": "table",
+      "title": "أبطأ استعلامات قاعدة البيانات",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "1000 * sum by (query) (increase(redix_query_seconds_total{environment=\"$environment\"}[$__range])) / (sum by (query) (increase(redix_query_runs_total{environment=\"$environment\"}[$__range])) > 0)",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum by (query) (increase(redix_query_runs_total{environment=\"$environment\"}[$__range])) > 0",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "المتوسط (ms)"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "المتوسط (ms)",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "query",
+            "mode": "inner"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Time 1": true,
+              "Time 2": true
+            },
+            "indexByName": {
+              "query": 0,
+              "Value #A": 1,
+              "Value #B": 2
+            },
+            "renameByName": {
+              "query": "الاستعلام",
+              "Value #A": "المتوسط (ms)",
+              "Value #B": "المرات"
+            }
+          }
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 24,
+        "h": 8
+      },
+      "id": 39,
+      "description": "كم استغرق كل استعلام في المتوسط وكم مرة نُفّذ في المدة المختارة، باسمه في الشفرة. يبقى فارغًا ما لم يكن الإعداد Metrics__Queries مفعّلًا."
+    },
+    {
       "type": "row",
       "title": "تفاصيل الخادم",
       "collapsed": true,
@@ -1550,7 +1647,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 49,
+            "y": 57,
             "w": 12,
             "h": 8
           },
@@ -1619,7 +1716,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 49,
+            "y": 57,
             "w": 12,
             "h": 8
           },
@@ -1666,7 +1763,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 57,
+            "y": 65,
             "w": 12,
             "h": 8
           },
@@ -1724,7 +1821,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 57,
+            "y": 65,
             "w": 12,
             "h": 8
           },
@@ -1734,7 +1831,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 56,
         "w": 24,
         "h": 1
       },
@@ -1797,7 +1894,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 50,
+            "y": 58,
             "w": 12,
             "h": 8
           },
@@ -1855,7 +1952,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 50,
+            "y": 58,
             "w": 12,
             "h": 8
           },
@@ -1864,7 +1961,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 49,
+        "y": 57,
         "w": 24,
         "h": 1
       },
@@ -1902,7 +1999,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 51,
+            "y": 59,
             "w": 24,
             "h": 8
           },
@@ -1911,7 +2008,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 50,
+        "y": 58,
         "w": 24,
         "h": 1
       },

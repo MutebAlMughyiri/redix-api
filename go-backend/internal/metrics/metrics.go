@@ -2,8 +2,9 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package metrics is the page of figures VictoriaMetrics reads from each instance every 30 seconds, for the dashboard's boxes Inside REDIX: the
-// instance's memory against its limit, its goroutines, Go's heap and collections, its database's size with its write-ahead log, and how often
-// and how long a request waited for a database connection (redix-api #151, the owner 28 Dec 2026). It answers on the server's loopback alone,
+// instance's memory against its limit, its goroutines, Go's heap and collections, its database's size with its write-ahead log, how often
+// and how long a request waited for a database connection (redix-api #151, the owner 28 Dec 2026), and each named query's runs and their time
+// while they are counted (redix-api #232, step 6). It answers on the server's loopback alone,
 // never through the API's door or the web's, and reads only the process, the database's files and its pools.
 package metrics
 
@@ -19,14 +20,17 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 )
 
-// Page answers the figures under /metrics in Prometheus' text format, read at each request: the database's at databasePath, and pools' counts.
-func Page(databasePath string, pools func() (write, read sql.DBStats)) http.Handler {
+// Page answers the figures under /metrics in Prometheus' text format, read at each request: the database's at databasePath, pools' counts,
+// and queries' runs.
+func Page(databasePath string, pools func() (write, read sql.DBStats), queries func() []db.QueryRuns) http.Handler {
 	page := http.NewServeMux()
 	page.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-		figures(w, databasePath, pools)
+		figures(w, databasePath, pools, queries)
 	})
 	return page
 }
@@ -38,7 +42,7 @@ type sample struct {
 }
 
 // figures writes every figure to page; one that cannot be read is left out, its reason written in a comment line, which VictoriaMetrics skips.
-func figures(page io.Writer, databasePath string, pools func() (write, read sql.DBStats)) {
+func figures(page io.Writer, databasePath string, pools func() (write, read sql.DBStats), queries func() []db.QueryRuns) {
 	if memory, limit, err := cgroupMemory(); err != nil {
 		_, _ = fmt.Fprintf(page, "# redix_memory_bytes is not measured: %v\n", err)
 	} else {
@@ -68,6 +72,14 @@ func figures(page io.Writer, databasePath string, pools func() (write, read sql.
 		sample{`{pool="write"}`, float64(write.WaitCount)}, sample{`{pool="read"}`, float64(read.WaitCount)})
 	figure(page, "redix_connection_wait_seconds_total", "counter", "How long requests waited for a database connection, by pool",
 		sample{`{pool="write"}`, write.WaitDuration.Seconds()}, sample{`{pool="read"}`, read.WaitDuration.Seconds()})
+	var runs, seconds []sample
+	for _, query := range queries() {
+		labels := fmt.Sprintf(`{query="%s"}`, query.Name)
+		runs = append(runs, sample{labels, float64(query.Count)})
+		seconds = append(seconds, sample{labels, query.Took.Seconds()})
+	}
+	figure(page, "redix_query_runs_total", "counter", "How often each named query ran, none while Metrics__Queries is off", runs...)
+	figure(page, "redix_query_seconds_total", "counter", "How long each named query's runs took together, none while Metrics__Queries is off", seconds...)
 }
 
 // figure writes name's help, its type and each of samples in Prometheus' text format.

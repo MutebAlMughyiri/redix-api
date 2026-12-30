@@ -29,6 +29,8 @@ export REDIX_Attachments__Folder="$REDIX_ATTACHMENTS_FOLDER"
 export REDIX_Dev_Profiling__Address=127.0.0.1:6061
 # The metrics page on dev's port of the server, which SetUpTheEnvironmentAndBaseCodeTest reads (redix-api #151, the owner, 28 Dec 2026).
 export REDIX_Dev_Metrics__Address=127.0.0.1:9472
+# Each named query's runs and their time on that page, which SetUpTheEnvironmentAndBaseCodeTest reads (redix-api #232, step 6).
+export REDIX_Dev_Metrics__Queries=true
 export REDIX_Jwt__SigningKey="$(openssl rand -base64 64 | tr -d '\n')" REDIX_Database__Path="$RUNNER_TEMP/RedixDev.db"
 # A made-up Google client, so this instance offers Google sign-in as qa and prod do and the cases of redix-api #188 run; its Google is the stand-in
 # the Google cases start on 5035, never Google's own page, which would refuse it (redix-api #141 D10).

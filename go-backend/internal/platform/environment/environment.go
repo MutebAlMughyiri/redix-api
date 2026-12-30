@@ -93,6 +93,9 @@ type Settings struct {
 	// seconds and the firewall never opens; "" while it is off, as on the PC; setup.sh sets each instance's (Metrics__Address, redix-api #151,
 	// the owner 28 Dec 2026).
 	MetricsAddress string
+	// CountQueries says whether the metrics page shows how often each named query ran and how long its runs took: only while Metrics__Queries is
+	// true, off as every instance starts, a setting the database keeps, switched with settings import and read at the start (redix-api #232, step 6).
+	CountQueries bool
 	// Documented says whether the API serves its OpenAPI document and Swagger UI: in Dev and QA, never in Prod or an environment no settings
 	// name, since the document lists every route to anyone who asks (redix-api #142 R4).
 	Documented bool
@@ -202,6 +205,7 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		MonitoringURL:          monitoringURL,
 		ProfilingAddress:       profilingAddress,
 		MetricsAddress:         metricsAddress,
+		CountQueries:           get("Metrics__Queries", "") == "true",
 		Given:                  given,
 	}, nil
 }

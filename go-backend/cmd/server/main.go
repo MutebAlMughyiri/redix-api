@@ -88,6 +88,9 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	if err := config.Save(ctx, database, settings.Given); err != nil {
 		return err
 	}
+	if settings.CountQueries {
+		database.CountQueries()
+	}
 	requestSize, err := config.RequestSize(ctx, database)
 	if err != nil {
 		return err
@@ -136,7 +139,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	recorded := func(door http.Handler) http.Handler {
 		return problem.Traced(incidents.Recorded(door, logger, now))
 	}
-	return serve(ctx, logger, settings, requestSize, recorded(doors.API), recorded(doors.Pages), metrics.Page(settings.DatabasePath, database.Stats))
+	return serve(ctx, logger, settings, requestSize, recorded(doors.API), recorded(doors.Pages), metrics.Page(settings.DatabasePath, database.Stats, database.QueryRuns))
 }
 
 // command does what args name, on the database at databasePath, which opening it brought up to date, and stops (redix-api #186 D4):
