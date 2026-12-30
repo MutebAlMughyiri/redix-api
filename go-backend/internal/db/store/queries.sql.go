@@ -1822,23 +1822,6 @@ func (q *Queries) DeletedAccountsOf(ctx context.Context, projectID uuid.UUID) ([
 	return items, nil
 }
 
-const deviceIsOpen = `-- name: DeviceIsOpen :one
-SELECT EXISTS (SELECT 1 FROM devices WHERE id = ?1 AND user_id = ?2 AND is_revoked = 0) AS is_open
-`
-
-type DeviceIsOpenParams struct {
-	DeviceID uuid.UUID
-	UserID   uuid.UUID
-}
-
-// Whether the session's device is still open, so a revoked device is refused at its next request, not when its token expires.
-func (q *Queries) DeviceIsOpen(ctx context.Context, arg DeviceIsOpenParams) (bool, error) {
-	row := q.queryRow(ctx, q.deviceIsOpenStmt, deviceIsOpen, arg.DeviceID, arg.UserID)
-	var is_open bool
-	err := row.Scan(&is_open)
-	return is_open, err
-}
-
 const deviceWithID = `-- name: DeviceWithID :one
 SELECT id, user_id, refresh_token_hash, refresh_expires_at, is_revoked, uses_biometrics, last_seen_at, install, previous_refresh_token_hash FROM devices WHERE id = ?1
 `
@@ -3820,6 +3803,25 @@ func (q *Queries) NotificationsOf(ctx context.Context, arg NotificationsOfParams
 	return items, nil
 }
 
+const numberOfRowsWhileOpen = `-- name: NumberOfRowsWhileOpen :one
+SELECT users.number_of_rows FROM devices JOIN users ON users.id = devices.user_id
+WHERE devices.id = ?1 AND devices.user_id = ?2 AND devices.is_revoked = 0
+`
+
+type NumberOfRowsWhileOpenParams struct {
+	DeviceID uuid.UUID
+	UserID   uuid.UUID
+}
+
+// The session's person's number of rows (redix-api #235 R9) while its device is still open, none once it is revoked, so a revoked device is
+// refused at its next request, not when its token expires.
+func (q *Queries) NumberOfRowsWhileOpen(ctx context.Context, arg NumberOfRowsWhileOpenParams) (int64, error) {
+	row := q.queryRow(ctx, q.numberOfRowsWhileOpenStmt, numberOfRowsWhileOpen, arg.DeviceID, arg.UserID)
+	var number_of_rows int64
+	err := row.Scan(&number_of_rows)
+	return number_of_rows, err
+}
+
 const otherActiveManagers = `-- name: OtherActiveManagers :one
 SELECT count(*) FROM project_permissions
 WHERE project_permissions.project_id = ?1 AND project_permissions.permission = 'GrantPermissions' AND project_permissions.user_id <> ?2
@@ -5581,6 +5583,21 @@ func (q *Queries) SetLanguage(ctx context.Context, arg SetLanguageParams) error 
 	return err
 }
 
+const setNumberOfRows = `-- name: SetNumberOfRows :exec
+UPDATE users SET number_of_rows = ?1 WHERE id = ?2
+`
+
+type SetNumberOfRowsParams struct {
+	NumberOfRows int64
+	ID           uuid.UUID
+}
+
+// The person's number of rows, how many rows each of their lists reads at a time (redix-api #235 R9).
+func (q *Queries) SetNumberOfRows(ctx context.Context, arg SetNumberOfRowsParams) error {
+	_, err := q.exec(ctx, q.setNumberOfRowsStmt, setNumberOfRows, arg.NumberOfRows, arg.ID)
+	return err
+}
+
 const setProjectDescription = `-- name: SetProjectDescription :exec
 UPDATE projects SET description = ?1 WHERE id = ?2
 `
@@ -6375,7 +6392,7 @@ func (q *Queries) UserNames(ctx context.Context) ([]UserNamesRow, error) {
 }
 
 const userWithEmail = `-- name: UserWithEmail :one
-SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven FROM users WHERE email = ?1
+SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven, number_of_rows FROM users WHERE email = ?1
 `
 
 // The user whose email this is, in any case of its letters (redix-api #91 R7).
@@ -6391,12 +6408,13 @@ func (q *Queries) UserWithEmail(ctx context.Context, email string) (User, error)
 		&i.TelegramChat,
 		&i.Language,
 		&i.EmailIsProven,
+		&i.NumberOfRows,
 	)
 	return i, err
 }
 
 const userWithID = `-- name: UserWithID :one
-SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven FROM users WHERE id = ?1
+SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven, number_of_rows FROM users WHERE id = ?1
 `
 
 func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -6411,12 +6429,13 @@ func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.TelegramChat,
 		&i.Language,
 		&i.EmailIsProven,
+		&i.NumberOfRows,
 	)
 	return i, err
 }
 
 const userWithMobile = `-- name: UserWithMobile :one
-SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven FROM users WHERE mobile = ?1 AND mobile <> ''
+SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven, number_of_rows FROM users WHERE mobile = ?1 AND mobile <> ''
 `
 
 // The user whose mobile this is (redix-api #190 R16); an empty mobile names nobody.
@@ -6432,12 +6451,13 @@ func (q *Queries) UserWithMobile(ctx context.Context, mobile string) (User, erro
 		&i.TelegramChat,
 		&i.Language,
 		&i.EmailIsProven,
+		&i.NumberOfRows,
 	)
 	return i, err
 }
 
 const usersInProject = `-- name: UsersInProject :many
-SELECT users.id, users.display_name, users.mobile, users.created_at, users.email, users.telegram_chat, users.language, users.email_is_proven FROM users JOIN user_projects ON user_projects.user_id = users.id
+SELECT users.id, users.display_name, users.mobile, users.created_at, users.email, users.telegram_chat, users.language, users.email_is_proven, users.number_of_rows FROM users JOIN user_projects ON user_projects.user_id = users.id
 WHERE user_projects.project_id = ?1
 ORDER BY user_projects.is_inactive, users.display_name COLLATE names
 `
@@ -6461,6 +6481,7 @@ func (q *Queries) UsersInProject(ctx context.Context, projectID uuid.UUID) ([]Us
 			&i.TelegramChat,
 			&i.Language,
 			&i.EmailIsProven,
+			&i.NumberOfRows,
 		); err != nil {
 			return nil, err
 		}

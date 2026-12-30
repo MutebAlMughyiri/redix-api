@@ -11,12 +11,12 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
 )
@@ -165,7 +165,7 @@ func removeJoin(c changes.Change, row store.JoinRequest) error {
 // myJoinRequests is a page of the person's join requests waiting or rejected, newest first (D4, redix-api #235).
 func (u Routes) myJoinRequests(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := JoinRequestsOf(r.Context(), u.database.Queries(), caller.UserID)
-	config.AnswerPage(w, r, u.paging, views, err)
+	paging.Answer(w, r, caller.Paging, views, err)
 }
 
 // JoinRequestsOf is userID's join requests waiting or rejected, newest first, as myJoinRequests answers them: the rule both doors call, the app's
@@ -202,9 +202,9 @@ func RemoveJoinRequest(c changes.Change, requestID uuid.UUID) error {
 }
 
 // waitingJoins is a page of the join requests waiting in the project, oldest first, each with who asks (R13, redix-api #235).
-func (u Routes) waitingJoins(w http.ResponseWriter, r *http.Request, _ access.Caller) {
+func (u Routes) waitingJoins(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := WaitingJoinsOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"))
-	config.AnswerPage(w, r, u.paging, views, err)
+	paging.Answer(w, r, caller.Paging, views, err)
 }
 
 // WaitingJoinsOf is every join request waiting in projectID, oldest first, each with who asks, as waitingJoins answers them: the rule both doors

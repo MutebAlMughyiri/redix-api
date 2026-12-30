@@ -110,6 +110,17 @@ func EditMine(c changes.Change, displayName, mobile string) error {
 	return details(c, user, displayName, mobile, user.Email, uuid.Nil)
 }
 
+// SetNumberOfRows keeps the change's actor's own number of rows, how many rows every list answered a page at a time reads for them when no take
+// is sent, in the app and on the web: typed, and most for any number above it (the owner, 30 Dec 2026, redix-api #235 R9 to R11). The rule both
+// doors call, the app's route and the web's Settings; invalidNumberOfRows (400) for a number not above 0. A choice of how to read, as the
+// appearance is, so History keeps no line of it.
+func SetNumberOfRows(c changes.Change, typed, most int) error {
+	if typed <= 0 {
+		return changes.Refuse(http.StatusBadRequest, "invalidNumberOfRows")
+	}
+	return c.Q.SetNumberOfRows(c.Ctx, store.SetNumberOfRowsParams{NumberOfRows: int64(min(typed, most)), ID: c.Actor})
+}
+
 // details keeps user's name, their email when none is typed (NameOf), mobile in its one form (MobileOf) and email, and records them; a new
 // email signs user out of every device but keep (ChangeEmail).
 func details(c changes.Change, user store.User, displayName, mobile, email string, keep uuid.UUID) error {

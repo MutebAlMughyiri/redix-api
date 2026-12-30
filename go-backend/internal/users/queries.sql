@@ -49,6 +49,10 @@ UPDATE users SET display_name = sqlc.arg(display_name), mobile = sqlc.arg(mobile
     telegram_chat = CASE WHEN mobile = sqlc.arg(mobile) THEN telegram_chat ELSE 0 END
 WHERE id = sqlc.arg(id);
 
+-- name: SetNumberOfRows :exec
+-- The person's number of rows, how many rows each of their lists reads at a time (redix-api #235 R9).
+UPDATE users SET number_of_rows = sqlc.arg(number_of_rows) WHERE id = sqlc.arg(id);
+
 
 -- name: PermissionsOf :many
 SELECT * FROM project_permissions WHERE project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id);

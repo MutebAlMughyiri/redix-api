@@ -53,7 +53,7 @@ func (s site) suppliersOf(ctx context.Context, p page, query url.Values) (suppli
 		return suppliersShown{}, err
 	}
 	shown := suppliersShown{all: all, text: strings.TrimSpace(query.Get("text"))}
-	shown.page, shown.next, err = pageIn(s.Paging, suppliers.Searched(all, shown.text), "suppliers", query)
+	shown.page, shown.next, err = pageIn(p.caller.Paging, suppliers.Searched(all, shown.text), "suppliers", query)
 	return shown, err
 }
 

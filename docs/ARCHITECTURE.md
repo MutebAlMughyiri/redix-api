@@ -45,7 +45,7 @@ go-backend/
   internal/naming/        what a name may be
   internal/platform/      what every domain shares: the router (web), problem answers (problem), gzipped JSON answers (gzipped),
                           tokens (credentials), money (fixed), moments (moment), the clock, the limits, the environment's settings,
-                          Arabic spelling
+                          Arabic spelling, a list's page (paging)
   internal/server/        every domain's routes on one router, /health, and the web's pages beside them on the same rules
   web/                    the web front end, REDIX's second door (redix-api #80, #161): its pages inside one shell, the stylesheet and htmx;
                           every web file, calling the owners the app's routes call ([the web's design](web/DESIGN.md))
@@ -83,7 +83,7 @@ Every entry, whatever its table, is recorded by `entries.Record` through one rou
 | Every email leaves through one sender, its words the translations' in the language the request asked in, a notice's in the language its person last signed in with | `internal/email` |
 | Whatever leaves after a change, a notice by email, a push to the phone and the welcome on Telegram, leaves from one loop woken after each commit (`db.AfterEveryWrite`), reading the bell's rows after its cursor: never inside the transaction, so a refused change sends nothing and the one writer never waits on the network (redix-api #124 D8, R11, #53 R10, #219 R6). Only `push` names Firebase or Huawei (#53 R5) | `notifications.Courier`, `push` |
 | A business value someone may change while the API runs is a row of `config_values` (UC-070), never a setting in a file | `internal/config` |
-| A list that can grow is answered a page at a time, `take` rows at most `pageMost` after the row `before` names, through one owner every such route calls; the web draws the same page and asks the next as the person scrolls; a `before` the list no longer holds answers `409 listChanged` (redix-api #235) | `config.PageOf`, `config.AnswerPage`, `web/nextpage.go` |
+| A list that can grow is answered a page at a time, `take` rows at most `pageMost` after the row `before` names, the caller's own number of rows when none is sent, which `access.Caller.Paging` carries from the same read that checks the device, through one owner every such route calls; the web draws the same page and asks the next as the person scrolls; a `before` the list no longer holds answers `409 listChanged` (redix-api #235) | `paging.PageOf`, `paging.Answer`, `web/nextpage.go` |
 | A file serves one purpose, and its name says which: a package's `routes.go` maps its routes and answers them; each rule both doors call lives in a file named for its purpose (redix-api #148) | Every package |
 
 The full data model is the pinned **Database design** issue. The database as it stands is mapped in [Database](database.md).

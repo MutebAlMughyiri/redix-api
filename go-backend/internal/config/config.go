@@ -11,8 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -112,71 +110,19 @@ func FileLimitsOf(ctx context.Context, q *store.Queries) (FileLimits, error) {
 	return FileLimits{Picture: picture, Any: file}, errors.Join(pictureErr, fileErr)
 }
 
-// The keys of how many rows a page of a list holds when none is asked, and the most one read of a list may ask (the owner, 11 Dec 2026,
-// redix-api #212 R5, R6; 30 Dec 2026, #235 R3, R4).
-const (
-	pageSize = "pageSize"
-	pageMost = "pageMost"
-)
+// The key of the most rows one read of a list may ask (the owner, 11 Dec 2026, redix-api #212 R6; 30 Dec 2026, #235 R4).
+const pageMost = "pageMost"
 
-// Paging is how many rows a page holds when none is asked, Size, and the most a read of a list may ask, Most (redix-api #212, #235).
-type Paging struct{ Size, Most int }
-
-// PagingOf is the paging the database's config values name, read once as the server starts, as RequestSize is, so no page reads it again and a
-// change holds from the instance's next start (redix-api #212 D3), Size never past Most (#235 R4); a value missing or that is no whole number
-// above 0 stops the server there, naming its key.
-func PagingOf(ctx context.Context, database db.DB) (Paging, error) {
+// PageMostOf is the most rows one read of a list may ask, the database's pageMost, read once as the server starts, as RequestSize is, so no page
+// reads it again and a change holds from the instance's next start (redix-api #212 D3); a value missing or that is no whole number above 0 stops
+// the server there, naming its key.
+func PageMostOf(ctx context.Context, database db.DB) (int, error) {
 	rows, err := database.Queries().Values(ctx)
 	if err != nil {
-		return Paging{}, err
+		return 0, err
 	}
-	size, sizeErr := wholeOf(rows, pageSize)
-	most, mostErr := wholeOf(rows, pageMost)
-	return Paging{Size: int(min(size, most)), Most: int(most)}, errors.Join(sizeErr, mostErr)
-}
-
-// TakeOf is how many rows a read of a list takes for query: its take when that is a whole number above 0, Size when not, and Most at most,
-// so no read answers a whole list at once (redix-api #212 R2, R6; #235 R4).
-func (p Paging) TakeOf(query url.Values) int {
-	take, err := strconv.Atoi(query.Get("take"))
-	if err != nil || take <= 0 {
-		take = p.Size
-	}
-	return min(take, p.Most)
-}
-
-// Keyed is a row of a paged list, which names itself by Key, its id or a report's number, as a next page's before names it (redix-api #235 R2).
-type Keyed interface{ Key() string }
-
-// PageOf is the page of rows, a list in its order, that query asks: as many as TakeOf says, after the row its before names, the first ones when
-// it names none (the owner, 30 Dec 2026, redix-api #235 R1, R2). kept is false when before names a row rows no longer holds, decided, removed or
-// left since the page before was read, so the list is read again from its first page and no row is skipped or shown twice (D6).
-func PageOf[T Keyed](paging Paging, rows []T, query url.Values) (page []T, kept bool) {
-	start := 0
-	if before := query.Get("before"); before != "" {
-		at := slices.IndexFunc(rows, func(row T) bool { return row.Key() == before })
-		if at < 0 {
-			return nil, false
-		}
-		start = at + 1
-	}
-	return rows[start:min(len(rows), start+paging.TakeOf(query))], true
-}
-
-// AnswerPage answers the page of rows r's query asks, as PageOf makes it: listChanged (409) when its before names a row rows no longer holds
-// (redix-api #235 D6), and 500 when reading them failed, err. The page takes rows' place, so the API's document names each route's rows by
-// their type (cmd/openapi).
-func AnswerPage[T Keyed](w http.ResponseWriter, r *http.Request, paging Paging, rows []T, err error) {
-	if err != nil {
-		problem.Unexpected(w, r, err)
-		return
-	}
-	rows, kept := PageOf(paging, rows, r.URL.Query())
-	if !kept {
-		problem.Refuse(w, r, http.StatusConflict, "listChanged")
-		return
-	}
-	web.JSON(w, r, http.StatusOK, rows)
+	most, err := wholeOf(rows, pageMost)
+	return int(most), err
 }
 
 // Megabytes is a limit of bytes as the words say it, in megabytes of a million bytes: «25», or «2.5» for a part of one.

@@ -78,6 +78,8 @@ type session struct {
 	DisplayName          string              `json:"displayName"`
 	Email                string              `json:"email"`
 	Mobile               string              `json:"mobile"`
+	// NumberOfRows is how many rows each of the person's lists reads at a time, which Settings shows and changes (redix-api #235 R9).
+	NumberOfRows int64 `json:"numberOfRows"`
 }
 
 // signInRequest is the body POST /auth/sign-in-code/finish (UC-002) reads: the login and install the code was asked with, and the code.
@@ -320,6 +322,6 @@ func (s Sessions) answer(w http.ResponseWriter, r *http.Request, opened Opened) 
 	web.JSON(w, r, http.StatusOK, session{
 		AccessToken: accessToken, AccessTokenExpiresAt: moment.Of(expiresAt), RefreshToken: opened.RefreshToken,
 		Permissions: held.Everywhere(), DefaultProjectID: defaultProjectID, UsesBiometrics: device.UsesBiometrics,
-		UserID: user.ID, DisplayName: user.DisplayName, Email: user.Email, Mobile: user.Mobile,
+		UserID: user.ID, DisplayName: user.DisplayName, Email: user.Email, Mobile: user.Mobile, NumberOfRows: user.NumberOfRows,
 	})
 }

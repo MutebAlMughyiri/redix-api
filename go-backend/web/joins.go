@@ -117,7 +117,7 @@ func (s site) joinsOf(ctx context.Context, p page, saying said, query url.Values
 		return joinsShown{}, err
 	}
 	shown := joinsShown{waiting: waiting, location: p.location(), said: saying}
-	shown.page, shown.next, err = pageIn(s.Paging, waiting, "joinRequests", query)
+	shown.page, shown.next, err = pageIn(p.caller.Paging, waiting, "joinRequests", query)
 	return shown, err
 }
 

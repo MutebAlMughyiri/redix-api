@@ -14,7 +14,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
@@ -280,11 +279,11 @@ type View struct {
 func (v View) Key() string { return v.ID.String() }
 
 // Map routes what the signed-in person was told, for them alone (UC-036, FR-20).
-func Map(router *web.Router, gate *access.Gate, database db.DB, paging config.Paging) {
+func Map(router *web.Router, gate *access.Gate, database db.DB) {
 	// Lists what the caller was told, newest first, about projects they still have, a page at a time after the notification before names, take of
 	// them; text keeps those whose words or project's name holds it.
 	router.Handle("GET", "/notifications", gate.SignedIn(func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-		page, kept, err := PageOf(r.Context(), database.Queries(), caller, paging, r.URL.Query())
+		page, kept, err := PageOf(r.Context(), database.Queries(), caller, r.URL.Query())
 		switch {
 		case err != nil:
 			problem.Unexpected(w, r, err)
@@ -314,11 +313,11 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, paging config.Pa
 }
 
 // PageOf is the page of what caller was told that query asks, newest first, about projects they still have, read a page at a time in the
-// database (redix-api #235 D5): as many as paging.TakeOf says, after the notification its before names, those whose words in caller's language
+// database (redix-api #235 D5): as many as the caller's paging takes, after the notification its before names, those whose words in caller's language
 // or project's name hold its text as spelling reads it (FR-43, D7). kept is false when before names no notification of theirs (D6). The rule both
 // doors call, the app's route and the web's Notifications (redix-api #175). The error is the database's.
-func PageOf(ctx context.Context, read *store.Queries, caller access.Caller, paging config.Paging, query url.Values) (page []View, kept bool, err error) {
-	after := store.NotificationsOfParams{UserID: caller.UserID, Outsiders: outsiderKinds(), Take: int64(paging.TakeOf(query))}
+func PageOf(ctx context.Context, read *store.Queries, caller access.Caller, query url.Values) (page []View, kept bool, err error) {
+	after := store.NotificationsOfParams{UserID: caller.UserID, Outsiders: outsiderKinds(), Take: int64(caller.Paging.TakeOf(query))}
 	if before := query.Get("before"); before != "" {
 		id, _ := uuid.Parse(before)
 		after.At, err = read.NotificationAt(ctx, store.NotificationAtParams{ID: id, UserID: caller.UserID})

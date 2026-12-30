@@ -209,7 +209,7 @@ func (s site) requestsOf(ctx context.Context, p page, saying said, query url.Val
 		return requestsShown{}, err
 	}
 	shown := requestsShown{waiting: waiting, location: p.location(), said: saying}
-	shown.page, shown.next, err = pageIn(s.Paging, waiting, "requests", query)
+	shown.page, shown.next, err = pageIn(p.caller.Paging, waiting, "requests", query)
 	return shown, err
 }
 

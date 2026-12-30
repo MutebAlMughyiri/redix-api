@@ -12,9 +12,11 @@ FROM project_permissions JOIN projects ON projects.id = project_permissions.proj
 WHERE project_permissions.user_id = sqlc.arg(user_id) AND projects.status IN (SELECT id FROM lk_project_status WHERE name IN ('Active', 'Finished'))
   AND NOT EXISTS (SELECT 1 FROM inactive_members WHERE inactive_members.project_id = project_permissions.project_id AND inactive_members.user_id = project_permissions.user_id);
 
--- name: DeviceIsOpen :one
--- Whether the session's device is still open, so a revoked device is refused at its next request, not when its token expires.
-SELECT EXISTS (SELECT 1 FROM devices WHERE id = sqlc.arg(device_id) AND user_id = sqlc.arg(user_id) AND is_revoked = 0) AS is_open;
+-- name: NumberOfRowsWhileOpen :one
+-- The session's person's number of rows (redix-api #235 R9) while its device is still open, none once it is revoked, so a revoked device is
+-- refused at its next request, not when its token expires.
+SELECT users.number_of_rows FROM devices JOIN users ON users.id = devices.user_id
+WHERE devices.id = sqlc.arg(device_id) AND devices.user_id = sqlc.arg(user_id) AND devices.is_revoked = 0;
 
 -- name: ProjectIsFinished :one
 -- Whether a project is finished, and so read-only (AC-04.1).

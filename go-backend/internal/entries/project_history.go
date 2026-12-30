@@ -91,15 +91,15 @@ func (l ProjectLine) holds(text string) bool {
 }
 
 // ProjectHistoryOf is a page of projectID's «سجل المشروع» as caller may see it, as projectHistory answers it, paged and narrowed by query's area,
-// by, before and text, pageSize lines: the rule both doors call, the app's route and the web's (redix-api #172, #212). The error is the database's.
-func ProjectHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values, pageSize int) ([]ProjectLine, error) {
+// by, before and text, caller's number of rows of lines: the rule both doors call, the app's route and the web's (redix-api #172, #212). The error is the database's.
+func ProjectHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) ([]ProjectLine, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Language: caller.Language}
 	area, areaErr := areas.Parse(query.Get("area"))
 	known, err := namesOf(c)
 	if err != nil {
 		return nil, err
 	}
-	return page(pageSize, query, projectLines(c), func(batch []store.History) ([]ProjectLine, error) {
+	return page(caller.Paging.Size, query, projectLines(c), func(batch []store.History) ([]ProjectLine, error) {
 		rows, err := shownOf(c, batch)
 		if err != nil {
 			return nil, err
@@ -214,9 +214,9 @@ func peopleNames(ctx context.Context, q *store.Queries) (map[uuid.UUID]string, e
 	return names, err
 }
 
-// MyHistoryOf is a page of caller's «سجلي», as myHistory answers it, paged and narrowed by query's area, before and text, pageSize lines: the
+// MyHistoryOf is a page of caller's «سجلي», as myHistory answers it, paged and narrowed by query's area, before and text, caller's number of rows of lines: the
 // rule both doors call, the app's route and the web's (redix-api #172, #212). The error is the database's.
-func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, query url.Values, pageSize int) ([]LoginLine, error) {
+func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, query url.Values) ([]LoginLine, error) {
 	area, areaErr := areas.Parse(query.Get("area"))
 	rows, err := q.HistoryOfLogin(ctx, caller.UserID)
 	names, namesErr := peopleNames(ctx, q)
@@ -231,7 +231,7 @@ func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, qu
 	mine := func(before, _ int64) ([]store.History, error) {
 		return slices.DeleteFunc(slices.Clone(rows), func(row store.History) bool { return row.ID >= before }), nil
 	}
-	return page(pageSize, query, mine, each(keep, func(row store.History) LoginLine {
+	return page(caller.Paging.Size, query, mine, each(keep, func(row store.History) LoginLine {
 		kind, gave := loginKindOf[row.Action], valuesIn(row.After)
 		var about []string
 		for _, field := range []string{"DisplayName", "Mobile", "Email"} {

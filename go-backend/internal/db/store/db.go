@@ -222,9 +222,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.deletedAccountsOfStmt, err = db.PrepareContext(ctx, deletedAccountsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query DeletedAccountsOf: %w", err)
 	}
-	if q.deviceIsOpenStmt, err = db.PrepareContext(ctx, deviceIsOpen); err != nil {
-		return nil, fmt.Errorf("error preparing query DeviceIsOpen: %w", err)
-	}
 	if q.deviceWithIDStmt, err = db.PrepareContext(ctx, deviceWithID); err != nil {
 		return nil, fmt.Errorf("error preparing query DeviceWithID: %w", err)
 	}
@@ -422,6 +419,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.notificationsOfStmt, err = db.PrepareContext(ctx, notificationsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query NotificationsOf: %w", err)
+	}
+	if q.numberOfRowsWhileOpenStmt, err = db.PrepareContext(ctx, numberOfRowsWhileOpen); err != nil {
+		return nil, fmt.Errorf("error preparing query NumberOfRowsWhileOpen: %w", err)
 	}
 	if q.otherActiveManagersStmt, err = db.PrepareContext(ctx, otherActiveManagers); err != nil {
 		return nil, fmt.Errorf("error preparing query OtherActiveManagers: %w", err)
@@ -677,6 +677,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.setLanguageStmt, err = db.PrepareContext(ctx, setLanguage); err != nil {
 		return nil, fmt.Errorf("error preparing query SetLanguage: %w", err)
+	}
+	if q.setNumberOfRowsStmt, err = db.PrepareContext(ctx, setNumberOfRows); err != nil {
+		return nil, fmt.Errorf("error preparing query SetNumberOfRows: %w", err)
 	}
 	if q.setProjectDescriptionStmt, err = db.PrepareContext(ctx, setProjectDescription); err != nil {
 		return nil, fmt.Errorf("error preparing query SetProjectDescription: %w", err)
@@ -1151,11 +1154,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing deletedAccountsOfStmt: %w", cerr)
 		}
 	}
-	if q.deviceIsOpenStmt != nil {
-		if cerr := q.deviceIsOpenStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing deviceIsOpenStmt: %w", cerr)
-		}
-	}
 	if q.deviceWithIDStmt != nil {
 		if cerr := q.deviceWithIDStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing deviceWithIDStmt: %w", cerr)
@@ -1484,6 +1482,11 @@ func (q *Queries) Close() error {
 	if q.notificationsOfStmt != nil {
 		if cerr := q.notificationsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing notificationsOfStmt: %w", cerr)
+		}
+	}
+	if q.numberOfRowsWhileOpenStmt != nil {
+		if cerr := q.numberOfRowsWhileOpenStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing numberOfRowsWhileOpenStmt: %w", cerr)
 		}
 	}
 	if q.otherActiveManagersStmt != nil {
@@ -1911,6 +1914,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing setLanguageStmt: %w", cerr)
 		}
 	}
+	if q.setNumberOfRowsStmt != nil {
+		if cerr := q.setNumberOfRowsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setNumberOfRowsStmt: %w", cerr)
+		}
+	}
 	if q.setProjectDescriptionStmt != nil {
 		if cerr := q.setProjectDescriptionStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing setProjectDescriptionStmt: %w", cerr)
@@ -2246,7 +2254,6 @@ type Queries struct {
 	deleteCodesBeforeStmt               *sql.Stmt
 	deleteGoogleCodesBeforeStmt         *sql.Stmt
 	deletedAccountsOfStmt               *sql.Stmt
-	deviceIsOpenStmt                    *sql.Stmt
 	deviceWithIDStmt                    *sql.Stmt
 	deviceWithRefreshTokenStmt          *sql.Stmt
 	distributionTablesOfStmt            *sql.Stmt
@@ -2313,6 +2320,7 @@ type Queries struct {
 	notificationOfStmt                  *sql.Stmt
 	notificationsAboutStmt              *sql.Stmt
 	notificationsOfStmt                 *sql.Stmt
+	numberOfRowsWhileOpenStmt           *sql.Stmt
 	otherActiveManagersStmt             *sql.Stmt
 	paymentMethodAccountsOfStmt         *sql.Stmt
 	paymentMethodOfStmt                 *sql.Stmt
@@ -2398,6 +2406,7 @@ type Queries struct {
 	setDetailsStmt                      *sql.Stmt
 	setEmailStmt                        *sql.Stmt
 	setLanguageStmt                     *sql.Stmt
+	setNumberOfRowsStmt                 *sql.Stmt
 	setProjectDescriptionStmt           *sql.Stmt
 	setProjectLocationStmt              *sql.Stmt
 	setProjectNameStmt                  *sql.Stmt
@@ -2516,7 +2525,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		deleteCodesBeforeStmt:               q.deleteCodesBeforeStmt,
 		deleteGoogleCodesBeforeStmt:         q.deleteGoogleCodesBeforeStmt,
 		deletedAccountsOfStmt:               q.deletedAccountsOfStmt,
-		deviceIsOpenStmt:                    q.deviceIsOpenStmt,
 		deviceWithIDStmt:                    q.deviceWithIDStmt,
 		deviceWithRefreshTokenStmt:          q.deviceWithRefreshTokenStmt,
 		distributionTablesOfStmt:            q.distributionTablesOfStmt,
@@ -2583,6 +2591,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		notificationOfStmt:                  q.notificationOfStmt,
 		notificationsAboutStmt:              q.notificationsAboutStmt,
 		notificationsOfStmt:                 q.notificationsOfStmt,
+		numberOfRowsWhileOpenStmt:           q.numberOfRowsWhileOpenStmt,
 		otherActiveManagersStmt:             q.otherActiveManagersStmt,
 		paymentMethodAccountsOfStmt:         q.paymentMethodAccountsOfStmt,
 		paymentMethodOfStmt:                 q.paymentMethodOfStmt,
@@ -2668,6 +2677,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		setDetailsStmt:                      q.setDetailsStmt,
 		setEmailStmt:                        q.setEmailStmt,
 		setLanguageStmt:                     q.setLanguageStmt,
+		setNumberOfRowsStmt:                 q.setNumberOfRowsStmt,
 		setProjectDescriptionStmt:           q.setProjectDescriptionStmt,
 		setProjectLocationStmt:              q.setProjectLocationStmt,
 		setProjectNameStmt:                  q.setProjectNameStmt,

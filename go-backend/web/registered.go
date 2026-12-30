@@ -33,7 +33,7 @@ func (s site) registeredTab(r *http.Request, p page) (templ.Component, error) {
 	if reason := p.lacking(access.ApproveProjects); reason != "" {
 		return refusedTab(p, reason), nil
 	}
-	waiting, next, err := s.registeredOf(r.Context(), r.URL.Query())
+	waiting, next, err := s.registeredOf(r.Context(), p, r.URL.Query())
 	return registeredList(p, waiting, next, said{}), err
 }
 
@@ -43,18 +43,18 @@ func (s site) registeredNext(r *http.Request, p page) (templ.Component, error) {
 	if reason := p.lacking(access.ApproveProjects); reason != "" {
 		return refusedTab(p, reason), nil
 	}
-	waiting, next, err := s.registeredOf(r.Context(), r.URL.Query())
+	waiting, next, err := s.registeredOf(r.Context(), p, r.URL.Query())
 	return templ.Join(registeredRows(p, waiting), nextPageMark(next, true)), err
 }
 
-// registeredOf is the page of the projects waiting for the admin query asks, read through projects.WaitingOf, the rule the app's route answers,
+// registeredOf is the page of the projects waiting for the admin query asks, as many as p's caller reads at a time, read through projects.WaitingOf, the rule the app's route answers,
 // and the mark that asks the next. The error is errListChanged, or the database's.
-func (s site) registeredOf(ctx context.Context, query url.Values) ([]projects.RegisteredView, nextMark, error) {
+func (s site) registeredOf(ctx context.Context, p page, query url.Values) ([]projects.RegisteredView, nextMark, error) {
 	waiting, err := projects.WaitingOf(ctx, s.Database.Queries())
 	if err != nil {
 		return nil, nextMark{}, err
 	}
-	return pageIn(s.Paging, waiting, "registered", query)
+	return pageIn(p.caller.Paging, waiting, "registered", query)
 }
 
 // rejectProjectDialog is a registered project's Reject in the details panel, as the app's sheet asks it: the project's name and the reason. 404
@@ -103,7 +103,7 @@ func (s site) decideRegistered(w http.ResponseWriter, r *http.Request, p page) {
 		draw(w, r, http.StatusOK, rejectProjectForm(p, project, strings.TrimSpace(r.PostFormValue("reason")), refusal))
 		return
 	}
-	waiting, next, err := s.registeredOf(r.Context(), nil)
+	waiting, next, err := s.registeredOf(r.Context(), p, nil)
 	if err != nil {
 		failed(w, r, err)
 		return

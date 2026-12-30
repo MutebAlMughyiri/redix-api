@@ -382,6 +382,9 @@
           "mobile": {
             "type": "string"
           },
+          "numberOfRows": {
+            "type": "integer"
+          },
           "permissions": {
             "items": {
               "type": "string"
@@ -406,6 +409,7 @@
           "displayName",
           "email",
           "mobile",
+          "numberOfRows",
           "permissions",
           "refreshToken",
           "userId",
@@ -3706,6 +3710,17 @@
         ],
         "type": "object"
       },
+      "users.numberOfRowsRequest": {
+        "properties": {
+          "numberOfRows": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "numberOfRows"
+        ],
+        "type": "object"
+      },
       "users.rejectRequest": {
         "properties": {
           "reason": {
@@ -4760,6 +4775,50 @@
         "summary": "Reads a page of the caller's own history: every action under their sign-in, newest first.",
         "tags": [
           "entries"
+        ]
+      }
+    },
+    "/me/number-of-rows": {
+      "put": {
+        "description": "Keeps the caller's own number of rows, how many rows each of their lists reads at a time.\n\nAccess: any session.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/users.numberOfRowsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done; nothing to answer."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Refused: invalidNumberOfRows."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/problem"
+                }
+              }
+            },
+            "description": "Problem details, with the failure's code and trace id (redix-api #150)."
+          }
+        },
+        "summary": "Keeps the caller's own number of rows, how many rows each of their lists reads at a time.",
+        "tags": [
+          "users"
         ]
       }
     },

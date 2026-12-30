@@ -54,7 +54,7 @@ func (s site) reportsOf(ctx context.Context, p page, said said, query url.Values
 	if shown.next, err = reports.NextOf(ctx, read, p.project.ID); err != nil {
 		return reportsShown{}, err
 	}
-	shown.issued, shown.issuedNext, err = pageIn(s.Paging, issued, "reports", query)
+	shown.issued, shown.issuedNext, err = pageIn(p.caller.Paging, issued, "reports", query)
 	return shown, err
 }
 

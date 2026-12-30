@@ -111,7 +111,7 @@ func (s site) contractsOf(ctx context.Context, p page, query url.Values) (contra
 			shown.filter = filter.name
 		}
 	}
-	shown.page, shown.next, err = pageIn(s.Paging, contracts.Kept(all, query), "contracts", query)
+	shown.page, shown.next, err = pageIn(p.caller.Paging, contracts.Kept(all, query), "contracts", query)
 	return shown, err
 }
 

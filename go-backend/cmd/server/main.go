@@ -92,7 +92,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	if err != nil {
 		return err
 	}
-	paging, err := config.PagingOf(ctx, database)
+	pageMost, err := config.PageMostOf(ctx, database)
 	if err != nil {
 		return err
 	}
@@ -126,7 +126,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	}
 	doors := server.Routes(server.Parts{
 		Database: database, Clock: now, SigningKey: settings.SigningKey, Sender: sender, Mails: mails,
-		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, Paging: paging,
+		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, PageMost: pageMost,
 		AttachmentsFolder: settings.AttachmentsFolder, Typst: typst, Documented: settings.Documented, Log: logger,
 		Google:        auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, settings.GoogleURL, logger),
 		Telegram:      telegram,

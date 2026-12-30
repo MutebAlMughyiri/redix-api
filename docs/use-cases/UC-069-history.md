@@ -10,7 +10,7 @@
 
 | Route | Needs | Answers |
 | --- | --- | --- |
-| `GET /projects/{id}/history?area=&by=&before=&text=` | `SeeProjectHistory` | A page of the project's actions, newest first, `pageSize` at a time (UC-070) |
+| `GET /projects/{id}/history?area=&by=&before=&text=` | `SeeProjectHistory` | A page of the project's actions, newest first, the caller's number of rows at a time (redix-api #235 R9) |
 | `GET /me/history?area=&by=&before=&text=` | Any session | A page of the caller's own login's lines |
 
 `area` keeps one kind (any other text, every kind), `by` one person's lines, `before` the lines older than the one named, `text` those holding what was typed. The accounts' and approvals' histories take the same `by`, `before` and `text`.
@@ -55,7 +55,7 @@ An entry's Create is said as `drafted`; every other action as `actionOf` says it
 | R2 One request is one line: a part whose owner wrote in the same request shows through it; a file never alone; every table is a thing or says why it shows nowhere. A request a page begins or ends inside is read as the tables it wrote, not its lines, so a project file's load of thousands is one read (redix-api #232 point 7) | `entries.shown`, `entries.shownOf`, `entries.things` | `ReadTheHistoryTest.oneRequestIsOneLineOfTheRecordItActedOn`, `ReadTheHistoryTest.aProjectFilesLoadLongerThanAPageIsOneLineForEachEntryItSentAndEachItApprovedAcrossThePages`, `ReadTheHistoryTest.aChoiceAddedToAListColumnIsALineOfItsOwnAColumnsChoice`, `redixweb.HistoryTest.aChoiceAddedToAListColumnOnItsOwnIsALineOfItsOwn` (findings row 465) |
 | R3 A line shows only to whoever may see its record | `things[...].seen` | `ReadTheHistoryTest.aLineShowsOnlyToWhoeverMaySeeItsRecord` |
 | R4 A line names its record from History's own values, so a deleted record keeps its name | `entries.knowledge.ownValues` | `ReadTheHistoryTest.aLineNamesItsRecordEvenAfterItIsDeleted` |
-| R5 Newest first, `pageSize` at a time (UC-070), filtered by kind and person, searched by its words | `entries.page` | `ReadTheHistoryTest.aHistoryIsFilteredByKindAndPersonAndSearched`, `PagedListsTest.eachHistoryAnswersAPageOfPageSize` |
+| R5 Newest first, the caller's number of rows at a time (redix-api #235 R9), filtered by kind and person, searched by its words | `entries.page` | `ReadTheHistoryTest.aHistoryIsFilteredByKindAndPersonAndSearched`, `PagedListsTest.eachHistoryAnswersAPageOfTheCallersNumberOfRows` |
 | R6 «سجلي» reads the lines of the caller's own login alone, never a hash, a code or a token | `entries.myHistory`, the query `HistoryOfLogin` | `ReadTheHistoryTest.myHistoryIsMyOwnLoginsLinesAlone` |
 | R7 Every line keeps the trace id of the request that wrote it; a new permission takes no older one's number | `history.Write`, `access.All` | `ReadTheHistoryTest.everyRequestIsItsOwnLineAndAnswersItsTraceId` |
 | Findings row 523 (the owner, 12 Dec 2026): a table moved to another item says the item it left and the item it went to, «من … إلى …»; a changed project location is a line of its own kind, «موقع المشروع», since a map link reads as no text (redix-api #194 R8, #200 R8) | `entries.projectLineOf`, `entries.knownAbout` | `ReadTheHistoryTest.aMovedTablesLineNamesTheItemItLeftAndTheItemItWentToAndARenamedOneNamesNone`, `ReadTheHistoryTest.aChangedLocationIsALineOfItsOwnKindAndAChangedDescriptionStaysAChangeOfTheProject`, `ManageProjectsAndUnitsTest.moreInfoALocationIsKeptForEveryoneInTheProjectAndInTheHistory` |

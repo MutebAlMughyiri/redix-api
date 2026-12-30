@@ -67,10 +67,9 @@ type Parts struct {
 	Stores environment.Stores
 	// MonitoringURL is the Grafana the web's Shared settings › Monitoring opens (redix-api #151 D11).
 	MonitoringURL string
-	// Paging is how many rows a page of the entries or a history holds, and the most a read of the entries may ask, read as the server starts
-	// (redix-api #212 D3).
-	Paging config.Paging
-	Log    *slog.Logger
+	// PageMost is the most rows one read of a list may ask, read as the server starts (redix-api #212 D3), which every caller's paging holds.
+	PageMost int
+	Log      *slog.Logger
 }
 
 // Doors are the two ways into REDIX, on one set of rules (redix-api #161 S14): the app's API, answering JSON, and the web's pages, answering HTML.
@@ -87,7 +86,7 @@ func Routes(parts Parts) Doors {
 	links := attachments.NewLinks(parts.SigningKey, now)
 	tokens := credentials.NewTokens(parts.SigningKey, now)
 	book := access.NewBook(database)
-	gate := access.NewGate(tokens, database, book, parts.Log)
+	gate := access.NewGate(tokens, database, book, parts.Log, parts.PageMost)
 	codes := auth.NewCodes(database, now, parts.Sender, parts.Mails, parts.Telegram, parts.Log)
 	sessions := auth.NewSessions(database, tokens, book, now, codes, parts.SessionIdle)
 
@@ -112,25 +111,25 @@ func Routes(parts Parts) Doors {
 	auth.MapSessions(router, gate, sessions)
 	auth.MapCodes(router, gate, codes)
 	auth.MapGoogle(router, sessions)
-	users.Map(router, gate, database, now, parts.Paging)
-	projects.Map(router, gate, database, book, now, parts.Paging)
+	users.Map(router, gate, database, now)
+	projects.Map(router, gate, database, book, now)
 	structure.Map(router, gate, database, now)
 	paymentmethods.Map(router, gate, database, now)
-	suppliers.Map(router, gate, database, now, parts.Paging)
+	suppliers.Map(router, gate, database, now)
 	accounts.Map(router, gate, database, now)
-	contracts.Map(router, gate, database, now, parts.Paging)
-	entries.Map(router, gate, database, now, parts.Paging)
-	notifications.Map(router, gate, database, parts.Paging)
+	contracts.Map(router, gate, database, now)
+	entries.Map(router, gate, database, now)
+	notifications.Map(router, gate, database)
 	push.Map(router, gate, database)
 	attachments.Map(router, gate, database, now, parts.AttachmentsFolder, links)
-	documents.Map(router, gate, database, now, parts.AttachmentsFolder, parts.Paging)
-	reports.Map(router, gate, database, now, parts.AttachmentsFolder, links, parts.Typst, parts.Paging)
+	documents.Map(router, gate, database, now, parts.AttachmentsFolder)
+	reports.Map(router, gate, database, now, parts.AttachmentsFolder, links, parts.Typst)
 	projectfile.Map(router, gate, database, now)
 	archive.Map(router, gate, database, now)
-	sync.Map(router, gate, parts.Paging)
+	sync.Map(router, gate)
 	pages := site.Parts{Database: database, Sessions: auth.NewSessions(database, tokens, book, now, codes, parts.WebSessionIdle),
 		Codes: codes, Gate: gate, Book: book, Clock: now, Typst: parts.Typst, Links: links,
-		ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links), AttachmentsFolder: parts.AttachmentsFolder, Google: parts.Google, Paging: parts.Paging,
+		ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links), AttachmentsFolder: parts.AttachmentsFolder, Google: parts.Google,
 		Stores: parts.Stores, MonitoringURL: parts.MonitoringURL}
 	start, callback := site.GoogleForTheApp(pages)
 	// Starts the app's sign-in with Google: opened in the phone's browser with the app's id, a PKCE challenge and its language, it sends the browser
@@ -146,7 +145,7 @@ func Routes(parts Parts) Doors {
 // field against the API's own number before it sends (redix-api #107 R8); googleSignIn, 1 where the instance offers signing in with Google, so
 // the app shows its button only there (redix-api #188 R7); telegramSignIn, 1 where the instance sends a mobile's code by Telegram, so the app
 // says so only there (redix-api #215 R3, R4); and how many minutes a code may be typed, so the app reopens at the code screen only
-// while it may (findings row 445). How many rows a page holds is the configuration value pageSize (redix-api #212 R7).
+// while it may (findings row 445). How many rows a page holds is no limit here: it is each person's own number of rows (redix-api #235 R9).
 func fixedLimits(google auth.Google, codes auth.Codes) map[string]int {
 	return map[string]int{
 		"entryDescriptionMaxLength":   entries.DescriptionMaxLength,

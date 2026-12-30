@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`: release 1's 74 steps as one baseline, 00074, then 00075 to 00092, the last to change a table being 00090, which dropped the day's withdrawals notice, 16 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`: release 1's 74 steps as one baseline, 00074, then 00075 to 00122, the last to change a table being 00122, which gave each person their number of rows, 30 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -413,10 +413,11 @@ Everyone who signs in to REDIX.
 | telegram_chat | INTEGER (0 while none is linked) | not null |  |  |
 | language | TEXT (`ar` or `en`, `ar` by default) | not null |  |  |
 | email_is_proven | INTEGER (0 or 1, 0 by default) | not null |  |  |
+| number_of_rows | INTEGER (above 0, 10 by default) | not null |  |  |
 
 Unique: the key; `email`; `mobile` where `mobile<>''`.
 
-`telegram_chat` is the person's Telegram chat, where a sign-in code for their mobile is sent (redix-api #215). `language` is the one the person last signed in with, their emails' language; `email_is_proven` is 1 once a code to `email` or Google signed them in, or they confirmed it in My email, and 0 again when `email` changes: until then only the welcome is mailed to it (redix-api #124 R10, D11).
+`telegram_chat` is the person's Telegram chat, where a sign-in code for their mobile is sent (redix-api #215). `number_of_rows` is how many rows each of the person's lists answers at a time when no `take` is sent, 50 at most, kept in Settings (redix-api #235 R9 to R11, migration 00122). `language` is the one the person last signed in with, their emails' language; `email_is_proven` is 1 once a code to `email` or Google signed them in, or they confirmed it in My email, and 0 again when `email` changes: until then only the welcome is mailed to it (redix-api #124 R10, D11).
 
 ### devices
 

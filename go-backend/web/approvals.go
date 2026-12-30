@@ -72,7 +72,7 @@ func (s site) approvalsOf(ctx context.Context, p page, query url.Values) (approv
 			shown.filter = filter
 		}
 	}
-	shown.page, shown.next, err = pageIn(s.Paging, entries.PendingKept(waiting, query), "approvals", query)
+	shown.page, shown.next, err = pageIn(p.caller.Paging, entries.PendingKept(waiting, query), "approvals", query)
 	return shown, err
 }
 

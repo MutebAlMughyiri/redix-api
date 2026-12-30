@@ -81,7 +81,7 @@ func (s site) documentsOf(ctx context.Context, p page, query url.Values) (docume
 	if at := slices.IndexFunc(kept, func(document documents.View) bool { return document.Key() == query.Get("before") }); at >= 0 {
 		shown.groupBefore = kept[at].Group
 	}
-	shown.page, shown.next, err = pageIn(s.Paging, kept, "documents", query)
+	shown.page, shown.next, err = pageIn(p.caller.Paging, kept, "documents", query)
 	return shown, err
 }
 

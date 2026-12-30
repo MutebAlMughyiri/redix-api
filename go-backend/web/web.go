@@ -19,7 +19,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/legal"
@@ -32,7 +31,7 @@ import (
 )
 
 // Version is the web's version, SemVer, raised by hand with each release as pubspec raises the app's (#161 S12).
-const Version = "1.7.0"
+const Version = "1.8.0"
 
 // build is the web's build beside its version, " (b6ef37d)": the commit this program was built from, which Go stamps into every build made in
 // the repository, so a tester tells one deploy from the next with no step to forget (the owner, 21 Nov 2026: "add web build number to the login
@@ -62,8 +61,6 @@ type Parts struct {
 	AttachmentsFolder string
 	// Google signs people in with their Google account, on the web and, through the pages GoogleForTheApp draws, on the app (redix-api #188).
 	Google auth.Google
-	// Paging is how many rows a page of the entries or a history holds, read as the server starts (redix-api #212 R4, R7, D3).
-	Paging config.Paging
 	// Stores is REDIX's page in each store the sign-in names, "" for a store that does not list REDIX yet (redix-api #162 R4, R5).
 	Stores environment.Stores
 	// MonitoringURL is the Grafana Shared settings › Monitoring opens in a tab of its own, for whoever holds SeeMonitoring (redix-api #151 D11).
@@ -189,6 +186,8 @@ func Routes(parts Parts) http.Handler {
 	mux.HandleFunc("GET /theme/{theme}", s.chooseTheme)
 	mux.HandleFunc("GET /details/my-details", s.working(s.myDetailsDialog))
 	mux.HandleFunc("POST /my-details", s.working(s.keepMyDetails))
+	mux.HandleFunc("GET /details/number-of-rows", s.working(s.numberOfRowsDialog))
+	mux.HandleFunc("POST /number-of-rows", s.working(s.keepNumberOfRows))
 	mux.HandleFunc("GET /details/my-email", s.working(s.myEmailDialog))
 	mux.HandleFunc("POST /my-email", s.working(s.askToConfirmEmail))
 	mux.HandleFunc("POST /my-email/confirm", s.working(s.confirmEmail))

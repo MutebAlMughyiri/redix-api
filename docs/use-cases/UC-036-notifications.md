@@ -8,7 +8,7 @@
 
 | Route | What it does |
 | --- | --- |
-| `GET /notifications?take=&before=&text=` | What the caller was told, newest first, about projects they still have, read a page at a time in the database by `notifications.PageOf` (redix-api #235 D5); `text` keeps those whose words, in the caller's language, or project's name hold it (D7). A page at a time, `take` of them as `config.Paging.TakeOf` bounds it, `pageSize` when none is sent and 50 at most, after the row `before` names (redix-api #235 R1-R4); `409 listChanged` for a `before` the list no longer holds (D6) |
+| `GET /notifications?take=&before=&text=` | What the caller was told, newest first, about projects they still have, read a page at a time in the database by `notifications.PageOf` (redix-api #235 D5); `text` keeps those whose words, in the caller's language, or project's name hold it (D7). A page at a time, `take` of them as `paging.Paging.TakeOf` bounds it, the caller's number of rows when none is sent (R9) and 50 at most, after the row `before` names (redix-api #235 R1-R4); `409 listChanged` for a `before` the list no longer holds (D6) |
 | `GET /notifications/unread` | `{ "unread": n }`: how many of what the caller was told they have not seen, about projects they still have, the bell's count, through `notifications.UnreadOf`, which the web's top bar draws too (redix-api #235 D7) |
 | `POST /notifications/{id}/read` | Marks one of theirs as seen |
 

@@ -16,13 +16,13 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -59,13 +59,12 @@ func AddGeneralCash(ctx context.Context, q *store.Queries, projectID, createdBy 
 type Routes struct {
 	database db.DB
 	writer   changes.Writer
-	paging   config.Paging
 }
 
 // Map routes the register, each action for whoever holds its own permission (redix-api #208 R3), a change in a project not finished (AC-04.1);
 // searching it for whoever reads the project, as Add entry's picker does.
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, paging config.Paging) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, paging: paging}
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
+	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	const suppliers = "/projects/{projectId:guid}/suppliers"
 	// Lists the project's suppliers by name, disabled ones included, a page at a time after the supplier before names, take of them; text keeps those
 	// whose name, VAT number or mobile holds it.
@@ -111,9 +110,9 @@ func viewOf(row store.SuppliersOfRow, counted bool) View {
 }
 
 // list is a page of the project's suppliers, disabled ones included, by name, those the search keeps (redix-api #235).
-func (s Routes) list(w http.ResponseWriter, r *http.Request, _ access.Caller) {
+func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := ListOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	config.AnswerPage(w, r, s.paging, Searched(views, r.URL.Query().Get("text")), err)
+	paging.Answer(w, r, caller.Paging, Searched(views, r.URL.Query().Get("text")), err)
 }
 
 // Searched is what Suppliers' search keeps of views, in their order: those whose name, VAT number or mobile holds text as spelling reads it

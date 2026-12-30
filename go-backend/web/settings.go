@@ -6,7 +6,37 @@ package web
 import (
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
+	"github.com/google/uuid"
 )
+
+// numberOfRowsDialog is Number of rows in the details panel, the person's own (redix-api #235 R9).
+func (s site) numberOfRowsDialog(w http.ResponseWriter, r *http.Request, p page) {
+	draw(w, r, http.StatusOK, numberOfRowsForm(p, strconv.FormatInt(p.me.NumberOfRows, 10), ""))
+}
+
+// keepNumberOfRows keeps the number typed through users.SetNumberOfRows, the rule the app's route runs, 50 for any larger, and closes the
+// details panel, Settings showing it, each list reading it from its next page; refused, the form keeps what was typed and says why in the app's
+// words. What is no whole number is refused as one not above 0.
+func (s site) keepNumberOfRows(w http.ResponseWriter, r *http.Request, p page) {
+	typed := strings.TrimSpace(spelling.WesternDigits(r.PostFormValue("numberOfRows")))
+	number, _ := strconv.Atoi(typed)
+	err := s.writer().Run(r.Context(), uuid.Nil, p.caller, func(c changes.Change) error { return users.SetNumberOfRows(c, number, p.caller.Paging.Most) })
+	refusal, err := refusalOf("users", err)
+	switch {
+	case err != nil:
+		failed(w, r, err)
+	case refusal != "":
+		draw(w, r, http.StatusOK, numberOfRowsForm(p, typed, refusal))
+	default:
+		s.saidOfMe(w, r, p)
+	}
+}
 
 // themeCookie keeps the appearance a person chose in Settings, light or dark; none follows the system, as the app's choice does (#175 D1).
 const themeCookie = "redix_theme"

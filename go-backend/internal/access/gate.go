@@ -5,6 +5,7 @@ package access
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
@@ -25,6 +27,9 @@ type Caller struct {
 	Access Access
 	// Language is the language the caller reads in: the app's as its request asks it, a web page's as it is drawn (findings row 660).
 	Language string
+	// Paging is how the caller's lists are read a page at a time: their own number of rows when no take is sent, pageMost at most, on every
+	// paged route, in the app and on the web (the owner, 30 Dec 2026, redix-api #235 R9, R10).
+	Paging paging.Paging
 }
 
 // SeesEntry says whether the caller sees an entry of projectID in tableID that enteredBy entered: a draft only its own person's (BR-42), and any
@@ -43,11 +48,12 @@ type Gate struct {
 	read   *store.Queries
 	book   *Book
 	log    *slog.Logger
+	most   int
 }
 
 // NewGate checks tokens with tokens, devices and access in database through book, and writes each refusal of a permission to log (#120 D6).
-func NewGate(tokens credentials.Tokens, database db.DB, book *Book, log *slog.Logger) *Gate {
-	return &Gate{tokens: tokens, read: database.Queries(), book: book, log: log}
+func NewGate(tokens credentials.Tokens, database db.DB, book *Book, log *slog.Logger, pageMost int) *Gate {
+	return &Gate{tokens: tokens, read: database.Queries(), book: book, log: log, most: pageMost}
 }
 
 // SignedIn lets through anyone signed in on an open device, the policy of every route not open to all.
@@ -146,18 +152,18 @@ func (g *Gate) Check(ctx context.Context, token string) (Caller, error) {
 	if err != nil {
 		return Caller{}, err
 	}
-	open, err := g.read.DeviceIsOpen(ctx, store.DeviceIsOpenParams{DeviceID: session.DeviceID, UserID: session.UserID})
+	rows, err := g.read.NumberOfRowsWhileOpen(ctx, store.NumberOfRowsWhileOpenParams{DeviceID: session.DeviceID, UserID: session.UserID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return Caller{}, credentials.ErrNotValid
+	}
 	if err != nil {
 		return Caller{}, fmt.Errorf("%w: %w", ErrDatabase, err)
-	}
-	if !open {
-		return Caller{}, credentials.ErrNotValid
 	}
 	held, err := g.book.Of(ctx, session.UserID)
 	if err != nil {
 		return Caller{}, fmt.Errorf("%w: %w", ErrDatabase, err)
 	}
-	return Caller{Session: session, Access: held}, nil
+	return Caller{Session: session, Access: held, Paging: paging.Paging{Size: int(rows), Most: g.most}}, nil
 }
 
 func (g *Gate) challenge(w http.ResponseWriter, r *http.Request, header string) {

@@ -9,10 +9,10 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
@@ -23,13 +23,12 @@ import (
 type Routes struct {
 	database db.DB
 	writer   changes.Writer
-	paging   config.Paging
 }
 
-// Map routes PUT /users/{userId}, PUT /me, and GET and PUT /me/emails for a signed-in person; GET /projects/{projectId}/members for whoever reads the project; and the
+// Map routes PUT /users/{userId}, PUT /me, GET and PUT /me/emails, and PUT /me/number-of-rows for a signed-in person; GET /projects/{projectId}/members for whoever reads the project; and the
 // project's users routes, each for whoever holds its own permission (redix-api #208 R3).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, paging config.Paging) {
-	u := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, paging: paging}
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
+	u := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	u.mapRequests(router, gate)
 	u.mapJoins(router, gate)
 	// Changes a person's name, mobile and email.
@@ -41,6 +40,8 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", "/me/emails", gate.SignedIn(u.emailChoices))
 	// Keeps which kinds of notification also reach the caller by email, for the kinds named.
 	router.Handle("PUT", "/me/emails", gate.SignedIn(u.setEmailChoices))
+	// Keeps the caller's own number of rows, how many rows each of their lists reads at a time.
+	router.Handle("PUT", "/me/number-of-rows", gate.SignedIn(u.setNumberOfRows))
 	// Lists everyone active in the project, by name.
 	router.Handle("GET", "/projects/{projectId:guid}/members", gate.Needs(access.ReadProject, u.members))
 	// Lists everyone in the project, inactive ones last, by name, each with what they hold here.
@@ -117,6 +118,24 @@ func (u Routes) setEmailChoices(w http.ResponseWriter, r *http.Request, caller a
 		return
 	}
 	if !changes.Answered(w, r, u.writer.Run(r.Context(), uuid.Nil, caller, func(c changes.Change) error { return SetEmailChoices(c, request.Kinds) })) {
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// numberOfRowsRequest is the body PUT /me/number-of-rows reads.
+type numberOfRowsRequest struct {
+	NumberOfRows int `json:"numberOfRows"`
+}
+
+// setNumberOfRows keeps the caller's own number of rows, pageMost for any number above it (redix-api #235 R9 to R11): invalidNumberOfRows
+// (400) for a number not above 0; 204.
+func (u Routes) setNumberOfRows(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	var request numberOfRowsRequest
+	if !web.Read(w, r, &request) {
+		return
+	}
+	keep := func(c changes.Change) error { return SetNumberOfRows(c, request.NumberOfRows, caller.Paging.Most) }
+	if !changes.Answered(w, r, u.writer.Run(r.Context(), uuid.Nil, caller, keep)) {
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -314,9 +333,9 @@ func (u Routes) withdraw(w http.ResponseWriter, r *http.Request, caller access.C
 }
 
 // waitingRequests is a page of the requests waiting in the project, oldest first, each with who asked (R3, redix-api #235).
-func (u Routes) waitingRequests(w http.ResponseWriter, r *http.Request, _ access.Caller) {
+func (u Routes) waitingRequests(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := WaitingRequestsOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"))
-	config.AnswerPage(w, r, u.paging, views, err)
+	paging.Answer(w, r, caller.Paging, views, err)
 }
 
 // approve applies a waiting request through the path ticking takes, so the last manager keeps managing (R4, BR-29: lastManager, 409); what no

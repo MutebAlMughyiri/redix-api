@@ -9,13 +9,12 @@ import (
 	"net/url"
 	"slices"
 
-	"github.com/a-h/templ"
-	"github.com/google/uuid"
-
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
 )
 
 // entryKinds and entryStatuses are the kinds and statuses the list's filters offer, each by ledger's own name for it, the kinds with their words,
@@ -37,15 +36,15 @@ func (s site) entriesTab(r *http.Request, p page) (templ.Component, error) {
 	return entriesList(p, r.URL.Query(), shown, next), nil
 }
 
-// entriesPageOf is the page of the entries r's query asks, as many as config.Paging.TakeOf says (redix-api #212 R4, R7, #235 R4), and the mark
+// entriesPageOf is the page of the entries r's query asks, as many as paging.Paging.TakeOf says (redix-api #212 R4, R7, #235 R4), and the mark
 // that asks the next. The error is errListChanged for a before the project does not hold (redix-api #235 D6), or the database's.
 func (s site) entriesPageOf(r *http.Request, p page) ([]entries.Row, nextMark, error) {
 	query := r.URL.Query()
-	rows, err := entries.Listed(r.Context(), s.Database.Queries(), p.project.ID, p.caller, query, s.Paging.TakeOf(query))
+	rows, err := entries.Listed(r.Context(), s.Database.Queries(), p.project.ID, p.caller, query, p.caller.Paging.TakeOf(query))
 	if refused := (changes.Refusal{}); errors.As(err, &refused) && refused.Code == "listChanged" {
 		return nil, nextMark{}, errListChanged
 	}
-	return rows, markAfter(s.Paging, rows, "entries", query), err
+	return rows, markAfter(p.caller.Paging, rows, "entries", query), err
 }
 
 // entriesNext is Entries' page after the entry the request's before names, as the list's filters keep them (findings row 383, redix-api #235

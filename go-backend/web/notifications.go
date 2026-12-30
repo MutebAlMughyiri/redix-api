@@ -49,14 +49,14 @@ var noticeTabs = map[string]string{"entrySubmitted": "approvals", "permissionReq
 // answers. The error is errListChanged, or the database's.
 func (s site) noticesOf(ctx context.Context, p page, query url.Values) (noticesShown, error) {
 	read := s.Database.Queries()
-	page, kept, err := notifications.PageOf(ctx, read, p.caller, s.Paging, query)
+	page, kept, err := notifications.PageOf(ctx, read, p.caller, query)
 	switch {
 	case err != nil:
 		return noticesShown{}, err
 	case !kept:
 		return noticesShown{}, errListChanged
 	}
-	shown := noticesShown{text: strings.TrimSpace(query.Get("text")), page: page, next: markAfter(s.Paging, page, "notifications", query),
+	shown := noticesShown{text: strings.TrimSpace(query.Get("text")), page: page, next: markAfter(p.caller.Paging, page, "notifications", query),
 		locations: map[uuid.UUID]*time.Location{}}
 	for _, notice := range page {
 		if _, known := shown.locations[notice.ProjectID]; !known {

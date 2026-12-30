@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"slices"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 )
 
 // nextPages are the lists the web draws a page at a time, by their tab's name (redix-api #235 R5, D3): each draws the page after the row the
@@ -60,19 +60,19 @@ type nextMark struct {
 
 // pageIn is the page query asks of rows, as the API answers it (config.PageOf), and the mark that asks the next, with the same search and
 // filter; errListChanged for a before rows no longer holds (redix-api #235 D6).
-func pageIn[T config.Keyed](paging config.Paging, rows []T, list string, query url.Values) ([]T, nextMark, error) {
-	page, kept := config.PageOf(paging, rows, query)
+func pageIn[T paging.Keyed](reading paging.Paging, rows []T, list string, query url.Values) ([]T, nextMark, error) {
+	page, kept := paging.PageOf(reading, rows, query)
 	if !kept {
 		return nil, nextMark{}, errListChanged
 	}
-	return page, markAfter(paging, page, list, query), nil
+	return page, markAfter(reading, page, list, query), nil
 }
 
 // markAfter is the mark under page, the page of list query asked: the address of the next, after page's last row with the same search and
 // filter, while page came full.
-func markAfter[T config.Keyed](paging config.Paging, page []T, list string, query url.Values) nextMark {
+func markAfter[T paging.Keyed](reading paging.Paging, page []T, list string, query url.Values) nextMark {
 	next := nextMark{list: list, rows: list + ".rows"}
-	if len(page) == paging.TakeOf(query) {
+	if len(page) == reading.TakeOf(query) {
 		after := maps.Clone(query)
 		if after == nil {
 			after = url.Values{}

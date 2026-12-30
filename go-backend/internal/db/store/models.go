@@ -338,6 +338,7 @@ type User struct {
 	TelegramChat  int64
 	Language      string
 	EmailIsProven bool
+	NumberOfRows  int64
 }
 
 type UserProject struct {

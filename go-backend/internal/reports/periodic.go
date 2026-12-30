@@ -14,13 +14,13 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
@@ -212,9 +212,9 @@ func fixedTotalOf(previous store.LatestPeriodicReportRow) fixed.Number {
 }
 
 // periodicReports is the reports issued, newest first.
-func (s Routes) periodicReports(w http.ResponseWriter, r *http.Request, _ access.Caller) {
+func (s Routes) periodicReports(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	issued, err := Issued(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	config.AnswerPage(w, r, s.paging, issued, err)
+	paging.Answer(w, r, caller.Paging, issued, err)
 }
 
 // Issued is the reports issued in projectID, newest first, as periodicReports answers them: the rule both doors call, the app's route and the

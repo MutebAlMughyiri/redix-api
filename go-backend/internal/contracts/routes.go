@@ -9,9 +9,9 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
@@ -24,13 +24,12 @@ import (
 type Routes struct {
 	database db.DB
 	writer   changes.Writer
-	paging   config.Paging
 }
 
 // Map routes the contracts, and adding an item with its tables and adding or deleting a table, each action for whoever holds its own permission
 // (redix-api #208 R3), a change in a project not finished (AC-04.1); a table that is a contract also asks AddContracts (redix-api #193 R24, D29).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, paging config.Paging) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, paging: paging}
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
+	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
 	const contracts = "/projects/{projectId:guid}/contracts"
 	// Lists the project's contracts in the order they were added, disabled ones included, each with what it paid and what remains, a page at a time
 	// after the contract before names, take of them; filter keeps those overrun or with noValue, and text those whose name, item, notes or value
@@ -64,7 +63,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 // findings row 650).
 func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	views, err := Seen(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller.Access)
-	config.AnswerPage(w, r, s.paging, Kept(views, r.URL.Query()), err)
+	paging.Answer(w, r, caller.Paging, Kept(views, r.URL.Query()), err)
 }
 
 // count is how many of the project's contracts caller sees each of Contracts' filters keeps (redix-api #235 D7).

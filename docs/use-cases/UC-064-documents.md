@@ -8,7 +8,7 @@
 
 | Route | What it does |
 | --- | --- |
-| `GET /projects/{id}/documents?take=&before=&text=` | The documents: those in no group first, then each group in order, newest first in each; `text` keeps those whose name, group or file's name holds it, through `documents.Searched`, the rule the web's Documents calls too (redix-api #235 D7). A page at a time, `take` of them as `config.Paging.TakeOf` bounds it, `pageSize` when none is sent and 50 at most, after the row `before` names (redix-api #235 R1-R4); `409 listChanged` for a `before` the list no longer holds (D6) |
+| `GET /projects/{id}/documents?take=&before=&text=` | The documents: those in no group first, then each group in order, newest first in each; `text` keeps those whose name, group or file's name holds it, through `documents.Searched`, the rule the web's Documents calls too (redix-api #235 D7). A page at a time, `take` of them as `paging.Paging.TakeOf` bounds it, the caller's number of rows when none is sent (R9) and 50 at most, after the row `before` names (redix-api #235 R1-R4); `409 listChanged` for a `before` the list no longer holds (D6) |
 | `GET /projects/{id}/documents/groups` | The groups the project's documents are in, each once, in the list's order, whole: what Add document's group field offers, on the phone and on the web, through `documents.Groups` (redix-api #235 D4) |
 | `POST /projects/{id}/documents` | Keeps a file, sent with its name and group, as a document of the project |
 | `DELETE /projects/{id}/documents/{documentId}` | Takes a document off the list; its file stays |

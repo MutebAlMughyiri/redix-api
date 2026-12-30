@@ -10,16 +10,16 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/a-h/templ"
-	"github.com/google/uuid"
-
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
 )
 
 // page is one drawing of the shell: who asks, in which language, and what its parts show.
@@ -173,7 +173,7 @@ func (s site) identify(r *http.Request, p page, caller access.Caller) (page, err
 	if p.joins, err = users.JoinRequestsOf(r.Context(), s.Database.Queries(), caller.UserID); err != nil {
 		return p, err
 	}
-	p.joins, _ = config.PageOf(s.Paging, p.joins, nil)
+	p.joins, _ = paging.PageOf(p.caller.Paging, p.joins, nil)
 	if p.vatRate, err = config.VatRateOf(r.Context(), s.Database.Queries()); err != nil {
 		return p, err
 	}
