@@ -22,6 +22,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/klauspost/compress/gzhttp"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/archive"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
@@ -173,13 +175,22 @@ func command(ctx context.Context, logger *slog.Logger, database db.DB, databaseP
 	return fmt.Errorf("the server takes version, migrate, settings export or settings import, not %q", args)
 }
 
+// compressedAlready are the types gzhttp leaves as they are whatever their size: a PDF, a workbook, a ZIP and the pictures a person sends, and
+// Word and PowerPoint files, ZIPs inside (the owner, 30 Dec 2026, redix-api #232). gzhttp's own list leaves only audio, video, JPEG and ZIP
+// types, and would gzip a PDF, a PNG and a workbook. Gzip only, as decided for answers on 30 Dec 2026: zstd is off.
+var compressedAlready = []string{"application/pdf", statement.WorkbookType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/zip", "application/x-zip-compressed", "image/jpeg",
+	"image/png", "image/webp", "image/gif"}
+
 // serve answers until ctx ends: the API on the first of Urls and, when Web__Urls names one, the web's pages on its first (redix-api #161 S14).
 // With a domain, as the server's instances run, both answer HTTPS, the API on 8443 and the web on 443 for production, with the certificate Let's
 // Encrypt gives the domain, which autocert keeps in the certificates folder and renews (redix-api #145, D1, R21). Let's Encrypt checks a name over
 // HTTP on port 80, which one process alone can hold: the instance whose Urls name a second, HTTP address, production, proves its own name there
 // and those of Certificates__Proves, and sends every other request to HTTPS; qa and dev name none, and their tokens reach port 80 through the
-// certificates folder the three share (D-R25). Without a domain, as Dev and QA run on a PC, plain HTTP. No request's body passes requestSize bytes (R17, config.RequestSize), and every answer
-// carries the headers web.Guarded sets. Beside them, on the server itself alone, the profiler and the metrics page answer while their settings
+// certificates folder the three share (D-R25). Without a domain, as Dev and QA run on a PC, plain HTTP. No request's body passes requestSize
+// bytes, as sent or once unzipped (R17, config.RequestSize), and every answer carries the headers web.Guarded sets. gzhttp gzips both ways by
+// one rule: an answer over 1 KB for a client that takes gzip, but a file compressed already, and a body sent gzipped is read unzipped (the
+// owner, 30 Dec 2026, redix-api #232). Beside them, on the server itself alone, the profiler and the metrics page answer while their settings
 // name an address.
 func serve(ctx context.Context, logger *slog.Logger, settings environment.Settings, requestSize int64, api, pages, figures http.Handler) error {
 	addresses, err := listenAddresses(settings.Urls)
@@ -187,13 +198,20 @@ func serve(ctx context.Context, logger *slog.Logger, settings environment.Settin
 		return err
 	}
 	https := settings.Domain != ""
-	servers := []*http.Server{newServer(addresses[0], web.Guarded(http.MaxBytesHandler(api, requestSize), https))}
+	compressing, err := gzhttp.NewWrapper(gzhttp.EnableZstd(false), gzhttp.AllowCompressedRequests(true), gzhttp.ExceptContentTypes(compressedAlready))
+	if err != nil {
+		return err
+	}
+	door := func(handler http.Handler) http.Handler {
+		return web.Guarded(http.MaxBytesHandler(compressing(http.MaxBytesHandler(handler, requestSize)), requestSize), https)
+	}
+	servers := []*http.Server{newServer(addresses[0], door(api))}
 	if settings.WebUrls != "" {
 		pagesAt, err := listenAddresses(settings.WebUrls)
 		if err != nil {
 			return err
 		}
-		servers = append(servers, newServer(pagesAt[0], web.Guarded(http.MaxBytesHandler(pages, requestSize), https)))
+		servers = append(servers, newServer(pagesAt[0], door(pages)))
 	}
 	logger.Info("the API is listening", "address", servers[0].Addr, "web", settings.WebUrls, "domain", settings.Domain, "environment", settings.Environment,
 		"database", settings.DatabasePath, "profiler", settings.ProfilingAddress, "metrics", settings.MetricsAddress)

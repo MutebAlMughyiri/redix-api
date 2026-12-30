@@ -42,7 +42,7 @@ func (s site) periodicFile(w http.ResponseWriter, r *http.Request, p page) {
 		http.NotFound(w, r)
 	default:
 		contentType, _ := reports.FileType(isPdf)
-		web.SendFile(w, r, contentType, reports.PeriodicFileName(number, isPdf), file)
+		web.SendFile(w, contentType, reports.PeriodicFileName(number, isPdf), file)
 	}
 }
 
@@ -75,7 +75,7 @@ func (s site) reportFile(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	contentType, extension := reports.FileType(isPdf)
-	web.SendFile(w, r, contentType, r.PathValue("kind")+extension, file)
+	web.SendFile(w, contentType, r.PathValue("kind")+extension, file)
 }
 
 // reportKind is a report a file is asked of: how it is read, and the permission that sees it, which its file asks too (findings row 527).

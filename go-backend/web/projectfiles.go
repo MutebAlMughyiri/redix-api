@@ -135,7 +135,7 @@ func (s site) tablesFile(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w, r, err)
 		return
 	}
-	web.SendFile(w, r, statement.WorkbookType, p.words.Of("projects.tablesFileName", projectName)+".xlsx", content)
+	web.SendFile(w, statement.WorkbookType, p.words.Of("projects.tablesFileName", projectName)+".xlsx", content)
 }
 
 // archiveFile hands over the project's archive (GET /project-file/archive, AC-58.1) through the rule the app's route runs, named as the app names
@@ -151,7 +151,7 @@ func (s site) archiveFile(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	at := s.Clock.Now().In(p.location()).Format("2006-01-02 15.04")
-	web.SendFile(w, r, "application/json", p.words.Of("projects.archiveFileName", projectName, at)+".json", content)
+	web.SendFile(w, "application/json", p.words.Of("projects.archiveFileName", projectName, at)+".json", content)
 }
 
 // retrieved is what Retrieve says: the preview of the archive chosen, what it retrieved, or why not, with the project an archive of another is

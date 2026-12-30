@@ -224,8 +224,8 @@ func (s site) attachmentFile(w http.ResponseWriter, r *http.Request, p page) {
 	case err != nil:
 		failed(w, r, err)
 	case shownInPage(attachment.ContentType):
-		web.ShowFile(w, r, attachment.ContentType, attachment.FileName, content)
+		web.ShowFile(w, attachment.ContentType, attachment.FileName, content)
 	default:
-		web.SendFile(w, r, attachment.ContentType, attachment.FileName, content)
+		web.SendFile(w, attachment.ContentType, attachment.FileName, content)
 	}
 }

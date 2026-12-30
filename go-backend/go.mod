@@ -6,6 +6,7 @@ require (
 	github.com/a-h/templ v0.3.1118
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
+	github.com/klauspost/compress v1.21.0
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/xuri/excelize/v2 v2.11.1
 	golang.org/x/crypto v0.62.0

@@ -26,7 +26,7 @@ import (
 func (s Routes) export(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	content, projectName, err := Export(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
 	if !changes.Answered(w, r, err) {
-		web.SendFile(w, r, "application/json", projectName+".json", content)
+		web.SendFile(w, "application/json", projectName+".json", content)
 	}
 }
 
@@ -34,7 +34,7 @@ func (s Routes) export(w http.ResponseWriter, r *http.Request, _ access.Caller) 
 func (s Routes) exportWorkbook(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	content, projectName, err := ExportWorkbook(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
 	if !changes.Answered(w, r, err) {
-		web.SendFile(w, r, statement.WorkbookType, projectName+".xlsx", content)
+		web.SendFile(w, statement.WorkbookType, projectName+".xlsx", content)
 	}
 }
 

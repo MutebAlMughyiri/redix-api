@@ -7,27 +7,25 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/gzipped"
 )
 
 // SendFile answers content of contentType as a file to keep, named name: the plain filename with what is not ASCII as underscores, and the
-// name itself as UTF-8 (RFC 6266), the one way the API hands a file it makes; a JSON file gzipped for a client that takes it (gzipped.Write).
-func SendFile(w http.ResponseWriter, r *http.Request, contentType, name string, content []byte) {
-	sendFile(w, r, "attachment", contentType, name, content)
+// name itself as UTF-8 (RFC 6266), the one way the API hands a file it makes.
+func SendFile(w http.ResponseWriter, contentType, name string, content []byte) {
+	sendFile(w, "attachment", contentType, name, content)
 }
 
 // ShowFile answers content as SendFile does, for the browser to show where a page puts it - a picture, a PDF in its own viewer - rather than
 // keep; a link with a download attribute still keeps it. The browser takes contentType as said, as it takes every answer's (Guarded).
-func ShowFile(w http.ResponseWriter, r *http.Request, contentType, name string, content []byte) {
-	sendFile(w, r, "inline", contentType, name, content)
+func ShowFile(w http.ResponseWriter, contentType, name string, content []byte) {
+	sendFile(w, "inline", contentType, name, content)
 }
 
-// Served answers content as contentType, JSON gzipped for a client that takes it: a page or a document the API serves from its own files.
+// Served answers content as contentType: a page or a document the API serves from its own files.
 func Served(contentType string, content []byte) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", contentType)
-		gzipped.Write(w, r, http.StatusOK, content)
+		_, _ = w.Write(content)
 	}
 }
 
@@ -39,9 +37,9 @@ func Keep(w http.ResponseWriter, contentType, name string) {
 }
 
 // sendFile answers content of contentType named name, to keep or to show as disposition says.
-func sendFile(w http.ResponseWriter, r *http.Request, disposition, contentType, name string, content []byte) {
+func sendFile(w http.ResponseWriter, disposition, contentType, name string, content []byte) {
 	begin(w, disposition, contentType, name)
-	gzipped.Write(w, r, http.StatusOK, content)
+	_, _ = w.Write(content)
 }
 
 // begin sets the headers of a file of contentType named name, to keep or to show as disposition says. A project's file is never kept by the

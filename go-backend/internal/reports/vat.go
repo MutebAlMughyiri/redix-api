@@ -243,7 +243,7 @@ func (s Routes) vatWorkbook(w http.ResponseWriter, r *http.Request, _ access.Cal
 	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}
 	file, name, err := VatWorkbookOf(r, c)
 	if !changes.Answered(w, r, err) {
-		web.SendFile(w, r, statement.WorkbookType, name, file)
+		web.SendFile(w, statement.WorkbookType, name, file)
 	}
 }
 

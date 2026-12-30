@@ -14,7 +14,6 @@ import (
 	"regexp"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/gzipped"
 )
 
 // standard is the type link and title of each status RFC 9110 names, and 429's from RFC 6585, so every problem carries the type the document's
@@ -130,7 +129,8 @@ func write(w http.ResponseWriter, r *http.Request, status int, extensions ...fie
 	}
 	body.WriteByte('}')
 	w.Header().Set("Content-Type", "application/problem+json")
-	gzipped.Write(w, r, status, body.Bytes())
+	w.WriteHeader(status)
+	_, _ = w.Write(body.Bytes())
 }
 
 type traceKey struct{}
