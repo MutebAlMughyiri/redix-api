@@ -74,12 +74,10 @@ func (f facts) row(entry store.Entry, userID uuid.UUID) Row {
 		AccountShortBy: f.accountShortByOf(entry)}
 }
 
-// rowToCount is entry as a search reads it, and nothing a search does not ask: what the count under the filters keeps or leaves (findings row
-// 337).
-func (f facts) rowToCount(entry store.EntriesToCountRow, userID uuid.UUID) Row {
-	return Row{Number: entry.Number, Kind: entry.Kind, Status: entry.Status, EntryDate: entry.EntryDate, Amount: entry.Amount,
-		TableName: f.tableName(entry.TableID), SupplierName: f.suppliers[entry.SupplierID].Name, AuthorName: f.authors[entry.CreatedByUserID],
-		IsMine: entry.CreatedByUserID == userID}
+// searched is entry as a search reads it, from what the count under the filters reads of each (findings row 337).
+func (f facts) searched(entry store.EntriesToCountRow, userID uuid.UUID) searched {
+	return searched{entry.Number, entry.Kind, entry.Status, entry.EntryDate, entry.Amount,
+		f.tableName(entry.TableID), f.suppliers[entry.SupplierID].Name, f.authors[entry.CreatedByUserID], entry.CreatedByUserID == userID}
 }
 
 // Pending is an entry in Finance's inbox, as the app's Approvals and the web's list it (redix-api #167).
@@ -191,12 +189,30 @@ func searchOf(query url.Values) search {
 	return s
 }
 
-func (s search) keeps(row Row) bool {
+// searched is what a search asks of an entry, and all it may ask. The list and the count under its filters each give every part of it, by its
+// place, so a part one of them leaves out does not build and the two keep the same entries (findings row 337).
+type searched struct {
+	number                              int64
+	kind                                ledger.Kind
+	status                              ledger.Status
+	entryDate                           moment.Date
+	amount                              fixed.Number
+	tableName, supplierName, authorName string
+	isMine                              bool
+}
+
+// keeps says whether the search keeps entry, in the list and in the count under its filters alike (redix-app #104, findings row 337).
+func (s search) keeps(entry searched) bool {
 	if s.narrowsNothing {
 		return true
 	}
-	return (!s.mine || row.IsMine) && (s.number == 0 || row.Number == s.number) && (len(s.kinds) == 0 || slices.Contains(s.kinds, row.Kind.Name())) &&
-		(len(s.statuses) == 0 || slices.Contains(s.statuses, row.Status.Name())) && !row.EntryDate.Before(s.from) &&
-		(s.to.IsZero() || !row.EntryDate.After(s.to)) &&
-		spelling.Holds(s.text, row.Amount, row.TableName, row.SupplierName, row.AuthorName)
+	return (!s.mine || entry.isMine) && (s.number == 0 || entry.number == s.number) && (len(s.kinds) == 0 || slices.Contains(s.kinds, entry.kind.Name())) &&
+		(len(s.statuses) == 0 || slices.Contains(s.statuses, entry.status.Name())) && !entry.entryDate.Before(s.from) &&
+		(s.to.IsZero() || !entry.entryDate.After(s.to)) &&
+		spelling.Holds(s.text, entry.amount, entry.tableName, entry.supplierName, entry.authorName)
+}
+
+// shows says whether the search keeps row, an entry of the list (redix-app #104).
+func (s search) shows(row Row) bool {
+	return s.keeps(searched{row.Number, row.Kind, row.Status, row.EntryDate, row.Amount, row.TableName, row.SupplierName, row.AuthorName, row.IsMine})
 }

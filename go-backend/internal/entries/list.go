@@ -75,7 +75,7 @@ func Listed(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 	if err != nil {
 		return nil, err
 	}
-	return rowsOf(ctx, read, start, caller, func(store.Entry, facts) bool { return true }, searchOf(query).keeps, take)
+	return rowsOf(ctx, read, start, caller, func(store.Entry, facts) bool { return true }, searchOf(query).shows, take)
 }
 
 // first is where a list of projectID's entries begins: before every one of them.
@@ -221,6 +221,9 @@ func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, call
 		return Count{}, err
 	}
 	entries, err := read.EntriesToCount(ctx, store.EntriesToCountParams{ProjectID: projectID, Removed: ledger.Removed})
+	if err != nil {
+		return Count{}, err
+	}
 	var counted Count
 	lists, keeps := listsOf(caller, projectID), searchOf(query).keeps
 	for _, entry := range entries {
@@ -228,11 +231,11 @@ func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, call
 			continue
 		}
 		counted.Seen++
-		if keeps(known.rowToCount(entry, caller.UserID)) {
+		if keeps(known.searched(entry, caller.UserID)) {
 			counted.Shown++
 		}
 	}
-	return counted, err
+	return counted, nil
 }
 
 // PendingOf is what waits for a decision in projectID that caller sees, oldest first, as pending answers it (AC-18.1): the rule both doors
