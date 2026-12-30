@@ -264,6 +264,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.entriesTickingStmt, err = db.PrepareContext(ctx, entriesTicking); err != nil {
 		return nil, fmt.Errorf("error preparing query EntriesTicking: %w", err)
 	}
+	if q.entriesToCountStmt, err = db.PrepareContext(ctx, entriesToCount); err != nil {
+		return nil, fmt.Errorf("error preparing query EntriesToCount: %w", err)
+	}
 	if q.entryAccountsOfStmt, err = db.PrepareContext(ctx, entryAccountsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query EntryAccountsOf: %w", err)
 	}
@@ -1222,6 +1225,11 @@ func (q *Queries) Close() error {
 	if q.entriesTickingStmt != nil {
 		if cerr := q.entriesTickingStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing entriesTickingStmt: %w", cerr)
+		}
+	}
+	if q.entriesToCountStmt != nil {
+		if cerr := q.entriesToCountStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing entriesToCountStmt: %w", cerr)
 		}
 	}
 	if q.entryAccountsOfStmt != nil {
@@ -2268,6 +2276,7 @@ type Queries struct {
 	entriesNamedStmt                    *sql.Stmt
 	entriesOfTableStmt                  *sql.Stmt
 	entriesTickingStmt                  *sql.Stmt
+	entriesToCountStmt                  *sql.Stmt
 	entryAccountsOfStmt                 *sql.Stmt
 	entryExistsStmt                     *sql.Stmt
 	entryFilesOfStmt                    *sql.Stmt
@@ -2539,6 +2548,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		entriesNamedStmt:                    q.entriesNamedStmt,
 		entriesOfTableStmt:                  q.entriesOfTableStmt,
 		entriesTickingStmt:                  q.entriesTickingStmt,
+		entriesToCountStmt:                  q.entriesToCountStmt,
 		entryAccountsOfStmt:                 q.entryAccountsOfStmt,
 		entryExistsStmt:                     q.entryExistsStmt,
 		entryFilesOfStmt:                    q.entryFilesOfStmt,

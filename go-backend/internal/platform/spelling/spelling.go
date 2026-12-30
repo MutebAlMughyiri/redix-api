@@ -48,10 +48,14 @@ func OneAlef(text string) string {
 // (1234.5) or grouped (1,234.50); true when nothing was typed. An amount of 0 is no amount, so it is never matched (redix-app #104): the one
 // way a list searched on the API or on the web matches what was typed (redix-api #235 D7).
 func Holds(typed string, amount fixed.Number, words ...string) bool {
+	sought := searchable(typed)
+	if sought == "" {
+		return true
+	}
 	if amount != 0 {
 		words = append(words, plain(amount), grouped(amount))
 	}
-	return strings.Contains(searchable(strings.Join(words, " ")), searchable(typed))
+	return strings.Contains(searchable(strings.Join(words, " ")), sought)
 }
 
 func searchable(text string) string {
