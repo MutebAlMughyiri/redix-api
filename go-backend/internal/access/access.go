@@ -12,9 +12,12 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
@@ -288,49 +291,61 @@ func (a Access) In(projectID uuid.UUID) []Permission {
 // Everywhere is what the person holds across the system, which the session tells the app; empty, never nil, when nothing.
 func (a Access) Everywhere() []Permission { return append([]Permission{}, a.everywhere...) }
 
-// Book reads each person's access at most once and keeps it until the next committed write, so a change counts on the person's next request
-// (#120 D1). Kept, it answers in about 67 ns; read again, in about 77 µs (measured 16 Nov 2026).
+// Book keeps the access of each person signed in, read on their first request, until what they may do changes: the database counts each
+// person's access changes on every row their access is read from, whichever code writes it, so a write that changes what nobody may do reads
+// nobody's access again, and one that does reads again only the access of the people it is about, on their next request (the owner, 30 Dec 2026,
+// #120 D1, R6). A read takes from 11 to 30 ms for a person in 150 projects (redix-api #232, on dev, 30 Dec 2026).
 type Book struct {
-	read       *store.Queries
-	mu         sync.Mutex
-	kept       map[uuid.UUID]Access
-	generation uint64
+	read  *store.Queries
+	clock clock.Clock
+	mu    sync.Mutex
+	kept  map[uuid.UUID]keptAccess
 }
 
-// NewBook keeps the access read from database, forgetting it after every write committed to it.
-func NewBook(database db.DB) *Book {
-	book := &Book{read: database.Queries(), kept: map[uuid.UUID]Access{}}
-	database.AfterEveryWrite(book.forget)
-	return book
+// keptAccess is a person's access as read while their access changes stood at changes, and when they last asked for it.
+type keptAccess struct {
+	access    Access
+	changes   int64
+	lastAsked time.Time
 }
 
-// Of is what userID holds: the kept access, or one read now.
+// NewBook keeps the access read from database, on clock's time.
+func NewBook(database db.DB, clock clock.Clock) *Book {
+	return &Book{read: database.Queries(), clock: clock, kept: map[uuid.UUID]keptAccess{}}
+}
+
+// Of is what userID holds: the kept access while their access changes stand where they stood when it was read, or one read now.
 func (b *Book) Of(ctx context.Context, userID uuid.UUID) (Access, error) {
-	b.mu.Lock()
-	kept, ok := b.kept[userID]
-	generation := b.generation
-	b.mu.Unlock()
-	if ok {
-		return kept, nil
-	}
-	read, err := b.readOf(ctx, userID)
+	changes, err := b.read.AccessChangesOf(ctx, userID)
 	if err != nil {
 		return Access{}, err
 	}
+	now := b.clock.Now()
 	b.mu.Lock()
-	if b.generation == generation {
-		b.kept[userID] = read
-	}
+	b.letGo(now)
+	kept, found := b.kept[userID]
 	b.mu.Unlock()
-	return read, nil
+	if !found || kept.changes != changes {
+		if kept.access, err = b.readOf(ctx, userID); err != nil {
+			return Access{}, err
+		}
+		kept.changes = changes
+	}
+	kept.lastAsked = now
+	b.mu.Lock()
+	b.kept[userID] = kept
+	b.mu.Unlock()
+	return kept.access, nil
 }
 
-// forget drops every kept access, and stops one being read across a write from being kept.
-func (b *Book) forget() {
-	b.mu.Lock()
-	b.kept = map[uuid.UUID]Access{}
-	b.generation++
-	b.mu.Unlock()
+// letGo drops each person who has asked nothing for a whole access token's lifetime: whatever ended their session, signing out, a revoked device
+// or their tokens running out, the book keeps only the people asking, and reads one it let go again on their next request (#120 D8).
+func (b *Book) letGo(now time.Time) {
+	for userID, kept := range b.kept {
+		if now.Sub(kept.lastAsked) >= credentials.Lifetime {
+			delete(b.kept, userID)
+		}
+	}
 }
 
 func (b *Book) readOf(ctx context.Context, userID uuid.UUID) (Access, error) {

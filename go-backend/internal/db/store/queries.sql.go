@@ -14,6 +14,20 @@ import (
 	"github.com/google/uuid"
 )
 
+const accessChangesOf = `-- name: AccessChangesOf :one
+SELECT access_changes FROM users WHERE id = ?1
+`
+
+// How many times what a person may do has changed, as the triggers of migration 00123 count it: their kept access stands while the count does
+// (#120 D1, R6). Every table HeldEverywhere, HeldInProjects and UnseenTables read has those triggers, the lookup lk_project_status aside, and a
+// table they come to read gets its own in the same change.
+func (q *Queries) AccessChangesOf(ctx context.Context, userID uuid.UUID) (int64, error) {
+	row := q.queryRow(ctx, q.accessChangesOfStmt, accessChangesOf, userID)
+	var access_changes int64
+	err := row.Scan(&access_changes)
+	return access_changes, err
+}
+
 const accountEntryTotals = `-- name: AccountEntryTotals :many
 SELECT entry_accounts.account_id, entries.kind, CAST(SUM(entries.amount) AS INTEGER) AS total
 FROM entries JOIN entry_accounts ON entry_accounts.entry_id = entries.id WHERE entries.project_id = ?1 AND entries.status = ?2
@@ -6451,7 +6465,7 @@ func (q *Queries) UserNames(ctx context.Context) ([]UserNamesRow, error) {
 }
 
 const userWithEmail = `-- name: UserWithEmail :one
-SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven, number_of_rows FROM users WHERE email = ?1
+SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven, number_of_rows, access_changes FROM users WHERE email = ?1
 `
 
 // The user whose email this is, in any case of its letters (redix-api #91 R7).
@@ -6468,12 +6482,13 @@ func (q *Queries) UserWithEmail(ctx context.Context, email string) (User, error)
 		&i.Language,
 		&i.EmailIsProven,
 		&i.NumberOfRows,
+		&i.AccessChanges,
 	)
 	return i, err
 }
 
 const userWithID = `-- name: UserWithID :one
-SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven, number_of_rows FROM users WHERE id = ?1
+SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven, number_of_rows, access_changes FROM users WHERE id = ?1
 `
 
 func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -6489,12 +6504,13 @@ func (q *Queries) UserWithID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Language,
 		&i.EmailIsProven,
 		&i.NumberOfRows,
+		&i.AccessChanges,
 	)
 	return i, err
 }
 
 const userWithMobile = `-- name: UserWithMobile :one
-SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven, number_of_rows FROM users WHERE mobile = ?1 AND mobile <> ''
+SELECT id, display_name, mobile, created_at, email, telegram_chat, language, email_is_proven, number_of_rows, access_changes FROM users WHERE mobile = ?1 AND mobile <> ''
 `
 
 // The user whose mobile this is (redix-api #190 R16); an empty mobile names nobody.
@@ -6511,12 +6527,13 @@ func (q *Queries) UserWithMobile(ctx context.Context, mobile string) (User, erro
 		&i.Language,
 		&i.EmailIsProven,
 		&i.NumberOfRows,
+		&i.AccessChanges,
 	)
 	return i, err
 }
 
 const usersInProject = `-- name: UsersInProject :many
-SELECT users.id, users.display_name, users.mobile, users.created_at, users.email, users.telegram_chat, users.language, users.email_is_proven, users.number_of_rows FROM users JOIN user_projects ON user_projects.user_id = users.id
+SELECT users.id, users.display_name, users.mobile, users.created_at, users.email, users.telegram_chat, users.language, users.email_is_proven, users.number_of_rows, users.access_changes FROM users JOIN user_projects ON user_projects.user_id = users.id
 WHERE user_projects.project_id = ?1
 ORDER BY user_projects.is_inactive, users.display_name COLLATE names
 `
@@ -6541,6 +6558,7 @@ func (q *Queries) UsersInProject(ctx context.Context, projectID uuid.UUID) ([]Us
 			&i.Language,
 			&i.EmailIsProven,
 			&i.NumberOfRows,
+			&i.AccessChanges,
 		); err != nil {
 			return nil, err
 		}

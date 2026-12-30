@@ -339,6 +339,7 @@ type User struct {
 	Language      string
 	EmailIsProven bool
 	NumberOfRows  int64
+	AccessChanges int64
 }
 
 type UserProject struct {

@@ -56,7 +56,7 @@ docs/                     these pages
 ## A request
 
 1. `net/http` receives it. `problem.Traced` turns any failure into RFC 7807 problem details with a `code` the app translates.
-2. The route's gate, `access.Gate`, checks the access token (`credentials`, JWT) and that its device is still open, then the permission the route needs. A web page makes the same check, `Gate.Check`, with the token from its cookie. What a person holds is kept in the access book, which every committed write refreshes (`db.AfterEveryWrite`).
+2. The route's gate, `access.Gate`, checks the access token (`credentials`, JWT) and that its device is still open, then the permission the route needs. A web page makes the same check, `Gate.Check`, with the token from its cookie. What a person holds is kept in the access book from their first request, and read again only once what they may do has changed: the database counts each person's access changes, whichever code writes them, and the book compares the count on each request; whoever has asked nothing for an access token's lifetime is let go (the owner, 30 Dec 2026, redix-api #120 D1, R6, D8).
 3. A read goes through `db.Queries()`, the read pool. A change goes through `db.InTx`, inside `changes.Change`: one IMMEDIATE transaction on the one writer, with a History line for every row it adds, changes or removes. Nothing inside it waits on the network or a file.
 4. The rule a request depends on lives with the owner of the data (`entries.Record`, `accounts.Enter`, `contracts.Add`), so the route only coordinates.
 
@@ -76,6 +76,7 @@ Every entry, whatever its table, is recorded by `entries.Record` through one rou
 | No NULL column: an optional value is an empty value of its own type or a row in a link table | The schema |
 | Every column holding an enum has a foreign key to the enum's lookup table, `lk_{enum}` (redix-api #87) | The schema |
 | History is append-only (AC-21.1) | Triggers `history_is_append_only_update` and `_delete` |
+| A change to what a person may do is counted on them by the database itself, whichever code writes it, a cascade included: a row of `system_permissions`, `project_permissions`, `inactive_members` or `unticked_tables` added, changed or removed, and a project's status changed for each of its members (redix-api #120 R6) | `users.access_changes` and the triggers `*_change_access_*` (migration 00123), read by `access.Book.Of` |
 | The API sends codes, never words; the app shows the word for the code | `changes.Refuse`, `problem`, and the words in `translations` |
 | Enums travel as camelCase names, such as `active` | `web.Enum` |
 | Each environment is a name: `Dev` (automated runs, 127.0.0.1:5010, `RedixDev.db`), `QA` (the owner's own testing, 127.0.0.1:5012, `RedixQA.db`) and `Prod` (the published server, answering HTTPS on its domain itself, its data under `/var/lib/redix/prod`; the server's qa and dev instances beside it, #145 R25) | `internal/platform/environment` |

@@ -24,7 +24,7 @@ var migrations embed.FS
 // pragmas hold on every connection (R12).
 const pragmas = "_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)"
 
-// readers is the read pool's size on one vCPU (G3).
+// readers is the read pool's size (G3).
 const readers = 4
 
 // DB is the database's two pools - the one connection that writes, and several that only read (R13) - each with every named query prepared on
@@ -158,8 +158,8 @@ func (db DB) inTx(ctx context.Context, change func(*sql.Tx) error) error {
 	return nil
 }
 
-// AfterEveryWrite runs call after each committed write, so whatever keeps a copy of the database - the access book - stays true without any
-// endpoint having to remember it.
+// AfterEveryWrite runs call after each committed write, so whatever leaves after a change - the courier's notices - leaves only once it is kept,
+// without any endpoint having to remember it (redix-api #124 D8).
 func (db DB) AfterEveryWrite(call func()) {
 	db.committed.mu.Lock()
 	db.committed.calls = append(db.committed.calls, call)

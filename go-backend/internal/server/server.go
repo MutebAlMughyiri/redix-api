@@ -85,7 +85,7 @@ func Routes(parts Parts) Doors {
 	database, now := parts.Database, parts.Clock
 	links := attachments.NewLinks(parts.SigningKey, now)
 	tokens := credentials.NewTokens(parts.SigningKey, now)
-	book := access.NewBook(database)
+	book := access.NewBook(database, now)
 	gate := access.NewGate(tokens, database, book, parts.Log, parts.PageMost)
 	codes := auth.NewCodes(database, now, parts.Sender, parts.Mails, parts.Telegram, parts.Log)
 	sessions := auth.NewSessions(database, tokens, book, now, codes, parts.SessionIdle)

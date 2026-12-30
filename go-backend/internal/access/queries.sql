@@ -27,3 +27,9 @@ SELECT EXISTS (SELECT 1 FROM projects WHERE projects.id = sqlc.arg(project_id)
 -- The tables a person does not see, in each project: the tables unticked for them, as unseen_tables rules it
 -- (#106, #184 D2, D3).
 SELECT project_id, table_id FROM unseen_tables WHERE user_id = sqlc.arg(user_id);
+
+-- name: AccessChangesOf :one
+-- How many times what a person may do has changed, as the triggers of migration 00123 count it: their kept access stands while the count does
+-- (#120 D1, R6). Every table HeldEverywhere, HeldInProjects and UnseenTables read has those triggers, the lookup lk_project_status aside, and a
+-- table they come to read gets its own in the same change.
+SELECT access_changes FROM users WHERE id = sqlc.arg(user_id);
