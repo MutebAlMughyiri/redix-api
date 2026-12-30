@@ -9,7 +9,7 @@
 
 ## How it works
 
-There are no roles. A route names a permission, and a database row says who holds it: across the system in `system_permissions`, in one project in `project_permissions`, once that project is approved (UC-066). Both are read on each request, so a change counts at the next request, with no new sign-in and no release.
+There are no roles. A route names a permission, and a database row says who holds it: across the system in `system_permissions`, in one project in `project_permissions`, once that project is approved (UC-066). Both are read on a person's first request and kept, and read again on the request after any change to what they may do, so a change counts at the next request, with no new sign-in and no release (redix-api #120 D1, R6).
 
 | Table | Holds |
 | --- | --- |
@@ -184,7 +184,11 @@ A session answers `permissions`, what the user holds everywhere.
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | The admin holds every server-wide permission from the first start: approving projects, changing the VAT rate (#198 D2) and opening the monitoring (#151 D12) | `auth.SeedAdmin`, `access.ServerWide` | `SignInWithACodeSentToTheEmailTest.theFirstUserIsTheAdminFromConfigurationWhoApprovesProjects`, `PermissionsTest.theAdminHoldsEveryServerWidePermissionFromTheFirstStart` |
-| A change in the database counts at the next request (BR-32) | `access.Book.Of` | `PermissionsTest.aNewRowGivesAPermissionAtTheNextRequest` |
+| A change in the database counts at the next request (BR-32) | `access.Book.Of`, the triggers of migration 00123 | `PermissionsTest.aNewRowGivesAPermissionAtTheNextRequest` |
+| redix-api #120 D1: a write that changes what nobody may do reads nobody's access again (the owner, 30 Dec 2026) | `access.Book.Of`, `users.access_changes` | `KeepEachPersonsAccessTest.aWriteThatChangesWhatNobodyMayDoReadsNobodysAccessAgain` |
+| redix-api #120 R6: each change to what a person may do - a permission ticked or taken, made inactive or active, a table unticked or ticked, their project approved - reads their access again on their next request, and nobody else's, whatever code writes it | the triggers `*_change_access_*` (migration 00123), `access.Book.Of` | `KeepEachPersonsAccessTest.eachChangeToWhatAPersonMayDoReadsTheirAccessAgainOnTheirNextRequestAndNobodyElses`, `KeepEachPersonsAccessTest.approvingAProjectReadsItsStartersAccessAgainAndNobodyElses` |
+| redix-api #120 D8: the server keeps only the people asking: a person is read on their first request, and a change to them before it reads nothing | `access.Book.Of` | `KeepEachPersonsAccessTest.aPersonIsReadOnTheirFirstRequestAndAChangeToThemBeforeItReadsNothing` |
+| redix-api #120 D8: a person who asked nothing for an access token's lifetime, 15 minutes, is let go, whatever ended their session, and read again on their next request; one who asked within it is not | `access.Book.letGo` | `KeepEachPersonsAccessTest.aPersonWhoAskedNothingForAnAccessTokensLifetimeIsReadAgainOnTheirNextRequest` |
 | A project someone is inactive in gives him nothing, so every route of it refuses him (redix-api #126) | `access.Book.Of` | `ManageUsersTest.everyRouteOfAProjectHeIsInactiveInRefusesHimAsForAProjectHeIsNotIn`, `ManageUsersTest.inactiveInOneProjectHeWorksInAnotherWithTheSameSession` |
 | A permission held everywhere reaches every project, and a project that is not there is not found (BR-29) | `access.Access.In` | `PermissionsTest.aPermissionHeldEverywhereReachesEveryProjectAndAnUnknownOneIsNotFound`, `PermissionsTest.theAdminHoldsEveryServerWidePermissionFromTheFirstStart` |
 | The database refuses an unknown permission, and the admin's in a project (BR-32) | The `CHECK` on `project_permissions.permission`, the release 1 baseline (00074) | - |

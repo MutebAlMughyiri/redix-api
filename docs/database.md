@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`: release 1's 74 steps as one baseline, 00074, then 00075 to 00122, the last to change a table being 00122, which gave each person their number of rows, 30 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`: release 1's 74 steps as one baseline, 00074, then 00075 to 00123, the last to change a table being 00123, which counts each person's access changes, 31 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -19,6 +19,7 @@ Every table, column, key and relation of the REDIX database on SQLite, as Go's m
 | An enum column points at its lookup table | It stores the member's number, `INTEGER`, with a foreign key to `lk_{enum}.id`; `history.action` stores the name, with its foreign key to `lk_history_action.name`, so no History row changed |
 | A foreign key never deletes for you | `NO ACTION`, except where a row only exists inside its owner: `account_custodians.account_id`, `devices.user_id`, `email_choices.user_id`, `notification_entries.notification_id`, `notification_requests.notification_id`, `push_tokens.device_id`, `reconciliation_balances.reconciliation_id`, `translations.translation_key_id`, `units.project_id`, `unticked_tables.table_id` cascade |
 | History is never changed | Triggers refuse an update or a delete of a `history` row (AC-21.1, `KeepTheHistoryTest.noRecordOfTheTrailCanBeChangedOrDeletedByAnyone`) |
+| A change to what a person may do is counted on them | Triggers add one to `users.access_changes` of the person a row of `system_permissions`, `project_permissions`, `inactive_members` or `unticked_tables` names when it is added, changed or removed, and of each member of a project whose `status` changes, whatever code writes it, a cascade included (redix-api #120 R6, migration 00123) |
 
 51 tables hold the business, 15 are lookup tables, and `goose_db_version` is goose's list of the migrations applied.
 
@@ -414,10 +415,11 @@ Everyone who signs in to REDIX.
 | language | TEXT (`ar` or `en`, `ar` by default) | not null |  |  |
 | email_is_proven | INTEGER (0 or 1, 0 by default) | not null |  |  |
 | number_of_rows | INTEGER (above 0, 10 by default) | not null |  |  |
+| access_changes | INTEGER (0 at first) | not null |  |  |
 
 Unique: the key; `email`; `mobile` where `mobile<>''`.
 
-`telegram_chat` is the person's Telegram chat, where a sign-in code for their mobile is sent (redix-api #215). `number_of_rows` is how many rows each of the person's lists answers at a time when no `take` is sent, 50 at most, kept in Settings (redix-api #235 R9 to R11, migration 00122). `language` is the one the person last signed in with, their emails' language; `email_is_proven` is 1 once a code to `email` or Google signed them in, or they confirmed it in My email, and 0 again when `email` changes: until then only the welcome is mailed to it (redix-api #124 R10, D11).
+`telegram_chat` is the person's Telegram chat, where a sign-in code for their mobile is sent (redix-api #215). `number_of_rows` is how many rows each of the person's lists answers at a time when no `take` is sent, 50 at most, kept in Settings (redix-api #235 R9 to R11, migration 00122). `access_changes` is how many times what the person may do has changed, which the triggers above count: the server keeps their access while it stands (redix-api #120 D1, R6, migration 00123). `language` is the one the person last signed in with, their emails' language; `email_is_proven` is 1 once a code to `email` or Google signed them in, or they confirmed it in My email, and 0 again when `email` changes: until then only the welcome is mailed to it (redix-api #124 R10, D11).
 
 ### devices
 
@@ -507,6 +509,8 @@ Unique: `user_id, permission`.
 
 Check: `permission IN ('ApproveProjects', 'ChangeVatRate', 'SeeMonitoring')`, the server-wide permissions alone (migrations 00081 and 00089, redix-api #198, #151).
 
+Triggers `system_permissions_change_access_insert`, `system_permissions_change_access_update` and `system_permissions_change_access_delete`: add one to `users.access_changes` of the person on the row (redix-api #120 R6, migration 00123).
+
 ### projects
 
 The real-estate development projects.
@@ -525,6 +529,8 @@ The real-estate development projects.
 Unique: the key only.
 
 Other indexes: `status`.
+
+Trigger `projects_status_change_access_update`: a changed `status` adds one to `users.access_changes` of each member, each person holding a permission in it (BR-34, redix-api #120 R6, migration 00123).
 
 ### project_time_zones
 
@@ -570,6 +576,8 @@ Unique: `project_id, user_id, permission`.
 Other indexes: `user_id`.
 
 Check `CK_ProjectPermissions_Permission`: `(([permission]='generate_reports' OR [permission]='see_reports' OR [permission]='move_money' OR [permission]='approve_entries' OR [permission]='attach_files' OR [permission]='remove_approved_entries' OR [permission]='delete_entries' OR [permission]='manage_any_entry' OR [permission]='record_entries' OR [permission]='charge_any_account' OR [permission]='add_supplier' OR [permission]='manage_settings' OR [permission]='manage_structure' OR [permission]='manage_project' OR [permission]='see_chosen_capital' OR [permission]='see_all_capital' OR [permission]='read_project' OR [permission]='manage_users' OR [permission]='approve_projects') AND [permission]<>'approve_projects')`.
+
+Triggers `project_permissions_change_access_insert`, `project_permissions_change_access_update` and `project_permissions_change_access_delete`: add one to `users.access_changes` of the person on the row (redix-api #120 R6, migration 00123).
 
 ### join_requests
 
@@ -649,6 +657,8 @@ Who is inactive in which project (redix-api #126): a row means the person keeps 
 Unique: `project_id, user_id`.
 
 Other indexes: `user_id`.
+
+Triggers `inactive_members_change_access_insert`, `inactive_members_change_access_update` and `inactive_members_change_access_delete`: add one to `users.access_changes` of the person on the row (redix-api #120 R6, migration 00123).
 
 ## Structure and settings
 
@@ -763,6 +773,8 @@ The tables unticked for each person in each project (redix-api #106): what is ke
 Unique: `project_id, user_id, table_id`.
 
 Other indexes: `table_id`; `user_id`.
+
+Triggers `unticked_tables_change_access_insert`, `unticked_tables_change_access_update` and `unticked_tables_change_access_delete`: add one to `users.access_changes` of the person on the row (redix-api #120 R6, migration 00123).
 
 ### project_columns
 
