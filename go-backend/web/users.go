@@ -121,8 +121,8 @@ var userNeeds = map[string]access.Permission{"edit": access.EditUsers, "disable"
 // keepUser runs what the panel asks of a person through the rules the app's routes run: Edit - the name, mobile and email when one changed
 // (users.EditDetails), then the role name when it changed (users.NameRole), as the app's dialog sends them -, Disable (users.Disable) and Enable
 // (users.Enable), in one change. The panel shows the person and Users beside it follows; refused, the panel says why in the app's words. 403
-// without the action's own permission (userNeeds), or a role name changed without NameRoles (redix-api #208 R3); as the app's routes, a
-// finished project's users stay manageable.
+// without the action's own permission (userNeeds), EditUsers alone for an Edit that renames the role too (the owner, 31 Dec 2026, redix-api #230); as the app's
+// routes, a finished project's users stay manageable.
 func (s site) keepUser(w http.ResponseWriter, r *http.Request, p page) {
 	action := r.PathValue("action")
 	if !p.inProject() || r.ParseForm() != nil || !slices.Contains([]string{"edit", "disable", "enable"}, action) {
@@ -147,10 +147,6 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request, p page) {
 	typed := userTyped{name: r.PostFormValue("name"), mobile: spelling.WesternDigits(r.PostFormValue("mobile")), email: r.PostFormValue("email"), roleName: r.PostFormValue("roleName")}
 	was := userTypedOf(person)
 	renamesRole := action == "edit" && strings.TrimSpace(typed.roleName) != was.roleName
-	if renamesRole && !p.may(access.NameRoles) {
-		forbidden(w)
-		return
-	}
 	err = s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) (err error) {
 		switch action {
 		case "edit":

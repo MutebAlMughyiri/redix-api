@@ -56,8 +56,9 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	// Sets whether someone in the project sees the tables named, by seen true or false, all in one request; a table they do not see hides its entries
 	// from them.
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/tables", gate.Needs(access.TickTables, u.seeTables))
-	// Gives someone in the project a free-text role name, up to 50 characters; an empty one takes it away.
-	router.Handle("PUT", "/projects/{projectId:guid}/users/{userId:guid}/role-name", gate.Needs(access.NameRoles, u.setRoleName))
+	// Gives someone in the project a free-text role name, up to 50 characters; an empty one takes it away. Renaming is editing the person, so it
+	// takes EditUsers alone (the owner, 31 Dec 2026, redix-api #230).
+	router.Handle("PUT", "/projects/{projectId:guid}/users/{userId:guid}/role-name", gate.Needs(access.EditUsers, u.setRoleName))
 	// Makes someone inactive in the project; its only active holder of GrantPermissions cannot be.
 	router.Handle("POST", "/projects/{projectId:guid}/users/{userId:guid}/disable", gate.Needs(access.DisableUsers, u.disable))
 	// Makes someone active in the project again.

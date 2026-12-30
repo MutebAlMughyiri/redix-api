@@ -97,7 +97,7 @@ templ userPanel(p page, person users.View, said said) {
 }
 
 // userForm is Edit in the details panel, as the app's dialog asks it: the name, mobile and email every project of theirs shares, and the role
-// name they have here, kept as it is without NameRoles (redix-api #208 R3); and why it could not be kept.
+// name they have here, which EditUsers renames (the owner, 31 Dec 2026, redix-api #230); and why it could not be kept.
 templ userForm(p page, person users.View, typed userTyped, refusal string) {
 	@panelHead(p, "user", p.words.Of("users.edit"))
 	<form id="user.form" class="details-form" hx-post={ "/user/" + person.ID.String() + "/edit" } hx-target="[id='web.details']">
@@ -120,10 +120,6 @@ templ userForm(p page, person users.View, typed userTyped, refusal string) {
 				name="roleName"
 				maxlength={ strconv.Itoa(users.RoleNameMaxLength) }
 				value={ typed.roleName }
-				if !p.may(access.NameRoles) {
-					readonly
-					title={ p.lacking(access.NameRoles) }
-				}
 			/>
 		</div>
 		@refusalLine(p, "user.refusal", refusal)

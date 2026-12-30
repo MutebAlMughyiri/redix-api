@@ -14246,7 +14246,7 @@
     },
     "/projects/{projectId}/users/{userId}/role-name": {
       "put": {
-        "description": "Gives someone in the project a free-text role name, up to 50 characters; an empty one takes it away.\n\nAccess: needs the NameRoles permission.",
+        "description": "Gives someone in the project a free-text role name, up to 50 characters; an empty one takes it away. Renaming is editing the person, so it takes EditUsers alone (the owner, 31 Dec 2026, redix-api #230).\n\nAccess: needs the EditUsers permission.",
         "parameters": [
           {
             "in": "path",

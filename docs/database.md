@@ -279,7 +279,7 @@ How a phone is reached (redix-api #53 R2, D7).
 | EditUsers | Name, email, mobile (redix-api #208 R3). |
 | GrantPermissions | The project keeps one active holder (redix-api #208 R3). |
 | TickTables | Which tables each person sees; the holder sees every table (redix-api #208 R3). |
-| NameRoles | Set role names (redix-api #208 R3). |
+| NameRoles | Type a role name while adding a person or approving a join request (redix-api #208 D20); renaming one takes EditUsers (the owner, 31 Dec 2026, redix-api #230). |
 | DisableUsers | Disable and enable users (redix-api #208 R3). |
 | SeePermissionRequests | See permission requests (redix-api #208 R3). |
 | ApprovePermissionRequests | Notified of a new one (redix-api #208 R3). |
