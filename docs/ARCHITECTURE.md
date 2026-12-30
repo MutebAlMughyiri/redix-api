@@ -31,10 +31,10 @@ go-backend/
   internal/notifications/ who was told what happened to an entry or a project (UC-036)
   internal/push/          the phones' push tokens, and the one place that names Firebase Cloud Messaging and Huawei Push Kit (redix-api #53)
   internal/reports/       the summary, the contracts and the numbered periodic report, their workbooks and PDFs
-  internal/statement/     the workbook every report file shares (excelize), and the report PDFs' pages, laid out by Typst
+  internal/statement/     the workbook every report file shares (excelize), and the report PDFs' pages, laid out by Typst, three PDFs at a time
   internal/sync/          what a phone keeps so it can work with no network (UC-030)
   internal/archive/       a whole project in one file and back (UC-073, redix-api #130): its archive taken, and a retrieve that puts it back
-  internal/projectfile/   a project's file (UC-071): its tables exported, as JSON or a workbook, and a file imported through the owner of each part
+  internal/projectfile/   a project's file (UC-071): its tables exported, as JSON or a workbook, and a file imported through the owner of each part, one import at a time by the one Importer both doors share
   internal/history/       the History table
   internal/translations/  the words the app shows, by language, with an ETag
   internal/legal/         the privacy policy and the terms, served at /privacy and /terms, and the copyright notice every source file opens with

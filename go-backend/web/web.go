@@ -26,6 +26,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/gzipped"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
@@ -65,6 +66,8 @@ type Parts struct {
 	Stores environment.Stores
 	// MonitoringURL is the Grafana Shared settings › Monitoring opens in a tab of its own, for whoever holds SeeMonitoring (redix-api #151 D11).
 	MonitoringURL string
+	// Importer brings project files in one at a time, the same one the app's route asks, so a web import queues behind an app's (redix-api #232).
+	Importer projectfile.Importer
 }
 
 // site draws the pages.

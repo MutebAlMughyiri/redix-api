@@ -3,7 +3,7 @@
 
 package projectfile
 
-// A project workbook is the project file written as sheets (redix-api #199): it is read into the same file and brought in by the same Import, so
+// A project workbook is the project file written as sheets (redix-api #199): it is read into the same file and brought in by the same Importer.Import, so
 // it holds no rule of its own. Every sheet is one list of the file, a header row of the translations' Arabic words, then one row per member; a list
 // inside a part is one row per member, its part's names repeated. A yes is «نعم», empty is no. Sheets the layout does not name are ignored.
 

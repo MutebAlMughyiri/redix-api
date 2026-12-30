@@ -71,7 +71,7 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	case !p.finished():
 		var done projectfile.Loaded
-		done, err = projectfile.Import(r.Context(), s.writer(), p.project.ID, p.caller, content, answer.asks)
+		done, err = s.Importer.Import(r.Context(), p.project.ID, p.caller, content, answer.asks)
 		refused, _ := errors.AsType[changes.Refusal](err)
 		if answer.refusal, err = refusalOf("projects.loadFile", err); err != nil {
 			failed(w, r, err)

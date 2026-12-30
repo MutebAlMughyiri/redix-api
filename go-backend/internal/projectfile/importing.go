@@ -28,14 +28,27 @@ import (
 // Routes exports and imports project files.
 type Routes struct {
 	database db.DB
-	writer   changes.Writer
+	importer Importer
+}
+
+// Importer brings project files into projects one at a time, whichever door asks, the app's or the web's: an import asked while another runs
+// waits in a queue and starts when it finishes, a preview too, since it does the whole import and undoes it (the owner, 30 Dec 2026,
+// redix-api #232). running holds the one place.
+type Importer struct {
+	writer  changes.Writer
+	running chan struct{}
+}
+
+// NewImporter is the server's one Importer, writing to database as clock tells the time.
+func NewImporter(database db.DB, clock clock.Clock) Importer {
+	return Importer{writer: changes.Writer{Database: database, Clock: clock}, running: make(chan struct{}, 1)}
 }
 
 // Map routes the export of a project's tables, for whoever holds ExportProjectFile, and the import of a project file, for whoever holds
 // ImportProjectFile (D10, redix-api #130 D2, #208 R3); a file that records rows also needs what recording them does
 // (access.Access.LoadsProjectFiles, findings row 342).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
+func Map(router *web.Router, gate *access.Gate, database db.DB, importer Importer) {
+	s := Routes{database: database, importer: importer}
 	// Downloads the project's setup as a project file: its columns, categories, items and tables, accounts, payment methods and approved suppliers,
 	// and no entry or person.
 	router.Handle("GET", "/projects/{projectId:guid}/project-file/json", gate.Needs(access.ExportProjectFile, s.export))
@@ -101,13 +114,13 @@ type Loaded struct {
 	Report  int64   `json:"report"`
 }
 
-// load imports a project file as Import says; ?preview=true answers what it would add, changing nothing.
+// load imports a project file as Importer.Import says; ?preview=true answers what it would add, changing nothing.
 func (s Routes) load(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	content, _, sent := attachments.Sent(w, r)
 	if !sent {
 		return
 	}
-	loaded, err := Import(r.Context(), s.writer, web.ID(r, "projectId"), caller, content, r.URL.Query().Get("preview") == "true")
+	loaded, err := s.importer.Import(r.Context(), web.ID(r, "projectId"), caller, content, r.URL.Query().Get("preview") == "true")
 	if !changes.Answered(w, r, err) {
 		web.JSON(w, r, http.StatusOK, loaded)
 	}
@@ -123,10 +136,17 @@ var errPreviewed = errors.New("projectfile: previewed")
 // lacks is added, and nothing it holds is changed (R16); every row is recorded through Add entry's own checks and approved in the caller's name
 // (D7, AC-57.4), counting from the file's report time (D12), what each account really held becomes one reconciliation (D8, AC-57.8), and the
 // file's report is issued with its number and time (D9, AC-57.7). Any refusal, a row's or a part's, answers rowsRefused (400) with every one of
-// them under rows, and nothing is saved (D3, D14, AC-57.5).
-func Import(ctx context.Context, writer changes.Writer, projectID uuid.UUID, caller access.Caller, content []byte, preview bool) (Loaded, error) {
+// them under rows, and nothing is saved (D3, D14, AC-57.5). It waits its turn while another import runs, and runs none for a request gone
+// while it waited.
+func (i Importer) Import(ctx context.Context, projectID uuid.UUID, caller access.Caller, content []byte, preview bool) (Loaded, error) {
+	select {
+	case i.running <- struct{}{}:
+		defer func() { <-i.running }()
+	case <-ctx.Done():
+		return Loaded{}, ctx.Err()
+	}
 	var loaded Loaded
-	err := writer.Run(ctx, projectID, caller, func(c changes.Change) (err error) {
+	err := i.writer.Run(ctx, projectID, caller, func(c changes.Change) (err error) {
 		if loaded, err = load(c, content); err != nil || !preview {
 			return err
 		}
@@ -151,7 +171,7 @@ type importing struct {
 	ownNames                     map[string]string
 }
 
-// load imports content into c's project, as Import says: a JSON project file, or a project workbook read in the Arabic words (redix-api #199 R9).
+// load imports content into c's project, as Importer.Import says: a JSON project file, or a project workbook read in the Arabic words (redix-api #199 R9).
 func load(c changes.Change, content []byte) (Loaded, error) {
 	says, err := translations.Words(c.Ctx, c.Q, "ar")
 	if err != nil {
