@@ -66,9 +66,6 @@ const entryBatch = 500
 // newest is a moment after every entry's, where a list begins.
 var newest = moment.Of(time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC))
 
-// everyRow shows every row a list keeps.
-func everyRow(Row) bool { return true }
-
 // Listed is the entries of projectID that caller sees and query's search keeps - kinds, statuses, text, mine, from, to, number, as the app's
 // list sends them - newest first from where its before begins, take of them, every one when take is 0: the list both doors show (UC-028,
 // redix-app #104, redix-api #166). listChanged (409) for a before the project does not hold, as every list a page at a time answers it
@@ -105,19 +102,23 @@ func startOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, quer
 	return start, nil
 }
 
+// listsOf says whether caller's lists of projectID hold an entry enteredBy entered: the caller's own, and others' only for whoever holds
+// SeeOthersEntries (redix-api #208 D10).
+func listsOf(caller access.Caller, projectID uuid.UUID) func(enteredBy uuid.UUID) bool {
+	seesOthers := caller.Access.Holds(projectID, access.SeeOthersEntries)
+	return func(enteredBy uuid.UUID) bool { return seesOthers || enteredBy == caller.UserID }
+}
+
 // rowsOf is the entries from after keep keeps of those caller sees, as the lists show them and show keeps, newest
-// first: read a batch at a time with that batch's facts, until take are kept, every one when take is 0 (#87). A list holds the caller's own
-// entries, and others' only for whoever holds SeeOthersEntries (redix-api #208 D10).
+// first: read a batch at a time with that batch's facts, until take are kept, every one when take is 0 (#87).
 func rowsOf(ctx context.Context, read *store.Queries, after store.EntriesBeforeParams, caller access.Caller, keep func(store.Entry, facts) bool, show func(Row) bool, take int) ([]Row, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: after.ProjectID, Access: caller.Access, Language: caller.Language}
 	known, err := sharedFactsOf(c)
 	if err != nil {
 		return nil, err
 	}
-	seesOthers := caller.Access.Holds(after.ProjectID, access.SeeOthersEntries)
-	listed := func(entry store.Entry, f facts) bool {
-		return (seesOthers || entry.CreatedByUserID == caller.UserID) && keep(entry, f)
-	}
+	lists := listsOf(caller, after.ProjectID)
+	listed := func(entry store.Entry, f facts) bool { return lists(entry.CreatedByUserID) && keep(entry, f) }
 	var views []Row
 	after.Take = entryBatch
 	if take > 0 {
@@ -212,20 +213,26 @@ type Count struct {
 }
 
 // Counted is how many of projectID's entries caller sees query's search keeps - kinds, statuses, text, mine, from, to, number, as Listed reads
-// them - and how many they see, in one read of every entry they see (findings row 337). The error is the database's.
+// them - and how many they see, in one read of what the search and the caller's sight ask of each entry (findings row 337, BR-31, BR-42). The
+// error is the database's.
 func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) (Count, error) {
-	seen, err := rowsOf(ctx, read, first(projectID), caller, func(store.Entry, facts) bool { return true }, everyRow, 0)
+	known, err := namesOf(changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access, Language: caller.Language})
 	if err != nil {
 		return Count{}, err
 	}
-	counted := Count{Seen: len(seen)}
-	keeps := searchOf(query).keeps
-	for _, row := range seen {
-		if keeps(row) {
+	entries, err := read.EntriesToCount(ctx, store.EntriesToCountParams{ProjectID: projectID, Removed: ledger.Removed})
+	var counted Count
+	lists, keeps := listsOf(caller, projectID), searchOf(query).keeps
+	for _, entry := range entries {
+		if !lists(entry.CreatedByUserID) || !caller.SeesEntry(projectID, entry.TableID, entry.CreatedByUserID, entry.Status == ledger.Draft) {
+			continue
+		}
+		counted.Seen++
+		if keeps(known.rowToCount(entry, caller.UserID)) {
 			counted.Shown++
 		}
 	}
-	return counted, nil
+	return counted, err
 }
 
 // PendingOf is what waits for a decision in projectID that caller sees, oldest first, as pending answers it (AC-18.1): the rule both doors

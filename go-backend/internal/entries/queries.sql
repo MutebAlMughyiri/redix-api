@@ -13,6 +13,14 @@ SELECT EXISTS (SELECT 1 FROM entries WHERE id = ?);
 SELECT * FROM entries WHERE project_id = sqlc.arg(project_id) AND status <> sqlc.arg(removed) AND (created_at, number) < (sqlc.arg(created_at), CAST(sqlc.arg(number) AS INTEGER))
 ORDER BY created_at DESC, number DESC LIMIT sqlc.arg(take);
 
+-- name: EntriesToCount :many
+-- What decides who sees each of a project's entries but those removed, and whether a search keeps it: what the count under the filters reads,
+-- in one statement and nothing more of each (findings row 337).
+SELECT entries.number, entries.kind, entries.status, entries.entry_date, entries.amount, entries.created_by_user_id, entry_tables.table_id,
+    COALESCE(entry_suppliers.supplier_id, '') AS supplier_id
+FROM entries JOIN entry_tables ON entry_tables.entry_id = entries.id LEFT JOIN entry_suppliers ON entry_suppliers.entry_id = entries.id
+WHERE entries.project_id = sqlc.arg(project_id) AND entries.status <> sqlc.arg(removed);
+
 -- name: ApprovedEntriesByTable :many
 -- How many approved entries each table of a project holds (#184), counted in the database rather than by reading every entry (findings row 350).
 SELECT entry_tables.table_id AS table_id, COUNT(*) AS entries FROM entry_tables JOIN entries ON entries.id = entry_tables.entry_id
