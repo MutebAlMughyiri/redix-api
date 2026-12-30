@@ -80,23 +80,28 @@ const fileMade = failureSaid + `event.preventDefault(); if (this.getAttribute('a
 	`keep.download = named ? decodeURIComponent(named[1]) : ''; keep.click(); setTimeout(() => URL.revokeObjectURL(keep.href)); said(200, true) }) }) ` +
 	`.catch(status => said(typeof status === 'number' ? status : 0, false)).finally(() => this.removeAttribute('aria-busy'))`
 
-// gzipUploads is the page's one confirm handler (see document): it sends an upload by the one rule for gzip both ways, over 1 KB gzipped, of
-// 1 KB or less as it is, and holding a file compressed already - a PDF, a workbook, a Word or PowerPoint file, a ZIP, a picture - as it is
-// whatever its size (the owner, 30 Dec 2026, redix-api #232). The browser's own CompressionStream gzips it while htmx waits, then htmx sends it
-// and handles its answer as every request's, the gzip extension the page names defined for that one request alone. A body the browser could
-// not gzip goes as it is, the failure logged.
-const gzipUploads = `const request = event.detail; if (htmx.config.methodsThatUseUrlParams.includes(request.verb)) return; ` +
+// gzipBodies is the page's one confirm handler (see document): it sends every request's body by the one rule for gzip both ways, over 1 KB
+// gzipped, of 1 KB or less as it is, and holding a file compressed already - a PDF, a workbook, a Word or PowerPoint file, a ZIP, a picture - as
+// it is whatever its size (the owner, 30 Dec 2026, redix-api #232). The body keeps the encoding htmx would give it, a form htmx sends as parts
+// in parts, any other as name=value pairs; one htmx adds values to or filters (hx-vals, hx-params) goes as htmx sends it, since htmx.values
+// leaves those out. The browser's own CompressionStream gzips it while htmx waits, then htmx sends it and handles its answer as every
+// request's, the gzip extension the page names defined for that one request alone. A body the browser could not gzip goes as it is, the
+// failure logged.
+const gzipBodies = `const request = event.detail; ` +
+	`if (htmx.config.methodsThatUseUrlParams.includes(request.verb) || request.elt.closest('[hx-vals], [hx-params]')) return; ` +
 	`const sent = new FormData(); for (const [name, value] of htmx.values(request.elt, request.verb)) sent.append(name, value); ` +
 	`const compressedAlready = ['application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ` +
 	`'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ` +
 	`'application/zip', 'application/x-zip-compressed', 'image/jpeg', 'image/png', 'image/webp', 'image/gif']; ` +
-	`const files = [...sent.values()].filter(value => value instanceof File); ` +
-	`if (!files.length || files.some(file => compressedAlready.includes(file.type))) return; ` +
-	`event.preventDefault(); const multipart = new Response(sent); ` +
-	`multipart.blob().then(body => body.size <= 1024 ? request.issueRequest() : ` +
+	`if ([...sent.values()].some(value => value instanceof File && compressedAlready.includes(value.type))) return; ` +
+	`const inParts = request.elt.closest('[hx-encoding]')?.getAttribute('hx-encoding') === 'multipart/form-data'; ` +
+	`const form = inParts ? sent : new URLSearchParams(sent); ` +
+	`if (!inParts && new Blob([form.toString()]).size <= 1024) return; ` +
+	`event.preventDefault(); const plain = new Response(form); ` +
+	`plain.blob().then(body => body.size <= 1024 ? request.issueRequest() : ` +
 	`new Response(body.stream().pipeThrough(new CompressionStream('gzip'))).blob().then(gzipped => { ` +
 	`htmx.defineExtension('gzip', {encodeParameters: () => gzipped, onEvent: (name, configuring) => { if (name === 'htmx:configRequest') ` +
-	`Object.assign(configuring.detail.headers, {'Content-Type': multipart.headers.get('Content-Type'), 'Content-Encoding': 'gzip'}) }}); ` +
+	`Object.assign(configuring.detail.headers, {'Content-Type': plain.headers.get('Content-Type'), 'Content-Encoding': 'gzip'}) }}); ` +
 	`try { request.issueRequest() } finally { htmx.removeExtension('gzip') } })) ` +
 	`.catch(failure => { console.error(failure); request.issueRequest() })`
 

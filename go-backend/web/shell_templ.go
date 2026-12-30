@@ -31,8 +31,8 @@ const htmxConfig = `{"responseHandling":[{"code":"204","swap":false},{"code":"[2
 // shell's own keys: Alt+1 folds and unfolds the side menu from anywhere, as its arrows do, by the key's place, so an Arabic keyboard's 1 counts
 // (#161 R7); Alt+W closes the tab in front, by its place too (findings row 308); / opens its search (#180); Esc hides the details panel from
 // anywhere, a menu open aside, and gives the row it showed the focus again (redix-api #166), the panel no longer following that row until one is
-// chosen again (findings row 325). Its confirm is the one handler that sends an upload by the rule for gzip, through the gzip extension it names
-// (gzipUploads). Its after-request is the one handler of a request's outcome after signing in (sayFailure).
+// chosen again (findings row 325). Its confirm is the one handler that sends every request's body by the rule for gzip, through the gzip
+// extension it names (gzipBodies). Its after-request is the one handler of a request's outcome after signing in (sayFailure).
 func document(p page) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -193,7 +193,7 @@ func document(p page) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var12 templ.ComponentScript = templ.JSUnsafeFuncCall(gzipUploads)
+			var templ_7745c5c3_Var12 templ.ComponentScript = templ.JSUnsafeFuncCall(gzipBodies)
 			templ_7745c5c3_ElementScripts = append(templ_7745c5c3_ElementScripts, templ_7745c5c3_Var12)
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12.Call)
 			if templ_7745c5c3_Err != nil {
