@@ -219,7 +219,7 @@ func (s Routes) list(w http.ResponseWriter, r *http.Request, caller access.Calle
 		s.answer(w, r, nil, err)
 		return
 	}
-	kept, err := rowsOf(r.Context(), s.database.Queries(), start, caller, func(entry store.Entry, _ facts) bool { return !attachableOnly || attachableBy(entry, caller) }, search.keeps,
+	kept, err := rowsOf(r.Context(), s.database.Queries(), start, caller, func(entry store.Entry, _ facts) bool { return !attachableOnly || attachableBy(entry, caller) }, search.shows,
 		caller.Paging.TakeOf(query))
 	web.Reply(w, r, kept, err)
 }
