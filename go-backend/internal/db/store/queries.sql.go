@@ -5714,20 +5714,22 @@ func (q *Queries) SetUnitName(ctx context.Context, arg SetUnitNameParams) error 
 
 const settleNotices = `-- name: SettleNotices :exec
 UPDATE notifications SET is_read = 1
-WHERE kind = ?1 AND is_read = 0 AND (project_id = ?2
-    OR id IN (SELECT notification_id FROM notification_entries WHERE entry_id = ?2)
-    OR id IN (SELECT notification_id FROM notification_requests WHERE request_id = ?2))
+WHERE notifications.id IN (SELECT notification_id FROM notification_entries WHERE entry_id = ?1
+    UNION ALL SELECT notification_id FROM notification_requests WHERE request_id = ?1
+    UNION ALL SELECT own.id FROM notifications AS own WHERE own.project_id = ?1)
+    AND +notifications.kind = ?2 AND notifications.is_read = 0
 `
 
 type SettleNoticesParams struct {
-	Kind  int64
 	About uuid.UUID
+	Kind  int64
 }
 
 // Reads every notice of a kind waiting on one thing, for everyone told of it, once it is decided or withdrawn: an entry, a request or a
-// project, by its id (UC-036, the owner, 28 Dec 2026).
+// project, by its id (UC-036, the owner, 28 Dec 2026). The notices are found through that id; the + keeps SQLite from reading every notice of the
+// kind, of every project, for each entry decided instead (redix-api #232: 10,000 entries imported among 5,600 notices, 12 s to 4 s).
 func (q *Queries) SettleNotices(ctx context.Context, arg SettleNoticesParams) error {
-	_, err := q.exec(ctx, q.settleNoticesStmt, settleNotices, arg.Kind, arg.About)
+	_, err := q.exec(ctx, q.settleNoticesStmt, settleNotices, arg.About, arg.Kind)
 	return err
 }
 
