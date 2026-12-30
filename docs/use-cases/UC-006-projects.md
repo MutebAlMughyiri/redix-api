@@ -85,6 +85,7 @@ Registered projects is the app's screen in a tab, from Settings, for whoever app
 | --- | --- | --- |
 | Registered projects stands gray in Settings for anyone but whoever approves projects, saying it needs «اعتماد المشاريع»; opened by its address it shows only that (redix-api #208 R1) | `web.settingsMenu`, `web.site.registeredTab` | `redixweb.SettingsTest.registeredProjectsStandsGrayInSettingsForAProjectsManagerSayingItNeedsApprovingProjects` |
 | Registered projects lists each project waiting; Approve approves it, Reject asks a reason of 1 to 500 letters and rejects it; both are for whoever approves projects (BR-34) | `projects.WaitingOf`, `projects.ApproveProject`, `projects.RejectProject` | `redixweb.RegisterAProjectTest.aRegistrationWaitsForTheAdminAndItsManagerFollowsItInTheirList`, `redixweb.RegisterAProjectTest.rejectingARegisteredProjectAsksForAReason` |
+| Scrolling to the end adds the page after the last project shown, with no Show more button (redix-api #235 R5) | `web.site.registeredNext`, `nextPageMark` | `redixweb.RegisterAProjectTest.scrollingToTheEndOfRegisteredProjectsAddsTheProjectsAfterTheLastOneShown` |
 
 ## Left to later use cases
 

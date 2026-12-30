@@ -43,6 +43,7 @@ The web's Approvals is the app's screen in the shell, its side-menu item left ou
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
 | Approvals lists what waits that the person sees, filtered by kind and searched as the app's (AC-18.1) | `entries.PendingOf`, `entries.PendingKept`, `entries.PendingCounted` | `redixweb.ApprovalsTest.approvalsListsWhatWaitsAndAFilterNarrowsIt` |
+| Scrolling to the end adds the page after the last entry shown, with no Show more button (redix-api #235 R5) | `web.site.approvalsNext`, `nextPageMark` | `redixweb.ApprovalsTest.scrollingToTheEndOfApprovalsAddsTheEntriesAfterTheLastOneShownAndTheMarkGoesOnceNoneIsLeft` |
 | Approve selected approves the ticked entries, each on its own (FR-19, AC-19.2) | `entries.ApproveEach` | `redixweb.ApprovalsTest.approveSelectedApprovesTheTickedEntryAndItLeavesTheList` |
 | Select all ticks every entry shown, the pages loaded so far, and clears them again (the owner, 25 Dec 2026; redix-api #235 D7) | `web.approvalsList`; the app's `ApprovalsScreen` | `redixweb.ApprovalsTest.selectAllTicksEveryEntryShownAndClearsThemAgain`; the app's Patrol `approve_entries_test.dart`: the owner, 25 Dec 2026 |
 | Reject needs a reason, typed or quick; the entry returns to who entered it and leaves Approvals (AC-19.1) | `entries.Reject` | `redixweb.ApprovalsTest.rejectWithAQuickReasonSendsTheEntryBackAndItLeavesApprovals`, `redixweb.AddEntryTest.rejectingAnEntryWithNoReasonIsRefusedWithItsWords` |

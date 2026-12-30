@@ -35,6 +35,7 @@
 | redix-api #202 R13: the approver sees who asks: their name, email and mobile, and when | `users.WaitingJoinsOf`; proven by `JoinAProjectTest.approvingLetsThePersonInHoldingWhatWasTickedAsAddingThemByEmailDoes` |
 | redix-api #202 R16: the app and the web check the UUID's form before sending, and the API checks it again, `400` `invalidProjectId` | `users.AskToJoin`; proven by `JoinAProjectTest.aUuidOutsideAnswersAlikeAndNothingIsKept`, `redixweb.JoinAProjectTest.accessExistingProjectSendsAUuidAMalformedOneRefusedBeforeSendingAndTheMenuShowsItWaitingWithNoName` |
 | redix-api #202 G2: approving keeps the role name typed and the tables left unticked, on the web as through the API | `users.ApproveJoin`, `web.holdingTicks`; proven by `redixweb.JoinAProjectTest.approvingKeepsTheRoleNameTypedAndTheTableLeftUnticked` |
+| redix-api #235 R5: on the web, scrolling to the end of Join requests adds the page after the last request shown, with no Show more button | `web.site.joinRequestsNext`, `nextPageMark`; proven by `redixweb.JoinAProjectTest.scrollingToTheEndOfJoinRequestsAddsTheRequestsAfterTheLastOneShownAndTheMarkGoesOnceNoneIsLeft` |
 
 A request keeps its statuses in `lk_permission_request_status`, as a permission request does (UC-009). An approved request stays as History reads it; the person's list shows only the waiting and the rejected, and a dismissed one is deleted.
 
