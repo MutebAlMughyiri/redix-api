@@ -8331,7 +8331,7 @@
     },
     "/projects/{projectId}/entries": {
       "get": {
-        "description": "Lists the project's entries the caller may see, newest first, a page at a time. text, from, to and number narrow it and mine keeps the caller's own; take keeps that many, the config value pageSize when it is not sent and pageMost at most, after the entry before names, and attachable keeps those a file can still go on.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry, SeeOthersEntries.",
+        "description": "Lists the project's entries the caller may see, newest first, a page at a time. text, from, to and number narrow it and mine keeps the caller's own; take keeps that many, the caller's number of rows when it is not sent and pageMost at most, after the entry before names, and attachable keeps those a file can still go on.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry, SeeOthersEntries.",
         "parameters": [
           {
             "in": "path",
