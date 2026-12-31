@@ -136,4 +136,5 @@ const CountCodeDown = `const timer = this.querySelector('[data-seconds]'), ends 
 // for Enter and Space.
 const FoldGroup = `const group = this.closest('tbody'); group.toggleAttribute('data-open'); this.setAttribute('aria-expanded', group.hasAttribute('data-open'))`
 
+// FoldKeys folds a category's row open or shut from the keyboard, as FoldGroup does for a click: Enter and Space click it.
 const FoldKeys = `if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click() }`

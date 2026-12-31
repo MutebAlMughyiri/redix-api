@@ -15,7 +15,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// factsOf reads the facts of entries with the project's names (#87): all a view of them shows but what their accounts hold and what waits to
+// FactsOf reads the facts of entries with the project's names (#87): all a view of them shows but what their accounts hold and what waits to
 // leave them, which only the lists and the pending show, through sharedFactsOf (redix-api #160 B5).
 func FactsOf(c changes.Change, entries []store.Entry) (Facts, error) {
 	f, err := NamesOf(c)
@@ -40,7 +40,7 @@ func sharedFactsOf(c changes.Change) (Facts, error) {
 	return f, err
 }
 
-// namesOf reads the names an entry's facts give - the project's items and tables, accounts, payment methods and suppliers,
+// NamesOf reads the names an entry's facts give - the project's items and tables, accounts, payment methods and suppliers,
 // and every person's - with no money and no entry's own facts yet: what a history screen reads once, then the entries of each batch (#87).
 func NamesOf(c changes.Change) (Facts, error) {
 	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
@@ -83,7 +83,7 @@ func NamesOf(c changes.Change) (Facts, error) {
 	return f, err
 }
 
-// readEntries adds to f the own facts of entries - their tables, their links and files - named in one JSON list (#87). An entry read again
+// ReadEntries adds to f the own facts of entries - their tables, their links and files - named in one JSON list (#87). An entry read again
 // is read whole again.
 func (f Facts) ReadEntries(c changes.Change, entries []store.Entry) error {
 	q, ctx := c.Q, c.Ctx
@@ -133,7 +133,7 @@ func (f Facts) readLinks(c changes.Change, named string) error {
 	return errors.Join(err, methodsErr, suppliersErr)
 }
 
-// entriesNamed is the ids of entries as the JSON list the per-entry queries read (#87).
+// EntriesNamed is the ids of entries as the JSON list the per-entry queries read (#87).
 func EntriesNamed(entries []store.Entry) string {
 	ids := make([]uuid.UUID, 0, len(entries))
 	for _, entry := range entries {
@@ -142,7 +142,7 @@ func EntriesNamed(entries []store.Entry) string {
 	return db.IDList(ids)
 }
 
-// peopleNames is everyone's name by their id: an entry's author, and who did each line of «سجلي».
+// PeopleNames is everyone's name by their id: an entry's author, and who did each line of «سجلي».
 func PeopleNames(ctx context.Context, q *store.Queries) (map[uuid.UUID]string, error) {
 	people, err := q.UserNames(ctx)
 	names := make(map[uuid.UUID]string, len(people))

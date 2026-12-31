@@ -49,7 +49,7 @@ func sightOf(c changes.Change, caller access.Caller, known entries.Facts, rows [
 
 func (s sight) everyone(_ values) bool { return true }
 
-// entry: an entry the entries screens show the caller (seenAmong), whose id an entry's line and its parts' name as their record; one deleted
+// entry: an entry the entries screens show the caller (entries.Facts.SeenAmong), whose id an entry's line and its parts' name as their record; one deleted
 // since, only to whoever recorded it, since a deleted entry is a draft or was never approved, and nothing else says whose capital it moved.
 func (s sight) entry(record values) bool {
 	if seen, kept := s.entries[record.id("Id")]; kept {

@@ -222,7 +222,7 @@ type accountRecords struct {
 	checks    map[uuid.UUID][]uuid.UUID
 }
 
-// accountRecordsOf is the project's names (namesOf) and its accountRecords, for c's project; the error is the database's.
+// accountRecordsOf is the project's names (entries.NamesOf) and its accountRecords, for c's project; the error is the database's.
 func accountRecordsOf(c changes.Change) (entries.Facts, accountRecords, error) {
 	known, err := entries.NamesOf(c)
 	deleted, deletedErr := c.Q.DeletedAccountsOf(c.Ctx, c.ProjectID)

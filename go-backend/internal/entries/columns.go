@@ -25,7 +25,7 @@ import (
 // minusCounted refuses a minus column unticked with nothing in its place, or removed, while entries count it (findings row 517 R10).
 const minusCounted = "minusCounted"
 
-// shownIn is the columns t ticks but what its kind never shows: only a contract's table says inside or outside the contract (G19).
+// ShownIn is the columns t ticks but what its kind never shows: only a contract's table says inside or outside the contract (G19).
 func ShownIn(columns structure.Columns, t structure.Table) []structure.Column {
 	return Without(columns[t.ID], t.Kind.NotShown()...)
 }
@@ -35,6 +35,7 @@ func askedIn(columns structure.Columns, t structure.Table) []structure.Column {
 	return Without(columns[t.ID], t.Kind.NotAsked()...)
 }
 
+// Without is columns but those that hold one of left.
 func Without(columns []structure.Column, left ...structure.Holds) []structure.Column {
 	return slices.DeleteFunc(slices.Clone(columns), func(column structure.Column) bool { return slices.Contains(left, column.Holds) })
 }

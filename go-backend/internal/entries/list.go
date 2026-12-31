@@ -54,7 +54,7 @@ func seen(ctx context.Context, q *store.Queries, held access.Access, entry store
 	return err
 }
 
-// seenAmong is those of entries caller may see, in their order (access.Caller.SeesEntry).
+// SeenAmong is those of entries caller may see, in their order (access.Caller.SeesEntry).
 func (f Facts) SeenAmong(caller access.Caller, projectID uuid.UUID, entries []store.Entry) []store.Entry {
 	var seen []store.Entry
 	for _, entry := range entries {

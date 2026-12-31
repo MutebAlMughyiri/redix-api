@@ -72,7 +72,7 @@ func (k knowledge) itemNameOf(id uuid.UUID) string {
 	return cmp.Or(k.builtInName(id), k.nameOf("Items", id))
 }
 
-// builtInName is id's name while it is a built-in item, as namesOf named it in the reader's language; "" for any other item.
+// builtInName is id's name while it is a built-in item, as entries.NamesOf named it in the reader's language; "" for any other item.
 func (k knowledge) builtInName(id uuid.UUID) string {
 	if item := k.items[id]; item.IsBuiltIn() {
 		return item.Name

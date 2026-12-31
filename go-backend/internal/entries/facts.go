@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// facts holds what a list of a project's entries shows of each, read at once: the one owner of joining an entry to its names, its
+// Facts holds what a list of a project's entries shows of each, read at once: the one owner of joining an entry to its names, its
 // invoice, its file and what its account holds.
 type Facts struct {
 	// places is the table each entry is in, and whether outside its contract; tables and items are the project's, by their id.
@@ -32,7 +32,7 @@ type Facts struct {
 	supplierIDs map[uuid.UUID]uuid.UUID
 }
 
-// given is entry as the request that would record it as it stands: every fact and value it keeps. The error is of values that are not JSON.
+// Given is entry as the request that would record it as it stands: every fact and value it keeps. The error is of values that are not JSON.
 func (f Facts) Given(entry store.Entry) (Request, error) {
 	given := Request{ID: entry.ID, ItemID: f.ItemOf(entry).ID, TableID: f.TableOf(entry).ID, Date: entry.EntryDate, Amount: max(entry.Amount, -entry.Amount), Movement: structure.MovementType(entry.Movement), AccountID: f.AccountOf[entry.ID],
 		PaymentMethodID: f.methodOf[entry.ID], Description: entry.Description, AttachmentID: f.firstFile(entry).AttachmentID,
@@ -40,14 +40,15 @@ func (f Facts) Given(entry store.Entry) (Request, error) {
 	return given, given.ColumnValues.UnmarshalJSON([]byte(entry.ColumnValues))
 }
 
-// tableOf is the table entry is in, and itemOf that table's item.
+// TableOf is the table entry is in.
 func (f Facts) TableOf(entry store.Entry) structure.Table {
 	return f.Tables[f.Places[entry.ID].TableID]
 }
 
+// ItemOf is the item of the table entry is in.
 func (f Facts) ItemOf(entry store.Entry) structure.Item { return f.Items[f.TableOf(entry).ItemID] }
 
-// tableNameOf is entry as every list names it, by the table it is in (redix-api #193 R38).
+// TableNameOf is entry as every list names it, by the table it is in (redix-api #193 R38).
 func (f Facts) TableNameOf(entry store.Entry) string {
 	return f.tableName(f.Places[entry.ID].TableID)
 }
@@ -58,7 +59,7 @@ func (f Facts) tableName(tableID uuid.UUID) string {
 	return structure.TableName(table.Title, f.Items[table.ItemID].Name)
 }
 
-// supplierOf is the entry's supplier; an empty one when it has none, as a contract's payment (redix-api #197).
+// SupplierOf is the entry's supplier; an empty one when it has none, as a contract's payment (redix-api #197).
 func (f Facts) SupplierOf(entry store.Entry) store.Supplier {
 	return f.suppliers[f.supplierIDs[entry.ID]]
 }
@@ -95,7 +96,7 @@ func (f Facts) firstFile(entry store.Entry) store.EntryFilesOfRow {
 	return store.EntryFilesOfRow{}
 }
 
-// tableSeen says whether held sees entryID's table in projectID (#106 R9, BR-31).
+// TableSeen says whether held sees entryID's table in projectID (#106 R9, BR-31).
 func (f Facts) TableSeen(held access.Access, projectID, entryID uuid.UUID) bool {
 	return held.Sees(projectID, f.Places[entryID].TableID)
 }

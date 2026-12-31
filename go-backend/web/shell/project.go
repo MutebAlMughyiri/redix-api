@@ -61,7 +61,7 @@ func (p Page) AttachmentAddress(attachmentID string) string {
 	return p.ProjectAddress("/attachment/" + attachmentID)
 }
 
-// may: whether p's caller holds permission in the project they work in, as the app's buttons ask it.
+// May: whether p's caller holds permission in the project they work in, as the app's buttons ask it.
 func (p Page) May(permission access.Permission) bool {
 	return p.Caller.Access.Holds(p.Project.ID, permission)
 }

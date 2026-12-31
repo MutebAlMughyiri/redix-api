@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | AC-18.1: oldest first, with the file when there is one | `entries.Routes.pending` | `ListPendingEntriesWithTheirInvoicesTest.theInboxIsOldestFirstWithTheFileWhenThereIsOne`, `ListPendingEntriesWithTheirInvoicesTest.aDraftAndWhatIsDecidedAreNotInTheInbox` |
 | A draft and what is decided are not in it | `entries.Routes.pending` | `ListPendingEntriesWithTheirInvoicesTest.theInboxIsOldestFirstWithTheFileWhenThereIsOne`, `ListPendingEntriesWithTheirInvoicesTest.aDraftAndWhatIsDecidedAreNotInTheInbox` |
-| AC-54.4 (redix-api #128): each row carries its entry's own «رقم القيد», never its place in the inbox | `entries.Routes.pending`, `entries.facts.pending` | `ListPendingEntriesWithTheirInvoicesTest.theInboxShowsTheEntrysOwnNumberNotItsPlaceInTheInbox` |
+| AC-54.4 (redix-api #128): each row carries its entry's own «رقم القيد», never its place in the inbox | `entries.Routes.pending`, `entries.Facts.pending` | `ListPendingEntriesWithTheirInvoicesTest.theInboxShowsTheEntrysOwnNumberNotItsPlaceInTheInbox` |
 | Only whoever decides entries sees it | The `ApproveEntries` policy | `ListPendingEntriesWithTheirInvoicesTest.onlyWhoeverDecidesEntriesSeesTheInboxOrDecides` |
 | The approval history lists each approval and rejection, newest first, by whom and when, a rejection with its reason (the owner, 12 Nov 2026) | `histories.Routes.approvalHistory` | `ApproveOrRejectEntriesTest.everyApprovalAndRejectionIsALineNewestFirstSayingWhoOnWhichItemAndForHowMuch` |
 | A kind keeps the decisions on entries of that kind, and any other keeps every one | `histories.Routes.approvalHistory` | `ApproveOrRejectEntriesTest.aKindKeepsTheDecisionsOnEntriesOfThatKindAndAnythingElseKeepsEveryOne` |

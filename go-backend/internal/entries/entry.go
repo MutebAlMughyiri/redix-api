@@ -22,7 +22,7 @@ import (
 // holds the browser to (redix-api #107 R8).
 const DescriptionMaxLength = 2000
 
-// notApproved is the approved moment of an entry not approved yet.
+// NotApproved is the approved moment of an entry not approved yet.
 var NotApproved = moment.Never
 
 // Request is an entry as Add entry sends it, whatever its table (redix-api #110).
