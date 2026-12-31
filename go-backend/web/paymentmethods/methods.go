@@ -144,16 +144,7 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request, p shell.Page) {
 		return
 	}
 	err = s.Change(r, p, func(c changes.Change) (err error) {
-		switch action {
-		case "add":
-			methodID, err = paymentmethods.CreatePaymentMethod(c, r.PostFormValue("name"), paymentmethods.PaysFromAccounts(tickedAccounts(r)))
-		case "rename":
-			err = paymentmethods.RenamePaymentMethod(c, methodID, r.PostFormValue("name"), paymentmethods.PaysFromAccounts(tickedAccounts(r)))
-		case "delete":
-			err = paymentmethods.DeletePaymentMethod(c, methodID)
-		default:
-			err = paymentmethods.ActivatePaymentMethod(c, methodID, action == "enable")
-		}
+		methodID, err = methodActed(c, r, action, methodID)
 		return err
 	})
 	refusal, err := shell.RefusalOf("paymentMethods", err)
@@ -170,15 +161,38 @@ func (s site) keepMethod(w http.ResponseWriter, r *http.Request, p shell.Page) {
 		shell.Draw(w, r, http.StatusOK, methodPanel(p, shown, method, shell.Said{Refusal: refusal}))
 		return
 	}
-	if shown, err = s.methodsOf(r.Context(), p); err != nil {
+	s.drawKept(w, r, p, methodID, action == "delete")
+}
+
+// methodActed runs action on the payment method methodID through the rule the app's route runs, and answers the method's id: the new one's
+// when action adds it.
+func methodActed(c changes.Change, r *http.Request, action string, methodID uuid.UUID) (uuid.UUID, error) {
+	var err error
+	switch action {
+	case "add":
+		methodID, err = paymentmethods.CreatePaymentMethod(c, r.PostFormValue("name"), paymentmethods.PaysFromAccounts(tickedAccounts(r)))
+	case "rename":
+		err = paymentmethods.RenamePaymentMethod(c, methodID, r.PostFormValue("name"), paymentmethods.PaysFromAccounts(tickedAccounts(r)))
+	case "delete":
+		err = paymentmethods.DeletePaymentMethod(c, methodID)
+	default:
+		err = paymentmethods.ActivatePaymentMethod(c, methodID, action == "enable")
+	}
+	return methodID, err
+}
+
+// drawKept draws the payment methods as they now stand, with methodID's details panel beside them unless it was deleted.
+func (s site) drawKept(w http.ResponseWriter, r *http.Request, p shell.Page, methodID uuid.UUID, deleted bool) {
+	shown, err := s.methodsOf(r.Context(), p)
+	if err != nil {
 		shell.Failed(w, r, err)
 		return
 	}
-	if action == "delete" {
+	if deleted {
 		shell.Draw(w, r, http.StatusOK, shell.ContentBeside(p, "paymentMethods", methodsList(p, shown)))
 		return
 	}
-	method, _ = shown.methodOf(methodID)
+	method, _ := shown.methodOf(methodID)
 	shell.Draw(w, r, http.StatusOK, methodPanel(p, shown, method, shell.Said{}), shell.ContentBeside(p, "paymentMethods", methodsList(p, shown)))
 }
 

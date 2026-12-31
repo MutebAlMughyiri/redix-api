@@ -149,16 +149,7 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request, p shell.P
 		projectID = uuid.Nil
 	}
 	if _, openable := p.Openable(projectID); projectID != uuid.Nil && !openable {
-		shown, err := s.noticesOf(r.Context(), p, nil)
-		var unread int64
-		if err == nil {
-			unread, err = notifications.UnreadOf(r.Context(), s.Database.Queries(), p.Caller.UserID)
-		}
-		if err != nil {
-			shell.Failed(w, r, err)
-			return
-		}
-		shell.Draw(w, r, http.StatusOK, noticesList(p, shown), noticesCount(p, unread, true))
+		s.drawNotices(w, r, p)
 		return
 	}
 	tab := noticeTabs[notice.Kind]
@@ -185,4 +176,18 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request, p shell.P
 	p.View.KeepProject(w)
 	p.View.KeepTabs(w)
 	shell.Reshell(w, r, p)
+}
+
+// drawNotices draws the notifications again, with how many are unread, for one whose project the person may no longer open.
+func (s site) drawNotices(w http.ResponseWriter, r *http.Request, p shell.Page) {
+	shown, err := s.noticesOf(r.Context(), p, nil)
+	var unread int64
+	if err == nil {
+		unread, err = notifications.UnreadOf(r.Context(), s.Database.Queries(), p.Caller.UserID)
+	}
+	if err != nil {
+		shell.Failed(w, r, err)
+		return
+	}
+	shell.Draw(w, r, http.StatusOK, noticesList(p, shown), noticesCount(p, unread, true))
 }

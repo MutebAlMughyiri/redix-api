@@ -163,6 +163,31 @@ func (s site) accountAction(w http.ResponseWriter, r *http.Request, p shell.Page
 	shell.Draw(w, r, http.StatusOK, accountPanel(p, listed, account, shown), accountBeside(p, listed, account))
 }
 
+// accountAsked is the account the route's id names, or an empty one when the route adds one; false when the id names none of those shown.
+func (s accountsShown) accountAsked(r *http.Request) (accounts.View, bool) {
+	if r.PathValue("id") == "" {
+		return accounts.View{}, true
+	}
+	accountID, _ := uuid.Parse(r.PathValue("id"))
+	return s.accountOf(accountID)
+}
+
+// changeAccount edits the account as typed, or adds it when editing is none, and answers its id and the refusal of a change the accounts
+// refuse.
+func (s site) changeAccount(r *http.Request, p shell.Page, editing accounts.View, typed accountTyped) (uuid.UUID, string, error) {
+	accountID := editing.ID
+	err := s.Change(r, p, func(c changes.Change) error {
+		if editing.ID != uuid.Nil {
+			return accounts.Edit(c, editing.ID, typed.name, typed.custodian)
+		}
+		var err error
+		accountID, err = accounts.Add(c, typed.name, accountTypeOf(typed.kind), typed.custodian)
+		return err
+	})
+	refusal, err := shell.RefusalOf("accounts", err)
+	return accountID, refusal, err
+}
+
 // accountTyped is New account's or Edit's form as typed: the name, the type - bank or cashCustody, chosen only for a new one - and who holds it.
 type accountTyped struct {
 	name, kind string
@@ -220,14 +245,11 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request, p shell.Page) 
 		shell.Failed(w, r, err)
 		return
 	}
-	typed, editing := accountTypedOf(r), accounts.View{}
-	if r.PathValue("id") != "" {
-		accountID, _ := uuid.Parse(r.PathValue("id"))
-		var found bool
-		if editing, found = shown.accountOf(accountID); !found {
-			http.NotFound(w, r)
-			return
-		}
+	typed := accountTypedOf(r)
+	editing, found := shown.accountAsked(r)
+	if !found {
+		http.NotFound(w, r)
+		return
 	}
 	needs := access.AddAccounts
 	if editing.ID != uuid.Nil {
@@ -237,16 +259,7 @@ func (s site) keepAccount(w http.ResponseWriter, r *http.Request, p shell.Page) 
 		s.Forbidden(w, r, p, needs)
 		return
 	}
-	accountID := editing.ID
-	err = s.Change(r, p, func(c changes.Change) error {
-		if editing.ID != uuid.Nil {
-			return accounts.Edit(c, editing.ID, typed.name, typed.custodian)
-		}
-		var err error
-		accountID, err = accounts.Add(c, typed.name, accountTypeOf(typed.kind), typed.custodian)
-		return err
-	})
-	refusal, err := shell.RefusalOf("accounts", err)
+	accountID, refusal, err := s.changeAccount(r, p, editing, typed)
 	if err != nil {
 		shell.Failed(w, r, err)
 		return
