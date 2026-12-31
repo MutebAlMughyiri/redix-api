@@ -32,10 +32,10 @@ var loginKinds = web.Enum{"signIn", "fingerprint", "google", "signOut", "biometr
 func one(enum web.Enum, name string) named { return named{int64(slices.Index(enum, name)), enum} }
 
 // actionOf is what a line of action says was done; a Create is said as its thing says it (an entry's is a draft, a report's is issued).
-var actionOf = map[history.Action]string{history.Create: "created", history.Update: "changed", history.Delete: "deleted", history.Disable: "disabled", history.Enable: "enabled",
-	history.Submit: "sent", history.Approve: "approved", history.Reject: "rejected", history.Restore: "restored", history.RegisterProject: "registered",
-	history.ApproveProject: "approved", history.RejectProject: "rejected", history.CloseProject: "closed", history.Attach: "attached", history.Give: "given",
-	history.Take: "taken", history.Archive: "archived", history.Retrieve: "retrieved"}
+var actionOf = map[history.Action]string{history.Create: "created", history.Update: "changed", history.Delete: "deleted", history.Disable: "disabled",
+	history.Enable: "enabled", history.Submit: "sent", history.Approve: "approved", history.Reject: "rejected", history.Restore: "restored",
+	history.RegisterProject: "registered", history.ApproveProject: "approved", history.RejectProject: "rejected", history.CloseProject: "closed",
+	history.Attach: "attached", history.Give: "given", history.Take: "taken", history.Archive: "archived", history.Retrieve: "retrieved"}
 
 // thing is what a History table's record is in the project history: what a line calls it and the kind it is filtered under; the tables whose
 // line stands for its line when the same request wrote one (R2); what its actions are said as where actionOf does not say them so; who may

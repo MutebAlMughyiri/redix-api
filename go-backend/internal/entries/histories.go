@@ -255,7 +255,8 @@ func (records accountRecords) lineOf(row store.History, known facts, entryOf map
 	line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID]}
 	switch row.TableName {
 	case "Accounts":
-		kinds := map[history.Action]string{history.Create: "accountCreated", history.Disable: "accountDisabled", history.Enable: "accountEnabled", history.Delete: "accountDeleted"}
+		kinds := map[history.Action]string{history.Create: "accountCreated", history.Disable: "accountDisabled", history.Enable: "accountEnabled",
+			history.Delete: "accountDeleted"}
 		kind, found := kinds[history.Action(row.Action)]
 		if !found {
 			kind = "accountChanged"
