@@ -6,6 +6,7 @@ package entries
 import (
 	"errors"
 
+	"context"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
@@ -17,17 +18,17 @@ import (
 // factsOf reads the facts of entries with the project's names (#87): all a view of them shows but what their accounts hold and what waits to
 // leave them, which only the lists and the pending show, through sharedFactsOf (redix-api #160 B5).
 func FactsOf(c changes.Change, entries []store.Entry) (Facts, error) {
-	f, err := namesOf(c)
+	f, err := NamesOf(c)
 	if err != nil {
 		return f, err
 	}
-	return f, f.readEntries(c, entries)
+	return f, f.ReadEntries(c, entries)
 }
 
 // sharedFactsOf reads what the lists and the pending show beside each entry's own facts: the project's names, its accounts' balances, and the
 // money waiting to leave each account, each a sum the database makes (redix-api #232). A list reads it once, then each batch's own (#87).
 func sharedFactsOf(c changes.Change) (Facts, error) {
-	f, err := namesOf(c)
+	f, err := NamesOf(c)
 	if err != nil {
 		return f, err
 	}
@@ -41,20 +42,20 @@ func sharedFactsOf(c changes.Change) (Facts, error) {
 
 // namesOf reads the names an entry's facts give - the project's items and tables, accounts, payment methods and suppliers,
 // and every person's - with no money and no entry's own facts yet: what a history screen reads once, then the entries of each batch (#87).
-func namesOf(c changes.Change) (Facts, error) {
+func NamesOf(c changes.Change) (Facts, error) {
 	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
 	f := linkedFacts()
 	f.Places, f.Files = map[uuid.UUID]store.EntryTable{}, map[uuid.UUID][]store.EntryFilesOfRow{}
-	f.tables, f.items = map[uuid.UUID]structure.Table{}, map[uuid.UUID]structure.Item{}
+	f.Tables, f.Items = map[uuid.UUID]structure.Table{}, map[uuid.UUID]structure.Item{}
 	f.Accounts, f.PaymentMethods, f.suppliers = map[uuid.UUID]string{}, map[uuid.UUID]string{}, map[uuid.UUID]store.Supplier{}
 	items, err := structure.ItemsOf(ctx, q, projectID, c.Language)
 	if err != nil {
 		return f, err
 	}
 	for _, item := range items {
-		f.items[item.ID] = item
+		f.Items[item.ID] = item
 		for _, table := range item.Tables {
-			f.tables[table.ID] = table
+			f.Tables[table.ID] = table
 		}
 	}
 	accountRows, err := q.AccountsOf(ctx, projectID)
@@ -78,15 +79,15 @@ func namesOf(c changes.Change) (Facts, error) {
 	for _, row := range suppliers {
 		f.suppliers[row.ID] = row
 	}
-	f.authors, err = peopleNames(ctx, q)
+	f.Authors, err = PeopleNames(ctx, q)
 	return f, err
 }
 
 // readEntries adds to f the own facts of entries - their tables, their links and files - named in one JSON list (#87). An entry read again
 // is read whole again.
-func (f Facts) readEntries(c changes.Change, entries []store.Entry) error {
+func (f Facts) ReadEntries(c changes.Change, entries []store.Entry) error {
 	q, ctx := c.Q, c.Ctx
-	named := entriesNamed(entries)
+	named := EntriesNamed(entries)
 	for _, entry := range entries {
 		delete(f.Files, entry.ID)
 	}
@@ -112,7 +113,7 @@ func (f Facts) readEntries(c changes.Change, entries []store.Entry) error {
 
 // linkedFacts is facts holding no account, method or supplier yet.
 func linkedFacts() Facts {
-	return Facts{accountOf: map[uuid.UUID]uuid.UUID{}, methodOf: map[uuid.UUID]uuid.UUID{}, supplierIDs: map[uuid.UUID]uuid.UUID{}}
+	return Facts{AccountOf: map[uuid.UUID]uuid.UUID{}, methodOf: map[uuid.UUID]uuid.UUID{}, supplierIDs: map[uuid.UUID]uuid.UUID{}}
 }
 
 // readLinks adds to f the account, payment method and supplier of the entries named, one JSON list of ids.
@@ -121,7 +122,7 @@ func (f Facts) readLinks(c changes.Change, named string) error {
 	methodLinks, methodsErr := c.Q.EntryPaymentMethodsOf(c.Ctx, named)
 	supplierLinks, suppliersErr := c.Q.EntrySuppliersOf(c.Ctx, named)
 	for _, row := range accountLinks {
-		f.accountOf[row.EntryID] = row.AccountID
+		f.AccountOf[row.EntryID] = row.AccountID
 	}
 	for _, row := range methodLinks {
 		f.methodOf[row.EntryID] = row.PaymentMethodID
@@ -133,10 +134,20 @@ func (f Facts) readLinks(c changes.Change, named string) error {
 }
 
 // entriesNamed is the ids of entries as the JSON list the per-entry queries read (#87).
-func entriesNamed(entries []store.Entry) string {
+func EntriesNamed(entries []store.Entry) string {
 	ids := make([]uuid.UUID, 0, len(entries))
 	for _, entry := range entries {
 		ids = append(ids, entry.ID)
 	}
 	return db.IDList(ids)
+}
+
+// peopleNames is everyone's name by their id: an entry's author, and who did each line of «سجلي».
+func PeopleNames(ctx context.Context, q *store.Queries) (map[uuid.UUID]string, error) {
+	people, err := q.UserNames(ctx)
+	names := make(map[uuid.UUID]string, len(people))
+	for _, person := range people {
+		names[person.ID] = person.DisplayName
+	}
+	return names, err
 }

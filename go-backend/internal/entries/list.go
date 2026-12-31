@@ -55,7 +55,7 @@ func seen(ctx context.Context, q *store.Queries, held access.Access, entry store
 }
 
 // seenAmong is those of entries caller may see, in their order (access.Caller.SeesEntry).
-func (f Facts) seenAmong(caller access.Caller, projectID uuid.UUID, entries []store.Entry) []store.Entry {
+func (f Facts) SeenAmong(caller access.Caller, projectID uuid.UUID, entries []store.Entry) []store.Entry {
 	var seen []store.Entry
 	for _, entry := range entries {
 		if caller.SeesEntry(projectID, f.Places[entry.ID].TableID, entry.CreatedByUserID, entry.Status == ledger.Draft) {
@@ -159,15 +159,15 @@ func rowsOf(ctx context.Context, read *store.Queries, after store.EntriesBeforeP
 // rowsAmong is each of entries caller may see and keep keeps, as the lists show it: what it is, whether caller may change it, its files and,
 // rejected, the last reason; known reads the entries' own facts first.
 func (f Facts) rowsAmong(c changes.Change, caller access.Caller, entries []store.Entry, keep func(store.Entry, Facts) bool) ([]Row, error) {
-	if err := f.readEntries(c, entries); err != nil {
+	if err := f.ReadEntries(c, entries); err != nil {
 		return nil, err
 	}
 	finished, err := c.Q.ProjectIsFinished(c.Ctx, c.ProjectID)
 	if err != nil {
 		return nil, err
 	}
-	seen := f.seenAmong(caller, c.ProjectID, entries)
-	rejections, err := c.Q.RejectionsOf(c.Ctx, store.RejectionsOfParams{Entries: entriesNamed(seen), RejectedBy: ledger.RejectedBy})
+	seen := f.SeenAmong(caller, c.ProjectID, entries)
+	rejections, err := c.Q.RejectionsOf(c.Ctx, store.RejectionsOfParams{Entries: EntriesNamed(seen), RejectedBy: ledger.RejectedBy})
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +242,7 @@ func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, call
 	if err != nil {
 		return Count{}, err
 	}
-	known, err := namesOf(changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access, Language: caller.Language})
+	known, err := NamesOf(changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access, Language: caller.Language})
 	if err != nil {
 		return Count{}, err
 	}
@@ -276,7 +276,7 @@ func PendingOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, ca
 	if err != nil {
 		return nil, err
 	}
-	if err := known.readEntries(c, waiting); err != nil {
+	if err := known.ReadEntries(c, waiting); err != nil {
 		return nil, err
 	}
 	var views []Pending
@@ -294,7 +294,7 @@ func PendingCountOf(ctx context.Context, read *store.Queries, projectID uuid.UUI
 	if err != nil {
 		return nil, err
 	}
-	places, err := read.EntryTablesOf(ctx, entriesNamed(waiting))
+	places, err := read.EntryTablesOf(ctx, EntriesNamed(waiting))
 	known := Facts{Places: map[uuid.UUID]store.EntryTable{}}
 	for _, place := range places {
 		known.Places[place.EntryID] = place

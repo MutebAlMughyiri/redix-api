@@ -62,3 +62,9 @@ func orEmpty(values map[string]any) map[string]any {
 	}
 	return values
 }
+
+// RecordList is records, [table, id] pairs, as the JSON list a query reads row by row. A list of strings always encodes.
+func RecordList(records [][2]string) string {
+	named, _ := encode.JSON(records)
+	return string(named)
+}

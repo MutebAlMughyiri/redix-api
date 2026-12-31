@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"errors"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/histories"
 	"net/http"
 	"net/url"
 	"slices"
@@ -18,7 +19,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
@@ -84,7 +84,7 @@ func (h history) personFilter(p page) filter {
 
 // kindFilter is a history's kind filter as the approved design draws it (redix-api #183): every kind, then each of kinds, the one query holds
 // chosen.
-func (h history) kindFilter(p page, kinds []entries.HistoryArea) filter {
+func (h history) kindFilter(p page, kinds []histories.HistoryArea) filter {
 	areas := filter{id: h.name + ".kindChoice", label: translations.HistoryKind, choices: []filterChoice{{id: h.name + ".all", name: "area", word: p.words.Of(translations.HistoryAll),
 		chosen: h.query.Get("area") == ""}}}
 	for _, area := range kinds {
@@ -120,14 +120,14 @@ func (s site) historyMore(name string, of func(context.Context, page, url.Values
 	})
 }
 
-// approvalHistoryOf is the page of the approval history query asks, through the rule the app's route answers (entries.ApprovalHistoryOf): each
+// approvalHistoryOf is the page of the approval history query asks, through the rule the app's route answers (histories.ApprovalHistoryOf): each
 // decision as the app's line says it - the entry's item, supplier and amount, and a rejection's reason. The error is the database's.
 func (s site) approvalHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
 	shown, err := s.historyOf(ctx, p, "approvalHistory", "/approval-history", query)
 	if err != nil {
 		return history{}, err
 	}
-	lines, err := entries.ApprovalHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
+	lines, err := histories.ApprovalHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
 	if err != nil {
 		return history{}, err
 	}
@@ -142,7 +142,7 @@ func (s site) approvalHistoryOf(ctx context.Context, p page, query url.Values) (
 	return shown, nil
 }
 
-// accountHistoryOf is the page of the account history query asks, through the rule the app's route answers (entries.AccountHistoryOf): each line
+// accountHistoryOf is the page of the account history query asks, through the rule the app's route answers (histories.AccountHistoryOf): each line
 // as the app's says it, an approved entry's saying who approved it. An account no longer in the project lists nothing. The error is the
 // database's.
 func (s site) accountHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
@@ -150,7 +150,7 @@ func (s site) accountHistoryOf(ctx context.Context, p page, query url.Values) (h
 	if err != nil {
 		return history{}, err
 	}
-	lines, err := entries.AccountHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
+	lines, err := histories.AccountHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
 	if _, isRefusal := errors.AsType[changes.Refusal](err); !isRefusal && err != nil {
 		return history{}, err
 	}
@@ -163,21 +163,21 @@ func (s site) accountHistoryOf(ctx context.Context, p page, query url.Values) (h
 }
 
 // accountLineValues are what fills an account history line's word, as the app's AccountHistoryKind fills it.
-func accountLineValues(p page, line entries.AccountLine) []string {
+func accountLineValues(p page, line histories.AccountLine) []string {
 	money := statement.Money(line.Amount)
 	switch line.Kind {
-	case entries.AccountChanged:
+	case histories.AccountChanged:
 		return []string{line.Account, p.words.Of(translations.HistoryNameWas, line.NameWas)}
-	case entries.AccountCustodianChanged:
+	case histories.AccountCustodianChanged:
 		if line.Custodian == "" {
 			return []string{line.Account, p.words.Of(translations.AccountsNoCustodian)}
 		}
 		return []string{line.Account, line.Custodian}
-	case entries.AccountTransfer:
+	case histories.AccountTransfer:
 		return []string{money, line.Account, line.OtherAccount}
-	case entries.AccountEntryIn, entries.AccountEntryOut:
+	case histories.AccountEntryIn, histories.AccountEntryOut:
 		return []string{p.words.Of(entryKinds[line.EntryKind]), money, line.Account}
-	case entries.AccountCheck:
+	case histories.AccountCheck:
 		return []string{money}
 	}
 	return []string{line.Account}
@@ -186,19 +186,19 @@ func accountLineValues(p page, line entries.AccountLine) []string {
 // projectAreas and loginAreas are the kinds of line the project history and My history narrow to, in the app's order (HistoryArea.inAProject,
 // HistoryArea.ofALogin).
 var (
-	projectAreas = []entries.HistoryArea{entries.AreaEntries, entries.AreaAccounts, entries.AreaSuppliers, entries.AreaStructure, entries.AreaProject,
-		entries.AreaPeople}
-	loginAreas = []entries.HistoryArea{entries.AreaSignIn, entries.AreaBiometrics, entries.AreaDetails}
+	projectAreas = []histories.HistoryArea{histories.AreaEntries, histories.AreaAccounts, histories.AreaSuppliers, histories.AreaStructure, histories.AreaProject,
+		histories.AreaPeople}
+	loginAreas = []histories.HistoryArea{histories.AreaSignIn, histories.AreaBiometrics, histories.AreaDetails}
 )
 
-// projectHistoryOf is the page of «سجل المشروع» query asks, through the rule the app's route answers (entries.ProjectHistoryOf): each line as
+// projectHistoryOf is the page of «سجل المشروع» query asks, through the rule the app's route answers (histories.ProjectHistoryOf): each line as
 // the app's says it, only for whoever may see its record (UC-069). The error is the database's.
 func (s site) projectHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
 	shown, err := s.historyOf(ctx, p, "projectHistory", "/project-history", query)
 	if err != nil {
 		return history{}, err
 	}
-	lines, err := entries.ProjectHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
+	lines, err := histories.ProjectHistoryOf(ctx, s.Database.Queries(), p.project.ID, p.caller, query)
 	if err != nil {
 		return history{}, err
 	}
@@ -211,13 +211,13 @@ func (s site) projectHistoryOf(ctx context.Context, p page, query url.Values) (h
 
 // projectLineText is what a line of «سجل المشروع» says, as the app's ProjectHistoryLine.textIn: what was done to what, a permission by its own
 // word; what it was about, a retrieval's archive time in the project's; the name it had, what it went from and to, and its amount.
-func projectLineText(p page, line entries.ProjectLine, location *time.Location) string {
+func projectLineText(p page, line histories.ProjectLine, location *time.Location) string {
 	name := line.Name
-	if line.Thing == entries.ThingPermission {
+	if line.Thing == histories.ThingPermission {
 		name = p.words.Of(access.Permission(line.Name).Word())
 	}
 	about, nameWas, fromTo, amount := line.About, "", "", ""
-	if at, err := time.Parse(time.RFC3339Nano, about); err == nil && line.Action == entries.ActionRetrieved {
+	if at, err := time.Parse(time.RFC3339Nano, about); err == nil && line.Action == histories.ActionRetrieved {
 		about = momentText(moment.Moment{Time: at}, location)
 	}
 	if line.NameWas != "" {
@@ -234,12 +234,12 @@ func projectLineText(p page, line entries.ProjectLine, location *time.Location) 
 	return parts(done, about, nameWas, fromTo, amount)
 }
 
-// myHistoryOf is the page of «سجلي» query asks, through the rule the app's route answers (entries.MyHistoryOf): every line of the caller's own
+// myHistoryOf is the page of «سجلي» query asks, through the rule the app's route answers (histories.MyHistoryOf): every line of the caller's own
 // login, whoever wrote it, in the project's time when one is chosen, Riyadh's otherwise. The error is the database's.
 func (s site) myHistoryOf(ctx context.Context, p page, query url.Values) (history, error) {
 	read := s.Database.Queries()
 	shown := history{name: "myHistory", query: query, next: "/my-history", numberOfRows: p.caller.Paging.Size, location: p.location()}
-	lines, linesErr := entries.MyHistoryOf(ctx, read, p.caller, query)
+	lines, linesErr := histories.MyHistoryOf(ctx, read, p.caller, query)
 	for _, line := range lines {
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: line.Kind.Name(), what: parts(p.words.Of("history.login."+line.Kind.Name()), line.About),
 			who: shown.when(p, line.By, false, line.At)})

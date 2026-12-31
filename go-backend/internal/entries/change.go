@@ -10,6 +10,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
@@ -53,17 +54,17 @@ func Change(c changes.Change, caller access.Caller, entryID uuid.UUID, typed Req
 	return kept(c, typed, existing)
 }
 
-// LastChangeOf is the last change of the entry entryID of c's project: the newest History line about it or one of its parts, as things names
+// LastChangeOf is the last change of the entry entryID of c's project: the newest History line about it or one of its parts, as history.Owners names
 // them, which every entry has from the line that recorded it. A person changing the entry sends it back (Request.LastChange), so Change knows
 // whether the entry changed since they read it (the owner, 28 Dec 2026).
 func LastChangeOf(c changes.Change, entryID uuid.UUID) (int64, error) {
 	pairs := [][2]string{{"Entries", entryID.String()}}
-	for table, kind := range things {
-		if slices.Contains(kind.owners, "Entries") {
+	for table, owners := range history.Owners {
+		if slices.Contains(owners, "Entries") {
 			pairs = append(pairs, [2]string{table, entryID.String()})
 		}
 	}
-	return c.Q.LastChangeOf(c.Ctx, store.LastChangeOfParams{Records: recordList(pairs), ProjectID: c.ProjectID})
+	return c.Q.LastChangeOf(c.Ctx, store.LastChangeOfParams{Records: history.RecordList(pairs), ProjectID: c.ProjectID})
 }
 
 // heldAlready is existing as kept when it holds what typed asks of it, its table and rows among them (rowsHeld) and the file typed names

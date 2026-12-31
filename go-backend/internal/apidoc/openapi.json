@@ -770,51 +770,6 @@
         ],
         "type": "object"
       },
-      "entries.ApprovalLine": {
-        "properties": {
-          "amount": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          },
-          "at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "by": {
-            "type": "string"
-          },
-          "id": {
-            "type": "integer"
-          },
-          "kind": {
-            "enum": [
-              "approved",
-              "rejected"
-            ],
-            "type": "string"
-          },
-          "party": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "table": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "amount",
-          "at",
-          "by",
-          "id",
-          "kind",
-          "party",
-          "reason",
-          "table"
-        ],
-        "type": "object"
-      },
       "entries.ColumnUse": {
         "properties": {
           "counting": {
@@ -888,59 +843,6 @@
           "id",
           "kind",
           "name"
-        ],
-        "type": "object"
-      },
-      "entries.LoginLine": {
-        "properties": {
-          "about": {
-            "type": "string"
-          },
-          "area": {
-            "enum": [
-              "entries",
-              "accounts",
-              "suppliers",
-              "structure",
-              "project",
-              "people",
-              "signIn",
-              "biometrics",
-              "details"
-            ],
-            "type": "string"
-          },
-          "at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "by": {
-            "type": "string"
-          },
-          "id": {
-            "type": "integer"
-          },
-          "kind": {
-            "enum": [
-              "signIn",
-              "fingerprint",
-              "google",
-              "signOut",
-              "biometricsOn",
-              "biometricsOff",
-              "created",
-              "changed"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "about",
-          "area",
-          "at",
-          "by",
-          "id",
-          "kind"
         ],
         "type": "object"
       },
@@ -1131,123 +1033,6 @@
           "number",
           "supplierName",
           "tableName"
-        ],
-        "type": "object"
-      },
-      "entries.ProjectLine": {
-        "properties": {
-          "about": {
-            "type": "string"
-          },
-          "action": {
-            "enum": [
-              "created",
-              "changed",
-              "deleted",
-              "disabled",
-              "enabled",
-              "drafted",
-              "sent",
-              "approved",
-              "rejected",
-              "restored",
-              "registered",
-              "closed",
-              "attached",
-              "given",
-              "taken",
-              "issued",
-              "archived",
-              "retrieved"
-            ],
-            "type": "string"
-          },
-          "amount": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          },
-          "area": {
-            "enum": [
-              "entries",
-              "accounts",
-              "suppliers",
-              "structure",
-              "project",
-              "people",
-              "signIn",
-              "biometrics",
-              "details"
-            ],
-            "type": "string"
-          },
-          "at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "by": {
-            "type": "string"
-          },
-          "from": {
-            "type": "string"
-          },
-          "id": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "nameWas": {
-            "type": "string"
-          },
-          "thing": {
-            "enum": [
-              "entry",
-              "file",
-              "account",
-              "custody",
-              "transfer",
-              "reconciliation",
-              "paymentMethod",
-              "supplier",
-              "contract",
-              "contractDocument",
-              "category",
-              "item",
-              "table",
-              "column",
-              "columnChoice",
-              "project",
-              "projectLocation",
-              "unit",
-              "timeZone",
-              "document",
-              "periodicReport",
-              "permission",
-              "person",
-              "roleName",
-              "permissionRequest",
-              "tableSight",
-              "joinRequest"
-            ],
-            "type": "string"
-          },
-          "to": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "about",
-          "action",
-          "amount",
-          "area",
-          "at",
-          "by",
-          "from",
-          "id",
-          "name",
-          "nameWas",
-          "thing",
-          "to"
         ],
         "type": "object"
       },
@@ -1721,6 +1506,221 @@
           "number",
           "rejectionReason",
           "status"
+        ],
+        "type": "object"
+      },
+      "histories.ApprovalLine": {
+        "properties": {
+          "amount": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "approved",
+              "rejected"
+            ],
+            "type": "string"
+          },
+          "party": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "at",
+          "by",
+          "id",
+          "kind",
+          "party",
+          "reason",
+          "table"
+        ],
+        "type": "object"
+      },
+      "histories.LoginLine": {
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "area": {
+            "enum": [
+              "entries",
+              "accounts",
+              "suppliers",
+              "structure",
+              "project",
+              "people",
+              "signIn",
+              "biometrics",
+              "details"
+            ],
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "signIn",
+              "fingerprint",
+              "google",
+              "signOut",
+              "biometricsOn",
+              "biometricsOff",
+              "created",
+              "changed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "about",
+          "area",
+          "at",
+          "by",
+          "id",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "histories.ProjectLine": {
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "created",
+              "changed",
+              "deleted",
+              "disabled",
+              "enabled",
+              "drafted",
+              "sent",
+              "approved",
+              "rejected",
+              "restored",
+              "registered",
+              "closed",
+              "attached",
+              "given",
+              "taken",
+              "issued",
+              "archived",
+              "retrieved"
+            ],
+            "type": "string"
+          },
+          "amount": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "area": {
+            "enum": [
+              "entries",
+              "accounts",
+              "suppliers",
+              "structure",
+              "project",
+              "people",
+              "signIn",
+              "biometrics",
+              "details"
+            ],
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameWas": {
+            "type": "string"
+          },
+          "thing": {
+            "enum": [
+              "entry",
+              "file",
+              "account",
+              "custody",
+              "transfer",
+              "reconciliation",
+              "paymentMethod",
+              "supplier",
+              "contract",
+              "contractDocument",
+              "category",
+              "item",
+              "table",
+              "column",
+              "columnChoice",
+              "project",
+              "projectLocation",
+              "unit",
+              "timeZone",
+              "document",
+              "periodicReport",
+              "permission",
+              "person",
+              "roleName",
+              "permissionRequest",
+              "tableSight",
+              "joinRequest"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "about",
+          "action",
+          "amount",
+          "area",
+          "at",
+          "by",
+          "from",
+          "id",
+          "name",
+          "nameWas",
+          "thing",
+          "to"
         ],
         "type": "object"
       },
@@ -4843,7 +4843,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/entries.LoginLine"
+                    "$ref": "#/components/schemas/histories.LoginLine"
                   },
                   "type": "array"
                 }
@@ -4864,7 +4864,7 @@
         },
         "summary": "Reads a page of the caller's own history: every action under their sign-in, newest first.",
         "tags": [
-          "entries"
+          "histories"
         ]
       }
     },
@@ -5597,7 +5597,7 @@
         },
         "summary": "Reads a page of the project's account history: accounts changed, transfers, entries approved, and checks.",
         "tags": [
-          "entries"
+          "histories"
         ]
       }
     },
@@ -5983,7 +5983,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/entries.ApprovalLine"
+                    "$ref": "#/components/schemas/histories.ApprovalLine"
                   },
                   "type": "array"
                 }
@@ -6004,7 +6004,7 @@
         },
         "summary": "Reads a page of the project's approval history: every entry approved or rejected, by whom and when, a rejection with its reason.",
         "tags": [
-          "entries"
+          "histories"
         ]
       }
     },
@@ -9721,7 +9721,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/entries.ProjectLine"
+                    "$ref": "#/components/schemas/histories.ProjectLine"
                   },
                   "type": "array"
                 }
@@ -9742,7 +9742,7 @@
         },
         "summary": "Reads a page of the project's history: every action, newest first, each only for someone who may see its record.",
         "tags": [
-          "entries"
+          "histories"
         ]
       }
     },

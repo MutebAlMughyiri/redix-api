@@ -17,24 +17,24 @@ import (
 type Facts struct {
 	// places is the table each entry is in, and whether outside its contract; tables and items are the project's, by their id.
 	Places         map[uuid.UUID]store.EntryTable
-	tables         map[uuid.UUID]structure.Table
-	items          map[uuid.UUID]structure.Item
+	Tables         map[uuid.UUID]structure.Table
+	Items          map[uuid.UUID]structure.Item
 	Files          map[uuid.UUID][]store.EntryFilesOfRow
 	Accounts       map[uuid.UUID]string
 	PaymentMethods map[uuid.UUID]string
 	suppliers      map[uuid.UUID]store.Supplier
-	authors        map[uuid.UUID]string
+	Authors        map[uuid.UUID]string
 	balances       map[uuid.UUID]fixed.Number
 	waitingOut     map[uuid.UUID]fixed.Number
 	// accountOf, methodOf and supplierIDs are each entry's account, payment method and supplier; an entry without one is not there (R8).
-	accountOf   map[uuid.UUID]uuid.UUID
+	AccountOf   map[uuid.UUID]uuid.UUID
 	methodOf    map[uuid.UUID]uuid.UUID
 	supplierIDs map[uuid.UUID]uuid.UUID
 }
 
 // given is entry as the request that would record it as it stands: every fact and value it keeps. The error is of values that are not JSON.
 func (f Facts) Given(entry store.Entry) (Request, error) {
-	given := Request{ID: entry.ID, ItemID: f.ItemOf(entry).ID, TableID: f.TableOf(entry).ID, Date: entry.EntryDate, Amount: max(entry.Amount, -entry.Amount), Movement: structure.MovementType(entry.Movement), AccountID: f.accountOf[entry.ID],
+	given := Request{ID: entry.ID, ItemID: f.ItemOf(entry).ID, TableID: f.TableOf(entry).ID, Date: entry.EntryDate, Amount: max(entry.Amount, -entry.Amount), Movement: structure.MovementType(entry.Movement), AccountID: f.AccountOf[entry.ID],
 		PaymentMethodID: f.methodOf[entry.ID], Description: entry.Description, AttachmentID: f.firstFile(entry).AttachmentID,
 		SupplierID: f.supplierIDs[entry.ID], IsOutsideContract: f.Places[entry.ID].IsOutsideContract}
 	return given, given.ColumnValues.UnmarshalJSON([]byte(entry.ColumnValues))
@@ -42,20 +42,20 @@ func (f Facts) Given(entry store.Entry) (Request, error) {
 
 // tableOf is the table entry is in, and itemOf that table's item.
 func (f Facts) TableOf(entry store.Entry) structure.Table {
-	return f.tables[f.Places[entry.ID].TableID]
+	return f.Tables[f.Places[entry.ID].TableID]
 }
 
-func (f Facts) ItemOf(entry store.Entry) structure.Item { return f.items[f.TableOf(entry).ItemID] }
+func (f Facts) ItemOf(entry store.Entry) structure.Item { return f.Items[f.TableOf(entry).ItemID] }
 
 // tableNameOf is entry as every list names it, by the table it is in (redix-api #193 R38).
-func (f Facts) tableNameOf(entry store.Entry) string {
+func (f Facts) TableNameOf(entry store.Entry) string {
 	return f.tableName(f.Places[entry.ID].TableID)
 }
 
 // tableName is the table tableID as every list names it (redix-api #193 R38).
 func (f Facts) tableName(tableID uuid.UUID) string {
-	table := f.tables[tableID]
-	return structure.TableName(table.Title, f.items[table.ItemID].Name)
+	table := f.Tables[tableID]
+	return structure.TableName(table.Title, f.Items[table.ItemID].Name)
 }
 
 // supplierOf is the entry's supplier; an empty one when it has none, as a contract's payment (redix-api #197).
@@ -67,7 +67,7 @@ func (f Facts) SupplierOf(entry store.Entry) store.Supplier {
 // while it is a draft (the owner, 10 Nov 2026). Asked only of an entry that names its account: one waiting for approval always does, the account
 // being asked of every table (redix-api #196 R8).
 func (f Facts) accountWaitingOf(entry store.Entry) fixed.Number {
-	waiting := f.waitingOut[f.accountOf[entry.ID]]
+	waiting := f.waitingOut[f.AccountOf[entry.ID]]
 	if moved := entry.Kind.Signed(entry.Amount); entry.Status == ledger.Draft && moved < 0 {
 		return waiting - moved
 	}
@@ -78,10 +78,10 @@ func (f Facts) accountWaitingOf(entry store.Entry) fixed.Number {
 // nothing for any other (R5, R6, D4, D6).
 func (f Facts) accountShortByOf(entry store.Entry) fixed.Number {
 	takesOut := entry.Kind.Signed(entry.Amount) < 0
-	if _, moves := f.accountOf[entry.ID]; !moves || !takesOut || (entry.Status != ledger.Draft && entry.Status != ledger.PendingApproval) {
+	if _, moves := f.AccountOf[entry.ID]; !moves || !takesOut || (entry.Status != ledger.Draft && entry.Status != ledger.PendingApproval) {
 		return 0
 	}
-	short := f.accountWaitingOf(entry) - f.balances[f.accountOf[entry.ID]]
+	short := f.accountWaitingOf(entry) - f.balances[f.AccountOf[entry.ID]]
 	if short > 0 {
 		return short
 	}

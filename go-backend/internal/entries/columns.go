@@ -178,7 +178,7 @@ func keepAskedValues(c changes.Change, held []store.Entry) error {
 	if err != nil {
 		return err
 	}
-	places, err := c.Q.EntryTablesOf(c.Ctx, entriesNamed(held))
+	places, err := c.Q.EntryTablesOf(c.Ctx, EntriesNamed(held))
 	if err != nil {
 		return err
 	}

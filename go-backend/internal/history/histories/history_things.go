@@ -1,7 +1,7 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-package entries
+package histories
 
 import (
 	"cmp"
@@ -17,37 +17,33 @@ import (
 type thing struct {
 	name     HistoryThing
 	area     HistoryArea
-	owners   []string
 	saidAs   map[history.Action]HistoryAction
 	seen     func(sight, values) bool
 	describe func(*described, values, knowledge)
 }
 
-// always are owners every request has: a file kept never shows alone, but through what it is attached to (D4).
-var always = []string{""}
-
 // things lists every History table a project's lines are of; a table missing here shows nothing.
 var things = map[string]thing{
 	"Entries":             {name: ThingEntry, area: AreaEntries, saidAs: map[history.Action]HistoryAction{history.Create: ActionDrafted}, seen: sight.entry, describe: entry},
-	"EntryTables":         {name: ThingEntry, area: AreaEntries, owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"EntryAccounts":       {name: ThingEntry, area: AreaEntries, owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"EntryPaymentMethods": {name: ThingEntry, area: AreaEntries, owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"EntrySuppliers":      {name: ThingEntry, area: AreaEntries, owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
-	"EntryAttachments":    {name: ThingFile, area: AreaEntries, owners: []string{"Entries"}, seen: sight.entry, describe: fileOfEntry},
-	"Attachments":         {name: ThingFile, area: AreaEntries, owners: always, seen: sight.everyone, describe: nameIn("FileName")},
+	"EntryTables":         {name: ThingEntry, area: AreaEntries, seen: sight.entry, describe: entryOfPart},
+	"EntryAccounts":       {name: ThingEntry, area: AreaEntries, seen: sight.entry, describe: entryOfPart},
+	"EntryPaymentMethods": {name: ThingEntry, area: AreaEntries, seen: sight.entry, describe: entryOfPart},
+	"EntrySuppliers":      {name: ThingEntry, area: AreaEntries, seen: sight.entry, describe: entryOfPart},
+	"EntryAttachments":    {name: ThingFile, area: AreaEntries, seen: sight.entry, describe: fileOfEntry},
+	"Attachments":         {name: ThingFile, area: AreaEntries, seen: sight.everyone, describe: nameIn("FileName")},
 	"Accounts":            {name: ThingAccount, area: AreaAccounts, seen: sight.everyone, describe: nameIn("Name")},
-	"AccountCustodians":   {name: ThingCustody, area: AreaAccounts, owners: []string{"Accounts"}, seen: sight.everyone, describe: custody},
+	"AccountCustodians":   {name: ThingCustody, area: AreaAccounts, seen: sight.everyone, describe: custody},
 	"Transfers":           {name: ThingTransfer, area: AreaAccounts, seen: sight.everyone, describe: transfer},
 	"Reconciliations":     {name: ThingReconciliation, area: AreaAccounts, seen: sight.everyone, describe: nothing},
 	"PaymentMethods":      {name: ThingPaymentMethod, area: AreaAccounts, seen: sight.everyone, describe: nameIn("Name")},
 	"Suppliers":           {name: ThingSupplier, area: AreaSuppliers, seen: sight.everyone, describe: nameIn("Name")},
 	"Contracts":           {name: ThingContract, area: AreaSuppliers, seen: sight.everyone, describe: contract},
-	"ContractAttachments": {name: ThingContractDocument, area: AreaSuppliers, owners: []string{"Contracts"}, seen: sight.everyone, describe: contractDocument},
+	"ContractAttachments": {name: ThingContractDocument, area: AreaSuppliers, seen: sight.everyone, describe: contractDocument},
 	"Categories":          {name: ThingCategory, area: AreaStructure, seen: sight.everyone, describe: nameIn("Name")},
-	"Items":               {name: ThingItem, area: AreaStructure, owners: []string{"Projects"}, seen: sight.everyone, describe: item},
-	"ItemTables":          {name: ThingTable, area: AreaStructure, owners: []string{"Items"}, seen: sight.table, describe: itemTable},
-	"ProjectColumns":      {name: ThingColumn, area: AreaStructure, owners: []string{"Projects"}, seen: sight.everyone, describe: nameIn("Name")},
-	"ColumnChoices": {name: ThingColumnChoice, area: AreaStructure, owners: []string{"ProjectColumns"}, seen: sight.everyone,
+	"Items":               {name: ThingItem, area: AreaStructure, seen: sight.everyone, describe: item},
+	"ItemTables":          {name: ThingTable, area: AreaStructure, seen: sight.table, describe: itemTable},
+	"ProjectColumns":      {name: ThingColumn, area: AreaStructure, seen: sight.everyone, describe: nameIn("Name")},
+	"ColumnChoices": {name: ThingColumnChoice, area: AreaStructure, seen: sight.everyone,
 		describe: partOf("ProjectColumns", "ColumnId")},
 	"Projects":         {name: ThingProject, area: AreaProject, seen: sight.everyone, describe: nameIn("Name")},
 	"Units":            {name: ThingUnit, area: AreaProject, seen: sight.everyone, describe: nameIn("Name")},
@@ -55,10 +51,10 @@ var things = map[string]thing{
 	"Documents":        {name: ThingDocument, area: AreaProject, seen: sight.everyone, describe: nameIn("Name")},
 	"PeriodicReports": {name: ThingPeriodicReport, area: AreaProject, saidAs: map[history.Action]HistoryAction{history.Create: ActionIssued}, seen: sight.reports,
 		describe: periodicReport},
-	"ProjectPermissions": {name: ThingPermission, area: AreaPeople, owners: []string{"Projects"}, seen: sight.seesUsers, describe: permission},
-	"InactiveMembers":    {name: ThingPerson, area: AreaPeople, owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: person},
-	"ProjectRoleNames":   {name: ThingRoleName, area: AreaPeople, owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: roleName},
-	"UntickedTables":     {name: ThingTableSight, area: AreaPeople, owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: tableSight},
+	"ProjectPermissions": {name: ThingPermission, area: AreaPeople, seen: sight.seesUsers, describe: permission},
+	"InactiveMembers":    {name: ThingPerson, area: AreaPeople, seen: sight.seesUsers, describe: person},
+	"ProjectRoleNames":   {name: ThingRoleName, area: AreaPeople, seen: sight.seesUsers, describe: roleName},
+	"UntickedTables":     {name: ThingTableSight, area: AreaPeople, seen: sight.seesUsers, describe: tableSight},
 	"PermissionRequests": {name: ThingPermissionRequest, area: AreaPeople, saidAs: map[history.Action]HistoryAction{history.Create: ActionSent}, seen: sight.seesUsers,
 		describe: person},
 	"JoinRequests": {name: ThingJoinRequest, area: AreaPeople, saidAs: map[history.Action]HistoryAction{history.Create: ActionSent}, seen: sight.seesUsers, describe: person},

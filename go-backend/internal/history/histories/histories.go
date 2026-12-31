@@ -1,7 +1,9 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-package entries
+// Package histories reads the History table back as the screens show it (UC-069): the project's history, the caller's own («سجلي»), the
+// accounts' and the approvals', each line only for someone who may see its record.
+package histories
 
 import (
 	"context"
@@ -10,6 +12,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
@@ -47,12 +50,6 @@ func projectLines(c changes.Change) historyLines {
 	return func(before, take int64) ([]store.History, error) {
 		return c.Q.HistoryBefore(c.Ctx, store.HistoryBeforeParams{ProjectID: c.ProjectID, Before: before, Take: take})
 	}
-}
-
-// recordList is records, [table, id] pairs, as the JSON list a query reads row by row. A list of strings always encodes.
-func recordList(records [][2]string) string {
-	named, _ := encode.JSON(records)
-	return string(named)
 }
 
 // page is a page of a history screen, size lines, the caller's number of rows (redix-api #212 R1, R7, #235 R9): its lines read newest first a batch at a
@@ -93,17 +90,17 @@ func page[T historyLine](size int, query url.Values, read historyLines, linesOf 
 
 // entriesIn is the project's entries ids name, but those removed, their own facts read into known: what a history screen reads for the entries
 // a batch of its lines is about, rather than every entry of the project (#87).
-func entriesIn(c changes.Change, known Facts, ids []uuid.UUID) ([]store.Entry, error) {
+func entriesIn(c changes.Change, known entries.Facts, ids []uuid.UUID) ([]store.Entry, error) {
 	about, err := c.Q.EntriesNamed(c.Ctx, store.EntriesNamedParams{Entries: db.IDList(ids), ProjectID: c.ProjectID, Removed: ledger.Removed})
 	if err != nil {
 		return nil, err
 	}
-	return about, known.readEntries(c, about)
+	return about, known.ReadEntries(c, about)
 }
 
 // eachAbout is each for a screen whose lines are about entries: before keep sees a batch, the entries its Entries lines are about, with their
 // own facts, are read into known and given to add (#87).
-func eachAbout[T historyLine](c changes.Change, known Facts, add func([]store.Entry) error, keep func(store.History) bool, lineOf func(store.History) T) func([]store.History) ([]T, error) {
+func eachAbout[T historyLine](c changes.Change, known entries.Facts, add func([]store.Entry) error, keep func(store.History) bool, lineOf func(store.History) T) func([]store.History) ([]T, error) {
 	lines := each(keep, lineOf)
 	return func(batch []store.History) ([]T, error) {
 		var ids []uuid.UUID
@@ -192,7 +189,7 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	}
 	entryOf := map[uuid.UUID]store.Entry{}
 	seenOf := func(about []store.Entry) error {
-		for _, entry := range known.seenAmong(caller, c.ProjectID, about) {
+		for _, entry := range known.SeenAmong(caller, c.ProjectID, about) {
 			entryOf[entry.ID] = entry
 		}
 		return nil
@@ -209,7 +206,7 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 		transfer, isTransfer := records.transfers[row.RecordID]
 		entry, isEntry := entryOf[row.RecordID]
 		return row.RecordID == accountID || (isTransfer && (transfer.FromAccountID == accountID || transfer.ToAccountID == accountID)) ||
-			(isEntry && known.accountOf[entry.ID] == accountID) || slices.Contains(records.checks[row.RecordID], accountID)
+			(isEntry && known.AccountOf[entry.ID] == accountID) || slices.Contains(records.checks[row.RecordID], accountID)
 	}
 	return page(caller.Paging.Size, query, projectLines(c), eachAbout(c, known, seenOf, keep, func(row store.History) AccountLine {
 		return records.lineOf(row, known, entryOf)
@@ -226,8 +223,8 @@ type accountRecords struct {
 }
 
 // accountRecordsOf is the project's names (namesOf) and its accountRecords, for c's project; the error is the database's.
-func accountRecordsOf(c changes.Change) (Facts, accountRecords, error) {
-	known, err := namesOf(c)
+func accountRecordsOf(c changes.Change) (entries.Facts, accountRecords, error) {
+	known, err := entries.NamesOf(c)
 	deleted, deletedErr := c.Q.DeletedAccountsOf(c.Ctx, c.ProjectID)
 	transfers, transfersErr := c.Q.TransfersOf(c.Ctx, c.ProjectID)
 	balances, balancesErr := c.Q.ReconciliationBalancesOf(c.Ctx, c.ProjectID)
@@ -251,8 +248,8 @@ func accountRecordsOf(c changes.Change) (Facts, accountRecords, error) {
 
 // lineOf is the account history's line of row, with what records and known say of its account, its custodian, its transfer, its count or the
 // entry it approved, among entryOf.
-func (records accountRecords) lineOf(row store.History, known Facts, entryOf map[uuid.UUID]store.Entry) AccountLine {
-	line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID]}
+func (records accountRecords) lineOf(row store.History, known entries.Facts, entryOf map[uuid.UUID]store.Entry) AccountLine {
+	line := AccountLine{ID: row.ID, At: row.At, By: known.Authors[row.UserID]}
 	switch row.TableName {
 	case "Accounts":
 		kinds := map[history.Action]AccountHistoryKind{history.Create: AccountCreated, history.Disable: AccountDisabled, history.Enable: AccountEnabled,
@@ -266,7 +263,7 @@ func (records accountRecords) lineOf(row store.History, known Facts, entryOf map
 			line.NameWas = valuesIn(row.Before).text("Name")
 		}
 	case "AccountCustodians":
-		line.Kind, line.Account, line.Custodian = AccountCustodianChanged, records.names[row.RecordID], known.authors[valuesIn(row.After).id("UserId")]
+		line.Kind, line.Account, line.Custodian = AccountCustodianChanged, records.names[row.RecordID], known.Authors[valuesIn(row.After).id("UserId")]
 	case "Transfers":
 		transfer := records.transfers[row.RecordID]
 		line.Kind, line.Account, line.OtherAccount, line.Amount = AccountTransfer, records.names[transfer.FromAccountID], records.names[transfer.ToAccountID], transfer.Amount
@@ -278,7 +275,7 @@ func (records accountRecords) lineOf(row store.History, known Facts, entryOf map
 		if entry.Kind.Signed(entry.Amount) < 0 {
 			line.Kind = AccountEntryOut
 		}
-		line.Account, line.Amount, line.EntryKind = records.names[known.accountOf[entry.ID]], max(entry.Amount, -entry.Amount), entry.Kind
+		line.Account, line.Amount, line.EntryKind = records.names[known.AccountOf[entry.ID]], max(entry.Amount, -entry.Amount), entry.Kind
 	}
 	return line
 }
@@ -308,7 +305,7 @@ func (l ApprovalLine) holds(text string) bool {
 func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) ([]ApprovalLine, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access, Language: caller.Language}
 	chosen, chosenErr := ledger.Kinds.Parse(query.Get("kind"))
-	known, err := namesOf(c)
+	known, err := entries.NamesOf(c)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +318,7 @@ func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.
 			}
 		}
 		var err error
-		decisions, err = c.Q.DecisionsOf(c.Ctx, store.DecisionsOfParams{Entries: entriesNamed(about), ProjectID: c.ProjectID})
+		decisions, err = c.Q.DecisionsOf(c.Ctx, store.DecisionsOfParams{Entries: entries.EntriesNamed(about), ProjectID: c.ProjectID})
 		return err
 	}
 	keep := func(row store.History) bool {
@@ -330,7 +327,7 @@ func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.
 	}
 	return page(caller.Paging.Size, query, projectLines(c), eachAbout(c, known, decidedOf, keep, func(row store.History) ApprovalLine {
 		entry := entryOf[row.RecordID]
-		line := ApprovalLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], Kind: ApprovalApproved, Table: known.tableNameOf(entry),
+		line := ApprovalLine{ID: row.ID, At: row.At, By: known.Authors[row.UserID], Kind: ApprovalApproved, Table: known.TableNameOf(entry),
 			Party: known.SupplierOf(entry).Name, Amount: entry.Amount}
 		if history.Action(row.Action) == history.Reject {
 			line.Kind, line.Reason = ApprovalRejected, reasonOf(decisions, entry.ID, row.At)

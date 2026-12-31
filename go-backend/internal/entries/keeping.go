@@ -179,7 +179,7 @@ func rowsHeld(c changes.Change, typed Request, entryID uuid.UUID, t table, oldes
 	for _, kept := range oldest {
 		file = kept.AttachmentID
 	}
-	return slices.Equal(places, []store.EntryTable{t.placeOf(typed, entryID)}) && held.accountOf[entryID] == typed.AccountID &&
+	return slices.Equal(places, []store.EntryTable{t.placeOf(typed, entryID)}) && held.AccountOf[entryID] == typed.AccountID &&
 		held.methodOf[entryID] == typed.PaymentMethodID && held.supplierIDs[entryID] == typed.SupplierID && file == typed.AttachmentID, nil
 }
 
@@ -203,7 +203,7 @@ func removeRows(c changes.Change, entryID uuid.UUID, files []store.EntryFilesOfR
 	if err := known.readLinks(c, db.IDList([]uuid.UUID{entryID})); err != nil {
 		return err
 	}
-	for _, link := range linksOf(c, entryID, known.accountOf[entryID], known.methodOf[entryID], known.supplierIDs[entryID]) {
+	for _, link := range linksOf(c, entryID, known.AccountOf[entryID], known.methodOf[entryID], known.supplierIDs[entryID]) {
 		if link.id == uuid.Nil {
 			continue
 		}

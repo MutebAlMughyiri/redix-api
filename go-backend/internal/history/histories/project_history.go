@@ -1,11 +1,12 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-package entries
+package histories
 
 import (
 	"context"
 	"errors"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"net/url"
 	"slices"
 	"strings"
@@ -42,9 +43,9 @@ func shown(rows []store.History, wrote requests) []store.History {
 	}
 	var kept []store.History
 	for _, row := range rows {
-		kind, isThing := things[row.TableName]
+		_, isThing := things[row.TableName]
 		madeRoom := wrote[requestOf(row)][row.TableName+added] && isMoved(row)
-		if isThing && !madeRoom && !slices.ContainsFunc(kind.owners, func(owner string) bool { return wrote[requestOf(row)][owner] }) {
+		if isThing && !madeRoom && !slices.ContainsFunc(history.Owners[row.TableName], func(owner string) bool { return wrote[requestOf(row)][owner] }) {
 			kept = append(kept, row)
 		}
 	}
@@ -97,7 +98,7 @@ func (l ProjectLine) holds(text string) bool {
 func ProjectHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, query url.Values) ([]ProjectLine, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Language: caller.Language}
 	area, areaErr := areas.Parse(query.Get("area"))
-	known, err := namesOf(c)
+	known, err := entries.NamesOf(c)
 	if err != nil {
 		return nil, err
 	}
@@ -206,22 +207,12 @@ type LoginLine struct {
 
 func (l LoginLine) holds(text string) bool { return spelling.Holds(text, 0, l.By, l.About) }
 
-// peopleNames is everyone's name by their id: an entry's author, and who did each line of «سجلي».
-func peopleNames(ctx context.Context, q *store.Queries) (map[uuid.UUID]string, error) {
-	people, err := q.UserNames(ctx)
-	names := make(map[uuid.UUID]string, len(people))
-	for _, person := range people {
-		names[person.ID] = person.DisplayName
-	}
-	return names, err
-}
-
 // MyHistoryOf is a page of caller's «سجلي», as myHistory answers it, paged and narrowed by query's area, before and text, caller's number of rows of lines: the
 // rule both doors call, the app's route and the web's (redix-api #172, #212). The error is the database's.
 func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, query url.Values) ([]LoginLine, error) {
 	area, areaErr := areas.Parse(query.Get("area"))
 	rows, err := q.HistoryOfLogin(ctx, caller.UserID)
-	names, namesErr := peopleNames(ctx, q)
+	names, namesErr := entries.PeopleNames(ctx, q)
 	if err := errors.Join(err, namesErr); err != nil {
 		return nil, err
 	}

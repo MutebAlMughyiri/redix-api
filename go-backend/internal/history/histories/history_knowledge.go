@@ -1,18 +1,20 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-package entries
+package histories
 
 import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"maps"
 	"strconv"
 	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/stored"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
@@ -126,8 +128,8 @@ var namedTables = []string{"Entries", "Suppliers", "Attachments", "Accounts", "I
 // knownAbout is what History knows of rows' records and of the records their values name, two steps on (a contract's document names its contract, a
 // contract its supplier): every line of each, read through the index on table and record, where every line of the project was read (#87). A
 // record's knowledge comes from its own lines alone, so reading a few records more changes no line.
-func knownAbout(c changes.Change, rows []store.History, names Facts) (knowledge, error) {
-	known := knowledge{records: map[record]values{}, people: names.authors, tables: names.tables, items: names.items}
+func knownAbout(c changes.Change, rows []store.History, names entries.Facts) (knowledge, error) {
+	known := knowledge{records: map[record]values{}, people: names.Authors, tables: names.Tables, items: names.Items}
 	asked := map[record]bool{}
 	var fresh []record
 	ask := func(one record) {
@@ -154,7 +156,7 @@ func knownAbout(c changes.Change, rows []store.History, names Facts) (knowledge,
 		for _, one := range fresh {
 			pairs = append(pairs, [2]string{one.table, one.id.String()})
 		}
-		lines, err := c.Q.HistoryOfRecords(c.Ctx, store.HistoryOfRecordsParams{Records: recordList(pairs), ProjectID: c.ProjectID})
+		lines, err := c.Q.HistoryOfRecords(c.Ctx, store.HistoryOfRecordsParams{Records: history.RecordList(pairs), ProjectID: c.ProjectID})
 		if err != nil {
 			return knowledge{}, err
 		}

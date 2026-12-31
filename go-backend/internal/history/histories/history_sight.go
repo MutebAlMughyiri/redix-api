@@ -1,13 +1,14 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-package entries
+package histories
 
 import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/google/uuid"
 )
 
@@ -23,7 +24,7 @@ type sight struct {
 
 // sightOf is what caller sees of the entries rows are about, and the decisions on them, read for those entries alone (#87): each row's record,
 // and for an entry's part the entry its own values, owns, name.
-func sightOf(c changes.Change, caller access.Caller, known Facts, rows []store.History, owns []values) (sight, []store.EntryDecision, error) {
+func sightOf(c changes.Change, caller access.Caller, known entries.Facts, rows []store.History, owns []values) (sight, []store.EntryDecision, error) {
 	ids := make([]uuid.UUID, 0, 2*len(rows))
 	for i, row := range rows {
 		ids = append(ids, row.RecordID, owns[i].id("Id"))
@@ -40,7 +41,7 @@ func sightOf(c changes.Change, caller access.Caller, known Facts, rows []store.H
 	for _, entry := range about {
 		sees.entries[entry.ID] = false
 	}
-	for _, entry := range known.seenAmong(caller, c.ProjectID, about) {
+	for _, entry := range known.SeenAmong(caller, c.ProjectID, about) {
 		sees.entries[entry.ID] = true
 	}
 	return sees, decisions, nil

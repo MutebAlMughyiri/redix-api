@@ -16,7 +16,7 @@ import templruntime "github.com/a-h/templ/runtime"
 import (
 	"strconv"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/histories"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
@@ -278,7 +278,7 @@ func historyRows(shown history) templ.Component {
 }
 
 // historyKind is a history's choice of the kind of line it keeps, every kind when none is chosen, as the app's history screens offer it.
-func historyKind(p page, shown history, kinds []entries.HistoryArea) templ.Component {
+func historyKind(p page, shown history, kinds []histories.HistoryArea) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
