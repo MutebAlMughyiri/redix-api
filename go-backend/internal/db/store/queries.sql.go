@@ -960,6 +960,58 @@ func (q *Queries) ApprovedEntriesByTable(ctx context.Context, arg ApprovedEntrie
 	return items, nil
 }
 
+const approvedEntriesInTables = `-- name: ApprovedEntriesInTables :many
+SELECT entries.id, entries.project_id, entries.kind, entries.status, entries.entry_date, entries.amount, entries.description, entries.created_by_user_id, entries.created_at, entries.approved_at, entries.column_values, entries.number, entries.movement FROM json_each(?1) AS named JOIN entry_tables ON entry_tables.table_id = named.value
+    JOIN entries ON entries.id = entry_tables.entry_id
+WHERE entries.project_id = ?2 AND entries.status = ?3
+ORDER BY entries.entry_date, entries.number
+`
+
+type ApprovedEntriesInTablesParams struct {
+	Tables    any
+	ProjectID uuid.UUID
+	Approved  ledger.Status
+}
+
+// A project's approved entries in the tables named, a JSON list of ids, oldest first by their date then their number: what one item's report
+// or one contract's shows, read through each table's own entries rather than every entry of the project (redix-api #240 S1, S2).
+func (q *Queries) ApprovedEntriesInTables(ctx context.Context, arg ApprovedEntriesInTablesParams) ([]Entry, error) {
+	rows, err := q.query(ctx, q.approvedEntriesInTablesStmt, approvedEntriesInTables, arg.Tables, arg.ProjectID, arg.Approved)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Entry
+	for rows.Next() {
+		var i Entry
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Kind,
+			&i.Status,
+			&i.EntryDate,
+			&i.Amount,
+			&i.Description,
+			&i.CreatedByUserID,
+			&i.CreatedAt,
+			&i.ApprovedAt,
+			&i.ColumnValues,
+			&i.Number,
+			&i.Movement,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const approvedEntriesOf = `-- name: ApprovedEntriesOf :many
 SELECT id, project_id, kind, status, entry_date, amount, description, created_by_user_id, created_at, approved_at, column_values, number, movement FROM entries WHERE project_id = ?1 AND status = ?2 ORDER BY entry_date, number
 `
@@ -1098,6 +1150,48 @@ func (q *Queries) ApprovedTotalsByKind(ctx context.Context, arg ApprovedTotalsBy
 	for rows.Next() {
 		var i ApprovedTotalsByKindRow
 		if err := rows.Scan(&i.Kind, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const approvedTotalsOfTables = `-- name: ApprovedTotalsOfTables :many
+SELECT entry_tables.table_id, CAST(SUM(entries.amount) AS INTEGER) AS total
+FROM json_each(?1) AS named JOIN entry_tables ON entry_tables.table_id = named.value JOIN entries ON entries.id = entry_tables.entry_id
+WHERE entries.status = ?2
+GROUP BY entry_tables.table_id
+`
+
+type ApprovedTotalsOfTablesParams struct {
+	Tables   any
+	Approved ledger.Status
+}
+
+type ApprovedTotalsOfTablesRow struct {
+	TableID uuid.UUID
+	Total   int64
+}
+
+// What is approved in each of the tables named, a JSON list of ids: the capital each table of the capital item holds, summed in the database
+// rather than from every entry of the project (redix-api #240 S2).
+func (q *Queries) ApprovedTotalsOfTables(ctx context.Context, arg ApprovedTotalsOfTablesParams) ([]ApprovedTotalsOfTablesRow, error) {
+	rows, err := q.query(ctx, q.approvedTotalsOfTablesStmt, approvedTotalsOfTables, arg.Tables, arg.Approved)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ApprovedTotalsOfTablesRow
+	for rows.Next() {
+		var i ApprovedTotalsOfTablesRow
+		if err := rows.Scan(&i.TableID, &i.Total); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

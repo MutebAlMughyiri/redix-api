@@ -4,13 +4,13 @@
 package reports
 
 import (
-	"slices"
-
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
@@ -51,20 +51,22 @@ func (p partners) shareOf(capitalTableID uuid.UUID, taken fixed.Number) PartnerS
 		Remaining: due - taken, IsOverdrawn: due-taken < 0}
 }
 
-// partnersOf is lines' partners from every approved entry, and the project's figures.
-func partnersOf(lines []structure.Line, approved []store.Entry, known entries.Facts, figures accounts.Figures) partners {
+// partnersOf is lines' partners: what is approved in each table of «رأس المال», summed in the database rather than from every entry of the project
+// (redix-api #240 S2), and the project's figures.
+func partnersOf(c changes.Change, lines []structure.Line, figures accounts.Figures) (partners, error) {
 	var items []structure.Item
 	for _, line := range lines {
 		items = append(items, line.Items...)
 	}
-	capitalTables := structure.BuiltInItem(items, structure.Capital).Tables
-	shares := partners{capitalOf: map[uuid.UUID]fixed.Number{}, netProfit: figures.NetProfit()}
-	for _, entry := range approved {
-		table := known.TableOf(entry).ID
-		if slices.ContainsFunc(capitalTables, func(capital structure.Table) bool { return capital.ID == table }) {
-			shares.capitalOf[table] += entry.Amount
-			shares.capital += entry.Amount
-		}
+	var capitalTables []uuid.UUID
+	for _, table := range structure.BuiltInItem(items, structure.Capital).Tables {
+		capitalTables = append(capitalTables, table.ID)
 	}
-	return shares
+	totals, err := c.Q.ApprovedTotalsOfTables(c.Ctx, store.ApprovedTotalsOfTablesParams{Tables: db.IDList(capitalTables), Approved: ledger.Approved})
+	shares := partners{capitalOf: map[uuid.UUID]fixed.Number{}, netProfit: figures.NetProfit()}
+	for _, row := range totals {
+		shares.capitalOf[row.TableID] = fixed.Number(row.Total)
+		shares.capital += fixed.Number(row.Total)
+	}
+	return shares, err
 }

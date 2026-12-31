@@ -32,3 +32,11 @@ SELECT snapshot FROM periodic_reports WHERE project_id = ? AND number = ?;
 
 -- name: AddPeriodicReport :exec
 INSERT INTO periodic_reports (id, project_id, number, issued_at, issued_by_user_id, expenses_total, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- name: ApprovedTotalsOfTables :many
+-- What is approved in each of the tables named, a JSON list of ids: the capital each table of the capital item holds, summed in the database
+-- rather than from every entry of the project (redix-api #240 S2).
+SELECT entry_tables.table_id, CAST(SUM(entries.amount) AS INTEGER) AS total
+FROM json_each(sqlc.arg(tables)) AS named JOIN entry_tables ON entry_tables.table_id = named.value JOIN entries ON entries.id = entry_tables.entry_id
+WHERE entries.status = sqlc.arg(approved)
+GROUP BY entry_tables.table_id;

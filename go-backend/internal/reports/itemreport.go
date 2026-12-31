@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
@@ -106,21 +107,35 @@ type ItemReports struct {
 	partners            partners
 }
 
-// ItemReportsOf reads what the item reports of c's project share, the tables c.Access sees alone counting (#106 R6), their choices named in
-// words' Arabic, as a report prints (redix-api #226 D0). The error is the database's.
+// ItemReportsOf reads what the item reports of c's project share, over every approved entry: what a periodic report issues for every item.
 func ItemReportsOf(c changes.Change, words translations.Book) (ItemReports, error) {
+	return itemReportsReading(c, words, func([]structure.Line) ([]store.Entry, error) {
+		return c.Q.ApprovedEntriesOf(c.Ctx, store.ApprovedEntriesOfParams{ProjectID: c.ProjectID, Approved: ledger.Approved})
+	})
+}
+
+// itemReportsReading reads what the item reports of c's project share over the approved entries approvedIn reads from the project's lines, the
+// tables c.Access sees alone counting (#106 R6), their choices named in words' Arabic, as a report prints (redix-api #226 D0). The error is the
+// database's.
+func itemReportsReading(c changes.Change, words translations.Book, approvedIn func([]structure.Line) ([]store.Entry, error)) (ItemReports, error) {
 	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
-	approved, err := q.ApprovedEntriesOf(ctx, store.ApprovedEntriesOfParams{ProjectID: projectID, Approved: ledger.Approved})
+	lines, err := structure.Lines(ctx, q, projectID, c.Language)
+	if err != nil {
+		return ItemReports{}, err
+	}
+	approved, err := approvedIn(lines)
 	if err != nil {
 		return ItemReports{}, err
 	}
 	known, err := entries.FactsOf(c, approved)
-	lines, linesErr := structure.Lines(ctx, q, projectID, c.Language)
 	figures, figuresErr := accounts.FiguresOf(ctx, q, projectID, access.Everything)
-	if err := errors.Join(err, linesErr, figuresErr); err != nil {
+	if err := errors.Join(err, figuresErr); err != nil {
 		return ItemReports{}, err
 	}
-	shares := partnersOf(lines, approved, known, figures)
+	shares, err := partnersOf(c, lines, figures)
+	if err != nil {
+		return ItemReports{}, err
+	}
 	approved = slices.DeleteFunc(approved, func(entry store.Entry) bool { return !known.TableSeen(c.Access, projectID, entry.ID) })
 	latest, err := q.LatestPeriodicReport(ctx, projectID)
 	if err != nil {
@@ -132,21 +147,13 @@ func ItemReportsOf(c changes.Change, words translations.Book) (ItemReports, erro
 	}
 	columns, columnsErr := structure.ColumnsOf(ctx, q, projectID)
 	contractRows, err := q.ContractsOf(ctx, projectID)
-	names, namesErr := q.RegisterNames(ctx, store.RegisterNamesParams{Supplier: int64(structure.Supplier), ProjectID: projectID, Account: int64(structure.Account),
-		PaymentMethod: int64(structure.PaymentMethod)})
-	says := words.In("ar")
-	if err := errors.Join(err, columnsErr, namesErr); err != nil {
+	choices, choicesErr := registersOf(c, words)
+	if err := errors.Join(err, columnsErr, choicesErr); err != nil {
 		return ItemReports{}, err
 	}
 	money, err := contracts.MoneyOf(ctx, q, contracts.IDsOf(contractRows), uuid.Nil)
 	if err != nil {
 		return ItemReports{}, err
-	}
-	plus, minus := says[structure.Plus.Word()], says[structure.Minus.Word()]
-	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {says[translations.ContractorPaymentsInside], says[translations.ContractorPaymentsOutside]},
-		structure.Movement: {plus, minus}}, movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}, on: says[translations.ToggleOn]}
-	for _, row := range names {
-		choices.names[structure.Holds(row.Register)] = append(choices.names[structure.Holds(row.Register)], row.Name)
 	}
 	contractOf := map[uuid.UUID]store.Contract{}
 	for _, row := range contractRows {
@@ -154,6 +161,26 @@ func ItemReportsOf(c changes.Change, words translations.Book) (ItemReports, erro
 	}
 	return ItemReports{c: c, known: known, approvedOldestFirst: approved, newSince: newSince, lines: lines, columns: columns, contracts: contractOf, registers: choices,
 		money: money, partners: shares}, nil
+}
+
+// registersOf is the names a report prints for each register of c's project - its suppliers, accounts and payment methods - and for whether a
+// payment is inside its contract, a movement and a ticked box, in words' Arabic (redix-api #226 D0).
+func registersOf(c changes.Change, words translations.Book) (registers, error) {
+	names, err := c.Q.RegisterNames(c.Ctx, store.RegisterNamesParams{Supplier: int64(structure.Supplier), ProjectID: c.ProjectID, Account: int64(structure.Account),
+		PaymentMethod: int64(structure.PaymentMethod)})
+	says := words.In("ar")
+	plus, minus := says[structure.Plus.Word()], says[structure.Minus.Word()]
+	choices := registers{names: map[structure.Holds][]string{structure.Agreement: {says[translations.ContractorPaymentsInside], says[translations.ContractorPaymentsOutside]},
+		structure.Movement: {plus, minus}}, movements: map[structure.MovementType]string{structure.Plus: plus, structure.Minus: minus}, on: says[translations.ToggleOn]}
+	for _, row := range names {
+		choices.names[structure.Holds(row.Register)] = append(choices.names[structure.Holds(row.Register)], row.Name)
+	}
+	return choices, err
+}
+
+// approvedInTables reads c's project's approved entries in tables, oldest first (redix-api #240 S1, S2).
+func approvedInTables(c changes.Change, tables []uuid.UUID) ([]store.Entry, error) {
+	return c.Q.ApprovedEntriesInTables(c.Ctx, store.ApprovedEntriesInTablesParams{Tables: db.IDList(tables), ProjectID: c.ProjectID, Approved: ledger.Approved})
 }
 
 // Of is the report of itemID from what r read, what was approved since the latest periodic report marked new (BR-26), each table it shows holding a
@@ -221,10 +248,17 @@ func (r ItemReports) tableOf(table structure.Table) (TableReport, error) {
 }
 
 // ItemReportIn is the report of the item itemID of c's project, from what is approved, in date order, only the tables c.Access sees in it and only their
-// entries counting (#106 R6), as itemReportRoute answers it: the rule both doors call, the app's route and the web's item report (redix-api #171).
-// NotFound for an item of another project.
+// entries counting (#106 R6), read from its own tables' entries alone (redix-api #240 S2), as itemReportRoute answers it: the rule both doors call,
+// the app's route and the web's item report (redix-api #171). NotFound for an item of another project.
 func ItemReportIn(c changes.Change, words translations.Book, itemID uuid.UUID) (ItemReport, error) {
-	reports, err := ItemReportsOf(c, words)
+	reports, err := itemReportsReading(c, words, func(lines []structure.Line) ([]store.Entry, error) {
+		var tables []uuid.UUID
+		_, item, _ := structure.LineOfItem(lines, itemID)
+		for _, table := range item.Tables {
+			tables = append(tables, table.ID)
+		}
+		return approvedInTables(c, tables)
+	})
 	if err != nil {
 		return ItemReport{}, err
 	}
@@ -233,7 +267,8 @@ func ItemReportIn(c changes.Change, words translations.Book, itemID uuid.UUID) (
 
 // ContractReportOf is the report of the contract contractID, for its screen and its files: its item's report holding that contract's table alone,
 // its total that table's own (the owner, 31 Dec 2026, redix-api #232 step 10a), a contract with no value and no payment yet included (findings
-// row 568); NotFound for a contract of another project, or one c.Access does not see (#106 R9).
+// row 568), read from that table's entries alone (redix-api #240 S1); NotFound for a contract of another project, or one c.Access does not see
+// (#106 R9).
 func ContractReportOf(c changes.Change, words translations.Book, contractID uuid.UUID) (ItemReport, error) {
 	contract, err := changes.Found(c.Q.ContractOf(c.Ctx, store.ContractOfParams{ID: contractID, ProjectID: c.ProjectID}))
 	if err == nil && !c.Access.Sees(c.ProjectID, contractID) {
@@ -242,7 +277,7 @@ func ContractReportOf(c changes.Change, words translations.Book, contractID uuid
 	if err != nil {
 		return ItemReport{}, err
 	}
-	reports, err := ItemReportsOf(c, words)
+	reports, err := itemReportsReading(c, words, func([]structure.Line) ([]store.Entry, error) { return approvedInTables(c, []uuid.UUID{contractID}) })
 	if err != nil {
 		return ItemReport{}, err
 	}

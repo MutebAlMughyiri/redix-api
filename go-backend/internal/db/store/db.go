@@ -141,6 +141,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.approvedEntriesByTableStmt, err = db.PrepareContext(ctx, approvedEntriesByTable); err != nil {
 		return nil, fmt.Errorf("error preparing query ApprovedEntriesByTable: %w", err)
 	}
+	if q.approvedEntriesInTablesStmt, err = db.PrepareContext(ctx, approvedEntriesInTables); err != nil {
+		return nil, fmt.Errorf("error preparing query ApprovedEntriesInTables: %w", err)
+	}
 	if q.approvedEntriesOfStmt, err = db.PrepareContext(ctx, approvedEntriesOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ApprovedEntriesOf: %w", err)
 	}
@@ -149,6 +152,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.approvedTotalsByKindStmt, err = db.PrepareContext(ctx, approvedTotalsByKind); err != nil {
 		return nil, fmt.Errorf("error preparing query ApprovedTotalsByKind: %w", err)
+	}
+	if q.approvedTotalsOfTablesStmt, err = db.PrepareContext(ctx, approvedTotalsOfTables); err != nil {
+		return nil, fmt.Errorf("error preparing query ApprovedTotalsOfTables: %w", err)
 	}
 	if q.arabicWordStmt, err = db.PrepareContext(ctx, arabicWord); err != nil {
 		return nil, fmt.Errorf("error preparing query ArabicWord: %w", err)
@@ -1031,6 +1037,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing approvedEntriesByTableStmt: %w", cerr)
 		}
 	}
+	if q.approvedEntriesInTablesStmt != nil {
+		if cerr := q.approvedEntriesInTablesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing approvedEntriesInTablesStmt: %w", cerr)
+		}
+	}
 	if q.approvedEntriesOfStmt != nil {
 		if cerr := q.approvedEntriesOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing approvedEntriesOfStmt: %w", cerr)
@@ -1044,6 +1055,11 @@ func (q *Queries) Close() error {
 	if q.approvedTotalsByKindStmt != nil {
 		if cerr := q.approvedTotalsByKindStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing approvedTotalsByKindStmt: %w", cerr)
+		}
+	}
+	if q.approvedTotalsOfTablesStmt != nil {
+		if cerr := q.approvedTotalsOfTablesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing approvedTotalsOfTablesStmt: %w", cerr)
 		}
 	}
 	if q.arabicWordStmt != nil {
@@ -2259,9 +2275,11 @@ type Queries struct {
 	allProjectsStmt                     *sql.Stmt
 	allUnitsStmt                        *sql.Stmt
 	approvedEntriesByTableStmt          *sql.Stmt
+	approvedEntriesInTablesStmt         *sql.Stmt
 	approvedEntriesOfStmt               *sql.Stmt
 	approvedExpensesBetweenStmt         *sql.Stmt
 	approvedTotalsByKindStmt            *sql.Stmt
+	approvedTotalsOfTablesStmt          *sql.Stmt
 	arabicWordStmt                      *sql.Stmt
 	attachmentOfStmt                    *sql.Stmt
 	attachmentSentStmt                  *sql.Stmt
@@ -2534,9 +2552,11 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		allProjectsStmt:                     q.allProjectsStmt,
 		allUnitsStmt:                        q.allUnitsStmt,
 		approvedEntriesByTableStmt:          q.approvedEntriesByTableStmt,
+		approvedEntriesInTablesStmt:         q.approvedEntriesInTablesStmt,
 		approvedEntriesOfStmt:               q.approvedEntriesOfStmt,
 		approvedExpensesBetweenStmt:         q.approvedExpensesBetweenStmt,
 		approvedTotalsByKindStmt:            q.approvedTotalsByKindStmt,
+		approvedTotalsOfTablesStmt:          q.approvedTotalsOfTablesStmt,
 		arabicWordStmt:                      q.arabicWordStmt,
 		attachmentOfStmt:                    q.attachmentOfStmt,
 		attachmentSentStmt:                  q.attachmentSentStmt,
