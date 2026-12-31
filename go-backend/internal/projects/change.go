@@ -47,6 +47,14 @@ func changeProject(c changes.Change, action history.Action, decide func(projectC
 // keepChanges writes what changed between before and after - the project and each unit added, renamed or removed - each with its History line.
 func keepChanges(ctx context.Context, q *store.Queries, actor uuid.UUID, action history.Action, now moment.Moment,
 	before, after store.Project, unitsBefore, unitsAfter []store.Unit) error {
+	if err := keepProject(ctx, q, actor, action, now, before, after); err != nil {
+		return err
+	}
+	return keepUnits(ctx, q, actor, action, now, unitsBefore, unitsAfter)
+}
+
+// keepProject writes the project's details when they changed between before and after, with their History line.
+func keepProject(ctx context.Context, q *store.Queries, actor uuid.UUID, action history.Action, now moment.Moment, before, after store.Project) error {
 	if line := projectChange(before, after); len(line.After) > 0 {
 		if err := q.SetProjectName(ctx, store.SetProjectNameParams{ID: after.ID, Name: after.Name}); err != nil {
 			return err
@@ -67,6 +75,11 @@ func keepChanges(ctx context.Context, q *store.Queries, actor uuid.UUID, action 
 			return err
 		}
 	}
+	return nil
+}
+
+// keepUnits writes each unit added, renamed or removed between unitsBefore and unitsAfter, each with its History line.
+func keepUnits(ctx context.Context, q *store.Queries, actor uuid.UUID, action history.Action, now moment.Moment, unitsBefore, unitsAfter []store.Unit) error {
 	was := map[uuid.UUID]store.Unit{}
 	for _, unit := range unitsBefore {
 		was[unit.ID] = unit

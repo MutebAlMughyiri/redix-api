@@ -9,12 +9,13 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/google/uuid"
 )
 
 // recordedWith is the permission an entry of kind is recorded with, which offers its tables (offered): RecordEntries for a purchase or a

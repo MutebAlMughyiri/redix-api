@@ -6,6 +6,11 @@ package projectfile
 import (
 	"context"
 	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -17,9 +22,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
-	"github.com/google/uuid"
-	"net/http"
-	"strconv"
 )
 
 // Importer brings project files into projects one at a time, whichever door asks, the app's or the web's: an import asked while another runs

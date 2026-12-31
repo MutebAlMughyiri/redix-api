@@ -11,9 +11,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/google/uuid"
 )
 
 // A column of the project, made once on Columns, and a table's columns, the ones ticked for it: what each holds, the choices it offers and the values

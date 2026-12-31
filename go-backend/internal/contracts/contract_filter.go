@@ -4,9 +4,10 @@
 package contracts
 
 import (
+	"net/url"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
-	"net/url"
 )
 
 // ContractFilter is one of Contracts' filters (UC-020, redix-api #235 D7): every contract, those past their value, or those with none.

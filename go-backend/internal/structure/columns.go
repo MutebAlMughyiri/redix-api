@@ -8,9 +8,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/google/uuid"
 )
 
 // The project's columns, made once on Columns and ticked by its tables: adding, naming, ordering and removing them, and a list column's choices

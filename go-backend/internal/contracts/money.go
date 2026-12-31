@@ -6,12 +6,13 @@ package contracts
 import (
 	"context"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
-	"github.com/google/uuid"
 )
 
 // A contract's money: what was paid and waits inside it, what remains, an overrun, and the word of how it stands (FR-31, BR-04,

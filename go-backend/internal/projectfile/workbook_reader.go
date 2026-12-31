@@ -11,11 +11,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/xuri/excelize/v2"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
-	"github.com/xuri/excelize/v2"
 )
 
 // workbookLimits bound what a workbook may unzip to before any sheet is read (R8): an .xlsx is a zip, and a small upload can unzip to gigabytes.

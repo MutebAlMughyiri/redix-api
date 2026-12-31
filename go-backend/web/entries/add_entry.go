@@ -143,18 +143,8 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p shell.Page, editing
 	if entryID == uuid.Nil {
 		entryID = uuid.Must(uuid.NewV7())
 	}
-	var lastChange int64
-	err = s.Change(r, p, func(c changes.Change) error {
-		err := keep(c, form.request(entryID, send))
-		if err == nil && editing.ID != uuid.Nil {
-			lastChange, err = entries.LastChangeOf(c, entryID)
-		}
-		return err
-	})
-	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
-		form.refused = refusedColumn(refused)
-	}
-	if form.said.Refusal, err = shell.RefusalOf("expenses", err); err != nil {
+	lastChange, err := s.keepEntry(r, p, &form, keep, entryID, send)
+	if err != nil {
 		shell.Failed(w, r, err)
 		return
 	}
@@ -167,15 +157,43 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p shell.Page, editing
 		shell.Failed(w, r, err)
 		return
 	}
+	if form, err = s.savedForm(r, p, form, row, lastChange, send); err != nil {
+		shell.Failed(w, r, err)
+		return
+	}
+	shell.Draw(w, r, http.StatusOK, addEntry(p, form), panelBeside(p, row))
+}
+
+// keepEntry keeps the entry the form asks, as entryID, sent for approval when send, through keep in one change, and answers the entry's last
+// change once an edit is kept; a refusal is the form's to say, marking the column it names.
+func (s site) keepEntry(r *http.Request, p shell.Page, form *entryForm, keep func(changes.Change, entries.Request) error, entryID uuid.UUID, send bool) (int64, error) {
+	var lastChange int64
+	err := s.Change(r, p, func(c changes.Change) error {
+		err := keep(c, form.request(entryID, send))
+		if err == nil && form.editing.ID != uuid.Nil {
+			lastChange, err = entries.LastChangeOf(c, entryID)
+		}
+		return err
+	})
+	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
+		form.refused = refusedColumn(refused)
+	}
+	form.said.Refusal, err = shell.RefusalOf("expenses", err)
+	return lastChange, err
+}
+
+// savedForm is the form once its entry is kept, saying so: a new entry's form empty but for its table, method, account and date; an edit's
+// carrying the entry as row shows it and its last change, so the form saves again as its own (entries.Change).
+func (s site) savedForm(r *http.Request, p shell.Page, form entryForm, row entries.Row, lastChange int64, send bool) (entryForm, error) {
 	overrun := form.standing.IsOverrun
-	if editing.ID == uuid.Nil {
+	if form.editing.ID == uuid.Nil {
 		kept := form.scope.values()
 		for _, key := range []string{"table", "method", "account", "date"} {
 			kept.Set(key, r.PostForm.Get(key))
 		}
+		var err error
 		if form, err = s.entryFormOf(r.Context(), p, kept); err != nil {
-			shell.Failed(w, r, err)
-			return
+			return form, err
 		}
 	} else {
 		form.editing = row
@@ -188,7 +206,7 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p shell.Page, editing
 	if overrun {
 		form.said.Notice = translations.ContractorPaymentsSavedOverrun
 	}
-	shell.Draw(w, r, http.StatusOK, addEntry(p, form), panelBeside(p, row))
+	return form, nil
 }
 
 // keepEntryFile keeps the file the form sent, for whoever attaches invoices, through the rule the app's POST /projects/{id}/attachments runs

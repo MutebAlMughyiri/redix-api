@@ -8,10 +8,11 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/google/uuid"
 )
 
 // A project's items: adding, ordering, renaming and enabling them, moving them between the main categories, and changing an item's side (UC-012,

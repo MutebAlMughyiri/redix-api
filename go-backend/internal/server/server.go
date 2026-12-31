@@ -95,6 +95,30 @@ func Routes(parts Parts) Doors {
 	sessions := auth.NewSessions(database, tokens, book, now, codes, parts.SessionIdle)
 
 	router := web.NewRouter()
+	mapPlatform(router, parts, codes)
+	auth.MapSessions(router, gate, sessions)
+	auth.MapCodes(router, gate, codes)
+	auth.MapGoogle(router, sessions)
+	importer := projectfile.NewImporter(database, now, parts.Words)
+	mapBusiness(router, gate, book, links, importer, parts)
+	pages := shell.Parts{Database: database, Sessions: auth.NewSessions(database, tokens, book, now, codes, parts.WebSessionIdle),
+		Codes: codes, Gate: gate, Book: book, Clock: now, Typst: parts.Typst, Links: links,
+		ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links), AttachmentsFolder: parts.AttachmentsFolder, Google: parts.Google,
+		Stores: parts.Stores, MonitoringURL: parts.MonitoringURL, Importer: importer, Words: parts.Words}
+	start, callback := shell.GoogleForTheApp(pages)
+	// Starts the app's sign-in with Google: opened in the phone's browser with the app's id, a PKCE challenge and its language, it sends the browser
+	// on to Google. Not found where the instance offers no Google sign-in.
+	router.Handle("GET", "/auth/google/start", start)
+	// Google's return for the app: a page sending the browser on to the app's own link with a code good once for 2 minutes, or with none when the
+	// sign-in did not finish.
+	router.Handle("GET", "/auth/google/callback", callback)
+	return Doors{API: router, Pages: site.Routes(pages)}
+}
+
+// mapPlatform routes what every client reads before and beside the business: the API's health, its words, its legal pages, its clock, its
+// document where the instance is documented, and its configuration.
+func mapPlatform(router *web.Router, parts Parts, codes auth.Codes) {
+	database, now := parts.Database, parts.Clock
 	// Answers Healthy while the API runs and reaches its database, otherwise 503 Unhealthy.
 	router.Handle("GET", "/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
@@ -105,17 +129,18 @@ func Routes(parts Parts) Doors {
 		}
 		_, _ = w.Write([]byte("Healthy"))
 	})
-	words := parts.Words
-	translations.Map(router, words)
+	translations.Map(router, parts.Words)
 	legal.Map(router)
 	clock.Map(router, now)
 	if parts.Documented {
 		apidoc.Map(router)
 	}
 	config.Map(router, database, fixedLimits(parts.Google, codes), fixedLists())
-	auth.MapSessions(router, gate, sessions)
-	auth.MapCodes(router, gate, codes)
-	auth.MapGoogle(router, sessions)
+}
+
+// mapBusiness routes each domain of the business, every route through the gate.
+func mapBusiness(router *web.Router, gate *access.Gate, book *access.Book, links attachments.Links, importer projectfile.Importer, parts Parts) {
+	database, now, words := parts.Database, parts.Clock, parts.Words
 	users.Map(router, gate, database, now)
 	projects.Map(router, gate, database, book, now)
 	structure.Map(router, gate, database, now)
@@ -130,22 +155,9 @@ func Routes(parts Parts) Doors {
 	attachments.Map(router, gate, database, now, parts.AttachmentsFolder, links)
 	documents.Map(router, gate, database, now, parts.AttachmentsFolder)
 	reports.Map(router, gate, database, now, parts.AttachmentsFolder, links, parts.Typst, words)
-	importer := projectfile.NewImporter(database, now, words)
 	projectfile.Map(router, gate, database, importer, words)
 	archive.Map(router, gate, database, now)
 	sync.Map(router, gate)
-	pages := shell.Parts{Database: database, Sessions: auth.NewSessions(database, tokens, book, now, codes, parts.WebSessionIdle),
-		Codes: codes, Gate: gate, Book: book, Clock: now, Typst: parts.Typst, Links: links,
-		ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links), AttachmentsFolder: parts.AttachmentsFolder, Google: parts.Google,
-		Stores: parts.Stores, MonitoringURL: parts.MonitoringURL, Importer: importer, Words: words}
-	start, callback := shell.GoogleForTheApp(pages)
-	// Starts the app's sign-in with Google: opened in the phone's browser with the app's id, a PKCE challenge and its language, it sends the browser
-	// on to Google. Not found where the instance offers no Google sign-in.
-	router.Handle("GET", "/auth/google/start", start)
-	// Google's return for the app: a page sending the browser on to the app's own link with a code good once for 2 minutes, or with none when the
-	// sign-in did not finish.
-	router.Handle("GET", "/auth/google/callback", callback)
-	return Doors{API: router, Pages: site.Routes(pages)}
 }
 
 // fixedLimits is every limit a check holds to that is no configuration value, by the key GET /config answers it under, so the app checks a

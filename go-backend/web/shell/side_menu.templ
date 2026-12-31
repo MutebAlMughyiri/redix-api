@@ -1,0 +1,65 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package shell
+
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+)
+
+// side is the side menu, like a project explorer, folded by a keyboard character or Alt+1 (#161 R7); the project's name is the top bar's, not
+// shown twice (the owner, 24 Nov 2026).
+templ side(p Page) {
+	<aside id="web.sideMenu" class="side" aria-label={ p.Words.Of(translations.WebSideMenu) }>
+		<div class="side-head">
+			<label id="web.fold" class="fold" for="web.view.sideMenu" data-tip={ p.shortcut(translations.WebCollapse, "Alt+1") }>{ p.foldArrow() }</label>
+		</div>
+		@tree(p)
+	</aside>
+}
+
+// tree is the side menu's items, those used every day and then More - its arrow alone, in the middle, its word read only by a screen reader -
+// folded until it is clicked, over those used now and then (findings rows 307, 311): one whose feature is built opens its tab, one that hands a file over hands it, the others stand gray (#161 R15).
+templ tree(p Page) {
+	<ul id="web.tree" class="tree">
+		@treeItems(p, dailyMenu)
+		<li id="web.tree.more">
+			<details id="web.more" class="more" open?={ p.foldedOpen() }>
+				<summary id="web.more.toggle" aria-label={ p.Words.Of(translations.HistoryMore) }><span id="web.more.arrow" class="arrow" aria-hidden="true">{ Arrow }</span></summary>
+				<ul id="web.moreItems" class="tree">
+					@treeItems(p, foldedMenu)
+				</ul>
+			</details>
+		</li>
+	</ul>
+}
+
+// treeItems are items of the side menu, every one drawn: gray while its feature is not built, or with its reason while p's caller may not open
+// it (redix-api #208 R1, D13).
+templ treeItems(p Page, items []menuItem) {
+	for _, item := range items {
+		<li id={ "web.tree." + item.name }>
+			if p.itemRefusal(item) == "" {
+				@itemLink(p, item, false)
+			} else {
+				<span id={ "web.item." + item.name } class="parked" aria-disabled="true" title={ p.itemRefusal(item) }>{ p.Words.Of(item.title) }</span>
+			}
+		</li>
+	}
+}
+
+// itemLink is a built item's link, marked while its tab is in front.
+templ itemLink(p Page, item menuItem, outOfBand bool) {
+	<a id={ "web.item." + item.name } href="#" hx-get={ "/tab/" + item.name } hx-target="[id='web.content']" aria-current={ strconv.FormatBool(item.name == p.View.Active) } { SwapOutOfBand(outOfBand)... }>{ p.Words.Of(item.title) }</a>
+}
+
+// itemLinks are every built item's link, carried beside a tab's content so the one in front is marked; the items themselves stay in place.
+templ itemLinks(p Page) {
+	for _, item := range sideMenu {
+		if p.itemRefusal(item) == "" {
+			@itemLink(p, item, true)
+		}
+	}
+}

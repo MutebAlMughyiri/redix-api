@@ -33,33 +33,7 @@ templ home(p shell.Page, summary reports.Summary, custody []accounts.View) {
 			</span>
 		</div>
 		<div class="home">
-			<section id="summary.card" class="card summary">
-				if waitsForMe(p, summary) {
-					<div id="summary.pending" class="pending">
-						<strong id="summary.pendingCount">{ p.Words.Of(translations.SummaryPending, strconv.FormatInt(summary.Waiting.Count(), 10)) }</strong>
-						if summary.Waiting.ExpensesCount > 0 {
-							<small id="summary.pendingExpenses">{ shell.Labelled(shell.Counted(p.Words.Of(translations.ReportsPendingExpenses), summary.Waiting.ExpensesCount), shell.Money(summary.Waiting.ExpensesAmount)) }</small>
-						}
-						if summary.Waiting.RevenueCount > 0 {
-							<small id="summary.pendingRevenue">{ shell.Labelled(shell.Counted(p.Words.Of(translations.ReportsPendingRevenue), summary.Waiting.RevenueCount), shell.Money(summary.Waiting.RevenueAmount)) }</small>
-						}
-						if summary.Waiting.PartnersCount > 0 {
-							<small id="summary.pendingPartners">{ shell.Labelled(shell.Counted(p.Words.Of(translations.ReportsPendingPartnersEquity), summary.Waiting.PartnersCount), shell.Money(summary.Waiting.PartnersAmount)) }</small>
-						}
-					</div>
-				}
-				if p.Lacking(access.SeeSummary) != "" {
-					<p id="summary.refused" class="hint">{ p.Lacking(access.SeeSummary) }</p>
-				} else {
-					<span id="summary.surplus.label" class="label">{ p.Words.Of(translations.SummarySurplus) }</span>
-					<span id="summary.surplus" class="surplus">{ shell.Money(summary.Surplus) } @shell.Riyal(p, "summary.surplus.riyal")</span>
-					<span id="summary.completion" class="label">{ shell.Labelled(p.Words.Of(translations.SummaryCompletion), summary.CompletionPercent.Grouped()+"%") }</span>
-					<progress id="summary.completionBar" class="bar" max="100" value={ summary.CompletionPercent.Plain() }></progress>
-					if summary.WasReconciled {
-						<span id="summary.difference" class="label">{ shell.Labelled(p.Words.Of(translations.SummaryDifference), shell.Money(summary.ReconciliationDifference)) }</span>
-					}
-				}
-			</section>
+			@summaryCard(p, summary)
 			if p.Lacking(access.SeeSummary) == "" {
 				@opensTab(p, "capital", "summary.capital") {
 					<section id="summary.capital.card" class="card amount-card">
@@ -83,6 +57,38 @@ templ home(p shell.Page, summary reports.Summary, custody []accounts.View) {
 			}
 		</div>
 	</div>
+}
+
+// summaryCard is the home's summary: what waits for the person's approval, then the surplus, the completion and the last count's difference, or
+// why the person may not see them.
+templ summaryCard(p shell.Page, summary reports.Summary) {
+	<section id="summary.card" class="card summary">
+		if waitsForMe(p, summary) {
+			<div id="summary.pending" class="pending">
+				<strong id="summary.pendingCount">{ p.Words.Of(translations.SummaryPending, strconv.FormatInt(summary.Waiting.Count(), 10)) }</strong>
+				if summary.Waiting.ExpensesCount > 0 {
+					<small id="summary.pendingExpenses">{ shell.Labelled(shell.Counted(p.Words.Of(translations.ReportsPendingExpenses), summary.Waiting.ExpensesCount), shell.Money(summary.Waiting.ExpensesAmount)) }</small>
+				}
+				if summary.Waiting.RevenueCount > 0 {
+					<small id="summary.pendingRevenue">{ shell.Labelled(shell.Counted(p.Words.Of(translations.ReportsPendingRevenue), summary.Waiting.RevenueCount), shell.Money(summary.Waiting.RevenueAmount)) }</small>
+				}
+				if summary.Waiting.PartnersCount > 0 {
+					<small id="summary.pendingPartners">{ shell.Labelled(shell.Counted(p.Words.Of(translations.ReportsPendingPartnersEquity), summary.Waiting.PartnersCount), shell.Money(summary.Waiting.PartnersAmount)) }</small>
+				}
+			</div>
+		}
+		if p.Lacking(access.SeeSummary) != "" {
+			<p id="summary.refused" class="hint">{ p.Lacking(access.SeeSummary) }</p>
+		} else {
+			<span id="summary.surplus.label" class="label">{ p.Words.Of(translations.SummarySurplus) }</span>
+			<span id="summary.surplus" class="surplus">{ shell.Money(summary.Surplus) } @shell.Riyal(p, "summary.surplus.riyal")</span>
+			<span id="summary.completion" class="label">{ shell.Labelled(p.Words.Of(translations.SummaryCompletion), summary.CompletionPercent.Grouped()+"%") }</span>
+			<progress id="summary.completionBar" class="bar" max="100" value={ summary.CompletionPercent.Plain() }></progress>
+			if summary.WasReconciled {
+				<span id="summary.difference" class="label">{ shell.Labelled(p.Words.Of(translations.SummaryDifference), shell.Money(summary.ReconciliationDifference)) }</span>
+			}
+		}
+	</section>
 }
 
 // summarySide is Revenue or Expenses with its total and its arrow, which opens every category with its share, one side at a time, as the app's

@@ -35,18 +35,7 @@ templ contractsList(p shell.Page, shown contractsShown) {
 		</span>
 	</div>
 	if p.Searching {
-		<form
-			id="contracts.filters"
-			class="filters"
-			hx-get="/tab/contracts"
-			hx-target="[id='web.content']"
-			hx-trigger={ shell.FiltersTrigger }
-		>
-			@shell.SearchField(p, "contracts", translations.ContractsTitle, shown.text)
-			@shell.FilterPanel(p, "contracts.filter", shell.Active(shown.stateFilter(p).On(p))) {
-				@shell.FilterGroup(p, shown.stateFilter(p))
-			}
-		</form>
+		@contractFilters(p, shown)
 	}
 	if len(shown.page) == 0 {
 		<p id="contracts.empty" class="empty">{ p.Words.Of(translations.ContractsEmpty) }</p>
@@ -70,6 +59,22 @@ templ contractsList(p shell.Page, shown contractsShown) {
 			@shell.NextPageMark(shown.next, false)
 		</div>
 	}
+}
+
+// contractFilters is the contracts' search and the filter by where each contract stands, open while the person searches.
+templ contractFilters(p shell.Page, shown contractsShown) {
+	<form
+		id="contracts.filters"
+		class="filters"
+		hx-get="/tab/contracts"
+		hx-target="[id='web.content']"
+		hx-trigger={ shell.FiltersTrigger }
+	>
+		@shell.SearchField(p, "contracts", translations.ContractsTitle, shown.text)
+		@shell.FilterPanel(p, "contracts.filter", shell.Active(shown.stateFilter(p).On(p))) {
+			@shell.FilterGroup(p, shown.stateFilter(p))
+		}
+	</form>
 }
 
 // contractRows are Contracts' rows of a page, which the next page adds under those shown (redix-api #235 R5).
@@ -175,33 +180,12 @@ templ contractForm(p shell.Page, editing contracts.View, typed contractTyped, it
 				@shell.ItemOptions("contracts.item", items, typed.item)
 			</select>
 		</div>
-		<div class="field">
-			<label id="contracts.value.label" for="contracts.value">{ p.Words.Of(translations.ContractsContractValue) }</label>
-			<input id="contracts.value" name="value" { shell.MoneyField(false)... } value={ typed.value }/>
-		</div>
-		<div class="field">
-			<label id="contracts.unitPrice.label" for="contracts.unitPrice">{ p.Words.Of(translations.ContractsUnitPrice) }</label>
-			<input id="contracts.unitPrice" name="unitPrice" { shell.MoneyField(false)... } value={ typed.unitPrice }/>
-		</div>
-		<div class="field">
-			<label id="contracts.quantity.label" for="contracts.quantity">{ p.Words.Of(translations.ContractsQuantity) }</label>
-			<input id="contracts.quantity" name="quantity" { shell.MoneyField(false)... } value={ typed.quantity }/>
-		</div>
+		@contractAmounts(p, typed)
 		<div class="field">
 			<label id="contracts.notes.label" for="contracts.notes">{ p.Words.Of(translations.ContractsNotes) }</label>
 			<textarea id="contracts.notes" name="notes" rows="3" maxlength={ strconv.Itoa(contracts.NotesMaxLength) }>{ typed.notes }</textarea>
 		</div>
-		<div class="field">
-			<label id="contracts.documents.label" for="contracts.documents">{ p.Words.Of(translations.ContractsDocuments) }</label>
-			for _, document := range editing.Documents {
-				@shell.KeptFile("contracts.document."+document.ID.String(), p.AttachmentAddress(document.ID.String()), document.FileName, document.ContentType)
-			}
-			for _, document := range typed.documents {
-				<input type="hidden" name="document" value={ document.ID.String() }/>
-				<small id={ "contracts.added." + document.ID.String() } class="hint">{ document.FileName }</small>
-			}
-			<input id="contracts.documents" name="file" type="file" multiple { shell.Gray(p.Lacking(access.AttachContractDocuments))... }/>
-		</div>
+		@contractDocuments(p, editing, typed)
 		@shell.RefusalLine(p, "contract.refusal", refusal)
 		<span id="contract.formActions" class="details-actions">
 			<button id="contract.save" class="primary small" type="submit">
@@ -213,4 +197,36 @@ templ contractForm(p shell.Page, editing contracts.View, typed contractTyped, it
 			</button>
 		</span>
 	</form>
+}
+
+// contractAmounts is the contract's value, its unit price and its quantity, as typed.
+templ contractAmounts(p shell.Page, typed contractTyped) {
+	<div class="field">
+		<label id="contracts.value.label" for="contracts.value">{ p.Words.Of(translations.ContractsContractValue) }</label>
+		<input id="contracts.value" name="value" { shell.MoneyField(false)... } value={ typed.value }/>
+	</div>
+	<div class="field">
+		<label id="contracts.unitPrice.label" for="contracts.unitPrice">{ p.Words.Of(translations.ContractsUnitPrice) }</label>
+		<input id="contracts.unitPrice" name="unitPrice" { shell.MoneyField(false)... } value={ typed.unitPrice }/>
+	</div>
+	<div class="field">
+		<label id="contracts.quantity.label" for="contracts.quantity">{ p.Words.Of(translations.ContractsQuantity) }</label>
+		<input id="contracts.quantity" name="quantity" { shell.MoneyField(false)... } value={ typed.quantity }/>
+	</div>
+}
+
+// contractDocuments is the contract's documents: those kept, those added since the form opened, and the field adding more, gray without
+// attachContractDocuments.
+templ contractDocuments(p shell.Page, editing contracts.View, typed contractTyped) {
+	<div class="field">
+		<label id="contracts.documents.label" for="contracts.documents">{ p.Words.Of(translations.ContractsDocuments) }</label>
+		for _, document := range editing.Documents {
+			@shell.KeptFile("contracts.document."+document.ID.String(), p.AttachmentAddress(document.ID.String()), document.FileName, document.ContentType)
+		}
+		for _, document := range typed.documents {
+			<input type="hidden" name="document" value={ document.ID.String() }/>
+			<small id={ "contracts.added." + document.ID.String() } class="hint">{ document.FileName }</small>
+		}
+		<input id="contracts.documents" name="file" type="file" multiple { shell.Gray(p.Lacking(access.AttachContractDocuments))... }/>
+	</div>
 }

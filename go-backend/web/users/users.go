@@ -140,22 +140,8 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request, p shell.Page) {
 	}
 	typed := userTyped{name: r.PostFormValue("name"), mobile: spelling.WesternDigits(r.PostFormValue("mobile")), email: r.PostFormValue("email"), roleName: r.PostFormValue("roleName")}
 	was := userTypedOf(person)
-	renamesRole := action == "edit" && strings.TrimSpace(typed.roleName) != was.roleName
-	err = s.Writer().Run(r.Context(), p.Project.ID, p.Caller, func(c changes.Change) (err error) {
-		switch action {
-		case "edit":
-			if typed.name != was.name || typed.mobile != was.mobile || typed.email != was.email {
-				err = users.EditDetails(c, p.Caller, userID, typed.name, typed.mobile, typed.email)
-			}
-			if err == nil && renamesRole {
-				err = users.NameRole(c, userID, typed.roleName)
-			}
-		case "disable":
-			err = users.Disable(c, userID)
-		case "enable":
-			err = users.Enable(c, userID)
-		}
-		return err
+	err = s.Writer().Run(r.Context(), p.Project.ID, p.Caller, func(c changes.Change) error {
+		return userActed(c, p.Caller, action, userID, typed, was)
 	})
 	refusal, err := shell.RefusalOf("users", err)
 	if err != nil {
@@ -176,4 +162,24 @@ func (s site) keepUser(w http.ResponseWriter, r *http.Request, p shell.Page) {
 	}
 	person, _ = shown.personOf(userID)
 	shell.Draw(w, r, http.StatusOK, userPanel(p, person, shell.Said{}), shell.ContentBeside(p, "users", usersList(p, shown)))
+}
+
+// userActed runs action on the user userID through the rules the app's routes run: an edit changes the details that differ from was and
+// the role name when it differs too; disable and enable end and bring back the user's membership.
+func userActed(c changes.Change, caller access.Caller, action string, userID uuid.UUID, typed, was userTyped) error {
+	var err error
+	switch action {
+	case "edit":
+		if typed.name != was.name || typed.mobile != was.mobile || typed.email != was.email {
+			err = users.EditDetails(c, caller, userID, typed.name, typed.mobile, typed.email)
+		}
+		if err == nil && strings.TrimSpace(typed.roleName) != was.roleName {
+			err = users.NameRole(c, userID, typed.roleName)
+		}
+	case "disable":
+		err = users.Disable(c, userID)
+	case "enable":
+		err = users.Enable(c, userID)
+	}
+	return err
 }

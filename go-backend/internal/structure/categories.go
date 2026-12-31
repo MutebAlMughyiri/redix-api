@@ -8,10 +8,11 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/google/uuid"
 )
 
 // A project's main categories: adding, renaming, enabling and deleting them (UC-012, redix-api #148, #193 R19).

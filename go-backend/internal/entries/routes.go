@@ -7,17 +7,16 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
-	"github.com/google/uuid"
 )
 
 // Routes keeps the ledger.
@@ -32,58 +31,40 @@ type Routes struct {
 // before approval and RemoveApprovedEntries after it (redix-api #119).
 func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, words translations.Book) {
 	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, words: words}
-	const project = "/projects/{projectId:guid}"
-	reads := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ReadProject, handler) }
-	// Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.
-	router.Handle("GET", project+"/entry-tables", reads(s.entryTables))
-	// Lists the item's tables the caller sees, in its sheet's order, each with its columns and how many approved entries it holds.
-	router.Handle("GET", project+"/items/{itemId:guid}/tables", reads(s.itemTables))
-	// Counts the tables that tick a column and the entries that hold a value in it; of one table alone when tableId names it.
-	router.Handle("GET", project+"/columns/{columnId:guid}/use", gate.Needs(access.DeleteColumns, s.columnUse))
-	// Deletes a column from every table that ticks it, and its values from their entries.
-	router.Handle("DELETE", project+"/columns/{columnId:guid}", gate.Changes(access.DeleteColumns, s.deleteColumn))
-	// Changes a table: its name, its item, whether it is a contract, and the columns it ticks; a column unticked takes its values off the table's
-	// entries.
-	router.Handle("PUT", project+"/items/{itemId:guid}/tables/{tableId:guid}", gate.Changes(access.EditTables, s.editTable))
-	// Lists the project's tables by category and item, in the report's order, finished ones included; one the caller does not see is listed only to
-	// whoever ticks tables (redix-api #208 R3).
-	router.Handle("GET", project+"/tables", reads(s.sightTables))
+	s.mapTables(router, gate)
+	s.mapEntries(router, gate)
+	s.mapApprovals(router, gate)
+}
+
+// projectPath is where every route of the ledger starts: the project's own.
+const projectPath = "/projects/{projectId:guid}"
+
+// mapEntries routes an entry's life: recording it, attaching its file, reading and listing it, sending it, describing, deleting and restoring it.
+func (s Routes) mapEntries(router *web.Router, gate *access.Gate) {
 	// Attaches an uploaded file to an entry as its invoice or receipt, beside any it already has.
-	router.Handle("POST", project+"/entries/{entryId:guid}/invoice", gate.Changes(access.AttachInvoices, s.attach))
+	router.Handle("POST", projectPath+"/entries/{entryId:guid}/invoice", gate.Changes(access.AttachInvoices, s.attach))
 	// Records an entry as a draft, or with submit true sends it for approval. The caller chooses the entry's id, so a retried send lands once.
-	router.Handle("POST", project+"/entries", gate.Changes(access.ReadProject, s.record))
+	router.Handle("POST", projectPath+"/entries", gate.Changes(access.ReadProject, s.record))
 	// Changes an entry before it is approved, through every check a new one passes; it may move to another table.
-	router.Handle("PUT", project+"/entries/{entryId:guid}", gate.Changes(access.ReadProject, s.change))
+	router.Handle("PUT", projectPath+"/entries/{entryId:guid}", gate.Changes(access.ReadProject, s.change))
 	// Reads one entry of the project with everything its kind holds.
-	router.Handle("GET", project+"/entries/{entryId:guid}", reads(s.read))
+	router.Handle("GET", projectPath+"/entries/{entryId:guid}", gate.Needs(access.ReadProject, s.read))
 	// Reads one entry as the lists of entries show it.
-	router.Handle("GET", project+"/entries/{entryId:guid}/row", reads(s.row))
+	router.Handle("GET", projectPath+"/entries/{entryId:guid}/row", gate.Needs(access.ReadProject, s.row))
 	// Counts the entries the caller sees, and how many of them a search keeps, with the search parameters the list takes.
-	router.Handle("GET", project+"/entries/count", reads(s.count))
+	router.Handle("GET", projectPath+"/entries/count", gate.Needs(access.ReadProject, s.count))
 	// Lists the project's entries the caller may see, newest first, a page at a time. text, from, to and number narrow it and mine keeps the caller's
 	// own; take keeps that many, the caller's number of rows when it is not sent and pageMost at most, after the entry before names, and attachable keeps
 	// those a file can still go on.
-	router.Handle("GET", project+"/entries", reads(s.list))
+	router.Handle("GET", projectPath+"/entries", gate.Needs(access.ReadProject, s.list))
 	// Sends a draft or a rejected entry for approval, and answers it.
-	router.Handle("POST", project+"/entries/{entryId:guid}/submit", gate.Changes(access.SendEntries, s.submit))
+	router.Handle("POST", projectPath+"/entries/{entryId:guid}/submit", gate.Changes(access.SendEntries, s.submit))
 	// Changes an entry's description, even once it is approved.
-	router.Handle("PUT", project+"/entries/{entryId:guid}/description", gate.Changes(access.DescribeEntries, s.describe))
+	router.Handle("PUT", projectPath+"/entries/{entryId:guid}/description", gate.Changes(access.DescribeEntries, s.describe))
 	// Deletes an entry: one never approved goes with all it holds, and an approved one is removed softly and can be restored.
-	router.Handle("DELETE", project+"/entries/{entryId:guid}", gate.Changes(access.ReadProject, s.delete))
+	router.Handle("DELETE", projectPath+"/entries/{entryId:guid}", gate.Changes(access.ReadProject, s.delete))
 	// Restores an approved entry that was removed, approved again with all it held.
-	router.Handle("POST", project+"/entries/{entryId:guid}/restore", gate.Changes(access.RestoreEntries, s.restore))
-	// Lists the entries waiting for approval, oldest first, each with its file when it has one, a page at a time after the entry before names, take
-	// of them; filter keeps the purchases or the contractorPayments, entry the one entry a notification opens, and text those whose number, table,
-	// supplier, author, account, description or amount holds it.
-	router.Handle("GET", project+"/entries/pending", gate.Needs(access.SeeApprovals, s.pending))
-	// Counts the entries waiting for approval that the caller sees, all of them and each kind Approvals' filter keeps: Approvals' filter says it
-	// beside its name.
-	router.Handle("GET", project+"/entries/pending/count", gate.Needs(access.SeeApprovals, s.pendingCount))
-	// Approves the entries named, each on its own. Each one that cannot be approved comes back by id with its reason, unknownEntry or
-	// entryNotPending.
-	router.Handle("POST", project+"/entries/approve", gate.Changes(access.ApproveEntries, s.approve))
-	// Rejects an entry with a reason; it returns to whoever entered it, to fix and send again.
-	router.Handle("POST", project+"/entries/{entryId:guid}/reject", gate.Changes(access.RejectEntries, s.reject))
+	router.Handle("POST", projectPath+"/entries/{entryId:guid}/restore", gate.Changes(access.RestoreEntries, s.restore))
 }
 
 // entry is the route's entry when it is the project's, not removed and of a table caller sees (BR-33, redix-api #119,
@@ -130,51 +111,6 @@ func (s Routes) delete(w http.ResponseWriter, r *http.Request, caller access.Cal
 func (s Routes) restore(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	entryID := web.ID(r, "entryId")
 	s.writer.Done(w, r, caller, func(c changes.Change) error { return Restore(c, caller, entryID) })
-}
-
-// approveEntriesRequest is the body POST /projects/{projectId}/entries/approve reads (UC-032).
-type approveEntriesRequest struct {
-	EntryIDs []uuid.UUID `json:"entryIds"`
-}
-
-// approvalView is what POST /projects/{projectId}/entries/approve answers (UC-032).
-type approvalView struct {
-	Approved []uuid.UUID       `json:"approved"`
-	Failed   []ApprovalFailure `json:"failed"`
-}
-
-// approve approves the entries named, each on its own (FR-19, AC-19.2): what cannot be approved comes back by id with its reason - unknownEntry,
-// entryNotPending - and nothing is approved in silence. The first expense on a supplier waiting for approval approves it too (AC-44.1).
-func (s Routes) approve(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var typed approveEntriesRequest
-	if !web.Read(w, r, &typed) {
-		return
-	}
-	view := approvalView{}
-	done := s.writer.Write(w, r, caller, func(c changes.Change) error {
-		var err error
-		view.Approved, view.Failed, err = ApproveEach(c, caller, typed.EntryIDs)
-		return err
-	})
-	if done {
-		web.JSON(w, r, http.StatusOK, view)
-	}
-}
-
-// rejectEntryRequest is the body POST /projects/{projectId}/entries/{entryId}/reject reads (UC-032).
-type rejectEntryRequest struct {
-	Reason string `json:"reason"`
-}
-
-// reject rejects an entry, saying why (AC-19.1): it returns to who entered it, to fix and send again. reasonRequired (400) for no reason,
-// invalidReason (400) for one past 500 characters, entryNotPending (409) for one nobody waits on.
-func (s Routes) reject(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var typed rejectEntryRequest
-	if !web.Read(w, r, &typed) {
-		return
-	}
-	entryID := web.ID(r, "entryId")
-	s.writer.Done(w, r, caller, func(c changes.Change) error { return Reject(c, caller, entryID, typed.Reason) })
 }
 
 // row is one entry as the lists show it (findings row 201): 404 for one the caller does not see (BR-31, BR-42), or none.
@@ -262,45 +198,6 @@ func (s Routes) answerView(w http.ResponseWriter, r *http.Request, entryID uuid.
 	web.JSON(w, r, http.StatusOK, view)
 }
 
-// pending is a page of what waits for a decision in the project, oldest first, each with its file when it has one (AC-18.1), what its filter
-// and search keep (redix-api #235).
-func (s Routes) pending(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := PendingOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller)
-	paging.Answer(w, r, caller.Paging, PendingKept(views, r.URL.Query()), err)
-}
-
-// pendingCount is how many entries wait for a decision in the project that the caller sees, all of them and each kind Approvals' filter keeps
-// (redix-api #235 D7).
-func (s Routes) pendingCount(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	counted, err := PendingCountOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller)
-	web.Reply(w, r, counted, err)
-}
-
-// entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report,
-// each with the keys of the columns it ticks, which its entry is asked (redix-api #196 R3).
-func (s Routes) entryTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := Offered(changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access, Language: caller.Language})
-	web.Reply(w, r, views, err)
-}
-
-// itemTables is an item's tables in the order its sheet prints them (AC-46.8), those the caller sees (BR-31), each with the
-// columns it ticks and how many approved entries it holds. 404 for an item the project does not hold.
-func (s Routes) itemTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
-	views, err := ItemTablesOf(c, web.ID(r, "itemId"))
-	if !changes.Answered(w, r, err) {
-		web.JSON(w, r, http.StatusOK, views)
-	}
-}
-
-// sightTables is the project's tables as «الجداول» ticks them (#106 R4, D8, D9), by category and item, in the order of the report, each item's in the
-// order its sheet prints them, finished ones included; one the caller does not see is listed only to someone who holds TickTables, who can then
-// tick it back (G2, redix-api #208 R3).
-func (s Routes) sightTables(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := SightTablesOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller.Access, caller.Language)
-	web.Reply(w, r, views, err)
-}
-
 // record records an entry as a draft, or sent for approval (UC-022), once, as recordOnce does: 201 with the entry recorded, 200 with the one an
 // upload retried had recorded.
 func (s Routes) record(w http.ResponseWriter, r *http.Request, caller access.Caller) {
@@ -337,34 +234,6 @@ func (s Routes) change(w http.ResponseWriter, r *http.Request, caller access.Cal
 		return err
 	}) {
 		web.JSON(w, r, http.StatusOK, answer)
-	}
-}
-
-// columnUse answers GET .../columns/{columnId}/use with how many tables tick the column and how many entries hold it, of the table ?tableId names
-// alone when it is given.
-func (s Routes) columnUse(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}
-	tableID, _ := uuid.Parse(r.URL.Query().Get("tableId"))
-	use, err := UseOf(c, web.ID(r, "columnId"), tableID)
-	if !changes.Answered(w, r, err) {
-		web.JSON(w, r, http.StatusOK, use)
-	}
-}
-
-// deleteColumn removes a column from every table ticking it and its values from their entries (R7, redix-api #196 G3). fixedColumn (409) for a
-// fixed one, which every table ticks (BR-20); minusCounted (409) while entries count it (findings row 517 R10).
-func (s Routes) deleteColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	s.writer.Done(w, r, caller, func(c changes.Change) error { return DeleteColumn(c, web.ID(r, "columnId")) })
-}
-
-// editTable makes a table as its popup asks it, the values of a column unticked taken off its entries (redix-api #196 G1); refused as
-// contracts.EditTable says.
-func (s Routes) editTable(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request contracts.NewTable
-	if web.Read(w, r, &request) {
-		s.writer.Done(w, r, caller, func(c changes.Change) error {
-			return EditTable(c, web.ID(r, "itemId"), web.ID(r, "tableId"), request)
-		})
 	}
 }
 

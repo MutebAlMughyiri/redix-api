@@ -7,13 +7,8 @@
 package environment
 
 import (
-	"encoding/base64"
 	"errors"
-	"fmt"
-	"maps"
-	"net"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -137,46 +132,25 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 	}
 	given := map[string]string{}
 	get := getter(lookup, environment, stored, given)
-	data := dataFolder(lookup)
-	key, err := base64.StdEncoding.DecodeString(get("Jwt__SigningKey", ""))
-	if err != nil || len(key) == 0 {
-		return Settings{}, errors.New("set the REDIX_Jwt__SigningKey environment variable to a key written in base64")
-	}
-	idle, err := durationOf(get, "Sessions__IdleTimeout", SessionIdleDefault)
-	if err != nil {
+	settings := textsOf(get, dataFolder(lookup))
+	if err := settings.parse(get); err != nil {
 		return Settings{}, err
 	}
-	webIdle, err := durationOf(get, "Sessions__WebIdleTimeout", SessionIdleDefault)
-	if err != nil {
-		return Settings{}, err
-	}
-	stores, monitoringURL, err := linksOf(get)
-	if err != nil {
-		return Settings{}, err
-	}
-	profilingAddress, err := loopbackAddressOf(get, "Profiling__Address", "127.0.0.1:6060")
-	if err != nil {
-		return Settings{}, err
-	}
-	metricsAddress, err := loopbackAddressOf(get, "Metrics__Address", "127.0.0.1:9470")
-	if err != nil {
-		return Settings{}, err
-	}
-	databasePath := databasePathIn(lookup, environment)
+	settings.Environment, settings.DatabasePath, settings.Given = environment, databasePathIn(lookup, environment), given
+	settings.Documented = environment == "Dev" || environment == "QA"
+	settings.MovableClock = environment == "Dev" && getter(lookup, environment, nil, given)("Clock__Movable", "") == "true"
+	return settings, nil
+}
+
+// textsOf is every setting read as its text, each with its own default; data is the folder that holds what no setting places elsewhere.
+func textsOf(get func(key, fallback string) string, data string) Settings {
 	return Settings{
-		Environment:            environment,
 		Urls:                   get("Urls", "http://0.0.0.0:5012"),
 		WebUrls:                get("Web__Urls", ""),
 		Domain:                 get("Domain", ""),
 		CertificatesFolder:     get("Certificates__Folder", filepath.Join(data, "Certificates")),
 		CertificatesProves:     strings.FieldsFunc(get("Certificates__Proves", ""), func(separator rune) bool { return separator == ';' }),
-		DatabasePath:           databasePath,
-		Documented:             environment == "Dev" || environment == "QA",
-		MovableClock:           environment == "Dev" && getter(lookup, environment, nil, given)("Clock__Movable", "") == "true",
-		SigningKey:             key,
 		AdminEmail:             get("Admin__Email", ""),
-		SessionIdle:            idle,
-		WebSessionIdle:         webIdle,
 		AttachmentsFolder:      get("Attachments__Folder", filepath.Join(data, "Attachments")),
 		TypstPath:              get("Typst__Path", "typst"),
 		ResendKey:              get("Email__ResendKey", ""),
@@ -201,33 +175,8 @@ func Read(lookup func(string) (string, bool), stored map[string]string) (Setting
 		PushHuaweiApp:          get("Push__HuaweiApp", ""),
 		PushHuaweiSecret:       get("Push__HuaweiSecret", ""),
 		PushURL:                get("Push__Url", ""),
-		Stores:                 stores,
-		MonitoringURL:          monitoringURL,
-		ProfilingAddress:       profilingAddress,
-		MetricsAddress:         metricsAddress,
 		CountQueries:           get("Metrics__Queries", "") == "true",
-		Given:                  given,
-	}, nil
-}
-
-// DatabasePathOf is where the instance's database lies, from the variables and the environment's settings alone: the server needs it before
-// the database opens, so the database cannot name it (#186 R5). A start that names no environment has none (environmentOf).
-func DatabasePathOf(lookup func(string) (string, bool)) (string, error) {
-	environment, err := environmentOf(lookup)
-	if err != nil {
-		return "", err
 	}
-	return databasePathIn(lookup, environment), nil
-}
-
-// databasePathIn is where environment's database lies: Database__Path, else Redix{Environment}.db for Dev and QA, redix.db for any other, in
-// the local data folder.
-func databasePathIn(lookup func(string) (string, bool), environment string) string {
-	databaseFile := "redix.db"
-	if _, isNamed := named[environment]; isNamed {
-		databaseFile = "Redix" + environment + ".db"
-	}
-	return getter(lookup, environment, nil, map[string]string{})("Database__Path", filepath.Join(dataFolder(lookup), databaseFile))
 }
 
 // environmentOf is the settings' environment, Dev, QA or Prod (REDIX_Environment). A start that names none, or names it empty, stops before
@@ -238,11 +187,6 @@ func environmentOf(lookup func(string) (string, bool)) (string, error) {
 		return environment, nil
 	}
 	return "", errors.New("set the REDIX_Environment environment variable to Dev, QA or Prod: a start that names no environment opens no database")
-}
-
-// dataFolder is where an instance keeps what no setting places elsewhere: Redix in the operating system's local data folder.
-func dataFolder(lookup func(string) (string, bool)) string {
-	return filepath.Join(localData(runtime.GOOS, lookup), "Redix")
 }
 
 // getter answers a setting of environment by its key: its own variable, then the shared one, each written into given unless neverKept, then
@@ -267,94 +211,6 @@ func getter(lookup func(string) (string, bool), environment string, stored, give
 		}
 		return fallback
 	}
-}
-
-// linksOf reads the addresses the web's links open: REDIX's page in each store, "" for a store that does not list it (redix-api #162 R8, G6),
-// and the Grafana Shared settings › Monitoring opens (#151 D11). Anything but empty or an https:// address stops the server, naming its
-// variable, so no link opens a script.
-func linksOf(get func(key, fallback string) string) (Stores, string, error) {
-	stores := Stores{AppStore: get("Stores__AppStore", ""), GooglePlay: get("Stores__GooglePlay", ""), AppGallery: get("Stores__AppGallery", "")}
-	monitoring := get("Monitoring__Url", "https://localhost:3000")
-	for key, address := range map[string]string{
-		"Stores__AppStore": stores.AppStore, "Stores__GooglePlay": stores.GooglePlay, "Stores__AppGallery": stores.AppGallery, "Monitoring__Url": monitoring,
-	} {
-		if address != "" && !strings.HasPrefix(address, "https://") {
-			return Stores{}, "", fmt.Errorf("REDIX_%s: empty, or an https:// address: %q", key, address)
-		}
-	}
-	return stores, monitoring, nil
-}
-
-// loopbackAddressOf is where key's page listens, the profiler's or the metrics page's, read by get, "" while it is off: anything but empty or
-// a port on a loopback address, such as example, stops the server, naming its variable, so the page never answers past the server.
-func loopbackAddressOf(get func(key, fallback string) string, key, example string) (string, error) {
-	address := get(key, "")
-	if address == "" {
-		return "", nil
-	}
-	host, _, err := net.SplitHostPort(address)
-	if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
-		return "", fmt.Errorf("REDIX_%s: empty, or a port on the server itself, as %s: %q", key, example, address)
-	}
-	return address, nil
-}
-
-// durationOf reads key's duration, fallback for one not set; one not above zero stops the server, naming its variable.
-func durationOf(get func(key, fallback string) string, key string, fallback time.Duration) (time.Duration, error) {
-	length, err := time.ParseDuration(get(key, fallback.String()))
-	if err != nil || length <= 0 {
-		return 0, fmt.Errorf("REDIX_%s: a duration, such as 12h or 30m: %q", key, get(key, ""))
-	}
-	return length, nil
-}
-
-// Lines is stored as a settings file holds it, a REDIX_key=value line each, by key: what settings export writes (#186 D4, R8).
-func Lines(stored map[string]string) string {
-	var lines strings.Builder
-	for _, key := range slices.Sorted(maps.Keys(stored)) {
-		_, _ = fmt.Fprintf(&lines, "REDIX_%s=%s\n", key, stored[key])
-	}
-	return lines.String()
-}
-
-// Kept is what a settings file's text names, by key, for the instance of lookup's environment, as systemd reads such a file: a line's text
-// after its first =, an environment's own name read as the shared one, every line not a REDIX_ setting skipped, and neither the environment
-// nor what neverKept names kept: what settings import keeps (#186 D4, R9). A start that names no environment keeps nothing (environmentOf).
-func Kept(text string, lookup func(string) (string, bool)) (map[string]string, error) {
-	environment, err := environmentOf(lookup)
-	if err != nil {
-		return nil, err
-	}
-	ownPrefix := environment + "_"
-	kept := map[string]string{}
-	for line := range strings.SplitSeq(strings.ReplaceAll(text, "\r", ""), "\n") {
-		name, value, isSetting := strings.Cut(line, "=")
-		key, isOurs := strings.CutPrefix(name, "REDIX_")
-		key = strings.TrimPrefix(key, ownPrefix)
-		if isSetting && isOurs && key != "Environment" && !slices.Contains(neverKept, key) {
-			kept[key] = value
-		}
-	}
-	return kept, nil
-}
-
-func valueOr(lookup func(string) (string, bool), key, fallback string) string {
-	if value, ok := lookup(key); ok {
-		return value
-	}
-	return fallback
-}
-
-// localData is the user's local application data folder on the operating system goos: %LOCALAPPDATA% on Windows, $XDG_DATA_HOME or ~/.local/share
-// elsewhere.
-func localData(goos string, lookup func(string) (string, bool)) string {
-	if goos == "windows" {
-		return valueOr(lookup, "LOCALAPPDATA", ".")
-	}
-	if folder, ok := lookup("XDG_DATA_HOME"); ok {
-		return folder
-	}
-	return filepath.Join(valueOr(lookup, "HOME", "."), ".local", "share")
 }
 
 // WebAddress is the web's address as a person opens it, for a link in an email (redix-api #124 D10): HTTPS on the domain at the port Web__Urls

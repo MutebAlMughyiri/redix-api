@@ -126,8 +126,11 @@ func (s site) newSupplierForm(w http.ResponseWriter, r *http.Request, p shell.Pa
 	supplierFormOf(w, r, p, suppliers.View{}, supplierTyped{}, "")
 }
 
+// supplierChange is one change the details panel makes to a supplier, with what was typed.
+type supplierChange func(c changes.Change, supplierID uuid.UUID, typed supplierTyped) error
+
 // supplierChanges are what the details panel does to a supplier the path names, each the rule the app's route runs.
-var supplierChanges = map[string]func(c changes.Change, supplierID uuid.UUID, typed supplierTyped) error{
+var supplierChanges = map[string]supplierChange{
 	"edit": func(c changes.Change, supplierID uuid.UUID, typed supplierTyped) error {
 		return suppliers.Edit(c, supplierID, typed.request())
 	},
@@ -137,6 +140,30 @@ var supplierChanges = map[string]func(c changes.Change, supplierID uuid.UUID, ty
 	"enable": func(c changes.Change, supplierID uuid.UUID, _ supplierTyped) error {
 		return suppliers.Activate(c, supplierID, true)
 	},
+}
+
+// supplierAsked is the supplier the route's id names, or an empty one when action adds one; false when the id names none of those shown.
+func (s suppliersShown) supplierAsked(r *http.Request, action string) (suppliers.View, bool) {
+	if action == "" {
+		return suppliers.View{}, true
+	}
+	supplierID, _ := uuid.Parse(r.PathValue("id"))
+	return s.supplierOf(supplierID)
+}
+
+// changeSupplier makes the change the form asks of the supplier, act, or adds it when act is nil, and answers the supplier's id and the
+// refusal of a change the suppliers refuse.
+func (s site) changeSupplier(r *http.Request, p shell.Page, act supplierChange, supplierID uuid.UUID, typed supplierTyped) (uuid.UUID, string, error) {
+	err := s.Change(r, p, func(c changes.Change) error {
+		if act != nil {
+			return act(c, supplierID, typed)
+		}
+		added, err := suppliers.Add(c, typed.request())
+		supplierID = added.ID
+		return err
+	})
+	refusal, err := shell.RefusalOf("suppliers", err)
+	return supplierID, refusal, err
 }
 
 // keepSupplier keeps the form posted, a new supplier through suppliers.Add or the supplier the path names through suppliers.Edit, or disables
@@ -160,30 +187,16 @@ func (s site) keepSupplier(w http.ResponseWriter, r *http.Request, p shell.Page)
 		return
 	}
 	typed := supplierTyped{name: r.PostFormValue("name"), vatNumber: spelling.WesternDigits(r.PostFormValue("vatNumber")), mobile: spelling.WesternDigits(r.PostFormValue("mobile"))}
-	supplier := suppliers.View{}
-	if action != "" {
-		supplierID, _ := uuid.Parse(r.PathValue("id"))
-		var found bool
-		if supplier, found = shown.supplierOf(supplierID); !found {
-			http.NotFound(w, r)
-			return
-		}
+	supplier, found := shown.supplierAsked(r, action)
+	if !found {
+		http.NotFound(w, r)
+		return
 	}
-	supplierID := supplier.ID
-	err = s.Change(r, p, func(c changes.Change) error {
-		if known {
-			return act(c, supplierID, typed)
-		}
-		added, err := suppliers.Add(c, typed.request())
-		supplierID = added.ID
-		return err
-	})
-	refusal, err := shell.RefusalOf("suppliers", err)
-	if err != nil {
+	var refusal string
+	if supplier.ID, refusal, err = s.changeSupplier(r, p, act, supplier.ID, typed); err != nil {
 		shell.Failed(w, r, err)
 		return
 	}
-	supplier.ID = supplierID
 	if refusal != "" && (action == "" || action == "edit") {
 		supplierFormOf(w, r, p, supplier, typed, refusal)
 		return

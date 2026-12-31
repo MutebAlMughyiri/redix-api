@@ -6,10 +6,13 @@ package histories
 import (
 	"context"
 	"errors"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+
+	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -19,7 +22,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
-	"github.com/google/uuid"
 )
 
 // «سجل المشروع» and «سجلي» (UC-069, redix-api #86): every action in a project, one line per request, each shown only to whoever may see its

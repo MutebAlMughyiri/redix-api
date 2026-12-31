@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -16,7 +18,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/google/uuid"
 )
 
 // A join request (UC-075, redix-api #202): a signed-in person asks to join an existing project by its UUID; whoever approves join requests lets
@@ -57,11 +58,6 @@ func (v JoinerView) Key() string { return v.ID.String() }
 
 func joinFields(row store.JoinRequest) map[string]any {
 	return map[string]any{"ProjectId": row.ProjectID, "UserId": row.UserID, "Status": row.Status, "RejectionReason": row.RejectionReason}
-}
-
-// askToJoinRequest is the UUID a person typed or pasted.
-type askToJoinRequest struct {
-	ProjectID string `json:"projectId"`
 }
 
 // AskToJoin keeps the change's actor's request to join the project whose UUID they typed, replacing their request waiting there (R12), and tells
