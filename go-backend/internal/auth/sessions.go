@@ -176,6 +176,30 @@ func (s Sessions) SignOut(ctx context.Context, session credentials.Session) erro
 	})
 }
 
+// SetBiometrics turns fingerprint or face on or off for session's phone (UC-011, FR-35) and records it. The check runs on the phone; the server
+// only remembers it, so the session stops timing out; the token is renewed, so turning it off starts the session timeout, Sessions__IdleTimeout,
+// from now. The error is the database's.
+func (s Sessions) SetBiometrics(ctx context.Context, session credentials.Session, on bool) (opened Opened, err error) {
+	now := moment.Of(s.clock.Now())
+	action := history.TurnOffBiometrics
+	if on {
+		action = history.TurnOnBiometrics
+	}
+	return opened, s.database.InTx(ctx, func(q *store.Queries) error {
+		user, device, err := userAndDeviceOf(ctx, q, session)
+		if err != nil {
+			return err
+		}
+		device.UsesBiometrics = on
+		opened = Opened{User: user, Device: device}
+		opened.RefreshToken = renew(&opened.Device, now, s.idle)
+		if err := renewDevice(ctx, q, opened.Device); err != nil {
+			return err
+		}
+		return history.Write(ctx, q, now, user.ID, action, history.Change{Table: "Users", RecordID: user.ID})
+	})
+}
+
 // userAndDeviceOf is session's user and its device, read through q inside the change that renews the device, so a renewal at the same moment is
 // read after it (findings row 688); the error is the database's, when either cannot be read.
 func userAndDeviceOf(ctx context.Context, q *store.Queries, session credentials.Session) (store.User, store.Device, error) {

@@ -4,14 +4,10 @@
 package auth
 
 import (
-	"database/sql"
-	"errors"
 	"net/http"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -164,37 +160,13 @@ type biometricsRequest struct {
 	On bool `json:"on"`
 }
 
-// setBiometrics turns fingerprint or face on or off for this phone (UC-011, FR-35) and records it. The check runs on the phone; the server only
-// remembers it, so the session stops timing out; the token is renewed, so turning it off starts the session timeout, Sessions__IdleTimeout, from now.
+// setBiometrics turns fingerprint or face on or off for this phone as SetBiometrics does, answering the session renewed.
 func (s Sessions) setBiometrics(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var request biometricsRequest
-	if !web.Read(w, r, &request) {
-		return
+	if web.Read(w, r, &request) {
+		opened, err := s.SetBiometrics(r.Context(), caller.Session, request.On)
+		s.reply(w, r, opened, err)
 	}
-	now := moment.Of(s.clock.Now())
-	action := history.TurnOffBiometrics
-	if request.On {
-		action = history.TurnOnBiometrics
-	}
-	var opened Opened
-	err := s.database.InTx(r.Context(), func(q *store.Queries) error {
-		user, device, err := userAndDeviceOf(r.Context(), q, caller.Session)
-		if err != nil {
-			return err
-		}
-		device.UsesBiometrics = request.On
-		opened = Opened{User: user, Device: device}
-		opened.RefreshToken = renew(&opened.Device, now, s.idle)
-		if err := renewDevice(r.Context(), q, opened.Device); err != nil {
-			return err
-		}
-		return history.Write(r.Context(), q, now, user.ID, action, history.Change{Table: "Users", RecordID: user.ID})
-	})
-	if err != nil {
-		problem.Unexpected(w, r, err)
-		return
-	}
-	s.answer(w, r, opened)
 }
 
 // reply answers the app with opened, or with why it was not.
@@ -244,8 +216,7 @@ type googleFinish struct {
 	Install  string `json:"install"`
 }
 
-// finishGoogle trades the code Google's return page handed the app, with the verifier whose challenge the app began with, for a session as a
-// sign-in answers it; googleFailed (401) for a wrong, spent or expired code or verifier (redix-api #188 R8).
+// finishGoogle opens a session as FinishHandOff does, answered as a sign-in is; 400 for an install id too long.
 func (s Sessions) finishGoogle(w http.ResponseWriter, r *http.Request) {
 	var request googleFinish
 	if !web.Read(w, r, &request) {
@@ -255,18 +226,6 @@ func (s Sessions) finishGoogle(w http.ResponseWriter, r *http.Request) {
 		problem.Status(w, r, http.StatusBadRequest)
 		return
 	}
-	ctx, now := r.Context(), moment.Of(s.clock.Now())
-	var opened Opened
-	err := s.database.InTx(ctx, func(q *store.Queries) error {
-		address, err := q.TakeGoogleCode(ctx, store.TakeGoogleCodeParams{CodeHash: hashOf(request.Code + ChallengeOf(request.Verifier)), NowAt: now})
-		if errors.Is(err, sql.ErrNoRows) {
-			return changes.Refuse(http.StatusUnauthorized, googleFailed)
-		}
-		if err != nil {
-			return err
-		}
-		opened, err = s.open(ctx, q, signedIn{address: address, install: request.Install, by: history.SignInByGoogle, language: web.Language(r), proves: true}, now)
-		return err
-	})
+	opened, err := s.FinishHandOff(r.Context(), request.Code, request.Verifier, request.Install, web.Language(r))
 	s.reply(w, r, opened, err)
 }

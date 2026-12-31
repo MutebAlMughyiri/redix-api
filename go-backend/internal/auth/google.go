@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -21,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -202,6 +204,23 @@ func (s Sessions) SignInByGoogle(ctx context.Context, address, install, language
 		return err
 	})
 	return opened, err
+}
+
+// FinishHandOff trades code, which REDIX's return page handed the app, with the verifier whose challenge the app began with, for a session on
+// install's device, in language, as a sign-in opens it; googleFailed (401) for a wrong, spent or expired code or verifier (redix-api #188 R8).
+func (s Sessions) FinishHandOff(ctx context.Context, code, verifier, install, language string) (opened Opened, err error) {
+	now := moment.Of(s.clock.Now())
+	return opened, s.database.InTx(ctx, func(q *store.Queries) error {
+		address, err := q.TakeGoogleCode(ctx, store.TakeGoogleCodeParams{CodeHash: hashOf(code + ChallengeOf(verifier)), NowAt: now})
+		if errors.Is(err, sql.ErrNoRows) {
+			return changes.Refuse(http.StatusUnauthorized, googleFailed)
+		}
+		if err != nil {
+			return err
+		}
+		opened, err = s.open(ctx, q, signedIn{address: address, install: install, by: history.SignInByGoogle, language: language, proves: true}, now)
+		return err
+	})
 }
 
 // HandOff is the code REDIX's return page hands the app once Google proved address: good once, for 2 minutes, and only for the app holding the
