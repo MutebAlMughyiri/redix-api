@@ -1,0 +1,25 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package shell
+
+import (
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+)
+
+// phonePage is what a phone's browser gets at the web's address, in the sign-in's place: on a phone REDIX is the app, so the page names its
+// stores (#162's line), says why, and opens the web anyway for whoever asks (redix-api #176 R1, R2, R7). It holds no feature (R6).
+templ phonePage(p Page) {
+	<div class="signin">
+		<div id="phone.page">
+			<h1 id="phone.title">{ p.Words.Of(translations.PhoneTitle) }</h1>
+			<p id="phone.why" class="hint">{ p.Words.Of(translations.PhoneWhy) }</p>
+			@storesLine(p)
+			<a id="phone.webAnyway" class="quiet-button" href="/web-anyway">{ p.Words.Of(translations.PhoneWebAnyway) }</a>
+			<p id="phone.webAnyway.hint" class="hint">{ p.Words.Of(translations.PhoneWebAnywayHint) }</p>
+			<div class="form-language">
+				@languageChoice(p)
+			</div>
+		</div>
+	</div>
+}

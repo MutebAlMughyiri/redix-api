@@ -1,0 +1,31 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package shell
+
+// FileLink is a file handed over by its address, as a link that stays busy until the API has made it (fileMade, redix-api #232); while
+// reason says why p's caller may not take it, a button gray with that reason (redix-api #208 R1). Every file a page offers to take asks it.
+templ FileLink(id, address, word, reason string) {
+	if reason == "" {
+		<a id={ id } class="quiet-button" href={ templ.SafeURL(address) } download hx-on:click={ templ.JSUnsafeFuncCall(fileMade) }>{ word }</a>
+	} else {
+		<button id={ id } class="quiet-button" type="button" { Gray(reason)... }>{ word }</button>
+	}
+}
+
+// KeptFile is a file the project keeps as a panel shows it: its name, handing the file over, and the file itself when a page can show it, as
+// the app's viewer shows a picture (redix-api #175 D3). Every panel that shows a file asks it; address is the file's, Page.AttachmentAddress.
+templ KeptFile(id, address, name, contentType string) {
+	<a id={ id } class="file" href={ templ.SafeURL(address) } download={ name }>{ name }</a>
+	@FileShown(id, address, name, contentType, "file-picture")
+}
+
+// FileShown is a kept file shown where it stands: a picture as it is, a PDF in the browser's own viewer, in a small frame (the owner, 23 Nov
+// 2026); any other file shows nothing. Its element is id with .picture or .pdf; class places it in its panel; address is the file's.
+templ FileShown(id, address, name, contentType, class string) {
+	if isPDF(contentType) {
+		<iframe id={ id + ".pdf" } class={ class, "file-pdf" } src={ address } title={ name }></iframe>
+	} else if isPicture(contentType) {
+		<img id={ id + ".picture" } class={ class } src={ address } alt={ name }/>
+	}
+}

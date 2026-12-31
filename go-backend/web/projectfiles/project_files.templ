@@ -1,0 +1,108 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package projectfiles
+
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/archive"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
+)
+
+// loadFileView is Import a file, as the app's question asks it (UC-071, redix-api #193 R13): what importing does, and the project file to choose, gray
+// with its reason in a finished project; choosing one asks the API what importing it would add, which the answer below shows.
+templ loadFileView(p shell.Page, answer loaded) {
+	<div class="view-head">
+		<h2 id="loadFile.title">{ p.Words.Of(translations.ProjectsImportFile) }</h2>
+	</div>
+	<form id="loadFile.form" class="page-form" hx-post="/load-file/preview" hx-encoding="multipart/form-data" hx-target="[id='loadFile.answer']" hx-trigger="change">
+		<p id="loadFile.what" class="hint">{ p.Words.Of(translations.ProjectsLoadFileWhat) }</p>
+		<div class="field">
+			<label id="loadFile.file.label" for="loadFile.file">{ p.Words.Of(translations.DocumentsFile) }</label>
+			<input id="loadFile.file" name="file" type="file" accept=".json,.xlsx" { shell.Gray(p.Refusal(access.ImportProjectFile))... }/>
+		</div>
+		if p.Finished() {
+			<p id="loadFile.gray" class="hint">{ p.Words.Of(translations.ProjectsLoadFileProjectFinished) }</p>
+		}
+		<div id="loadFile.answer">
+			@loadFileAnswer(p, answer)
+		</div>
+	</form>
+}
+
+// loadFileAnswer is what Import a file says under its file: what importing it would add, and Import, sending the same file again; what it brought;
+// or why it was refused, with every refused row - its place and why - as the app's Refused screen lists them.
+templ loadFileAnswer(p shell.Page, answer loaded) {
+	if answer.Notice != "" && answer.asks {
+		<p id="loadFile.question" class="section-title">{ answer.Notice }</p>
+		<span id="loadFile.actions" class="head-actions">
+			<button id="loadFile.confirm" class="primary small" type="button" hx-post="/load-file/import" hx-encoding="multipart/form-data" hx-target="[id='loadFile.answer']">{ p.Words.Of(translations.ProjectsImportFile) }</button>
+		</span>
+	} else if answer.Notice != "" {
+		<p id="loadFile.done" class="notice" role="status">{ answer.Notice }</p>
+	}
+	@shell.RefusalLine(p, "loadFile.refusal", answer.Refusal)
+	if len(answer.rows) > 0 {
+		<div class="grid-wrap">
+			<table id="loadFile.refusals" class="grid">
+				<tbody>
+					for at, refused := range answer.rows {
+						<tr id={ "loadFile.refusalRow." + strconv.Itoa(at) }>
+							<td id={ "loadFile.refused." + strconv.Itoa(at) }>
+								<span id={ "loadFile.place." + strconv.Itoa(at) }>{ placeOf(refused) }</span>
+								<small id={ "loadFile.reason." + strconv.Itoa(at) } class="hint">{ reasonOf(p, refused) }</small>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	}
+}
+
+// retrieveView is Retrieve (UC-073): the archive to choose, gray with its reason in a finished project; choosing one asks the API what
+// retrieving it would do, which the answer below shows; and, once retrieved, what it brought.
+templ retrieveView(p shell.Page, answer retrieved) {
+	<div class="view-head">
+		<h2 id="retrieve.title">{ p.Words.Of(translations.ProjectsRetrieve) }</h2>
+	</div>
+	<form id="retrieve.form" class="page-form" hx-post="/retrieve/preview" hx-encoding="multipart/form-data" hx-target="[id='retrieve.answer']" hx-trigger="change">
+		<div class="field">
+			<label id="retrieve.file.label" for="retrieve.file">{ p.Words.Of(translations.DocumentsFile) }</label>
+			<input id="retrieve.file" name="file" type="file" accept=".json" { shell.Gray(p.WholeRefusal(access.RetrieveProject))... }/>
+		</div>
+		if p.Finished() {
+			<p id="retrieve.gray" class="hint">{ p.Words.Of(translations.ProjectsRetrieveProjectFinished) }</p>
+		}
+		<div id="retrieve.answer">
+			@retrieveAnswer(p, answer)
+		</div>
+	</form>
+}
+
+// retrieveAnswer is what Retrieve says under its file: what it retrieved; why the archive was refused, naming another project's; or its
+// preview, as the app's question asks: when it was taken and by whom, each part now and after, what stays, and Retrieve, sending the same file
+// again.
+templ retrieveAnswer(p shell.Page, answer retrieved) {
+	switch  {
+		case answer.Notice != "":
+			<p id="retrieve.done" class="notice" role="status">{ answer.Notice }</p>
+		case answer.Refusal != "":
+			<p id="retrieve.refusal" class="refusal" role="alert">{ p.Words.Of(answer.Refusal, answer.over) }</p>
+		case answer.preview.Now != nil:
+			<p id="retrieve.question" class="section-title">{ p.Words.Of(translations.ProjectsRetrieveConfirm, p.Project.Name, answer.when) }</p>
+			<p id="retrieve.takenBy" class="hint">{ p.Words.Of(translations.ProjectsRetrieveTakenBy, answer.preview.ArchivedBy) }</p>
+			<ul id="retrieve.parts" class="plain-list">
+				for _, part := range archive.Parts {
+					<li id={ "retrieve.part." + part }>{ partLine(p, answer.preview, part) }</li>
+				}
+			</ul>
+			<p id="retrieve.what" class="hint">{ p.Words.Of(translations.ProjectsRetrieveWhat) }</p>
+			<span id="retrieve.actions" class="head-actions">
+				<button id="retrieve.confirm" class="primary small" type="button" hx-post="/retrieve/archive" hx-encoding="multipart/form-data" hx-target="[id='web.content']">{ p.Words.Of(translations.ProjectsRetrieve) }</button>
+			</span>
+	}
+}

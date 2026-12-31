@@ -1,0 +1,17 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package shell
+
+import (
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+)
+
+// Riyal is the Saudi Riyal sign, U+20C1 (Unicode 17.0), where the app writes ر.س: the character a keyboard types, drawn by the device's own font,
+// with the app's word for a screen reader (the owner, 23 Nov 2026, findings row 318). Every headline figure asks it - the home's surplus, a
+// custody's balance and a report's total -, an amount in a list or a table staying a bare number
+// (the owner, 24 Nov 2026, findings row 392); id names this
+// one.
+templ Riyal(p Page, id string) {
+	<span id={ id } class="riyal" role="img" aria-label={ p.Words.Of(translations.AccountsRiyal) }>{ "\u20C1" }</span>
+}

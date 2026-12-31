@@ -1,0 +1,99 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package approvals
+
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
+)
+
+// approvalsList is Approvals as the app's screen lists them (UC-032, redix-api #167): the filters with their counts and the search; then what
+// waits, oldest first, each with a tick, its item and supplier, who entered it from which account, an account that falls short saying so, why
+// it could not be approved; Approve selected in the head, gray with its reason without ApproveEntries (redix-api #208), and Select all over the ticks, ticking or clearing
+// every one shown.
+templ approvalsList(p shell.Page, shown approvals) {
+	<div id="approvals.page" class="approvals">
+		<div class="view-head">
+			<h2 id="approvals.title">{ p.Words.Of(translations.ApprovalsTitle) }</h2>
+			<span id="approvals.actions" class="head-actions">
+				@shell.SearchToggle(p, "approvals.searchToggle", "/tab/approvals")
+				<button id="approvals.history" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.SeeApprovalHistory))... } hx-get="/tab/approvalHistory" hx-target="[id='web.content']">{ p.Words.Of(translations.ApprovalsHistory) }</button>
+				<button id="approvals.approveSelected" class="primary small" type="submit" form="approvals.form" { shell.Gray(p.Refusal(access.ApproveEntries))... }>{ p.Words.Of(translations.ApprovalsApproveSelected) }</button>
+			</span>
+		</div>
+		if p.Searching {
+			<form
+				id="approvals.filters"
+				class="filters"
+				hx-get="/tab/approvals"
+				hx-target="[id='web.content']"
+				hx-trigger={ shell.FiltersTrigger }
+			>
+				@shell.SearchField(p, "approvals", translations.ApprovalsTitle, shown.text)
+				@shell.FilterPanel(p, "approvals.filter", shell.Active(shown.kindFilter(p).On(p))) {
+					@shell.FilterGroup(p, shown.kindFilter(p))
+				}
+			</form>
+		}
+		if len(shown.page) == 0 {
+			<p id="approvals.empty" class="empty">{ p.Words.Of(translations.ApprovalsEmpty) }</p>
+		} else {
+			<form id="approvals.form" hx-post="/approvals/approve" hx-target="[id='web.content']" hx-include="[id='approvals.filters']">
+				<div class="grid-wrap">
+					<table id="approvals.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(shell.ListKeys) } hx-on:click={ templ.JSUnsafeFuncCall(shell.ListSelects) }>
+						<thead>
+							<tr>
+								<th id="approvals.head.tick" class="tick-cell"><input id="approvals.selectAll" type="checkbox" aria-label={ p.Words.Of(translations.ApprovalsSelectAll) } title={ p.Words.Of(translations.ApprovalsSelectAll) } hx-on:change="for (const tick of this.form.querySelectorAll('input[name=entryIds]')) tick.checked = this.checked"/></th>
+								<th id="approvals.head.number">{ p.Words.Of(translations.EntriesNumber) }</th>
+								<th id="approvals.head.date">{ p.Words.Of(translations.ExpensesDate) }</th>
+								<th id="approvals.head.item">{ p.Words.Of(translations.ContractsItem) }</th>
+								<th id="approvals.head.enteredBy">{ p.Words.Of(translations.ApprovalsEnteredBy) }</th>
+								<th id="approvals.head.amount" class="amount">{ p.Words.Of(translations.ExpensesAmount) }</th>
+							</tr>
+						</thead>
+						<tbody id="approvals.rows">
+							@approvalRows(p, shown.page)
+						</tbody>
+					</table>
+					@shell.NextPageMark(shown.next, false)
+				</div>
+			</form>
+		}
+	</div>
+}
+
+// approvalRows are Approvals' rows of a page, each with its tick, which the next page adds under those shown (redix-api #235 R5).
+templ approvalRows(p shell.Page, rows []entries.Pending) {
+	for _, entry := range rows {
+		<tr
+			id={ "approvals.card." + entry.ID.String() }
+			tabindex="0"
+			aria-selected="false"
+			hx-get={ "/details/entry/" + entry.ID.String() }
+			hx-target="[id='web.details']"
+			hx-trigger="click[target.tagName!='INPUT']"
+		>
+			<td id={ "approvals.tick." + entry.ID.String() } class="tick-cell"><input id={ "approvals.select." + entry.ID.String() } type="checkbox" name="entryIds" value={ entry.ID.String() } aria-label={ p.Words.Of(translations.ApprovalsApproveSelected) }/></td>
+			<td id={ "approvals.number." + entry.ID.String() }>{ strconv.FormatInt(entry.Number, 10) }</td>
+			<td id={ "approvals.date." + entry.ID.String() }>{ shell.DateText(entry.EntryDate.Time) }</td>
+			<td id={ "approvals.entry." + entry.ID.String() }>
+				<span id={ "approvals.item." + entry.ID.String() }>{ entry.TableName }</span>
+				if entry.SupplierName != "" {
+					<small id={ "approvals.supplier." + entry.ID.String() } class="hint">{ entry.SupplierName }</small>
+				}
+				if entry.AccountShortBy > 0 {
+					<small id={ "approvals.short." + entry.ID.String() } class="short">{ p.Words.Of(translations.ApprovalsAccountShort, entry.AccountName, shell.Money(entry.AccountBalance), shell.Money(entry.AccountWaiting), shell.Money(entry.AccountShortBy)) }</small>
+				}
+			</td>
+			<td id={ "approvals.enteredBy." + entry.ID.String() }>{ shell.PartsLine(entry.AuthorName, entry.AccountName) }</td>
+			<td id={ "approvals.amount." + entry.ID.String() } class="amount">{ statement.Money(entry.Amount) }</td>
+		</tr>
+	}
+}
+

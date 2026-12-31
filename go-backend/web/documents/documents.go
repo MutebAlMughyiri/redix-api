@@ -1,0 +1,199 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package documents
+
+import (
+	"cmp"
+	"context"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/documents"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
+)
+
+// documentsShown is Documents as the app's screen shows them (UC-064): the project's documents, those in no group first, then each group in
+// order, the search typed, the project's time zone their dates are read in, and the page of what the search keeps that is drawn, with the
+// group of the document before it and the mark that asks the next (redix-api #235).
+type documentsShown struct {
+	all         []documents.View
+	text        string
+	location    *time.Location
+	page        []documents.View
+	groupBefore string
+	next        shell.NextMark
+}
+
+// startsGroup says whether the page's document at is the first of a group, which the app heads with the group's name: a group the document
+// before it, on this page or the one before, is not in.
+func (s documentsShown) startsGroup(at int) bool {
+	before := s.groupBefore
+	if at > 0 {
+		before = s.page[at-1].Group
+	}
+	return s.page[at].Group != "" && s.page[at].Group != before
+}
+
+// groups are the groups the documents are in, which Add document offers as the app's field does (documents.Groups).
+func (s documentsShown) groups() []string { return documents.Groups(s.all) }
+
+// documentOf is the document with documentID.
+func (s documentsShown) documentOf(documentID uuid.UUID) (documents.View, bool) {
+	return shell.Found(s.all, documentID, func(document documents.View) uuid.UUID { return document.ID })
+}
+
+// fileLine is what a document's row says under its name, as the app's: its file's name and the day it was kept.
+func (s documentsShown) fileLine(document documents.View) string {
+	return shell.PartsLine(document.FileName, shell.DayText(document.UploadedAt, s.location))
+}
+
+// documentsOf is Documents with the search query typed, and the page it asks, read through the rules the app's route answers
+// (documents.ListOf, documents.Searched). The error is shell.ErrListChanged, or the database's.
+func (s site) documentsOf(ctx context.Context, p shell.Page, query url.Values) (documentsShown, error) {
+	all, err := documents.ListOf(ctx, s.Database.Queries(), p.Project.ID)
+	if err != nil {
+		return documentsShown{}, err
+	}
+	shown := documentsShown{all: all, text: strings.TrimSpace(query.Get("text")), location: p.Location()}
+	kept := documents.Searched(all, shown.text)
+	if at := slices.IndexFunc(kept, func(document documents.View) bool { return document.Key() == query.Get("before") }); at >= 0 {
+		shown.groupBefore = kept[at].Group
+	}
+	shown.page, shown.next, err = shell.PageIn(p.Caller.Paging, kept, "documents", query)
+	return shown, err
+}
+
+// documentsTab is Documents in its tab (UC-064, redix-api #175 D3), for everyone who reads the project.
+func (s site) documentsTab(r *http.Request, p shell.Page) (templ.Component, error) {
+	shown, err := s.documentsOf(r.Context(), p, r.URL.Query())
+	return documentsList(p, shown), err
+}
+
+// documentsNext is Documents' page after the document the request's before names, with the search typed (redix-api #235 R5).
+func (s site) documentsNext(r *http.Request, p shell.Page) (templ.Component, error) {
+	shown, err := s.documentsOf(r.Context(), p, r.URL.Query())
+	return templ.Join(documentRows(p, shown), shell.NextPageMark(shown.next, true)), err
+}
+
+// documentDetails is a document in the details panel, Remove asked first (asking=remove) as the app's swipe asks it, or Add document's form
+// (id new). 403 without SeeDocuments; 404 for a document the project does not hold, or Add document without AddDocuments.
+func (s site) documentDetails(w http.ResponseWriter, r *http.Request, p shell.Page) {
+	adding := r.PathValue("id") == "new"
+	if !p.InProject() || (adding && p.Refusal(access.AddDocuments) != "") {
+		http.NotFound(w, r)
+		return
+	}
+	shown, err := s.documentsOf(r.Context(), p, nil)
+	if err != nil {
+		shell.Failed(w, r, err)
+		return
+	}
+	if adding {
+		shell.Draw(w, r, http.StatusOK, documentForm(p, shown, "", "", ""))
+		return
+	}
+	documentID, _ := uuid.Parse(r.PathValue("id"))
+	document, found := shown.documentOf(documentID)
+	if !found {
+		http.NotFound(w, r)
+		return
+	}
+	shell.Draw(w, r, http.StatusOK, documentPanel(p, shown, document, shell.Said{Asking: r.URL.Query().Get("asking")}))
+}
+
+// addDocument keeps Add document (POST /document/new/add): the file the form sent under its name and group, through the rule the app's route
+// runs, and answers the new document's panel saying it was saved, Documents beside it; refused, the form says why in the app's words, as a form
+// with no file does. 403 without AddDocuments; a finished project keeps nothing (AC-04.1).
+func (s site) addDocument(w http.ResponseWriter, r *http.Request, p shell.Page) {
+	if !p.InProject() {
+		http.NotFound(w, r)
+		return
+	}
+	if !p.May(access.AddDocuments) {
+		s.Forbidden(w, r, p, access.AddDocuments)
+		return
+	}
+	content, fileName, err := web.FormFile(r)
+	refusal, documentID := "", uuid.Nil
+	switch {
+	case shell.NoFileSent(err):
+		refusal = translations.DocumentsFileRequired
+	case err != nil:
+		shell.Failed(w, r, err)
+		return
+	default:
+		written, wrote := attachments.Write(s.AttachmentsFolder, p.Project.ID, content, fileName)
+		defer written.Forget()
+		err = cmp.Or(wrote, s.Change(r, p, func(c changes.Change) (err error) {
+			documentID, err = documents.Add(c, written, r.PostFormValue("name"), r.PostFormValue("group"))
+			return err
+		}))
+		if refusal, err = shell.RefusalOf("documents", err); err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+	}
+	shown, err := s.documentsOf(r.Context(), p, nil)
+	if err != nil {
+		shell.Failed(w, r, err)
+		return
+	}
+	if refusal != "" {
+		shell.Draw(w, r, http.StatusOK, documentForm(p, shown, r.PostFormValue("name"), r.PostFormValue("group"), refusal))
+		return
+	}
+	document, _ := shown.documentOf(documentID)
+	shell.Draw(w, r, http.StatusOK, documentPanel(p, shown, document, shell.Said{Notice: translations.DocumentsSaved}), shell.ContentBeside(p, "documents", documentsList(p, shown)))
+}
+
+// removeDocument takes a document off the list (POST /document/{id}/remove) through the rule the app's route runs, and answers the panel closed
+// with Documents beside it; refused, the panel says why. 403 without DeleteDocuments; 404 for a document the project does not hold; a finished
+// project changes nothing (AC-04.1).
+func (s site) removeDocument(w http.ResponseWriter, r *http.Request, p shell.Page) {
+	if !p.InProject() {
+		http.NotFound(w, r)
+		return
+	}
+	if !p.May(access.DeleteDocuments) {
+		s.Forbidden(w, r, p, access.DeleteDocuments)
+		return
+	}
+	shown, err := s.documentsOf(r.Context(), p, nil)
+	if err != nil {
+		shell.Failed(w, r, err)
+		return
+	}
+	documentID, _ := uuid.Parse(r.PathValue("id"))
+	document, found := shown.documentOf(documentID)
+	if !found {
+		http.NotFound(w, r)
+		return
+	}
+	err = s.Change(r, p, func(c changes.Change) error { return documents.Remove(c, documentID) })
+	refusal, err := shell.RefusalOf("documents", err)
+	if err != nil {
+		shell.Failed(w, r, err)
+		return
+	}
+	if refusal != "" {
+		shell.Draw(w, r, http.StatusOK, documentPanel(p, shown, document, shell.Said{Refusal: refusal}))
+		return
+	}
+	if shown, err = s.documentsOf(r.Context(), p, nil); err != nil {
+		shell.Failed(w, r, err)
+		return
+	}
+	shell.Draw(w, r, http.StatusOK, shell.ContentBeside(p, "documents", documentsList(p, shown)))
+}

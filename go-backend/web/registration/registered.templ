@@ -1,0 +1,67 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package registration
+
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
+)
+
+// registeredList is Registered projects as the app's screen lists them (UC-006): each project waiting for the admin, its name, start date and
+// units, who registered it and their email and mobile, its description, with Approve and Reject; why a decision was refused.
+templ registeredList(p shell.Page, waiting []projects.RegisteredView, next shell.NextMark, said shell.Said) {
+	<div class="view-head">
+		<h2 id="registered.title">{ p.Words.Of(translations.RegisteredTitle) }</h2>
+	</div>
+	if said.Refusal != "" {
+		<p id="registered.refusal" class="refusal" role="alert">{ p.Words.Of(said.Refusal) }</p>
+	}
+	if len(waiting) == 0 {
+		<p id="registered.empty" class="empty">{ p.Words.Of(translations.RegisteredEmpty) }</p>
+	} else {
+		<ul id="registered.rows" class="request-list">
+			@registeredRows(p, waiting)
+		</ul>
+		@shell.NextPageMark(next, false)
+	}
+}
+
+// registeredRows are Registered projects' cards of a page, which the next page adds under those shown (redix-api #235 R5).
+templ registeredRows(p shell.Page, waiting []projects.RegisteredView) {
+	for _, project := range waiting {
+		<li id={ "registered.card." + project.ID.String() } class="request-card">
+			<strong id={ "registered.name." + project.ID.String() }>{ project.Name }</strong>
+			<small id={ "registered.details." + project.ID.String() } class="hint">{ registeredLine(project) }</small>
+			<small id={ "registered.manager." + project.ID.String() } class="hint">{ managerLine(project) }</small>
+			if project.Description != "" {
+				<p id={ "registered.description." + project.ID.String() } class="lines">{ project.Description }</p>
+			}
+			<span id={ "registered.actions." + project.ID.String() } class="details-actions">
+				<button id={ "registered.approve." + project.ID.String() } class="quiet-button" type="button" hx-post={ "/registered/" + project.ID.String() + "/approve" } hx-target="[id='web.content']">{ p.Words.Of(translations.RegisteredApprove) }</button>
+				<button id={ "registered.reject." + project.ID.String() } class="quiet-button" type="button" hx-get={ "/details/registered/" + project.ID.String() + "/reject" } hx-target="[id='web.details']">{ p.Words.Of(translations.RegisteredReject) }</button>
+			</span>
+		</li>
+	}
+}
+
+// rejectProjectForm is a registered project's Reject in the details panel, as the app's sheet asks it: the project's name and the reason; why it
+// could not be kept.
+templ rejectProjectForm(p shell.Page, project projects.RegisteredView, reason, refusal string) {
+	@shell.PanelHead(p, "registered.reject", p.Words.Of(translations.RegisteredReject))
+	<form id="registered.rejectForm" class="details-form" hx-post={ "/registered/" + project.ID.String() + "/reject" } hx-target="[id='web.details']">
+		<p id="registered.about" class="hint">{ project.Name }</p>
+		<div class="field">
+			<label id="registered.reason.label" for="registered.reason">{ p.Words.Of(translations.RegisteredReason) }</label>
+			<textarea id="registered.reason" name="reason" rows="3" required maxlength={ strconv.Itoa(naming.ReasonMaxLength) } autofocus>{ reason }</textarea>
+		</div>
+		@shell.RefusalLine(p, "registered.rejectRefusal", refusal)
+		<span id="registered.rejectActions" class="details-actions">
+			<button id="registered.rejectSend" class="primary small" type="submit">{ p.Words.Of(translations.RegisteredReject) }</button>
+		</span>
+	</form>
+}

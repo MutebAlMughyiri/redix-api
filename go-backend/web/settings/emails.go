@@ -1,0 +1,48 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package settings
+
+import (
+	"errors"
+	"net/http"
+	"slices"
+
+	"github.com/google/uuid"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
+)
+
+// emailsDialog is Settings' email in the details panel, for everyone signed in: each kind of notification, ticked when it also reaches them by
+// email (redix-api #124 R7).
+func (s site) emailsDialog(w http.ResponseWriter, r *http.Request, p shell.Page) {
+	choices, err := users.EmailChoicesOf(r.Context(), s.Database.Queries(), p.Caller.UserID)
+	if err != nil {
+		shell.Failed(w, r, err)
+		return
+	}
+	shell.Draw(w, r, http.StatusOK, emailsPanel(p, choices))
+}
+
+// keepEmails keeps the kinds ticked, every other kind off, through users.SetEmailChoices, the rule PUT /me/emails runs, and draws the panel again,
+// the line under Settings' email beside it (UC-077 R2).
+func (s site) keepEmails(w http.ResponseWriter, r *http.Request, p shell.Page) {
+	if err := r.ParseForm(); err != nil {
+		shell.Failed(w, r, err)
+		return
+	}
+	var ticked []users.EmailChoice
+	for _, kind := range notifications.Kinds() {
+		ticked = append(ticked, users.EmailChoice{Kind: kind.Name(), ByEmail: slices.Contains(r.PostForm["byEmail"], kind.Name())})
+	}
+	err := s.Writer().Run(r.Context(), uuid.Nil, p.Caller, func(c changes.Change) error { return users.SetEmailChoices(c, ticked) })
+	choices, readErr := users.EmailChoicesOf(r.Context(), s.Database.Queries(), p.Caller.UserID)
+	if failure := errors.Join(err, readErr); failure != nil {
+		shell.Failed(w, r, failure)
+		return
+	}
+	shell.Draw(w, r, http.StatusOK, emailsKept(p, choices))
+}

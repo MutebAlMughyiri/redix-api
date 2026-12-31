@@ -86,7 +86,7 @@ for instance in "${updated[@]}"; do
   [[ " ${instances[*]} " == *" $instance "* ]] || stop "there is no instance $instance, only ${instances[*]}"
   runs=$(cat "$(program "$instance").version" 2>/dev/null || true)
   cmp -s "$here/redix-server" "$(program "$instance")" || [[ -z $runs ]] || above "$runs" "$version" \
-    || stop "$instance runs version $runs and this program is $version: raise Version in go-backend/web/web.go first, its right number for a fix (1.1.0 to 1.1.1), its middle one for a feature (1.1.1 to 1.2.0)"
+    || stop "$instance runs version $runs and this program is $version: raise Version in go-backend/web/shell/site.go first, its right number for a fix (1.1.0 to 1.1.1), its middle one for a feature (1.1.1 to 1.2.0)"
   installs "$here/redix-server" "$(program "$instance")" 755 && restarts[$instance]=true
   printf '%s\n' "$version" > "$(program "$instance").version"
 done

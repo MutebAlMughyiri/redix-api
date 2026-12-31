@@ -1,0 +1,216 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package contracts
+
+import (
+	"strconv"
+
+	"github.com/google/uuid"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/reports"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
+)
+
+// contractsList is Contracts as the app's screen shows them (UC-020): New contract, gray with its reason for whoever may not add contracts;
+// the filters, each with its count, and a search; then each contract - its contractor and item, value, paid, remaining and where it stands.
+templ contractsList(p shell.Page, shown contractsShown) {
+	<div class="view-head">
+		<h2 id="contracts.title">{ p.Words.Of(translations.ContractsTitle) }</h2>
+		<span id="contracts.actions" class="head-actions">
+			@shell.SearchToggle(p, "contracts.searchToggle", "/tab/contracts")
+			<button
+				id="contracts.add"
+				class="primary small"
+				type="button"
+				{ shell.Gray(p.Refusal(access.AddContracts))... }
+				hx-get="/details/contract/new"
+				hx-target="[id='web.details']"
+			>{ p.Words.Of(translations.ContractsNew) }</button>
+		</span>
+	</div>
+	if p.Searching {
+		<form
+			id="contracts.filters"
+			class="filters"
+			hx-get="/tab/contracts"
+			hx-target="[id='web.content']"
+			hx-trigger={ shell.FiltersTrigger }
+		>
+			@shell.SearchField(p, "contracts", translations.ContractsTitle, shown.text)
+			@shell.FilterPanel(p, "contracts.filter", shell.Active(shown.stateFilter(p).On(p))) {
+				@shell.FilterGroup(p, shown.stateFilter(p))
+			}
+		</form>
+	}
+	if len(shown.page) == 0 {
+		<p id="contracts.empty" class="empty">{ p.Words.Of(translations.ContractsEmpty) }</p>
+	} else {
+		<div class="grid-wrap">
+			<table id="contracts.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(shell.ListKeys) } hx-on:click={ templ.JSUnsafeFuncCall(shell.ListSelects) }>
+				<thead>
+					<tr>
+						<th id="contracts.head.name">{ p.Words.Of(translations.TablesName) }</th>
+						<th id="contracts.head.item">{ p.Words.Of(translations.ContractsItem) }</th>
+						<th id="contracts.head.value" class="amount">{ p.Words.Of(translations.ContractsValue) }</th>
+						<th id="contracts.head.paid" class="amount">{ p.Words.Of(translations.ContractsPaid) }</th>
+						<th id="contracts.head.remaining" class="amount">{ p.Words.Of(translations.ContractsRemaining) }</th>
+						<th id="contracts.head.standing">{ p.Words.Of(translations.EntriesStatus) }</th>
+					</tr>
+				</thead>
+				<tbody id="contracts.rows">
+					@contractRows(p, shown.page)
+				</tbody>
+			</table>
+			@shell.NextPageMark(shown.next, false)
+		</div>
+	}
+}
+
+// contractRows are Contracts' rows of a page, which the next page adds under those shown (redix-api #235 R5).
+templ contractRows(p shell.Page, rows []contracts.View) {
+	for _, contract := range rows {
+		<tr
+			id={ "contracts.row." + contract.ID.String() }
+			class={ templ.KV("disabled", !contract.IsActive) }
+			tabindex="0"
+			aria-selected="false"
+			hx-get={ "/details/contract/" + contract.ID.String() }
+			hx-target="[id='web.details']"
+		>
+			<td id={ "contracts.name." + contract.ID.String() }>{ contract.Name }</td>
+			<td id={ "contracts.item." + contract.ID.String() }>{ contract.ItemName }</td>
+			<td id={ "contracts.valueOf." + contract.ID.String() } class="amount">{ contractValue(p, contract) }</td>
+			<td id={ "contracts.paid." + contract.ID.String() } class="amount">{ shell.Money(contract.Paid) }</td>
+			<td id={ "contracts.remaining." + contract.ID.String() } class={ "amount", templ.KV("minus", contract.IsOverrun) }>{ shell.ContractRemaining(contract) }</td>
+			<td id={ "contracts.standing." + contract.ID.String() }><span id={ "contracts.standingWord." + contract.ID.String() } class={ "chip", templ.KV("warn", contract.IsOverrun) }>{ p.Words.Of(contract.StandingWordKey) }</span></td>
+		</tr>
+	}
+}
+
+// contractPanel is a contract in the details panel: its item, value, paid and remaining, what waits for approval, its unit price and quantity,
+// its notes and documents, each handed over (#175 D3), why its change was refused; Edit, and Disable or Enable, as the app's card menu offers
+// them, and its report and files, each gray with its reason without its own permission (redix-api #208 R1).
+templ contractPanel(p shell.Page, contract contracts.View, refusal string) {
+	@shell.PanelHead(p, "contract", contract.Name) {
+		<button id="contracts.edit" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.EditContracts))... } hx-get={ "/details/contract/" + contract.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.Words.Of(translations.ContractsEdit) }</button>
+		if contract.IsActive {
+			<button id="contracts.disable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableContracts))... } hx-post={ "/contract/" + contract.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.Words.Of(translations.ContractsDisable) }</button>
+		} else {
+			<button id="contracts.enable" class="quiet-button" type="button" { shell.Gray(p.Refusal(access.DisableContracts))... } hx-post={ "/contract/" + contract.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.Words.Of(translations.ContractsEnable) }</button>
+		}
+		<button
+			id="contract.report"
+			class="quiet-button"
+			type="button"
+			{ shell.Gray(p.Lacking(access.SeeContractReports))... }
+			hx-get={ "/tab/itemReport?contract=" + contract.ID.String() }
+			hx-target="[id='web.content']"
+		>{ p.Words.Of(translations.ReportsTitle) }</button>
+		@reports.ReportFiles(p, "contracts.file", "/report-file/contract/"+contract.ID.String(), p.Lacking(access.SeeContractReports))
+	}
+	<dl class="facts">
+		<dt id="contract.item.label">{ p.Words.Of(translations.ContractsItem) }</dt>
+		<dd id="contract.item">{ contract.ItemName }</dd>
+		<dt id="contract.value.label">{ p.Words.Of(translations.ContractsValue) }</dt>
+		<dd id="contract.value" class="money">{ contractValue(p, contract) }</dd>
+		<dt id="contract.paid.label">{ p.Words.Of(translations.ContractsPaid) }</dt>
+		<dd id="contract.paid" class="money">{ shell.Money(contract.Paid) }</dd>
+		<dt id="contract.remaining.label">{ p.Words.Of(translations.ContractsRemaining) }</dt>
+		<dd id="contract.remaining" class={ "money", templ.KV("minus", contract.IsOverrun) }>{ shell.ContractRemaining(contract) }</dd>
+		if contractTerms(contract) != "" {
+			<dt id="contract.terms.label">{ p.Words.Of(translations.ContractsUnitPrice) }</dt>
+			<dd id="contract.terms">{ contractTerms(contract) }</dd>
+		}
+		if contract.Notes != "" {
+			<dt id="contract.notes.label">{ p.Words.Of(translations.ContractsNotes) }</dt>
+			<dd id="contract.notes">{ contract.Notes }</dd>
+		}
+		if len(contract.Documents) > 0 {
+			<dt id="contract.documents.label">{ p.Words.Of(translations.ContractsDocuments) }</dt>
+			for _, document := range contract.Documents {
+				<dd id={ "contract.document." + document.ID.String() + ".value" }>
+					@shell.KeptFile("contract.document."+document.ID.String(), p.AttachmentAddress(document.ID.String()), document.FileName, document.ContentType)
+				</dd>
+			}
+		}
+	</dl>
+	if contract.Pending != 0 {
+		<p id="contract.pending" class="hint details-say">{ contractWaiting(p, contract) }</p>
+	}
+	<p id="contract.standing" class="hint details-foot">{ p.Words.Of(contract.StandingWordKey) }</p>
+	@shell.PanelSaid(p, "contract", shell.Said{Refusal: refusal})
+}
+
+// contractForm is New contract or Edit in the details panel, as the app's contract dialog asks it: its name, its table's, the item among the
+// expense items - for a contract a payment names, only said -, its value, empty while none is set, unit price, quantity and notes (redix-api #197);
+// and why it could not be kept. On Edit, an empty item keeps the contract's own. Its table's columns are ticked in the table's popup on Items
+// (redix-api #196 R3).
+templ contractForm(p shell.Page, editing contracts.View, typed contractTyped, items []structure.LineView, refusal string) {
+	@shell.PanelHead(p, "contract", shell.FormTitle(p, editing.ID == uuid.Nil, translations.ContractsNew, translations.ContractsEdit))
+	<form
+		id="contract.form"
+		class="details-form"
+		if editing.ID == uuid.Nil {
+			hx-post="/contract"
+		} else {
+			hx-post={ "/contract/" + editing.ID.String() + "/edit" }
+		}
+		hx-encoding="multipart/form-data"
+		hx-target="[id='web.details']"
+	>
+		<div class="field">
+			<label id="contracts.tableName.label" for="contracts.tableName">{ p.Words.Of(translations.TablesName) }</label>
+			<input id="contracts.tableName" name="name" maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name }/>
+		</div>
+		<div class="field">
+			<label id="contracts.item.label" for="contracts.item">{ p.Words.Of(translations.ContractsItem) }</label>
+			<select id="contracts.item" name="item">
+				<option id="contracts.item.option.none" value="">{ editing.ItemName }</option>
+				@shell.ItemOptions("contracts.item", items, typed.item)
+			</select>
+		</div>
+		<div class="field">
+			<label id="contracts.value.label" for="contracts.value">{ p.Words.Of(translations.ContractsContractValue) }</label>
+			<input id="contracts.value" name="value" { shell.MoneyField(false)... } value={ typed.value }/>
+		</div>
+		<div class="field">
+			<label id="contracts.unitPrice.label" for="contracts.unitPrice">{ p.Words.Of(translations.ContractsUnitPrice) }</label>
+			<input id="contracts.unitPrice" name="unitPrice" { shell.MoneyField(false)... } value={ typed.unitPrice }/>
+		</div>
+		<div class="field">
+			<label id="contracts.quantity.label" for="contracts.quantity">{ p.Words.Of(translations.ContractsQuantity) }</label>
+			<input id="contracts.quantity" name="quantity" { shell.MoneyField(false)... } value={ typed.quantity }/>
+		</div>
+		<div class="field">
+			<label id="contracts.notes.label" for="contracts.notes">{ p.Words.Of(translations.ContractsNotes) }</label>
+			<textarea id="contracts.notes" name="notes" rows="3" maxlength={ strconv.Itoa(contracts.NotesMaxLength) }>{ typed.notes }</textarea>
+		</div>
+		<div class="field">
+			<label id="contracts.documents.label" for="contracts.documents">{ p.Words.Of(translations.ContractsDocuments) }</label>
+			for _, document := range editing.Documents {
+				@shell.KeptFile("contracts.document."+document.ID.String(), p.AttachmentAddress(document.ID.String()), document.FileName, document.ContentType)
+			}
+			for _, document := range typed.documents {
+				<input type="hidden" name="document" value={ document.ID.String() }/>
+				<small id={ "contracts.added." + document.ID.String() } class="hint">{ document.FileName }</small>
+			}
+			<input id="contracts.documents" name="file" type="file" multiple { shell.Gray(p.Lacking(access.AttachContractDocuments))... }/>
+		</div>
+		@shell.RefusalLine(p, "contract.refusal", refusal)
+		<span id="contract.formActions" class="details-actions">
+			<button id="contract.save" class="primary small" type="submit">
+				if editing.ID == uuid.Nil {
+					{ p.Words.Of(translations.ContractsNew) }
+				} else {
+					{ p.Words.Of(translations.ContractsSave) }
+				}
+			</button>
+		</span>
+	</form>
+}

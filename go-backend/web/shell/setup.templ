@@ -1,0 +1,74 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package shell
+
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+)
+
+// Popup is a form of the setup pages in the shell's one popup (redix-api #196 R12): its title and ✕, which closes it as Escape does, then the form.
+// Its ids are its own, never the details panel's beside it, which may show the same record.
+templ Popup(p Page, id, title string) {
+	<div id={ id + ".popup" } class="popup-frame">
+		<div class="details-head">
+			<h3 id={ id + ".popupTitle" }>{ title }</h3>
+			<button id={ id + ".popupClose" } class="x" type="button" aria-label={ p.Words.Of(translations.WebClose) } hx-on:click={ templ.JSUnsafeFuncCall(ClosePopup) }>✕</button>
+		</div>
+		{ children... }
+	</div>
+}
+
+// PopupClosed is what a form kept answers its popup: nothing, which closes it (popupFollows).
+templ PopupClosed() {
+}
+
+// NameField is a form's name, the first field of every form of the structure.
+templ NameField(id, label, name string) {
+	<div class="field">
+		<label id={ id + ".name.label" } for={ id + ".name" }>{ label }</label>
+		<input id={ id + ".name" } name="name" required maxlength={ strconv.Itoa(naming.MaxLength) } value={ name } autofocus/>
+	</div>
+}
+
+// SaidRefused is why a form or a panel of the structure was refused, with what it is over.
+templ SaidRefused(p Page, id string, answer Said) {
+	@RefusalLine(p, id+".refusal", answer.Refusal, answer.Values...)
+}
+
+// RefusalLine is why a form or a page was refused, the word key word filled with values, read out as it shows; nothing while word is empty.
+templ RefusalLine(p Page, id, word string, values ...string) {
+	if word != "" {
+		<p id={ id } class="refusal" role="alert">{ p.Words.Of(word, values...) }</p>
+	}
+}
+
+// Deletion is a record's deletion asked first in the popup, a main category's or a table's: Remove posts it to path, Cancel closes the popup; why it
+// was refused.
+templ Deletion(p Page, id, title, path string, answer Said) {
+	@Popup(p, id+".deletion", title) {
+		<form id={ id + ".deleteForm" } class="details-form" hx-post={ path } hx-target={ PopupTarget }>
+			<p id={ id + ".deleteQuestion" } class="section-title">{ p.Words.Of(translations.SwipeQuestion) }</p>
+			@SaidRefused(p, id+".deleteForm", answer)
+			@PopupActions(p, id+".deletion", p.Words.Of(translations.SwipeRemove))
+		</form>
+	}
+}
+
+// PopupActions is a popup form's Save, called save, and Cancel, which closes the popup as ✕ does.
+templ PopupActions(p Page, id, save string) {
+	<span id={ id + ".formActions" } class="details-actions">
+		<button id={ id + ".save" } class="primary small" type="submit">{ save }</button>
+		<button id={ id + ".cancel" } class="quiet-button" type="button" hx-on:click={ templ.JSUnsafeFuncCall(ClosePopup) }>{ p.Words.Of(translations.CommonCancel) }</button>
+	</span>
+}
+
+// BesidePanel is panel in the details panel, carried out of band beside a popup's answer.
+templ BesidePanel(panel templ.Component) {
+	@DetailsPanel(true) {
+		@panel
+	}
+}

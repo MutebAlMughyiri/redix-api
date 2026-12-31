@@ -42,6 +42,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	site "github.com/MutebAlMughyiri/redix-api/go-backend/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
 // Parts are what the routes run on.
@@ -133,11 +134,11 @@ func Routes(parts Parts) Doors {
 	projectfile.Map(router, gate, database, importer, words)
 	archive.Map(router, gate, database, now)
 	sync.Map(router, gate)
-	pages := site.Parts{Database: database, Sessions: auth.NewSessions(database, tokens, book, now, codes, parts.WebSessionIdle),
+	pages := shell.Parts{Database: database, Sessions: auth.NewSessions(database, tokens, book, now, codes, parts.WebSessionIdle),
 		Codes: codes, Gate: gate, Book: book, Clock: now, Typst: parts.Typst, Links: links,
 		ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links), AttachmentsFolder: parts.AttachmentsFolder, Google: parts.Google,
 		Stores: parts.Stores, MonitoringURL: parts.MonitoringURL, Importer: importer, Words: words}
-	start, callback := site.GoogleForTheApp(pages)
+	start, callback := shell.GoogleForTheApp(pages)
 	// Starts the app's sign-in with Google: opened in the phone's browser with the app's id, a PKCE challenge and its language, it sends the browser
 	// on to Google. Not found where the instance offers no Google sign-in.
 	router.Handle("GET", "/auth/google/start", start)
