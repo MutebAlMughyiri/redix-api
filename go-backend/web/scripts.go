@@ -87,7 +87,7 @@ const fileMade = failureSaid + `event.preventDefault(); if (this.getAttribute('a
 // leaves those out. The browser's own CompressionStream gzips it while htmx waits, then htmx sends it and handles its answer as every
 // request's, the gzip extension the page names defined for that one request alone. A body the browser could not gzip goes as it is, the
 // failure logged.
-const gzipBodies = `const request = event.detail; ` +
+const gzipBodies = `const request = event.detail; const largestPlain = 1024; ` +
 	`if (htmx.config.methodsThatUseUrlParams.includes(request.verb) || request.elt.closest('[hx-vals], [hx-params]')) return; ` +
 	`const sent = new FormData(); for (const [name, value] of htmx.values(request.elt, request.verb)) sent.append(name, value); ` +
 	`const compressedAlready = ['application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ` +
@@ -96,9 +96,9 @@ const gzipBodies = `const request = event.detail; ` +
 	`if ([...sent.values()].some(value => value instanceof File && compressedAlready.includes(value.type))) return; ` +
 	`const inParts = request.elt.closest('[hx-encoding]')?.getAttribute('hx-encoding') === 'multipart/form-data'; ` +
 	`const form = inParts ? sent : new URLSearchParams(sent); ` +
-	`if (!inParts && new Blob([form.toString()]).size <= 1024) return; ` +
+	`if (!inParts && new Blob([form.toString()]).size <= largestPlain) return; ` +
 	`event.preventDefault(); const plain = new Response(form); ` +
-	`plain.blob().then(body => body.size <= 1024 ? request.issueRequest() : ` +
+	`plain.blob().then(body => body.size <= largestPlain ? request.issueRequest() : ` +
 	`new Response(body.stream().pipeThrough(new CompressionStream('gzip'))).blob().then(gzipped => { ` +
 	`htmx.defineExtension('gzip', {encodeParameters: () => gzipped, onEvent: (name, configuring) => { if (name === 'htmx:configRequest') ` +
 	`Object.assign(configuring.detail.headers, {'Content-Type': plain.headers.get('Content-Type'), 'Content-Encoding': 'gzip'}) }}); ` +
