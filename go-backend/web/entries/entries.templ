@@ -1,0 +1,286 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package entries
+
+import (
+	"cmp"
+	"net/url"
+	"strconv"
+
+	"github.com/google/uuid"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
+)
+
+// entriesList is the Entries tab (UC-028, redix-api #166): the app's filters as one row - search, mine, kinds, statuses, the period and a number -
+// each change asking the list again; the entries a page at a time, the next loading as the person scrolls (redix-api #235 R5). Add entry opens the Add entry tab, gray with its reason while the caller may not record (redix-api #208 D16).
+templ entriesList(p shell.Page, query url.Values, rows []entries.Row, next shell.NextMark) {
+	<div class="view-head">
+		<h2 id="entries.title">{ p.Words.Of(translations.EntriesTitle) }</h2>
+		<span id="entries.actions" class="head-actions">
+			@shell.SearchToggle(p, "entries.searchToggle", "/tab/entries")
+			@shell.ColumnChooser(p, "entries")
+			@AddEntryButton(p, "entries.new", NewEntry(p))
+		</span>
+	</div>
+	if p.Searching {
+		<form id="entries.filters" class="filters" hx-get="/tab/entries" hx-target="[id='web.content']" hx-trigger={ shell.FiltersTrigger }>
+			<input id="entries.searchOn" type="hidden" name="search" value="on"/>
+			<input id="entries.search" class="search" autofocus?={ p.SearchOpened } type="search" name="text" placeholder={ p.Words.Of(translations.EntriesSearchHint) } aria-label={ p.Words.Of(translations.EntriesSearchHint) } value={ query.Get("text") }/>
+			@shell.FilterPanel(p, "entries.filter", shell.Active(kindFilter(p, query).On(p), statusFilter(p, query).On(p), shell.PeriodSummary(p, query.Get("from"), query.Get("to")) != "", query.Get("mine") == "true", query.Get("number") != "")) {
+				@shell.FilterGroup(p, kindFilter(p, query))
+				@shell.FilterGroup(p, statusFilter(p, query))
+				<details id="entries.period" class="filter-group">
+					@shell.FilterSummary(p, "entries.period", translations.EntriesPeriod, shell.PeriodSummary(p, query.Get("from"), query.Get("to")))
+					<div id="entries.period.list" class="filter-choices">
+						<label id="entries.from.label" class="date-choice">{ p.Words.Of(translations.FiltersFrom) }<input id="entries.from" type="date" name="from" value={ query.Get("from") }/></label>
+						<label id="entries.to.label" class="date-choice">{ p.Words.Of(translations.FiltersTo) }<input id="entries.to" type="date" name="to" value={ query.Get("to") }/></label>
+					</div>
+				</details>
+				<div class="filter-foot">
+					<label id="entries.mine" class="filter-button toggle-filter"><input id="entries.mine.input" type="checkbox" name="mine" value="true" checked?={ query.Get("mine") == "true" }/>{ p.Words.Of(translations.EntriesMine) }</label>
+					<input id="entries.number" class="number" type="number" name="number" min="1" placeholder={ p.Words.Of(translations.EntriesNumber) } aria-label={ p.Words.Of(translations.EntriesNumber) } value={ query.Get("number") }/>
+				</div>
+				<p id="entries.count" class="hint filter-count" hx-get={ "/entries-count?" + query.Encode() } hx-trigger="load" hx-target="this"></p>
+			}
+			if narrows(query) {
+				<a id="entries.clear" class="clear-all" href="#" hx-get="/tab/entries?search=on" hx-target="[id='web.content']">{ p.Words.Of(translations.EntriesClearFilters) }</a>
+			}
+		</form>
+	}
+	if len(rows) == 0 {
+		<p id="entries.empty" class="empty">{ p.Words.Of(translations.EntriesEmpty) }</p>
+	} else {
+		@entryRows(p, rows)
+	}
+	@shell.NextPageMark(next, false)
+}
+
+// entryPanel is an entry in the details panel: its number and status, why it was rejected, and what the lists know of it, as the app's read-only
+// entry shows it, with what the caller may do to it - Approve or Reject one that waits, Send a draft, Change, «تعديل الوصف» (findings row 525) and
+// Remove, asked first, each gray
+// with its reason while the caller may not (redix-api #208 R1) - and what shown says (redix-api #166); ✕ and Esc hide it.
+templ entryPanel(p shell.Page, row entries.Row, shown shell.Said) {
+	@shell.PanelHead(p, "entry", p.Words.Of(translations.EntriesNumberOf, strconv.FormatInt(row.Number, 10))) {
+		if row.Status == ledger.PendingApproval {
+			<button
+				id="entry.approve"
+				class="primary small"
+				type="button"
+				{ shell.Gray(p.Refusal(access.ApproveEntries))... }
+				hx-post={ "/entry/" + row.ID.String() + "/approve" }
+				hx-target="[id='web.details']"
+			>{ p.Words.Of(translations.ApprovalsApprove) }</button>
+			<button
+				id="entry.reject"
+				class="quiet-button"
+				type="button"
+				{ shell.Gray(p.Refusal(access.RejectEntries))... }
+				hx-get={ "/details/entry/" + row.ID.String() + "?asking=reject" }
+				hx-target="[id='web.details']"
+			>{ p.Words.Of(translations.ApprovalsReject) }</button>
+		}
+		if row.Status == ledger.Draft {
+			<button id="entry.send" class="primary small" type="button" { shell.Gray(cmp.Or(p.Refusal(access.SendEntries), changeRefusal(p, row)))... } hx-post={ "/entry/" + row.ID.String() + "/send" } hx-target="[id='web.details']">{ p.Words.Of(translations.EntriesSend) }</button>
+		}
+		<button id="entry.change" class="quiet-button" type="button" { shell.Gray(changeRefusal(p, row))... } hx-get={ "/tab/changeEntry?entry=" + row.ID.String() } hx-target="[id='web.content']">
+			if row.Status == ledger.Rejected {
+				{ p.Words.Of(translations.EntriesFix) }
+			} else {
+				{ p.Words.Of(translations.EntriesEdit) }
+			}
+		</button>
+		<button id="entry.describe" class="quiet-button" type="button" { shell.Gray(describeRefusal(p, row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=describe" } hx-target="[id='web.details']">{ p.Words.Of(translations.EntriesEditDescription) }</button>
+		<button id="entry.remove" class="quiet-button" type="button" { shell.Gray(removeRefusal(p, row))... } hx-get={ "/details/entry/" + row.ID.String() + "?asking=remove" } hx-target="[id='web.details']">{ p.Words.Of(translations.EntriesRemove) }</button>
+	}
+	<dl class="facts">
+		<dt id="entry.status.label">{ p.Words.Of(translations.EntriesStatus) }</dt>
+		<dd id="entry.status"><span id="entry.status.chip" class={ "state", row.Status.Name() }>{ p.Words.Of(row.Status.Word()) }</span></dd>
+		if row.RejectionReason != "" {
+			<dt id="entry.reason.label">{ p.Words.Of(translations.EntriesReason) }</dt>
+			<dd id="entry.reason" class="refused">{ row.RejectionReason }</dd>
+		}
+		<dt id="entry.date.label">{ p.Words.Of(translations.ExpensesDate) }</dt>
+		<dd id="entry.date">{ shell.DateText(row.EntryDate.Time) }</dd>
+		<dt id="entry.enteredAt.label">{ p.Words.Of(translations.EntriesEnteredAt) }</dt>
+		<dd id="entry.enteredAt">{ shell.MomentText(row.EnteredAt, p.Location()) }</dd>
+		<dt id="entry.item.label">{ p.Words.Of(translations.ContractsItem) }</dt>
+		<dd id="entry.item">{ row.TableName }</dd>
+		if row.SupplierName != "" {
+			<dt id="entry.supplier.label">{ p.Words.Of(translations.ExpensesSupplier) }</dt>
+			<dd id="entry.supplier">{ row.SupplierName }</dd>
+		}
+		for at, file := range row.Files {
+			<dt id={ "entry.file." + strconv.Itoa(at) + ".label" }>{ p.Words.Of(file.Role.Word()) }</dt>
+			<dd id={ "entry.file." + strconv.Itoa(at) + ".value" }>
+				@shell.KeptFile("entry.file."+strconv.Itoa(at), p.AttachmentAddress(file.AttachmentID.String()), file.Name, file.ContentType)
+			</dd>
+		}
+		<dt id="entry.amount.label">{ p.Words.Of(translations.ExpensesAmount) }</dt>
+		<dd id="entry.amount" class="money">{ statement.Money(row.Amount) }</dd>
+		if row.PaymentMethodName != "" {
+			<dt id="entry.paymentMethod.label">{ p.Words.Of(translations.ExpensesPaymentMethod) }</dt>
+			<dd id="entry.paymentMethod">{ row.PaymentMethodName }</dd>
+		}
+		<dt id="entry.account.label">{ p.Words.Of(translations.ExpensesAccount) }</dt>
+		<dd id="entry.account">{ row.AccountName }</dd>
+		if row.Description != "" {
+			<dt id="entry.description.label">{ p.Words.Of(translations.ExpensesDescription) }</dt>
+			<dd id="entry.description">{ row.Description }</dd>
+		}
+	</dl>
+	<p id="entry.enteredBy" class="hint details-foot">{ p.Words.Of(translations.EntriesEnteredBy, row.AuthorName) }</p>
+	@shell.PanelSaid(p, "entry", shown)
+	if shown.Asking == "reject" && row.Status == ledger.PendingApproval && p.Refusal(access.RejectEntries) == "" {
+		@rejectForm(p, row)
+	} else if shown.Asking == "describe" && describeRefusal(p, row) == "" {
+		<form id="entry.describeForm" class="details-say ask reason" hx-post={ "/entry/" + row.ID.String() + "/describe" } hx-target="[id='web.details']">
+			<textarea id="entry.describeText" name="description" maxlength={ strconv.Itoa(entries.DescriptionMaxLength) } aria-label={ p.Words.Of(translations.ExpensesDescription) }>{ row.Description }</textarea>
+			<span id="entry.describeActions" class="details-actions">
+				<button id="entry.describeSave" class="primary small" type="submit">{ p.Words.Of(translations.UsersSave) }</button>
+				<button id="entry.describeCancel" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(translations.CommonCancel) }</button>
+			</span>
+		</form>
+	} else if shown.Asking == "remove" && removeRefusal(p, row) == "" {
+		<div id="entry.ask" class="details-say ask">
+			<span id="entry.askQuestion">
+				if row.Status == ledger.Approved {
+					{ p.Words.Of(translations.EntriesRemoveQuestion) }
+				} else {
+					{ p.Words.Of(translations.SwipeQuestion) }
+				}
+			</span>
+			<button id="entry.removeConfirm" class="primary small danger" type="button" hx-post={ "/entry/" + row.ID.String() + "/remove" } hx-target="[id='web.details']">{ p.Words.Of(translations.SwipeRemove) }</button>
+			<button id="entry.removeCancel" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(translations.CommonCancel) }</button>
+		</div>
+	}
+}
+
+// entryGone is the details panel once its entry has left the list - removed, or gone before an action reached it - saying so or why the action
+// was refused (findings row 369), its row leaving the list too, sent in a template as rowBeside's is. An approved entry removed softly offers
+// «تراجع» for six seconds, as the app's bar does, gray with why to whoever lacks RestoreEntries, its row kept hidden for rowBeside to show again
+// (findings row 608).
+templ entryGone(p shell.Page, entryID uuid.UUID, shown shell.Said) {
+	@shell.PanelHead(p, "entry", p.Words.Of(shown.Notice))
+	@shell.PanelSaid(p, "entry", shell.Said{Refusal: shown.Refusal})
+	if shown.Undo {
+		<span id="entry.undoing" class="details-actions undo-window">
+			<button
+				id="entry.undo"
+				class="quiet-button"
+				type="button"
+				{ shell.Gray(p.Refusal(access.RestoreEntries))... }
+				hx-post={ "/entry/" + entryID.String() + "/restore" }
+				hx-target="[id='web.details']"
+			>{ p.Words.Of(translations.CommonUndo) }</button>
+		</span>
+		<template><tr id={ rowID(p, entryID) } hx-swap-oob="true" hidden></tr></template>
+	} else {
+		<template><tr id={ rowID(p, entryID) } hx-swap-oob="delete"></tr></template>
+	}
+}
+
+// rejectForm is Reject's reason in the details panel, as the app's reason sheet asks it: its four quick reasons, a reason typed - which goes to
+// who entered the entry, to fix and send again - and Reject.
+templ rejectForm(p shell.Page, row entries.Row) {
+	<form id="reasonSheet.form" class="details-say ask reason" hx-post={ "/entry/" + row.ID.String() + "/reject" } hx-target="[id='web.details']">
+		<span id="reasonSheet.title">{ p.Words.Of(translations.ApprovalsRejectTitle) }</span>
+		<fieldset id="reasonSheet.quickReasons" class="picks">
+			<legend id="reasonSheet.quickReasonHeading">{ p.Words.Of(translations.ApprovalsQuickReason) }</legend>
+			for at, reason := range entries.QuickRejectionReasons {
+				<label id={ "reasonSheet.quickReason." + strconv.Itoa(at) } class="pick"><input id={ "reasonSheet.quickReason." + strconv.Itoa(at) + ".input" } type="radio" name="quick" value={ p.Words.Of(reason) }/>{ p.Words.Of(reason) }</label>
+			}
+		</fieldset>
+		<textarea id="reasonSheet.reason" name="reason" maxlength={ strconv.Itoa(naming.ReasonMaxLength) } aria-label={ p.Words.Of(translations.ApprovalsReason) } placeholder={ p.Words.Of(translations.ApprovalsReason) }></textarea>
+		<small id="reasonSheet.about" class="hint">{ p.Words.Of(translations.ApprovalsReasonHint) }</small>
+		<span id="reasonSheet.actions" class="details-actions">
+			<button id="reasonSheet.send" class="primary small danger" type="submit">{ p.Words.Of(translations.ApprovalsRejectSend) }</button>
+			<button id="entry.rejectCancel" class="quiet-button" type="button" hx-get={ "/details/entry/" + row.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(translations.CommonCancel) }</button>
+		</span>
+	</form>
+}
+
+// entriesPage is a page of the list's rows, which the next page adds under those shown (redix-api #235 R5).
+templ entriesPage(p shell.Page, rows []entries.Row) {
+	for _, row := range rows {
+		@entryRow(p, row, false)
+	}
+}
+
+// rowBeside is an entry's row carried beside the panel, out of band, in a template: a row outside a table is dropped by the browser's parser,
+// and htmx swaps what a template holds.
+templ rowBeside(p shell.Page, row entries.Row) {
+	<template>
+		if p.View.Active != "approvals" {
+			@entryRow(p, row, true)
+		} else if row.Status != ledger.PendingApproval {
+			<tr id={ rowID(p, row.ID) } hx-swap-oob="delete"></tr>
+		}
+	</template>
+}
+
+// entriesCountLine is the count under Entries' filters: «عدد القيود: 12 من 48» (findings row 337).
+templ entriesCountLine(p shell.Page, counted entries.Count) {
+	{ p.Words.Of(translations.EntriesCountOf, strconv.Itoa(counted.Shown), strconv.Itoa(counted.Seen)) }
+}
+
+// entryRows are entries as the app's lists show them: number, date, the table, the supplier, the status and the amount; a click or
+// Enter shows one in the details panel, and the list's keys move along them (redix-api #166).
+templ entryRows(p shell.Page, rows []entries.Row) {
+	<div class="grid-wrap">
+		<table id="entries.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(shell.ListKeys) } hx-on:click={ templ.JSUnsafeFuncCall(shell.ListSelects) }>
+			<thead>
+				<tr>
+					<th id="entries.head.number">{ p.Words.Of(translations.EntriesNumber) }</th>
+					for _, column := range shell.ListColumns["entries"] {
+						if p.View.Shows("entries", column.Key) {
+							<th id={ "entries.head." + column.Key } class={ templ.KV("amount", column.Key == "amount") }>{ p.Words.Of(column.Word) }</th>
+						}
+					}
+				</tr>
+			</thead>
+			<tbody id="entries.rows">
+				@entriesPage(p, rows)
+			</tbody>
+		</table>
+	</div>
+}
+
+// entryRow is an entry on a list; an action's answer carries it out of band in rowBeside, so the list shows what the action did.
+templ entryRow(p shell.Page, row entries.Row, outOfBand bool) {
+	<tr
+		id={ "entries.row." + row.ID.String() }
+		tabindex="0"
+		aria-selected="false"
+		hx-get={ "/details/entry/" + row.ID.String() }
+		hx-target="[id='web.details']"
+		{ shell.SwapOutOfBand(outOfBand)... }
+	>
+		<td id={ "entries.number." + row.ID.String() }>{ strconv.FormatInt(row.Number, 10) }</td>
+		if p.View.Shows("entries", "date") {
+			<td id={ "entries.date." + row.ID.String() }>{ shell.DateText(row.EntryDate.Time) }</td>
+		}
+		if p.View.Shows("entries", "enteredAt") {
+			<td id={ "entries.enteredAt." + row.ID.String() }>{ shell.MomentText(row.EnteredAt, p.Location()) }</td>
+		}
+		if p.View.Shows("entries", "item") {
+			<td id={ "entries.item." + row.ID.String() }>{ row.TableName }</td>
+		}
+		if p.View.Shows("entries", "supplier") {
+			<td id={ "entries.supplier." + row.ID.String() }>{ row.SupplierName }</td>
+		}
+		if p.View.Shows("entries", "status") {
+			<td id={ "entries.status." + row.ID.String() }><span id={ "entries.status." + row.ID.String() + ".chip" } class={ "state", row.Status.Name() }>{ p.Words.Of(row.Status.Word()) }</span></td>
+		}
+		if p.View.Shows("entries", "amount") {
+			<td id={ "entries.amount." + row.ID.String() } class="amount">{ statement.Money(row.Amount) }</td>
+		}
+	</tr>
+}

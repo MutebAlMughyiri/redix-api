@@ -9,7 +9,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/google/uuid"

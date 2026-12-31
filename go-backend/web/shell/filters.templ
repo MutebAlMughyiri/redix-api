@@ -1,0 +1,55 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package shell
+
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+)
+
+// FilterPanel is a list's filters behind one «تصفية» button (the owner, 24 Nov 2026): the button says how many filters narrow the list and stands
+// out while any does; its panel, kept beside it by a CSS anchor, holds them one under the other, each opening its choices, then what the page
+// adds - Mine, the entry number. Everything chosen in it applies when it closes (FiltersTrigger).
+templ FilterPanel(p Page, id string, active int) {
+	<button id={ id } class={ "filter-button", templ.KV("on", active > 0) } type="button" popovertarget={ id + ".list" } style={ templ.SafeCSS(anchored("anchor-name", id)) }>
+		<span id={ id + ".label" }>{ p.Words.Of(translations.CommonFilter) }</span>
+		if active > 0 {
+			<span id={ id + ".count" } class="count">{ strconv.Itoa(active) }</span>
+		}
+		<span id={ id + ".arrow" } class="arrow" aria-hidden="true">{ Arrow }</span>
+	</button>
+	<div id={ id + ".list" } class="filter-list filter-panel" popover style={ templ.SafeCSS(anchored("position-anchor", id)) }>
+		{ children... }
+	</div>
+}
+
+// FilterGroup is one filter in the panel: its word and what is chosen beside it, opening its choices as one list; a list of several choices
+// offers All and None at its foot.
+templ FilterGroup(p Page, f Filter) {
+	<details id={ f.Id } class="filter-group">
+		@FilterSummary(p, f.Id, f.Label, f.summary(p))
+		<div id={ f.Id + ".list" } class="filter-choices">
+			for _, choice := range f.Choices {
+				<label id={ choice.Id } class="filter-choice"><input id={ choice.Id + ".input" } type={ f.inputType() } name={ choice.Name } value={ choice.Value } checked?={ choice.Chosen }/>{ choice.Word }</label>
+			}
+			if f.Several {
+				<div class="list-foot">
+					<button id={ f.Id + ".all" } class="link-button" type="button" hx-on:click="for (const tick of this.closest('.filter-choices').querySelectorAll('input')) tick.checked = true">{ p.Words.Of(translations.HistoryAll) }</button>
+					<button id={ f.Id + ".none" } class="link-button" type="button" hx-on:click="for (const tick of this.closest('.filter-choices').querySelectorAll('input')) tick.checked = false">{ p.Words.Of(translations.FiltersNone) }</button>
+				</div>
+			}
+		</div>
+	</details>
+}
+
+// FilterSummary is a filter's head in the panel: its word, and what is chosen, standing out while it narrows the list.
+templ FilterSummary(p Page, id, label, summary string) {
+	<summary id={ id + ".label" } class={ templ.KV("on", summary != "") }>
+		{ p.Words.Of(label) }
+		if summary != "" {
+			<span id={ id + ".chosen" } class="chosen">{ summary }</span>
+		}
+	</summary>
+}

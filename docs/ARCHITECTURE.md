@@ -24,19 +24,20 @@ go-backend/
   internal/accounts/      where a project's money sits: its accounts and who holds them, transfers, the reconciliation
   internal/suppliers/     the supplier register, its search, and the rule of a VAT number
   internal/contracts/     what a project's contracts promise, what the ledger holds inside each, and what remains
-  internal/ledger/        what an entry is and where it stands, by number and name, and how each kind moves money (BR-10): the one owner every
+  internal/entries/       the ledger: recording, approving, rejecting and removing entries
+  internal/entries/ledger/ what an entry is and where it stands, by number and name, and how each kind moves money (BR-10): the one owner every
                           package that reads entries asks (redix-api #87)
-  internal/entries/       the ledger: recording, approving, rejecting and removing entries, an item's report, the VAT statement
   internal/attachments/   a project's files: the record of each, the folder they live in, and the signed links that read them
   internal/documents/     a project's documents (UC-064): any file under a name, in optional groups
   internal/notifications/ who was told what happened to an entry or a project (UC-036)
   internal/push/          the phones' push tokens, and the one place that names Firebase Cloud Messaging and Huawei Push Kit (redix-api #53)
-  internal/reports/       the summary, the contracts and the numbered periodic report, their workbooks and PDFs
+  internal/reports/       the summary, the contracts, an item's report, the numbered periodic report and the VAT statement, their workbooks and PDFs
   internal/statement/     the workbook every report file shares (excelize), and the report PDFs' pages, laid out by Typst, three PDFs at a time
   internal/sync/          what a phone keeps so it can work with no network (UC-030)
   internal/archive/       a whole project in one file and back (UC-073, redix-api #130): its archive taken, and a retrieve that puts it back
   internal/projectfile/   a project's file (UC-071): its tables exported, as JSON or a workbook, and a file imported through the owner of each part, one import at a time by the one Importer both doors share
   internal/history/       the History table
+  internal/history/histories/ the histories read from it: the project's, the caller's own («سجلي»), the accounts' and the approvals' (UC-069)
   internal/translations/  the words, every language's read once as the server starts and kept in memory, each bundle with its ETag; keys.go names each word by a constant, so a key that does not exist fails the build
   internal/legal/         the privacy policy and the terms, served at /privacy and /terms, and the copyright notice every source file opens with
   internal/apidoc/        the OpenAPI document and Swagger UI on it, at /openapi/v1.json and /swagger, in Dev and QA only
@@ -69,7 +70,7 @@ Every entry, whatever its table, is recorded by `entries.Record` through one rou
 
 | Rule | Where it lives |
 | --- | --- |
-| Money is an INTEGER of ten-thousandths, rounding only in totals (BR-13); no VAT is stored, the VAT workbook works it out (redix-api #96, D4) | `internal/platform/fixed`, `internal/entries/vat.go` |
+| Money is an INTEGER of ten-thousandths, rounding only in totals (BR-13); no VAT is stored, the VAT workbook works it out (redix-api #96, D4) | `internal/platform/fixed`, `internal/reports/vat_rows.go` |
 | Every moment is kept as UTC text with seven decimals, so its JSON names the zone and the phone shows it in its own time | `internal/platform/moment` |
 | One rule for gzip both ways: a body over 1 KB goes gzipped, one of 1 KB or less as it is, and a PDF, a workbook, a ZIP, a picture or a Word or PowerPoint file as it is whatever its size. The server wraps both doors in `gzhttp` (github.com/klauspost/compress), used as it is: it gzips every answer by the rule for a client that takes gzip, gzip only, and reads a body sent gzipped on every route, which the standard library's `http.MaxBytesHandler` holds to the request size once unzipped as well as sent; the app sends its bodies by the same rule, and the web page every form's body: the browser's own `CompressionStream` gzips one over 1 KB while htmx waits, kept in the encoding htmx would give it, then htmx sends it and handles its answer as any other; one holding a file compressed already, or one htmx adds values to or filters (`hx-vals`, `hx-params`), goes as htmx sends it (the owner, 29 and 30 Dec 2026, redix-api #232) | `cmd/server` `serve` (`gzhttp.NewWrapper`); `web` `CompressedAlready`, `gzipBodies` |
 | Every table is STRICT and its columns are snake_case; REDIX's core tables and each project's tables share the one file, each a project's, in its archive, or shared, and the server refuses to start on a table placed in neither (AC-58.7) | `internal/db/migrations/00074_baseline.sql`, `internal/archive/tables.go` |
@@ -85,7 +86,7 @@ Every entry, whatever its table, is recorded by `entries.Record` through one rou
 | Every email leaves through one sender, its words the translations' in the language the request asked in, a notice's in the language its person last signed in with | `internal/email` |
 | Whatever leaves after a change, a notice by email, a push to the phone and the welcome on Telegram, leaves from one loop woken after each commit (`db.AfterEveryWrite`), reading the bell's rows after its cursor: never inside the transaction, so a refused change sends nothing and the one writer never waits on the network (redix-api #124 D8, R11, #53 R10, #219 R6). Only `push` names Firebase or Huawei (#53 R5) | `notifications.Courier`, `push` |
 | A business value someone may change while the API runs is a row of `config_values` (UC-070), never a setting in a file | `internal/config` |
-| A list that can grow is answered a page at a time, `take` rows at most `pageMost` after the row `before` names, the caller's own number of rows when none is sent, which `access.Caller.Paging` carries from the same read that checks the device, through one owner every such route calls; the web draws the same page and asks the next as the person scrolls; a `before` the list no longer holds answers `409 listChanged` (redix-api #235) | `paging.PageOf`, `paging.Answer`, `web/next_page.go` |
+| A list that can grow is answered a page at a time, `take` rows at most `pageMost` after the row `before` names, the caller's own number of rows when none is sent, which `access.Caller.Paging` carries from the same read that checks the device, through one owner every such route calls; the web draws the same page and asks the next as the person scrolls; a `before` the list no longer holds answers `409 listChanged` (redix-api #235) | `paging.PageOf`, `paging.Answer`, `web/shell/next_page.go` |
 | A file serves one purpose, and its name says which: a package's `routes.go` maps its routes and answers them; each rule both doors call lives in a file named for its purpose (redix-api #148) | Every package |
 
 The full data model is the pinned **Database design** issue. The database as it stands is mapped in [Database](database.md).

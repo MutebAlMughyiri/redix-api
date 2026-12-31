@@ -6,9 +6,6 @@ package projectfile
 import (
 	"context"
 	"errors"
-	"net/http"
-	"strconv"
-
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -21,6 +18,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/google/uuid"
+	"net/http"
+	"strconv"
 )
 
 // Importer brings project files into projects one at a time, whichever door asks, the app's or the web's: an import asked while another runs
@@ -36,31 +35,6 @@ type Importer struct {
 func NewImporter(database db.DB, clock clock.Clock, words translations.Book) Importer {
 	return Importer{writer: changes.Writer{Database: database, Clock: clock}, words: words, running: make(chan struct{}, 1)}
 }
-
-// Owner is whose rule refused a part of a project file, which says whose words the app shows for its code (D14).
-type Owner string
-
-const (
-	// OwnerFile is the file itself, read as a project: an account the project lacks, a file named in a row, a choice no list holds, a column
-	// that holds something else, a report the project issued already.
-	OwnerFile Owner = "file"
-	// OwnerEntry is Add entry, which every row goes through (AC-57.4).
-	OwnerEntry Owner = "entry"
-	// OwnerStructure is the structure: a category, an item or a table.
-	OwnerStructure Owner = "structure"
-	// OwnerColumn is a column or a choice of it.
-	OwnerColumn Owner = "column"
-	// OwnerAccount is an account.
-	OwnerAccount Owner = "account"
-	// OwnerContract is a contract.
-	OwnerContract Owner = "contract"
-	// OwnerSupplier is a supplier of the register.
-	OwnerSupplier Owner = "supplier"
-	// OwnerPaymentMethod is a payment method.
-	OwnerPaymentMethod Owner = "paymentMethod"
-	// OwnerReconciliation is the reconciliation of the actual balances.
-	OwnerReconciliation Owner = "reconciliation"
-)
 
 // Refusal is one refusal of an import (AC-57.5, D14): where it is, by the file's category, item and table, and the
 // row's place counted from 1 (0 for the part itself), whose rule refused it and its code, with the value and the column's name a code names.

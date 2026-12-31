@@ -7,22 +7,19 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
+	"github.com/google/uuid"
 	"math"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"time"
-
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
-	"github.com/google/uuid"
 )
 
 // The entries a person sees: one, a list read a batch at a time, a count, a row and what waits for approval (redix-api #87,
@@ -57,11 +54,11 @@ func seen(ctx context.Context, q *store.Queries, held access.Access, entry store
 	return err
 }
 
-// seenAmong is those of entries caller may see, in their order (access.Caller.SeesEntry).
-func (f facts) seenAmong(caller access.Caller, projectID uuid.UUID, entries []store.Entry) []store.Entry {
+// SeenAmong is those of entries caller may see, in their order (access.Caller.SeesEntry).
+func (f Facts) SeenAmong(caller access.Caller, projectID uuid.UUID, entries []store.Entry) []store.Entry {
 	var seen []store.Entry
 	for _, entry := range entries {
-		if caller.SeesEntry(projectID, f.places[entry.ID].TableID, entry.CreatedByUserID, entry.Status == ledger.Draft) {
+		if caller.SeesEntry(projectID, f.Places[entry.ID].TableID, entry.CreatedByUserID, entry.Status == ledger.Draft) {
 			seen = append(seen, entry)
 		}
 	}
@@ -88,7 +85,7 @@ func Listed(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 	if err != nil {
 		return nil, err
 	}
-	return rowsOf(ctx, read, start, caller, func(store.Entry, facts) bool { return true }, search.shows, take)
+	return rowsOf(ctx, read, start, caller, func(store.Entry, Facts) bool { return true }, search.shows, take)
 }
 
 // first is where a list of projectID's entries begins: before every one of them.
@@ -124,14 +121,14 @@ func listsOf(caller access.Caller, projectID uuid.UUID) func(enteredBy uuid.UUID
 
 // rowsOf is the entries from after keep keeps of those caller sees, as the lists show them and show keeps, newest
 // first: read a batch at a time with that batch's facts, until take are kept, every one when take is 0 (#87).
-func rowsOf(ctx context.Context, read *store.Queries, after store.EntriesBeforeParams, caller access.Caller, keep func(store.Entry, facts) bool, show func(Row) bool, take int) ([]Row, error) {
+func rowsOf(ctx context.Context, read *store.Queries, after store.EntriesBeforeParams, caller access.Caller, keep func(store.Entry, Facts) bool, show func(Row) bool, take int) ([]Row, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: after.ProjectID, Access: caller.Access, Language: caller.Language}
 	known, err := sharedFactsOf(c)
 	if err != nil {
 		return nil, err
 	}
 	lists := listsOf(caller, after.ProjectID)
-	listed := func(entry store.Entry, f facts) bool { return lists(entry.CreatedByUserID) && keep(entry, f) }
+	listed := func(entry store.Entry, f Facts) bool { return lists(entry.CreatedByUserID) && keep(entry, f) }
 	var views []Row
 	after.Take = entryBatch
 	if take > 0 {
@@ -161,16 +158,16 @@ func rowsOf(ctx context.Context, read *store.Queries, after store.EntriesBeforeP
 
 // rowsAmong is each of entries caller may see and keep keeps, as the lists show it: what it is, whether caller may change it, its files and,
 // rejected, the last reason; known reads the entries' own facts first.
-func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store.Entry, keep func(store.Entry, facts) bool) ([]Row, error) {
-	if err := f.readEntries(c, entries); err != nil {
+func (f Facts) rowsAmong(c changes.Change, caller access.Caller, entries []store.Entry, keep func(store.Entry, Facts) bool) ([]Row, error) {
+	if err := f.ReadEntries(c, entries); err != nil {
 		return nil, err
 	}
 	finished, err := c.Q.ProjectIsFinished(c.Ctx, c.ProjectID)
 	if err != nil {
 		return nil, err
 	}
-	seen := f.seenAmong(caller, c.ProjectID, entries)
-	rejections, err := c.Q.RejectionsOf(c.Ctx, store.RejectionsOfParams{Entries: entriesNamed(seen), RejectedBy: ledger.RejectedBy})
+	seen := f.SeenAmong(caller, c.ProjectID, entries)
+	rejections, err := c.Q.RejectionsOf(c.Ctx, store.RejectionsOfParams{Entries: EntriesNamed(seen), RejectedBy: ledger.RejectedBy})
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +183,7 @@ func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store
 		view := f.row(entry, caller.UserID)
 		view.ChangeRefusal, view.DescribeRefusal, view.RemovedWith = changeRefusal(entry, caller, finished), describeRefusal(entry, caller), removedWith(entry)
 		_, view.RemoveRefusal = removeRefusal(entry, caller)
-		for _, file := range f.files[entry.ID] {
+		for _, file := range f.Files[entry.ID] {
 			view.Files = append(view.Files, File{Role: file.Role, Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
 		}
 		if entry.Status == ledger.Rejected {
@@ -209,7 +206,7 @@ func RowOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller
 	if err != nil {
 		return Row{}, false, err
 	}
-	rows, err := known.rowsAmong(c, caller, []store.Entry{entry}, func(store.Entry, facts) bool { return true })
+	rows, err := known.rowsAmong(c, caller, []store.Entry{entry}, func(store.Entry, Facts) bool { return true })
 	if err != nil || len(rows) == 0 {
 		return Row{}, false, err
 	}
@@ -245,7 +242,7 @@ func Counted(ctx context.Context, read *store.Queries, projectID uuid.UUID, call
 	if err != nil {
 		return Count{}, err
 	}
-	known, err := namesOf(changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access, Language: caller.Language})
+	known, err := NamesOf(changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access, Language: caller.Language})
 	if err != nil {
 		return Count{}, err
 	}
@@ -279,7 +276,7 @@ func PendingOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, ca
 	if err != nil {
 		return nil, err
 	}
-	if err := known.readEntries(c, waiting); err != nil {
+	if err := known.ReadEntries(c, waiting); err != nil {
 		return nil, err
 	}
 	var views []Pending
@@ -297,10 +294,10 @@ func PendingCountOf(ctx context.Context, read *store.Queries, projectID uuid.UUI
 	if err != nil {
 		return nil, err
 	}
-	places, err := read.EntryTablesOf(ctx, entriesNamed(waiting))
-	known := facts{places: map[uuid.UUID]store.EntryTable{}}
+	places, err := read.EntryTablesOf(ctx, EntriesNamed(waiting))
+	known := Facts{Places: map[uuid.UUID]store.EntryTable{}}
 	for _, place := range places {
-		known.places[place.EntryID] = place
+		known.Places[place.EntryID] = place
 	}
 	var kinds []Pending
 	for _, entry := range known.pendingSeen(caller.Access, projectID, waiting) {
@@ -311,57 +308,8 @@ func PendingCountOf(ctx context.Context, read *store.Queries, projectID uuid.UUI
 
 // pendingSeen is those of waiting, what waits for a decision in projectID, whose table held sees, in their order (AC-18.1, BR-31): the one
 // choice PendingOf shows and PendingCountOf counts.
-func (f facts) pendingSeen(held access.Access, projectID uuid.UUID, waiting []store.Entry) []store.Entry {
-	return slices.DeleteFunc(slices.Clone(waiting), func(entry store.Entry) bool { return !f.tableSeen(held, projectID, entry.ID) })
-}
-
-// ApprovalsFilter is one of Approvals' filters (redix-api #183, #235 D7): everything that waits, the purchases, or the contractor payments.
-type ApprovalsFilter int64
-
-// The filters, in the app's order.
-const (
-	ApprovalsAll ApprovalsFilter = iota
-	ApprovalsPurchases
-	ApprovalsContractorPayments
-)
-
-var approvalsFilters = web.Enum{"all", "purchases", "contractorPayments"}
-
-// approvalsFilterFacts is each filter's word, and the one kind it keeps unless it keeps every kind.
-var approvalsFilterFacts = [...]struct {
-	word       string
-	kind       ledger.Kind
-	keepsEvery bool
-}{
-	ApprovalsAll:                {word: translations.ApprovalsAll, keepsEvery: true},
-	ApprovalsPurchases:          {word: translations.ApprovalsPurchases, kind: ledger.Purchase},
-	ApprovalsContractorPayments: {word: translations.ApprovalsContractorPayments, kind: ledger.ContractorPayment},
-}
-
-// ApprovalsFilters are Approvals' filters, in the app's order.
-var ApprovalsFilters = []ApprovalsFilter{ApprovalsAll, ApprovalsPurchases, ApprovalsContractorPayments}
-
-// Name is the filter by its name, as a query and the counts name it: "purchases".
-func (f ApprovalsFilter) Name() string { return approvalsFilters[f] }
-
-// Word is the key of the filter's word.
-func (f ApprovalsFilter) Word() string { return approvalsFilterFacts[f].word }
-
-// Kind is the one kind the filter keeps; the approval history's filter offers the filters that keep one.
-func (f ApprovalsFilter) Kind() ledger.Kind { return approvalsFilterFacts[f].kind }
-
-// keeps says whether the filter keeps an entry of kind.
-func (f ApprovalsFilter) keeps(kind ledger.Kind) bool {
-	return approvalsFilterFacts[f].keepsEvery || approvalsFilterFacts[f].kind == kind
-}
-
-// ApprovalsFilterIn is the filter query names, everything for none or one it does not name.
-func ApprovalsFilterIn(query url.Values) ApprovalsFilter {
-	filter, err := approvalsFilters.Parse(query.Get("filter"))
-	if err != nil {
-		return ApprovalsAll
-	}
-	return ApprovalsFilter(filter)
+func (f Facts) pendingSeen(held access.Access, projectID uuid.UUID, waiting []store.Entry) []store.Entry {
+	return slices.DeleteFunc(slices.Clone(waiting), func(entry store.Entry) bool { return !f.TableSeen(held, projectID, entry.ID) })
 }
 
 // PendingKept is what Approvals' filter and search keep of views, in their order (redix-api #235 D7): the query's filter; its entry, the one

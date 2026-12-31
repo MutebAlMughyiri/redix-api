@@ -67,9 +67,9 @@ The web's Payment methods is the app's screen in the shell, its item in the side
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| Payment methods lists every method in order with the accounts it pays from, said disabled when it is | `settings.MethodsOf`, `web.methodsShown` | `redixweb.PaymentMethodsTest.newPaymentMethodRenameDisableAndEnableAsTheAppsDialogAndMenu` |
+| Payment methods lists every method in order with the accounts it pays from, said disabled when it is | `settings.MethodsOf`, `web/paymentmethods.methodsShown` | `redixweb.PaymentMethodsTest.newPaymentMethodRenameDisableAndEnableAsTheAppsDialogAndMenu` |
 | New payment method, Rename, Disable, Enable and Delete as the app's dialog and menu: a name of 1 to 100 letters, at least one account it pays from, every active account ticked for a new one, Delete asked first, a method an expense used never deleted (AC-40.1) | `settings.CreatePaymentMethod`, `RenamePaymentMethod`, `ActivatePaymentMethod`, `DeletePaymentMethod` | `redixweb.PaymentMethodsTest.newPaymentMethodRenameDisableAndEnableAsTheAppsDialogAndMenu`, `redixweb.PaymentMethodsTest.aPaymentMethodsDeleteIsAskedFirstAndOneAnExpenseUsedIsRefused` |
-| Payment methods are for whoever manages the settings; a finished project changes nothing (AC-04.1); a failing database answers 500 | `web.methodNeeds`, `web.page.may`, `web.site.keepMethod` | `redixweb.PaymentMethodsTest.aPaymentMethodTheProjectDoesNotHoldAnActionThereIsNoneOfAndNewPaymentMethodWithoutItsPermissionAreRefusedByTheirAddresses` |
+| Payment methods are for whoever manages the settings; a finished project changes nothing (AC-04.1); a failing database answers 500 | `web/paymentmethods.methodNeeds`, `web/shell.Page.May`, `web/paymentmethods.site.keepMethod` | `redixweb.PaymentMethodsTest.aPaymentMethodTheProjectDoesNotHoldAnActionThereIsNoneOfAndNewPaymentMethodWithoutItsPermissionAreRefusedByTheirAddresses` |
 
 ## Left to later use cases
 

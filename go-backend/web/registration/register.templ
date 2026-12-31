@@ -1,0 +1,99 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package registration
+
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
+)
+
+// registerProject is Register new project in its tab (UC-004, redix-api #164, #190 R15): the project and its units; the cursor waits in the
+// project's name.
+// message is the word key of a refusal, or "".
+templ registerProject(p shell.Page, message string, typed registering) {
+	<div class="register-tab">
+		<form
+			id="newProject.form"
+			hx-post="/register"
+			hx-target="[id='web.content']"
+			data-no-connection={ p.Words.Of(translations.ProjectsNoConnection) }
+			hx-on::send-error={ templ.JSUnsafeFuncCall(shell.SayNoConnection) }
+		>
+			<h1 id="newProject.title">{ p.Words.Of(translations.ProjectsNew) }</h1>
+			if p.Notice != "" {
+				<p id="newProject.notice" class="notice" role="status">{ p.Notice }</p>
+			}
+			<p id="newProject.message" class="refusal" role="alert" hidden?={ message == "" }>{ p.Words.Of(message) }</p>
+			<div class="field">
+				<label id="newProject.name.label" for="newProject.name">{ p.Words.Of(translations.ProjectsName) }</label>
+				<input id="newProject.name" name="name" autofocus required maxlength={ strconv.Itoa(naming.MaxLength) } value={ typed.name }/>
+			</div>
+			<div class="field">
+				<label id="newProject.description.label" for="newProject.description">{ p.Words.Of(translations.ProjectsDescription) }</label>
+				<textarea id="newProject.description" name="description" maxlength={ strconv.Itoa(projects.DescriptionMaxLength) }>{ typed.description }</textarea>
+			</div>
+			<div class="field">
+				<label id="newProject.startDate.label" for="newProject.startDate">{ p.Words.Of(translations.ProjectsStartDate) }</label>
+				<input id="newProject.startDate" name="startDate" type="date" required value={ typed.startDate }/>
+			</div>
+			@unitsTyped(p, typed.units, false)
+			<button id="newProject.submit" class="primary" type="submit">{ p.Words.Of(translations.ProjectsCreate) }</button>
+			<div class="form-links">
+				<a id="newProject.cancel" href="#" hx-delete="/tab/registerProject" hx-target="[id='web.content']">{ p.Words.Of(translations.CommonCancel) }</a>
+			</div>
+		</form>
+	</div>
+}
+
+// unitsTyped is the form's units: a field to type one and Add, the ones added each with Remove, kept in the form as hidden values. Add and Remove
+// answer the units alone, so nothing else typed is sent or lost; Enter in the field adds, as the app's field does, and the cursor waits in the field
+// again for the next one when focus is true.
+templ unitsTyped(p shell.Page, units []string, focus bool) {
+	<fieldset id="newProject.units" class="list-field">
+		<legend id="newProject.unitsHeading">{ p.Words.Of(translations.ProjectsUnits) }</legend>
+		<div class="toolbar">
+			<input
+				id="newProject.unitName"
+				name="unitName"
+				maxlength={ strconv.Itoa(naming.MaxLength) }
+				aria-label={ p.Words.Of(translations.ProjectsUnitName) }
+				placeholder={ p.Words.Of(translations.ProjectsUnitName) }
+				autofocus?={ focus }
+				hx-on:keydown="if (event.key === 'Enter') { event.preventDefault(); this.nextElementSibling.click() }"
+			/>
+			<button
+				id="newProject.addUnit"
+				class="quiet-button"
+				type="button"
+				hx-post="/register/units"
+				hx-params="unit,unitName"
+				hx-target="[id='newProject.units']"
+				hx-swap="outerHTML"
+			>{ p.Words.Of(translations.ProjectsAddUnit) }</button>
+		</div>
+		<div class="chips">
+			for index, unit := range units {
+				<span id={ "newProject.unit." + strconv.Itoa(index) } class="chip">
+					<input id={ "newProject.unit." + strconv.Itoa(index) + ".value" } type="hidden" name="unit" value={ unit }/>
+					{ unit }
+					<button
+						id={ "newProject.unit." + strconv.Itoa(index) + ".remove" }
+						class="remove"
+						type="button"
+						aria-label={ p.Words.Of(translations.SwipeRemove) }
+						hx-post="/register/units"
+						hx-params="unit,remove"
+						hx-vals={ `{"remove":"` + strconv.Itoa(index) + `"}` }
+						hx-target="[id='newProject.units']"
+						hx-swap="outerHTML"
+					>✕</button>
+				</span>
+			}
+		</div>
+	</fieldset>
+}

@@ -10,7 +10,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
@@ -53,17 +54,17 @@ func Change(c changes.Change, caller access.Caller, entryID uuid.UUID, typed Req
 	return kept(c, typed, existing)
 }
 
-// LastChangeOf is the last change of the entry entryID of c's project: the newest History line about it or one of its parts, as things names
+// LastChangeOf is the last change of the entry entryID of c's project: the newest History line about it or one of its parts, as history.Owners names
 // them, which every entry has from the line that recorded it. A person changing the entry sends it back (Request.LastChange), so Change knows
 // whether the entry changed since they read it (the owner, 28 Dec 2026).
 func LastChangeOf(c changes.Change, entryID uuid.UUID) (int64, error) {
 	pairs := [][2]string{{"Entries", entryID.String()}}
-	for table, kind := range things {
-		if slices.Contains(kind.owners, "Entries") {
+	for table, owners := range history.Owners {
+		if slices.Contains(owners, "Entries") {
 			pairs = append(pairs, [2]string{table, entryID.String()})
 		}
 	}
-	return c.Q.LastChangeOf(c.Ctx, store.LastChangeOfParams{Records: recordList(pairs), ProjectID: c.ProjectID})
+	return c.Q.LastChangeOf(c.Ctx, store.LastChangeOfParams{Records: history.RecordList(pairs), ProjectID: c.ProjectID})
 }
 
 // heldAlready is existing as kept when it holds what typed asks of it, its table and rows among them (rowsHeld) and the file typed names
@@ -146,7 +147,7 @@ func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, 
 	if err != nil {
 		return Request{}, err
 	}
-	known, err := factsOf(c, []store.Entry{entry})
+	known, err := FactsOf(c, []store.Entry{entry})
 	if err != nil {
 		return Request{}, err
 	}
@@ -154,7 +155,7 @@ func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, 
 	if err != nil {
 		return Request{}, err
 	}
-	typed, err := known.given(entry)
+	typed, err := known.Given(entry)
 	if err != nil {
 		return Request{}, err
 	}
@@ -164,9 +165,9 @@ func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, 
 }
 
 // askedOf is the columns an entry of the table entry is in is asked now.
-func askedOf(c changes.Change, entry store.Entry, known facts) ([]structure.Column, error) {
+func askedOf(c changes.Change, entry store.Entry, known Facts) ([]structure.Column, error) {
 	columns, err := structure.ColumnsOf(c.Ctx, c.Q, entry.ProjectID)
-	return askedIn(columns, known.tableOf(entry)), err
+	return askedIn(columns, known.TableOf(entry)), err
 }
 
 // askedFor is the entry holding only what columns ask. What a column removed since held stays on the entry kept, not on the one typed again (D2).

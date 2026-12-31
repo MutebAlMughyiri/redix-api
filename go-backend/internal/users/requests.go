@@ -8,9 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
-	"slices"
-
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -19,37 +16,14 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
+	"net/http"
+	"slices"
 )
 
 // A permission request (redix-api #112): a person asks, from صلاحياتي, for permissions given and taken away in a project, with a reason; whoever
 // approves permission requests approves it, applying it as ticking does, or rejects it with a reason. One waits per person per project: a new
 // one replaces it (D3).
-
-// requestStatus is where a request stands, as lk_permission_request_status numbers it.
-type requestStatus int64
-
-const (
-	waiting requestStatus = iota
-	approved
-	rejected
-)
-
-var requestStatuses = web.Enum{"waiting", "approved", "rejected"}
-
-// MarshalJSON writes the request's status by its name.
-func (s requestStatus) MarshalJSON() ([]byte, error) { return requestStatuses.Write(int64(s)) }
-
-// closings is what closing a request as each status writes (redix-api #156): History's action, and the notice its asker is told, of a permission
-// request (redix-api #112) and of a join request (redix-api #202).
-var closings = [...]struct {
-	action           history.Action
-	permission, join notifications.Kind
-}{
-	approved: {history.Approve, notifications.PermissionRequestApproved, notifications.JoinRequestApproved},
-	rejected: {history.Reject, notifications.PermissionRequestRejected, notifications.JoinRequestRejected},
-}
 
 // RequestView is a request as the app and the web show it: the person who asked, the permissions given and taken, the reason, the time, and where it stands.
 type RequestView struct {

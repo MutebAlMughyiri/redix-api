@@ -92,7 +92,7 @@ for the whole machine (the owner, 30 Dec 2026, #232), and every JSON answer is g
 Excel report or JSON file; each instance's data stays on the server, copied by hand (below).
 
 A changed program goes to an instance only with a version above the one that instance runs (the owner, 28 Dec 2026): `redix-server version`
-prints the web's `Version` (`web/web.go`), setup.sh keeps it beside the instance's program, `/usr/local/lib/redix/<instance>/redix-server.version`,
+prints the web's `Version` (`web/shell/site.go`), setup.sh keeps it beside the instance's program, `/usr/local/lib/redix/<instance>/redix-server.version`,
 and stops, saying which number to raise, when the next changed program is not higher. The comparison is with that instance's own version,
 so the same version can still go on from dev to qa; the same program sent again is never stopped.
 

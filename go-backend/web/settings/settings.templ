@@ -1,0 +1,34 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package settings
+
+import (
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
+)
+
+// meKept carries the person as they now are into My account and its Settings, out of band, the details panel closing beside it (UC-010).
+templ meKept(p shell.Page) {
+	@shell.AccountWho(p, true)
+	@shell.MyDetailsLine(p, true)
+	@shell.MyEmailLine(p, true)
+	@shell.NumberOfRowsLine(p, true)
+}
+
+// numberOfRowsForm is Number of rows in the details panel, as the app's field asks it: a whole number above 0, the browser saying so before it
+// is sent and the API again, and 50 kept for any larger (the owner, 30 Dec 2026, redix-api #235 R9 to R11).
+templ numberOfRowsForm(p shell.Page, typed, refusal string) {
+	@shell.PanelHead(p, "numberOfRows", p.Words.Of(translations.SharedSettingsNumberOfRows))
+	<form id="numberOfRows.form" class="details-form" hx-post="/number-of-rows" hx-target="[id='web.details']">
+		<div class="field">
+			<label id="numberOfRows.field.label" for="numberOfRows.field">{ p.Words.Of(translations.SharedSettingsNumberOfRows) }</label>
+			<input id="numberOfRows.field" name="numberOfRows" type="number" inputmode="numeric" min="1" step="1" required value={ typed } autofocus/>
+			<small id="numberOfRows.hint" class="hint">{ p.Words.Of(translations.SharedSettingsNumberOfRowsHint) }</small>
+		</div>
+		@shell.RefusalLine(p, "numberOfRows.refusal", refusal)
+		<span id="numberOfRows.formActions" class="details-actions">
+			<button id="numberOfRows.save" class="primary small" type="submit">{ p.Words.Of(translations.UsersSave) }</button>
+		</span>
+	</form>
+}

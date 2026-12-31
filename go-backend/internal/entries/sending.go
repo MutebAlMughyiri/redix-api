@@ -11,8 +11,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/google/uuid"
 )
 
@@ -53,12 +53,12 @@ func Submit(c changes.Change, caller access.Caller, entryID uuid.UUID) error {
 
 // missingOfEntry is the required columns the entry gives nothing, among those that its table asks now.
 func missingOfEntry(c changes.Change, entry store.Entry) ([]string, error) {
-	known, err := factsOf(c, []store.Entry{entry})
+	known, err := FactsOf(c, []store.Entry{entry})
 	if err != nil {
 		return nil, err
 	}
 	columns, err := askedOf(c, entry, known)
-	typed, givenErr := known.given(entry)
+	typed, givenErr := known.Given(entry)
 	return missingOf(typed, columns), errors.Join(err, givenErr)
 }
 

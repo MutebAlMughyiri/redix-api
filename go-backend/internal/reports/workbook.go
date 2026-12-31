@@ -15,7 +15,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
@@ -86,7 +85,7 @@ func periodicWorkbookOf(report Snapshot, fileLinks map[uuid.UUID]string, words r
 
 // inReadingOrder is the report's items in the order الخلاصة reads them (redix-api #129): the revenue side's categories, then «المبيعات» (#229 D5),
 // then the partners' equity's (redix-api #226 D7), then the expense side's, each category's items in order. Every item of a report is one of its categories' (snapshotOf).
-func inReadingOrder(report Snapshot) []entries.ItemReport {
+func inReadingOrder(report Snapshot) []ItemReport {
 	var listed []uuid.UUID
 	for _, category := range slices.Concat(report.RevenueCategories, report.SalesCategories, report.PartnersCategories, report.Categories) {
 		for _, item := range category.Items {
@@ -94,7 +93,7 @@ func inReadingOrder(report Snapshot) []entries.ItemReport {
 		}
 	}
 	ordered := slices.Clone(report.Items)
-	slices.SortStableFunc(ordered, func(a, b entries.ItemReport) int {
+	slices.SortStableFunc(ordered, func(a, b ItemReport) int {
 		return slices.Index(listed, a.ItemID) - slices.Index(listed, b.ItemID)
 	})
 	return ordered

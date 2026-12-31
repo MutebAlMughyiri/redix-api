@@ -24,6 +24,8 @@ import (
 
 	"github.com/klauspost/compress/gzhttp"
 
+	"golang.org/x/crypto/acme/autocert"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/archive"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
@@ -41,8 +43,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/server"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
-	site "github.com/MutebAlMughyiri/redix-api/go-backend/web"
-	"golang.org/x/crypto/acme/autocert"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
 )
 
 func main() {
@@ -58,11 +59,11 @@ func main() {
 
 // run serves the API until ctx ends, as systemd's stop ends it, or does what args name and stops (command). It opens the database first,
 // where the variables place it (redix-api #186 R5), reads its settings from the variables and the database, and keeps in the database what a
-// variable gave (R6). version alone opens nothing: it prints the web's Version (web/web.go), which deploy/setup.sh compares with the one an instance runs before
+// variable gave (R6). version alone opens nothing: it prints the web's Version (web/shell/site.go), which deploy/setup.sh compares with the one an instance runs before
 // it installs a changed program (the owner, 28 Dec 2026).
 func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	if len(args) == 1 && args[0] == "version" {
-		_, err := fmt.Println(site.Version)
+		_, err := fmt.Println(shell.Version)
 		return err
 	}
 	databasePath, err := environment.DatabasePathOf(os.LookupEnv)
@@ -196,7 +197,7 @@ func serve(ctx context.Context, logger *slog.Logger, settings environment.Settin
 		return err
 	}
 	https := settings.Domain != ""
-	compressing, err := gzhttp.NewWrapper(gzhttp.EnableZstd(false), gzhttp.AllowCompressedRequests(true), gzhttp.ExceptContentTypes(site.CompressedAlready))
+	compressing, err := gzhttp.NewWrapper(gzhttp.EnableZstd(false), gzhttp.AllowCompressedRequests(true), gzhttp.ExceptContentTypes(shell.CompressedAlready))
 	if err != nil {
 		return err
 	}

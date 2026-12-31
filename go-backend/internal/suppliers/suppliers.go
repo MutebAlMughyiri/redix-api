@@ -9,30 +9,20 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
+	"github.com/google/uuid"
 	"net/http"
 	"slices"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
-	"github.com/google/uuid"
 )
-
-// Where a supplier stands: anyone may pick an approved one; one added from the field waits for whoever approves suppliers.
-const (
-	approved int64 = iota
-	pendingApproval
-)
-
-var statuses = web.Enum{"approved", "pendingApproval"}
 
 const (
 	// generalCashName is the supplier every register starts with, for paying cash to no one in particular.
@@ -48,7 +38,7 @@ const (
 // the structure it comes with, it has no History line of its own: the approval's line is the record.
 func AddGeneralCash(ctx context.Context, q *store.Queries, projectID, createdBy uuid.UUID) error {
 	return q.SaveSupplier(ctx, store.SaveSupplierParams{ID: uuid.Must(uuid.NewV7()), ProjectID: projectID, Name: generalCashName,
-		NormalizedName: spelling.Normalize(generalCashName), Status: approved, IsActive: true, IsGeneralCash: true, CreatedByUserID: createdBy})
+		NormalizedName: spelling.Normalize(generalCashName), Status: int64(approved), IsActive: true, IsGeneralCash: true, CreatedByUserID: createdBy})
 }
 
 // View is a supplier as the app shows it; timesUsed counts the caller's purchases naming it, in a search.
@@ -64,11 +54,6 @@ type View struct {
 
 // Key names a supplier on a page, as the next page's before names it (redix-api #235 R2).
 func (v View) Key() string { return v.ID.String() }
-
-type status int64
-
-// MarshalJSON writes the status by its name.
-func (s status) MarshalJSON() ([]byte, error) { return statuses.Write(int64(s)) }
 
 // viewOf is supplier as the app reads it, named in timesUsed of the caller's entries: the search's count, 0 wherever nothing is counted.
 func viewOf(supplier store.Supplier, timesUsed int64) View {
@@ -97,13 +82,13 @@ func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]Vi
 }
 
 // Pending says whether the supplier waits for whoever approves suppliers: added from the field, until the first expense on it is approved.
-func (v View) Pending() bool { return int64(v.Status) == pendingApproval }
+func (v View) Pending() bool { return v.Status == pendingApproval }
 
-// offered says whether a supplier, active or not, of status, added by addedBy, may be named in a purchase by actor (BR-19): one approved, one they
-// added themselves, or any while they hold ApproveSuppliers (redix-api #208 D9). The one owner of the rule Search offers by and a purchase is
-// recorded by (findings row 356).
-func offered(isActive bool, status int64, addedBy, actor uuid.UUID, approves bool) bool {
-	return isActive && (status == approved || addedBy == actor || approves)
+// offered says whether supplier, while active, may be named in a purchase by actor (BR-19): one approved, one they added themselves, or any
+// while they hold ApproveSuppliers (redix-api #208 D9). The one owner of the rule Search offers by and a purchase is recorded by (findings row
+// 356).
+func offered(supplier store.Supplier, actor uuid.UUID, approves bool) bool {
+	return supplier.IsActive && (status(supplier.Status) == approved || supplier.CreatedByUserID == actor || approves)
 }
 
 // MayName says whether actor, with the permissions in held, may name the supplier supplierID in a purchase of projectID, as Search offers it (BR-19);
@@ -116,7 +101,7 @@ func MayName(ctx context.Context, read *store.Queries, projectID, supplierID, ac
 	if err != nil {
 		return false, err
 	}
-	return offered(supplier.IsActive, supplier.Status, supplier.CreatedByUserID, actor, held.Holds(projectID, access.ApproveSuppliers)), nil
+	return offered(supplier, actor, held.Holds(projectID, access.ApproveSuppliers)), nil
 }
 
 // Search is the suppliers caller may name in projectID's purchase whose name or VAT number holds text, as search answers them, after the one
@@ -141,7 +126,7 @@ func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 	var views []View
 	for _, row := range rows {
 		supplier := row.Supplier
-		mayName := offered(supplier.IsActive, supplier.Status, supplier.CreatedByUserID, caller.UserID, approves)
+		mayName := offered(supplier, caller.UserID, approves)
 		if supplier.ID == chosen && (mayName || keepsChosen) {
 			views = append(views, viewOf(supplier, row.TimesUsed))
 			continue
@@ -214,19 +199,19 @@ func typedInto(supplier store.Supplier, typed Request) store.Supplier {
 // names it does (AC-44.1); nothing for one approved already.
 func ApproveWaiting(c changes.Change, supplierID uuid.UUID) error {
 	after, err := c.Q.SupplierOf(c.Ctx, store.SupplierOfParams{ID: supplierID, ProjectID: c.ProjectID})
-	if err != nil || after.Status != pendingApproval {
+	if err != nil || status(after.Status) != pendingApproval {
 		return err
 	}
 	before := after
-	after.Status = approved
+	after.Status = int64(approved)
 	if err := c.Q.SaveSupplier(c.Ctx, store.SaveSupplierParams(after)); err != nil {
 		return err
 	}
 	return c.Record(history.Update, "Suppliers", after.ID, map[string]any{"Status": before.Status}, map[string]any{"Status": after.Status})
 }
 
-// IsApproved says whether a supplier of status is in its project's register, approved.
-func IsApproved(status int64) bool { return status == approved }
+// IsApproved says whether a supplier whose stored status is stored is in its project's register, approved.
+func IsApproved(stored int64) bool { return status(stored) == approved }
 
 // Add adds a supplier to the change's project, approved for whoever holds ApproveSuppliers and otherwise waiting for approval (FR-44, #208 D9), refused
 // as refusalOf says: the one way a supplier is added, by hand or by a project file's load.
@@ -234,9 +219,9 @@ func Add(c changes.Change, request Request) (store.Supplier, error) {
 	if err := refusalOf(request); err != nil {
 		return store.Supplier{}, err
 	}
-	supplier := store.Supplier{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Status: pendingApproval, IsActive: true, CreatedByUserID: c.Actor}
+	supplier := store.Supplier{ID: uuid.Must(uuid.NewV7()), ProjectID: c.ProjectID, Status: int64(pendingApproval), IsActive: true, CreatedByUserID: c.Actor}
 	if c.Access.Holds(c.ProjectID, access.ApproveSuppliers) {
-		supplier.Status = approved
+		supplier.Status = int64(approved)
 	}
 	supplier = typedInto(supplier, request)
 	return supplier, save(c, store.Supplier{}, supplier)

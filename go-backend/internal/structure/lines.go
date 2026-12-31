@@ -2,7 +2,8 @@
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
 // Package structure keeps a project's structure: its main categories and items, each item's tables, and the project's
-// columns its tables tick (UC-012, UC-013, redix-api #140, #193, #196).
+// columns its tables tick (UC-012, UC-013, redix-api #140, #193, #196). Its fixed words, a line's side, which item is built in, a
+// table's kind and what a column holds, are each a type of its own, written and read by name (R11 of redix-api #111, redix-api #148).
 package structure
 
 import (

@@ -1,0 +1,81 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package vat
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
+)
+
+// vatPage is the VAT refund page (the owner, 28 Dec 2026, redix-app #113): its title with the workbook and the files, a row of years, the
+// quarters of the year chosen, which fill the days, the days themselves, then the period's approved expenses, oldest first, and under them how
+// many they are, their total and how many have no file. Read only.
+templ vatPage(p shell.Page, shown vatShown, offered []int) {
+	<div class="view-head">
+		<h2 id="vat.title">{ p.Words.Of(translations.VatTitle) }</h2>
+		<span id="vat.actions" class="head-actions">
+			@shell.FileLink("vat.file.excel", shown.fileAddress(p, "xlsx"), p.Words.Of(translations.ReportsExcel), shown.fileReason(p))
+			@shell.FileLink("vat.file.files", shown.fileAddress(p, "zip"), p.Words.Of(translations.VatFiles), shown.filesReason(p))
+		</span>
+	</div>
+	<nav id="vat.years" class="segmented">
+		for _, year := range offered {
+			<button id={ "vat.year." + strconv.Itoa(year) } type="button" aria-pressed={ strconv.FormatBool(year == shown.year) } hx-get={ shown.yearAddress(year) } hx-target="[id='web.content']">{ strconv.Itoa(year) }</button>
+		}
+	</nav>
+	<nav id="vat.quarters" class="segmented">
+		for quarter := 1; quarter <= 4; quarter++ {
+			<button id={ "vat.quarter." + strconv.Itoa(quarter) } type="button" aria-pressed={ strconv.FormatBool(shown.isQuarter(quarter)) } hx-get={ shown.quarterAddress(quarter) } hx-target="[id='web.content']">{ p.Words.Of("vat.q" + strconv.Itoa(quarter)) }</button>
+		}
+	</nav>
+	<form id="vat.period" class="filters" hx-get="/tab/vat" hx-target="[id='web.content']" hx-trigger="change">
+		<input id="vat.yearShown" type="hidden" name="year" value={ strconv.Itoa(shown.year) }/>
+		<label id="vat.from.label" for="vat.from">{ p.Words.Of(translations.VatFrom) }</label>
+		<input id="vat.from" type="date" name="from" required value={ shown.vat.First.Format(time.DateOnly) }/>
+		<label id="vat.to.label" for="vat.to">{ p.Words.Of(translations.VatTo) }</label>
+		<input id="vat.to" type="date" name="to" required min={ shown.vat.First.Format(time.DateOnly) } max={ reports.LastVatDay(shown.vat.First).Format(time.DateOnly) } value={ shown.vat.Last.Format(time.DateOnly) }/>
+	</form>
+	if shown.refusal != "" {
+		<p id="vat.refusal" class="refusal">{ shown.refusal }</p>
+	} else if len(shown.vat.Expenses) == 0 {
+		<p id="vat.empty" class="empty">{ p.Words.Of(translations.VatEmpty) }</p>
+	} else {
+		<div class="table-wrap">
+			<table id="vat.rows" class="grid">
+				<thead>
+					<tr>
+						<th id="vat.rows.head.number" class="num">{ p.Words.Of(translations.EntriesNumber) }</th>
+						<th id="vat.rows.head.date">{ p.Words.Of(translations.VatDate) }</th>
+						<th id="vat.rows.head.party">{ p.Words.Of(translations.VatParty) }</th>
+						<th id="vat.rows.head.description">{ p.Words.Of(translations.VatDescription) }</th>
+						<th id="vat.rows.head.vatNumber">{ p.Words.Of(translations.VatVatNumber) }</th>
+						<th id="vat.rows.head.total" class="num">{ p.Words.Of(translations.VatTotal) }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, expense := range shown.vat.Expenses {
+						<tr id={ vatRowID(expense.Number) }>
+							<td id={ vatRowID(expense.Number) + ".number" } class="num">{ strconv.FormatInt(expense.Number, 10) }</td>
+							<td id={ vatRowID(expense.Number) + ".date" }>{ expense.Date.Format(time.DateOnly) }</td>
+							<td id={ vatRowID(expense.Number) + ".party" }>{ expense.Party }</td>
+							<td id={ vatRowID(expense.Number) + ".description" }>{ expense.Description }</td>
+							<td id={ vatRowID(expense.Number) + ".vatNumber" }>{ expense.VatNumber }</td>
+							<td id={ vatRowID(expense.Number) + ".total" } class="num">{ statement.Money(expense.Total) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		<p id="vat.sum" class="sum">
+			<span id="vat.count" class="hint">{ p.Words.Of(translations.ReportsEntriesCount, strconv.Itoa(len(shown.vat.Expenses))) }</span>
+			<b id="vat.total" class="big">{ p.Words.Of(translations.ReportsTotal) } { shell.Money(shown.vat.Total()) } @shell.Riyal(p, "vat.total.riyal")</b>
+			<span id="vat.withoutFiles" class="hint">{ p.Words.Of(translations.VatWithoutFiles, strconv.Itoa(shown.vat.WithoutFiles())) }</span>
+		</p>
+	}
+}

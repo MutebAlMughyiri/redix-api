@@ -1,0 +1,107 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package shell
+
+import (
+	"strconv"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projects"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+)
+
+// ProjectMenu is the top bar's list of the caller's projects, each with its star, the default one filled (AC-37.1); notice says what a star just
+// did. A star answers this list in place, so it stays open.
+templ ProjectMenu(p Page, notice string) {
+	<h4 id="web.projects.title">{ p.Words.Of(translations.ProjectsChoose) }</h4>
+	if notice != "" {
+		<p id="web.projects.notice" class="notice" role="status">{ notice }</p>
+	}
+	for _, project := range p.projects {
+		<div class="menu-row">
+			@projectChoice(p, project, "web.projects.")
+			if project.MayOpen() {
+				<button
+					id={ "projects.star." + project.ID.String() }
+					class="star"
+					type="button"
+					title={ p.Words.Of(translations.ProjectsDefaultProject) }
+					aria-label={ p.Words.Of(translations.ProjectsDefaultProject) }
+					aria-pressed={ strconv.FormatBool(project.ID == p.defaultProject) }
+					hx-post={ "/project/" + project.ID.String() + "/default" }
+					hx-target="[id='web.projects']"
+					hx-swap="innerHTML"
+				>
+					if project.ID == p.defaultProject {
+						★
+					} else {
+						☆
+					}
+				</button>
+			}
+		</div>
+	}
+	@myJoinRequests(p)
+	<a id="projects.new" class="menu-link" href="#" hx-get="/tab/registerProject" hx-target="[id='web.content']">{ p.Words.Of(translations.ProjectsNew) }</a>
+	<a id="projects.join" class="menu-link" href="#" hx-get="/tab/joinProject" hx-target="[id='web.content']">{ p.Words.Of(translations.ProjectsJoin) }</a>
+}
+
+// ProjectMenuBeside is the project menu carried out of band beside an answer that changed the projects it lists.
+templ ProjectMenuBeside(p Page) {
+	<div id="web.projects" hx-swap-oob="innerHTML">
+		@ProjectMenu(p, "")
+	</div>
+}
+
+// projectList is the caller's projects while they choose one, as the app lands on its list (redix-api #165); one they may not open stands gray.
+templ projectList(p Page) {
+	<div class="view-head"><h2 id="projects.title">{ p.Words.Of(translations.ProjectsChoose) }</h2></div>
+	<p id="projects.hint" class="hint">{ p.Words.Of(translations.ProjectsChooseHint) }</p>
+	if len(p.projects) == 0 {
+		<p id="projects.empty" class="empty">{ p.Words.Of(translations.ProjectsEmpty) }</p>
+	}
+	<div class="cards">
+		for _, project := range p.projects {
+			@projectChoice(p, project, "projects.card.")
+		}
+	</div>
+}
+
+// projectChoice is one project to choose, its status beside its name; choosing it opens its home in the whole shell.
+templ projectChoice(p Page, project projects.View, idPrefix string) {
+	<button
+		id={ idPrefix + project.ID.String() }
+		class="choice"
+		type="button"
+		hx-post={ "/project/" + project.ID.String() }
+		hx-target="[id='web.shell']"
+		hx-swap="outerHTML"
+		aria-current={ strconv.FormatBool(project.ID == p.Project.ID) }
+		disabled?={ !project.MayOpen() }
+	>
+		<span id={ idPrefix + project.ID.String() + ".name" }>{ project.Name }</span>
+		if project.IsInactive {
+			<small id={ idPrefix + project.ID.String() + ".inactive" }>{ p.Words.Of(translations.ProjectsInactive) }</small>
+		}
+		<span id={ idPrefix + project.ID.String() + ".status" } class={ "state", project.Status.Name() }>{ p.Words.Of(StatusWord(project.Status)) }</span>
+	</button>
+}
+
+// myJoinRequests are the caller's join requests under their projects in the project menu (D4): one waiting says so over the UUID typed, with
+// Withdraw; one rejected says why, with Dismiss. Either answers the menu in place.
+templ myJoinRequests(p Page) {
+	for _, request := range p.joins {
+		{{ removal, word := joinRemoval(request) }}
+		<div id={ "projects.joinRequest." + request.ID.String() } class="menu-row join-row">
+			<p id={ "projects.joinRequest." + request.ID.String() + ".text" } class="hint lines" dir="auto">{ joinRequestText(p, request) }</p>
+			<button
+				id={ "projects.joinRequest." + request.ID.String() + "." + removal }
+				class="quiet-button"
+				type="button"
+				hx-delete={ "/join-request/" + request.ID.String() }
+				hx-target="[id='web.projects']"
+				hx-swap="innerHTML"
+			>{ p.Words.Of(word) }</button>
+		</div>
+	}
+}

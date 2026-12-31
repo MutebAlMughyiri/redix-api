@@ -12,8 +12,8 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
@@ -25,17 +25,18 @@ import (
 // minusCounted refuses a minus column unticked with nothing in its place, or removed, while entries count it (findings row 517 R10).
 const minusCounted = "minusCounted"
 
-// shownIn is the columns t ticks but what its kind never shows: only a contract's table says inside or outside the contract (G19).
-func shownIn(columns structure.Columns, t structure.Table) []structure.Column {
-	return without(columns[t.ID], t.Kind.NotShown()...)
+// ShownIn is the columns t ticks but what its kind never shows: only a contract's table says inside or outside the contract (G19).
+func ShownIn(columns structure.Columns, t structure.Table) []structure.Column {
+	return Without(columns[t.ID], t.Kind.NotShown()...)
 }
 
 // askedIn is the columns t ticks but what its kind never asks: a contract payment's supplier as well (redix-api #197 D1).
 func askedIn(columns structure.Columns, t structure.Table) []structure.Column {
-	return without(columns[t.ID], t.Kind.NotAsked()...)
+	return Without(columns[t.ID], t.Kind.NotAsked()...)
 }
 
-func without(columns []structure.Column, left ...structure.Holds) []structure.Column {
+// Without is columns but those that hold one of left.
+func Without(columns []structure.Column, left ...structure.Holds) []structure.Column {
 	return slices.DeleteFunc(slices.Clone(columns), func(column structure.Column) bool { return slices.Contains(left, column.Holds) })
 }
 
@@ -178,7 +179,7 @@ func keepAskedValues(c changes.Change, held []store.Entry) error {
 	if err != nil {
 		return err
 	}
-	places, err := c.Q.EntryTablesOf(c.Ctx, entriesNamed(held))
+	places, err := c.Q.EntryTablesOf(c.Ctx, EntriesNamed(held))
 	if err != nil {
 		return err
 	}
@@ -247,19 +248,19 @@ func UseOf(c changes.Change, columnID, tableID uuid.UUID) (ColumnUse, error) {
 			return ColumnUse{}, err
 		}
 	}
-	known, err := factsOf(c, held)
+	known, err := FactsOf(c, held)
 	if err != nil {
 		return ColumnUse{}, err
 	}
 	for _, entry := range held {
-		given, err := known.given(entry)
+		given, err := known.Given(entry)
 		if err != nil {
 			return ColumnUse{}, err
 		}
 		if given.gives(column) {
 			use.Entries++
 		}
-		if entry.Status != ledger.Removed && given.setsOn(column, paysOut(known.itemOf(entry))) {
+		if entry.Status != ledger.Removed && given.setsOn(column, paysOut(known.ItemOf(entry))) {
 			use.Counting++
 		}
 	}

@@ -1,0 +1,274 @@
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+
+package users
+
+import (
+	"strconv"
+
+	"github.com/google/uuid"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/web/shell"
+)
+
+// usersList is Users as the app's screen shows them (UC-008): New user, a search, then each person - their name, said disabled when they are, their
+// email, role name and mobile, and how many permissions they hold here.
+templ usersList(p shell.Page, shown usersShown) {
+	<div class="view-head">
+		<h2 id="users.title">{ p.Words.Of(translations.UsersTitle) }</h2>
+		<span id="users.actions" class="head-actions">
+			@shell.SearchToggle(p, "users.searchToggle", "/tab/users")
+			<button id="users.new" class="primary small" type="button" { shell.Gray(p.Lacking(access.AddUsers))... } hx-get="/tab/newUser" hx-target="[id='web.content']">{ p.Words.Of(translations.UsersNew) }</button>
+		</span>
+	</div>
+	if p.Searching {
+		<form id="users.filters" class="filters" hx-get="/tab/users" hx-target="[id='web.content']" hx-trigger="input changed delay:400ms from:[name='text'], submit">
+			@shell.SearchField(p, "users", translations.UsersTitle, shown.text)
+		</form>
+	}
+	if len(shown.shown()) == 0 {
+		<p id="users.empty" class="empty">{ p.Words.Of(translations.UsersNoMatch) }</p>
+	} else {
+		<div class="grid-wrap">
+			<table id="users.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(shell.ListKeys) } hx-on:click={ templ.JSUnsafeFuncCall(shell.ListSelects) }>
+				<tbody>
+					for _, person := range shown.shown() {
+						<tr
+							id={ "users.row." + person.ID.String() }
+							class={ templ.KV("disabled", heldHere(person).IsInactive) }
+							tabindex="0"
+							aria-selected="false"
+							hx-get={ "/details/user/" + person.ID.String() }
+							hx-target="[id='web.details']"
+						>
+							<td id={ "users.person." + person.ID.String() }>
+								<span id={ "users.name." + person.ID.String() }>{ person.DisplayName }</span>
+								if heldHere(person).IsInactive {
+									<span id={ "users.status." + person.ID.String() } class="chip">{ p.Words.Of(translations.UsersDisabled) }</span>
+								}
+								<small id={ "users.details." + person.ID.String() } class="hint">{ shell.PartsLine(shell.EmailBeside(person.DisplayName, person.Email), heldHere(person).RoleName, person.Mobile) }</small>
+								<small id={ "users.permissionsLine." + person.ID.String() } class="hint">{ permissionCount(p, person) }</small>
+								<small id={ "users.lastSeen." + person.ID.String() } class="hint">{ shown.lastSeen(p, person) }</small>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	}
+}
+
+// userPanel is a person in the details panel: their role name, mobile and email, how many permissions they hold, why their change was refused;
+// Edit, Permissions, and Disable - asked first - or Enable, as the app's row menu offers them, each gray with its reason without its own
+// permission (redix-api #208 R1); a finished project's users stay manageable, as the app's routes keep them.
+templ userPanel(p shell.Page, person users.View, said shell.Said) {
+	@shell.PanelHead(p, "user", person.DisplayName) {
+		<button id="users.edit" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.EditUsers))... } hx-get={ "/details/user/" + person.ID.String() + "?asking=edit" } hx-target="[id='web.details']">{ p.Words.Of(translations.UsersEdit) }</button>
+		<button id="users.permissions" class="quiet-button" type="button" hx-get={ "/tab/userPermissions?user=" + person.ID.String() } hx-target="[id='web.content']">{ p.Words.Of(translations.PermissionsTitle) }</button>
+		if heldHere(person).IsInactive {
+			<button id="users.enable" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.DisableUsers))... } hx-post={ "/user/" + person.ID.String() + "/enable" } hx-target="[id='web.details']">{ p.Words.Of(translations.UsersEnable) }</button>
+		} else {
+			<button id="users.disable" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.DisableUsers))... } hx-get={ "/details/user/" + person.ID.String() + "?asking=disable" } hx-target="[id='web.details']">{ p.Words.Of(translations.UsersDisable) }</button>
+		}
+	}
+	<dl class="facts">
+		if heldHere(person).RoleName != "" {
+			<dt id="user.roleName.label">{ p.Words.Of(translations.UsersRoleName) }</dt>
+			<dd id="user.roleName">{ heldHere(person).RoleName }</dd>
+		}
+		if person.Mobile != "" {
+			<dt id="user.mobile.label">{ p.Words.Of(translations.UsersMobile) }</dt>
+			<dd id="user.mobile"><bdi>{ person.Mobile }</bdi></dd>
+		}
+		<dt id="user.email.label">{ p.Words.Of(translations.UsersEmail) }</dt>
+		<dd id="user.email">{ person.Email }</dd>
+	</dl>
+	<p id="user.permissionsLine" class="hint details-foot">{ permissionCount(p, person) }</p>
+	@shell.PanelSaid(p, "user", said)
+	if said.Asking == "disable" && !heldHere(person).IsInactive && p.May(access.DisableUsers) {
+		<div id="user.ask" class="details-say ask">
+			<span id="user.askQuestion">{ p.Words.Of(translations.UsersDisableQuestion) + " " + p.Words.Of(translations.UsersDisableExplain) }</span>
+			<button id="user.disableConfirm" class="primary small danger" type="button" hx-post={ "/user/" + person.ID.String() + "/disable" } hx-target="[id='web.details']">{ p.Words.Of(translations.UsersDisable) }</button>
+			<button id="user.disableCancel" class="quiet-button" type="button" hx-get={ "/details/user/" + person.ID.String() } hx-target="[id='web.details']">{ p.Words.Of(translations.CommonCancel) }</button>
+		</div>
+	}
+}
+
+// userForm is Edit in the details panel, as the app's dialog asks it: the name, mobile and email every project of theirs shares, and the role
+// name they have here, which EditUsers renames (the owner, 31 Dec 2026, redix-api #230); and why it could not be kept.
+templ userForm(p shell.Page, person users.View, typed userTyped, refusal string) {
+	@shell.PanelHead(p, "user", p.Words.Of(translations.UsersEdit))
+	<form id="user.form" class="details-form" hx-post={ "/user/" + person.ID.String() + "/edit" } hx-target="[id='web.details']">
+		<div class="field">
+			<label id="users.editName.label" for="users.editName">{ p.Words.Of(translations.UsersName) }</label>
+			<input id="users.editName" name="name" maxlength={ strconv.Itoa(users.NameMaxLength) } value={ typed.name } autofocus/>
+		</div>
+		<div class="field">
+			<label id="users.editMobile.label" for="users.editMobile">{ p.Words.Of(translations.UsersMobile) }</label>
+			<input id="users.editMobile" name="mobile" type="tel" { shell.MobileField()... } value={ typed.mobile }/>
+		</div>
+		<div class="field">
+			<label id="users.editEmail.label" for="users.editEmail">{ p.Words.Of(translations.UsersEmail) }</label>
+			<input id="users.editEmail" name="email" type="email" required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ typed.email }/>
+		</div>
+		<div class="field">
+			<label id="users.editRoleName.label" for="users.editRoleName">{ p.Words.Of(translations.UsersRoleName) }</label>
+			<input
+				id="users.editRoleName"
+				name="roleName"
+				maxlength={ strconv.Itoa(users.RoleNameMaxLength) }
+				value={ typed.roleName }
+			/>
+		</div>
+		@shell.RefusalLine(p, "user.refusal", refusal)
+		<span id="user.formActions" class="details-actions">
+			<button id="user.save" class="primary small" type="submit">{ p.Words.Of(translations.UsersSave) }</button>
+		</span>
+	</form>
+}
+
+// newUserPage is New user as the app's screen asks it (UC-008, redix-api #190 D11): the person's email, and the name with its hint, role name and
+// mobile, none of them required; the permissions to tick, ReadProject always; and the tables to tick, every one seen until unticked. Why it could not
+// be kept stands at its top.
+templ newUserPage(p shell.Page, shown newUserShown) {
+	<div class="view-head">
+		<h2 id="newUser.title">{ p.Words.Of(translations.UsersNew) }</h2>
+	</div>
+	<form id="newUser.form" class="entry-form" hx-post="/users/new" hx-target="[id='web.content']">
+		@shell.RefusalLine(p, "newUser.message", shown.refusal)
+		<div class="field">
+			<label id="newUser.email.label" for="newUser.email">{ p.Words.Of(translations.UsersEmail) }</label>
+			<input id="newUser.email" name="email" type="email" required maxlength={ strconv.Itoa(users.EmailMaxLength) } value={ shown.typed.Email } autofocus/>
+		</div>
+		<div class="field">
+			<label id="newUser.name.label" for="newUser.name">{ p.Words.Of(translations.UsersName) }</label>
+			<input id="newUser.name" name="name" maxlength={ strconv.Itoa(users.NameMaxLength) } value={ shown.typed.DisplayName }/>
+			<small id="newUser.name.hint" class="hint">{ p.Words.Of(translations.UsersNameHint) }</small>
+		</div>
+		<div class="field">
+			<label id="newUser.roleName.label" for="newUser.roleName">{ p.Words.Of(translations.UsersRoleName) }</label>
+			<input id="newUser.roleName" name="roleName" maxlength={ strconv.Itoa(users.RoleNameMaxLength) } value={ shown.typed.RoleName } { shell.Gray(p.Lacking(access.NameRoles))... }/>
+		</div>
+		<div class="field">
+			<label id="newUser.mobile.label" for="newUser.mobile">{ p.Words.Of(translations.UsersMobile) }</label>
+			<input id="newUser.mobile" name="mobile" type="tel" { shell.MobileField()... } value={ shown.typed.Mobile }/>
+		</div>
+		@holdingTicks(p, "newUser", shown)
+		<span id="newUser.actions" class="details-actions">
+			<button id="newUser.submit" class="primary small" type="submit">{ p.Words.Of(translations.UsersAdd) }</button>
+		</span>
+	</form>
+}
+
+// holdingTicks are what a person enters a project holding, as New user and a join request's approval tick it (redix-api #202 G2): the
+// permissions, «يرى المشروع» always, and the tables, every one seen to start; their ids under prefix.
+templ holdingTicks(p shell.Page, prefix string, shown newUserShown) {
+	<fieldset id={ prefix + ".permissions" } class="permission-ticks">
+		<legend id={ prefix + ".permissionsHeading" } class="section-title">{ p.Words.Of(translations.PermissionsTitle) }</legend>
+		@permissionTickList(p, prefix, shell.PermissionTicks, shown.holds, p.HoldingTick)
+	</fieldset>
+	<div id={ prefix + ".tables" } hx-on:change={ templ.JSUnsafeFuncCall(shell.TickGroups) }>
+		@tableTicks(p, p.Words.Of(translations.UsersTables), p.Words.Of(translations.UsersTablesHint), shown.tables, shown.sees, p.HoldingTableTick)
+	</div>
+}
+
+// permissionTickList are a project's permissions to tick as the app's PermissionTicks lists them, for New user, a person's Permissions, My
+// permissions and Ask for permissions alike: each group under its heading, in the order access.Groups lists them (redix-api #208 R7). shown are
+// those it lists; tick is what a permission's tick does on the screen drawing it.
+templ permissionTickList(p shell.Page, prefix string, shown []access.Permission, holds func(access.Permission) bool, tick func(access.Permission) templ.Attributes) {
+	for _, group := range access.Groups {
+		if listed := shell.ShownIn(group, shown); len(listed) > 0 {
+			<p id={ prefix + ".group." + group.Name } class="section-title">{ p.Words.Of("permissions.group." + group.Name) }</p>
+			for _, permission := range listed {
+				<label id={ prefix + "." + permission.Name() } class="tick">
+					<input id={ prefix + "." + permission.Name() + ".input" } type="checkbox" checked?={ holds(permission) } { tick(permission)... }/>
+					<span id={ prefix + "." + permission.Name() + ".title" }>{ p.Words.Of(permission.Word()) }</span>
+					<small id={ prefix + "." + permission.Name() + ".hint" } class="hint">{ p.Words.Of(permission.HintWord()) }</small>
+				</label>
+			}
+		}
+	}
+}
+
+// tableTicks are the project's tables as the app's TableTicks ticks them: by line, each item's tick over its tables', ticked while every one
+// is seen, between while some are, under heading and its hint, when there is one. tick is what an item's or a table's tick does on the screen
+// drawing them, given the tables it ticks. They are one block, so a page's grid keeps the heading over its ticks.
+templ tableTicks(p shell.Page, heading, hint string, lines []entries.OfferedLine, sees func(uuid.UUID) bool, tick func(tableIDs []uuid.UUID, table bool) templ.Attributes) {
+	<div id="tables">
+		<h3 id="tables.heading" class="section-title">{ heading }</h3>
+		if hint != "" {
+			<p id="tables.heading.hint" class="hint">{ hint }</p>
+		}
+		<div id="tables.ticks" class="table-ticks">
+			for _, line := range lines {
+				if line.StandsAlone {
+					@itemTicks(p, line, sees, tick)
+				} else {
+					<details id={ "tables.category." + line.ID.String() } open>
+						<summary id={ "tables.category." + line.ID.String() + ".title" }>{ line.Name }</summary>
+						@itemTicks(p, line, sees, tick)
+					</details>
+				}
+			}
+		</div>
+	</div>
+}
+
+// itemTicks are a line's items, each named as p's caller reads it, with its tick over its tables'.
+templ itemTicks(p shell.Page, line entries.OfferedLine, sees func(uuid.UUID) bool, tick func(tableIDs []uuid.UUID, table bool) templ.Attributes) {
+	for _, item := range line.Items {
+		<div id={ "tables.item." + item.ID.String() } class="tick-item">
+			<label id={ "tables.item." + item.ID.String() + ".tick" } class="tick">
+				<input
+					id={ "tables.item." + item.ID.String() + ".input" }
+					type="checkbox"
+					checked?={ shell.SeenOf(item, sees) == len(item.Tables) }
+					if shell.SeenOf(item, sees) > 0 && shell.SeenOf(item, sees) < len(item.Tables) {
+						data-partial
+					}
+					{ tick(shell.TableIDsOf(item), false)... }
+				/>
+				<span id={ "tables.item." + item.ID.String() + ".title" }>{ item.Name }</span>
+			</label>
+			for _, table := range item.Tables {
+				<label id={ "tables.table." + table.ID.String() } class="tick sub">
+					<input id={ "tables.table." + table.ID.String() + ".input" } type="checkbox" checked?={ sees(table.ID) } { tick([]uuid.UUID{table.ID}, true)... }/>
+					<span id={ "tables.table." + table.ID.String() + ".title" }>{ table.Name }</span>
+				</label>
+			}
+		</div>
+	}
+}
+
+// userPermissionsPage is a person's Permissions as the app's screen shows them (UC-008): their name and the hint, the permissions and
+// tables ticked as they hold them, each tick kept at once, as the app keeps it; why one could not be kept stands at its top. Someone no longer
+// in the project, Read project taken from them, leaves the page with its title only, as the app's screen empties.
+templ userPermissionsPage(p shell.Page, shown userPermissionsShown) {
+	<div class="view-head">
+		<h2 id="userPermissions.title">{ p.Words.Of(translations.PermissionsTitle) }</h2>
+	</div>
+	if shown.found {
+		<div id="userPermissions.page" class="entry-form">
+			<div id="userPermissions.person">
+				<h3 id="userPermissions.name" class="section-title">{ shown.person.DisplayName }</h3>
+				<p id="userPermissions.hint" class="hint">{ p.Words.Of(translations.PermissionsHint) }</p>
+				@shell.RefusalLine(p, "userPermissions.message", shown.refusal)
+			</div>
+			<fieldset id="userPermissions.permissions" class="permission-ticks">
+				@permissionTickList(p, "userPermissions", shell.PermissionTicks, shown.holds, shown.tick)
+			</fieldset>
+			@tableTicks(p, p.Words.Of(translations.UsersTables), shown.tablesHint(p), shown.tables, shown.sees, shown.tickTables)
+		</div>
+	}
+}
+
+// userBeside is a person in the details panel, carried out of band beside the page that added them.
+templ userBeside(p shell.Page, person users.View) {
+	@shell.DetailsPanel(true) {
+		@userPanel(p, person, shell.Said{})
+	}
+}

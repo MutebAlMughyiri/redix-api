@@ -16,7 +16,6 @@ import (
 	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
@@ -27,7 +26,7 @@ type vatFile struct{ name, path string }
 
 // vatFilesOf is every file of vat's expenses kept under folder, each named after its entry's number, a name unique in the ZIP and safe on any
 // system, or, once a file is not kept, the number of its entry, which refuses the whole ZIP, so no ZIP leaves a file out unsaid.
-func vatFilesOf(vat entries.VatStatement, folder string) ([]vatFile, int64, error) {
+func vatFilesOf(vat VatStatement, folder string) ([]vatFile, int64, error) {
 	taken := map[string]bool{}
 	var files []vatFile
 	for _, expense := range vat.Expenses {
@@ -46,7 +45,7 @@ func vatFilesOf(vat entries.VatStatement, folder string) ([]vatFile, int64, erro
 
 // EntryMissingAFile is the number of the first of vat's expenses whose file is not kept under folder, 0 while every file is: the entry the VAT
 // refund page names as it grays its ZIP, in the app and on the web, as the ZIP itself refuses with it.
-func EntryMissingAFile(vat entries.VatStatement, folder string) (int64, error) {
+func EntryMissingAFile(vat VatStatement, folder string) (int64, error) {
 	_, missing, err := vatFilesOf(vat, folder)
 	return missing, err
 }

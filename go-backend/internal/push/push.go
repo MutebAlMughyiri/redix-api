@@ -10,19 +10,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"net/http"
 	"time"
-
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-)
-
-// Service is how a phone is reached: Firebase Cloud Messaging on a phone with Google's services, Huawei Push Kit on one without (R2, D7).
-type Service int64
-
-// The services, numbered as lk_push_service numbers them.
-const (
-	Firebase Service = iota
-	Huawei
 )
 
 // services are the services' names, as the app sends them.
