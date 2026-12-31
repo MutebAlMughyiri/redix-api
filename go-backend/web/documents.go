@@ -6,7 +6,6 @@ package web
 import (
 	"cmp"
 	"context"
-	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -55,18 +54,6 @@ func (s documentsShown) documentOf(documentID uuid.UUID) (documents.View, bool) 
 // fileLine is what a document's row says under its name, as the app's: its file's name and the day it was kept.
 func (s documentsShown) fileLine(document documents.View) string {
 	return parts(document.FileName, dayText(document.UploadedAt, s.location))
-}
-
-// isPicture says whether a file of contentType is a picture, which the app shows to zoom into and a panel shows as it is.
-func isPicture(contentType string) bool { return strings.HasPrefix(contentType, "image/") }
-
-// isPDF says whether a file of contentType is a PDF, which a panel shows in a small frame, in the browser's own viewer (the owner, 23 Nov 2026).
-func isPDF(contentType string) bool { return contentType == "application/pdf" }
-
-// shownInPage says whether a file of contentType is answered for the page to show it where it stands: a JPEG or PNG picture, or a PDF. Any
-// other file is answered only to keep, so a kept page or script never runs inside REDIX.
-func shownInPage(contentType string) bool {
-	return contentType == "image/jpeg" || contentType == "image/png" || isPDF(contentType)
 }
 
 // documentsOf is Documents with the search query typed, and the page it asks, read through the rules the app's route answers
@@ -206,26 +193,4 @@ func (s site) removeDocument(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	draw(w, r, http.StatusOK, contentBeside(p, "documents", documentsList(p, shown)))
-}
-
-// attachmentFile is a file the project keeps (GET /attachment/{id}), handed over under its own name through the rule the app's route reads it
-// with (attachments.FileOf), for the page to show when it is a picture or a PDF (shownInPage); 404 for one of another project (BR-33), the file
-// of an entry or a contract of a table the person does not see (BR-31), or one whose file is not kept.
-func (s site) attachmentFile(w http.ResponseWriter, r *http.Request, p page) {
-	if !p.inProject() {
-		http.NotFound(w, r)
-		return
-	}
-	attachmentID, _ := uuid.Parse(r.PathValue("id"))
-	attachment, content, err := attachments.FileOf(r.Context(), s.Database.Queries(), s.AttachmentsFolder, p.caller.Access, p.project.ID, attachmentID)
-	switch {
-	case errors.Is(err, changes.NotFound):
-		http.NotFound(w, r)
-	case err != nil:
-		failed(w, r, err)
-	case shownInPage(attachment.ContentType):
-		web.ShowFile(w, attachment.ContentType, attachment.FileName, content)
-	default:
-		web.SendFile(w, attachment.ContentType, attachment.FileName, content)
-	}
 }
