@@ -40,10 +40,12 @@ func (s noticesShown) lineOf(notice notifications.View) string {
 // other about an entry opens Entries with the entry in the details panel; one about a project itself opens the project list, as the app's
 // opening does, Home with no project chosen (Kind.IsAboutProject, redix-api #225 row 594), and a project registered Registered projects (UC-066,
 // the owner, 28 Dec 2026). A rejected join, or a removal from the project, names no project the person may open, so it stays on Notifications.
-var noticeTabs = map[string]string{"entrySubmitted": "approvals", "permissionRequested": "requests", "permissionRequestApproved": "myPermissions",
-	"permissionRequestRejected": "myPermissions", "joinRequested": "joinRequests", "joinRequestApproved": "home", "projectApproved": "home",
-	"projectRejected": "home", "addedToProject": "home", "projectRegistered": "registered", "entryRemoved": "home",
-	"permissionsChanged": "myPermissions"}
+var noticeTabs = [...]string{notifications.EntrySubmitted: "approvals", notifications.EntryApproved: "entries", notifications.EntryRejected: "entries",
+	notifications.PermissionRequested: "requests", notifications.PermissionRequestApproved: "myPermissions",
+	notifications.PermissionRequestRejected: "myPermissions", notifications.JoinRequested: "joinRequests", notifications.JoinRequestApproved: "home",
+	notifications.JoinRequestRejected: "entries", notifications.ProjectApproved: "home", notifications.ProjectRejected: "home",
+	notifications.AddedToProject: "home", notifications.ProjectRegistered: "registered", notifications.EntryRemoved: "home",
+	notifications.PermissionsChanged: "myPermissions", notifications.RemovedFromProject: "entries"}
 
 // noticesOf is the page of Notifications query asks, with the search typed, read through notifications.PageOf, the rule the app's route
 // answers. The error is errListChanged, or the database's.
@@ -157,10 +159,7 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 		draw(w, r, http.StatusOK, noticesList(p, shown), noticesCount(p, unread, true))
 		return
 	}
-	tab, named := noticeTabs[notice.Kind.Name()]
-	if !named {
-		tab = "entries"
-	}
+	tab := noticeTabs[notice.Kind]
 	if p.view.Project != projectID {
 		p.view.Tabs = []string{"home"}
 	}
@@ -170,7 +169,7 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 		failed(w, r, err)
 		return
 	}
-	if !named {
+	if tab == "entries" {
 		row, found, err := entries.RowOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, notice.EntryID)
 		if err != nil {
 			failed(w, r, err)
