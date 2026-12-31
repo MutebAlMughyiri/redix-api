@@ -117,11 +117,11 @@ The web signs a person in through the same rules, `auth.Codes.Ask`, `auth.Sessio
 | `GET /google/start` | On to Google's page, in the page's language (redix-api #188) | `303` to Google; `404` where the instance offers no Google sign-in |
 | `GET /google/callback` | Google's return: signs in the account holding the email it proved, or makes it | `200` a page that sends the browser on to `/`; `200` the sign-in form saying it did not finish |
 | `POST /sign-out` | Ends this browser's session | `200` the shell with the sign-in form |
-| `GET /tab/{name}`, `DELETE /tab/{name}` | Opens or closes a tab: its content, beside the tabs and the side menu | `200`; `404` for an item no feature has built |
+| `GET /tab/{name}`, `DELETE /tab/{name}` | Opens or closes a tab: its content, beside the tabs and the side menu | `200`; `404` for an item no feature has built; with no session the sign-in form, whatever it names, as `web.go` wraps it in `s.viewing` (the owner, 31 Dec 2026, findings row 750) |
 | `POST /view` | Keeps the View menu's choices: `top`, `status`, `side`, `width` | `204` |
 | `GET /language/{language}` | Keeps `ar` or `en` and opens the page again in it | `303` to `/`; `404` for any other |
 | `GET /theme/{theme}` | Keeps Settings' appearance, `system`, `light` or `dark`, and opens the page again in it (#175 D1) | `303` to `/`; `404` for any other |
-| `POST /columns/{list}` | Keeps the columns a list's «الأعمدة» menu left shown, in their cookie, and draws the tab in front again with them | `200` the tab; `404` for a list with no choice of columns |
+| `POST /columns/{list}` | Keeps the columns a list's «الأعمدة» menu left shown, in their cookie, and draws the tab in front again with them | `200` the tab; `404` for a list with no choice of columns; with no session the sign-in form, whatever it names (findings row 750) |
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
