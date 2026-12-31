@@ -282,8 +282,8 @@ func (s Routes) pending(w http.ResponseWriter, r *http.Request, caller access.Ca
 // pendingCount is how many entries wait for a decision in the project that the caller sees, all of them and each kind Approvals' filter keeps
 // (redix-api #235 D7).
 func (s Routes) pendingCount(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := PendingOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller)
-	web.Reply(w, r, PendingCounted(views), err)
+	counted, err := PendingCountOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller)
+	web.Reply(w, r, counted, err)
 }
 
 // entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report,

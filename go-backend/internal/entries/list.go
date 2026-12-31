@@ -263,12 +263,36 @@ func PendingOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, ca
 		return nil, err
 	}
 	var views []Pending
-	for _, entry := range waiting {
-		if known.tableSeen(caller.Access, c.ProjectID, entry.ID) {
-			views = append(views, known.pending(entry))
-		}
+	for _, entry := range known.pendingSeen(caller.Access, c.ProjectID, waiting) {
+		views = append(views, known.pending(entry))
 	}
 	return views, nil
+}
+
+// PendingCountOf is how many entries wait for a decision in projectID that caller sees, as PendingCounted counts them (redix-api #235 D7,
+// AC-18.1): the app's count, read with only each entry's kind and table, not the names and balances PendingOf shows beside each (redix-api
+// #232, step 10a). The error is the database's.
+func PendingCountOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller) (map[string]int, error) {
+	waiting, err := read.PendingEntriesOf(ctx, store.PendingEntriesOfParams{ProjectID: projectID, PendingApproval: ledger.PendingApproval})
+	if err != nil {
+		return nil, err
+	}
+	places, err := read.EntryTablesOf(ctx, entriesNamed(waiting))
+	known := facts{places: map[uuid.UUID]store.EntryTable{}}
+	for _, place := range places {
+		known.places[place.EntryID] = place
+	}
+	var kinds []Pending
+	for _, entry := range known.pendingSeen(caller.Access, projectID, waiting) {
+		kinds = append(kinds, Pending{Kind: entry.Kind})
+	}
+	return PendingCounted(kinds), err
+}
+
+// pendingSeen is those of waiting, what waits for a decision in projectID, whose table held sees, in their order (AC-18.1, BR-31): the one
+// choice PendingOf shows and PendingCountOf counts.
+func (f facts) pendingSeen(held access.Access, projectID uuid.UUID, waiting []store.Entry) []store.Entry {
+	return slices.DeleteFunc(slices.Clone(waiting), func(entry store.Entry) bool { return !f.tableSeen(held, projectID, entry.ID) })
 }
 
 // pendingFilters are the kinds Approvals' filter keeps, by the names the app's and the web's filters give them (redix-api #183).
