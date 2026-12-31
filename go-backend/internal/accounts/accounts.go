@@ -48,8 +48,8 @@ const (
 	ForRevenue
 )
 
-// OfferingOn is the accounts an entry of an item on side may name: an expense's those it may be paid from, any other's those money may come into
-// (redix-api #226 G6). The one owner of which list Add entry offers and which an entry recorded is checked against.
+// OfferingOn is the accounts an entry of an item on side may name: an expense's those it may be paid from, any other's - revenue and the
+// partners' money - those money may come into (redix-api #208 R3, #226 G6). The one owner of which list Add entry offers and which an entry recorded is checked against.
 func OfferingOn(side structure.Side) Offering {
 	if side == structure.Expenses {
 		return ForExpense

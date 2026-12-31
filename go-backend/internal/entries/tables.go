@@ -100,7 +100,3 @@ func (t table) answer(c changes.Change, r Request, entry store.Entry) (any, erro
 	return paymentView{recordedView: recordedViewOf(entry), Paid: standing.Paid, Pending: standing.Pending, RemainingAfter: standing.RemainingAfter,
 		IsOverrun: standing.IsOverrun}, nil
 }
-
-// isExpense says whether the table's entries are expenses, into the accounts an expense is offered; revenue and the partners' money go into any
-// active account (redix-api #208 R3, #226 G6), their movement type «سحب مبلغ» taking money out (redix-api #211 D7).
-func (t table) isExpense() bool { return t.entryKind().IsExpense() }
