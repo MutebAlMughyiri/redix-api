@@ -25,8 +25,8 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 readonly here
 readonly typst_version=0.15.1
 readonly typst_sha256=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
-readonly victoria_metrics_version=1.159.0
-readonly victoria_metrics_sha256=0c618112363f0e9e98969f344e3d8f478a523a8e040eb87c386d9d722806127f
+readonly victoria_metrics_version=1.158.0
+readonly victoria_metrics_sha256=e79ed8a7f4c83d5ec11f14e701120ed79d6724a8d613b82c3bcc1505edb0c311
 readonly victoria_logs_version=1.57.0
 readonly victoria_logs_sha256=f4f6b09eb65ce29570ab80db615c324192069be4eeed80f5db5077bd9ac4273c
 readonly grafana_version=13.4.1
