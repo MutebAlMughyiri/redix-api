@@ -4,8 +4,6 @@
 package structure
 
 import (
-	"github.com/google/uuid"
-
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
@@ -163,20 +161,7 @@ templ itemRow(p shell.Page, shown structureShown, item structure.ItemView, stand
 		<td id={ "items.tables." + id }>
 			<div id={ "items.chips." + id } class="chips" data-reorder={ "/table/" + id + "/reorder" } data-item={ id }>
 				for _, table := range item.Tables {
-					<button
-						id={ "items.chip." + table.ID.String() }
-						class={ "chip", templ.KV("contract", table.Kind == structure.ContractTable) }
-						type="button"
-						data-id={ table.ID.String() }
-						if shown.mayMove(p, access.EditTables) {
-							draggable="true"
-							title={ p.Words.Of(translations.CategoriesTablesHint) }
-							data-move={ "/table/" + id + "/" + table.ID.String() + "/edit" }
-						}
-						hx-get={ "/popup/table/" + id + "/" + table.ID.String() }
-						hx-target={ shell.PopupTarget }
-						{ shell.Gray(p.Refusal(access.EditTables))... }
-					>{ table.Name }</button>
+					@tableChip(p, shown, id, table)
 				}
 			</div>
 		</td>
@@ -197,100 +182,26 @@ templ itemRow(p shell.Page, shown structureShown, item structure.ItemView, stand
 	</tr>
 }
 
+// tableChip is one of the item's tables, id the item's: opening its popup, and dragged to another place or item while the person may edit tables.
+templ tableChip(p shell.Page, shown structureShown, id string, table structure.TableView) {
+	<button
+		id={ "items.chip." + table.ID.String() }
+		class={ "chip", templ.KV("contract", table.Kind == structure.ContractTable) }
+		type="button"
+		data-id={ table.ID.String() }
+		if shown.mayMove(p, access.EditTables) {
+			draggable="true"
+			title={ p.Words.Of(translations.CategoriesTablesHint) }
+			data-move={ "/table/" + id + "/" + table.ID.String() + "/edit" }
+		}
+		hx-get={ "/popup/table/" + id + "/" + table.ID.String() }
+		hx-target={ shell.PopupTarget }
+		{ shell.Gray(p.Refusal(access.EditTables))... }
+	>{ table.Name }</button>
+}
+
 // itemAsk is an item's action that opens a form of it in the popup.
 templ itemAsk(p shell.Page, item structure.ItemView, asking, word string) {
 	<button id={ "items." + asking + "." + item.ID.String() } type="button" { shell.Gray(itemRefusal(p, item, access.EditItems))... } hx-get={ "/popup/structure/item/" + item.ID.String() + "?asking=" + asking } hx-target={ shell.PopupTarget }>{ p.Words.Of(word) }</button>
-}
-
-// categoryDeletion is a main category's deletion asked first in the popup, as a table's is.
-templ categoryDeletion(p shell.Page, category structure.LineView, answer shell.Said) {
-	@shell.Deletion(p, "category", category.Name, "/structure/category/"+category.ID.String()+"/delete", answer)
-}
-
-// itemDeletion is an item's deletion asked first in the popup, as a main category's is.
-templ itemDeletion(p shell.Page, item structure.ItemView, answer shell.Said) {
-	@shell.Deletion(p, "item", item.Name, "/structure/item/"+item.ID.String()+"/delete", answer)
-}
-
-// categoryForm is New main category or a category's Rename in the popup, as the app's dialog asks it: the name and, for a new one, its side, which
-// never changes (D19); why it could not be kept.
-templ categoryForm(p shell.Page, category structure.LineView, answer shell.Said) {
-	@shell.Popup(p, "category", shell.FormTitle(p, category.ID == uuid.Nil, translations.CategoriesNew, translations.CategoriesRename)) {
-		<form
-			id="category.form"
-			class="details-form"
-			if category.ID == uuid.Nil {
-				hx-post="/structure/category/new/add"
-			} else {
-				hx-post={ "/structure/category/" + category.ID.String() + "/rename" }
-			}
-			hx-target={ shell.PopupTarget }
-		>
-			@shell.NameField("category", p.Words.Of(translations.CategoriesCategoryName), category.Name)
-			if category.ID == uuid.Nil {
-				<fieldset id="categories.categorySide" class="type-choice">
-					@sideOptions(p, "categories.categorySide", category.Side, templ.Attributes{})
-				</fieldset>
-			}
-			@shell.SaidRefused(p, "category.form", answer)
-			@shell.PopupActions(p, "category", shell.FormTitle(p, category.ID == uuid.Nil, translations.CategoriesNew, translations.CategoriesSave))
-		</form>
-	}
-}
-
-// sideOptions is the choice of a side, expenses or revenue, the two the owner's own are on (redix-api #226 D0); follows is what else changes once
-// another is chosen.
-templ sideOptions(p shell.Page, id string, chosen structure.Side, follows templ.Attributes) {
-	<p id={ id + ".heading" } class="section-title">{ p.Words.Of(translations.CategoriesSide) }</p>
-	for _, side := range structure.OwnSides {
-		<label id={ id + "." + side.Name() } class="tick">
-			<input id={ id + "." + side.Name() + ".input" } type="radio" name="side" value={ side.Name() } checked?={ side == chosen } { follows... }/>
-			<span id={ id + "." + side.Name() + ".label" }>{ p.Words.Of(side.Word()) }</span>
-		</label>
-	}
-}
-
-// itemForm is an item's form in the popup, as the app's dialogs ask it (itemAskings): New item its name, its side and its main category among those of
-// the side, the side drawing the categories again; Rename the name; Change side the side; Main category the categories of its side, and none; why it
-// could not be kept.
-templ itemForm(p shell.Page, shown structureShown, category structure.LineView, item structure.ItemView, asking string, answer shell.Said) {
-	@shell.Popup(p, "item", p.Words.Of(itemAskings[asking].title)) {
-		<form
-			id="item.form"
-			class="details-form"
-			if item.ID == uuid.Nil {
-				hx-post="/structure/item/new/add"
-			} else {
-				hx-post={ "/structure/item/" + item.ID.String() + "/" + asking }
-			}
-			hx-target={ shell.PopupTarget }
-		>
-			if itemAskings[asking].name {
-				@shell.NameField("item", p.Words.Of(translations.CategoriesItemName), item.Name)
-			}
-			if itemAskings[asking].side {
-				<fieldset id="categories.itemSide" class="type-choice">
-					if asking == "add" {
-						@sideOptions(p, "categories.side", item.Side, templ.Attributes{"hx-get": "/popup/structure/item/new", "hx-include": "closest form", "hx-target": shell.PopupTarget})
-					} else {
-						@sideOptions(p, "categories.side", item.Side, templ.Attributes{})
-					}
-				</fieldset>
-			}
-			if itemAskings[asking].category {
-				<div class="field">
-					<label id="categories.itemCategory.label" for="categories.itemCategory">{ p.Words.Of(translations.CategoriesMainCategory) }</label>
-					<select id="categories.itemCategory" name="category">
-						<option id="categories.itemCategoryOption.none" value="">{ p.Words.Of(translations.CategoriesStandsAlone) }</option>
-						for _, one := range shown.categoriesFor(item.Side) {
-							<option id={ "categories.itemCategoryOption." + one.ID.String() } value={ one.ID.String() } selected?={ one.ID == category.ID }>{ one.Name }</option>
-						}
-					</select>
-				</div>
-			}
-			@shell.SaidRefused(p, "item.form", answer)
-			@shell.PopupActions(p, "item", p.Words.Of(itemAskings[asking].save))
-		</form>
-	}
 }
 

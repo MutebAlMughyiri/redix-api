@@ -54,34 +54,40 @@ templ columnsList(p shell.Page, shown columnsShown, refusal string) {
 			</thead>
 			<tbody id="columns.rows" data-reorder="/column/reorder">
 				for _, column := range shown.columns {
-					<tr
-						id={ "columns.row." + column.ID.String() }
-						data-id={ column.ID.String() }
-						if p.Refusal(access.EditColumns) == "" {
-							draggable="true"
-						}
-						tabindex="0"
-						aria-selected="false"
-						hx-get={ "/details/column/" + column.ID.String() }
-						hx-target={ shell.PanelTarget }
-					>
-						<td id={ "columns.cell." + column.ID.String() }>
-							if p.Refusal(access.EditColumns) == "" {
-								<span id={ "columns.handle." + column.ID.String() } class="handle" title={ p.Words.Of(translations.ColumnsHint) } aria-hidden="true">⋮⋮</span>
-							}
-							<span id={ "columns.name." + column.ID.String() }>{ column.Name }</span>
-							if column.Holds.IsFixed() {
-								<span id={ "columns.fixed." + column.ID.String() } class="chip">{ p.Words.Of(translations.ColumnsFixed) }</span>
-							}
-						</td>
-						<td id={ "columns.kind." + column.ID.String() }>{ kindOf(p, column) }</td>
-						<td id={ "columns.reports." + column.ID.String() }>{ ticked(column.ShowInReports) }</td>
-						<td id={ "columns.tables." + column.ID.String() }>{ strconv.Itoa(len(shown.tables[column.ID])) }</td>
-					</tr>
+					@columnRow(p, shown, column)
 				}
 			</tbody>
 		</table>
 	</div>
+}
+
+// columnRow is one column: dragged into its place while the person may edit columns, its name and whether it is fixed, its kind, whether reports
+// show it, and how many tables hold it.
+templ columnRow(p shell.Page, shown columnsShown, column structure.Column) {
+	<tr
+		id={ "columns.row." + column.ID.String() }
+		data-id={ column.ID.String() }
+		if p.Refusal(access.EditColumns) == "" {
+			draggable="true"
+		}
+		tabindex="0"
+		aria-selected="false"
+		hx-get={ "/details/column/" + column.ID.String() }
+		hx-target={ shell.PanelTarget }
+	>
+		<td id={ "columns.cell." + column.ID.String() }>
+			if p.Refusal(access.EditColumns) == "" {
+				<span id={ "columns.handle." + column.ID.String() } class="handle" title={ p.Words.Of(translations.ColumnsHint) } aria-hidden="true">⋮⋮</span>
+			}
+			<span id={ "columns.name." + column.ID.String() }>{ column.Name }</span>
+			if column.Holds.IsFixed() {
+				<span id={ "columns.fixed." + column.ID.String() } class="chip">{ p.Words.Of(translations.ColumnsFixed) }</span>
+			}
+		</td>
+		<td id={ "columns.kind." + column.ID.String() }>{ kindOf(p, column) }</td>
+		<td id={ "columns.reports." + column.ID.String() }>{ ticked(column.ShowInReports) }</td>
+		<td id={ "columns.tables." + column.ID.String() }>{ strconv.Itoa(len(shown.tables[column.ID])) }</td>
+	</tr>
 }
 
 // ticked is a yes or no a grid shows: ✓ or —.

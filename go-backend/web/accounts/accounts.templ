@@ -24,31 +24,7 @@ templ accountsList(p shell.Page, shown accountsShown) {
 	<div class="view-head">
 		<h2 id="accounts.title">{ p.Words.Of(translations.AccountsTitle) }</h2>
 		<span id="accounts.actions" class="head-actions">
-			<button
-				id="accounts.add"
-				class="primary small"
-				type="button"
-				{ shell.Gray(p.Refusal(access.AddAccounts))... }
-				hx-get="/details/account/new"
-				hx-target="[id='web.details']"
-			>{ p.Words.Of(translations.AccountsNew) }</button>
-			<button
-				id="accounts.transfer"
-				class="quiet-button"
-				type="button"
-				{ shell.Gray(transferRefusal(p, shown))... }
-				hx-get="/details/transfer"
-				hx-target="[id='web.details']"
-			>{ p.Words.Of(translations.TransfersButton) }</button>
-			<button
-				id="accounts.update"
-				class="quiet-button"
-				type="button"
-				{ shell.Gray(p.WholeRefusal(access.ReconcileAccounts))... }
-				hx-get="/tab/reconcile"
-				hx-target="[id='web.content']"
-			>{ p.Words.Of(translations.AccountsReconcile) }</button>
-			<button id="accounts.history" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.SeeAccountHistory))... } hx-get="/tab/accountHistory" hx-target="[id='web.content']">{ p.Words.Of(translations.AccountsHistory) }</button>
+			@accountsHeadActions(p, shown)
 		</span>
 	</div>
 	@reconciliationCard(p, shown.latest, shown.location)
@@ -70,6 +46,35 @@ templ accountsList(p shell.Page, shown accountsShown) {
 			</table>
 		</div>
 	}
+}
+
+// accountsHeadActions is New account, Transfer, the count of the actual balances and the account history, each gray without its permission.
+templ accountsHeadActions(p shell.Page, shown accountsShown) {
+	<button
+		id="accounts.add"
+		class="primary small"
+		type="button"
+		{ shell.Gray(p.Refusal(access.AddAccounts))... }
+		hx-get="/details/account/new"
+		hx-target="[id='web.details']"
+	>{ p.Words.Of(translations.AccountsNew) }</button>
+	<button
+		id="accounts.transfer"
+		class="quiet-button"
+		type="button"
+		{ shell.Gray(transferRefusal(p, shown))... }
+		hx-get="/details/transfer"
+		hx-target="[id='web.details']"
+	>{ p.Words.Of(translations.TransfersButton) }</button>
+	<button
+		id="accounts.update"
+		class="quiet-button"
+		type="button"
+		{ shell.Gray(p.WholeRefusal(access.ReconcileAccounts))... }
+		hx-get="/tab/reconcile"
+		hx-target="[id='web.content']"
+	>{ p.Words.Of(translations.AccountsReconcile) }</button>
+	<button id="accounts.history" class="quiet-button" type="button" { shell.Gray(p.Lacking(access.SeeAccountHistory))... } hx-get="/tab/accountHistory" hx-target="[id='web.content']">{ p.Words.Of(translations.AccountsHistory) }</button>
 }
 
 // accountRow is an account on the list: its name and line, and its balance; an action's answer carries it out of band.
