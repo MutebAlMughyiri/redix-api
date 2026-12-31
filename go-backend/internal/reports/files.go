@@ -72,23 +72,17 @@ func tableOf(report entries.TableReport, fileLinks map[uuid.UUID]string) stateme
 	return table
 }
 
+// printedAs is how a report prints a column holding each member of structure.Holds (findings row 765), as columnOf says.
+var printedAs = [...]statement.CellKind{structure.Date: statement.Day, structure.EntryDate: statement.Day, structure.Money: statement.Price,
+	structure.Number: statement.Measure, structure.Text: statement.Text, structure.Description: statement.Text, structure.List: statement.Centered,
+	structure.EntryAmount: statement.Centered, structure.Supplier: statement.Centered, structure.Account: statement.Centered,
+	structure.PaymentMethod: statement.Centered, structure.Agreement: statement.Centered, structure.File: statement.Centered,
+	structure.Movement: statement.Centered, structure.Toggle: statement.Centered}
+
 // columnOf is a column of an item as its table prints it: a date as a day, an amount as money, a number with two decimals (the owner, 28 Dec
 // 2026), a text as it is, anything else centered; a list with the choices its cells take (redix-api #129).
 func columnOf(column entries.ReportColumn) statement.Column {
-	var kind statement.CellKind
-	switch column.Holds {
-	case structure.Date, structure.EntryDate:
-		kind = statement.Day
-	case structure.Money:
-		kind = statement.Price
-	case structure.Number:
-		kind = statement.Measure
-	case structure.Text, structure.Description:
-		kind = statement.Text
-	default:
-		kind = statement.Centered
-	}
-	printed := statement.Column{Header: column.Name, Kind: kind, AllowsBlank: !column.IsRequired, IsFile: column.Holds == structure.File}
+	printed := statement.Column{Header: column.Name, Kind: printedAs[column.Holds], AllowsBlank: !column.IsRequired, IsFile: column.Holds == structure.File}
 	for _, choice := range column.Choices {
 		printed.Choices = append(printed.Choices, choice.Name)
 	}

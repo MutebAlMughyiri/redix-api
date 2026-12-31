@@ -187,23 +187,30 @@ func (h *Holds) UnmarshalJSON(data []byte) error {
 	return err
 }
 
+// holdsFacts is what each member of Holds is, read through its methods (findings row 765): kept under the column's key, asked by every table,
+// fixed, printed by every report, and counting its entry's amount × −1.
+var holdsFacts = [...]struct{ value, required, fixed, printed, minus bool }{
+	Text: {value: true}, Number: {value: true}, Money: {value: true}, Date: {value: true}, List: {value: true}, Toggle: {value: true, minus: true},
+	EntryDate: {required: true, fixed: true, printed: true}, EntryAmount: {required: true, fixed: true, printed: true},
+	Account: {required: true, fixed: true}, Description: {fixed: true, printed: true}, Movement: {minus: true},
+	Supplier: {}, PaymentMethod: {}, Agreement: {}, File: {},
+}
+
 // IsValue says whether an entry keeps the column's value under its key, so removing the column takes the value off the entry (D2).
-func (h Holds) IsValue() bool { return h <= List || h == Toggle }
+func (h Holds) IsValue() bool { return holdsFacts[h].value }
 
 // IsFixed says whether every table ticks a column holding it, renamed and moved and never removed: the entry's date, its description, its account
 // and its amount (R60, BR-20; redix-api #196 R7). The movement type is not, since a table ticks it or not (redix-api #211 D2, D7).
-func (h Holds) IsFixed() bool { return h.IsAlwaysRequired() || h == Description }
+func (h Holds) IsFixed() bool { return holdsFacts[h].fixed }
 
 // IsAlwaysPrinted says whether every report prints it: a fixed column but the account, which a manager may leave out of the reports (BR-20;
 // findings row 519, the owner, 12 Dec 2026).
-func (h Holds) IsAlwaysPrinted() bool { return h.IsFixed() && h != Account }
+func (h Holds) IsAlwaysPrinted() bool { return holdsFacts[h].printed }
 
 // IsAlwaysRequired says whether every table asks it, whatever it ticks: the fixed columns but the description, which each table may ask or not
 // (redix-api #196 R8, R13).
-func (h Holds) IsAlwaysRequired() bool {
-	return h == EntryDate || h == Account || h == EntryAmount
-}
+func (h Holds) IsAlwaysRequired() bool { return holdsFacts[h].required }
 
 // IsMinus says whether a column holding it counts its entry's amount × −1 while the entry sets it on: the movement type at «سحب مبلغ»
 // and a toggle ticked, by what they are (findings row 517); a table ticks one at most.
-func (h Holds) IsMinus() bool { return h == Toggle || h == Movement }
+func (h Holds) IsMinus() bool { return holdsFacts[h].minus }

@@ -65,6 +65,14 @@ const (
 	Measure
 )
 
+// cellKinds is how each CellKind writes its cells (findings row 765): the workbook's number format, "" for none, the text a figure reads as, nil
+// for none, and whether centered.
+var cellKinds = [...]struct {
+	format   string
+	text     func(fixed.Number) string
+	centered bool
+}{Text: {}, Day: {}, Centered: {centered: true}, Price: {MoneyFormat, Money, true}, Measure: {NumberFormat, Number, true}}
+
 // Column is a column of a table: its header, how its cells are written, the choices a list's cells take (redix-api #129), whether a cell may be
 // left empty - unless entry requires the column (the owner, 13 Nov 2026) - and whether it is «المرفق», whose cell opens its row's file.
 type Column struct {
@@ -274,14 +282,11 @@ func write(cell *Cell, kind CellKind, value any) {
 		return
 	}
 	cell.Set(value)
-	switch kind {
-	case Centered:
+	if format := cellKinds[kind].format; format != "" {
+		cell.Format(format)
+	}
+	if cellKinds[kind].centered {
 		cell.Align("center")
-	case Price:
-		cell.Format(MoneyFormat).Align("center")
-	case Measure:
-		cell.Format(NumberFormat).Align("center")
-	case Text, Day:
 	}
 }
 
