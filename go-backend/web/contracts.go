@@ -62,14 +62,6 @@ func contractValue(p page, contract contracts.View) string {
 	return statement.Money(contract.Value)
 }
 
-// contractRemaining is what remains of a contract as the app's card writes it: nothing for a contract with no value.
-func contractRemaining(contract contracts.View) string {
-	if contract.HasNoValue {
-		return "—"
-	}
-	return money(contract.Remaining)
-}
-
 // contractTerms is a contract's unit price and quantity as the app's card writes them, each with two decimals (the owner, 28 Dec 2026): price ×
 // quantity, or the price alone.
 func contractTerms(contract contracts.View) string {

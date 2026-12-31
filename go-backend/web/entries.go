@@ -4,6 +4,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -15,19 +16,15 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
-// entryKinds and entryStatuses are the kinds and statuses the list's filters offer, each by ledger's own name for it, the kinds with their words,
-// as the app's chips name them (redix-app #104), a payout and a sale by their sides' (redix-api #229); a kind's word is also how an account's history names an entry of it.
-var (
-	entryKinds = [...]string{ledger.Purchase: translations.EntriesPurchases, ledger.ContractorPayment: translations.EntriesContractorPayments, ledger.Revenue: translations.CategoriesSideRevenue,
-		ledger.PartnersEquity: translations.CategoriesSidePartnersEquity, ledger.Distribution: translations.CategoriesSidePartnersEquity,
-		ledger.Sale: translations.CategoriesSideRevenue}
-	entryStatuses = []ledger.Status{ledger.PendingApproval, ledger.Approved, ledger.Rejected, ledger.Draft}
-)
+// entryStatuses are the statuses the list's filters offer, each by ledger's own name for it, as the app's chips name them (redix-app #104); the
+// kinds it offers are entryKinds, with their words.
+var entryStatuses = []ledger.Status{ledger.PendingApproval, ledger.Approved, ledger.Rejected, ledger.Draft}
 
 // entriesTab is the project's entries as the app lists them (UC-028, redix-api #166): searched and filtered by the query, as the app's list asks
 // the API, a page at a time; the project list while the caller chooses a project. The error is the database's.
@@ -118,6 +115,13 @@ func (s site) entryDetails(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	draw(w, r, http.StatusOK, entryPanel(p, row, said{asking: r.URL.Query().Get("asking")}))
+}
+
+// entryPanelOf is the entry entryID in the details panel beside Entries, as an opened notification shows it (openNotification), read through the
+// rule the app's route answers (entries.RowOf); false for an entry p's caller does not see. The error is the database's.
+func entryPanelOf(ctx context.Context, read *store.Queries, p page, entryID uuid.UUID) (templ.Component, bool, error) {
+	row, found, err := entries.RowOf(ctx, read, p.project.ID, p.caller, entryID)
+	return entryPanel(p, row, said{}), found, err
 }
 
 // entryAction runs an action on the entry the path names - approve, reject, send, describe, remove or restore - through the rule the app's route runs, behind the

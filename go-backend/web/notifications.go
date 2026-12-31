@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
 // noticesShown is Notifications as the app's screen lists them (UC-036): the search typed, the page of what the person was told that it keeps,
@@ -171,13 +171,13 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	if tab == "entries" {
-		row, found, err := entries.RowOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, notice.EntryID)
+		panel, found, err := entryPanelOf(r.Context(), s.Database.Queries(), p, notice.EntryID)
 		if err != nil {
 			failed(w, r, err)
 			return
 		}
 		if found {
-			p.details = entryPanel(p, row, said{})
+			p.details = panel
 		}
 	}
 	p.view.keepProject(w)
