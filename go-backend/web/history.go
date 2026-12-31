@@ -130,11 +130,11 @@ func (s site) approvalHistoryOf(ctx context.Context, p page, query url.Values) (
 	}
 	for _, line := range lines {
 		key := "history.entryApproved"
-		if line.Kind.Name() == "rejected" {
+		if !line.IsApproved() {
 			key = "history.entryRejected"
 		}
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: line.Kind.Name(), what: p.words.Of(key, parts(line.Table, line.Party, statement.Money(line.Amount)), line.Reason),
-			who: shown.when(p, line.By, line.Kind.Name() == "approved", line.At)})
+			who: shown.when(p, line.By, line.IsApproved(), line.At)})
 	}
 	return shown, nil
 }
@@ -154,7 +154,7 @@ func (s site) accountHistoryOf(ctx context.Context, p page, query url.Values) (h
 	for _, line := range lines {
 		kind := line.Kind.Name()
 		shown.rows = append(shown.rows, historyRow{id: line.ID, kind: kind, what: p.words.Of("history."+kind, accountLineValues(p, line)...),
-			who: shown.when(p, line.By, kind == "entryIn" || kind == "entryOut", line.At)})
+			who: shown.when(p, line.By, line.IsEntry(), line.At)})
 	}
 	return shown, nil
 }

@@ -156,11 +156,18 @@ type AccountLine struct {
 	Custodian    string        `json:"custodian"`
 }
 
+// IsEntry says whether the line is an entry's, money it brought into the account or took out of it: a transfer, a count or an account's change is
+// no entry's (findings row 727 of redix-api #225).
+func (l AccountLine) IsEntry() bool {
+	name := l.Kind.Name()
+	return name == "entryIn" || name == "entryOut"
+}
+
 // MarshalJSON writes the line with its entry's kind on an entry's line alone: a transfer, a count or an account's change is no entry and has no
 // kind (findings row 727 of redix-api #225; the owner, 29 Dec 2026).
 func (l AccountLine) MarshalJSON() ([]byte, error) {
 	type written AccountLine
-	if name := l.Kind.Name(); name != "entryIn" && name != "entryOut" {
+	if !l.IsEntry() {
 		return encode.JSON(written(l))
 	}
 	return encode.JSON(struct {
@@ -297,6 +304,9 @@ type ApprovalLine struct {
 	Amount fixed.Number  `json:"amount"`
 	Reason string        `json:"reason"`
 }
+
+// IsApproved says whether the decision approved its entry, rather than rejecting it.
+func (l ApprovalLine) IsApproved() bool { return l.Kind.Name() == "approved" }
 
 func (l ApprovalLine) holds(text string) bool {
 	return spelling.Holds(text, l.Amount, l.By, l.Table, l.Party, l.Reason)
