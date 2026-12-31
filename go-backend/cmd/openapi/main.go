@@ -13,8 +13,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"golang.org/x/tools/go/packages"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 )
 
 const module = "github.com/MutebAlMughyiri/redix-api/go-backend"
