@@ -338,11 +338,14 @@ func (s site) carriedDocuments(r *http.Request, p page) ([]store.Attachment, err
 // keepContractDocuments keeps each file the form sent as a document, for whoever attaches contract documents, through the rule the app's POST
 // /projects/{id}/attachments/document runs (attachments.Written.Keep), in a change of their own before the contract's, as the app keeps each once
 // chosen: the documents the contract is to add - those carried, then those kept - and why a file was refused (fileTooLarge); the error is the
-// database's.
+// database's, or a file sent that could not be read, so the contract is never saved without it, as Add entry's file (findings row 690).
 func (s site) keepContractDocuments(r *http.Request, p page, carried []store.Attachment) ([]store.Attachment, string, error) {
 	files, err := web.FormFiles(r)
-	if err != nil || !p.may(access.AttachContractDocuments) {
+	if noFileSent(err) || !p.may(access.AttachContractDocuments) {
 		return carried, "", nil
+	}
+	if err != nil {
+		return carried, "", err
 	}
 	var writtenFiles []attachments.Written
 	defer func() {
