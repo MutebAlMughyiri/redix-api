@@ -8901,7 +8901,7 @@
         ]
       },
       "get": {
-        "description": "Reads one entry of the project with everything its kind holds.\n\nAccess: needs the ReadProject permission; its rule also checks ManageAnyEntry.",
+        "description": "Reads one entry of the project with everything its kind holds.\n\nAccess: needs the ReadProject permission.",
         "parameters": [
           {
             "in": "path",

@@ -237,9 +237,9 @@ func (s Routes) answer(w http.ResponseWriter, r *http.Request, views any, err er
 	}
 }
 
-// read is one entry of the project with what its kind has: 404 for one the caller may not see (BR-31), or none.
+// read is one entry of the project with what its kind has: 404 for one the caller may not see (BR-31, BR-42), or none.
 func (s Routes) read(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	_, found, err := RowOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, web.ID(r, "entryId"))
+	_, found, err := entrySeen(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, web.ID(r, "entryId"))
 	if err != nil {
 		problem.Unexpected(w, r, err)
 		return

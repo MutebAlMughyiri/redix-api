@@ -188,11 +188,8 @@ func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store
 // panel shows (findings row 201, redix-api #166); false for one they do not see, or none. The error is the database's.
 func RowOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, entryID uuid.UUID) (Row, bool, error) {
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: projectID, Access: caller.Access, Language: caller.Language}
-	entry, err := changes.Found(read.EntryOf(ctx, store.EntryOfParams{ID: entryID, ProjectID: projectID}))
-	if errors.Is(err, changes.NotFound) || entry.Status == ledger.Removed {
-		return Row{}, false, nil
-	}
-	if err != nil {
+	entry, found, err := entrySeen(ctx, read, projectID, caller, entryID)
+	if !found || err != nil {
 		return Row{}, false, err
 	}
 	known, err := sharedFactsOf(c)
@@ -204,6 +201,21 @@ func RowOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller
 		return Row{}, false, err
 	}
 	return rows[0], true, nil
+}
+
+// entrySeen is the entry entryID of projectID when caller sees it as the lists show it (BR-31, BR-42): false for one removed, one of a table they do
+// not see, another person's draft, or none. What RowOf builds a row of and the read route answers, without the balances a row shows (redix-api
+// #232, step 10a). The error is the database's.
+func entrySeen(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, entryID uuid.UUID) (store.Entry, bool, error) {
+	entry, err := changes.Found(read.EntryOf(ctx, store.EntryOfParams{ID: entryID, ProjectID: projectID}))
+	if errors.Is(err, changes.NotFound) || entry.Status == ledger.Removed {
+		return entry, false, nil
+	}
+	if err != nil {
+		return entry, false, err
+	}
+	table, err := read.TableOfEntry(ctx, entry.ID)
+	return entry, err == nil && caller.SeesEntry(projectID, table, entry.CreatedByUserID, entry.Status == ledger.Draft), err
 }
 
 // Count is how many entries a search keeps of those a person sees, and how many they see: «عدد القيود: 12 من 48» (findings row 337).
