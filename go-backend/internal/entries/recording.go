@@ -54,28 +54,28 @@ func kept(c changes.Change, typed Request, existing store.Entry) (any, error) {
 	return t.answer(c, typed, entry)
 }
 
-// recordOnce records typed as a new entry as kept does, once: the same id from whoever recorded it answers that entry, retried true, so a retried
-// upload lands once (AC-16.3, UC-029), asked inside the change so two at once cannot both record it; from anyone else entryExists (409), and an
-// empty one invalidEntryId (400).
-func recordOnce(c changes.Change, caller access.Caller, typed Request) (answer any, retried bool, err error) {
+// recordOnce records typed as a new entry as kept does, once: the same id from whoever recorded it is retried, the entry they had recorded, so a
+// retried upload lands once (AC-16.3, UC-029), asked inside the change so two at once cannot both record it; from anyone else entryExists (409),
+// and an empty one invalidEntryId (400). retried is empty for an entry recorded now.
+func recordOnce(c changes.Change, caller access.Caller, typed Request) (recorded any, retried recordedView, err error) {
 	earlier, err := c.Q.EntryOf(c.Ctx, store.EntryOfParams{ID: typed.ID, ProjectID: c.ProjectID})
 	switch {
 	case err == nil && earlier.CreatedByUserID == caller.UserID:
-		return recordedViewOf(earlier), true, nil
+		return nil, recordedViewOf(earlier), nil
 	case err != nil && !errors.Is(err, sql.ErrNoRows):
-		return nil, false, err
+		return nil, retried, err
 	case typed.ID == uuid.Nil:
-		return nil, false, changes.Refuse(http.StatusBadRequest, "invalidEntryId")
+		return nil, retried, changes.Refuse(http.StatusBadRequest, "invalidEntryId")
 	}
 	exists, err := c.Q.EntryExists(c.Ctx, typed.ID)
 	if err != nil {
-		return nil, false, err
+		return nil, retried, err
 	}
 	if exists {
-		return nil, false, changes.Refuse(http.StatusConflict, "entryExists")
+		return nil, retried, changes.Refuse(http.StatusConflict, "entryExists")
 	}
-	answer, err = kept(c, typed, store.Entry{})
-	return answer, false, err
+	recorded, err = kept(c, typed, store.Entry{})
+	return recorded, retried, err
 }
 
 // Record records typed as a new entry of the change's project through every check Add entry passes, sent for approval when typed.Submit:

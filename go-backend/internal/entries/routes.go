@@ -369,18 +369,18 @@ func (s Routes) record(w http.ResponseWriter, r *http.Request, caller access.Cal
 	if !web.Read(w, r, &typed) {
 		return
 	}
-	var answer any
-	var retried bool
+	var recorded any
+	var retried recordedView
 	if s.writer.Write(w, r, caller, func(c changes.Change) (err error) {
-		answer, retried, err = recordOnce(c, caller, typed)
+		recorded, retried, err = recordOnce(c, caller, typed)
 		return err
 	}) {
-		if retried {
-			web.JSON(w, r, http.StatusOK, answer)
+		if retried.ID != uuid.Nil {
+			web.JSON(w, r, http.StatusOK, retried)
 			return
 		}
 		w.Header().Set("Location", "/projects/"+web.ID(r, "projectId").String()+"/entries/"+typed.ID.String())
-		web.JSON(w, r, http.StatusCreated, answer)
+		web.JSON(w, r, http.StatusCreated, recorded)
 	}
 }
 

@@ -92,6 +92,10 @@ func nameOf(function *types.Func) string {
 // platform are the packages whose code a route runs but does not describe: the gate, the router, problem details, the database.
 var platform = map[string]bool{"access": true, "web": true, "problem": true, "store": true, "db": true}
 
+// readsTheFile are the router's functions read as the route's own code all the same, since the file they read and the refusal for none are what
+// the route asks (redix-api #107 R4).
+var readsTheFile = map[string]bool{"web.Sent": true, "web.FormFile": true}
+
 // handler reads the expression a route is registered with: the gate wrapping it says the access it needs, a Holding inside it a permission its rule
 // also checks (findings rows 498, 527), and every function of the API's own it names - the handler, a local wrapper such as keeps, a method that
 // makes the handler - is read for what it does. The innermost function with a doc comment, the handler itself rather than a limit around it,
@@ -244,7 +248,7 @@ func (g *generator) body(body *ast.BlockStmt, p *packages.Package, r *route, bin
 			if handedOn[call] {
 				return false
 			}
-			if function == nil || function.Pkg() == nil || platform[function.Pkg().Name()] || reading[function.FullName()] {
+			if function == nil || function.Pkg() == nil || platform[function.Pkg().Name()] && !readsTheFile[nameOf(function)] || reading[function.FullName()] {
 				return true
 			}
 			if code, declared := g.functions[function.FullName()]; declared && !gathers(code.declaration) {
