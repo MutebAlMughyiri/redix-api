@@ -56,16 +56,16 @@ func kindOf(content []byte) (string, string) {
 	return "", ""
 }
 
-// FileOf is the attachment attachmentID of projectID with its file, kept under folder, as seenAttachment finds it for held: changes.NotFound
+// FileOf is the attachment attachmentID of projectID with its file, kept under folder, as Seen finds it for held: changes.NotFound
 // also for one whose file is not kept.
 func FileOf(ctx context.Context, read *store.Queries, folder string, held access.Access, projectID, attachmentID uuid.UUID) (store.Attachment, []byte, error) {
-	attachment, err := seenAttachment(ctx, read, held, projectID, attachmentID)
+	attachment, err := Seen(ctx, read, held, projectID, attachmentID)
 	return fileOf(folder, attachment, err)
 }
 
-// seenAttachment is the attachment attachmentID of projectID when held may read it, the one rule both doors read a file by: not found for one of
+// Seen is the attachment attachmentID of projectID when held may read it, the one rule both doors read a file or its name by: not found for one of
 // another project (BR-33), nor for the file of an entry or a contract of a table held does not see (BR-31, #106 R9, findings row 496).
-func seenAttachment(ctx context.Context, read *store.Queries, held access.Access, projectID, attachmentID uuid.UUID) (store.Attachment, error) {
+func Seen(ctx context.Context, read *store.Queries, held access.Access, projectID, attachmentID uuid.UUID) (store.Attachment, error) {
 	attachment, err := read.AttachmentOf(ctx, store.AttachmentOfParams{ID: attachmentID, ProjectID: projectID})
 	if err != nil {
 		return attachment, err

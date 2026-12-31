@@ -54,9 +54,9 @@ func keepsDocuments(next access.Handler) access.Handler {
 	}
 }
 
-// read is the file of an attachment of the project under its own name, as seenAttachment finds it.
+// read is the file of an attachment of the project under its own name, as Seen finds it.
 func (s Routes) read(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	attachment, err := seenAttachment(r.Context(), s.database.Queries(), caller.Access, web.ID(r, "projectId"), web.ID(r, "attachmentId"))
+	attachment, err := Seen(r.Context(), s.database.Queries(), caller.Access, web.ID(r, "projectId"), web.ID(r, "attachmentId"))
 	s.send(w, r, attachment, err)
 }
 

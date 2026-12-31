@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -172,7 +173,7 @@ func (s site) entryFormOf(ctx context.Context, p page, typed url.Values) (entryF
 	c := changes.Change{Ctx: ctx, Q: read, ProjectID: p.project.ID, Actor: p.caller.UserID, Access: p.caller.Access, Language: p.caller.Language}
 	form := entryForm{typed: typed, scope: scopeOf(typed), days: s.datableOf(p)}
 	if attachmentID, _ := uuid.Parse(typed.Get("attachment")); attachmentID != uuid.Nil {
-		file, err := changes.Found(read.AttachmentOf(ctx, store.AttachmentOfParams{ID: attachmentID, ProjectID: p.project.ID}))
+		file, err := changes.Found(attachments.Seen(ctx, read, p.caller.Access, p.project.ID, attachmentID))
 		if err != nil && !errors.Is(err, changes.NotFound) {
 			return form, err
 		}

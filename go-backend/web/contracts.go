@@ -330,7 +330,7 @@ func (s site) carriedDocuments(r *http.Request, p page) ([]store.Attachment, err
 	var carried []store.Attachment
 	for _, id := range r.PostForm["document"] {
 		attachmentID, _ := uuid.Parse(id)
-		document, err := changes.Found(s.Database.Queries().AttachmentOf(r.Context(), store.AttachmentOfParams{ID: attachmentID, ProjectID: p.project.ID}))
+		document, err := changes.Found(attachments.Seen(r.Context(), s.Database.Queries(), p.caller.Access, p.project.ID, attachmentID))
 		switch {
 		case err == nil:
 			carried = append(carried, document)
