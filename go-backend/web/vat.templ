@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 )
 
@@ -36,7 +37,7 @@ templ vatPage(p page, shown vatShown, offered []int) {
 		<label id="vat.from.label" for="vat.from">{ p.words.Of("vat.from") }</label>
 		<input id="vat.from" type="date" name="from" required value={ shown.from.Format(time.DateOnly) }/>
 		<label id="vat.to.label" for="vat.to">{ p.words.Of("vat.to") }</label>
-		<input id="vat.to" type="date" name="to" required min={ shown.from.Format(time.DateOnly) } value={ shown.to.Format(time.DateOnly) }/>
+		<input id="vat.to" type="date" name="to" required min={ shown.from.Format(time.DateOnly) } max={ reports.LastVatDay(shown.from).Format(time.DateOnly) } value={ shown.to.Format(time.DateOnly) }/>
 	</form>
 	if shown.refusal != "" {
 		<p id="vat.refusal" class="refusal">{ shown.refusal }</p>

@@ -197,18 +197,22 @@ func vatTotal(sheet *statement.Worksheet, row, first, last int) statement.Range 
 }
 
 // VatPeriodOf is the period query names by its from and to, both days included: 400 for a day not written as 2026-01-31, invalidPeriod for a
-// period ending before it starts (D18).
+// period ending before it starts (D18) or after LastVatDay (the owner, 31 Dec 2026, redix-api #225 row 689).
 func VatPeriodOf(query url.Values) (time.Time, time.Time, error) {
 	from, fromErr := time.Parse(time.DateOnly, query.Get("from"))
 	to, toErr := time.Parse(time.DateOnly, query.Get("to"))
 	switch {
 	case fromErr != nil || toErr != nil:
 		return from, to, changes.Refusal{Status: http.StatusBadRequest}
-	case to.Before(from):
+	case to.Before(from) || to.After(LastVatDay(from)):
 		return from, to, changes.Refuse(http.StatusBadRequest, "invalidPeriod")
 	}
 	return from, to, nil
 }
+
+// LastVatDay is the last day a VAT statement whose period starts on from may cover: two years on, less a day, so the largest statement holds
+// eight quarters (the owner, 31 Dec 2026, redix-api #225 row 689).
+func LastVatDay(from time.Time) time.Time { return from.AddDate(2, 0, -1) }
 
 // VatWorkbookOf is c's project's VAT statement for the period r's query names, as the accountant's workbook at the VAT rate in force, older
 // periods too (#198 R3): the rule both doors call, the app's route and the web's, so both hand out the same file (the owner, 30 Dec 2026,
