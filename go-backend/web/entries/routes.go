@@ -18,7 +18,9 @@ type site struct{ shell.Site }
 func Map(mux *http.ServeMux, shared shell.Site) {
 	s := site{shared}
 	mux.HandleFunc("GET /details/entry/{id}", s.Working(s.entryDetails))
-	mux.HandleFunc("POST /entry/{id}/{action}", s.Working(s.entryAction))
+	for _, action := range panelActions {
+		mux.HandleFunc("POST /entry/{id}/"+action.path, s.Working(s.entryAction(action)))
+	}
 	mux.HandleFunc("POST /entry", s.Working(s.recordEntry))
 	mux.HandleFunc("POST /entry/supplier", s.Working(s.quickAddSupplier))
 	mux.HandleFunc("POST /entry/{id}", s.Working(s.changeEntry))

@@ -73,48 +73,60 @@ func (s site) rejectProjectDialog(w http.ResponseWriter, r *http.Request, p shel
 	shell.Draw(w, r, http.StatusOK, rejectProjectForm(p, project, "", ""))
 }
 
+// panelAction is Approve or Reject on a registered project, on a route of its own: the rule the app's route runs, and whether it rejects, its
+// sheet kept, saying why, when refused (findings row 776).
+type panelAction struct {
+	path    string
+	decide  func(c changes.Change, r *http.Request) error
+	rejects bool
+}
+
+// panelActions are what whoever approves projects does to one registered.
+var panelActions = []panelAction{
+	{path: "approve", decide: func(c changes.Change, _ *http.Request) error { return projects.ApproveProject(c) }},
+	{path: "reject", rejects: true, decide: func(c changes.Change, r *http.Request) error {
+		return projects.RejectProject(c, r.PostFormValue("reason"))
+	}},
+}
+
 // decideRegistered approves the registered project the path names, or rejects it with its reason, through projects.ApproveProject and
 // projects.RejectProject, the rules the app's routes run, and draws Registered projects again; a rejection keeps its sheet, saying why, when
-// refused. 403 without ApproveProjects; 404 for an action there is none of, or no project waiting with that id.
-func (s site) decideRegistered(w http.ResponseWriter, r *http.Request, p shell.Page) {
-	action := r.PathValue("action")
-	if r.ParseForm() != nil || (action != "approve" && action != "reject") {
-		http.NotFound(w, r)
-		return
-	}
-	if !p.May(access.ApproveProjects) {
-		s.Forbidden(w, r, p, access.ApproveProjects)
-		return
-	}
-	project, found := s.waitingNamed(w, r)
-	if !found {
-		return
-	}
-	err := s.Writer().Run(r.Context(), project.ID, p.Caller, func(c changes.Change) error {
-		if action == "approve" {
-			return projects.ApproveProject(c)
+// refused. 403 without ApproveProjects; 404 for no project waiting with that id.
+func (s site) decideRegistered(action panelAction) func(http.ResponseWriter, *http.Request, shell.Page) {
+	return func(w http.ResponseWriter, r *http.Request, p shell.Page) {
+		if r.ParseForm() != nil {
+			http.NotFound(w, r)
+			return
 		}
-		return projects.RejectProject(c, r.PostFormValue("reason"))
-	})
-	refusal, err := shell.RefusalOf("registered", err)
-	if err != nil {
-		shell.Failed(w, r, err)
-		return
+		if !p.May(access.ApproveProjects) {
+			s.Forbidden(w, r, p, access.ApproveProjects)
+			return
+		}
+		project, found := s.waitingNamed(w, r)
+		if !found {
+			return
+		}
+		err := s.Writer().Run(r.Context(), project.ID, p.Caller, func(c changes.Change) error { return action.decide(c, r) })
+		refusal, err := shell.RefusalOf("registered", err)
+		if err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		if action.rejects && refusal != "" {
+			shell.Draw(w, r, http.StatusOK, rejectProjectForm(p, project, strings.TrimSpace(r.PostFormValue("reason")), refusal))
+			return
+		}
+		waiting, next, err := s.registeredOf(r.Context(), p, nil)
+		if err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		if action.rejects {
+			shell.Draw(w, r, http.StatusOK, shell.ContentBeside(p, "registered", registeredList(p, waiting, next, shell.Said{})))
+			return
+		}
+		shell.Draw(w, r, http.StatusOK, registeredList(p, waiting, next, shell.Said{Refusal: refusal}), shell.DetailsPanel(true))
 	}
-	if action == "reject" && refusal != "" {
-		shell.Draw(w, r, http.StatusOK, rejectProjectForm(p, project, strings.TrimSpace(r.PostFormValue("reason")), refusal))
-		return
-	}
-	waiting, next, err := s.registeredOf(r.Context(), p, nil)
-	if err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	if action == "reject" {
-		shell.Draw(w, r, http.StatusOK, shell.ContentBeside(p, "registered", registeredList(p, waiting, next, shell.Said{})))
-		return
-	}
-	shell.Draw(w, r, http.StatusOK, registeredList(p, waiting, next, shell.Said{Refusal: refusal}), shell.DetailsPanel(true))
 }
 
 // waitingNamed is the registered project the path names, among those waiting for whoever approves them; false once it answered, 404 for no

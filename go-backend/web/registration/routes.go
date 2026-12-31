@@ -19,7 +19,9 @@ func Map(mux *http.ServeMux, shared shell.Site) {
 	mux.HandleFunc("POST /register", s.Working(s.register))
 	mux.HandleFunc("POST /register/units", s.registerUnits)
 	mux.HandleFunc("GET /details/registered/{id}/reject", s.Working(s.rejectProjectDialog))
-	mux.HandleFunc("POST /registered/{id}/{action}", s.Working(s.decideRegistered))
+	for _, action := range panelActions {
+		mux.HandleFunc("POST /registered/{id}/"+action.path, s.Working(s.decideRegistered(action)))
+	}
 	s.Contents["registered"] = s.registeredTab
 	s.Contents["registerProject"] = s.registerTab
 	s.Nexts["registered"] = s.registeredNext

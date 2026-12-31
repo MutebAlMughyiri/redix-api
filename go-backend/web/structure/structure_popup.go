@@ -31,30 +31,43 @@ var itemAskings = map[string]itemAsking{
 	"category": {title: translations.CategoriesMainCategory, save: translations.CategoriesSave, category: true},
 }
 
-// structurePopup is a category's or an item's popup (GET /popup/structure/{kind}/{id}, R10): New main category (category/new), a category's Rename
-// (asking=rename) and its deletion asked first (asking=delete); New item (item/new), in a category when one is named, drawn again as its side
-// changes, an item's Rename, Change side and Main category (asking), and its deletion asked first. 404 without SeeStructure, or for one the
-// project does not hold.
-func (s site) structurePopup(w http.ResponseWriter, r *http.Request, p shell.Page) {
+// categoryPopup is a category's popup (GET /popup/structure/category/{id}, R10): New main category (new), its Rename (asking=rename) and its
+// deletion asked first (asking=delete). 404 without SeeStructure, or for one the project does not hold.
+func (s site) categoryPopup(w http.ResponseWriter, r *http.Request, p shell.Page) {
 	shown, err := s.structureOf(r.Context(), p, "")
 	if err != nil {
 		shell.Failed(w, r, err)
 		return
 	}
-	kind, asking, isNew := r.PathValue("kind"), r.Form.Get("asking"), r.PathValue("id") == "new"
 	id, _ := uuid.Parse(r.PathValue("id"))
-	category, categoryFound := shown.categoryOf(id)
-	item, line, itemFound := shown.itemOf(id)
-	switch {
-	case kind == "category" && (isNew || (categoryFound && asking == "rename")):
+	category, found := shown.categoryOf(id)
+	switch asking := r.Form.Get("asking"); {
+	case r.PathValue("id") == "new" || found && asking == "rename":
 		shell.Draw(w, r, http.StatusOK, categoryForm(p, category, shell.Said{}))
-	case kind == "category" && categoryFound && asking == "delete":
+	case found && asking == "delete":
 		shell.Draw(w, r, http.StatusOK, categoryDeletion(p, category, shell.Said{}))
-	case kind == "item" && isNew:
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+// itemPopup is an item's popup (GET /popup/structure/item/{id}, R10): New item (new), in a category when one is named, drawn again as its side
+// changes; an item's Rename, Change side and Main category (asking); and its deletion asked first. 404 without SeeStructure, or for one the
+// project does not hold.
+func (s site) itemPopup(w http.ResponseWriter, r *http.Request, p shell.Page) {
+	shown, err := s.structureOf(r.Context(), p, "")
+	if err != nil {
+		shell.Failed(w, r, err)
+		return
+	}
+	id, _ := uuid.Parse(r.PathValue("id"))
+	item, line, found := shown.itemOf(id)
+	switch asking := r.Form.Get("asking"); {
+	case r.PathValue("id") == "new":
 		shell.Draw(w, r, http.StatusOK, newItemForm(p, shown, r.Form, shell.Said{}))
-	case kind == "item" && itemFound && asking == "delete":
+	case found && asking == "delete":
 		shell.Draw(w, r, http.StatusOK, itemDeletion(p, item, shell.Said{}))
-	case kind == "item" && itemFound && itemAskings[asking].save == translations.CategoriesSave:
+	case found && itemAskings[asking].save == translations.CategoriesSave:
 		shell.Draw(w, r, http.StatusOK, itemForm(p, shown, line, item, asking, shell.Said{}))
 	default:
 		http.NotFound(w, r)
@@ -82,23 +95,23 @@ func typedItem(form url.Values) structure.NewItem {
 	return typed
 }
 
-// refusedForm is a refused popup's form as typed, saying why.
-func refusedForm(p shell.Page, r *http.Request, shown structureShown, category structure.LineView, item structure.ItemView, line structure.LineView, answer shell.Said) templ.Component {
-	action, typed := r.PathValue("action"), typedItem(r.PostForm)
+// refusedForm is a refused popup's form as typed, saying why: the one action posted.
+func refusedForm(p shell.Page, r *http.Request, action lineAction, shown structureShown, category structure.LineView, item structure.ItemView, line structure.LineView, answer shell.Said) templ.Component {
+	typed := typedItem(r.PostForm)
 	switch {
-	case action == "delete" && r.PathValue("kind") == "category":
+	case action.deletes && action.ofCategory:
 		return categoryDeletion(p, category, answer)
-	case action == "delete":
+	case action.deletes:
 		return itemDeletion(p, item, answer)
-	case r.PathValue("kind") == "category":
+	case action.ofCategory:
 		category.Name = typed.Name
 		if side, named := structure.SideNamed(r.PostFormValue("side")); named {
 			category.Side = side
 		}
 		return categoryForm(p, category, answer)
-	case action == "add":
+	case action.adds:
 		return newItemForm(p, shown, r.PostForm, answer)
 	}
 	item.Name = cmp.Or(typed.Name, item.Name)
-	return itemForm(p, shown, line, item, action, answer)
+	return itemForm(p, shown, line, item, action.path, answer)
 }

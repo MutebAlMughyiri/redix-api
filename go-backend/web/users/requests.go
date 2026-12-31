@@ -107,58 +107,71 @@ func (s site) rejectDialog(w http.ResponseWriter, r *http.Request, p shell.Page)
 	shell.Draw(w, r, http.StatusOK, requestRejectForm(p, request, shown.location, ""))
 }
 
-// requestNeeds is the permission each decision on a permission request needs (redix-api #208 R3).
-var requestNeeds = map[string]access.Permission{"approve": access.ApprovePermissionRequests, "reject": access.RejectPermissionRequests}
+// requestAction is Approve or Reject on a permission request, on a route of its own: the permission it needs (redix-api #208 R3), the rule
+// the app's route runs, what Permission requests says once it is done, and whether it rejects, its sheet kept when refused (findings row 776).
+type requestAction struct {
+	path    string
+	needs   access.Permission
+	decide  func(c changes.Change, requestID uuid.UUID, r *http.Request) error
+	done    string
+	rejects bool
+}
+
+// requestActions are the decisions on a permission request waiting.
+var requestActions = []requestAction{
+	{path: "approve", needs: access.ApprovePermissionRequests, done: translations.PermissionRequestsApprovedDone,
+		decide: func(c changes.Change, requestID uuid.UUID, _ *http.Request) error { return users.Approve(c, requestID) }},
+	{path: "reject", needs: access.RejectPermissionRequests, done: translations.PermissionRequestsRejectedDone, rejects: true,
+		decide: func(c changes.Change, requestID uuid.UUID, r *http.Request) error {
+			return users.Reject(c, requestID, r.PostFormValue("reason"))
+		}},
+}
 
 // decideRequest approves the request the path names or rejects it with its reason, through users.Approve and users.Reject, the rules the app's
 // routes run, and draws Permission requests again saying so, the details panel closed; a rejection refused keeps its sheet, saying why. 403
-// without the action's own permission, ApprovePermissionRequests or RejectPermissionRequests (redix-api #208 R3); 404 for an action there is
-// none of, or no request waiting with that id.
-func (s site) decideRequest(w http.ResponseWriter, r *http.Request, p shell.Page) {
-	action := r.PathValue("action")
-	needs, known := requestNeeds[action]
-	if !p.InProject() || r.ParseForm() != nil || !known {
-		http.NotFound(w, r)
-		return
+// without the action's own permission, ApprovePermissionRequests or RejectPermissionRequests (redix-api #208 R3); 404 for no request waiting
+// with that id.
+func (s site) decideRequest(action requestAction) func(http.ResponseWriter, *http.Request, shell.Page) {
+	return func(w http.ResponseWriter, r *http.Request, p shell.Page) {
+		if !p.InProject() || r.ParseForm() != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if !p.May(action.needs) {
+			s.Forbidden(w, r, p, action.needs)
+			return
+		}
+		shown, err := s.requestsOf(r.Context(), p, shell.Said{}, nil)
+		if err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		requestID, _ := uuid.Parse(r.PathValue("id"))
+		request, found := shown.requestOf(requestID)
+		if !found {
+			http.NotFound(w, r)
+			return
+		}
+		saying, err := s.askingChange(p, r, func(c changes.Change) error { return action.decide(c, requestID, r) }, action.done)
+		if err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		if action.rejects && saying.Refusal != "" {
+			shell.Draw(w, r, http.StatusOK, requestRejectForm(p, request, shown.location, saying.Refusal))
+			return
+		}
+		if shown, err = s.requestsOf(r.Context(), p, saying, nil); err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		shown.decided = request.DisplayName
+		if action.rejects {
+			shell.Draw(w, r, http.StatusOK, shell.ContentBeside(p, "requests", requestsList(p, shown)))
+			return
+		}
+		shell.Draw(w, r, http.StatusOK, requestsList(p, shown), shell.DetailsPanel(true))
 	}
-	if !p.May(needs) {
-		s.Forbidden(w, r, p, needs)
-		return
-	}
-	shown, err := s.requestsOf(r.Context(), p, shell.Said{}, nil)
-	if err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	requestID, _ := uuid.Parse(r.PathValue("id"))
-	request, found := shown.requestOf(requestID)
-	if !found {
-		http.NotFound(w, r)
-		return
-	}
-	act, done := func(c changes.Change) error { return users.Approve(c, requestID) }, translations.PermissionRequestsApprovedDone
-	if action == "reject" {
-		act, done = func(c changes.Change) error { return users.Reject(c, requestID, r.PostFormValue("reason")) }, translations.PermissionRequestsRejectedDone
-	}
-	saying, err := s.askingChange(p, r, act, done)
-	if err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	if action == "reject" && saying.Refusal != "" {
-		shell.Draw(w, r, http.StatusOK, requestRejectForm(p, request, shown.location, saying.Refusal))
-		return
-	}
-	if shown, err = s.requestsOf(r.Context(), p, saying, nil); err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	shown.decided = request.DisplayName
-	if action == "reject" {
-		shell.Draw(w, r, http.StatusOK, shell.ContentBeside(p, "requests", requestsList(p, shown)))
-		return
-	}
-	shell.Draw(w, r, http.StatusOK, requestsList(p, shown), shell.DetailsPanel(true))
 }
 
 // readOnlyTick and readOnlyTables are what a tick does on My permissions: nothing, it only shows.

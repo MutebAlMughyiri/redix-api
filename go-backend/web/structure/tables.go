@@ -97,62 +97,84 @@ func untickWarnings(c changes.Change, p shell.Page, asked tableAsked, typed tabl
 	return warnings, nil
 }
 
-// tableNeeds is the permission each of a table's actions asks (redix-api #208 R3); a contract's also asks its own, as contracts' rules check.
-var tableNeeds = map[string]access.Permission{"add": access.AddTables, "edit": access.EditTables, "delete": access.DeleteTables}
+// tableAction is New table, a table's Edit or its deletion, on a route of its own: the permission it asks (redix-api #208 R3), a contract's
+// also asking its own, as contracts' rules check; the rule the app's route runs; and whether it adds a table or deletes one (findings row 776).
+type tableAction struct {
+	path          string
+	needs         access.Permission
+	act           func(c changes.Change, r *http.Request, p shell.Page, asked tableAsked, typed *tableTyped) error
+	adds, deletes bool
+}
+
+// newTable is what New table posts, on the path of a table still new.
+var newTable = tableAction{path: "add", needs: access.AddTables, adds: true, act: func(c changes.Change, _ *http.Request, _ shell.Page, asked tableAsked, typed *tableTyped) error {
+	table, err := typed.newTable()
+	if err == nil {
+		_, err = contracts.CreateTable(c, asked.item.ID, table)
+	}
+	return err
+}}
+
+// tableActions are what a table's popup does to the table the path names.
+var tableActions = []tableAction{
+	{path: "edit", needs: access.EditTables, act: editTable},
+	{path: "delete", needs: access.DeleteTables, deletes: true, act: func(c changes.Change, _ *http.Request, _ shell.Page, asked tableAsked, _ *tableTyped) error {
+		return contracts.DeleteTable(c, asked.item.ID, asked.table.ID)
+	}},
+}
+
+// editTable keeps a table's Edit, a move to another item of its side among it; one unticking columns whose values some entries hold is asked
+// first, once, with what it takes (G1).
+func editTable(c changes.Change, r *http.Request, p shell.Page, asked tableAsked, typed *tableTyped) error {
+	table, err := typed.newTable()
+	if err != nil {
+		return err
+	}
+	if r.PostFormValue("confirmed") != "on" {
+		warnings, err := untickWarnings(c, p, asked, *typed)
+		if err != nil {
+			return err
+		}
+		if typed.warnings = warnings; len(warnings) > 0 {
+			return errAskedFirst
+		}
+	}
+	return entries.EditTable(c, asked.item.ID, asked.table.ID, table)
+}
 
 // keepTable keeps New table (POST /table/{item}/new/add), its Edit (…/{id}/edit), a move to another item of its side, typed or dropped
 // (redix-api #200 R4, R5), or its deletion (…/{id}/delete). Each goes through the rule the app's route runs, in one change. It closes its popup, Items drawn
 // again beside it (the owner, 7 Dec 2026). An Edit unticking columns whose values some entries hold is asked first, once, with what it takes (G1).
 // Refused, the popup says why, as typed, Items drawn again beside it, so a chip dropped on another item's row goes back to its own (redix-api #200
-// R5). 404 for an action there is none of.
-func (s site) keepTable(w http.ResponseWriter, r *http.Request, p shell.Page) {
-	if !s.Shapes(w, r, p, tableNeeds[r.PathValue("action")]) {
-		return
-	}
-	asked, ok := s.tableAskedOf(w, r, p)
-	if !ok {
-		return
-	}
-	action, typed := r.PathValue("action"), typedTableOf(r.PostForm, asked)
-	if (asked.table.ID == uuid.Nil) != (action == "add") || !slices.Contains([]string{"add", "edit", "delete"}, action) {
-		http.NotFound(w, r)
-		return
-	}
-	answer, err := s.Shape(r, p, "categories", func(c changes.Change) error {
-		if action == "delete" {
-			return contracts.DeleteTable(c, asked.item.ID, asked.table.ID)
+// R5). 404 for New table on a table there is, or another action on one still new.
+func (s site) keepTable(action tableAction) func(http.ResponseWriter, *http.Request, shell.Page) {
+	return func(w http.ResponseWriter, r *http.Request, p shell.Page) {
+		if !s.Shapes(w, r, p, action.needs) {
+			return
 		}
-		table, err := typed.newTable()
-		if err != nil {
-			return err
+		asked, ok := s.tableAskedOf(w, r, p)
+		if !ok {
+			return
 		}
-		if action == "add" {
-			_, err = contracts.CreateTable(c, asked.item.ID, table)
-			return err
+		typed := typedTableOf(r.PostForm, asked)
+		if (asked.table.ID == uuid.Nil) != action.adds {
+			http.NotFound(w, r)
+			return
 		}
-		if r.PostFormValue("confirmed") != "on" {
-			warnings, err := untickWarnings(c, p, asked, typed)
-			if err != nil {
-				return err
-			}
-			if typed.warnings = warnings; len(warnings) > 0 {
-				return errAskedFirst
-			}
+		answer, err := s.Shape(r, p, "categories", func(c changes.Change) error { return action.act(c, r, p, asked, &typed) })
+		if errors.Is(err, errAskedFirst) {
+			err = nil
 		}
-		return entries.EditTable(c, asked.item.ID, asked.table.ID, table)
-	})
-	if errors.Is(err, errAskedFirst) {
-		err = nil
-	}
-	switch {
-	case err != nil:
-		shell.Failed(w, r, err)
-	case answer.Refusal != "" && action == "delete":
-		shell.Draw(w, r, http.StatusOK, tableDeletion(p, asked, answer))
-	case answer.Refusal != "" || len(typed.warnings) > 0:
-		s.drawAsked(w, r, p, tableForm(p, asked, typed, answer))
-	default:
-		s.drawItems(w, r, p, "", true)
+		switch {
+		case err != nil:
+			shell.Failed(w, r, err)
+		case answer.Refusal != "" && action.deletes:
+			shell.Draw(w, r, http.StatusOK, tableDeletion(p, asked, answer))
+		case answer.Refusal != "" || len(typed.warnings) > 0:
+			s.drawAsked(w, r, p, tableForm(p, asked, typed, answer))
+		default:
+			s.drawItems(w, r, p, "", true)
+		}
 	}
 }
 

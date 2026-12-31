@@ -112,55 +112,62 @@ func (s site) accountDetails(w http.ResponseWriter, r *http.Request, p shell.Pag
 	shell.Draw(w, r, http.StatusOK, accountPanel(p, shown, account, shell.Said{Asking: r.URL.Query().Get("asking")}))
 }
 
-// accountActions are an account's actions in the details panel, each the rule the app's route runs and the permission its gate asks.
-var accountActions = map[string]struct {
-	needs access.Permission
-	act   func(c changes.Change, accountID uuid.UUID) error
-}{
-	"disable": {access.DisableAccounts, func(c changes.Change, accountID uuid.UUID) error { return accounts.Activate(c, accountID, false) }},
-	"enable":  {access.DisableAccounts, func(c changes.Change, accountID uuid.UUID) error { return accounts.Activate(c, accountID, true) }},
-	"delete":  {access.DeleteAccounts, accounts.Delete},
+// panelAction is one of an account's actions in the details panel, on a route of its own: the rule the app's route runs, the permission its
+// gate asks, and what the panel says once it is done (findings row 776).
+type panelAction struct {
+	path   string
+	needs  access.Permission
+	act    func(c changes.Change, accountID uuid.UUID) error
+	notice string
+}
+
+// panelActions are an account's actions in the details panel.
+var panelActions = []panelAction{
+	{"disable", access.DisableAccounts, func(c changes.Change, accountID uuid.UUID) error { return accounts.Activate(c, accountID, false) }, ""},
+	{"enable", access.DisableAccounts, func(c changes.Change, accountID uuid.UUID) error { return accounts.Activate(c, accountID, true) }, ""},
+	{"delete", access.DeleteAccounts, accounts.Delete, translations.AccountsDeleted},
 }
 
 // accountAction disables, enables or deletes the account the path names, through the rule the app's route runs, behind its gate - 403 without
 // the action's permission - in one change: the panel again saying what it did or why not, the account's row beside it; a deleted account leaves the
-// list. A finished project changes nothing (AC-04.1); 404 for an action there is none of.
-func (s site) accountAction(w http.ResponseWriter, r *http.Request, p shell.Page) {
-	action, known := accountActions[r.PathValue("action")]
-	if !p.InProject() || !known {
-		http.NotFound(w, r)
-		return
+// list. A finished project changes nothing (AC-04.1).
+func (s site) accountAction(action panelAction) func(http.ResponseWriter, *http.Request, shell.Page) {
+	return func(w http.ResponseWriter, r *http.Request, p shell.Page) {
+		if !p.InProject() {
+			http.NotFound(w, r)
+			return
+		}
+		if !p.May(action.needs) {
+			s.Forbidden(w, r, p, action.needs)
+			return
+		}
+		accountID, _ := uuid.Parse(r.PathValue("id"))
+		shown := shell.Said{}
+		err := s.Change(r, p, func(c changes.Change) error { return action.act(c, accountID) })
+		var refused changes.Refusal
+		if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
+			http.NotFound(w, r)
+			return
+		}
+		if shown.Refusal, err = shell.RefusalOf("accounts", err); err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		if shown.Refusal == "" {
+			shown.Notice = action.notice
+		}
+		listed, err := s.accountsOf(r.Context(), p)
+		if err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		account, found := listed.accountOf(accountID)
+		if !found {
+			shell.Draw(w, r, http.StatusOK, accountGone(p, accountID, shown))
+			return
+		}
+		shell.Draw(w, r, http.StatusOK, accountPanel(p, listed, account, shown), accountBeside(p, listed, account))
 	}
-	if !p.May(action.needs) {
-		s.Forbidden(w, r, p, action.needs)
-		return
-	}
-	accountID, _ := uuid.Parse(r.PathValue("id"))
-	shown := shell.Said{}
-	err := s.Change(r, p, func(c changes.Change) error { return action.act(c, accountID) })
-	var refused changes.Refusal
-	if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
-		http.NotFound(w, r)
-		return
-	}
-	if shown.Refusal, err = shell.RefusalOf("accounts", err); err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	if shown.Refusal == "" && r.PathValue("action") == "delete" {
-		shown.Notice = translations.AccountsDeleted
-	}
-	listed, err := s.accountsOf(r.Context(), p)
-	if err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	account, found := listed.accountOf(accountID)
-	if !found {
-		shell.Draw(w, r, http.StatusOK, accountGone(p, accountID, shown))
-		return
-	}
-	shell.Draw(w, r, http.StatusOK, accountPanel(p, listed, account, shown), accountBeside(p, listed, account))
 }
 
 // accountAsked is the account the route's id names, or an empty one when the route adds one; false when the id names none of those shown.

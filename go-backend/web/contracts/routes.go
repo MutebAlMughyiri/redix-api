@@ -19,8 +19,10 @@ func Map(mux *http.ServeMux, shared shell.Site) {
 	s := site{shared}
 	mux.HandleFunc("GET /details/contract/{id}", s.WorkingIn("contracts", s.contractDetails))
 	mux.HandleFunc("GET /details/contract/new", s.Working(s.newContractForm))
-	mux.HandleFunc("POST /contract", s.Working(s.keepContract))
-	mux.HandleFunc("POST /contract/{id}/{action}", s.Working(s.keepContract))
+	mux.HandleFunc("POST /contract", s.Working(s.keepContract(newContract)))
+	for _, action := range contractActions {
+		mux.HandleFunc("POST /contract/{id}/"+action.path, s.Working(s.keepContract(action)))
+	}
 	s.Contents["contracts"] = s.contractsTab
 	s.Nexts["contracts"] = s.contractsNext
 }

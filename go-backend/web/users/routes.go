@@ -25,13 +25,17 @@ func Map(mux *http.ServeMux, shared shell.Site) {
 	mux.HandleFunc("GET /details/permission-request", s.InProjectForm(s.askDialog))
 	mux.HandleFunc("POST /permission-request", s.InProjectForm(s.sendRequest))
 	mux.HandleFunc("GET /details/permission-request/{id}/reject", s.Working(s.rejectDialog))
-	mux.HandleFunc("POST /permission-request/{id}/{action}", s.Working(s.decideRequest))
+	for _, action := range requestActions {
+		mux.HandleFunc("POST /permission-request/{id}/"+action.path, s.Working(s.decideRequest(action)))
+	}
 	mux.HandleFunc("POST /join", s.Working(s.askToJoin))
 	mux.HandleFunc("DELETE /join-request/{id}", s.Working(s.removeJoinRequest))
 	mux.HandleFunc("GET /details/join-request/{id}/reject", s.Working(s.joinRejectDialog))
 	mux.HandleFunc("POST /join-request/{id}/approve", s.Working(s.approveJoin))
 	mux.HandleFunc("POST /join-request/{id}/reject", s.Working(s.rejectJoin))
-	mux.HandleFunc("POST /user/{id}/{action}", s.Working(s.keepUser))
+	for _, action := range userActions {
+		mux.HandleFunc("POST /user/{id}/"+action.path, s.Working(s.keepUser(action)))
+	}
 	s.Contents["users"] = s.usersTab
 	s.Contents["newUser"] = s.newUserTab
 	s.Contents["userPermissions"] = s.userPermissionsTab

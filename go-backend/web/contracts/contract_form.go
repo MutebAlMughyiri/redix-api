@@ -84,74 +84,80 @@ func (s site) newContractForm(w http.ResponseWriter, r *http.Request, p shell.Pa
 	s.contractFormOf(w, r, p, contracts.View{}, contractTypedIn(r.URL.Query(), contracts.View{}), "")
 }
 
-// contractNeeds is the permission each of a contract's actions asks, "" naming New contract (redix-api #208 R3).
-var contractNeeds = map[string]access.Permission{"": access.AddContracts, "edit": access.EditContracts, "disable": access.DisableContracts,
-	"enable": access.DisableContracts}
-
 // contractChange is one change the form makes to a contract, with what was typed and the terms read from it.
 type contractChange func(c changes.Change, contractID uuid.UUID, typed contractTyped, terms contracts.Terms) error
 
-// contractChanges are what the details panel does to a contract the path names, each the rule the app's route runs.
-var contractChanges = map[string]contractChange{
-	"edit": func(c changes.Change, contractID uuid.UUID, typed contractTyped, terms contracts.Terms) error {
+// contractAction is what New contract, Edit, Disable or Enable posts, on a route of its own: the permission it asks (redix-api #208 R3), the
+// change it makes to the contract the path names, none for New contract, which adds one, and whether it posts the form (findings row 776).
+type contractAction struct {
+	path  string
+	needs access.Permission
+	act   contractChange
+	form  bool
+}
+
+// newContract is what New contract posts.
+var newContract = contractAction{needs: access.AddContracts, form: true}
+
+// contractActions are what the details panel does to a contract the path names, each the rule the app's route runs.
+var contractActions = []contractAction{
+	{"edit", access.EditContracts, func(c changes.Change, contractID uuid.UUID, typed contractTyped, terms contracts.Terms) error {
 		return contracts.Amend(c, contractID, typed.item, terms)
-	},
-	"disable": func(c changes.Change, contractID uuid.UUID, _ contractTyped, _ contracts.Terms) error {
+	}, true},
+	{"disable", access.DisableContracts, func(c changes.Change, contractID uuid.UUID, _ contractTyped, _ contracts.Terms) error {
 		return contracts.Activate(c, contractID, false)
-	},
-	"enable": func(c changes.Change, contractID uuid.UUID, _ contractTyped, _ contracts.Terms) error {
+	}, false},
+	{"enable", access.DisableContracts, func(c changes.Change, contractID uuid.UUID, _ contractTyped, _ contracts.Terms) error {
 		return contracts.Activate(c, contractID, true)
-	},
+	}, false},
 }
 
 // keepContract keeps the form posted, a new contract through contracts.Add or the contract the path names through contracts.Amend, or disables
 // or enables that contract through contracts.Activate - the rules the app's routes run -, in one change: the panel shows the contract and
-// Contracts beside it follows; refused, the panel says why in the app's words. 403 without the action's own permission (contractNeeds); a
-// finished project changes nothing
-// (AC-04.1).
-func (s site) keepContract(w http.ResponseWriter, r *http.Request, p shell.Page) {
-	action := r.PathValue("action")
-	act, known := contractChanges[action]
-	if !p.InProject() || shell.ParsedForm(r) != nil || (action != "" && !known) {
-		http.NotFound(w, r)
-		return
-	}
-	if !p.May(contractNeeds[action]) {
-		s.Forbidden(w, r, p, contractNeeds[action])
-		return
-	}
-	shown, err := s.contractsOf(r.Context(), p, nil)
-	if err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	contract, found := shown.contractAsked(r, action)
-	if !found {
-		http.NotFound(w, r)
-		return
-	}
-	asked := action == "" || action == "edit"
-	typed, terms, refusal, err := s.typedContract(r, p, contract, asked)
-	if err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	if refusal == "" {
-		if contract.ID, refusal, err = s.changeContract(r, p, act, contract.ID, typed, terms); err != nil {
+// Contracts beside it follows; refused, the panel says why in the app's words. 403 without the action's own permission; a finished project
+// changes nothing (AC-04.1).
+func (s site) keepContract(action contractAction) func(http.ResponseWriter, *http.Request, shell.Page) {
+	return func(w http.ResponseWriter, r *http.Request, p shell.Page) {
+		if !p.InProject() || shell.ParsedForm(r) != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if !p.May(action.needs) {
+			s.Forbidden(w, r, p, action.needs)
+			return
+		}
+		shown, err := s.contractsOf(r.Context(), p, nil)
+		if err != nil {
 			shell.Failed(w, r, err)
 			return
 		}
+		contract, found := shown.contractAsked(r, action.act == nil)
+		if !found {
+			http.NotFound(w, r)
+			return
+		}
+		typed, terms, refusal, err := s.typedContract(r, p, contract, action.form)
+		if err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		if refusal == "" {
+			if contract.ID, refusal, err = s.changeContract(r, p, action.act, contract.ID, typed, terms); err != nil {
+				shell.Failed(w, r, err)
+				return
+			}
+		}
+		if refusal != "" && action.form {
+			s.contractFormOf(w, r, p, contract, typed, refusal)
+			return
+		}
+		if shown, err = s.contractsOf(r.Context(), p, nil); err != nil {
+			shell.Failed(w, r, err)
+			return
+		}
+		contract, _ = shown.contractOf(contract.ID)
+		shell.Draw(w, r, http.StatusOK, contractPanel(p, contract, refusal), shell.ContentBeside(p, "contracts", contractsList(p, shown)))
 	}
-	if refusal != "" && asked {
-		s.contractFormOf(w, r, p, contract, typed, refusal)
-		return
-	}
-	if shown, err = s.contractsOf(r.Context(), p, nil); err != nil {
-		shell.Failed(w, r, err)
-		return
-	}
-	contract, _ = shown.contractOf(contract.ID)
-	shell.Draw(w, r, http.StatusOK, contractPanel(p, contract, refusal), shell.ContentBeside(p, "contracts", contractsList(p, shown)))
 }
 
 // changeContract makes the change the form asks of the contract, act, or adds it as its item's last table when act is nil, and answers the
@@ -169,9 +175,9 @@ func (s site) changeContract(r *http.Request, p shell.Page, act contractChange, 
 	return contractID, refusal, err
 }
 
-// contractAsked is the contract the route's id names, or an empty one when action adds one; false when the id names none of those shown.
-func (s contractsShown) contractAsked(r *http.Request, action string) (contracts.View, bool) {
-	if action == "" {
+// contractAsked is the contract the route's id names, or an empty one when the route adds one; false when the id names none of those shown.
+func (s contractsShown) contractAsked(r *http.Request, adding bool) (contracts.View, bool) {
+	if adding {
 		return contracts.View{}, true
 	}
 	contractID, _ := uuid.Parse(r.PathValue("id"))
