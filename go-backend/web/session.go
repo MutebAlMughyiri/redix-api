@@ -287,18 +287,8 @@ func (s site) workingIn(tab string, handle func(http.ResponseWriter, *http.Reque
 	})
 }
 
-// viewing is a route for a signed-in person that changes their view before their page is opened in it: handle gets the page and the caller
-// signedIn gives, and runs only when they are signed in, the check made where web.go lists the route (findings row 750).
-func (s site) viewing(handle func(http.ResponseWriter, *http.Request, page, access.Caller)) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if p, caller, ok := s.signedIn(w, r); ok {
-			handle(w, r, p, caller)
-		}
-	}
-}
-
-// signedIn is r's page and its signed-in caller, before anything about them is read: the one opening of workingPage and of the routes that
-// change the view before opening it (viewing); false once it has answered, as workingPage does.
+// signedIn is r's page and its signed-in caller, before anything about them is read: the one opening of workingPage and of the actions that
+// change the view before opening it; false once it has answered, as workingPage does.
 func (s site) signedIn(w http.ResponseWriter, r *http.Request) (page, access.Caller, bool) {
 	p, err := s.page(r)
 	if err != nil {

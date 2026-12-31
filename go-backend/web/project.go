@@ -176,7 +176,11 @@ func (s site) starProject(w http.ResponseWriter, r *http.Request, p page) {
 
 // chooseProject makes the project the path names the one the person works in, and opens its home in the whole shell, as choosing a project on the
 // phone opens its home (redix-api #165): 404 for a project they may not open.
-func (s site) chooseProject(w http.ResponseWriter, r *http.Request, p page, caller access.Caller) {
+func (s site) chooseProject(w http.ResponseWriter, r *http.Request) {
+	p, caller, ok := s.signedIn(w, r)
+	if !ok {
+		return
+	}
 	chosen, _ := uuid.Parse(r.PathValue("id"))
 	p.view.Project, p.view.Tabs, p.view.Active = chosen, []string{"home"}, "home"
 	p, err := s.open(r, p, caller)

@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
@@ -61,23 +60,28 @@ func (s site) shellFor(w http.ResponseWriter, r *http.Request, p page) (page, er
 
 // openTab opens the tab named name and brings it to the front: its content in the content area, the tabs and the side menu marked beside it;
 // only the content area changes, the frame stays (#161 R5). A tab opened for one record keeps it (recordTabs).
-func (s site) openTab(w http.ResponseWriter, r *http.Request, p page, caller access.Caller) {
+func (s site) openTab(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if _, built := contents[name]; !built {
 		http.NotFound(w, r)
 		return
 	}
-	s.turn(w, r, p, caller, func(v view) view { return v.opening(name).recording(name, r.URL.RawQuery) })
+	s.turn(w, r, func(v view) view { return v.opening(name).recording(name, r.URL.RawQuery) })
 }
 
 // closeTab closes the tab named name; the last tab left comes to the front.
-func (s site) closeTab(w http.ResponseWriter, r *http.Request, p page, caller access.Caller) {
+func (s site) closeTab(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
-	s.turn(w, r, p, caller, func(v view) view { return v.closing(name) })
+	s.turn(w, r, func(v view) view { return v.closing(name) })
 }
 
-// turn changes the view's tabs of caller's page p with change, keeps it, and answers the front tab's content with the tabs and the side menu.
-func (s site) turn(w http.ResponseWriter, r *http.Request, p page, caller access.Caller, change func(view) view) {
+// turn changes the view's tabs with change, keeps it, and answers the front tab's content with the tabs and the side menu; a request with no session
+// answers the sign-in form in the whole shell.
+func (s site) turn(w http.ResponseWriter, r *http.Request, change func(view) view) {
+	p, caller, ok := s.signedIn(w, r)
+	if !ok {
+		return
+	}
 	p.view = change(p.view)
 	p.view.keepTabs(w)
 	p, err := s.open(r, p, caller)
