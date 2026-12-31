@@ -1,6 +1,7 @@
 # VictoriaLogs keeps every journal line 90 days and at most 1 GB, as systemd-journal-upload hands them over: among them REDIX's one line per
 # request, which Grafana counts and searches by trace id (redix-api #151 D2, D7). It listens on this machine alone (D5) and is held to its
-# memory (D6).
+# memory (D6). It runs one search at a time, the others waiting their turn, so the dashboard's panels never pass that memory together (the
+# owner, 31 Dec 2026).
 [Unit]
 Description=VictoriaLogs: the journal's lines, for Grafana (redix-api #151)
 After=network-online.target
@@ -10,7 +11,7 @@ Wants=network-online.target
 DynamicUser=yes
 StateDirectory=victoria-logs
 ExecStart=/usr/local/bin/victoria-logs-prod -httpListenAddr=127.0.0.1:9428 -storageDataPath=/var/lib/victoria-logs -retentionPeriod=90d \
-  -retention.maxDiskSpaceUsageBytes=1GiB -memory.allowedBytes=48MiB
+  -retention.maxDiskSpaceUsageBytes=1GiB -memory.allowedBytes=48MiB -search.maxConcurrentRequests=1
 MemoryMax=120M
 Restart=always
 
