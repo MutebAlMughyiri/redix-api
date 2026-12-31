@@ -185,7 +185,7 @@ func (f facts) rowsAmong(c changes.Change, caller access.Caller, entries []store
 		view.ChangeRefusal, view.DescribeRefusal, view.RemovedWith = changeRefusal(entry, caller, finished), describeRefusal(entry, caller), removedWith(entry)
 		_, view.RemoveRefusal = removeRefusal(entry, caller)
 		for _, file := range f.files[entry.ID] {
-			view.Files = append(view.Files, File{Role: named{file.Role, roles}.Name(), Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
+			view.Files = append(view.Files, File{Role: named{file.Role, roles}, Name: file.FileName, ContentType: file.ContentType, AttachmentID: file.AttachmentID})
 		}
 		if entry.Status == ledger.Rejected {
 			view.RejectionReason = lastReason[entry.ID]

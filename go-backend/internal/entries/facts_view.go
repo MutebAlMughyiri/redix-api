@@ -63,8 +63,9 @@ func (r Row) Key() string { return r.ID.String() }
 
 // File is one of an entry's files as the web's panel shows it: its role - invoice, receipt, other -, its name, its type and its attachment.
 type File struct {
-	Role, Name, ContentType string
-	AttachmentID            uuid.UUID
+	Role              named
+	Name, ContentType string
+	AttachmentID      uuid.UUID
 }
 
 func (f facts) row(entry store.Entry, userID uuid.UUID) Row {

@@ -111,9 +111,6 @@ func (s structureShown) categoriesFor(side structure.Side) []structure.LineView 
 	return slices.DeleteFunc(s.lines(side), func(line structure.LineView) bool { return line.StandsAlone })
 }
 
-// wordOf is the word key prefix names name by, its first letter capitalized: "columns.type" and "text", columns.typeText (findings row 386).
-func wordOf(prefix, name string) string { return prefix + strings.ToUpper(name[:1]) + name[1:] }
-
 // itemLine is what an item's row says under its name: that it stands alone when it does, then how many tables it has, or that it is disabled.
 func itemLine(p page, item structure.ItemView, standsAlone bool) string {
 	alone, tables := "", p.words.Of("reports.tablesCount", strconv.Itoa(len(item.Tables)))

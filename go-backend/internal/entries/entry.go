@@ -45,6 +45,9 @@ func (n named) Name() string {
 	return n.enum[n.value]
 }
 
+// Word is the key of the value's word under prefix: "entries.file" and invoice, entries.fileInvoice (findings row 386).
+func (n named) Word(prefix string) string { return n.enum.Word(prefix, n.value) }
+
 // DescriptionMaxLength is the longest description an entry keeps: the API's check, and the number the web's field
 // holds the browser to (redix-api #107 R8).
 const DescriptionMaxLength = 2000
