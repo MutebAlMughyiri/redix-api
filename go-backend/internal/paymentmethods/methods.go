@@ -13,7 +13,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/google/uuid"
 )
@@ -142,7 +142,7 @@ func setPaysFrom(c changes.Change, methodID uuid.UUID, from PaysFrom, isNew bool
 	if isNew || slices.Equal(sortedIDs(kept), sortedIDs(wanted)) {
 		return nil
 	}
-	return c.Record(history.Update, "PaymentMethods", methodID, map[string]any{"AccountIds": sortedIDs(kept)}, map[string]any{"AccountIds": sortedIDs(wanted)})
+	return c.Record(historyaction.Update, "PaymentMethods", methodID, map[string]any{"AccountIds": sortedIDs(kept)}, map[string]any{"AccountIds": sortedIDs(wanted)})
 }
 
 // TickOnEveryMethod has every payment method of the change's project pay from the account just added (D1b, the owner 17 Nov 2026), recorded under the

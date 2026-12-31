@@ -18,6 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 )
 
@@ -147,5 +148,5 @@ func Add(ctx context.Context, q *store.Queries, user store.User, actor uuid.UUID
 	if err != nil {
 		return err
 	}
-	return history.Write(ctx, q, now, actor, history.Create, Created(user))
+	return history.Write(ctx, q, now, actor, historyaction.Create, Created(user))
 }

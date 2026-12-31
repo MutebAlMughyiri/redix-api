@@ -14,7 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
@@ -84,7 +84,7 @@ func Retrieve(ctx context.Context, writer changes.Writer, projectID uuid.UUID, c
 			return err
 		}
 		c := changes.Change{Ctx: ctx, Q: q, ProjectID: projectID, Actor: caller.UserID, Now: moment.Of(writer.Clock.Now())}
-		return c.Record(history.Retrieve, "Projects", projectID, nil, map[string]any{"ArchivedAt": archived.ArchivedAt, "ArchivedByUserId": archived.ArchivedBy.ID})
+		return c.Record(historyaction.Retrieve, "Projects", projectID, nil, map[string]any{"ArchivedAt": archived.ArchivedAt, "ArchivedByUserId": archived.ArchivedBy.ID})
 	})
 	return Retrieval{ArchivedAt: archived.ArchivedAt, After: after}, err
 }

@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
@@ -27,7 +28,7 @@ type Change struct {
 
 // Write adds one History line with q, inside the change it records, under the trace id of the request that made it (UC-069 R7), so the lines one
 // request wrote are read back as one action.
-func Write(ctx context.Context, q *store.Queries, at moment.Moment, userID uuid.UUID, action Action, change Change) error {
+func Write(ctx context.Context, q *store.Queries, at moment.Moment, userID uuid.UUID, action historyaction.Action, change Change) error {
 	before, err := encode.JSON(orEmpty(change.Before))
 	if err != nil {
 		return err
@@ -37,7 +38,7 @@ func Write(ctx context.Context, q *store.Queries, at moment.Moment, userID uuid.
 		return err
 	}
 	return q.AddHistory(ctx, store.AddHistoryParams{
-		At: at, ProjectID: change.ProjectID, UserID: userID, Action: string(action),
+		At: at, ProjectID: change.ProjectID, UserID: userID, Action: action,
 		TableName: change.Table, RecordID: change.RecordID, Before: string(before), After: string(after), TraceID: problem.TraceOf(ctx),
 	})
 }

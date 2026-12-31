@@ -20,7 +20,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
@@ -97,7 +97,7 @@ func fields(row store.ContractOfRow) map[string]any {
 
 // keep writes the contract with its table and its line of action when something changed, then attaches what it does not carry yet of
 // attachmentIDs, each with its line.
-func keep(c changes.Change, action history.Action, before, after store.ContractOfRow, attachmentIDs []uuid.UUID) error {
+func keep(c changes.Change, action historyaction.Action, before, after store.ContractOfRow, attachmentIDs []uuid.UUID) error {
 	if err := c.SaveAs(action, "Contracts", after.Contract.ID, fields(before), fields(after), func() error {
 		return errors.Join(c.Q.SaveTable(c.Ctx, store.SaveTableParams(after.ItemTable)), c.Q.SaveContract(c.Ctx, store.SaveContractParams(after.Contract)))
 	}); err != nil {
@@ -115,7 +115,7 @@ func keep(c changes.Change, action history.Action, before, after store.ContractO
 		if err := c.Q.AddContractDocument(c.Ctx, store.AddContractDocumentParams{ContractID: after.Contract.ID, AttachmentID: id}); err != nil {
 			return err
 		}
-		if err := c.Record(history.Attach, "ContractAttachments", after.Contract.ID, nil, map[string]any{"AttachmentId": id}); err != nil {
+		if err := c.Record(historyaction.Attach, "ContractAttachments", after.Contract.ID, nil, map[string]any{"AttachmentId": id}); err != nil {
 			return err
 		}
 	}
@@ -167,7 +167,7 @@ func begin(c changes.Change, table store.ItemTable, terms Terms) error {
 		return err
 	}
 	contract := terms.into(store.Contract{ID: table.ID, ProjectID: c.ProjectID, IsActive: true})
-	return keep(c, history.Create, store.ContractOfRow{}, store.ContractOfRow{Contract: contract, ItemTable: table}, terms.AttachmentIDs)
+	return keep(c, historyaction.Create, store.ContractOfRow{}, store.ContractOfRow{Contract: contract, ItemTable: table}, terms.AttachmentIDs)
 }
 
 // Amend gives the contract contractID of the change's project terms, its name among them, adding to its documents, and itemID as its item -
@@ -199,15 +199,15 @@ func Amend(c changes.Change, contractID, itemID uuid.UUID, terms Terms) error {
 	if after.ItemTable, err = structure.Placed(item, before.ItemTable, terms.Name); err != nil {
 		return err
 	}
-	return keep(c, history.Update, before, after, terms.AttachmentIDs)
+	return keep(c, historyaction.Update, before, after, terms.AttachmentIDs)
 }
 
 // Activate disables the contract contractID of the change's project, or brings it back, as activate does: the rule both doors call, the app's
 // routes and the web's Contracts (redix-api #170). notFound (404) for a contract the project does not hold.
 func Activate(c changes.Change, contractID uuid.UUID, active bool) error {
-	action := history.Disable
+	action := historyaction.Disable
 	if active {
-		action = history.Enable
+		action = historyaction.Enable
 	}
 	before, err := contractIn(c, contractID)
 	if err != nil {

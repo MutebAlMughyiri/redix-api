@@ -6,6 +6,7 @@ package store
 
 import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/google/uuid"
@@ -148,7 +149,7 @@ type History struct {
 	At        moment.Moment
 	ProjectID uuid.UUID
 	UserID    uuid.UUID
-	Action    string
+	Action    historyaction.Action
 	TableName string
 	RecordID  uuid.UUID
 	Before    string

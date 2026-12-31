@@ -37,6 +37,7 @@ go-backend/
   internal/archive/       a whole project in one file and back (UC-073, redix-api #130): its archive taken, and a retrieve that puts it back
   internal/projectfile/   a project's file (UC-071): its tables exported, as JSON or a workbook, and a file imported through the owner of each part, one import at a time by the one Importer both doors share
   internal/history/       the History table
+  internal/history/historyaction/ what History records was done, the type its action column is read and written as (findings row 777)
   internal/history/histories/ the histories read from it: the project's, the caller's own («سجلي»), the accounts' and the approvals' (UC-069)
   internal/translations/  the words, every language's read once as the server starts and kept in memory, each bundle with its ETag; keys.go names each word by a constant, so a key that does not exist fails the build
   internal/legal/         the privacy policy and the terms, served at /privacy and /terms, and the copyright notice every source file opens with

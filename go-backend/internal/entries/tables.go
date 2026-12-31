@@ -10,7 +10,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
@@ -64,7 +64,7 @@ func addDetail(c changes.Change, table string, entryID uuid.UUID, values map[str
 	if err := write(); err != nil {
 		return err
 	}
-	return c.Record(history.Create, table, entryID, nil, values)
+	return c.Record(historyaction.Create, table, entryID, nil, values)
 }
 
 // recordedView is a recorded entry, as the API kept it: what recording it answers, and sending it again (redix-api #76 row 486).

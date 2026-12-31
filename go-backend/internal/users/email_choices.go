@@ -13,6 +13,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 )
 
@@ -66,7 +67,7 @@ func SetEmailChoices(c changes.Change, choices []EmailChoice) error {
 		}
 	}
 	before, after := history.Changed(fieldsOf(was), fieldsOf(is))
-	return record(c, history.Update, history.Change{Table: "Users", RecordID: c.Actor, Before: before, After: after})
+	return record(c, historyaction.Update, history.Change{Table: "Users", RecordID: c.Actor, Before: before, After: after})
 }
 
 // chosenOf is every kind and whether userID has it emailed: theirs where they chose, else its default.

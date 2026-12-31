@@ -12,7 +12,7 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -64,7 +64,9 @@ func Take(ctx context.Context, writer changes.Writer, projectID uuid.UUID, calle
 	if err != nil {
 		return nil, "", err
 	}
-	err = writer.Run(ctx, projectID, caller, func(c changes.Change) error { return c.Record(history.Archive, "Projects", c.ProjectID, nil, nil) })
+	err = writer.Run(ctx, projectID, caller, func(c changes.Change) error {
+		return c.Record(historyaction.Archive, "Projects", c.ProjectID, nil, nil)
+	})
 	return content, archived.Project.Name, err
 }
 

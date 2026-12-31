@@ -23,7 +23,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/google/uuid"
 )
 
@@ -188,7 +188,7 @@ func (w Written) Keep(c changes.Change, anyFile bool) (store.Attachment, bool, e
 	if err := c.Q.AddAttachment(c.Ctx, store.AddAttachmentParams(kept)); err != nil {
 		return kept, false, err
 	}
-	return kept, true, c.Record(history.Attach, "Attachments", kept.ID, nil, map[string]any{"ProjectId": kept.ProjectID, "StoragePath": kept.StoragePath,
+	return kept, true, c.Record(historyaction.Attach, "Attachments", kept.ID, nil, map[string]any{"ProjectId": kept.ProjectID, "StoragePath": kept.StoragePath,
 		"FileName": kept.FileName, "ContentType": kept.ContentType, "SizeBytes": kept.SizeBytes, "Sha256": kept.Sha256,
 		"UploadedByUserId": kept.UploadedByUserID, "UploadedAt": kept.UploadedAt})
 }

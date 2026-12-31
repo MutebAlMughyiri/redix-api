@@ -13,6 +13,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 )
 
 // RoleNameMaxLength is the longest free-text role name: the API's check, and the number the web's field holds the
@@ -43,7 +44,7 @@ func nameRole(c changes.Change, userID uuid.UUID, roleName string) error {
 		if err := c.Q.AddRoleName(c.Ctx, store.AddRoleNameParams{ID: row.ID, ProjectID: c.ProjectID, UserID: userID, RoleName: roleName}); err != nil {
 			return err
 		}
-		return record(c, history.Create, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: c.ProjectID, After: roleFields(row)})
+		return record(c, historyaction.Create, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: c.ProjectID, After: roleFields(row)})
 	}
 	row := named[0]
 	switch {
@@ -53,12 +54,12 @@ func nameRole(c changes.Change, userID uuid.UUID, roleName string) error {
 		if err := c.Q.RemoveRoleName(c.Ctx, row.ID); err != nil {
 			return err
 		}
-		return record(c, history.Delete, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: c.ProjectID, Before: roleFields(row)})
+		return record(c, historyaction.Delete, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: c.ProjectID, Before: roleFields(row)})
 	default:
 		if err := c.Q.SetRoleName(c.Ctx, store.SetRoleNameParams{ID: row.ID, RoleName: roleName}); err != nil {
 			return err
 		}
-		return record(c, history.Update, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: c.ProjectID,
+		return record(c, historyaction.Update, history.Change{Table: "ProjectRoleNames", RecordID: row.ID, ProjectID: c.ProjectID,
 			Before: map[string]any{"RoleName": row.RoleName}, After: map[string]any{"RoleName": roleName}})
 	}
 }

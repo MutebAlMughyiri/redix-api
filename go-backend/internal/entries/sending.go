@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 )
 
 // Sending a draft for approval (BR-42, redix-api #148).
@@ -46,7 +47,7 @@ func Submit(c changes.Change, caller access.Caller, entryID uuid.UUID) error {
 		return err
 	}
 	was, is := history.Changed(fields(entry), fields(after))
-	if err := c.Record(history.Submit, "Entries", entry.ID, was, is); err != nil {
+	if err := c.Record(historyaction.Submit, "Entries", entry.ID, was, is); err != nil {
 		return err
 	}
 	return sendOff(c, after, true)

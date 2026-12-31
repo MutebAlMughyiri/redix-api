@@ -4,7 +4,7 @@
 package histories
 
 import (
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
@@ -42,7 +42,7 @@ func (v HistoryAction) MarshalJSON() ([]byte, error) { return actions.Write(int6
 func (v HistoryAction) Name() string { return actions[v] }
 
 // actionOf is what a line of action says was done; a Create is said as its thing says it (an entry's is a draft, a report's is issued).
-var actionOf = map[history.Action]HistoryAction{history.Create: ActionCreated, history.Update: ActionChanged, history.Delete: ActionDeleted, history.Disable: ActionDisabled,
-	history.Enable: ActionEnabled, history.Submit: ActionSent, history.Approve: ActionApproved, history.Reject: ActionRejected, history.Restore: ActionRestored,
-	history.RegisterProject: ActionRegistered, history.ApproveProject: ActionApproved, history.RejectProject: ActionRejected, history.CloseProject: ActionClosed,
-	history.Attach: ActionAttached, history.Give: ActionGiven, history.Take: ActionTaken, history.Archive: ActionArchived, history.Retrieve: ActionRetrieved}
+var actionOf = map[historyaction.Action]HistoryAction{historyaction.Create: ActionCreated, historyaction.Update: ActionChanged, historyaction.Delete: ActionDeleted, historyaction.Disable: ActionDisabled,
+	historyaction.Enable: ActionEnabled, historyaction.Submit: ActionSent, historyaction.Approve: ActionApproved, historyaction.Reject: ActionRejected, historyaction.Restore: ActionRestored,
+	historyaction.RegisterProject: ActionRegistered, historyaction.ApproveProject: ActionApproved, historyaction.RejectProject: ActionRejected, historyaction.CloseProject: ActionClosed,
+	historyaction.Attach: ActionAttached, historyaction.Give: ActionGiven, historyaction.Take: ActionTaken, historyaction.Archive: ActionArchived, historyaction.Retrieve: ActionRetrieved}

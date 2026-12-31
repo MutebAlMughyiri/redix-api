@@ -23,6 +23,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/email"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -164,7 +165,7 @@ func (c Codes) ConfirmEmail(ctx context.Context, session credentials.Session, ty
 		if err := q.ProveEmail(ctx, user.ID); err != nil {
 			return err
 		}
-		return history.Write(ctx, q, now, session.UserID, history.Update, users.Change(user, changed))
+		return history.Write(ctx, q, now, session.UserID, historyaction.Update, users.Change(user, changed))
 	})
 }
 

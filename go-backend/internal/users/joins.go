@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -92,7 +93,7 @@ func AskToJoin(c changes.Change, typed string) (JoinRequestView, error) {
 	if err := c.Q.AddJoinRequest(c.Ctx, store.AddJoinRequestParams(row)); err != nil {
 		return JoinRequestView{}, err
 	}
-	if err := record(c, history.Create, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: projectID, After: joinFields(row)}); err != nil {
+	if err := record(c, historyaction.Create, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: projectID, After: joinFields(row)}); err != nil {
 		return JoinRequestView{}, err
 	}
 	if err := notifications.TellHoldersOfRequest(c, access.ApproveJoinRequests, notifications.JoinRequested, row.ID); err != nil {
@@ -120,7 +121,7 @@ func removeJoin(c changes.Change, row store.JoinRequest) error {
 	if err := notifications.Settle(c, notifications.JoinRequested, row.ID); err != nil {
 		return err
 	}
-	return record(c, history.Delete, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row)})
+	return record(c, historyaction.Delete, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row)})
 }
 
 // JoinRequestsOf is userID's join requests waiting or rejected, newest first, as myJoinRequests answers them: the rule both doors call, the app's

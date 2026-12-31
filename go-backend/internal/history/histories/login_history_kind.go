@@ -4,7 +4,7 @@
 package histories
 
 import (
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
@@ -37,7 +37,7 @@ type loginKind struct {
 	area HistoryArea
 }
 
-var loginKindOf = map[history.Action]loginKind{history.SignIn: {LoginSignIn, AreaSignIn}, history.SignInByFingerprint: {LoginFingerprint, AreaSignIn},
-	history.SignInByGoogle: {LoginGoogle, AreaSignIn}, history.SignOut: {LoginSignOut, AreaSignIn},
-	history.TurnOnBiometrics: {LoginBiometricsOn, AreaBiometrics}, history.TurnOffBiometrics: {LoginBiometricsOff, AreaBiometrics}, history.Create: {LoginCreated, AreaDetails},
-	history.Update: {LoginChanged, AreaDetails}}
+var loginKindOf = map[historyaction.Action]loginKind{historyaction.SignIn: {LoginSignIn, AreaSignIn}, historyaction.SignInByFingerprint: {LoginFingerprint, AreaSignIn},
+	historyaction.SignInByGoogle: {LoginGoogle, AreaSignIn}, historyaction.SignOut: {LoginSignOut, AreaSignIn},
+	historyaction.TurnOnBiometrics: {LoginBiometricsOn, AreaBiometrics}, historyaction.TurnOffBiometrics: {LoginBiometricsOff, AreaBiometrics}, historyaction.Create: {LoginCreated, AreaDetails},
+	historyaction.Update: {LoginChanged, AreaDetails}}

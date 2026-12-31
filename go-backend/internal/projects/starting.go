@@ -12,6 +12,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
@@ -58,7 +59,7 @@ func addWithManager(c changes.Change, project store.Project, units []string) err
 	if err != nil {
 		return err
 	}
-	if err := history.Write(c.Ctx, c.Q, c.Now, c.Actor, history.RegisterProject, history.Change{Table: "Projects", RecordID: project.ID, ProjectID: project.ID,
+	if err := history.Write(c.Ctx, c.Q, c.Now, c.Actor, historyaction.RegisterProject, history.Change{Table: "Projects", RecordID: project.ID, ProjectID: project.ID,
 		After: projectFields(project)}); err != nil {
 		return err
 	}

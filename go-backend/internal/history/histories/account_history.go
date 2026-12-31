@@ -17,7 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
@@ -88,7 +88,7 @@ func AccountHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 	keep := func(row store.History) bool {
 		_, isSeen := entryOf[row.RecordID]
 		isAccounts := slices.Contains([]string{"Accounts", "AccountCustodians", "Transfers", "Reconciliations"}, row.TableName)
-		if !isAccounts && !(row.TableName == "Entries" && history.Action(row.Action) == history.Approve && isSeen) {
+		if !isAccounts && !(row.TableName == "Entries" && row.Action == historyaction.Approve && isSeen) {
 			return false
 		}
 		if accountID == uuid.Nil {
@@ -119,14 +119,14 @@ func (records accountRecords) lineOf(row store.History, known entries.Facts, ent
 	line := AccountLine{ID: row.ID, At: row.At, By: known.Authors[row.UserID]}
 	switch row.TableName {
 	case "Accounts":
-		kinds := map[history.Action]AccountHistoryKind{history.Create: AccountCreated, history.Disable: AccountDisabled, history.Enable: AccountEnabled,
-			history.Delete: AccountDeleted}
-		kind, found := kinds[history.Action(row.Action)]
+		kinds := map[historyaction.Action]AccountHistoryKind{historyaction.Create: AccountCreated, historyaction.Disable: AccountDisabled, historyaction.Enable: AccountEnabled,
+			historyaction.Delete: AccountDeleted}
+		kind, found := kinds[row.Action]
 		if !found {
 			kind = AccountChanged
 		}
 		line.Kind, line.Account = kind, records.names[row.RecordID]
-		if history.Action(row.Action) == history.Update {
+		if row.Action == historyaction.Update {
 			line.NameWas = valuesIn(row.Before).text("Name")
 		}
 	case "AccountCustodians":

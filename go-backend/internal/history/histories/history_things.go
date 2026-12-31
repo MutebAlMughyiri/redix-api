@@ -7,7 +7,7 @@ import (
 	"cmp"
 	"strconv"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/historyaction"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
@@ -18,14 +18,14 @@ import (
 type thing struct {
 	name     HistoryThing
 	area     HistoryArea
-	saidAs   map[history.Action]HistoryAction
+	saidAs   map[historyaction.Action]HistoryAction
 	seen     func(sight, values) bool
 	describe func(*described, values, knowledge)
 }
 
 // things lists every History table a project's lines are of; a table missing here shows nothing.
 var things = map[string]thing{
-	"Entries":             {name: ThingEntry, area: AreaEntries, saidAs: map[history.Action]HistoryAction{history.Create: ActionDrafted}, seen: sight.entry, describe: entry},
+	"Entries":             {name: ThingEntry, area: AreaEntries, saidAs: map[historyaction.Action]HistoryAction{historyaction.Create: ActionDrafted}, seen: sight.entry, describe: entry},
 	"EntryTables":         {name: ThingEntry, area: AreaEntries, seen: sight.entry, describe: entryOfPart},
 	"EntryAccounts":       {name: ThingEntry, area: AreaEntries, seen: sight.entry, describe: entryOfPart},
 	"EntryPaymentMethods": {name: ThingEntry, area: AreaEntries, seen: sight.entry, describe: entryOfPart},
@@ -50,15 +50,15 @@ var things = map[string]thing{
 	"Units":            {name: ThingUnit, area: AreaProject, seen: sight.everyone, describe: nameIn("Name")},
 	"ProjectTimeZones": {name: ThingTimeZone, area: AreaProject, seen: sight.everyone, describe: nameIn("TimeZone")},
 	"Documents":        {name: ThingDocument, area: AreaProject, seen: sight.everyone, describe: nameIn("Name")},
-	"PeriodicReports": {name: ThingPeriodicReport, area: AreaProject, saidAs: map[history.Action]HistoryAction{history.Create: ActionIssued}, seen: sight.reports,
+	"PeriodicReports": {name: ThingPeriodicReport, area: AreaProject, saidAs: map[historyaction.Action]HistoryAction{historyaction.Create: ActionIssued}, seen: sight.reports,
 		describe: periodicReport},
 	"ProjectPermissions": {name: ThingPermission, area: AreaPeople, seen: sight.seesUsers, describe: permission},
 	"InactiveMembers":    {name: ThingPerson, area: AreaPeople, seen: sight.seesUsers, describe: person},
 	"ProjectRoleNames":   {name: ThingRoleName, area: AreaPeople, seen: sight.seesUsers, describe: roleName},
 	"UntickedTables":     {name: ThingTableSight, area: AreaPeople, seen: sight.seesUsers, describe: tableSight},
-	"PermissionRequests": {name: ThingPermissionRequest, area: AreaPeople, saidAs: map[history.Action]HistoryAction{history.Create: ActionSent}, seen: sight.seesUsers,
+	"PermissionRequests": {name: ThingPermissionRequest, area: AreaPeople, saidAs: map[historyaction.Action]HistoryAction{historyaction.Create: ActionSent}, seen: sight.seesUsers,
 		describe: person},
-	"JoinRequests": {name: ThingJoinRequest, area: AreaPeople, saidAs: map[history.Action]HistoryAction{history.Create: ActionSent}, seen: sight.seesUsers, describe: person},
+	"JoinRequests": {name: ThingJoinRequest, area: AreaPeople, saidAs: map[historyaction.Action]HistoryAction{historyaction.Create: ActionSent}, seen: sight.seesUsers, describe: person},
 }
 
 // described is what a line says of its record (D5): its name, what else it is about, its amount (0 for none), the accounts money went between,
