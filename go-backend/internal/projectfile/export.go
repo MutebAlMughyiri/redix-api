@@ -6,37 +6,16 @@ package projectfile
 import (
 	"context"
 	"errors"
-	"net/http"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
 )
-
-// export hands over the project's tables as Export writes them.
-func (s Routes) export(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	content, projectName, err := Export(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	if !changes.Answered(w, r, err) {
-		web.SendFile(w, "application/json", projectName+".json", content)
-	}
-}
-
-// exportWorkbook hands over the project's tables as ExportWorkbook writes them (redix-api #199 R6).
-func (s Routes) exportWorkbook(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	content, projectName, err := ExportWorkbook(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
-	if !changes.Answered(w, r, err) {
-		web.SendFile(w, statement.WorkbookType, projectName+".xlsx", content)
-	}
-}
 
 // Export is projectID's tables as a project file, and the project's name (R13).
 func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]byte, string, error) {
