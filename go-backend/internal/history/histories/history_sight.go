@@ -4,12 +4,13 @@
 package histories
 
 import (
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
-	"github.com/google/uuid"
 )
 
 // Who sees which line of a project's history: everyone, whoever sees the entry, the table, whoever sees the users, or whoever sees the

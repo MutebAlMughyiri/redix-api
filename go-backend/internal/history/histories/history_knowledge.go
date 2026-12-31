@@ -7,10 +7,13 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"maps"
 	"strconv"
 	"strings"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+
+	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -18,7 +21,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/stored"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
-	"github.com/google/uuid"
 )
 
 // values is everything History knows of one record: each value its lines kept, the newest winning, so a deleted record keeps its name (R4).
