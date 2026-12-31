@@ -302,29 +302,3 @@ templ countFiguresOf(p page, shown count) {
 	</div>
 }
 
-// accountHistoryPage is the account history as the app's screen shows it: a search, the account and the person to narrow by, then each line,
-// newest first, the next page loading as the person scrolls (redix-api #235 R5).
-templ accountHistoryPage(p page, shown history, listed accountsShown) {
-	<div class="view-head">
-		<h2 id="accountHistory.title">{ p.words.Of(translations.AccountsHistory) }</h2>
-		<span id="accountHistory.actions" class="head-actions">
-			@searchToggle(p, "accountHistory.searchToggle", "/tab/accountHistory")
-		</span>
-	</div>
-	if p.searching {
-		<form
-			id="accountHistory.filters"
-			class="filters"
-			hx-get="/tab/accountHistory"
-			hx-target="[id='web.content']"
-			hx-trigger={ filtersTrigger }
-		>
-			@searchField(p, "accountHistory", translations.AccountsHistory, shown.query.Get("text"))
-			@filterPanel(p, "accountHistory.filter", active(listed.accountFilter(p, shown).on(p), shown.personFilter(p).on(p))) {
-				@filterGroup(p, listed.accountFilter(p, shown))
-				@historyPerson(p, shown)
-			}
-		</form>
-	}
-	@historyList(p, shown)
-}

@@ -11,12 +11,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
-	"github.com/a-h/templ"
-	"github.com/google/uuid"
 )
 
 // Joining a project by its UUID (UC-075, redix-api #202): Access existing project and the person's requests in the project menu; Join requests
@@ -25,23 +26,6 @@ import (
 // projectIDPattern is a project's UUID as More info copies it, which the browser holds Access existing project's field to before sending (R16);
 // the API checks it again.
 const projectIDPattern = `\s*[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\s*`
-
-// joinRequestText is a join request as the person's project menu says it (D4): waiting, or rejected and why, over the UUID they typed.
-func joinRequestText(p page, request users.JoinRequestView) string {
-	stands := p.words.Of(translations.ProjectsJoinWaiting)
-	if !request.IsWaiting() {
-		stands = p.words.Of(translations.ProjectsJoinRejected, request.RejectionReason)
-	}
-	return stands + "\n" + request.ProjectID.String()
-}
-
-// joinRemoval is how a join request is taken back, by its id's end and its word: Withdraw while it waits, Dismiss once rejected (D4).
-func joinRemoval(request users.JoinRequestView) (string, string) {
-	if request.IsWaiting() {
-		return "withdraw", translations.ProjectsJoinWithdraw
-	}
-	return "dismiss", translations.ProjectsJoinDismiss
-}
 
 // joinTab is Access existing project in its tab (R1, R3), from the project menu beside Register new project.
 func (s site) joinTab(_ *http.Request, p page) (templ.Component, error) {

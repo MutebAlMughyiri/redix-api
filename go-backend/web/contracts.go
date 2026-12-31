@@ -136,14 +136,6 @@ func contractTypedIn(form url.Values, editing contracts.View) contractTyped {
 		notes: form.Get("notes")}
 }
 
-// typedFigure is number as the app's dialog starts its field: blank for nothing.
-func typedFigure(number fixed.Number) string {
-	if number == 0 {
-		return ""
-	}
-	return number.Plain()
-}
-
 // terms is what typed asks of the contract, or the refusal word of a figure that is no number, as the app's dialog refuses it before sending; an
 // empty value is none set yet (redix-api #197).
 func (typed contractTyped) terms() (contracts.Terms, string) {

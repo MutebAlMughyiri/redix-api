@@ -9,11 +9,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
-// emailsLine is how many kinds of notification are mailed, under Settings' email (redix-api #124).
-templ emailsLine(p page, choices users.EmailChoices, outOfBand bool) {
-	<small id="sharedSettings.emails.subtitle" class="hint" { swapOutOfBand(outOfBand)... }>{ emailsText(p, choices) }</small>
-}
-
 // emailsPanel is Settings' email in the details panel (redix-api #124 R7, G6): what it is for, a tick for each kind the bell tells, named by the
 // bell's own words, and why only the welcome is mailed while the address is unproven.
 templ emailsPanel(p page, choices users.EmailChoices) {

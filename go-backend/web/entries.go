@@ -8,14 +8,16 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
+
+	"github.com/a-h/templ"
+	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
-	"github.com/a-h/templ"
-	"github.com/google/uuid"
 )
 
 // entryKinds and entryStatuses are the kinds and statuses the list's filters offer, each by ledger's own name for it, the kinds with their words,
@@ -116,16 +118,6 @@ func (s site) entryDetails(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	draw(w, r, http.StatusOK, entryPanel(p, row, said{asking: r.URL.Query().Get("asking")}))
-}
-
-// said is what the details panel says beside an entry: what an action just did, why it could not, or what an action asks first - "remove" its
-// question, "reject" its reason.
-type said struct {
-	notice, refusal, asking string
-	// values fill the notice's or the refusal's places, such as the name of the set it is over.
-	values []string
-	// undo offers «تراجع» for an approved entry just removed softly, as the app's bar does (findings row 608).
-	undo bool
 }
 
 // entryAction runs an action on the entry the path names - approve, reject, send, describe, remove or restore - through the rule the app's route runs, behind the
@@ -255,4 +247,12 @@ func (p page) entryRefusal(permission access.Permission, code string) string {
 		return reason
 	}
 	return p.words.Of(refusalKey("expenses", code))
+}
+
+// rejectionReason is the reason a rejection gives: what was typed, or the quick reason chosen when nothing was (the app's ReasonSheet).
+func rejectionReason(r *http.Request) string {
+	if typed := strings.TrimSpace(r.PostFormValue("reason")); typed != "" {
+		return typed
+	}
+	return r.PostFormValue("quick")
 }

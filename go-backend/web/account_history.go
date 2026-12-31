@@ -7,6 +7,8 @@ import (
 	"net/http"
 
 	"github.com/a-h/templ"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 )
 
 // Account history: every movement of an account, a page at a time (redix-app #89, redix-api #148).
@@ -18,6 +20,6 @@ func (s site) accountHistoryTab(r *http.Request, p page) (templ.Component, error
 	if err != nil {
 		return nil, err
 	}
-	listed, err := s.accountsOf(r.Context(), p)
+	listed, err := accounts.ListOf(r.Context(), s.Database.Queries(), p.project.ID, p.caller, accounts.EveryAccount)
 	return accountHistoryPage(p, shown, listed), err
 }

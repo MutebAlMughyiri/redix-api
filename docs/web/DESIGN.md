@@ -15,22 +15,25 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/project_files.go`, `web/project_files.templ` | Export tables handed over, Import a file with what it adds and its refused rows, Archive handed over, Retrieve's preview and the retrieve |
 | `web/files.go`, `web/files.templ` | A kept file handed over (GET /attachment/{id}), shown in the page when it is a picture or a PDF, and as a panel shows it: its name handing it over, and the file itself when a page can show it - a picture as it is, a PDF in the browser's own viewer in a small frame (findings row 305); every panel that shows a file asks it |
 | `web/documents.go`, `web/documents.templ` | Documents: the list by group with its search, a document's panel with its picture, Download and Remove, Add document with its file |
-| `web/my_email.go`, `web/my_email.templ` | My email: the new email and Send code, then the code and Save, in the details panel |
+| `web/my_email.go`, `web/my_email.templ` | My email: the new email and Send code, then the code and Save, in the details panel; My name and mobile and its Save |
 | `web/vat_rate.go`, `web/vat_rate.templ` | Settings' VAT rate: the rate, its field and Save, and its changes, in the details panel (redix-api #198) |
 | `web/vat.go`, `web/vat.templ` | The VAT refund page: the years, the quarters that fill the days, the days, the period's approved expenses with how many they are, their total and how many have no file, and the workbook and the ZIP (redix-app #113) |
 | `web/registered.go`, `web/registered.templ` | Registered projects: each waiting, with Approve and Reject's sheet |
-| `web/settings.go`, `web/settings.templ`, `web/theme.go` | Settings: who is signed in, the projects, the language, the appearance, My name and mobile, My email, My history, the legal pages, Sign out, the version |
+| `web/settings.go`, `web/settings.templ`, `web/theme.go` | Settings' Number of rows in the details panel and what it keeps, the appearance chosen, and the person as they now are carried into My account and Settings after a change (`meKept`) |
+| `web/settings_menu.go`, `web/settings_menu.templ` | Settings, My account's list: the language, the appearance, each setting with the line under it saying what it holds, the legal pages, the version |
 | `web/assets/redix.css` | The one stylesheet: the color tokens, light and dark, and every part's look |
 | `web/assets/htmx.min.js` | htmx 2.0.11, the one script |
 | `web/page.go` | One drawing of the shell: the page a request draws, its words, its language and its direction |
 | `web/tabs.go` | The side menu's items and the tabs pages open, which of them a built feature opens (`contents`), what each needs, and the open tabs' titles |
 | `web/scripts.go` | The shell's scripts, constants of our own: its keys, a dragged line, a list's selection and keys, the failure line, a code's countdown, a folded group |
 | `web/web.go` | The web's routes, every page and action one line, and the site every handler hangs on |
-| `web/format.go` | How a figure or a line is written for a person to read - an amount, a share, parts joined by a middle dot (`parts`), a caption and its value (`labelled`), a caption and how many it counts (`counted`), as the app's `lib/format/parts_line.dart` writes them - beside `web/dates.go`'s days and times (findings rows 390 and 651) |
+| `web/riyal.templ` | The Saudi Riyal sign every headline figure asks (findings rows 318 and 392) |
+| `web/format.go` | How a figure or a line is written for a person to read - an amount, a figure as a field starts (`typedFigure`), the email beside a name (`emailBeside`), a share, parts joined by a middle dot (`parts`), a caption and its value (`labelled`), a caption and how many it counts (`counted`), as the app's `lib/format/parts_line.dart` writes them - beside `web/dates.go`'s days and times (findings rows 390 and 651) |
 | `web/search.go`, `web/search.templ` | A tab's search: folded until asked for, the keys that are no filter, and `searchHolds` and `searchGroup`, whether a list's search keeps a row and a group |
 | `web/session.go` | The session's cookies, and the sign-in and sign-out pages |
 | `web/project.go` | The project the person works in: chosen from the top bar, else the default, kept in a cookie; each tab names its own on every request it makes (`X-Redix-Project`, and `?project=` on a file's link), so it works in that project whichever another tab chose since (findings row 681) |
-| `web/home.go`, `web/home.templ` | The home: the summary, my custody, the newest entries; the project list while choosing |
+| `web/home.go`, `web/home.templ` | The home: the summary, my custody, the newest entries |
+| `web/project_menu.go`, `web/project_menu.templ` | The top bar's project menu: the caller's projects with their stars, their join requests under them; the project list while choosing |
 | `web/register.go`, `web/register.templ` | Register new project: the form, its lists, sending it |
 | `web/entries.go`, `web/entries.templ` | The Entries tab: its filters, its pages, its rows - the home's newest entries drawn by the same (findings row 390) -, an entry in the details panel and its actions |
 | `web/notifications.go`, `web/notifications.templ` | Notifications: the top bar's count, the list and search, a notification opened in front of what it is about |
@@ -39,6 +42,7 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/tables.go`, `web/tables.templ` | A table's popup, New table and Edit: its name, a contract's value, the project's columns ticked «في الجدول» and «إلزامي», the fixed ones locked, what an Edit takes asked first, Delete asked first; on an Edit «البند», moving it to another item of its side (redix-api #196 R3, R7, R8, G1, #200 R4) |
 | `web/setup.go`, `web/setup.templ` | What the three setup pages share (redix-api #196 R1 to R6): the gate of their changes, and the one popup every add and edit opens in - its title, its ✕, its name's field, its refusal, Save and Cancel, a deletion asked first; Escape closes it before the details panel |
 | `web/columns.go`, `web/columns.templ` | Columns: the project's columns in their one order, a column in the details panel, New column and Edit in the popup with a list column's choices, Remove asked first naming what it takes (redix-api #196 R2, D3, D4, G2, G3, G4) |
+| `web/item_options.templ` | The project's items as a choice of one lists them, each main category's under its name, for a contract and a table |
 | `web/structure.go`, `web/structure.templ` | Items, the structure's one page (the owner, 7 Dec 2026): each side's main categories as head rows with their items, then the items standing alone, each item's tables as chips; search; New main category and New item side by side; each row's ⋮ at its end; New main category, New item, Rename, Change side, Main category and a category's deletion in the popup; a row, an item or a chip moved by dragging or Alt+Up and Alt+Down, a chip dropped on another item's tables moving its table there (redix-api #196 R1, R4, G12, #200 R5) |
 | `web/structure_popup.go` | Items' popup: New main category, New item, Rename, Change side, Main category and a deletion asked first, each form drawn again as typed when refused |
 | `web/requests.go`, `web/requests.templ` | My permissions, read only and searched, with the latest request and Withdraw; Ask for permissions and its Send dialog; Permission requests, with Approve and Reject's sheet |
@@ -46,18 +50,18 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/reports.go`, `web/reports.templ` | Reports: the periodic reports and Issue; each side's item reports; an item's or a contract's report |
 | `web/contracts.go`, `web/contracts.templ` | Contracts: the filters and search, each contract's value, paid and remaining, a contract in the details panel, New contract, Edit, Disable and Enable |
 | `web/suppliers.go`, `web/suppliers.templ` | Suppliers: the register and its search, a supplier in the details panel, New supplier, Edit, Disable and Enable |
-| `web/history.go`, `web/history.templ` | A history page, the one owner every history is drawn from: its rows, its kind and person choices, its list and the mark that asks its next page; the project history and My history |
+| `web/history.go`, `web/history.templ` | A history page, the one owner every history is drawn from: its rows, its kind, account and person choices, its list and the mark that asks its next page; the project history, My history, the approval history and the account history |
 | `web/next_page.go`, `web/next_page.templ` | A list drawn a page at a time, the one owner every such list is drawn from (redix-api #235 R5): `pageIn` and `markAfter` cut the page `paging.PageOf` cuts for the API and draw `nextPageMark` under it, which asks `GET /next/{tab}` as it scrolls into view (htmx's `intersect once`) and adds the page under the rows; a `before` the list no longer holds draws the tab again from its first page (D6). No list has a Show more button (the owner, 30 Dec 2026) |
 | `web/account_history.go` | Account history: every movement of an account, a page at a time |
 | `web/count.go` | Update the actual balances: each account's counted balance against what it should hold (UC-040) |
 | `web/emails.go`, `web/emails.templ` | Settings' email in the details panel: each kind of notification, ticked when it also reaches the person by email (UC-077) |
-| `web/fields.go` | The attributes a form's field holds the browser to, each the API's rule for what it takes, so the browser refuses before it sends |
+| `web/fields.go` | The attributes a form's field holds the browser to, each the API's rule for what it takes, so the browser refuses before it sends; a posted form read, a file among it or none (`parsedForm`) |
 | `web/filters.go` | A filter bar's choices and when it is drawn again, beside `web/filters.templ` |
 | `web/google.go` | Sign in with Google: where Google sends the person back, the web's page and the API's for the app (redix-api #188) |
 | `web/item_reports.go` | The item reports: Expenses and Revenue, their items, and one item's or one contract's report (UC-049) |
-| `web/joins.go`, `web/joins.templ` | Joining a project by its UUID (UC-075, #202): Access existing project, the person's requests in the project menu, Join requests and a request's approval |
+| `web/joins.go`, `web/joins.templ` | Joining a project by its UUID (UC-075, #202): Access existing project, Join requests and a request's approval |
 | `web/new_user.go` | New user: the form, its ticks and creating the person (UC-007) |
-| `web/panel.go` | What a details panel is about: the record of a list by its id, and a form's title |
+| `web/panel.go` | What a details panel is about: the record of a list by its id, a form's title, and what it says beside an entry (`said`) |
 | `web/periodic_report.go` | A periodic report as issued: its summary lines and sections (UC-054) |
 | `web/permission_ticks.go` | The permission and table ticks New user, a person's Permissions and Ask for permissions draw |
 | `web/report_files.go` | A report's files, the periodic report's and an item's or a contract's, as a PDF or a workbook, for whoever sees the report and holds DownloadReports (UC-053) |
@@ -65,7 +69,7 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/user_permissions.go` | A person's Permissions: what they hold and the tables they see, each tick kept as it is ticked (UC-008) |
 | `web/accounts.go`, `web/accounts.templ` | Accounts: the last count's card, the accounts by type, an account in the details panel |
 | `web/approvals.go`, `web/approvals.templ` | Approvals: what waits, its filters and search, Approve selected |
-| `web/add_entry.go`, `web/add_entry.templ` | Add entry: the form the app's screen asks, drawn again as it changes, recorded through `entries.Record` |
+| `web/add_entry.go`, `web/add_entry.templ` | Add entry: the form the app's screen asks, drawn again as it changes, recorded through `entries.Record`; the button that opens it from the home and an item's report (`entryButton`) |
 | `web/entry_form.go` | Add entry's form: what it offers and what was typed (`entryForm`), read from the rules the app's routes answer with (`entryFormOf`), and the request it sends |
 | `web/quick_add.go` | Quick add supplier in Add entry: the name or VAT number it starts from, and the supplier it adds and picks (UC-019) |
 | `web/shell.go` | The page, the tabs, the View menu's choices, the language |

@@ -31,19 +31,6 @@ func (a approvals) kindFilter(p page) filter {
 	return kinds
 }
 
-// approvalKindFilter is the approval history's kind filter as the approved design draws it (redix-api #183): everything, purchases and
-// contractor payments, the one query holds chosen.
-func approvalKindFilter(p page, shown history) filter {
-	kinds := filter{id: "approvalHistory.kindChoice", label: translations.EntriesKind, choices: []filterChoice{{id: "approvalHistory.all", name: "kind", word: p.words.Of(translations.HistoryAll),
-		chosen: shown.query.Get("kind") == ""}}}
-	for _, filter := range entries.ApprovalsFilters[1:] {
-		kind := filter.Kind().Name()
-		kinds.choices = append(kinds.choices, filterChoice{id: "approvalHistory.kind." + kind, name: "kind", value: kind, word: p.words.Of(filter.Word()),
-			chosen: shown.query.Get("kind") == kind})
-	}
-	return kinds
-}
-
 // approvals holds what Approvals shows: the filter and the search chosen, how many wait that each filter keeps, and the page of what the filter
 // and the search keep that is drawn, oldest first, with the mark that asks the next (redix-api #235).
 type approvals struct {
@@ -109,19 +96,4 @@ func (s site) approveSelected(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	draw(w, r, http.StatusOK, approvalsList(p, shown))
-}
-
-// rejectionReason is the reason a rejection gives: what was typed, or the quick reason chosen when nothing was (the app's ReasonSheet).
-func rejectionReason(r *http.Request) string {
-	if typed := strings.TrimSpace(r.PostFormValue("reason")); typed != "" {
-		return typed
-	}
-	return r.PostFormValue("quick")
-}
-
-// approvalHistoryTab is the approval history in its tab (the owner, 12 Nov 2026; redix-api #167): what was approved and rejected, by whom and
-// when, newest first, searched and narrowed by kind and person as the app's.
-func (s site) approvalHistoryTab(r *http.Request, p page) (templ.Component, error) {
-	history, err := s.approvalHistoryOf(r.Context(), p, r.URL.Query())
-	return approvalHistoryPage(p, history), err
 }

@@ -162,18 +162,6 @@ func (s site) accountAction(w http.ResponseWriter, r *http.Request, p page) {
 	draw(w, r, http.StatusOK, accountPanel(p, listed, account, shown), accountBeside(p, listed, account))
 }
 
-// accountFilter is the account history's account filter as the approved design draws it (redix-api #183): every account, then each, the one
-// shown's query holds chosen.
-func (a accountsShown) accountFilter(p page, shown history) filter {
-	all := filter{id: "accountHistory.accountChoice", label: translations.ExpensesAccount, choices: []filterChoice{{id: "accountHistory.accountChoice.option.none", name: "account",
-		word: p.words.Of(translations.HistoryAll), chosen: shown.query.Get("account") == ""}}}
-	for _, account := range a.accounts {
-		all.choices = append(all.choices, filterChoice{id: "accountHistory.account." + account.ID.String(), name: "account", value: account.ID.String(), word: account.Name,
-			chosen: account.ID.String() == shown.query.Get("account")})
-	}
-	return all
-}
-
 // accountTyped is New account's or Edit's form as typed: the name, the type - bank or cashCustody, chosen only for a new one - and who holds it.
 type accountTyped struct {
 	name, kind string

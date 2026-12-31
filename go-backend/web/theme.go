@@ -4,9 +4,10 @@
 package web
 
 import (
+	"net/http"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
-	"net/http"
 )
 
 // theme is an appearance Settings offers, as the app's (#175 D1): the system's, light or dark.
@@ -49,3 +50,6 @@ func themeOf(r *http.Request) theme {
 	}
 	return themeSystem
 }
+
+// themeCookie keeps the appearance a person chose in Settings, light or dark; none follows the system, as the app's choice does (#175 D1).
+const themeCookie = "redix_theme"

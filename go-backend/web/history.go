@@ -6,13 +6,16 @@ package web
 import (
 	"context"
 	"errors"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/histories"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/histories"
 
 	"github.com/a-h/templ"
 
@@ -257,4 +260,36 @@ func (s site) projectHistoryTab(r *http.Request, p page) (templ.Component, error
 func (s site) myHistoryTab(r *http.Request, p page) (templ.Component, error) {
 	shown, err := s.myHistoryOf(r.Context(), p, r.URL.Query())
 	return myHistoryPage(p, shown), err
+}
+
+// approvalHistoryTab is the approval history in its tab (the owner, 12 Nov 2026; redix-api #167): what was approved and rejected, by whom and
+// when, newest first, searched and narrowed by kind and person as the app's.
+func (s site) approvalHistoryTab(r *http.Request, p page) (templ.Component, error) {
+	history, err := s.approvalHistoryOf(r.Context(), p, r.URL.Query())
+	return approvalHistoryPage(p, history), err
+}
+
+// approvalKindFilter is the approval history's kind filter as the approved design draws it (redix-api #183): everything, purchases and
+// contractor payments, the one query holds chosen.
+func approvalKindFilter(p page, shown history) filter {
+	kinds := filter{id: "approvalHistory.kindChoice", label: translations.EntriesKind, choices: []filterChoice{{id: "approvalHistory.all", name: "kind", word: p.words.Of(translations.HistoryAll),
+		chosen: shown.query.Get("kind") == ""}}}
+	for _, filter := range entries.ApprovalsFilters[1:] {
+		kind := filter.Kind().Name()
+		kinds.choices = append(kinds.choices, filterChoice{id: "approvalHistory.kind." + kind, name: "kind", value: kind, word: p.words.Of(filter.Word()),
+			chosen: shown.query.Get("kind") == kind})
+	}
+	return kinds
+}
+
+// accountFilter is the account history's account filter as the approved design draws it (redix-api #183): every account, then each, the one
+// shown's query holds chosen.
+func (shown history) accountFilter(p page, listed []accounts.View) filter {
+	all := filter{id: "accountHistory.accountChoice", label: translations.ExpensesAccount, choices: []filterChoice{{id: "accountHistory.accountChoice.option.none", name: "account",
+		word: p.words.Of(translations.HistoryAll), chosen: shown.query.Get("account") == ""}}}
+	for _, account := range listed {
+		all.choices = append(all.choices, filterChoice{id: "accountHistory.account." + account.ID.String(), name: "account", value: account.ID.String(), word: account.Name,
+			chosen: account.ID.String() == shown.query.Get("account")})
+	}
+	return all
 }

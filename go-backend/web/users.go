@@ -49,14 +49,6 @@ func (s usersShown) shown() []users.View {
 	})
 }
 
-// emailBeside is the email shown beside a person's name: "" while it stands for the name (users.NameOf, redix-api #190 D12).
-func emailBeside(name, email string) string {
-	if name == email {
-		return ""
-	}
-	return email
-}
-
 // personOf is the person userID, and whether the project holds them.
 func (s usersShown) personOf(userID uuid.UUID) (users.View, bool) {
 	return found(s.all, userID, func(person users.View) uuid.UUID { return person.ID })

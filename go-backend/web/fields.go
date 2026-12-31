@@ -4,6 +4,8 @@
 package web
 
 import (
+	"errors"
+	"net/http"
 	"strconv"
 
 	"github.com/a-h/templ"
@@ -56,3 +58,11 @@ const digits = "[0-9٠-٩]"
 
 // typedIn is a number a person typed in a form's field, read as the API reads one (fixed.TypedIn), in either digits.
 func typedIn(typed string) (fixed.Number, bool) { return fixed.TypedIn(spelling.WesternDigits(typed)) }
+
+// parsedForm reads the form r posted, a file among it or none, as Add entry sends it.
+func parsedForm(r *http.Request) error {
+	if err := r.ParseMultipartForm(32 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
+		return err
+	}
+	return nil
+}

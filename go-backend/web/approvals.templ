@@ -96,29 +96,3 @@ templ approvalRows(p page, rows []entries.Pending) {
 	}
 }
 
-// approvalHistoryPage is the approval history as the app's screen shows it: a search, the kind and the person to narrow by, then each decision -
-// what was decided on which entry, a rejection's reason, and who decided it when - newest first, the next page loading as the person scrolls (redix-api #235 R5).
-templ approvalHistoryPage(p page, history history) {
-	<div class="view-head">
-		<h2 id="approvalHistory.title">{ p.words.Of(translations.ApprovalsHistory) }</h2>
-		<span id="approvalHistory.actions" class="head-actions">
-			@searchToggle(p, "approvalHistory.searchToggle", "/tab/approvalHistory")
-		</span>
-	</div>
-	if p.searching {
-		<form
-			id="approvalHistory.filters"
-			class="filters"
-			hx-get="/tab/approvalHistory"
-			hx-target="[id='web.content']"
-			hx-trigger={ filtersTrigger }
-		>
-			@searchField(p, "approvalHistory", translations.ApprovalsHistory, history.query.Get("text"))
-			@filterPanel(p, "approvalHistory.filter", active(approvalKindFilter(p, history).on(p), history.personFilter(p).on(p))) {
-				@filterGroup(p, approvalKindFilter(p, history))
-				@historyPerson(p, history)
-			}
-		</form>
-	}
-	@historyList(p, history)
-}

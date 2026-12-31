@@ -293,21 +293,3 @@ templ itemForm(p page, shown structureShown, category structure.LineView, item s
 	}
 }
 
-// itemOptions is the project's items as a choice of one lists them: each main category's together under its name, one standing alone by itself.
-templ itemOptions(id string, lines []structure.LineView, chosen uuid.UUID) {
-	for _, line := range lines {
-		if line.StandsAlone {
-			@itemOptionsOf(id, line, chosen)
-		} else {
-			<optgroup id={ id + ".category." + line.ID.String() } label={ line.Name }>
-				@itemOptionsOf(id, line, chosen)
-			</optgroup>
-		}
-	}
-}
-
-templ itemOptionsOf(id string, line structure.LineView, chosen uuid.UUID) {
-	for _, item := range line.Items {
-		<option id={ id + ".option." + item.ID.String() } value={ item.ID.String() } selected?={ item.ID == chosen }>{ item.Name }</option>
-	}
-}

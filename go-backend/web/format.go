@@ -31,3 +31,19 @@ func money(total fixed.Number) string { return statement.Money(total) }
 
 // share is a share as a whole percent, for its bar.
 func share(of fixed.Share) int { return int(of.Float() * 100) }
+
+// emailBeside is the email shown beside a person's name: "" while it stands for the name (users.NameOf, redix-api #190 D12).
+func emailBeside(name, email string) string {
+	if name == email {
+		return ""
+	}
+	return email
+}
+
+// typedFigure is number as the app's dialog starts its field: blank for nothing.
+func typedFigure(number fixed.Number) string {
+	if number == 0 {
+		return ""
+	}
+	return number.Plain()
+}

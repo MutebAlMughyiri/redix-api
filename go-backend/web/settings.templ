@@ -4,83 +4,8 @@
 package web
 
 import (
-	"strconv"
-
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
-
-// settingsMenu is Settings as My account opens it, a list beside its menu on hover or focus, where the app has a screen (the owner, 23 Nov
-// 2026, findings row 321): the language and the appearance, switched at once; My name and mobile, and My email, with what the account holds, in the details
-// panel; Number of rows, each of the person's lists' page, in the details panel (redix-api #235 R9); the VAT rate, in the details panel
-// (redix-api #198); Registered projects, gray without ApproveProjects (redix-api #208 R1), in their tab; Monitoring, the server's Grafana in a tab of the browser's own, gray without SeeMonitoring (redix-api #151); the privacy policy and the terms of use, each an
-// item of its own; and the version - switching project and the default are the top bar's project list's (findings row 323). Who is signed in, My history and Sign out are My account's own. No
-// fingerprint row (D1).
-templ settingsMenu(p page) {
-	<div id="web.settings" class="sub">
-		<button id="web.sharedSettings" class="choice sub-head" type="button" aria-haspopup="menu">
-			{ p.words.Of(translations.SharedSettingsTitle) }
-			<span id="web.sharedSettings.arrow" class="arrow" aria-hidden="true">{ arrow }</span>
-		</button>
-		<div id="web.settingsMenu" class="submenu">
-			<div id="web.setting.language" class="sub-row">
-				<span id="myAccount.language" class="label">{ p.words.Of(translations.MyAccountLanguage) }</span>
-				@languageChoice(p)
-			</div>
-			<div id="sharedSettings.appearance" class="sub-row">
-				<span id="sharedSettings.appearance.title" class="label">{ p.words.Of(translations.SharedSettingsAppearance) }</span>
-				<nav id="sharedSettings.themeChoice" class="segmented" aria-label={ p.words.Of(translations.SharedSettingsAppearance) }>
-					for _, choice := range themes {
-						<a id={ "sharedSettings.theme." + choice.name() } href={ templ.SafeURL("/theme/" + choice.name()) } aria-current={ strconv.FormatBool(choice == p.theme) }>{ p.words.Of(choice.word()) }</a>
-					}
-				</nav>
-			</div>
-			<button id="sharedSettings.changeDetails" class="choice sub-choice" type="button" hx-get="/details/my-details" hx-target="[id='web.details']">
-				{ p.words.Of(translations.SettingsMyDetails) }
-				@myDetailsLine(p, false)
-			</button>
-			<button id="sharedSettings.changeEmail" class="choice sub-choice" type="button" hx-get="/details/my-email" hx-target="[id='web.details']">
-				{ p.words.Of(translations.SettingsMyEmail) }
-				@myEmailLine(p, false)
-			</button>
-			<button id="sharedSettings.numberOfRows" class="choice sub-choice" type="button" hx-get="/details/number-of-rows" hx-target="[id='web.details']">
-				{ p.words.Of(translations.SharedSettingsNumberOfRows) }
-				@numberOfRowsLine(p, false)
-			</button>
-			<button id="sharedSettings.vatRate" class="choice sub-choice" type="button" hx-get="/details/vat-rate" hx-target="[id='web.details']">
-				{ p.words.Of(translations.SharedSettingsVatRate) }
-				@vatRateLine(p, false)
-			</button>
-			<button id="sharedSettings.emails" class="choice sub-choice" type="button" hx-get="/details/emails" hx-target="[id='web.details']">
-				{ p.words.Of(translations.EmailsTitle) }
-				@emailsLine(p, p.emails, false)
-			</button>
-			<button id="sharedSettings.registered" class="choice" type="button" { gray(p.lacking(access.ApproveProjects))... } hx-get="/tab/registered" hx-target="[id='web.content']">{ p.words.Of(translations.RegisteredTitle) }</button>
-			if reason := p.lacking(access.SeeMonitoring); reason == "" {
-				<a id="sharedSettings.monitoring" class="choice" href={ templ.SafeURL(p.monitoringURL) } target="_blank" rel="noopener">{ p.words.Of(translations.SharedSettingsMonitoring) }</a>
-			} else {
-				<span id="sharedSettings.monitoring" class="parked" aria-disabled="true" title={ reason }>{ p.words.Of(translations.SharedSettingsMonitoring) }</span>
-			}
-			<a id="legal.privacy" class="choice" href="/privacy" target="_blank" rel="noopener">{ p.words.Of(translations.LegalPrivacy) }</a>
-			<a id="legal.terms" class="choice" href="/terms" target="_blank" rel="noopener">{ p.words.Of(translations.LegalTerms) }</a>
-		</div>
-	</div>
-}
-
-// myDetailsLine is the name and mobile the account holds, under My name and mobile.
-templ myDetailsLine(p page, outOfBand bool) {
-	<small id="sharedSettings.myDetails.subtitle" class="hint" { swapOutOfBand(outOfBand)... }>{ parts(p.me.DisplayName, p.me.Mobile) }</small>
-}
-
-// myEmailLine is the email the account holds, under My email.
-templ myEmailLine(p page, outOfBand bool) {
-	<small id="sharedSettings.myEmail.subtitle" class="hint" { swapOutOfBand(outOfBand)... }>{ p.me.Email }</small>
-}
-
-// numberOfRowsLine is the person's number of rows, under Number of rows.
-templ numberOfRowsLine(p page, outOfBand bool) {
-	<small id="sharedSettings.numberOfRows.subtitle" class="hint" { swapOutOfBand(outOfBand)... }>{ strconv.FormatInt(p.me.NumberOfRows, 10) }</small>
-}
 
 // meKept carries the person as they now are into My account and its Settings, out of band, the details panel closing beside it (UC-010).
 templ meKept(p page) {

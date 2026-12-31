@@ -6,6 +6,7 @@ package web
 import (
 	"strconv"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history/histories"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
@@ -81,6 +82,60 @@ templ myHistoryPage(p page, shown history) {
 			@searchField(p, "myHistory", translations.HistoryMyTitle, shown.query.Get("text"))
 			@filterPanel(p, "myHistory.filter", active(shown.kindFilter(p, loginAreas).on(p))) {
 				@historyKind(p, shown, loginAreas)
+			}
+		</form>
+	}
+	@historyList(p, shown)
+}
+
+// approvalHistoryPage is the approval history as the app's screen shows it: a search, the kind and the person to narrow by, then each decision -
+// what was decided on which entry, a rejection's reason, and who decided it when - newest first, the next page loading as the person scrolls (redix-api #235 R5).
+templ approvalHistoryPage(p page, history history) {
+	<div class="view-head">
+		<h2 id="approvalHistory.title">{ p.words.Of(translations.ApprovalsHistory) }</h2>
+		<span id="approvalHistory.actions" class="head-actions">
+			@searchToggle(p, "approvalHistory.searchToggle", "/tab/approvalHistory")
+		</span>
+	</div>
+	if p.searching {
+		<form
+			id="approvalHistory.filters"
+			class="filters"
+			hx-get="/tab/approvalHistory"
+			hx-target="[id='web.content']"
+			hx-trigger={ filtersTrigger }
+		>
+			@searchField(p, "approvalHistory", translations.ApprovalsHistory, history.query.Get("text"))
+			@filterPanel(p, "approvalHistory.filter", active(approvalKindFilter(p, history).on(p), history.personFilter(p).on(p))) {
+				@filterGroup(p, approvalKindFilter(p, history))
+				@historyPerson(p, history)
+			}
+		</form>
+	}
+	@historyList(p, history)
+}
+
+// accountHistoryPage is the account history as the app's screen shows it: a search, the account and the person to narrow by, then each line,
+// newest first, the next page loading as the person scrolls (redix-api #235 R5).
+templ accountHistoryPage(p page, shown history, listed []accounts.View) {
+	<div class="view-head">
+		<h2 id="accountHistory.title">{ p.words.Of(translations.AccountsHistory) }</h2>
+		<span id="accountHistory.actions" class="head-actions">
+			@searchToggle(p, "accountHistory.searchToggle", "/tab/accountHistory")
+		</span>
+	</div>
+	if p.searching {
+		<form
+			id="accountHistory.filters"
+			class="filters"
+			hx-get="/tab/accountHistory"
+			hx-target="[id='web.content']"
+			hx-trigger={ filtersTrigger }
+		>
+			@searchField(p, "accountHistory", translations.AccountsHistory, shown.query.Get("text"))
+			@filterPanel(p, "accountHistory.filter", active(shown.accountFilter(p, listed).on(p), shown.personFilter(p).on(p))) {
+				@filterGroup(p, shown.accountFilter(p, listed))
+				@historyPerson(p, shown)
 			}
 		</form>
 	}

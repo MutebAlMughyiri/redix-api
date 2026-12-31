@@ -7,13 +7,11 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 
 	"github.com/google/uuid"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
@@ -46,15 +44,4 @@ func (s site) keepEmails(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	draw(w, r, http.StatusOK, emailsKept(p, choices))
-}
-
-// emailsText is what the line under Settings' email says: how many kinds are mailed (redix-api #124).
-func emailsText(p page, choices users.EmailChoices) string {
-	on := 0
-	for _, choice := range choices.Kinds {
-		if choice.ByEmail {
-			on++
-		}
-	}
-	return p.words.Of(translations.EmailsLine, strconv.Itoa(on))
 }

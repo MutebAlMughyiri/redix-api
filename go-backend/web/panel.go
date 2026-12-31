@@ -26,3 +26,13 @@ func formTitle(p page, adding bool, adds, edits string) string {
 	}
 	return p.words.Of(edits)
 }
+
+// said is what the details panel says beside an entry: what an action just did, why it could not, or what an action asks first - "remove" its
+// question, "reject" its reason.
+type said struct {
+	notice, refusal, asking string
+	// values fill the notice's or the refusal's places, such as the name of the set it is over.
+	values []string
+	// undo offers «تراجع» for an approved entry just removed softly, as the app's bar does (findings row 608).
+	undo bool
+}

@@ -4,13 +4,15 @@
 package web
 
 import (
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
-	"github.com/google/uuid"
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 )
 
 // numberOfRowsDialog is Number of rows in the details panel, the person's own (redix-api #235 R9).
@@ -35,9 +37,6 @@ func (s site) keepNumberOfRows(w http.ResponseWriter, r *http.Request, p page) {
 		s.saidOfMe(w, r, p)
 	}
 }
-
-// themeCookie keeps the appearance a person chose in Settings, light or dark; none follows the system, as the app's choice does (#175 D1).
-const themeCookie = "redix_theme"
 
 // chooseTheme keeps the appearance chosen in Settings and opens the page again in it, as the language is chosen (#175 D1).
 func (s site) chooseTheme(w http.ResponseWriter, r *http.Request) {

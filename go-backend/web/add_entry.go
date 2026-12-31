@@ -18,6 +18,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
@@ -189,14 +190,6 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 	draw(w, r, http.StatusOK, addEntry(p, form), panelBeside(p, row))
 }
 
-// parsedForm reads the form r posted, a file among it or none, as Add entry sends it.
-func parsedForm(r *http.Request) error {
-	if err := r.ParseMultipartForm(32 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
-		return err
-	}
-	return nil
-}
-
 // keepEntryFile keeps the file the form sent, for whoever attaches invoices, through the rule the app's POST /projects/{id}/attachments runs
 // (attachments.Written.Keep), in a change of its own before the entry's, as the app keeps it first: the file the entry is to hold - the one kept, or
 // carried when none was sent - and the word of why it was refused (invalidFileType, imageTooLarge); the error is the database's, or a file sent
@@ -217,4 +210,34 @@ func (s site) keepEntryFile(r *http.Request, p page, carried store.Attachment) (
 	}))
 	refusal, err := refusalOf("attachments", err)
 	return carried, refusal, err
+}
+
+// entryButton is an «إضافة قيد»: the Add entry it opens, or why it stands gray.
+type entryButton struct{ address, refusal string }
+
+// newEntry is the home's Add entry and Entries' New entry: Add entry on its first table, or gray, the project finished, or p's caller holding
+// neither RecordEntries, RecordRevenue nor RecordPartnersEquity (redix-api #208 D16, #226 D9).
+func (p page) newEntry() entryButton {
+	if p.finished() {
+		return entryButton{refusal: p.words.Of(projectFinished)}
+	}
+	return entryButton{address: "/tab/addEntry", refusal: p.tabRefusal("addEntry")}
+}
+
+// addEntryOn is a report page's «إضافة قيد», at its top (redix-api #228): Add entry kept to the page's scope, starting on its first table
+// entries.Offered gives c's caller; or gray, the project finished, the permission of the page's side lacking, or every table of the page stopped.
+// The error is the database's.
+func (p page) addEntryOn(c changes.Change, scope entryScope) (entryButton, error) {
+	if p.finished() {
+		return entryButton{refusal: p.words.Of(projectFinished)}, nil
+	}
+	lines, err := entries.Offered(c)
+	if len(scope.within(lines)) > 0 {
+		return entryButton{address: "/tab/addEntry?" + scope.values().Encode()}, err
+	}
+	refusal := p.lacking(entries.RecordedOn(structure.Expenses))
+	for _, side := range scope.sides {
+		refusal = p.lacking(entries.RecordedOn(side))
+	}
+	return entryButton{refusal: cmp.Or(refusal, p.words.Of(translations.CategoriesDisabled))}, err
 }

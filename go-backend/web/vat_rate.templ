@@ -11,11 +11,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
-// vatRateLine is the VAT rate in force, under Settings' VAT rate (redix-api #198).
-templ vatRateLine(p page, outOfBand bool) {
-	<small id="sharedSettings.vatRate.subtitle" class="hint" { swapOutOfBand(outOfBand)... }>{ p.words.Of(translations.VatRatePercent, p.vatRate) }</small>
-}
-
 // vatRatePanel is Settings' VAT rate in the details panel (redix-api #198): its field, typed or the rate in force, with the line saying every VAT
 // statement downloaded from now on is worked out at it, older periods too (R5), and Save, both gray saying which permission they need without
 // ChangeVatRate (R7); then its changes, newest first (R9).

@@ -50,25 +50,6 @@ templ joinProjectPage(p page, typed, refusal string) {
 	</div>
 }
 
-// myJoinRequests are the caller's join requests under their projects in the project menu (D4): one waiting says so over the UUID typed, with
-// Withdraw; one rejected says why, with Dismiss. Either answers the menu in place.
-templ myJoinRequests(p page) {
-	for _, request := range p.joins {
-		{{ removal, word := joinRemoval(request) }}
-		<div id={ "projects.joinRequest." + request.ID.String() } class="menu-row join-row">
-			<p id={ "projects.joinRequest." + request.ID.String() + ".text" } class="hint lines" dir="auto">{ joinRequestText(p, request) }</p>
-			<button
-				id={ "projects.joinRequest." + request.ID.String() + "." + removal }
-				class="quiet-button"
-				type="button"
-				hx-delete={ "/join-request/" + request.ID.String() }
-				hx-target="[id='web.projects']"
-				hx-swap="innerHTML"
-			>{ p.words.Of(word) }</button>
-		</div>
-	}
-}
-
 // joinRequestsList is Join requests (D3): each request waiting, who asks and when (R13), with Approve, opening its ticks, and Reject.
 templ joinRequestsList(p page, shown joinsShown) {
 	<div class="view-head">
