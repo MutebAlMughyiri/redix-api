@@ -146,28 +146,7 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request, p shell.Page) 
 		return
 	}
 	shown := shell.Said{Notice: map[string]string{"send": translations.ExpensesSent, "remove": translations.SwipeRemoved}[action]}
-	err := s.Change(r, p, func(c changes.Change) error {
-		switch action {
-		case "approve":
-			_, notApproved, err := entries.ApproveEach(c, p.Caller, []uuid.UUID{entryID})
-			if err == nil && len(notApproved) > 0 {
-				shown = shell.Said{Refusal: shell.RefusalKey("approvals", notApproved[0].Code)}
-			}
-			return err
-		case "send":
-			return entries.Submit(c, p.Caller, entryID)
-		case "reject":
-			return entries.Reject(c, p.Caller, entryID, rejectionReason(r))
-		case "describe":
-			return entries.Describe(c, p.Caller, entryID, r.FormValue("description"))
-		case "restore":
-			return entries.Restore(c, p.Caller, entryID)
-		default:
-			restorable, err := entries.Remove(c, p.Caller, entryID)
-			shown.Undo = restorable
-			return err
-		}
-	})
+	err := s.Change(r, p, func(c changes.Change) error { return entryActed(c, r, p.Caller, action, entryID, &shown) })
 	if refused, isRefusal := errors.AsType[changes.Refusal](err); isRefusal {
 		shown, err = shell.Said{Refusal: refusalWord(refused, action)}, nil
 	}
@@ -179,6 +158,31 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request, p shell.Page) 
 		return
 	}
 	s.answerEntry(w, r, p, entryID, shown)
+}
+
+// entryActed runs action on the entry entryID through the rule the app's route runs, writing into shown what the panel says of it: why an
+// approval left it waiting, and the «تراجع» a removal offers.
+func entryActed(c changes.Change, r *http.Request, caller access.Caller, action string, entryID uuid.UUID, shown *shell.Said) error {
+	switch action {
+	case "approve":
+		_, notApproved, err := entries.ApproveEach(c, caller, []uuid.UUID{entryID})
+		if err == nil && len(notApproved) > 0 {
+			*shown = shell.Said{Refusal: shell.RefusalKey("approvals", notApproved[0].Code)}
+		}
+		return err
+	case "send":
+		return entries.Submit(c, caller, entryID)
+	case "reject":
+		return entries.Reject(c, caller, entryID, rejectionReason(r))
+	case "describe":
+		return entries.Describe(c, caller, entryID, r.FormValue("description"))
+	case "restore":
+		return entries.Restore(c, caller, entryID)
+	default:
+		restorable, err := entries.Remove(c, caller, entryID)
+		shown.Undo = restorable
+		return err
+	}
 }
 
 // answerEntry answers the details panel with the entry entryID as it now stands and what shown says, its row in the list beside it; once the

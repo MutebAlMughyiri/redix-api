@@ -106,68 +106,6 @@ func (f entryForm) requires(what structure.Holds) bool {
 // tableValue is how a table is named in the form: its item's id and its own (findings row 386).
 func tableValue(itemID, tableID uuid.UUID) string { return itemID.String() + ":" + tableID.String() }
 
-// EntryScope is the tables a report page's «إضافة قيد» keeps Add entry to (redix-api #228, the owner 28 Dec 2026): its side's, but a built-in
-// item's, which its own page keeps (#229 G14); its item's; or the one table it shows, carried in the query and the form as scope.side, scope.item and scope.table. A scope naming none keeps every table, as
-// the home's and Entries' Add entry does.
-type EntryScope struct {
-	// Sides is the side it keeps, none for a scope naming none.
-	Sides       []structure.Side
-	Item, Table uuid.UUID
-}
-
-// scopeOf is the scope typed carries, a side it does not name none.
-func scopeOf(typed url.Values) EntryScope {
-	item, _ := uuid.Parse(typed.Get("scope.item"))
-	table, _ := uuid.Parse(typed.Get("scope.table"))
-	scope := EntryScope{Item: item, Table: table}
-	if side, named := structure.SideNamed(typed.Get("scope.side")); named {
-		scope.Sides = []structure.Side{side}
-	}
-	return scope
-}
-
-// holds says whether the scope keeps the table of item: an item's scope that item's, the one table it names or any; a side's the side's items
-// but the built-in ones.
-func (s EntryScope) holds(item entries.OfferedItem, table entries.OfferedTable) bool {
-	if s.Item != uuid.Nil {
-		return s.Item == item.ID && (s.Table == uuid.Nil || s.Table == table.ID)
-	}
-	return len(s.Sides) == 0 || (slices.Contains(s.Sides, item.Side) && item.BuiltIn == structure.NotBuiltIn)
-}
-
-// within is lines holding only the tables the scope keeps, an item or a line left with none taken out.
-func (s EntryScope) within(lines []entries.OfferedLine) []entries.OfferedLine {
-	var kept []entries.OfferedLine
-	for _, line := range lines {
-		var items []entries.OfferedItem
-		for _, item := range line.Items {
-			item.Tables = slices.DeleteFunc(slices.Clone(item.Tables), func(table entries.OfferedTable) bool { return !s.holds(item, table) })
-			if len(item.Tables) > 0 {
-				items = append(items, item)
-			}
-		}
-		if line.Items = items; len(items) > 0 {
-			kept = append(kept, line)
-		}
-	}
-	return kept
-}
-
-// values is the scope as Add entry's address carries it.
-func (s EntryScope) values() url.Values {
-	values := url.Values{"scope.side": {""}}
-	for _, side := range s.Sides {
-		values.Set("scope.side", side.Name())
-	}
-	if s.Item != uuid.Nil {
-		values.Set("scope.item", s.Item.String())
-	}
-	if s.Table != uuid.Nil {
-		values.Set("scope.table", s.Table.String())
-	}
-	return values
-}
-
 // tableLabel is a table as the app's picker names it (EntryTable.labelIn), as every list does (redix-api #193 R38), its item named as the API
 // names it to p's caller (findings row 662).
 func tableLabel(p shell.Page, item entries.OfferedItem, table entries.OfferedTable) string {
@@ -194,43 +132,15 @@ func (s site) entryFormOf(ctx context.Context, p shell.Page, typed url.Values) (
 		return form, err
 	}
 	form.tables = form.scope.within(recorder.Lines())
-	named := typed.Get("table")
-	for _, line := range form.tables {
-		for _, item := range line.Items {
-			for _, table := range item.Tables {
-				if (named == "" && form.table.ID == uuid.Nil) || tableValue(item.ID, table.ID) == named {
-					form.item, form.table = item, table
-				}
-			}
-		}
-	}
+	form.choose(typed.Get("table"))
 	if form.table.ID == uuid.Nil {
 		return form, nil
 	}
 	if form.columns, err = recorder.AskedColumns(form.item.ID, form.table.ID); err != nil {
 		return form, err
 	}
-	held, err := accounts.ListOf(ctx, read, p.Project.ID, p.Caller, accounts.OfferingOn(form.item.Side))
-	if err != nil {
+	if err = form.offerPayment(ctx, read, p, typed); err != nil {
 		return form, err
-	}
-	chosen := paymentmethods.PaymentMethod{}
-	if form.asks(structure.PaymentMethod) {
-		if form.methods, err = paymentmethods.MethodsOf(ctx, read, p.Project.ID, true); err != nil {
-			return form, err
-		}
-		for _, method := range form.methods {
-			if method.ID.String() == typed.Get("method") || (chosen.ID == uuid.Nil && form.requires(structure.PaymentMethod)) {
-				chosen = method
-			}
-		}
-		form.method = chosen.ID
-	}
-	form.usesAny = len(held) > 0
-	for _, account := range held {
-		if chosen.ID == uuid.Nil || slices.Contains(chosen.AccountIDs, account.ID) {
-			form.accounts = append(form.accounts, account)
-		}
 	}
 	if form.asks(structure.Supplier) {
 		supplier, _ := uuid.Parse(typed.Get("supplier"))
@@ -241,6 +151,47 @@ func (s site) entryFormOf(ctx context.Context, p shell.Page, typed url.Values) (
 		form.contract, form.standing, err = contracts.StandingIn(ctx, read, p.Project.ID, form.table.ID, leftOut, form.request(leftOut, false).ContractPayment(form.columns))
 	}
 	return form, err
+}
+
+// choose picks the form's item and table: the one named, as tableValue writes it, or the first offered when none is named.
+func (f *entryForm) choose(named string) {
+	for _, line := range f.tables {
+		for _, item := range line.Items {
+			for _, table := range item.Tables {
+				if (named == "" && f.table.ID == uuid.Nil) || tableValue(item.ID, table.ID) == named {
+					f.item, f.table = item, table
+				}
+			}
+		}
+	}
+}
+
+// offerPayment fills what the form offers to pay with: the payment methods when it asks one, and the one chosen, the one typed or the first
+// where one is required; and the accounts on the item's side the caller holds that the chosen method pays from.
+func (f *entryForm) offerPayment(ctx context.Context, read *store.Queries, p shell.Page, typed url.Values) error {
+	held, err := accounts.ListOf(ctx, read, p.Project.ID, p.Caller, accounts.OfferingOn(f.item.Side))
+	if err != nil {
+		return err
+	}
+	chosen := paymentmethods.PaymentMethod{}
+	if f.asks(structure.PaymentMethod) {
+		if f.methods, err = paymentmethods.MethodsOf(ctx, read, p.Project.ID, true); err != nil {
+			return err
+		}
+		for _, method := range f.methods {
+			if method.ID.String() == typed.Get("method") || (chosen.ID == uuid.Nil && f.requires(structure.PaymentMethod)) {
+				chosen = method
+			}
+		}
+		f.method = chosen.ID
+	}
+	f.usesAny = len(held) > 0
+	for _, account := range held {
+		if chosen.ID == uuid.Nil || slices.Contains(chosen.AccountIDs, account.ID) {
+			f.accounts = append(f.accounts, account)
+		}
+	}
+	return nil
 }
 
 // progress is how far the contract is reached with this payment, as a percent from 0 to 100, as the app's bar draws it; only a contract with a
