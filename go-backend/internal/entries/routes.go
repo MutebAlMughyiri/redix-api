@@ -4,8 +4,6 @@
 package entries
 
 import (
-	"database/sql"
-	"errors"
 	"net/http"
 	"strings"
 
@@ -364,40 +362,21 @@ func (s Routes) contractReportRoute(w http.ResponseWriter, r *http.Request, call
 	s.answer(w, r, report, err)
 }
 
-// record records an entry as a draft, or sent for approval (UC-022): the same id from whoever recorded it answers that
-// entry, so a retried upload lands once (AC-16.3, UC-029), asked inside the change so two at once cannot both record it; from anyone else
-// entryExists (409), and an empty one invalidEntryId (400).
+// record records an entry as a draft, or sent for approval (UC-022), once, as recordOnce does: 201 with the entry recorded, 200 with the one an
+// upload retried had recorded.
 func (s Routes) record(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	var typed Request
 	if !web.Read(w, r, &typed) {
 		return
 	}
 	var answer any
-	var retried recordedView
-	if s.writer.Write(w, r, caller, func(c changes.Change) error {
-		earlier, err := c.Q.EntryOf(c.Ctx, store.EntryOfParams{ID: typed.ID, ProjectID: c.ProjectID})
-		switch {
-		case err == nil && earlier.CreatedByUserID == caller.UserID:
-			retried = recordedViewOf(earlier)
-			return nil
-		case err != nil && !errors.Is(err, sql.ErrNoRows):
-			return err
-		case typed.ID == uuid.Nil:
-			return changes.Refuse(http.StatusBadRequest, "invalidEntryId")
-		}
-		exists, err := c.Q.EntryExists(c.Ctx, typed.ID)
-		if err != nil {
-			return err
-		}
-		if exists {
-			return changes.Refuse(http.StatusConflict, "entryExists")
-		}
-		recorded, err := kept(c, typed, store.Entry{})
-		answer = recorded
+	var retried bool
+	if s.writer.Write(w, r, caller, func(c changes.Change) (err error) {
+		answer, retried, err = recordOnce(c, caller, typed)
 		return err
 	}) {
-		if retried.ID != uuid.Nil {
-			web.JSON(w, r, http.StatusOK, retried)
+		if retried {
+			web.JSON(w, r, http.StatusOK, answer)
 			return
 		}
 		w.Header().Set("Location", "/projects/"+web.ID(r, "projectId").String()+"/entries/"+typed.ID.String())

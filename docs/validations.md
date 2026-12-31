@@ -50,8 +50,8 @@ Generated 24 Nov 2026 from the code (api 9890c0a, app 86d6fc7); the API column r
 
 | Code | Refuses | The words a person reads | API today | App | Web | Rule |
 | --- | --- | --- | --- | --- | --- | --- |
-| `invalidEntryId` (400) | an empty entry id | «تعذّر حفظ المصروف.» (`expenses.invalidEntryId`) | `entries.Routes.record` | - | - | AC-16.3, UC-029 |
-| `entryExists` (409) | an id another person already used | «هذا المصروف محفوظ مسبقاً.» (`expenses.entryExists`) | `entries.Routes.record` | - | - | AC-16.3, UC-029 |
+| `invalidEntryId` (400) | an empty entry id | «تعذّر حفظ المصروف.» (`expenses.invalidEntryId`) | `entries.recordOnce` | - | - | AC-16.3, UC-029 |
+| `entryExists` (409) | an id another person already used | «هذا المصروف محفوظ مسبقاً.» (`expenses.entryExists`) | `entries.recordOnce` | - | - | AC-16.3, UC-029 |
 | `unknownTable` (400) | a table not offered to the caller | «اختر جدولاً متاحاً لك.» (`expenses.unknownTable`)<br>«جدول ليس من جداول المشروع» (`users.unknownTable`) | `entries.changeRefusal`, `entries.tableAmong` | picker entries/table_sheet.dart | picker add_entry.templ | #110, BR-30, #109 |
 | `unknownPaymentMethod` (400) | a method that is not one of the project's active ones | «اختر طريقة الدفع.» (`expenses.unknownPaymentMethod`) | `entries.refusalOfMethod` | picker expenses/payment_method_field.dart | picker add_entry.templ | - |
 | `accountNotOffered` (400) | an account inactive or not the caller's (revenue may use any active account) | «اختر حساباً يحق لك الدفع منه.» (`expenses.accountNotOffered`) | `entries.refusalOfAccount` | picker expenses/payment_choice.dart; the hint beside a gray Send when a method pays from no account the person may use says this word (#107 D7) | picker add_entry.go, only while the person may use some account, as the app's `_noAccountForMethod` (redix-api #225 row 591); the same hint (#107 D7) | - |
