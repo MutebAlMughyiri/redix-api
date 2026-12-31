@@ -49,10 +49,6 @@ func (s methodsShown) paysFromLine(p shell.Page, method paymentmethods.PaymentMe
 	return shell.Labelled(p.Words.Of(translations.PaymentMethodsPaysFrom), strings.Join(names, p.Words.Of(translations.CommonListSeparator)))
 }
 
-// methodNeeds is the permission each of a payment method's actions and forms asks (redix-api #208 R3).
-var methodNeeds = map[string]access.Permission{"add": access.AddPaymentMethods, "rename": access.EditPaymentMethods,
-	"disable": access.DisablePaymentMethods, "enable": access.DisablePaymentMethods, "delete": access.DeletePaymentMethods}
-
 // methodsOf is Payment methods, read through the rules the app's routes answer (paymentmethods.MethodsOf, accounts.ListOf). The error is the
 // database's.
 func (s site) methodsOf(ctx context.Context, p shell.Page) (methodsShown, error) {
@@ -70,13 +66,13 @@ func (s site) paymentMethodsTab(r *http.Request, p shell.Page) (templ.Component,
 
 // methodDetails is a payment method in the details panel, or its form as the app's dialog asks it: New payment method (id new), Rename
 // (asking=rename) and Delete asked first (asking=delete). 403 without SeePaymentMethods; 404 for a form without its own permission
-// (methodNeeds), or for a method the project does not hold.
+// (methodActionNamed), or for a method the project does not hold.
 func (s site) methodDetails(w http.ResponseWriter, r *http.Request, p shell.Page) {
 	asking := r.URL.Query().Get("asking")
 	if r.PathValue("id") == "new" {
 		asking = "add"
 	}
-	if needs, asks := methodNeeds[asking]; !p.InProject() || asks && p.Refusal(needs) != "" {
+	if action, asks := methodActionNamed(asking); !p.InProject() || asks && p.Refusal(action.needs) != "" {
 		http.NotFound(w, r)
 		return
 	}
@@ -118,7 +114,7 @@ func tickedAccounts(r *http.Request) []uuid.UUID {
 
 // keepMethod keeps New payment method (POST /payment-method/new/add), Rename (…/{id}/rename), Disable, Enable or Delete (…/{id}/disable,
 // …/enable, …/delete) through the rule the app's route runs, and answers the method's panel, Payment methods beside it, or Payment methods alone
-// once deleted; refused, the form or the panel says why in the app's words. 403 without the action's own permission (methodNeeds); 404 for a
+// once deleted; refused, the form or the panel says why in the app's words. 403 without the action's own permission; 404 for a
 // method the project does not hold; a finished project changes nothing (AC-04.1).
 func (s site) keepMethod(action panelAction) func(http.ResponseWriter, *http.Request, shell.Page) {
 	return func(w http.ResponseWriter, r *http.Request, p shell.Page) {
@@ -126,8 +122,8 @@ func (s site) keepMethod(action panelAction) func(http.ResponseWriter, *http.Req
 			http.NotFound(w, r)
 			return
 		}
-		if needs := methodNeeds[action.path]; !p.May(needs) {
-			s.Forbidden(w, r, p, needs)
+		if !p.May(action.needs) {
+			s.Forbidden(w, r, p, action.needs)
 			return
 		}
 		shown, err := s.methodsOf(r.Context(), p)
@@ -165,32 +161,44 @@ func (s site) keepMethod(action panelAction) func(http.ResponseWriter, *http.Req
 
 // panelAction is New payment method, Rename, Disable, Enable or Delete, on a route of its own: the rule the app's route runs, answering the
 // method's id, the new one's when it adds one; whether a refusal shows the form again; and whether the method leaves the panel once it is done
-// (findings row 776). Its permission is methodNeeds' under its path.
+// (findings row 776), and the permission it asks (redix-api #208 R3).
 type panelAction struct {
 	path                string
+	needs               access.Permission
 	act                 func(c changes.Change, r *http.Request, methodID uuid.UUID) (uuid.UUID, error)
 	adds, form, deletes bool
 }
 
 // newMethod is what New payment method posts, on the path of a method still new.
-var newMethod = panelAction{path: "add", adds: true, form: true, act: func(c changes.Change, r *http.Request, _ uuid.UUID) (uuid.UUID, error) {
+var newMethod = panelAction{path: "add", needs: access.AddPaymentMethods, adds: true, form: true, act: func(c changes.Change, r *http.Request, _ uuid.UUID) (uuid.UUID, error) {
 	return paymentmethods.CreatePaymentMethod(c, r.PostFormValue("name"), paymentmethods.PaysFromAccounts(tickedAccounts(r)))
 }}
 
 // panelActions are what the details panel does to a payment method the path names.
 var panelActions = []panelAction{
-	{path: "rename", form: true, act: func(c changes.Change, r *http.Request, methodID uuid.UUID) (uuid.UUID, error) {
+	{path: "rename", needs: access.EditPaymentMethods, form: true, act: func(c changes.Change, r *http.Request, methodID uuid.UUID) (uuid.UUID, error) {
 		return methodID, paymentmethods.RenamePaymentMethod(c, methodID, r.PostFormValue("name"), paymentmethods.PaysFromAccounts(tickedAccounts(r)))
 	}},
-	{path: "disable", act: func(c changes.Change, _ *http.Request, methodID uuid.UUID) (uuid.UUID, error) {
+	{path: "disable", needs: access.DisablePaymentMethods, act: func(c changes.Change, _ *http.Request, methodID uuid.UUID) (uuid.UUID, error) {
 		return methodID, paymentmethods.ActivatePaymentMethod(c, methodID, false)
 	}},
-	{path: "enable", act: func(c changes.Change, _ *http.Request, methodID uuid.UUID) (uuid.UUID, error) {
+	{path: "enable", needs: access.DisablePaymentMethods, act: func(c changes.Change, _ *http.Request, methodID uuid.UUID) (uuid.UUID, error) {
 		return methodID, paymentmethods.ActivatePaymentMethod(c, methodID, true)
 	}},
-	{path: "delete", deletes: true, act: func(c changes.Change, _ *http.Request, methodID uuid.UUID) (uuid.UUID, error) {
+	{path: "delete", needs: access.DeletePaymentMethods, deletes: true, act: func(c changes.Change, _ *http.Request, methodID uuid.UUID) (uuid.UUID, error) {
 		return methodID, paymentmethods.DeletePaymentMethod(c, methodID)
 	}},
+}
+
+// methodActionNamed is the action whose form the details panel's address asks for, New payment method's among them; false for an address that
+// asks none.
+func methodActionNamed(asking string) (panelAction, bool) {
+	for _, action := range append([]panelAction{newMethod}, panelActions...) {
+		if action.path == asking {
+			return action, true
+		}
+	}
+	return panelAction{}, false
 }
 
 // drawKept draws the payment methods as they now stand, with methodID's details panel beside them unless it was deleted.
