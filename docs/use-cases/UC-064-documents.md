@@ -28,7 +28,7 @@ These answers were decided with the owner on 7 November 2026 (redix-api 92 "Docu
 | Add document offers every group the project's documents are in, each once, whole, while the documents are read a page at a time (redix-api #235 D4) | `documents.Groups` | `PagedListsTest.addDocumentOffersEveryGroupWholeWhileTheDocumentsArePaged` |
 | A removed document leaves the list; its file stays | `documents.Routes.remove` | `KeepAProjectsDocumentsTest.aRemovedDocumentLeavesTheListButItsFileStays` |
 | redix-api #208 D5: a document's file is kept by whoever holds AddDocuments or AttachContractDocuments, refused 403 to anyone else | `attachments.keepsDocuments` | `KeepAProjectsDocumentsTest.aDocumentsFileIsKeptByWhoeverAddsDocumentsOrAttachesAContractsDocuments` |
-| Findings row 698: a project's file is answered `Cache-Control: no-store`, and the web keeps no page in htmx's history, so nothing of a project stays in the browser after signing out | `web.sendFile`, `web/shell.htmxConfig` | `KeepAProjectsDocumentsTest.aProjectsFileIsSentForNoCacheToKeep` |
+| Findings row 698: a project's file is answered `Cache-Control: no-store`, and the web keeps no page in htmx's history, so nothing of a project stays in the browser after signing out | `web.SendFile`, `web/shell.htmxConfig` | `KeepAProjectsDocumentsTest.aProjectsFileIsSentForNoCacheToKeep` |
 
 ## On the web: Documents (redix-api #175 D3)
 
