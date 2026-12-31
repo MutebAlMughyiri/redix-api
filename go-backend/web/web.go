@@ -7,11 +7,9 @@
 package web
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"runtime/debug"
-	"sync"
 
 	"github.com/a-h/templ"
 
@@ -20,7 +18,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/auth"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/legal"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/environment"
@@ -31,7 +28,7 @@ import (
 )
 
 // Version is the web's version, SemVer, raised by hand with each release as pubspec raises the app's (#161 S12).
-const Version = "1.13.3"
+const Version = "1.13.4"
 
 // build is the web's build beside its version, " (b6ef37d)": the commit this program was built from, which Go stamps into every build made in
 // the repository, so a tester tells one deploy from the next with no step to forget (the owner, 21 Nov 2026: "add web build number to the login
@@ -67,40 +64,19 @@ type Parts struct {
 	MonitoringURL string
 	// Importer brings project files in one at a time, the same one the app's route asks, so a web import queues behind an app's (redix-api #232).
 	Importer projectfile.Importer
+	// Words keeps the words, the same keeper the app's bundle reads (redix-api #230).
+	Words *translations.Book
 }
 
 // site draws the pages.
 type site struct {
 	Parts
 	assets assets
-	words  *wordBook
-}
-
-// wordBook is each language's words as the database holds them, read at the first page that asks and kept: words change only by a migration,
-// which restarts the server (findings row 380). A failed read keeps nothing.
-type wordBook struct {
-	lock       sync.Mutex
-	byLanguage map[string]words
-}
-
-// of is language's words, read from read the first time.
-func (b *wordBook) of(ctx context.Context, read *store.Queries, language string) (words, error) {
-	b.lock.Lock()
-	defer b.lock.Unlock()
-	if found, kept := b.byLanguage[language]; kept {
-		return found, nil
-	}
-	found, err := translations.Words(ctx, read, language)
-	if err != nil {
-		return nil, err
-	}
-	b.byLanguage[language] = found
-	return found, nil
 }
 
 // newSite is the site drawn from parts.
 func newSite(parts Parts) site {
-	return site{Parts: parts, assets: loadAssets(), words: &wordBook{byLanguage: map[string]words{}}}
+	return site{Parts: parts, assets: loadAssets()}
 }
 
 // Routes is every page of the web, behind Go's own cross-origin check, which refuses a form another site posts (#161 R17).
@@ -223,14 +199,17 @@ func Routes(parts Parts) http.Handler {
 
 // draw answers status with components, one after another: a page holds a person's data, so no answer is kept by a cache; no other site shows
 // it in a frame, where a page laid over it could take a person's click on Approve or Delete (findings row 520); and the page sets no base address,
-// sends a form only to the web itself and embeds no plugin (findings row 550). Its files stay free to show in its own frames, as a PDF does.
+// sends a form only to the web itself and embeds no plugin (findings row 550). Its files stay free to show in its own frames, as a PDF does. A
+// part that fails to draw is kept for the request's log line.
 func draw(w http.ResponseWriter, r *http.Request, status int, components ...templ.Component) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
 	w.WriteHeader(status)
 	for _, component := range components {
-		_ = component.Render(r.Context(), w)
+		if err := component.Render(r.Context(), w); err != nil {
+			problem.Failed(r.Context(), err)
+		}
 	}
 }
 

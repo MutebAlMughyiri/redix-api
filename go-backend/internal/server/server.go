@@ -101,7 +101,8 @@ func Routes(parts Parts) Doors {
 		}
 		_, _ = w.Write([]byte("Healthy"))
 	})
-	translations.Map(router, database)
+	words := translations.NewBook()
+	translations.Map(router, database, words)
 	legal.Map(router)
 	clock.Map(router, now)
 	if parts.Documented {
@@ -131,7 +132,7 @@ func Routes(parts Parts) Doors {
 	pages := site.Parts{Database: database, Sessions: auth.NewSessions(database, tokens, book, now, codes, parts.WebSessionIdle),
 		Codes: codes, Gate: gate, Book: book, Clock: now, Typst: parts.Typst, Links: links,
 		ByLink: attachments.ByLink(database, parts.AttachmentsFolder, links), AttachmentsFolder: parts.AttachmentsFolder, Google: parts.Google,
-		Stores: parts.Stores, MonitoringURL: parts.MonitoringURL, Importer: importer}
+		Stores: parts.Stores, MonitoringURL: parts.MonitoringURL, Importer: importer, Words: words}
 	start, callback := site.GoogleForTheApp(pages)
 	// Starts the app's sign-in with Google: opened in the phone's browser with the app's id, a PKCE challenge and its language, it sends the browser
 	// on to Google. Not found where the instance offers no Google sign-in.

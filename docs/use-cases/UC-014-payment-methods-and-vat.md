@@ -39,7 +39,7 @@ Every change also answers `409` `projectFinished` in a finished project.
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| A project starts with no payment method (redix-api #111 G7, #193 R12) | `projects.Create` adds none | `ManageCategoriesAndItemsTest.aNewProjectHoldsTheTwoBuiltInItemsAloneAndTheFourFixedColumnsAndTheMovementTypeAlone` |
+| A project starts with no payment method (redix-api #111 G7, #193 R12) | `projects.Create` adds none | `ManageCategoriesAndItemsTest.aNewProjectHoldsTheThreeBuiltInItemsAloneAndTheFourFixedColumnsAndTheMovementTypeAlone` |
 | A method is added at the end, and renamed | `settings.Routes.add`, `Rename` | `ManagePaymentMethodsTest.financeAddsAMethodAtTheEndOfTheList`, `ManagePaymentMethodsTest.financeRenamesAMethod` |
 | A method needs a name of 1 to 100 characters | `settings.CreatePaymentMethod`, `settings.RenamePaymentMethod`, `projects.newProject` | `ManagePaymentMethodsTest.aMethodNeedsANameOfAtMost100Characters` |
 | A disabled method leaves entry and stays on the list (AC-40.1) | `settings.Routes.list`, `List` | `ManagePaymentMethodsTest.aDisabledMethodLeavesEntryAndStaysOnTheList`, `ManagePaymentMethodsTest.enablingBringsAMethodBackIntoEntry` |
@@ -50,10 +50,10 @@ Every change also answers `409` `projectFinished` in a finished project.
 | Everyone with access reads; each change needs its own permission | `settings.Map` | `ManagePaymentMethodsTest.everyoneWithAccessReadsMethodsAndOnlyFinanceChangesThem` |
 | A finished project refuses every change and stays readable (AC-04.1) | `access.Gate.Changes` | `ManagePaymentMethodsTest.aFinishedProjectRefusesEveryChangeAndStaysReadable` |
 | A method added after a delete goes last, and no two methods share a place | `settings.Routes.add` | `ManagePaymentMethodsTest.aMethodAddedAfterADeleteGoesLastAndNoTwoMethodsShareAPlace` |
-| A method pays from the accounts its dialog ticks, and a change to them is the method's History line (redix-app #109 R3) | `settings.setPaysFrom` | `settings_test.ManagePaymentMethodsTest.aMethodPaysFromTheAccountsItsDialogTicks |
-| A method naming no accounts pays from every one, and an account added later is paid from by every method (R4, D1b); a deleted account or method takes its links with it | `settings.CreatePaymentMethod`, `settings.TickOnEveryMethod`, `accounts.Routes.delete` | `settings_test.ManagePaymentMethodsTest.everyMethodPaysFromEveryAccountUntilOneIsUnticked |
-| A method pays from at least one of the project's accounts (R10) | `settings.setPaysFrom` | `settings_test.ManagePaymentMethodsTest.aMethodPaysFromAtLeastOneOfTheProjectsAccounts |
-| AC-40.2: each payment method pays from the accounts ticked against it in its dialog, every one until one is unticked, and an account added later is paid from by every method (D1b) | `settings.setPaysFrom` | `settings_test.ManagePaymentMethodsTest.aMethodPaysFromTheAccountsItsDialogTicks, `ManagePaymentMethodsTest.everyMethodPaysFromEveryAccountUntilOneIsUnticked` |
+| A method pays from the accounts its dialog ticks, and a change to them is the method's History line (redix-app #109 R3) | `settings.setPaysFrom` | `ManagePaymentMethodsTest.aMethodPaysFromTheAccountsItsDialogTicks` |
+| A method naming no accounts pays from every one, and an account added later is paid from by every method (R4, D1b); a deleted account or method takes its links with it | `settings.CreatePaymentMethod`, `settings.TickOnEveryMethod`, `accounts.Routes.delete` | `ManagePaymentMethodsTest.everyMethodPaysFromEveryAccountUntilOneIsUnticked` |
+| A method pays from at least one of the project's accounts (R10) | `settings.setPaysFrom` | `ManagePaymentMethodsTest.aMethodPaysFromAtLeastOneOfTheProjectsAccounts` |
+| AC-40.2: each payment method pays from the accounts ticked against it in its dialog, every one until one is unticked, and an account added later is paid from by every method (D1b) | `settings.setPaysFrom` | `ManagePaymentMethodsTest.aMethodPaysFromTheAccountsItsDialogTicks`, `ManagePaymentMethodsTest.everyMethodPaysFromEveryAccountUntilOneIsUnticked` |
 
 ## On the web: Payment methods (redix-api #174)
 
@@ -69,7 +69,7 @@ The web's Payment methods is the app's screen in the shell, its item in the side
 | --- | --- | --- |
 | Payment methods lists every method in order with the accounts it pays from, said disabled when it is | `settings.MethodsOf`, `web.methodsShown` | `redixweb.PaymentMethodsTest.newPaymentMethodRenameDisableAndEnableAsTheAppsDialogAndMenu` |
 | New payment method, Rename, Disable, Enable and Delete as the app's dialog and menu: a name of 1 to 100 letters, at least one account it pays from, every active account ticked for a new one, Delete asked first, a method an expense used never deleted (AC-40.1) | `settings.CreatePaymentMethod`, `RenamePaymentMethod`, `ActivatePaymentMethod`, `DeletePaymentMethod` | `redixweb.PaymentMethodsTest.newPaymentMethodRenameDisableAndEnableAsTheAppsDialogAndMenu`, `redixweb.PaymentMethodsTest.aPaymentMethodsDeleteIsAskedFirstAndOneAnExpenseUsedIsRefused` |
-| Payment methods are for whoever manages the settings; a finished project changes nothing (AC-04.1); a failing database answers 500 | `web.methodNeeds`, `web.page.may`, `web.site.keepMethod` | - |
+| Payment methods are for whoever manages the settings; a finished project changes nothing (AC-04.1); a failing database answers 500 | `web.methodNeeds`, `web.page.may`, `web.site.keepMethod` | `redixweb.PaymentMethodsTest.aPaymentMethodTheProjectDoesNotHoldAnActionThereIsNoneOfAndNewPaymentMethodWithoutItsPermissionAreRefusedByTheirAddresses` |
 
 ## Left to later use cases
 

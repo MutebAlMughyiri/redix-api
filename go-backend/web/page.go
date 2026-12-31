@@ -105,7 +105,7 @@ func (s site) page(r *http.Request) (page, error) {
 
 // pageIn is page in language, whatever r asks in: the app's pages through Google speak the app's language, not the phone browser's.
 func (s site) pageIn(r *http.Request, language string) (page, error) {
-	found, err := s.words.of(r.Context(), s.Database.Queries(), language)
+	found, err := s.Words.Words(r.Context(), s.Database.Queries(), language)
 	if err != nil {
 		return page{}, err
 	}
