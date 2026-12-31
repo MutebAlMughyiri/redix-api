@@ -1,9 +1,14 @@
 -- Copyright 2026 Tech Details. All rights reserved.
 -- Use of this file is governed by the LICENSE file at the root of this repository.
 
+-- name: SuppliersIn :many
+-- A project's suppliers by name, disabled ones included.
+SELECT * FROM suppliers WHERE project_id = sqlc.arg(project_id) ORDER BY name COLLATE names, id;
+
 -- name: SuppliersOf :many
--- A project's suppliers by name, disabled ones included, each with how many of user_id's entries name it.
-SELECT suppliers.*,
+-- A project's suppliers by name, disabled ones included, each with how many of user_id's entries name it, which only the search orders by: the
+-- list, the project file and a new supplier's answer read SuppliersIn and count nothing (redix-api #232).
+SELECT sqlc.embed(suppliers),
     (SELECT count(*) FROM entry_suppliers JOIN entries ON entries.id = entry_suppliers.entry_id
      WHERE entry_suppliers.supplier_id = suppliers.id AND entries.created_by_user_id = sqlc.arg(user_id)) AS times_used
 FROM suppliers

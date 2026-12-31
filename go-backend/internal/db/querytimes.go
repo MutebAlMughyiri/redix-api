@@ -42,12 +42,14 @@ func (c *counted) ended(began time.Time) {
 	c.nanoseconds.Add(int64(time.Since(began)))
 }
 
-// pool is a pool of at most connections to the database source names, its named queries timed. A source the driver cannot read has failed
-// already in migrate, which opens the same file first.
+// pool is a pool of at most connections to the database source names, its named queries timed, every one of them kept open once opened, so
+// none is opened again with its queries compiled anew and its cache empty (redix-api #232). A source the driver cannot read has failed already
+// in migrate, which opens the same file first.
 func (q *queryTimes) pool(source string, connections int) *sql.DB {
 	connector, _ := sqlite.NewConnector(source)
 	pool := sql.OpenDB(timedConnector{connector, q})
 	pool.SetMaxOpenConns(connections)
+	pool.SetMaxIdleConns(connections)
 	return pool
 }
 

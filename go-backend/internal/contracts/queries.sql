@@ -20,11 +20,12 @@ FROM contract_attachments JOIN attachments ON attachments.id = contract_attachme
 WHERE attachments.project_id = ? ORDER BY attachments.id;
 
 -- name: ContractMoney :many
--- What the ledger holds inside each contract of the project (ContractMoney, BR-04): its approved payments and those waiting, inside the contract,
--- leaving out the entry left_out, the one being changed.
+-- What the ledger holds inside each of the contracts named, a JSON list of ids (ContractMoney, BR-04): its approved payments and those waiting,
+-- inside the contract, leaving out the entry left_out, the one being changed. Each is read from its own entries, not from every entry of the
+-- project (redix-api #232).
 SELECT entry_tables.table_id, entries.status, CAST(SUM(entries.amount) AS INTEGER) AS total
-FROM entries JOIN entry_tables ON entry_tables.entry_id = entries.id
-WHERE entries.project_id = sqlc.arg(project_id) AND entries.kind = sqlc.arg(contractor_payment) AND entries.id <> sqlc.arg(left_out)
+FROM json_each(sqlc.arg(contracts)) AS named JOIN entry_tables ON entry_tables.table_id = named.value JOIN entries ON entries.id = entry_tables.entry_id
+WHERE entries.kind = sqlc.arg(contractor_payment) AND entries.id <> sqlc.arg(left_out)
     AND entry_tables.is_outside_contract = 0 AND entries.status IN (sqlc.arg(pending_approval), sqlc.arg(approved))
 GROUP BY entry_tables.table_id, entries.status;
 

@@ -4,9 +4,7 @@
 package suppliers
 
 import (
-	"errors"
 	"net/http"
-	"slices"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -76,17 +74,13 @@ func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller
 		return
 	}
 	projectID := web.ID(r, "projectId")
-	rows, err := s.database.Queries().SuppliersOf(r.Context(), store.SuppliersOfParams{ProjectID: projectID})
-	at := slices.IndexFunc(rows, func(row store.SuppliersOfRow) bool { return row.ID == supplier.ID })
-	if err == nil && at < 0 {
-		err = errors.New("the supplier just added is not in its project's list")
-	}
+	stored, err := s.database.Queries().SupplierOf(r.Context(), store.SupplierOfParams{ID: supplier.ID, ProjectID: projectID})
 	if err != nil {
 		problem.Unexpected(w, r, err)
 		return
 	}
 	w.Header().Set("Location", "/projects/"+projectID.String()+"/suppliers/"+supplier.ID.String())
-	web.JSON(w, r, http.StatusCreated, viewOf(rows[at], false))
+	web.JSON(w, r, http.StatusCreated, viewOf(stored, 0))
 }
 
 // edit changes a supplier's name, VAT number and mobile: 404 for one the project does not hold, refused as add is, a supplier

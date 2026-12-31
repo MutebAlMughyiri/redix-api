@@ -31,13 +31,15 @@ DELETE FROM account_custodians WHERE account_id = ?;
 SELECT EXISTS (SELECT 1 FROM project_permissions WHERE project_id = sqlc.arg(project_id) AND user_id = sqlc.arg(user_id));
 
 -- name: AccountEntryTotals :many
--- What the approved entries of each account of the project came to, by kind, which ledger.Kind.Signed moves in or out (BR-10). The
--- entries of the tables in unseen, a JSON list, are left out, for someone who does not see them (#106 D6). An entry with no account moves none
--- (redix-api #193 R8). A hidden table's entries are looked up from the tables hidden, so none is looked up when none is (#87).
+-- What the entries of status of each account of the project came to, by kind, which ledger.Kind.Signed moves in or out (BR-10), and by whether
+-- each amount is above nothing, so every entry of a total moves its account the same way: the balances add them all, and what waits to leave
+-- adds those taking money out (accounts.WaitingOut, redix-api #232). The entries of the tables in unseen, a JSON list, are left out, for someone
+-- who does not see them (#106 D6). An entry with no account moves none (redix-api #193 R8). A hidden table's entries are looked up from the
+-- tables hidden, so none is looked up when none is (#87).
 SELECT entry_accounts.account_id, entries.kind, CAST(SUM(entries.amount) AS INTEGER) AS total
-FROM entries JOIN entry_accounts ON entry_accounts.entry_id = entries.id WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(approved)
+FROM entries JOIN entry_accounts ON entry_accounts.entry_id = entries.id WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(status)
     AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(sqlc.arg(unseen)) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
-GROUP BY entry_accounts.account_id, entries.kind;
+GROUP BY entry_accounts.account_id, entries.kind, entries.amount > 0;
 
 -- name: TransferTotals :many
 -- What the project's transfers moved for each account (FR-23): what it received less what it sent.

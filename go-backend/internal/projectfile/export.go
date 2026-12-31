@@ -47,7 +47,7 @@ func exportedOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) (
 	lines, linesErr := structure.ListOf(ctx, read, projectID, "")
 	accountRows, accountsErr := read.AccountsOf(ctx, projectID)
 	methods, methodsErr := paymentmethods.MethodsOf(ctx, read, projectID, false)
-	supplierRows, suppliersErr := read.SuppliersOf(ctx, store.SuppliersOfParams{ProjectID: projectID})
+	supplierRows, suppliersErr := read.SuppliersIn(ctx, projectID)
 	if err := errors.Join(projectErr, columnsErr, linesErr, accountsErr, methodsErr, suppliersErr); err != nil {
 		return file{}, err
 	}

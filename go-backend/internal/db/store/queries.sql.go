@@ -33,12 +33,12 @@ const accountEntryTotals = `-- name: AccountEntryTotals :many
 SELECT entry_accounts.account_id, entries.kind, CAST(SUM(entries.amount) AS INTEGER) AS total
 FROM entries JOIN entry_accounts ON entry_accounts.entry_id = entries.id WHERE entries.project_id = ?1 AND entries.status = ?2
     AND entries.id NOT IN (SELECT entry_tables.entry_id FROM json_each(?3) AS hidden CROSS JOIN entry_tables ON entry_tables.table_id = hidden.value)
-GROUP BY entry_accounts.account_id, entries.kind
+GROUP BY entry_accounts.account_id, entries.kind, entries.amount > 0
 `
 
 type AccountEntryTotalsParams struct {
 	ProjectID uuid.UUID
-	Approved  ledger.Status
+	Status    ledger.Status
 	Unseen    any
 }
 
@@ -48,11 +48,13 @@ type AccountEntryTotalsRow struct {
 	Total     int64
 }
 
-// What the approved entries of each account of the project came to, by kind, which ledger.Kind.Signed moves in or out (BR-10). The
-// entries of the tables in unseen, a JSON list, are left out, for someone who does not see them (#106 D6). An entry with no account moves none
-// (redix-api #193 R8). A hidden table's entries are looked up from the tables hidden, so none is looked up when none is (#87).
+// What the entries of status of each account of the project came to, by kind, which ledger.Kind.Signed moves in or out (BR-10), and by whether
+// each amount is above nothing, so every entry of a total moves its account the same way: the balances add them all, and what waits to leave
+// adds those taking money out (accounts.WaitingOut, redix-api #232). The entries of the tables in unseen, a JSON list, are left out, for someone
+// who does not see them (#106 D6). An entry with no account moves none (redix-api #193 R8). A hidden table's entries are looked up from the
+// tables hidden, so none is looked up when none is (#87).
 func (q *Queries) AccountEntryTotals(ctx context.Context, arg AccountEntryTotalsParams) ([]AccountEntryTotalsRow, error) {
-	rows, err := q.query(ctx, q.accountEntryTotalsStmt, accountEntryTotals, arg.ProjectID, arg.Approved, arg.Unseen)
+	rows, err := q.query(ctx, q.accountEntryTotalsStmt, accountEntryTotals, arg.ProjectID, arg.Status, arg.Unseen)
 	if err != nil {
 		return nil, err
 	}
@@ -917,14 +919,15 @@ func (q *Queries) AllUnits(ctx context.Context) ([]Unit, error) {
 }
 
 const approvedEntriesByTable = `-- name: ApprovedEntriesByTable :many
-SELECT entry_tables.table_id AS table_id, COUNT(*) AS entries FROM entry_tables JOIN entries ON entries.id = entry_tables.entry_id
-WHERE entries.project_id = ?1 AND entries.status = ?2
+SELECT entry_tables.table_id AS table_id, COUNT(*) AS entries
+FROM json_each(?1) AS named JOIN entry_tables ON entry_tables.table_id = named.value JOIN entries ON entries.id = entry_tables.entry_id
+WHERE entries.status = ?2
 GROUP BY entry_tables.table_id
 `
 
 type ApprovedEntriesByTableParams struct {
-	ProjectID uuid.UUID
-	Approved  ledger.Status
+	Tables   any
+	Approved ledger.Status
 }
 
 type ApprovedEntriesByTableRow struct {
@@ -932,9 +935,10 @@ type ApprovedEntriesByTableRow struct {
 	Entries int64
 }
 
-// How many approved entries each table of a project holds (#184), counted in the database rather than by reading every entry (findings row 350).
+// How many approved entries each of the tables named, a JSON list of ids, holds (#184), counted in the database rather than by reading every
+// entry (findings row 350), from each table's own entries rather than every entry of the project (redix-api #232).
 func (q *Queries) ApprovedEntriesByTable(ctx context.Context, arg ApprovedEntriesByTableParams) ([]ApprovedEntriesByTableRow, error) {
-	rows, err := q.query(ctx, q.approvedEntriesByTableStmt, approvedEntriesByTable, arg.ProjectID, arg.Approved)
+	rows, err := q.query(ctx, q.approvedEntriesByTableStmt, approvedEntriesByTable, arg.Tables, arg.Approved)
 	if err != nil {
 		return nil, err
 	}
@@ -1545,14 +1549,14 @@ func (q *Queries) ContractDocuments(ctx context.Context, projectID uuid.UUID) ([
 
 const contractMoney = `-- name: ContractMoney :many
 SELECT entry_tables.table_id, entries.status, CAST(SUM(entries.amount) AS INTEGER) AS total
-FROM entries JOIN entry_tables ON entry_tables.entry_id = entries.id
-WHERE entries.project_id = ?1 AND entries.kind = ?2 AND entries.id <> ?3
+FROM json_each(?1) AS named JOIN entry_tables ON entry_tables.table_id = named.value JOIN entries ON entries.id = entry_tables.entry_id
+WHERE entries.kind = ?2 AND entries.id <> ?3
     AND entry_tables.is_outside_contract = 0 AND entries.status IN (?4, ?5)
 GROUP BY entry_tables.table_id, entries.status
 `
 
 type ContractMoneyParams struct {
-	ProjectID         uuid.UUID
+	Contracts         any
 	ContractorPayment ledger.Kind
 	LeftOut           uuid.UUID
 	PendingApproval   ledger.Status
@@ -1565,11 +1569,12 @@ type ContractMoneyRow struct {
 	Total   int64
 }
 
-// What the ledger holds inside each contract of the project (ContractMoney, BR-04): its approved payments and those waiting, inside the contract,
-// leaving out the entry left_out, the one being changed.
+// What the ledger holds inside each of the contracts named, a JSON list of ids (ContractMoney, BR-04): its approved payments and those waiting,
+// inside the contract, leaving out the entry left_out, the one being changed. Each is read from its own entries, not from every entry of the
+// project (redix-api #232).
 func (q *Queries) ContractMoney(ctx context.Context, arg ContractMoneyParams) ([]ContractMoneyRow, error) {
 	rows, err := q.query(ctx, q.contractMoneyStmt, contractMoney,
-		arg.ProjectID,
+		arg.Contracts,
 		arg.ContractorPayment,
 		arg.LeftOut,
 		arg.PendingApproval,
@@ -5904,8 +5909,49 @@ func (q *Queries) SupplierOf(ctx context.Context, arg SupplierOfParams) (Supplie
 	return i, err
 }
 
-const suppliersOf = `-- name: SuppliersOf :many
+const suppliersIn = `-- name: SuppliersIn :many
 
+SELECT id, project_id, name, normalized_name, vat_number, mobile, status, is_active, is_general_cash, created_by_user_id FROM suppliers WHERE project_id = ?1 ORDER BY name COLLATE names, id
+`
+
+// Copyright 2026 Tech Details. All rights reserved.
+// Use of this file is governed by the LICENSE file at the root of this repository.
+// A project's suppliers by name, disabled ones included.
+func (q *Queries) SuppliersIn(ctx context.Context, projectID uuid.UUID) ([]Supplier, error) {
+	rows, err := q.query(ctx, q.suppliersInStmt, suppliersIn, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Supplier
+	for rows.Next() {
+		var i Supplier
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Name,
+			&i.NormalizedName,
+			&i.VatNumber,
+			&i.Mobile,
+			&i.Status,
+			&i.IsActive,
+			&i.IsGeneralCash,
+			&i.CreatedByUserID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const suppliersOf = `-- name: SuppliersOf :many
 SELECT suppliers.id, suppliers.project_id, suppliers.name, suppliers.normalized_name, suppliers.vat_number, suppliers.mobile, suppliers.status, suppliers.is_active, suppliers.is_general_cash, suppliers.created_by_user_id,
     (SELECT count(*) FROM entry_suppliers JOIN entries ON entries.id = entry_suppliers.entry_id
      WHERE entry_suppliers.supplier_id = suppliers.id AND entries.created_by_user_id = ?1) AS times_used
@@ -5920,22 +5966,12 @@ type SuppliersOfParams struct {
 }
 
 type SuppliersOfRow struct {
-	ID              uuid.UUID
-	ProjectID       uuid.UUID
-	Name            string
-	NormalizedName  string
-	VatNumber       string
-	Mobile          string
-	Status          int64
-	IsActive        bool
-	IsGeneralCash   bool
-	CreatedByUserID uuid.UUID
-	TimesUsed       int64
+	Supplier  Supplier
+	TimesUsed int64
 }
 
-// Copyright 2026 Tech Details. All rights reserved.
-// Use of this file is governed by the LICENSE file at the root of this repository.
-// A project's suppliers by name, disabled ones included, each with how many of user_id's entries name it.
+// A project's suppliers by name, disabled ones included, each with how many of user_id's entries name it, which only the search orders by: the
+// list, the project file and a new supplier's answer read SuppliersIn and count nothing (redix-api #232).
 func (q *Queries) SuppliersOf(ctx context.Context, arg SuppliersOfParams) ([]SuppliersOfRow, error) {
 	rows, err := q.query(ctx, q.suppliersOfStmt, suppliersOf, arg.UserID, arg.ProjectID)
 	if err != nil {
@@ -5946,16 +5982,16 @@ func (q *Queries) SuppliersOf(ctx context.Context, arg SuppliersOfParams) ([]Sup
 	for rows.Next() {
 		var i SuppliersOfRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.ProjectID,
-			&i.Name,
-			&i.NormalizedName,
-			&i.VatNumber,
-			&i.Mobile,
-			&i.Status,
-			&i.IsActive,
-			&i.IsGeneralCash,
-			&i.CreatedByUserID,
+			&i.Supplier.ID,
+			&i.Supplier.ProjectID,
+			&i.Supplier.Name,
+			&i.Supplier.NormalizedName,
+			&i.Supplier.VatNumber,
+			&i.Supplier.Mobile,
+			&i.Supplier.Status,
+			&i.Supplier.IsActive,
+			&i.Supplier.IsGeneralCash,
+			&i.Supplier.CreatedByUserID,
 			&i.TimesUsed,
 		); err != nil {
 			return nil, err

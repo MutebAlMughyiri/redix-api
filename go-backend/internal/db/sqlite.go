@@ -21,8 +21,10 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// pragmas hold on every connection (R12).
-const pragmas = "_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)"
+// pragmas hold on every connection (R12). mmap_size reads the file's pages through the operating system's cache, which every connection
+// shares and no commit empties, instead of copying them into each connection's own 2 MB cache (redix-api #232).
+const pragmas = "_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)" +
+	"&_pragma=mmap_size(268435456)"
 
 // readers is the read pool's size (G3).
 const readers = 4

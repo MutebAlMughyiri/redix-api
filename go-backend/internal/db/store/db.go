@@ -723,6 +723,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.supplierOfStmt, err = db.PrepareContext(ctx, supplierOf); err != nil {
 		return nil, fmt.Errorf("error preparing query SupplierOf: %w", err)
 	}
+	if q.suppliersInStmt, err = db.PrepareContext(ctx, suppliersIn); err != nil {
+		return nil, fmt.Errorf("error preparing query SuppliersIn: %w", err)
+	}
 	if q.suppliersOfStmt, err = db.PrepareContext(ctx, suppliersOf); err != nil {
 		return nil, fmt.Errorf("error preparing query SuppliersOf: %w", err)
 	}
@@ -1998,6 +2001,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing supplierOfStmt: %w", cerr)
 		}
 	}
+	if q.suppliersInStmt != nil {
+		if cerr := q.suppliersInStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing suppliersInStmt: %w", cerr)
+		}
+	}
 	if q.suppliersOfStmt != nil {
 		if cerr := q.suppliersOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing suppliersOfStmt: %w", cerr)
@@ -2445,6 +2453,7 @@ type Queries struct {
 	settleNoticesStmt                   *sql.Stmt
 	spendCodeStmt                       *sql.Stmt
 	supplierOfStmt                      *sql.Stmt
+	suppliersInStmt                     *sql.Stmt
 	suppliersOfStmt                     *sql.Stmt
 	suppliersOfEntryStmt                *sql.Stmt
 	tableColumnsOfStmt                  *sql.Stmt
@@ -2719,6 +2728,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		settleNoticesStmt:                   q.settleNoticesStmt,
 		spendCodeStmt:                       q.spendCodeStmt,
 		supplierOfStmt:                      q.supplierOfStmt,
+		suppliersInStmt:                     q.suppliersInStmt,
 		suppliersOfStmt:                     q.suppliersOfStmt,
 		suppliersOfEntryStmt:                q.suppliersOfEntryStmt,
 		tableColumnsOfStmt:                  q.tableColumnsOfStmt,

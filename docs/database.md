@@ -2,7 +2,7 @@
 
 # Database
 
-Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`: release 1's 74 steps as one baseline, 00074, then 00075 to 00125, the last to change a table being 00124, which dropped the eleven indexes no query read, 31 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
+Every table, column, key and relation of the REDIX database on SQLite, as Go's migrations leave it (`go-backend/internal/db/migrations`: release 1's 74 steps as one baseline, 00074, then 00075 to 00127, the last to change a table being 00127, which indexed each person's unread notices, 31 Dec 2026). It was read from a database migrated from scratch, through SQLite's own catalog. When a migration changes the tables, this page changes in the same commit.
 
 ## What every table shares
 
@@ -1267,7 +1267,7 @@ What each person was told about an entry or a project (UC-036).
 
 Unique: the key only.
 
-Other indexes: `project_id`; `user_id, at`, through which a person's unread notice of a kind is found too. The one on `kind` was dropped, since no query read it but that one, through every notice of the kind (migration 00124).
+Other indexes: `project_id`; `user_id, at`; `user_id` of the unread notices alone (`WHERE is_read = 0`), through which the bell counts a person's unread notices and a person's unread notice of a kind is found, among their unread ones rather than every notice they were told (migration 00127). The one on `kind` was dropped, since no query read it but that one, through every notice of the kind (migration 00124).
 
 ### notification_entries
 

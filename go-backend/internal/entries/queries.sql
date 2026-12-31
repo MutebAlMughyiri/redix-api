@@ -22,9 +22,11 @@ FROM entries JOIN entry_tables ON entry_tables.entry_id = entries.id LEFT JOIN e
 WHERE entries.project_id = sqlc.arg(project_id) AND entries.status <> sqlc.arg(removed);
 
 -- name: ApprovedEntriesByTable :many
--- How many approved entries each table of a project holds (#184), counted in the database rather than by reading every entry (findings row 350).
-SELECT entry_tables.table_id AS table_id, COUNT(*) AS entries FROM entry_tables JOIN entries ON entries.id = entry_tables.entry_id
-WHERE entries.project_id = sqlc.arg(project_id) AND entries.status = sqlc.arg(approved)
+-- How many approved entries each of the tables named, a JSON list of ids, holds (#184), counted in the database rather than by reading every
+-- entry (findings row 350), from each table's own entries rather than every entry of the project (redix-api #232).
+SELECT entry_tables.table_id AS table_id, COUNT(*) AS entries
+FROM json_each(sqlc.arg(tables)) AS named JOIN entry_tables ON entry_tables.table_id = named.value JOIN entries ON entries.id = entry_tables.entry_id
+WHERE entries.status = sqlc.arg(approved)
 GROUP BY entry_tables.table_id;
 
 -- name: ApprovedEntriesOf :many

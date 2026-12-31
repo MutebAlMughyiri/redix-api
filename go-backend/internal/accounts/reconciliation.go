@@ -160,8 +160,13 @@ func Enter(c changes.Change, balances []Actual) error {
 }
 
 // Reconciled is when the project's latest check was made, the zero moment for none yet, and what it differs from the surplus (UC-041, BR-08): what
-// the summary and the periodic report show of it, as LatestOf works it out.
+// the summary and the periodic report show of it, as LatestOf works it out. A check keeps the difference it found when it was saved, so the
+// project's figures are read only while there is none (redix-api #232).
 func Reconciled(ctx context.Context, q *store.Queries, projectID uuid.UUID) (moment.Moment, fixed.Number, error) {
+	check, actual, err := latestActual(ctx, q, projectID)
+	if err != nil || len(actual) > 0 {
+		return check.At, check.Difference, err
+	}
 	view, _, err := latestCheckOf(ctx, q, projectID)
 	return view.At, view.Difference, err
 }

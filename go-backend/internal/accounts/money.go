@@ -21,7 +21,7 @@ import (
 // is not among them, and holds nothing. The entries of the tables in unseen, a JSON list, are left out: what someone narrowed sees (#106 D6);
 // access.Everything leaves nothing out.
 func Balances(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (map[uuid.UUID]fixed.Number, error) {
-	entries, err := q.AccountEntryTotals(ctx, store.AccountEntryTotalsParams{ProjectID: projectID, Approved: ledger.Approved, Unseen: unseen})
+	entries, err := q.AccountEntryTotals(ctx, store.AccountEntryTotalsParams{ProjectID: projectID, Status: ledger.Approved, Unseen: unseen})
 	transfers, transfersErr := q.TransferTotals(ctx, projectID)
 	balances := map[uuid.UUID]fixed.Number{}
 	for _, row := range entries {
@@ -31,6 +31,19 @@ func Balances(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen
 		balances[row.AccountID] += fixed.Number(row.Total)
 	}
 	return balances, errors.Join(err, transfersErr)
+}
+
+// WaitingOut is what waits to leave each account of the project: every entry waiting for approval that ledger.Kind.Signed takes out of it (the
+// owner, 10 Nov 2026), but the entries of the tables in unseen, a JSON list, as Balances leaves them out (#106 D6). The error is the database's.
+func WaitingOut(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (map[uuid.UUID]fixed.Number, error) {
+	entries, err := q.AccountEntryTotals(ctx, store.AccountEntryTotalsParams{ProjectID: projectID, Status: ledger.PendingApproval, Unseen: unseen})
+	waiting := map[uuid.UUID]fixed.Number{}
+	for _, row := range entries {
+		if moved := row.Kind.Signed(fixed.Number(row.Total)); moved < 0 {
+			waiting[row.AccountID] -= moved
+		}
+	}
+	return waiting, err
 }
 
 // Figures is a project's money as the BRS reckons it, only ever from what is approved (BR-10): the one owner of revenue, sales, expenses and the

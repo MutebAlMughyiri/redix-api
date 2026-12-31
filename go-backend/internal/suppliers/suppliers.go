@@ -70,12 +70,10 @@ type status int64
 // MarshalJSON writes the status by its name.
 func (s status) MarshalJSON() ([]byte, error) { return statuses.Write(int64(s)) }
 
-func viewOf(row store.SuppliersOfRow, counted bool) View {
-	view := View{ID: row.ID, Name: row.Name, VatNumber: row.VatNumber, Mobile: row.Mobile, Status: status(row.Status), IsActive: row.IsActive}
-	if counted {
-		view.TimesUsed = row.TimesUsed
-	}
-	return view
+// viewOf is supplier as the app reads it, named in timesUsed of the caller's entries: the search's count, 0 wherever nothing is counted.
+func viewOf(supplier store.Supplier, timesUsed int64) View {
+	return View{ID: supplier.ID, Name: supplier.Name, VatNumber: supplier.VatNumber, Mobile: supplier.Mobile, Status: status(supplier.Status),
+		IsActive: supplier.IsActive, TimesUsed: timesUsed}
 }
 
 // Searched is what Suppliers' search keeps of views, in their order: those whose name, VAT number or mobile holds text as spelling reads it
@@ -87,13 +85,13 @@ func Searched(views []View, text string) []View {
 // ListOf is every supplier of projectID, disabled ones included, by name, as list answers them: the rule both doors call, the app's route and
 // the web's Suppliers (redix-api #170). The error is the database's.
 func ListOf(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]View, error) {
-	rows, err := read.SuppliersOf(ctx, store.SuppliersOfParams{ProjectID: projectID})
+	rows, err := read.SuppliersIn(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
 	var views []View
 	for _, row := range rows {
-		views = append(views, viewOf(row, false))
+		views = append(views, viewOf(row, 0))
 	}
 	return views, nil
 }
@@ -142,19 +140,20 @@ func Search(ctx context.Context, read *store.Queries, projectID uuid.UUID, calle
 	var found []store.SuppliersOfRow
 	var views []View
 	for _, row := range rows {
-		mayName := offered(row.IsActive, row.Status, row.CreatedByUserID, caller.UserID, approves)
-		if row.ID == chosen && (mayName || keepsChosen) {
-			views = append(views, viewOf(row, true))
+		supplier := row.Supplier
+		mayName := offered(supplier.IsActive, supplier.Status, supplier.CreatedByUserID, caller.UserID, approves)
+		if supplier.ID == chosen && (mayName || keepsChosen) {
+			views = append(views, viewOf(supplier, row.TimesUsed))
 			continue
 		}
-		holds := narrowsNothing || strings.Contains(strings.ToLower(row.NormalizedName), normalized) || strings.Contains(row.VatNumber, typed)
+		holds := narrowsNothing || strings.Contains(strings.ToLower(supplier.NormalizedName), normalized) || strings.Contains(supplier.VatNumber, typed)
 		if mayName && holds {
 			found = append(found, row)
 		}
 	}
 	slices.SortStableFunc(found, func(a, b store.SuppliersOfRow) int { return int(b.TimesUsed - a.TimesUsed) })
 	for _, row := range found[:min(len(found), searchLimit)] {
-		views = append(views, viewOf(row, true))
+		views = append(views, viewOf(row.Supplier, row.TimesUsed))
 	}
 	return views, nil
 }

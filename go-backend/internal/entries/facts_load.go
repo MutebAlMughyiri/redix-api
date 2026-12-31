@@ -10,8 +10,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
 )
@@ -27,29 +25,18 @@ func factsOf(c changes.Change, entries []store.Entry) (facts, error) {
 }
 
 // sharedFactsOf reads what the lists and the pending show beside each entry's own facts: the project's names, its accounts' balances, and the
-// money waiting to leave each account, whose entries' own facts it reads too. A list reads it once, then each batch's own (#87); the pending list needs no more.
+// money waiting to leave each account, each a sum the database makes (redix-api #232). A list reads it once, then each batch's own (#87).
 func sharedFactsOf(c changes.Change) (facts, error) {
 	f, err := namesOf(c)
 	if err != nil {
 		return f, err
 	}
-	waiting, err := c.Q.PendingEntriesOf(c.Ctx, store.PendingEntriesOfParams{ProjectID: c.ProjectID, PendingApproval: ledger.PendingApproval})
-	if err != nil {
+	unseen := c.Access.Unseen(c.ProjectID)
+	if f.balances, err = accounts.Balances(c.Ctx, c.Q, c.ProjectID, unseen); err != nil {
 		return f, err
 	}
-	if err := f.readEntries(c, waiting); err != nil {
-		return f, err
-	}
-	if f.balances, err = accounts.Balances(c.Ctx, c.Q, c.ProjectID, c.Access.Unseen(c.ProjectID)); err != nil {
-		return f, err
-	}
-	for _, entry := range waiting {
-		account, moves := f.accountOf[entry.ID]
-		if moved := entry.Kind.Signed(entry.Amount); moves && moved < 0 && f.tableSeen(c.Access, c.ProjectID, entry.ID) {
-			f.waitingOut[account] = f.waitingOut[account] - moved
-		}
-	}
-	return f, nil
+	f.waitingOut, err = accounts.WaitingOut(c.Ctx, c.Q, c.ProjectID, unseen)
+	return f, err
 }
 
 // namesOf reads the names an entry's facts give - the project's items and tables, accounts, payment methods and suppliers,
@@ -60,7 +47,6 @@ func namesOf(c changes.Change) (facts, error) {
 	f.places, f.files = map[uuid.UUID]store.EntryTable{}, map[uuid.UUID][]store.EntryFilesOfRow{}
 	f.tables, f.items = map[uuid.UUID]structure.Table{}, map[uuid.UUID]structure.Item{}
 	f.accounts, f.paymentMethods, f.suppliers = map[uuid.UUID]string{}, map[uuid.UUID]string{}, map[uuid.UUID]store.Supplier{}
-	f.waitingOut = map[uuid.UUID]fixed.Number{}
 	items, err := structure.ItemsOf(ctx, q, projectID, c.Language)
 	if err != nil {
 		return f, err

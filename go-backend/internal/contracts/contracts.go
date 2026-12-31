@@ -70,8 +70,11 @@ func (v View) Key() string { return v.ID.String() }
 func List(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]View, error) {
 	rows, err := q.ContractsOf(ctx, projectID)
 	documents, documentsErr := q.ContractDocuments(ctx, projectID)
-	money, moneyErr := MoneyOf(ctx, q, projectID, uuid.Nil)
-	if err := errors.Join(err, documentsErr, moneyErr); err != nil {
+	if err := errors.Join(err, documentsErr); err != nil {
+		return nil, err
+	}
+	money, err := MoneyOf(ctx, q, IDsOf(rows), uuid.Nil)
+	if err != nil {
 		return nil, err
 	}
 	var views []View
@@ -90,6 +93,15 @@ func List(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]View, e
 		views = append(views, view)
 	}
 	return views, nil
+}
+
+// IDsOf is the id of each contract of rows, which MoneyOf reads the money of.
+func IDsOf(rows []store.ContractsOfRow) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.Contract.ID)
+	}
+	return ids
 }
 
 // Seen is the contracts of projectID that sight sees, in List's order: a contract in a table its reader was unticked from is not listed, its

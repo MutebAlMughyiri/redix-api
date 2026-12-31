@@ -277,6 +277,9 @@ func PendingOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, ca
 	if err != nil {
 		return nil, err
 	}
+	if err := known.readEntries(c, waiting); err != nil {
+		return nil, err
+	}
 	var views []Pending
 	for _, entry := range known.pendingSeen(caller.Access, c.ProjectID, waiting) {
 		views = append(views, known.pending(entry))

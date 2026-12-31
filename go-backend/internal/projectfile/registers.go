@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
@@ -103,7 +102,7 @@ func (i *importing) addMethods() error {
 //apidoc:gathers
 func (i *importing) addSuppliers() error {
 	i.suppliers = map[string]uuid.UUID{}
-	rows, err := i.c.Q.SuppliersOf(i.c.Ctx, store.SuppliersOfParams{ProjectID: i.c.ProjectID})
+	rows, err := i.c.Q.SuppliersIn(i.c.Ctx, i.c.ProjectID)
 	if err != nil {
 		return err
 	}

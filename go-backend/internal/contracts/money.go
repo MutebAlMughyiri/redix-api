@@ -6,6 +6,7 @@ package contracts
 import (
 	"context"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
@@ -21,10 +22,10 @@ type Money struct {
 	Paid, Pending fixed.Number
 }
 
-// MoneyOf is what the ledger holds inside each contract of the project, leaving out the entry leftOut, the one being changed; a contract with
-// nothing is not among them, and holds nothing.
-func MoneyOf(ctx context.Context, q *store.Queries, projectID, leftOut uuid.UUID) (map[uuid.UUID]Money, error) {
-	rows, err := q.ContractMoney(ctx, store.ContractMoneyParams{ProjectID: projectID, ContractorPayment: ledger.ContractorPayment, LeftOut: leftOut,
+// MoneyOf is what the ledger holds inside each of contracts, leaving out the entry leftOut, the one being changed; a contract with nothing is
+// not among them, and holds nothing.
+func MoneyOf(ctx context.Context, q *store.Queries, contracts []uuid.UUID, leftOut uuid.UUID) (map[uuid.UUID]Money, error) {
+	rows, err := q.ContractMoney(ctx, store.ContractMoneyParams{Contracts: db.IDList(contracts), ContractorPayment: ledger.ContractorPayment, LeftOut: leftOut,
 		PendingApproval: ledger.PendingApproval, Approved: ledger.Approved})
 	money := map[uuid.UUID]Money{}
 	for _, row := range rows {
@@ -94,7 +95,7 @@ func StandingIn(ctx context.Context, q *store.Queries, projectID, contractID, le
 	if err != nil {
 		return store.Contract{}, Standing{}, err
 	}
-	money, err := MoneyOf(ctx, q, projectID, leftOut)
+	money, err := MoneyOf(ctx, q, []uuid.UUID{contractID}, leftOut)
 	if err != nil {
 		return store.Contract{}, Standing{}, err
 	}

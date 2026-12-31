@@ -273,8 +273,11 @@ func ItemReportsOf(c changes.Change, words translations.Book) (ItemReports, erro
 	names, namesErr := q.RegisterNames(ctx, store.RegisterNamesParams{Supplier: int64(structure.Supplier), ProjectID: projectID, Account: int64(structure.Account),
 		PaymentMethod: int64(structure.PaymentMethod)})
 	says := words.In("ar")
-	money, moneyErr := contracts.MoneyOf(ctx, q, projectID, uuid.Nil)
-	if err := errors.Join(err, columnsErr, namesErr, moneyErr); err != nil {
+	if err := errors.Join(err, columnsErr, namesErr); err != nil {
+		return ItemReports{}, err
+	}
+	money, err := contracts.MoneyOf(ctx, q, contracts.IDsOf(contractRows), uuid.Nil)
+	if err != nil {
 		return ItemReports{}, err
 	}
 	plus, minus := says[structure.Plus.Word()], says[structure.Minus.Word()]

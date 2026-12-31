@@ -10,6 +10,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
@@ -124,9 +125,16 @@ type ItemTableView struct {
 // does not hold; any other error is the database's.
 func ItemTablesOf(c changes.Change, itemID uuid.UUID) ([]ItemTableView, error) {
 	item, err := structure.ItemIn(c, itemID)
-	counted, countedErr := c.Q.ApprovedEntriesByTable(c.Ctx, store.ApprovedEntriesByTableParams{ProjectID: c.ProjectID, Approved: ledger.Approved})
+	if err != nil {
+		return nil, err
+	}
+	tables := make([]uuid.UUID, 0, len(item.Tables))
+	for _, table := range item.Tables {
+		tables = append(tables, table.ID)
+	}
+	counted, err := c.Q.ApprovedEntriesByTable(c.Ctx, store.ApprovedEntriesByTableParams{Tables: db.IDList(tables), Approved: ledger.Approved})
 	agreed, agreedErr := contracts.List(c.Ctx, c.Q, c.ProjectID)
-	if err := errors.Join(err, countedErr, agreedErr); err != nil {
+	if err := errors.Join(err, agreedErr); err != nil {
 		return nil, err
 	}
 	counts := map[uuid.UUID]int64{}
