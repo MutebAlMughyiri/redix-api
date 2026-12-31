@@ -66,10 +66,10 @@ The web's More info is the app's screen in the shell, its item in the side menu 
 
 | Rule | Enforced by | Proved by |
 | --- | --- | --- |
-| More info shows the project as the app's screen, each change gray without its permission | `web.projectInfoNeeds` | `redixweb.MoreInfoTest.moreInfosRenameAddUnitAndTheDescriptionAreKeptAsTheAppsDialogs` |
+| More info shows the project as the app's screen, each change gray without its permission | `web.infoAskings` | `redixweb.MoreInfoTest.moreInfosRenameAddUnitAndTheDescriptionAreKeptAsTheAppsDialogs` |
 | Rename, the time zone, the location, Add unit, a unit's Rename and Delete, the description and Close as the app's dialogs: a name of 1 to 100 letters, a time zone REDIX offers, a location an https link the field holds the browser to, no two units of one name, at most 2,000 letters of description, no close while an entry waits (AC-04.1) | `projects.RenameProject`, `SetTimeZone`, `AddUnit`, `RenameUnit`, `DeleteUnit`, `DescribeProject`, `CloseProject` | `redixweb.MoreInfoTest.moreInfosRenameAddUnitAndTheDescriptionAreKeptAsTheAppsDialogs`, `redixweb.MoreInfoTest.aProjectsTimeZoneIsChosenAmongTheApisOwn` |
 | A closed project reads only, and More info offers no change, its location's Change gray (AC-04.1, redix-api #194 R6) | `projects.changeProject` | `redixweb.MoreInfoTest.closeTheProjectAskedFirstLeavesItReadOnly` |
-| Each of More info's changes asks its own permission; a failing database answers 500 | `web.site.keepProjectInfo`, `web.projectInfoNeeds` | `redixweb.MoreInfoTest.moreInfosFormsRefuseAFormOrAUnitThereIsNoneOfAndAChangeWithoutItsPermissionAndANameTooLongKeepsWhatWasTypedSayingWhy` |
+| Each of More info's changes asks its own permission; a failing database answers 500 | `web.site.keepProjectInfo`, `web.infoAskings` | `redixweb.MoreInfoTest.moreInfosFormsRefuseAFormOrAUnitThereIsNoneOfAndAChangeWithoutItsPermissionAndANameTooLongKeepsWhatWasTypedSayingWhy` |
 
 ## On the web: Registered projects (redix-api #175)
 

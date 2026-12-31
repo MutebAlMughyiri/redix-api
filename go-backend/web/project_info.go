@@ -18,13 +18,54 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 )
 
-// projectInfoNeeds is the permission each of More info's forms asks (redix-api #208 R3); a unit named by its id is renamed, not added.
-func projectInfoNeeds(asking string, renamesUnit bool) access.Permission {
-	if asking == "unit" && renamesUnit {
-		return access.EditUnits
+// infoAsking is one of More info's forms, as the app's dialogs ask it: the permission it asks (redix-api #208 R3), its title, its field's label and
+// its button, whether it is kept from More info itself rather than from the details panel, and what it keeps.
+type infoAsking struct {
+	needs              access.Permission
+	title, label, save string
+	inPlace            bool
+	keep               func(c changes.Change, typed string, unit projects.Unit) error
+}
+
+// infoAskings are More info's forms by what they ask (UC-006): the name, the time zone, the location, a unit added, a unit deleted, the
+// description and «تفعيل البيع» (redix-api #229 D4), both kept in place, and the project closed.
+var infoAskings = map[string]infoAsking{
+	"rename": {needs: access.EditProject, title: "projects.rename", label: "projects.name", save: "projects.save",
+		keep: func(c changes.Change, typed string, _ projects.Unit) error { return projects.RenameProject(c, typed) }},
+	"timeZone": {needs: access.EditProject, title: "projects.timeZone", label: "projects.name", save: "projects.save",
+		keep: func(c changes.Change, typed string, _ projects.Unit) error { return projects.SetTimeZone(c, typed) }},
+	"location": {needs: access.EditProject, title: "projectInfo.location", label: "projects.name", save: "projects.save",
+		keep: func(c changes.Change, typed string, _ projects.Unit) error { return projects.LocateProject(c, typed) }},
+	"unit": {needs: access.AddUnits, title: "projects.addUnit", label: "projects.unitName", save: "projects.addUnit",
+		keep: func(c changes.Change, typed string, _ projects.Unit) error { return projects.AddUnit(c, typed) }},
+	"deleteUnit": {needs: access.DeleteUnits, title: "swipe.remove", label: "projects.name", save: "swipe.remove",
+		keep: func(c changes.Change, _ string, unit projects.Unit) error { return projects.DeleteUnit(c, unit.ID) }},
+	"describe": {needs: access.EditProject, inPlace: true,
+		keep: func(c changes.Change, typed string, _ projects.Unit) error { return projects.DescribeProject(c, typed) }},
+	"sells": {needs: access.EditProject, inPlace: true,
+		keep: func(c changes.Change, typed string, _ projects.Unit) error {
+			return projects.SellProject(c, typed == structure.On)
+		}},
+	"close": {needs: access.CloseProject, title: "projects.close", label: "projects.name", save: "projects.close",
+		keep: func(c changes.Change, _ string, _ projects.Unit) error { return projects.CloseProject(c) }},
+}
+
+// renamingUnit is Add unit's form asked of a unit the project holds: that unit's Rename.
+var renamingUnit = infoAsking{needs: access.EditUnits, title: "projects.renameUnit", label: "projects.unitName", save: "projects.save",
+	keep: func(c changes.Change, typed string, unit projects.Unit) error {
+		return projects.RenameUnit(c, unit.ID, typed)
+	}}
+
+// infoAskingOf is the form asking names, a unit's Rename when unitFound, and whether there is one: none of a unit's Delete without its unit.
+func infoAskingOf(asking string, unitFound bool) (infoAsking, bool) {
+	asked, known := infoAskings[asking]
+	switch {
+	case asking == "unit" && unitFound:
+		return renamingUnit, true
+	case asking == "deleteUnit":
+		return asked, unitFound
 	}
-	return map[string]access.Permission{"rename": access.EditProject, "timeZone": access.EditProject, "location": access.EditProject,
-		"describe": access.EditProject, "sells": access.EditProject, "unit": access.AddUnits, "deleteUnit": access.DeleteUnits, "close": access.CloseProject}[asking]
+	return asked, known
 }
 
 // utcOffset is a time zone's distance from UTC as the app's utcOffsetText writes it: UTC+3, UTC−3:30.
@@ -64,75 +105,53 @@ func (s site) projectInfoTab(_ *http.Request, p page) (templ.Component, error) {
 // projectInfoDetails is one of More info's forms in the details panel, as the app's dialogs ask them: Rename (rename), the time zones
 // (timeZone), the location (location), Add unit (unit), a unit's Rename (unit and its id) and Delete asked first (deleteUnit), and Close the
 // project asked first (close).
-// 404 without the form's own permission (projectInfoNeeds), or for a form or a unit there is none of.
+// 404 without the form's own permission (infoAsking.needs), for a form kept in place, or for a form or a unit there is none of.
 func (s site) projectInfoDetails(w http.ResponseWriter, r *http.Request, p page) {
 	asking := r.PathValue("asking")
 	unitID, _ := uuid.Parse(r.URL.Query().Get("unit"))
 	unit, unitFound := unitOf(p.project, unitID)
-	known := slices.Contains([]string{"rename", "timeZone", "location", "unit", "close"}, asking) || (asking == "deleteUnit" && unitFound)
-	if !p.inProject() || !known || (r.URL.Query().Get("unit") != "" && !unitFound) || p.refusal(projectInfoNeeds(asking, unitFound)) != "" {
+	asked, known := infoAskingOf(asking, unitFound)
+	if !p.inProject() || !known || asked.inPlace || (r.URL.Query().Get("unit") != "" && !unitFound) || p.refusal(asked.needs) != "" {
 		http.NotFound(w, r)
 		return
 	}
-	draw(w, r, http.StatusOK, projectInfoForm(p, asking, unit, "", "", s.Clock.Now()))
+	draw(w, r, http.StatusOK, projectInfoForm(p, asking, asked, unit, "", "", s.Clock.Now()))
 }
 
 // keepProjectInfo keeps what one of More info's forms asks, through the rule the app's route runs: the name (rename), the time zone (timeZone),
 // the location (location), a unit added (unit), renamed (unit with its id) or deleted (deleteUnit), the description (describe), «تفعيل البيع» (sells,
 // redix-api #229 D4), or the project closed (close). Kept, the details panel closes and More info is drawn again beside it with the project's name
 // wherever the shell shows it; the description and «تفعيل البيع», kept from More info itself, answer it in place saying it was saved, as the app does, or why not. 403 without the form's own permission
-// (projectInfoNeeds); 404 for a form or
-// a unit there is none of.
+// (infoAsking.needs); 404 for a form or a unit there is none of.
 func (s site) keepProjectInfo(w http.ResponseWriter, r *http.Request, p page) {
 	asking := r.PathValue("asking")
 	unitID, _ := uuid.Parse(r.PostFormValue("unit"))
 	unit, unitFound := unitOf(p.project, unitID)
-	known := slices.Contains([]string{"rename", "timeZone", "location", "unit", "describe", "sells", "close"}, asking) || (asking == "deleteUnit" && unitFound)
+	asked, known := infoAskingOf(asking, unitFound)
 	if !p.inProject() || r.ParseForm() != nil || !known || (r.PostFormValue("unit") != "" && !unitFound) {
 		http.NotFound(w, r)
 		return
 	}
-	if !p.may(projectInfoNeeds(asking, unitFound)) {
-		s.forbidden(w, r, p, projectInfoNeeds(asking, unitFound))
+	if !p.may(asked.needs) {
+		s.forbidden(w, r, p, asked.needs)
 		return
 	}
 	typed := r.PostFormValue("value")
-	err := s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error {
-		switch {
-		case asking == "rename":
-			return projects.RenameProject(c, typed)
-		case asking == "timeZone":
-			return projects.SetTimeZone(c, typed)
-		case asking == "location":
-			return projects.LocateProject(c, typed)
-		case asking == "unit" && unitFound:
-			return projects.RenameUnit(c, unit.ID, typed)
-		case asking == "unit":
-			return projects.AddUnit(c, typed)
-		case asking == "deleteUnit":
-			return projects.DeleteUnit(c, unit.ID)
-		case asking == "describe":
-			return projects.DescribeProject(c, typed)
-		case asking == "sells":
-			return projects.SellProject(c, typed == structure.On)
-		}
-		return projects.CloseProject(c)
-	})
+	err := s.writer().Run(r.Context(), p.project.ID, p.caller, func(c changes.Change) error { return asked.keep(c, typed, unit) })
 	refusal, err := refusalOf("projects", err)
 	if err != nil {
 		failed(w, r, err)
 		return
 	}
-	inPlace := asking == "describe" || asking == "sells"
-	if refusal != "" && !inPlace {
-		draw(w, r, http.StatusOK, projectInfoForm(p, asking, unit, typed, refusal, s.Clock.Now()))
+	if refusal != "" && !asked.inPlace {
+		draw(w, r, http.StatusOK, projectInfoForm(p, asking, asked, unit, typed, refusal, s.Clock.Now()))
 		return
 	}
 	if p, err = s.open(r, p, p.caller); err != nil {
 		failed(w, r, err)
 		return
 	}
-	if inPlace {
+	if asked.inPlace {
 		saying := said{refusal: refusal}
 		if refusal == "" {
 			saying.notice = "projectInfo.saved"
@@ -150,44 +169,6 @@ func startLine(p page) string {
 		readOnly = p.words.Of("projects.readOnly")
 	}
 	return parts(p.words.Of("projects.startDate")+" "+dateText(p.project.StartDate.Time), readOnly)
-}
-
-// projectInfoTitle, projectInfoLabel and projectInfoSave are the words of More info's forms, as the app's dialogs say them.
-func projectInfoTitle(asking string, unit projects.Unit) string {
-	switch {
-	case asking == "unit" && unit.Name != "":
-		return "projects.renameUnit"
-	case asking == "unit":
-		return "projects.addUnit"
-	case asking == "timeZone":
-		return "projects.timeZone"
-	case asking == "location":
-		return "projectInfo.location"
-	case asking == "deleteUnit":
-		return "swipe.remove"
-	case asking == "close":
-		return "projects.close"
-	}
-	return "projects.rename"
-}
-
-func projectInfoLabel(asking string) string {
-	if asking == "unit" {
-		return "projects.unitName"
-	}
-	return "projects.name"
-}
-
-func projectInfoSave(asking string, unit projects.Unit) string {
-	switch {
-	case asking == "unit" && unit.Name == "":
-		return "projects.addUnit"
-	case asking == "deleteUnit":
-		return "swipe.remove"
-	case asking == "close":
-		return "projects.close"
-	}
-	return "projects.save"
 }
 
 // typedOr is what a field of More info's forms holds: what was typed, else the name it renames or the location it changes.
