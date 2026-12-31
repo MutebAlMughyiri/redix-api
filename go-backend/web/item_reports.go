@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
@@ -199,15 +200,19 @@ func lastDate(rows []entries.ReportRow) string {
 	return dateText(slices.MaxFunc(rows, func(a, b entries.ReportRow) int { return a.Date.Compare(b.Date.Time) }).Date.Time)
 }
 
-// reportValue is a row's value in column, the at-th of its table, an amount column's written as money and a number column's with two decimals
-// (the owner, 28 Dec 2026), as the app's report writes them. A row holds a value for each column its table prints (entries.ItemReports.tableOf).
+// reportValue is a row's value in column, the at-th of its table, an amount column's written as money, a number column's with two decimals
+// (the owner, 28 Dec 2026) and a date column's as the web writes a day, as the app's report writes them (ColumnHolds.shown). A row holds a value
+// for each column its table prints (entries.ItemReports.tableOf).
 func reportValue(row entries.ReportRow, at int, column entries.ReportColumn) string {
 	number, err := fixed.Parse(row.Values[at])
+	day, dayErr := time.Parse(time.DateOnly, row.Values[at])
 	switch {
 	case err == nil && column.Holds == structure.Money:
 		return statement.Money(number)
 	case err == nil && column.Holds == structure.Number:
 		return number.Grouped()
+	case dayErr == nil && column.Holds == structure.Date:
+		return dateText(day)
 	}
 	return row.Values[at]
 }
