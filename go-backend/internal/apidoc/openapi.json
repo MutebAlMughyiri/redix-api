@@ -12416,7 +12416,7 @@
     },
     "/projects/{projectId}/reports/contracts/{contractId}": {
       "get": {
-        "description": "Reads one contract's report: its item's report holding that contract's table alone.\n\nAccess: needs the SeeContractReports permission.",
+        "description": "Reads one contract's report: its item's report holding that contract's table alone, its total that table's own.\n\nAccess: needs the SeeContractReports permission.",
         "parameters": [
           {
             "in": "path",
@@ -12469,7 +12469,7 @@
             "description": "Problem details, with the failure's code and trace id (redix-api #150)."
           }
         },
-        "summary": "Reads one contract's report: its item's report holding that contract's table alone.",
+        "summary": "Reads one contract's report: its item's report holding that contract's table alone, its total that table's own.",
         "tags": [
           "entries"
         ]

@@ -51,7 +51,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", project+"/entries/{entryId:guid}/invoice", gate.Changes(access.AttachInvoices, s.attach))
 	// Reads an item's report: its tables and their entries, as the item's sheet prints them.
 	router.Handle("GET", project+"/reports/items/{itemId:guid}", gate.Needs(access.SeeItemReports, s.itemReportRoute))
-	// Reads one contract's report: its item's report holding that contract's table alone.
+	// Reads one contract's report: its item's report holding that contract's table alone, its total that table's own.
 	router.Handle("GET", project+"/reports/contracts/{contractId:guid}", gate.Needs(access.SeeContractReports, s.contractReportRoute))
 	// Reads a page of the project's account history: accounts changed, transfers, entries approved, and checks. account keeps one
 	// account's lines, by one person's, text those holding it, and before, the last line's id, reads the next page.
