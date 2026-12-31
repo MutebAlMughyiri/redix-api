@@ -13,6 +13,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
@@ -36,7 +37,7 @@ func requestOf(row store.History) string {
 // wrote holds what the requests wrote beyond rows.
 func shown(rows []store.History, wrote requests) []store.History {
 	for _, row := range rows {
-		wrote.note(requestOf(row), row.TableName, row.Action == "Create")
+		wrote.note(requestOf(row), row.TableName, history.Action(row.Action) == history.Create)
 	}
 	var kept []store.History
 	for _, row := range rows {
@@ -67,7 +68,7 @@ const added = " added"
 // isMoved says whether row changed the place of its record and nothing else.
 func isMoved(row store.History) bool {
 	changed := valuesIn(row.After)
-	return row.Action == "Update" && len(changed) == 1 && changed["SortOrder"] != nil
+	return history.Action(row.Action) == history.Update && len(changed) == 1 && changed["SortOrder"] != nil
 }
 
 // ProjectLine is a line of «سجل المشروع», as the app's and the web's project history say it (UC-069, redix-api #172).
@@ -131,14 +132,14 @@ func ProjectHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.U
 // a change says the name it had, the items a moved record went from and to, and a project's location is a kind of its own (findings row 523).
 func projectLineOf(row store.History, own values, records knowledge, decisions []store.EntryDecision) ProjectLine {
 	kind := things[row.TableName]
-	action := actionOf[row.Action]
-	if said, saidSo := kind.saidAs[row.Action]; saidSo {
+	action := actionOf[history.Action(row.Action)]
+	if said, saidSo := kind.saidAs[history.Action(row.Action)]; saidSo {
 		action = said
 	}
 	var said described
 	kind.describe(&said, own, records)
 	thing := kind.name
-	if row.Action == "Update" {
+	if history.Action(row.Action) == history.Update {
 		before, after := valuesIn(row.Before), valuesIn(row.After)
 		if _, located := after["Location"]; located && row.TableName == "Projects" {
 			thing = "projectLocation"
@@ -148,10 +149,10 @@ func projectLineOf(row store.History, own values, records knowledge, decisions [
 			said.from, said.to = records.itemNameOf(movedFrom), records.itemNameOf(after.id("ItemId"))
 		}
 	}
-	if row.Action == "Reject" {
+	if history.Action(row.Action) == history.Reject {
 		said.about = reasonOf(decisions, row.RecordID, row.At)
 	}
-	if row.Action == "Retrieve" {
+	if history.Action(row.Action) == history.Retrieve {
 		said.about = valuesIn(row.After).text("ArchivedAt")
 	}
 	return ProjectLine{ID: row.ID, At: row.At, By: records.people[row.UserID], Area: one(areas, kind.area), Action: one(actions, action),
@@ -224,7 +225,7 @@ func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, qu
 		return nil, err
 	}
 	keep := func(row store.History) bool {
-		kind, known := loginKindOf[row.Action]
+		kind, known := loginKindOf[history.Action(row.Action)]
 		return known && (areaErr != nil || kind.area == areas[area])
 	}
 	// One login's lines are few, so they are read whole and handed to the pager as one batch.
@@ -232,10 +233,10 @@ func MyHistoryOf(ctx context.Context, q *store.Queries, caller access.Caller, qu
 		return slices.DeleteFunc(slices.Clone(rows), func(row store.History) bool { return row.ID >= before }), nil
 	}
 	return page(caller.Paging.Size, query, mine, each(keep, func(row store.History) LoginLine {
-		kind, gave := loginKindOf[row.Action], valuesIn(row.After)
+		kind, gave := loginKindOf[history.Action(row.Action)], valuesIn(row.After)
 		var about []string
 		for _, field := range []string{"DisplayName", "Mobile", "Email"} {
-			if text := gave.text(field); text != "" && row.Action == "Update" {
+			if text := gave.text(field); text != "" && history.Action(row.Action) == history.Update {
 				about = append(about, text)
 			}
 		}

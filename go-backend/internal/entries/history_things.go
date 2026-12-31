@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
@@ -31,10 +32,10 @@ var loginKinds = web.Enum{"signIn", "fingerprint", "google", "signOut", "biometr
 func one(enum web.Enum, name string) named { return named{int64(slices.Index(enum, name)), enum} }
 
 // actionOf is what a line of action says was done; a Create is said as its thing says it (an entry's is a draft, a report's is issued).
-var actionOf = map[string]string{"Create": "created", "Update": "changed", "Delete": "deleted", "Disable": "disabled", "Enable": "enabled",
-	"Submit": "sent", "Approve": "approved", "Reject": "rejected", "Restore": "restored", "RegisterProject": "registered",
-	"ApproveProject": "approved", "RejectProject": "rejected", "CloseProject": "closed", "Attach": "attached", "Give": "given",
-	"Take": "taken", "Archive": "archived", "Retrieve": "retrieved"}
+var actionOf = map[history.Action]string{history.Create: "created", history.Update: "changed", history.Delete: "deleted", history.Disable: "disabled", history.Enable: "enabled",
+	history.Submit: "sent", history.Approve: "approved", history.Reject: "rejected", history.Restore: "restored", history.RegisterProject: "registered",
+	history.ApproveProject: "approved", history.RejectProject: "rejected", history.CloseProject: "closed", history.Attach: "attached", history.Give: "given",
+	history.Take: "taken", history.Archive: "archived", history.Retrieve: "retrieved"}
 
 // thing is what a History table's record is in the project history: what a line calls it and the kind it is filtered under; the tables whose
 // line stands for its line when the same request wrote one (R2); what its actions are said as where actionOf does not say them so; who may
@@ -43,7 +44,7 @@ type thing struct {
 	name     string
 	area     string
 	owners   []string
-	saidAs   map[string]string
+	saidAs   map[history.Action]string
 	seen     func(sight, values) bool
 	describe func(*described, values, knowledge)
 }
@@ -53,7 +54,7 @@ var always = []string{""}
 
 // things lists every History table a project's lines are of; a table missing here shows nothing.
 var things = map[string]thing{
-	"Entries":             {name: "entry", area: "entries", saidAs: map[string]string{"Create": "drafted"}, seen: sight.entry, describe: entry},
+	"Entries":             {name: "entry", area: "entries", saidAs: map[history.Action]string{history.Create: "drafted"}, seen: sight.entry, describe: entry},
 	"EntryTables":         {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
 	"EntryAccounts":       {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
 	"EntryPaymentMethods": {name: "entry", area: "entries", owners: []string{"Entries"}, seen: sight.entry, describe: entryOfPart},
@@ -78,15 +79,15 @@ var things = map[string]thing{
 	"Units":            {name: "unit", area: "project", seen: sight.everyone, describe: nameIn("Name")},
 	"ProjectTimeZones": {name: "timeZone", area: "project", seen: sight.everyone, describe: nameIn("TimeZone")},
 	"Documents":        {name: "document", area: "project", seen: sight.everyone, describe: nameIn("Name")},
-	"PeriodicReports": {name: "periodicReport", area: "project", saidAs: map[string]string{"Create": "issued"}, seen: sight.reports,
+	"PeriodicReports": {name: "periodicReport", area: "project", saidAs: map[history.Action]string{history.Create: "issued"}, seen: sight.reports,
 		describe: periodicReport},
 	"ProjectPermissions": {name: "permission", area: "people", owners: []string{"Projects"}, seen: sight.seesUsers, describe: permission},
 	"InactiveMembers":    {name: "person", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: person},
 	"ProjectRoleNames":   {name: "roleName", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: roleName},
 	"UntickedTables":     {name: "tableSight", area: "people", owners: []string{"ProjectPermissions"}, seen: sight.seesUsers, describe: tableSight},
-	"PermissionRequests": {name: "permissionRequest", area: "people", saidAs: map[string]string{"Create": "sent"}, seen: sight.seesUsers,
+	"PermissionRequests": {name: "permissionRequest", area: "people", saidAs: map[history.Action]string{history.Create: "sent"}, seen: sight.seesUsers,
 		describe: person},
-	"JoinRequests": {name: "joinRequest", area: "people", saidAs: map[string]string{"Create": "sent"}, seen: sight.seesUsers, describe: person},
+	"JoinRequests": {name: "joinRequest", area: "people", saidAs: map[history.Action]string{history.Create: "sent"}, seen: sight.seesUsers, describe: person},
 }
 
 // described is what a line says of its record (D5): its name, what else it is about, its amount (0 for none), the accounts money went between,
@@ -180,7 +181,7 @@ func tableSight(d *described, record values, known knowledge) {
 // loginKind is what a line of a login says happened to it, and the kind of one's history it is filtered under.
 type loginKind struct{ kind, area string }
 
-var loginKindOf = map[string]loginKind{"SignIn": {"signIn", "signIn"}, "SignInByFingerprint": {"fingerprint", "signIn"},
-	"SignInByGoogle": {"google", "signIn"}, "SignOut": {"signOut", "signIn"},
-	"TurnOnBiometrics": {"biometricsOn", "biometrics"}, "TurnOffBiometrics": {"biometricsOff", "biometrics"}, "Create": {"created", "details"},
-	"Update": {"changed", "details"}}
+var loginKindOf = map[history.Action]loginKind{history.SignIn: {"signIn", "signIn"}, history.SignInByFingerprint: {"fingerprint", "signIn"},
+	history.SignInByGoogle: {"google", "signIn"}, history.SignOut: {"signOut", "signIn"},
+	history.TurnOnBiometrics: {"biometricsOn", "biometrics"}, history.TurnOffBiometrics: {"biometricsOff", "biometrics"}, history.Create: {"created", "details"},
+	history.Update: {"changed", "details"}}

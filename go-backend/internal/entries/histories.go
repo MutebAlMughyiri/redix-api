@@ -255,13 +255,13 @@ func (records accountRecords) lineOf(row store.History, known facts, entryOf map
 	line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID]}
 	switch row.TableName {
 	case "Accounts":
-		kinds := map[string]string{"Create": "accountCreated", "Disable": "accountDisabled", "Enable": "accountEnabled", "Delete": "accountDeleted"}
-		kind, found := kinds[row.Action]
+		kinds := map[history.Action]string{history.Create: "accountCreated", history.Disable: "accountDisabled", history.Enable: "accountEnabled", history.Delete: "accountDeleted"}
+		kind, found := kinds[history.Action(row.Action)]
 		if !found {
 			kind = "accountChanged"
 		}
 		line.Kind, line.Account = one(accountKinds, kind), records.names[row.RecordID]
-		if row.Action == "Update" {
+		if history.Action(row.Action) == history.Update {
 			line.NameWas = valuesIn(row.Before).text("Name")
 		}
 	case "AccountCustodians":
@@ -325,13 +325,13 @@ func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.
 	}
 	keep := func(row store.History) bool {
 		_, decided := entryOf[row.RecordID]
-		return decided && row.TableName == "Entries" && (row.Action == "Approve" || row.Action == "Reject")
+		return decided && row.TableName == "Entries" && (history.Action(row.Action) == history.Approve || history.Action(row.Action) == history.Reject)
 	}
 	return page(caller.Paging.Size, query, projectLines(c), eachAbout(c, known, decidedOf, keep, func(row store.History) ApprovalLine {
 		entry := entryOf[row.RecordID]
 		line := ApprovalLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], Kind: named{0, approvalKinds}, Table: known.tableNameOf(entry),
 			Party: known.supplierOf(entry).Name, Amount: entry.Amount}
-		if row.Action == "Reject" {
+		if history.Action(row.Action) == history.Reject {
 			line.Kind.value, line.Reason = 1, reasonOf(decisions, entry.ID, row.At)
 		}
 		return line
