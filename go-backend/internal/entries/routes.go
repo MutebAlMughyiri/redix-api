@@ -51,7 +51,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("POST", project+"/entries/{entryId:guid}/invoice", gate.Changes(access.AttachInvoices, s.attach))
 	// Reads an item's report: its tables and their entries, as the item's sheet prints them.
 	router.Handle("GET", project+"/reports/items/{itemId:guid}", gate.Needs(access.SeeItemReports, s.itemReportRoute))
-	// Reads one contract's report: its item's report holding that contract's table alone.
+	// Reads one contract's report: its item's report holding that contract's table alone, its total that table's own.
 	router.Handle("GET", project+"/reports/contracts/{contractId:guid}", gate.Needs(access.SeeContractReports, s.contractReportRoute))
 	// Reads a page of the project's account history: accounts changed, transfers, entries approved, and checks. account keeps one
 	// account's lines, by one person's, text those holding it, and before, the last line's id, reads the next page.
@@ -237,9 +237,9 @@ func (s Routes) answer(w http.ResponseWriter, r *http.Request, views any, err er
 	}
 }
 
-// read is one entry of the project with what its kind has: 404 for one the caller may not see (BR-31), or none.
+// read is one entry of the project with what its kind has: 404 for one the caller may not see (BR-31, BR-42), or none.
 func (s Routes) read(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	_, found, err := RowOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, web.ID(r, "entryId"))
+	_, found, err := entrySeen(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller, web.ID(r, "entryId"))
 	if err != nil {
 		problem.Unexpected(w, r, err)
 		return
@@ -282,8 +282,8 @@ func (s Routes) pending(w http.ResponseWriter, r *http.Request, caller access.Ca
 // pendingCount is how many entries wait for a decision in the project that the caller sees, all of them and each kind Approvals' filter keeps
 // (redix-api #235 D7).
 func (s Routes) pendingCount(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := PendingOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller)
-	web.Reply(w, r, PendingCounted(views), err)
+	counted, err := PendingCountOf(r.Context(), s.database.Queries(), web.ID(r, "projectId"), caller)
+	web.Reply(w, r, counted, err)
 }
 
 // entryTables is every table the caller may enter into (redix-app #84, redix-api #110), grouped by line and item in the order of the report,

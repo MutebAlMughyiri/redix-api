@@ -74,17 +74,12 @@ func (r Reconciliation) BooksTotal() fixed.Number {
 // LatestOf is the surplus now, the latest check's balances, and the total it counted and the difference it found when it was saved (redix-api
 // #227); with no check yet the balances are empty and the difference is what the surplus says is missing (UC-041, BR-08).
 func LatestOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Reconciliation, error) {
-	check, actual, err := latestActual(ctx, q, projectID)
-	if err != nil {
-		return Reconciliation{}, err
-	}
-	figures, err := FiguresOf(ctx, q, projectID, access.Everything)
+	view, actual, err := latestCheckOf(ctx, q, projectID)
 	if err != nil {
 		return Reconciliation{}, err
 	}
 	accounts, err := q.AccountsOf(ctx, projectID)
 	moved, movedErr := Balances(ctx, q, projectID, access.Everything)
-	view := Reconciliation{At: check.At, Figures: figures, Surplus: figures.Surplus()}
 	for _, account := range accounts {
 		held, checked := actual[account.ID]
 		if account.IsActive || checked {
@@ -94,11 +89,24 @@ func LatestOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Recon
 			view.UnlistedBooks += moved[account.ID]
 		}
 	}
+	return view, errors.Join(err, movedErr)
+}
+
+// latestCheckOf is when the latest check was made, the surplus now, and the total that check counted and the difference it found when it was
+// saved, each account it counted at what it held; with no count yet the difference is what the surplus says is missing (UC-041, BR-08). What
+// LatestOf adds the balances to and Reconciled answers alone, so the summary works out no balance it does not show (redix-api #232, step 10a).
+func latestCheckOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) (Reconciliation, map[uuid.UUID]fixed.Number, error) {
+	check, actual, err := latestActual(ctx, q, projectID)
+	if err != nil {
+		return Reconciliation{}, actual, err
+	}
+	figures, err := FiguresOf(ctx, q, projectID, access.Everything)
+	view := Reconciliation{At: check.At, Figures: figures, Surplus: figures.Surplus()}
 	view.Difference = -view.Surplus
 	if len(actual) > 0 {
 		view.ActualTotal, view.Difference = check.ActualTotal, check.Difference
 	}
-	return view, errors.Join(err, movedErr)
+	return view, actual, err
 }
 
 // Actual is what an account really held.
@@ -154,7 +162,7 @@ func Enter(c changes.Change, balances []Actual) error {
 // Reconciled is when the project's latest check was made, the zero moment for none yet, and what it differs from the surplus (UC-041, BR-08): what
 // the summary and the periodic report show of it, as LatestOf works it out.
 func Reconciled(ctx context.Context, q *store.Queries, projectID uuid.UUID) (moment.Moment, fixed.Number, error) {
-	view, err := LatestOf(ctx, q, projectID)
+	view, _, err := latestCheckOf(ctx, q, projectID)
 	return view.At, view.Difference, err
 }
 
