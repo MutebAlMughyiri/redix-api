@@ -12,22 +12,28 @@ import (
 )
 
 // Number is a number as the app and the report files write it: exactly two decimals and thousands separators, 1,234.50, rounded half away from
-// zero from the kept decimals; a quantity, a number column's value and a percent of completion among them (the owner, 28 Dec 2026).
+// zero from the kept decimals; a quantity, a number column's value and a percent of completion among them (the owner, 28 Dec 2026). Its sign is
+// the rounded value's, so one that rounds to nothing, -0.004, writes 0.00, never a zero drawn as a negative (NFR-04, redix-api findings row 724).
 func Number(number fixed.Number) string {
 	sign := ""
 	if number < 0 {
 		sign, number = "-", -number
 	}
 	cents := (int64(number) + 50) / 100
+	if cents == 0 {
+		sign = ""
+	}
 	return fmt.Sprintf("%s%s.%02d", sign, grouped(cents/100), cents%100)
 }
 
-// Money is an amount as a report file prints it (BR-13): a number as Number writes it, 1,234.56, a negative in brackets.
+// Money is an amount as a report file prints it (BR-13): a number as Number writes it, 1,234.56, and one Number writes with a minus in brackets,
+// (120.40), so -0.004 prints 0.00 (redix-api findings row 724).
 func Money(amount fixed.Number) string {
-	if amount < 0 {
-		return "(" + Number(-amount) + ")"
+	written := Number(amount)
+	if negative, found := strings.CutPrefix(written, "-"); found {
+		return "(" + negative + ")"
 	}
-	return Number(amount)
+	return written
 }
 
 // grouped is whole with a comma between each three digits.
