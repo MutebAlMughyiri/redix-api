@@ -369,3 +369,12 @@ func Enable(c changes.Change, userID uuid.UUID) error {
 	}
 	return endInactive(c, userID, history.Enable)
 }
+
+// inProject is NotFound unless userID is in the change's project.
+func inProject(c changes.Change, userID uuid.UUID) error {
+	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: userID})
+	if err == nil && len(held) == 0 {
+		return changes.NotFound
+	}
+	return err
+}

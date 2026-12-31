@@ -250,15 +250,6 @@ func (u Routes) member(w http.ResponseWriter, r *http.Request, caller access.Cal
 	}
 }
 
-// inProject is NotFound unless userID is in the change's project.
-func inProject(c changes.Change, userID uuid.UUID) error {
-	held, err := c.Q.PermissionsOf(c.Ctx, store.PermissionsOfParams{ProjectID: c.ProjectID, UserID: userID})
-	if err == nil && len(held) == 0 {
-		return changes.NotFound
-	}
-	return err
-}
-
 // answerInProject answers userID with what they hold in projectID.
 func (u Routes) answerInProject(w http.ResponseWriter, r *http.Request, status int, projectID, userID uuid.UUID) {
 	u.answer(w, r, status, userID, func(q *store.Queries) ([]store.UserProject, error) {
