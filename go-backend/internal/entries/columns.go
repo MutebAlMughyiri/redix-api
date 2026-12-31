@@ -179,13 +179,17 @@ func keepAskedValues(c changes.Change, held []store.Entry) error {
 	if err != nil {
 		return err
 	}
+	places, err := c.Q.EntryTablesOf(c.Ctx, entriesNamed(held))
+	if err != nil {
+		return err
+	}
+	tableOf := map[uuid.UUID]uuid.UUID{}
+	for _, place := range places {
+		tableOf[place.EntryID] = place.TableID
+	}
 	for _, before := range held {
-		tableID, err := c.Q.TableOfEntry(c.Ctx, before.ID)
-		if err != nil {
-			return err
-		}
 		asked := map[string]bool{}
-		for _, column := range columns[tableID] {
+		for _, column := range columns[tableOf[before.ID]] {
 			asked[column.Key] = true
 		}
 		var values web.Ordered
