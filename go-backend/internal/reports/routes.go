@@ -11,7 +11,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
@@ -58,6 +57,10 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Cloc
 	router.Handle("GET", reports+"/{number:int}/xlsx", gate.Needs(access.SeeReports, gate.Holding(access.DownloadReports, s.periodicWorkbook)))
 	// Downloads a periodic report as a PDF.
 	router.Handle("GET", reports+"/{number:int}/pdf", gate.Needs(access.SeeReports, gate.Holding(access.DownloadReports, s.periodicPdf)))
+	// Reads an item's report: its tables and their entries, as the item's sheet prints them.
+	router.Handle("GET", project+"/reports/items/{itemId:guid}", gate.Needs(access.SeeItemReports, s.itemReportRoute))
+	// Reads one contract's report: its item's report holding that contract's table alone, its total that table's own.
+	router.Handle("GET", project+"/reports/contracts/{contractId:guid}", gate.Needs(access.SeeContractReports, s.contractReportRoute))
 	// Downloads an item's report as an Excel workbook.
 	router.Handle("GET", project+"/reports/items/{itemId:guid}/xlsx", gate.Needs(access.SeeItemReports, gate.Holding(access.DownloadReports, s.itemFile(Workbook))))
 	// Downloads an item's report as a PDF.
@@ -129,11 +132,30 @@ func (s Routes) periodicReport(w http.ResponseWriter, r *http.Request, _ access.
 	web.Reply(w, r, report, err)
 }
 
+// itemReportRoute is the report of an item of the project: 404 for an item of another project.
+func (s Routes) itemReportRoute(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access, Language: caller.Language}
+	report, err := ItemReportIn(c, s.words, web.ID(r, "itemId"))
+	if !changes.Answered(w, r, err) {
+		web.JSON(w, r, http.StatusOK, report)
+	}
+}
+
+// contractReportRoute is the report of one contract, as the Contracts screen opens it (the owner, 12 Nov 2026): its item's report holding that
+// contract's table alone; 404 for a contract of another project.
+func (s Routes) contractReportRoute(w http.ResponseWriter, r *http.Request, caller access.Caller) {
+	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access, Language: caller.Language}
+	report, err := ContractReportOf(c, s.words, web.ID(r, "contractId"))
+	if !changes.Answered(w, r, err) {
+		web.JSON(w, r, http.StatusOK, report)
+	}
+}
+
 // itemFile is an item's report as a PDF, or as a workbook.
 func (s Routes) itemFile(format Format) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
-		report, err := entries.ItemReportIn(c, s.words, web.ID(r, "itemId"))
+		report, err := ItemReportIn(c, s.words, web.ID(r, "itemId"))
 		if changes.Answered(w, r, err) {
 			return
 		}
@@ -146,7 +168,7 @@ func (s Routes) itemFile(format Format) access.Handler {
 func (s Routes) contractFile(format Format) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
-		report, err := entries.ContractReportOf(c, s.words, web.ID(r, "contractId"))
+		report, err := ContractReportOf(c, s.words, web.ID(r, "contractId"))
 		if changes.Answered(w, r, err) {
 			return
 		}
@@ -156,7 +178,7 @@ func (s Routes) contractFile(format Format) access.Handler {
 
 // sendReport sends report as name.pdf, or as name.xlsx whose «المرفق» cells open their files by links on the address r came to (the owner, 16 Nov
 // 2026).
-func (s Routes) sendReport(w http.ResponseWriter, r *http.Request, c changes.Change, report entries.ItemReport, name string, format Format) {
+func (s Routes) sendReport(w http.ResponseWriter, r *http.Request, c changes.Change, report ItemReport, name string, format Format) {
 	file, err := ReportFileOf(r, c, s.words, s.typst, s.links, report, format)
 	contentType, extension := format.FileType()
 	s.sendFile(w, r, file, contentType, name+extension, err)

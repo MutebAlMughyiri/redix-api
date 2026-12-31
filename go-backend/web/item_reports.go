@@ -17,7 +17,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
@@ -118,7 +117,7 @@ func (s site) builtInTab(r *http.Request, p page, itemID uuid.UUID) (templ.Compo
 // itemReportShown is an item's report as the app's ItemReportScreen shows it (UC-050), or a contract's - its item's report holding that contract
 // alone -, with the search typed, where it came from, and its «إضافة قيد».
 type itemReportShown struct {
-	report   entries.ItemReport
+	report   reports.ItemReport
 	found    bool
 	query    url.Values
 	text     string
@@ -133,14 +132,14 @@ func (shown itemReportShown) holdsOneTable() bool {
 }
 
 // table is the table the page shows alone: the item's one table, or the one ?table= names, or the contract ?contract= does, when the item holds it.
-func (shown itemReportShown) table() (entries.TableReport, bool) {
+func (shown itemReportShown) table() (reports.TableReport, bool) {
 	if shown.holdsOneTable() {
 		return shown.report.Tables[0], true
 	}
 	id, _ := uuid.Parse(cmp.Or(shown.query.Get("table"), shown.query.Get("contract")))
-	at := slices.IndexFunc(shown.report.Tables, func(table entries.TableReport) bool { return table.ID == id })
+	at := slices.IndexFunc(shown.report.Tables, func(table reports.TableReport) bool { return table.ID == id })
 	if at < 0 {
-		return entries.TableReport{}, false
+		return reports.TableReport{}, false
 	}
 	return shown.report.Tables[at], true
 }
@@ -185,26 +184,26 @@ func (shown itemReportShown) entryCount() int {
 
 // hasContracts says whether a table of the item's is a contract's, whose value, paid and remaining the list shows (redix-api #193 R32).
 func (shown itemReportShown) hasContracts() bool {
-	return slices.ContainsFunc(shown.report.Tables, func(table entries.TableReport) bool { return table.Kind == structure.ContractTable })
+	return slices.ContainsFunc(shown.report.Tables, func(table reports.TableReport) bool { return table.Kind == structure.ContractTable })
 }
 
 // kept is what the search keeps of one table's rows.
-func (shown itemReportShown) kept(rows []entries.ReportRow) []entries.ReportRow {
-	return slices.DeleteFunc(slices.Clone(rows), func(row entries.ReportRow) bool { return !searchHolds(shown.text, reportRowText(row)) })
+func (shown itemReportShown) kept(rows []reports.ReportRow) []reports.ReportRow {
+	return slices.DeleteFunc(slices.Clone(rows), func(row reports.ReportRow) bool { return !searchHolds(shown.text, reportRowText(row)) })
 }
 
 // lastDate is the day of the latest of rows; nothing for a contract not paid yet.
-func lastDate(rows []entries.ReportRow) string {
+func lastDate(rows []reports.ReportRow) string {
 	if len(rows) == 0 {
 		return ""
 	}
-	return dateText(slices.MaxFunc(rows, func(a, b entries.ReportRow) int { return a.Date.Compare(b.Date.Time) }).Date.Time)
+	return dateText(slices.MaxFunc(rows, func(a, b reports.ReportRow) int { return a.Date.Compare(b.Date.Time) }).Date.Time)
 }
 
 // reportValue is a row's value in column, the at-th of its table, an amount column's written as money, a number column's with two decimals
 // (the owner, 28 Dec 2026) and a date column's as the web writes a day, as the app's report writes them (ColumnHolds.shown). A row holds a value
-// for each column its table prints (entries.ItemReports.tableOf).
-func reportValue(row entries.ReportRow, at int, column entries.ReportColumn) string {
+// for each column its table prints (reports.ItemReports.tableOf).
+func reportValue(row reports.ReportRow, at int, column reports.ReportColumn) string {
 	number, err := fixed.Parse(row.Values[at])
 	day, dayErr := time.Parse(time.DateOnly, row.Values[at])
 	switch {
@@ -219,22 +218,22 @@ func reportValue(row entries.ReportRow, at int, column entries.ReportColumn) str
 }
 
 // rowsOf is what the search keeps of the rows of the table called name, and whether the table shows, as the app's search groups them.
-func (shown itemReportShown) rowsOf(name string, rows []entries.ReportRow) ([]entries.ReportRow, bool) {
+func (shown itemReportShown) rowsOf(name string, rows []reports.ReportRow) ([]reports.ReportRow, bool) {
 	return searchGroup(shown.text, name, rows, reportRowText)
 }
 
 // reportRowText is what the search finds in a report's row: its values, its date and its amount, as the app's _textOf.
-func reportRowText(row entries.ReportRow) string {
+func reportRowText(row reports.ReportRow) string {
 	return strings.Join(append(slices.Clone(row.Values), dateText(row.Date.Time), row.Amount.Plain(), statement.Money(row.Amount)), " ")
 }
 
-// itemReportTab is an item's report in its tab, or a contract's for ?contract=, through the rules the app's routes answer (entries.ItemReportIn,
-// entries.ContractReportOf); an item or contract the caller may not see says so, and without SeeItemReports or SeeContractReports, which
+// itemReportTab is an item's report in its tab, or a contract's for ?contract=, through the rules the app's routes answer (reports.ItemReportIn,
+// reports.ContractReportOf); an item or contract the caller may not see says so, and without SeeItemReports or SeeContractReports, which
 // (redix-api #208 R3).
 func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 	query := r.URL.Query()
 	c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access, Language: p.caller.Language}
-	var report entries.ItemReport
+	var report reports.ItemReport
 	var err error
 	contractID, _ := uuid.Parse(query.Get("contract"))
 	needs := access.SeeItemReports
@@ -245,10 +244,10 @@ func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 		return refusedTab(p, reason), nil
 	}
 	if contractID != uuid.Nil {
-		report, err = entries.ContractReportOf(c, s.Words, contractID)
+		report, err = reports.ContractReportOf(c, s.Words, contractID)
 	} else {
 		itemID, _ := uuid.Parse(query.Get("item"))
-		report, err = entries.ItemReportIn(c, s.Words, itemID)
+		report, err = reports.ItemReportIn(c, s.Words, itemID)
 	}
 	shown := itemReportShown{report: report, found: err == nil, query: query, text: strings.TrimSpace(query.Get("text"))}
 	if refused := (changes.Refusal{}); errors.As(err, &refused) && refused.Status == http.StatusNotFound {
@@ -262,7 +261,7 @@ func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 
 // contractLine is what a contract's report says beside its total: its value, or that it is not set, what was paid and, but for a contract with no value, what
 // remains.
-func contractLine(p page, table entries.TableReport) string {
+func contractLine(p page, table reports.TableReport) string {
 	remaining := ""
 	if !table.HasNoValue {
 		remaining = labelled(p.words.Of(translations.ReportsRemaining), money(table.Remaining))
@@ -271,7 +270,7 @@ func contractLine(p page, table entries.TableReport) string {
 }
 
 // valueOf is a contract's value, or that it is open; nothing for a table that is no contract's.
-func valueOf(p page, table entries.TableReport) string {
+func valueOf(p page, table reports.TableReport) string {
 	switch {
 	case table.Kind != structure.ContractTable:
 		return ""
@@ -282,7 +281,7 @@ func valueOf(p page, table entries.TableReport) string {
 }
 
 // paidOf is what was paid of a contract; nothing for a table that is no contract's.
-func paidOf(table entries.TableReport) string {
+func paidOf(table reports.TableReport) string {
 	if table.Kind != structure.ContractTable {
 		return ""
 	}
@@ -290,7 +289,7 @@ func paidOf(table entries.TableReport) string {
 }
 
 // remainingOf is what remains of a contract, in brackets once overrun, or a dash for a contract with no value; nothing for a table that is no contract's.
-func remainingOf(table entries.TableReport) string {
+func remainingOf(table reports.TableReport) string {
 	switch {
 	case table.Kind != structure.ContractTable:
 		return ""

@@ -18,7 +18,6 @@ import (
 	"strconv"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
@@ -2010,8 +2009,8 @@ func itemReportPage(p page, shown itemReportShown) templ.Component {
 
 // partnerLines are what a partner's table in «توزيعات الأرباح» shows under its total (UC-040, redix-api #226): the capital of their table in «رأس
 // المال», their share of the whole capital, the profit rate, their profit, what is due to them and what remains, marked below zero as a contract's
-// overrun is (D3), every figure the server's (entries.PartnerShare).
-func partnerLines(p page, table entries.TableReport) templ.Component {
+// overrun is (D3), every figure the server's (reports.PartnerShare).
+func partnerLines(p page, table reports.TableReport) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -2569,7 +2568,7 @@ func reportSearch(p page, shown itemReportShown) templ.Component {
 
 // reportGrid is one table's or contract's rows: each entry's number, the columns its item prints - its date among them, as the item says - and
 // the amount, a row opening its entry in the details panel, and the total under them.
-func reportGrid(p page, id string, rows []entries.ReportRow, columns []entries.ReportColumn, amountName string, total fixed.Number) templ.Component {
+func reportGrid(p page, id string, rows []reports.ReportRow, columns []reports.ReportColumn, amountName string, total fixed.Number) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {

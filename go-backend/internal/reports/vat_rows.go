@@ -1,9 +1,10 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-package entries
+package reports
 
 import (
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"time"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
@@ -47,18 +48,18 @@ func VatStatementOf(c changes.Change, first, last time.Time) (VatStatement, erro
 	if err != nil {
 		return VatStatement{}, err
 	}
-	known, err := factsOf(c, expenses)
+	known, err := entries.FactsOf(c, expenses)
 	if err != nil {
 		return VatStatement{}, err
 	}
 	statement := VatStatement{First: first, Last: last}
 	for _, entry := range expenses {
-		supplier, description := known.supplierOf(entry), entry.Description
+		supplier, description := known.SupplierOf(entry), entry.Description
 		if description == "" {
-			description = known.itemOf(entry).Name
+			description = known.ItemOf(entry).Name
 		}
 		statement.Expenses = append(statement.Expenses, VatRow{Number: entry.Number, Date: entry.EntryDate, Party: supplier.Name, VatNumber: supplier.VatNumber,
-			Description: description, Total: entry.Amount, Files: known.files[entry.ID]})
+			Description: description, Total: entry.Amount, Files: known.Files[entry.ID]})
 	}
 	return statement, nil
 }

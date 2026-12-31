@@ -93,7 +93,7 @@ func page[T historyLine](size int, query url.Values, read historyLines, linesOf 
 
 // entriesIn is the project's entries ids name, but those removed, their own facts read into known: what a history screen reads for the entries
 // a batch of its lines is about, rather than every entry of the project (#87).
-func entriesIn(c changes.Change, known facts, ids []uuid.UUID) ([]store.Entry, error) {
+func entriesIn(c changes.Change, known Facts, ids []uuid.UUID) ([]store.Entry, error) {
 	about, err := c.Q.EntriesNamed(c.Ctx, store.EntriesNamedParams{Entries: db.IDList(ids), ProjectID: c.ProjectID, Removed: ledger.Removed})
 	if err != nil {
 		return nil, err
@@ -103,7 +103,7 @@ func entriesIn(c changes.Change, known facts, ids []uuid.UUID) ([]store.Entry, e
 
 // eachAbout is each for a screen whose lines are about entries: before keep sees a batch, the entries its Entries lines are about, with their
 // own facts, are read into known and given to add (#87).
-func eachAbout[T historyLine](c changes.Change, known facts, add func([]store.Entry) error, keep func(store.History) bool, lineOf func(store.History) T) func([]store.History) ([]T, error) {
+func eachAbout[T historyLine](c changes.Change, known Facts, add func([]store.Entry) error, keep func(store.History) bool, lineOf func(store.History) T) func([]store.History) ([]T, error) {
 	lines := each(keep, lineOf)
 	return func(batch []store.History) ([]T, error) {
 		var ids []uuid.UUID
@@ -226,7 +226,7 @@ type accountRecords struct {
 }
 
 // accountRecordsOf is the project's names (namesOf) and its accountRecords, for c's project; the error is the database's.
-func accountRecordsOf(c changes.Change) (facts, accountRecords, error) {
+func accountRecordsOf(c changes.Change) (Facts, accountRecords, error) {
 	known, err := namesOf(c)
 	deleted, deletedErr := c.Q.DeletedAccountsOf(c.Ctx, c.ProjectID)
 	transfers, transfersErr := c.Q.TransfersOf(c.Ctx, c.ProjectID)
@@ -234,7 +234,7 @@ func accountRecordsOf(c changes.Change) (facts, accountRecords, error) {
 	if err := errors.Join(err, deletedErr, transfersErr, balancesErr); err != nil {
 		return known, accountRecords{}, err
 	}
-	records := accountRecords{names: known.accounts, transfers: map[uuid.UUID]store.Transfer{}, checked: map[uuid.UUID]fixed.Number{},
+	records := accountRecords{names: known.Accounts, transfers: map[uuid.UUID]store.Transfer{}, checked: map[uuid.UUID]fixed.Number{},
 		checks: map[uuid.UUID][]uuid.UUID{}}
 	for _, row := range deleted {
 		records.names[row.RecordID] = valuesIn(row.Before).text("Name")
@@ -251,7 +251,7 @@ func accountRecordsOf(c changes.Change) (facts, accountRecords, error) {
 
 // lineOf is the account history's line of row, with what records and known say of its account, its custodian, its transfer, its count or the
 // entry it approved, among entryOf.
-func (records accountRecords) lineOf(row store.History, known facts, entryOf map[uuid.UUID]store.Entry) AccountLine {
+func (records accountRecords) lineOf(row store.History, known Facts, entryOf map[uuid.UUID]store.Entry) AccountLine {
 	line := AccountLine{ID: row.ID, At: row.At, By: known.authors[row.UserID]}
 	switch row.TableName {
 	case "Accounts":
@@ -316,7 +316,7 @@ func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.
 	var decisions []store.EntryDecision
 	decidedOf := func(about []store.Entry) error {
 		for _, entry := range about {
-			if (chosenErr != nil || entry.Kind.SentAs() == ledger.Kind(chosen).SentAs()) && known.tableSeen(caller.Access, c.ProjectID, entry.ID) {
+			if (chosenErr != nil || entry.Kind.SentAs() == ledger.Kind(chosen).SentAs()) && known.TableSeen(caller.Access, c.ProjectID, entry.ID) {
 				entryOf[entry.ID] = entry
 			}
 		}
@@ -331,7 +331,7 @@ func ApprovalHistoryOf(ctx context.Context, read *store.Queries, projectID uuid.
 	return page(caller.Paging.Size, query, projectLines(c), eachAbout(c, known, decidedOf, keep, func(row store.History) ApprovalLine {
 		entry := entryOf[row.RecordID]
 		line := ApprovalLine{ID: row.ID, At: row.At, By: known.authors[row.UserID], Kind: ApprovalApproved, Table: known.tableNameOf(entry),
-			Party: known.supplierOf(entry).Name, Amount: entry.Amount}
+			Party: known.SupplierOf(entry).Name, Amount: entry.Amount}
 		if history.Action(row.Action) == history.Reject {
 			line.Kind, line.Reason = ApprovalRejected, reasonOf(decisions, entry.ID, row.At)
 		}

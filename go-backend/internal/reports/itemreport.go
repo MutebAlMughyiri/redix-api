@@ -1,10 +1,11 @@
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
 
-package entries
+package reports
 
 import (
 	"errors"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"slices"
 	"time"
 
@@ -112,7 +113,7 @@ type partners struct {
 }
 
 // partnersOf is lines' partners from every approved entry, and the project's figures.
-func partnersOf(lines []structure.Line, approved []store.Entry, known facts, figures accounts.Figures) partners {
+func partnersOf(lines []structure.Line, approved []store.Entry, known entries.Facts, figures accounts.Figures) partners {
 	var items []structure.Item
 	for _, line := range lines {
 		items = append(items, line.Items...)
@@ -120,7 +121,7 @@ func partnersOf(lines []structure.Line, approved []store.Entry, known facts, fig
 	capitalTables := structure.BuiltInItem(items, structure.Capital).Tables
 	shares := partners{capitalOf: map[uuid.UUID]fixed.Number{}, netProfit: figures.NetProfit()}
 	for _, entry := range approved {
-		table := known.tableOf(entry).ID
+		table := known.TableOf(entry).ID
 		if slices.ContainsFunc(capitalTables, func(capital structure.Table) bool { return capital.ID == table }) {
 			shares.capitalOf[table] += entry.Amount
 			shares.capital += entry.Amount
@@ -145,7 +146,7 @@ func (p partners) shareOf(capitalTableID uuid.UUID, taken fixed.Number) PartnerS
 // printedOf is those of columns a table prints, in their order (R1): those that print in the reports, but its amount, the
 // table's last column.
 func printedOf(columns []structure.Column) []structure.Column {
-	return slices.DeleteFunc(without(columns, structure.EntryAmount), func(column structure.Column) bool { return !column.ShowInReports })
+	return slices.DeleteFunc(entries.Without(columns, structure.EntryAmount), func(column structure.Column) bool { return !column.ShowInReports })
 }
 
 // amountNameOf is the name of the amount of columns, the header of a table's last column.
@@ -180,8 +181,8 @@ func (g registers) viewsOf(columns []structure.Column) []ReportColumn {
 
 // valuesOf is what entry shows under each of columns, as text: a date as yyyy-MM-dd, a number as it was kept, a list's
 // choice by its name.
-func (g registers) valuesOf(columns []structure.Column, entry store.Entry, known facts) ([]string, error) {
-	given, err := known.given(entry)
+func (g registers) valuesOf(columns []structure.Column, entry store.Entry, known entries.Facts) ([]string, error) {
+	given, err := known.Given(entry)
 	if err != nil {
 		return nil, err
 	}
@@ -192,18 +193,18 @@ func (g registers) valuesOf(columns []structure.Column, entry store.Entry, known
 	return values, nil
 }
 
-func (g registers) valueOf(column structure.Column, entry store.Entry, known facts, given Request) string {
+func (g registers) valueOf(column structure.Column, entry store.Entry, known entries.Facts, given entries.Request) string {
 	switch column.Holds {
 	case structure.Description:
 		return given.Description
 	case structure.EntryDate:
 		return given.Date.Format(time.DateOnly)
 	case structure.Supplier:
-		return known.supplierOf(entry).Name
+		return known.SupplierOf(entry).Name
 	case structure.Account:
-		return known.accounts[given.AccountID]
+		return known.Accounts[given.AccountID]
 	case structure.PaymentMethod:
-		return known.paymentMethods[given.PaymentMethodID]
+		return known.PaymentMethods[given.PaymentMethodID]
 	case structure.Agreement:
 		if given.IsOutsideContract {
 			return g.names[structure.Agreement][1]
@@ -233,7 +234,7 @@ func (g registers) valueOf(column structure.Column, entry store.Entry, known fac
 // report issues, rather than once each (findings row 347).
 type ItemReports struct {
 	c                   changes.Change
-	known               facts
+	known               entries.Facts
 	approvedOldestFirst []store.Entry
 	newSince            moment.Moment
 	lines               []structure.Line
@@ -252,19 +253,19 @@ func ItemReportsOf(c changes.Change, words translations.Book) (ItemReports, erro
 	if err != nil {
 		return ItemReports{}, err
 	}
-	known, err := factsOf(c, approved)
+	known, err := entries.FactsOf(c, approved)
 	lines, linesErr := structure.Lines(ctx, q, projectID, c.Language)
 	figures, figuresErr := accounts.FiguresOf(ctx, q, projectID, access.Everything)
 	if err := errors.Join(err, linesErr, figuresErr); err != nil {
 		return ItemReports{}, err
 	}
 	shares := partnersOf(lines, approved, known, figures)
-	approved = slices.DeleteFunc(approved, func(entry store.Entry) bool { return !known.tableSeen(c.Access, projectID, entry.ID) })
+	approved = slices.DeleteFunc(approved, func(entry store.Entry) bool { return !known.TableSeen(c.Access, projectID, entry.ID) })
 	latest, err := q.LatestPeriodicReport(ctx, projectID)
 	if err != nil {
 		return ItemReports{}, err
 	}
-	newSince := notApproved
+	newSince := entries.NotApproved
 	for _, report := range latest {
 		newSince = report.IssuedAt
 	}
@@ -336,14 +337,14 @@ func (r ItemReports) holding(itemID uuid.UUID, counts func(structure.Table) bool
 
 // tableOf is table with what is approved in it.
 func (r ItemReports) tableOf(table structure.Table) (TableReport, error) {
-	columns := shownIn(r.columns, table)
+	columns := entries.ShownIn(r.columns, table)
 	printed := printedOf(columns)
 	contract, paid := r.contracts[table.ID], r.money[table.ID].Paid
 	report := TableReport{ID: table.ID, Kind: table.Kind, Name: table.Title, Columns: r.registers.viewsOf(printed), AmountName: amountNameOf(columns),
 		Value: contract.Value, HasNoValue: table.Kind == structure.ContractTable && contracts.HasNoValue(contract), Paid: paid, Remaining: contracts.Remaining(contract, paid),
 		IsOverrun: contracts.Overrun(contract, paid)}
 	for _, entry := range r.approvedOldestFirst {
-		if r.known.tableOf(entry).ID != table.ID {
+		if r.known.TableOf(entry).ID != table.ID {
 			continue
 		}
 		values, err := r.registers.valuesOf(printed, entry, r.known)
@@ -352,7 +353,7 @@ func (r ItemReports) tableOf(table structure.Table) (TableReport, error) {
 		}
 		amount := entry.Amount
 		report.Rows = append(report.Rows, ReportRow{EntryID: entry.ID, Date: entry.EntryDate, Amount: amount,
-			IsOutsideContract: r.known.places[entry.ID].IsOutsideContract, Values: values, IsNew: entry.ApprovedAt.After(r.newSince.Time), Number: entry.Number})
+			IsOutsideContract: r.known.Places[entry.ID].IsOutsideContract, Values: values, IsNew: entry.ApprovedAt.After(r.newSince.Time), Number: entry.Number})
 		report.Total = report.Total + amount
 	}
 	return report, nil

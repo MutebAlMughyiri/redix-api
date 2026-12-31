@@ -250,8 +250,8 @@ templ itemReportPage(p page, shown itemReportShown) {
 
 // partnerLines are what a partner's table in «توزيعات الأرباح» shows under its total (UC-040, redix-api #226): the capital of their table in «رأس
 // المال», their share of the whole capital, the profit rate, their profit, what is due to them and what remains, marked below zero as a contract's
-// overrun is (D3), every figure the server's (entries.PartnerShare).
-templ partnerLines(p page, table entries.TableReport) {
+// overrun is (D3), every figure the server's (reports.PartnerShare).
+templ partnerLines(p page, table reports.TableReport) {
 	{{ id := "itemReport.partner." + table.ID.String() }}
 	<dl id={ id } class="partner-lines">
 		@partnerLine(id+".capital", p.words.Of(translations.ItemsCapital), money(table.Partner.Capital), false)
@@ -320,7 +320,7 @@ templ reportSearch(p page, shown itemReportShown) {
 
 // reportGrid is one table's or contract's rows: each entry's number, the columns its item prints - its date among them, as the item says - and
 // the amount, a row opening its entry in the details panel, and the total under them.
-templ reportGrid(p page, id string, rows []entries.ReportRow, columns []entries.ReportColumn, amountName string, total fixed.Number) {
+templ reportGrid(p page, id string, rows []reports.ReportRow, columns []reports.ReportColumn, amountName string, total fixed.Number) {
 	<div class="table-wrap">
 		<table id={ id } class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 			<thead>

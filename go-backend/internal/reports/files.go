@@ -7,7 +7,6 @@ import (
 	"errors"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
@@ -27,13 +26,13 @@ const contractTitlePrefix = "دفعات "
 // what remains under it (AC-46.2, R32). Every table prints its own columns (redix-api #129, R1), its amount column last; «رأس المال»'s each its
 // share of the whole capital, as a report issued before it was built in prints its item's (redix-api #226 D12), «توزيعات الأرباح»'s each its
 // partner's lines (UC-040). A row's «المرفق» opens its entry's file by its link in fileLinks; none in a PDF.
-func sheetOf(item entries.ItemReport, fileLinks map[uuid.UUID]string, words reportWords) statement.Sheet {
+func sheetOf(item ItemReport, fileLinks map[uuid.UUID]string, words reportWords) statement.Sheet {
 	sheet := statement.Sheet{Name: item.ItemName, RemainingLabel: words.remaining}
 	for _, table := range item.Tables {
 		sheet.Tables = append(sheet.Tables, tableOf(table, fileLinks))
 	}
 	if len(sheet.Tables) == 0 {
-		sheet.Tables = []statement.Table{tableOf(entries.TableReport{Name: item.ItemName}, fileLinks)}
+		sheet.Tables = []statement.Table{tableOf(TableReport{Name: item.ItemName}, fileLinks)}
 	}
 	if item.ShowsTablePercentages {
 		sheet.PercentLabel = "النسبة"
@@ -42,7 +41,7 @@ func sheetOf(item entries.ItemReport, fileLinks map[uuid.UUID]string, words repo
 	return sheet
 }
 
-func tableOf(report entries.TableReport, fileLinks map[uuid.UUID]string) statement.Table {
+func tableOf(report TableReport, fileLinks map[uuid.UUID]string) statement.Table {
 	partner := report.Partner
 	table := statement.Table{Title: report.Name, Amount: statement.Column{Header: report.AmountName}, NumberHeader: "رقم القيد", Share: report.Share,
 		Partner: statement.Partner{Capital: partner.Capital, Share: partner.Share, Rate: partner.Rate, Profit: partner.Profit, Due: partner.Due}}
@@ -81,7 +80,7 @@ var printedAs = [...]statement.CellKind{structure.Date: statement.Day, structure
 
 // columnOf is a column of an item as its table prints it: a date as a day, an amount as money, a number with two decimals (the owner, 28 Dec
 // 2026), a text as it is, anything else centered; a list with the choices its cells take (redix-api #129).
-func columnOf(column entries.ReportColumn) statement.Column {
+func columnOf(column ReportColumn) statement.Column {
 	printed := statement.Column{Header: column.Name, Kind: printedAs[column.Holds], AllowsBlank: !column.IsRequired, IsFile: column.Holds == structure.File}
 	for _, choice := range column.Choices {
 		printed.Choices = append(printed.Choices, choice.Name)
@@ -90,7 +89,7 @@ func columnOf(column entries.ReportColumn) statement.Column {
 }
 
 // cellOf is a value as its cell holds it: a day, a number, or the text kept; nil when none was given.
-func cellOf(column entries.ReportColumn, value string) any {
+func cellOf(column ReportColumn, value string) any {
 	if value == "" {
 		return nil
 	}
@@ -105,7 +104,7 @@ func cellOf(column entries.ReportColumn, value string) any {
 
 // workbookOf is one item's report as a workbook of the project projectName, its sheet as the periodic report's, its lists on «القوائم» (redix-api
 // #129), each «المرفق» opening its entry's file by its link in fileLinks.
-func workbookOf(projectName string, item entries.ItemReport, fileLinks map[uuid.UUID]string, words reportWords) ([]byte, error) {
+func workbookOf(projectName string, item ItemReport, fileLinks map[uuid.UUID]string, words reportWords) ([]byte, error) {
 	book := statement.NewBook(projectName)
 	book.Add(sheetOf(item, fileLinks, words))
 	book.Lists.AddTo(book)
@@ -115,7 +114,7 @@ func workbookOf(projectName string, item entries.ItemReport, fileLinks map[uuid.
 // ReportFileOf is an item's or a contract's report as a PDF, or as a workbook of c's project whose «المرفق» cells open their receipts by links
 // on the address r came to: the rule both doors call, the app's routes and the web's (redix-api #171, findings row 388). The error is the
 // database's, typst's or the workbook's. It says words' Arabic.
-func ReportFileOf(r *http.Request, c changes.Change, words translations.Book, typst statement.Typst, links attachments.Links, report entries.ItemReport, format Format) ([]byte, error) {
+func ReportFileOf(r *http.Request, c changes.Change, words translations.Book, typst statement.Typst, links attachments.Links, report ItemReport, format Format) ([]byte, error) {
 	says := reportWordsOf(words)
 	if format == PDF {
 		return typst.Pdf(statement.Document{Pages: []statement.Page{statement.PdfPage(sheetOf(report, nil, says))}})

@@ -12,7 +12,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/config"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
@@ -60,7 +59,7 @@ const (
 // vatLine is one expense's row on a quarter's sheet as its columns write it: the expense, its row, the VAT rate, and each column's place by its
 // title.
 type vatLine struct {
-	entries.VatRow
+	VatRow
 	row     int
 	rate    string
 	columns map[string]int
@@ -105,7 +104,7 @@ var vatColumns = []vatColumn{
 // vatWorkbookOf is the workbook of quarters at ratePercent, as the config value writes it: 15 for 15%. Each quarter's sheet is the accountant's
 // (the owner, 30 Dec 2026, redix-app #113): its title, its purchases and their total, the sales' block with no row filled and its total, then
 // the sales' VAT, the purchases' VAT and the VAT due, sales less purchases, in red.
-func vatWorkbookOf(quarters []entries.VatQuarter, ratePercent string) ([]byte, error) {
+func vatWorkbookOf(quarters []VatQuarter, ratePercent string) ([]byte, error) {
 	columns, widths := map[string]int{}, []float64{}
 	for index, column := range vatColumns {
 		columns[column.title], widths = index+1, append(widths, column.width)
@@ -194,14 +193,14 @@ func vatTotal(sheet *statement.Worksheet, row, first, last int) statement.Range 
 	return sheet.Range(row, 1, row, len(vatColumns)).Middle().Size(12)
 }
 
-// VatOf is c's project's VAT statement (entries.VatStatementOf) for the period query names, as vatPeriodOf reads it: the one way the app's routes
+// VatOf is c's project's VAT statement (reports.VatStatementOf) for the period query names, as vatPeriodOf reads it: the one way the app's routes
 // and the web's page read it, its workbook and its files. A period refused keeps its days, as they were read, in First and Last.
-func VatOf(c changes.Change, query url.Values) (entries.VatStatement, error) {
+func VatOf(c changes.Change, query url.Values) (VatStatement, error) {
 	from, to, err := vatPeriodOf(query)
 	if err != nil {
-		return entries.VatStatement{First: from, Last: to}, err
+		return VatStatement{First: from, Last: to}, err
 	}
-	return entries.VatStatementOf(c, from, to)
+	return VatStatementOf(c, from, to)
 }
 
 // vatPeriodOf is the period query names by its from and to, both days included: 400 for a day not written as 2026-01-31, invalidPeriod for a

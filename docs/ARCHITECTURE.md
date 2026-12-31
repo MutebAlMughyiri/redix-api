@@ -26,12 +26,12 @@ go-backend/
   internal/contracts/     what a project's contracts promise, what the ledger holds inside each, and what remains
   internal/ledger/        what an entry is and where it stands, by number and name, and how each kind moves money (BR-10): the one owner every
                           package that reads entries asks (redix-api #87)
-  internal/entries/       the ledger: recording, approving, rejecting and removing entries, an item's report, the VAT statement
+  internal/entries/       the ledger: recording, approving, rejecting and removing entries
   internal/attachments/   a project's files: the record of each, the folder they live in, and the signed links that read them
   internal/documents/     a project's documents (UC-064): any file under a name, in optional groups
   internal/notifications/ who was told what happened to an entry or a project (UC-036)
   internal/push/          the phones' push tokens, and the one place that names Firebase Cloud Messaging and Huawei Push Kit (redix-api #53)
-  internal/reports/       the summary, the contracts and the numbered periodic report, their workbooks and PDFs
+  internal/reports/       the summary, the contracts, an item's report, the numbered periodic report and the VAT statement, their workbooks and PDFs
   internal/statement/     the workbook every report file shares (excelize), and the report PDFs' pages, laid out by Typst, three PDFs at a time
   internal/sync/          what a phone keeps so it can work with no network (UC-030)
   internal/archive/       a whole project in one file and back (UC-073, redix-api #130): its archive taken, and a retrieve that puts it back
@@ -69,7 +69,7 @@ Every entry, whatever its table, is recorded by `entries.Record` through one rou
 
 | Rule | Where it lives |
 | --- | --- |
-| Money is an INTEGER of ten-thousandths, rounding only in totals (BR-13); no VAT is stored, the VAT workbook works it out (redix-api #96, D4) | `internal/platform/fixed`, `internal/entries/vat.go` |
+| Money is an INTEGER of ten-thousandths, rounding only in totals (BR-13); no VAT is stored, the VAT workbook works it out (redix-api #96, D4) | `internal/platform/fixed`, `internal/reports/vat_rows.go` |
 | Every moment is kept as UTC text with seven decimals, so its JSON names the zone and the phone shows it in its own time | `internal/platform/moment` |
 | One rule for gzip both ways: a body over 1 KB goes gzipped, one of 1 KB or less as it is, and a PDF, a workbook, a ZIP, a picture or a Word or PowerPoint file as it is whatever its size. The server wraps both doors in `gzhttp` (github.com/klauspost/compress), used as it is: it gzips every answer by the rule for a client that takes gzip, gzip only, and reads a body sent gzipped on every route, which the standard library's `http.MaxBytesHandler` holds to the request size once unzipped as well as sent; the app sends its bodies by the same rule, and the web page every form's body: the browser's own `CompressionStream` gzips one over 1 KB while htmx waits, kept in the encoding htmx would give it, then htmx sends it and handles its answer as any other; one holding a file compressed already, or one htmx adds values to or filters (`hx-vals`, `hx-params`), goes as htmx sends it (the owner, 29 and 30 Dec 2026, redix-api #232) | `cmd/server` `serve` (`gzhttp.NewWrapper`); `web` `CompressedAlready`, `gzipBodies` |
 | Every table is STRICT and its columns are snake_case; REDIX's core tables and each project's tables share the one file, each a project's, in its archive, or shared, and the server refuses to start on a table placed in neither (AC-58.7) | `internal/db/migrations/00074_baseline.sql`, `internal/archive/tables.go` |

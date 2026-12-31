@@ -16,7 +16,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
@@ -31,7 +30,7 @@ import (
 // day, and why the period could not be read or its files not be taken, "" while they can.
 type vatShown struct {
 	year         int
-	vat          entries.VatStatement
+	vat          reports.VatStatement
 	refusal      string
 	filesRefusal string
 }

@@ -126,7 +126,7 @@ var namedTables = []string{"Entries", "Suppliers", "Attachments", "Accounts", "I
 // knownAbout is what History knows of rows' records and of the records their values name, two steps on (a contract's document names its contract, a
 // contract its supplier): every line of each, read through the index on table and record, where every line of the project was read (#87). A
 // record's knowledge comes from its own lines alone, so reading a few records more changes no line.
-func knownAbout(c changes.Change, rows []store.History, names facts) (knowledge, error) {
+func knownAbout(c changes.Change, rows []store.History, names Facts) (knowledge, error) {
 	known := knowledge{records: map[record]values{}, people: names.authors, tables: names.tables, items: names.items}
 	asked := map[record]bool{}
 	var fresh []record

@@ -14,7 +14,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
@@ -42,35 +41,35 @@ type reportAccount struct {
 // are worked out from the revenue, sales and expenses as issued (worked), so a report issued before sales stood apart reads its sales among its
 // revenue, as issued (redix-api #229 D5).
 type Snapshot struct {
-	ProjectName              string               `json:"projectName"`
-	Number                   int64                `json:"number"`
-	IssuedAt                 moment.Moment        `json:"issuedAt"`
-	PreviousExpenses         fixed.Number         `json:"previousExpenses"`
-	Expenses                 fixed.Number         `json:"expenses"`
-	Surplus                  fixed.Number         `json:"surplus"`
-	Categories               []CategoryTotal      `json:"categories"`
-	Accounts                 []reportAccount      `json:"accounts"`
-	AccountsTotal            fixed.Number         `json:"accountsTotal"`
-	ReconciliationDifference fixed.Number         `json:"reconciliationDifference"`
-	ReconciledAt             moment.Moment        `json:"reconciledAt"`
-	PendingCount             int64                `json:"pendingCount"`
-	PendingAmount            fixed.Number         `json:"pendingAmount"`
-	Items                    []entries.ItemReport `json:"items"`
-	RevenueCategories        []CategoryTotal      `json:"revenueCategories"`
-	PendingRevenueCount      int64                `json:"pendingRevenueCount"`
-	PendingRevenueAmount     fixed.Number         `json:"pendingRevenueAmount"`
-	ExpensesDifference       fixed.Number         `json:"expensesDifference"`
-	Revenue                  fixed.Number         `json:"revenue"`
-	SalesCategories          []CategoryTotal      `json:"salesCategories"`
-	Sales                    fixed.Number         `json:"sales"`
-	NetCost                  fixed.Number         `json:"netCost"`
-	PartnersCategories       []CategoryTotal      `json:"partnersCategories"`
-	Capital                  fixed.Number         `json:"capital"`
-	NetProfit                fixed.Number         `json:"netProfit"`
-	ProfitPercent            fixed.Share          `json:"profitPercent"`
-	Distributions            fixed.Number         `json:"distributions"`
-	PendingPartnersCount     int64                `json:"pendingPartnersCount"`
-	PendingPartnersAmount    fixed.Number         `json:"pendingPartnersAmount"`
+	ProjectName              string          `json:"projectName"`
+	Number                   int64           `json:"number"`
+	IssuedAt                 moment.Moment   `json:"issuedAt"`
+	PreviousExpenses         fixed.Number    `json:"previousExpenses"`
+	Expenses                 fixed.Number    `json:"expenses"`
+	Surplus                  fixed.Number    `json:"surplus"`
+	Categories               []CategoryTotal `json:"categories"`
+	Accounts                 []reportAccount `json:"accounts"`
+	AccountsTotal            fixed.Number    `json:"accountsTotal"`
+	ReconciliationDifference fixed.Number    `json:"reconciliationDifference"`
+	ReconciledAt             moment.Moment   `json:"reconciledAt"`
+	PendingCount             int64           `json:"pendingCount"`
+	PendingAmount            fixed.Number    `json:"pendingAmount"`
+	Items                    []ItemReport    `json:"items"`
+	RevenueCategories        []CategoryTotal `json:"revenueCategories"`
+	PendingRevenueCount      int64           `json:"pendingRevenueCount"`
+	PendingRevenueAmount     fixed.Number    `json:"pendingRevenueAmount"`
+	ExpensesDifference       fixed.Number    `json:"expensesDifference"`
+	Revenue                  fixed.Number    `json:"revenue"`
+	SalesCategories          []CategoryTotal `json:"salesCategories"`
+	Sales                    fixed.Number    `json:"sales"`
+	NetCost                  fixed.Number    `json:"netCost"`
+	PartnersCategories       []CategoryTotal `json:"partnersCategories"`
+	Capital                  fixed.Number    `json:"capital"`
+	NetProfit                fixed.Number    `json:"netProfit"`
+	ProfitPercent            fixed.Share     `json:"profitPercent"`
+	Distributions            fixed.Number    `json:"distributions"`
+	PendingPartnersCount     int64           `json:"pendingPartnersCount"`
+	PendingPartnersAmount    fixed.Number    `json:"pendingPartnersAmount"`
 }
 
 // Report is a report issued.
@@ -118,7 +117,7 @@ func snapshotOf(c changes.Change, words translations.Book, number int64, at mome
 	}
 	whole := c
 	whole.Access = access.SeeingEverything
-	itemReports, err := entries.ItemReportsOf(whole, words)
+	itemReports, err := ItemReportsOf(whole, words)
 	if err != nil {
 		return Snapshot{}, err
 	}

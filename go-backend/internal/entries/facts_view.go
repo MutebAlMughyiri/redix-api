@@ -68,17 +68,17 @@ type File struct {
 	AttachmentID      uuid.UUID
 }
 
-func (f facts) row(entry store.Entry, userID uuid.UUID) Row {
-	supplier := f.supplierOf(entry)
+func (f Facts) row(entry store.Entry, userID uuid.UUID) Row {
+	supplier := f.SupplierOf(entry)
 	return Row{ID: entry.ID, Number: entry.Number, Kind: entry.Kind, Status: entry.Status, EntryDate: entry.EntryDate, EnteredAt: entry.CreatedAt, Amount: entry.Amount,
 		TableName: f.tableNameOf(entry), SupplierName: supplier.Name,
 		AuthorName: f.authors[entry.CreatedByUserID], IsMine: entry.CreatedByUserID == userID,
-		Description: entry.Description, AccountName: f.accounts[f.accountOf[entry.ID]], PaymentMethodName: f.paymentMethods[f.methodOf[entry.ID]],
+		Description: entry.Description, AccountName: f.Accounts[f.accountOf[entry.ID]], PaymentMethodName: f.PaymentMethods[f.methodOf[entry.ID]],
 		AccountShortBy: f.accountShortByOf(entry)}
 }
 
 // searched is entry as a search reads it, from what the count under the filters reads of each (findings row 337).
-func (f facts) searched(entry store.EntriesToCountRow, userID uuid.UUID) searched {
+func (f Facts) searched(entry store.EntriesToCountRow, userID uuid.UUID) searched {
 	return searched{entry.Number, entry.Kind, entry.Status, entry.EntryDate, entry.Amount,
 		f.tableName(entry.TableID), f.suppliers[entry.SupplierID].Name, f.authors[entry.CreatedByUserID], entry.CreatedByUserID == userID}
 }
@@ -106,10 +106,10 @@ type Pending struct {
 // Key names an entry waiting on a page, as the next page's before names it (redix-api #235 R2).
 func (p Pending) Key() string { return p.ID.String() }
 
-func (f facts) pending(entry store.Entry) Pending {
+func (f Facts) pending(entry store.Entry) Pending {
 	file := f.firstFile(entry)
 	view := Pending{ID: entry.ID, Number: entry.Number, Kind: entry.Kind, EntryDate: entry.EntryDate, Amount: entry.Amount, TableName: f.tableNameOf(entry),
-		SupplierName: f.supplierOf(entry).Name, AccountName: f.accounts[f.accountOf[entry.ID]], Description: entry.Description,
+		SupplierName: f.SupplierOf(entry).Name, AccountName: f.Accounts[f.accountOf[entry.ID]], Description: entry.Description,
 		ContentType: file.ContentType, FileName: file.FileName, AuthorName: f.authors[entry.CreatedByUserID],
 		AccountBalance: f.balances[f.accountOf[entry.ID]], AccountWaiting: f.accountWaitingOf(entry), AccountShortBy: f.accountShortByOf(entry)}
 	if file.AttachmentID != uuid.Nil {
@@ -155,15 +155,15 @@ type fileView struct {
 	UploadedAt   moment.Moment   `json:"uploadedAt"`
 }
 
-func (f facts) view(entry store.Entry) entryView {
+func (f Facts) view(entry store.Entry) entryView {
 	var view entryView
 	view.Entry.ID, view.Entry.ProjectID, view.Entry.Number, view.Entry.Kind, view.Entry.Status = entry.ID, entry.ProjectID, entry.Number, entry.Kind, entry.Status
 	view.Entry.EntryDate, view.Entry.Amount, view.Entry.Movement, view.Entry.Description = entry.EntryDate, entry.Amount, structure.MovementType(entry.Movement),
 		entry.Description
 	view.Entry.AccountID, view.Entry.PaymentMethodID, view.Entry.SupplierID = f.accountOf[entry.ID], f.methodOf[entry.ID], f.supplierIDs[entry.ID]
 	view.Entry.ColumnValues, view.Entry.CreatedByUserID, view.Entry.CreatedAt, view.Entry.ApprovedAt = entry.ColumnValues, entry.CreatedByUserID, entry.CreatedAt, entry.ApprovedAt
-	view.ItemID, view.TableID, view.IsOutsideContract = f.itemOf(entry).ID, f.tableOf(entry).ID, f.places[entry.ID].IsOutsideContract
-	for _, file := range f.files[entry.ID] {
+	view.ItemID, view.TableID, view.IsOutsideContract = f.ItemOf(entry).ID, f.TableOf(entry).ID, f.Places[entry.ID].IsOutsideContract
+	for _, file := range f.Files[entry.ID] {
 		view.Attachments = append(view.Attachments, fileView{AttachmentID: file.AttachmentID, Role: file.Role, FileName: file.FileName,
 			ContentType: file.ContentType, UploadedAt: file.UploadedAt})
 	}

@@ -23,7 +23,7 @@ import (
 const DescriptionMaxLength = 2000
 
 // notApproved is the approved moment of an entry not approved yet.
-var notApproved = moment.Never
+var NotApproved = moment.Never
 
 // Request is an entry as Add entry sends it, whatever its table (redix-api #110).
 type Request struct {

@@ -849,65 +849,6 @@
         ],
         "type": "object"
       },
-      "entries.ItemReport": {
-        "properties": {
-          "builtIn": {
-            "enum": [
-              "none",
-              "capital",
-              "distributions",
-              "sales"
-            ],
-            "type": "string"
-          },
-          "categoryHoldsOthers": {
-            "type": "boolean"
-          },
-          "categoryName": {
-            "type": "string"
-          },
-          "itemId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "itemName": {
-            "type": "string"
-          },
-          "showsTablePercentages": {
-            "type": "boolean"
-          },
-          "side": {
-            "enum": [
-              "expenses",
-              "revenue",
-              "partnersEquity"
-            ],
-            "type": "string"
-          },
-          "tables": {
-            "items": {
-              "$ref": "#/components/schemas/entries.TableReport"
-            },
-            "type": "array"
-          },
-          "total": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          }
-        },
-        "required": [
-          "builtIn",
-          "categoryHoldsOthers",
-          "categoryName",
-          "itemId",
-          "itemName",
-          "showsTablePercentages",
-          "side",
-          "tables",
-          "total"
-        ],
-        "type": "object"
-      },
       "entries.ItemTableView": {
         "properties": {
           "capitalTableId": {
@@ -1107,52 +1048,6 @@
           "kind",
           "name",
           "requiredKeys"
-        ],
-        "type": "object"
-      },
-      "entries.PartnerShare": {
-        "properties": {
-          "capital": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          },
-          "capitalTableId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "due": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          },
-          "isOverdrawn": {
-            "type": "boolean"
-          },
-          "profit": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          },
-          "rate": {
-            "description": "A percentage kept to ten decimals.",
-            "type": "number"
-          },
-          "remaining": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          },
-          "share": {
-            "description": "A percentage kept to ten decimals.",
-            "type": "number"
-          }
-        },
-        "required": [
-          "capital",
-          "capitalTableId",
-          "due",
-          "isOverdrawn",
-          "profit",
-          "rate",
-          "remaining",
-          "share"
         ],
         "type": "object"
       },
@@ -1356,101 +1251,6 @@
         ],
         "type": "object"
       },
-      "entries.ReportChoice": {
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
-      "entries.ReportColumn": {
-        "properties": {
-          "choices": {
-            "items": {
-              "$ref": "#/components/schemas/entries.ReportChoice"
-            },
-            "type": "array"
-          },
-          "holds": {
-            "enum": [
-              "text",
-              "number",
-              "money",
-              "date",
-              "list",
-              "entryDate",
-              "entryAmount",
-              "description",
-              "supplier",
-              "account",
-              "paymentMethod",
-              "agreement",
-              "file",
-              "movement",
-              "toggle"
-            ],
-            "type": "string"
-          },
-          "isRequired": {
-            "type": "boolean"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "choices",
-          "holds",
-          "isRequired",
-          "name"
-        ],
-        "type": "object"
-      },
-      "entries.ReportRow": {
-        "properties": {
-          "amount": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          },
-          "date": {
-            "format": "date",
-            "type": "string"
-          },
-          "entryId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "isNew": {
-            "type": "boolean"
-          },
-          "isOutsideContract": {
-            "type": "boolean"
-          },
-          "number": {
-            "type": "integer"
-          },
-          "values": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "amount",
-          "date",
-          "entryId",
-          "isNew",
-          "isOutsideContract",
-          "number",
-          "values"
-        ],
-        "type": "object"
-      },
       "entries.Request": {
         "properties": {
           "accountId": {
@@ -1624,84 +1424,6 @@
           "status",
           "supplierName",
           "tableName"
-        ],
-        "type": "object"
-      },
-      "entries.TableReport": {
-        "properties": {
-          "amountName": {
-            "type": "string"
-          },
-          "columns": {
-            "items": {
-              "$ref": "#/components/schemas/entries.ReportColumn"
-            },
-            "type": "array"
-          },
-          "hasNoValue": {
-            "type": "boolean"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "isOverrun": {
-            "type": "boolean"
-          },
-          "kind": {
-            "enum": [
-              "table",
-              "contract"
-            ],
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "paid": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          },
-          "partner": {
-            "$ref": "#/components/schemas/entries.PartnerShare"
-          },
-          "remaining": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/entries.ReportRow"
-            },
-            "type": "array"
-          },
-          "share": {
-            "description": "A percentage kept to ten decimals.",
-            "type": "number"
-          },
-          "total": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          },
-          "value": {
-            "description": "A figure kept to four decimals.",
-            "type": "number"
-          }
-        },
-        "required": [
-          "amountName",
-          "columns",
-          "hasNoValue",
-          "id",
-          "isOverrun",
-          "kind",
-          "name",
-          "paid",
-          "remaining",
-          "rows",
-          "share",
-          "total",
-          "value"
         ],
         "type": "object"
       },
@@ -2532,6 +2254,65 @@
         ],
         "type": "object"
       },
+      "reports.ItemReport": {
+        "properties": {
+          "builtIn": {
+            "enum": [
+              "none",
+              "capital",
+              "distributions",
+              "sales"
+            ],
+            "type": "string"
+          },
+          "categoryHoldsOthers": {
+            "type": "boolean"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "itemId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "showsTablePercentages": {
+            "type": "boolean"
+          },
+          "side": {
+            "enum": [
+              "expenses",
+              "revenue",
+              "partnersEquity"
+            ],
+            "type": "string"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/reports.TableReport"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "builtIn",
+          "categoryHoldsOthers",
+          "categoryName",
+          "itemId",
+          "itemName",
+          "showsTablePercentages",
+          "side",
+          "tables",
+          "total"
+        ],
+        "type": "object"
+      },
       "reports.ItemTotal": {
         "properties": {
           "builtIn": {
@@ -2596,6 +2377,52 @@
         ],
         "type": "object"
       },
+      "reports.PartnerShare": {
+        "properties": {
+          "capital": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "capitalTableId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "due": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "isOverdrawn": {
+            "type": "boolean"
+          },
+          "profit": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "rate": {
+            "description": "A percentage kept to ten decimals.",
+            "type": "number"
+          },
+          "remaining": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "share": {
+            "description": "A percentage kept to ten decimals.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "capital",
+          "capitalTableId",
+          "due",
+          "isOverdrawn",
+          "profit",
+          "rate",
+          "remaining",
+          "share"
+        ],
+        "type": "object"
+      },
       "reports.Report": {
         "properties": {
           "expenses": {
@@ -2614,6 +2441,101 @@
           "expenses",
           "issuedAt",
           "number"
+        ],
+        "type": "object"
+      },
+      "reports.ReportChoice": {
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "reports.ReportColumn": {
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/reports.ReportChoice"
+            },
+            "type": "array"
+          },
+          "holds": {
+            "enum": [
+              "text",
+              "number",
+              "money",
+              "date",
+              "list",
+              "entryDate",
+              "entryAmount",
+              "description",
+              "supplier",
+              "account",
+              "paymentMethod",
+              "agreement",
+              "file",
+              "movement",
+              "toggle"
+            ],
+            "type": "string"
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "choices",
+          "holds",
+          "isRequired",
+          "name"
+        ],
+        "type": "object"
+      },
+      "reports.ReportRow": {
+        "properties": {
+          "amount": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "entryId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isNew": {
+            "type": "boolean"
+          },
+          "isOutsideContract": {
+            "type": "boolean"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "amount",
+          "date",
+          "entryId",
+          "isNew",
+          "isOutsideContract",
+          "number",
+          "values"
         ],
         "type": "object"
       },
@@ -2657,7 +2579,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/entries.ItemReport"
+              "$ref": "#/components/schemas/reports.ItemReport"
             },
             "type": "array"
           },
@@ -2857,6 +2779,84 @@
           "surplus",
           "waiting",
           "wasReconciled"
+        ],
+        "type": "object"
+      },
+      "reports.TableReport": {
+        "properties": {
+          "amountName": {
+            "type": "string"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/reports.ReportColumn"
+            },
+            "type": "array"
+          },
+          "hasNoValue": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isOverrun": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "table",
+              "contract"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "paid": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "partner": {
+            "$ref": "#/components/schemas/reports.PartnerShare"
+          },
+          "remaining": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/reports.ReportRow"
+            },
+            "type": "array"
+          },
+          "share": {
+            "description": "A percentage kept to ten decimals.",
+            "type": "number"
+          },
+          "total": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          },
+          "value": {
+            "description": "A figure kept to four decimals.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "amountName",
+          "columns",
+          "hasNoValue",
+          "id",
+          "isOverrun",
+          "kind",
+          "name",
+          "paid",
+          "remaining",
+          "rows",
+          "share",
+          "total",
+          "value"
         ],
         "type": "object"
       },
@@ -12538,7 +12538,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/entries.ItemReport"
+                  "$ref": "#/components/schemas/reports.ItemReport"
                 }
               }
             },
@@ -12567,7 +12567,7 @@
         },
         "summary": "Reads one contract's report: its item's report holding that contract's table alone, its total that table's own.",
         "tags": [
-          "entries"
+          "reports"
         ]
       }
     },
@@ -12707,7 +12707,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/entries.ItemReport"
+                  "$ref": "#/components/schemas/reports.ItemReport"
                 }
               }
             },
@@ -12736,7 +12736,7 @@
         },
         "summary": "Reads an item's report: its tables and their entries, as the item's sheet prints them.",
         "tags": [
-          "entries"
+          "reports"
         ]
       }
     },

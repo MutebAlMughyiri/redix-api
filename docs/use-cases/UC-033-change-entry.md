@@ -39,7 +39,7 @@
 | D1: a removed entry is not removed, changed or noted again | `entries.Routes.entry` | `RemoveAnApprovedEntryTest.aRemovedEntryLeavesEveryListAndIsChangedNoMore` |
 | D1: a removed entry leaves the summary, its account and its item | BR-10, approved entries only | `RemoveAnApprovedEntryTest.aRemovedEntryLeavesTheSummaryItsAccountAndItsItem` |
 | D1: a removed payment leaves what its contract paid | `contracts.MoneyOf` | `RemoveAnApprovedEntryTest.aRemovedPaymentLeavesWhatItsContractPaid` |
-| D1, redix-api #193 G16: a removed movement leaves its table's total and keeps its table | `entries.ItemReportsOf`, `structure.RemoveTable` | `RemoveAnApprovedEntryTest.aRemovedMovementLeavesItsTablesTotalAndKeepsItsTable` |
+| D1, redix-api #193 G16: a removed movement leaves its table's total and keeps its table | `reports.ItemReportsOf`, `structure.RemoveTable` | `RemoveAnApprovedEntryTest.aRemovedMovementLeavesItsTablesTotalAndKeepsItsTable` |
 | D1: the histories leave the removed entry's approval | `entries.ApprovalHistoryOf`, `entries.AccountHistoryOf` | `RemoveAnApprovedEntryTest.theHistoriesLeaveTheRemovedEntrysApproval` |
 | D1: a removed entry is not offered to take an invoice | `entries.attachableBy` | `AttachASharedFileToARecordedEntryTest.aRemovedEntryIsNotListedAndCannotTakeOne` |
 | D2: a report issued before keeps the removed entry, and the next shows the difference | BR-26 | `RemoveAnApprovedEntryTest.aReportIssuedBeforeKeepsTheRemovedEntryAndTheNextShowsTheDifference` |

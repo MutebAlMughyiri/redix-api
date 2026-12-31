@@ -26,16 +26,16 @@ import (
 const minusCounted = "minusCounted"
 
 // shownIn is the columns t ticks but what its kind never shows: only a contract's table says inside or outside the contract (G19).
-func shownIn(columns structure.Columns, t structure.Table) []structure.Column {
-	return without(columns[t.ID], t.Kind.NotShown()...)
+func ShownIn(columns structure.Columns, t structure.Table) []structure.Column {
+	return Without(columns[t.ID], t.Kind.NotShown()...)
 }
 
 // askedIn is the columns t ticks but what its kind never asks: a contract payment's supplier as well (redix-api #197 D1).
 func askedIn(columns structure.Columns, t structure.Table) []structure.Column {
-	return without(columns[t.ID], t.Kind.NotAsked()...)
+	return Without(columns[t.ID], t.Kind.NotAsked()...)
 }
 
-func without(columns []structure.Column, left ...structure.Holds) []structure.Column {
+func Without(columns []structure.Column, left ...structure.Holds) []structure.Column {
 	return slices.DeleteFunc(slices.Clone(columns), func(column structure.Column) bool { return slices.Contains(left, column.Holds) })
 }
 
@@ -247,19 +247,19 @@ func UseOf(c changes.Change, columnID, tableID uuid.UUID) (ColumnUse, error) {
 			return ColumnUse{}, err
 		}
 	}
-	known, err := factsOf(c, held)
+	known, err := FactsOf(c, held)
 	if err != nil {
 		return ColumnUse{}, err
 	}
 	for _, entry := range held {
-		given, err := known.given(entry)
+		given, err := known.Given(entry)
 		if err != nil {
 			return ColumnUse{}, err
 		}
 		if given.gives(column) {
 			use.Entries++
 		}
-		if entry.Status != ledger.Removed && given.setsOn(column, paysOut(known.itemOf(entry))) {
+		if entry.Status != ledger.Removed && given.setsOn(column, paysOut(known.ItemOf(entry))) {
 			use.Counting++
 		}
 	}

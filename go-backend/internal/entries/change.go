@@ -146,7 +146,7 @@ func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, 
 	if err != nil {
 		return Request{}, err
 	}
-	known, err := factsOf(c, []store.Entry{entry})
+	known, err := FactsOf(c, []store.Entry{entry})
 	if err != nil {
 		return Request{}, err
 	}
@@ -154,7 +154,7 @@ func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, 
 	if err != nil {
 		return Request{}, err
 	}
-	typed, err := known.given(entry)
+	typed, err := known.Given(entry)
 	if err != nil {
 		return Request{}, err
 	}
@@ -164,9 +164,9 @@ func Typed(c changes.Change, caller access.Caller, entryID uuid.UUID) (Request, 
 }
 
 // askedOf is the columns an entry of the table entry is in is asked now.
-func askedOf(c changes.Change, entry store.Entry, known facts) ([]structure.Column, error) {
+func askedOf(c changes.Change, entry store.Entry, known Facts) ([]structure.Column, error) {
 	columns, err := structure.ColumnsOf(c.Ctx, c.Q, entry.ProjectID)
-	return askedIn(columns, known.tableOf(entry)), err
+	return askedIn(columns, known.TableOf(entry)), err
 }
 
 // askedFor is the entry holding only what columns ask. What a column removed since held stays on the entry kept, not on the one typed again (D2).

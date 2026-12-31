@@ -36,7 +36,7 @@ type Table struct {
 	Partner       Partner
 }
 
-// Partner is what a partner's table in «توزيعات الأرباح» prints under its total, as the server worked it out (entries.PartnerShare, redix-api #226
+// Partner is what a partner's table in «توزيعات الأرباح» prints under its total, as the server worked it out (reports.PartnerShare, redix-api #226
 // G7): their capital, their share, the profit rate, their profit and what is due; what remains is what is due less the total, worked out where it
 // prints. Cells, in a workbook that holds what these come from, makes each line a formula reading them instead.
 type Partner struct {

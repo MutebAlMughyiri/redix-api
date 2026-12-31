@@ -23,7 +23,7 @@ type sight struct {
 
 // sightOf is what caller sees of the entries rows are about, and the decisions on them, read for those entries alone (#87): each row's record,
 // and for an entry's part the entry its own values, owns, name.
-func sightOf(c changes.Change, caller access.Caller, known facts, rows []store.History, owns []values) (sight, []store.EntryDecision, error) {
+func sightOf(c changes.Change, caller access.Caller, known Facts, rows []store.History, owns []values) (sight, []store.EntryDecision, error) {
 	ids := make([]uuid.UUID, 0, 2*len(rows))
 	for i, row := range rows {
 		ids = append(ids, row.RecordID, owns[i].id("Id"))

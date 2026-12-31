@@ -12,7 +12,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
@@ -50,8 +49,8 @@ func (s site) sendPeriodic(w http.ResponseWriter, r *http.Request, p page, forma
 	}
 }
 
-// reportFile hands an item's report, or a contract's, as a PDF or a workbook, through the rules the app's routes answer (entries.ItemReportIn,
-// entries.ContractReportOf, reports.ReportFileOf). 403 without the permission that sees the report or DownloadReports; 404 for one the caller may
+// reportFile hands an item's report, or a contract's, as a PDF or a workbook, through the rules the app's routes answer (reports.ItemReportIn,
+// reports.ContractReportOf, reports.ReportFileOf). 403 without the permission that sees the report or DownloadReports; 404 for one the caller may
 // not see.
 func (s site) reportFile(format reports.Format) func(http.ResponseWriter, *http.Request, page) {
 	return func(w http.ResponseWriter, r *http.Request, p page) { s.sendReport(w, r, p, format) }
@@ -87,13 +86,13 @@ func (s site) sendReport(w http.ResponseWriter, r *http.Request, p page, format 
 
 // reportKind is a report a file is asked of: how it is read, and the permission that sees it, which its file asks too (findings row 527).
 type reportKind struct {
-	of  func(c changes.Change, words translations.Book, id uuid.UUID) (entries.ItemReport, error)
+	of  func(c changes.Change, words translations.Book, id uuid.UUID) (reports.ItemReport, error)
 	see access.Permission
 }
 
 // reportsOfKind is the report a file is asked of, by its kind in the path: an item's or a contract's; any other kind is not found (findings row
 // 388).
-var reportsOfKind = map[string]reportKind{"item": {entries.ItemReportIn, access.SeeItemReports}, "contract": {entries.ContractReportOf, access.SeeContractReports}}
+var reportsOfKind = map[string]reportKind{"item": {reports.ItemReportIn, access.SeeItemReports}, "contract": {reports.ContractReportOf, access.SeeContractReports}}
 
 // filing says whether p's caller may take a report file, holding see, the permission that sees the report, and downloading reports (findings
 // row 527); false once it has answered 404 outside a project, or 403.

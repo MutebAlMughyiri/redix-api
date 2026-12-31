@@ -154,7 +154,7 @@ func entryOf(c changes.Change, typed Request, t table, editing uuid.UUID) (store
 	entry := store.Entry{ID: typed.ID, ProjectID: c.ProjectID, Kind: t.entryKind(), Status: ledger.Draft, EntryDate: typed.Date, Amount: typed.Counted(t.columns, paysOut(t.item)),
 		Movement:    int64(typed.Movement),
 		Description: typed.description(), ColumnValues: typed.kept().KeptText(), CreatedByUserID: c.Actor, CreatedAt: typed.enteredAt(c.Now),
-		ApprovedAt: notApproved}
+		ApprovedAt: NotApproved}
 	if typed.Submit {
 		entry.Status = ledger.PendingApproval
 	}
