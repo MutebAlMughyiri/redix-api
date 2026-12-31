@@ -22,9 +22,8 @@ type registering struct {
 	units                        []string
 }
 
-// registeringOf is the form r carries; the start date today's in the server's clock when none was chosen, as the app opens on today.
+// registeringOf is the form r carries, read already; the start date today's in the server's clock when none was chosen, as the app opens on today.
 func (s site) registeringOf(r *http.Request) registering {
-	_ = r.ParseForm()
 	typed := registering{name: r.PostFormValue("name"), description: r.PostFormValue("description"), startDate: r.PostFormValue("startDate"),
 		units: r.PostForm["unit"]}
 	if typed.startDate == "" {
@@ -65,8 +64,12 @@ func (s site) registerUnits(w http.ResponseWriter, r *http.Request) {
 
 // register starts the project the form describes for the person signed in, its manager, through the rule the app's route runs (projects.Create,
 // UC-004): the form again, emptied and saying the project waits for the admin, the project menu beside it holding it; or as typed, saying why not
-// in the app's words (redix-api #164).
+// in the app's words (redix-api #164). 404 for a form that cannot be read, as every form's.
 func (s site) register(w http.ResponseWriter, r *http.Request, p page) {
+	if r.ParseForm() != nil {
+		http.NotFound(w, r)
+		return
+	}
 	typed := s.registeringOf(r)
 	startDate, _ := time.Parse(time.DateOnly, typed.startDate)
 	_, refusal, err := projects.Create(r.Context(), s.Database, s.Clock.Now(), p.caller, projects.Start{Name: typed.name, StartDate: moment.Date{Time: startDate},
