@@ -7,75 +7,16 @@ package reports
 import (
 	"context"
 	"errors"
-	"net/http"
 	"slices"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
 )
-
-// Routes reads a project's figures, and issues its periodic reports.
-type Routes struct {
-	database db.DB
-	writer   changes.Writer
-	links    attachments.Links
-	typst    statement.Typst
-	// folder keeps the project's files, which the VAT statement's ZIP reads (redix-app #113).
-	folder string
-}
-
-// Map routes the summary, for whoever holds SeeSummary, and the periodic reports: read by whoever holds SeeReports, issued by whoever holds
-// GenerateReports (redix-api #131 D2), every report's files for whoever sees that report and holds DownloadReports, whichever tables they see
-// (findings rows 498, 527), and the VAT statement for whoever holds SeeVat and sees every table, its workbook and its files, kept under folder,
-// for whoever holds DownloadVatStatement too (#208 R3, #106 R12, redix-app #113).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, folder string, links attachments.Links, typst statement.Typst) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, links: links, typst: typst, folder: folder}
-	const project = "/projects/{projectId:guid}"
-	const reports = project + "/periodic-reports"
-	// Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its
-	// items'.
-	router.Handle("GET", "/projects/{projectId:guid}/summary", gate.Needs(access.SeeSummary, s.summary))
-	// Reads what waits for approval, as three figures, for whoever sees the approvals, with See summary or without it: the home's card saying so, as
-	// the web's home draws it (findings row 638).
-	router.Handle("GET", project+"/waiting", gate.Needs(access.SeeApprovals, s.waiting))
-	// Lists the periodic reports issued, newest first, a page at a time after the report before names by its number, take of them.
-	router.Handle("GET", reports, gate.Needs(access.SeeReports, s.periodicReports))
-	// Answers the number the next periodic report takes, and what waits for approval.
-	router.Handle("GET", reports+"/next", gate.Needs(access.SeeReports, s.nextPeriodicReport))
-	// Reads a periodic report as it was issued.
-	router.Handle("GET", reports+"/{number:int}", gate.Needs(access.SeeReports, s.periodicReport))
-	// Issues the next periodic report now, numbered after the latest, and answers it.
-	router.Handle("POST", reports, gate.Changes(access.GenerateReports, s.issue))
-	// Downloads a periodic report as an Excel workbook with live totals.
-	router.Handle("GET", reports+"/{number:int}/xlsx", gate.Needs(access.SeeReports, gate.Holding(access.DownloadReports, s.periodicWorkbook)))
-	// Downloads a periodic report as a PDF.
-	router.Handle("GET", reports+"/{number:int}/pdf", gate.Needs(access.SeeReports, gate.Holding(access.DownloadReports, s.periodicPdf)))
-	// Downloads an item's report as an Excel workbook.
-	router.Handle("GET", project+"/reports/items/{itemId:guid}/xlsx", gate.Needs(access.SeeItemReports, gate.Holding(access.DownloadReports, s.itemFile(false))))
-	// Downloads an item's report as a PDF.
-	router.Handle("GET", project+"/reports/items/{itemId:guid}/pdf", gate.Needs(access.SeeItemReports, gate.Holding(access.DownloadReports, s.itemFile(true))))
-	// Downloads one contract's report as an Excel workbook.
-	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/xlsx", gate.Needs(access.SeeContractReports, gate.Holding(access.DownloadReports, s.contractFile(false))))
-	// Downloads one contract's report as a PDF.
-	router.Handle("GET", project+"/reports/contracts/{contractId:guid}/pdf", gate.Needs(access.SeeContractReports, gate.Holding(access.DownloadReports, s.contractFile(true))))
-	// Reads the VAT statement for the days from and to name: its approved expenses, how many, their total and how many have no file.
-	router.Handle("GET", project+"/vat-statement", gate.Needs(access.SeeVat, access.Whole(s.vatStatement)))
-	// Downloads the VAT statement for the days from and to name, as the accountant's Excel workbook.
-	router.Handle("GET", project+"/vat-statement/xlsx", gate.Needs(access.SeeVat, gate.Holding(access.DownloadVatStatement, access.Whole(s.vatWorkbook))))
-	// Downloads every file of the VAT statement's expenses for the days from and to name, as one ZIP.
-	router.Handle("GET", project+"/vat-statement/zip", gate.Needs(access.SeeVat, gate.Holding(access.DownloadVatStatement, access.Whole(s.vatFiles))))
-}
 
 // Waiting is what waits for approval, as three figures (findings row 147, redix-api #226 D10): expenses, which lower the surplus once approved,
 // revenue, which raises it, and the partners' equity, capital raising it and a distribution lowering it.
@@ -224,21 +165,6 @@ type Summary struct {
 	NetProfit                fixed.Number    `json:"netProfit"`
 	ProfitPercent            fixed.Share     `json:"profitPercent"`
 	Distributions            fixed.Number    `json:"distributions"`
-}
-
-// summary is revenue, expenses, the surplus, the reconciliation difference, what waits, each category's total with its items', the completion
-// (UC-049, UC-063) and the partners' lines (redix-api #226 D7), read on every request so an approval shows at once (AC-34.1).
-func (s Routes) summary(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	projectID := web.ID(r, "projectId")
-	summary, err := SummaryOf(r.Context(), s.database.Queries(), projectID, caller)
-	web.Reply(w, r, summary, err)
-}
-
-// waiting is what waits in the project for approval, as caller sees it: without the entries of the tables hidden from them (#106 R6).
-func (s Routes) waiting(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	projectID := web.ID(r, "projectId")
-	waiting, err := WaitingOf(r.Context(), s.database.Queries(), projectID, caller.Access.Unseen(projectID))
-	web.Reply(w, r, waiting, err)
 }
 
 // SummaryOf is the project's summary as held sees it: without the entries of the tables hidden from them (#106 R6), and each side's categories

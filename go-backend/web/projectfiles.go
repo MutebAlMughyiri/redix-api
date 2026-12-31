@@ -56,8 +56,8 @@ func (s site) loadFileTab(_ *http.Request, p page) (templ.Component, error) {
 // import it, as the app's question asks; or the import itself (POST /load-file/import), saying what it brought. Refused, it says why in the app's
 // words, every refused row listed as the app's Refused screen lists them. 403 without ImportProjectFile; 404 with no project open; a finished
 // project imports nothing (AC-04.1).
-func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
-	p, step, ok := s.bringsIn(w, r, access.ImportProjectFile, "preview", "import")
+func (s site) loadFile(w http.ResponseWriter, r *http.Request, p page) {
+	step, ok := bringsIn(w, r, p, access.ImportProjectFile, "preview", "import")
 	if !ok {
 		return
 	}
@@ -85,21 +85,18 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request) {
 	draw(w, r, http.StatusOK, loadFileAnswer(p, answer))
 }
 
-// bringsIn is the page and the step, one of two, of a file r brings into the project, ok false once the answer says why not: 404 with no project
-// open or for another step, 403 without needs, ImportProjectFile or RetrieveProject (redix-api #208 R3).
-func (s site) bringsIn(w http.ResponseWriter, r *http.Request, needs access.Permission, preview, brings string) (p page, step string, ok bool) {
-	if p, ok = s.workingPage(w, r); !ok {
-		return p, "", false
-	}
+// bringsIn is the step, one of two, of a file r brings into p's project, ok false once the answer says why not: 404 with no project open or for
+// another step, 403 without needs, ImportProjectFile or RetrieveProject (redix-api #208 R3).
+func bringsIn(w http.ResponseWriter, r *http.Request, p page, needs access.Permission, preview, brings string) (step string, ok bool) {
 	if step = r.PathValue("step"); !p.inProject() || (step != preview && step != brings) {
 		http.NotFound(w, r)
-		return p, step, false
+		return step, false
 	}
 	if !p.may(needs) {
 		forbidden(w)
-		return p, step, false
+		return step, false
 	}
-	return p, step, true
+	return step, true
 }
 
 // loadedWords is what an import brings, as the app says it: what it adds to the project's tables, or that they hold everything already; and the
@@ -172,8 +169,8 @@ func (s site) retrieveTab(_ *http.Request, p page) (templ.Component, error) {
 // taken, by whom, and how many of each part the project holds now and after - asking to retrieve it, as the app's question asks; or the
 // retrieve itself (POST /retrieve/archive), answering Retrieve again saying what it retrieved. Refused, it says why in the app's words, naming another
 // project's archive. 403 without RetrieveProject or every table seen; 404 with no project open; a finished project retrieves nothing (R17).
-func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request) {
-	p, step, ok := s.bringsIn(w, r, access.RetrieveProject, "preview", "archive")
+func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request, p page) {
+	step, ok := bringsIn(w, r, p, access.RetrieveProject, "preview", "archive")
 	if !ok {
 		return
 	}

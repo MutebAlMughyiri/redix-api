@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -279,32 +278,4 @@ func tablesTicking(c changes.Change, columnID uuid.UUID) (int, error) {
 		}
 	}
 	return count, err
-}
-
-// columnUse answers GET .../columns/{columnId}/use with how many tables tick the column and how many entries hold it, of the table ?tableId names
-// alone when it is given.
-func (s Routes) columnUse(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId")}
-	tableID, _ := uuid.Parse(r.URL.Query().Get("tableId"))
-	use, err := UseOf(c, web.ID(r, "columnId"), tableID)
-	if !changes.Answered(w, r, err) {
-		web.JSON(w, r, http.StatusOK, use)
-	}
-}
-
-// deleteColumn removes a column from every table ticking it and its values from their entries (R7, redix-api #196 G3). fixedColumn (409) for a
-// fixed one, which every table ticks (BR-20); minusCounted (409) while entries count it (findings row 517 R10).
-func (s Routes) deleteColumn(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	s.writer.Done(w, r, caller, func(c changes.Change) error { return DeleteColumn(c, web.ID(r, "columnId")) })
-}
-
-// editTable makes a table as its popup asks it, the values of a column unticked taken off its entries (redix-api #196 G1); refused as
-// contracts.EditTable says.
-func (s Routes) editTable(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request contracts.NewTable
-	if web.Read(w, r, &request) {
-		s.writer.Done(w, r, caller, func(c changes.Change) error {
-			return EditTable(c, web.ID(r, "itemId"), web.ID(r, "tableId"), request)
-		})
-	}
 }

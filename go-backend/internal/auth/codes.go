@@ -26,7 +26,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/credentials"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/google/uuid"
 )
@@ -61,29 +60,6 @@ func NewCodes(database db.DB, clock clock.Clock, sender email.Sender, mails emai
 	return Codes{database: database, clock: clock, sender: sender, mails: mails, telegram: telegram, log: log}
 }
 
-// MapCodes routes POST /auth/sign-in-code, open with no session; and POST /me/email and /me/email/confirm, for a signed-in person.
-func MapCodes(router *web.Router, gate *access.Gate, c Codes) {
-	// Sends a sign-in code to the account the login names, in the asker's language: by Telegram to a mobile linked there where the instance has
-	// its bot, otherwise by email (redix-api #215). It answers 202 whatever the login, so the answer never says
-	// whether an account holds it.
-	router.Handle("POST", "/auth/sign-in-code", c.askToSignIn)
-	// Sends a code to the new email address, in the language asked; the email changes only once the code confirms it.
-	router.Handle("POST", "/me/email", gate.SignedIn(c.askToConfirm))
-	// Makes the new email the caller's own with the code sent to it, unless another account took it meanwhile.
-	router.Handle("POST", "/me/email/confirm", gate.SignedIn(c.confirm))
-	// On to the instance's Telegram bot, for the first-time steps; not found where it has none (redix-api #215 D13).
-	router.Handle("GET", "/auth/telegram", c.toTelegram)
-}
-
-// toTelegram sends the asker on to the instance's bot, 404 where it has none.
-func (c Codes) toTelegram(w http.ResponseWriter, r *http.Request) {
-	if !c.telegram.Ready() {
-		http.NotFound(w, r)
-		return
-	}
-	http.Redirect(w, r, c.telegram.Link(), http.StatusFound)
-}
-
 // ByTelegram says whether the instance sends a mobile's code by Telegram beside the email, where its bot's settings are set (redix-api #215 R3,
 // D3). The app reads it from GET /config, the web from here.
 func (c Codes) ByTelegram() bool {
@@ -93,27 +69,6 @@ func (c Codes) ByTelegram() bool {
 // TelegramLink is the instance's bot, which the code screen's «افتح بوت REDIX» opens (D13).
 func (c Codes) TelegramLink() string {
 	return c.telegram.Link()
-}
-
-// askRequest is the body POST /auth/sign-in-code (UC-002) reads: the email or mobile typed.
-type askRequest struct {
-	Login string `json:"login"`
-}
-
-// askToSignIn answers 202 whoever the login names, so the answer never says whether an account holds it, then sends the code in the asker's
-// language (redix-api #190 R6, #215 R18). invalidLogin (400) for neither an email nor a mobile.
-func (c Codes) askToSignIn(w http.ResponseWriter, r *http.Request) {
-	var request askRequest
-	if !web.Read(w, r, &request) {
-		return
-	}
-	asked, err := c.Ask(r.Context(), request.Login)
-	if changes.Answered(w, r, err) {
-		return
-	}
-	w.WriteHeader(http.StatusAccepted)
-	_ = http.NewResponseController(w).Flush()
-	c.SendToSignIn(r, asked, web.Language(r))
 }
 
 // Asked is a code to send once the answer is out: to an email, or to a Telegram chat (redix-api #215 R1). Nothing is sent to what is not an email
@@ -171,27 +126,6 @@ func (c Codes) mail(r *http.Request, asked Asked, template string) {
 	}
 }
 
-// changeEmailRequest is the body POST /me/email reads (UC-010).
-type changeEmailRequest struct {
-	Email string `json:"email"`
-}
-
-// askToConfirm emails a code to the new email the signed-in user typed (UC-010, #127): an email that is not one answers emailInvalid (400), one
-// another account holds emailTaken (409); then as Ask refuses.
-func (c Codes) askToConfirm(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request changeEmailRequest
-	if !web.Read(w, r, &request) {
-		return
-	}
-	asked, err := c.AskToConfirmEmail(r, caller, request.Email)
-	if changes.Answered(w, r, err) {
-		return
-	}
-	w.WriteHeader(http.StatusAccepted)
-	_ = http.NewResponseController(w).Flush()
-	c.MailToConfirm(r, asked, web.Language(r))
-}
-
 // AskToConfirmEmail makes a code to confirm typed as caller's email, as askToConfirm does: the rule both doors call, the app's route and the web's
 // My email (redix-api #175). Refused as users.RefusalOfEmail refuses, then as Ask.
 func (c Codes) AskToConfirmEmail(r *http.Request, caller access.Caller, typed string) (Asked, error) {
@@ -200,23 +134,6 @@ func (c Codes) AskToConfirmEmail(r *http.Request, caller access.Caller, typed st
 		return Asked{}, err
 	}
 	return c.Ask(r.Context(), address)
-}
-
-// confirmEmailRequest is the body POST /me/email/confirm (UC-010) reads: the email the code was sent to, and the code.
-type confirmEmailRequest struct {
-	Email string `json:"email"`
-	Code  string `json:"code"`
-}
-
-// confirm makes the email the code was sent to the user's (AC-56.1), unless another account took it meanwhile.
-func (c Codes) confirm(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var request confirmEmailRequest
-	if !web.Read(w, r, &request) {
-		return
-	}
-	if !changes.Answered(w, r, c.ConfirmEmail(r.Context(), caller.Session, request.Email, request.Code)) {
-		w.WriteHeader(http.StatusNoContent)
-	}
 }
 
 // ConfirmEmail makes typedEmail the email of the session's user when typedCode is the one sent to it, as confirm does: the rule both doors call,

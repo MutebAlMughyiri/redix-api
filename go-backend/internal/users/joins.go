@@ -16,8 +16,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
 )
 
@@ -61,42 +59,9 @@ func joinFields(row store.JoinRequest) map[string]any {
 	return map[string]any{"ProjectId": row.ProjectID, "UserId": row.UserID, "Status": row.Status, "RejectionReason": row.RejectionReason}
 }
 
-// mapJoins routes the join requests: the person's own, open to any session since they hold nothing in the project yet, and the managers' list
-// and decisions. A finished project takes them, its records staying readable (G1).
-func (u Routes) mapJoins(router *web.Router, gate *access.Gate) {
-	// Asks to join the project whose UUID is sent, replacing the caller's request waiting there, and tells whoever approves join requests.
-	router.Handle("POST", "/join-requests", gate.SignedIn(u.askToJoin))
-	// Lists the caller's join requests waiting or rejected, newest first, each naming no project, a page at a time after the one before names, take of them.
-	router.Handle("GET", "/join-requests/mine", gate.SignedIn(u.myJoinRequests))
-	// Withdraws the caller's waiting join request, or dismisses their rejected one.
-	router.Handle("DELETE", "/join-requests/{requestId:guid}", gate.SignedIn(u.removeJoinRequest))
-	const joins = "/projects/{projectId:guid}/join-requests"
-	// Lists the join requests waiting in the project, oldest first, each with who asks, a page at a time after the one before names, take of them.
-	router.Handle("GET", joins, gate.Needs(access.SeeJoinRequests, u.waitingJoins))
-	// Lets in the person whose join request waits, holding ReadProject and the permissions, tables and role name ticked; the person is told.
-	router.Handle("POST", joins+"/{requestId:guid}/approve", gate.Needs(access.ApproveJoinRequests, u.approveJoin))
-	// Rejects a waiting join request with a reason; the person is told, naming no project.
-	router.Handle("POST", joins+"/{requestId:guid}/reject", gate.Needs(access.RejectJoinRequests, u.rejectJoin))
-}
-
 // askToJoinRequest is the UUID a person typed or pasted.
 type askToJoinRequest struct {
 	ProjectID string `json:"projectId"`
-}
-
-// askToJoin keeps the person's request to join the project they named (R1) and answers it with 201.
-func (u Routes) askToJoin(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var asked askToJoinRequest
-	if !web.Read(w, r, &asked) {
-		return
-	}
-	var view JoinRequestView
-	if !changes.Answered(w, r, u.writer.Run(r.Context(), uuid.Nil, caller, func(c changes.Change) (err error) {
-		view, err = AskToJoin(c, asked.ProjectID)
-		return err
-	})) {
-		web.JSON(w, r, http.StatusCreated, view)
-	}
 }
 
 // AskToJoin keeps the change's actor's request to join the project whose UUID they typed, replacing their request waiting there (R12), and tells
@@ -162,12 +127,6 @@ func removeJoin(c changes.Change, row store.JoinRequest) error {
 	return record(c, history.Delete, history.Change{Table: "JoinRequests", RecordID: row.ID, ProjectID: row.ProjectID, Before: joinFields(row)})
 }
 
-// myJoinRequests is a page of the person's join requests waiting or rejected, newest first (D4, redix-api #235).
-func (u Routes) myJoinRequests(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := JoinRequestsOf(r.Context(), u.database.Queries(), caller.UserID)
-	paging.Answer(w, r, caller.Paging, views, err)
-}
-
 // JoinRequestsOf is userID's join requests waiting or rejected, newest first, as myJoinRequests answers them: the rule both doors call, the app's
 // project list and the web's project menu. An approved one is gone into its project (G5). The error is the database's.
 func JoinRequestsOf(ctx context.Context, q *store.Queries, userID uuid.UUID) ([]JoinRequestView, error) {
@@ -177,14 +136,6 @@ func JoinRequestsOf(ctx context.Context, q *store.Queries, userID uuid.UUID) ([]
 		views = append(views, viewOfJoin(row))
 	}
 	return views, err
-}
-
-// removeJoinRequest withdraws the person's waiting join request or dismisses their rejected one: 404 for none of theirs.
-func (u Routes) removeJoinRequest(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	requestID := web.ID(r, "requestId")
-	if !changes.Answered(w, r, u.writer.Run(r.Context(), uuid.Nil, caller, func(c changes.Change) error { return RemoveJoinRequest(c, requestID) })) {
-		w.WriteHeader(http.StatusOK)
-	}
 }
 
 // RemoveJoinRequest takes back the change's actor's join request requestID: a waiting one withdrawn, a rejected one dismissed (D4), as
@@ -201,12 +152,6 @@ func RemoveJoinRequest(c changes.Change, requestID uuid.UUID) error {
 	return removeJoin(c, row)
 }
 
-// waitingJoins is a page of the join requests waiting in the project, oldest first, each with who asks (R13, redix-api #235).
-func (u Routes) waitingJoins(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := WaitingJoinsOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"))
-	paging.Answer(w, r, caller.Paging, views, err)
-}
-
 // WaitingJoinsOf is every join request waiting in projectID, oldest first, each with who asks, as waitingJoins answers them: the rule both doors
 // call, the app's Join requests and the web's. The error is the database's.
 func WaitingJoinsOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) ([]JoinerView, error) {
@@ -217,17 +162,6 @@ func WaitingJoinsOf(ctx context.Context, q *store.Queries, projectID uuid.UUID) 
 			Mobile: row.Mobile, AskedAt: row.JoinRequest.AskedAt})
 	}
 	return views, err
-}
-
-// approveJoin lets in the person whose request waits, holding what was ticked (D2).
-func (u Routes) approveJoin(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var ticks Ticks
-	if !web.Read(w, r, &ticks) {
-		return
-	}
-	if u.writer.Write(w, r, caller, func(c changes.Change) error { return ApproveJoin(c, web.ID(r, "requestId"), ticks) }) {
-		w.WriteHeader(http.StatusOK)
-	}
 }
 
 // ApproveJoin lets in the person whose request requestID waits in the change's project, holding ReadProject and what ticks gives, as adding them
@@ -249,17 +183,6 @@ func ApproveJoin(c changes.Change, requestID uuid.UUID, ticks Ticks) error {
 		return err
 	}
 	return closeJoin(c, row, approved, "")
-}
-
-// rejectJoin refuses a waiting join request with its reason; the person is told, naming no project (G6).
-func (u Routes) rejectJoin(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var rejection rejectRequest
-	if !web.Read(w, r, &rejection) {
-		return
-	}
-	if u.writer.Write(w, r, caller, func(c changes.Change) error { return RejectJoin(c, web.ID(r, "requestId"), rejection.Reason) }) {
-		w.WriteHeader(http.StatusOK)
-	}
 }
 
 // RejectJoin refuses the join request requestID waiting in the change's project with reason, as rejectJoin does: the rule both doors call, the

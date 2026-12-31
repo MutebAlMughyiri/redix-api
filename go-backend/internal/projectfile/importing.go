@@ -11,25 +11,17 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/google/uuid"
 )
-
-// Routes exports and imports project files.
-type Routes struct {
-	database db.DB
-	importer Importer
-}
 
 // Importer brings project files into projects one at a time, whichever door asks, the app's or the web's: an import asked while another runs
 // waits in a queue and starts when it finishes, a preview too, since it does the whole import and undoes it (the owner, 30 Dec 2026,
@@ -42,20 +34,6 @@ type Importer struct {
 // NewImporter is the server's one Importer, writing to database as clock tells the time.
 func NewImporter(database db.DB, clock clock.Clock) Importer {
 	return Importer{writer: changes.Writer{Database: database, Clock: clock}, running: make(chan struct{}, 1)}
-}
-
-// Map routes the export of a project's tables, for whoever holds ExportProjectFile, and the import of a project file, for whoever holds
-// ImportProjectFile (D10, redix-api #130 D2, #208 R3); a file that records rows also needs what recording them does
-// (access.Access.LoadsProjectFiles, findings row 342).
-func Map(router *web.Router, gate *access.Gate, database db.DB, importer Importer) {
-	s := Routes{database: database, importer: importer}
-	// Downloads the project's setup as a project file: its columns, categories, items and tables, accounts, payment methods and approved suppliers,
-	// and no entry or person.
-	router.Handle("GET", "/projects/{projectId:guid}/project-file/json", gate.Needs(access.ExportProjectFile, s.export))
-	// Downloads the same as a project workbook, a sheet per table headed by its columns, to fill and import (redix-api #199).
-	router.Handle("GET", "/projects/{projectId:guid}/project-file/xlsx", gate.Needs(access.ExportProjectFile, s.exportWorkbook))
-	// Imports a project file into the project. With preview=true it answers what it would add and changes nothing.
-	router.Handle("POST", "/projects/{projectId:guid}/project-file", gate.Changes(access.ImportProjectFile, s.load))
 }
 
 // Owner is whose rule refused a part of a project file, which says whose words the app shows for its code (D14).
@@ -112,18 +90,6 @@ type Loaded struct {
 	Entries int     `json:"entries"`
 	Tables  int     `json:"tables"`
 	Report  int64   `json:"report"`
-}
-
-// load imports a project file as Importer.Import says; ?preview=true answers what it would add, changing nothing.
-func (s Routes) load(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	content, _, sent := attachments.Sent(w, r)
-	if !sent {
-		return
-	}
-	loaded, err := s.importer.Import(r.Context(), web.ID(r, "projectId"), caller, content, r.URL.Query().Get("preview") == "true")
-	if !changes.Answered(w, r, err) {
-		web.JSON(w, r, http.StatusOK, loaded)
-	}
 }
 
 // errPreviewed undoes an import that was only to be previewed.

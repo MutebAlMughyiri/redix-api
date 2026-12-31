@@ -7,14 +7,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 
 	"github.com/google/uuid"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
@@ -86,17 +82,6 @@ func reconciledLabel(report Snapshot, zone string) string {
 		return "فرق المطابقة"
 	}
 	return "فرق المطابقة (" + report.ReconciledAt.In(zones.Location(zone)).Format("02.01.2006") + ")"
-}
-
-// periodicPdf is the report as a PDF laid out as report 23 (UC-054); 404 for a number not issued.
-func (s Routes) periodicPdf(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	number := web.Int(r, "number")
-	file, found, err := PeriodicPdfOf(r.Context(), s.database.Queries(), s.typst, web.ID(r, "projectId"), number)
-	if err == nil && !found {
-		problem.Status(w, r, http.StatusNotFound)
-		return
-	}
-	s.sendFile(w, r, file, pdfType, PeriodicFileName(number, true), err)
 }
 
 // PeriodicPdfOf is projectID's report that number names, as a PDF laid out as report 23 (UC-054), as periodicPdf answers it: the rule both doors call, the app's route and the web's (redix-api #171). found is

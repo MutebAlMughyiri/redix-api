@@ -12,14 +12,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
@@ -306,17 +303,6 @@ func amounted(sheet *statement.Worksheet, row, column int, label string, amount 
 func figured(sheet *statement.Worksheet, row, column int, label, formula string) statement.Range {
 	sheet.Cell(row, column+1).MoneyFormula(formula)
 	return labeled(sheet, row, column, label)
-}
-
-// periodicWorkbook is the report as a workbook with live totals (UC-055); 404 for a number not issued.
-func (s Routes) periodicWorkbook(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	number := web.Int(r, "number")
-	file, found, err := PeriodicWorkbookOf(r, s.database.Queries(), s.links, web.ID(r, "projectId"), number)
-	if err == nil && !found {
-		problem.Status(w, r, http.StatusNotFound)
-		return
-	}
-	s.sendFile(w, r, file, statement.WorkbookType, PeriodicFileName(number, false), err)
 }
 
 // PeriodicWorkbookOf is projectID's report that number names, as a workbook with live totals (UC-055), each receipt linked on the address r came to, as periodicWorkbook answers it: the rule both doors call, the

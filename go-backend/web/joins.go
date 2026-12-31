@@ -166,20 +166,16 @@ func (s site) joinRequestTab(r *http.Request, p page) (templ.Component, error) {
 	return joinRequestPage(p, shown), nil
 }
 
-// deciding is the page and the request the path names for whoever decides it: 404 without a project or for no request waiting with that id, 403
+// deciding is the request the path names for p's caller, who decides it: 404 without a project or for no request waiting with that id, 403
 // without needs, ApproveJoinRequests or RejectJoinRequests (redix-api #208 R3); false once answered.
-func (s site) deciding(w http.ResponseWriter, r *http.Request, needs access.Permission) (page, joinRequestShown, bool) {
-	p, ok := s.workingPage(w, r)
-	if !ok {
-		return p, joinRequestShown{}, false
-	}
+func (s site) deciding(w http.ResponseWriter, r *http.Request, p page, needs access.Permission) (joinRequestShown, bool) {
 	if !p.inProject() || r.ParseForm() != nil {
 		http.NotFound(w, r)
-		return p, joinRequestShown{}, false
+		return joinRequestShown{}, false
 	}
 	if !p.may(needs) {
 		forbidden(w)
-		return p, joinRequestShown{}, false
+		return joinRequestShown{}, false
 	}
 	requestID, _ := uuid.Parse(r.PathValue("id"))
 	shown, found, err := s.joinRequestOf(r.Context(), p, requestID)
@@ -189,13 +185,13 @@ func (s site) deciding(w http.ResponseWriter, r *http.Request, needs access.Perm
 	case !found:
 		http.NotFound(w, r)
 	}
-	return p, shown, err == nil && found
+	return shown, err == nil && found
 }
 
 // approveJoin lets in the person whose request the path names, holding what the form ticked, through users.ApproveJoin, the rule the app's route
 // runs, and brings Join requests to the front saying so, the request's tab closed; refused, the tab says why in the app's words.
-func (s site) approveJoin(w http.ResponseWriter, r *http.Request) {
-	p, shown, ok := s.deciding(w, r, access.ApproveJoinRequests)
+func (s site) approveJoin(w http.ResponseWriter, r *http.Request, p page) {
+	shown, ok := s.deciding(w, r, p, access.ApproveJoinRequests)
 	if !ok {
 		return
 	}
@@ -217,8 +213,8 @@ func (s site) approveJoin(w http.ResponseWriter, r *http.Request) {
 }
 
 // joinRejectDialog is a join request's Reject in the details panel, as the app's sheet asks it: who asks, and the reason.
-func (s site) joinRejectDialog(w http.ResponseWriter, r *http.Request) {
-	p, shown, ok := s.deciding(w, r, access.RejectJoinRequests)
+func (s site) joinRejectDialog(w http.ResponseWriter, r *http.Request, p page) {
+	shown, ok := s.deciding(w, r, p, access.RejectJoinRequests)
 	if ok {
 		draw(w, r, http.StatusOK, joinRejectForm(p, shown, ""))
 	}
@@ -226,8 +222,8 @@ func (s site) joinRejectDialog(w http.ResponseWriter, r *http.Request) {
 
 // rejectJoin refuses the request the path names with the reason typed, through users.RejectJoin, the rule the app's route runs, and brings Join
 // requests to the front saying so, the panel and the request's tab closed; refused, the sheet says why.
-func (s site) rejectJoin(w http.ResponseWriter, r *http.Request) {
-	p, shown, ok := s.deciding(w, r, access.RejectJoinRequests)
+func (s site) rejectJoin(w http.ResponseWriter, r *http.Request, p page) {
+	shown, ok := s.deciding(w, r, p, access.RejectJoinRequests)
 	if !ok {
 		return
 	}

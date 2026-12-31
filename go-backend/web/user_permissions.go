@@ -108,9 +108,9 @@ func (s site) userPermissionsTab(r *http.Request, p page) (templ.Component, erro
 
 // keepPermission gives the permission named in the path while its tick is held, or takes it, through users.Give and users.Take, the rules the
 // app's routes run: taking Read project takes the person out of the project, which asks RemoveUsers (findings row 669).
-func (s site) keepPermission(w http.ResponseWriter, r *http.Request) {
+func (s site) keepPermission(w http.ResponseWriter, r *http.Request, p page) {
 	named, _ := access.Named(r.PathValue("permission"))
-	s.keepTick(w, r, users.TakeAsks(named), func(c changes.Change, userID uuid.UUID, held bool) error {
+	s.keepTick(w, r, p, users.TakeAsks(named), func(c changes.Change, userID uuid.UUID, held bool) error {
 		if held {
 			return users.Give(c, userID, r.PathValue("permission"))
 		}
@@ -119,8 +119,8 @@ func (s site) keepPermission(w http.ResponseWriter, r *http.Request) {
 }
 
 // keepTables ticks the tables in the query for the person while held, or unticks them, through users.SeeTables, all in one change.
-func (s site) keepTables(w http.ResponseWriter, r *http.Request) {
-	s.keepTick(w, r, access.TickTables, func(c changes.Change, userID uuid.UUID, held bool) error {
+func (s site) keepTables(w http.ResponseWriter, r *http.Request, p page) {
+	s.keepTick(w, r, p, access.TickTables, func(c changes.Change, userID uuid.UUID, held bool) error {
 		var tableIDs []uuid.UUID
 		for _, id := range r.URL.Query()["table"] {
 			tableID, err := uuid.Parse(id)
@@ -136,11 +136,7 @@ func (s site) keepTables(w http.ResponseWriter, r *http.Request) {
 // keepTick keeps one tick of a person's Permissions at once through act, held while ticked, and draws the page again as they now hold it, the
 // person beside it in the details panel, as the app's screen keeps each tick; refused, the page says why in the app's words. 403 without
 // needs, GrantPermissions or TickTables (redix-api #208 R3); 404 for someone not in the project.
-func (s site) keepTick(w http.ResponseWriter, r *http.Request, needs access.Permission, act func(c changes.Change, userID uuid.UUID, held bool) error) {
-	p, ok := s.workingPage(w, r)
-	if !ok {
-		return
-	}
+func (s site) keepTick(w http.ResponseWriter, r *http.Request, p page, needs access.Permission, act func(c changes.Change, userID uuid.UUID, held bool) error) {
 	userID, err := uuid.Parse(r.PathValue("id"))
 	if !p.inProject() || err != nil || r.ParseForm() != nil {
 		http.NotFound(w, r)

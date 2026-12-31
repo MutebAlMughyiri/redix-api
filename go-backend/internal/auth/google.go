@@ -9,7 +9,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -22,12 +21,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
 // Google signs a person in with their Google account through the browser, on the app and the web alike (redix-api #188): REDIX's server is
@@ -193,48 +189,6 @@ func randomText() string {
 	random := make([]byte, 32)
 	_, _ = rand.Read(random)
 	return base64.RawURLEncoding.EncodeToString(random)
-}
-
-// MapGoogle routes POST /auth/google/finish, open with no session: the app's last step, trading the code REDIX's return page handed it for a
-// session (R8).
-func MapGoogle(router *web.Router, s Sessions) {
-	// Exchanges the code Google's return page gave the app, with the verifier the app began with, for a session, answered as a sign-in answers it.
-	router.Handle("POST", "/auth/google/finish", s.finishGoogle)
-}
-
-// googleFinish is the body POST /auth/google/finish reads: the code the app was handed, the verifier whose challenge it began with, and its
-// install.
-type googleFinish struct {
-	Code     string `json:"code"`
-	Verifier string `json:"verifier"`
-	Install  string `json:"install"`
-}
-
-// finishGoogle trades the code Google's return page handed the app, with the verifier whose challenge the app began with, for a session as a
-// sign-in answers it; googleFailed (401) for a wrong, spent or expired code or verifier (redix-api #188 R8).
-func (s Sessions) finishGoogle(w http.ResponseWriter, r *http.Request) {
-	var request googleFinish
-	if !web.Read(w, r, &request) {
-		return
-	}
-	if len(request.Install) > InstallMaxLength {
-		problem.Status(w, r, http.StatusBadRequest)
-		return
-	}
-	ctx, now := r.Context(), moment.Of(s.clock.Now())
-	var opened Opened
-	err := s.database.InTx(ctx, func(q *store.Queries) error {
-		address, err := q.TakeGoogleCode(ctx, store.TakeGoogleCodeParams{CodeHash: hashOf(request.Code + ChallengeOf(request.Verifier)), NowAt: now})
-		if errors.Is(err, sql.ErrNoRows) {
-			return changes.Refuse(http.StatusUnauthorized, googleFailed)
-		}
-		if err != nil {
-			return err
-		}
-		opened, err = s.open(ctx, q, signedIn{address: address, install: request.Install, by: history.SignInByGoogle, language: web.Language(r), proves: true}, now)
-		return err
-	})
-	s.reply(w, r, opened, err)
 }
 
 // SignInByGoogle opens a session on a new device, install's, for whoever holds address, the email Google proved (redix-api #188 R4, #190 R20): the
