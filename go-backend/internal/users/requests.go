@@ -8,6 +8,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"slices"
+
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -16,9 +21,6 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/notifications"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/encode"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
-	"github.com/google/uuid"
-	"net/http"
-	"slices"
 )
 
 // A permission request (redix-api #112): a person asks, from صلاحياتي, for permissions given and taken away in a project, with a reason; whoever

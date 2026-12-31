@@ -7,15 +7,15 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/clock"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
-	"github.com/google/uuid"
 )
 
 // Routes keeps people and who is in each project: editing a person (UC-007) and oneself (redix-api #190 D12), and a project's members, its users and
@@ -267,164 +267,4 @@ func (u Routes) answer(w http.ResponseWriter, r *http.Request, status int, userI
 		return
 	}
 	web.JSON(w, r, status, viewOf(user, rows, seen))
-}
-
-// mapRequests routes the requests: the person's own, and the managers' list and decisions. A finished project takes them as it takes its users
-// and their permissions: who reads it may still change (findings row 289, the owner, 1 Dec 2026).
-func (u Routes) mapRequests(router *web.Router, gate *access.Gate) {
-	const requests = "/projects/{projectId:guid}/permission-requests"
-	// Reads the caller's latest permission request in the project, waiting or decided, as a list of one; empty when they never asked.
-	router.Handle("GET", requests+"/mine", gate.Needs(access.ReadProject, u.myRequest))
-	// Asks for permissions in the project, replacing the caller's waiting request, and tells whoever approves permission requests.
-	router.Handle("POST", requests, gate.Needs(access.ReadProject, u.ask))
-	// Withdraws the caller's waiting permission request.
-	router.Handle("DELETE", requests+"/mine", gate.Needs(access.ReadProject, u.withdraw))
-	// Lists the permission requests waiting in the project, oldest first, each with who asked.
-	router.Handle("GET", requests, gate.Needs(access.SeePermissionRequests, u.waitingRequests))
-	// Approves a waiting permission request, giving what it asks; the project keeps at least one manager of its people.
-	router.Handle("POST", requests+"/{requestId:guid}/approve", gate.Needs(access.ApprovePermissionRequests, u.approve))
-	// Rejects a waiting permission request with a reason, changing no permission; the person who asked is told.
-	router.Handle("POST", requests+"/{requestId:guid}/reject", gate.Needs(access.RejectPermissionRequests, u.reject))
-}
-
-// myRequest is the person's latest request in the project, waiting or decided, as a list of one; empty when they never asked (#112 R1).
-func (u Routes) myRequest(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := MyRequestOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"), caller.UserID)
-	web.Reply(w, r, views, err)
-}
-
-// askRequest is what a person sends: the permissions to give and to take, by name, and why.
-type askRequest struct {
-	Gives  []string `json:"gives,omitzero"`
-	Takes  []string `json:"takes,omitzero"`
-	Reason string   `json:"reason"`
-}
-
-// ask keeps the person's request, replacing the one waiting (D3), and tells whoever approves permission requests (R6). It asks only for what
-// changes something (R10): nothingAsked for nothing, invalidPermission for a name no project permission has or for ReadProject, being in the
-// project; alreadyHeld for a permission to give they hold, notHeld for one to take they lack; reasonRequired without a reason (R8).
-func (u Routes) ask(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var asked askRequest
-	if !web.Read(w, r, &asked) {
-		return
-	}
-	var view RequestView
-	if u.writer.Write(w, r, caller, func(c changes.Change) (err error) {
-		view, err = Ask(c, asked.Gives, asked.Takes, asked.Reason)
-		return err
-	}) {
-		web.JSON(w, r, http.StatusCreated, view)
-	}
-}
-
-// withdraw takes back the person's waiting request: 404 for none.
-func (u Routes) withdraw(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	if u.writer.Write(w, r, caller, func(c changes.Change) error { return Withdraw(c) }) {
-		w.WriteHeader(http.StatusOK)
-	}
-}
-
-// waitingRequests is a page of the requests waiting in the project, oldest first, each with who asked (R3, redix-api #235).
-func (u Routes) waitingRequests(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := WaitingRequestsOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"))
-	paging.Answer(w, r, caller.Paging, views, err)
-}
-
-// approve applies a waiting request through the path ticking takes, so the last manager keeps managing (R4, BR-29: lastManager, 409); what no
-// longer changes anything is left (R11). The person is told (R6). 404 for no request waiting in the project.
-func (u Routes) approve(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	if u.writer.Write(w, r, caller, func(c changes.Change) error { return Approve(c, web.ID(r, "requestId")) }) {
-		w.WriteHeader(http.StatusOK)
-	}
-}
-
-// rejectRequest is a rejection's reason.
-type rejectRequest struct {
-	Reason string `json:"reason"`
-}
-
-// reject refuses a waiting request with its reason (R8), changing no permission; the person is told (R6).
-func (u Routes) reject(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var rejection rejectRequest
-	if !web.Read(w, r, &rejection) {
-		return
-	}
-	if u.writer.Write(w, r, caller, func(c changes.Change) error { return Reject(c, web.ID(r, "requestId"), rejection.Reason) }) {
-		w.WriteHeader(http.StatusOK)
-	}
-}
-
-// mapJoins routes the join requests: the person's own, open to any session since they hold nothing in the project yet, and the managers' list
-// and decisions. A finished project takes them, its records staying readable (G1).
-func (u Routes) mapJoins(router *web.Router, gate *access.Gate) {
-	// Asks to join the project whose UUID is sent, replacing the caller's request waiting there, and tells whoever approves join requests.
-	router.Handle("POST", "/join-requests", gate.SignedIn(u.askToJoin))
-	// Lists the caller's join requests waiting or rejected, newest first, each naming no project, a page at a time after the one before names, take of them.
-	router.Handle("GET", "/join-requests/mine", gate.SignedIn(u.myJoinRequests))
-	// Withdraws the caller's waiting join request, or dismisses their rejected one.
-	router.Handle("DELETE", "/join-requests/{requestId:guid}", gate.SignedIn(u.removeJoinRequest))
-	const joins = "/projects/{projectId:guid}/join-requests"
-	// Lists the join requests waiting in the project, oldest first, each with who asks, a page at a time after the one before names, take of them.
-	router.Handle("GET", joins, gate.Needs(access.SeeJoinRequests, u.waitingJoins))
-	// Lets in the person whose join request waits, holding ReadProject and the permissions, tables and role name ticked; the person is told.
-	router.Handle("POST", joins+"/{requestId:guid}/approve", gate.Needs(access.ApproveJoinRequests, u.approveJoin))
-	// Rejects a waiting join request with a reason; the person is told, naming no project.
-	router.Handle("POST", joins+"/{requestId:guid}/reject", gate.Needs(access.RejectJoinRequests, u.rejectJoin))
-}
-
-// askToJoin keeps the person's request to join the project they named (R1) and answers it with 201.
-func (u Routes) askToJoin(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var asked askToJoinRequest
-	if !web.Read(w, r, &asked) {
-		return
-	}
-	var view JoinRequestView
-	if !changes.Answered(w, r, u.writer.Run(r.Context(), uuid.Nil, caller, func(c changes.Change) (err error) {
-		view, err = AskToJoin(c, asked.ProjectID)
-		return err
-	})) {
-		web.JSON(w, r, http.StatusCreated, view)
-	}
-}
-
-// myJoinRequests is a page of the person's join requests waiting or rejected, newest first (D4, redix-api #235).
-func (u Routes) myJoinRequests(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := JoinRequestsOf(r.Context(), u.database.Queries(), caller.UserID)
-	paging.Answer(w, r, caller.Paging, views, err)
-}
-
-// removeJoinRequest withdraws the person's waiting join request or dismisses their rejected one: 404 for none of theirs.
-func (u Routes) removeJoinRequest(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	requestID := web.ID(r, "requestId")
-	if !changes.Answered(w, r, u.writer.Run(r.Context(), uuid.Nil, caller, func(c changes.Change) error { return RemoveJoinRequest(c, requestID) })) {
-		w.WriteHeader(http.StatusOK)
-	}
-}
-
-// waitingJoins is a page of the join requests waiting in the project, oldest first, each with who asks (R13, redix-api #235).
-func (u Routes) waitingJoins(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	views, err := WaitingJoinsOf(r.Context(), u.database.Queries(), web.ID(r, "projectId"))
-	paging.Answer(w, r, caller.Paging, views, err)
-}
-
-// approveJoin lets in the person whose request waits, holding what was ticked (D2).
-func (u Routes) approveJoin(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var ticks Ticks
-	if !web.Read(w, r, &ticks) {
-		return
-	}
-	if u.writer.Write(w, r, caller, func(c changes.Change) error { return ApproveJoin(c, web.ID(r, "requestId"), ticks) }) {
-		w.WriteHeader(http.StatusOK)
-	}
-}
-
-// rejectJoin refuses a waiting join request with its reason; the person is told, naming no project (G6).
-func (u Routes) rejectJoin(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	var rejection rejectRequest
-	if !web.Read(w, r, &rejection) {
-		return
-	}
-	if u.writer.Write(w, r, caller, func(c changes.Change) error { return RejectJoin(c, web.ID(r, "requestId"), rejection.Reason) }) {
-		w.WriteHeader(http.StatusOK)
-	}
 }
