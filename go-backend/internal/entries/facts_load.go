@@ -46,19 +46,9 @@ func sharedFactsOf(c changes.Change) (Facts, error) {
 // and every person's - with no money and no entry's own facts yet: what a history screen reads once, then the entries of each batch (#87).
 func NamesOf(c changes.Change) (Facts, error) {
 	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
-	f := linkedFacts()
-	f.Places, f.Files = map[uuid.UUID]store.EntryTable{}, map[uuid.UUID][]store.EntryFilesOfRow{}
-	f.Tables, f.Items = map[uuid.UUID]structure.Table{}, map[uuid.UUID]structure.Item{}
-	f.Accounts, f.PaymentMethods, f.suppliers = map[uuid.UUID]string{}, map[uuid.UUID]string{}, map[uuid.UUID]store.Supplier{}
-	items, err := structure.ItemsOf(ctx, q, projectID, c.Language)
+	f, err := itemsAndSuppliersOf(c)
 	if err != nil {
 		return f, err
-	}
-	for _, item := range items {
-		f.Items[item.ID] = item
-		for _, table := range item.Tables {
-			f.Tables[table.ID] = table
-		}
 	}
 	accountRows, err := q.AccountsOf(ctx, projectID)
 	if err != nil {
@@ -74,43 +64,74 @@ func NamesOf(c changes.Change) (Facts, error) {
 	for _, row := range methods {
 		f.PaymentMethods[row.ID] = row.Name
 	}
-	suppliers, err := q.ProjectSuppliers(ctx, projectID)
+	f.Authors, err = PeopleNames(ctx, q)
+	return f, err
+}
+
+// itemsAndSuppliersOf reads the project's items with their tables, and its suppliers: the names every reader of an entry's facts needs.
+func itemsAndSuppliersOf(c changes.Change) (Facts, error) {
+	f := linkedFacts()
+	f.Places, f.Files = map[uuid.UUID]store.EntryTable{}, map[uuid.UUID][]store.EntryFilesOfRow{}
+	f.Tables, f.Items = map[uuid.UUID]structure.Table{}, map[uuid.UUID]structure.Item{}
+	f.Accounts, f.PaymentMethods, f.suppliers = map[uuid.UUID]string{}, map[uuid.UUID]string{}, map[uuid.UUID]store.Supplier{}
+	items, err := structure.ItemsOf(c.Ctx, c.Q, c.ProjectID, c.Language)
 	if err != nil {
 		return f, err
 	}
+	for _, item := range items {
+		f.Items[item.ID] = item
+		for _, table := range item.Tables {
+			f.Tables[table.ID] = table
+		}
+	}
+	suppliers, err := c.Q.ProjectSuppliers(c.Ctx, c.ProjectID)
 	for _, row := range suppliers {
 		f.suppliers[row.ID] = row
 	}
-	f.Authors, err = PeopleNames(ctx, q)
 	return f, err
+}
+
+// SupplierFactsOf reads what a statement of entries prints beside each - its item, its supplier and its files - and none of the accounts, payment
+// methods or people the other facts carry: the VAT statement's (redix-api #240 S3).
+func SupplierFactsOf(c changes.Change, entries []store.Entry) (Facts, error) {
+	f, err := itemsAndSuppliersOf(c)
+	if err != nil {
+		return f, err
+	}
+	named := EntriesNamed(entries)
+	if err := f.readPlaces(c, entries, named); err != nil {
+		return f, err
+	}
+	return f, f.readSuppliers(c, named)
 }
 
 // ReadEntries adds to f the own facts of entries - their tables, their links and files - named in one JSON list (#87). An entry read again
 // is read whole again.
 func (f Facts) ReadEntries(c changes.Change, entries []store.Entry) error {
-	q, ctx := c.Q, c.Ctx
 	named := EntriesNamed(entries)
+	if err := f.readPlaces(c, entries, named); err != nil {
+		return err
+	}
+	return f.readLinks(c, named)
+}
+
+// readPlaces adds to f the table and the files of each of entries, named in one JSON list; an entry read again has its files read whole again.
+func (f Facts) readPlaces(c changes.Change, entries []store.Entry, named string) error {
 	for _, entry := range entries {
 		delete(f.Files, entry.ID)
 	}
-	tables, err := q.EntryTablesOf(ctx, named)
+	tables, err := c.Q.EntryTablesOf(c.Ctx, named)
 	if err != nil {
 		return err
 	}
 	for _, row := range tables {
 		f.Places[row.EntryID] = row
 	}
-	if err := f.readLinks(c, named); err != nil {
-		return err
-	}
-	files, err := q.EntryFilesOf(ctx, named)
-	if err != nil {
-		return err
-	}
+	files, err := c.Q.EntryFilesOf(c.Ctx, named)
 	for _, row := range files {
 		f.Files[row.EntryID] = append(f.Files[row.EntryID], row)
 	}
-	return nil
+	return err
 }
 
 // linkedFacts is facts holding no account, method or supplier yet.
@@ -122,17 +143,22 @@ func linkedFacts() Facts {
 func (f Facts) readLinks(c changes.Change, named string) error {
 	accountLinks, err := c.Q.EntryAccountsOf(c.Ctx, named)
 	methodLinks, methodsErr := c.Q.EntryPaymentMethodsOf(c.Ctx, named)
-	supplierLinks, suppliersErr := c.Q.EntrySuppliersOf(c.Ctx, named)
 	for _, row := range accountLinks {
 		f.AccountOf[row.EntryID] = row.AccountID
 	}
 	for _, row := range methodLinks {
 		f.methodOf[row.EntryID] = row.PaymentMethodID
 	}
-	for _, row := range supplierLinks {
+	return errors.Join(err, methodsErr, f.readSuppliers(c, named))
+}
+
+// readSuppliers adds to f the supplier of the entries named, one JSON list of ids.
+func (f Facts) readSuppliers(c changes.Change, named string) error {
+	links, err := c.Q.EntrySuppliersOf(c.Ctx, named)
+	for _, row := range links {
 		f.supplierIDs[row.EntryID] = row.SupplierID
 	}
-	return errors.Join(err, methodsErr, suppliersErr)
+	return err
 }
 
 // EntriesNamed is the ids of entries as the JSON list the per-entry queries read (#87).

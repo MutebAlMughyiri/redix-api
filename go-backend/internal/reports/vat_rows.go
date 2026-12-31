@@ -42,14 +42,15 @@ type VatQuarter struct {
 // VatStatementOf is c's project's VAT statement from first to last (UC-056): the approved expenses, purchases and contractor payments, dated
 // inside it, oldest first, each a total with its party's VAT number; nothing waiting, a draft, rejected or removed, nor revenue, a sale or the
 // partners' money (the owner, 28 Dec 2026, redix-app #113). A credit note, a purchase kept below zero, takes its amount off by itself (UC-026),
-// and an expense not described says its item. REDIX keeps no VAT: the workbook works it out of each total at the configured rate (D19).
+// and an expense not described says its item, each read with only the facts it prints (redix-api #240 S3). REDIX keeps no VAT: the workbook works
+// it out of each total at the configured rate (D19).
 func VatStatementOf(c changes.Change, first, last time.Time) (VatStatement, error) {
 	expenses, err := c.Q.ApprovedExpensesBetween(c.Ctx, store.ApprovedExpensesBetweenParams{ProjectID: c.ProjectID, Approved: ledger.Approved,
 		Purchase: ledger.Purchase, ContractorPayment: ledger.ContractorPayment, First: moment.Date{Time: first}, Last: moment.Date{Time: last}})
 	if err != nil {
 		return VatStatement{}, err
 	}
-	known, err := entries.FactsOf(c, expenses)
+	known, err := entries.SupplierFactsOf(c, expenses)
 	if err != nil {
 		return VatStatement{}, err
 	}
