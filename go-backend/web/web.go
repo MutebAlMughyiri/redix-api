@@ -244,7 +244,7 @@ func refusalOf(screen string, err error) (string, error) {
 func refusalKey(screen, code string) string {
 	switch code {
 	case "projectFinished":
-		return "projects.projectFinished"
+		return projectFinished
 	case "":
 		return screen + ".refused"
 	}

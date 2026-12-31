@@ -78,7 +78,7 @@ func (p page) lacking(permission access.Permission) string {
 // the permission they lack (redix-api #208 R7).
 func (p page) refusal(permission access.Permission) string {
 	if p.finished() {
-		return p.words.Of("projects.projectFinished")
+		return p.words.Of(projectFinished)
 	}
 	return p.lacking(permission)
 }
@@ -124,6 +124,9 @@ func (p page) location() *time.Location { return zones.Location(p.project.TimeZo
 
 // finished says whether the project p's caller works in is finished, so it only reads (AC-04.1).
 func (p page) finished() bool { return p.project.Status == projects.Finished }
+
+// projectFinished is the word key of the one sentence a finished project's refusal says, whatever was refused (AC-04.1, findings row 529).
+const projectFinished = "projects.projectFinished"
 
 // change runs act as one change to p's project, as a route the API gates with Changes runs it: refused projectFinished in a finished project
 // (AC-04.1), as access.Gate.Changes refuses the app's, each page saying it in its own words as the app does; otherwise Writer.Run's. The one

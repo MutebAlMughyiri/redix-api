@@ -319,7 +319,7 @@ func (s site) typedContract(r *http.Request, p page, contract contracts.View, as
 		terms, _ = typed.terms()
 	}
 	if p.finished() {
-		refusal = "projects.projectFinished"
+		refusal = projectFinished
 	}
 	return typed, terms, refusal, nil
 }

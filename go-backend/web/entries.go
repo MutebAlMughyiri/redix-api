@@ -144,7 +144,7 @@ func (s site) entryAction(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	entryID, _ := uuid.Parse(r.PathValue("id"))
 	if p.finished() {
-		s.answerEntry(w, r, p, entryID, said{refusal: "projects.projectFinished"})
+		s.answerEntry(w, r, p, entryID, said{refusal: projectFinished})
 		return
 	}
 	shown := said{notice: map[string]string{"send": "expenses.sent", "remove": "swipe.removed"}[action]}

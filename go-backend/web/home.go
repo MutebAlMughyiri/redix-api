@@ -43,7 +43,7 @@ type entryButton struct{ address, refusal string }
 // neither RecordEntries, RecordRevenue nor RecordPartnersEquity (redix-api #208 D16, #226 D9).
 func (p page) newEntry() entryButton {
 	if p.finished() {
-		return entryButton{refusal: p.words.Of("projects.projectFinished")}
+		return entryButton{refusal: p.words.Of(projectFinished)}
 	}
 	return entryButton{address: "/tab/addEntry", refusal: p.tabRefusal("addEntry")}
 }
@@ -53,7 +53,7 @@ func (p page) newEntry() entryButton {
 // The error is the database's.
 func (p page) addEntryOn(c changes.Change, scope entryScope) (entryButton, error) {
 	if p.finished() {
-		return entryButton{refusal: p.words.Of("projects.projectFinished")}, nil
+		return entryButton{refusal: p.words.Of(projectFinished)}, nil
 	}
 	lines, err := entries.Offered(c)
 	if len(scope.within(lines)) > 0 {

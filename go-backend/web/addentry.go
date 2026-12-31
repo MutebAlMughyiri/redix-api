@@ -122,7 +122,7 @@ func (s site) save(w http.ResponseWriter, r *http.Request, p page, editing entri
 	}
 	form.editing = editing
 	if form.said.refusal = form.whatIsWrong(); p.finished() {
-		form.said.refusal = "projects.projectFinished"
+		form.said.refusal = projectFinished
 	}
 	if form.said.refusal == "" {
 		form.file, form.said.refusal, err = s.keepEntryFile(r, p, form.file)
