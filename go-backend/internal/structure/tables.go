@@ -65,7 +65,7 @@ func TableColumns(c changes.Change, ticked []Ticked) ([]Ticked, error) {
 			minuses++
 		}
 		if isTicked || column.Holds.IsFixed() {
-			taken = append(taken, Ticked{ColumnID: column.ID, IsRequired: (tick.IsRequired && column.Holds != Toggle) || column.Holds.IsAlwaysRequired()})
+			taken = append(taken, Ticked{ColumnID: column.ID, IsRequired: (tick.IsRequired && column.Holds.MayBeAsked()) || column.Holds.IsAlwaysRequired()})
 		}
 	}
 	if len(chosen) > 0 {

@@ -1035,7 +1035,7 @@ func tickRow(p page, column structure.Column, typed tableTyped) templ.Component 
 				return templ_7745c5c3_Err
 			}
 		}
-		if column.Holds.IsAlwaysRequired() || column.Holds == structure.Toggle {
+		if column.Holds.IsAlwaysRequired() || !column.Holds.MayBeAsked() {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, " disabled")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -1048,7 +1048,7 @@ func tickRow(p page, column structure.Column, typed tableTyped) templ.Component 
 		var templ_7745c5c3_Var52 string
 		templ_7745c5c3_Var52, templ_7745c5c3_Err = templruntime.NewAttributeExpression(p.words.Of("columns.required")).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/tables.templ`, Line: 134, Col: 282}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/tables.templ`, Line: 134, Col: 276}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var52)
 		if templ_7745c5c3_Err != nil {

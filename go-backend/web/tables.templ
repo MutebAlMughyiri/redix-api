@@ -131,7 +131,7 @@ templ tickRow(p page, column structure.Column, typed tableTyped) {
 			<input id={ "table.column." + column.ID.String() + ".in.input" } type="checkbox" name="column" value={ column.ID.String() } checked?={ inTable } disabled?={ column.Holds.IsFixed() } aria-label={ p.words.Of("tables.inTable") }/>
 		</td>
 		<td id={ "table.column." + column.ID.String() + ".required" }>
-			<input id={ "table.column." + column.ID.String() + ".required.input" } type="checkbox" name="required" value={ column.ID.String() } checked?={ required } disabled?={ column.Holds.IsAlwaysRequired() || column.Holds == structure.Toggle } aria-label={ p.words.Of("columns.required") }/>
+			<input id={ "table.column." + column.ID.String() + ".required.input" } type="checkbox" name="required" value={ column.ID.String() } checked?={ required } disabled?={ column.Holds.IsAlwaysRequired() || !column.Holds.MayBeAsked() } aria-label={ p.words.Of("columns.required") }/>
 		</td>
 	</tr>
 }

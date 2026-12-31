@@ -188,9 +188,10 @@ func (h *Holds) UnmarshalJSON(data []byte) error {
 }
 
 // holdsFacts is what each member of Holds is, read through its methods (findings row 765): kept under the column's key, asked by every table,
-// fixed, printed by every report, and counting its entry's amount × −1.
-var holdsFacts = [...]struct{ value, required, fixed, printed, minus bool }{
-	Text: {value: true}, Number: {value: true}, Money: {value: true}, Date: {value: true}, List: {value: true}, Toggle: {value: true, minus: true},
+// fixed, printed by every report, counting its entry's amount × −1, and never asked.
+var holdsFacts = [...]struct{ value, required, fixed, printed, minus, neverAsked bool }{
+	Text: {value: true}, Number: {value: true}, Money: {value: true}, Date: {value: true}, List: {value: true},
+	Toggle:    {value: true, minus: true, neverAsked: true},
 	EntryDate: {required: true, fixed: true, printed: true}, EntryAmount: {required: true, fixed: true, printed: true},
 	Account: {required: true, fixed: true}, Description: {fixed: true, printed: true}, Movement: {minus: true},
 	Supplier: {}, PaymentMethod: {}, Agreement: {}, File: {},
@@ -210,6 +211,10 @@ func (h Holds) IsAlwaysPrinted() bool { return holdsFacts[h].printed }
 // IsAlwaysRequired says whether every table asks it, whatever it ticks: the fixed columns but the description, which each table may ask or not
 // (redix-api #196 R8, R13).
 func (h Holds) IsAlwaysRequired() bool { return holdsFacts[h].required }
+
+// MayBeAsked says whether a table may ask an entry to give a column holding it: all but a toggle, which is on or off and never required (redix-api
+// #211 R16).
+func (h Holds) MayBeAsked() bool { return !holdsFacts[h].neverAsked }
 
 // IsMinus says whether a column holding it counts its entry's amount × −1 while the entry sets it on: the movement type at «سحب مبلغ»
 // and a toggle ticked, by what they are (findings row 517); a table ticks one at most.
