@@ -24,9 +24,9 @@ go-backend/
   internal/accounts/      where a project's money sits: its accounts and who holds them, transfers, the reconciliation
   internal/suppliers/     the supplier register, its search, and the rule of a VAT number
   internal/contracts/     what a project's contracts promise, what the ledger holds inside each, and what remains
-  internal/ledger/        what an entry is and where it stands, by number and name, and how each kind moves money (BR-10): the one owner every
-                          package that reads entries asks (redix-api #87)
   internal/entries/       the ledger: recording, approving, rejecting and removing entries
+  internal/entries/ledger/ what an entry is and where it stands, by number and name, and how each kind moves money (BR-10): the one owner every
+                          package that reads entries asks (redix-api #87)
   internal/attachments/   a project's files: the record of each, the folder they live in, and the signed links that read them
   internal/documents/     a project's documents (UC-064): any file under a name, in optional groups
   internal/notifications/ who was told what happened to an entry or a project (UC-036)
