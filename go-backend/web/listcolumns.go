@@ -6,6 +6,8 @@ package web
 import (
 	"net/http"
 	"slices"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 )
 
 // listColumn is a column a person may show or hide in a list: its key in the list's cells and the word of its head.
@@ -23,7 +25,7 @@ func (v view) shows(list, key string) bool { return !slices.Contains(v.Hidden[li
 
 // chooseColumns keeps the columns the «الأعمدة» menu of the list the path names left shown, hiding the others, in their cookie, and draws the
 // tab in front again with them; 404 for a list with no choice of columns.
-func (s site) chooseColumns(w http.ResponseWriter, r *http.Request) {
+func (s site) chooseColumns(w http.ResponseWriter, r *http.Request, p page, caller access.Caller) {
 	list := r.PathValue("list")
 	columns, known := listColumns[list]
 	if !known || r.ParseForm() != nil {
@@ -38,7 +40,7 @@ func (s site) chooseColumns(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	setPreference(w, columnsCookie, hidden.Encode())
-	s.turn(w, r, func(v view) view {
+	s.turn(w, r, p, caller, func(v view) view {
 		v.Hidden = hidden
 		return v
 	})
