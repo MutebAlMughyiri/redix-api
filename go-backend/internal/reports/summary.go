@@ -189,16 +189,10 @@ func SummaryOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, ca
 	partners := sides[structure.PartnersEquity]
 	revenue, _ := apart(sides[structure.Revenue])
 	return Summary{Revenue: figures.Revenue, Sales: figures.Sales, Expenses: figures.Expenses, NetCost: figures.NetCost(), Surplus: figures.Surplus(),
-		WasReconciled: !at.IsZero(), ReconciliationDifference: difference, Waiting: waiting, CompletionPercent: completionOf(figures),
+		WasReconciled: !at.IsZero(), ReconciliationDifference: difference, Waiting: waiting, CompletionPercent: figures.CompletionPercent(),
 		Categories: detailFor(held, projectID, access.SeeExpenses, sides[structure.Expenses]), Capital: builtInTotal(partners, structure.Capital),
 		RevenueCategories: detailFor(held, projectID, access.SeeRevenue, revenue), NetProfit: figures.NetProfit(),
 		ProfitPercent: figures.ProfitPercent(), Distributions: builtInTotal(partners, structure.Distributions)}, err
-}
-
-// completionOf is how far the project's money has been spent, expenses ÷ (expenses + surplus), what came in whatever it was: the figure revenue
-// gave while the capital was revenue (redix-api #226 D8).
-func completionOf(figures accounts.Figures) fixed.Number {
-	return fixed.Percent(figures.Expenses, figures.Expenses+figures.Surplus())
 }
 
 // detailFor is categories as held sees them: each with its items, the detail its side's report shows, kept only while see is held; the category

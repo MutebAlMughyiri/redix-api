@@ -55,6 +55,12 @@ func (f Figures) ProfitPercent() fixed.Share { return fixed.ShareOf(f.NetProfit(
 // should hold.
 func (f Figures) Surplus() fixed.Number { return f.NetProfit() + f.PartnersEquity }
 
+// CompletionPercent is how far the project's money has been spent, expenses ÷ (expenses + surplus), what came in whatever it was: the figure
+// revenue gave while the capital was revenue (redix-api #226 D8).
+func (f Figures) CompletionPercent() fixed.Number {
+	return fixed.Percent(f.Expenses, f.Expenses+f.Surplus())
+}
+
 // FiguresOf is the project's figures now, but the entries of the tables in unseen (#106 R6); access.Everything leaves nothing out.
 func FiguresOf(ctx context.Context, q *store.Queries, projectID uuid.UUID, unseen string) (Figures, error) {
 	kinds, err := q.ApprovedTotalsByKind(ctx, store.ApprovedTotalsByKindParams{ProjectID: projectID, Approved: ledger.Approved, Unseen: unseen})
