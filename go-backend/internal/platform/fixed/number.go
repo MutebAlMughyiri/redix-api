@@ -11,6 +11,7 @@ import (
 	"math"
 	"math/big"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -39,7 +40,11 @@ func (n Number) TwoDecimals() string { return big.NewRat(int64(n), scale).FloatS
 
 // Parse reads a decimal such as "700", "12.5" or "-0.0001"; more than four decimals round half away from zero.
 func Parse(text string) (Number, error) {
-	rat, ok := new(big.Rat).SetString(strings.TrimSpace(text))
+	text = strings.TrimSpace(text)
+	if number, ok := plain(text); ok {
+		return number, nil
+	}
+	rat, ok := new(big.Rat).SetString(text)
 	if !ok {
 		return 0, fmt.Errorf("fixed: %q is not a number", text)
 	}
@@ -53,6 +58,22 @@ func Parse(text string) (Number, error) {
 		return beyond(rat.Sign()), errTooLarge
 	}
 	return Number(whole.Int64()), nil
+}
+
+// plain reads text written as every stored and sent figure is, digits with an optional minus and at most four decimals, such as "-12.5", without
+// Parse's rational arithmetic, which took most of the time an Excel report spends reading its figures (redix-api #232, step 10a). false for any
+// other text, which Parse reads the long way, so both give the same number.
+func plain(text string) (Number, bool) {
+	digits, negative := strings.CutPrefix(text, "-")
+	whole, decimals, _ := strings.Cut(digits, ".")
+	if whole == "" || len(decimals) > 4 || strings.HasSuffix(digits, ".") || strings.ContainsFunc(whole+decimals, func(r rune) bool { return r < '0' || r > '9' }) {
+		return 0, false
+	}
+	count, err := strconv.ParseInt(whole+decimals+"0000"[len(decimals):], 10, 64)
+	if negative {
+		count = -count
+	}
+	return Number(count), err == nil
 }
 
 // errTooLarge is a figure larger than the largest Number.
