@@ -65,7 +65,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
           cache: maven
           cache-dependency-path: redix-api-automation/pom.xml
       - name: Every API case, against this push's server built for coverage (redix-api #141)
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
           cache: maven
           cache-dependency-path: redix-web-automation/pom.xml
       - name: Every web case, against this push's server built for coverage
