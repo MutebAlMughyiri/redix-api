@@ -44,7 +44,7 @@ templ approvalsList(p page, shown approvals) {
 		} else {
 			<form id="approvals.form" hx-post="/approvals/approve" hx-target="[id='web.content']" hx-include="[id='approvals.filters']">
 				<div class="grid-wrap">
-					<table id="approvals.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
+					<table id="approvals.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 						<thead>
 							<tr>
 								<th id="approvals.head.tick" class="tick-cell"><input id="approvals.selectAll" type="checkbox" aria-label={ p.words.Of("approvals.selectAll") } title={ p.words.Of("approvals.selectAll") } hx-on:change="for (const tick of this.form.querySelectorAll('input[name=entryIds]')) tick.checked = this.checked"/></th>

@@ -165,7 +165,8 @@ func (s site) openNotification(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	p.view.Project = projectID
 	p.view = p.view.opening(tab)
-	if p, err = s.open(r, p, p.caller); err != nil {
+	p.project = p.projectOf()
+	if p, err = s.front(r, p); err != nil {
 		failed(w, r, err)
 		return
 	}

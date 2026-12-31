@@ -56,7 +56,8 @@ const followSelection = selectRow + `const path = event.detail.pathInfo && event
 	`if (row) { select(row); row.click() }`
 
 // listKeys are a list's own keys, which every list of the shell carries (the base design): a click or Enter shows a row in the details panel;
-// Up, Down, Home and End move the selection, and the panel follows it while it is open.
+// Up, Down, Home and End move the selection, and the panel follows it while it is open. Each list's table carries hx-sync="this:queue last"
+// beside them, so a held key asks for one row at a time and the panel ends on the row selected (redix-api #232).
 const listKeys = selectRow + `const row = event.target.closest('tr[hx-get]'); if (!row) return; ` +
 	`const rows = [...this.querySelectorAll('tr[hx-get]')], at = rows.indexOf(row); ` +
 	`if (event.key === 'Enter') { event.preventDefault(); row.click(); return } ` +

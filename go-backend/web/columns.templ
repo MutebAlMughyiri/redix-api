@@ -34,6 +34,7 @@ templ columnsList(p page, shown columnsShown, refusal string) {
 		<table
 			id="columns.table"
 			class="grid"
+			hx-sync="this:queue last"
 			hx-on:keydown={ templ.JSUnsafeFuncCall(reorderRows + listKeys) }
 			hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }
 			hx-on:dragstart={ templ.JSUnsafeFuncCall(reorderRows) }

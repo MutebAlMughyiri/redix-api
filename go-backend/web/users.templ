@@ -32,7 +32,7 @@ templ usersList(p page, shown usersShown) {
 		<p id="users.empty" class="empty">{ p.words.Of("users.noMatch") }</p>
 	} else {
 		<div class="grid-wrap">
-			<table id="users.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
+			<table id="users.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 				<tbody>
 					for _, person := range shown.shown() {
 						<tr

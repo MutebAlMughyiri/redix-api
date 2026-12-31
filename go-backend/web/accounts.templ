@@ -54,7 +54,7 @@ templ accountsList(p page, shown accountsShown) {
 		<p id="accounts.empty" class="empty">{ p.words.Of("accounts.empty") }</p>
 	} else {
 		<div class="grid-wrap">
-			<table id="accounts.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
+			<table id="accounts.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 				for _, group := range accountGroups {
 					if len(shown.in(group)) > 0 {
 						<tbody>

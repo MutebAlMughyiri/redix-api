@@ -27,7 +27,7 @@ templ methodsList(p page, shown methodsShown) {
 		<p id="paymentMethods.empty" class="empty">{ p.words.Of("paymentMethods.empty") }</p>
 	} else {
 		<div class="grid-wrap">
-			<table id="paymentMethods.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
+			<table id="paymentMethods.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 				<tbody>
 					for _, method := range shown.all {
 						<tr

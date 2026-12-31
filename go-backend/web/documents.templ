@@ -30,7 +30,7 @@ templ documentsList(p page, shown documentsShown) {
 		<p id="documents.empty" class="empty">{ p.words.Of("documents.none") }</p>
 	} else {
 		<div class="grid-wrap">
-			<table id="documents.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
+			<table id="documents.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 				<tbody id="documents.rows">
 					@documentRows(p, shown)
 				</tbody>

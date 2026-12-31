@@ -52,7 +52,7 @@ templ reportsPage(p page, shown reportsShown) {
 			<p id="reports.noneIssued" class="empty">{ p.words.Of("reports.noneIssued") }</p>
 		default:
 			<div class="grid-wrap">
-				<table id="reports.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
+				<table id="reports.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 					<tbody id="reports.rows">
 						@reportRows(p, shown)
 					</tbody>
@@ -98,7 +98,7 @@ templ itemReportsPage(p page, shown itemReports) {
 		</form>
 	}
 	<div class="table-wrap">
-		<table id="itemReports.grid" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
+		<table id="itemReports.grid" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 			<thead>
 				<tr>
 					<th id="itemReports.head.name">{ p.words.Of("reports.categoryAndItem") }</th>
@@ -201,7 +201,7 @@ templ itemReportPage(p page, shown itemReportShown) {
 		@reportSearch(p, shown)
 		<h3 id="itemReport.tablesTitle" class="section-title">{ p.words.Of("reports.tables") }</h3>
 		<div class="table-wrap">
-			<table id="itemReport.tables" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
+			<table id="itemReport.tables" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 				<thead>
 					<tr>
 						<th id="itemReport.tables.head.name">{ p.words.Of("reports.table") }</th>
@@ -321,7 +321,7 @@ templ reportSearch(p page, shown itemReportShown) {
 // the amount, a row opening its entry in the details panel, and the total under them.
 templ reportGrid(p page, id string, rows []entries.ReportRow, columns []entries.ReportColumn, amountName string, total fixed.Number) {
 	<div class="table-wrap">
-		<table id={ id } class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
+		<table id={ id } class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 			<thead>
 				<tr>
 					<th id={ id + ".head.number" } class="num">{ p.words.Of("entries.number") }</th>

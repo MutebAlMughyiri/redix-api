@@ -49,7 +49,7 @@ templ contractsList(p page, shown contractsShown) {
 		<p id="contracts.empty" class="empty">{ p.words.Of("contracts.empty") }</p>
 	} else {
 		<div class="grid-wrap">
-			<table id="contracts.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
+			<table id="contracts.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 				<thead>
 					<tr>
 						<th id="contracts.head.name">{ p.words.Of("tables.name") }</th>

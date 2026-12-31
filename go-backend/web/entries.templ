@@ -233,7 +233,7 @@ templ entriesCountLine(p page, counted entries.Count) {
 // Enter shows one in the details panel, and the list's keys move along them (redix-api #166).
 templ entryRows(p page, rows []entries.Row) {
 	<div class="grid-wrap">
-		<table id="entries.table" class="grid" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
+		<table id="entries.table" class="grid" hx-sync="this:queue last" hx-on:keydown={ templ.JSUnsafeFuncCall(listKeys) } hx-on:click={ templ.JSUnsafeFuncCall(listSelects) }>
 			<thead>
 				<tr>
 					<th id="entries.head.number">{ p.words.Of("entries.number") }</th>
