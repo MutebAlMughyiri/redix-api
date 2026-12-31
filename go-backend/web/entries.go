@@ -85,7 +85,7 @@ func statusFilter(p page, query url.Values) filter {
 	statuses := filter{id: "entries.statusChoice", label: "entries.status", several: true}
 	for _, status := range entryStatuses {
 		name := status.Name()
-		statuses.choices = append(statuses.choices, filterChoice{id: "entries.status." + name, name: "statuses", value: name, word: p.words.Of("entries." + name),
+		statuses.choices = append(statuses.choices, filterChoice{id: "entries.status." + name, name: "statuses", value: name, word: p.words.Of(status.Word()),
 			chosen: slices.Contains(query["statuses"], name)})
 	}
 	return statuses

@@ -71,7 +71,7 @@ func (p page) lacking(permission access.Permission) string {
 	if p.may(permission) {
 		return ""
 	}
-	return p.words.Of("permissions.needs") + " «" + p.words.Of("permissions."+permission.Name()) + "»"
+	return p.words.Of("permissions.needs") + " «" + p.words.Of(permission.Word()) + "»"
 }
 
 // refusal is why p's caller may not change what permission allows, "" while they may: the project finished, which only reads (AC-04.1), then

@@ -24,7 +24,7 @@ import (
 func permissionWords(p page, permissions []access.Permission) string {
 	names := make([]string, 0, len(permissions))
 	for _, permission := range permissions {
-		names = append(names, p.words.Of("permissions."+permission.Name()))
+		names = append(names, p.words.Of(permission.Word()))
 	}
 	return strings.Join(names, p.words.Of("common.listSeparator"))
 }
@@ -60,8 +60,7 @@ type myPermissionsShown struct {
 // shows is the permissions My permissions lists: those whose name or hint holds the search, as the app's ListSearch keeps them.
 func (s myPermissionsShown) shows(p page) []access.Permission {
 	return slices.DeleteFunc(slices.Clone(permissionTicks), func(permission access.Permission) bool {
-		name := permission.Name()
-		return !searchHolds(s.text, p.words.Of("permissions."+name), p.words.Of("permissions."+name+"Hint"))
+		return !searchHolds(s.text, p.words.Of(permission.Word()), p.words.Of(permission.HintWord()))
 	})
 }
 

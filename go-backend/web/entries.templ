@@ -100,7 +100,7 @@ templ entryPanel(p page, row entries.Row, shown said) {
 	}
 	<dl class="facts">
 		<dt id="entry.status.label">{ p.words.Of("entries.status") }</dt>
-		<dd id="entry.status"><span id="entry.status.chip" class={ "state", row.Status.Name() }>{ p.words.Of("entries." + row.Status.Name()) }</span></dd>
+		<dd id="entry.status"><span id="entry.status.chip" class={ "state", row.Status.Name() }>{ p.words.Of(row.Status.Word()) }</span></dd>
 		if row.RejectionReason != "" {
 			<dt id="entry.reason.label">{ p.words.Of("entries.reason") }</dt>
 			<dd id="entry.reason" class="refused">{ row.RejectionReason }</dd>
@@ -275,7 +275,7 @@ templ entryRow(p page, row entries.Row, outOfBand bool) {
 			<td id={ "entries.supplier." + row.ID.String() }>{ row.SupplierName }</td>
 		}
 		if p.view.shows("entries", "status") {
-			<td id={ "entries.status." + row.ID.String() }><span id={ "entries.status." + row.ID.String() + ".chip" } class={ "state", row.Status.Name() }>{ p.words.Of("entries." + row.Status.Name()) }</span></td>
+			<td id={ "entries.status." + row.ID.String() }><span id={ "entries.status." + row.ID.String() + ".chip" } class={ "state", row.Status.Name() }>{ p.words.Of(row.Status.Word()) }</span></td>
 		}
 		if p.view.shows("entries", "amount") {
 			<td id={ "entries.amount." + row.ID.String() } class="amount">{ statement.Money(row.Amount) }</td>

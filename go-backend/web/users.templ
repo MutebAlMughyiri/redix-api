@@ -184,8 +184,8 @@ templ permissionTickList(p page, prefix string, shown []access.Permission, holds
 			for _, permission := range listed {
 				<label id={ prefix + "." + permission.Name() } class="tick">
 					<input id={ prefix + "." + permission.Name() + ".input" } type="checkbox" checked?={ holds(permission) } { tick(permission)... }/>
-					<span id={ prefix + "." + permission.Name() + ".title" }>{ p.words.Of("permissions." + permission.Name()) }</span>
-					<small id={ prefix + "." + permission.Name() + ".hint" } class="hint">{ p.words.Of("permissions." + permission.Name() + "Hint") }</small>
+					<span id={ prefix + "." + permission.Name() + ".title" }>{ p.words.Of(permission.Word()) }</span>
+					<small id={ prefix + "." + permission.Name() + ".hint" } class="hint">{ p.words.Of(permission.HintWord()) }</small>
 				</label>
 			}
 		}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
@@ -210,7 +211,7 @@ func (s site) projectHistoryOf(ctx context.Context, p page, query url.Values) (h
 func projectLineText(p page, line entries.ProjectLine, location *time.Location) string {
 	name := line.Name
 	if line.Thing.Name() == "permission" {
-		name = p.words.Of("permissions." + line.Name)
+		name = p.words.Of(access.Permission(line.Name).Word())
 	}
 	about, nameWas, fromTo, amount := line.About, "", "", ""
 	if at, err := time.Parse(time.RFC3339Nano, about); err == nil && line.Action.Name() == "retrieved" {

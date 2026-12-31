@@ -76,5 +76,8 @@ var Statuses = web.Enum{"draft", "pendingApproval", "approved", "rejected", "rem
 // Name is the status's name, as the API writes it: "pendingApproval"; the web shows the word keyed by it (redix-api #165).
 func (s Status) Name() string { return Statuses[s] }
 
+// Word is the key of the status's word, as the web shows it: entries.pendingApproval.
+func (s Status) Word() string { return "entries." + s.Name() }
+
 // MarshalJSON writes the status by its name.
 func (s Status) MarshalJSON() ([]byte, error) { return Statuses.Write(int64(s)) }

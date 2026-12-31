@@ -219,6 +219,12 @@ func (p *Permission) UnmarshalJSON(data []byte) error {
 // Name is the permission as the API's enums are written, camelCase: "approveProjects", the name its words and answers carry.
 func (p Permission) Name() string { return web.Camel(string(p)) }
 
+// Word is the key of the permission's word, as the app and the web name it: permissions.approveProjects.
+func (p Permission) Word() string { return "permissions." + p.Name() }
+
+// HintWord is the key of the line under the permission's word, saying what it opens: permissions.approveProjectsHint.
+func (p Permission) HintWord() string { return p.Word() + "Hint" }
+
 // MarshalJSON writes the permission by its Name.
 func (p Permission) MarshalJSON() ([]byte, error) { return encode.JSON(p.Name()) }
 
