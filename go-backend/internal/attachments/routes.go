@@ -93,7 +93,7 @@ type view struct {
 // answers the one already kept (200), so a retried upload keeps it once (UC-029); a new one answers 201.
 func (s Routes) upload(anyFile bool) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-		content, name, ok := Sent(w, r)
+		content, name, ok := web.Sent(w, r)
 		if !ok {
 			return
 		}

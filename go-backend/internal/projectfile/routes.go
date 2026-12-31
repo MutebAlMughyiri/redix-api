@@ -7,7 +7,6 @@ import (
 	"net/http"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
@@ -36,7 +35,7 @@ func Map(router *web.Router, gate *access.Gate, database db.DB, importer Importe
 
 // load imports a project file as Importer.Import says; ?preview=true answers what it would add, changing nothing.
 func (s Routes) load(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	content, _, sent := attachments.Sent(w, r)
+	content, _, sent := web.Sent(w, r)
 	if !sent {
 		return
 	}

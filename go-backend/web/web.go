@@ -224,7 +224,7 @@ func failed(w http.ResponseWriter, r *http.Request, err error) {
 	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 }
 
-// noFileSent is whether err, from attachments.FormFile, means the request sent no file: none in its form, or no form at all, which the web's
+// noFileSent is whether err, from web.FormFile, means the request sent no file: none in its form, or no form at all, which the web's
 // file forms answer with «الملف مطلوب» (redix-api #107 R4); any other error is a file that could not be read (findings row 690).
 func noFileSent(err error) bool {
 	return errors.Is(err, http.ErrMissingFile) || errors.Is(err, http.ErrNotMultipart)

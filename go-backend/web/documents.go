@@ -135,7 +135,7 @@ func (s site) addDocument(w http.ResponseWriter, r *http.Request, p page) {
 		s.forbidden(w, r, p, access.AddDocuments)
 		return
 	}
-	content, fileName, err := attachments.FormFile(r)
+	content, fileName, err := web.FormFile(r)
 	refusal, documentID := "", uuid.Nil
 	switch {
 	case noFileSent(err):

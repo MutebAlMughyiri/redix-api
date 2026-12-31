@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 )
 
 // entryFigures is a contract payment's figures as the form now stands: the contract's value, what is paid, what remains after this payment, what
@@ -200,7 +201,7 @@ func parsedForm(r *http.Request) error {
 // carried when none was sent - and the word of why it was refused (invalidFileType, imageTooLarge); the error is the database's, or a file sent
 // that could not be read, so the entry is never saved without it (findings row 690).
 func (s site) keepEntryFile(r *http.Request, p page, carried store.Attachment) (store.Attachment, string, error) {
-	content, fileName, err := attachments.FormFile(r)
+	content, fileName, err := web.FormFile(r)
 	if noFileSent(err) || !p.may(access.AttachInvoices) {
 		return carried, "", nil
 	}

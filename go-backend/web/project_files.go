@@ -12,7 +12,6 @@ import (
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/archive"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/projectfile"
@@ -61,7 +60,7 @@ func (s site) loadFile(w http.ResponseWriter, r *http.Request, p page) {
 	if !ok {
 		return
 	}
-	content, _, err := attachments.FormFile(r)
+	content, _, err := web.FormFile(r)
 	answer := loaded{refusal: "projects.loadFile.projectFinished", asks: step == "preview"}
 	switch {
 	case noFileSent(err):
@@ -179,7 +178,7 @@ func (s site) retrieveArchive(w http.ResponseWriter, r *http.Request, p page) {
 		return
 	}
 	preview := step == "preview"
-	content, _, err := attachments.FormFile(r)
+	content, _, err := web.FormFile(r)
 	answer := retrieved{refusal: "projects.retrieve.projectFinished"}
 	switch {
 	case noFileSent(err):

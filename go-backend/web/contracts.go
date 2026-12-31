@@ -19,6 +19,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/contracts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 )
@@ -339,7 +340,7 @@ func (s site) carriedDocuments(r *http.Request, p page) ([]store.Attachment, err
 // chosen: the documents the contract is to add - those carried, then those kept - and why a file was refused (fileTooLarge); the error is the
 // database's.
 func (s site) keepContractDocuments(r *http.Request, p page, carried []store.Attachment) ([]store.Attachment, string, error) {
-	files, err := attachments.FormFiles(r)
+	files, err := web.FormFiles(r)
 	if err != nil || !p.may(access.AttachContractDocuments) {
 		return carried, "", nil
 	}

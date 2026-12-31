@@ -11,7 +11,6 @@ import (
 	"slices"
 
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/attachments"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -38,7 +37,7 @@ type Retrieval struct {
 // a retrieve never touches. ?preview=true says what it would do and changes nothing (AC-58.2). An archive of another project or of a newer
 // release, or naming what this server lacks, is refused, and nothing is saved (AC-58.5).
 func (s Routes) retrieve(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	content, _, sent := attachments.Sent(w, r)
+	content, _, sent := web.Sent(w, r)
 	if !sent {
 		return
 	}

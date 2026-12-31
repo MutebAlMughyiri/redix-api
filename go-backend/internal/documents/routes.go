@@ -54,7 +54,7 @@ func (s Routes) groups(w http.ResponseWriter, r *http.Request, _ access.Caller) 
 // add keeps a file of any kind as a document of the project under its name and group: invalidName for a name empty or past 200 letters,
 // invalidGroup past 100, fileTooLarge past 25 MB (400). One file may be kept as two documents (the owner, 24 Nov 2026, redix-api #107 D1).
 func (s Routes) add(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-	content, fileName, ok := attachments.Sent(w, r)
+	content, fileName, ok := web.Sent(w, r)
 	if !ok {
 		return
 	}
