@@ -35,7 +35,7 @@
 | AC-50.1: without the removal an approved entry stays, whatever else they hold | `entries.Routes.delete` | `RemoveAnApprovedEntryTest.withoutTheRemovalAnApprovedEntryStaysWhateverElseOneHolds`, `PermissionsTest.whoeverRegistersAProjectHoldsEveryPermissionOfAProjectInItButRemovingAndRestoringApprovedEntries` |
 | D1: nobody holds the removal until it is ticked | `users.TickStarter` | `RemoveAnApprovedEntryTest.withoutTheRemovalAnApprovedEntryStaysWhateverElseOneHolds`, `PermissionsTest.whoeverRegistersAProjectHoldsEveryPermissionOfAProjectInItButRemovingAndRestoringApprovedEntries` |
 | D1: the removal alone deletes nothing that is not approved | `entries.Routes.delete` | `RemoveAnApprovedEntryTest.theRemovalAloneDeletesNothingThatIsNotApproved` |
-| D1: a removed entry leaves every list and is not found by its id | `entries.seenEntry`, `entries.Routes.entry` | `RemoveAnApprovedEntryTest.aRemovedEntryLeavesEveryListAndIsChangedNoMore` |
+| D1: a removed entry leaves every list and is not found by its id | `entries.liveEntry`, `entries.seenEntry`, `entries.Routes.entry` | `RemoveAnApprovedEntryTest.aRemovedEntryLeavesEveryListAndIsChangedNoMore` |
 | D1: a removed entry is not removed, changed or noted again | `entries.Routes.entry` | `RemoveAnApprovedEntryTest.aRemovedEntryLeavesEveryListAndIsChangedNoMore` |
 | D1: a removed entry leaves the summary, its account and its item | BR-10, approved entries only | `RemoveAnApprovedEntryTest.aRemovedEntryLeavesTheSummaryItsAccountAndItsItem` |
 | D1: a removed payment leaves what its contract paid | `contracts.MoneyOf` | `RemoveAnApprovedEntryTest.aRemovedPaymentLeavesWhatItsContractPaid` |

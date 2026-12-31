@@ -26,13 +26,20 @@ import (
 // The entries a person sees: one, a list read a batch at a time, a count, a row and what waits for approval (redix-api #87,
 // #106, #148).
 
-// seenEntry is the entry entryID of c's project when caller sees it: changes.NotFound for one removed, one of a table they do not see (#106 R9),
+// liveEntry is the entry entryID of c's project: changes.NotFound for one removed, which leaves every list and is not found by its id (redix-api #119 D1),
 // or none.
-func seenEntry(c changes.Change, caller access.Caller, entryID uuid.UUID) (store.Entry, error) {
+func liveEntry(c changes.Change, entryID uuid.UUID) (store.Entry, error) {
 	entry, err := changes.Found(c.Q.EntryOf(c.Ctx, store.EntryOfParams{ID: entryID, ProjectID: c.ProjectID}))
 	if err == nil && entry.Status == ledger.Removed {
 		err = changes.NotFound
 	}
+	return entry, err
+}
+
+// seenEntry is the entry entryID of c's project when caller sees it: changes.NotFound for one removed, one of a table they do not see (#106 R9),
+// or none.
+func seenEntry(c changes.Change, caller access.Caller, entryID uuid.UUID) (store.Entry, error) {
+	entry, err := liveEntry(c, entryID)
 	if err == nil {
 		err = seen(c.Ctx, c.Q, caller.Access, entry)
 	}
@@ -211,8 +218,8 @@ func RowOf(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller
 // not see, another person's draft, or none. What RowOf builds a row of and the read route answers, without the balances a row shows (redix-api
 // #232, step 10a). The error is the database's.
 func entrySeen(ctx context.Context, read *store.Queries, projectID uuid.UUID, caller access.Caller, entryID uuid.UUID) (store.Entry, bool, error) {
-	entry, err := changes.Found(read.EntryOf(ctx, store.EntryOfParams{ID: entryID, ProjectID: projectID}))
-	if errors.Is(err, changes.NotFound) || entry.Status == ledger.Removed {
+	entry, err := liveEntry(changes.Change{Ctx: ctx, Q: read, ProjectID: projectID}, entryID)
+	if errors.Is(err, changes.NotFound) {
 		return entry, false, nil
 	}
 	if err != nil {
