@@ -28,14 +28,13 @@ func Export(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]by
 }
 
 // ExportWorkbook is projectID's tables as a project workbook, and the project's name (redix-api #199 R6, R7): the template to fill, which a
-// workbook that came out of REDIX goes back in as; the rule both doors call.
-func ExportWorkbook(ctx context.Context, read *store.Queries, projectID uuid.UUID) ([]byte, string, error) {
+// workbook that came out of REDIX goes back in as, in words' Arabic; the rule both doors call.
+func ExportWorkbook(ctx context.Context, read *store.Queries, words translations.Book, projectID uuid.UUID) ([]byte, string, error) {
 	exported, err := exportedOf(ctx, read, projectID)
-	says, wordsErr := translations.Words(ctx, read, "ar")
-	if err := errors.Join(err, wordsErr); err != nil {
+	if err != nil {
 		return nil, "", err
 	}
-	content, err := writeWorkbook(exported, says)
+	content, err := writeWorkbook(exported, words.In("ar"))
 	return content, exported.Project, err
 }
 

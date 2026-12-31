@@ -30,6 +30,7 @@ import (
 type Courier struct {
 	database db.DB
 	Channels
+	words translations.Book
 	clock clock.Clock
 	wake  chan struct{} // one slot: a wake while it works leaves one more pass
 	after uuid.UUID     // the newest notification already passed; at start the newest there is, so a restart sends nothing older (#124 G4, #53 G1)
@@ -63,12 +64,12 @@ const notChosen = 2
 
 // NewCourier is the courier of database, carrying each notification by channels, pushing to the phones signed in at clock's time, from the newest
 // notification on.
-func NewCourier(ctx context.Context, database db.DB, channels Channels, clock clock.Clock, log *slog.Logger) (*Courier, error) {
+func NewCourier(ctx context.Context, database db.DB, channels Channels, words translations.Book, clock clock.Clock, log *slog.Logger) (*Courier, error) {
 	newest, err := database.Queries().NewestNotification(ctx)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-	return &Courier{database: database, Channels: channels, clock: clock, wake: make(chan struct{}, 1), after: newest, log: log}, nil
+	return &Courier{database: database, Channels: channels, words: words, clock: clock, wake: make(chan struct{}, 1), after: newest, log: log}, nil
 }
 
 // Wake asks for one more pass; it is called after each commit, and it never waits.
@@ -122,21 +123,9 @@ func (c *Courier) deliver(ctx context.Context) {
 		return
 	}
 	c.after = newest
-	said := map[string]map[string]string{}
-	wordsIn := func(language string) (map[string]string, error) {
-		words, known := said[language]
-		if !known {
-			var err error
-			if words, err = translations.Words(ctx, read, language); err != nil {
-				return nil, err
-			}
-			said[language] = words
-		}
-		return words, nil
-	}
-	c.mail(ctx, emails, wordsIn)
-	c.push(ctx, pushes, wordsIn)
-	c.message(ctx, messages, wordsIn)
+	c.mail(ctx, emails)
+	c.push(ctx, pushes)
+	c.message(ctx, messages)
 }
 
 // titleOf is what a push or an email of kind about the project named projectName is titled in words: the project's name, or REDIX for a
@@ -147,21 +136,20 @@ func titleOf(kind Kind, projectName string, words map[string]string) string {
 
 // mail sends each email row to its person when wanted says so, laid out by the notice template (#124 R5, D4); the welcome by its own, with the
 // server's links and the stores' badges (#219 R10).
-func (c *Courier) mail(ctx context.Context, rows []store.EmailsAfterRow, wordsIn func(string) (map[string]string, error)) {
+func (c *Courier) mail(ctx context.Context, rows []store.EmailsAfterRow) {
 	for _, row := range rows {
 		kind := Kind(row.Kind)
 		if !wanted(kind, row.Chosen, row.EmailIsProven) {
 			continue
 		}
-		words, err := wordsIn(row.Language)
-		if err == nil {
-			variables := map[string]string{"TITLE": titleOf(kind, row.ProjectName, words), "TEXT": kind.EmailTextIn(words, row.EntryNumber), "LINK": c.linkOf(row.NotificationID)}
-			if kind.IsWelcome() {
-				maps.Copy(variables, c.welcomeLinks())
-				err = c.Sender.Deliver(ctx, row.Email, c.Mails.Welcome.Template(row.Language), variables, email.StoreBadges(row.Language)...)
-			} else {
-				err = c.Sender.Deliver(ctx, row.Email, c.Mails.Notice.Template(row.Language), variables)
-			}
+		words := c.words.In(row.Language)
+		variables := map[string]string{"TITLE": titleOf(kind, row.ProjectName, words), "TEXT": kind.EmailTextIn(words, row.EntryNumber), "LINK": c.linkOf(row.NotificationID)}
+		var err error
+		if kind.IsWelcome() {
+			maps.Copy(variables, c.welcomeLinks())
+			err = c.Sender.Deliver(ctx, row.Email, c.Mails.Welcome.Template(row.Language), variables, email.StoreBadges(row.Language)...)
+		} else {
+			err = c.Sender.Deliver(ctx, row.Email, c.Mails.Notice.Template(row.Language), variables)
 		}
 		if err != nil {
 			c.log.Error("an email was not sent", "kind", kind.Name(), "error", err)
@@ -184,18 +172,15 @@ func (c *Courier) welcomeLinks() map[string]string {
 
 // message writes each Telegram row of a kind that goes by Telegram to its person's chat in their language: the welcome naming its project, and
 // under it the web's button and a button for each store set; a store not set has none (#219 R2, R10, R13).
-func (c *Courier) message(ctx context.Context, rows []store.TelegramAfterRow, wordsIn func(string) (map[string]string, error)) {
+func (c *Courier) message(ctx context.Context, rows []store.TelegramAfterRow) {
 	for _, row := range rows {
 		kind := Kind(row.Kind)
 		if !kind.ByTelegram() {
 			continue
 		}
-		words, err := wordsIn(row.Language)
-		if err == nil {
-			text := translations.Fill(words[kind.TelegramWord()], kind.ProjectNameOf(row.ProjectName)) + "\n" + words["notifications.buttonsBelow"]
-			err = c.Messenger.Message(ctx, row.TelegramChat, text, [][]Button{{{words["notifications.openOnWeb"], c.linkOf(row.NotificationID)}}, c.appButtons(words)})
-		}
-		if err != nil {
+		words := c.words.In(row.Language)
+		text := translations.Fill(words[kind.TelegramWord()], kind.ProjectNameOf(row.ProjectName)) + "\n" + words["notifications.buttonsBelow"]
+		if err := c.Messenger.Message(ctx, row.TelegramChat, text, [][]Button{{{words["notifications.openOnWeb"], c.linkOf(row.NotificationID)}}, c.appButtons(words)}); err != nil {
 			c.log.Error("a Telegram message was not sent", "kind", kind.Name(), "error", err)
 		}
 	}
@@ -216,14 +201,10 @@ func (c *Courier) appButtons(words map[string]string) []Button {
 // push sends each push row to its phone through the phone's service: titleOf as its title, the bell's words as its text, and the bell row as
 // GET /notifications answers it, which tapping opens (#53 R3, D4, D5). A token its service calls gone is forgotten, and the person's other phones
 // are pushed all the same (R6).
-func (c *Courier) push(ctx context.Context, rows []store.PushesAfterRow, wordsIn func(string) (map[string]string, error)) {
+func (c *Courier) push(ctx context.Context, rows []store.PushesAfterRow) {
 	for _, row := range rows {
 		kind := Kind(row.Kind)
-		words, err := wordsIn(row.Language)
-		if err != nil {
-			c.log.Error("a push was not sent", "kind", kind.Name(), "error", err)
-			continue
-		}
+		words := c.words.In(row.Language)
 		projectName := kind.ProjectNameOf(row.ProjectName)
 		data, err := encode.JSON(View{ID: row.ID, Kind: kind, ProjectID: row.ProjectID, ProjectName: projectName, EntryID: row.EntryID, EntryNumber: row.EntryNumber,
 			At: row.At})

@@ -825,8 +825,8 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.waitingPermissionRequestsStmt, err = db.PrepareContext(ctx, waitingPermissionRequests); err != nil {
 		return nil, fmt.Errorf("error preparing query WaitingPermissionRequests: %w", err)
 	}
-	if q.wordsInStmt, err = db.PrepareContext(ctx, wordsIn); err != nil {
-		return nil, fmt.Errorf("error preparing query WordsIn: %w", err)
+	if q.wordsStmt, err = db.PrepareContext(ctx, words); err != nil {
+		return nil, fmt.Errorf("error preparing query Words: %w", err)
 	}
 	return &q, nil
 }
@@ -2168,9 +2168,9 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing waitingPermissionRequestsStmt: %w", cerr)
 		}
 	}
-	if q.wordsInStmt != nil {
-		if cerr := q.wordsInStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing wordsInStmt: %w", cerr)
+	if q.wordsStmt != nil {
+		if cerr := q.wordsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing wordsStmt: %w", cerr)
 		}
 	}
 	return err
@@ -2479,7 +2479,7 @@ type Queries struct {
 	waitingJoinRequestsStmt             *sql.Stmt
 	waitingPermissionRequestOfStmt      *sql.Stmt
 	waitingPermissionRequestsStmt       *sql.Stmt
-	wordsInStmt                         *sql.Stmt
+	wordsStmt                           *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -2753,6 +2753,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		waitingJoinRequestsStmt:             q.waitingJoinRequestsStmt,
 		waitingPermissionRequestOfStmt:      q.waitingPermissionRequestOfStmt,
 		waitingPermissionRequestsStmt:       q.waitingPermissionRequestsStmt,
-		wordsInStmt:                         q.wordsInStmt,
+		wordsStmt:                           q.wordsStmt,
 	}
 }

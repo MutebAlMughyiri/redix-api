@@ -126,7 +126,7 @@ func (s site) tablesFile(w http.ResponseWriter, r *http.Request, p page) {
 		http.NotFound(w, r)
 		return
 	}
-	content, projectName, err := projectfile.ExportWorkbook(r.Context(), s.Database.Queries(), p.project.ID)
+	content, projectName, err := projectfile.ExportWorkbook(r.Context(), s.Database.Queries(), s.Words, p.project.ID)
 	if err != nil {
 		failed(w, r, err)
 		return

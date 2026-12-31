@@ -10,14 +10,15 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
-// Map routes what the signed-in person was told, for them alone (UC-036, FR-20).
-func Map(router *web.Router, gate *access.Gate, database db.DB) {
+// Map routes what the signed-in person was told, for them alone (UC-036, FR-20), in their words from book.
+func Map(router *web.Router, gate *access.Gate, database db.DB, book translations.Book) {
 	// Lists what the caller was told, newest first, about projects they still have, a page at a time after the notification before names, take of
 	// them; text keeps those whose words or project's name holds it.
 	router.Handle("GET", "/notifications", gate.SignedIn(func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
-		page, kept, err := PageOf(r.Context(), database.Queries(), caller, r.URL.Query())
+		page, kept, err := PageOf(r.Context(), database.Queries(), book, caller, r.URL.Query())
 		switch {
 		case err != nil:
 			problem.Unexpected(w, r, err)

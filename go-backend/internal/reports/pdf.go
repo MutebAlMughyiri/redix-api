@@ -5,7 +5,6 @@ package reports
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -85,18 +84,17 @@ func reconciledLabel(report Snapshot, zone string) string {
 }
 
 // PeriodicPdfOf is projectID's report that number names, as a PDF laid out as report 23 (UC-054), as periodicPdf answers it: the rule both doors call, the app's route and the web's (redix-api #171). found is
-// false for a number not issued; the error is the database's or typst's.
-func PeriodicPdfOf(ctx context.Context, read *store.Queries, typst statement.Typst, projectID uuid.UUID, number int64) ([]byte, bool, error) {
+// false for a number not issued; the error is the database's or typst's. It says words' Arabic.
+func PeriodicPdfOf(ctx context.Context, read *store.Queries, words translations.Book, typst statement.Typst, projectID uuid.UUID, number int64) ([]byte, bool, error) {
 	report, found, err := PeriodicReportOf(ctx, read, projectID, number)
 	if err != nil || !found {
 		return nil, found, err
 	}
-	words, wordsErr := reportWordsOf(ctx, read)
-	zone, zoneErr := zones.Of(ctx, read, projectID)
-	if err := errors.Join(wordsErr, zoneErr); err != nil {
+	zone, err := zones.Of(ctx, read, projectID)
+	if err != nil {
 		return nil, true, err
 	}
-	file, err := typst.KeptPdf(periodicDocumentOf(report, words, zone))
+	file, err := typst.KeptPdf(periodicDocumentOf(report, reportWordsOf(words), zone))
 	return file, true, err
 }
 
@@ -106,9 +104,9 @@ func PeriodicFileName(number int64, isPdf bool) string {
 	return fmt.Sprintf("report-%d%s", number, extension)
 }
 
-// reportWordsOf is the words the report files read from the translations, in Arabic, through their one reader (translations.Words).
-func reportWordsOf(ctx context.Context, read *store.Queries) (reportWords, error) {
-	says, err := translations.Words(ctx, read, "ar")
+// reportWordsOf is the words the report files read from words, in Arabic.
+func reportWordsOf(words translations.Book) reportWords {
+	says := words.In("ar")
 	return reportWords{expenses: says["reports.pendingExpenses"], revenue: says["reports.pendingRevenue"], partners: says["reports.pendingPartnersEquity"],
-		remaining: says["contracts.remaining"], cost: says["summary.netCost"]}, err
+		remaining: says["contracts.remaining"], cost: says["summary.netCost"]}
 }

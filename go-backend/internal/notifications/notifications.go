@@ -279,8 +279,8 @@ func (v View) Key() string { return v.ID.String() }
 // PageOf is the page of what caller was told that query asks, newest first, about projects they still have, read a page at a time in the
 // database (redix-api #235 D5): as many as the caller's paging takes, after the notification its before names, those whose words in caller's language
 // or project's name hold its text as spelling reads it (FR-43, D7). kept is false when before names no notification of theirs (D6). The rule both
-// doors call, the app's route and the web's Notifications (redix-api #175). The error is the database's.
-func PageOf(ctx context.Context, read *store.Queries, caller access.Caller, query url.Values) (page []View, kept bool, err error) {
+// doors call, the app's route and the web's Notifications (redix-api #175), the words from book. The error is the database's.
+func PageOf(ctx context.Context, read *store.Queries, book translations.Book, caller access.Caller, query url.Values) (page []View, kept bool, err error) {
 	after := store.NotificationsOfParams{UserID: caller.UserID, Outsiders: outsiderKinds(), Take: int64(caller.Paging.TakeOf(query))}
 	if before := query.Get("before"); before != "" {
 		id, _ := uuid.Parse(before)
@@ -290,10 +290,7 @@ func PageOf(ctx context.Context, read *store.Queries, caller access.Caller, quer
 		}
 		after.ID = before
 	}
-	text, words := query.Get("text"), map[string]string{}
-	if err == nil && text != "" {
-		words, err = translations.Words(ctx, read, caller.Language)
-	}
+	text, words := query.Get("text"), book.In(caller.Language)
 	for err == nil {
 		var rows []store.NotificationsOfRow
 		if rows, err = read.NotificationsOf(ctx, after); err != nil {

@@ -32,6 +32,7 @@ import (
 type Telegram struct {
 	token, bot, address string
 	database            db.DB
+	words               translations.Book
 	clock               clock.Clock
 	client              *http.Client
 	log                 *slog.Logger
@@ -41,9 +42,9 @@ type Telegram struct {
 const pollSeconds = 50
 
 // NewTelegram is the bot the instance's settings name, Telegram__Token and Telegram__Bot, reached at address, Telegram__Url, which the PC's dev
-// points at a stand-in (D10); the codes it answers with are asked at clock's time, and a failed call is logged to log.
-func NewTelegram(token, bot, address string, database db.DB, clock clock.Clock, log *slog.Logger) Telegram {
-	return Telegram{token: token, bot: bot, address: address, database: database, clock: clock,
+// points at a stand-in (D10); it speaks in words, the codes it answers with are asked at clock's time, and a failed call is logged to log.
+func NewTelegram(token, bot, address string, database db.DB, words translations.Book, clock clock.Clock, log *slog.Logger) Telegram {
+	return Telegram{token: token, bot: bot, address: address, database: database, words: words, clock: clock,
 		client: &http.Client{Timeout: (pollSeconds + 10) * time.Second}, log: log}
 }
 
@@ -106,11 +107,7 @@ type telegramMessage struct {
 // answer answers one message in its sender's Telegram language, English for en and Arabic for any other (D9), with what replyTo says: with
 // Telegram's own «شارك رقمي» button until a number is linked, and without it once one is.
 func (t Telegram) answer(ctx context.Context, message telegramMessage) {
-	words, err := translations.Words(ctx, t.database.Queries(), web.LanguageOf(message.From.LanguageCode))
-	if err != nil {
-		t.log.Error("a Telegram message was not answered", "error", err)
-		return
-	}
+	words := t.words.In(web.LanguageOf(message.From.LanguageCode))
 	text, linked, err := t.replyTo(ctx, message, words)
 	if err != nil {
 		t.log.Error("a Telegram message was not answered", "error", err)
@@ -168,12 +165,7 @@ func (t Telegram) sendCode(ctx context.Context, chat int64, code, language strin
 	if chat == 0 {
 		return
 	}
-	words, err := translations.Words(ctx, t.database.Queries(), language)
-	if err != nil {
-		t.log.Error("a code was not sent", "error", err)
-		return
-	}
-	t.send(ctx, chat, translations.Fill(words["signIn.codeMessage"], code), map[string]bool{"remove_keyboard": true})
+	t.send(ctx, chat, translations.Fill(t.words.In(language)["signIn.codeMessage"], code), map[string]bool{"remove_keyboard": true})
 }
 
 // Message writes text to chat with rows of buttons under it, each opening its link, as the courier carries the welcome to a project

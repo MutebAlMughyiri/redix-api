@@ -69,7 +69,9 @@ type Parts struct {
 	MonitoringURL string
 	// PageMost is the most rows one read of a list may ask, read as the server starts (redix-api #212 D3), which every caller's paging holds.
 	PageMost int
-	Log      *slog.Logger
+	// Words is every language's words, read as the server starts (findings row 763).
+	Words translations.Book
+	Log   *slog.Logger
 }
 
 // Doors are the two ways into REDIX, on one set of rules (redix-api #161 S14): the app's API, answering JSON, and the web's pages, answering HTML.
@@ -101,8 +103,8 @@ func Routes(parts Parts) Doors {
 		}
 		_, _ = w.Write([]byte("Healthy"))
 	})
-	words := translations.NewBook()
-	translations.Map(router, database, words)
+	words := parts.Words
+	translations.Map(router, words)
 	legal.Map(router)
 	clock.Map(router, now)
 	if parts.Documented {
@@ -119,14 +121,14 @@ func Routes(parts Parts) Doors {
 	suppliers.Map(router, gate, database, now)
 	accounts.Map(router, gate, database, now)
 	contracts.Map(router, gate, database, now)
-	entries.Map(router, gate, database, now)
-	notifications.Map(router, gate, database)
+	entries.Map(router, gate, database, now, words)
+	notifications.Map(router, gate, database, words)
 	push.Map(router, gate, database)
 	attachments.Map(router, gate, database, now, parts.AttachmentsFolder, links)
 	documents.Map(router, gate, database, now, parts.AttachmentsFolder)
-	reports.Map(router, gate, database, now, parts.AttachmentsFolder, links, parts.Typst)
-	importer := projectfile.NewImporter(database, now)
-	projectfile.Map(router, gate, database, importer)
+	reports.Map(router, gate, database, now, parts.AttachmentsFolder, links, parts.Typst, words)
+	importer := projectfile.NewImporter(database, now, words)
+	projectfile.Map(router, gate, database, importer, words)
 	archive.Map(router, gate, database, now)
 	sync.Map(router, gate)
 	pages := site.Parts{Database: database, Sessions: auth.NewSessions(database, tokens, book, now, codes, parts.WebSessionIdle),

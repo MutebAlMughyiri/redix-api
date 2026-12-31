@@ -105,15 +105,11 @@ func (s site) page(r *http.Request) (page, error) {
 
 // pageIn is page in language, whatever r asks in: the app's pages through Google speak the app's language, not the phone browser's.
 func (s site) pageIn(r *http.Request, language string) (page, error) {
-	found, err := s.Words.Words(r.Context(), s.Database.Queries(), language)
-	if err != nil {
-		return page{}, err
-	}
 	host, _, err := net.SplitHostPort(r.Host)
 	if err != nil {
 		host = r.Host
 	}
-	p := page{words: found, language: language, theme: themeOf(r), host: host, view: viewOf(r), assets: s.assets, details: templ.NopComponent,
+	p := page{words: s.Words.In(language), language: language, theme: themeOf(r), host: host, view: viewOf(r), assets: s.assets, details: templ.NopComponent,
 		google: s.Google.Ready(), stores: s.stores(), monitoringURL: s.MonitoringURL}
 	p.content = emptyContent(p)
 	return p, nil

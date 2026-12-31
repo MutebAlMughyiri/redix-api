@@ -28,7 +28,7 @@ import (
 )
 
 // Version is the web's version, SemVer, raised by hand with each release as pubspec raises the app's (#161 S12).
-const Version = "1.13.11"
+const Version = "1.13.12"
 
 // build is the web's build beside its version, " (b6ef37d)": the commit this program was built from, which Go stamps into every build made in
 // the repository, so a tester tells one deploy from the next with no step to forget (the owner, 21 Nov 2026: "add web build number to the login
@@ -64,8 +64,8 @@ type Parts struct {
 	MonitoringURL string
 	// Importer brings project files in one at a time, the same one the app's route asks, so a web import queues behind an app's (redix-api #232).
 	Importer projectfile.Importer
-	// Words keeps the words, the same keeper the app's bundle reads (redix-api #230).
-	Words *translations.Book
+	// Words is every language's words, read as the server started, the same Book the app's bundle reads (findings row 763).
+	Words translations.Book
 }
 
 // site draws the pages.

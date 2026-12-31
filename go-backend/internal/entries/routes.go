@@ -16,6 +16,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/paging"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
 )
 
@@ -23,13 +24,14 @@ import (
 type Routes struct {
 	database db.DB
 	writer   changes.Writer
+	words    translations.Book
 }
 
 // Map routes the ledger, each action for whoever holds its own permission (redix-api #208 R3). Recording and changing an entry ask only that the
 // caller reads the project, since its kind says which of RecordEntries and RecordRevenue it needs; deleting follows the entry, DeleteEntries
 // before approval and RemoveApprovedEntries after it (redix-api #119).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}}
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, words translations.Book) {
+	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, words: words}
 	const project = "/projects/{projectId:guid}"
 	reads := func(handler access.Handler) http.HandlerFunc { return gate.Needs(access.ReadProject, handler) }
 	// Lists every table the caller may record an entry in, by category and item, each with the columns its entry is asked.
@@ -350,7 +352,7 @@ func (s Routes) approvalHistory(w http.ResponseWriter, r *http.Request, caller a
 // itemReportRoute is the report of an item of the project: 404 for an item of another project.
 func (s Routes) itemReportRoute(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access, Language: caller.Language}
-	report, err := ItemReportIn(c, web.ID(r, "itemId"))
+	report, err := ItemReportIn(c, s.words, web.ID(r, "itemId"))
 	s.answer(w, r, report, err)
 }
 
@@ -358,7 +360,7 @@ func (s Routes) itemReportRoute(w http.ResponseWriter, r *http.Request, caller a
 // contract's table alone; 404 for a contract of another project.
 func (s Routes) contractReportRoute(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 	c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access, Language: caller.Language}
-	report, err := ContractReportOf(c, web.ID(r, "contractId"))
+	report, err := ContractReportOf(c, s.words, web.ID(r, "contractId"))
 	s.answer(w, r, report, err)
 }
 

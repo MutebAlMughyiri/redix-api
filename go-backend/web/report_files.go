@@ -15,6 +15,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/entries"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/reports"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // A report's files: the periodic report's and an item's or a contract's, as a PDF or a workbook (UC-053, redix-api #171, #148).
@@ -31,9 +32,9 @@ func (s site) periodicFile(w http.ResponseWriter, r *http.Request, p page) {
 	var found bool
 	var err error
 	if isPdf {
-		file, found, err = reports.PeriodicPdfOf(r.Context(), s.Database.Queries(), s.Typst, p.project.ID, number)
+		file, found, err = reports.PeriodicPdfOf(r.Context(), s.Database.Queries(), s.Words, s.Typst, p.project.ID, number)
 	} else {
-		file, found, err = reports.PeriodicWorkbookOf(r, s.Database.Queries(), s.Links, p.project.ID, number)
+		file, found, err = reports.PeriodicWorkbookOf(r, s.Database.Queries(), s.Words, s.Links, p.project.ID, number)
 	}
 	switch {
 	case err != nil:
@@ -60,11 +61,11 @@ func (s site) reportFile(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	c := changes.Change{Ctx: r.Context(), Q: s.Database.Queries(), ProjectID: p.project.ID, Access: p.caller.Access}
 	id, _ := uuid.Parse(r.PathValue("id"))
-	report, err := kind.of(c, id)
+	report, err := kind.of(c, s.Words, id)
 	isPdf := r.PathValue("format") == "pdf"
 	var file []byte
 	if err == nil {
-		file, err = reports.ReportFileOf(r, c, s.Typst, s.Links, report, isPdf)
+		file, err = reports.ReportFileOf(r, c, s.Words, s.Typst, s.Links, report, isPdf)
 	}
 	if refused := (changes.Refusal{}); errors.As(err, &refused) && refused.Status == http.StatusNotFound {
 		http.NotFound(w, r)
@@ -80,7 +81,7 @@ func (s site) reportFile(w http.ResponseWriter, r *http.Request, p page) {
 
 // reportKind is a report a file is asked of: how it is read, and the permission that sees it, which its file asks too (findings row 527).
 type reportKind struct {
-	of  func(c changes.Change, id uuid.UUID) (entries.ItemReport, error)
+	of  func(c changes.Change, words translations.Book, id uuid.UUID) (entries.ItemReport, error)
 	see access.Permission
 }
 

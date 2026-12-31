@@ -19,6 +19,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/zones"
 	"github.com/google/uuid"
 )
@@ -306,8 +307,9 @@ func figured(sheet *statement.Worksheet, row, column int, label, formula string)
 }
 
 // PeriodicWorkbookOf is projectID's report that number names, as a workbook with live totals (UC-055), each receipt linked on the address r came to, as periodicWorkbook answers it: the rule both doors call, the
-// app's route and the web's (redix-api #171). found is false for a number not issued; the error is the database's or the workbook's.
-func PeriodicWorkbookOf(r *http.Request, read *store.Queries, links attachments.Links, projectID uuid.UUID, number int64) ([]byte, bool, error) {
+// app's route and the web's (redix-api #171). found is false for a number not issued; the error is the database's or the workbook's. It says
+// words' Arabic.
+func PeriodicWorkbookOf(r *http.Request, read *store.Queries, words translations.Book, links attachments.Links, projectID uuid.UUID, number int64) ([]byte, bool, error) {
 	report, found, err := PeriodicReportOf(r.Context(), read, projectID, number)
 	if err != nil || !found {
 		return nil, found, err
@@ -317,11 +319,10 @@ func PeriodicWorkbookOf(r *http.Request, read *store.Queries, links attachments.
 		ids = append(ids, item.EntryIDs()...)
 	}
 	fileLinks, linksErr := links.OfEntries(r.Context(), read, ids, r)
-	words, wordsErr := reportWordsOf(r.Context(), read)
 	zone, zoneErr := zones.Of(r.Context(), read, projectID)
-	if err := errors.Join(linksErr, wordsErr, zoneErr); err != nil {
+	if err := errors.Join(linksErr, zoneErr); err != nil {
 		return nil, true, err
 	}
-	file, err := periodicWorkbookOf(report, fileLinks, words, zone)
+	file, err := periodicWorkbookOf(report, fileLinks, reportWordsOf(words), zone)
 	return file, true, err
 }

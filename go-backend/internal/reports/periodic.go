@@ -20,6 +20,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
 )
 
@@ -93,8 +94,8 @@ func LatestOf(c changes.Change) (store.LatestPeriodicReportRow, error) {
 
 // snapshotOf is the report that number names, issued at from what is approved now: what was approved since the previous one is marked new, whatever
 // its date, and the expenses' difference starts from the previous report's (BR-09, BR-26). Every item with a total has its report, the expenses'
-// first, then the revenue's, then the partners' equity's, each counting every table whoever issues it (#106 R7).
-func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed.Number) (Snapshot, error) {
+// first, then the revenue's, then the partners' equity's, each counting every table whoever issues it (#106 R7), named in words.
+func snapshotOf(c changes.Change, words translations.Book, number int64, at moment.Moment, previous fixed.Number) (Snapshot, error) {
 	project, err := changes.Found(c.Q.ProjectWithID(c.Ctx, c.ProjectID))
 	sides, categoriesErr := categoriesOf(c.Ctx, c.Q, c.ProjectID, access.Everything, "")
 	reconciliation, reconciliationErr := accounts.LatestOf(c.Ctx, c.Q, c.ProjectID)
@@ -117,7 +118,7 @@ func snapshotOf(c changes.Change, number int64, at moment.Moment, previous fixed
 	}
 	whole := c
 	whole.Access = access.SeeingEverything
-	itemReports, err := entries.ItemReportsOf(whole)
+	itemReports, err := entries.ItemReportsOf(whole, words)
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -153,20 +154,20 @@ func (s Snapshot) HoldsPartners() bool { return len(s.PartnersCategories) > 0 }
 // both doors call, the app's route and the web's Reports (redix-api #171). The number the person saw on Issue already issued, it issues
 // nothing and answers the latest, so a press repeated after a lost answer, or two people pressing at once, issue one report (findings row 685);
 // none, the next. The error is the database's.
-func IssueNext(c changes.Change, seen int64) (Report, error) {
+func IssueNext(c changes.Change, words translations.Book, seen int64) (Report, error) {
 	latest, err := LatestOf(c)
 	if err != nil || 0 < seen && seen <= latest.Number {
 		return Report{Number: latest.Number, IssuedAt: latest.IssuedAt, Expenses: latest.ExpensesTotal}, err
 	}
-	return Issue(c, latest, latest.Number+1, c.Now)
+	return Issue(c, words, latest, latest.Number+1, c.Now)
 }
 
 // Issue issues the change's project's report that number names at the moment at, from what is approved now: a numbered Snapshot that never
 // changes (BR-26). What was approved since the previous one is marked new, whatever its date, and the
 // expenses' difference starts from the previous report's (BR-09). The route issues the next number now; a project file's load, the file's number
-// at the file's time (redix-api #132 D9).
-func Issue(c changes.Change, previous store.LatestPeriodicReportRow, number int64, at moment.Moment) (Report, error) {
-	report, err := snapshotOf(c, number, at, fixedTotalOf(previous))
+// at the file's time (redix-api #132 D9). It is named in words.
+func Issue(c changes.Change, words translations.Book, previous store.LatestPeriodicReportRow, number int64, at moment.Moment) (Report, error) {
+	report, err := snapshotOf(c, words, number, at, fixedTotalOf(previous))
 	if err != nil {
 		return Report{}, err
 	}

@@ -51,7 +51,7 @@ var noticeTabs = [...]string{notifications.EntrySubmitted: "approvals", notifica
 // answers. The error is errListChanged, or the database's.
 func (s site) noticesOf(ctx context.Context, p page, query url.Values) (noticesShown, error) {
 	read := s.Database.Queries()
-	page, kept, err := notifications.PageOf(ctx, read, p.caller, query)
+	page, kept, err := notifications.PageOf(ctx, read, s.Words, p.caller, query)
 	switch {
 	case err != nil:
 		return noticesShown{}, err

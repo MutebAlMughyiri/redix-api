@@ -118,14 +118,13 @@ func wordsOf(ctx context.Context) (map[string][]wording, error) {
 	}
 	read := store.New(scratch.DB)
 	defer func() { _ = errors.Join(read.Close(), scratch.Close()) }()
-	english, englishErr := translations.Words(ctx, read, "en")
-	arabic, arabicErr := translations.Words(ctx, read, "ar")
+	book, err := translations.Read(ctx, read)
 	byCode := map[string][]wording{}
-	for key, text := range english {
-		code, said := key[strings.LastIndex(key, ".")+1:], wording{English: text, Arabic: arabic[key]}
+	for key, text := range book.In("en") {
+		code, said := key[strings.LastIndex(key, ".")+1:], wording{English: text, Arabic: book.In("ar")[key]}
 		if !slices.Contains(byCode[code], said) {
 			byCode[code] = append(byCode[code], said)
 		}
 	}
-	return byCode, errors.Join(englishErr, arabicErr)
+	return byCode, err
 }

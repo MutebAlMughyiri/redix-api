@@ -14,6 +14,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	"github.com/google/uuid"
 )
 
@@ -123,19 +124,16 @@ func FileType(isPdf bool) (contentType, extension string) {
 
 // ReportFileOf is an item's or a contract's report as a PDF, or as a workbook of c's project whose «المرفق» cells open their receipts by links
 // on the address r came to: the rule both doors call, the app's routes and the web's (redix-api #171, findings row 388). The error is the
-// database's, typst's or the workbook's.
-func ReportFileOf(r *http.Request, c changes.Change, typst statement.Typst, links attachments.Links, report entries.ItemReport, isPdf bool) ([]byte, error) {
-	words, err := reportWordsOf(c.Ctx, c.Q)
-	if err != nil {
-		return nil, err
-	}
+// database's, typst's or the workbook's. It says words' Arabic.
+func ReportFileOf(r *http.Request, c changes.Change, words translations.Book, typst statement.Typst, links attachments.Links, report entries.ItemReport, isPdf bool) ([]byte, error) {
+	says := reportWordsOf(words)
 	if isPdf {
-		return typst.Pdf(statement.Document{Pages: []statement.Page{statement.PdfPage(sheetOf(report, nil, words))}})
+		return typst.Pdf(statement.Document{Pages: []statement.Page{statement.PdfPage(sheetOf(report, nil, says))}})
 	}
 	project, err := c.Q.ProjectWithID(c.Ctx, c.ProjectID)
 	fileLinks, linksErr := links.OfEntries(c.Ctx, c.Q, report.EntryIDs(), r)
 	if err := errors.Join(err, linksErr); err != nil {
 		return nil, err
 	}
-	return workbookOf(project.Name, report, fileLinks, words)
+	return workbookOf(project.Name, report, fileLinks, says)
 }

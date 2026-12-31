@@ -36,7 +36,7 @@ go-backend/
   internal/archive/       a whole project in one file and back (UC-073, redix-api #130): its archive taken, and a retrieve that puts it back
   internal/projectfile/   a project's file (UC-071): its tables exported, as JSON or a workbook, and a file imported through the owner of each part, one import at a time by the one Importer both doors share
   internal/history/       the History table
-  internal/translations/  the words the app shows, by language, with an ETag
+  internal/translations/  the words, every language's read once as the server starts and kept in memory, each bundle with its ETag
   internal/legal/         the privacy policy and the terms, served at /privacy and /terms, and the copyright notice every source file opens with
   internal/apidoc/        the OpenAPI document and Swagger UI on it, at /openapi/v1.json and /swagger, in Dev and QA only
   internal/incidents/     one log line per request with its trace id, which Grafana reads; a panic answered 500

@@ -17,6 +17,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/problem"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // Routes reads a project's figures, and issues its periodic reports.
@@ -25,6 +26,7 @@ type Routes struct {
 	writer   changes.Writer
 	links    attachments.Links
 	typst    statement.Typst
+	words    translations.Book
 	// folder keeps the project's files, which the VAT statement's ZIP reads (redix-app #113).
 	folder string
 }
@@ -33,8 +35,9 @@ type Routes struct {
 // GenerateReports (redix-api #131 D2), every report's files for whoever sees that report and holds DownloadReports, whichever tables they see
 // (findings rows 498, 527), and the VAT statement for whoever holds SeeVat and sees every table, its workbook and its files, kept under folder,
 // for whoever holds DownloadVatStatement too (#208 R3, #106 R12, redix-app #113).
-func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, folder string, links attachments.Links, typst statement.Typst) {
-	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, links: links, typst: typst, folder: folder}
+func Map(router *web.Router, gate *access.Gate, database db.DB, clock clock.Clock, folder string, links attachments.Links, typst statement.Typst,
+	words translations.Book) {
+	s := Routes{database: database, writer: changes.Writer{Database: database, Clock: clock}, links: links, typst: typst, words: words, folder: folder}
 	const project = "/projects/{projectId:guid}"
 	const reports = project + "/periodic-reports"
 	// Reads the project's summary: revenue, expenses, the surplus, the reconciliation's difference, what waits, and each category's total with its
@@ -92,7 +95,7 @@ func (s Routes) issue(w http.ResponseWriter, r *http.Request, caller access.Call
 	seen, _ := strconv.ParseInt(r.URL.Query().Get("number"), 10, 64)
 	var issued Report
 	if !s.writer.Write(w, r, caller, func(c changes.Change) (err error) {
-		issued, err = IssueNext(c, seen)
+		issued, err = IssueNext(c, s.words, seen)
 		return err
 	}) {
 		return
@@ -130,7 +133,7 @@ func (s Routes) periodicReport(w http.ResponseWriter, r *http.Request, _ access.
 func (s Routes) itemFile(isPdf bool) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
-		report, err := entries.ItemReportIn(c, web.ID(r, "itemId"))
+		report, err := entries.ItemReportIn(c, s.words, web.ID(r, "itemId"))
 		if changes.Answered(w, r, err) {
 			return
 		}
@@ -143,7 +146,7 @@ func (s Routes) itemFile(isPdf bool) access.Handler {
 func (s Routes) contractFile(isPdf bool) access.Handler {
 	return func(w http.ResponseWriter, r *http.Request, caller access.Caller) {
 		c := changes.Change{Ctx: r.Context(), Q: s.database.Queries(), ProjectID: web.ID(r, "projectId"), Access: caller.Access}
-		report, err := entries.ContractReportOf(c, web.ID(r, "contractId"))
+		report, err := entries.ContractReportOf(c, s.words, web.ID(r, "contractId"))
 		if changes.Answered(w, r, err) {
 			return
 		}
@@ -154,7 +157,7 @@ func (s Routes) contractFile(isPdf bool) access.Handler {
 // sendReport sends report as name.pdf, or as name.xlsx whose «المرفق» cells open their files by links on the address r came to (the owner, 16 Nov
 // 2026).
 func (s Routes) sendReport(w http.ResponseWriter, r *http.Request, c changes.Change, report entries.ItemReport, name string, isPdf bool) {
-	file, err := ReportFileOf(r, c, s.typst, s.links, report, isPdf)
+	file, err := ReportFileOf(r, c, s.words, s.typst, s.links, report, isPdf)
 	contentType, extension := FileType(isPdf)
 	s.sendFile(w, r, file, contentType, name+extension, err)
 }
@@ -171,7 +174,7 @@ func (s Routes) sendFile(w http.ResponseWriter, r *http.Request, file []byte, co
 // periodicPdf is the report as a PDF laid out as report 23 (UC-054); 404 for a number not issued.
 func (s Routes) periodicPdf(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	number := web.Int(r, "number")
-	file, found, err := PeriodicPdfOf(r.Context(), s.database.Queries(), s.typst, web.ID(r, "projectId"), number)
+	file, found, err := PeriodicPdfOf(r.Context(), s.database.Queries(), s.words, s.typst, web.ID(r, "projectId"), number)
 	if err == nil && !found {
 		problem.Status(w, r, http.StatusNotFound)
 		return
@@ -213,7 +216,7 @@ func (s Routes) vatFiles(w http.ResponseWriter, r *http.Request, _ access.Caller
 // periodicWorkbook is the report as a workbook with live totals (UC-055); 404 for a number not issued.
 func (s Routes) periodicWorkbook(w http.ResponseWriter, r *http.Request, _ access.Caller) {
 	number := web.Int(r, "number")
-	file, found, err := PeriodicWorkbookOf(r, s.database.Queries(), s.links, web.ID(r, "projectId"), number)
+	file, found, err := PeriodicWorkbookOf(r, s.database.Queries(), s.words, s.links, web.ID(r, "projectId"), number)
 	if err == nil && !found {
 		problem.Status(w, r, http.StatusNotFound)
 		return

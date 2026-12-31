@@ -244,8 +244,9 @@ type ItemReports struct {
 	partners            partners
 }
 
-// ItemReportsOf reads what the item reports of c's project share, the tables c.Access sees alone counting (#106 R6). The error is the database's.
-func ItemReportsOf(c changes.Change) (ItemReports, error) {
+// ItemReportsOf reads what the item reports of c's project share, the tables c.Access sees alone counting (#106 R6), their choices named in
+// words' Arabic, as a report prints (redix-api #226 D0). The error is the database's.
+func ItemReportsOf(c changes.Change, words translations.Book) (ItemReports, error) {
 	q, ctx, projectID := c.Q, c.Ctx, c.ProjectID
 	approved, err := q.ApprovedEntriesOf(ctx, store.ApprovedEntriesOfParams{ProjectID: projectID, Approved: ledger.Approved})
 	if err != nil {
@@ -271,9 +272,9 @@ func ItemReportsOf(c changes.Change) (ItemReports, error) {
 	contractRows, err := q.ContractsOf(ctx, projectID)
 	names, namesErr := q.RegisterNames(ctx, store.RegisterNamesParams{Supplier: int64(structure.Supplier), ProjectID: projectID, Account: int64(structure.Account),
 		PaymentMethod: int64(structure.PaymentMethod)})
-	says, saysErr := translations.Words(ctx, q, "ar")
+	says := words.In("ar")
 	money, moneyErr := contracts.MoneyOf(ctx, q, projectID, uuid.Nil)
-	if err := errors.Join(err, columnsErr, namesErr, saysErr, moneyErr); err != nil {
+	if err := errors.Join(err, columnsErr, namesErr, moneyErr); err != nil {
 		return ItemReports{}, err
 	}
 	plus, minus := says[structure.Plus.Word()], says[structure.Minus.Word()]
@@ -357,8 +358,8 @@ func (r ItemReports) tableOf(table structure.Table) (TableReport, error) {
 // ItemReportIn is the report of the item itemID of c's project, from what is approved, in date order, only the tables c.Access sees in it and only their
 // entries counting (#106 R6), as itemReportRoute answers it: the rule both doors call, the app's route and the web's item report (redix-api #171).
 // NotFound for an item of another project.
-func ItemReportIn(c changes.Change, itemID uuid.UUID) (ItemReport, error) {
-	reports, err := ItemReportsOf(c)
+func ItemReportIn(c changes.Change, words translations.Book, itemID uuid.UUID) (ItemReport, error) {
+	reports, err := ItemReportsOf(c, words)
 	if err != nil {
 		return ItemReport{}, err
 	}
@@ -368,7 +369,7 @@ func ItemReportIn(c changes.Change, itemID uuid.UUID) (ItemReport, error) {
 // ContractReportOf is the report of the contract contractID, for its screen and its files: its item's report holding that contract's table alone,
 // its total that table's own (the owner, 31 Dec 2026, redix-api #232 step 10a), a contract with no value and no payment yet included (findings
 // row 568); NotFound for a contract of another project, or one c.Access does not see (#106 R9).
-func ContractReportOf(c changes.Change, contractID uuid.UUID) (ItemReport, error) {
+func ContractReportOf(c changes.Change, words translations.Book, contractID uuid.UUID) (ItemReport, error) {
 	contract, err := changes.Found(c.Q.ContractOf(c.Ctx, store.ContractOfParams{ID: contractID, ProjectID: c.ProjectID}))
 	if err == nil && !c.Access.Sees(c.ProjectID, contractID) {
 		err = changes.NotFound
@@ -376,7 +377,7 @@ func ContractReportOf(c changes.Change, contractID uuid.UUID) (ItemReport, error
 	if err != nil {
 		return ItemReport{}, err
 	}
-	reports, err := ItemReportsOf(c)
+	reports, err := ItemReportsOf(c, words)
 	if err != nil {
 		return ItemReport{}, err
 	}

@@ -11,19 +11,21 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 )
 
 // Routes exports and imports project files.
 type Routes struct {
 	database db.DB
 	importer Importer
+	words    translations.Book
 }
 
 // Map routes the export of a project's tables, for whoever holds ExportProjectFile, and the import of a project file, for whoever holds
 // ImportProjectFile (D10, redix-api #130 D2, #208 R3); a file that records rows also needs what recording them does
 // (access.Access.LoadsProjectFiles, findings row 342).
-func Map(router *web.Router, gate *access.Gate, database db.DB, importer Importer) {
-	s := Routes{database: database, importer: importer}
+func Map(router *web.Router, gate *access.Gate, database db.DB, importer Importer, words translations.Book) {
+	s := Routes{database: database, importer: importer, words: words}
 	// Downloads the project's setup as a project file: its columns, categories, items and tables, accounts, payment methods and approved suppliers,
 	// and no entry or person.
 	router.Handle("GET", "/projects/{projectId:guid}/project-file/json", gate.Needs(access.ExportProjectFile, s.export))
@@ -55,7 +57,7 @@ func (s Routes) export(w http.ResponseWriter, r *http.Request, _ access.Caller) 
 
 // exportWorkbook hands over the project's tables as ExportWorkbook writes them (redix-api #199 R6).
 func (s Routes) exportWorkbook(w http.ResponseWriter, r *http.Request, _ access.Caller) {
-	content, projectName, err := ExportWorkbook(r.Context(), s.database.Queries(), web.ID(r, "projectId"))
+	content, projectName, err := ExportWorkbook(r.Context(), s.database.Queries(), s.words, web.ID(r, "projectId"))
 	if !changes.Answered(w, r, err) {
 		web.SendFile(w, statement.WorkbookType, projectName+".xlsx", content)
 	}

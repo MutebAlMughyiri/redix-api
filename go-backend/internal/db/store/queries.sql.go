@@ -7015,31 +7015,31 @@ func (q *Queries) WaitingPermissionRequests(ctx context.Context, arg WaitingPerm
 	return items, nil
 }
 
-const wordsIn = `-- name: WordsIn :many
+const words = `-- name: Words :many
 
-SELECT translation_keys.key, translations.value
+SELECT translations.language, translation_keys.key, translations.value
 FROM translation_keys JOIN translations ON translations.translation_key_id = translation_keys.id
-WHERE translations.language = ?1
 `
 
-type WordsInRow struct {
-	Key   string
-	Value string
+type WordsRow struct {
+	Language string
+	Key      string
+	Value    string
 }
 
 // Copyright 2026 Tech Details. All rights reserved.
 // Use of this file is governed by the LICENSE file at the root of this repository.
-// Every word of one language, by its key.
-func (q *Queries) WordsIn(ctx context.Context, language string) ([]WordsInRow, error) {
-	rows, err := q.query(ctx, q.wordsInStmt, wordsIn, language)
+// Every word of every language, by its key: the Book the server reads once as it starts (findings row 763).
+func (q *Queries) Words(ctx context.Context) ([]WordsRow, error) {
+	rows, err := q.query(ctx, q.wordsStmt, words)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []WordsInRow
+	var items []WordsRow
 	for rows.Next() {
-		var i WordsInRow
-		if err := rows.Scan(&i.Key, &i.Value); err != nil {
+		var i WordsRow
+		if err := rows.Scan(&i.Language, &i.Key, &i.Value); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

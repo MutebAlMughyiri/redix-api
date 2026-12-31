@@ -244,10 +244,10 @@ func (s site) itemReportTab(r *http.Request, p page) (templ.Component, error) {
 		return refusedTab(p, reason), nil
 	}
 	if contractID != uuid.Nil {
-		report, err = entries.ContractReportOf(c, contractID)
+		report, err = entries.ContractReportOf(c, s.Words, contractID)
 	} else {
 		itemID, _ := uuid.Parse(query.Get("item"))
-		report, err = entries.ItemReportIn(c, itemID)
+		report, err = entries.ItemReportIn(c, s.Words, itemID)
 	}
 	shown := itemReportShown{report: report, found: err == nil, query: query, text: strings.TrimSpace(query.Get("text"))}
 	if refused := (changes.Refusal{}); errors.As(err, &refused) && refused.Status == http.StatusNotFound {

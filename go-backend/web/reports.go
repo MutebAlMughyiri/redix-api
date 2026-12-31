@@ -83,7 +83,7 @@ func (s site) issueReport(w http.ResponseWriter, r *http.Request, p page) {
 	}
 	err := s.change(r, p, func(c changes.Change) error {
 		seen, _ := strconv.ParseInt(r.PostFormValue("number"), 10, 64)
-		_, err := reports.IssueNext(c, seen)
+		_, err := reports.IssueNext(c, s.Words, seen)
 		return err
 	})
 	refusal, err := refusalOf("reports", err)

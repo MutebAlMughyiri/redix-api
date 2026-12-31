@@ -40,6 +40,7 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/push"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/server"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/translations"
 	site "github.com/MutebAlMughyiri/redix-api/go-backend/web"
 	"golang.org/x/crypto/acme/autocert"
 )
@@ -101,11 +102,15 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	if err != nil {
 		return err
 	}
+	words, err := translations.Read(ctx, database.Queries())
+	if err != nil {
+		return err
+	}
 	now := clock.Of(settings.MovableClock)
 	if err := auth.SeedAdmin(ctx, database, settings.AdminEmail, moment.Of(now.Now())); err != nil {
 		return err
 	}
-	telegram := auth.NewTelegram(settings.TelegramToken, settings.TelegramBot, settings.TelegramURL, database, now, logger)
+	telegram := auth.NewTelegram(settings.TelegramToken, settings.TelegramBot, settings.TelegramURL, database, words, now, logger)
 	if telegram.Ready() {
 		go telegram.Listen(ctx)
 	}
@@ -119,7 +124,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 		return err
 	}
 	courier, err := notifications.NewCourier(ctx, database, notifications.Channels{Sender: sender, Mails: mails, Pushers: pushers, Messenger: telegram,
-		WebAddress: settings.WebAddress(), Stores: settings.Stores}, now, logger)
+		WebAddress: settings.WebAddress(), Stores: settings.Stores}, words, now, logger)
 	if err != nil {
 		return err
 	}
@@ -131,7 +136,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 	}
 	doors := server.Routes(server.Parts{
 		Database: database, Clock: now, SigningKey: settings.SigningKey, Sender: sender, Mails: mails,
-		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, PageMost: pageMost,
+		SessionIdle: settings.SessionIdle, WebSessionIdle: settings.WebSessionIdle, PageMost: pageMost, Words: words,
 		AttachmentsFolder: settings.AttachmentsFolder, Typst: typst, Documented: settings.Documented, Log: logger,
 		Google:        auth.NewGoogle(settings.GoogleClientID, settings.GoogleClientSecret, settings.GoogleURL, logger),
 		Telegram:      telegram,
