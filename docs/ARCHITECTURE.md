@@ -44,8 +44,8 @@ go-backend/
   internal/email/         the one sender of every email (redix-api #127, #190)
   internal/naming/        what a name may be
   internal/platform/      what every domain shares: the router (web), problem answers (problem),
-                          tokens (credentials), money (fixed), moments (moment), the clock, the limits, the environment's settings,
-                          Arabic spelling, a list's page (paging)
+                          tokens (credentials), money (fixed), moments (moment), the clock, the environment's settings,
+                          Arabic spelling, a list's page (paging), JSON written one way (encode), stored JSON read back (stored)
   internal/server/        every domain's routes on one router, /health, and the web's pages beside them on the same rules
   web/                    the web front end, REDIX's second door (redix-api #80, #161): its pages inside one shell, the stylesheet and htmx;
                           every web file, calling the owners the app's routes call ([the web's design](web/DESIGN.md))

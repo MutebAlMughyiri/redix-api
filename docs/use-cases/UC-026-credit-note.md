@@ -16,7 +16,7 @@
 
 | Route | Who | Does |
 | --- | --- | --- |
-| `POST /projects/{id}/entries` | `RecordEntries` | Takes `movement` `minus` and a plain `amount`. Answers `invalidAmount` for an amount not above zero, and `requiredColumnMissing` on sending with no movement type where the table requires it (redix-api #211 D2); a deduction needs no description (#211 R14) |
+| `POST /projects/{id}/entries` | `ReadProject` at the route; `entries.Record` then asks the kind's own, `RecordEntries` for a purchase (`entries.recordedWith`) | Takes `movement` `minus` and a plain `amount`. Answers `invalidAmount` for an amount not above zero, and `requiredColumnMissing` on sending with no movement type where the table requires it (redix-api #211 D2); a deduction needs no description (#211 R14) |
 
 ## Rules
 
