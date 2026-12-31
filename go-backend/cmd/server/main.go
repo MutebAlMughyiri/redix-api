@@ -175,13 +175,6 @@ func command(ctx context.Context, logger *slog.Logger, database db.DB, databaseP
 	return fmt.Errorf("the server takes version, migrate, settings export or settings import, not %q", args)
 }
 
-// compressedAlready are the types gzhttp leaves as they are whatever their size: a PDF, a workbook, a ZIP and the pictures a person sends, and
-// Word and PowerPoint files, ZIPs inside (the owner, 30 Dec 2026, redix-api #232). gzhttp's own list leaves only audio, video, JPEG and ZIP
-// types, and would gzip a PDF, a PNG and a workbook. Gzip only, as decided for answers on 30 Dec 2026: zstd is off.
-var compressedAlready = []string{"application/pdf", statement.WorkbookType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-	"application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/zip", "application/x-zip-compressed", "image/jpeg",
-	"image/png", "image/webp", "image/gif"}
-
 // serve answers until ctx ends: the API on the first of Urls and, when Web__Urls names one, the web's pages on its first (redix-api #161 S14).
 // With a domain, as the server's instances run, both answer HTTPS, the API on 8443 and the web on 443 for production, with the certificate Let's
 // Encrypt gives the domain, which autocert keeps in the certificates folder and renews (redix-api #145, D1, R21). Let's Encrypt checks a name over
@@ -198,7 +191,7 @@ func serve(ctx context.Context, logger *slog.Logger, settings environment.Settin
 		return err
 	}
 	https := settings.Domain != ""
-	compressing, err := gzhttp.NewWrapper(gzhttp.EnableZstd(false), gzhttp.AllowCompressedRequests(true), gzhttp.ExceptContentTypes(compressedAlready))
+	compressing, err := gzhttp.NewWrapper(gzhttp.EnableZstd(false), gzhttp.AllowCompressedRequests(true), gzhttp.ExceptContentTypes(site.CompressedAlready))
 	if err != nil {
 		return err
 	}

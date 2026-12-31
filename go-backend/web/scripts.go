@@ -3,6 +3,12 @@
 
 package web
 
+import (
+	"strings"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/statement"
+)
+
 // lineDragged moves a line the person drags (dragLine): the part beside it takes the pointer's distance from the start or the end, as data-edge
 // says in the page's direction, of the box data-within names, between data-least and data-most pixels and leaving the content 320; it is set on
 // the shell as the CSS variable data-width and in the View menu's field data-keeps (#161 R10).
@@ -80,6 +86,14 @@ const fileMade = failureSaid + `event.preventDefault(); if (this.getAttribute('a
 	`keep.download = named ? decodeURIComponent(named[1]) : ''; keep.click(); setTimeout(() => URL.revokeObjectURL(keep.href)); said(200, true) }) }) ` +
 	`.catch(status => said(typeof status === 'number' ? status : 0, false)).finally(() => this.removeAttribute('aria-busy'))`
 
+// CompressedAlready are the types gzip leaves as they are whatever their size, both ways: a PDF, a workbook, a ZIP and the pictures a person
+// sends, and Word and PowerPoint files, ZIPs inside (the owner, 30 Dec 2026, redix-api #232). The server's gzhttp leaves them out of its answers
+// and gzipBodies out of what the page sends; gzhttp's own list leaves only audio, video, JPEG and ZIP types, and would gzip a PDF, a PNG and a
+// workbook. Gzip only, as decided for answers on 30 Dec 2026: zstd is off.
+var CompressedAlready = []string{"application/pdf", statement.WorkbookType, "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/zip", "application/x-zip-compressed", "image/jpeg",
+	"image/png", "image/webp", "image/gif"}
+
 // gzipBodies is the page's one confirm handler (see document): it sends every request's body by the one rule for gzip both ways, over 1 KB
 // gzipped, of 1 KB or less as it is, and holding a file compressed already - a PDF, a workbook, a Word or PowerPoint file, a ZIP, a picture - as
 // it is whatever its size (the owner, 30 Dec 2026, redix-api #232). The body keeps the encoding htmx would give it, a form htmx sends as parts
@@ -87,12 +101,10 @@ const fileMade = failureSaid + `event.preventDefault(); if (this.getAttribute('a
 // leaves those out. The browser's own CompressionStream gzips it while htmx waits, then htmx sends it and handles its answer as every
 // request's, the gzip extension the page names defined for that one request alone. A body the browser could not gzip goes as it is, the
 // failure logged.
-const gzipBodies = `const request = event.detail; const largestPlain = 1024; ` +
+var gzipBodies = `const request = event.detail; const largestPlain = 1024; ` +
 	`if (htmx.config.methodsThatUseUrlParams.includes(request.verb) || request.elt.closest('[hx-vals], [hx-params]')) return; ` +
 	`const sent = new FormData(); for (const [name, value] of htmx.values(request.elt, request.verb)) sent.append(name, value); ` +
-	`const compressedAlready = ['application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ` +
-	`'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ` +
-	`'application/zip', 'application/x-zip-compressed', 'image/jpeg', 'image/png', 'image/webp', 'image/gif']; ` +
+	`const compressedAlready = ['` + strings.Join(CompressedAlready, `', '`) + `']; ` +
 	`if ([...sent.values()].some(value => value instanceof File && compressedAlready.includes(value.type))) return; ` +
 	`const inParts = request.elt.closest('[hx-encoding]')?.getAttribute('hx-encoding') === 'multipart/form-data'; ` +
 	`const form = inParts ? sent : new URLSearchParams(sent); ` +
