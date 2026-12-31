@@ -5,11 +5,10 @@ package statement
 
 import (
 	"fmt"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 )
 
 // Sheet is what a statement sheet other than the summary holds (FR-46): its tables one under another, the label of each table's share, "" when it
@@ -51,27 +50,6 @@ type Partner struct {
 type PartnerCells struct {
 	Capital, WholeCapital, NetProfit string
 }
-
-// CellKind is how a column's cells are written: as they are, centered, as a day, as an amount centered, the price of one, or as a number column's
-// value centered with two decimals, such as an area (the owner, 28 Dec 2026).
-type CellKind int
-
-// The cell kinds, in the order CellKind names them.
-const (
-	Text CellKind = iota
-	Centered
-	Day
-	Price
-	Measure
-)
-
-// cellKinds is how each CellKind writes its cells (findings row 765): the workbook's number format, "" for none, the text a figure reads as, nil
-// for none, and whether centered.
-var cellKinds = [...]struct {
-	format   string
-	text     func(fixed.Number) string
-	centered bool
-}{Text: {}, Day: {}, Centered: {centered: true}, Price: {MoneyFormat, Money, true}, Measure: {NumberFormat, fixed.Number.Grouped, true}}
 
 // Column is a column of a table: its header, how its cells are written, the choices a list's cells take (redix-api #129), whether a cell may be
 // left empty - unless entry requires the column (the owner, 13 Nov 2026) - and whether it is «المرفق», whose cell opens its row's file.

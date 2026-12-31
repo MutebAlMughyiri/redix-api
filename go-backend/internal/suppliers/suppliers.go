@@ -9,11 +9,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"net/http"
-	"slices"
-	"strings"
-	"unicode/utf8"
-
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -21,18 +16,13 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/users"
 	"github.com/google/uuid"
+	"net/http"
+	"slices"
+	"strings"
+	"unicode/utf8"
 )
-
-// Where a supplier stands: anyone may pick an approved one; one added from the field waits for whoever approves suppliers.
-const (
-	approved int64 = iota
-	pendingApproval
-)
-
-var statuses = web.Enum{"approved", "pendingApproval"}
 
 const (
 	// generalCashName is the supplier every register starts with, for paying cash to no one in particular.
@@ -64,11 +54,6 @@ type View struct {
 
 // Key names a supplier on a page, as the next page's before names it (redix-api #235 R2).
 func (v View) Key() string { return v.ID.String() }
-
-type status int64
-
-// MarshalJSON writes the status by its name.
-func (s status) MarshalJSON() ([]byte, error) { return statuses.Write(int64(s)) }
 
 // viewOf is supplier as the app reads it, named in timesUsed of the caller's entries: the search's count, 0 wherever nothing is counted.
 func viewOf(supplier store.Supplier, timesUsed int64) View {

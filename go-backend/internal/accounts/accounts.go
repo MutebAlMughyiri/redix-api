@@ -6,9 +6,6 @@ package accounts
 import (
 	"context"
 	"errors"
-	"net/http"
-	"slices"
-
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
@@ -16,8 +13,9 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/structure"
 	"github.com/google/uuid"
+	"net/http"
+	"slices"
 )
 
 // A project's accounts: listing and offering them, adding, editing, handing a custody, enabling and deleting one (UC-015,
@@ -34,27 +32,6 @@ type View struct {
 	IsMine        bool         `json:"isMine"`
 	IsActive      bool         `json:"isActive"`
 	IsUsed        bool         `json:"isUsed"`
-}
-
-// Offering is which of a project's accounts a list holds: every one, or those an expense or a revenue entry may name (Offered).
-type Offering int
-
-const (
-	// EveryAccount is every account, active or not.
-	EveryAccount Offering = iota
-	// ForExpense is those an expense may be paid from.
-	ForExpense
-	// ForRevenue is those revenue may come into.
-	ForRevenue
-)
-
-// OfferingOn is the accounts an entry of an item on side may name: an expense's those it may be paid from, any other's - revenue and the
-// partners' money - those money may come into (redix-api #208 R3, #226 G6). The one owner of which list Add entry offers and which an entry recorded is checked against.
-func OfferingOn(side structure.Side) Offering {
-	if side == structure.Expenses {
-		return ForExpense
-	}
-	return ForRevenue
 }
 
 // Offered says whether an entry actor records may name the account, active or not and held by custodian (BRS open question 4): an active one

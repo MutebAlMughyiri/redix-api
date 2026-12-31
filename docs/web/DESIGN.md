@@ -19,7 +19,7 @@ One program, two doors: the app's API (JSON, 8443) and the web (HTML, 443), on t
 | `web/vat_rate.go`, `web/vat_rate.templ` | Settings' VAT rate: the rate, its field and Save, and its changes, in the details panel (redix-api #198) |
 | `web/vat.go`, `web/vat.templ` | The VAT refund page: the years, the quarters that fill the days, the days, the period's approved expenses with how many they are, their total and how many have no file, and the workbook and the ZIP (redix-app #113) |
 | `web/registered.go`, `web/registered.templ` | Registered projects: each waiting, with Approve and Reject's sheet |
-| `web/settings.go`, `web/settings.templ` | Settings: who is signed in, the projects, the language, the appearance, My name and mobile, My email, My history, the legal pages, Sign out, the version |
+| `web/settings.go`, `web/settings.templ`, `web/theme.go` | Settings: who is signed in, the projects, the language, the appearance, My name and mobile, My email, My history, the legal pages, Sign out, the version |
 | `web/assets/redix.css` | The one stylesheet: the color tokens, light and dark, and every part's look |
 | `web/assets/htmx.min.js` | htmx 2.0.11, the one script |
 | `web/page.go` | One drawing of the shell: the page a request draws, its words, its language and its direction |

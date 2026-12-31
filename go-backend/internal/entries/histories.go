@@ -6,13 +6,6 @@ package entries
 import (
 	"context"
 	"errors"
-	"math"
-	"net/http"
-	"net/url"
-	"slices"
-	"strconv"
-	"strings"
-
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db"
@@ -23,8 +16,13 @@ import (
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/moment"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/spelling"
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
 	"github.com/google/uuid"
+	"math"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
 )
 
 // The history screens beside one another (redix-app #101): the accounts' and the approvals', each read from the History table by
@@ -137,31 +135,6 @@ func each[T historyLine](keep func(store.History) bool, lineOf func(store.Histor
 		return lines, nil
 	}
 }
-
-// AccountHistoryKind is what a line of the account history says was done (redix-api #168).
-type AccountHistoryKind int64
-
-// The kinds, in the order the API names them.
-const (
-	AccountCreated AccountHistoryKind = iota
-	AccountChanged
-	AccountDisabled
-	AccountEnabled
-	AccountDeleted
-	AccountCustodianChanged
-	AccountTransfer
-	AccountEntryIn
-	AccountEntryOut
-	AccountCheck
-)
-
-var accountKinds = web.Enum{"accountCreated", "accountChanged", "accountDisabled", "accountEnabled", "accountDeleted", "custodianChanged", "transfer", "entryIn", "entryOut", "check"}
-
-// MarshalJSON writes the kind by its name.
-func (k AccountHistoryKind) MarshalJSON() ([]byte, error) { return accountKinds.Write(int64(k)) }
-
-// Name is the kind by its name, as the API writes it and the web's words key it: "accountCreated".
-func (k AccountHistoryKind) Name() string { return accountKinds[k] }
 
 // AccountLine is a line of the account history, as the app's and the web's list it (redix-api #168).
 type AccountLine struct {
@@ -309,23 +282,6 @@ func (records accountRecords) lineOf(row store.History, known facts, entryOf map
 	}
 	return line
 }
-
-// ApprovalHistoryKind is what a line of the approval history says was decided (redix-api #167).
-type ApprovalHistoryKind int64
-
-// The decisions, in the order the API names them.
-const (
-	ApprovalApproved ApprovalHistoryKind = iota
-	ApprovalRejected
-)
-
-var approvalKinds = web.Enum{"approved", "rejected"}
-
-// MarshalJSON writes the decision by its name.
-func (k ApprovalHistoryKind) MarshalJSON() ([]byte, error) { return approvalKinds.Write(int64(k)) }
-
-// Name is the decision by its name, as the API writes it and the web's words key it: "approved".
-func (k ApprovalHistoryKind) Name() string { return approvalKinds[k] }
 
 // ApprovalLine is a decision in the approval history, as the app's and the web's list it (redix-api #167).
 type ApprovalLine struct {

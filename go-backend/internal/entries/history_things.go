@@ -5,140 +5,11 @@ package entries
 
 import (
 	"cmp"
-	"strconv"
-
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/history"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/web"
+	"strconv"
 )
-
-// HistoryArea is what a line of the project history is filtered under (R5), then what a line of one's own history is (UC-069).
-type HistoryArea int64
-
-// The areas, in the order the API names them.
-const (
-	AreaEntries HistoryArea = iota
-	AreaAccounts
-	AreaSuppliers
-	AreaStructure
-	AreaProject
-	AreaPeople
-	AreaSignIn
-	AreaBiometrics
-	AreaDetails
-)
-
-var areas = web.Enum{"entries", "accounts", "suppliers", "structure", "project", "people", "signIn", "biometrics", "details"}
-
-// MarshalJSON writes the area by its name.
-func (v HistoryArea) MarshalJSON() ([]byte, error) { return areas.Write(int64(v)) }
-
-// Name is the area by its name, as the API writes it and the web's words key it: "entries".
-func (v HistoryArea) Name() string { return areas[v] }
-
-// HistoryAction is what a line of the project history says was done (D5).
-type HistoryAction int64
-
-// The actions, in the order the API names them.
-const (
-	ActionCreated HistoryAction = iota
-	ActionChanged
-	ActionDeleted
-	ActionDisabled
-	ActionEnabled
-	ActionDrafted
-	ActionSent
-	ActionApproved
-	ActionRejected
-	ActionRestored
-	ActionRegistered
-	ActionClosed
-	ActionAttached
-	ActionGiven
-	ActionTaken
-	ActionIssued
-	ActionArchived
-	ActionRetrieved
-)
-
-var actions = web.Enum{"created", "changed", "deleted", "disabled", "enabled", "drafted", "sent", "approved", "rejected", "restored", "registered", "closed", "attached", "given", "taken", "issued", "archived", "retrieved"}
-
-// MarshalJSON writes the action by its name.
-func (v HistoryAction) MarshalJSON() ([]byte, error) { return actions.Write(int64(v)) }
-
-// Name is the action by its name, as the API writes it and the web's words key it: "created".
-func (v HistoryAction) Name() string { return actions[v] }
-
-// HistoryThing is what a line of the project history says it was done to (D5).
-type HistoryThing int64
-
-// The things, in the order the API names them.
-const (
-	ThingEntry HistoryThing = iota
-	ThingFile
-	ThingAccount
-	ThingCustody
-	ThingTransfer
-	ThingReconciliation
-	ThingPaymentMethod
-	ThingSupplier
-	ThingContract
-	ThingContractDocument
-	ThingCategory
-	ThingItem
-	ThingTable
-	ThingColumn
-	ThingColumnChoice
-	ThingProject
-	ThingProjectLocation
-	ThingUnit
-	ThingTimeZone
-	ThingDocument
-	ThingPeriodicReport
-	ThingPermission
-	ThingPerson
-	ThingRoleName
-	ThingPermissionRequest
-	ThingTableSight
-	ThingJoinRequest
-)
-
-var thingNames = web.Enum{"entry", "file", "account", "custody", "transfer", "reconciliation", "paymentMethod", "supplier", "contract", "contractDocument", "category", "item", "table", "column", "columnChoice", "project", "projectLocation", "unit", "timeZone", "document", "periodicReport", "permission", "person", "roleName", "permissionRequest", "tableSight", "joinRequest"}
-
-// MarshalJSON writes the thing by its name.
-func (v HistoryThing) MarshalJSON() ([]byte, error) { return thingNames.Write(int64(v)) }
-
-// Name is the thing by its name, as the API writes it and the web's words key it: "entry".
-func (v HistoryThing) Name() string { return thingNames[v] }
-
-// LoginHistoryKind is what a line of one's own history says happened to one's login (R6).
-type LoginHistoryKind int64
-
-// The kinds, in the order the API names them.
-const (
-	LoginSignIn LoginHistoryKind = iota
-	LoginFingerprint
-	LoginGoogle
-	LoginSignOut
-	LoginBiometricsOn
-	LoginBiometricsOff
-	LoginCreated
-	LoginChanged
-)
-
-var loginKinds = web.Enum{"signIn", "fingerprint", "google", "signOut", "biometricsOn", "biometricsOff", "created", "changed"}
-
-// MarshalJSON writes the kind by its name.
-func (v LoginHistoryKind) MarshalJSON() ([]byte, error) { return loginKinds.Write(int64(v)) }
-
-// Name is the kind by its name, as the API writes it and the web's words key it: "signIn".
-func (v LoginHistoryKind) Name() string { return loginKinds[v] }
-
-// actionOf is what a line of action says was done; a Create is said as its thing says it (an entry's is a draft, a report's is issued).
-var actionOf = map[history.Action]HistoryAction{history.Create: ActionCreated, history.Update: ActionChanged, history.Delete: ActionDeleted, history.Disable: ActionDisabled,
-	history.Enable: ActionEnabled, history.Submit: ActionSent, history.Approve: ActionApproved, history.Reject: ActionRejected, history.Restore: ActionRestored,
-	history.RegisterProject: ActionRegistered, history.ApproveProject: ActionApproved, history.RejectProject: ActionRejected, history.CloseProject: ActionClosed,
-	history.Attach: ActionAttached, history.Give: ActionGiven, history.Take: ActionTaken, history.Archive: ActionArchived, history.Retrieve: ActionRetrieved}
 
 // thing is what a History table's record is in the project history: what a line calls it and the kind it is filtered under; the tables whose
 // line stands for its line when the same request wrote one (R2); what its actions are said as where actionOf does not say them so; who may
@@ -280,14 +151,3 @@ func itemTable(d *described, record values, known knowledge) {
 func tableSight(d *described, record values, known knowledge) {
 	d.name, d.about = known.tableNameOf(record.id("TableId")), known.people[record.id("UserId")]
 }
-
-// loginKind is what a line of a login says happened to it, and the kind of one's history it is filtered under.
-type loginKind struct {
-	kind LoginHistoryKind
-	area HistoryArea
-}
-
-var loginKindOf = map[history.Action]loginKind{history.SignIn: {LoginSignIn, AreaSignIn}, history.SignInByFingerprint: {LoginFingerprint, AreaSignIn},
-	history.SignInByGoogle: {LoginGoogle, AreaSignIn}, history.SignOut: {LoginSignOut, AreaSignIn},
-	history.TurnOnBiometrics: {LoginBiometricsOn, AreaBiometrics}, history.TurnOffBiometrics: {LoginBiometricsOff, AreaBiometrics}, history.Create: {LoginCreated, AreaDetails},
-	history.Update: {LoginChanged, AreaDetails}}
