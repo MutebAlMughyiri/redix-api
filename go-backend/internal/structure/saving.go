@@ -7,9 +7,10 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/google/uuid"
 )
 
 // Saving a row of the structure with its History line: the one write path of categories, items, tables, columns and choices (redix-api #148).

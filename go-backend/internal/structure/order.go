@@ -8,8 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/google/uuid"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 )
 
 // Putting a list of the structure in the order a request names: lines, items, an item's tables, columns and choices (redix-api #148).

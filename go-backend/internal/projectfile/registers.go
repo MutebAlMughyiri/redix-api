@@ -7,11 +7,12 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/accounts"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/paymentmethods"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/platform/fixed"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/suppliers"
-	"github.com/google/uuid"
 )
 
 // The registers of a project as an import adds them: its bank accounts, payment methods and suppliers, each found in the project by its name and

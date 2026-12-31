@@ -10,10 +10,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/naming"
-	"github.com/google/uuid"
 )
 
 // An item's tables, one list whatever each is - one a person named or a contract's -, each with its own columns (redix-api #193 R22,

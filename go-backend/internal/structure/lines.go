@@ -13,9 +13,10 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/google/uuid"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
-	"github.com/google/uuid"
 )
 
 // A project's lines, in the order of its summary: each main category with its items, and each item standing alone (R18, R19, D20). The summary,

@@ -7,8 +7,9 @@ import (
 	"context"
 	"slices"
 
-	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/google/uuid"
+
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 )
 
 // The structure as a project's lists show it: its lines, their items and each item's tables (UC-012, redix-api #148).
