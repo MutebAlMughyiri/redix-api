@@ -4,7 +4,10 @@
 package entries
 
 import (
+	"net/http"
+
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/access"
+	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/changes"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/db/store"
 	"github.com/MutebAlMughyiri/redix-api/go-backend/internal/ledger"
 	"github.com/google/uuid"
@@ -17,6 +20,28 @@ import (
 // «سحب مبلغ» takes its transfer receipt (the owner, 27 Dec 2026, findings row 589).
 func attachableBy(entry store.Entry, caller access.Caller) bool {
 	return entry.Status != ledger.Removed && mayHandle(entry, caller)
+}
+
+// attachFile puts the file attachmentID on entry beside any it has, as its kind's file (D5), and changes nothing else (D15): notYourEntry (403)
+// for one caller may not handle (BR-42), unknownAttachment (400), and invoiceAlreadyAttached (409) for a file already on an entry (BR-22).
+func attachFile(c changes.Change, caller access.Caller, entry store.Entry, attachmentID uuid.UUID) error {
+	if !mayHandle(entry, caller) {
+		return changes.Refuse(http.StatusForbidden, "notYourEntry")
+	}
+	if _, err := c.Q.AttachmentOf(c.Ctx, store.AttachmentOfParams{ID: attachmentID, ProjectID: c.ProjectID}); err != nil {
+		return changes.Unknown(err, "unknownAttachment")
+	}
+	onAnother, err := fileOnAnotherEntry(c, attachmentID, uuid.Nil)
+	if err != nil {
+		return err
+	}
+	if onAnother {
+		return changes.Refuse(http.StatusConflict, "invoiceAlreadyAttached")
+	}
+	role := entry.Kind.FileRole()
+	return addDetail(c, "EntryAttachments", entry.ID, map[string]any{"AttachmentId": attachmentID, "Role": role}, func() error {
+		return c.Q.AddEntryFile(c.Ctx, store.AddEntryFileParams{EntryID: entry.ID, AttachmentID: attachmentID, Role: role})
+	})
 }
 
 // attachInvoiceRequest is the body POST /projects/{projectId}/entries/{entryId}/invoice reads (UC-039).
