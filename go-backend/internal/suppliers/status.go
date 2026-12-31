@@ -9,7 +9,7 @@ import (
 
 // Where a supplier stands: anyone may pick an approved one; one added from the field waits for whoever approves suppliers.
 const (
-	approved int64 = iota
+	approved status = iota
 	pendingApproval
 )
 
